@@ -1,0 +1,37 @@
+/* The test faces, injected with every option (a face downloads only when an
+   option names it). shoot.mjs serves research/look/fonts/ at /look-fonts/.
+   All SIL OFL 1.1; Latin only here, the licence files sit beside the fonts. */
+
+@font-face { font-family: "Young Serif"; font-weight: 400; font-style: normal; font-display: block;
+  src: url(/look-fonts/young-serif-400-normal.woff2) format('woff2'); }
+
+@font-face { font-family: "Fredoka"; font-weight: 300 500; font-style: normal; font-display: block;
+  src: url(/look-fonts/fredoka-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Fredoka"; font-weight: 600 800; font-style: normal; font-display: block;
+  src: url(/look-fonts/fredoka-600-normal.woff2) format('woff2'); }
+
+@font-face { font-family: "Courier Prime"; font-weight: 100 500; font-style: normal; font-display: block;
+  src: url(/look-fonts/courier-prime-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Courier Prime"; font-weight: 600 900; font-style: normal; font-display: block;
+  src: url(/look-fonts/courier-prime-700-normal.woff2) format('woff2'); }
+@font-face { font-family: "Courier Prime"; font-weight: 100 900; font-style: italic; font-display: block;
+  src: url(/look-fonts/courier-prime-400-italic.woff2) format('woff2'); }
+
+@font-face { font-family: "Pixelify Sans"; font-weight: 100 500; font-style: normal; font-display: block;
+  src: url(/look-fonts/pixelify-sans-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Pixelify Sans"; font-weight: 600 900; font-style: normal; font-display: block;
+  src: url(/look-fonts/pixelify-sans-700-normal.woff2) format('woff2'); }
+
+@font-face { font-family: "IBM Plex Sans"; font-weight: 100 500; font-style: normal; font-display: block;
+  src: url(/look-fonts/ibm-plex-sans-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600 900; font-style: normal; font-display: block;
+  src: url(/look-fonts/ibm-plex-sans-600-normal.woff2) format('woff2'); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 100 900; font-style: italic; font-display: block;
+  src: url(/look-fonts/ibm-plex-sans-400-italic.woff2) format('woff2'); }
+
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 100 500; font-style: normal; font-display: block;
+  src: url(/look-fonts/atkinson-hyperlegible-400-normal.woff2) format('woff2'); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 600 900; font-style: normal; font-display: block;
+  src: url(/look-fonts/atkinson-hyperlegible-700-normal.woff2) format('woff2'); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 100 900; font-style: italic; font-display: block;
+  src: url(/look-fonts/atkinson-hyperlegible-400-italic.woff2) format('woff2'); }

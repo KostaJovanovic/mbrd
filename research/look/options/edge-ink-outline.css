@@ -1,0 +1,14 @@
+/* Ink outlines instead of soft shadows: every object drawn with a firm line, nothing floats. */
+:root:root:root:root:root {
+  --shadow-1: none;
+  --shadow-2: none;
+  --item-shadow: none;
+  --note-shadow: none;
+  --item-border: var(--ink);
+}
+:is(#sidebar, #header-panel, .library-panel, #ctx-menu, #ctx-child, #search, #conn-chip, #fence-prompt,
+    #ask, #credits, #inventory, #link-props, #export-opts, #darkroom, #drawer-window, .toast-line,
+    .sticker-window, #viewer, #busy) {
+  outline: 1.5px solid var(--ink) !important;
+  outline-offset: -1.5px;
+}

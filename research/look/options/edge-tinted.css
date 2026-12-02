@@ -1,0 +1,3 @@
+/* Tinted shadows: the same soft shadows, mixed from the palette's deep accent instead of the ink. */
+:root:root:root:root:root { --shade: var(--accent-deep); }
+:root:root:root:root:root[data-scheme="dark"] { --shade: color-mix(in srgb, var(--accent) 40%, #000); }

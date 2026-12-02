@@ -1,0 +1,13 @@
+/* BOLD: everything typed, titles and body alike, in Courier Prime. */
+:root:root:root:root:root {
+  --font-serif-display: "Courier Prime", monospace;
+  --font-serif-text: "Courier Prime", monospace;
+  --font-serif: "Courier Prime", monospace;
+  --font-display: "Courier Prime", monospace;
+  --font-sans: "Courier Prime", monospace;
+  --font-body: "Courier Prime", monospace;
+  --font-mono: "Courier Prime", monospace;
+  --display-weight: 700;
+  --display-italic: normal;
+  --body-italic: normal;
+}

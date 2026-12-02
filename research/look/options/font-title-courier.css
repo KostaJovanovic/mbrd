@@ -1,0 +1,9 @@
+/* Titles in a typewriter face: Courier Prime. Body unchanged. */
+:root:root:root:root:root {
+  --font-serif-display: "Courier Prime", monospace;
+  --font-serif-text: "Courier Prime", monospace;
+  --font-serif: "Courier Prime", monospace;
+  --font-display: "Courier Prime", monospace;
+  --display-weight: 700;
+  --display-italic: normal;
+}
