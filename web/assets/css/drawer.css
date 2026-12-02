@@ -51,7 +51,8 @@
 #drawer-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
 #drawer-btn:not(.has-things):hover { border-color: var(--rule-2); }
 #drawer-btn svg {
-  width: 17px; height: 17px;
+  /* Even, in the 40 its border leaves of 42: 17 sat on a half pixel. */
+  width: 16px; height: 16px;
   transition: transform var(--dur-base) var(--ease-back);
 }
 @media (hover: hover) {
@@ -151,7 +152,6 @@
 #history-ctl {
   display: flex;
   align-items: stretch;
-  width: calc(var(--chrome-button-w) + var(--chrome-button-w));
   height: var(--chrome-button-h);
   /* The ring inside, over the two buttons, as on #zoom-ctl (chrome.css), so
      each half is a whole square button. */
@@ -166,8 +166,12 @@
 #history-ctl button {
   display: grid;
   place-items: center;
-  flex: 1 1 50%;
-  min-width: 0;
+  /* The same inside on both halves, as #zoom-ctl's segments (chrome.css): undo
+     carries one edge and redo two, so halves of one width were 41 and 40
+     inside, and undo's glyph sat on a half pixel. */
+  flex: none;
+  box-sizing: content-box;
+  width: calc(var(--chrome-button-w) - 2px);
   padding: 0;
   border: 0;
   background: none;

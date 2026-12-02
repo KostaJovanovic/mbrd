@@ -22,7 +22,7 @@ import { paintPanel } from '../ui/panel.ts';
 import { connectCloud } from '../ui/cloud-connect.ts';
 import { homePath } from '../page.ts';
 import { assetBytes } from '../storage/assets.ts';
-import { openLibrary } from '../ui/library.ts';
+import { openLibrary, toggleLibrary } from '../ui/library.ts';
 import { boardImage, boardPdf, boardSvg, exportSize, EXPORT_DEFAULTS } from '../ui/snapshot.ts';
 import { askExportOptions } from '../ui/export-options.ts';
 import type { ExportKind } from '../ui/export-options.ts';
@@ -243,7 +243,8 @@ export function fileCommands() {
       await saveDocument().catch(() => false);
       await platform.updates.install();
     },
-    library: () => openLibrary(),
+    // A toggle, so Ctrl+B (and the desktop menu's accelerator) closes it too.
+    library: () => toggleLibrary(),
     // Report a problem: nothing is sent. The details go on the clipboard, and
     // the issues page opens for the person to paste them into, or not.
     reportProblem: async () => {

@@ -12,8 +12,9 @@ import { memoryStore } from './helpers.js';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import {
   libraryIndex, putLibraryBoard, getLibraryBoard, removeLibraryBoard,
-  hasLibraryBoard, sweepLibrary, trimLibrary, wouldTrim,
+  hasLibraryBoard, sweepLibrary, trimLibrary, wouldTrim, setLibraryTitle,
 } from '../web/assets/js/storage/library.ts';
+import { whenLabel } from '../web/assets/js/util.ts';
 
 let store;
 
@@ -44,6 +45,32 @@ test('a path row stores no blob at all', async () => {
   assert.equal(await getLibraryBoard('brd-2'), null,
     'the file is the board; a blob beside it would be the second copy');
   assert.equal(store.stores.get('library')?.size ?? 0, 0, 'nothing was written to the blob store');
+});
+
+test('a rename from the board list keeps a web row\'s blob, and moves a path row', async () => {
+  // putLibraryBoard() with no blob would drop it: the board's only copy.
+  await putLibraryBoard('brd-r', blobOf('packed'), { title: 'Old', at: 3 });
+  assert.equal(await setLibraryTitle('brd-r', 'New'), true);
+  assert.equal((await row('brd-r')).title, 'New');
+  assert.ok(await getLibraryBoard('brd-r'), 'the blob survives a rename');
+  await putLibraryBoard('brd-p', null, { title: 'Old', at: 4, path: '/b/Old.mbrd' });
+  await setLibraryTitle('brd-p', 'New', '/b/New.mbrd');
+  assert.equal((await row('brd-p')).path, '/b/New.mbrd');
+  assert.equal(await setLibraryTitle('brd-none', 'X'), false, 'no row, nothing made');
+});
+
+test('the board list says when a board changed in calendar days', () => {
+  const now = new Date(2026, 11, 2, 10, 0).getTime();
+  const min = 60_000;
+  assert.equal(whenLabel(0, now), '');
+  assert.equal(whenLabel(now - 10_000, now), 'Just now');
+  assert.equal(whenLabel(now + 5 * min, now), 'Just now', 'a clock a little ahead is not the future');
+  assert.equal(whenLabel(now - 5 * min, now), '5 min ago');
+  assert.match(whenLabel(now - 3 * 60 * min, now), /^Today /);
+  // 23:59 the night before is yesterday, though it is under a day ago.
+  assert.match(whenLabel(new Date(2026, 11, 1, 23, 59).getTime(), now), /^Yesterday /);
+  assert.doesNotMatch(whenLabel(new Date(2026, 10, 20).getTime(), now), /2026/, 'this year goes unsaid');
+  assert.match(whenLabel(new Date(2025, 10, 20).getTime(), now), /2025/);
 });
 
 test('the first Save turns an unsaved row into a path row and drops its blob', async () => {

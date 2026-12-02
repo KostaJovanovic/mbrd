@@ -20,7 +20,7 @@ const TOAST_MAX = 5;
 /** One-line status message at the foot of the screen. Newest at the bottom. */
 export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): void {
   const host = document.getElementById('toast');
-  if (!host) return;
+  if (!host) { action?.gone?.(); return; }
   const line = document.createElement('div');
   line.className = kind === 'error' ? 'toast-line is-error' : 'toast-line';
   line.textContent = msg;
@@ -29,8 +29,14 @@ export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): 
     btn.type = 'button';
     btn.className = 'toast-act';
     btn.textContent = action.label;
-    btn.addEventListener('click', () => { restack(host, () => line.remove()); action.run(); });
+    btn.addEventListener('click', () => {
+      // Pressed: the line goes, but it did not run out, so gone() is not owed.
+      goneHooks.delete(line);
+      restack(host, () => line.remove());
+      action.run();
+    });
     line.append(btn);
+    if (action.gone) goneHooks.set(line, action.gone);
   }
   restack(host, () => host.append(line));
   // Past the cap the oldest fade as an expiring line does, rather than vanish.
@@ -71,10 +77,16 @@ function holdWhileUsed(host: HTMLElement, line: HTMLElement, ms: number): void {
   arm(ms);
 }
 
+/** A held line's gone(), until it is pressed or runs out. */
+const goneHooks = new WeakMap<HTMLElement, () => void>();
+
 /** Fade a line out, then take it away with the stack closing over it. */
 function retire(host: HTMLElement, line: HTMLElement): void {
   if (line.classList.contains('is-going')) return;
   line.classList.add('is-going');
+  const gone = goneHooks.get(line);
+  goneHooks.delete(line);
+  gone?.();
   setTimeout(() => restack(host, () => line.remove()), TOAST_FADE_MS);
 }
 

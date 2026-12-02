@@ -440,9 +440,11 @@
     linear-gradient(currentColor, currentColor);
   background-size: 22px 2px, 14px 2px, 18px 2px;
 }
-.note-toolbar .ntb-ico-al-left { background-position: left 2px, left 8px, left 14px; }
-.note-toolbar .ntb-ico-al-center { background-position: center 2px, center 8px, center 14px; }
-.note-toolbar .ntb-ico-al-right { background-position: right 2px, right 8px, right 14px; }
+/* Bars at 1, 7 and 13: the ink runs 1 to 15 and centres in the 16px box.
+   At 2, 8 and 14 it ran to the box's foot and the glyph sat 1px low. */
+.note-toolbar .ntb-ico-al-left { background-position: left 1px, left 7px, left 13px; }
+.note-toolbar .ntb-ico-al-center { background-position: center 1px, center 7px, center 13px; }
+.note-toolbar .ntb-ico-al-right { background-position: right 1px, right 7px, right 13px; }
 .note-toolbar .ntb-ico-va-top,
 .note-toolbar .ntb-ico-va-middle,
 .note-toolbar .ntb-ico-va-bottom {

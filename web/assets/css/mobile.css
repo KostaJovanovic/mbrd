@@ -1421,11 +1421,21 @@
      centres on a whole pixel. The gap is untouched - the pitch of 8 is the one
      number in this control that must not move. */
   #menu-btn span { width: 21px; }
-  #mobile-header-edit-btn svg { width: 20px; height: 20px; }
-  #drawer-btn svg { width: 20px; height: 20px; }
+  /* The stack is 18 high and cannot be odd (2px bars, pitch 8), so in the 43
+     it centred on a half pixel and every bar straddled two rows. A pixel off
+     the top makes it 42 to centre in: the bars land whole, 0.5px low. */
+  #menu-btn { padding-top: 1px; }
+  /* Odd glyphs in the 43px insides of these 45px bordered buttons, so each
+     centres on a whole pixel; the even ones sat on a half. */
+  #mobile-header-edit-btn svg { width: 21px; height: 21px; }
+  #mobile-find-btn svg { width: 19px; height: 19px; }
+  #drawer-btn svg { width: 21px; height: 21px; }
   /* No size here: the pill's segments read --chrome-button-w and -h, which
-     this query has already taken to --chrome-button-touch. */
+     this query has already taken to --chrome-button-touch, and come out 43
+     inside, so 17 here and in the other content-box segments. */
   #zoom-ctl svg { width: 17px; height: 17px; }
+  #history-ctl svg { width: 17px; height: 17px; }
+  #toolbar:is([data-fit="icons"], [data-fit="more"]) svg { width: 17px; height: 17px; }
   .check input { width: 20px; height: 20px; }
 
   /* A long press on the board opens the context menu (canvas/input.ts). iOS

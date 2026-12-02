@@ -982,7 +982,8 @@ textarea.lp-url {
    which is what .inv-slot below is for. */
 .inv-group { display: flex; align-items: baseline; }
 .inv-group .inv-line { flex: 1; min-width: 0; }
-.inv-twisty, .inv-slot { flex: none; width: 20px; }
+/* 21 wide, odd as the 15px glyph is, so it centres on a whole pixel. */
+.inv-twisty, .inv-slot { flex: none; width: 21px; }
 /* Centred against the row, not sat on its baseline. Both rows this lives in
    are `align-items: baseline` — right for a name beside a size, wrong for a
    glyph, which a baseline hangs by its own bottom edge and so lifts a line
@@ -1002,8 +1003,9 @@ textarea.lp-url {
 /* Block, so the icon carries no descender space of its own inside the grid. */
 .inv-twisty .ico {
   display: block;
-  width: 14px;
-  height: 14px;
+  /* Odd, for the 25px row it stretches to: 14 sat 5.5 from the top. */
+  width: 15px;
+  height: 15px;
   transition: transform var(--dur-fast) var(--ease);
 }
 .inv-twisty[aria-expanded="true"] .ico { transform: rotate(90deg); }
@@ -1018,7 +1020,7 @@ textarea.lp-url {
 /* The copies, under the file they were made from. Indented past the twisty,
    so the eye reads them as belonging to the row above rather than as rows. */
 .inv-kept {
-  margin: 0 0 4px 20px;
+  margin: 0 0 4px 21px;
   padding: 0;
   list-style: none;
 }

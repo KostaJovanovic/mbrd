@@ -70,6 +70,16 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   `boards/<id>/` inside the parent `.mbrd`, gated by `requires: ["boards"]`,
   a board card and a breadcrumb. Built 2026-10-08 in six steps; each step in
   its order of work says what was built and where it differs.
+- `boards-screen-2026-12-02.md`: audit of the board list ("Your boards") on
+  PC, phone and the apps, why delete could not be reached, and a three-phase
+  plan to make it behave like an app's. Built the same day; its "Built"
+  section says where the build differs.
+- `look-2026-12-02.md`: why the app can read as AI-generated while its
+  whimsy, colour and words are deliberate and stay. The hypothesis is the stock
+  parts inside those choices (terracotta on cream, Playfair/Fraunces/Geist,
+  tracked italic capitals, the same polish everywhere, clip-art ornament), and
+  an experiment that tests each one side by side as a blind pick. Decided
+  2026-12-02; not yet run.
 - `patch-notes-full.md`: **an archive, not open work.** It holds every release
   at the length it was first written, internal work included. Nothing generates
   anything from it.

@@ -430,7 +430,8 @@
 .field-picker-step:hover { border-color: var(--accent-text); color: var(--accent); background: var(--paper-2); }
 .field-picker-step:focus { outline: none; }
 .field-picker-step:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: var(--sel-gap); }
-.field-picker-step > .ico { width: 14px; height: 14px; }
+/* Odd, in the 33 the border leaves of 35: 14 sat on a half pixel. */
+.field-picker-step > .ico { width: 15px; height: 15px; }
 .field-picker:focus { outline: none; }
 .field-picker:focus-visible {
   outline: var(--sel-line) solid var(--select);

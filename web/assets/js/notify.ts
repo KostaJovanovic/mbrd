@@ -18,7 +18,13 @@ export interface BusyOptions {
 
 /** The one button a toast can carry: Undo on a removal, or the next step a
  *  message asks for (Export, Reload, Connect) so it is a press and not an errand. */
-export type ToastAction = { label: string, run: () => void };
+export type ToastAction = {
+  label: string,
+  run: () => void,
+  /** Called once when the line leaves without its button pressed: the moment
+   *  an Undo can no longer be asked for, and a deferred removal may happen. */
+  gone?: () => void,
+};
 
 export interface Overlays {
   toast(msg: string, kind?: ToastKind, action?: ToastAction): void;
@@ -38,6 +44,8 @@ export function setOverlays(impl: Overlays | null): void {
 }
 
 export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): void {
+  // No toast to hold the Undo: the removal it was waiting on happens now.
+  if (!overlays) action?.gone?.();
   overlays?.toast(msg, kind, action);
   cue(kind === 'error' ? 'fail' : 'note');
 }

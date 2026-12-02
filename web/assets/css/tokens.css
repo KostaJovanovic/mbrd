@@ -123,9 +123,14 @@
      sites that already scaled with it (the dialogs), not here, because a bar
      pinned to the glass does not grow with the reading size and a dialog does.
 
-     See research/old/design-audit-2026-08-25.md, finding B1. */
+     See research/old/design-audit-2026-08-25.md, finding B1.
+
+     The glyph is 16 and not the 15 it was: an odd glyph in an even button
+     sits 6.5px from each edge, and Edge and Firefox both draw an svg that
+     starts on a half pixel on the next whole one, so every such icon showed
+     0.5px right and low against its button. Keep the two the same parity. */
   --icon-button: 28px;
-  --icon-glyph:  15px;
+  --icon-glyph:  16px;
   /* How far off square an item may come to rest. Each one gets its own factor
      in [-1, 1] from canvas/items.ts and multiplies it by this, so the whole
      board straightens up or scatters as the axis moves, with no JS involved. */

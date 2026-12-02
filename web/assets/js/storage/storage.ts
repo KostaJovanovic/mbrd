@@ -13,14 +13,14 @@ import { idbGet, idbSet, idbDel, idbKeys, idbGetMany } from './idb.ts';
 import type { StoreName } from './idb.ts';
 import {
   libraryIndex, putLibraryBoard, getLibraryBoard, removeLibraryBoard, hasLibraryBoard,
-  trimLibrary, sweepLibrary, wouldTrim, setLibraryThumb, SHELF_MAX,
+  trimLibrary, sweepLibrary, wouldTrim, setLibraryThumb, setLibraryTitle, SHELF_MAX,
   putSnapshot, snapshotsOf, getSnapshot,
 } from './library.ts';
 import type { LibraryEntry } from './library.ts';
 import {
   board, serializeBoard, loadBoard, markDirty, isDirty, bus, mergeBoard, byId, select,
   defaultBoardTitle, isNotFoundBoard, isBenchBoard, notUsersBoard, hasContent, isDefaultTitle,
-  fileTitle, setFileTitle, atTop, levelSwap,
+  fileTitle, setFileTitle, atTop, levelSwap, renameBoard, cleanBoardTitle,
 } from '../state.ts';
 import { normalizeBoard } from '../board-schema.ts';
 import { planMerge } from '../merge.ts';
@@ -1359,6 +1359,10 @@ export async function switchBoard(id: string) {
     await withFreshAssets(async () => {
       const { manifest, board: data, thumb } = await unpackBoard(file, { owned: isDesktop() });
       loadBoard(data);
+      // The row's name wins over the one inside the file: a rename in the
+      // board list, a duplicate's "copy" and an earlier version's date are all
+      // written on the row only. Dirty, so the next write puts it in the file.
+      if (row?.title && row.title !== fileTitle()) { setFileTitle(row.title); markDirty(); }
       if (!copy && newerWriter(manifest.app)) { copy = true; toast(copyNote(name, manifest.app)); }
       // A board filed before boards carried their picture has it on its row,
       // and its file is given it at the next write.
@@ -1446,6 +1450,42 @@ export async function duplicateLibraryBoard(id: string) {
   } catch (err) {
     console.error(err);
     toast('Could not copy that board: ' + detailOf(err), 'error');
+    return false;
+  }
+}
+
+/**
+ * Rename a board from the board list. The board on screen is renamed as its
+ * title field renames it, one undo, and the session moves its file. Any other
+ * is renamed on its row (and, in the boards folder, as a file), and takes the
+ * name into itself when it is next opened (switchBoard()). A folder file with
+ * no row gets one here, or opening it would read its old name out of the file
+ * and the session would rename the file straight back.
+ */
+export async function renameLibraryBoard(b: LibraryEntry, title: string) {
+  const name = cleanBoardTitle(title);
+  if (!name) return false;
+  if (b.id === await ensureBoardId()) {
+    if (notUsersBoard()) { toast('This board is not one of yours to rename'); return false; }
+    renameBoard(name);
+    return true;
+  }
+  try {
+    let path = b.path ?? '';
+    const port = platform.files.folder;
+    if (path && folder && port) {
+      const moved = await port.rename({ name: fileNameOf(path), path }, fileNameFor(name));
+      if (moved?.path) path = moved.path;
+    }
+    if (b.id.startsWith(FILE_ID)) {
+      await putLibraryBoard(uid('brd'), null, { title: name, at: b.at, thumb: b.thumb, path });
+    } else if (!(await setLibraryTitle(b.id, name, path || undefined))) {
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(err);
+    toast('Could not rename that board: ' + detailOf(err), 'error');
     return false;
   }
 }

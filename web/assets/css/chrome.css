@@ -48,8 +48,13 @@
 #zoom-ctl button {
   display: grid;
   place-items: center;
-  /* Every segment the size of every other glass button. */
-  width: var(--chrome-button-w);
+  /* Every segment's inside the same width whatever seam it carries (1px, the
+     3px double rule, or both ends' ring allowance): content-box, two short of
+     the glass button, so 40 on a desktop holds the 16px glyph 12 from each
+     side and the touch size's 43 holds 17 at 13. Border-box left 41, 40 and
+     39 inside, and half of those put the glyph on a half pixel. */
+  box-sizing: content-box;
+  width: calc(var(--chrome-button-w) - 2px);
   height: var(--chrome-button-h);
   padding: 0;
   border: 0;
@@ -73,7 +78,8 @@
 #zoom-ctl button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
 #zoom-ctl button:disabled { color: var(--ink-3); cursor: default; background: none; }
 #zoom-ctl svg {
-  width: 15px; height: 15px;
+  /* Even in the even 42 high: 15 sat 13.5 from the top. */
+  width: 16px; height: 16px;
   /* Scale the glyph, not the button — avoids dragging hairline dividers. */
   transition: transform var(--dur-base) var(--ease-back);
 }
@@ -100,7 +106,9 @@
 /* Double rule before the view pair (fit/home) — different verb group. */
 #zoom-ctl button[data-zoom="fit"] { border-left-width: 3px; border-left-style: double; }
 /* Third group in the pill: the zoom-lock toggle. */
-#zoom-lock { border-left-width: 3px; border-left-style: double; }
+/* Two ids: `#zoom-ctl button + button` above outranks one, and took the double
+   rule back to a single seam. */
+#zoom-ctl #zoom-lock { border-left-width: 3px; border-left-style: double; }
 /* Toggle between two icons — wrappers, not shadow-DOM <use> targets. */
 #zoom-lock .lock-shut, #zoom-lock[aria-pressed="true"] .lock-open { display: none; }
 #zoom-lock[aria-pressed="true"] .lock-shut { display: inline; }
@@ -171,11 +179,15 @@
    phone has them. The move from one to the next is its morph(), in script,
    because the fit has to measure the new step before anything is drawn. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button span { display: none; }
-/* Icons only: each tool one square glass button. */
+/* Icons only: each tool one square glass button. Content-box and two short,
+   as #zoom-ctl's segments, so every one is 40 inside whatever seam it has
+   (43 at the touch size), and no lift under it: the 2px that raises a word
+   put a lone icon 1px high. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button {
   flex: none;
-  width: var(--chrome-button-w);
-  padding-inline: 0;
+  box-sizing: content-box;
+  width: calc(var(--chrome-button-w) - 2px);
+  padding: 0;
 }
 #toolbar[data-fit="more"] [data-more] { display: none; }
 #toolbar[data-fit="more"] [data-mobile] { display: flex; }
@@ -236,7 +248,8 @@
    drawer it opened is out is right there too. */
 #toolbar button[aria-expanded="true"] { background: var(--paper-2); color: var(--accent-deep); }
 #toolbar svg {
-  width: 17px; height: 17px;
+  /* Even, in the even bar: 17 put every icon on a half pixel. */
+  width: 16px; height: 16px;
   color: var(--accent-text);
   /* The glyph takes the reaction and not the button, for the reason #zoom-ctl
      gives: scaling the button would drag the hairlines between them about. */
@@ -1021,7 +1034,9 @@
 #tour .tour-caption[hidden] { display: none; }
 #tour .tour-count {
   flex: none;
-  min-width: 4.5em;
+  /* Whole pixels, not 4.5em: 4.5 of 11px is 49.5, and the button after it
+     landed on a half pixel. */
+  min-width: 50px;
   text-align: center;
   font-size: var(--t-tiny);
   color: var(--ink-3);

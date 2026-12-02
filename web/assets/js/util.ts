@@ -400,6 +400,28 @@ export function formatBytes(n: number) {
   return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
 }
 
+/**
+ * When something last changed, as a list of files says it: "Just now",
+ * "5 min ago", "Today 14:05", "Yesterday 09:12", "2 Dec", "2 Dec 2025".
+ * Calendar days in local time, so 23:59 yesterday is Yesterday at 00:01.
+ */
+export function whenLabel(at: number, now = Date.now()) {
+  if (!at) return '';
+  const s = (now - at) / 1000;
+  if (s < 60) return 'Just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  const d = new Date(at), today = new Date(now);
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(today) - midnight(d)) / 86400000);
+  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  return d.toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short',
+    year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  });
+}
+
 /** Non-null, non-array object guard. Arrays excluded — callers read named keys, not elements. */
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

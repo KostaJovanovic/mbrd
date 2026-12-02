@@ -976,6 +976,8 @@ type InputCommands = {
   saveAs(): void,
   export(): void,
   open(): void,
+  /** The board list, opened or, when it is up, closed. */
+  library?(): void,
   deleteSelection(): void,
   recenter(): void,
   fit(): void,
@@ -2822,8 +2824,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   // own capture listener preventDefault-s the keys it handles (Arrow, Escape),
   // which `defaultPrevented` catches; this covers the rest, and the dialog.
   // See AUD-08.
+  // #library, the board list: without it Delete on a focused card there also
+  // deleted the cards selected on the board behind it.
   const overlayOwnsKeyboard = () =>
-    !!document.querySelector('dialog[open]') || !!document.getElementById('ctx-menu');
+    !!document.querySelector('dialog[open]') || !!document.getElementById('ctx-menu')
+    || !!document.getElementById('library');
 
   /** A tour, or the editor that builds one: the board is being shown, and the
    *  keys that would change it stand down. The arrows and Escape answer both. */
@@ -2982,6 +2987,9 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       return;
     }
     if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); cmds.open(); return; }
+    // Ctrl+B, the board list. Not in the apps, whose File menu carries the same
+    // accelerator: both answering would open it and close it again.
+    if (mod && e.key.toLowerCase() === 'b' && !e.shiftKey && !isDesktop()) { e.preventDefault(); cmds.library?.(); return; }
     // Ctrl+G: group, in every editor that has groups - a fence round the
     // selection, which is this board's word for one. The browser's own Ctrl+G
     // (find next) has nothing to find on a board. Ctrl+Shift+G ungroups.

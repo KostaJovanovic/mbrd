@@ -85,6 +85,20 @@ export async function setLibraryThumb(id: string, thumb: string) {
   });
 }
 
+/** A row's title, and its path when its file was renamed with it. Like
+ *  setLibraryThumb(), never putLibraryBoard(), which would drop a blob row's blob. */
+export async function setLibraryTitle(id: string, title: string, path?: string) {
+  return inTurn(async () => {
+    const list = await libraryIndex();
+    const row = list.find(e => e.id === id);
+    if (!row) return false;
+    row.title = title;
+    if (path) row.path = path;
+    await writeIndex(list);
+    return true;
+  });
+}
+
 /** Index writes, one at a time, each caller handed its own outcome; one failed
  *  stash does not wedge the shelf for the session. */
 const inTurn = serial();

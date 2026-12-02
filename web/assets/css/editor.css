@@ -166,7 +166,8 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .ed-find > * + * { border-left: 1px solid var(--rule); }
-.ed-btn .ico { width: 17px; height: 17px; }
+/* 16, even, in the 32 and 28 buttons: 17 put every icon on a half pixel. */
+.ed-btn .ico { width: 16px; height: 16px; }
 @media (hover: hover) {
   .ed-btn:hover:not(:disabled) { background: var(--paper-2); color: var(--ink); }
 }
@@ -227,7 +228,7 @@
 .is-fold-2 .ed-info { display: none; }
 .is-fold-2 .ed-super { flex-direction: row; min-width: 32px; height: 32px; padding: 0 8px; }
 .is-fold-2 .ed-super .ed-btn-word { display: none; }
-.is-fold-2 .ed-super .ico { width: 17px; height: 17px; }
+.is-fold-2 .ed-super .ico { width: 16px; height: 16px; }
 /* Three: the small commands lose their words, and the view's two stack as Find and Replace do.
    Each keeps its name in its tooltip. */
 .is-fold-3 :is(.ed-stack, .ed-show) .ed-btn-word { display: none; }
@@ -236,7 +237,7 @@
 .is-fold-3 .ed-stack .ed-btn { justify-content: center; }
 .is-fold-3 .ed-show .ed-group-body { flex-direction: column; justify-content: center; gap: 2px; }
 .is-fold-3 .ed-show .ed-btn { flex-direction: row; min-width: 32px; height: 28px; padding: 0 8px; }
-.is-fold-3 .ed-show .ico { width: 17px; height: 17px; color: inherit; }
+.is-fold-3 .ed-show .ico { width: 16px; height: 16px; color: inherit; }
 
 /* A gallery: Word's Styles, each tile a sample of the line it makes. */
 .ed-tile {
@@ -304,6 +305,9 @@
   box-shadow: var(--shadow-1);
 }
 .ed-find[hidden] { display: none; }
+/* The bar stretches its children, but .ed-btn's fixed 32px did not, so the
+   previous, next and close buttons hung from the top, their icons 5px high. */
+.ed-find .ed-btn { height: auto; }
 .ed-find input {
   flex: 0 1 200px;
   min-width: 0;
@@ -597,7 +601,7 @@
   :is(.ed-group-label, .ed-desk), .ed-btn[hidden], .ed-panel .ed-gallery { display: none; }
   .ed-panel .ed-btn { flex: 1 1 0; justify-content: center; min-width: 34px; height: 44px; padding: 0 4px; }
   .ed-panel .ed-big { flex-direction: row; min-width: 34px; height: 44px; padding: 0 4px; }
-  .ed-panel .ed-btn .ico { width: 19px; height: 19px; }
+  .ed-panel .ed-btn .ico { width: 18px; height: 18px; }
   /* Glyphs alone; Style keeps its word, which names the line. */
   .ed-panel .ed-btn:not(.ed-style) .ed-btn-word { display: none; }
   /* The style takes what its row leaves, so its word is read whole. */
