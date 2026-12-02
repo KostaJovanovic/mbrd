@@ -15,3 +15,6 @@
   background: var(--ink) !important;
   color: var(--paper) !important;
 }
+/* The More toggle stays centred, and its caret, which the app hangs outside the word, comes inside the strip. */
+.advanced > summary { margin-inline: auto; }
+.advanced > summary::after { margin-right: 0 !important; }

@@ -15,6 +15,10 @@ window.BLIND = {
         "H",
         "I",
         "J"
+      ],
+      "views": [
+        "board",
+        "list"
       ]
     },
     {
@@ -32,6 +36,10 @@ window.BLIND = {
         "I",
         "J",
         "K"
+      ],
+      "views": [
+        "board",
+        "list"
       ]
     },
     {
@@ -46,6 +54,9 @@ window.BLIND = {
         "F",
         "G",
         "H"
+      ],
+      "views": [
+        "board"
       ]
     },
     {
@@ -60,6 +71,10 @@ window.BLIND = {
         "F",
         "G",
         "H"
+      ],
+      "views": [
+        "board",
+        "list"
       ]
     }
   ],

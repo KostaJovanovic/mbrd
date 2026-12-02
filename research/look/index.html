@@ -62,7 +62,9 @@
     about a second, in a new random order each time, like a first look at the app.
     Then the grid. Click a picture to see it full size (arrow keys step, P picks, Esc
     closes). Pick as many as move the feel the right way. The switches change every
-    picture at once, so options are always compared under the same setting. Picks
+    picture at once, so options are always compared under the same setting. Some
+    fonts look alike at Softish and Harsh, which set most text in one face;
+    Middle tells them apart. Picks
     and notes are kept in this browser; "Copy all picks" puts them on the clipboard.</p>
   <button id="start" type="button" hidden>Start the glance</button>
   <div class="grid" id="grid"></div>
@@ -97,7 +99,9 @@ const state = {
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
 const $ = id => document.getElementById(id);
 const test = () => B.tests.find(t => t.id === state.test);
-const src = letter => `shots/${state.test}/${letter}/w${state.whimsy}-${state.scheme}-${state.view}.jpg`;
+// A test can leave a view out (the board list shows no small headings); it then falls back to the board.
+const view = () => ((test().views || B.views).includes(state.view) ? state.view : 'board');
+const src = letter => `shots/${state.test}/${letter}/w${state.whimsy}-${state.scheme}-${view()}.jpg`;
 const picked = letter => (state.picks[state.test] || []).includes(letter);
 
 function toggles(box, items, key, label = v => v) {
@@ -126,8 +130,10 @@ function pick(letter) {
 
 function render() {
   for (const [box, key] of [['tests', 'test'], ['whimsy', 'whimsy'], ['scheme', 'scheme'], ['view', 'view']]) {
-    for (const b of $(box).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === String(state[key])));
+    const now = key === 'view' ? view() : state[key];
+    for (const b of $(box).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === String(now)));
   }
+  for (const b of $('view').querySelectorAll('button')) b.disabled = !(test().views || B.views).includes(b.dataset.value);
   const grid = $('grid');
   grid.replaceChildren(...test().letters.map(letter => {
     const fig = document.createElement('figure');

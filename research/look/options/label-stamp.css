@@ -16,3 +16,6 @@
   rotate: -1.5deg;
 }
 .side-sec:nth-of-type(2n) h2 { rotate: 1deg; }
+/* The More toggle stays centred, and its caret, which the app hangs outside the word, comes inside the box. */
+.advanced > summary { margin-inline: auto; }
+.advanced > summary::after { margin-right: 0 !important; }

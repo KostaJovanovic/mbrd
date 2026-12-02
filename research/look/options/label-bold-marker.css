@@ -13,6 +13,14 @@
   font-weight: 700 !important;
   color: var(--ink) !important;
   padding: 0 3px !important;
-  background: linear-gradient(transparent 52%, color-mix(in srgb, var(--accent-warm) 60%, transparent) 52%, color-mix(in srgb, var(--accent-warm) 60%, transparent) 92%, transparent 92%) !important;
+  --swipe: color-mix(in srgb, var(--accent-warm) 60%, transparent);
+  background: linear-gradient(transparent 52%, var(--swipe) 52%, var(--swipe) 92%, transparent 92%) !important;
+}
+/* Dark ink is pale, so the swipe goes thin enough for the dark paper to keep it under the words. */
+[data-scheme="dark"] :is(.side-sec h2, .advanced > summary, .sticker-cat) {
+  --swipe: color-mix(in srgb, var(--accent-warm) 32%, transparent);
 }
 .side-tab { font-size: 13px !important; }
+/* The More toggle stays centred, and its caret, which the app hangs outside the word, comes inside the swipe. */
+.advanced > summary { margin-inline: auto; }
+.advanced > summary::after { margin-right: 0 !important; }

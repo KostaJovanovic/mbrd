@@ -88,7 +88,9 @@ await writeFile(keyPath, JSON.stringify(key, null, 2) + '\n');
 await writeFile(path.join(HERE, 'blind.js'),
   '// Written by shoot.mjs. Letters only: which option is which is in key.json, which this page never loads.\n'
   + 'window.BLIND = ' + JSON.stringify({
-    tests: Object.entries(TESTS).map(([id, title]) => ({ id, title, letters: Object.keys(key[id]).sort() })),
+    // The board list carries none of the small headings, so for that test it is one screen eight times.
+    tests: Object.entries(TESTS).map(([id, title]) => ({ id, title, letters: Object.keys(key[id]).sort(),
+      views: id === 'label' ? ['board'] : ['board', 'list'] })),
     whimsy: WHIMSY, schemes: SCHEMES, views: ['board', 'list'],
   }, null, 2) + ';\n');
 
@@ -156,6 +158,14 @@ function inspect(families) {
   return { fonts, clipped, contrast };
 }
 
+/** Until nothing animates: a look change cross-fades through a snapshot of the
+ *  page, and a picture taken during it is blurred and scaled. */
+async function settle(page) {
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'
+    || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(250);
+}
+
 async function shoot(browser, opt, w, scheme) {
   const dir = path.join(HERE, 'shots', opt.test, letterOf(opt.id));
   await mkdir(dir, { recursive: true });
@@ -193,12 +203,14 @@ async function shoot(browser, opt, w, scheme) {
   const base = `w${w}-${scheme}`;
   await page.mouse.move(1430, 600);
   await page.evaluate(() => document.fonts.ready);
+  await settle(page);
   const board = await page.evaluate(inspect, opt.families);
   await page.screenshot({ path: path.join(dir, `${base}-board.jpg`), type: 'jpeg', quality: 88 });
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.mbrd.cmds.library());
   await page.waitForTimeout(900);
   await page.evaluate(() => document.fonts.ready);
+  await settle(page);
   const list = await page.evaluate(inspect, opt.families);
   await page.screenshot({ path: path.join(dir, `${base}-list.jpg`), type: 'jpeg', quality: 88 });
   await ctx.close();
