@@ -2,19 +2,23 @@
 // scrapbook collage, each letter a crooked piece of coloured paper covered in
 // cut-outs. ui/collage-pack.ts does the sums; this loads the pictures, draws and
 // wires the box. Nothing is fetched before the first opening, and the decoded
-// sheets (about 50 MB) go when it closes. Works in the packing's cells throughout.
+// sheets (about 50 MB) go when it closes. The board's own wallpaper pictures
+// (ui/wallpaper.ts) are cut-outs here too, and one added here is one of them.
+// Works in the packing's cells throughout.
 
 import { el, makeEl, reducedMotion, shuffle } from '../util.ts';
 import { cue } from '../cuelume/engine.ts';
 import { canvasBlocked, runCommand, toast } from '../notify.ts';
-import { canvasReads, surface, surfaceToBlob } from '../canvas/surface.ts';
+import { canvasReads, surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { onTouch } from '../canvas/viewport.ts';
-import { importFiles } from '../import/drop.ts';
+import { filesFrom, importFiles } from '../import/drop.ts';
+import { getAsset } from '../storage/assets.ts';
 import { saveBlob } from '../storage/storage.ts';
 import type { Point } from '../geometry.ts';
 import { tickSlider } from './controls.ts';
 import { openModal } from './dialog.ts';
-import { menuButton, openAnchored } from './menu.ts';
+import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
+import { addPicturesAside, ownPictures } from './wallpaper.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
   GRAIN, deal, dress, fatten, lettersOf, pack, scrapFor, seeded, snip,
@@ -22,13 +26,15 @@ import {
 } from './collage-pack.ts';
 
 type Sheet = keyof typeof PIECE_SHEETS;
+const MIXED = 'mixed', NONE = 'none', OWN = 'own';
 
-/** What a letter is made of: the sheets, and how much likelier a flower head is than what goes round it. */
-const KINDS: Record<string, { label: string, sheets: readonly Sheet[], bloom: number }> = {
+/** What a letter is made of: the sheets, and how much likelier a flower head, or a picture of one's own, is than what goes round it. */
+const KINDS: Record<string, { label: string, sheets: readonly (Sheet | typeof OWN)[], bloom: number }> = {
   flowers: { label: 'Flowers', sheets: ['flowers'], bloom: 1.5 },
   autumn: { label: 'Autumn', sheets: ['autumn'], bloom: 1 },
   stones: { label: 'Stones', sheets: ['stones'], bloom: 1 },
-  everything: { label: 'Everything', sheets: ['flowers', 'autumn', 'stones'], bloom: 1.35 },
+  own: { label: 'Yours', sheets: [OWN], bloom: 1 },
+  everything: { label: 'Everything', sheets: ['flowers', 'autumn', 'stones', OWN], bloom: 1.35 },
 };
 /** The papers, as the colour the one white sheet is multiplied by. */
 const PAPERS: Record<string, { label: string, tint: string }> = {
@@ -39,7 +45,6 @@ const PAPERS: Record<string, { label: string, tint: string }> = {
   blue: { label: 'Blue', tint: '#185ae5' },
 };
 const SCRAP = '#ffffff';
-const MIXED = 'mixed', NONE = 'none';
 
 /** Fraunces, an em in cells. Set at 9 px and scaled up: the font draws its sturdiest letters for that size. */
 const EM = 490, SET_PX = 9, FONT = `480 ${SET_PX}px Fraunces`;
@@ -47,6 +52,8 @@ const EM = 490, SET_PX = 9, FONT = `480 ${SET_PX}px Fraunces`;
 const PAD = 16, TRACK = 9;
 /** The finished picture: a letter this high, and never wider than this. */
 const HIGH = 1000, WIDE = 4096;
+/** The long side a picture of one's own is kept at: the biggest piece at HIGH is drawn a little smaller. */
+const OWN_PX = 256;
 /** How long the packing runs before the page gets its turn. */
 const SLICE_MS = 12;
 /** How long Shuffle is held before it runs on, and how long each arrangement then shows. */
@@ -61,11 +68,15 @@ const chosen = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scrap
 // ---------------------------------------------------------------------------
 
 type Stock = { sheets: Record<Sheet, ImageBitmap>, paper: ImageBitmap, papers: Map<string, HTMLCanvasElement> };
-type Cut = Piece & { sheet: Sheet, box: PieceBox };
+/** One of a sheet's, or a picture of its own. */
+type Cut = Piece & { from: Sheet | Surface['canvas'], box: PieceBox };
 
 let stock: Promise<Stock> | null = null;
 /** Every cut-out as the packing sees it, read off the sheets once. */
 let cuts: Record<Sheet, Cut[]> | null = null;
+/** The board's own, and every one read so far by its hash: null for one that cannot be. */
+let own: Cut[] = [];
+const ownRead = new Map<string, Cut | null>();
 
 async function picture(name: string) {
   const res = await fetch(`assets/img/collage/${name}.avif`);
@@ -76,13 +87,35 @@ async function picture(name: string) {
 async function takeStock(): Promise<Stock> {
   const [flowers, autumn, stones, paper] = await Promise.all(['flowers', 'autumn', 'stones', 'paper'].map(picture));
   const sheets = { flowers, autumn, stones };
-  cuts ??= { flowers: read('flowers', flowers), autumn: read('autumn', autumn), stones: read('stones', stones) };
+  const sheet = (name: Sheet) => read(name, sheets[name], PIECE_SHEETS[name]);
+  cuts ??= { flowers: sheet('flowers'), autumn: sheet('autumn'), stones: sheet('stones') };
   return { sheets, paper, papers: new Map() };
 }
 
-/** The cells each cut-out of a sheet covers, and its mean colour, from a drawing of it GRAIN across. */
-function read(sheet: Sheet, img: ImageBitmap): Cut[] {
-  const boxes = PIECE_SHEETS[sheet], face = surface(GRAIN, GRAIN * boxes.length);
+async function takeOwn() {
+  const hashes = ownPictures();
+  await Promise.all(hashes.filter(hash => !ownRead.has(hash)).map(async hash => {
+    ownRead.set(hash, await readOwn(hash).catch(() => null));
+  }));
+  own = hashes.flatMap(hash => ownRead.get(hash) ?? []);
+}
+
+async function readOwn(hash: string): Promise<Cut | null> {
+  const img = await createImageBitmap(getAsset(hash)!.blob);
+  const k = Math.min(1, OWN_PX / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), face = surface(w, h);
+  if (face) {
+    face.ctx.imageSmoothingQuality = 'high';
+    face.ctx.drawImage(img, 0, 0, w, h);
+  }
+  img.close();
+  const cut = face && read(face.canvas, face.canvas, [[hash, 0, 0, w, h, 1]])[0];
+  return cut?.pts.length ? cut : null;
+}
+
+/** The cells each cut-out of a picture covers, and its mean colour, from a drawing of it GRAIN across. */
+function read(from: Cut['from'], img: CanvasImageSource, boxes: readonly PieceBox[]): Cut[] {
+  const face = surface(GRAIN, GRAIN * boxes.length);
   if (!face) throw new Error('no canvas');
   for (const [i, [, x, y, w, h]] of boxes.entries()) {
     const k = GRAIN / Math.max(w, h);
@@ -99,13 +132,13 @@ function read(sheet: Sheet, img: ImageBitmap): Cut[] {
     }
     shuffle(at, seeded(i));
     const pts = Float32Array.from(at.flatMap(c => [(c % GRAIN + .5) / GRAIN - .5, (Math.floor(c / GRAIN) + .5) / GRAIN - .5]));
-    return { sheet, box, kind: box[0], rgb: rgb.map(v => v / at.length), like: 1, pts };
+    return { from, box, kind: box[0], rgb: rgb.map(v => v / at.length), like: 1, pts };
   });
 }
 
 /** Everything a letter of one kind may be made of. */
 const piecesFor = (kind: string): Cut[] => KINDS[kind].sheets.flatMap(sheet =>
-  cuts![sheet].map(cut => (cut.box[5] ? { ...cut, like: KINDS[kind].bloom } : cut)));
+  (sheet === OWN ? own : cuts![sheet]).map(cut => (cut.box[5] ? { ...cut, like: KINDS[kind].bloom } : cut)));
 
 /** The white sheet in one colour, as a pattern the size it has in a letter HIGH high. */
 function paperIn(ctx: CanvasRenderingContext2D, from: Stock, tint: string, rnd: () => number) {
@@ -200,7 +233,8 @@ function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask,
   const white = scraps ? paperIn(ctx, from, SCRAP, rnd) : '';
   for (const { piece, x, y, size, turn } of laid) {
     const p = pieces[piece], [, sx, sy, sw, sh] = p.box, long = size * (scraps ? .9 : 1), s = long / Math.max(sw, sh);
-    const draw = () => ctx.drawImage(from.sheets[p.sheet], sx, sy, sw, sh, -sw * s / 2, -sh * s / 2, sw * s, sh * s);
+    const img = typeof p.from === 'string' ? from.sheets[p.from] : p.from;
+    const draw = () => ctx.drawImage(img, sx, sy, sw, sh, -sw * s / 2, -sh * s / 2, sw * s, sh * s);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(turn);
@@ -248,15 +282,18 @@ async function settle(packing: Generator<void, Laid[]>, mine: number): Promise<L
 /** The cut-outs, the papers and the font, there and ready. */
 async function supplies() {
   stock ??= takeStock();
-  const [from] = await Promise.all([stock, document.fonts.load(FONT, chosen.word)]);
+  const [from] = await Promise.all([stock, document.fonts.load(FONT, chosen.word), takeOwn()]);
   return from;
 }
 
+/** What it is made of. A board with no pictures of its own has no letters of them either. */
+const kindNow = () => (chosen.kind === OWN && !ownPictures().length ? MIXED : chosen.kind);
+
 /** What each letter is made of and lies on, under the seed there is now. */
 function look() {
-  const { word, seed, kind, paper } = chosen, letters = [...word];
+  const { word, seed, paper } = chosen, kind = kindNow(), letters = [...word];
   return {
-    kinds: kind === MIXED ? deal(Object.keys(KINDS), letters.length, seeded(seed)) : letters.map(() => kind),
+    kinds: kind === MIXED ? deal(Object.keys(KINDS).filter(k => k !== OWN || own.length), letters.length, seeded(seed)) : letters.map(() => kind),
     papers: paper === MIXED ? deal(Object.keys(PAPERS), letters.length, seeded(seed + 1)) : letters.map(() => paper),
   };
 }
@@ -313,7 +350,7 @@ async function make(mount: HTMLElement, drafts: boolean): Promise<HTMLCanvasElem
   const sets = kinds.map(piecesFor), sketched = letters.map((char, i) => (drafts ? draft(char, i, sets[i]) : null));
   const done: Laid[][] = [];
   for (const [i, char] of letters.entries()) {
-    const key = [char, i, seed, kinds[i], size].join();
+    const key = [char, i, seed, kinds[i], size, ...(KINDS[kinds[i]].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
     let laid = packed.get(key) ?? null;
     if (!laid) {
       if (i) mount.replaceChildren(canvas);
@@ -375,18 +412,19 @@ async function whirl(mount: HTMLElement) {
 // The box
 // ---------------------------------------------------------------------------
 
-/** A dropdown as the panel draws one (buildPicker, ui/panel.ts). */
-function wirePicker(btn: HTMLButtonElement, options: readonly (readonly [value: string, label: string])[],
-  now: () => string, set: (value: string) => void) {
+/** A dropdown as the panel draws one (buildPicker, ui/panel.ts), with `more` under its options. Answers what redraws its face. */
+function wirePicker(btn: HTMLButtonElement, options: () => readonly (readonly [value: string, label: string])[],
+  now: () => string, set: (value: string) => void, more: MenuEntry[] = []) {
   const face = () => {
     const name = makeEl('span', 'field-picker-name');
-    name.textContent = options.find(([value]) => value === now())?.[1] ?? '';
+    name.textContent = options().find(([value]) => value === now())?.[1] ?? '';
     btn.replaceChildren(name);
   };
-  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), options.map(([value, label]) => ({
+  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), [...options().map(([value, label]) => ({
     label, check: value === now(), action: () => { set(value); face(); },
-  })), { owner: btn, focus: true }));
+  })), ...more], { owner: btn, focus: true }));
   face();
+  return face;
 }
 
 /** A button that does one thing pressed, and another for as long as it is held, by finger, mouse or key. */
@@ -431,9 +469,14 @@ export async function openCollage(centre: () => Point): Promise<void> {
   if (!canvasReads()) { canvasBlocked(); return; }
   refresh ??= wire(dlg, word, mount, centre);
   const closed = openModal(dlg, () => {});
+  // In the box while it is up: outside it they are under the backdrop, Cancel out of reach.
+  const seat = document.createComment(''), status = [el('busy')!, el('toast')!];
+  status[0].before(seat);
+  dlg.append(...status);
   if (onTouch()) { dlg.tabIndex = -1; dlg.focus(); } else word.select();
   refresh();
   await closed;
+  seat.replaceWith(...status);
   run++;
   mount.replaceChildren();
   const held = stock;
@@ -486,9 +529,45 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
     chosen.word = kept;
     redo();
   });
-  wirePicker(button('collage-kind'), [[MIXED, 'Mixed'], ...Object.entries(KINDS).map(([id, k]) => [id, k.label] as const)],
-    () => chosen.kind, value => { chosen.kind = value; redo(); });
-  wirePicker(button('collage-paper'), [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
+  const madeOf = wirePicker(button('collage-kind'), () => [[MIXED, 'Mixed'], ...Object.entries(KINDS)
+    .filter(([id]) => id !== OWN || ownPictures().length).map(([id, k]) => [id, k.label] as const)],
+  kindNow, value => { chosen.kind = value; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
+  const add = async (files?: readonly File[]) => {
+    if (!(await addPicturesAside(files))) return;
+    chosen.kind = OWN;
+    madeOf();
+    if (dlg.open) redo();
+  };
+  const take = (files: readonly File[]) => {
+    const pictures = files.filter(f => f.type.startsWith('image/'));
+    if (pictures.length) void add(pictures);
+    else toast('Only picture files can go in a collage', 'error');
+  };
+  // Dropped and pasted as on the wallpaper chooser (ui/wallpaper-picker.ts), and kept from the board behind.
+  let dragEnds = 0;
+  const ring = (on: boolean) => {
+    clearTimeout(dragEnds);
+    mount.classList.toggle('is-drop', on);
+    // Said again every few hundred ms while it is over the window; no leave can be counted on.
+    if (on) dragEnds = setTimeout(ring, 600, false);
+  };
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop'] as const) dlg.addEventListener(type, e => {
+    const data = e.dataTransfer;
+    if (!data?.types.some(t => t === 'Files' || t === 'text/uri-list')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    data.dropEffect = 'copy';
+    ring(type !== 'drop');
+    if (type === 'drop') void filesFrom(data).then(({ files }) => take(files));
+  });
+  dlg.addEventListener('paste', e => {
+    const files = [...e.clipboardData?.files ?? []];
+    if (!files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    take(files);
+  });
+  wirePicker(button('collage-paper'), () => [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
     () => chosen.paper, value => { chosen.paper = value; redo(); });
   scraps.addEventListener('change', () => { chosen.scraps = scraps.checked; redo(); });
   size.addEventListener('input', () => { chosen.size = +size.value; redo(); });
@@ -507,5 +586,5 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
     dlg.close();
     return importFiles([f], centre());
   }), 'Put on board'));
-  return redo;
+  return () => { madeOf(); redo(); };
 }

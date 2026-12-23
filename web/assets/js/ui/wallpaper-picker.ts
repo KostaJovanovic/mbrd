@@ -176,7 +176,8 @@ export function openWallpaperPicker() {
       watch.unobserve(target);
     }
   }, { root: grid, rootMargin: '110px' });
-  for (const img of grid.querySelectorAll('img')) watch.observe(img);
+  // Not the board's own, which have their pictures already and would lose them.
+  for (const img of grid.querySelectorAll('img[data-src]')) watch.observe(img);
   mark();
   // A frame for the transition to have somewhere to start from.
   requestAnimationFrame(() => {

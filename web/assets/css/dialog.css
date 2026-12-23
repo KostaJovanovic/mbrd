@@ -967,6 +967,8 @@ textarea.lp-url {
   border-radius: var(--leaf);
   background: var(--paper-2);
 }
+/* Pictures held over the window: they become pieces. */
+#collage-mount.is-drop { box-shadow: 0 0 0 2px var(--accent); }
 #collage-mount canvas {
   display: block;
   width: 100%;

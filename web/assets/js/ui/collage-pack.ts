@@ -164,7 +164,8 @@ export function dress(laid: readonly Laid[], was: readonly Piece[], pieces: read
   const order = [...pieces.keys()].sort((a, b) => pieces[a].pts.length - pieces[b].pts.length);
   return laid.map(b => {
     const alike = order.findIndex(i => pieces[i].pts.length >= was[b.piece].pts.length);
-    const at = (alike < 0 ? order.length : alike) + Math.floor((rnd() - .5) * 24);
+    // No wider than a small set is, or it would mostly be its first and its last.
+    const at = (alike < 0 ? order.length : alike) + Math.floor((rnd() - .5) * Math.min(24, order.length));
     return { ...b, piece: order[clamp(at, 0, order.length - 1)], turn: b.turn + (rnd() < .5 ? Math.PI : 0) };
   });
 }

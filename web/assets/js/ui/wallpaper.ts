@@ -841,14 +841,29 @@ export async function addWallpaperCard(item: Item, spot?: Point) {
   await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard(), spot);
 }
 
+/** The board's own pictures, each once: the Collage letters pop-up (ui/collage.ts) makes letters of them too. */
+export const ownPictures = () => [...new Set(board.wallpaper.customs.flatMap(c => c.parts.map(p => p.asset)))].filter(hash => !!getAsset(hash));
+
+/** Pictures added from that pop-up, asked for when none are given: kept as a wallpaper
+ *  of their own, the one on screen left as it is. True once there are new ones. */
+export async function addPicturesAside(files?: readonly File[]): Promise<boolean> {
+  if (notUsersBoard()) return false;
+  const same = onThisBoard();
+  return addCutOuts((files ?? await pickPictures()).map(fromFile), same, undefined, true);
+}
+
+/** The last picture added aside: the wallpaper that ends in it takes the next. */
+let lastAside = '';
+
 type Source = { name: string, blob: Blob, item?: Item };
 
 /** A new picture's size while editing: the side of a square of its area, in the sheet's units. */
 const NEW_SIDE = 260;
 
-async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }) {
-  if (!asked.length) return;
-  if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return; }
+/** True when at least one was cut out and kept. */
+async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }, aside = false) {
+  if (!asked.length) return false;
+  if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return false; }
   const files: (Source & { gif: Gif | null })[] = [];
   for (const file of asked) {
     const gif = await movingGif(file.blob);
@@ -859,7 +874,7 @@ async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>
     }) !== 'go') continue;
     files.push({ ...file, gif });
   }
-  if (!files.length) return;
+  if (!files.length) return false;
   // What is cut here is kept, so the better model is waited for the first time.
   const model = busy('Fetching the cut-out model');
   try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
@@ -877,7 +892,7 @@ async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>
       if (stopped) break;
       if (!made) { failed.push(file.name); continue; }
       const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
-      if (editing()) {
+      if (editing() && !aside) {
         const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
         part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
       }
@@ -886,15 +901,17 @@ async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>
   } finally {
     job.end();
   }
-  if (!(await same())) return;
-  if (cut.length) addToCustoms(cut);
+  if (!(await same())) return false;
+  if (cut.length) addToCustoms(cut, aside);
   if (failed.length) toast(failed.length === 1 ? `No subject found to cut out of ${failed[0]}` : `No subject found to cut out of ${failed.length} pictures`, 'error');
+  return cut.length > 0;
 }
 
-function addToCustoms(cut: readonly WallpaperPart[]) {
+function addToCustoms(cut: readonly WallpaperPart[], aside: boolean) {
   const customs = board.wallpaper.customs.map(c => ({ n: c.n, parts: [...c.parts] }));
-  let open = customs.find(c => c.n === customNumber(board.wallpaper.piece));
-  const stage = editing() ? ownWallpaperOnScreen() : null;
+  const onScreen = customNumber(board.wallpaper.piece);
+  let open = customs.find(c => (aside ? c.n !== onScreen && c.parts[c.parts.length - 1]?.asset === lastAside && !c.parts.some(p => p.at) : c.n === onScreen));
+  const stage = editing() && !aside ? ownWallpaperOnScreen() : null;
   if (open && stage) {
     // On top of the rest, and the rest stay as they are on screen.
     const parts = [...[...cut].reverse(), ...stage.parts];
@@ -911,6 +928,11 @@ function addToCustoms(cut: readonly WallpaperPart[]) {
     open.parts.push(part);
   }
   if (!open) return;
+  if (aside) {
+    lastAside = open.parts[open.parts.length - 1].asset;
+    setWallpaper({ ...board.wallpaper, customs }, adding > 1 ? 'Add your own cut-outs' : 'Add your own cut-out');
+    return;
+  }
   const key = tierSwitch(document.documentElement.dataset.whimsy);
   setWallpaper({ ...board.wallpaper, customs, piece: `custom-${open.n}`, ...(key && { [key]: true }) },
     adding > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
