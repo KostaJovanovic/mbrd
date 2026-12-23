@@ -9,18 +9,15 @@
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
-import { busy, toast } from '../notify.ts';
+import { toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
-import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
-import { ask } from './dialog.ts';
-import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
-import type { Gif } from '../import/gif.ts';
+import { cutOut, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
 import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
-import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
+import { MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import { BASE_ZOOM, carried, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
@@ -957,7 +954,7 @@ export async function addWallpaperCard(item: Item, spot?: Point) {
   await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard(), spot);
 }
 
-/** The board's own pictures, each once: the Collage letters pop-up (ui/collage.ts) makes letters of them too. */
+/** The board's own pictures, each once: the Collage letters pop-up (ui/collage-box.ts) makes letters of them too. */
 export const ownPictures = () => [...new Set(board.wallpaper.customs.flatMap(c => c.parts.filter(p => !p.stock).map(p => p.asset)))].filter(hash => !!getAsset(hash));
 
 /** A picture there already, or one of the app's, put on top of the wallpaper being edited. */
@@ -974,55 +971,23 @@ export async function addPicturesAside(files?: readonly File[]): Promise<boolean
 /** The last picture added aside: the wallpaper that ends in it takes the next. */
 let lastAside = '';
 
-type Source = { name: string, blob: Blob, item?: Item };
-
 /** A new picture's size while editing: the side of a square of its area, in the sheet's units. */
 const NEW_SIDE = 260;
 
 /** True when at least one was cut out and kept. */
 async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }, aside = false) {
-  if (!asked.length) return false;
-  if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return false; }
-  const files: (Source & { gif: Gif | null })[] = [];
-  for (const file of asked) {
-    const gif = await movingGif(file.blob);
-    if (gif && await ask({
-      title: `Cut out all ${gif.frames.length} frames?`,
-      body: `${file.name} is a GIF, and each frame is cut out on its own, which can take a while. You can cancel while it runs.`,
-      go: 'Cut them out', danger: false,
-    }) !== 'go') continue;
-    files.push({ ...file, gif });
-  }
-  if (!files.length) return false;
-  // What is cut here is kept, so the better model is waited for the first time.
-  const model = busy('Fetching the cut-out model');
-  try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
   const cut: WallpaperPart[] = [];
-  const failed: string[] = [];
-  let stopped = false;
-  const job = busy('Cutting out', { onCancel: () => { stopped = true; } });
-  try {
-    for (const [i, file] of files.entries()) {
-      if (stopped) break;
-      job.step(i, files.length);
-      const { gif } = file;
-      const made = gif ? await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; })
-        : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
-      if (stopped) break;
-      if (!made) { failed.push(file.name); continue; }
-      const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
-      if (editing() && !aside) {
-        const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
-        part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
-      }
-      cut.push(part);
+  const failed = await cutOut(asked, async made => {
+    const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
+    if (editing() && !aside) {
+      const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
+      part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
     }
-  } finally {
-    job.end();
-  }
+    cut.push(part);
+  });
   if (!(await same())) return false;
   if (cut.length) addToCustoms(cut, aside);
-  if (failed.length) toast(failed.length === 1 ? `No subject found to cut out of ${failed[0]}` : `No subject found to cut out of ${failed.length} pictures`, 'error');
+  sayUncut(failed);
   return cut.length > 0;
 }
 
@@ -1069,16 +1034,4 @@ export function setWallpaper(next: Wallpaper, label: string) {
   // The first change to a copy goes back to the built-in one, unless it is still being edited.
   const from = copied && sameWallpaper(prev, copied.to) ? copied.from : prev;
   commit(label, () => setSetting('wallpaper', next), () => setSetting('wallpaper', editing() ? prev : from));
-}
-
-function pickPictures(): Promise<File[]> {
-  return new Promise(resolve => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.multiple = true;
-    input.addEventListener('change', () => resolve([...input.files ?? []]), { once: true });
-    input.addEventListener('cancel', () => resolve([]), { once: true });
-    input.click();
-  });
 }

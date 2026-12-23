@@ -1325,7 +1325,8 @@
 </dialog>
 
 <!-- Collage letters, from the Debug fold: ui/collage.ts wires it and draws into
-     the mount. The rows are the settings panel's (.field, .check). -->
+     the mount. The rows are the settings panel's (.field, .check). The page at
+     /collage has a copy of this block, made by tools/gen-shell.mjs. -->
 <dialog id="collage" aria-labelledby="collage-title">
   <header class="sheet-head">
     <h2 id="collage-title" class="sheet-title">Collage letters</h2>
@@ -1339,7 +1340,7 @@
            autocomplete="off" autocapitalize="none" spellcheck="false">
     <button type="button" id="collage-shuffle">Shuffle</button>
   </div>
-  <p id="collage-note" role="status" hidden>Letters and numbers only, up to 8.</p>
+  <p id="collage-note" role="status" hidden>Letters, numbers and signs only, up to 8.</p>
   <div class="collage-rows rows">
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flower"/></svg>Made of</span><button type="button" id="collage-kind" class="field-picker"></button></label>
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Paper</span><button type="button" id="collage-paper" class="field-picker"></button></label>

@@ -820,6 +820,15 @@ dialog:focus { outline: none; }
   width: min(720px, calc(100vw - 32px));
   max-width: none;
 }
+/* The page at /collage: the same box in the middle of the window, open from the
+   start. It scrolls itself in a low window, as the browser has a modal one do. */
+.collage-page { display: grid; }
+.collage-page #collage {
+  position: static;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  animation: none;
+}
 /* A height of its own, so the box holds still while words come and go. */
 #collage-mount {
   display: grid;

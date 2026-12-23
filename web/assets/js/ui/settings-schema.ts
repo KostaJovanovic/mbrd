@@ -1309,7 +1309,7 @@ export const SECTIONS: Section[] = [
           pressed: () => drawingEnabled() },
         // Remove all connections lived here; it is in the Join tool's flyout now,
         // beside the generator whose result it is usually for taking back.
-        // A word as a scrapbook collage, in a box of its own (ui/collage.ts).
+        // A word as a scrapbook collage, in a box of its own (ui/collage-box.ts).
         { cmd: 'collage', label: 'Collage letters', closesPanel: true },
       ] },
       // Held back here with drawing until the cue table is tuned by ear. Per

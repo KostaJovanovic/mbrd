@@ -1,24 +1,18 @@
-// The Collage letters pop-up (Settings, the Debug fold): a short word as a
-// scrapbook collage, each letter a crooked piece of coloured paper covered in
-// cut-outs. ui/collage-pack.ts does the sums; this loads the pictures, draws and
-// wires the box. Nothing is fetched before the first opening, and the decoded
-// sheets (about 50 MB) go when it closes. The board's own wallpaper pictures
-// (ui/wallpaper.ts) are cut-outs here too, and one added here is one of them.
-// Works in the packing's cells throughout.
+// Collage letters: a short word as a scrapbook collage, each letter a crooked
+// piece of coloured paper covered in cut-outs. ui/collage-pack.ts does the sums;
+// this loads the pictures, draws and wires the box. Two places show it, the
+// pop-up in the app (ui/collage-box.ts) and the page at /collage
+// (ui/collage-page.ts), and what differs between them is a CollageHost, so
+// nothing here may know of a board. Nothing is fetched before wireCollage(), and
+// the decoded sheets are about 50 MB. Works in the packing's cells throughout.
 
 import { el, makeEl, reducedMotion, shuffle } from '../util.ts';
 import { cue } from '../cuelume/engine.ts';
-import { canvasBlocked, runCommand, toast } from '../notify.ts';
-import { canvasReads, surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
-import { onTouch } from '../canvas/viewport.ts';
-import { filesFrom, importFiles } from '../import/drop.ts';
-import { getAsset } from '../storage/assets.ts';
-import { saveBlob } from '../storage/storage.ts';
-import type { Point } from '../geometry.ts';
+import { runCommand, toast } from '../notify.ts';
+import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
+import { platform } from '../platform/platform.ts';
 import { tickSlider } from './controls.ts';
-import { openModal } from './dialog.ts';
 import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
-import { addPicturesAside, ownPictures } from './wallpaper.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
   GRAIN, deal, dress, fatten, lettersOf, pack, scrapFor, seeded, snip,
@@ -27,6 +21,19 @@ import {
 
 type Sheet = keyof typeof PIECE_SHEETS;
 const MIXED = 'mixed', NONE = 'none', OWN = 'own';
+
+/** What the pop-up and the page each do their own way. */
+export type CollageHost = {
+  /** The pictures of one's own, each under a name nothing else has. */
+  own(): readonly string[];
+  picture(name: string): Blob;
+  /** Take in more, asked for when none are given. True once there are new ones. */
+  add(files?: readonly File[]): Promise<boolean>;
+  dropped(data: DataTransfer): Promise<readonly File[]>;
+  /** The last button's work, on the picture as it is being written. */
+  finish(file: Promise<File>): Promise<void>;
+};
+let host: CollageHost;
 
 /** What a letter is made of: the sheets, and how much likelier a flower head, or a picture of one's own, is than what goes round it. */
 const KINDS: Record<string, { label: string, sheets: readonly (Sheet | typeof OWN)[], bloom: number }> = {
@@ -43,11 +50,12 @@ const PAPERS: Record<string, { label: string, tint: string }> = {
   green: { label: 'Green', tint: '#89cc67' },
   pink: { label: 'Pink', tint: '#e8a1a3' },
   blue: { label: 'Blue', tint: '#185ae5' },
+  black: { label: 'Black', tint: '#2b2624' },
 };
 const SCRAP = '#ffffff';
 
-/** Fraunces, an em in cells. Set at 9 px and scaled up: the font draws its sturdiest letters for that size. */
-const EM = 490, SET_PX = 9, FONT = `480 ${SET_PX}px Fraunces`;
+/** Fraunces, an em in cells, and Lora for the Cyrillic it has none of. Set at 9 px and scaled up: Fraunces draws its sturdiest letters for that size. */
+const EM = 490, SET_PX = 9, FONT = `480 ${SET_PX}px Fraunces, Lora`;
 /** Clear cells round a letter, for the pieces that hang over its edge, and the room added between two. */
 const PAD = 16, TRACK = 9;
 /** The finished picture: a letter this high, and never wider than this. */
@@ -74,7 +82,7 @@ type Cut = Piece & { from: Sheet | Surface['canvas'], box: PieceBox };
 let stock: Promise<Stock> | null = null;
 /** Every cut-out as the packing sees it, read off the sheets once. */
 let cuts: Record<Sheet, Cut[]> | null = null;
-/** The board's own, and every one read so far by its hash: null for one that cannot be. */
+/** The pictures of one's own, and every one read so far by its name: null for one that cannot be. */
 let own: Cut[] = [];
 const ownRead = new Map<string, Cut | null>();
 
@@ -93,15 +101,15 @@ async function takeStock(): Promise<Stock> {
 }
 
 async function takeOwn() {
-  const hashes = ownPictures();
-  await Promise.all(hashes.filter(hash => !ownRead.has(hash)).map(async hash => {
-    ownRead.set(hash, await readOwn(hash).catch(() => null));
+  const names = host.own();
+  await Promise.all(names.filter(name => !ownRead.has(name)).map(async name => {
+    ownRead.set(name, await readOwn(name).catch(() => null));
   }));
-  own = hashes.flatMap(hash => ownRead.get(hash) ?? []);
+  own = names.flatMap(name => ownRead.get(name) ?? []);
 }
 
-async function readOwn(hash: string): Promise<Cut | null> {
-  const img = await createImageBitmap(getAsset(hash)!.blob);
+async function readOwn(name: string): Promise<Cut | null> {
+  const img = await createImageBitmap(host.picture(name));
   const k = Math.min(1, OWN_PX / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), face = surface(w, h);
   if (face) {
@@ -109,7 +117,7 @@ async function readOwn(hash: string): Promise<Cut | null> {
     face.ctx.drawImage(img, 0, 0, w, h);
   }
   img.close();
-  const cut = face && read(face.canvas, face.canvas, [[hash, 0, 0, w, h, 1]])[0];
+  const cut = face && read(face.canvas, face.canvas, [[name, 0, 0, w, h, 1]])[0];
   return cut?.pts.length ? cut : null;
 }
 
@@ -286,8 +294,8 @@ async function supplies() {
   return from;
 }
 
-/** What it is made of. A board with no pictures of its own has no letters of them either. */
-const kindNow = () => (chosen.kind === OWN && !ownPictures().length ? MIXED : chosen.kind);
+/** What it is made of. With no pictures of one's own there are no letters of them either. */
+const kindNow = () => (chosen.kind === OWN && !host.own().length ? MIXED : chosen.kind);
 
 /** What each letter is made of and lies on, under the seed there is now. */
 function look() {
@@ -457,39 +465,23 @@ function wireHold(btn: HTMLButtonElement, pressed: () => void, held: () => void,
   btn.addEventListener('click', () => { if (!spent) pressed(); });
 }
 
-// Wired on first open: most sessions never do.
-let refresh: (() => void) | null = null;
-
-/** Open the box. `centre` is where a picture put on the board lands. */
-export async function openCollage(centre: () => Point): Promise<void> {
-  // SAFETY: each is what index.html's #collage block says it is.
-  const dlg = el('collage') as HTMLDialogElement | null, word = el('collage-word') as HTMLInputElement | null;
-  const mount = el('collage-mount');
-  if (!dlg || !word || !mount || dlg.open) return;
-  if (!canvasReads()) { canvasBlocked(); return; }
-  refresh ??= wire(dlg, word, mount, centre);
-  const closed = openModal(dlg, () => {});
-  // In the box while it is up: outside it they are under the backdrop, Cancel out of reach.
-  const seat = document.createComment(''), status = [el('busy')!, el('toast')!];
-  status[0].before(seat);
-  dlg.append(...status);
-  if (onTouch()) { dlg.tabIndex = -1; dlg.focus(); } else word.select();
-  refresh();
-  await closed;
-  seat.replaceWith(...status);
+/** Stop, and let the pictures go, until the word is next made. */
+export async function clearCollage(): Promise<void> {
   run++;
-  mount.replaceChildren();
+  el('collage-mount')!.replaceChildren();
   const held = stock;
   stock = null;
   await held?.then(({ sheets, paper }) => { for (const img of [...Object.values(sheets), paper]) img.close(); }, () => {});
 }
 
-function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement, centre: () => Point) {
-  // SAFETY: the ids asked for below are <button>s in index.html's #collage block.
-  const button = (id: string) => el(id) as HTMLButtonElement;
-  // SAFETY: the checkbox and the slider of the same block.
-  const scraps = el('collage-scraps') as HTMLInputElement, size = el('collage-size') as HTMLInputElement;
-  const note = el('collage-note')!, put = button('collage-put'), save = button('collage-save');
+/** Wire the #collage block, once. Answers what makes the word as it is chosen now. */
+export function wireCollage(its: CollageHost): () => void {
+  host = its;
+  // SAFETY: each is what index.html's #collage block, which /collage has a copy of, says it is.
+  const dlg = el('collage') as HTMLDialogElement, button = (id: string) => el(id) as HTMLButtonElement;
+  // SAFETY: the inputs of the same block.
+  const [word, scraps, size] = ['word', 'scraps', 'size'].map(id => el(`collage-${id}`) as HTMLInputElement);
+  const mount = el('collage-mount')!, note = el('collage-note')!, put = button('collage-put'), save = button('collage-save');
   let done: HTMLCanvasElement | null = null;
 
   const unmade = () => {
@@ -513,7 +505,7 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
   const file = async () => {
     const blob = done && await surfaceToBlob({ canvas: done, ctx: done.getContext('2d')! }, 'image/png', 1);
     if (!blob) throw new Error('the picture could not be written');
-    return new File([blob], `${chosen.word}.png`, { type: 'image/png' });
+    return new File([blob], `${chosen.word.replace(/[\\/:*?"<>|]/g, '_')}.png`, { type: 'image/png' });
   };
 
   word.value = chosen.word;
@@ -530,10 +522,10 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
     redo();
   });
   const madeOf = wirePicker(button('collage-kind'), () => [[MIXED, 'Mixed'], ...Object.entries(KINDS)
-    .filter(([id]) => id !== OWN || ownPictures().length).map(([id, k]) => [id, k.label] as const)],
+    .filter(([id]) => id !== OWN || host.own().length).map(([id, k]) => [id, k.label] as const)],
   kindNow, value => { chosen.kind = value; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
   const add = async (files?: readonly File[]) => {
-    if (!(await addPicturesAside(files))) return;
+    if (!(await host.add(files))) return;
     chosen.kind = OWN;
     madeOf();
     if (dlg.open) redo();
@@ -558,7 +550,7 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
     e.stopPropagation();
     data.dropEffect = 'copy';
     ring(type !== 'drop');
-    if (type === 'drop') void filesFrom(data).then(({ files }) => take(files));
+    if (type === 'drop') void host.dropped(data).then(take);
   });
   dlg.addEventListener('paste', e => {
     const files = [...e.clipboardData?.files ?? []];
@@ -577,14 +569,10 @@ function wire(dlg: HTMLDialogElement, word: HTMLInputElement, mount: HTMLElement
     chosen.seed = newSeed();
     redo();
   }, () => { unmade(); whirl(mount).catch(failed); }, () => { if (dlg.open) redo(true); });
-  el('collage-close')!.addEventListener('click', () => { cue('pick'); dlg.close(); });
-  save.addEventListener('click', () => runCommand(file().then(f => saveBlob(f, f.name)).catch(err => {
+  save.addEventListener('click', () => runCommand(file().then(f => platform.files.write({ name: f.name }, f)).catch(err => {
     // The save window was closed without a choice.
     if (!(err instanceof Error && err.name === 'AbortError')) throw err;
   }), 'Save picture'));
-  put.addEventListener('click', () => runCommand(file().then(f => {
-    dlg.close();
-    return importFiles([f], centre());
-  }), 'Put on board'));
+  put.addEventListener('click', () => runCommand(host.finish(file()), put.textContent));
   return () => { madeOf(); redo(); };
 }

@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { WEB } from './helpers.js';
+import { collagePage } from '../tools/gen-shell.mjs';
 import {
   GRAIN, deal, dress, fatten, lettersOf, pack, scrapFor, seeded, snip,
 } from '../web/assets/js/ui/collage-pack.ts';
@@ -44,7 +45,9 @@ function run(gen) {
 test('the text keeps the letters there are, in their own case, and no more than eight', () => {
   assert.equal(lettersOf('čćžšđ'), 'čćžšđ');
   assert.equal(lettersOf('ČĆŽŠĐ'), 'ČĆŽŠĐ');
-  assert.equal(lettersOf('Ko 2-6!ß'), 'Ko26');
+  assert.equal(lettersOf('Ko 2-6!ß'), 'Ko2-6!ß');
+  assert.equal(lettersOf('Љубав&ğő'), 'Љубав&ğő');
+  assert.equal(lettersOf('a😀漢\u00AD\u0149b'), 'ab', 'nothing the fonts have no shape for');
   assert.equal(lettersOf('c\u030Cs\u030C'), 'čš', 'a letter typed as two is one letter');
   assert.equal(lettersOf('abcdefghij'), 'abcdefgh');
 });
@@ -126,6 +129,11 @@ test('a scrap is a little bigger than its piece all round', () => {
     const r = Math.hypot(x, y);
     assert.ok(r > 20 && r < 26, `a corner ${r.toFixed(1)} cells from the middle of a 20-cell disc`);
   }
+});
+
+test('web/collage.html is the pop-up of index.html, as tools/gen-shell.mjs writes it', () => {
+  const page = name => readFileSync(join(WEB, name), 'utf8');
+  assert.equal(page('collage.html'), collagePage(page('index.html')), 'run node tools/gen-shell.mjs');
 });
 
 test('the sheets are there, and stay out of the service worker\'s install list', () => {

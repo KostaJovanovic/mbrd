@@ -44,7 +44,7 @@ import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
 import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
 import { openShortcuts } from './ui/shortcuts.ts';
-import { openCollage } from './ui/collage.ts';
+import { openCollage } from './ui/collage-box.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';

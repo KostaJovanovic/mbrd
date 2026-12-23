@@ -12,9 +12,12 @@ type Rnd = () => number;
 
 export const MAX_LETTERS = 8;
 
-/** What was typed, down to the letters there are pieces for. */
+/** The letters, numbers and signs there are in fraunces-latin, fraunces-latin-ext and lora-cyrillic. No spaces. */
+const DRAWN = /[!-~¡-¬®-ňŊ-žȘ-țẞ–—‘’‚“”„†•…‹›€™№Ѐ-џҐґ]/;
+
+/** What was typed, down to the letters that can be drawn. */
 export const lettersOf = (typed: string) =>
-  [...typed.normalize('NFC')].filter(c => /[a-zA-Z0-9čćžšđČĆŽŠĐ]/.test(c)).slice(0, MAX_LETTERS).join('');
+  [...typed.normalize('NFC')].filter(c => DRAWN.test(c)).slice(0, MAX_LETTERS).join('');
 
 /** One option for each of `n` letters, never the same twice running, the least used first. */
 export function deal<T>(options: readonly T[], n: number, rnd: Rnd): T[] {
