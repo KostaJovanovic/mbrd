@@ -218,9 +218,9 @@
 
 <!-- Nudge board: two cards that touched, pushed a little apart. -->
 <symbol id="i-nudge" viewBox="0 0 16 16">
-  <rect x="1.5" y="4.5" width="5" height="7" rx="1"/>
-  <rect x="9.5" y="4.5" width="5" height="7" rx="1"/>
-  <path d="M8 2.5v11"/>
+  <rect x="1.8" y="7.4" width="4.8" height="6" rx="1"/>
+  <rect x="9.4" y="7.4" width="4.8" height="6" rx="1"/>
+  <path d="M6.4 3.8H2M3.6 2.2 2 3.8l1.6 1.6M9.6 3.8H14M12.4 2.2 14 3.8l-1.6 1.6"/>
 </symbol>
 
 <symbol id="i-find" viewBox="0 0 16 16">
@@ -735,12 +735,8 @@
 </symbol>
 
 <symbol id="i-snap" viewBox="0 0 16 16">
-  <g fill="currentColor" stroke="none">
-    <circle cx="3.2" cy="3.2" r="0.85"/><circle cx="8" cy="3.2" r="0.85"/><circle cx="12.8" cy="3.2" r="0.85"/>
-    <circle cx="3.2" cy="8" r="0.85"/><circle cx="8" cy="8" r="0.85"/><circle cx="12.8" cy="8" r="0.85"/>
-    <circle cx="3.2" cy="12.8" r="0.85"/><circle cx="8" cy="12.8" r="0.85"/><circle cx="12.8" cy="12.8" r="0.85"/>
-  </g>
-  <rect x="3.2" y="3.2" width="4.8" height="4.8" rx="1"/>
+  <path d="M3 2.6h3v5.6a2 2 0 0 0 4 0V2.6h3v5.6a5 5 0 0 1-10 0z"/>
+  <path d="M3 5.6h3M10 5.6h3"/>
 </symbol>
 
 <!-- The title card's style, which is type, which is a letter. Beside i-title's
@@ -866,11 +862,10 @@
   <path d="M6.8 2.8v10.4M6.8 7.6h7"/>
 </symbol>
 
+<!-- The clock run backwards: the timeline is the history of the board. -->
 <symbol id="i-timeline" viewBox="0 0 16 16">
-  <path d="M1.8 9.5h1.4M6.4 9.5h7.8"/>
-  <circle cx="4.8" cy="9.5" r="1.6"/>
-  <path d="M10.6 4v9"/>
-  <circle cx="10.6" cy="3.2" r="0.9" fill="currentColor"/>
+  <path d="M2.6 5.6A5.9 5.9 0 1 1 2.1 8.6M2.2 2.6v3.2h3.2"/>
+  <path d="M8 4.8V8l2.4 1.4"/>
 </symbol>
 
 <!-- Two stops and the way between them. -->
@@ -891,7 +886,10 @@
 </symbol>
 
 <symbol id="i-tilt" viewBox="0 0 16 16">
-  <rect x="3.4" y="3.4" width="9.2" height="9.2" rx="1.4" transform="rotate(-14 8 8)"/>
+  <g transform="rotate(-12 8 8)">
+    <rect x="3.6" y="2.6" width="8.8" height="10.8" rx="1.2"/>
+    <path d="M3.6 10h8.8"/>
+  </g>
 </symbol>
 
 <symbol id="i-axes" viewBox="0 0 16 16">
@@ -900,8 +898,7 @@
 </symbol>
 
 <symbol id="i-readout" viewBox="0 0 16 16">
-  <rect x="1.8" y="4.6" width="12.4" height="6.8" rx="1.5"/>
-  <path d="M4.600 8h2.200M9.200 8h2.200"/>
+  <path d="M1.8 4.8l4 5.4M5.8 4.8l-4 5.4M8 10v.3l-.6 1.5M10.200 4.8l2.100 5.2M14.4 4.8l-2.9 7.4"/>
 </symbol>
 
 <symbol id="i-paper" viewBox="0 0 16 16">
@@ -936,6 +933,84 @@
 <symbol id="i-bug" viewBox="0 0 16 16">
   <ellipse cx="8" cy="9.4" rx="3" ry="3.900"/>
   <path d="M6 5.600a2 2 0 0 1 4 0M2.400 9.400H5M11 9.400h2.600M3.200 5.400l2.400 1.600M12.800 5.400l-2.400 1.600M3.200 13.400l2.400-1.600M12.800 13.400l-2.400-1.600"/>
+</symbol>
+
+<symbol id="i-save" viewBox="0 0 16 16">
+  <path d="M2.6 3.8a1.2 1.2 0 0 1 1.2-1.2h6.9l2.7 2.7v6.9a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2z"/>
+  <path d="M5 13.4V9.2h6v4.2M5.4 2.6v2.8h3.8V2.6"/>
+</symbol>
+
+<symbol id="i-boards" viewBox="0 0 16 16">
+  <rect x="2" y="6.8" width="12" height="7" rx="1.4"/>
+  <path d="M3.6 4.4h8.8M5.2 2h5.6"/>
+</symbol>
+
+<symbol id="i-spacing" viewBox="0 0 16 16">
+  <path d="M2 3v10M14 3v10M5 8h6"/>
+  <path d="M6.6 6.2 4.8 8l1.8 1.8M9.4 6.2 11.2 8 9.4 9.8"/>
+</symbol>
+
+<symbol id="i-below-title" viewBox="0 0 16 16">
+  <rect x="1.8" y="2.2" width="12.4" height="3.2" rx="1" fill="currentColor" stroke="none"/>
+  <rect x="2.4" y="8.2" width="4.4" height="5.2" rx="1"/>
+  <rect x="9.2" y="8.2" width="4.4" height="5.2" rx="1"/>
+</symbol>
+
+<symbol id="i-contents" viewBox="0 0 16 16">
+  <path d="M6.2 3.6h7.6M6.2 8h7.6M6.2 12.4h7.6"/>
+  <g fill="currentColor" stroke="none"><circle cx="3" cy="3.6" r="1.1"/><circle cx="3" cy="8" r="1.1"/><circle cx="3" cy="12.4" r="1.1"/></g>
+</symbol>
+
+<symbol id="i-style-tile" viewBox="0 0 16 16">
+  <rect x="2" y="2" width="12" height="12" rx="1.4"/>
+  <path d="M6 2v12M2 6h4M2 10h4M8 10.6l2-5.2 2 5.2M8.7 9h2.6"/>
+</symbol>
+
+<symbol id="i-wink" viewBox="0 0 16 16">
+  <circle cx="8" cy="8" r="6.2"/>
+  <path d="M5 9.4c.6 1.4 1.7 2.1 3 2.1s2.4-.7 3-2.1M9.3 6.3h1.800"/>
+  <circle cx="5.8" cy="6.3" r="0.95" fill="currentColor" stroke="none"/>
+</symbol>
+
+<symbol id="i-palette" viewBox="0 0 16 16">
+  <path d="M8 1.9a6.1 6.1 0 1 0 0 12.2c1 0 1.6-.7 1.6-1.5 0-1-.8-1.2-.8-2.1 0-.8.6-1.4 1.4-1.4h1.7a2.2 2.2 0 0 0 2.2-2.2C14.1 4.2 11.3 1.9 8 1.9z"/>
+  <g fill="currentColor" stroke="none"><circle cx="4.7" cy="8.2" r="1"/><circle cx="6.2" cy="5.1" r="1"/><circle cx="9.8" cy="5.1" r="1"/></g>
+</symbol>
+
+<symbol id="i-sliders" viewBox="0 0 16 16">
+  <path d="M2 5h5.8M11.6 5H14M2 11h2.4M8.2 11H14"/>
+  <circle cx="9.7" cy="5" r="1.9"/>
+  <circle cx="6.3" cy="11" r="1.9"/>
+</symbol>
+
+<symbol id="i-shield" viewBox="0 0 16 16">
+  <path d="M8 1.8 13.2 3.7v4c0 3.1-2 5.3-5.2 6.5-3.2-1.2-5.2-3.4-5.2-6.5v-4z"/>
+  <path d="M5.7 7.9l1.7 1.7 3-3.2"/>
+</symbol>
+
+<symbol id="i-notes" viewBox="0 0 16 16">
+  <rect x="2.8" y="2" width="10.4" height="12" rx="1.4"/>
+  <path d="M5.6 5.2h4.8M5.6 8h4.8M5.6 10.8h2.4"/>
+</symbol>
+
+<symbol id="i-get-app" viewBox="0 0 16 16">
+  <rect x="1.8" y="2.2" width="12.4" height="9" rx="1.4"/>
+  <path d="M5.4 14h5.2M8 4.4v4.2M6.2 6.9 8 8.7l1.8-1.8"/>
+</symbol>
+
+<symbol id="i-reverse" viewBox="0 0 16 16">
+  <path d="M4.8 13V3.2M2.4 5.6 4.8 3.2l2.4 2.4M11.2 3v9.8M8.8 10.4l2.4 2.4 2.4-2.4"/>
+</symbol>
+
+<symbol id="i-colours" viewBox="0 0 16 16">
+  <circle cx="8" cy="5.8" r="3.8"/>
+  <circle cx="5.6" cy="10" r="3.8"/>
+  <circle cx="10.4" cy="10" r="3.8"/>
+</symbol>
+
+<symbol id="i-sync" viewBox="0 0 16 16">
+  <path d="M13.3 6.6A5.5 5.5 0 0 0 3.3 5.2M2.9 2.3v3h3"/>
+  <path d="M2.7 9.4a5.5 5.5 0 0 0 10 1.4M13.1 13.7v-3h-3"/>
 </symbol>
 
 <!-- ═════ The cleaning tools (ui/clean/) ═════
