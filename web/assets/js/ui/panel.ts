@@ -181,7 +181,7 @@ function buildSection(spec: Section) {
   const el = make('section', 'side-sec');
   el.id = `sec-${spec.id}`;
   if (spec.title) {
-    const h2 = make('h2');
+    const h2 = make('h2', spec.quietTitle ? 'vh' : undefined);
     h2.textContent = spec.title;
     el.append(h2);
   }
@@ -533,7 +533,8 @@ function buildCheck(c: CheckControl) {
 function buildRange(c: RangeControl) {
   // `silent` is a dial whose stops are named underneath rather than a value
   // worth printing (whimsy, quality) - plain label, no readout.
-  const { label, out } = field(c.label, { out: !c.silent });
+  const { label, head, out } = field(c.label, { out: !c.silent });
+  if (c.titled) head.className = 'vh';
   if (c.fieldId) label.id = c.fieldId;
   if (out) {
     out.id = `${c.id}-out`;
@@ -859,7 +860,6 @@ export function paintPanel() {
     el.classList.toggle('is-inert', !!(c.patch && spec.needsBoard));
     paintFold(el);
   }
-  paintRules();
 }
 
 /**
@@ -936,22 +936,4 @@ function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx
   const value = spec.get();
   if (spec.type === 'check') input.checked = !!value;
   else { input.value = String(value); writeOut(spec, input, out); }
-}
-
-/**
- * The first *visible* section in a tab draws no rule above it.
- *
- * `.side-sec:first-child` can't answer this: on Mobile the first section of
- * a tab may be hidden, and a hidden element is still the first child.
- */
-function paintRules() {
-  for (const { panel } of tabs.values()) {
-    let first = true;
-    // SAFETY: every child of a tab panel is a <section> this file built.
-    for (const el of panel.children as HTMLCollectionOf<HTMLElement>) {
-      if (el.hidden) continue;
-      el.classList.toggle('is-first', first);
-      first = false;
-    }
-  }
 }

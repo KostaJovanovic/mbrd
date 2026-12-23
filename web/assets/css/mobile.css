@@ -1413,8 +1413,7 @@
      (sidebar.css), which the list never named - so on Chromium the bars tinted
      to the accent and the sheet under them did not move. Half a hover is how a
      rule that was quietly wrong on every control got noticed on one. */
-  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #zoom-ctl button:active,
-  .btn-row button:active { background: var(--paper-3); }
+  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #zoom-ctl button:active { background: var(--paper-3); }
 
   /* 44px, everywhere a finger has to land. This is the *input* question, so it
      is here rather than in the width query below: a 10" tablet has all the room
@@ -1439,6 +1438,11 @@
   #history-ctl svg { width: 17px; height: 17px; }
   #toolbar:is([data-fit="icons"], [data-fit="more"]) svg { width: 17px; height: 17px; }
   .check input { width: 20px; height: 20px; }
+  /* The panel's rows stand right under each other, so the row is the target. */
+  :root { --row-h: 44px; }
+  .side-tab { min-height: 44px; }
+  .btn-row button,
+  .btn-row[role="group"] button { min-height: 40px; }
 
   /* A long press on the board opens the context menu (canvas/input.ts). iOS
      answers the same gesture with its own callout - "Copy / Look Up" over a
@@ -1944,6 +1948,8 @@
   :is(#sidebar, #header-panel).is-slider-focus .side-body::-webkit-scrollbar-thumb {
     background: transparent;
   }
+  /* The hairlines at the ends of the scroll (sidebar.css) go too. */
+  :is(#sidebar, #header-panel).is-slider-focus .side-body { background: none; }
   :is(#sidebar, #header-panel).is-slider-focus .side-body :where(*):has(.is-slider-active) {
     background: transparent;
     border-color: transparent;

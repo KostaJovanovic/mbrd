@@ -110,7 +110,12 @@
    toolbar, the menu button, the foot bars, the tour bar and the Playlist all
    line up on a panel's edge (chrome.css, timeline.css, mobile.css). 12px at
    phone width, where the controls in the corners stand 12px off (mobile.css). */
-:root { --panel-inset: 14px; }
+:root {
+  --panel-inset: 14px;
+  /* The tab names, 25px at the default width. Struck from the Panel width, so
+     the three stay on one line when that slider narrows the panel. */
+  --side-title: min(25px, calc(var(--sidebar-w) * 0.078));
+}
 
 /* Non-modal: the canvas stays interactive with the sidebar open. */
 #sidebar {
@@ -206,28 +211,30 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding: 16px 18px 14px;
-  border-bottom: 1px solid var(--rule);
+  padding: 16px 18px 6px;
 }
-.wordmark { margin: 0; }
-/* h1 in sidebar, h2 in header panel — same mark, different rank. */
+/* The mark and its line on one baseline, level with the close beside them. */
+.wordmark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 5px 0 0;
+}
+/* h1 in sidebar, h2 in header panel. */
 .wordmark :is(h1, h2) {
   margin: 0;
-  font-size: var(--t-display);
+  font-size: var(--t-title);
   /* Tier's display weight, unshifted — see the sans override below. */
   font-weight: var(--display-weight);
-  letter-spacing: calc(0.14em * var(--ls-scale));
+  letter-spacing: -0.02em;
   line-height: 1;
   color: var(--ink);
 }
+/* No tabs under this one, so its title is the headline the tabs are. */
+#header-panel .wordmark h2 { font-size: var(--side-title); }
 .wordmark .sub {
-  display: block;
-  margin-top: 3px;
-  /* Sub-tiny register, off-scale on purpose (see .ctx-item kbd in menu.css). */
-  font-size: 10px;
-  font-style: var(--body-italic);
-  letter-spacing: calc(0.22em * var(--ls-scale));
-  text-transform: uppercase;
+  font-size: var(--t-tiny);
   color: var(--ink-3);
 }
 /* The two panel closes. The svg fills the button, and draws both the hover
@@ -280,49 +287,55 @@
 #header-close:active { color: var(--accent-deep); --plate: var(--paper-3); }
 
 /* Tab strip — outside .side-body so it holds still while a tab scrolls. */
+/* The three names are the panel's headline: the one you are on is in ink. */
 .side-tabs {
   display: flex;
   flex: none;
-  gap: 2px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+  gap: 0 12px;
+  /* The names' own 2px puts the first letter on the column's edge. */
+  padding: 4px 16px 6px;
 }
 .side-tab {
-  flex: 1;
-  min-height: calc(32px * var(--density));
-  padding: 0 4px;
+  min-height: calc(38px * var(--density));
+  padding: 0 2px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   background: none;
-  font: inherit;
-  font-size: var(--t-tiny);
-  font-style: var(--body-italic);
-  letter-spacing: calc(0.18em * var(--ls-scale));
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--side-title);
+  font-weight: var(--display-weight);
   color: var(--ink-3);
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .side-tab:hover { color: var(--ink); }
+  .side-tab:hover { color: var(--accent-deep); }
 }
-/* Press anticipates the accent the active tab wears. Before .is-on in source. */
 .side-tab:active { color: var(--accent-text); }
-.side-tab.is-on { color: var(--accent-text); border-bottom-color: var(--accent-text); }
+.side-tab.is-on { color: var(--ink); }
 .side-tab:focus { outline: none; }
 .side-tab:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: calc(var(--sel-gap) * -1);
+  border-radius: var(--radius-xs);
 }
 
+/* A hairline at either edge, there only while rows are scrolled past it. Each
+   is a pair of 1px images: the line stays with the box, and a strip of the
+   panel's own colour that travels with the rows covers it at the end of the
+   scroll. */
 .side-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 18px 16px;
+  padding: 8px 18px 0;
+  --edge: linear-gradient(var(--rule), var(--rule));
+  --cover: linear-gradient(var(--paper-card), var(--paper-card));
+  background:
+    var(--cover) top / 100% 1px no-repeat local,
+    var(--cover) bottom / 100% 1px no-repeat local,
+    var(--edge) top / 100% 1px no-repeat scroll,
+    var(--edge) bottom / 100% 1px no-repeat scroll;
 }
 /* The sidebar's bar stays up on every tab, so a short tab does not drop its
    strip and shift the fields sideways. The track is drawn because a bar with
@@ -335,28 +348,21 @@
   border-radius: var(--radius-pill);
 }
 
-.side-sec {
-  padding: calc(15px * var(--density)) 0;
-  border-top: 1px solid var(--rule);
+/* Sections are told apart by the space between them and a bold head. */
+.side-sec { padding-bottom: calc(24px * var(--density)); }
+.side-sec h2,
+.advanced.is-head > summary {
+  margin: 0 0 4px;
+  font-size: var(--t-body);
+  font-weight: 650;
+  color: var(--ink);
 }
-/* Not :first-child — a hidden first child still draws the border. ui/panel.ts
-   marks the first visible section. */
-.side-sec.is-first { border-top: 0; }
-.side-sec h2 {
-  margin: 0 0 11px;
-  font-size: var(--t-tiny);
-  font-weight: 400;
-  font-style: var(--body-italic);
-  letter-spacing: calc(0.24em * var(--ls-scale));
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-/* Chromeless input — affordance on hover, box on focus. */
+/* Chromeless input — affordance on hover, box on focus. Pulled out by its own
+   padding and border, so the name stands on the column's edge. */
 .board-title {
   display: block;
-  width: 100%;
-  margin: 0 0 11px;
+  width: calc(100% + 15px);
+  margin: 0 -7.5px 6px;
   padding: 3px 6px;
   border: 1.5px solid transparent;
   border-radius: var(--radius-xs);
@@ -364,12 +370,13 @@
   font: inherit;
   /* Off-scale: sized for comfortable typing, not to rank against the heading. */
   font-size: 18px;
+  font-weight: 650;
   color: inherit;
   cursor: text;
   transition: border-color var(--dur-fast) var(--ease),
               background-color var(--dur-fast) var(--ease);
 }
-.board-title::placeholder { color: var(--ink-3); font-style: var(--body-italic); opacity: 1; }
+.board-title::placeholder { color: var(--ink-2); opacity: 1; }
 .board-title:hover { border-color: var(--rule); }
 .board-title:focus {
   outline: none;
@@ -377,37 +384,26 @@
   background: var(--paper-card);
 }
 
-/* Equal columns. minmax(0,1fr) prevents a long <select> value from blowing
-   out its column. */
-.field-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 8px;
-  /* Bottoms aligned — keeps controls level when one label wraps. */
-  align-items: end;
-}
-
-/* Palette picker — a button styled to match a <select>, because it needs colour
-   chips no native dropdown can paint. See buildPicker() in ui/panel.ts. */
+/* A dropdown: its value in words at the end of the row, with no box round it.
+   See buildPicker() in ui/panel.ts. */
 .field-picker {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   width: 100%;
-  /* The selects' and the buttons' height, so a row of mixed boxes is level. */
-  min-height: calc(35px * var(--density));
-  padding: 0 10px;
-  color: var(--ink);
+  min-height: var(--row-h);
+  padding: 0;
+  color: var(--ink-2);
   font: inherit;
-  text-align: left;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--ctl-radius);
-  background: var(--paper);
+  text-align: right;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease),
-              background var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease);
 }
-.field-picker:hover { border-color: var(--accent-text); background: var(--paper-2); }
+.field-picker:hover { color: var(--accent-deep); }
 /* A picker with ‹ and › either side (PickerControl.cycle): the steps are the
    picker's height and square, and the picker takes what is left. */
 .field-picker-cycle { display: flex; align-items: center; gap: 4px; width: 100%; }
@@ -435,14 +431,14 @@
 .field-picker:focus { outline: none; }
 .field-picker:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
 }
 .field-picker-name {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* A long value takes a second line rather than losing its end. */
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* The chevron a <select> draws below, for a picker with no chips in its place. */
 .field-picker:not(:has(.field-picker-chips))::after {
@@ -450,14 +446,11 @@
   flex: none;
   width: 11px;
   height: 7px;
-  margin-right: 3px;
-  background: var(--ink-2);
+  background: currentColor;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 2.4 6 6.2 10.5 2.4'/%3E%3C/svg%3E");
   -webkit-mask: var(--chevron) center / 11px 7px no-repeat;
   mask: var(--chevron) center / 11px 7px no-repeat;
-  transition: background var(--dur-fast) var(--ease);
 }
-.field-picker:hover::after { background: var(--accent); }
 .field-picker-chips { flex: none; display: flex; gap: 2px; }
 .field-picker-chips > i {
   width: 11px;
@@ -473,33 +466,27 @@
 .advanced > summary {
   display: flex;
   align-items: center;
-  /* Centred, word and caret together: these are the one control in the panel
-     that is a word rather than a box, and left-aligned they read as another
-     heading. */
-  justify-content: center;
+  /* Only as wide as the word, so the row's far end is not a hidden press. */
+  width: fit-content;
   gap: 6px;
   padding: 5px 0;
   cursor: pointer;
   list-style: none;
-  font-size: var(--t-tiny);
-  font-style: var(--body-italic);
-  letter-spacing: calc(0.24em * var(--ls-scale));
-  text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--ink-2);
   transition: color var(--dur-fast) var(--ease);
+}
+.advanced > summary:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 .advanced > summary::-webkit-details-marker { display: none; }
 .advanced > summary:hover { color: var(--accent-text); }
 /* Drawn caret — rotates on open. ::after, so it follows the word it belongs to
-   rather than leading it.
-   It costs no width: -10px is its own 4px plus the 6px gap, handed back, so the
-   flex row measures the word alone and centres that. The arrow then hangs off
-   the word's right where the eye expects it, and the label sits where it would
-   sit with no arrow at all. */
+   rather than leading it. */
 .advanced > summary::after {
   content: "";
   flex: none;
-  margin-right: -10px;
   width: 0; height: 0;
   border-left: 4px solid currentColor;
   border-top: 3.5px solid transparent;
@@ -578,33 +565,34 @@
 /* A fold that IS the section heading (e.g. keyboard legend, Paper).
    ui/panel.ts marks these when the section has no h2 of its own. */
 .advanced.is-head { margin-top: 0; }
-/* And it sits where an h2 sits: a heading is the left edge of the column,
-   whatever the toggles inside a section do. */
-.advanced.is-head > summary {
-  justify-content: flex-start;
-  padding-top: 0;
-}
+/* Dressed as the h2 it stands in for (.side-sec h2, above). */
+.advanced.is-head > summary { margin: 0; padding: 0; }
 .advanced.is-head[open] > summary { order: 0; }
-/* Its gap is above the rows, not under them - the label stays on top - and
-   eleven, the space an h2 keeps under itself. Same rule as above: on the body,
-   so the close does not end on a jump. */
-.advanced.is-head > .fold-body { margin: 11px 0 0; }
+/* Its gap is above the rows, not under them - the label stays on top. Same rule
+   as above: on the body, so the close does not end on a jump. */
+.advanced.is-head > .fold-body { margin: 8px 0 0; }
 .advanced.is-head[open] > summary::after { transform: rotate(90deg) translateX(1px); }
 /* A `belowFold` row: the gap it had as the last row inside the open fold, kept
    whichever way the fold stands, so the close ends on no jump. */
 .advanced + .btn-row { margin-top: 8px; }
 
-/* Wraps so nowrap buttons do not push each other off-screen. */
-.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.btn-row:last-child { margin-bottom: 0; }
+/* Each button is as wide as its words. The rows are inline boxes, so rows that
+   follow each other in the table run on in one line and wrap like words. */
+.btn-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  vertical-align: top;
+  max-width: 100%;
+  gap: 6px;
+  margin: 3px 6px 3px 0;
+}
 .btn-row button {
-  flex: 1;
-  min-height: calc(35px * var(--density));
+  min-height: calc(32px * var(--density));
   padding: 0 12px;
   color: var(--ink);
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid transparent;
   border-radius: var(--ctl-radius);
-  background: var(--paper);
+  background: var(--paper-3);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease),
@@ -612,100 +600,94 @@
               transform var(--dur-base) var(--ease-back),
               color var(--dur-fast) var(--ease);
 }
+.btn-row button:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: 2px;
+}
 /* Lift/grow/press governed by whimsy-axis tokens. */
 @media (hover: hover) {
   .btn-row button:hover {
-    background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
+    background: var(--rule-2);
     transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
   }
 }
 .btn-row button:active {
   transform: scale(var(--btn-press));
-  background: var(--paper-3);
+  background: var(--paper-2);
   /* Faster curve on press — the hover's spring is too slow for a click. */
   transition: transform var(--dur-fast) var(--ease),
               background var(--dur-fast) var(--ease);
 }
-.btn-row button.primary {
-  background: var(--accent);
-  border-color: var(--accent-deep);
-  color: var(--accent-fg);
-  letter-spacing: calc(0.03em * var(--ls-scale));
-}
+/* Harsh says it with a line and not a fill. Before the filled buttons below,
+   which tie it. */
+:root[data-whimsy="2"] .btn-row button { border-color: var(--rule-2); background: none; }
 @media (hover: hover) {
-  .btn-row button.primary:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  :root[data-whimsy="2"] .btn-row button:hover { background: var(--paper-3); }
 }
-/* Must restate — .btn-row button:active would override with --paper-3. */
-.btn-row button.primary:active { background: var(--accent-deep); color: var(--accent-fg); }
-/* At Harsh the accent fill can be close to the paper — ink border keeps an edge
-   visible on every hue. */
-:root[data-whimsy="2"] .btn-row button.primary,
-:root[data-whimsy="2"] .btn-row button[aria-pressed="true"],
-:root[data-whimsy="2"] .btn-row button[aria-pressed="true"]:hover {
-  border-color: var(--ink);
+.btn-row.btn-row button.primary { background: var(--accent); color: var(--accent-fg); }
+@media (hover: hover) {
+  .btn-row.btn-row button.primary:hover { background: var(--accent-deep); }
 }
-/* Radio-pair (e.g. Portrait / Landscape): filled to distinguish from hover. */
-.btn-row button[aria-pressed="true"],
-.btn-row button[aria-pressed="true"]:hover {
-  background: var(--accent);
-  border-color: var(--accent-deep);
-  color: var(--accent-fg);
-}
-/* In the dark --accent-deep is the lighter of the two (it is also text there),
-   and Harsh's ink is near-white: either edge is a pale ring round the fill.
-   The fill is its own edge, hovered or not (the background runs under a clear
-   border). After the Harsh rule, which this ties and follows. */
-:root[data-scheme="dark"] .btn-row button.primary,
-:root[data-scheme="dark"] .btn-row button[aria-pressed="true"],
-:root[data-scheme="dark"] .btn-row button[aria-pressed="true"]:hover {
+.btn-row.btn-row button.primary:active { background: var(--accent-deep); }
+/* In the dark Harsh's line is a pale ring round the fill, which is its own edge. */
+:root[data-scheme="dark"] .btn-row.btn-row button.primary { border-color: transparent; }
+/* On: in ink, so the accent stays Save's. */
+.btn-row.btn-row button[aria-pressed="true"] {
+  background: var(--ink);
   border-color: transparent;
-}
-/* Outlined until hover — reads as available, not as urged. */
-.btn-row button.danger { border-color: var(--danger); color: var(--danger); }
-@media (hover: hover) {
-  .btn-row button.danger:hover {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: var(--paper-card);
-  }
-}
-/* Fills on press too — on touch this is the only feedback. */
-.btn-row button.danger:active {
-  background: var(--danger);
-  border-color: var(--danger);
   color: var(--paper-card);
 }
-/* Armed state (armClear() in main.ts). Stays filled — no pulse. */
-.btn-row button.danger[data-arming] {
+/* One of several, exactly one lit (Canvas / Feed, Portrait / Landscape): one
+   well across the column, with the choice standing in it. */
+.btn-row[role="group"] {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 4px 0;
+  padding: 2px;
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-3);
+}
+:root[data-whimsy="2"] .btn-row[role="group"] { border-color: var(--rule-2); background: none; }
+.btn-row[role="group"] button {
+  flex: 1;
+  min-height: calc(28px * var(--density));
+  /* Concentric with the well: its corner less the padding and the border. */
+  border-radius: max(0px, calc(var(--ctl-radius) - 3px));
+}
+.btn-row.btn-row[role="group"] button:not([aria-pressed="true"]) {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-2);
+}
+@media (hover: hover) {
+  .btn-row.btn-row[role="group"] button:not([aria-pressed="true"]):hover { color: var(--accent-deep); }
+}
+.btn-row[role="group"] button:hover { transform: none; }
+/* Inside its own half, or it lies over the one beside it. */
+.btn-row[role="group"] button:focus-visible { outline-offset: calc(var(--sel-line) * -1); }
+.btn-row button.danger { color: var(--danger); }
+:root[data-whimsy="2"] .btn-row button.danger { border-color: var(--danger); }
+@media (hover: hover) {
+  .btn-row.btn-row button.danger:hover { background: var(--danger); color: var(--paper-card); }
+}
+/* Fills on press too — on touch this is the only feedback. And stays filled
+   while it is armed (armClear() in main.ts) — no pulse. */
+.btn-row.btn-row button.danger:is(:active, [data-arming]) {
   background: var(--danger);
-  border-color: var(--danger);
   color: var(--paper-card);
 }
 
-/* The gap a field carries underneath it, named because a second rule needs the
-   same number: a (?) trailing a row of fields has to be lifted by exactly this
-   to sit on the controls' line rather than on the floor of the box. */
 :root {
-  --field-gap: 11px;
-  /* Every box in the panel - select, picker, button, tip - is this tall. */
-  --ctl-h: calc(35px * var(--density));
-  /* And this round: --leaf, but never more than half the height.
-     At Softish --leaf is 20px against a 35px box, so the two corners down one
-     side ask for 40px of a 35px edge and the engine has to scale both radii
-     down itself. Gecko reconciles that imperfectly and leaves a pair of short
-     straight tails poking out of the pill's ends - which the hover scale then
-     enlarges into the lines you can see. Clamped here, the arcs meet exactly
-     and there is nothing left to reconcile. Middle (10px) and Harsh (0) are
-     under the cap already, which is why only Softish ever showed it.
-     Exactly half was still not enough in motion: mid-hover the scale puts the
-     box at a fraction of a device pixel, the two radii come out a rounding
-     error over the edge, and the tails flashed back for a frame or two. Half a
-     pixel short is invisible at rest and never meets the edge. */
-  --ctl-radius: min(var(--leaf), calc(var(--ctl-h) / 2 - 0.5px));
+  /* A row of the panel: a setting's name and its control, on one line. Taller
+     under a finger (mobile.css). */
+  --row-h: calc(34px * var(--density));
+  /* A button's corner. Capped well short of half its height, so at Softish it
+     is a soft block and not a pill. */
+  --ctl-radius: min(var(--radius-sm), 10px);
 }
-.field { display: block; margin-bottom: var(--field-gap); }
+.field { display: block; margin-bottom: 11px; }
 .field > span {
   display: flex;
   justify-content: space-between;
@@ -718,6 +700,54 @@
 .field output { font-family: var(--font-mono); font-style: normal; color: var(--ink); }
 /* Centred head for stop-labelled dials (e.g. whimsy card). */
 .field.is-dial > span:first-child { justify-content: center; }
+
+/* In the panels a field is one row: the name at the left, the control at the
+   right. The whimsy hint card borrows .field too (canvas/ghosts.ts), and keeps
+   its name on top. */
+.side-body .field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: var(--row-h);
+  margin: 0;
+}
+.side-body .field[hidden] { display: none; }
+.side-body .field > span:first-child {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 8px;
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--t-body);
+  font-style: normal;
+  color: var(--ink);
+}
+.side-body .field output {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+/* Sliders share one column, so their tracks line up down the panel. */
+.side-body .field:has(> input[type="range"]) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+}
+.side-body .field:has(> .field-stops) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+  padding-bottom: 6px;
+}
+.side-body .field > .field-stops {
+  grid-column: 2;
+  margin: -2px 0 0;
+  font-family: inherit;
+  font-size: var(--t-tiny);
+  font-style: normal;
+}
+.side-body .field > input[type="range"] { margin: 0; }
+/* A dial its section's heading already names (`titled` in the settings table)
+   hides its own label and takes the whole row. */
+.side-body .field:has(> .field-stops):has(> .vh) { grid-template-columns: minmax(0, 1fr); }
+.side-body .field > .vh ~ .field-stops { grid-column: 1; }
 /* Custom chevron via mask (a data URI cannot see currentColor).
    appearance:none drops the native arrow; this puts one back. */
 .field:has(select) {
@@ -770,12 +800,12 @@
 :is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--rule-2), var(--rule));
+  background: var(--rule-2);
 }
 :is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-moz-range-track {
   height: 3px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--rule-2), var(--rule));
+  background: var(--rule-2);
 }
 /* background-clip: padding-box on both thumbs — without it the accent fill
    bleeds past the border as a hairline ring at sub-pixel seams. */
@@ -822,8 +852,9 @@
   -webkit-appearance: none;
           appearance: none;
   box-sizing: border-box;
-  width: 100%;
-  height: calc(35px * var(--density));
+  justify-self: end;
+  width: 56px;
+  height: 24px;
   padding: 0;
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--radius-sm);
@@ -880,52 +911,53 @@
 /* Smaller than --icon-button — a secondary action on a row. */
 .font-row-remove svg { width: 12px; height: 12px; }
 
-/* Checkboxes with SVG tick. */
+/* Checkboxes with SVG tick, at the end of the row like every other control. The
+   box is first in the markup and last on screen. */
 .check {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 8px;
-  padding: 5px 0;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--row-h);
   cursor: pointer;
 }
-/* A slider that belongs to the box above it, Line height under Wrap long
-   names, stands as far from the box as a box stands from the slider above. */
-#mobile-header-settings .check + .field { margin-top: 12px; }
 .check input {
   -webkit-appearance: none;
           appearance: none;
   flex: none;
-  width: 17px; height: 17px;
+  width: 18px; height: 18px;
   margin: 0;
   border: 1.5px solid var(--rule-2);
-  /* A circle on the soft tiers, a square on Harsh - a checkbox is a square with
-     a tick, not a circle carrying meaning, so it rides --radius-pill (see the
-     token's note in tokens.css). --radius-xs left it a rounded square at Softish. */
-  border-radius: var(--radius-pill);
-  background: var(--paper);
+  /* A square with an eased corner at every tier: a circle is a radio button.
+     Capped, or Softish's --radius-xs is most of the way to one. */
+  border-radius: min(var(--radius-xs), 5px);
+  background: none;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
-.check input:hover { border-color: var(--accent-text); }
+.check:hover input { border-color: var(--accent-text); }
+.check input:focus { outline: none; }
+.check input:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: 2px;
+}
 .check input:checked {
-  background-color: var(--accent);
-  border-color: var(--accent-deep);
-  /* SVG tick. White because a data URI cannot read --accent-fg. */
+  background-color: var(--ink);
+  border-color: var(--ink);
+  /* SVG tick. White because a data URI cannot read --paper-card. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
-/* In the dark the accent is light and its label dark (tokens.css 3c), so the tick is too. */
+/* In the dark the ink is light, so the tick on it is dark. */
 :root[data-scheme="dark"] .check input:checked {
-  /* And no paler ring round it: in the dark --accent-deep is the lighter one. */
-  border-color: transparent;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-opacity='0.86' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
 }
 
 .hint {
-  margin: 9px 0 0;
+  margin: 4px 0 6px;
   font-size: var(--t-small);
-  font-style: var(--body-italic);
   line-height: 1.5;
   color: var(--ink-3);
 }
@@ -938,28 +970,19 @@
 .tip-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  /* Bottoms aligned, as .field-pair is: the marker lines up with the controls
-     it follows, not with their labels. */
-  align-items: end;
-  gap: 0 8px;
+  align-items: center;
+  gap: 0 12px;
 }
 .tip-row > .hint { grid-column: 1 / -1; }
 .tip-btn {
-  /* The selects' and pickers' own box, squared: same height, same hairline,
-     same paper, and --leaf for the corners - so it rounds and unrounds with
-     the whimsy dial instead of staying a circle on a squared-off board. */
-  height: calc(35px * var(--density));
+  height: 24px;
   aspect-ratio: 1;
-  /* The row it trails is a stack of fields, and a field carries --field-gap
-     underneath - so aligning to the bottom of that box put the marker a gap
-     low. The same gap here lifts it back onto the controls' line. */
-  margin-bottom: var(--field-gap);
   display: grid;
   place-content: center;
   padding: 0;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--ctl-radius);
-  background: var(--paper);
+  border-radius: min(var(--ctl-radius), 7px);
+  background: none;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--t-small);
@@ -986,7 +1009,6 @@
   gap: 12px;
   align-items: baseline;
   padding: 4px 0;
-  font-style: var(--body-italic);
 }
 .keys li span:not(.key-combo) { color: var(--ink-3); text-align: right; }
 /* A row's keys stay together at its left, with the "+" between them. */
@@ -1016,10 +1038,7 @@ kbd {
 
 .side-foot {
   padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
   font-size: var(--t-tiny);
-  font-style: var(--body-italic);
-  letter-spacing: calc(0.1em * var(--ls-scale));
   color: var(--ink-3);
   display: flex;
   align-items: baseline;

@@ -135,6 +135,8 @@ export type RangeControl = Common & {
   min?: number, max?: number, step?: number, unit?: string, value?: number,
   /** A dial whose stops are named underneath rather than printed as a number. */
   silent?: boolean,
+  /** The section's heading already says this label: it is only read out. */
+  titled?: true,
   stops?: readonly string[],
   stopsId?: string,
   fieldId?: string,
@@ -223,6 +225,8 @@ export type Section = {
   /** A titled section's fold label, where "Advanced" is the wrong word. `fold`
    *  cannot say it: that one means the whole section is the fold. */
   foldLabel?: string,
+  /** The tab's name already says this title: it is only read out. */
+  quietTitle?: true,
   when?: (ctx: Ctx) => boolean,
   /** Every control under this heading acts on a board. See Common.needsBoard. */
   needsBoard?: true,
@@ -420,7 +424,7 @@ export const SECTIONS: Section[] = [
     // Every row here names the board or produces a file out of it, down to the
     // title in the field at the top, so the whole heading comes down together
     // where there is no board to name.
-    id: 'name', tab: 'board', title: 'Board', foldLabel: 'More', needsBoard: true,
+    id: 'name', tab: 'board', title: 'Board', quietTitle: true, foldLabel: 'More', needsBoard: true,
     controls: [
       // A real input rather than a <p> you can click into, so it is reachable
       // by tab and by touch without inventing a role. Empty rather than
@@ -536,7 +540,7 @@ export const SECTIONS: Section[] = [
       // The commands underneath are unchanged. Playlist pressed on the canvas
       // opens the floating player rather than taking the board over, so Canvas
       // stays lit through it: you are still on the canvas, with a player open.
-      { type: 'buttons', buttons: [
+      { type: 'buttons', group: true, ariaLabel: 'How the board is shown', buttons: [
         { id: 'view-canvas', cmd: 'canvas', label: 'Canvas', closesPanel: true,
           pressed: ctx => !ctx.mobile,
           title: () => 'The freeform board' },
@@ -924,7 +928,7 @@ export const SECTIONS: Section[] = [
       // that does not work - which the (?) below now answers instead: the way
       // in is named where the menus are, and the two dials that move the whole
       // look are what the tab opens on.
-      { id: 'appearance-type', type: 'slot', className: 'field-pair', advanced: true },
+      { id: 'appearance-type', type: 'slot', advanced: true },
       // The one tip in the panel, and the shape the argument above settled into:
       // a line nobody needs twice, at the end of the row it is about rather than
       // under it. Both wordings in one control - a phone cannot drop, so there
@@ -1107,7 +1111,7 @@ export const SECTIONS: Section[] = [
     id: 'quality', tab: 'system', title: 'Quality', foldLabel: 'More settings',
     controls: [
       { id: 'opt-quality', type: 'range', label: 'Quality',
-        min: 0, max: 2, step: 1, silent: true,
+        min: 0, max: 2, step: 1, silent: true, titled: true,
         stops: QUALITY_LEVELS.map(l => l.label),
         get: () => QUALITY_LEVELS.findIndex(l => l.id === qualityLevel()),
         set: v => setQualityLevel(QUALITY_LEVELS[v]?.id) },
