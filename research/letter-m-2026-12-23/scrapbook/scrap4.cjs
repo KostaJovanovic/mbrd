@@ -16,7 +16,7 @@ const shade = async (png, blur, strength) => { // a thin contact shadow, so whit
 (async () => {
   const placed = JSON.parse(fs.readFileSync(here(L + '.json'), 'utf8')), comp = [];
   if (PAPER !== 'none') {
-    const big = await sharp(await key(sharp(here(`ed-${PAPER}.png`)))).resize(Math.round(1536 * 1.6), Math.round(1024 * 1.6)).extract({ left: 29, top: 51, width: W, height: H }).png().toBuffer();
+    const big = await sharp(await key(sharp(here(`thined-${PAPER}.png`)))).resize(Math.round(1536 * 1.6), Math.round(1024 * 1.6)).extract({ left: 29, top: 51, width: W, height: H }).png().toBuffer();
     comp.push({ input: await shade(big, 5, .4), left: 0, top: 4 }, { input: big, left: 0, top: 0 });
   }
   const boxes = JSON.parse(fs.readFileSync(here(`fat-${L}.json`), 'utf8')), sheets = {}, S = +BACKS ? .94 : 1;
