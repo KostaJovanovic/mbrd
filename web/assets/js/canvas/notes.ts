@@ -14,7 +14,7 @@ import {
 } from '../state.ts';
 import { nodeFor, onViewChange, refreshRings, screenBoxOf, viewportClientRect } from './items.ts';
 import { onNarrowScreen, travelMs } from './viewport.ts';
-import { makeEditable, markClosed, readToken } from '../util.ts';
+import { heldSideways, makeEditable, markClosed, readToken } from '../util.ts';
 import { rotatedExtents } from '../geometry.ts';
 import { linkDraft } from './renderers.ts';
 import { linkURL } from './links.ts';
@@ -1335,6 +1335,8 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
 function composerRoom(dlg: HTMLDialogElement, mount: HTMLElement): number {
   if (!dlg.open) return 0;
   const win = globalThis.visualViewport?.height ?? innerHeight;
+  // Held sideways the bar and the buttons stand beside the sheet (landscape.css).
+  if (heldSideways()) return Math.floor(win - 16);
   const gap = parseFloat(getComputedStyle(dlg).rowGap) || 0;
   let rest = 0;
   for (const el of dlg.children) {

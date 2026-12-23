@@ -7,7 +7,7 @@
 
 import { bus } from '../board-store.ts';
 import { toast } from '../notify.ts';
-import { capturePointerSafely, formatBytes } from '../util.ts';
+import { SIDEWAYS, capturePointerSafely, formatBytes } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 import { ARRANGEMENTS, MOBILE_ARRANGEMENTS } from '../arrange/arrangements.ts';
@@ -85,7 +85,7 @@ interface TimelineCommands {
 let cmds: TimelineCommands | null = null;
 
 /** A phone, for the one decision made on it: the bar starts closed there. */
-const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+const phone = () => typeof matchMedia === 'function' && matchMedia(`(max-width: 720px), ${SIDEWAYS}`).matches;
 
 /**
  * What each kind of step looks like, and how it reads in the past tense.

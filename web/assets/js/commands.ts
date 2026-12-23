@@ -6,7 +6,7 @@
 // arrangements.
 
 import { toast, runCommand } from './notify.ts';
-import { copyText } from './util.ts';
+import { copyText, heldSideways } from './util.ts';
 import {
   board, selection, selectAll, removeItems, setSetting, undo, redo, byId,
   raiseSelection, lowerSelection, selectionHasStackOverlap,
@@ -712,7 +712,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       // Second tap closes — menu already dismissed by its own outside-press listener.
       if (justDismissed(btn)) return;
       const table: Record<string, ((...args: never[]) => void) | undefined> = cmds;
-      openAnchored(btn.getBoundingClientRect(), MORE_TOOLS.filter(t => !t.when || t.when()).map(t => ({
+      const r = btn.getBoundingClientRect();
+      // Held sideways the tools are a column at the right end: beside it, top to top.
+      const at = heldSideways()
+        ? { left: r.left, right: r.left, top: r.top, bottom: r.top, bounds: { left: 8, right: r.left - 8 } }
+        : r;
+      openAnchored(at, MORE_TOOLS.filter(t => !t.when || t.when()).map(t => ({
         label: t.label, icon: t.icon, action: () => runCommand(table[t.cmd]?.(), t.label),
       // focus: true — opened by a press, not a hover.
       })), { label: 'More tools', owner: btn, focus: true });

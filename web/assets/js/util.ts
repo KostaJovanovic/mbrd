@@ -238,6 +238,12 @@ export const animMs = (name = '--dur-base') => {
 export const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** A phone held sideways: landscape.css's layout, by the same query. From
+ *  601px, so a panel that fills the screen (mobile.css) never meets it; to
+ *  1000px, or a tablet whose keyboard has shortened the window would match. */
+export const SIDEWAYS = '(pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px)';
+export const heldSideways = () => typeof matchMedia === 'function' && matchMedia(SIDEWAYS).matches;
+
 /**
  * Any CSS colour as `#rrggbb`, or null. Here rather than in ui/ because the
  * style tile's swatches (canvas/items.ts) copy a token's hex, and so does the

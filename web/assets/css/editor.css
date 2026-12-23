@@ -531,8 +531,9 @@
 /* A phone: the same editor, laid out for a thumb, and all of it at the top -
    the foot is where the keyboard comes up. A bar with the close and the
    counts; under it every command in two rows of glyphs; then the page on the
-   desk, as on a desk. */
-@media (max-width: 700px) {
+   desk, as on a desk. The second half is a phone held sideways (SIDEWAYS in
+   util.ts), which landscape.css takes down to one row. */
+@media (max-width: 700px), (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   #viewer[data-edit] {
     --ed-title-h: 48px;
     --ed-ribbon-h: 96px;
