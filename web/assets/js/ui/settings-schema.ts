@@ -804,9 +804,7 @@ export const SECTIONS: Section[] = [
       { id: 'opt-timeline', type: 'check', label: 'Show timeline',
         get: () => timelineShown(),
         set: v => { if (v !== timelineShown()) toggleTimeline(); } },
-      // Two verbs, one row - the whole of the tour in this panel. Take the tour
-      // carries the weight: it is the answer on a board that already has stops,
-      // where the editor is where you go once.
+      // Two verbs, one row - the whole of the tour in this panel.
       //
       // Both close the panel, unlike every other pair on this tab: neither is a
       // setting, they are two ways of handing the whole screen to the board.
@@ -817,10 +815,10 @@ export const SECTIONS: Section[] = [
       // A board with no tour has one row, Create tour: there is nothing to take
       // and nothing to edit yet, and two dead buttons said so less clearly.
       { type: 'buttons', buttons: [
-        { cmd: 'tour-edit', label: 'Create tour', className: 'primary',
+        { cmd: 'tour-edit', label: 'Create tour',
           closesPanel: true, when: () => !tourStops(),
           title: () => 'Number the cards on the board, in the order they are seen' },
-        { cmd: 'tour-start', label: 'Take the tour', className: 'primary',
+        { cmd: 'tour-start', label: 'Take the tour',
           closesPanel: true, when: () => tourStops() > 0,
           title: () => `${tourStops()} stops, in order` },
         // `ariaPressed` as a starting value rather than a `pressed` predicate,

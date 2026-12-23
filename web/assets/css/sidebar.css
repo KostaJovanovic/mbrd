@@ -287,7 +287,6 @@
 #header-close:active { color: var(--accent-deep); --plate: var(--paper-3); }
 
 /* Tab strip — outside .side-body so it holds still while a tab scrolls. */
-/* The three names are the panel's headline: the one you are on is in ink. */
 .side-tabs {
   display: flex;
   flex: none;
@@ -319,28 +318,36 @@
   border-radius: var(--radius-xs);
 }
 
-/* A hairline at either edge, there only while rows are scrolled past it. Each
-   is a pair of 1px images: the line stays with the box, and a strip of the
-   panel's own colour that travels with the rows covers it at the end of the
-   scroll. */
+/* A hairline at either edge, there only while rows are scrolled past it: the
+   line stays with the box, and a strip in the panel's colour that travels with
+   the rows covers it at the end of the scroll. */
+#sidebar,
+#header-panel { container-type: inline-size; }
 .side-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 8px 18px 0;
+  --col: calc(100cqw - 36px);
   --edge: linear-gradient(var(--rule), var(--rule));
   --cover: linear-gradient(var(--paper-card), var(--paper-card));
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 0 18px;
   background:
-    var(--cover) top / 100% 1px no-repeat local,
-    var(--cover) bottom / 100% 1px no-repeat local,
-    var(--edge) top / 100% 1px no-repeat scroll,
-    var(--edge) bottom / 100% 1px no-repeat scroll;
+    var(--cover) 18px 0 / var(--col) 1px no-repeat local,
+    var(--cover) 18px 100% / var(--col) 1px no-repeat local,
+    var(--edge) 18px 0 / var(--col) 1px no-repeat scroll,
+    var(--edge) 18px 100% / var(--col) 1px no-repeat scroll;
+}
+/* Sized from the panel and not from what the scrollbar leaves, so the column
+   ends level with the close and the foot whatever width the browser's bar is. */
+.side-body > * {
+  width: calc(100% - 18px);   /* where there is no cqw */
+  width: calc(100cqw - 36px);
 }
 /* The sidebar's bar stays up on every tab, so a short tab does not drop its
    strip and shift the fields sideways. The track is drawn because a bar with
    nothing to scroll has no thumb, and a transparent track would hide it. */
-#sidebar .side-body { overflow-y: scroll; }
+#sidebar .side-body { overflow: hidden scroll; }
 #sidebar .side-body::-webkit-scrollbar-track {
   background: var(--rule);
   background-clip: padding-box;
@@ -348,7 +355,6 @@
   border-radius: var(--radius-pill);
 }
 
-/* Sections are told apart by the space between them and a bold head. */
 .side-sec { padding-bottom: calc(24px * var(--density)); }
 .side-sec h2,
 .advanced.is-head > summary {
@@ -370,13 +376,12 @@
   font: inherit;
   /* Off-scale: sized for comfortable typing, not to rank against the heading. */
   font-size: 18px;
-  font-weight: 650;
   color: inherit;
   cursor: text;
   transition: border-color var(--dur-fast) var(--ease),
               background-color var(--dur-fast) var(--ease);
 }
-.board-title::placeholder { color: var(--ink-2); opacity: 1; }
+.board-title::placeholder { color: inherit; opacity: 1; }
 .board-title:hover { border-color: var(--rule); }
 .board-title:focus {
   outline: none;
@@ -572,27 +577,22 @@
    as above: on the body, so the close does not end on a jump. */
 .advanced.is-head > .fold-body { margin: 8px 0 0; }
 .advanced.is-head[open] > summary::after { transform: rotate(90deg) translateX(1px); }
-/* A `belowFold` row: the gap it had as the last row inside the open fold, kept
-   whichever way the fold stands, so the close ends on no jump. */
-.advanced + .btn-row { margin-top: 8px; }
-
-/* Each button is as wide as its words. The rows are inline boxes, so rows that
-   follow each other in the table run on in one line and wrap like words. */
+/* Buttons share the row's width. At rest one is only its centred label; the
+   shape shows under the pointer, on a press and while it is switched on. */
 .btn-row {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  vertical-align: top;
-  max-width: 100%;
-  gap: 6px;
-  margin: 3px 6px 3px 0;
+  gap: 2px 6px;
+  margin: 1px 0;
 }
 .btn-row button {
-  min-height: calc(32px * var(--density));
-  padding: 0 12px;
+  flex: 1;
+  min-height: calc(var(--row-h) - 2px);
+  padding: 0 8px;
   color: var(--ink);
   border: var(--hairline) solid transparent;
   border-radius: var(--ctl-radius);
-  background: var(--paper-3);
+  background: none;
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease),
@@ -604,43 +604,47 @@
   outline: var(--sel-line) solid var(--select);
   outline-offset: 2px;
 }
+.btn-row button[aria-pressed="true"] { border-color: var(--rule-2); background: var(--paper-3); }
 /* Lift/grow/press governed by whimsy-axis tokens. */
 @media (hover: hover) {
   .btn-row button:hover {
-    background: var(--rule-2);
+    border-color: var(--rule-2);
+    background: var(--paper-2);
     transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
   }
 }
 .btn-row button:active {
+  border-color: var(--rule-2);
+  background: var(--paper-3);
   transform: scale(var(--btn-press));
-  background: var(--paper-2);
   /* Faster curve on press — the hover's spring is too slow for a click. */
   transition: transform var(--dur-fast) var(--ease),
               background var(--dur-fast) var(--ease);
 }
-/* Harsh says it with a line and not a fill. Before the filled buttons below,
-   which tie it. */
-:root[data-whimsy="2"] .btn-row button { border-color: var(--rule-2); background: none; }
+/* The margin is room for the row below to lift into on hover. */
+.btn-row button.primary { margin-bottom: 4px; background: var(--accent); color: var(--accent-fg); }
 @media (hover: hover) {
-  :root[data-whimsy="2"] .btn-row button:hover { background: var(--paper-3); }
+  .btn-row button.primary:hover { border-color: transparent; background: var(--accent-deep); }
 }
-.btn-row.btn-row button.primary { background: var(--accent); color: var(--accent-fg); }
+.btn-row button.primary:active { border-color: transparent; background: var(--accent-deep); }
+/* Harsh's accent can be close to the paper, so an ink line keeps its edge. In
+   the dark that line is a pale ring, and the fill is edge enough. */
+:root[data-whimsy="2"]:not([data-scheme="dark"]) .btn-row button.primary { border-color: var(--ink); }
+.btn-row button.danger { color: var(--danger); }
 @media (hover: hover) {
-  .btn-row.btn-row button.primary:hover { background: var(--accent-deep); }
+  .btn-row button.danger:hover { border-color: var(--danger); }
 }
-.btn-row.btn-row button.primary:active { background: var(--accent-deep); }
-/* In the dark Harsh's line is a pale ring round the fill, which is its own edge. */
-:root[data-scheme="dark"] .btn-row.btn-row button.primary { border-color: transparent; }
-/* On: in ink, so the accent stays Save's. */
-.btn-row.btn-row button[aria-pressed="true"] {
-  background: var(--ink);
+.btn-row button.danger:active { border-color: var(--danger); }
+/* Armed (armClear() in ui/board-actions.ts): the next press does it. */
+.btn-row button.danger[data-arming] {
   border-color: transparent;
+  background: var(--danger);
   color: var(--paper-card);
 }
+
 /* One of several, exactly one lit (Canvas / Feed, Portrait / Landscape): one
    well across the column, with the choice standing in it. */
 .btn-row[role="group"] {
-  display: flex;
   flex-wrap: nowrap;
   gap: 0;
   margin: 4px 0;
@@ -651,40 +655,26 @@
 }
 :root[data-whimsy="2"] .btn-row[role="group"] { border-color: var(--rule-2); background: none; }
 .btn-row[role="group"] button {
-  flex: 1;
   min-height: calc(28px * var(--density));
+  border-color: transparent;
   /* Concentric with the well: its corner less the padding and the border. */
   border-radius: max(0px, calc(var(--ctl-radius) - 3px));
-}
-.btn-row.btn-row[role="group"] button:not([aria-pressed="true"]) {
-  border-color: transparent;
   background: none;
   color: var(--ink-2);
+  transform: none;
 }
 @media (hover: hover) {
-  .btn-row.btn-row[role="group"] button:not([aria-pressed="true"]):hover { color: var(--accent-deep); }
+  .btn-row[role="group"] button:hover { color: var(--accent-deep); }
 }
-.btn-row[role="group"] button:hover { transform: none; }
+.btn-row[role="group"] button[aria-pressed="true"] { background: var(--ink); color: var(--paper-card); }
 /* Inside its own half, or it lies over the one beside it. */
 .btn-row[role="group"] button:focus-visible { outline-offset: calc(var(--sel-line) * -1); }
-.btn-row button.danger { color: var(--danger); }
-:root[data-whimsy="2"] .btn-row button.danger { border-color: var(--danger); }
-@media (hover: hover) {
-  .btn-row.btn-row button.danger:hover { background: var(--danger); color: var(--paper-card); }
-}
-/* Fills on press too — on touch this is the only feedback. And stays filled
-   while it is armed (armClear() in main.ts) — no pulse. */
-.btn-row.btn-row button.danger:is(:active, [data-arming]) {
-  background: var(--danger);
-  color: var(--paper-card);
-}
 
 :root {
   /* A row of the panel: a setting's name and its control, on one line. Taller
      under a finger (mobile.css). */
   --row-h: calc(34px * var(--density));
-  /* A button's corner. Capped well short of half its height, so at Softish it
-     is a soft block and not a pill. */
+  /* A button's corner, capped so Softish does not make it a pill. */
   --ctl-radius: min(var(--radius-sm), 10px);
 }
 .field { display: block; margin-bottom: 11px; }
@@ -733,8 +723,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
 }
 .side-body .field:has(> .field-stops) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
-  padding-bottom: 6px;
+  padding: 6px 0;
 }
 .side-body .field > .field-stops {
   grid-column: 2;
@@ -857,7 +846,7 @@
   height: 24px;
   padding: 0;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-sm);
+  border-radius: min(var(--radius-xs), 5px);
   background: var(--paper);
   cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease);
@@ -943,14 +932,14 @@
   outline-offset: 2px;
 }
 .check input:checked {
-  background-color: var(--ink);
-  border-color: var(--ink);
-  /* SVG tick. White because a data URI cannot read --paper-card. */
+  background-color: var(--accent);
+  border-color: var(--accent);
+  /* SVG tick. White because a data URI cannot read --accent-fg. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
-/* In the dark the ink is light, so the tick on it is dark. */
+/* In the dark the accent is light and its label dark (tokens.css 3c), so the tick is too. */
 :root[data-scheme="dark"] .check input:checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-opacity='0.86' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
 }

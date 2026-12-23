@@ -1441,7 +1441,6 @@
   /* The panel's rows stand right under each other, so the row is the target. */
   :root { --row-h: 44px; }
   .side-tab { min-height: 44px; }
-  .btn-row button,
   .btn-row[role="group"] button { min-height: 40px; }
 
   /* A long press on the board opens the context menu (canvas/input.ts). iOS
