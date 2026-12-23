@@ -15,7 +15,7 @@ import {
   board, serializeBoard, loadBoard, markDirty, isDirty, bus, isNotFoundBoard, notUsersBoard,
   isBenchBoard,
 } from '../state.ts';
-import { allAssets, getAsset, putAsset } from './assets.ts';
+import { allAssets, getAsset, putAsset, realIds, settled } from './assets.ts';
 import {
   idbGet, idbSet, idbDel, idbClear, idbKeys, idbGetMany, idbSetMany, idbDelMany,
 } from './idb.ts';
@@ -211,13 +211,26 @@ function guardClose(e: BeforeUnloadEvent) {
 function setRefused(on: boolean) {
   if (refused === on) return;
   refused = on;
+  paintGuard();
+  bus.emit('save:refused', on);
+}
+
+/** Drops of photographs still being read, which no save can write down yet. */
+let reading = 0;
+
+function paintGuard() {
   // Not in the apps: there a beforeunload that answers closes nothing, and
   // silently, and the board is a file with its own save anyway.
-  if (!isDesktop()) {
-    if (on) globalThis.addEventListener?.('beforeunload', guardClose);
-    else globalThis.removeEventListener?.('beforeunload', guardClose);
-  }
-  bus.emit('save:refused', on);
+  if (isDesktop()) return;
+  if (refused || reading) globalThis.addEventListener?.('beforeunload', guardClose);
+  else globalThis.removeEventListener?.('beforeunload', guardClose);
+}
+
+/** Ask before the tab closes until `done`: the save it would otherwise lean on waits for it too. */
+export function guardWhile(done: Promise<unknown>) {
+  reading++;
+  paintGuard();
+  void done.finally(() => { reading--; paintGuard(); });
 }
 
 /** Whether the browser has stopped keeping this board - see `refused`. */
@@ -337,6 +350,8 @@ async function writeSnapshot() {
   // Not before the folder is known, or a write at start would put a copy of
   // the whole board back into the store.
   await d!.settled?.();
+  // Nor before the photographs a drop landed unread have their ids (import/fill.ts).
+  await settled();
   if (d!.fileBacked?.()) return writeToFile();
   if (!(await claimSlot())) {
     lastFailure = OTHER_TAB;
@@ -346,7 +361,8 @@ async function writeSnapshot() {
     // Read before the serialise, so no await falls between the id and the board.
     const boardId = await d!.boardId?.();
     // Serialise once — snapshot and asset set must describe the same board.
-    const data = serializeBoard();
+    // A drop that landed since the wait above is waited for in realIds().
+    const data = await realIds(serializeBoard());
     const referenced = referencedHashes(data);
     const known = new Set(await idbKeys('assets'));
     const store = allAssets();

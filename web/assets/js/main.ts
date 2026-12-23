@@ -45,6 +45,7 @@ import { resetModels } from './canvas/model.ts';
 import { initWeb, joinDump } from './canvas/web.ts';
 import { initGhosts } from './canvas/ghosts.ts';
 import { initStills } from './canvas/stills.ts';
+import { initMiniature } from './canvas/miniature.ts';
 import { initHires } from './canvas/hires.ts';
 import { initInput } from './canvas/input.ts';
 import { initChromePinch } from './canvas/chrome-pinch.ts';
@@ -366,6 +367,8 @@ initStills(el('world')!, vp);
 // display copy, and back to the copy when zoomed out. The high-zoom opposite of
 // initStills; both hang off vp.onChange.
 initHires(el('world')!, vp);
+// Last of the board's modules: it copies what the ones above have put on the page.
+vp.mini = initMiniature(el('world')!, vp);
 // After initItems + initStills: quality changes remount every card.
 watchQuality();
 initScaleBar(vp);

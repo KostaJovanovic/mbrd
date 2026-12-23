@@ -42,13 +42,14 @@
    the room the panel leaves, as the toolbar does (chrome.css). Padding and not
    `left`, so the column moves and the background stays under the panel.
    #mobile-playlist sits before #sidebar in index.html, so a sibling rule
-   cannot reach it. Above 600 px only: narrower, the panel covers the screen.
+   cannot reach it and ui/sidebar.ts puts the class on :root.
+   Above 600 px only: narrower, the panel covers the screen.
    Padding rather than a translate because it also narrows the column to the
    room, which a transform cannot do. On --ease and not --ease-back: an
    overshooting padding lays the whole column out past its place and back. */
 @media not all and (max-width: 600px) {
   #mobile-playlist { transition: padding-left var(--dur-base) var(--ease); }
-  :root:has(#sidebar.is-open) #mobile-playlist {
+  :root.is-sidebar-open #mobile-playlist {
     padding-left: calc(max(var(--panel-inset), env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px));
   }
 }
@@ -1390,7 +1391,9 @@
   #world, #viewport { -webkit-touch-callout: none; }
 }
 
-@media (max-width: 700px) {
+/* The second half is a phone held sideways (SIDEWAYS in util.ts), which starts
+   from this layout too; landscape.css then stands its controls at the ends. */
+@media (max-width: 700px), (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   /* Two bands instead of four corners.
 
      The foot is for the hand: the add bar along the very bottom, with the

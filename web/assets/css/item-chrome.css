@@ -309,25 +309,22 @@
    A border width floors to whole device pixels before the zoom transform, so
    zoomed in past about 160% the corner's 3.2 * --iz and the ring's 2 * --iz
    both floored to one pixel and the corners vanished into the ring. The floor
-   is one device pixel past the ring as it is actually drawn. */
+   is one device pixel past the ring as it is actually drawn.
+   The lines are the mark's own border and not a pseudo-element's: four more
+   boxes to style for every selected card. */
 .ring-mark {
+  --px: var(--device-px, 1px);
+  --sel-ring: max(var(--px), round(down, calc(var(--sel-line) * var(--iz)), var(--px)));
   position: absolute;
   width:  min(var(--mark-size), calc(50% + var(--sel-edge)));
   height: min(var(--mark-size), calc(50% + var(--sel-edge)));
   display: none;
-}
-.item-ring[data-grips]:not([data-locked], [data-type="fence"].is-rolled) .ring-mark { display: block; }
-.ring-mark::after {
-  --px: var(--device-px, 1px);
-  --sel-ring: max(var(--px), round(down, calc(var(--sel-line) * var(--iz)), var(--px)));
-  content: '';
-  position: absolute;
-  inset: 0;
   border: calc(max(var(--sel-corner) * var(--iz), var(--sel-ring) + var(--px)) * var(--grip-swell, 1))
     solid var(--select);
   pointer-events: none;
   transition: border-width var(--dur-fast) var(--ease);
 }
+.item-ring[data-grips]:not([data-locked], [data-type="fence"].is-rolled) .ring-mark { display: block; }
 /* Thickens under the pointer / while dragging. Grows inward from the ring's
    outer edge so the line stays in place. The hover is the grip's, carried to
    its mark by swellMark() in canvas/items.ts. */
@@ -335,19 +332,19 @@
 .ring-mark.is-swell { --grip-swell: 1.6; }
 /* Corner radius follows the item's own curve. R offset outward by d gives
    R + d, staying concentric at every zoom. */
-.ring-mark[data-g="nw"]::after {
+.ring-mark[data-g="nw"] {
   border-right-width: 0; border-bottom-width: 0;
   border-radius: var(--mark-radius) 0 0 0;
 }
-.ring-mark[data-g="ne"]::after {
+.ring-mark[data-g="ne"] {
   border-left-width: 0; border-bottom-width: 0;
   border-radius: 0 var(--mark-radius) 0 0;
 }
-.ring-mark[data-g="se"]::after {
+.ring-mark[data-g="se"] {
   border-left-width: 0; border-top-width: 0;
   border-radius: 0 0 var(--mark-radius) 0;
 }
-.ring-mark[data-g="sw"]::after {
+.ring-mark[data-g="sw"] {
   border-right-width: 0; border-top-width: 0;
   border-radius: 0 0 0 var(--mark-radius);
 }

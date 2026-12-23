@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { farKind, itemAccessibleName, wantsHead } from '../web/assets/js/canvas/items.ts';
+import { farKind, itemAccessibleName, stackRanks, wantsHead } from '../web/assets/js/canvas/items.ts';
 import { noteNameOf, shownName } from '../web/assets/js/board-model.ts';
 
 test('a named item announces its own name', () => {
@@ -120,4 +120,36 @@ test('a note is named for its words, not its heading mark', () => {
   assert.equal(itemAccessibleName({ type: 'note', name: '# Note A' }), 'Note A');
   // Anything else keeps its name as it is.
   assert.equal(shownName({ type: 'text', name: '# README.md' }), '# README.md');
+});
+
+test('a card that comes, goes or is raised leaves the other ranks alone', () => {
+  const isNote = id => id[0] === 'n';
+  const rises = (ranks, order) => order.every((id, i) => !i || ranks.get(id) > ranks.get(order[i - 1]));
+  const changed = (a, b) => [...b].filter(([id, z]) => a.get(id) !== z).map(([id]) => id);
+  const first = stackRanks(['a', 'b', 'c', 'n1', 'n2'], new Map(), isNote);
+  for (const [order, moved] of [
+    [['b', 'c', 'n1', 'n2'], []],                  // deleted from the bottom
+    [['a', 'b', 'c', 'd', 'n1', 'n2'], ['d']],     // added, under the notes
+    [['b', 'c', 'a', 'n1', 'n2'], ['a']],          // picked up
+  ]) {
+    const next = stackRanks(order, first, isNote);
+    assert.ok(rises(next, order), order.join());
+    assert.deepEqual(changed(first, next), moved);
+  }
+  // Picked up from the bottom and undone, which puts it back under the rest.
+  const cards = ['a', 'b', 'c', 'n1', 'n2'];
+  const up = stackRanks(['b', 'c', 'a', 'n1', 'n2'], first, isNote), back = stackRanks(cards, up, isNote);
+  assert.ok(rises(back, cards));
+  assert.deepEqual(changed(up, back), ['a']);
+  // And from the middle.
+  const mid = stackRanks(['a', 'c', 'b', 'n1', 'n2'], first, isNote);
+  assert.deepEqual(changed(mid, stackRanks(cards, mid, isNote)), ['b']);
+  // Sent to the back over and over: always in order, and never up among the
+  // raised title card and the rings (canvas.css).
+  let order = Array.from({ length: 300 }, (_, i) => 'c' + i), ranks = stackRanks(order, new Map(), isNote);
+  for (let i = 0; i < 500; i++) {
+    order = [order.at(-1), ...order.slice(0, -1)];
+    ranks = stackRanks(order, ranks, isNote);
+    assert.ok(rises(ranks, order) && ranks.get(order.at(-1)) < 100_000);
+  }
 });

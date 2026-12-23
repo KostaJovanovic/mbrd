@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -77,7 +77,15 @@ test('the zoom decides how much of the window each side takes', () => {
   assert.equal(edgeShare(0.1), 0.3, 'never more than 30%');
 });
 
-test('a pan nudges a part, and one cut off at an edge never leaves it', () => {
+test("a phone's corners are almost gone at 60% and gone at 100%", () => {
+  assert.equal(phoneShare(0.1), 1);
+  assert.equal(phoneShare(0.2), 1);
+  assert.ok(phoneShare(0.6) > 0 && phoneShare(0.6) < 0.3);
+  assert.equal(phoneShare(1), 0);
+  assert.equal(phoneShare(3), 0);
+});
+
+test('a pan nudges a part,and one cut off at an edge never leaves it', () => {
   assert.equal(nudge(10, 20, 120, 800, 16), 10, 'hanging free');
   assert.equal(nudge(10, -5, 900, 800, 16), 5, 'held at both ends');
   assert.equal(nudge(0, -50, 120, 800, 16), 0, 'enough past the edge already');

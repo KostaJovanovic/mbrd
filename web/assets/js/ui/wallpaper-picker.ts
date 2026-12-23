@@ -184,6 +184,8 @@ export function openWallpaperPicker() {
   // A frame for the transition to have somewhere to start from.
   requestAnimationFrame(() => {
     panel?.classList.add('is-up');
+    // On the root as well, for the wallpaper, which comes before it in index.html.
+    document.documentElement.classList.add('is-picking-wallpaper');
     const on = grid?.querySelector<HTMLElement>('[aria-pressed="true"]');
     on?.scrollIntoView({ block: 'nearest', inline: 'center' });
     on?.focus({ preventScroll: true });
@@ -198,6 +200,7 @@ export function closeWallpaperPicker(back = true): boolean {
   const held = document.activeElement;
   if (held instanceof HTMLElement && panel.contains(held)) held.blur();
   panel.classList.remove('is-up');
+  document.documentElement.classList.remove('is-picking-wallpaper');
   setTimeout(() => { if (panel && !isOpen()) panel.hidden = true; }, 200);
   const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
   if (back && before && went && near(vp.zoom, went.zoom) && near(vp.pan.x, went.pan.x) && near(vp.pan.y, went.pan.y)) travel(before);

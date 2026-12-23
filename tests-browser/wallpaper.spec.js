@@ -350,5 +350,6 @@ test('the wallpaper is still once it is in', async ({ app }) => {
   expect(before.length).toBeGreaterThan(0);
   await app.waitForTimeout(1500);
   expect(await at()).toEqual(before);
-  expect(await app.evaluate(() => document.getElementById('wallpaper').getAnimations({ subtree: true }).length)).toBe(0);
+  // Running ones: a paused one is a hold, which never plays (carried() in canvas/viewport.ts).
+  expect(await app.evaluate(() => document.getElementById('wallpaper').getAnimations({ subtree: true }).filter(a => a.playState === 'running').length)).toBe(0);
 });

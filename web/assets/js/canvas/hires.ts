@@ -21,6 +21,9 @@ type ZoomSource = Pick<Viewport, 'zoom' | 'moving' | 'onChange'>;
 // zoom jitter, and so the original is asked for a touch before it is needed.
 const TRIGGER = 1.15;
 
+/** How far below its highest zoom a gesture on a touch screen may come before the originals go back. */
+const GIVE_BACK = 0.95;
+
 /**
  * The long edge the swap is measured against: Full's copy, at every stop.
  * Measured against the copy actually shown, a lower stop - whose copy is
@@ -73,7 +76,19 @@ export function initHires(world: HTMLElement, vp: ZoomSource): void {
   // the layers. On a Nothing Phone (4a) at Balanced, 2026-10-17, the zoom sweep
   // swapped 192 sources in 430 frames. Full off a touch screen keeps swapping as
   // it goes, the stop that sharpens mid-gesture (sharpensMidGesture()).
-  const update = () => { if (!vp.moving || sharpensMidGesture()) sweep(vp.zoom); };
+  //
+  // But a zoom out hands the originals back at its start. The board is drawn
+  // again as it shrinks (_pin() in viewport.ts), from whatever the cards hold,
+  // and one 12 MP photo held that up for 120ms each time on a Galaxy S22+.
+  let peak = 0;
+  const update = () => {
+    if (!vp.moving || sharpensMidGesture()) { peak = 0; sweep(vp.zoom); return; }
+    peak = Math.max(peak, vp.zoom);
+    if (vp.zoom >= peak * GIVE_BACK || !worldEl) return;
+    peak = vp.zoom;
+    for (const img of worldEl.querySelectorAll<HiresImage>('img[data-hires="on"]')) giveBack(img);
+    refreshHires();
+  };
   vp.onChange(update);
   update();
 }
@@ -129,11 +144,15 @@ function sweep(zoom: number): void {
       // Zoomed back out before it decoded: land() sees this and stands down.
       img.dataset.hires = '';
     } else if (!wantOriginal && state === 'on') {
-      img.dataset.hires = '';
-      // Swapping back frees the original's bitmap: nothing else holds it.
-      if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
+      giveBack(img);
     }
   }
+}
+
+/** Swapping back frees the original's bitmap: nothing else holds it. */
+function giveBack(img: HiresImage) {
+  img.dataset.hires = '';
+  if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
 }
 
 /**

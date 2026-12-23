@@ -147,6 +147,14 @@ export function edgeShare(zoom: number): number {
 }
 
 /**
+ * How much of its reach a phone's corner art keeps at a board zoom: all of it up
+ * to 20%, a sliver at 60%, and none from 100%.
+ */
+export function phoneShare(zoom: number): number {
+  return Math.min(1, (Math.max(0, 1 - zoom) / 0.8) ** 2);
+}
+
+/**
  * Where a part nudged `by` px along one axis is put, from where it is drawn: it
  * runs from `from` to `to`, and the window from 0 to `end`. One that comes in
  * over an edge must not show its cut side, so it lies `tuck` px past the edge

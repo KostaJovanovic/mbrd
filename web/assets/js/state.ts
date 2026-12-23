@@ -66,7 +66,7 @@ import {
 import type { Command } from './history.ts';
 import {
   setChildren, childDoc, childCount, putChild, pushLevel, popLevel, boardPath, atTop, topDoc,
-  swapping, levelSwap, MAX_DEPTH, MAX_CHILD_BOARDS, CHILD_ID, cloneChild, docsOf,
+  swapping, levelSwap, MAX_DEPTH, MAX_CHILD_BOARDS, CHILD_ID, cloneChild, docsOf, otherLevels,
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
 export { boardPath, atTop, levelSwap };
@@ -76,7 +76,7 @@ import {
   timelineBytes, trimmable, trimTimeline, TRIM_BYTES, TRIM_DAYS, deleteStep, deleteAhead,
   deleteStepUndoably, stepCards,
   replayTo, serializeTimeline, describeStep, timelinePlaying, setTimelinePlaying,
-  rewriteRecorded,
+  rewriteRecorded, docFingerprint,
 } from './timeline.ts';
 
 export {
@@ -877,6 +877,75 @@ export function noteDisplay(id: string, hash: unknown) {
   const it = byId(id);
   if (!it || !isHash(hash) || it.meta?.display === hash) return;
   it.meta = { ...it.meta, display: hash };
+}
+
+/** What each file that landed unread turned out to be, by its stand-in id. */
+const filled = new Map<string, { hash: string | null, meta: Record<string, unknown>, picture: boolean }>();
+
+/** A card, or a recorded copy of one, given its file's own id. False when it holds no stand-in. */
+function fillCard(it: { type?: unknown, asset?: unknown, meta?: unknown }): boolean {
+  const got = isRecord(it.asset) && typeof it.asset.hash === 'string' ? filled.get(it.asset.hash) : undefined;
+  if (!got) return false;
+  it.asset = got.hash ? { ...(isRecord(it.asset) ? it.asset : null), hash: got.hash } : null;
+  if (!got.hash || !got.picture) it.type = 'generic';
+  it.meta = { ...(isRecord(it.meta) ? it.meta : null), ...got.meta };
+  return true;
+}
+
+/**
+ * A file that landed unread (holdFile() in storage/assets.ts) has been read:
+ * its content id and its copies go on every card that holds it. Not undoable and
+ * not a step, since the card is still the same file. `hash` null is a file
+ * that would not be read, whose card keeps its name and holds nothing. A
+ * `picture` no browser draws is a named card, as an import makes it.
+ */
+export function fillHeld(id: string, hash: string | null, meta: Record<string, unknown>, picture = true) {
+  filled.set(id, { hash, meta, picture });
+  fillCards();
+}
+
+/** Every card on the board and in the bin. On 'items' too: an undo, a paste or
+ *  another level can bring one back that was away while its file was read. */
+function fillCards() {
+  if (!filled.size) return;
+  for (const it of [...board.items, ...board.trash.map(t => t.item)]) {
+    if (!fillCard(it)) continue;
+    if (byId(it.id) === it) bus.emit('item', it.id);
+    markDirty();
+  }
+}
+bus.on('items', fillCards);
+
+/**
+ * The end of a drop that landed unread: the copies nobody sees - the history,
+ * the other boards of the file, the clipboard - are given the real ids as well.
+ * A stand-in left in one of them would be written into the file, or keep
+ * emptyTrash() from seeing that a picture is still wanted.
+ */
+export function fillRecorded() {
+  rewriteRecorded(rec => { const next = { ...rec }; return fillCard(next) ? next : null; });
+  for (const doc of otherLevels()) {
+    // The history there vouches for these very cards - see docFingerprint().
+    if (fillDeep(doc) && isRecord(doc.timeline)) doc.timeline.fingerprint = docFingerprint(doc);
+  }
+  fillDeep(clippedItems());
+  fillDeep(clippedBoards());
+}
+
+/** Every card in a stored document, in place, the ones a history keeps as text included. */
+function fillDeep(node: unknown): boolean {
+  if (typeof node !== 'object' || node === null) return false;
+  let hit = isRecord(node) && fillCard(node);
+  for (const [key, value] of Object.entries(node)) {
+    if (typeof value !== 'string') { hit = fillDeep(value) || hit; continue; }
+    if (value[0] !== '{' || !/0{24}/.test(value)) continue;
+    let card: unknown;
+    try { card = JSON.parse(value); } catch { continue; }
+    if (!fillDeep(card)) continue;
+    Object.assign(node, { [key]: JSON.stringify(card) });
+    hit = true;
+  }
+  return hit;
 }
 
 /**

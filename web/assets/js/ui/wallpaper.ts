@@ -16,13 +16,13 @@ import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
 import { ask } from './dialog.ts';
 import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
 import type { Gif } from '../import/gif.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
-import { BASE_ZOOM, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
+import { BASE_ZOOM, carried, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How long a side takes to leave; matches .wp-side.is-leaving in wallpaper.css. */
@@ -102,8 +102,6 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   view.onChange(vp => {
     placeSides();
     pullAlong(vp);
-    // A phone's corners clear away while the board moves; a settle says so with one more change.
-    host?.classList.toggle('is-moving', vp.moving && phoneShaped());
   });
   host.append(toneFilters());
   const root = document.documentElement;
@@ -122,6 +120,8 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
   }
   addEventListener('resize', () => { placeParts(); placeSides(true); }, { passive: true });
+  // A phone's corners move at Full only, so they go back to their places on leaving it.
+  new MutationObserver(() => placeSides(true)).observe(root, { attributes: true, attributeFilter: ['data-quality'] });
   // The Feed's title is made after this and is not on screen in every lens: placed whenever it gets a size.
   if (typeof ResizeObserver === 'function') titleSize = new ResizeObserver(() => placeParts());
   phoneShaped();
@@ -323,6 +323,7 @@ async function joinIn(mine: number, group: string, own: readonly WallpaperPart[]
     piece.className = 'wp-piece is-out';
     piece.dataset.key = key;
     piece.append(loaded[i].imgs[s]);
+    carried(piece);
     side.append(piece);
     return piece;
   }));
@@ -527,6 +528,8 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
       item.style.setProperty('--wp-turn-in', `${(i * step).toFixed(2)}s`);
       item.style.setProperty('--wp-leave', `${m.leave.toFixed(2)}s`);
       item.append(part.imgs[s]);
+      // Held whether it moves or not: a layer without it has Chromium sort every card again each frame of a pan.
+      carried(item);
       side.append(item);
     });
     // Under the Feed's title and over the paper; #wallpaper holds nothing else.
@@ -555,6 +558,9 @@ let laid: (Laid | null)[] = [];
 /** Whether somebody put them there (ui/wallpaper-editor.ts), and the angle each rests at. */
 let byHand = false;
 let rests: number[] = [];
+/** Each side's pieces, and what each part covers in px from its own side's edge: kept by placeParts(), so a moving frame reads nothing off the page. */
+let drawn: HTMLElement[][] = [];
+let boxes: ReturnType<typeof reach>[] = [];
 const piecesIn = (side: HTMLElement) => [...side.querySelectorAll<HTMLElement>('.wp-piece')];
 /** The same for a phone's. */
 let corners: (Corner | null)[] = [];
@@ -565,12 +571,17 @@ let corners: (Corner | null)[] = [];
  * the two scales and the sheet is centred vertically.
  */
 function placeParts() {
+  drawn = sides.map(piecesIn);
   if (corners.some(Boolean)) { placeCorners(); return; }
   for (const side of sides) {
     const w = side.clientWidth, h = side.clientHeight;
     const scale = Math.max(w / 600, h / 1000);
     const top = (h - 1000 * scale) / 2;
     fit = { w, h, scale, top };
+    boxes = laid.map(part => {
+      const { left, right, top: y0, foot } = part ? reach(part.at, part.turn) : reach([0, 0, 0, 0]);
+      return { left: left * scale, right: right * scale, top: y0 * scale + top, foot: foot * scale + top };
+    });
     const px = (units: number, from = 0) => `${(units * scale + from).toFixed(1)}px`;
     piecesIn(side).forEach((item, i) => {
       const part = laid[i], img = item.firstElementChild;
@@ -594,6 +605,13 @@ function placeCorners() {
   if (!box?.clientWidth) return;
   const on = box === host ? 'canvas' : 'feed';
   const room = { w: box.clientWidth, h: box.clientHeight, along: Math.min(innerWidth, innerHeight) * PHONE_ALONG, clear: parseFloat(getComputedStyle(box).paddingTop) || 0 };
+  fit = { w: room.w, h: room.h, scale: 1, top: 0 };
+  boxes = corners.map(corner => {
+    if (!corner) return reach([0, 0, 0, 0]);
+    const { k, at } = phoneFit(corner.end, corner.which, on, room), [, x, y, w, h, turn] = corner.part;
+    return reach([x * k, at + y * k, w * k, h * k], turn);
+  });
+  extent = Math.max(...boxes.map(b => b.right));
   for (const side of sides) {
     piecesIn(side).forEach((item, i) => {
       const corner = corners[i], img = item.querySelector('img');
@@ -614,11 +632,12 @@ function placeCorners() {
 let view: Viewport | null = null;
 /** A side's width and height, the art's px per sheet unit and where the sheet's top lies, kept by placeParts() so a zoom frame reads no layout. */
 let fit = { w: 0, h: 0, scale: 1, top: 0 };
-/** How far in the art on the edges reaches at rest, in the sheet's units, or null on a phone. */
+/** How far in the art on the edges reaches at rest, in the sheet's units; in px on a phone, from placeCorners(). */
 let extent: number | null = null;
 
 /** The art's farthest x across its parts, each turned to its rest angle about its pivot. */
 function measure() {
+  if (corners.some(Boolean)) return;
   let far = -Infinity;
   laid.forEach((part, i) => {
     if (!part) return;
@@ -642,14 +661,16 @@ function measure() {
 function placeSides(snap = false) {
   if (!view || !sides.length) return;
   let to = 0;
-  // A phone's corners stay where they are at every zoom.
-  if (!phoneShaped()) {
+  if (!still()) {
     const far = extent === null ? fit.w : extent * fit.scale;
+    const zoom = view.zoom / BASE_ZOOM;
     // One laid out by hand reaches as far in as it was put, the board zoomed out.
-    const whole = byHand ? Math.max(innerWidth, far / edgeShare(0)) : innerWidth;
-    to = Math.min(edgeShare(view.zoom / BASE_ZOOM) * whole - far, 0);
+    // The viewport's width for the reason in pullAlong().
+    const whole = byHand ? Math.max(view.width, far / edgeShare(0)) : view.width;
+    to = phoneShaped() ? (phoneShare(zoom) - 1) * far : Math.min(edgeShare(zoom) * whole - far, 0);
   }
-  if (snap || phoneShaped() || !glides()) {
+  if (snap || !glides() || still()) {
+    if (!snap && target === to && !gliding) return;
     cancelAnimationFrame(gliding);
     gliding = 0;
     target = to;
@@ -681,9 +702,11 @@ const PULL_FADE = 0.12;
 function pullAlong(vp: Viewport) {
   const dx = (was.x - vp.pan.x) * vp.zoom, dy = (vp.pan.y - was.y) * vp.zoom, zoomed = was.zoom !== vp.zoom;
   was = { x: vp.pan.x, y: vp.pan.y, zoom: vp.zoom };
-  // A zoom moves the pan too, and a jump is another place, not a pull.
-  if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > innerWidth / 2) return;
-  if (!sides.length || phoneShaped() || !glides() || editing() || !edgeShare(vp.zoom / BASE_ZOOM)) return;
+  // A zoom moves the pan too, and a jump is another place, not a pull. The
+  // viewport's width, not innerWidth, which lays the page out again on every
+  // frame of a pan, the board having just moved: 150ms a pan on a Galaxy S10.
+  if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > vp.width / 2) return;
+  if (!sides.length || still() || !glides() || editing() || !(phoneShaped() ? phoneShare : edgeShare)(vp.zoom / BASE_ZOOM)) return;
   strain.x += dx;
   strain.y += dy;
   startGlide();
@@ -705,6 +728,9 @@ function glides() {
   stillMotion ??= matchMedia('(prefers-reduced-motion: reduce)');
   return document.documentElement.dataset.quality === 'full' && !stillMotion.matches;
 }
+
+/** Whether the parts stay where they are drawn: behind the Feed's title, and in a phone's corners below Full. */
+const still = () => phoneShaped() && (document.documentElement.dataset.boardMode === 'mobile' || !glides());
 
 /** Each frame closes the same share of what is left, so a wheel step eases out and a pinch, which asks anew every frame, is followed with no restart. */
 function glide(now: number) {
@@ -750,15 +776,14 @@ function spring(dt: number): boolean {
 /** `translate` and not the transform, which is the entrance's and the rest angle's. */
 function paintShifts() {
   // The board's own are left where they were put, so one set against an edge only moves out over it.
-  const tuck = ownShown ? 0 : PULL_MAX;
-  const boxes = laid.map(part => part && reach(part.at, part.turn));
-  sides.forEach((side, s) => piecesIn(side).forEach((piece, i) => {
-    const box = boxes[i], pull = pulls[i], { scale, top, h } = fit;
+  const tuck = ownShown || still() ? 0 : PULL_MAX;
+  drawn.forEach((pieces, s) => pieces.forEach((piece, i) => {
+    const box = boxes[i], pull = pulls[i];
     let x = shifts[i] ?? 0, y = 0;
     if (box) {
       // The right side is the left one mirrored, so the same pull is the other way there.
-      x += nudge((s ? -1 : 1) * (pull?.x ?? 0), box.left * scale, box.right * scale, Infinity, tuck);
-      y = nudge(pull?.y ?? 0, box.top * scale + top, box.foot * scale + top, h, tuck);
+      x += nudge((s ? -1 : 1) * (pull?.x ?? 0), box.left, box.right, Infinity, tuck);
+      y = nudge(pull?.y ?? 0, box.top, box.foot, fit.h, tuck);
     }
     piece.style.translate = x || y ? `${x.toFixed(2)}px ${y.toFixed(2)}px` : '';
   }));

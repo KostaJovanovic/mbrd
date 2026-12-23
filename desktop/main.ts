@@ -563,7 +563,8 @@ function isBoardUrl(url: string): boolean {
   return path === '/' || path === '/index.html';
 }
 
-/** Ask the board to save, and wait for its answer, 10 s at most. The page
+/** Ask the board to save, and wait for its answer, a minute at most: a save
+ * waits for the photographs of a folder just dropped to be read. The page
  * answers on its own channel, and one that never answers must not hold a
  * close or a navigation for good. */
 function flushBoard(board: WebContents): Promise<void> {
@@ -577,9 +578,9 @@ function flushBoard(board: WebContents): Promise<void> {
       if (event.sender === board) done();
     };
     const timer = setTimeout(() => {
-      log('warn', 'the page did not finish flushing in 10s; going on anyway');
+      log('warn', 'the page did not finish flushing in 60s; going on anyway');
       done();
-    }, 10_000);
+    }, 60_000);
     ipcMain.on('app:close-now', onFlushed);
     board.send('app:close-requested');
   });
@@ -587,7 +588,7 @@ function flushBoard(board: WebContents): Promise<void> {
 
 /** Reload the board after it saves: the page saves when main asks, not on
  * pagehide, so a bare reload() loses what came since the last autosave. A
- * page that never answers costs the 10 s in flushBoard and is reloaded anyway.
+ * page that never answers costs the minute in flushBoard and is reloaded anyway.
  * Not for crash recovery, where the page cannot answer. */
 let reloading = false;
 function reloadBoard(wc: WebContents): void {

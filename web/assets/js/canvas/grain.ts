@@ -6,7 +6,7 @@
 // drawn afresh only when an edge would show - see follow().
 // Fades out below 30% zoom to avoid resampling cost and moire.
 
-import { deviceRatio } from './viewport.ts';
+import { carried as hold, deviceRatio } from './viewport.ts';
 import type { Viewport } from './viewport.ts';
 import { sheetBox } from './mobile-frame.ts';
 import { quality } from '../quality.ts';
@@ -47,9 +47,8 @@ let base: Drawn | null = null;
 // Whether follow() has a transform on the canvas, and the drawing its origin is for.
 let carried = false;
 let origin: Drawn | null = null;
-// The window the canvas was drawn for. Read by draw() alone: innerWidth
-// forces a style and layout pass when the board's transform has just been
-// written, and follow() runs every frame of a gesture.
+// The window, read on its resize and never while drawing: innerWidth forces a
+// style and layout pass when the board's transform has just been written.
 let winW = 0, winH = 0;
 
 // The two grain surfaces, resolved once. Absent in test harnesses.
@@ -62,6 +61,8 @@ let url: string | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
 let pattern: CanvasPattern | null = null;
 let img: HTMLImageElement | null = null;
+// The tile shrunk to the size it was last drawn at below 100% - see draw().
+let small: HTMLCanvasElement | null = null, smallFor = 0;
 
 /** The paper tile's address, for an export that draws the same texture. */
 export function grainUrl(): string | null {
@@ -166,8 +167,6 @@ function lay(surface: HTMLElement, vp: Viewport, tile: number, mobile: boolean) 
 /** Draw the tile into the canvas for the view as it is, and take any transform off. */
 function draw(vp: Viewport, tile: number) {
   if (!el || !ctx || !pattern || !img) return;
-  winW = innerWidth;
-  winH = innerHeight;
   const w = winW + 2 * MARGIN, h = winH + 2 * MARGIN;
   if (el.width !== w || el.height !== h) {
     el.width = w;
@@ -177,16 +176,42 @@ function draw(vp: Viewport, tile: number) {
   const o = vp.toScreen(0, 0);
   const k = tile / img.naturalWidth;
   // Whole pixels: a phase between two leaves every fleck resampled soft.
-  pattern.setTransform(new DOMMatrix([k, 0, 0, k,
-    Math.round(wrap(o.x + MARGIN, tile)), Math.round(wrap(o.y + MARGIN, tile))]));
-  // Set every time: resizing a canvas resets its context. Medium is mipmapped,
-  // which a tile shrunk to 40% needs to stay grain rather than shimmer.
-  ctx.imageSmoothingQuality = 'medium';
+  const px = Math.round(wrap(o.x + MARGIN, tile)), py = Math.round(wrap(o.y + MARGIN, tile));
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, w, h);
-  if (carried) { carried = false; el.style.transform = ''; }
+  const stamp = k < 1 && shrunk(tile);
+  if (stamp) {
+    // Shrunk once and stamped, not resampled across the whole canvas: 11ms
+    // against 30-40 on a Galaxy S10. Each stamp ends where the next begins, so
+    // a tile that is not a whole number of pixels leaves no gap and no overlap.
+    const at = (from: number, i: number) => from + Math.round(i * tile);
+    for (let j = -1; at(py, j) < h; j++) for (let i = -1; at(px, i) < w; i++) {
+      const x = at(px, i), y = at(py, j), sw = at(px, i + 1) - x, sh = at(py, j + 1) - y;
+      ctx.drawImage(stamp, 0, 0, sw, sh, x, y, sw, sh);
+    }
+  } else {
+    pattern.setTransform(new DOMMatrix([k, 0, 0, k, px, py]));
+    // Set every time: resizing a canvas resets its context.
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, w, h);
+  }
+  drop();
   base = { z: vp.zoom, x: o.x, y: o.y, tile };
+}
+
+/** The tile at `tile` px a side, kept until the zoom changes. */
+function shrunk(tile: number): HTMLCanvasElement | null {
+  if (small && smallFor === tile) return small;
+  small ??= document.createElement('canvas');
+  small.width = small.height = Math.ceil(tile);
+  const c = small.getContext('2d');
+  if (!c || !img) return null;
+  // Medium is mipmapped, which a tile shrunk to 40% needs to stay grain rather
+  // than shimmer.
+  c.imageSmoothingQuality = 'medium';
+  c.drawImage(img, 0, 0, tile, tile);
+  smallFor = tile;
+  return small;
 }
 
 /**
@@ -214,7 +239,8 @@ function follow(vp: Viewport): boolean {
     origin = base;
     el.style.transformOrigin = `${base.x + MARGIN}px ${base.y + MARGIN}px`;
   }
-  el.style.transform = `translate(${snap(dx)}px, ${snap(dy)}px) scale(${s})`;
+  el.style.translate = `${snap(dx)}px ${snap(dy)}px`;
+  el.style.scale = String(s);
   return true;
 }
 
@@ -222,7 +248,7 @@ function follow(vp: Viewport): boolean {
 function drop() {
   if (!carried || !el) return;
   carried = false;
-  el.style.transform = '';
+  el.style.translate = el.style.scale = '';
 }
 
 /**
@@ -231,8 +257,8 @@ function drop() {
  * CSS copy that shows before the tile decodes.
  */
 function fit(c: HTMLCanvasElement) {
-  c.style.width = `${innerWidth + 2 * MARGIN}px`;
-  c.style.height = `${innerHeight + 2 * MARGIN}px`;
+  c.style.width = `${winW + 2 * MARGIN}px`;
+  c.style.height = `${winH + 2 * MARGIN}px`;
 }
 
 /** Give the canvas's memory back; the next draw sizes it again. */
@@ -250,12 +276,17 @@ export function initGrain(vp: Viewport): void {
   el = g instanceof HTMLCanvasElement ? g : null;
   sheetEl = document.getElementById('mobile-board-frame');
   if (!el && !sheetEl) return;
+  const measure = () => { winW = innerWidth; winH = innerHeight; };
+  measure();
+  addEventListener('resize', measure);
   if (el) {
     // The margin follow() moves within, written here so its one number is MARGIN.
     el.style.left = el.style.top = `${-MARGIN}px`;
     // Its own layer for good: a canvas has nothing to re-raster, so the hint
     // costs no tiles, and the layer tree stays put between gestures.
     el.style.willChange = 'transform';
+    // For good too: moved without it, it brings back the sort the board skips.
+    hold(el);
     url = getComputedStyle(el).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1] ?? null;
     ctx = el.getContext('2d');
     if (url && ctx) {

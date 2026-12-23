@@ -2,9 +2,9 @@
 // in timeline/, and content-addressed assets/, notes/, waveforms/, and its
 // picture for a list of boards. One self-contained file. Items reference bytes as `asset: { hash, embedded: true }`.
 
-import { appendZip, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
+import { appendZip, lanes, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
-import { getAsset, putAsset } from './assets.ts';
+import { getAsset, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
@@ -148,7 +148,8 @@ export function boardHashes(
       if (isRecord(f) && typeof f.hash === 'string' && f.hash) out.add(f.hash);
     }
     // The one class whose purpose is naming what the board no longer has.
-    for (const hash of timelineHashes(doc.timeline)) out.add(hash);
+    // Null when it has none: left out, it would be asked about the board on screen.
+    for (const hash of timelineHashes(doc.timeline ?? null)) out.add(hash);
     for (const hash of wallpaperHashes(doc.wallpaper)) out.add(hash);
   };
   level(board);
@@ -242,9 +243,10 @@ type PackOptions = { created?: string | null, allowMissing?: boolean, thumb?: st
 
 /** Every entry a .mbrd of this board holds, in the order they are written. */
 async function boardEntries(
-  boardData: PackedBoard,
+  board: PackedBoard,
   { created = null, allowMissing = false, thumb = null }: PackOptions = {},
 ) {
+  const boardData = await realIds(board);
   const now = new Date();
   const children = childrenOf(boardData);
   const manifest = {
@@ -344,7 +346,7 @@ async function boardEntries(
   // Timeline assets — a step that deleted a photo is the only thing naming it.
   // Missing is non-fatal: a step can reference bytes the optimiser discarded,
   // and refusing to export the board over a history entry would be backwards.
-  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline)])) {
+  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline ?? null)])) {
     if (!isHash(hash) || seen.has(hash)) continue;
     seen.add(hash);
     const asset = getAsset(hash);
@@ -836,6 +838,9 @@ function assetType(name: string) {
   return dot > name.lastIndexOf('/') ? mimeFor(name.slice(dot + 1)) : '';
 }
 
+/** A file past this is verified with nothing else in memory beside it. */
+const VERIFY_ALONE = 16 * 2 ** 20;
+
 /**
  * Read a .mbrd Blob. Registers every embedded asset in the asset store and
  * returns `{ manifest, board }` ready for state.loadBoard().
@@ -971,7 +976,7 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
 
   // Assets last, strictly validated — this is where archive names become
   // trusted identities. Hash must match content (see HASH comment above).
-  const registered = new Set<string>();
+  const assets = new Map<string, { name: string, ext: string, data: Uint8Array | Blob }>();
   const entries: [string, Uint8Array | Blob][] = [...files, ...blobs];
   for (const [name, data] of entries) {
     if (!name.startsWith(ASSETS_DIR)) continue;
@@ -987,22 +992,29 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
       throw new Error(`Not a readable .mbrd: "${name}" is not a valid asset path`);
     }
     // One hash, one file — duplicates would make the result order-dependent.
-    if (registered.has(hash)) {
+    if (assets.has(hash)) {
       throw new Error(`Not a readable .mbrd: content ${hash.slice(0, 8)} is stored twice`);
     }
-    // Verify content matches its claimed hash — the only enforcement of
-    // content addressing (dedup, waveforms, sweep all depend on it). A kept
-    // slice is read for it one picture at a time.
+    assets.set(hash, { name, ext, data });
+  }
+  // Verify content matches its claimed hash — the only enforcement of
+  // content addressing (dedup, waveforms, sweep all depend on it). A kept
+  // slice is read for it, a few at a time and a big one on its own, so what is
+  // in memory at once stays small.
+  const verify = async ([hash, { name, ext, data }]: [string, { name: string, ext: string, data: Uint8Array | Blob }]) => {
     const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
     if (await sha256(bytes) !== hash) {
       throw new Error(`"${name}" does not contain the data its name claims`);
     }
-    registered.add(hash);
     // A slice of an owned archive is kept as it is. Bytes are copied out of
     // the archive buffer: subarrays keep the whole ZIP alive.
     const kept = data instanceof Blob ? data : new Blob([bytes.slice()], { type: mimeFor(ext) });
     putAsset(hash, kept, { ext, mime: mimeFor(ext) });
-  }
+  };
+  const sizeOf = (d: Uint8Array | Blob) => (d instanceof Blob ? d.size : d.length);
+  const all = [...assets], big = (e: typeof all[number]) => sizeOf(e[1].data) > VERIFY_ALONE;
+  await lanes(all.filter(e => !big(e)), 6, verify);
+  await lanes(all.filter(big), 1, verify);
 
   return { manifest, board, thumb: thumbnailIn(files) };
 }

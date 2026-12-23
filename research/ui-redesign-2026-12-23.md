@@ -1,7 +1,6 @@
 # The rest of the interface, in the sidebar's language
 
-**Status: built** on the branch `ui-redesign`, one commit per step of
-section 7, and not merged yet. The look was approved by the maintainer on 2026-12-23, with the album
+**Status: built and merged**, one commit per step of section 7. The look was approved by the maintainer on 2026-12-23, with the album
 art kept in the playlists. Tried first as injected CSS on the running app (v0.844)
 at Middle, Softish, Harsh and dark; section 6 says what that showed.
 

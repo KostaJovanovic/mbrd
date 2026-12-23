@@ -260,8 +260,10 @@
 }
 .ed-timer:empty { display: none; }
 /* Locked text fades back: still there to read, plainly not there to change.
-   A highlight, painted over the page without a node added to it. */
-::highlight(ed-locked) { color: var(--ink-3); }
+   A highlight, painted over the page without a node added to it.
+   Always under .ed-page: a bare ::highlight() is worked out for every element
+   on the page as well, each time its style is, cards on the board included. */
+.ed-page ::highlight(ed-locked) { color: var(--ink-3); }
 
 /* ── Find and replace: a second pill, hung under the first ───────────────── */
 
@@ -310,8 +312,8 @@
 
 /* The Custom Highlight API: painted over the page without a node added to it.
    An engine without it still finds - it scrolls to each match - and paints nothing. */
-::highlight(ed-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-::highlight(ed-find-now) { background-color: var(--accent); color: var(--accent-fg); }
+.ed-page ::highlight(ed-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.ed-page ::highlight(ed-find-now) { background-color: var(--accent); color: var(--accent-fg); }
 
 /* ── The outline: a glass panel down the left, as the board's sidebar is ─── */
 
@@ -508,8 +510,9 @@
 /* A phone: the same editor, laid out for a thumb, and all of it at the top -
    the foot is where the keyboard comes up. A bar with the close and the
    counts; under it every command in two rows of glyphs; then the page on the
-   desk, as on a desk. */
-@media (max-width: 700px) {
+   desk, as on a desk. The second half is a phone held sideways (SIDEWAYS in
+   util.ts), which landscape.css takes down to one row. */
+@media (max-width: 700px), (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   #viewer[data-edit] {
     --ed-title-h: 48px;
     --ed-ribbon-h: 96px;
@@ -837,5 +840,5 @@
 
 /* color-mix() fallback for WebKit < 16.2 — see tokens.css section 7. */
 @supports not (color: color-mix(in srgb, red, blue)) {
-  ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
+  .ed-page ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
 }

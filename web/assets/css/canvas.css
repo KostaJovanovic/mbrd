@@ -60,9 +60,12 @@
 #viewport:is(.is-panning, .is-moving) > #world { cursor: default; }
 /* Drawing mode (canvas/pen.ts): the nib is the pointer over every card too,
    since a press anywhere draws. Restyles the lot, but only as the mode turns
-   on or off, never per gesture. Held Space still shows the hand. */
+   on or off, never per gesture. Held Space still shows the hand. No .is-panning
+   beside the `*`: named there, it restyled everything on the board as each pan
+   began, drawing or not (80 ms on a Galaxy S10). A pan needs no such rule, since
+   #viewport holds the pointer and shows its own cursor. */
 #viewport.is-drawing:not(.can-pan, .is-panning),
-#viewport.is-drawing:not(.can-pan, .is-panning) * { cursor: crosshair; }
+#viewport.is-drawing:not(.can-pan) * { cursor: crosshair; }
 
 /* The one transformed layer. (0,0) at viewport centre; viewport.ts writes the
    transform and --iz (= 1/zoom) for constant-screen-size item chrome. */
@@ -89,6 +92,39 @@
   --device-px: calc(1px / var(--dpr, 1));
 }
 
+/* The board as one small picture (canvas/miniature.ts), moved as #world is and over
+   it: under it, Chromium does not draw what the cards cover until they are gone.
+   scaleZ(2) for the reason OWN_PLANE gives in viewport.ts. */
+#board-mini {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transform: scaleZ(2);
+  will-change: transform, opacity;
+  pointer-events: none;
+  /* Its own, for the reason #world has one above. */
+  cursor: default;
+}
+#board-mini #world { left: 0; top: 0; }
+/* Behind every card and all but clear, so that they are drawn into one layer. */
+.mini-sheet {
+  position: absolute;
+  z-index: -9;
+  background: rgb(128 128 128 / 0.0019);
+}
+/* Nothing in it moves by itself, and nothing in it is a layer of its own. */
+#board-mini #world *,
+#board-mini #world *::before,
+#board-mini #world *::after {
+  transition: none !important;
+  animation: none !important;
+  will-change: auto !important;
+  backdrop-filter: none !important;
+}
+
 /* Harsh only: round hairline to whole device pixels. At other tiers the line
    is pale with a drop shadow — rounding down loses a third of its coverage and
    the border disappears. Here the border IS the elevation. */
@@ -108,6 +144,15 @@
   z-index: -1;
   overflow: visible;
   pointer-events: none;
+}
+/* A group of its own, so Chromium does not weigh every twin against every card
+   when it sorts a moving board into layers: 23ms of a 28ms frame at 500 cards.
+   `opacity`, not `transform`, which would pin the raster scale. Balanced only
+   and only while the view moves: note text loses its subpixel smoothing under
+   it, which Full may not show. Mouse only: it costs layers, and a phone runs out
+   of tile memory zoomed out (research/performance-2026-12-23.md). */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-quality="balanced"] #world.is-viewing > #item-shadows { will-change: opacity; }
 }
 .item-shadow {
   position: absolute;
@@ -852,7 +897,8 @@
    own transform. Not inside #world: there the lines were one paint across the
    board, every card they crossed merged into one layer with them, and held at
    the pinned scale that layer ran the WebView out of tile memory below 30% -
-   the board blanked in strips. The plane is never pinned, so the lines
+   the board blanked in strips. In Chromium the plane is a layer of its own
+   while the view moves (carried() in viewport.ts); elsewhere the lines
    repaint with the layer under the board, which a zoom redraws anyway.
    Under #world, so under the shared item-shadow underlay as before. */
 #web-plane {

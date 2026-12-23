@@ -81,6 +81,10 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   an experiment that tests each one side by side as a blind pick. Built
   2026-12-02 in `research/look/` (the pick page, the screenshot script, the
   options, hand-drawn sketches); waits on the maintainer's pick.
+- `performance-2026-12-23.md`: the performance audit across Windows, Android and
+  the web: cards that stay mounted after zooming in are the main cause, then the
+  shadow layers and the automatic palette, with a ranked list. Its status line
+  says what is built; Android not measured.
 - `patch-notes-full.md`: **an archive, not open work.** It holds every release
   at the length it was first written, internal work included. Nothing generates
   anything from it.

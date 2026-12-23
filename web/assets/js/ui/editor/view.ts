@@ -20,7 +20,7 @@ import {
 } from './fountain.ts';
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
 import { ask } from '../dialog.ts';
-import { copyText, makeEditable, markClosed, readToken } from '../../util.ts';
+import { SIDEWAYS, copyText, makeEditable, markClosed, readToken } from '../../util.ts';
 import { baseMs, fastMs, reducedMotion } from '../../canvas/viewport.ts';
 import { toast } from '../../notify.ts';
 import { readPref, writePref } from '../../prefs.ts';
@@ -1131,7 +1131,7 @@ export function mountEditor(opts: EditorOptions): Editor {
   // Measured, not set at widths, since the room a ribbon needs changes with
   // the kind of document, the look and the text size.
   const FOLDS = ['is-fold-1', 'is-fold-2', 'is-fold-3'];
-  const phone = matchMedia('(max-width: 700px)');
+  const phone = matchMedia(`(max-width: 700px), ${SIDEWAYS}`);
   const fold = () => {
     root.classList.remove(...FOLDS);
     if (phone.matches) return;
@@ -1716,7 +1716,7 @@ export function mountEditor(opts: EditorOptions): Editor {
   grain.setAttribute('aria-hidden', 'true');
   root.append(grain, scroller, aside, preview, bar, find, status);
   // Open beside the source from the start where there is room for both; a phone opens on the source.
-  if (opts.preview && !matchMedia('(max-width: 700px)').matches) setPreview(true);
+  if (opts.preview && !phone.matches) setPreview(true);
 
   // -------------------------------------------------------------------------
   // Start

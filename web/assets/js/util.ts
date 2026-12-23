@@ -208,12 +208,30 @@ export function editInline(field: HTMLElement, { seed, clean, commit, watch, nex
   else focus();
 }
 
+/** The timing tokens by name, as read under one set of root attributes. */
+const timings = new Map<string, string>();
+let timedFor = '';
+
 /**
- * Read a CSS custom property from :root, trimmed. Not cached — tokens change
- * under the whimsy dial and palette. Not free (style flush) — do not call per frame.
+ * Read a CSS custom property from :root, trimmed. Not free (style flush, 28ms
+ * after a drag on a phone) — do not call per frame. Colours are not cached:
+ * they change under the whimsy dial and palette, and fade as they do. Timings
+ * are, for as long as every data- attribute of :root, which is all tokens.css
+ * hangs them on, and the look's own value stay as they were.
  */
-export const readToken = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export function readToken(name: string): string {
+  const root = document.documentElement;
+  const read = () => getComputedStyle(root).getPropertyValue(name).trim();
+  if (!/^--(dur-\w+|ease|ease-in)$/.test(name)) return read();
+  const now = Object.entries(root.dataset).join('|');
+  if (now !== timedFor) { timedFor = now; timings.clear(); }
+  const key = name + root.style.getPropertyValue(name);
+  const had = timings.get(key);
+  if (had) return had;
+  const value = read();
+  timings.set(key, value);
+  return value;
+}
 
 /** A CSS time token in milliseconds - CSS writes `0.24s` and `150ms` alike -
  *  or `fallback` where there is no stylesheet to read or no number in it. */
@@ -237,6 +255,12 @@ export const animMs = (name = '--dur-base') => {
  *  import, so a module asking stays loadable with no browser. */
 export const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A phone held sideways: landscape.css's layout, by the same query. From
+ *  601px, so a panel that fills the screen (mobile.css) never meets it; to
+ *  1000px, or a tablet whose keyboard has shortened the window would match. */
+export const SIDEWAYS = '(pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px)';
+export const heldSideways = () => typeof matchMedia === 'function' && matchMedia(SIDEWAYS).matches;
 
 /**
  * Any CSS colour as `#rrggbb`, or null. Here rather than in ui/ because the

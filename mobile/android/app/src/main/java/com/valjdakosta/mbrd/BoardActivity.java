@@ -18,6 +18,7 @@ import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -257,6 +258,15 @@ public class BoardActivity extends BridgeActivity {
         lp.preferredDisplayModeId = top.getModeId();
         lp.preferredRefreshRate = top.getRefreshRate();
         getWindow().setAttributes(lp);
+        awake = new MbrdAwake(this);
+    }
+
+    private MbrdAwake awake;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (awake != null) awake.touched();
+        return super.dispatchTouchEvent(event);
     }
 
     // ---- Back -----------------------------------------------------------------

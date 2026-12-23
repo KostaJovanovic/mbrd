@@ -26,6 +26,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -69,17 +70,24 @@ public class MbrdFiles extends Plugin {
 
         final File file;
         final Uri uri;
-        /** Where in `file` the bytes start: past 0 only for tail(). */
+        /** Where in `file` the bytes start: past 0 only for tail() and parts(). */
         final long from;
+        /** How many bytes to serve: to the end of the file but for parts(). */
+        final long length;
 
         Handed(File file, Uri uri) {
             this(file, uri, 0);
         }
 
         Handed(File file, Uri uri, long from) {
+            this(file, uri, from, Long.MAX_VALUE);
+        }
+
+        Handed(File file, Uri uri, long from, long length) {
             this.file = file;
             this.uri = uri;
             this.from = from;
+            this.length = length;
         }
     }
 
@@ -128,7 +136,7 @@ public class MbrdFiles extends Plugin {
             if (h.file != null) {
                 FileInputStream f = new FileInputStream(h.file);
                 if (h.from > 0) f.getChannel().position(h.from);
-                in = f;
+                in = h.length == Long.MAX_VALUE ? f : new Part(f, h.length);
             } else {
                 in = ctx.getContentResolver().openInputStream(h.uri);
             }
@@ -137,6 +145,56 @@ public class MbrdFiles extends Plugin {
         } catch (IOException | SecurityException e) {
             return MbrdWebViewClient.status(404);
         }
+    }
+
+    /** The first `left` bytes of a stream already at its start. */
+    private static final class Part extends FilterInputStream {
+
+        private long left;
+
+        Part(InputStream in, long length) {
+            super(in);
+            left = length;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = left > 0 ? super.read() : -1;
+            if (b >= 0) left--;
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (len == 0) return 0;
+            int n = left > 0 ? super.read(b, off, (int) Math.min(len, left)) : -1;
+            if (n > 0) left -= n;
+            return n;
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            long s = super.skip(Math.min(n, left));
+            left -= s;
+            return s;
+        }
+
+        @Override
+        public int available() throws IOException {
+            return (int) Math.min(super.available(), left);
+        }
+    }
+
+    /** A board past this goes to the page in PARTS pieces, fetched side by side:
+     *  one stream through the WebView is what a big board waited for. */
+    private static final long PARTS_FROM = 8L << 20;
+    private static final int PARTS = 6;
+
+    private static JSArray parts(File file) {
+        long size = file.length(), step = (size + PARTS - 1) / PARTS;
+        JSArray tokens = new JSArray();
+        for (long at = 0; at < size; at += step) tokens.put(token(new Handed(file, null, at, Math.min(step, size - at))));
+        return tokens;
     }
 
     private static JSObject described(String name, String path, String token) {
@@ -150,7 +208,9 @@ public class MbrdFiles extends Plugin {
     private static JSObject fileResult(File file) {
         KNOWN.add(file.getPath());
         JSObject r = new JSObject();
-        r.put("file", described(file.getName(), file.getPath(), token(new Handed(file, null))));
+        JSObject o = described(file.getName(), file.getPath(), token(new Handed(file, null)));
+        if (file.length() > PARTS_FROM) o.put("parts", parts(file));
+        r.put("file", o);
         return r;
     }
 

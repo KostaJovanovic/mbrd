@@ -1665,7 +1665,11 @@
   right: 0;
   bottom: 0;
   height: var(--hairline);
-  background: var(--ink-2);
+  /* All of it the one colour: the clear stop lies past the end, there so the line
+     does not count as opaque. An opaque part that changes size, as this does
+     through a zoom, makes Chromium sort the whole page into layers again on
+     every frame: 12ms of 15 with 500 cards in view. */
+  background: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
 }
 
 #hud {

@@ -5,7 +5,7 @@
 
 import { board } from '../state.ts';
 import { qualityLevel } from '../quality.ts';
-import { deviceRatio, onTouch, mobilePerfFlags } from './viewport.ts';
+import { carried, deviceRatio, onTouch, mobilePerfFlags } from './viewport.ts';
 import type { Viewport } from './viewport.ts';
 import { MM_PER_INCH, PX_PER_INCH } from '../measure.ts';
 import { viewShift } from '../geometry.ts';
@@ -280,6 +280,8 @@ function holdGrid(vp: Viewport) {
       bar.style.background = gridInk().axis;
       node.append(bar);
       bars.push(bar);
+      // Cancelled in releaseGrid().
+      carried(bar);
     }
   }
   grid.after(node);
@@ -305,12 +307,14 @@ function paintHeld(vp: Viewport) {
     node.style.backgroundPosition = `${at(major)}, ${at(minor)}`;
   }
   const [across, down] = held.bars;
-  if (across) across.style.transform = `translateY(${(oy - AXIS_PX / 2).toFixed(2)}px)`;
-  if (down) down.style.transform = `translateX(${(ox - AXIS_PX / 2).toFixed(2)}px)`;
+  if (across) across.style.translate = `0px ${(oy - AXIS_PX / 2).toFixed(2)}px`;
+  if (down) down.style.translate = `${(ox - AXIS_PX / 2).toFixed(2)}px 0px`;
 }
 
 /** The gesture is over: the stand-in goes and the canvases come back, for the caller to paint. */
 function releaseGrid(vp: Viewport) {
+  // A paused animation is never let go of by itself, and holds its bar with it.
+  for (const bar of held?.bars ?? []) for (const hold of bar.getAnimations()) hold.cancel();
   held?.node.remove();
   held = null;
   ensureCanvas(vp.el).style.display = ensureAxisCanvas(vp.el).style.display = '';

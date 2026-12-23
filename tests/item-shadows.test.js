@@ -56,5 +56,5 @@ test('the fence band is sunk below the underlay its cards cast onto', async () =
   assert.match(css, /#web\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(css, /#item-shadows\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(items, /const UNDERLAY_Z = -2;/);
-  assert.match(items, /index < fences \? index - fences \+ UNDERLAY_Z : index/);
+  assert.match(items, /slice\(0, fences\)\.forEach\(\(id, index\) => ranks\.set\(id, index - fences \+ UNDERLAY_Z\)\)/);
 });

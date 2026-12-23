@@ -13,6 +13,8 @@ import {
 import { cleanPath } from './archive.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { makeByteBudget, overPixelBudget, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
+import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
+import type { Quick } from './fill.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
 import {
   classify, defaultSize, measureSize, fitToBox, linkDraft, videoFrame, isRetryable,
@@ -569,7 +571,7 @@ export async function importFiles(
       /** The whole of a `truncated` drop, walked again with no cap. */
       whole?: (() => Promise<Incoming[]>) | null,
     } = {},
-) {
+): Promise<Item[]> {
   let files = incoming.filter(f => f && (!isFile(f) || f.size > 0 || f.type));
   if (!files.length) return [];
   const same = onThisBoard();
@@ -648,6 +650,20 @@ export async function importFiles(
     if (!files.length) return [];
   }
 
+  // Asked before anything is read - see missingHashes(). Not for Unzip and
+  // Open, whose files are a card's own contents rather than somebody's fix.
+  const lost = replace ? new Set<string>() : missingHashes();
+  // Photographs that can land before they are read (import/fill.ts). Not while a
+  // card is missing its file: only the bytes say whether this is that file.
+  const quick: ReadonlyMap<File, Quick> = lost.size ? new Map() : await quickPhotos(files.filter(isFile));
+  // Whatever has to be read first would hold them all up, so it lands after.
+  if (quick.size && quick.size < files.length && !replace) {
+    const isQuick = (f: Incoming) => isFile(f) && quick.has(f);
+    const first = await importFiles(files.filter(isQuick), centre, { avoidOverlap });
+    if (!(await same())) return first;
+    return [...first, ...await importFiles(files.filter(f => !isQuick(f)), centre, { avoidOverlap })];
+  }
+
   // One warning for the whole drop if anything is over warnBytes.
   // After .mbrd and font extraction — those are not imported as content.
   const big = files.filter((f): f is File => isFile(f) && (f.size || 0) > IMPORT_LIMITS.warnBytes);
@@ -697,9 +713,9 @@ export async function importFiles(
   for (const f of files) {
     // Nothing has landed yet, so cancelling here means none of it.
     if (control.signal.aborted) { keep.length = 0; break; }
+    // Read later, one at a time and inside every ceiling, so there is nothing to ask.
+    if (!isFile(f) || quick.has(f)) { keep.push(f); continue; }
     job.step(++scanned, files.length);
-    // A card already made, or a folder whose files are filed one at a time.
-    if (!isFile(f)) { keep.push(f); continue; }
     const reasons = budget.check(f.size || 0);
     // Decode-bomb check from header dimensions, folded into the same question.
     const px = await pixelCrossing(f).catch(() => null);
@@ -725,13 +741,11 @@ export async function importFiles(
   job.label(files.length > 1 ? `Reading ${files.length} files` : 'Reading');
   job.step(0, files.length);
 
-  // Asked before anything is read - see missingHashes(). Not for Unzip and
-  // Open, whose files are a card's own contents rather than somebody's fix.
-  const lost = replace ? new Set<string>() : missingHashes();
-
   // Bounded work pool (IMPORT_WORKERS at a time). Results land by index
   // so the arrangement sees file order, not completion order.
   const prepared: (Draft | null)[] = new Array(files.length).fill(null);
+  /** The cards of this drop that land before their files are read. */
+  const unread = new Map<Draft, Quick>();
   const failed: string[] = [];
   // Undecodable photos that fell back to named cards — counted for one final toast.
   const stats = { undecodable: 0 };
@@ -745,8 +759,11 @@ export async function importFiles(
       const i = next++;
       if (i >= files.length) return;
       const file = files[i];
+      const photo = isFile(file) ? quick.get(file) : undefined;
       try {
-        prepared[i] = await prepareOne(file, stats);
+        const draft = photo ? quickDraft(photo) : await prepareOne(file, stats);
+        if (photo) unread.set(draft, photo);
+        prepared[i] = draft;
       } catch (err) {
         console.error('[mbrd] import failed for', file.name, err);
         firstError ??= err;
@@ -822,6 +839,14 @@ export async function importFiles(
     drafts.forEach((d, i) => { d.x = centre.x + i * 0.01; d.y = centre.y; });
   }
 
+  // Taken in here and not sooner: from this line every one of them is read.
+  const held = drafts.flatMap(d => {
+    const photo = unread.get(d);
+    if (!photo) return [];
+    const id = holdPhoto(photo);
+    d.asset = { hash: id, embedded: true };
+    return [{ id, photo }];
+  });
   const added = replace
     ? replaceItem(replace.id, drafts, replace.label)
     : addItems(
@@ -847,6 +872,7 @@ export async function importFiles(
 
   // Layering: import/ cannot touch document, so it announces and ui/ acts.
   bus.emit('imported', added);
+  void fillPhotos(held);
   return added;
 }
 
@@ -869,7 +895,7 @@ export async function thumbFor(blob: Blob, naturalWidth = 0) {
 export async function displayFor(blob: Blob) {
   const made = await shrinkPicture(blob, { maxSide: DISPLAY_SIDE }).catch(() => null);
   if (!made) return null;
-  return { hash: await addFile(derivedFile(made.blob, 'display')) };
+  return { hash: await addFile(derivedFile(made.blob, 'display')), blob: made.blob, width: made.width, natural: made.natural };
 }
 
 /**
@@ -1083,6 +1109,9 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // isAllowed() check the yes would be silently overruled by the branch that
   // asked for it - the picture somebody chose to decode arriving as a grey card
   // with no explanation, which is the worst of both behaviours.
+  // The baked display copy, for photos only (displayFor), or null once it has
+  // been asked for and declined. Undefined is "not asked yet".
+  let display: Awaited<ReturnType<typeof displayFor>> | undefined;
   if (size) {
     // Already decided - a stand-in above was found and measured.
   } else if (type === 'image' && !isAllowed(fileKey(file)) && await overPixelBudget(file)) {
@@ -1090,8 +1119,14 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     size = defaultSize('generic');
   } else {
     // Measured before the layout runs, so the arrangement reserves the cell
-    // the item will actually occupy (see renderers.measureSize).
-    size = await measureSize(type, file);
+    // the item will actually occupy (see renderers.measureSize). The display copy
+    // is made first where there is one to make: it needs the same full decode,
+    // which on a phone photo is most of what importing it costs.
+    const portable = !NOT_PORTABLE.has(extOf(file.name));
+    if (type === 'image' && portable) display = await displayFor(file).catch(() => null);
+    size = display
+      ? { ...fitToBox('image', display.natural.w, display.natural.h), measured: true, decodable: true, natural: display.natural }
+      : await measureSize(type, file);
     // A photo this browser can't decode - HEIC, JPEG XL, camera RAW - would
     // mount as a broken <img>. Before falling back to a named card, look inside
     // it for the copy the camera already made (import/preview.ts): most of these
@@ -1106,7 +1141,6 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     // test above never fired on an iPhone and the photograph travelled into the
     // .mbrd with nothing any other engine could draw. See NOT_PORTABLE in
     // import/preview.ts, and the note there on why iOS 27 makes this urgent.
-    const portable = !NOT_PORTABLE.has(extOf(file.name));
     if (type === 'image' && (!size.decodable || !portable)) {
       // The shell first, and everything below is unchanged.
       //
@@ -1258,12 +1292,15 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // hint: measurement can fail, and a preview or a poster is a different file
   // from the one `size` describes, so those pass nothing and take the old path.
   const thumbWidth = type === 'image' && !previewFile ? size.natural?.w || 0 : 0;
-  const thumb = thumbSource ? await thumbFor(thumbSource, thumbWidth).catch(() => null) : null;
   // The baked display copy, for photos only - a video shows its poster, which is
-  // already small. From the same source the thumbnail used (the file, or the
+  // already small. From the same source the thumbnail uses (the file, or the
   // preview pulled out of a HEIC/RAW), so an undecodable original still bakes one.
-  const display = type === 'image' && thumbSource
-    ? await displayFor(thumbSource).catch(() => null) : null;
+  if (type !== 'image' || !thumbSource) display = null;
+  else if (display === undefined || previewFile) display = await displayFor(thumbSource).catch(() => null);
+  // And the thumbnail from that copy rather than from the picture again, unless
+  // the picture is so tall that the copy is hardly wider than a thumbnail.
+  const [from, wide] = display && display.width >= 200 ? [display.blob, display.width] : [thumbSource, thumbWidth];
+  const thumb = from ? await thumbFor(from, wide).catch(() => null) : null;
   // The four optional keys of the meta, decided before the literal below.
   //
   // Each has to be *absent* rather than present-and-undefined: itemHashes() in

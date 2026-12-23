@@ -25,6 +25,23 @@ export type MobileScreenRect = {
 };
 
 /**
+ * The board's one small picture (canvas/miniature.ts), injected because that module
+ * imports this one. `on` while it is up, `hiding` while the cards under it are out
+ * of sight, so none is built or restyled for a view that moves, `off` a console
+ * switch for measuring without it.
+ */
+export type Mini = {
+  on: boolean;
+  hiding: boolean;
+  off: boolean;
+  soon(): boolean;
+  move(): void;
+  follow(): void;
+  land(): void;
+  press(clientX: number, clientY: number): boolean;
+};
+
+/**
  * What the corner calls 100%, and now also what it is.
  *
  * Used to be 0.8 (a rebase so a board at scale 0.8 read "100%"); now 100% is
@@ -199,6 +216,36 @@ const PIN_IN_FULL = 1.25;
 
 /** Whether the view may sharpen while it moves - see PIN_IN_FULL. */
 export const sharpensMidGesture = () => qualityLevel() === 'full' && !onTouch();
+
+/**
+ * Let `translate` and `scale` written on an element go straight to the
+ * compositor, for as long as the animation this returns lives: one that adds
+ * nothing and never plays.
+ *
+ * Without it Chromium sorts the whole page into layers again on every frame that
+ * moves anything, `will-change: transform` or not - each card weighed against
+ * the others, 21 of a pan frame's 23ms with 500 cards in view. It passes a move
+ * straight through only on an element with an animation on the property moved,
+ * and a paused one counts. One moved element without it brings the sort back.
+ *
+ * Chromium only (`Chrome/`, as in ui/appearance.ts): other engines have no such
+ * sort, and may pick the raster scale from the keyframes.
+ */
+export function carried(el: HTMLElement | SVGElement | null): Animation | null {
+  if (!el || typeof el.animate !== 'function'
+    || !navigator.userAgent.includes('Chrome/')) return null;
+  const hold = el.animate({ translate: ['0px', '0px'], scale: ['1', '1'] }, { duration: 1e9, composite: 'add' });
+  hold.pause();
+  return hold;
+}
+
+/**
+ * The transform of a carried #world: nothing to the eye, but a plane of its own
+ * between the moved properties and the cards. Chromium takes anything in the
+ * plane of an animated element to overlap everything else, which split the cards
+ * into twice the layers and drew their text differently while moving.
+ */
+const OWN_PLANE = 'scaleZ(2)';
 
 /**
  * How far below the scale it was rastered at a gesture may zoom before the
@@ -491,6 +538,8 @@ export class Viewport {
   el: HTMLElement;
   world: HTMLElement;
   originMark: HTMLElement | null;
+  /** The holds on what each view frame moves, for the length of a gesture - see carried(). */
+  _carried: Animation[];
   /** #web-plane: the connection lines, moved with #world but never pinned with it - see _paint(). */
   plane: HTMLElement | null;
   pan: Point;
@@ -558,12 +607,15 @@ export class Viewport {
   // ui/sidebar.ts injects it. Fit, recenter and the zoom buttons centre in the
   // room that leaves - see _shift(). Unwired it is 0, and the room is the window.
   _cover: () => number;
+  /** The picture shown for the board while it moves zoomed out - see Mini. */
+  mini: Mini | null;
 
   constructor(viewportEl: HTMLElement, worldEl: HTMLElement, originMark?: HTMLElement | null, plane?: HTMLElement | null) {
     this.el = viewportEl;
     this.world = worldEl;
     this.originMark = originMark || null;
     this.plane = plane || null;
+    this._carried = [];
     this.pan = { x: 0, y: 0 };
     this.zoom = BASE_ZOOM;
     this.cursor = null;
@@ -597,6 +649,7 @@ export class Viewport {
     this.moving = false;
     this.holding = false;
     this._cover = () => 0;
+    this.mini = null;
 
     this.measure();
     const ro = new ResizeObserver(() => {
@@ -1277,6 +1330,7 @@ export class Viewport {
     // classList test there would be a style read per frame to learn something
     // this object already knows.
     this.moving = true;
+    this.mini?.move();
     this._pin();
     clearTimeout(this._still);
     const seen = ++this._changes;
@@ -1300,18 +1354,36 @@ export class Viewport {
     this._still = 0;
     this.moving = false;
     this.world.classList.remove('is-viewing');
+    this._seat();
     this._unpin();
     // And the board is still, so what was held for the gesture lands: the
     // chrome goes back to exactly the size it claims to be, and the zoom
     // rungs catch up with where the zoom ended - see _setIz() and _rungs().
     this._setIz(1 / this.zoom);
     this._rungs(this.zoom);
-    this._shadowsOut(false);
+    this._shadowsOut(this.zoom < farZoom());
+    this.mini?.follow();
     // One more pass over everything that draws the view, now that it has
     // stopped: this is the frame where the cheap versions are exchanged for
     // the proper ones. Announced directly rather than through apply(), which
     // would call this method again and restart the timer it is ending.
     this.bus.emit('change', this);
+    this.mini?.land();
+  }
+
+  /**
+   * Come to rest with the board's origin on a whole device pixel, half of one
+   * away at most. Every card is nudged onto that grid by its distance from it
+   * (deviceSnap() in items.ts), so with the origin always on it a pan ends with
+   * each nudge as it was and nothing to rewrite: 100ms of restyle on a Galaxy
+   * S10 with 160 cards. Not a Mobile board, whose pan rests against its edges.
+   */
+  _seat() {
+    if (this.isMobile) return;
+    const d = globalThis.devicePixelRatio || 1, o = this.toScreen(0, 0);
+    const off = (n: number) => (Math.round(n * d) / d - n) / this.zoom;
+    this.pan.x -= off(this.left + o.x);
+    this.pan.y += off(this.top + o.y);
   }
 
   /**
@@ -1338,10 +1410,14 @@ export class Viewport {
   _pin() {
     const z = this.zoom;
     const now = performance.now();
-    if (!this._pinned) {
-      this._pinned = this._peak = this._top = z;
+    if (!this._top) {
+      this._peak = Math.max(this._pinned, z);
+      this._top = z;
       this._outAt = 0;
-      this.world.style.willChange = 'transform';
+      if (this._pinned) return;       // kept from the last gesture - see _unpin()
+      this._pinned = z;
+      this.world.style.willChange = this._layered();
+      this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
       return;
     }
     this._peak = Math.max(this._peak, z);
@@ -1351,25 +1427,49 @@ export class Viewport {
     if (!this._outAt || z > this._outLow * 1.02) { this._outAt = now; this._outLow = z; }
     else this._outLow = Math.min(this._outLow, z);
     const out = z <= this._peak / PIN_OUT
-      && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP);
+      && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP)
+      && !this.mini?.soon();
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
-    if (this._repin || (!out && z < this._pinned * pinIn)) return;
-    if (typeof requestAnimationFrame !== 'function') return;
+    if (this._repin || this.mini?.hiding || (!out && z < this._pinned * pinIn)) return;
+    this._reraster();
+  }
+
+  /** The hint that keeps #world a layer. With `opacity` where its picture may
+   *  hide it: unhinted, that write drew the board again, 24ms on a Galaxy S22+. */
+  _layered() { return this.mini ? 'transform, opacity' : 'transform'; }
+
+  /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
+  _reraster() {
+    if (this._repin || typeof requestAnimationFrame !== 'function') return;
     this.world.style.willChange = 'opacity';
     this._repin = requestAnimationFrame(() => {
       this._repin = 0;
-      if (!this.moving) return;
       this._pinned = this._peak = this.zoom;
-      this.world.style.willChange = 'transform';
+      this.world.style.willChange = this._layered();
     });
   }
 
-  /** The view has stopped: back into the page, rastered sharp at the zoom it ended on. */
+  /**
+   * The view has stopped: rastered sharp at the zoom it ended on, and back into
+   * the page - except on touch, where the layer is kept for the next stroke.
+   * Taking it down and up again drew every card twice, 70-100ms at the start of
+   * each stroke on a Galaxy S10. A Mobile board does not rest on whole pixels
+   * (_seat), and a kept layer there would sit between two.
+   */
   _unpin() {
+    this._top = 0;
+    if (onTouch() && !this.isMobile && this._pinned) {
+      if (this._peak !== this.zoom || this._pinned !== this.zoom) this._reraster();
+      this._place();
+      return;
+    }
     if (this._repin) cancelAnimationFrame(this._repin);
     this._repin = 0;
     this._pinned = 0;
     this.world.style.willChange = '';
+    for (const hold of this._carried) hold.cancel();
+    this._carried = [];
+    this._place();
   }
 
   /**
@@ -1488,6 +1588,50 @@ export class Viewport {
     };
   }
 
+  /** Put #world and the lines where the view is: one transform, or while carried, its parts. */
+  _place() {
+    const z = this.zoom;
+    // +panY (not -panY): items are laid out at cssY = -worldY, so the vertical
+    // translate has to undo that flip as well as apply the pan.
+    // No promotion written here: #world is a layer only while the view moves,
+    // and _pin() is what makes it one - see there for why not translateZ(0).
+    const x = `${(-this.pan.x * z).toFixed(3)}px`, y = `${(this.pan.y * z).toFixed(3)}px`;
+    const split = this._carried.length > 0;
+    // The lines take the same transform from outside #world. Inside it they
+    // were one paint stretching across the board, and Chromium merged every
+    // card they crossed into a single layer with them; held at the pinned
+    // scale below 30%, that layer outgrew the WebView's tile memory and the
+    // board blanked in strips (Galaxy S22+: 80-95 out-of-memory passes on a
+    // sweep through 20-45%, to 3-7). Outside it they are a layer of their own
+    // while carried, and otherwise part of the one under the board.
+    for (const el of [this.world, this.plane]) {
+      // Out of sight behind its picture it stays where it was: moved, Chromium drew
+      // it again at every doubling all the same, 40-80ms on a Galaxy S22+.
+      if (!el || (el === this.world && this.moving && this.mini?.hiding)) continue;
+      el.style.translate = split ? `${x} ${y}` : '';
+      el.style.scale = split ? String(z) : '';
+      el.style.transform = !split ? `translate(${x}, ${y}) scale(${z})` : el === this.world ? OWN_PLANE : '';
+    }
+    // The plane stands in the middle of the box, half a pixel in on an odd one.
+    // Chromium rounds that away under a scale, but not for a layer, where it
+    // tips the rounding of the drawing's own corner: the lines jumped a whole
+    // board unit as a pan began. So a carried plane stands at 0,0 and travels to
+    // the middle as it was rounded before, in the screen's own pixels. Not at
+    // 100%, which is no scale: there the half pixel counted before as well.
+    if (this.plane) {
+      // Held at the raster they have while zooming out, as the cards are, and
+      // drawn again with them: a line drawn afresh at every zoom on the way was
+      // 31 frames a second to 38 on a Galaxy S10 with 40 of them. Not zooming
+      // in, where a held line would grow thick with the picture of it.
+      this.plane.style.willChange = split && this.moving && z < this._pinned ? 'transform' : '';
+      const seat = split && z !== 1;
+      const d = globalThis.devicePixelRatio || 1, mid = (n: number, move: string) =>
+        `calc(${Math.round(n * d) / d}px + ${move})`;
+      this.plane.style.left = this.plane.style.top = seat ? '0px' : '';
+      if (seat) this.plane.style.translate = `${mid(this.cx, x)} ${mid(this.cy, y)}`;
+    }
+  }
+
   _paint() {
     const z = this.zoom;
     // The Mobile sheet and masthead used to be positioned from here, by five
@@ -1499,20 +1643,6 @@ export class Viewport {
     // other piece of screen-space chrome, and nothing writes to #viewport on a
     // view frame any more.
     //
-    // +panY (not -panY): items are laid out at cssY = -worldY, so the vertical
-    // translate has to undo that flip as well as apply the pan.
-    // No promotion written here: #world is a layer only while the view moves,
-    // and _pin() is what makes it one - see there for why not translateZ(0).
-    const t = `translate(${(-this.pan.x * z).toFixed(3)}px, ${(this.pan.y * z).toFixed(3)}px) scale(${z})`;
-    this.world.style.transform = t;
-    // The lines take the same transform from outside #world. Inside it they
-    // were one paint stretching across the board, and Chromium merged every
-    // card they crossed into a single layer with them; held at the pinned
-    // scale below 30%, that layer outgrew the WebView's tile memory and the
-    // board blanked in strips (Galaxy S22+: 80-95 out-of-memory passes on a
-    // sweep through 20-45%, to 3-7). Unpinned, they repaint into the layer
-    // under the board that the grid already redraws every frame.
-    if (this.plane) this.plane.style.transform = t;
     // The rungs restyle every card, so they are held while the board moves and
     // caught up when it stops (_moving). `moving` is still last frame's answer
     // here, since _moving() runs below; that is right, because the frame that
@@ -1522,13 +1652,16 @@ export class Viewport {
     if (!this.moving) {
       if (!this._iz) this._setIz(1 / z);
       this._rungs(z);
-    } else {
+    } else if (!this.mini?.hiding) {
       // Out once the gesture zooms out, and out until it ends: bringing them
       // back mid-gesture would be one more raster of the board for a pinch that
       // is about to settle anyway.
       this._shadowsOut(this._shadowsHidden || z < farZoom() || z < this._pinned * SHADOWS_OUT);
     }
     if (!this.holding) this._moving();
+    // After _moving(), whose first frame decides how the move is written.
+    this._place();
+    this.mini?.follow();
 
     // The origin mark, centred on the point the axes cross.
     //
@@ -1566,8 +1699,13 @@ export class Viewport {
       // a pixel back, by a different door. As a percentage of the element's own
       // box it is the same eighteen pixels without the size being restated
       // here, and it is spent inside the transform where nothing rounds it.
-      this.originMark.style.transform =
-        `translate(${a.x}px, ${a.y}px) translate(-50%, -50%)`;
+      //
+      // Whole device pixels in `translate`, the half in `transform`: while
+      // carried, the mark is a layer moved by the first with the second drawn
+      // into it, so it is never resampled between two pixels.
+      const half = 0.5 / deviceRatio();
+      this.originMark.style.translate = `${a.x - half}px ${a.y - half}px`;
+      this.originMark.style.transform = `translate(${half}px, ${half}px) translate(-50%, -50%)`;
     }
 
     this.bus.emit('change', this);

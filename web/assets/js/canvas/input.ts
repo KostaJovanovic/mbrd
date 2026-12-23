@@ -26,7 +26,7 @@ import {
 import type { Box, Bounds, Point } from '../geometry.ts';
 import {
   itemIdFromEvent, ensureMounted, nodeFor, sync as syncItems, editItemName, showStickTarget,
-  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom,
+  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom, gripsNear,
 } from './items.ts';
 import { wheelModel } from './model.ts';
 import { noteFloor } from './notes.ts';
@@ -1329,8 +1329,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       if (it && !rolledAway(it, rolled) && marqueeHit(it, x0, y0, x1, y1)) hit.push(id);
     }
     // `base!`: an additive band always has one (startMarquee()).
-    if (band.additive) select([...new Set([...band.base!, ...hit])]);
-    else select(hit);
+    const next = new Set(band.additive ? [...band.base!, ...hit] : hit);
+    // Most moves of a band take in nothing new, and an announced selection
+    // repaints every card on screen.
+    if (next.size === selection.size && [...next].every(id => selection.has(id))) return;
+    select(next);
   }
 
   /**
@@ -1575,6 +1578,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     }
 
     let target = e.target instanceof Element ? e.target : null;
+    // A glide stopped by this press left the cards themselves behind (miniature.ts).
+    if (vp.mini?.press(e.clientX, e.clientY)) target = document.elementFromPoint(e.clientX, e.clientY) ?? target;
+    // A large selection's handles are built as the pointer nears them, which for
+    // a finger is this press: look again at what it landed on.
+    if (gripsNear({ x: e.clientX, y: e.clientY })) {
+      target = document.elementFromPoint(e.clientX, e.clientY) ?? target;
+    }
     // An HTMLElement for `dataset.g`, which names the corner (item-dom.ts).
     let grip = target?.closest<HTMLElement>('.grip') || null;
     // A corner grip paints over the card, so look past it: if a GRIP_YIELD
@@ -1843,7 +1853,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   el.addEventListener('pointermove', e => {
     // Hover, before the guard drops unpressed pointers. Mirrored on the
     // viewport for drop.ts's paste.
-    if (e.pointerType !== 'touch') hover = vp.cursor = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== 'touch') { hover = vp.cursor = { x: e.clientX, y: e.clientY }; gripsNear(); }
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (taps.empty?.pointerId === e.pointerId

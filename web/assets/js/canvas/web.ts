@@ -216,10 +216,28 @@ const AVOID_MARGIN = 240;
 /** Max nearby lines one route considers. Caps the per-edge search cost. */
 const AVOID_LIMIT = 8;
 
+/** How long one go at the routes may hold the page. The rest follow in the next. */
+const ROUTE_SLICE_MS = 8;
+
 let routeTimer = 0;
+/**
+ * The pass under way, between two of its slices. The order is fixed when it
+ * starts, because each line avoids the ones routed before it: a pan that
+ * reordered the rest would draw other lines than one unbroken pass does.
+ */
+let pass: { order: [string, Seg][]; next: number; where: Map<string, Card> } | null = null;
+/** Whether build() has run since the last pass began: the blocked set is owed. */
+let rebuilt = true;
 const scheduleRoute = () => {
+  if (pass) return;   // it asks again at its end when something was rebuilt
   clearTimeout(routeTimer);
   routeTimer = setTimeout(routePass, ROUTE_SETTLE_MS);
+};
+/** The routes are stale: drop the pass under way with them. */
+const staleRoutes = () => {
+  pass = null;
+  for (const seg of lastSeg.values()) seg.routed = false;
+  scheduleRoute();
 };
 
 /**
@@ -425,6 +443,7 @@ function release() {
   }
   animating.clear();
   settled.clear();
+  pass = null;
   lastSeg.clear();
   settledBox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   paintedRect = null;
@@ -455,9 +474,8 @@ function release() {
 /** Whimsy axis moved — invalidate routes without releasing lines. */
 function reshape() {
   leanDeg = null;
-  for (const seg of lastSeg.values()) seg.routed = false;
   requestPaint();
-  scheduleRoute();
+  staleRoutes();
 }
 
 /** Full reset — drop cached routes, rebuild from scratch. "Reload board" calls this. */
@@ -495,21 +513,32 @@ function stretchBox(p: Point) {
   if (p.y > settledBox.maxY) settledBox.maxY = p.y;
 }
 
+/**
+ * The lines on the page or off it, their plane along with them: an empty plane
+ * moved with the board has nothing painted for the compositor to move, and
+ * brings back the sort carried() (viewport.ts) is there to skip.
+ */
+function showLines(on: boolean) {
+  const display = on ? '' : 'none';
+  svg!.style.display = display;
+  if (svg!.parentElement) svg!.parentElement.style.display = display;
+}
+
 /** Rebuild the connection set — runs on item move/add/remove or connection change. */
 function build() {
   if (!svg) return;
   if (!webVisible()) {
     release();
-    svg.style.display = 'none';
+    showLines(false);
     return;
   }
+  rebuilt = true;
   const where = new Map<string, Card>(centres().map(p => [p.id, p]));
   // Any card moving invalidates all routes (every card is a potential obstacle).
   const field = fieldSig(where);
   if (field !== lastField) {
     lastField = field;
-    for (const seg of lastSeg.values()) seg.routed = false;
-    scheduleRoute();
+    staleRoutes();
   }
   if (draftFrom) draftBox = where.get(draftFrom) || null;
 
@@ -595,22 +624,39 @@ function linesNear(self: string, seg: Seg): Point[][] {
 }
 
 /** Route all owed lines, on-screen first. Runs once things stop moving, and
- *  never while a card is held - holdRoutes() schedules it again on the drop. */
+ *  never while a card is held - holdRoutes() schedules it again on the drop.
+ *  In slices, painted once at the end. */
 function routePass() {
-  if (!svg || !webVisible() || carrying) return;
-  const where = new Map<string, Card>(centres().map(p => [p.id, p]));
-  const vis = visibleBox(cullMargin(vp));
-  const near = (seg: Seg) => !vis ||
-    !(Math.max(seg.a.x, seg.b.x) < vis.x0 || Math.min(seg.a.x, seg.b.x) > vis.x1 ||
-      Math.max(seg.a.y, seg.b.y) < vis.y0 || Math.min(seg.a.y, seg.b.y) > vis.y1);
+  if (!svg || !webVisible() || carrying) { pass = null; return; }
+  const start = performance.now();
+  if (!pass) {
+    const owed = [...lastSeg.entries()].filter(([, seg]) => !seg.routed);
+    const vis = visibleBox(cullMargin(vp));
+    // Every pan ends here, and most owe nothing: the lines are as they were
+    // painted. After a zoom in they are painted again all the same, to drop the
+    // ones the wider view had put in the path.
+    if (!owed.length && !rebuilt) {
+      if (vis && paintedRect && paintedRect.x1 - paintedRect.x0 > 2 * (vis.x1 - vis.x0)) requestPaint();
+      return;
+    }
+    const near = (seg: Seg) => !vis ||
+      !(Math.max(seg.a.x, seg.b.x) < vis.x0 || Math.min(seg.a.x, seg.b.x) > vis.x1 ||
+        Math.max(seg.a.y, seg.b.y) < vis.y0 || Math.min(seg.a.y, seg.b.y) > vis.y1);
+    const order = [...owed.filter(([, s]) => near(s)), ...owed.filter(([, s]) => !near(s))];
+    pass = { order: order.slice(0, ROUTE_BUDGET), next: 0, where: new Map(centres().map(p => [p.id, p])) };
+    rebuilt = false;
+  }
 
-  const owed = [...lastSeg.entries()].filter(([, seg]) => !seg.routed);
-  const order = [...owed.filter(([, s]) => near(s)), ...owed.filter(([, s]) => !near(s))];
-
+  const { order, where } = pass;
   const opts = look();
-  let spent = 0;
-  for (const [key, seg] of order) {
-    if (spent++ >= ROUTE_BUDGET) break;
+  for (; pass.next < order.length; pass.next++) {
+    if (performance.now() - start > ROUTE_SLICE_MS) {
+      routeTimer = setTimeout(routePass, 0);
+      return;
+    }
+    const [key, seg] = order[pass.next];
+    // Taken off the board since the pass began.
+    if (lastSeg.get(key) !== seg) continue;
     const { a, b } = seg;
     // No fan slots: every line leaves and enters at the middle of a side.
     const routed = routeConnection(a, b, obstaclesBetween(a, b, where), {
@@ -633,8 +679,10 @@ function routePass() {
     if (seg.blocked) evict(key);
     for (const p of seg.points) stretchBox(p);
   }
+  pass = null;
   refreshBlocked();
   requestPaint();
+  if (rebuilt) scheduleRoute();
 }
 
 /** Does the seg's drawn curve pass through any card body that is not one of its
@@ -693,7 +741,7 @@ function paint(forced = false) {
   const bulk = path!;
   const focus = focusPath!;
   if (!webVisible()) {
-    svg.style.display = 'none';
+    showLines(false);
     paintedRect = null;
     return;
   }
@@ -702,7 +750,7 @@ function paint(forced = false) {
   // constants that used to be here. A draft counts as something to draw: on a
   // board with no connections at all, it is the only line there is.
   if (!settled.size && !animating.size && !draftPoints && !blocked.length) {
-    svg.style.display = 'none';
+    showLines(false);
     // Nothing was drawn, so nothing below is true of what is on screen.
     paintedRect = null;
     // The mark and the hover go with the lines. Both are reconciled at the foot of
@@ -712,7 +760,7 @@ function paint(forced = false) {
     if (activeKey) { activeKey = null; drawActive(); activeMoved?.(); }
     return;
   }
-  svg.style.display = '';
+  showLines(true);
 
   // Everything below is a function of where the *threads* are, not where the eye
   // is - the view only decides which go into the string. So while the screen stays

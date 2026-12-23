@@ -83,6 +83,40 @@ test('switching Canvas and Feed plays no exit or entrance on the hint cards', as
   await expect(app.locator('#world .item[data-type="ghost"]')).toHaveCount(4);
 });
 
+test('zooming in lets go of the cards it leaves off screen, and zooming out brings them back', async ({ app }) => {
+  const ids = [];
+  for (let k = 0; k < 24; k++) ids.push(await sticker(app, -3000 + (k % 8) * 850, -1500 + Math.floor(k / 8) * 1500));
+  const cards = app.locator('#world .item[data-type="sticker"]');
+  await cmd(app, 'fit');
+  await expect(cards, 'the whole board is in view').toHaveCount(ids.length);
+  const wide = await view(app);
+  const other = await note(app, 2900, 1500, 'leaning');
+  const lean = () => app.locator(`#world .item[data-id="${other}"]`).evaluate(el => el.style.getPropertyValue('--item-tilt'));
+  const hung = await lean();
+  // The centre of the board, so the view stays inside what the fit covered.
+  await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, 1), wide);
+  await expect.poll(() => cards.count(), 'only what is near the view stays').toBeLessThan(ids.length / 2);
+  await expect(app.locator(`#world .item[data-id="${other}"]`)).toHaveCount(0);
+  await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, v.zoom), wide);
+  await expect(cards).toHaveCount(ids.length);
+  expect(await lean(), 'a card comes back leaning as it did').toBe(hung);
+});
+
+test('an edit redraws only the marks it changed on the Timeline', async ({ app }) => {
+  if (await app.locator('#timeline-strip').isHidden()) await cmd(app, 'timeline');
+  for (let k = 0; k < 4; k++) await sticker(app, k * 300, 0);
+  const mark = n => app.locator(`.tl-step[data-at="${n}"]`);
+  await mark(1).evaluate(el => { el.dataset.kept = 'yes'; });
+  await sticker(app, 1500, 0);
+  await expect(mark(5)).toHaveClass(/is-at/);
+  await expect(app.locator('.tl-step.is-at'), 'the mark before it lets go').toHaveCount(1);
+  await expect(mark(1), 'and the first is the one that was there').toHaveAttribute('data-kept', 'yes');
+  await cmd(app, 'undo');
+  await expect(mark(4)).toHaveClass(/is-at/);
+  await expect(mark(5)).toHaveClass(/is-ahead/);
+  expect(await app.locator('.tl-step').evaluateAll(els => els.map(el => Number(el.dataset.at)))).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('belowTitle', 'on'));
   // Spiral, the default: a disc, which hung by its rounded top was a cone.

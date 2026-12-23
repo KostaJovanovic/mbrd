@@ -287,8 +287,7 @@ export function paintCount() {
     const it = byId([...selection][0]);
     if (it) {
       const { scale, units } = board.settings;
-      el('hud-count')!.textContent =
-        `${px(it.w)} × ${px(it.h)} px · ${formatSize(it.w, it.h, scale, units)}`;
+      writeCount(`${px(it.w)} × ${px(it.h)} px · ${formatSize(it.w, it.h, scale, units)}`);
       return;
     }
   }
@@ -300,5 +299,11 @@ export function paintCount() {
   // opened saying "1 thing"; isContent() is hasContent()'s own rule, asked from
   // one place so a fourth type cannot drift apart from it again.
   const n = board.items.reduce((t, i) => t + (isContent(i) ? 1 : 0), 0);
-  el('hud-count')!.textContent = n === 0 ? 'nothing yet' : n + (n === 1 ? ' thing' : ' things');
+  writeCount(n === 0 ? 'nothing yet' : n + (n === 1 ? ' thing' : ' things'));
+}
+
+/** Skipped when it says so already: 'geom' asks on every frame of a drag. */
+function writeCount(text: string) {
+  const slot = el('hud-count')!;
+  if (slot.textContent !== text) slot.textContent = text;
 }

@@ -15,6 +15,7 @@ import {
   createMobileSliderFocus,
   panelFillsScreen,
 } from '../web/assets/js/ui/sidebar.ts';
+import { SIDEWAYS } from '../web/assets/js/util.ts';
 
 const saved = {};
 
@@ -55,6 +56,12 @@ test('Mobile zoom fits the selected board width and never enlarges it', () => {
   assert.equal(mobileZoom(360, 384), 328 / 384);
   assert.equal(mobileZoom(360, 512), 328 / 512);
   assert.equal(mobileZoom(1000, 384), 1);
+});
+
+test('the scripts and the three sheets agree on what a phone held sideways is', () => {
+  const css = appCss();
+  assert.equal(css.split(`@media ${SIDEWAYS} {`).length - 1, 1, 'landscape.css');
+  assert.equal(css.split(`@media (max-width: 700px), ${SIDEWAYS} {`).length - 1, 2, 'mobile.css and editor.css');
 });
 
 test('the panel fills the screen from 600px down, narrower than the phone layout', () => {
@@ -215,6 +222,65 @@ test('no view frame writes an inherited custom property onto #viewport', async (
   assert.ok(paint, 'could not find Viewport._paint()');
   assert.doesNotMatch(paint, /this\.el\.style\.setProperty/);
   assert.doesNotMatch(viewport, /--mobile-board-(top|bottom|left|width)/);
+});
+
+test('a pan comes to rest with every card the same distance from the pixel grid', () => {
+  const vp = new Viewport(element(801, 600), { ...element(801, 600), style: style() });
+  vp.zoom = 0.37;
+  const at = () => { const p = vp.toScreen(123.4, -56.7); return [p.x, p.y].map(n => (n - Math.floor(n)).toFixed(6)); };
+  vp.pan = { x: 0.3, y: -7.9 };
+  vp._seat();
+  const first = at();
+  for (const [x, y] of [[41.7, 12.2], [-3.14, 88.8]]) {
+    const pan = { ...(vp.pan = { x, y }) };
+    vp._seat();
+    assert.deepEqual(at(), first, 'or every card is nudged afresh after every pan');
+    assert.ok(Math.hypot(vp.pan.x - pan.x, vp.pan.y - pan.y) * vp.zoom <= Math.SQRT1_2 + 1e-9, 'half a pixel each way at most');
+  }
+});
+
+test('a moving view is carried by the compositor in Chromium, and put back as one transform', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const agent = userAgent => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent } });
+  const live = new Set();
+  const moved = () => ({ ...element(800, 601), style: style(), animate: () => {
+    const hold = { pause() {}, cancel: () => live.delete(hold) };
+    live.add(hold);
+    return hold;
+  } });
+  const move = () => {
+    const [world, mark, plane] = [moved(), moved(), moved()];
+    const vp = new Viewport(element(800, 601), world, mark, plane);
+    vp.pan = { x: -20, y: 10 };
+    vp.zoom = 0.5;
+    vp._paint();
+    clearTimeout(vp._still);
+    return { vp, world, plane };
+  };
+  try {
+    agent('Mozilla/5.0 Chrome/145.0.0.0 Safari/537.36');
+    const { vp, world, plane } = move();
+    assert.equal(live.size, 3, 'the board, the lines and the origin mark: one left out brings the layer sort back');
+    assert.equal(world.style.translate, '10.000px 5.000px');
+    assert.equal(world.style.scale, '0.5');
+    assert.equal(plane.style.top, '0px');
+    assert.equal(plane.style.translate, 'calc(400px + 10.000px) calc(301px + 5.000px)', 'the middle, rounded as the browser rounds it');
+
+    vp._settle();
+    clearTimeout(vp._still);
+    assert.equal(live.size, 0, 'nothing is held at rest');
+    for (const el of [world, plane]) {
+      assert.equal(el.style.transform, 'translate(10.000px, 5.500px) scale(0.5)', 'at rest the origin is on a whole pixel: 300.5 + 5.5');
+      assert.equal(el.style.translate + el.style.scale, '');
+    }
+    assert.equal(plane.style.top, '');
+
+    agent('Mozilla/5.0 Gecko/20100101 Firefox/145.0');
+    assert.equal(move().world.style.transform, 'translate(10.000px, 5.000px) scale(0.5)');
+    assert.equal(live.size, 0, 'another engine moves the board as it always has');
+  } finally {
+    if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
+  }
 });
 
 test('Mobile masthead title preserves a trailing space while it is edited', async () => {

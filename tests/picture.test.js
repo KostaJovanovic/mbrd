@@ -73,6 +73,7 @@ test('a JPEG retries as JPEG where the engine will not write WebP', async (t) =>
   const shrunk = await shrinkPicture(pic('image/jpeg'));
   assert.ok(shrunk, 'a picture must still be shrunk on an engine without WebP');
   assert.equal(shrunk.blob.type, 'image/jpeg', 'and the retry is what is kept');
+  assert.deepEqual(shrunk.natural, { w: 4000, h: 3000 }, 'the size the card is laid out by is the picture\'s, not the copy\'s');
   assert.deepEqual(api.asked(), ['image/webp', 'image/jpeg'],
     'WebP is still asked for first - it is the smaller format where it exists');
 });

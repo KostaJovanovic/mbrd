@@ -21,6 +21,11 @@ test('a copy lands on a mounted card, and on one not mounted yet', () => {
   const fresh = img({ isConnected: false });
   landDisplay(fresh, 'blob:copy');
   assert.equal(fresh.src, 'blob:copy');
+  // One waiting for its thumbnail to load before it goes on the card: turned
+  // away, the card stayed on the hundred-pixel picture for good.
+  const waiting = img({ isConnected: false, src: 'blob:thumb', closest: s => (s === '[data-landing]' ? {} : null) });
+  landDisplay(waiting, 'blob:copy');
+  assert.equal(waiting.src, 'blob:copy');
 });
 
 test('a copy never loads into a picture whose card was thrown away', () => {
