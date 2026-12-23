@@ -67,15 +67,9 @@ export function buildTransport(
   let values: number[] | null = null;   // the stored readings, once they arrive
   let builtFor = 0;                     // the width the current bars were drawn for
 
-  const barCount = () => {
-    const w = wave.clientWidth || parseFloat(getComputedStyle(wave).width) || 0;
-    return Math.max(MIN_BARS, Math.round(w / BAR_PITCH));
-  };
-
-  const drawBars = () => {
-    const w = wave.clientWidth;
+  const drawBars = (w: number) => {
     if (!w || !values) return;
-    const heights = resample(values, barCount());
+    const heights = resample(values, Math.max(MIN_BARS, Math.round(w / BAR_PITCH)));
     for (const el of lanes) {
       el.replaceChildren(...heights.map(v => {
         const bar = document.createElement('i');
@@ -125,14 +119,16 @@ export function buildTransport(
     frame = sound.paused ? 0 : requestAnimationFrame(follow);
   };
 
-  peaks(item).then(v => { values = v; drawBars(); });
-
-  // Wait for real width before first draw — detached elements measure zero, and
-  // cached peaks() can resolve before attachment. Once drawn, resizes handled by deselect.
-  const watch = new ResizeObserver(() => {
-    if (builtFor || !wave.clientWidth || !values) return;
-    drawBars();
-    watch.disconnect();
+  // Drawn once both the readings and a real width are in, whichever is last. The
+  // width is the observer's own: asking the element is a layout per strip, 205ms
+  // for eight of them coming into view together on a Galaxy S10. Once drawn,
+  // resizes are handled by deselect.
+  let width = 0;
+  peaks(item).then(v => { values = v; drawBars(width); });
+  const watch = new ResizeObserver(([entry]) => {
+    width = Math.round(entry.contentRect.width);
+    if (!builtFor) drawBars(width);
+    if (builtFor) watch.disconnect();
   });
   watch.observe(wave);
 
@@ -224,7 +220,7 @@ export function buildTransport(
   const off: () => void = bus.on('selection', () => {
     if (!alive()) { off(); return; }
     if (selection.has(item.id)) return;
-    if (wave.clientWidth && wave.clientWidth !== builtFor) drawBars();
+    if (wave.clientWidth && wave.clientWidth !== builtFor) drawBars(wave.clientWidth);
   });
   // Explicit teardown — the alive check only fires on next selection change.
   // SAFETY: _offSelection written here, read only by releaseTransports().

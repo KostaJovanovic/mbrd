@@ -513,12 +513,23 @@ function stretchBox(p: Point) {
   if (p.y > settledBox.maxY) settledBox.maxY = p.y;
 }
 
+/**
+ * The lines on the page or off it, their plane along with them: an empty plane
+ * moved with the board has nothing painted for the compositor to move, and
+ * brings back the sort carried() (viewport.ts) is there to skip.
+ */
+function showLines(on: boolean) {
+  const display = on ? '' : 'none';
+  svg!.style.display = display;
+  if (svg!.parentElement) svg!.parentElement.style.display = display;
+}
+
 /** Rebuild the connection set — runs on item move/add/remove or connection change. */
 function build() {
   if (!svg) return;
   if (!webVisible()) {
     release();
-    svg.style.display = 'none';
+    showLines(false);
     return;
   }
   rebuilt = true;
@@ -730,7 +741,7 @@ function paint(forced = false) {
   const bulk = path!;
   const focus = focusPath!;
   if (!webVisible()) {
-    svg.style.display = 'none';
+    showLines(false);
     paintedRect = null;
     return;
   }
@@ -739,7 +750,7 @@ function paint(forced = false) {
   // constants that used to be here. A draft counts as something to draw: on a
   // board with no connections at all, it is the only line there is.
   if (!settled.size && !animating.size && !draftPoints && !blocked.length) {
-    svg.style.display = 'none';
+    showLines(false);
     // Nothing was drawn, so nothing below is true of what is on screen.
     paintedRect = null;
     // The mark and the hover go with the lines. Both are reconciled at the foot of
@@ -749,7 +760,7 @@ function paint(forced = false) {
     if (activeKey) { activeKey = null; drawActive(); activeMoved?.(); }
     return;
   }
-  svg.style.display = '';
+  showLines(true);
 
   // Everything below is a function of where the *threads* are, not where the eye
   // is - the view only decides which go into the string. So while the screen stays

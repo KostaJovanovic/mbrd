@@ -212,11 +212,10 @@ export const sharpensMidGesture = () => qualityLevel() === 'full' && !onTouch();
  * and a paused one counts. One moved element without it brings the sort back.
  *
  * Chromium only (`Chrome/`, as in ui/appearance.ts): other engines have no such
- * sort, and may pick the raster scale from the keyframes. Mouse only: a layer
- * for the lines is what ran a phone out of tile memory - see _place().
+ * sort, and may pick the raster scale from the keyframes.
  */
 export function carried(el: HTMLElement | SVGElement | null): Animation | null {
-  if (!el || typeof el.animate !== 'function' || onTouch()
+  if (!el || typeof el.animate !== 'function'
     || !navigator.userAgent.includes('Chrome/')) return null;
   const hold = el.animate({ translate: ['0px', '0px'], scale: ['1', '1'] }, { duration: 1e9, composite: 'add' });
   hold.pause();
@@ -1334,18 +1333,34 @@ export class Viewport {
     this._still = 0;
     this.moving = false;
     this.world.classList.remove('is-viewing');
+    this._seat();
     this._unpin();
     // And the board is still, so what was held for the gesture lands: the
     // chrome goes back to exactly the size it claims to be, and the zoom
     // rungs catch up with where the zoom ended - see _setIz() and _rungs().
     this._setIz(1 / this.zoom);
     this._rungs(this.zoom);
-    this._shadowsOut(false);
+    this._shadowsOut(this.zoom < farZoom());
     // One more pass over everything that draws the view, now that it has
     // stopped: this is the frame where the cheap versions are exchanged for
     // the proper ones. Announced directly rather than through apply(), which
     // would call this method again and restart the timer it is ending.
     this.bus.emit('change', this);
+  }
+
+  /**
+   * Come to rest with the board's origin on a whole device pixel, half of one
+   * away at most. Every card is nudged onto that grid by its distance from it
+   * (deviceSnap() in items.ts), so with the origin always on it a pan ends with
+   * each nudge as it was and nothing to rewrite: 100ms of restyle on a Galaxy
+   * S10 with 160 cards. Not a Mobile board, whose pan rests against its edges.
+   */
+  _seat() {
+    if (this.isMobile) return;
+    const d = globalThis.devicePixelRatio || 1, o = this.toScreen(0, 0);
+    const off = (n: number) => (Math.round(n * d) / d - n) / this.zoom;
+    this.pan.x -= off(this.left + o.x);
+    this.pan.y += off(this.top + o.y);
   }
 
   /**
@@ -1372,9 +1387,12 @@ export class Viewport {
   _pin() {
     const z = this.zoom;
     const now = performance.now();
-    if (!this._pinned) {
-      this._pinned = this._peak = this._top = z;
+    if (!this._top) {
+      this._peak = Math.max(this._pinned, z);
+      this._top = z;
       this._outAt = 0;
+      if (this._pinned) return;       // kept from the last gesture - see _unpin()
+      this._pinned = z;
       this.world.style.willChange = 'transform';
       this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
       return;
@@ -1389,18 +1407,34 @@ export class Viewport {
       && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP);
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
     if (this._repin || (!out && z < this._pinned * pinIn)) return;
-    if (typeof requestAnimationFrame !== 'function') return;
+    this._reraster();
+  }
+
+  /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
+  _reraster() {
+    if (this._repin || typeof requestAnimationFrame !== 'function') return;
     this.world.style.willChange = 'opacity';
     this._repin = requestAnimationFrame(() => {
       this._repin = 0;
-      if (!this.moving) return;
       this._pinned = this._peak = this.zoom;
       this.world.style.willChange = 'transform';
     });
   }
 
-  /** The view has stopped: back into the page, rastered sharp at the zoom it ended on. */
+  /**
+   * The view has stopped: rastered sharp at the zoom it ended on, and back into
+   * the page - except on touch, where the layer is kept for the next stroke.
+   * Taking it down and up again drew every card twice, 70-100ms at the start of
+   * each stroke on a Galaxy S10. A Mobile board does not rest on whole pixels
+   * (_seat), and a kept layer there would sit between two.
+   */
   _unpin() {
+    this._top = 0;
+    if (onTouch() && !this.isMobile && this._pinned) {
+      if (this._peak !== this.zoom || this._pinned !== this.zoom) this._reraster();
+      this._place();
+      return;
+    }
     if (this._repin) cancelAnimationFrame(this._repin);
     this._repin = 0;
     this._pinned = 0;

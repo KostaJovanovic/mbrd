@@ -620,8 +620,10 @@ const PULL_FADE = 0.12;
 function pullAlong(vp: Viewport) {
   const dx = (was.x - vp.pan.x) * vp.zoom, dy = (vp.pan.y - was.y) * vp.zoom, zoomed = was.zoom !== vp.zoom;
   was = { x: vp.pan.x, y: vp.pan.y, zoom: vp.zoom };
-  // A zoom moves the pan too, and a jump is another place, not a pull.
-  if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > innerWidth / 2) return;
+  // A zoom moves the pan too, and a jump is another place, not a pull. The
+  // viewport's width, not innerWidth, which lays the page out again on every
+  // frame of a pan, the board having just moved: 150ms a pan on a Galaxy S10.
+  if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > vp.width / 2) return;
   if (!sides.length || phoneShaped() || !glides() || editing() || !edgeShare(vp.zoom / BASE_ZOOM)) return;
   strain.x += dx;
   strain.y += dy;

@@ -217,6 +217,21 @@ test('no view frame writes an inherited custom property onto #viewport', async (
   assert.doesNotMatch(viewport, /--mobile-board-(top|bottom|left|width)/);
 });
 
+test('a pan comes to rest with every card the same distance from the pixel grid', () => {
+  const vp = new Viewport(element(801, 600), { ...element(801, 600), style: style() });
+  vp.zoom = 0.37;
+  const at = () => { const p = vp.toScreen(123.4, -56.7); return [p.x, p.y].map(n => (n - Math.floor(n)).toFixed(6)); };
+  vp.pan = { x: 0.3, y: -7.9 };
+  vp._seat();
+  const first = at();
+  for (const [x, y] of [[41.7, 12.2], [-3.14, 88.8]]) {
+    const pan = { ...(vp.pan = { x, y }) };
+    vp._seat();
+    assert.deepEqual(at(), first, 'or every card is nudged afresh after every pan');
+    assert.ok(Math.hypot(vp.pan.x - pan.x, vp.pan.y - pan.y) * vp.zoom <= Math.SQRT1_2 + 1e-9, 'half a pixel each way at most');
+  }
+});
+
 test('a moving view is carried by the compositor in Chromium, and put back as one transform', () => {
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const agent = userAgent => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent } });
@@ -248,7 +263,7 @@ test('a moving view is carried by the compositor in Chromium, and put back as on
     clearTimeout(vp._still);
     assert.equal(live.size, 0, 'nothing is held at rest');
     for (const el of [world, plane]) {
-      assert.equal(el.style.transform, 'translate(10.000px, 5.000px) scale(0.5)');
+      assert.equal(el.style.transform, 'translate(10.000px, 5.500px) scale(0.5)', 'at rest the origin is on a whole pixel: 300.5 + 5.5');
       assert.equal(el.style.translate + el.style.scale, '');
     }
     assert.equal(plane.style.top, '');

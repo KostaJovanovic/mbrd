@@ -1177,6 +1177,27 @@ function shed() {
   return syncedRect.x1 - syncedRect.x0 > SHED * (need.x1 - need.x0);
 }
 
+/**
+ * How far past the screen a mounted card may go before a move lets it go, in
+ * world units: half the window's long side, where cards mount far closer in.
+ * With one line for both, a pan that swayed at 10% threw a rim of cards away and
+ * built it again all the way through, each with its picture to decode - 590 in
+ * two and a half seconds on a Galaxy S10.
+ */
+const keepMargin = (v: Viewport) =>
+  Math.max(cullMargin(v), Math.max(v.width, v.height) / 2 / v.zoom);
+
+/**
+ * Whether an item reaches into `r`. The circumscribed radius rather than the
+ * tight box: it costs no trig, it is right at any rotation, and erring towards
+ * a card just off screen is free where erring the other way is a visible pop-in.
+ */
+function touches(item: Item, r: Bounds) {
+  const half = itemRadius(item) + 2;
+  return item.x + half >= r.x0 && item.x - half <= r.x1 &&
+         item.y + half >= r.y0 && item.y - half <= r.y1;
+}
+
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
   if (!worldEl) return;
@@ -1239,13 +1260,7 @@ export function sync(restack = true, viewPath = false) {
     // so it stays mounted off-screen (ui/mobile-header.ts must always find its
     // node to style it) and never appears on the Mobile board.
     if (item.type === 'title') continue;
-    // The circumscribed radius rather than the tight box: it costs no trig,
-    // it is right at any rotation, and erring towards mounting something just
-    // off screen is free where erring the other way is a visible pop-in.
-    const half = itemRadius(item) + 2;
-    const visible = item.x + half >= r.x0 && item.x - half <= r.x1 &&
-                    item.y + half >= r.y0 && item.y - half <= r.y1;
-    if (!visible) continue;   // in a shared cell, but its box misses the screen
+    if (!touches(item, r)) continue;   // in a shared cell, but its box misses the screen
     onScreen.add(id);
     const el = nodes.get(id);
     // Only a *new* node is rationed. Re-attaching one the detach loop merely
@@ -1308,8 +1323,11 @@ export function sync(restack = true, viewPath = false) {
   if (!viewPath || !vp?.moving || now - lastDetach >= DETACH_MS) {
     lastDetach = now;
     detachOwed = false;
+    const keep = vp!.visibleRect(keepMargin(vp!));
     for (const [id, el] of nodes) {
       if (onScreen.has(id) || !el.isConnected) continue;
+      const near = byId(id);
+      if (near && near.type !== 'title' && viewPath && touches(near, keep)) continue;
       // A card that has been lifted out of the world layer is somebody else's
       // for the moment, and culling has no business touching it. The note
       // composer moves the live .item into #compose-mount, where it is still
