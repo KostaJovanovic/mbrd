@@ -181,7 +181,8 @@ export function initHud(viewport: HudViewport, cmds: HudCommands) {
  */
 function paintHistory() {
   const state = historyState();
-  for (const btn of el('history-ctl')!.querySelectorAll<HTMLButtonElement>('[data-history]')) {
+  // The corner's pair, and the wallpaper editor's (ui/wallpaper-editor.ts), which hides the corner.
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-history]')) {
     // Markup carries exactly two values; reading "not undo" as redo mirrors
     // the click handler above.
     const kind = btn.dataset.history === 'undo' ? 'undo' : 'redo';

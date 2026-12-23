@@ -20,6 +20,7 @@ import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, phoneFi
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
+import type { Point } from '../geometry.ts';
 import { BASE_ZOOM, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -185,7 +186,8 @@ async function refresh() {
   const own = customParts(w.piece ?? '');
   if (own.length) {
     const group = `${w.piece}:${w.tone}${where}`;
-    if (!onPhone && relay(group, own)) return;
+    if (!onPhone && (relay(group, own) || await joinIn(mine, group, own, w.tone))) return;
+    if (mine !== gen) return;
     // A phone's corners are picked by where the parts lie, so a move there is another picture.
     const key = `${group}:${own.map(p => p.asset).join()}${onPhone ? JSON.stringify(own) : ''}`;
     if (key === shown || held()) return;
@@ -277,7 +279,7 @@ const phonePhoto = (key: string, name: string) => load(key, PHONE[name].flatMap(
 
 /** A board's own wallpaper, laid out once its pictures' shapes are known. The big one is drawn last, so it lies on top. */
 async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onPhone: boolean): Promise<Part[] | null> {
-  const className = tone ? 'wp-photo is-toned' : 'wp-photo is-own';
+  const className = ownClass(tone);
   const loaded = await load(key, own.map(({ asset }) => ({ url: assetURL(asset) || '', at: null, className })));
   if (!loaded) return null;
   const { parts, phone } = customLayout(loaded.map(({ imgs: [img] }) => shapeOf(img)), own);
@@ -289,6 +291,46 @@ async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onP
   })));
 }
 
+/** Whether the editor (ui/wallpaper-editor.ts) is up. */
+const editing = () => document.documentElement.classList.contains('is-wallpaper-edit');
+
+/** A name for each part that its element keeps, the same picture used twice told apart by which of them it is. */
+function keysOf(parts: readonly WallpaperPart[]): string[] {
+  const seen = new Map<string, number>();
+  return parts.map(({ asset }) => {
+    const n = (seen.get(asset) ?? 0) + 1;
+    seen.set(asset, n);
+    return `${asset}:${n}`;
+  });
+}
+
+/**
+ * Pictures that have joined the wallpaper on screen brought in on their own, the
+ * rest staying where they are: while it is edited, and where every one has a
+ * place by hand. False when it is not that, and the whole comes in anew.
+ */
+async function joinIn(mine: number, group: string, own: readonly WallpaperPart[], tone: boolean): Promise<boolean> {
+  if (!ownShown || ownShown !== group || held() || !(editing() || own.every(p => p.at))) return false;
+  const keys = keysOf(own), here = new Set(piecesIn(sides[0]).map(piece => piece.dataset.key));
+  const fresh = own.map((part, i) => ({ part, key: keys[i] })).filter(({ key }) => !here.has(key));
+  const loaded = await load(`${group}+${fresh.map(f => f.key).join()}`, fresh.map(({ part }) => ({ url: assetURL(part.asset) || '', at: null, className: ownClass(tone) })));
+  // Something newer is on its way, or it could not be read, which the whole then finds out too.
+  if (mine !== gen) return true;
+  if (!loaded || ownShown !== group) return false;
+  const added = sides.flatMap((side, s) => fresh.map(({ key }, i) => {
+    const piece = document.createElement('div');
+    piece.className = 'wp-piece is-out';
+    piece.dataset.key = key;
+    piece.append(loaded[i].imgs[s]);
+    side.append(piece);
+    return piece;
+  }));
+  relay(group, own);
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const piece of added) piece.classList.remove('is-out'); }));
+  return true;
+}
+
+const ownClass = (tone: boolean) => (tone ? 'wp-photo is-toned' : 'wp-photo is-own');
 const shapeOf = (img: HTMLImageElement) => img.naturalWidth / (img.naturalHeight || 1);
 
 /** The board's own wallpaper on the edges, as `custom-1:<tone>`, or '', and its parts as they lie there. */
@@ -303,13 +345,14 @@ function relay(group: string, own: readonly WallpaperPart[]): boolean {
   if (!ownShown || ownShown !== group) return false;
   const as = JSON.stringify(own);
   if (as === ownAs) return true;
-  const here = (side: HTMLElement) => new Map(piecesIn(side).map(piece => [piece.dataset.asset, piece]));
+  const keys = keysOf(own);
+  const here = (side: HTMLElement) => new Map(piecesIn(side).map(piece => [piece.dataset.key, piece]));
   const held = sides.map(here);
-  if (!held.length || own.some(p => !held[0].has(p.asset))) return false;
-  const imgs = own.map(p => held[0].get(p.asset)?.querySelector('img'));
+  if (!held.length || keys.some(key => !held[0].has(key))) return false;
+  const imgs = keys.map(key => held[0].get(key)?.querySelector('img'));
   const { parts } = customLayout(imgs.map(img => (img ? shapeOf(img) : 1)), own);
   sides.forEach((side, s) => {
-    const want = own.map(p => held[s].get(p.asset)).filter(piece => !!piece).reverse();
+    const want = keys.map(key => held[s].get(key)).filter(piece => !!piece).reverse();
     // Only when it changes: taking an element out and back ends its entrance.
     if (want.length !== held[s].size || want.some((piece, i) => piece !== side.children[i])) side.replaceChildren(...want);
     want.forEach(piece => { if (own.some(p => p.at)) piece.style.setProperty('--wp-rest', '0deg'); });
@@ -330,15 +373,16 @@ const layOwn = (at: PhotoPart, own?: WallpaperPart): Laid => ({ at, turn: own?.a
 
 /** The board's own wallpaper on screen as the editor needs it (ui/wallpaper-editor.ts): each part with a place of its own, its
  *  shape, and the px a sheet unit is and its top lies at. Null for any other, and before it has come in. */
-export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], scale: number, top: number } | null {
+export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], imgs: HTMLImageElement[], scale: number, top: number } | null {
   const own = customParts(board.wallpaper.piece ?? '');
   if (!own.length || !ownShown || phoneShaped() || !sides[0]) return null;
-  const imgs = own.map(p => piecesIn(sides[0]).find(piece => piece.dataset.asset === p.asset)?.querySelector('img'));
-  if (imgs.some(img => !img)) return null;
-  const shapes = imgs.map(img => (img ? shapeOf(img) : 1));
+  const here = piecesIn(sides[0]);
+  const imgs = keysOf(own).map(key => here.find(piece => piece.dataset.key === key)?.querySelector('img')).filter(img => !!img);
+  if (imgs.length < own.length) return null;
+  const shapes = imgs.map(shapeOf);
   const { parts } = customLayout(shapes, own);
   return {
-    n: customNumber(board.wallpaper.piece), shapes, scale: fit.scale, top: fit.top,
+    n: customNumber(board.wallpaper.piece), shapes, imgs, scale: fit.scale, top: fit.top,
     parts: own.map((p, i) => ({ ...p, at: p.at ?? [parts[i][0], parts[i][1], parts[i][2], 0] })),
   };
 }
@@ -406,13 +450,14 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
       leave: i * 0.05,
     };
   });
+  const keys = keysOf([...parts].reverse().map(p => p.own ?? { asset: '' })).reverse();
   for (const [s, which] of ['wp-left', 'wp-right'].entries()) {
     const side = document.createElement('div');
     side.className = `wp-side ${which} is-out${phoneShaped() ? ' wp-phone' : ''}`;
     parts.forEach((part, i) => {
       const m = motion[i];
       const item = document.createElement('div');
-      if (part.own) item.dataset.asset = part.own.asset;
+      if (part.own) item.dataset.key = keys[i];
       item.className = part.corner?.which === 'top' ? 'wp-piece is-top' : 'wp-piece';
       item.style.setProperty('--wp-rest', `${m.rest.toFixed(2)}deg`);
       item.style.setProperty('--wp-from', `${m.from.toFixed(2)}deg`);
@@ -721,20 +766,30 @@ function toneFilter(id: string, share: number): SVGFilterElement {
 export async function addWallpaperPictures() {
   if (notUsersBoard()) return;
   const same = onThisBoard();
-  const files = await pickPictures();
-  await addCutOuts(files.map(file => ({ name: file.name, blob: file })), same);
+  await addCutOuts((await pickPictures()).map(fromFile), same);
+}
+
+const fromFile = (file: File): Source => ({ name: file.name, blob: file });
+
+/** The same with files dropped or pasted, `spot` being where on the sheet when it matters. */
+export async function addWallpaperFiles(files: readonly File[], spot?: Point) {
+  if (notUsersBoard()) return;
+  await addCutOuts(files.map(fromFile), onThisBoard(), spot);
 }
 
 /** The same with a picture card on the board, cropped and turned as it is there. */
-export async function addWallpaperCard(item: Item) {
+export async function addWallpaperCard(item: Item, spot?: Point) {
   const asset = getAsset(item.asset?.hash);
   if (notUsersBoard() || !asset) return;
-  await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard());
+  await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard(), spot);
 }
 
 type Source = { name: string, blob: Blob, item?: Item };
 
-async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>) {
+/** A new picture's size while editing: the side of a square of its area, in the sheet's units. */
+const NEW_SIDE = 260;
+
+async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }) {
   if (!asked.length) return;
   if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return; }
   const files: (Source & { gif: Gif | null })[] = [];
@@ -764,7 +819,12 @@ async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>
         : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
       if (stopped) break;
       if (!made) { failed.push(file.name); continue; }
-      cut.push({ asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) });
+      const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
+      if (editing()) {
+        const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
+        part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
+      }
+      cut.push(part);
     }
   } finally {
     job.end();
@@ -777,17 +837,26 @@ async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>
 function addToCustoms(cut: readonly WallpaperPart[]) {
   const customs = board.wallpaper.customs.map(c => ({ n: c.n, parts: [...c.parts] }));
   let open = customs.find(c => c.n === customNumber(board.wallpaper.piece));
+  const stage = editing() ? ownWallpaperOnScreen() : null;
+  if (open && stage) {
+    // On top of the rest, and the rest stay as they are on screen.
+    const parts = [...[...cut].reverse(), ...stage.parts];
+    if (parts.length > MAX_CUSTOM_PARTS) { toast(`A wallpaper holds ${MAX_CUSTOM_PARTS} pictures`, 'error'); return; }
+    open.parts = parts;
+    cut = [];
+  }
+  const adding = cut.length || 1;
   for (const part of cut) {
     if (!open || open.parts.length >= MAX_CUSTOM_PARTS) {
       open = { n: Math.max(0, ...customs.map(c => c.n)) + 1, parts: [] };
       customs.push(open);
     }
-    if (!open.parts.some(p => p.asset === part.asset)) open.parts.push(part);
+    open.parts.push(part);
   }
   if (!open) return;
   const key = tierSwitch(document.documentElement.dataset.whimsy);
   setWallpaper({ ...board.wallpaper, customs, piece: `custom-${open.n}`, ...(key && { [key]: true }) },
-    cut.length > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
+    adding > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
 }
 
 /** Take away the board's own wallpaper on screen, back to the palette's pick. */

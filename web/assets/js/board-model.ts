@@ -153,8 +153,8 @@ export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 
 export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] });
-/** The most pictures one of a board's own wallpapers holds: as many places as customLayout() has. */
-export const MAX_CUSTOM_PARTS = 8;
+/** The most pictures one of a board's own wallpapers holds. Each is a layer on both sides of the window. */
+export const MAX_CUSTOM_PARTS = 20;
 
 import { uid, isHash, isRecord, baseName, META_HASH_KEYS } from './util.ts';
 import { MIN_SIZE, MAX_SIZE } from './geometry.ts';

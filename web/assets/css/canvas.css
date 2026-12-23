@@ -32,7 +32,7 @@
    the bar still there with only its buttons gone. Canvas/viewport.ts holds the
    board still as the box grows, so nothing on it moves. Giving the band is
    instant: the bar is still opaque at that moment and covers the change. */
-:root:is(.is-idle:not(.is-replaying), .is-touring, .is-tour-edit, .is-cleaning) #viewport {
+:root:is(.is-idle:not(.is-replaying), .is-touring, .is-tour-edit, .is-cleaning, .is-wallpaper-edit) #viewport {
   bottom: 0;
   transition: none;
 }

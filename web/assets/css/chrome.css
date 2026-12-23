@@ -1163,8 +1163,9 @@
    the cleaning simulator (ui/clean/) hides exactly the same furniture and for
    the same reason. Its own bar is not on the list, so it stays.
    .is-picking too: the multi-select mode is picking cards and nothing else,
-   and #pick-done, below, is its one way out. */
-:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking) :is(
+   and #pick-done, below, is its one way out. And .is-wallpaper-edit, whose
+   pictures lie under all of it (ui/wallpaper-editor.ts). */
+:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) :is(
   #menu-btn,
   #mobile-header-edit-btn,
   #mobile-find-btn,

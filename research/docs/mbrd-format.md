@@ -330,7 +330,7 @@ when one of the six differs from it. `show` is Softish's switch and off only
 for a literal `false`; `middle` and `harsh` (added later, so a file without
 them reads as off) are on only for a literal `true`. `customs` are the board's
 own wallpapers, each a number that is never given to another while it is there,
-and up to eight pictures already cut to their subjects, in `assets/` like any
+and up to twenty pictures already cut to their subjects, in `assets/` like any
 other (a GIF as an animated WebP), the one on top first. `at` is where one was
 put by hand: x, y and width in units of a 600 by 1000 sheet whose left side is
 the window's edge, and degrees turned about its middle; absent, the reader finds

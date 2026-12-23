@@ -64,7 +64,7 @@
   transition-delay: var(--wp-wait);
   transition-timing-function: var(--wp-curve);
 }
-.wp-side.is-out .wp-piece {
+:is(.wp-side.is-out .wp-piece, .wp-piece.is-out) {
   transform: translateX(-70%) rotate(var(--wp-from, -8deg));
   opacity: 0;
 }
@@ -101,17 +101,22 @@
 /* Animated at Full only. Below it, on a phone and for reduced motion: a still
    picture that fades in and out, with no slide. */
 :root:not([data-quality="full"]) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
-:root:not([data-quality="full"]) .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
+:root:not([data-quality="full"]) :is(.wp-side.is-out .wp-piece, .wp-piece.is-out) { transform: rotate(var(--wp-rest, 0deg)); }
 /* A phone's still come in one after another. */
 :root:not([data-quality="full"]) .wp-phone:not(.is-leaving) .wp-piece { --wp-wait: var(--wp-turn-in, 0s); }
 @media (pointer: coarse) {
   .wp-side:not(.wp-phone) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
+  .wp-side:not(.wp-phone) .wp-piece.is-out,
   .wp-side:not(.wp-phone).is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wp-side .wp-piece { --wp-props: opacity; --wp-time: 0.3s; --wp-wait: 0s; }
+  .wp-side .wp-piece.is-out,
   .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
+/* One added while editing comes up where it was put. */
+:root.is-wallpaper-edit .wp-side .wp-piece.is-out { transform: rotate(var(--wp-rest, 0deg)); }
+:root.is-wallpaper-edit .wp-piece { --wp-time: 0.3s; }
 
 /* ---------------------------------------------------------
    The chooser (ui/wallpaper-picker.ts): the tour bar's place and card
@@ -161,7 +166,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
   gap: 8px;
-  max-height: min(236px, 34vh);
+  max-height: min(292px, 40vh);
   /* The scrollbar in the panel's own margin, so the tiles sit centred. */
   margin-right: -11px;
   overflow-y: auto;
@@ -173,21 +178,26 @@
   #wallpaper-picker .wp-grid { margin-right: 0; }
 }
 #wallpaper-picker .wp-grid button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+#wallpaper-picker .wp-grid button > div {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 3 / 4;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--paper);
-  color: var(--ink-2);
-  font-size: var(--t-small);
-  cursor: pointer;
 }
 /* Over the picture, which would cover a border's inside edge. */
-#wallpaper-picker .wp-grid button::after {
+#wallpaper-picker .wp-grid button > div::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -195,11 +205,21 @@
   box-shadow: inset 0 0 0 var(--hairline) var(--rule-2);
 }
 @media (hover: hover) {
-  #wallpaper-picker .wp-grid button:hover::after { box-shadow: inset 0 0 0 var(--hairline) var(--accent-text); }
+  #wallpaper-picker .wp-grid button:hover > div::after { box-shadow: inset 0 0 0 var(--hairline) var(--accent-text); }
 }
-#wallpaper-picker .wp-grid button[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#wallpaper-picker .wp-grid button[aria-pressed="true"] > div::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#wallpaper-picker .wp-grid button[aria-pressed="true"] > span { color: var(--accent-text); }
 #wallpaper-picker .wp-grid button:focus-visible { outline: none; }
-#wallpaper-picker .wp-grid button:focus-visible::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
+#wallpaper-picker .wp-grid button:focus-visible > div::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
+#wallpaper-picker .wp-grid button > span {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--t-tiny);
+  line-height: 1.2;
+  text-align: center;
+}
 #wallpaper-picker .wp-grid img {
   position: absolute;
   top: 0;
@@ -208,24 +228,9 @@
   max-width: none;
   filter: url(#wp-tint);
 }
-/* One of the board's own: its pictures as they lie on the sheet, and its name. */
-#wallpaper-picker .wp-custom div {
-  position: absolute;
-  top: 0;
-  left: 0;
-  /* Down to the name. */
-  height: calc(100% - 20px);
-  aspect-ratio: 3 / 5;
-}
+/* One of the board's own: its pictures as they lie on the sheet. */
+#wallpaper-picker .wp-custom > div > div { position: absolute; top: 0; left: 0; height: 100%; aspect-ratio: 3 / 5; }
 #wallpaper-picker .wp-custom img { filter: none; }
-#wallpaper-picker .wp-custom span {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 2px 0 4px;
-  background: var(--paper-card);
-  font-size: var(--t-tiny);
-  text-align: center;
-}
 #wallpaper-picker .wp-foot {
   display: flex;
   justify-content: space-between;
@@ -246,7 +251,9 @@
    The editor (ui/wallpaper-editor.ts): the pictures over the cards, a frame
    over each, and its tools where the small pictures were
    --------------------------------------------------------- */
-:root:has(#wallpaper-editor) #wallpaper { z-index: calc(var(--z-chrome) - 2); }
+/* The pictures over the cards, and the cards faint, so each can be seen whole. */
+:root.is-wallpaper-edit #wallpaper { z-index: calc(var(--z-chrome) - 2); }
+:root.is-wallpaper-edit #world { opacity: 0.3; }
 #wallpaper-editor {
   position: fixed;
   inset: 0;
@@ -262,9 +269,6 @@
   border: 0;
   border-radius: 0;
   background: none;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: move;
 }
 #wallpaper-editor button:focus-visible { outline: none; }
 #wallpaper-editor button::after {
@@ -273,9 +277,7 @@
   inset: 0;
   pointer-events: none;
 }
-@media (hover: hover) {
-  #wallpaper-editor button:hover::after { box-shadow: inset 0 0 0 1px var(--accent); }
-}
+#wallpaper-editor button.is-over::after { box-shadow: inset 0 0 0 1px var(--accent); }
 #wallpaper-editor button.is-on::after { box-shadow: inset 0 0 0 2px var(--accent); }
 /* The grips: the square ones at the corners size, the round ones at the sides turn. Each is larger to the finger than it looks. */
 #wallpaper-editor [data-grip] {
@@ -284,27 +286,31 @@
   z-index: 1;
   width: 12px;
   height: 12px;
+  pointer-events: auto;
+  touch-action: none;
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: var(--paper-card);
 }
 #wallpaper-editor [data-grip]::before { content: ''; position: absolute; inset: -12px; }
 #wallpaper-editor .is-on [data-grip] { display: block; }
-#wallpaper-editor [data-grip="size"] { border-radius: 3px; cursor: nwse-resize; }
-#wallpaper-editor [data-grip="turn"] { width: 24px; height: 24px; top: calc(50% - 14px); color: var(--ink); cursor: grab; }
-#wallpaper-editor [data-grip="turn"] .ico { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; pointer-events: none; }
-#wallpaper-editor [data-at^="n"] { top: -7px; }
-#wallpaper-editor [data-at^="s"] { bottom: -7px; }
-#wallpaper-editor [data-at$="w"] { left: -7px; }
-#wallpaper-editor [data-at$="e"] { right: -7px; }
-#wallpaper-editor [data-at="w"] { left: -13px; }
-#wallpaper-editor [data-at="e"] { right: -13px; }
-#wallpaper-editor > div:first-child :is([data-at="ne"], [data-at="sw"]),
-#wallpaper-editor > div:last-child :is([data-at="nw"], [data-at="se"]) { cursor: nesw-resize; }
+/* In the order of GRIPS, ui/wallpaper-editor.ts: the four corners, then the two sides. */
+#wallpaper-editor [data-grip]:nth-child(-n + 4) { border-radius: 3px; }
+#wallpaper-editor [data-grip]:nth-child(-n + 2) { top: -7px; }
+#wallpaper-editor [data-grip]:is(:nth-child(3), :nth-child(4)) { bottom: -7px; }
+#wallpaper-editor [data-grip]:nth-child(odd) { left: -7px; }
+#wallpaper-editor [data-grip]:nth-child(even) { right: -7px; }
+#wallpaper-editor [data-grip]:nth-child(n + 5) { top: calc(50% - 14px); width: 24px; height: 24px; color: var(--ink); cursor: grab; }
+#wallpaper-editor [data-grip]:nth-child(5) { left: -13px; }
+#wallpaper-editor [data-grip]:nth-child(6) { right: -13px; }
+#wallpaper-editor .ico { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; pointer-events: none; }
 
 #wallpaper-picker .wp-tools { display: none; flex-wrap: wrap; }
 #wallpaper-picker .wp-tools button { display: inline-flex; align-items: center; gap: 6px; }
-#wallpaper-picker.is-editing { width: fit-content; }
+#wallpaper-picker .wp-tools button:disabled { opacity: 0.4; pointer-events: none; }
+#wallpaper-picker.is-editing { width: fit-content; max-width: none; }
+/* Files held over the window: they go in here. */
+:root.is-wallpaper-drop #wallpaper-picker { box-shadow: 0 0 0 2px var(--accent); }
 #wallpaper-picker.is-editing .wp-tools { display: flex; }
 #wallpaper-picker.is-editing :is(.wp-grid, .wp-add, .wp-edit) { display: none; }
 #wallpaper-picker.is-editing .wp-foot { margin-top: -4px; gap: 12px; }

@@ -3,19 +3,22 @@
 // edges show the whole of the one chosen. The choice is the board's
 // (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to. On a
 // phone it is a sheet with one row, and the corners it covers are lifted over it.
-// While it is open a press on a picture card adds that picture, and Edit swaps the
-// small pictures for the editor's tools (ui/wallpaper-editor.ts).
+// While it is open a press on a picture card adds that picture, files dropped or
+// pasted go in the wallpaper and not on the board, and Edit swaps the small
+// pictures for the editor's tools (ui/wallpaper-editor.ts).
 
 import { board, bus, byId } from '../state.ts';
 import type { Point } from '../geometry.ts';
 import { travelMs, type Viewport } from '../canvas/viewport.ts';
 import { itemIdFromEvent } from '../canvas/items.ts';
 import { close as closeSidebar } from './sidebar.ts';
-import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor } from './wallpaper-editor.ts';
-import { addWallpaperCard, addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor, wallpaperSpot } from './wallpaper-editor.ts';
+import { addWallpaperCard, addWallpaperFiles, addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
 import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
 import { assetURL } from '../storage/assets.ts';
+import { filesFrom } from '../import/drop.ts';
+import { toast } from '../notify.ts';
 
 /** The zoom at which each side has all the room it ever gets (edgeShare()). */
 const WHOLE_ZOOM = 0.6;
@@ -51,6 +54,9 @@ export function initWallpaperPicker(viewport: Viewport) {
   // Capture, on the window: ahead of the board, which would pick the card up.
   addEventListener('pointerdown', onCardPress, true);
   addEventListener('dblclick', e => { if (pictureUnder(e)) e.stopPropagation(); }, true);
+  // Capture again: ahead of the board's own drop and paste (import/drop.ts).
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop'] as const) addEventListener(type, onDrag, true);
+  addEventListener('paste', onPaste, true);
   bus.on('settings', (key: unknown) => { if (key === 'wallpaper') { drawCustoms(); mark(); } });
   // Another board, or a tour, takes the view for itself.
   bus.on('board:load', () => closeWallpaperPicker(false));
@@ -80,6 +86,44 @@ function onCardPress(e: PointerEvent) {
   };
   addEventListener('pointerup', end, { capture: true, signal: done.signal });
   addEventListener('pointercancel', end, { capture: true, signal: done.signal });
+}
+
+let dragEnds: ReturnType<typeof setTimeout> | undefined;
+
+/** Files held over the window or let go there, the panel ringed meanwhile. */
+function onDrag(e: DragEvent) {
+  const data = e.dataTransfer;
+  if (!isOpen() || !data || !data.types.some(type => type === 'Files' || type === 'text/uri-list')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  clearTimeout(dragEnds);
+  const root = document.documentElement;
+  if (e.type !== 'drop') {
+    data.dropEffect = 'copy';
+    root.classList.add('is-wallpaper-drop');
+    // Said again every few hundred ms while it is over the window; no leave can be counted on.
+    dragEnds = setTimeout(() => root.classList.remove('is-wallpaper-drop'), 600);
+    return;
+  }
+  root.classList.remove('is-wallpaper-drop');
+  const spot = wallpaperSpot(e.clientX, e.clientY);
+  void filesFrom(data).then(({ files }) => take(files, spot));
+}
+
+function take(files: readonly File[], spot?: Point) {
+  const pictures = files.filter(file => file.type.startsWith('image/'));
+  if (pictures.length) void addWallpaperFiles(pictures, spot);
+  else toast('Only picture files can go in a wallpaper', 'error');
+}
+
+function onPaste(e: ClipboardEvent) {
+  if (!isOpen() || (e.target instanceof Element && e.target.closest('input, textarea, dialog, [contenteditable="true"]'))) return;
+  const files = [...e.clipboardData?.files ?? []];
+  // Text and cards still paste on the board from the chooser, but not out of sight under the editor.
+  if (!files.length && !panel?.classList.contains('is-editing')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  take(files);
 }
 
 /** An arrow chooses the picture beside the one the board has, or above or below it. */
@@ -166,18 +210,20 @@ function travel(to: { pan: Point, zoom: number }) {
   vp.zoomLocked = locked;
 }
 
-/** One small picture, or with no name the palette's pick. */
+const label = (text: string) => { const el = document.createElement('span'); el.textContent = text; el.title = text; return el; };
+
+/** One small picture over its name, or with no name the palette's pick. */
 function tile(name: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.piece = name;
-  if (!name) { button.textContent = 'Auto'; return button; }
+  const art = document.createElement('div');
+  if (!name) { art.textContent = 'Auto'; button.append(art); return button; }
   const img = document.createElement('img');
   img.dataset.src = photoURL(name);
   img.alt = '';
-  button.title = PHOTOS[name][0];
-  button.setAttribute('aria-label', PHOTOS[name][0]);
-  button.append(img);
+  art.append(img);
+  button.append(art, label(PHOTOS[name][0]));
   return button;
 }
 
@@ -195,16 +241,15 @@ function drawCustoms() {
     button.type = 'button';
     button.className = 'wp-custom';
     button.dataset.piece = `custom-${n}`;
-    const sheet = document.createElement('div');
+    const art = document.createElement('div'), sheet = document.createElement('div');
     const imgs = parts.map(({ asset }) => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(asset) || ''; return img; });
     void Promise.allSettled(imgs.map(img => img.decode())).then(() => {
       const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1), parts);
       imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%`, rotate: `${parts[i].at?.[3] ?? 0}deg`, scale: parts[i].flip ? '-1 1' : '' }));
     });
     sheet.append(...imgs.reverse());
-    const name = document.createElement('span');
-    name.textContent = `Custom ${n}`;
-    button.append(sheet, name);
+    art.append(sheet);
+    button.append(art, label(`Custom ${n}`));
     return button;
   }));
   grid.querySelector(`[data-piece="custom-${customNumber(chosenWallpaper())}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

@@ -44,7 +44,7 @@ export function pieceByName(name: string): { family: Family, n: number } | null 
   return n >= 1 && n <= PIECES[m[1]] ? { family: m[1], n } : null;
 }
 
-/** Where a board's own pictures go on the sheet, by how many there are: x, y, width and height, the big low one
+/** Where a board's own pictures go on the sheet, by how many there are up to eight: x, y, width and height, the big low one
  *  first. The eight are where the built-in stones lie. */
 const PLACES: readonly (readonly [number, number, number, number])[][] = [
   [[-70, 480, 470, 560]],
@@ -65,7 +65,9 @@ const PLACES: readonly (readonly [number, number, number, number])[][] = [
  */
 export function customLayout(shapes: readonly number[], given: readonly WallpaperPart[] = []): { parts: PhotoPart[], phone: readonly [PhoneEnd, PhoneEnd] } {
   const places = PLACES[Math.min(shapes.length, PLACES.length) - 1] ?? [];
-  const parts = places.map(([x, y, w, h], i): PhotoPart => {
+  const parts = shapes.map((_, i): PhotoPart => {
+    // Past the eighth they share the places again, smaller and further in, behind the ones there.
+    const [x, y, w, h] = places[i] ?? places[i % 8].map((v, k) => (k > 1 ? v * 0.7 : Math.max(v, 0) + 60 * Math.floor(i / 8)));
     // A long thin one may outgrow its place by half, no more, or it would cross the whole side.
     const shape = shapes[i] || 1;
     const by = given[i]?.at;

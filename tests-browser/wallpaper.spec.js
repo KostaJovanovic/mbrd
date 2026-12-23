@@ -92,58 +92,114 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
 const onScreen = page => page.evaluate(() => [...document.querySelectorAll('#wallpaper .wp-left img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round); }));
 const parts = page => page.evaluate(() => window.mbrd.board.wallpaper.customs[0]?.parts.map(p => ({ ...p })));
 
-test('the editor moves, sizes, turns, flips, reorders and removes, each an undo', async ({ app }) => {
-  test.setTimeout(120_000);
+/** The chooser with a wallpaper of `n` pictures of its own, and the editor over it. */
+async function edit(app, n) {
   await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
-  await upload(app, await pictures(app, 2));
-  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
+  await upload(app, await pictures(app, n));
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, n]]);
   await app.waitForTimeout(2500);
   await app.locator('#wallpaper-picker .wp-edit').click();
-  const frame = app.locator('#wallpaper-editor > div:first-child button.is-on');
-  await expect(frame).toHaveCount(1);
-  const drag = async (at, dx, dy) => {
-    await app.mouse.move(at.x, at.y); await app.mouse.down();
-    await app.mouse.move(at.x + dx / 2, at.y + dy / 2); await app.mouse.move(at.x + dx, at.y + dy); await app.mouse.up();
-  };
-  const middle = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(n);
+}
+const frame = (app, i, side = 'first') => app.locator(`#wallpaper-editor > div:${side}-child button`).nth(i);
+const grip = (app, n) => app.locator(`#wallpaper-editor > div:first-child .is-on [data-grip]`).nth(n);
+const middle = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+async function drag(app, from, dx, dy) {
+  await app.mouse.move(from.x, from.y); await app.mouse.down();
+  await app.mouse.move(from.x + dx / 2, from.y + dy / 2); await app.mouse.move(from.x + dx, from.y + dy); await app.mouse.up();
+}
 
-  const top = app.locator('#wallpaper-editor > div:first-child button').first();
-  const id = await top.getAttribute('data-asset');
-  const mine = async () => (await parts(app)).find(p => p.asset === id);
-  await drag(await middle(top), 60, 30);
-  const moved = (await mine()).at;
-  await drag(await middle(frame.locator('[data-at=se]')), 40, 40);
-  expect((await mine()).at[2]).toBeGreaterThan(moved[2] + 5);
-  await drag(await middle(frame.locator('[data-at=e]')), 0, 60);
-  const turned = (await mine()).at[3];
+test('the editor moves, sizes, turns, flips, copies, reorders and removes, each an undo', async ({ app }) => {
+  test.setTimeout(120_000);
+  await edit(app, 2);
+  const at = async i => (await parts(app))[i].at;
+  const id = (await parts(app))[1].asset;
+  await drag(app, await middle(frame(app, 1)), 60, 30);
+  const moved = await at(1);
+  expect(moved).toHaveLength(4);
+  await drag(app, await middle(grip(app, 3)), 40, 40);
+  const sized = await at(1);
+  expect(sized[2]).toBeGreaterThan(moved[2] + 5);
+  expect([sized[0] - moved[0], sized[1] - moved[1]].every(d => Math.abs(d) < 0.3), 'the far corner stays put').toBe(true);
+  await drag(app, await middle(grip(app, 5)), 0, 60);
+  const turned = (await at(1))[3];
   expect(turned).toBeGreaterThan(5);
   await app.locator('[data-do=turn]').click();
-  expect((await mine()).at[3]).toBeCloseTo(turned + 15, 0);
+  expect((await at(1))[3]).toBeCloseTo(turned + 15, 0);
   // The picture is where its frame is.
-  const box = await frame.boundingBox();
+  const box = await frame(app, 1).boundingBox();
   const off = (await onScreen(app)).map(p => Math.max(...[box.x, box.y, box.width].map((v, i) => Math.abs(v - p[i]))));
   expect(Math.min(...off)).toBeLessThan(1.5);
 
   await app.locator('[data-do=flip]').click();
-  expect((await mine()).flip).toBe(true);
+  expect((await parts(app))[1].flip).toBe(true);
   await app.locator('[data-do=front]').click();
   expect((await parts(app))[0].asset).toBe(id);
   // The right side is the left turned over: a drag towards the middle is the same move.
-  const before = (await mine()).at[0];
-  await drag(await middle(app.locator(`#wallpaper-editor > div:last-child [data-asset="${id}"]`)), -40, 0);
-  expect((await mine()).at[0]).toBeGreaterThan(before + 20);
-  await app.keyboard.press('ArrowLeft');
+  const before = (await at(0))[0];
+  await drag(app, await middle(frame(app, 0, 'last')), -40, 0);
+  expect((await at(0))[0]).toBeGreaterThan(before + 20);
+  // A key held is one step.
+  await app.keyboard.down('ArrowLeft'); await app.keyboard.down('ArrowLeft'); await app.keyboard.up('ArrowLeft');
+  await app.keyboard.press('Control+d');
+  expect(await customs(app)).toEqual([[1, 3]]);
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(6);
   await app.keyboard.press('Delete');
-  expect(await customs(app)).toEqual([[1, 1]]);
-  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(2);
+  expect(await customs(app)).toEqual([[1, 2]]);
 
-  for (let i = 0; i < 9; i++) await app.evaluate(() => window.mbrd.cmds.undo());
+  // Undo from the keys and the panel, ten steps back to where the app had put them.
+  await app.keyboard.press('Control+z');
+  for (let i = 0; i < 9; i++) await app.locator('.wp-tools [data-history=undo]').click();
   expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
   await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
-  await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(2);
+
+  // Escape takes back a drag, then steps out of the editor, and the chooser stays.
+  const p = await middle(frame(app, 1));
+  await app.mouse.move(p.x, p.y); await app.mouse.down(); await app.mouse.move(p.x + 50, p.y + 50);
+  await app.keyboard.press('Escape'); await app.mouse.up();
+  expect((await parts(app)).map(q => !!q.at)).toEqual([false, false]);
   await app.keyboard.press('Escape');
   await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
   await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+});
+
+test('a right-click in the editor has a menu for the picture, and one for the empty board', async ({ app }) => {
+  test.setTimeout(120_000);
+  await edit(app, 2);
+  const menu = app.locator('#ctx-menu');
+  const at = await middle(frame(app, 1));
+  await app.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toContainText('Flip upside down');
+  await menu.getByText('Flip upside down').click();
+  const one = (await parts(app))[1];
+  expect([one.flip, Math.abs(one.at[3])]).toEqual([true, 180]);
+  await app.mouse.click(700, 60, { button: 'right' });
+  await expect(menu).not.toContainText('Duplicate');
+  await menu.getByText('Arrange again').click();
+  expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
+});
+
+test('a file dropped on the editor goes in the wallpaper where it landed, and not on the board', async ({ app }) => {
+  test.setTimeout(120_000);
+  await edit(app, 1);
+  const cards = await app.evaluate(() => window.mbrd.board.items.length);
+  const [, , file] = await pictures(app, 3);
+  const drop = (x, y) => app.evaluate(([b64, x, y]) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'dropped.png', { type: 'image/png' }));
+    for (const type of ['dragenter', 'dragover', 'drop']) document.getElementById('wallpaper-editor').dispatchEvent(new DragEvent(type, { dataTransfer: data, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, [file.buffer.toString('base64'), x, y]);
+  const first = await app.evaluate(() => document.querySelector('#wallpaper .wp-left img').src);
+  await drop(200, 260);
+  await expect(app.locator('#drop-overlay')).toBeHidden();
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
+  await expect(frame(app, 0)).toHaveClass(/is-on/);
+  const at = await middle(frame(app, 0));
+  expect(Math.hypot(at.x - 200, at.y - 260)).toBeLessThan(3);
+  expect(await app.evaluate(() => window.mbrd.board.items.length)).toBe(cards);
+  // The one that was there stayed there, with no entrance again.
+  expect(await app.evaluate(() => document.querySelector('#wallpaper .wp-left img').src)).toBe(first);
+  await expect(app.locator('#wallpaper .is-leaving')).toHaveCount(0);
 });
 
 test('a picture on the board is added with a press, and does not move', async ({ app }) => {
@@ -153,7 +209,7 @@ test('a picture on the board is added with a press, and does not move', async ({
     const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     const data = new DataTransfer();
     data.items.add(new File([bytes], 'card.png', { type: 'image/png' }));
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+    document.getElementById('viewport').dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: 640, clientY: 300, bubbles: true, cancelable: true }));
   }, one.buffer.toString('base64'));
   const card = app.locator('.item[data-type=image]');
   await expect(card).toHaveCount(1);

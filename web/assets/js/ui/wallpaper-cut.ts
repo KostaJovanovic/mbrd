@@ -14,7 +14,8 @@ const KEEP_EDGE = 1600, GIF_EDGE = 720;
 /** Alpha below this is background, when a cut-out is trimmed to its subject. */
 const CROP_ALPHA = 16;
 
-export type Cut = { blob: Blob, flip: boolean };
+/** `shape` is its width over its height. */
+export type Cut = { blob: Blob, flip: boolean, shape: number };
 type Box = { x: number, y: number, w: number, h: number };
 
 /** A GIF of more than one frame, or null for any other picture. */
@@ -33,7 +34,7 @@ export async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = nul
   if (!face || !(await cutout(face, face.canvas.width, face.canvas.height))) return null;
   const found = subject(face);
   const made = found && await surfaceToPicture(trim(face, found.box) ?? face, 0.9, { jpeg: false });
-  return made ? { blob: made, flip: found.cut > 0 } : null;
+  return made ? { blob: made, flip: found.cut > 0, shape: found.box.w / found.box.h } : null;
 }
 
 /** Every frame of a GIF cut out. A frame with no subject holds the one before it. `null` when none had one, or `go` said stop. */
@@ -61,14 +62,14 @@ export async function cutGif(gif: Gif, go: (done: number) => boolean): Promise<C
     const made = await surfaceToBlob(small, 'image/webp', 0.85);
     if (!made) return null;
     // Safari writes no WebP, so what it keeps is the first frame, still.
-    if (made.type !== 'image/webp') return { blob: made, flip: cut > 0 };
+    if (made.type !== 'image/webp') return { blob: made, flip: cut > 0, shape: found.box.w / found.box.h };
     frames.push({ webp: new Uint8Array(await made.arrayBuffer()), ...found.box, ms });
   }
   if (!frames.length) return null;
   const x0 = Math.min(...frames.map(f => f.x)), y0 = Math.min(...frames.map(f => f.y));
-  const all = animatedWebp(frames.map(f => ({ ...f, x: f.x - x0, y: f.y - y0 })),
-    Math.max(...frames.map(f => f.x + f.w)) - x0, Math.max(...frames.map(f => f.y + f.h)) - y0);
-  return { blob: new Blob([all], { type: 'image/webp' }), flip: cut > 0 };
+  const wide = Math.max(...frames.map(f => f.x + f.w)) - x0, high = Math.max(...frames.map(f => f.y + f.h)) - y0;
+  const all = animatedWebp(frames.map(f => ({ ...f, x: f.x - x0, y: f.y - y0 })), wide, high);
+  return { blob: new Blob([all], { type: 'image/webp' }), flip: cut > 0, shape: wide / high };
 }
 
 /** The picture on a surface as its card shows it, cropped, turned and flipped, at most KEEP_EDGE on its long side. */
