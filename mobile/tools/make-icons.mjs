@@ -1,6 +1,5 @@
-// Make the Android launcher icons and splash screens from tools/app-icons/, whose
-// maskable drawing is made for a mask the platform supplies, as an adaptive icon's
-// is. The default goes into mobile/assets/logo.png (an input, committed), then
+// Make the Android launcher icons and splash screens from tools/app-icons/. The
+// default goes into mobile/assets/logo.png (an input, committed), then
 // @capacitor/assets writes the mipmaps and splashes into android/app/src/main/res/,
 // and the adaptive layers of the default and of every icon Settings offers are drawn
 // after it. Run from mobile/: npm run icons. Rerun when the art changes.
@@ -10,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { APP_ICONS, cards, DEFAULT_APP_ICON, ground, maskable, plant, safe, svg, tile } from '../../tools/app-icons/art.mjs';
+import { APP_ICONS, cards, DEFAULT_APP_ICON, ground, plant, safe, svg, tile } from '../../tools/app-icons/art.mjs';
 
 const MOBILE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(MOBILE, 'assets');
@@ -23,8 +22,8 @@ const SIZE = 1024;
 const draw = (art, size = SIZE) => sharp(art, { unlimited: true }).resize(size, size);
 
 mkdirSync(OUT, { recursive: true });
-await draw(maskable(DEFAULT_APP_ICON, await plant(sharp, DEFAULT_APP_ICON)))
-  .flatten({ background: PAPER })
+// With its own corners, which the splash shows on the paper.
+await draw(tile(DEFAULT_APP_ICON, await plant(sharp, DEFAULT_APP_ICON)))
   .png()
   .toFile(join(OUT, 'logo.png'));
 console.log('make-icons: mobile/assets/logo.png');
@@ -68,7 +67,7 @@ async function monochrome(id, drawn) {
 
 const adaptive = (front) => `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_background" />
+    <background android:drawable="@mipmap/${front === 'ic_launcher' ? front : 'icon'}_background" />
     <foreground android:drawable="@mipmap/${front}_foreground" />
     <monochrome android:drawable="@mipmap/${front}_monochrome" />
 </adaptive-icon>
@@ -80,10 +79,15 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
   const front = await draw(svg(safe(cards(id) + drawn), BOX)).png().toBuffer();
   const mono = await monochrome(id, drawn);
   if (id === DEFAULT_APP_ICON) {
-    const behind = await draw(svg(ground(-128, 768), BOX)).png().toBuffer();
+    const behind = await draw(svg(ground(id, -128, 768), BOX)).png().toBuffer();
     await Promise.all(Object.entries(DENSITIES).flatMap(([density, scale]) =>
       Object.entries({ background: behind, foreground: front, monochrome: mono }).map(([name, art]) =>
         sharp(art).resize(108 * scale).png().toFile(join(RES, `mipmap-${density}`, `ic_launcher_${name}.png`)))));
+    // Android 7's round one, which capacitor-assets cuts out of the square and through the m's feet.
+    const round = await draw(svg(`<clipPath id="round"><circle cx="256" cy="256" r="256"/></clipPath>
+      <g clip-path="url(#round)">${ground(id)}${safe(cards(id) + drawn)}</g>`)).png().toBuffer();
+    await Promise.all(Object.entries(DENSITIES).map(([density, scale]) =>
+      sharp(round).resize(48 * scale).png().toFile(join(RES, `mipmap-${density}`, 'ic_launcher_round.png'))));
     anydpi('ic_launcher', 'ic_launcher');
     anydpi('ic_launcher_round', 'ic_launcher');
     return;
@@ -103,4 +107,7 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
   }));
   anydpi(name, name);
 }));
+// The dotted paper, one for all but the default.
+await Promise.all(['xxhdpi', 'xxxhdpi'].map(density => draw(svg(ground('peony', -128, 768), BOX), 108 * DENSITIES[density])
+  .webp({ quality: 90 }).toFile(join(RES, `mipmap-${density}`, 'icon_background.webp'))));
 console.log(`make-icons: adaptive layers for ${APP_ICONS.length} icons`);

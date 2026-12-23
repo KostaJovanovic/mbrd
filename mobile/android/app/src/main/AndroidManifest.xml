@@ -94,6 +94,19 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".Icon_peony"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_peony"
+            android:roundIcon="@mipmap/icon_peony"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".Icon_protea"
             android:targetActivity=".BoardActivity"
             android:icon="@mipmap/icon_protea"

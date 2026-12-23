@@ -19,7 +19,9 @@ test('every app icon has its art, its PNG and its .ico, and there are no others'
   assert.ok(ids.includes(DEFAULT_APP_ICON));
   // The pattern desktop/app-icon.ts and chrome/titlebar.ts hold an id to.
   for (const id of ids) assert.match(id, /^[a-z-]{1,40}$/);
-  assert.deepEqual(names('tools/app-icons', '.webp'), ids);
+  // The default's plainer art for 32 px and less besides.
+  assert.deepEqual(names('tools/app-icons', '.webp'), [...ids, `${DEFAULT_APP_ICON}-small`].sort());
+  assert.ok(existsSync(join(ROOT, 'web/assets/img/icon-tab.png')));
   assert.deepEqual(names('web/assets/img/app-icons', '.png'), ids);
   assert.deepEqual(names('desktop/icons', '.ico'), [...others, 'icon'].sort());
 });

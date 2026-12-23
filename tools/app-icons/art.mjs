@@ -1,8 +1,12 @@
 // The app icon's art as SVG: three cards on the dotted board and one plant over
-// them. The plants are <id>.webp beside this file, one for each APP_ICONS entry
-// (ui/app-icon.ts), cut from the wallpaper's own pictures. Each is a clear layer
-// 512 units wide and 840 tall over the 512 tile, so a stem carries on past the
-// tile's foot, where the smaller maskable drawing still shows it.
+// them, or for the m, the letter alone on near-black. The plants are <id>.webp
+// beside this file, one for each APP_ICONS entry (ui/app-icon.ts), cut from the
+// wallpaper's own pictures. Each is a clear layer 512 units wide and 840 tall over
+// the 512 tile, so a stem carries on past the tile's foot, where the smaller
+// maskable drawing still shows it.
+// letter-m.webp is out of Collage letters: "m", Flowers on White, no scraps, piece
+// size 40. letter-m-small.webp is its paper with nothing on it, for 32 px and less,
+// where the flowers turn to noise.
 // Read by tools/gen-app-icons.mjs and mobile/tools/make-icons.mjs.
 
 import { fileURLToPath } from 'node:url';
@@ -10,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 export { APP_ICONS, DEFAULT_APP_ICON } from '../../web/assets/js/ui/app-icon.ts';
 
 const PAPER = '#fbf8f1';
+const DARK = '#2b2624';
 
-/** Each icon's three cards: top left, right, bottom left. The peony's are Papyrus,
+/** Each icon's three cards, the m having none: top left, right, bottom left. The peony's are Papyrus,
  *  Orca and Absinthe, each its palette's --accent (tokens.css), and stay. The
  *  others are picked to suit the plant and to stand off it. */
 const COLOURS = {
@@ -31,6 +36,7 @@ const COLOURS = {
 
 /** Back to front. */
 export function cards(id) {
+  if (!COLOURS[id]) return '';
   const [left, right, foot] = COLOURS[id];
   return `
   <rect x="69" y="82" width="226" height="170" rx="22" fill="${left}" transform="rotate(-4 182 167)"/>
@@ -50,9 +56,10 @@ export async function plant(sharp, id) {
 }
 
 /** The board behind, over a square of units. */
-export const ground = (x = 0, size = 512, rx = 0) => `${DOTS}
-  <rect x="${x}" y="${x}" width="${size}" height="${size}" rx="${rx}" fill="${PAPER}"/>
-  <rect x="${x}" y="${x}" width="${size}" height="${size}" rx="${rx}" fill="url(#dots)"/>`;
+export function ground(id, x = 0, size = 512, rx = 0) {
+  const sheet = fill => `<rect x="${x}" y="${x}" width="${size}" height="${size}" rx="${rx}" fill="${fill}"/>`;
+  return COLOURS[id] ? DOTS + sheet(PAPER) + sheet('url(#dots)') : sheet(DARK);
+}
 
 /** Inside the circle a mask may cut to. The cards' half diagonal is 253 units,
  *  so 0.74 puts it at 187, and the safe circle's radius is 204. */
@@ -62,9 +69,9 @@ export const svg = (body, box = '0 0 512 512') => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="1024" height="1024">${body}</svg>`);
 
 /** The icon with its own rounded corners, of what plant() gave. */
-export const tile = (id, drawn) => svg(`${ground(0, 512, 112)}
+export const tile = (id, drawn) => svg(`${ground(id, 0, 512, 112)}
   <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
   <g clip-path="url(#tile)">${cards(id)}${drawn}</g>`);
 
 /** The same for a system that cuts the corners itself. */
-export const maskable = (id, drawn) => svg(ground() + safe(cards(id) + drawn));
+export const maskable = (id, drawn) => svg(ground(id) + safe(cards(id) + drawn));

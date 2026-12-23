@@ -9,6 +9,7 @@ import { readPref, writePref } from '../prefs.ts';
 import { platform } from '../platform/platform.ts';
 
 export const APP_ICONS = [
+  { id: 'letter-m', label: 'Letter m' },
   { id: 'peony', label: 'Peony' },
   { id: 'protea', label: 'King protea' },
   { id: 'white-peony', label: 'White peony' },
@@ -23,7 +24,7 @@ export const APP_ICONS = [
   { id: 'feather', label: 'Feather' },
 ] as const;
 
-export const DEFAULT_APP_ICON = 'peony';
+export const DEFAULT_APP_ICON = 'letter-m';
 
 /** desktop/chrome/titlebar.ts reads this key too. */
 const KEY = 'mbrd.appIcon';
@@ -44,7 +45,8 @@ export function setAppIcon(id: string) {
 function paint() {
   const id = appIcon();
   for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
-    const href = appIconURL(id);
+    // A tab is too small for the default's flowers, so there it is the plain letter.
+    const href = id === DEFAULT_APP_ICON && link.rel === 'icon' ? 'assets/img/icon-tab.png' : appIconURL(id);
     if (link.getAttribute('href') !== href) link.href = href;
   }
   for (const tile of document.querySelectorAll<HTMLElement>('#app-icons button')) {

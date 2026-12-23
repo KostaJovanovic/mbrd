@@ -229,7 +229,8 @@ function build(api: ChromeBridge): void {
   // storage event here when it changes.
   const paintMark = () => {
     const id = localStorage.getItem('mbrd.appIcon') ?? '';
-    mark.src = /^[a-z-]{1,40}$/.test(id) ? `/assets/img/app-icons/${id}.png` : '/assets/img/icon-192.png';
+    // The default too small for its flowers, as in a tab.
+    mark.src = /^[a-z-]{1,40}$/.test(id) && id !== 'letter-m' ? `/assets/img/app-icons/${id}.png` : '/assets/img/icon-tab.png';
   };
   paintMark();
   addEventListener('storage', e => { if (!e.key || e.key === 'mbrd.appIcon') paintMark(); });
