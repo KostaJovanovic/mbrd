@@ -767,55 +767,40 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-.pl-hero-actions { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-/* Big, and they can be: they are the only controls on the lens now that the
-   transport is the bar at the foot of the window. Two weights rather than two of
-   the same button - Play is what this header is for and carries the fill,
-   Shuffle is the other way in and is a hairline. They were a matched pair of
-   132px pills, which is what made the header read as a dialog asking a question
-   rather than a record with a way to start it. */
+/* Two even halves, as a dialog ends in (.ask-row): Play carries the fill, and
+   both are a finger tall, being the only controls the lens has of its own. */
+.pl-hero-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: min(340px, 100%);
+  margin-top: 10px;
+}
 .pl-play, .pl-shuffle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 15px 26px;
-  border-radius: var(--radius-pill);
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--row-r);
   font-family: var(--font-body);
-  font-size: calc(var(--t-body) + 1px);
-  font-weight: 600;
   cursor: pointer;
-  border: var(--hairline) solid transparent;
-  transition: transform var(--dur-fast) var(--ease),
+  transition: transform var(--dur-base) var(--ease-back),
               background var(--dur-fast) var(--ease),
               color var(--dur-fast) var(--ease);
 }
-/* --accent-fg and --accent-deep rather than #fff and a black mix: these two are
-   the loudest controls on the phone and they were the pair that did not move
-   with the palette, so a teal or sage board still printed cold white on its
-   primary button and darkened it towards grey on hover. */
-.pl-play {
-  min-width: 172px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: var(--accent-text);
-  box-shadow: var(--shadow-1);
-}
-.pl-shuffle { background: transparent; color: var(--ink-2); border-color: var(--rule); }
-/* Guarded and stepped back to --paper-2. This is the phone's playlist: every
-   hover in it was answering a tap and staying lit, and the wash they were using
-   is the one tokens.css names for a press. */
+.pl-play { background: var(--accent); color: var(--accent-fg); }
+/* --paper-3, not a foot's --paper-2: it lies on the tinted, grained sheet. */
+.pl-shuffle { background: var(--paper-3); color: var(--ink); }
+/* Guarded: on a phone a hover answers a tap and stays lit. */
 @media (hover: hover) {
   .pl-play:hover { background: var(--accent-deep); }
-  .pl-shuffle:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .pl-shuffle:hover { color: var(--accent-deep); }
 }
-.pl-shuffle:active { background: var(--paper-3); }
-.pl-shuffle.is-on {
-  background: color-mix(in srgb, var(--accent) 14%, var(--paper-card));
-  border-color: var(--accent-text);
-  color: var(--accent-text);
-}
-.pl-play:active, .pl-shuffle:active { transform: translateY(1px); }
+.pl-shuffle.is-on { color: var(--accent-text); }
+.pl-play:active, .pl-shuffle:active { transform: scale(var(--btn-press)); }
 .pl-play .pl-ico, .pl-shuffle .pl-ico { display: inline-flex; }
 .pl-play svg, .pl-shuffle svg { width: 18px; height: 18px; }
 
@@ -846,10 +831,8 @@
   align-items: center;
   gap: 12px;
   box-sizing: border-box;
-  padding: 8px 8px 8px 10px;
-  /* The player window's corner less the 12px its list keeps from it, so the
-     last row's corner runs parallel to the window's. */
-  border-radius: max(var(--radius-xs), calc(var(--radius) - 12px));
+  padding: 6px 10px;
+  border-radius: var(--row-r);
   cursor: pointer;
   counter-increment: pl-track;
   transition: opacity var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
@@ -861,10 +844,11 @@
   .pl-row:hover { background: var(--paper-2); }
 }
 .pl-row:active { background: var(--paper-3); }
-.pl-row.is-playing { background: color-mix(in srgb, var(--accent) 10%, var(--paper-card)); }
-/* A selected track (ui/playlist.ts), in the canvas's selection colour. Inset,
-   because the sheet clips at its edges and a ring outside would lose its ends. */
-.pl-row.is-selected { box-shadow: inset 0 0 0 2px var(--select); }
+/* A selected track (ui/playlist.ts), filled as every chosen row is. */
+.pl-row.is-selected { background: var(--paper-3); }
+/* A run of them is one shape, without a notch at each join. */
+.pl-row.is-selected + .pl-row.is-selected { border-top-left-radius: 0; border-top-right-radius: 0; }
+.pl-row.is-selected:has(+ .pl-row.is-selected) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 /* The multi-select mode: each row a tap now picks wears the Feed tile's empty
    circle, and a picked one the filled circle with a tick. On the row's corner
    and not the cover's, where it would sit on the track's number. */
@@ -944,17 +928,16 @@
 .pl-art.is-placeholder {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 9%, var(--paper-2));
-  color: color-mix(in srgb, var(--ink-2) 75%, var(--accent-text));
-  font-family: var(--font-mono);
-  font-size: var(--t-body);
+  background: var(--paper-2);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+.pl-row:is(:hover, .is-selected) .pl-art.is-placeholder { background: none; }
 .pl-art.is-placeholder::before { content: counter(pl-track); }
-.pl-row.is-playing .pl-art.is-placeholder {
-  color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent) 14%, var(--paper-2));
-}
+/* The bars take the number's place while it plays; over a cover they lie on it. */
+.pl-row.is-playing .pl-art.is-placeholder { color: transparent; }
+.is-placeholder > .pl-eq { background: none; }
+.is-placeholder > .pl-eq i { background: var(--accent-text); }
 .pl-main { flex: 1 1 auto; min-width: 0; }
 .pl-title {
   font-family: var(--font-body);
@@ -964,7 +947,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pl-row.is-playing .pl-title { color: var(--accent-text); font-weight: 600; }
+.pl-row.is-playing .pl-title { color: var(--accent-text); }
 /* Rename, in place (ui/playlist.ts renameRow). */
 .pl-row.is-renaming { cursor: default; }
 .pl-row.is-renaming .pl-title {
@@ -993,7 +976,6 @@
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.pl-row.is-playing .pl-time { color: color-mix(in srgb, var(--accent-text) 70%, var(--ink-3)); }
 .pl-grip {
   flex: none;
   display: flex;
@@ -1003,14 +985,14 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink-3);
   cursor: grab;
   touch-action: none;
 }
 @media (hover: hover) {
-  .pl-grip:hover { background: var(--paper-2); color: var(--ink-2); }
+  .pl-grip:hover { background: var(--paper-3); color: var(--accent-deep); }
 }
 .pl-grip:active { background: var(--paper-3); }
 .pl-row.is-dragging .pl-grip { cursor: grabbing; }
@@ -1025,10 +1007,13 @@
    touchscreen laptop with a mouse reports a coarse primary pointer and would
    have been read as a phone. */
 @media (hover: hover) {
-  .pl-grip { opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+  /* In the time's place, so the times stand at the row's end until it shows. */
+  .pl-grip { position: absolute; right: 6px; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+  .pl-time { transition: opacity var(--dur-fast) var(--ease); }
   .pl-row:hover .pl-grip,
   .pl-row.is-dragging .pl-grip,
   .pl-grip:focus-visible { opacity: 1; }
+  .pl-row:not(.is-hidden):is(:hover, .is-dragging, :has(.pl-grip:focus-visible)) .pl-time:has(~ .pl-grip) { opacity: 0; }
 }
 
 /* The equalizer over the cover, shown only on the playing row. Four bars of a
@@ -1113,7 +1098,7 @@
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px 8px 12px;
+  padding: 0 8px 10px;
 }
 .player-window-body .feed-empty.is-shown { min-height: 30vh; }
 
@@ -1125,9 +1110,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 18px 12px;
-  border-bottom: var(--hairline) solid var(--rule-2);
+  padding: 4px 18px 8px;
 }
+/* The panels' own line between the player and its list. */
+.pw-player::after { content: ''; height: 1px; background: var(--rule); }
 /* display:flex above beats the [hidden] default, so it has to be said. ui/playlist.ts
    sets it on a board with no audio - see fill(). */
 .pw-player[hidden] { display: none; }
@@ -1242,7 +1228,7 @@
      inside it is read. */
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -1262,12 +1248,12 @@
 .pw-play {
   width: 44px;
   height: 44px;
-  border: var(--hairline) solid var(--accent-text);
   border-radius: 50%;
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 @media (hover: hover) {
-  .pw-play:hover { background: var(--accent); color: var(--accent-fg); }
+  .pw-play:hover { background: var(--accent-deep); color: var(--accent-fg); }
 }
 .pw-play svg { width: 18px; height: 18px; }
 /* The two ends of a list being read straight through. Only ever set with repeat
@@ -1988,21 +1974,11 @@
   .feed-tile[data-kind="audio"] {
     background: var(--lc-accent-10-paper-3, var(--paper-3));
   }
-  .feed-tile-art.is-placeholder,
-  .pl-row.is-playing .pl-time { color: var(--lc-accent-70-ink-3, var(--ink-3)); }
+  .feed-tile-art.is-placeholder { color: var(--lc-accent-70-ink-3, var(--ink-3)); }
   .feed-bars i { background: var(--lc-accent-58-ink-3, var(--ink-3)); }
   .pl-cover,
   .pl-art,
   .pw-cover { background: var(--lc-accent-12-paper-3, var(--paper-3)); }
   .pl-cover.is-placeholder,
   .pw-cover.is-placeholder { color: var(--lc-accent-65-ink-3, var(--ink-3)); }
-  .pl-shuffle.is-on { background: var(--lc-accent-14-paper-card, var(--paper-card)); }
-  .pl-row.is-playing { background: var(--lc-accent-10-paper-card, var(--paper-card)); }
-  .pl-art.is-placeholder {
-    background: var(--lc-accent-9-paper-2, var(--paper-2));
-    color: var(--lc-ink-2-75-accent, var(--ink-2));
-  }
-  .pl-row.is-playing .pl-art.is-placeholder {
-    background: var(--lc-accent-14-paper-2, var(--paper-2));
-  }
 }

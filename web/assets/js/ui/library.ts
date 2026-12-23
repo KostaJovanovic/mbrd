@@ -557,13 +557,12 @@ function cloudCard(b: RemoteBoard) {
  */
 function foot() {
   const bar = document.createElement('div');
-  bar.className = 'library-foot';
+  bar.className = 'library-foot btn-row';
   const home = boardFolder();
   if (home) {
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'library-connect library-folder';
-    open.textContent = 'Open folder';
+    open.append(icon('i-folder'), document.createTextNode('Open folder'));
     open.title = home;
     open.addEventListener('click', () => { void revealBoardFolder(); });
     bar.append(open);
@@ -580,14 +579,13 @@ function foot() {
     note.textContent = 'Boards from your other machines';
     const go = document.createElement('button');
     go.type = 'button';
-    go.className = 'library-connect';
     go.append(icon('i-cloud'), document.createTextNode('Connect Google Drive'));
     // The press is the user gesture the sign-in popup needs, so the panel
     // stays up through it. Redrawn on success: there are cloud boards to fetch.
     go.addEventListener('click', () => {
       void connectCloud('gdrive').then(on => { if (on) return render(); });
     });
-    bar.append(note, go);
+    bar.append(go, note);
   })();
   return bar;
 }

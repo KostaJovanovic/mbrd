@@ -9,16 +9,35 @@ import { cue } from '../cuelume/engine.ts';
 import { toast } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { travelMs } from '../canvas/viewport.ts';
-import { extOf, markClosed } from '../util.ts';
+import { extOf, icon, markClosed } from '../util.ts';
 import { describeExt, formatName } from '../import/formats.ts';
 import { kindName, kindTag } from '../canvas/item-dom.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { Item } from '../board-model.ts';
-import { shownHash, shownName } from '../board-model.ts';
+import { noteNameOf, shownHash, shownName } from '../board-model.ts';
 import { swatchHex } from '../canvas/renderers.ts';
 import { assetURL, getAsset } from '../storage/assets.ts';
 import { dominantColors, samplePixels } from './pigments.ts';
 import { colourQuery } from '../colour-words.ts';
+
+/** What stands before a hit, by its type; a file of no other kind is a sheet. */
+const TYPE_ICON: Partial<Record<Item['type'], string>> = {
+  image: 'i-picture',
+  video: 'i-tl-play',
+  audio: 'i-music',
+  note: 'i-notes',
+  title: 'i-note-title',
+  link: 'i-link',
+  swatch: 'i-swatch',
+  sticker: 'i-sticker',
+  fence: 'i-fence',
+  drawing: 'i-draw',
+  font: 'i-edit-text',
+  folder: 'i-folder',
+  archive: 'i-folder',
+  board: 'i-board',
+  'style-tile': 'i-style-tile',
+};
 
 const MAX_HITS = 12;
 const SNIPPET = 90;
@@ -219,10 +238,11 @@ export function close() {
 // ---------------------------------------------------------------------------
 
 function fields(item: Item): Fields {
-  const name = shownName(item);
   const meta = item.meta || {};
-  // Note body minus first line (name already covers it).
   const body = typeof meta.text === 'string' ? meta.text : '';
+  // A note nobody named goes by its first line.
+  const name = shownName(item) || (item.type === 'note' ? noteNameOf(body) : '');
+  // Note body minus first line (name already covers it).
   const text = item.type === 'note' ? afterFirstLine(body) : '';
   const url = typeof meta.url === 'string' ? meta.url : '';
   const kind = describeExt(extOf(name));
@@ -312,19 +332,23 @@ function draw(q: string) {
     row.setAttribute('aria-selected', String(i === at));
     row.classList.toggle('is-at', i === at);
 
-    const kind = document.createElement('span');
-    kind.className = 'search-kind';
-    kind.textContent = kindTag(h.item);
-
     const name = document.createElement('span');
     name.className = 'search-name';
     name.textContent = h.f.name || '(unnamed)';
 
-    const where = document.createElement('span');
-    where.className = 'search-where';
-    where.textContent = context(h.f, q);
+    const kind = document.createElement('span');
+    kind.className = 'search-kind';
+    kind.textContent = kindTag(h.item);
 
-    row.append(kind, name, where);
+    row.append(icon(TYPE_ICON[h.item.type] ?? 'i-paper'), name, kind);
+    // Only a match the name does not show has anything to say for itself.
+    const why = context(h.f, q);
+    if (why) {
+      const where = document.createElement('span');
+      where.className = 'search-where';
+      where.textContent = why;
+      row.append(where);
+    }
     row.addEventListener('click', () => { cue('pick'); commit(h); });
     list!.append(row);
   });
@@ -334,12 +358,18 @@ function draw(q: string) {
   if (matched.length > 1) {
     const all = document.createElement('button');
     all.type = 'button';
-    all.className = 'search-all';
-    all.textContent = matched.length > hits.length
-      ? `Select all ${matched.length} matches (${matched.length - hits.length} more not shown)  Shift+Enter`
-      : `Select all ${matched.length} matches  Shift+Enter`;
+    const words = document.createElement('span');
+    words.textContent = matched.length > hits.length
+      ? `Select all ${matched.length} matches (${matched.length - hits.length} more not shown)`
+      : `Select all ${matched.length} matches`;
+    const keys = document.createElement('kbd');
+    keys.textContent = 'Shift+Enter';
+    all.append(icon('i-select-all'), words, keys);
     all.addEventListener('click', () => { cue('pick'); commitAll(); });
-    list!.append(all);
+    const row = document.createElement('div');
+    row.className = 'search-all btn-row';
+    row.append(all);
+    list!.append(row);
   }
 
   field!.setAttribute('aria-activedescendant', 'search-hit-' + at);

@@ -171,7 +171,7 @@ Each step is one commit, and the app is whole after each.
 3. **Dialogs** (built): Save image, Edit picture, Link properties, colour,
    questions, Shortcuts, Board contents. The column is `.rows` in a
    `.sheet-split`; `.rows` is what the sidebar's row rules hang off now.
-4. **Panels**: Find, Your boards, Drawer, Stickers, Playlist.
+4. **Panels** (built): Find, Your boards, Drawer, Stickers, Playlist.
 5. **Viewer, editor, note bar, tour, wallpaper chooser.**
 
 ## 8. What breaks silently

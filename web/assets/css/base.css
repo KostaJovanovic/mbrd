@@ -74,7 +74,7 @@ html, body {
 /* Asides in the display face. */
 .card-icon, .card-meta, .item-label, .wordmark :is(h1, h2), .wordmark .sub,
 .field > span,
-.drawer-none, .drawer-hint, #drop-overlay div, #toast {
+#drop-overlay div, #toast {
   font-family: var(--font-display);
 }
 

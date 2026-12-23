@@ -201,40 +201,34 @@
   transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
 }
 
-/* The switch to the Special shelf, Restore all, and the destructive button beside them. */
-.drawer-special,
-.drawer-restore,
-.drawer-empty {
+/* The switch to the Special shelf, filled while that shelf is the one on show. */
+.drawer-special {
   flex: none;
-  padding: 2px 7px;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--radius-xs);
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--row-r);
   background: none;
-  font-size: var(--t-tiny);
+  font-size: var(--t-small);
+  color: var(--accent-deep);
   cursor: pointer;
 }
-.drawer-special {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent-deep);
+.drawer-special.is-on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@media (hover: hover) {
+  .drawer-special:not(.is-on):hover { background: var(--paper-2); }
 }
-.drawer-special:hover { border-color: var(--accent-text); }
-/* Held in while that shelf is the one on show. */
-.drawer-special.is-on {
-  border-color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+.drawer-special:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+.drawer-special[hidden], .drawer-all[hidden] { display: none; }
+
+/* Restore all and Empty, under the shelves behind the panels' own line. */
+.drawer-all { flex: none; padding: 0 8px 8px; }
+.drawer-all::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 10px 8px;
+  background: var(--rule);
 }
-.drawer-special[hidden],
-.drawer-restore[hidden],
-.drawer-empty[hidden] { display: none; }
-.drawer-restore { color: var(--ink-2); }
-.drawer-restore:hover { border-color: var(--rule-2); }
-.drawer-restore:disabled { color: var(--ink-3); cursor: default; border-color: transparent; }
-/* Destructive -- wears danger colour at rest. Asks before acting. */
-.drawer-empty { color: var(--danger); }
-.drawer-empty:hover { border-color: var(--danger); }
-.drawer-empty:disabled { color: var(--ink-3); cursor: default; border-color: transparent; }
 
 /* ---------------------------------------------------------------------------
    The Special shelf: the same window, dressed for what it holds.
@@ -261,7 +255,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 12px 14px;
+  padding: 4px 18px 14px;
 }
 
 /* One shelf: three slots on a ledge. The ledge is a border -- the edge
@@ -345,9 +339,8 @@
 }
 
 .drawer-none, .drawer-hint {
-  margin: 10px 2px 4px;
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
+  margin: 8px 0 0;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 

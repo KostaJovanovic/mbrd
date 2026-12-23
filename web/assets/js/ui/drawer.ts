@@ -123,9 +123,8 @@ let button: HTMLElement | null = null;
 let win: HTMLElement | null = null;
 /** The scrolling region inside it. */
 let body: HTMLElement | null = null;
-/** The Empty button and the Special switch, repainted as the bin changes. */
-let emptyBtn: HTMLButtonElement | null = null;
-let restoreBtn: HTMLButtonElement | null = null;
+/** Restore all and Empty, and the Special switch, repainted as the bin changes. */
+let all: HTMLElement | null = null;
 let specialBtn: HTMLButtonElement | null = null;
 /** The window's name, which says which of the two shelves is on show. */
 let titleEl: HTMLElement | null = null;
@@ -239,21 +238,6 @@ function openDrawer() {
     body?.scrollTo({ top: 0 });
   });
 
-  // Everything on the shelves back on the board at once, round the middle of
-  // the view - the undo for a clear-out done by mistake.
-  restoreBtn = document.createElement('button');
-  restoreBtn.type = 'button';
-  restoreBtn.className = 'drawer-restore';
-  restoreBtn.textContent = 'Restore all';
-  restoreBtn.addEventListener('click', () => land(binned().map(t => t.item.id), viewMiddle()));
-
-  emptyBtn = document.createElement('button');
-  emptyBtn.type = 'button';
-  emptyBtn.className = 'drawer-empty';
-  emptyBtn.textContent = 'Empty';
-  emptyBtn.title = 'Throw it all out. The files go for good';
-  emptyBtn.addEventListener('click', confirmEmpty);
-
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'sheet-btn sheet-close';
@@ -261,13 +245,14 @@ function openDrawer() {
   close.append(icon('i-close'));
   close.addEventListener('click', () => { cue('pick'); closeDrawer(); });
 
-  head.append(title, specialBtn, restoreBtn, emptyBtn, close);
+  head.append(title, specialBtn, close);
   titleEl = title;
 
   body = div('drawer-body');
   body.addEventListener('pointerdown', startDrag);
   body.addEventListener('keydown', restoreByKey);
-  win.append(head, body);
+  all = allRows();
+  win.append(head, body, all);
 
   document.body.append(win);
   // A drawer always opens on its shelves: Special is somewhere you go, not a
@@ -284,8 +269,7 @@ export function closeDrawer() {
   const node = win;
   win = null;
   body = null;
-  emptyBtn = null;
-  restoreBtn = null;
+  all = null;
   specialBtn = null;
   titleEl = null;
   special = false;
@@ -340,8 +324,9 @@ const keepsakes = () => board.trash.filter(t => isKeepsake(t.item));
 /** How many things are in the Special half, the title card included. */
 const specialCount = () => keepsakes().length + (isTitleHidden() ? 1 : 0);
 
-/** The window's name, the switch's state, and whether Empty is offered at all -
- *  it is not, in a half of the drawer where nothing can be thrown out. */
+/** The window's name, the switch's state, and whether the rows under the
+ *  shelves are offered: not with nothing in it, and not on the Special shelf,
+ *  where nothing can be thrown out. */
 function paintHead() {
   // An empty Special shelf has no button and is not a place you can be: the
   // switch appears when there is something behind it, and a shelf emptied while
@@ -360,14 +345,7 @@ function paintHead() {
       : `${n} ${n === 1 ? 'thing' : 'things'} kept for good`;
     specialBtn.setAttribute('aria-label', specialBtn.title);
   }
-  if (emptyBtn) {
-    emptyBtn.hidden = special;
-    emptyBtn.disabled = !binned().length;
-  }
-  if (restoreBtn) {
-    restoreBtn.hidden = special;
-    restoreBtn.disabled = !binned().length;
-  }
+  if (all) all.hidden = special || !binned().length;
 }
 
 /**
@@ -406,6 +384,28 @@ function fill() {
   body.append(hint);
 
   watch();
+}
+
+/** What can be done with the whole drawer. Outside the scroller, so a full
+ *  drawer still has both in reach. */
+function allRows() {
+  const rows = div('drawer-all btn-row');
+  // Everything back on the board at once, round the middle of the view: the
+  // undo for a clear-out done by mistake.
+  const restore = document.createElement('button');
+  restore.type = 'button';
+  restore.append(icon('i-restore'), 'Restore all');
+  restore.addEventListener('click', () => land(binned().map(t => t.item.id), viewMiddle()));
+
+  const empty = document.createElement('button');
+  empty.type = 'button';
+  empty.className = 'danger';
+  empty.append(icon('i-delete'), 'Empty');
+  empty.title = 'Throw it all out. The files go for good';
+  empty.addEventListener('click', confirmEmpty);
+
+  rows.append(restore, empty);
+  return rows;
 }
 
 /**
