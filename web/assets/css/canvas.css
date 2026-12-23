@@ -861,7 +861,8 @@
    own transform. Not inside #world: there the lines were one paint across the
    board, every card they crossed merged into one layer with them, and held at
    the pinned scale that layer ran the WebView out of tile memory below 30% -
-   the board blanked in strips. The plane is never pinned, so the lines
+   the board blanked in strips. In Chromium the plane is a layer of its own
+   while the view moves (carried() in viewport.ts); elsewhere the lines
    repaint with the layer under the board, which a zoom redraws anyway.
    Under #world, so under the shared item-shadow underlay as before. */
 #web-plane {

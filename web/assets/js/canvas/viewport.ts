@@ -1574,8 +1574,8 @@ export class Viewport {
     // card they crossed into a single layer with them; held at the pinned
     // scale below 30%, that layer outgrew the WebView's tile memory and the
     // board blanked in strips (Galaxy S22+: 80-95 out-of-memory passes on a
-    // sweep through 20-45%, to 3-7). Unpinned, they repaint into the layer
-    // under the board that the grid already redraws every frame.
+    // sweep through 20-45%, to 3-7). Outside it they are a layer of their own
+    // while carried, and otherwise part of the one under the board.
     for (const el of [this.world, this.plane]) {
       if (!el) continue;
       el.style.translate = split ? `${x} ${y}` : '';
