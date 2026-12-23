@@ -150,7 +150,7 @@ test('a right drag slides a live model under the hand, and a right click there i
   expect(await drawn(app, id)).toEqual(to);
   // Put down, the card keeps where it was slid.
   await expect(app.locator('[role="menu"]:visible')).toHaveCount(0);
-  await app.mouse.click(1100, 620);
+  await app.mouse.click(1100, 450);
   await expect.poll(() => app.evaluate(id => window.mbrd.board.items.find(i => i.id === id).meta.view.x, id)).toBeGreaterThan(0.05);
 });
 
