@@ -267,16 +267,17 @@ test('a pan pulls the wallpaper along a little, and it springs back to where it 
   await app.waitForTimeout(3500);
   const at = () => app.evaluate(() => [...document.querySelectorAll('#wallpaper img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }));
   const before = await at();
-  const most = await app.evaluate(async () => {
+  const { far: most, warp } = await app.evaluate(async () => {
     const img = document.querySelectorAll('#wallpaper img'), from = [...img].map(i => i.getBoundingClientRect());
-    let far = 0;
+    let far = 0, warp = 0;
     for (let n = 0; n < 30; n++) {
       window.mbrd.vp.panByScreen(20, 12);
       await new Promise(requestAnimationFrame);
-      img.forEach((i, k) => { const r = i.getBoundingClientRect(); far = Math.max(far, Math.abs(r.right - from[k].right), Math.abs(r.x - from[k].x)); });
+      img.forEach((i, k) => { const r = i.getBoundingClientRect(); far = Math.max(far, Math.abs(r.x - from[k].x)); warp = Math.max(warp, Math.abs(r.width - from[k].width), Math.abs(r.height - from[k].height)); });
     }
-    return far;
+    return { far, warp };
   });
+  expect(warp).toBeLessThan(0.1);
   expect(most).toBeGreaterThan(3);
   expect(most).toBeLessThan(25);
   await app.waitForTimeout(2000);

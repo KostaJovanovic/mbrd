@@ -125,18 +125,16 @@ export function edgeShare(zoom: number): number {
 }
 
 /**
- * A part pulled `by` px along one axis, on which it runs from `from` to `to`,
- * the window from 0 to `end`, and it is scaled about `pivot`. One that hangs
- * free moves; one that comes in over an edge is held there and stretches, or
- * its cut side would show; one held at both ends does neither.
+ * Where a part nudged `by` px along one axis is put, from where it is drawn: it
+ * runs from `from` to `to`, and the window from 0 to `end`. One that comes in
+ * over an edge must not show its cut side, so it lies `tuck` px past the edge
+ * less what it has there already, and moves only as far as it then has.
  */
-export function give(by: number, pivot: number, from: number, to: number, end: number): { move: number, stretch: number } {
+export function nudge(by: number, from: number, to: number, end: number, tuck: number): number {
   const near = from <= 1, far = to >= end - 1;
-  if (near && far) return { move: 0, stretch: 1 };
-  if (!near && !far) return { move: by, stretch: 1 };
-  const hold = near ? 0 : end, long = Math.max(near ? to : end - from, 1);
-  const stretch = 1 + Math.min(0.12, Math.max(-0.12, (near ? by : -by) / long));
-  return { move: (hold - pivot) * (1 - stretch), stretch };
+  const spareNear = near ? Math.max(0, -from) : Infinity, spareFar = far ? Math.max(0, to - end) : Infinity;
+  const rest = near === far ? 0 : near ? -Math.max(0, tuck - spareNear) : Math.max(0, tuck - spareFar);
+  return Math.min(spareNear, Math.max(-spareFar, rest + by));
 }
 
 /** How far a phone's two ends reach in from the side, as a share of the width: on the canvas and on the Feed's title. */

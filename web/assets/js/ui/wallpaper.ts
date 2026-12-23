@@ -16,7 +16,7 @@ import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
 import { ask } from './dialog.ts';
 import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
 import type { Gif } from '../import/gif.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, give, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
@@ -509,7 +509,7 @@ function placeParts() {
     const w = side.clientWidth, h = side.clientHeight;
     const scale = Math.max(w / 600, h / 1000);
     const top = (h - 1000 * scale) / 2;
-    fit = { w, scale, top };
+    fit = { w, h, scale, top };
     const px = (units: number, from = 0) => `${(units * scale + from).toFixed(1)}px`;
     piecesIn(side).forEach((item, i) => {
       const part = laid[i], img = item.firstElementChild;
@@ -551,8 +551,8 @@ function placeCorners() {
 }
 
 let view: Viewport | null = null;
-/** A side's width, the art's px per sheet unit and where the sheet's top lies, kept by placeParts() so a zoom frame reads no layout. */
-let fit = { w: 0, scale: 1, top: 0 };
+/** A side's width and height, the art's px per sheet unit and where the sheet's top lies, kept by placeParts() so a zoom frame reads no layout. */
+let fit = { w: 0, h: 0, scale: 1, top: 0 };
 /** How far in the art on the edges reaches at rest, in the sheet's units, or null on a phone. */
 let extent: number | null = null;
 
@@ -686,22 +686,20 @@ function spring(dt: number): boolean {
   return moving;
 }
 
-/** `translate` and `scale`, not the transform, which is the entrance's and the rest angle's. */
+/** `translate` and not the transform, which is the entrance's and the rest angle's. */
 function paintShifts() {
+  // The board's own are left where they were put, so one set against an edge only moves out over it.
+  const tuck = ownShown ? 0 : PULL_MAX;
+  const boxes = laid.map(part => part && reach(part.at, part.turn));
   sides.forEach((side, s) => piecesIn(side).forEach((piece, i) => {
-    const shift = shifts[i] ?? 0, p = pulls[i], part = laid[i];
-    if (!part || !p || !(p.x || p.y)) {
-      piece.style.translate = shift ? `${shift.toFixed(1)}px` : '';
-      piece.style.scale = '';
-      return;
+    const box = boxes[i], pull = pulls[i], { scale, top, h } = fit;
+    let x = shifts[i] ?? 0, y = 0;
+    if (box) {
+      // The right side is the left one mirrored, so the same pull is the other way there.
+      x += nudge((s ? -1 : 1) * (pull?.x ?? 0), box.left * scale, box.right * scale, Infinity, tuck);
+      y = nudge(pull?.y ?? 0, box.top * scale + top, box.foot * scale + top, h, tuck);
     }
-    const { at, turn } = part, { scale, top } = fit;
-    const box = reach(at, turn);
-    // The right side is the left one mirrored, so the same pull is the other way there.
-    const x = give(s ? -p.x : p.x, at[4] * scale, box.left * scale, box.right * scale, Infinity);
-    const y = give(p.y, at[5] * scale + top, box.top * scale + top, box.foot * scale + top, side.clientHeight);
-    piece.style.translate = `${(shift + x.move).toFixed(2)}px ${y.move.toFixed(2)}px`;
-    piece.style.scale = `${x.stretch.toFixed(4)} ${y.stretch.toFixed(4)}`;
+    piece.style.translate = x || y ? `${x.toFixed(2)}px ${y.toFixed(2)}px` : '';
   }));
 }
 
