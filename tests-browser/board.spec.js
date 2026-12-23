@@ -65,6 +65,20 @@ test('a card culled off screen comes back as it was', async ({ app }) => {
   expect(await item(app, id)).toMatchObject({ x: 0, y: -150 });
 });
 
+test('zooming in lets go of the cards it leaves off screen, and zooming out brings them back', async ({ app }) => {
+  const ids = [];
+  for (let k = 0; k < 24; k++) ids.push(await sticker(app, -3000 + (k % 8) * 850, -1500 + Math.floor(k / 8) * 1500));
+  const cards = app.locator('#world .item[data-type="sticker"]');
+  await cmd(app, 'fit');
+  await expect(cards, 'the whole board is in view').toHaveCount(ids.length);
+  const wide = await view(app);
+  // The centre of the board, so the view stays inside what the fit covered.
+  await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, 1), wide);
+  await expect.poll(() => cards.count(), 'only what is near the view stays').toBeLessThan(ids.length / 2);
+  await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, v.zoom), wide);
+  await expect(cards).toHaveCount(ids.length);
+});
+
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('belowTitle', 'on'));
   // Spiral, the default: a disc, which hung by its rounded top was a cone.

@@ -59,9 +59,13 @@ export function sourceCount() {
   return Number.isFinite(n) ? Math.max(1, Math.min(MAX_SOURCES, n)) : MAX_SOURCES;
 }
 
+// The pictures a run samples: each counted once, where it first arrived, so a
+// duplicate of an old photo is not a new picture and does not recolour the board.
+export const sampled = (hashes: string[]) => [...new Set([...hashes].reverse())].reverse().slice(0, sourceCount());
+
 // Comparable key for "would re-extraction give a different answer?"
 function sourceKey(hashes = pictureHashes()) {
-  return hashes.slice(0, sourceCount()).join('\n');
+  return sampled(hashes).join('\n');
 }
 
 let lastSources: string | null = null;
@@ -91,7 +95,7 @@ export async function recolourFromBoard(
   { silent = false, hashes = pictureHashes() }: { silent?: boolean, hashes?: string[] } = {},
 ) {
   // Slice before resolving URLs — only the sampled pictures get blob URLs.
-  const urls = hashes.slice(0, sourceCount()).map(assetURL)
+  const urls = sampled(hashes).map(assetURL)
     .filter((u): u is string => !!u);
   // Record before reading — avoids re-running on boards with colourless pictures.
   lastSources = sourceKey(hashes);

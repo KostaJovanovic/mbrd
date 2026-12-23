@@ -109,6 +109,15 @@
   overflow: visible;
   pointer-events: none;
 }
+/* A group of its own, so Chromium does not weigh every twin against every card
+   when it sorts a moving board into layers: 23ms of a 28ms frame at 500 cards.
+   `opacity`, not `transform`, which would pin the raster scale. Balanced only
+   and only while the view moves: note text loses its subpixel smoothing under
+   it, which Full may not show. Mouse only: it costs layers, and a phone runs out
+   of tile memory zoomed out (research/performance-2026-12-23.md). */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-quality="balanced"] #world.is-viewing > #item-shadows { will-change: opacity; }
+}
 .item-shadow {
   position: absolute;
   --shape-radius: var(--radius);

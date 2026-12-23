@@ -1,0 +1,161 @@
+# Performance audit, 23 December 2026
+
+**Status: open.** Nothing built yet; waits on the maintainer's pick.
+
+The question was "make everything faster", on Windows, Android and the web. Three
+readers went over the canvas, starting and storage, and the interface; a fourth
+tried to refute each finding; the main session measured the running app and
+tested the biggest causes on patched copies of the bundle outside the repo.
+
+**The rule for the look**, from the maintainer: Full changes nothing visible.
+Balanced may drop detail only while moving. Light may lose effects, within
+reason. The grid dots never hide while moving.
+
+## The short version
+
+Zoomed in on a big board, panning can be about 25 times faster, from one small
+fix. A board opens framed whole, so every card is mounted, and zooming in never
+takes the ones off screen away again. Everything after that pays for all of them.
+
+100x is not available for motion: a frame cannot come faster than the screen
+shows it. After the fix panning is under 7 ms a frame, faster than 120 Hz needs.
+
+## Measured
+
+Edge on the desk PC (Ryzen 5 5600X, RTX 5070 Ti), 1600x900, Full quality, a
+generated board: 60% photos, 25% notes, 15% swatches, one line per ten cards. The
+board is opened, then zoomed in. Middle value of three runs, ms per frame.
+
+| 500 cards | now | fix 1 | fixes 1 and 2 |
+| --- | --- | --- | --- |
+| cards mounted at 100% | 501 | 53 | 53 |
+| pan at 50% | 171 | 20.5 | 8.1 |
+| pan at 100% | 146 | 5.8 | 5.6 |
+| zoom around 100% | 140 | 6.5 | 6.1 |
+| select one card, to the next frame | 30 | 4.4 | 5.4 |
+
+At 120 cards, fixes 1 and 2 together: pan at 50% 15.4 to 5.9, pan at 100% 11.9
+to 5.7, zoom 16.2 to 5.9.
+
+With the whole board in view, 500 cards (fix 1 cannot help there):
+
+| action | time to the next frame | page blocked |
+| --- | --- | --- |
+| Select all | 230-380 ms | 280-430 ms |
+| Duplicate a photo | 90-340 ms | 1,200-1,550 ms; 76 ms without the recolour |
+| Delete a card | 160-195 ms | 135-155 ms |
+| Open the viewer | 157 ms | 136 ms |
+
+Other numbers:
+
+- Twelve 12-megapixel photos (34 MB): nothing on the board for 1.2 s, then all.
+- Web start: board up at 0.37 s here, 3.7 s with the processor slowed 4x and a
+  9 Mbit/s line. The app's own start-up blocks the page about 1 s in that case.
+- Windows app: window visible at 0.77-0.80 s, board ready at 0.85-0.88 s. The
+  first start with a new profile took 1.5 s.
+- Typing in a note with 500 cards on the board: no key slower than 16 ms.
+  Nothing to do.
+- Idle: close to nothing runs. Nothing to do.
+
+**How far to trust this.** The numbers come from generated boards, not from a real
+one, and some runs shared the machine with others, so read them as sizes and not
+to the millisecond. **Android was not measured:** no phone was connected. An
+early run on 2,000 cards gave multi-second actions, but it overlapped other
+runs and is not used here.
+
+## Do first
+
+### 1. Cards stay mounted after you zoom in (`web/assets/js/canvas/items.ts:1165`)
+
+- **What happens:** `syncView()` returns early while the visible area is inside
+  the area it last covered. Opening a board covers all of it, and so does every
+  zoom out. Zooming in stays inside, so the detach pass never runs. At 100% zoom
+  all 501 cards were still there with about 50 needed.
+- **Fix:** when the view settles, also run the pass if the covered area is more
+  than twice as wide as the one needed now. About two lines.
+- **Look:** none at rest. Zooming back out rebuilds cards, 12 a frame at Full, so
+  they fill in as they do today when first seen. Check that on a phone, where
+  missing cards were a complaint before.
+- **Size:** small. **Gain:** the largest here, and it lowers memory too.
+
+### 2. Every card's shadow multiplies the layer work (`web/assets/css/canvas.css:105`)
+
+- **What happens:** each card has a shadow twin in `#item-shadows` with its own
+  transform. The browser compares them all each frame when it sorts the page into
+  layers. That step took 23 of a 28 ms frame, and 4 ms with shadows off. Balanced
+  pays it too.
+- **Fix:** `will-change: opacity` on `#item-shadows`, so the twins are sorted
+  apart from the cards.
+- **Look:** should be none; compare screenshots at all three tiers.
+- **Risk:** it took the layer count from 106 to 188. Phones already run out of
+  tile memory at 20-30% zoom, so **do not ship it on Android before measuring
+  there**. It can go to the web and Windows first.
+- **Size:** small.
+
+### 3. The automatic palette reruns when a photo is added (`web/assets/js/ui/picture-palette.ts:63`)
+
+- **What happens:** with Dynamic on, adding, duplicating or deleting a photo can
+  change which newest photos are sampled. New colours then fade in for 0.7 s, and
+  every frame of the fade restyles the whole page. Several readers also force a
+  full restyle each while the colours are being written.
+- **Fix:** compare the set of different photos, so a duplicate changes nothing;
+  read the tokens once, after all writes. If that is not enough, change colours
+  with the crossfade the dark switch uses, which looks different halfway and so
+  needs a yes.
+- **Look:** none for the first part, except that a duplicated photo no longer
+  counts twice.
+- **Size:** small for the first part.
+
+## Do next
+
+| # | What the user feels | Where | Fix | Size |
+| --- | --- | --- | --- | --- |
+| 4 | Dropped photos appear only when all are ready | `import/drop.ts:755`, `optimize/picture.ts:55` | Decode each photo once; show each card when it is ready, still one undo step | M |
+| 5 | Apps: a big board opens late, since the whole file is read twice first | `storage/mbrd.ts:996`, `storage/zip.ts:777` | Drop the checksum where the hash follows at once. Checking after the board shows is a separate decision | S, then M |
+| 6 | Every edit rebuilds the whole Timeline strip, open by default on a PC. 52 of the 67 ms of a card move | `ui/timeline-view.ts:419` | Add or remove only the marks that changed | M |
+| 7 | Every edit turns the whole board into text twice | `history.ts:92`, `timeline.ts:159` | Pass the ids that were touched | M |
+| 8 | The viewer is blank until the full photo has loaded | `ui/viewer.ts:1352` | Show the card's copy first, then the original | S |
+| 9 | The board list opens as an empty dimmed screen | `ui/library.ts:206` | Draw the frame at once, fill it in after | M |
+| 10 | Moving a 3D model reads and parses its file again | `canvas/model.ts:513` | Record the picture's size when it loads | S |
+| 11 | Dragging restacks the whole board and redraws every line per frame | `canvas/items.ts:410`, `canvas/web.ts:499` | Skip both for cards that did not move | M |
+| 12 | A drop reroutes every line in one go | `canvas/web.ts:508` | Only lines near the moved card, in slices | M |
+| 13 | Each autosave reads the whole history again | `timeline.ts:1379` | Remember the hashes per step | M |
+| 14 | Web: switching boards packs and unpacks both whole | `storage/storage.ts:1360` | Read slices of the stored file, as the apps do | M |
+| 15 | Carried cards are laid out each frame | `canvas/items.ts:1815` | Move them by transform, settle at the drop | M |
+| 16 | Select all builds handles for every card | `canvas/items.ts:2071` | Build none at zooms where they are hidden | S |
+
+Items 4 to 16 are read from the code and survived the refuting pass. Of these,
+only the waits in 4, 6 and 16 were measured, and none of the fixes were, apart
+from a rough 25% off Select all for 16.
+
+**Small ones worth taking along:** the marquee announces a selection that did not
+change (`canvas/input.ts:1328`); the closed settings panel repaints
+(`ui/sidebar.ts:172`); every pause redraws all lines (`canvas/web.ts:637`, and
+`refreshBlocked()` must then run from `build()`); the card count is rewritten on
+each drag frame (`ui/hud.ts:282`); a drop places every card twice
+(`layout.ts:1051`); the Windows app has no compiled-code cache
+(`desktop/protocol.ts:40`); a web pan alone saves the whole board
+(`storage/session.ts:617`).
+
+## Not worth it now
+
+- **Splitting the 1.49 MB script.** Only the first visit pays the download, the
+  board is up in 0.37 s on a PC, and it complicates the service worker.
+- **Joining the 26 stylesheets.** About 190 KB less on a first visit only, against
+  changes to `SHELL`, `404.html` and the order tests.
+- **The grain, wallpaper and card animations.** Each toggled on its own, none
+  moved the numbers enough to argue about the look.
+- **The two `:root:has(#sidebar.is-open)` rules.** The skeptic found no cost.
+- **The live grid at Full on phones** (`canvas/grid.ts:165`) is a decision already
+  taken; measure again after fix 1 before reopening it.
+
+## Before calling it done
+
+1. Fixes 1 and 2 on the Nothing Phone (4a) and the S22+: missed frames and
+   missing tiles, fresh installs taken in turns.
+2. One real, big board of the maintainer's, with `#bench` before and after.
+3. A guard for fix 1: a test that zooming in lets the off-screen cards go.
+
+Not read by anyone: most file readers under `import/`, `mesh/`, the video and
+waveform cards, `ui/clean/`, the drawer, and most of the Java. The scripts and raw
+results are in `%TEMP%\mbrd-perf-audit` and may be wiped.

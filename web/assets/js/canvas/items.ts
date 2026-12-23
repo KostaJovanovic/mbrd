@@ -1145,13 +1145,31 @@ let detachOwed = false;
  * Containment, with no slack of its own: the moment a visible edge reaches
  * ground the last sync did not cover, a card there would be missing, so that is
  * exactly when this has to run again. Zooming out grows the visible rectangle
- * and escapes almost at once; zooming in shrinks it and stays inside, which is
- * the right way round - zooming in never reveals anything new.
+ * and escapes almost at once; zooming in shrinks it and stays inside, so nothing
+ * new has to be mounted. What it leaves behind is shed(), below.
  *
  * Dropped on every path that changes what is mounted or where it is: an item
  * moving, arriving or leaving all come in through sync() itself, which forces.
  */
 let syncedRect: Bounds | null = null;
+
+/**
+ * How many times wider than needed the covered rect may be before the cards
+ * outside the view are let go. Two, so a small zoom in and back rebuilds nothing.
+ */
+const SHED = 2;
+
+/**
+ * Whether the view has zoomed in far enough that most of what is mounted is off
+ * screen. A board opens framed whole, so without this every card stayed mounted
+ * for as long as the view stayed inside that first frame, and every pan paid
+ * for all of them (research/performance-2026-12-23.md).
+ */
+function shed() {
+  if (!syncedRect) return false;
+  const need = vp!.visibleRect(cullMargin(vp));
+  return syncedRect.x1 - syncedRect.x0 > SHED * (need.x1 - need.x0);
+}
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
@@ -1159,10 +1177,11 @@ function syncView() {
   // `vp!` three times below: worldEl is set, so the viewport is too - see the
   // note on the declarations.
   // The exception to the containment guard: the view has stopped and the
-  // throttle below owes a detach. Nothing has moved, so the guard would send
-  // this frame away - and the settling frame is the last one that will be
-  // offered until somebody touches the board again.
-  const collecting = detachOwed && !vp!.moving;
+  // throttle below owes a detach, or a zoom in left a screenful of cards
+  // behind. Nothing has moved, so the guard would send this frame away - and
+  // the settling frame is the last one that will be offered until somebody
+  // touches the board again.
+  const collecting = !vp!.moving && (detachOwed || shed());
   if (syncedRect && !collecting) {
     const v = vp!.visibleRect(0);
     if (v.x0 >= syncedRect.x0 && v.x1 <= syncedRect.x1 &&
