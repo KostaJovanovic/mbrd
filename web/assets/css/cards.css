@@ -359,38 +359,23 @@
    where the Mobile board does not - so without this they sit under the bar. */
 :root.note-edit-mobile #zoom-ctl,
 :root.note-edit-mobile #scale-bar { display: none; }
-/* The ink veil rather than --paper-2, and this is the case it is for: the bar
-   floats over a note whose paper is one of four tints, so a wash struck from
-   the app's paper would be a different colour from the note under it. A veil
-   made of ink darkens whatever is behind it.
-
-   Guarded, which it was not: this bar is used with a finger more than with a
-   pointer, and it stays on screen after the tap that lit it. */
+/* Guarded: this bar is used with a finger more than with a pointer, and it
+   stays on screen after the tap that lit it. */
 @media (hover: hover) {
-  .note-toolbar .ntb-btn:hover {
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-    color: var(--ink);
-  }
+  .note-toolbar .ntb-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.note-toolbar .ntb-btn.is-active {
-  background: var(--accent);
-  /* --accent-fg, not --paper-card: this is ink printed *on* the accent, and
-     --accent-fg is the one mixed to stay legible when the palette moves. */
-  color: var(--accent-fg);
-}
-/* The face control. A .ntb-btn like the rest of the bar now, wearing one extra
+/* Pressed is the fill every bar's pressed button has, not the accent. */
+.note-toolbar .ntb-btn.is-active { background: var(--paper-3); color: var(--ink); }
+/* The face control. A .ntb-btn like the rest of the bar, wearing one extra
    rule: it is the only control here whose label is a word rather than a glyph,
    so it needs room to say Sheet and Terracotta rather than being held to the
-   34px square the icons sit in.
-
-   It was a <select>, and the tinted well below is what is left of the dressing
-   that made a platform control look like it belonged - see the note over it in
-   canvas/notes.ts for what went with it. */
+   34px square the icons sit in. */
 .note-toolbar .ntb-select {
   width: auto;
   min-width: 62px;
   padding: 0 10px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  /* Words, so the ramp's size and not the glyphs' 19px. */
+  font-size: var(--t-body);
 }
 
 /* The marker control: a pen, and under it a bar in the colour at the caret.
@@ -419,11 +404,6 @@
   background: var(--note-wash, transparent);
   box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--ink) 30%, transparent);
 }
-/* On the accent, where the ring would vanish into it. */
-.note-toolbar .ntb-btn.is-active .ntb-chip {
-  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent-fg) 55%, transparent);
-}
-
 /* The alignment and vertical-placement glyphs, drawn as bars rather than trusted
    to a font. currentColor tracks the button, so they invert on the active one.
    Alignment: three bars pushed to one side. Vertical: two bars grouped high,
@@ -1322,15 +1302,8 @@ plates do: below a third of size a card is a coloured tile, and a click on
   .note-toolbar .ntb-group + .ntb-group {
     border-left: var(--hairline) solid rgb(var(--ink-c) / 12%);
   }
-  @media (hover: hover) {
-    .note-toolbar .ntb-btn:hover { background: rgb(var(--ink-c) / 8%); }
-  }
-  .note-toolbar .ntb-select { background: rgb(var(--ink-c) / 6%); }
   .note-toolbar .ntb-chip {
     box-shadow: inset 0 0 0 var(--hairline) rgb(var(--ink-c) / 30%);
-  }
-  .note-toolbar .ntb-btn.is-active .ntb-chip {
-    box-shadow: inset 0 0 0 var(--hairline) rgb(var(--accent-fg-c) / 55%);
   }
   .sticker-art {
     filter: drop-shadow(0 1px 1px rgb(var(--ink-c) / 16%))

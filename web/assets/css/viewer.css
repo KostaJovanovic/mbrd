@@ -119,7 +119,22 @@
   border-radius: var(--leaf);
   box-shadow: var(--shadow-1);
 }
-.viewer-audio { width: min(640px, 100%); margin-top: 16px; }
+/* A sound's controls (soundControls(), ui/viewer.ts): the playlist window's
+   player on one line. Two classes, over that one's own column (mobile.css). */
+.viewer-sound.pw-player {
+  flex-direction: row;
+  align-items: center;
+  width: min(640px, 100%);
+  margin-top: 16px;
+  padding: 0;
+}
+.viewer-sound.pw-player::after { content: none; }
+.viewer-sound .pw-play { flex: none; }
+.viewer-sound .pw-seek { flex: 1 1 auto; min-width: 0; }
+.viewer-sound .np-volume { flex: none; display: flex; align-items: center; gap: 6px; }
+.viewer-sound .np-volume .ico { color: var(--ink-3); }
+.viewer-sound .np-volume input { width: 68px; }
+@media (max-width: 460px) { .viewer-sound .np-volume { display: none; } }
 
 /* ── The lightbox: what the viewer becomes for a picture or a clip ─────────
    A photo in a 1100px paper card on a wide monitor is too small for its room,
@@ -558,15 +573,16 @@
 .viewer-more {
   display: block;
   margin: 14px auto 0;
-  padding: 8px 18px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  color: var(--ink-2);
-  font-size: var(--t-small);
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   cursor: pointer;
 }
-.viewer-more:hover { background: var(--paper-2); color: var(--accent-deep); }
+@media (hover: hover) {
+  .viewer-more:hover { background: var(--paper-3); color: var(--accent-deep); }
+}
 .viewer-more:disabled { color: var(--ink-3); cursor: default; }
 
 .doc-svg { display: grid; place-items: center; }

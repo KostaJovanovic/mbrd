@@ -817,9 +817,6 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-whimsy="0"] #nowplaying .np-line-fill-wave { animation: none; }
 }
-/* Play reads a touch stronger than its neighbours - it is the one reached for. */
-#nowplaying .np-play { color: var(--ink); }
-
 /* The volume, and the icon is the label. A word here would be the only text in
    the bar competing with the track's own name, and a speaker is the one glyph
    that needs no gloss. */
@@ -845,7 +842,7 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -1311,22 +1308,15 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 14px 0 18px;
 }
 
 /* ── The head ── */
 
-/* What this bar is, how much of it there is, and the way out - the Timeline
-   strip's head one edge over, and the same three parts in the same order. */
-#tour-editor .tour-head-row {
-  height: 30px;
-  border-bottom: var(--hairline) solid var(--rule);
-}
-#tour-editor .tour-title {
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: var(--ink-2);
-}
+/* What this bar is, how much of it there is, and the way out: every sheet's
+   head, with the count after the name. */
+#tour-editor .tour-head-row { height: 48px; padding-top: 4px; }
+#tour-editor .tour-title { flex: none; }
 #tour-editor .tour-count {
   flex: 1 1 auto;
   min-width: 0;
@@ -1343,20 +1333,12 @@
   min-height: 44px;
   padding-block: 7px;
 }
-#tour-editor .tour-foot-row {
-  height: 40px;
-  border-top: var(--hairline) solid var(--rule);
-}
+#tour-editor .tour-foot-row { height: 54px; }
 
 /* ── The two verbs ── */
 
-/* One pair, and they have to *look* like one pair: the same height, the same
-   radius, the same border, differing only in which one is filled. That is
-   .btn-row in sidebar.css - the pattern this very feature already uses for its
-   two buttons in the Board tab - and it is what makes two controls read as two
-   answers to one question rather than as two unrelated things that happen to be
-   near each other. They were 30px accent and 24px outline, in different rows,
-   and read as exactly that. */
+/* One pair, a dialog's foot (.ask-row, dialog.css): the same height and corner,
+   differing only in their fill. */
 #tour-editor .tour-acts { flex: none; display: flex; gap: 6px; }
 #tour-editor .tour-add,
 #tour-editor .tour-play {
@@ -1365,41 +1347,33 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 12px;
-  border: var(--hairline) solid var(--rule-2);
-  /* --radius-xs: these sit 9px inside the bar's --leaf corner, and a --leaf of
-     their own drew a rounder curve than the bar's inside it. */
-  border-radius: var(--radius-xs);
-  background: var(--paper);
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   color: var(--ink);
-  font: inherit;
-  font-size: var(--t-small);
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
               color var(--dur-fast) var(--ease);
 }
-#tour-editor .tour-add { min-width: 96px; }
+/* Wide enough for "Take off" and a count, so the label changing moves nothing. */
+#tour-editor .tour-add { min-width: 122px; }
 
-/* The filled one, on .btn-row's own terms - accent ground, accent-deep edge. It
-   is Add rather than Take the tour because building a tour is adding stops to it
-   over and over, and Take the tour is what you press once at the end. */
+/* The filled one. It is Add rather than Take the tour because building a tour
+   is adding stops to it over and over, and Take the tour is what you press once
+   at the end. */
 #tour-editor .tour-add.is-primary:not(:disabled) {
   background: var(--accent);
-  border-color: var(--accent-deep);
   color: var(--accent-fg);
 }
-/* In the dark --accent-deep is the lighter one, a pale ring round the fill. */
-:root[data-scheme="dark"] #tour-editor .tour-add.is-primary:not(:disabled) { border-color: transparent; }
 /* And the same button pointing the other way: everything selected is already on
    the tour, so the only thing left to offer is taking it off. One button, one
    subject, and which direction it is facing is the label and the colour rather
    than a second control somewhere else. */
 #tour-editor .tour-add.is-cut:not(:disabled) {
   background: var(--danger);
-  border-color: var(--danger);
   color: var(--paper-card);
 }
 /* The greying the tour bar's dead buttons wear one strip over, which is now the
@@ -1408,22 +1382,12 @@
    hole in the row it sits in rather than going quiet in it. */
 #tour-editor .tour-add:disabled,
 #tour-editor .tour-play:disabled { cursor: default; color: var(--ink-3); }
-/* Focus takes the edge and leaves the fill alone, so the three faces this pair
-   wears - plain, accent, danger - all show it and none of them lose their
-   colour to it. --accent-text rather than --accent-deep because this is an
-   *edge* on a filled ground, which is the bound mobile.css argues for. */
-#tour-editor .tour-play:not(:disabled):focus-visible,
-#tour-editor .tour-add:not(:disabled):focus-visible { border-color: var(--accent-text); }
-#tour-editor .tour-play:not(:disabled):focus-visible {
-  background: var(--paper-2);
-  color: var(--accent-deep);
+#tour-editor :is(.tour-play, .tour-add):focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: 2px;
 }
 @media (hover: hover) {
-  #tour-editor .tour-play:not(:disabled):hover {
-    background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
-  }
+  #tour-editor .tour-play:not(:disabled):hover { background: var(--paper-3); color: var(--accent-deep); }
   #tour-editor .tour-add.is-primary:not(:disabled):hover { background: var(--accent-deep); }
   /* Toward the ink, the way every other deepened colour in this app is made -
      --accent-deep is the same shape. It was a brightness() filter, which was the
@@ -1431,7 +1395,6 @@
      deepened the red on a dark palette. */
   #tour-editor .tour-add.is-cut:not(:disabled):hover {
     background: color-mix(in srgb, var(--danger) 86%, var(--ink));
-    border-color: color-mix(in srgb, var(--danger) 86%, var(--ink));
   }
 }
 
@@ -1524,7 +1487,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--t-tiny);
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 

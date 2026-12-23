@@ -670,10 +670,14 @@
 <!-- The wallpaper chooser (ui/wallpaper-picker.ts). After #sidebar and
      #nowplaying, which its rules look back at. -->
 <div id="wallpaper-picker" role="group" aria-label="Wallpaper" hidden>
+  <div class="wp-head">
+    <h2 class="sheet-title">Wallpaper</h2>
+    <button type="button" class="wp-close sheet-btn sheet-close" aria-label="Close the wallpapers"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg></button>
+  </div>
   <div class="wp-grid"></div>
-  <div class="wp-foot">
-    <button type="button" class="wp-add">Add your own…</button>
-    <button type="button" class="wp-edit" hidden>Edit</button>
+  <div class="wp-foot btn-row">
+    <button type="button" class="wp-add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add your own…</button>
+    <button type="button" class="wp-edit" hidden><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-pen"/></svg>Edit</button>
     <div class="wp-tools">
       <button type="button" data-do="add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add</button>
       <button type="button" data-do="flip"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip</button>

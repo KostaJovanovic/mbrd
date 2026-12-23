@@ -339,7 +339,7 @@ function headRow(): HTMLElement {
   row.className = 'tour-row tour-head-row';
 
   const title = document.createElement('span');
-  title.className = 'tour-title';
+  title.className = 'tour-title sheet-title';
   title.textContent = 'Tour';
   row.append(title);
 

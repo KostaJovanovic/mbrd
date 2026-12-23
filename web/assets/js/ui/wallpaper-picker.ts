@@ -43,7 +43,9 @@ export function initWallpaperPicker(viewport: Viewport) {
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
   panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
-  panel?.querySelector('.wp-done')?.addEventListener('click', () => { if (!closeWallpaperEditor()) closeWallpaperPicker(); });
+  panel?.querySelector('.wp-close')?.addEventListener('click', () => closeWallpaperPicker());
+  // The editor's own way back to the small pictures; it has no head.
+  panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
   if (panel) initWallpaperEditor(panel);
   panel?.querySelector('.wp-edit')?.addEventListener('click', () => {
     // The whole of each side has to show to be put anywhere on it.

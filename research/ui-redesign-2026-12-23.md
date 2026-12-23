@@ -1,7 +1,7 @@
 # The rest of the interface, in the sidebar's language
 
-**Status: being built** on the branch `ui-redesign`, one commit per step of
-section 7. The look was approved by the maintainer on 2026-12-23, with the album
+**Status: built** on the branch `ui-redesign`, one commit per step of
+section 7, and not merged yet. The look was approved by the maintainer on 2026-12-23, with the album
 art kept in the playlists. Tried first as injected CSS on the running app (v0.844)
 at Middle, Softish, Harsh and dark; section 6 says what that showed.
 
@@ -15,6 +15,10 @@ Built differently from what is written below:
   plate, which `tests/close-plate.test.js` holds.
 - **A small question has no close**, since Cancel is the same press: `#ask`, the
   colour picker, Link properties, the note composer.
+- **Restore all and Empty stay put** under the drawer's shelves, outside what
+  scrolls, so a full drawer still has both in reach.
+- **The wallpaper chooser's Done is its close.** Done is left only in the
+  wallpaper editor, where it goes back to the small pictures.
 
 The sidebar was redrawn on 2026-12-23 (c0f7a5ee to ca0e9c4d). Two versions were
 turned down on the way ("even more sloppy", "spliced together hastily", "too all
@@ -172,7 +176,7 @@ Each step is one commit, and the app is whole after each.
    questions, Shortcuts, Board contents. The column is `.rows` in a
    `.sheet-split`; `.rows` is what the sidebar's row rules hang off now.
 4. **Panels** (built): Find, Your boards, Drawer, Stickers, Playlist.
-5. **Viewer, editor, note bar, tour, wallpaper chooser.**
+5. **Viewer, editor, note bar, tour, wallpaper chooser** (built).
 
 ## 8. What breaks silently
 

@@ -1,7 +1,6 @@
 /* =========================================================
    mbrd - the text editor (ui/editor/view.ts), inside the viewer.
-   Laid out as Microsoft Word is: one ribbon of labelled groups
-   across the top, with a gallery of styles and the close at its end,
+   Laid out as Microsoft Word is: one ribbon of groups across the top, with a gallery of styles and the close at its end,
    the page on a desk, and a status bar along the foot. Made of the
    board's materials - its paper and grain, its glass and corners
    (chrome.css, items.css) - so it is Word's plan in this app's hand.
@@ -15,7 +14,7 @@
      row - the name is on the sheet - and a phone gives it one for its top bar. */
   --ed-title-h: 0px;
   --ed-close-w: 56px;
-  --ed-ribbon-h: 96px;
+  --ed-ribbon-h: 76px;
   --ed-bar-top: var(--ed-inset);
   --ed-bar-bottom: calc(var(--ed-bar-top) + var(--ed-title-h) + var(--ed-ribbon-h));
   --ed-top: calc(var(--ed-bar-bottom) + 24px);
@@ -40,20 +39,15 @@
   width: var(--ed-close-w);
   height: var(--ed-ribbon-h);
   justify-content: center;
-  /* Level with the groups' commands, which sit above their labels. */
-  align-items: flex-start;
-  padding: 20px 0 0;
+  align-items: center;
+  padding: 0;
   border: 0;
   border-left: 1px solid var(--rule);
   background: var(--paper-card);
   pointer-events: none;
 }
 #viewer[data-edit] #viewer-names { display: none; }
-#viewer[data-edit] #viewer-close {
-  width: 40px;
-  height: 40px;
-  pointer-events: auto;
-}
+#viewer[data-edit] #viewer-close { pointer-events: auto; }
 /* The viewer's body gives up its grid and its padding: the editor lays out its own room. */
 #viewer[data-edit] #viewer-body {
   display: flex;
@@ -88,8 +82,8 @@
 }
 
 /* ── The ribbon ─────────────────────────────────────────────────────────────
-   Word's, without its tabs: every group in one row, each its commands and its
-   name beneath them, a rule between groups. One band across the top of the
+   Word's, without its tabs or its names: every group in one row, a rule
+   between groups. One band across the top of the
    window, edge to edge, in the board's card paper, the close at its end. */
 
 .ed-bar {
@@ -125,7 +119,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 6px 10px 0;
+  padding: 0 10px;
 }
 .ed-group + .ed-group { border-left: 1px solid var(--rule); }
 .ed-group-body {
@@ -133,14 +127,6 @@
   display: flex;
   align-items: center;
   gap: 4px;
-}
-.ed-group-label {
-  flex: none;
-  padding: 3px 0 6px;
-  color: var(--ink-3);
-  font-size: var(--t-tiny);
-  text-align: center;
-  white-space: nowrap;
 }
 /* Small commands stacked, as Word stacks Find over Replace. */
 .ed-stack { display: flex; flex-direction: column; gap: 2px; }
@@ -155,9 +141,9 @@
   height: 32px;
   padding: 0 8px;
   border: 0;
-  border-radius: calc(var(--leaf) * 0.7);
+  border-radius: var(--row-r);
   background: none;
-  color: var(--ink-2);
+  color: var(--ink);
   font: inherit;
   font-size: var(--t-small);
   line-height: 1;
@@ -167,17 +153,15 @@
 }
 .ed-find > * + * { border-left: 1px solid var(--rule); }
 /* 16, even, in the 32 and 28 buttons: 17 put every icon on a half pixel. */
-.ed-btn .ico { width: 16px; height: 16px; }
+.ed-btn .ico { width: 16px; height: 16px; color: var(--ink-3); transition: color var(--dur-fast) var(--ease); }
 @media (hover: hover) {
-  .ed-btn:hover:not(:disabled) { background: var(--paper-2); color: var(--ink); }
+  .ed-btn:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
+  .ed-btn:hover:not(:disabled) .ico { color: inherit; }
 }
 .ed-btn:active:not(:disabled) { background: var(--paper-3); }
-.ed-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* On: the accent's ink on a tint of it, as the board marks an armed tool - never a filled block. */
-.ed-btn.is-active, .ed-btn[aria-pressed="true"] {
-  color: var(--accent-deep);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
+.ed-btn:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+.ed-btn.is-active, .ed-btn[aria-pressed="true"] { background: var(--paper-3); }
+:is(.ed-btn.is-active, .ed-btn[aria-pressed="true"]) .ico { color: inherit; }
 .ed-btn:disabled { color: var(--ink-3); opacity: 0.6; cursor: default; }
 .ed-bold { font-weight: 700; }
 /* A serif at every whimsy, where --font-display can be the sans: an italic reads as one only in a serif. */
@@ -199,8 +183,7 @@
   padding: 6px 8px;
   font-size: var(--t-tiny);
 }
-.ed-big .ico { width: 22px; height: 22px; color: var(--accent-text); }
-.ed-big:disabled .ico { color: var(--ink-3); }
+.ed-big .ico { width: 22px; height: 22px; }
 /* More, in a gallery: a chevron turned down, since it opens a list. */
 .ed-more .ico { order: 2; width: 11px; height: 11px; rotate: 90deg; }
 /* The Style button that stands in for the gallery: a folded ribbon's and a phone's, not a wide desk's. */
@@ -219,9 +202,7 @@
   width: 112px;
   height: 36px;
   padding: 0 12px;
-  border: var(--hairline) solid var(--rule-2);
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--paper-2);
 }
 .is-fold-1 .ed-style .ed-btn-word { overflow: hidden; text-overflow: ellipsis; }
 /* Two: Vomit Mode is its one button - what it is moves into its list - and Super a glyph. */
@@ -233,11 +214,11 @@
    Each keeps its name in its tooltip. */
 .is-fold-3 :is(.ed-stack, .ed-show) .ed-btn-word { display: none; }
 /* And the groups close up, so the narrowest desk still takes the lot (a phone's toolbar begins below it). */
-.is-fold-3 .ed-group { padding: 6px 6px 0; }
+.is-fold-3 .ed-group { padding: 0 6px; }
 .is-fold-3 .ed-stack .ed-btn { justify-content: center; }
 .is-fold-3 .ed-show .ed-group-body { flex-direction: column; justify-content: center; gap: 2px; }
 .is-fold-3 .ed-show .ed-btn { flex-direction: row; min-width: 32px; height: 28px; padding: 0 8px; }
-.is-fold-3 .ed-show .ico { width: 16px; height: 16px; color: inherit; }
+.is-fold-3 .ed-show .ico { width: 16px; height: 16px; }
 
 /* A gallery: Word's Styles, each tile a sample of the line it makes. */
 .ed-tile {
@@ -249,24 +230,20 @@
   height: 58px;
   padding: 0 8px;
   overflow: hidden;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: calc(var(--leaf) * 0.7);
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--row-r);
+  background: none;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease);
 }
 .ed-tile-sample { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) {
-  .ed-tile:hover { border-color: var(--accent); }
+  .ed-tile:hover { background: var(--paper-2); }
 }
-.ed-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ed-tile.is-active {
-  border-color: var(--accent-deep);
-  box-shadow: inset 0 0 0 1px var(--accent-deep);
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper-card));
-}
+.ed-tile:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+.ed-tile.is-active { background: var(--paper-3); }
 .ed-tile[data-style="p"] { font-size: var(--t-small); }
 .ed-tile[data-style^="h"] { font-family: var(--font-display); font-weight: 600; }
 .ed-tile[data-style="h1"] { font-size: var(--t-body); }
@@ -350,7 +327,7 @@
   overscroll-behavior: contain;
   outline: var(--hairline) solid var(--rule-2);
   outline-offset: calc(-1 * var(--hairline));
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
 }
@@ -360,7 +337,7 @@
   width: 100%;
   padding: 7px 10px 8px calc(10px + (var(--level, 1) - 1) * 14px);
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink-2);
   font: inherit;
@@ -376,7 +353,7 @@
   .ed-ol-item:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
 .ed-ol-item:focus-visible { outline: none; background: var(--paper-2); color: var(--accent-deep); }
-.ed-ol-item.is-here { color: var(--accent-deep); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ed-ol-item.is-here { color: var(--ink); background: var(--paper-3); }
 .ed-ol-empty { margin: 0; padding: 7px 10px; color: var(--ink-3); font-size: var(--t-small); }
 
 /* ── The status bar: along the foot, as Word's ───────────────────────────── */
@@ -566,8 +543,7 @@
   .ed-bar { padding-top: 0; }
   .ed-ribbon { height: auto; }
   /* Every command in two rows, with no sideways scroll, each a thumb's target.
-     The ribbon's groups stay together, ruled apart as on the desk, their
-     names left to the desk: the first row is the writing - undo, the marks,
+     The ribbon's groups stay together, ruled apart as on the desk: the first row is the writing - undo, the marks,
      the lists; the second the line's style, find, a session and the view
      (ui/editor/view.ts puts in the break). A screenplay breaks before its
      session, and plain text, with less, keeps to one row. */
@@ -598,7 +574,7 @@
   /* A rule between groups, as the desk's ribbon has, and none at a row's start. */
   .ed-panel .ed-group:first-child, .ed-panel .ed-break + .ed-group { border-left: 0; }
   :is(.ed-group-body, .ed-stack) { display: contents; }
-  :is(.ed-group-label, .ed-desk), .ed-btn[hidden], .ed-panel .ed-gallery { display: none; }
+  .ed-panel .ed-desk, .ed-btn[hidden], .ed-panel .ed-gallery { display: none; }
   .ed-panel .ed-btn { flex: 1 1 0; justify-content: center; min-width: 34px; height: 44px; padding: 0 4px; }
   .ed-panel .ed-big { flex-direction: row; min-width: 34px; height: 44px; padding: 0 4px; }
   .ed-panel .ed-btn .ico { width: 18px; height: 18px; }
@@ -861,7 +837,5 @@
 
 /* color-mix() fallback for WebKit < 16.2 — see tokens.css section 7. */
 @supports not (color: color-mix(in srgb, red, blue)) {
-  .ed-btn.is-active, .ed-btn[aria-pressed="true"] { background: rgb(var(--accent-c) / 12%); }
-  .ed-ol-item.is-here { background: rgb(var(--accent-c) / 10%); }
   ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
 }

@@ -231,21 +231,21 @@
 /* One of the board's own: its pictures as they lie on the sheet. */
 #wallpaper-picker .wp-custom > div > div { position: absolute; top: 0; left: 0; height: 100%; aspect-ratio: 3 / 5; }
 #wallpaper-picker .wp-custom img { filter: none; }
+/* Every sheet's head, on this panel's own padding. */
+#wallpaper-picker .wp-head {
+  display: flex;
+  align-items: center;
+  padding: 0 2px 8px 6px;
+}
+/* The panel's rows (.btn-row, sidebar.css), as wide as their words. */
 #wallpaper-picker .wp-foot {
   display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
+  gap: 2px;
+  margin: 6px -4px 0;
 }
-#wallpaper-picker .wp-foot button {
-  min-height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-#wallpaper-picker .wp-foot .wp-done { margin-left: auto; color: var(--accent-text); }
+#wallpaper-picker .wp-foot button { width: auto; }
+#wallpaper-picker .wp-foot button[hidden] { display: none; }
+#wallpaper-picker .wp-foot .wp-done { display: none; align-self: flex-end; margin-left: auto; background: var(--accent); color: var(--accent-fg); }
 
 /* ---------------------------------------------------------
    The editor (ui/wallpaper-editor.ts): the pictures over the cards, a frame
@@ -306,21 +306,19 @@
 #wallpaper-editor .ico { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; pointer-events: none; }
 
 #wallpaper-picker .wp-tools { display: none; flex-wrap: wrap; }
-#wallpaper-picker .wp-tools button { display: inline-flex; align-items: center; gap: 6px; }
 #wallpaper-picker .wp-tools button:disabled { opacity: 0.4; pointer-events: none; }
 #wallpaper-picker.is-editing { width: fit-content; max-width: none; }
 /* Files held over the window: they go in here. */
 :root.is-wallpaper-drop #wallpaper-picker { box-shadow: 0 0 0 2px var(--accent); }
-#wallpaper-picker.is-editing .wp-tools { display: flex; }
-#wallpaper-picker.is-editing :is(.wp-grid, .wp-add, .wp-edit) { display: none; }
+#wallpaper-picker.is-editing :is(.wp-tools, .wp-foot .wp-done) { display: flex; }
+#wallpaper-picker.is-editing :is(.wp-head, .wp-grid, .wp-foot .wp-add, .wp-foot .wp-edit) { display: none; }
 #wallpaper-picker.is-editing .wp-foot { margin-top: -4px; gap: 12px; }
 
 /* A press on a picture card adds it, while the chooser is up. */
 :root:has(#wallpaper-picker.is-up) .item[data-type="image"] { cursor: copy; }
 @media (hover: hover) {
-  #wallpaper-picker .wp-foot button:hover { background: var(--paper-2); color: var(--accent-deep); }
+  #wallpaper-picker .wp-foot .wp-done:hover { background: var(--accent-deep); color: var(--accent-fg); }
 }
-#wallpaper-picker .wp-foot button:active { background: var(--paper-3); }
 
 /* ---------------------------------------------------------
    On a phone: a few of the parts in the corners, still once they are in
@@ -370,6 +368,7 @@
   }
   #wallpaper-picker .wp-grid::-webkit-scrollbar { display: none; }
   #wallpaper-picker .wp-grid button { flex: none; width: 78px; }
+  #wallpaper-picker .wp-head { padding-inline: 18px 14px; }
   #wallpaper-picker .wp-foot { padding-inline: 12px; }
   #wallpaper-picker .wp-foot button { min-height: 44px; }
   /* The foot's parts stand on the sheet while it is up, so they can be judged. */
