@@ -3,11 +3,11 @@
 
 import { test, expect } from './harness.js';
 
-const chosen = page => page.evaluate(() => mbrd.board.wallpaper.piece);
-const pan = page => page.evaluate(() => ({ ...mbrd.vp.pan }));
+const chosen = page => page.evaluate(() => window.mbrd.board.wallpaper.piece);
+const pan = page => page.evaluate(() => ({ ...window.mbrd.vp.pan }));
 
 test('arrows choose in the wallpaper chooser', async ({ app }) => {
-  await app.evaluate(() => mbrd.cmds.wallpaperChoose());
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
   await expect(app.locator('#wallpaper-picker.is-up')).toBeVisible();
   const tiles = app.locator('#wallpaper-picker .wp-grid button');
   const names = await tiles.evaluateAll(all => all.map(t => t.dataset.piece));
