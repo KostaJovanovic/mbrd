@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { APP_ICONS, CARDS, DEFAULT_APP_ICON, ground, maskable, plant, safe, svg, tile } from '../../tools/app-icons/art.mjs';
+import { APP_ICONS, cards, DEFAULT_APP_ICON, ground, maskable, plant, safe, svg, tile } from '../../tools/app-icons/art.mjs';
 
 const MOBILE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(MOBILE, 'assets');
@@ -23,7 +23,7 @@ const SIZE = 1024;
 const draw = (art, size = SIZE) => sharp(art, { unlimited: true }).resize(size, size);
 
 mkdirSync(OUT, { recursive: true });
-await draw(maskable(await plant(sharp, DEFAULT_APP_ICON)))
+await draw(maskable(DEFAULT_APP_ICON, await plant(sharp, DEFAULT_APP_ICON)))
   .flatten({ background: PAPER })
   .png()
   .toFile(join(OUT, 'logo.png'));
@@ -51,7 +51,7 @@ const DENSITIES = { ldpi: 0.75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi
 
 /** Android uses only the alpha of this layer and tints it to the wallpaper: faint
  *  cards, and the plant as solid as each part of it is light, so petals still show. */
-async function monochrome(drawn) {
+async function monochrome(id, drawn) {
   const { data, info } = await draw(svg(safe(drawn), BOX)).raw().toBuffer({ resolveWithObject: true });
   const light = i => (0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]) / 255;
   // Against its own lightest part, or a dark flower would all but vanish.
@@ -61,9 +61,9 @@ async function monochrome(drawn) {
   const flower = await sharp(data, { raw: info }).png().toBuffer();
   // The plant's own shape out of the cards first, or they would show through it.
   const shape = await draw(svg(safe(drawn), BOX)).png().toBuffer();
-  const cards = await draw(svg(`<g opacity="0.35">${safe(CARDS)}</g>`, BOX))
+  const behind = await draw(svg(`<g opacity="0.35">${safe(cards(id))}</g>`, BOX))
     .composite([{ input: shape, blend: 'dest-out' }]).png().toBuffer();
-  return sharp(cards).composite([{ input: flower }]).png().toBuffer();
+  return sharp(behind).composite([{ input: flower }]).png().toBuffer();
 }
 
 const adaptive = (front) => `<?xml version="1.0" encoding="utf-8"?>
@@ -77,8 +77,8 @@ const anydpi = (name, front) => writeFileSync(join(RES, 'mipmap-anydpi-v26', `${
 
 await Promise.all(APP_ICONS.map(async ({ id }) => {
   const drawn = await plant(sharp, id);
-  const front = await draw(svg(safe(CARDS + drawn), BOX)).png().toBuffer();
-  const mono = await monochrome(drawn);
+  const front = await draw(svg(safe(cards(id) + drawn), BOX)).png().toBuffer();
+  const mono = await monochrome(id, drawn);
   if (id === DEFAULT_APP_ICON) {
     const behind = await draw(svg(ground(-128, 768), BOX)).png().toBuffer();
     await Promise.all(Object.entries(DENSITIES).flatMap(([density, scale]) =>
@@ -98,7 +98,7 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
       sharp(front).resize(108 * scale).webp({ quality: 90 }).toFile(to('_foreground')),
       sharp(mono).resize(108 * scale).webp({ quality: 80 }).toFile(to('_monochrome')),
       // Android 7 has no adaptive icons and reads this one.
-      draw(tile(drawn), 48 * scale).webp({ quality: 90 }).toFile(to('')),
+      draw(tile(id, drawn), 48 * scale).webp({ quality: 90 }).toFile(to('')),
     ];
   }));
   anydpi(name, name);

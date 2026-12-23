@@ -11,11 +11,32 @@ export { APP_ICONS, DEFAULT_APP_ICON } from '../../web/assets/js/ui/app-icon.ts'
 
 const PAPER = '#fbf8f1';
 
-/** Papyrus, Orca and Absinthe, each its palette's --accent (tokens.css). Back to front. */
-export const CARDS = `
-  <rect x="69" y="82" width="226" height="170" rx="22" fill="#b94900" transform="rotate(-4 182 167)"/>
-  <rect x="267" y="104" width="176" height="236" rx="22" fill="#008379" transform="rotate(4 355 222)"/>
-  <rect x="95" y="238" width="206" height="172" rx="22" fill="#687b00" transform="rotate(3 198 324)"/>`;
+/** Each icon's three cards: top left, right, bottom left. The peony's are Papyrus,
+ *  Orca and Absinthe, each its palette's --accent (tokens.css), and stay. The
+ *  others are picked to suit the plant and to stand off it. */
+const COLOURS = {
+  peony: ['#b94900', '#008379', '#687b00'],
+  protea: ['#8a2f4a', '#2f6b5e', '#6f8248'],
+  'white-peony': ['#c2556b', '#2f6f4f', '#8a953a'],
+  'open-magnolia': ['#6b3f5c', '#2c5a73', '#a67c3a'],
+  'red-berries': ['#1f5c4a', '#e0b45a', '#8fb3a5'],
+  hydrangea: ['#e8a33d', '#d9626b', '#5f8a3c'],
+  lavender: ['#e3b23c', '#b9a5d9', '#8fae7c'],
+  fiddlehead: ['#6a3b2a', '#d98a2b', '#1f5a4c'],
+  scallop: ['#1f6f8b', '#e08a6d', '#123f5c'],
+  turban: ['#e6a15c', '#1d7a7f', '#c4564a'],
+  acorn: ['#3f6b3a', '#e2b04a', '#274b45'],
+  feather: ['#1f4e79', '#2a9d8f', '#e9c46a'],
+};
+
+/** Back to front. */
+export function cards(id) {
+  const [left, right, foot] = COLOURS[id];
+  return `
+  <rect x="69" y="82" width="226" height="170" rx="22" fill="${left}" transform="rotate(-4 182 167)"/>
+  <rect x="267" y="104" width="176" height="236" rx="22" fill="${right}" transform="rotate(4 355 222)"/>
+  <rect x="95" y="238" width="206" height="172" rx="22" fill="${foot}" transform="rotate(3 198 324)"/>`;
+}
 
 const DOTS = `<defs><pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse">
     <circle cx="24" cy="24" r="2.8" fill="#372a1d" fill-opacity="0.16"/>
@@ -41,9 +62,9 @@ export const svg = (body, box = '0 0 512 512') => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="1024" height="1024">${body}</svg>`);
 
 /** The icon with its own rounded corners, of what plant() gave. */
-export const tile = drawn => svg(`${ground(0, 512, 112)}
+export const tile = (id, drawn) => svg(`${ground(0, 512, 112)}
   <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
-  <g clip-path="url(#tile)">${CARDS}${drawn}</g>`);
+  <g clip-path="url(#tile)">${cards(id)}${drawn}</g>`);
 
 /** The same for a system that cuts the corners itself. */
-export const maskable = drawn => svg(ground() + safe(CARDS + drawn));
+export const maskable = (id, drawn) => svg(ground() + safe(cards(id) + drawn));

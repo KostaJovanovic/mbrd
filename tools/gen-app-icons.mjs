@@ -39,13 +39,13 @@ const icoOf = async art => ico(await Promise.all(
 
 await Promise.all(APP_ICONS.map(async ({ id }) => {
   const drawn = await plant(sharp, id);
-  const art = await draw(tile(drawn));
+  const art = await draw(tile(id, drawn));
   await writeFile(join(IMG, 'app-icons', `${id}.png`), await png(art, 256));
   if (id !== DEFAULT_APP_ICON) {
     await writeFile(join(OUT, `${id}.ico`), await icoOf(art));
     return;
   }
-  const masked = await draw(maskable(drawn));
+  const masked = await draw(maskable(id, drawn));
   for (const size of [192, 512]) {
     await writeFile(join(IMG, `icon-${size}.png`), await png(art, size));
     await writeFile(join(IMG, `icon-maskable-${size}.png`), await png(masked, size));
