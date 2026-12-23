@@ -32,61 +32,83 @@
   transition: opacity var(--dur-base) var(--ease);
 }
 
-#zoom-ctl {
+/* ---- the bars on the glass ----
+   The zoom controls, undo and redo, and the toolbar's tools: the panel's row
+   (sidebar.css) lying down. Each button is a shape of its own, set in from the
+   bar by 4 and filled on hover, and a line stands only between two groups. */
+:root {
+  --bar-in: max(0px, calc(var(--leaf) - 4px));   /* concentric with the bar */
+  /* Undo and redo, their gap and the inset: what the phone's foot leaves them. */
+  --history-w: calc(2 * var(--chrome-button-h) - 6px);
+}
+:is(#zoom-ctl, #history-ctl) {
   display: flex;
-  align-items: stretch;
-  /* The ring is drawn inside the pill, over its segments, and not as a border
-     round them: a border takes its width off every segment's height, and each
-     segment is meant to be a square glass button. */
+  box-sizing: border-box;
+  height: var(--chrome-button-h);
+  /* The ring is drawn inside the bar and not as a border round it: a border
+     takes its width off every button's height. */
   outline: var(--hairline) solid var(--rule-2);
   outline-offset: calc(-1 * var(--hairline));
   border-radius: var(--leaf);
-  overflow: hidden;
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
 }
-#zoom-ctl button {
+:is(#toolbar-tools, #zoom-ctl, #history-ctl) {
+  gap: 2px;
+  padding: 4px;
+}
+:is(#toolbar-tools, #zoom-ctl, #history-ctl) > button {
+  position: relative;
   display: grid;
   place-items: center;
-  /* Every segment's inside the same width whatever seam it carries (1px, the
-     3px double rule, or both ends' ring allowance): content-box, two short of
-     the glass button, so 40 on a desktop holds the 16px glyph 12 from each
-     side and the touch size's 43 holds 17 at 13. Border-box left 41, 40 and
-     39 inside, and half of those put the glyph on a half pixel. */
-  box-sizing: content-box;
-  width: calc(var(--chrome-button-w) - 2px);
-  height: var(--chrome-button-h);
+  flex: none;
+  /* Square, and even, so the 16px glyph lands on whole pixels: 34, or 37 with
+     a 17 in it at the touch size. */
+  width: calc(var(--chrome-button-h) - 8px);
   padding: 0;
   border: 0;
+  border-radius: var(--bar-in);
   background: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-#zoom-ctl button + button { border-left: 1px solid var(--rule); }
-/* The ring is drawn over the two end segments (the outline above), so each
-   takes a clear edge of the ring's width on its outer side, as a seam gives
-   the others one: the glyph then centres in the part of it you can see. */
-#zoom-ctl > button:first-child { border-left: var(--hairline) solid transparent; }
-#zoom-ctl > button:last-child { border-right: var(--hairline) solid transparent; }
 /* Hover behind a media query; press outside it. Touch :hover sticks. */
 @media (hover: hover) {
-  #zoom-ctl button:hover { background: var(--paper-2); color: var(--accent-deep); }
+  :is(#toolbar-tools, #zoom-ctl, #history-ctl) > button:hover:not(:disabled) {
+    background: var(--paper-2);
+    color: var(--accent-deep);
+  }
 }
-#zoom-ctl button:active { background: var(--paper-3); }
-/* Focus mirrors hover: an outline ring on one segment of a pill looks wrong. */
-#zoom-ctl button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
-#zoom-ctl button:disabled { color: var(--ink-3); cursor: default; background: none; }
-#zoom-ctl svg {
-  /* Even in the even 42 high: 15 sat 13.5 from the top. */
+:is(#toolbar-tools, #zoom-ctl, #history-ctl) > button:active:not(:disabled) { background: var(--paper-3); }
+:is(#toolbar-tools, #zoom-ctl, #history-ctl) > button:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -1);
+}
+/* Dead, and half as strong as the grey a live one rests in. */
+:is(#zoom-ctl, #history-ctl) > button:disabled { color: color-mix(in srgb, var(--ink-3) 55%, transparent); cursor: default; }
+/* A group opens with a line, 6 clear of the buttons either side. It belongs to
+   the button after it, so it goes when that one does. */
+:is(#toolbar-tools > :is([data-cmd="connect"], [data-cmd="find"]),
+    #zoom-ctl > :is([data-zoom="fit"], #zoom-lock)) { margin-left: 11px; }
+:is(#toolbar-tools > :is([data-cmd="connect"], [data-cmd="find"]),
+    #zoom-ctl > :is([data-zoom="fit"], #zoom-lock))::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--rule);
+}
+:is(#zoom-ctl, #history-ctl) svg {
   width: 16px; height: 16px;
-  /* Scale the glyph, not the button — avoids dragging hairline dividers. */
   transition: transform var(--dur-base) var(--ease-back);
 }
 @media (hover: hover) {
-  #zoom-ctl button:hover:not(:disabled) svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
+  :is(#zoom-ctl, #history-ctl) button:hover:not(:disabled) svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
-#zoom-ctl button:active:not(:disabled) svg {
+:is(#zoom-ctl, #history-ctl) button:active:not(:disabled) svg {
   /* The glyph presses deeper than a panel button, and scales with the tier's
      own press: 0.905 at the middle (0.985), 0.85 at Softish (0.93), and 1 at
      Harsh (1), which says nothing moves. A flat `- 0.08` pressed Harsh too. */
@@ -96,24 +118,18 @@
      the frames the finger is waiting on. */
   transition: transform var(--dur-fast) var(--ease);
 }
-/* A segment like the others: 12%–1600% fits in it, so the +/- buttons never shift. */
-#zoom-level {
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
+/* Wide enough for 1600%, so the +/- buttons never shift. */
+#zoom-ctl > #zoom-level {
+  width: 46px;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
-  letter-spacing: calc(0.02em * var(--ls-scale));
 }
-/* Double rule before the view pair (fit/home) — different verb group. */
-#zoom-ctl button[data-zoom="fit"] { border-left-width: 3px; border-left-style: double; }
-/* Third group in the pill: the zoom-lock toggle. */
-/* Two ids: `#zoom-ctl button + button` above outranks one, and took the double
-   rule back to a single seam. */
-#zoom-ctl #zoom-lock { border-left-width: 3px; border-left-style: double; }
 /* Toggle between two icons — wrappers, not shadow-DOM <use> targets. */
 #zoom-lock .lock-shut, #zoom-lock[aria-pressed="true"] .lock-open { display: none; }
 #zoom-lock[aria-pressed="true"] .lock-shut { display: inline; }
-/* Pressed state: accent ink, no fill (a filled segment reads as a second object). */
-#zoom-lock[aria-pressed="true"] { color: var(--accent-deep); }
+/* Held: filled, as an armed tool on the toolbar is. */
+#zoom-ctl > #zoom-lock[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); }
 /* The body wash is in i-lock-shut itself (currentColor 18%). */
 
 /* ---------------------------------------------------------
@@ -145,7 +161,6 @@
      take its width off every button's height. */
   outline: var(--hairline) solid var(--rule-2);
   outline-offset: calc(-1 * var(--hairline));
-  /* Same corner as the zoom pill — both are segmented pills on glass. */
   border-radius: var(--leaf);
   overflow: hidden;
   background: var(--paper-card);
@@ -179,14 +194,10 @@
    phone has them. The move from one to the next is its morph(), in script,
    because the fit has to measure the new step before anything is drawn. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button span { display: none; }
-/* Icons only: each tool one square glass button. Content-box and two short,
-   as #zoom-ctl's segments, so every one is 40 inside whatever seam it has
-   (43 at the touch size), and no lift under it: the 2px that raises a word
-   put a lone icon 1px high. */
+/* Icons only: each tool one square, and no lift under it: the 2px that raises a
+   word put a lone icon 1px high. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button {
-  flex: none;
-  box-sizing: content-box;
-  width: calc(var(--chrome-button-w) - 2px);
+  width: calc(var(--chrome-button-h) - 8px);
   padding: 0;
 }
 #toolbar[data-fit="more"] [data-more] { display: none; }
@@ -206,7 +217,8 @@
      it 1px over the middle: a word's weight is its lowercase, which sits under
      the middle its capitals are centred on, so a centred row read as low. */
   height: 100%;
-  padding: 0 13px 2px;
+  width: auto;
+  padding: 0 11px 2px;
   border: 0;
   background: none;
   color: var(--ink);
@@ -215,13 +227,6 @@
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-/* Seam between adjacent buttons inside the pill. */
-#toolbar button + button { border-left: 1px solid var(--rule); }
-/* The ring's allowance at the bar's two ends, as on #zoom-ctl. Only where the
-   bar is the strip at the top ([data-fit]): on a phone the tools are a tier
-   outside the ring. */
-#toolbar[data-fit] #toolbar-tools > button:first-child { border-left: var(--hairline) solid transparent; }
-#toolbar[data-fit] #toolbar-tools > button:last-child { border-right: var(--hairline) solid transparent; }
 
 /* Two ids to beat the (1,0,1) specificity of `#toolbar button` above. */
 #toolbar #toolbar-toggle { display: none; }
@@ -231,31 +236,30 @@
 /* Mobile-only tool (the More button); hidden on desktop. */
 #toolbar [data-mobile] { display: none; }
 
-/* Hover behind media query; press and aria-expanded outside it. */
-@media (hover: hover) {
-  #toolbar button:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
 #toolbar button:active { background: var(--paper-3); color: var(--accent-deep); }
-/* Focus mirrors hover. */
-#toolbar button:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+/* The phone's handle fills the bar (mobile.css), so it takes the bar's ring. */
+#toolbar-toggle:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -1);
+}
 /* A button whose flyout is down (ui/flyout.ts), held at the hover look while
    the pointer is off it and inside the panel.
    Without this the button goes cold the moment you reach for a row in its own
    menu, and the panel is left hanging off a bar with nothing on it to say which
-   segment it belongs to - which on a row of six identically sized segments is
-   the only thing that says so.
+   tool it belongs to.
    #toolbar-toggle wears the same attribute on a phone, and being lit while the
    drawer it opened is out is right there too. */
 #toolbar button[aria-expanded="true"] { background: var(--paper-2); color: var(--accent-deep); }
 #toolbar svg {
   /* Even, in the even bar: 17 put every icon on a half pixel. */
   width: 16px; height: 16px;
-  color: var(--accent-text);
-  /* The glyph takes the reaction and not the button, for the reason #zoom-ctl
-     gives: scaling the button would drag the hairlines between them about. */
-  transition: transform var(--dur-base) var(--ease-back);
+  color: var(--ink-3);
+  /* The glyph takes the reaction and not the button, as on the zoom bar. */
+  transition: transform var(--dur-base) var(--ease-back), color var(--dur-fast) var(--ease);
 }
+#toolbar button:is([aria-expanded="true"], [aria-pressed="true"]) svg { color: inherit; }
 @media (hover: hover) {
+  #toolbar button:hover svg { color: inherit; }
   #toolbar button:hover svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
 #toolbar button:active svg {
@@ -265,15 +269,8 @@
   transition: transform var(--dur-fast) var(--ease);
 }
 
-/* An armed tool, marked the way #zoom-lock marks a held zoom: the accent at
-   full strength rather than a fill behind it, because the bar is one pill on
-   glass and a filled segment in the middle of it reads as a second object.
-   Nothing sets this until connectors arrive (step 4); it is here beside the
-   rest of the bar's dressing rather than three sheets away from it. */
-#toolbar button[aria-pressed="true"] {
-  color: var(--accent-deep);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
+/* An armed tool: the panel's pressed row. */
+#toolbar button[aria-pressed="true"] { background: var(--paper-3); }
 
 /* On a phone the bar goes while a panel is open: there the panel is the
    screen, and there is no room beside it to move to. Wider, the bar moves
@@ -322,26 +319,38 @@
 #pen-bar button {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--bar-in);
   background: none;
-  color: var(--accent-text);
+  color: var(--ink-3);
   cursor: pointer;
 }
-#pen-bar svg { width: 17px; height: 17px; }
+#pen-bar svg { width: 16px; height: 16px; }
 @media (hover: hover) {
-  #pen-bar button:hover { background: var(--paper-2); }
+  #pen-bar button:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-#pen-bar button:focus-visible { background: var(--paper-2); }
+#pen-bar button:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -1);
+}
 /* The tool, ink and size in use, marked as an armed tool on the toolbar is. */
-#pen-bar button[aria-pressed="true"] {
-  color: var(--accent-deep);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+#pen-bar button[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); }
+/* The inks between two lines, as the groups on the toolbar are. */
+.pen-inks { position: relative; display: flex; gap: 2px; margin-inline: 11px; }
+.pen-inks::before,
+.pen-inks::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--rule);
 }
-.pen-inks { display: flex; gap: 2px; padding-inline: 4px; border-inline: 1px solid var(--rule); }
+.pen-inks::after { left: auto; right: -7px; }
 /* The eraser has no ink. */
 #pen-bar[data-tool="eraser"] .pen-inks { display: none; }
 .pen-ink span {
@@ -431,8 +440,8 @@
    here, once, at the root, rather than computed twice.
 
    That is not tidiness. The terms below are measurements of *other rules* - the
-   bin's row is three chrome buttons and a gap, the zoom cluster is a segmented
-   pill whose width has to be stated because it cannot be derived - so a second
+   bin's row is a chrome button, a gap and the undo bar, the zoom cluster is a
+   bar whose width has to be stated because it cannot be derived - so a second
    copy would go stale the day a button is added to either cluster, and it would
    go stale in only one of the two bars. One of them would then sit on the
    furniture and the other would not, which reads as a bug in whichever one you
@@ -448,7 +457,7 @@
   --dock: 0px;
   /* The bin row (drawer, undo, redo) and the corner stack: what each inset
      keeps clear, named so a board that does not draw one can say so. */
-  --foot-bin-w: calc(3 * var(--chrome-button-w) + 8px);
+  --foot-bin-w: calc(var(--chrome-button-w) + 8px + var(--history-w));
   --foot-corner-w: 214px;
   --foot-gap: 12px;
   --foot-left: calc(max(16px, env(safe-area-inset-left))
@@ -1720,7 +1729,7 @@
 /* Without color-mix(), for WebKit below 16.2 - section 7 of tokens.css carries
    the argument and declares the channel-form tokens. */
 @supports not (color: color-mix(in srgb, red, blue)) {
-  #toolbar button[aria-pressed="true"] { background: rgb(var(--accent-c) / 12%); }
+  :is(#zoom-ctl, #history-ctl) > button:disabled { opacity: 0.55; }
   #nowplaying .np-line-base { stroke: rgb(var(--ink-c) / 22%); }
   #scale-bar-label { background: rgb(var(--paper-card-c) / 78%); }
 }

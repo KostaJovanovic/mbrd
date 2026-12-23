@@ -148,57 +148,8 @@
   gap: 8px;
 }
 
-/* Segmented undo/redo pill, matching #zoom-ctl. */
-#history-ctl {
-  display: flex;
-  align-items: stretch;
-  height: var(--chrome-button-h);
-  /* The ring inside, over the two buttons, as on #zoom-ctl (chrome.css), so
-     each half is a whole square button. */
-  outline: var(--hairline) solid var(--rule-2);
-  outline-offset: calc(-1 * var(--hairline));
-  border-radius: var(--leaf);
-  overflow: hidden;
-  background: var(--paper-card);
-  box-shadow: var(--shadow-1);
-  transition: opacity var(--dur-base) var(--ease);
-}
-#history-ctl button {
-  display: grid;
-  place-items: center;
-  /* The same inside on both halves, as #zoom-ctl's segments (chrome.css): undo
-     carries one edge and redo two, so halves of one width were 41 and 40
-     inside, and undo's glyph sat on a half pixel. */
-  flex: none;
-  box-sizing: content-box;
-  width: calc(var(--chrome-button-w) - 2px);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-#history-ctl button + button { border-left: 1px solid var(--rule); }
-/* The ring's allowance at the two ends, as on #zoom-ctl (chrome.css). */
-#history-ctl > button:first-child { border-left: var(--hairline) solid transparent; }
-#history-ctl > button:last-child { border-right: var(--hairline) solid transparent; }
-#history-ctl button:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
-#history-ctl button:active:not(:disabled) { background: var(--paper-3); }
-#history-ctl button:disabled { color: var(--ink-3); cursor: default; }
-#history-ctl svg {
-  width: 16px; height: 16px;
-  /* Scale the glyph, not the button -- scaling the button drags the seam. */
-  transition: transform var(--dur-base) var(--ease-back);
-}
-@media (hover: hover) {
-  #history-ctl button:hover:not(:disabled) svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
-}
-#history-ctl button:active:not(:disabled) svg {
-  /* The glyph press and its curve, argued at #zoom-ctl's copy (chrome.css). */
-  transform: scale(max(0.85, calc(1 - (1 - var(--btn-press)) * 6.33)));
-  transition: transform var(--dur-fast) var(--ease);
-}
+/* Undo and redo are dressed with the zoom bar (chrome.css). */
+#history-ctl { transition: opacity var(--dur-base) var(--ease); }
 
 /* ----------------------------------------------------------
    The drawer window (ui/drawer.ts)

@@ -44,8 +44,7 @@
   height: var(--icon-button);
   padding: 0;
   border: 0;
-  /* --leaf, not --radius-sm: standalone controls, not segments. */
-  border-radius: var(--leaf);
+  border-radius: var(--bar-in);
   background: none;
   color: var(--ink-3);
   cursor: pointer;
@@ -64,18 +63,8 @@
 }
 #timeline-strip .tl-play:disabled { opacity: 0.35; cursor: default; }
 #timeline-strip .tl-play[aria-pressed="true"] { color: var(--accent-deep); }
-/* Both wear a button's edge, ground and lift. The gear was a bare icon (R33),
-   and beside a bordered Play it read as a glyph, not something to press. */
-#timeline-strip :is(.tl-play, .tl-gear) {
-  border: var(--hairline) solid var(--rule-2);
-  background: var(--paper);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-1);
-}
-/* 16px, not --icon-glyph's 15: in the 26px inside of the button that leaves 5px
-   a side, a whole pixel, and the 16-unit symbols draw one unit to the pixel.
-   At 15 the glyph began at half a pixel, Firefox rounds that, and the two thin
-   bars of Pause sat off centre. */
+/* 16 in 28 leaves a whole pixel each side, and the 16-unit symbols draw one
+   unit to the pixel. */
 #timeline-strip :is(.tl-play, .tl-gear) svg {
   width: 16px;
   height: 16px;

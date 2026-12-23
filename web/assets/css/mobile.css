@@ -1386,12 +1386,13 @@
   #mobile-header-edit-btn svg { width: 21px; height: 21px; }
   #mobile-find-btn svg { width: 19px; height: 19px; }
   #drawer-btn svg { width: 21px; height: 21px; }
-  /* No size here: the pill's segments read --chrome-button-w and -h, which
-     this query has already taken to --chrome-button-touch, and come out 43
-     inside, so 17 here and in the other content-box segments. */
+  /* The bars' buttons read --chrome-button-h, which this query has already taken
+     to --chrome-button-touch, and come out 37: odd, so 17. A finger gets the
+     bar's own edge as well as the shape in it (chrome.css). */
   #zoom-ctl svg { width: 17px; height: 17px; }
   #history-ctl svg { width: 17px; height: 17px; }
   #toolbar:is([data-fit="icons"], [data-fit="more"]) svg { width: 17px; height: 17px; }
+  :is(#toolbar-tools, #zoom-ctl, #history-ctl) > button::after { content: ''; position: absolute; inset: -4px -1px; }
   .check input { width: 20px; height: 20px; }
   /* The panel's rows stand right under each other, so the row is the target. */
   :root { --row-h: 44px; }
@@ -1466,7 +1467,7 @@
   #toolbar {
     top: auto;
     left: calc(max(12px, env(safe-area-inset-left)) + var(--chrome-button-w) + var(--bar-gap));
-    right: calc(max(12px, env(safe-area-inset-right)) + 2 * var(--chrome-button-w) + var(--bar-gap));
+    right: calc(max(12px, env(safe-area-inset-right)) + var(--history-w) + var(--bar-gap));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
     /* The desktop's room (chrome.css) does not apply: the handle's own insets are the room. */
     max-width: none;
@@ -1545,7 +1546,7 @@
        two tokens, so the tier cannot drift off the strip below when either
        changes. */
     left: calc(-1 * (var(--chrome-button-w) + var(--bar-gap)));
-    right: calc(-1 * (2 * var(--chrome-button-w) + var(--bar-gap)));
+    right: calc(-1 * (var(--history-w) + var(--bar-gap)));
     bottom: calc(100% + var(--bar-gap));
     height: var(--tools-h);
     border: var(--hairline) solid var(--rule-2);
@@ -1572,7 +1573,7 @@
   }
   /* Every tool takes an equal share of the row, so the tier is one strip of
      even segments rather than a row sized by how long each word happens to be. */
-  #toolbar-tools button { flex: 1; padding: 0 6px; height: 100%; }
+  #toolbar-tools button { flex: 1; padding: 0 6px; }
   /* The tier keeps its words at every width now, which it could not do while
      there were four or five of them on it. Four segments of a 390-wide screen
      came out at ninety points each and the longest label wanted about eighty - a

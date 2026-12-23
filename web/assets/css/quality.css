@@ -79,6 +79,8 @@
   .drawer-special, .drawer-restore, .drawer-empty) {
   border-radius: var(--radius-pill);
 }
+/* And what is set inside the bars follows them (chrome.css). */
+:root[data-whimsy="0"] { --bar-in: var(--radius-pill); }
 
 /* Origin mark shape per tier: Softish keeps the compass ring, Harsh squares
    it to a registration mark. Middle is the unset default (rounded square). */

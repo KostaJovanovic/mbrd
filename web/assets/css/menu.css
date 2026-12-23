@@ -443,15 +443,9 @@
   border: 0;
   border-radius: max(0px, calc(var(--radius-sm) - 2px));
   background: none;
-  color: var(--ink);
+  color: var(--ink-3);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-/* Seams, not gaps -- the chip is one small object. */
-#conn-chip button + button { border-left: var(--hairline) solid var(--rule); border-radius: 0; }
-#conn-chip button:last-child {
-  border-radius: 0 max(0px, calc(var(--radius-sm) - 2px))
-                   max(0px, calc(var(--radius-sm) - 2px)) 0;
 }
 #conn-chip button:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
 #conn-chip button.is-danger:focus-visible { color: var(--danger); }
@@ -464,12 +458,10 @@
 #conn-chip .ico {
   width: var(--icon-glyph);
   height: var(--icon-glyph);
-  color: var(--accent-text);
   transition: transform var(--dur-base) var(--ease-back);
 }
 @media (hover: hover) {
   #conn-chip button:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
-  #conn-chip button.is-danger:hover .ico { color: var(--danger); }
 }
 
 /* Fallback without color-mix() -- see tokens.css section 7. */

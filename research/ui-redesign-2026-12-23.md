@@ -167,7 +167,7 @@ Each step is one commit, and the app is whole after each.
    `dialog.css` at the time of writing; it should land first too.
 1. **The shared parts** (built): titles, closes, corners, ticks, backdrop and focus rings everywhere. Biggest gain for
    the least risk, and it fixes the ring faults above.
-2. **Bars on the board.**
+2. **Bars on the board** (built).
 3. **Dialogs**: Save image, Edit picture, Link properties, colour, questions,
    Shortcuts, Board contents.
 4. **Panels**: Find, Your boards, Drawer, Stickers, Playlist.

@@ -1423,15 +1423,9 @@
    nobody asks while scrubbing a card, and on a phone they were half the width of
    the only control the mode leaves standing. The lock goes further than hidden -
    startClean() takes it off and stopClean() puts it back, because a held
-   magnification is exactly what makes the tools impossible to aim.
-   The ring round the pill is an outline drawn over its segments, and each end
-   segment clears it with a transparent border of its own; `+` is the last one
-   there is now, so it takes the clearance the lock used to. */
+   magnification is exactly what makes the tools impossible to aim. */
 :root.is-cleaning.is-clean-chrome #zoom-ctl
   > :is([data-zoom="fit"], [data-zoom="home"], #zoom-lock) { display: none; }
-:root.is-cleaning.is-clean-chrome #zoom-ctl > [data-zoom="in"] {
-  border-right: var(--hairline) solid transparent;
-}
 
 /* While the ✕ is asking, the camera stands down. "Leave it dirty?" is the only
    thing on screen with an answer in it, and the pill across the top from it is
