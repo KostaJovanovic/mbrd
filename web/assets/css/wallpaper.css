@@ -326,7 +326,8 @@
 #wallpaper-picker .wp-foot button:active { background: var(--paper-3); }
 
 /* ---------------------------------------------------------
-   On a phone: a few of the parts in the corners, still once they are in
+   On a phone: a few of the parts in the corners. They follow the zoom and the
+   pan at Full, and are still once they are in below it
    --------------------------------------------------------- */
 .wp-side.wp-phone { width: min(42%, 42vmin); }
 .wp-phone .wp-photo { transition: translate var(--dur-base) var(--ease); }

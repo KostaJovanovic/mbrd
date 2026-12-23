@@ -247,7 +247,9 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   `web/assets/js/ui/wallpaper.ts`, `wallpaper-pieces.ts`, `css/wallpaper.css`.
   Search the code for the user's description under a few names before saying a
   feature doesn't exist. **It never disappears while the board is panned or
-  zoomed, on a phone included**: do not hide or fade it to save frames.
+  zoomed, on a phone included**: do not hide or fade it to save frames. The
+  one way off screen is its own slide past the edge as the board is zoomed in,
+  which a phone has at Full only, with the pull of a pan.
 
 ## Where a change goes
 
