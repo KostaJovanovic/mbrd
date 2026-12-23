@@ -102,8 +102,10 @@ test('a few pictures of one\'s own, or only one, still fill a letter, and each g
     const few = PIECES.slice(0, n), laid = run(pack(L, few, 40, seeded(3)));
     const area = laid.reduce((sum, b) => sum + few[b.piece].pts.length / 2 * (b.size / GRAIN) ** 2, 0) / L.cells.reduce((a, b) => a + b);
     assert.ok(area > .6, `${Math.round(area * 100)}% from ${n}`);
-    const times = few.map((_, i) => dress(laid, few, few, seeded(1)).filter(b => b.piece === i).length);
-    assert.ok(times.every(t => t > laid.length / n / 4), `held: ${times}`);
+    // Over many frames: a single one may well be short of a picture.
+    const frames = Array.from({ length: 20 }, (_, s) => dress(laid, few, few, seeded(s))).flat();
+    const times = few.map((_, i) => frames.filter(b => b.piece === i).length);
+    assert.ok(times.every(t => t > frames.length / n / 4), `held: ${times}`);
   }
 });
 

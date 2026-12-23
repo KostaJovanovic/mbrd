@@ -48,49 +48,107 @@ export type Laid = { piece: number, x: number, y: number, size: number, turn: nu
 
 /** Each round: how big against the biggest, how many at most, and the share of a piece that must be in the letter. */
 const ROUNDS = [[1, 7, .85], [.8, 14, .85], [.62, 24, .85], [.46, 34, .84], [.33, 44, .84], [.24, 50, .83]] as const;
-/** How many of a piece's points (as numbers, two each) a size needs: about four to a cell, and the shuffle spreads them. */
-const enough = (pts: Float32Array, size: number) => Math.min(pts.length, 2 * Math.ceil(pts.length * 2 * (size / GRAIN) ** 2));
-/** Tries for each piece, and how far off a like piece still counts against one, in cells. */
-const TRIES = 5000, NEAR = 95;
+/**
+ * Random tries in a lot, how many pieces one lot may place (more is quicker, and puts
+ * twins nearer each other), and how far off a like piece still counts against one, in cells.
+ */
+const TRIES = 2000, LOT = 3, NEAR = 95;
+/** How many of a piece's points a try is judged by. All of them count before it lies there. */
+const GLANCE = 40;
+
+/** The points at a cut-out's edge, which are what runs into another, and one in four of those within, enough to fill it. */
+type Outline = { rim: Float32Array, core: Float32Array };
+const outlines = new WeakMap<Float32Array, Outline>();
+
+function outline(pts: Float32Array): Outline {
+  const had = outlines.get(pts);
+  if (had) return had;
+  const W = GRAIN + 2, on = new Uint8Array(W * W), rim: number[] = [], core: number[] = [];
+  const cell = (v: number) => Math.floor((v + .5) * GRAIN + 1);
+  for (let k = 0; k < pts.length; k += 2) on[cell(pts[k + 1]) * W + cell(pts[k])] = 1;
+  for (let k = 0; k < pts.length; k += 2) {
+    const x = cell(pts[k]), y = cell(pts[k + 1]), i = y * W + x;
+    if (!(on[i - 1] && on[i + 1] && on[i - W] && on[i + W])) rim.push(pts[k], pts[k + 1]);
+    else if (x % 2 && y % 2) core.push(pts[k], pts[k + 1]);
+  }
+  const made = { rim: Float32Array.from(rim), core: Float32Array.from(core) };
+  outlines.set(pts, made);
+  return made;
+}
+
+/** The cells within `r` of one, as steps from it in a grid `w` wide. */
+function disc(r: number, w: number): number[] {
+  const out: number[] = [], R = Math.floor(r);
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= r * r) out.push(y * w + x);
+  return out;
+}
+
+/** A place that would do. `base` is its score with nothing like it near, `score` as it stood when `seen` pieces lay. */
+type Try = Laid & { base: number, score: number, seen: number };
+/** One that lies, with the cells it keeps from the others. `stuck` once a round of nudges got it nowhere. */
+type Settled = Laid & { inside: number, stuck: boolean, on: Int32Array };
 
 /**
  * Fill a letter: big pieces first, then smaller ones between them, each the best of
  * thousands of random tries, then all of them nudged and grown until they are snug.
+ * A lot of tries places several: a piece going down only ever lowers the other
+ * scores, so just the one on top is worked out again.
  * Yields often, so a caller can stop for breath or for good. Fewer `tries` is quicker and looser.
  */
 export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd, tries = TRIES): Generator<void, Laid[]> {
   const { w, h, cells } = letter;
   // How many times over a cell is taken: neighbours share the hair between them.
   const taken = new Uint16Array(w * h);
-  const laid: (Laid & { inside: number })[] = [];
+  const laid: Settled[] = [];
   const used = new Uint8Array(pieces.length);
   const kinds = new Map<string, number>();
   // Round pieces fit best, and without this the same few would lead every letter.
   const luck = pieces.map(() => .5 + rnd() * .5);
-  let free = Int32Array.from(cells.keys()).filter(i => cells[i]);
+  const lines = pieces.map(p => outline(p.pts));
+  // Plain loops here and below: filter() on these was half the time of the whole packing.
+  const free = new Int32Array(w * h);
+  let left = 0;
+  for (let i = 0; i < cells.length; i++) if (cells[i]) free[left++] = i;
 
-  /** Mark a piece's cells, and a hair round them, taken (1) or free again (-1). */
-  const stamp = (b: Laid, by: 1 | -1) => {
-    const { pts } = pieces[b.piece];
-    const c = Math.cos(b.turn) * b.size, s = Math.sin(b.turn) * b.size, r = Math.ceil(.5 + b.size / GRAIN * .75);
-    for (let k = 0, n = enough(pts, b.size); k < n; k += 2) {
-      const X = Math.round(b.x + pts[k] * c - pts[k + 1] * s), Y = Math.round(b.y + pts[k] * s + pts[k + 1] * c);
-      for (let y = Math.max(0, Y - r); y <= Math.min(h - 1, Y + r); y++) {
-        for (let x = Math.max(0, X - r); x <= Math.min(w - 1, X + r); x++) {
-          if ((x - X) ** 2 + (y - Y) ** 2 <= r * r) taken[y * w + x] += by;
+  // Three hairs do for a piece up to 133 cells long, and fit() keeps that far from the grid's edge.
+  const hairs = [disc(1, w), disc(2, w), disc(3, w)], block = disc(1.5, w);
+  const marked = new Uint32Array(w * h), found = new Int32Array(w * h);
+  let mark = 0;
+  /** The cells a piece lies on and a hair round them, each once. */
+  const cover = (b: Laid): Int32Array => {
+    const c = Math.cos(b.turn) * b.size, s = Math.sin(b.turn) * b.size, { rim, core } = lines[b.piece];
+    let n = 0;
+    mark++;
+    const dab = (pts: Float32Array, steps: readonly number[]) => {
+      for (let k = 0; k < pts.length; k += 2) {
+        const at = Math.floor(b.y + pts[k] * s + pts[k + 1] * c + .5) * w + Math.floor(b.x + pts[k] * c - pts[k + 1] * s + .5);
+        for (const step of steps) {
+          if (marked[at + step] === mark) continue;
+          marked[at + step] = mark;
+          found[n++] = at + step;
         }
       }
-    }
+    };
+    dab(rim, hairs[Math.ceil(.5 + b.size / GRAIN * .75) - 1]);
+    dab(core, block);
+    return found.slice(0, n);
   };
-  /** The share of a piece that is in the letter, or -1 when it does not go there. */
-  const fit = (piece: number, x: number, y: number, size: number, turn: number, inside: number) => {
-    const { pts } = pieces[piece];
-    const c = Math.cos(turn) * size, s = Math.sin(turn) * size, n = enough(pts, size) / 2, most = n * (1 - inside);
+  /** Mark cells taken (1) or free again (-1). */
+  const stamp = (on: Int32Array, by: 1 | -1) => { for (const i of on) taken[i] += by; };
+  /** The share of a piece that is in the letter, going by its first `look` points, or -1 when it does not go there. */
+  const fit = (piece: number, x: number, y: number, size: number, turn: number, inside: number, look = Infinity) => {
+    const { pts } = pieces[piece], { rim } = lines[piece], c = Math.cos(turn) * size, s = Math.sin(turn) * size;
+    const n = Math.min(pts.length / 2, look), most = n * (1 - inside);
     let out = 0;
     for (let k = 0; k < n * 2; k += 2) {
-      const X = Math.round(x + pts[k] * c - pts[k + 1] * s), Y = Math.round(y + pts[k] * s + pts[k + 1] * c);
-      if (X < 2 || Y < 2 || X > w - 3 || Y > h - 3 || taken[Y * w + X]) return -1;
+      const X = Math.floor(x + pts[k] * c - pts[k + 1] * s + .5), Y = Math.floor(y + pts[k] * s + pts[k + 1] * c + .5);
+      if (X < 3 || Y < 3 || X > w - 4 || Y > h - 4 || taken[Y * w + X]) return -1;
       if (!cells[Y * w + X] && ++out > most) return -1;
+    }
+    // A small piece's edge has fewer cells than points.
+    for (let k = 0, m = Math.min(rim.length, 2 * Math.ceil(rim.length * size / GRAIN)); k < m; k += 2) {
+      const X = Math.floor(x + rim[k] * c - rim[k + 1] * s + .5), Y = Math.floor(y + rim[k] * s + rim[k + 1] * c + .5);
+      if (X < 3 || Y < 3 || X > w - 4 || Y > h - 4 || taken[Y * w + X]) return -1;
     }
     return 1 - out / n;
   };
@@ -108,47 +166,68 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
     }
     return worst;
   };
+  /** How often a picture may be there by now: a second time only once the set is all but used up. */
+  const turns = () => 1 + Math.floor(laid.length / (pieces.length * .85));
 
   for (const [share, most, inside] of ROUNDS) {
-    const want = Math.max(big * share, 6);
-    for (let count = 0, fails = 0; count < Math.round(most * 48 / big) && fails < 2;) {
-      free = free.filter(i => !taken[i]);
-      if (!free.length) break;
-      // A second go with the same picture only once the set is all but used up.
-      const turns = 1 + Math.floor(laid.length / (pieces.length * .85));
-      let best: (Laid & { inside: number }) | null = null, top = 0;
+    const want = Math.max(big * share, 6), room = laid.length + Math.round(most * 48 / big);
+    for (let fails = 0; laid.length < room && fails < 2;) {
+      let still = 0;
+      for (let k = 0; k < left; k++) if (!taken[free[k]]) free[still++] = free[k];
+      left = still;
+      if (!left) break;
+      const pool: Try[] = [], before = laid.length, may = turns();
       for (let t = 0; t < tries; t++) {
-        const piece = Math.floor(rnd() * pieces.length), p = pieces[piece], twins = kinds.get(p.kind) ?? 0;
-        if (used[piece] >= turns || twins > 4 * turns) continue;
-        const at = free[Math.floor(rnd() * free.length)];
+        const piece = Math.floor(rnd() * pieces.length), p = pieces[piece];
+        if (used[piece] >= may) continue;
+        const at = free[Math.floor(rnd() * left)];
         const x = at % w + (rnd() - .5) * 8, y = Math.floor(at / w) + (rnd() - .5) * 8;
         const bulk = p.pts.length / 2 / GRAIN / GRAIN;
         const size = want * (.85 + rnd() * .3) * (bulk < .3 ? 1.35 : 1), turn = rnd() * Math.PI * 2;
-        const f = fit(piece, x, y, size, turn, inside);
+        const f = fit(piece, x, y, size, turn, inside, GLANCE);
         if (f < 0) continue;
-        const score = p.like * luck[piece] * (f - (1 - f) * 1.5) * Math.sqrt(bulk) * size / want
-          * (1 - .75 * alike(piece, x, y)) * (1 - .2 * Math.min(4, twins / turns));
-        if (score > top) { top = score; best = { piece, x, y, size, turn, inside }; }
+        const base = p.like * luck[piece] * (f - (1 - f) * 1.5) * Math.sqrt(bulk) * size / want;
+        pool.push({ piece, x, y, size, turn, base, score: base, seen: -1 });
       }
+      pool.sort((a, b) => b.base - a.base);
       yield;
-      if (!best) { fails++; continue; }
-      const { kind } = pieces[best.piece];
-      used[best.piece]++;
-      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-      laid.push(best);
-      stamp(best, 1);
-      count++;
+      while (laid.length < Math.min(room, before + LOT)) {
+        let best: Try | null = null;
+        for (const p of pool) {
+          // In order of `base`, which no score is above: none further on is better.
+          if (p.base <= (best?.score ?? 0)) break;
+          if (p.score > (best?.score ?? 0)) best = p;
+        }
+        if (!best) break;
+        const { piece, x, y, size, turn, base } = best, { kind } = pieces[piece], twins = kinds.get(kind) ?? 0;
+        if (best.seen < laid.length) {
+          const goes = used[piece] < turns() && twins <= 4 * turns() && fit(piece, x, y, size, turn, inside) >= 0;
+          best.score = goes ? base * (1 - .75 * alike(piece, x, y)) * (1 - .2 * Math.min(4, twins / turns())) : 0;
+          best.seen = laid.length;
+          continue;
+        }
+        used[piece]++;
+        kinds.set(kind, twins + 1);
+        const on = cover(best);
+        stamp(on, 1);
+        laid.push({ piece, x, y, size, turn, inside, stuck: false, on });
+      }
+      if (laid.length === before) fails++;
     }
+    for (const b of laid) b.stuck = false;
     for (let round = 0; round < 12; round++) {
       for (const b of laid) {
-        stamp(b, -1);
+        if (b.stuck) continue;
+        stamp(b.on, -1);
         let got: Laid | null = null;
         for (let t = 0; t < 10; t++) {
           const size = b.size * (1 + rnd() * .035), x = b.x + (rnd() - .5) * 3.5, y = b.y + (rnd() - .5) * 3.5, turn = b.turn + (rnd() - .5) * .16;
-          if (size < Math.max(b.size, big * 1.25) && size > (got?.size ?? 0) && fit(b.piece, x, y, size, turn, b.inside) >= 0) got = { piece: b.piece, x, y, size, turn };
+          if (size < Math.max(b.size, big * 1.25) && size > (got?.size ?? 0)
+            && fit(b.piece, x, y, size, turn, b.inside, GLANCE) >= 0 && fit(b.piece, x, y, size, turn, b.inside) >= 0) got = { piece: b.piece, x, y, size, turn };
         }
-        if (got) Object.assign(b, got);
-        stamp(b, 1);
+        b.stuck = !got;
+        if (got) b.on = cover(Object.assign(b, got));
+        stamp(b.on, 1);
       }
       yield;
     }

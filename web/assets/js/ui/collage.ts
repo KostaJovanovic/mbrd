@@ -54,8 +54,8 @@ const PAD = 16, TRACK = 9;
 const HIGH = 1000, WIDE = 4096;
 /** The long side a picture of one's own is kept at: the biggest piece at HIGH is drawn a little smaller. */
 const OWN_PX = 256;
-/** How long the packing runs before the page gets its turn. */
-const SLICE_MS = 12;
+/** How long the packing runs before the page gets its turn. A turn costs 4 ms even when nothing wants it. */
+const SLICE_MS = 24;
 /** How long Shuffle is held before it runs on, and how long each arrangement then shows. */
 const HOLD_MS = 300, WHIRL_MS = 33, WHIRL_CALM_MS = 400;
 
