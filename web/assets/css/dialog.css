@@ -1,12 +1,12 @@
 /* =========================================================
-   dialog.css — question, credits, darkroom, inventory, link and export
-   dialogs. Shared sheet dressing for all but the darkroom.
+   dialog.css — question, credits, darkroom, shortcuts, inventory, link and
+   export dialogs. Shared sheet dressing for all but the darkroom.
    The note composer (#compose) is the exception: no card, no sheet.
    ========================================================= */
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #link-props, #export-opts {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts {
   max-width: min(420px, calc(100vw - 32px));
   padding: 22px 24px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,13 +19,13 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#export-opts::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
   background: color-mix(in srgb, var(--scrim) 42%, transparent);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
-#ask h2, #credits h2, #inventory h2, #link-props h2, #export-opts h2 {
+#ask h2, #credits h2, #inventory h2, #shortcuts h2, #link-props h2, #export-opts h2 {
   margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: var(--t-title);
@@ -394,7 +394,7 @@ textarea.lp-url {
 }
 
 /* Credits sheet — wider than the question to fit a quote on two lines. */
-#credits {
+#credits, #shortcuts {
   /* A width of its own, since a container cannot take one from what it holds.
      100cqw is the sheet's column, whatever a scrollbar takes from the box. */
   width: min(480px, calc(100vw - 32px));
@@ -410,11 +410,11 @@ textarea.lp-url {
    `dialog:not([open]) { display: none }`, and any author `display` beats the
    UA sheet whatever its specificity — an unqualified `display: flex` here
    leaves the credits sitting on the board from boot. */
-#credits[open] {
+#credits[open], #shortcuts[open] {
   display: flex;
   flex-direction: column;
 }
-#credits h2 { margin-bottom: 16px; }
+#credits h2, #shortcuts h2 { margin-bottom: 16px; }
 .credits-scroll {
   overflow: hidden auto;
   /* Without this a flex item refuses to shrink under its content and the
@@ -893,6 +893,63 @@ textarea.lp-url {
   text-align: right;
 }
 
+/* ── The shortcuts sheet ───────────────────────────────────────────────────
+   The credits sheet's box and scroller, as wide as three columns of keys. The
+   columns come from the room there is, so a phone gets one. */
+#shortcuts { width: min(1160px, calc(100vw - 32px)); }
+/* Focused on opening, so the arrows scroll it: a ring round the whole list says nothing. */
+#shortcuts .credits-scroll { outline: none; }
+/* Most of the room between columns is the groups' own padding, paid back at the edges. */
+#shortcuts-body { width: calc(100cqw + 28px); columns: 328px; column-gap: 12px; margin: 0 -14px; }
+.keys-group { break-inside: avoid; padding: 0 14px 20px; }
+.keys-group h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: var(--t-body);
+  font-style: var(--display-italic);
+  font-weight: 400;
+  color: var(--ink);
+}
+.keys { margin: 0; padding: 0; list-style: none; font-size: var(--t-small); color: var(--ink-2); }
+.keys li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 3px 0;
+}
+.keys li span:not(.key-combo) { color: var(--ink-3); text-align: right; text-wrap: balance; }
+/* A row's keys stay together at its left, with the "+" between them. */
+.key-combo { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+/* Each cap is a key: a one-letter one is square, and a longer one is the same
+   height and grows sideways. */
+.keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+}
+
+/* The key that opens the sheet, large at its foot. */
+.keys-own {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-title);
+  font-style: var(--display-italic);
+  color: var(--ink);
+}
+.keys-own kbd {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: var(--t-title);
+}
+
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
    without pictures — building the report must not decode an image on a
@@ -1117,6 +1174,7 @@ button.inv-line:focus-visible {
   #ask::backdrop,
   #credits::backdrop,
   #inventory::backdrop,
+  #shortcuts::backdrop,
   #compose::backdrop,
   #link-props::backdrop,
   #export-opts::backdrop,

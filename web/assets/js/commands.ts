@@ -42,8 +42,8 @@ import { cascadeFree } from './arrange/cascade.ts';
 import { ask } from './ui/dialog.ts';
 import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
-import { close as closeSidebar, open as openSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
-import { revealFold } from './ui/panel.ts';
+import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
+import { openShortcuts } from './ui/shortcuts.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
@@ -631,12 +631,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       closeToolbar();
       return open;
     },
-    // '?' and the desktop's Help row. The legend stays where it is, folded at
-    // the foot of the System tab; this is the way to it.
-    shortcuts: () => {
-      openSidebar();
-      revealFold('system', 'keys-fold');
-    },
+    // '?', the Settings tab's row and the desktop's Help row.
+    shortcuts: () => openShortcuts(),
     // Open the note composer dialog (falls back to on-board editor without <dialog>).
     editNote: (id: string) => editNoteInComposer(id),
     // Edit a font card's specimen text inline on the board.

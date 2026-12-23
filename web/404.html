@@ -1311,6 +1311,18 @@
   </div>
 </dialog>
 
+<!-- Every keyboard shortcut. Shell only, filled by ui/shortcuts.ts on first open.
+     The scroller is the credits sheet's, for the reason given there. -->
+<dialog id="shortcuts" aria-labelledby="shortcuts-title">
+  <h2 id="shortcuts-title">Shortcuts</h2>
+  <div class="credits-scroll"><div id="shortcuts-body"></div></div>
+  <div class="ask-row">
+    <p class="keys-own"><kbd>?</kbd> opens this list</p>
+    <span class="ask-gap"></span>
+    <button type="button" id="shortcuts-close">Close</button>
+  </div>
+</dialog>
+
 <input id="file-input" type="file" multiple hidden>
 
 <!-- The esbuild bundle. `npm run dev` rebuilds on save; no source map ships

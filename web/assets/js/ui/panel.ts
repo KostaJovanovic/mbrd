@@ -15,7 +15,7 @@ import {
 } from './settings-schema.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type {
-  ButtonsControl, CheckControl, Control, Ctx, HintControl, KeysControl, LiveIcon,
+  ButtonsControl, CheckControl, Control, Ctx, HintControl, LiveIcon,
   PickerControl, RangeControl, Section, SlotControl, TextControl,
 } from './settings-schema.ts';
 
@@ -144,26 +144,14 @@ function showTab(id: string) {
 }
 
 /**
- * Show one fold, open, on its tab: how a command points somebody at a part of
- * the panel. The sidebar's opening is the caller's - this only arranges what
- * the open panel shows.
+ * Show one control, on its tab with its fold open, and give it the keyboard:
+ * the S box's row for a setting it cannot change in place (ui/palette.ts).
+ * The sidebar's opening is the caller's - this only arranges what the open
+ * panel shows.
  *
  * Straight to `open`, past openAndShut()'s animation: the panel is sliding in
  * as this runs, and a fold growing inside a moving sheet is two motions where
  * one says it.
- */
-export function revealFold(tabId: string, foldId: string) {
-  showTab(tabId);
-  const fold = document.getElementById(foldId);
-  if (!(fold instanceof HTMLDetailsElement)) return;
-  fold.open = true;
-  fold.scrollIntoView({ block: 'start' });
-}
-
-/**
- * Show one control, on its tab with its fold open, and give it the keyboard:
- * the S box's row for a setting it cannot change in place (ui/palette.ts).
- * The sidebar's opening is the caller's, as for revealFold().
  */
 export function revealControl(el: HTMLElement) {
   const tab = el.closest('.side-panel')?.id.replace(/^panel-/, '');
@@ -516,7 +504,6 @@ const BUILDERS: { [K in Control['type']]: (c: Extract<Control, { type: K }>) => 
   buttons: buildButtons,
   slot: buildSlot,
   hint: buildHint,
-  keys: buildKeys,
 };
 
 /** The board's name. ui/sidebar.ts owns what typing in it does. */
@@ -806,40 +793,6 @@ function buildHint(c: HintControl) {
   // repaint. What paint has to reach here is the text.
   register(c, btn, null, null, [p]);
   return row;
-}
-
-function buildKeys(c: KeysControl) {
-  const ul = make('ul', 'keys');
-  // Asked once, at build: which app this is does not change while it runs.
-  const now = ctx();
-  for (const [keys, text, when] of c.keys) {
-    if (when && !when(now)) continue;
-    const li = make('li');
-    // One box for the keys, so the row spreads the keys from their text and
-    // not each key from the next.
-    const combo = make('span', 'key-combo');
-    let joined = true;   // no leading space before the first key
-    for (const [i, k] of keys.entries()) {
-      // A joiner only between two keys; anywhere else '+' is the plus key.
-      if (k === '+' && !joined && i < keys.length - 1) {
-        combo.append(document.createTextNode('+'));
-        joined = true;
-        continue;
-      }
-      if (!joined) combo.append(document.createTextNode(' '));
-      const kbd = make('kbd');
-      kbd.textContent = k;
-      combo.append(kbd);
-      joined = false;
-    }
-    li.append(combo, document.createTextNode(' '));
-    const span = make('span');
-    span.textContent = text;
-    li.append(span);
-    ul.append(li);
-  }
-  register(c, ul, null, null);
-  return ul;
 }
 
 function register(

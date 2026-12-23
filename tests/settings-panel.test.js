@@ -198,20 +198,16 @@ test('no tab can show a heading with nothing under it', () => {
 
 test('each section keeps something above its fold', () => {
   // A section entirely advanced is a heading you have to open to find
-  // out is empty. The keyboard legend is the one exception: it has no
-  // heading at all, only the fold's own summary.
+  // out is empty.
   for (const s of SECTIONS) {
     if (s.fold) continue;
     assert.ok(s.controls.some(c => !c.advanced), `${s.id} is nothing but a fold`);
   }
-  const keys = SECTIONS.find(s => s.id === 'keys');
-  assert.equal(keys.title, undefined, 'the legend section draws no h2 of its own');
-  assert.equal(keys.fold, 'Shortcuts');
 });
 
 test('a section that is all fold is all fold', () => {
-  // The keyboard legend and Paper are whole sections behind one summary,
-  // both carrying `fold` and no title. buildSection() appends a
+  // App icon and Debug are whole sections behind one summary, both
+  // carrying `fold` and no title. buildSection() appends a
   // non-`advanced` control straight to the section, above the fold -
   // which in a section with no h2 puts a bare row over the summary meant
   // to be its heading. So the two facts must travel together.
@@ -226,7 +222,7 @@ test('a section that is all fold is all fold', () => {
   // The app icons, chosen once, are one. Paper was one and is a heading again: a section
   // behind one word is one nobody knows is there, and the sheet rows
   // are what the tab is opened for.
-  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'keys', 'debug']);
+  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'debug']);
   const paper = SECTIONS.find(s => s.id === 'real-size');
   assert.equal(paper.title, 'Paper');
   assert.equal(paper.controls.some(c => c.advanced), false,

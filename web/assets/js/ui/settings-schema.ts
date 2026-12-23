@@ -204,15 +204,9 @@ export type SlotControl = Common & { type: 'slot' };
 export type HintControl = Common & {
   type: 'hint', html?: string, text?: (ctx: Ctx) => string, tip?: string,
 };
-/** One legend row: its keys, what they do, and - for a key only one build
- *  answers - where it shows. */
-type KeyRow = readonly [keys: readonly string[], text: string, when?: (ctx: Ctx) => boolean];
-export type KeysControl = Common & {
-  type: 'keys', keys: readonly KeyRow[],
-};
 export type Control =
   | TextControl | CheckControl | RangeControl | PickerControl
-  | ButtonsControl | SlotControl | HintControl | KeysControl;
+  | ButtonsControl | SlotControl | HintControl;
 
 /** One heading's worth of controls, and which tab it lives in. */
 export type Section = {
@@ -282,7 +276,7 @@ export const ICONS: Record<string, string> = {
   'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-reverse',
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
-  'opt-auto-updates': 'i-sync', 'fold:keys': 'i-keyboard', 'fold:debug': 'i-bug',
+  'opt-auto-updates': 'i-sync', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
   'clear-data': 'i-delete',
 };
 
@@ -317,96 +311,12 @@ export const LIVE_ICONS: Record<string, LiveIcon> = {
 export const TABS = [
   { id: 'board',  label: 'Board' },
   { id: 'look',   label: 'Look' },
-  // Labelled Settings; the id stays 'system', which revealFold() and the
-  // browser suite address it by.
+  // Labelled Settings; the id stays 'system', which the browser suite
+  // addresses it by.
   { id: 'system', label: 'Settings' },
 ];
 
-/**
- * The keyboard legend, which is a table and was sixteen rows of markup.
- *
- * A bare '+' between two keys is a joiner rather than a key: `ctrl+C X V` is
- * one chord and then two more letters that take the same modifier, and spacing
- * them all alike would read as five keys pressed in a row. First in a row,
- * last, or straight after a joiner, it is the plus key itself.
- */
-const inBrowser = () => !isDesktop();
-
-const KEYS: readonly KeyRow[] = [
-  [['drag'], 'pan the board'],
-  [['shift', '+', 'drag'], 'select a region'],
-  [['space', '+', 'drag'], 'pan from anywhere'],
-  // A right click is still the menu: only a press that travels pans.
-  [['right-drag'], 'pan from anywhere'],
-  [['wheel'], 'zoom to the cursor'],
-  // Not a key, nor the wheel above it or the drag at the top: this is the
-  // gesture legend as much as the keyboard one, and a touchpad is how most
-  // readers will be moving around the board.
-  [['two fingers'], 'scroll to pan, pinch to zoom'],
-  // The escape from the platform's axis rail, which is the one thing about
-  // panning on a touchpad that nobody guesses - see readWheel() in
-  // canvas/input.ts.
-  [['shift', '+', 'scroll'], 'pan sideways'],
-  // Its vertical twin, and not a pinch, which readWheel() tells apart.
-  [['ctrl', '+', 'scroll'], 'pan up and down'],
-  [['shift', '+', 'click'], 'add to the selection'],
-  // Not a zoom any more - see the dblclick listener in canvas/input.ts.
-  [['dbl-click', 'enter'], 'open or edit an item'],
-  [['←', '→'], 'previous, next, in the viewer'],
-  [['dbl-click'], 'label a line'],
-  // While Join is out: the pair joins and the tool stays armed for the next.
-  [['shift', '+', 'click'], 'join, and keep joining'],
-  [['drag', '+', 'shift'], 'move along one axis'],
-  [['drag', '+', 'alt'], 'resize from the centre'],
-  [['+', '-'], 'zoom in, out'],
-  [['ctrl', '+', '+', '-', '0'], 'zoom in, out, 100%'],
-  [['Z', '+', 'drag'], 'zoom into a box'],
-  [['Z', '+', 'click'], 'zoom in (+alt out)'],
-  [['0', 'home'], 'recenter'],
-  [['F'], 'fit'],
-  [['shift', '+', 'F'], 'zoom to the selection'],
-  [['1'], '100% where you are'],
-  [['←↑→↓'], 'nudge (+shift a step)'],
-  [['alt', '+', '←↑→↓'], 'to the next card that way'],
-  [['alt', '+', 'shift', '+', '↑'], 'up a level, out of a board inside'],
-  [['S'], 'search every command'],
-  [['N'], 'a note at the pointer'],
-  [['J'], 'join two cards'],
-  [['D'], 'draw, and put the pen down'],
-  [['L'], 'anchor, unanchor'],
-  [[']', '['], 'bring to front, send to back'],
-  [['ctrl', '+', 'G'], 'fence the selection'],
-  [['ctrl', '+', 'shift', '+', 'G'], 'take its fence away'],
-  [['esc'], 'cancel a drag, deselect, close'],
-  [['?'], 'this list'],
-  // The Menu key is the other way to the same thing, on keyboards that have one.
-  [['shift', '+', 'F10'], 'the right-click menu'],
-  [['space'], 'play, pause a track'],
-  // Ctrl+F opens the same search in both: the desktop's Find menu row, and the
-  // page's own key in the browser (ui/search.ts).
-  [['ctrl', '+', 'K', 'F'], 'search the board'],
-  [['shift', '+', 'enter'], 'in Find: select every match'],
-  [['ctrl', '+', 'A'], 'select all'],
-  [['ctrl', '+', 'C', 'X', 'V'], 'copy, cut, paste'],
-  [['ctrl', '+', 'D'], 'duplicate selection'],
-  [['F2'], 'rename'],
-  [['del', 'backspace'], 'delete selection, or a marked line'],
-  [['ctrl', '+', 'Z', 'Y'], 'undo, redo'],
-  [['ctrl', '+', 'shift', '+', 'Z'], 'redo'],
-  [['ctrl', '+', 'S', 'O'], 'save, open'],
-  // Save is the file on the desktop, so the deliberate one asks where.
-  [['ctrl', '+', 'shift', '+', 'S'], 'export a .mbrd', inBrowser],
-  [['ctrl', '+', 'shift', '+', 'S'], 'save as', isDesktop],
-  // The desktop menu's own accelerators (desktop/menu.ts).
-  [['ctrl', '+', 'N'], 'new board', isDesktop],
-  [['ctrl', '+', 'B'], 'your boards', isDesktop],
-  [['F11'], 'full screen', isDesktop],
-  [['ctrl', '+', 'R'], 'reload', isDesktop],
-  [['ctrl', '+', 'W'], 'close window', isDesktop],
-  [['ctrl', '+', 'shift', '+', 'I'], 'developer tools', isDesktop],
-];
-
-const desktop = (ctx: Ctx) => !ctx.mobile;
+const desktop =(ctx: Ctx) => !ctx.mobile;
 /** The wallpaper switch the whimsy dial's current tier reads (ui/wallpaper-pieces.ts). */
 const wallpaperKey = () => tierSwitch(board.settings.appearance.whimsy ?? DEFAULT_WHIMSY);
 
@@ -1352,11 +1262,9 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    // Folded, and closed on arrival. Every row is a keyboard row: read once,
-    // learned, then scrolled past forever - on a phone, where there is no
-    // keyboard to read it for, scrolled past on the first visit.
-    id: 'keys', tab: 'system', fold: 'Shortcuts', foldId: 'keys-fold',
-    controls: [{ type: 'keys', keys: KEYS, advanced: true }],
+    // The list is a sheet of its own (ui/shortcuts.ts), too long for a panel.
+    id: 'keys', tab: 'system', title: 'Keyboard shortcuts',
+    controls: [{ type: 'buttons', buttons: [{ cmd: 'shortcuts', label: 'Shortcuts', accel: '?' }] }],
   },
   {
     // Development aids, last of all: none of this is part of using a board. The

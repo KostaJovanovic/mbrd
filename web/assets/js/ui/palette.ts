@@ -233,7 +233,6 @@ const APP: readonly {
     when: () => board.layoutMode !== 'mobile' },
   { place: 'File', label: 'Export a copy…', cmd: 'exportAs', icon: 'i-download', when: isDesktop },
   { place: 'File', label: 'Optimise the board…', cmd: 'optimize' },
-  { place: 'Help', label: 'Keyboard shortcuts', cmd: 'shortcuts', accel: '?' },
   { place: 'Help', label: 'Credits', cmd: 'credits', icon: 'i-info' },
   { place: 'Help', label: 'Take the tour of mbrd', cmd: 'appTour' },
   { place: 'Help', label: 'Open the example board', cmd: 'exampleBoard' },
@@ -352,7 +351,7 @@ function buttonRows(b: ButtonSpec, path: string[], ctx: Ctx): Row[] {
   const node = where ? document.querySelector<HTMLElement>(`#sidebar ${where}`) : null;
   const check = b.pressed ? b.pressed(ctx) : node ? pressedOf(node) : undefined;
   const danger = b.className === 'danger' || undefined;
-  if (b.cmd) return cmdRow(label, camel(b.cmd), path, W.settings, { check, danger });
+  if (b.cmd) return cmdRow(label, camel(b.cmd), path, W.settings, { accel: b.accel, check, danger });
   return node ? [row({ label, check, action: () => node.click() }, path, W.settings)] : [];
 }
 

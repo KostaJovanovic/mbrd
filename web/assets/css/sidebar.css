@@ -963,17 +963,6 @@
   color: var(--accent-text);
 }
 
-.keys { margin: 0; padding: 0 10px; list-style: none; font-size: var(--t-small); color: var(--ink-2); }
-.keys li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  padding: 4px 0;
-}
-.keys li span:not(.key-combo) { color: var(--ink-3); text-align: right; }
-/* A row's keys stay together at its left, with the "+" between them. */
-.key-combo { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 kbd {
   font-family: var(--font-mono);
   font-style: normal;
@@ -986,15 +975,6 @@ kbd {
   background: var(--paper);
   color: var(--ink);
   white-space: nowrap;
-}
-/* In the Keys list each cap is a key: a one-letter one is square, and a longer
-   one is the same height and grows sideways. */
-.keys kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 30px;
-  height: 30px;
-  padding: 0 6px;
 }
 
 .side-foot {
