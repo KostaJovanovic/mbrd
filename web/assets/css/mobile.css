@@ -1447,7 +1447,9 @@
   #world, #viewport { -webkit-touch-callout: none; }
 }
 
-@media (max-width: 700px) {
+/* The second half is a phone held sideways (SIDEWAYS in util.ts), which starts
+   from this layout too; landscape.css then stands its controls at the ends. */
+@media (max-width: 700px), (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   /* Two bands instead of four corners.
 
      The foot is for the hand: the add bar along the very bottom, with the

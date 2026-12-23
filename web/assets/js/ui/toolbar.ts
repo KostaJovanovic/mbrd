@@ -3,7 +3,7 @@
 // disarms (Shift to stay armed). cmds is injected because commands.ts imports
 // this module — the arrow may only go one way.
 
-import { animMs, el, readToken, reducedMotion } from '../util.ts';
+import { SIDEWAYS, animMs, el, readToken, reducedMotion } from '../util.ts';
 import { board, bus, isJoinEnd, toggleConnection } from '../state.ts';
 import { toast, runCommand } from '../notify.ts';
 import { cue } from '../cuelume/engine.ts';
@@ -169,8 +169,9 @@ function relay(): void {
  * time one is added. The room is the bar's max-width (chrome.css).
  */
 const FITS = ['full', 'icons', 'more'];
-/** The phone's layout, where the bar is the Add handle at the foot instead. */
-const PHONE = '(max-width: 700px)';
+/** The phone's layouts, which the sheets fit: the Add handle at the foot
+ *  (mobile.css), or the column at the right end held sideways (landscape.css). */
+const PHONE = `(max-width: 700px), ${SIDEWAYS}`;
 
 let fitFrame = 0;
 

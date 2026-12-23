@@ -15,6 +15,7 @@ import {
   createMobileSliderFocus,
   panelFillsScreen,
 } from '../web/assets/js/ui/sidebar.ts';
+import { SIDEWAYS } from '../web/assets/js/util.ts';
 
 const saved = {};
 
@@ -55,6 +56,12 @@ test('Mobile zoom fits the selected board width and never enlarges it', () => {
   assert.equal(mobileZoom(360, 384), 328 / 384);
   assert.equal(mobileZoom(360, 512), 328 / 512);
   assert.equal(mobileZoom(1000, 384), 1);
+});
+
+test('the scripts and the three sheets agree on what a phone held sideways is', () => {
+  const css = appCss();
+  assert.equal(css.split(`@media ${SIDEWAYS} {`).length - 1, 1, 'landscape.css');
+  assert.equal(css.split(`@media (max-width: 700px), ${SIDEWAYS} {`).length - 1, 2, 'mobile.css and editor.css');
 });
 
 test('the panel fills the screen from 600px down, narrower than the phone layout', () => {
