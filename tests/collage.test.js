@@ -1,0 +1,117 @@
+// The sums behind the Collage letters pop-up (ui/collage-pack.ts): which letters
+// it takes, that Mixed never puts two alike side by side, and that the packing
+// keeps its pieces apart and in the letter. The drawing needs a browser and is
+// checked by looking.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { WEB } from './helpers.js';
+import {
+  GRAIN, deal, fatten, lettersOf, pack, scrapFor, seeded, snip,
+} from '../web/assets/js/ui/collage-pack.ts';
+import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
+
+/** A cut-out covering the cells of the GRAIN grid that `has` says yes to. */
+function piece(kind, rgb, has) {
+  const pts = [];
+  for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) {
+    const X = (x + .5) / GRAIN - .5, Y = (y + .5) / GRAIN - .5;
+    if (has(X, Y)) pts.push([X, Y]);
+  }
+  // Shuffled, as the app's are: the packing may read only the first of them.
+  const rnd = seeded(1);
+  pts.sort(() => rnd() - .5);
+  return { kind, rgb, like: 1, pts: Float32Array.from(pts.flat()) };
+}
+
+const PIECES = Array.from({ length: 24 }, (_, i) => piece(`kind-${i % 12}`, [i * 10, 200 - i * 8, (i * 53) % 255],
+  i % 2 ? (x, y) => Math.hypot(x, y) < .5 : (x, y) => Math.abs(x) < .12 + i / 100 && Math.abs(y) < .5));
+
+/** A capital L with a 60-cell stem and a 30-cell foot. */
+const L = (() => {
+  const w = 180, h = 220, cells = new Uint8Array(w * h);
+  for (let y = 20; y < 200; y++) for (let x = 20; x < 160; x++) cells[y * w + x] = +(x < 80 || y >= 170);
+  return { w, h, cells };
+})();
+
+function run(gen) {
+  for (;;) { const step = gen.next(); if (step.done) return step.value; }
+}
+
+test('the text keeps the letters there are, in their own case, and no more than eight', () => {
+  assert.equal(lettersOf('čćžšđ'), 'čćžšđ');
+  assert.equal(lettersOf('ČĆŽŠĐ'), 'ČĆŽŠĐ');
+  assert.equal(lettersOf('Ko 2-6!ß'), 'Ko26');
+  assert.equal(lettersOf('c\u030Cs\u030C'), 'čš', 'a letter typed as two is one letter');
+  assert.equal(lettersOf('abcdefghij'), 'abcdefgh');
+});
+
+test('Mixed never gives two neighbours the same, and a longer word starts the same way', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const eight = deal(['a', 'b', 'c', 'd'], 8, seeded(seed));
+    eight.forEach((v, i) => assert.notEqual(v, eight[i - 1]));
+    assert.deepEqual(deal(['a', 'b', 'c', 'd'], 3, seeded(seed)), eight.slice(0, 3));
+  }
+});
+
+test('one seed packs one way', () => {
+  const once = run(pack(L, PIECES, 40, seeded(7)));
+  assert.deepEqual(run(pack(L, PIECES, 40, seeded(7))), once);
+  assert.notDeepEqual(run(pack(L, PIECES, 40, seeded(8))), once);
+});
+
+test('pieces keep off each other, stay mostly in the letter and cover most of it', () => {
+  const laid = run(pack(L, PIECES, 40, seeded(3)));
+  const over = new Uint8Array(L.w * L.h);
+  for (const { piece: p, x, y, size, turn } of laid) {
+    const { pts } = PIECES[p], own = new Set();
+    let outside = 0;
+    for (let k = 0; k < pts.length; k += 2) {
+      const X = Math.round(x + (pts[k] * Math.cos(turn) - pts[k + 1] * Math.sin(turn)) * size);
+      const Y = Math.round(y + (pts[k] * Math.sin(turn) + pts[k + 1] * Math.cos(turn)) * size);
+      own.add(Y * L.w + X);
+    }
+    for (const i of own) { over[i]++; outside += +!L.cells[i]; }
+    assert.ok(outside / own.size < .25, `a piece hangs ${Math.round(outside / own.size * 100)}% out of the letter`);
+  }
+  const covered = over.reduce((n, v, i) => n + +(v > 0 && L.cells[i] === 1), 0) / L.cells.reduce((a, b) => a + b);
+  const twice = over.reduce((n, v) => n + +(v > 1), 0) / over.reduce((n, v) => n + +(v > 0), 0);
+  assert.ok(twice < .01, `${(twice * 100).toFixed(1)}% of the pieces lies over another`);
+  assert.ok(covered > .5, `only ${Math.round(covered * 100)}% of the letter is covered`);
+});
+
+test('no picture comes twice while there are others to use', () => {
+  const laid = run(pack(L, PIECES, 60, seeded(5)));
+  const first = laid.slice(0, 20).map(b => b.piece);
+  assert.equal(new Set(first).size, first.length);
+});
+
+test('the scissors keep a hole, and cut in few straight snips', () => {
+  const w = 120, cells = new Uint8Array(w * w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const r = Math.hypot(x - 60, y - 60);
+    cells[y * w + x] = +(r < 50 && r > 25);
+  }
+  const cuts = snip(fatten({ w, h: w, cells }, 3), 4, 1.5, 40, seeded(1));
+  assert.equal(cuts.length, 2, 'the outside and the hole of an o');
+  for (const cut of cuts) assert.ok(cut.length >= 5 && cut.length <= 16, `${cut.length} snips`);
+});
+
+test('a scrap is a little bigger than its piece all round', () => {
+  const cut = scrapFor(PIECES[1], 40, 3, seeded(1));
+  for (const [x, y] of cut) {
+    const r = Math.hypot(x, y);
+    assert.ok(r > 20 && r < 26, `a corner ${r.toFixed(1)} cells from the middle of a 20-cell disc`);
+  }
+});
+
+test('the sheets are there, and stay out of the service worker\'s install list', () => {
+  const sw = readFileSync(join(WEB, 'sw.js'), 'utf8');
+  for (const name of [...Object.keys(PIECE_SHEETS), 'paper']) {
+    assert.ok(existsSync(join(WEB, 'assets/img/collage', `${name}.avif`)), name);
+  }
+  assert.ok(!sw.includes('img/collage'), 'two megabytes nobody asked for at install');
+});

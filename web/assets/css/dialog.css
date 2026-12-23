@@ -1,12 +1,12 @@
 /* =========================================================
-   dialog.css — question, credits, darkroom, shortcuts, inventory, link and
-   export dialogs. Shared sheet dressing for all but the darkroom.
+   dialog.css — question, credits, darkroom, shortcuts, collage, inventory,
+   link and export dialogs. Shared sheet dressing for all but the darkroom.
    The note composer (#compose) is the exception: no card, no sheet.
    ========================================================= */
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage {
   max-width: min(420px, calc(100vw - 32px));
   padding: 22px 24px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,13 +19,13 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#shortcuts::backdrop, #export-opts::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
   background: color-mix(in srgb, var(--scrim) 42%, transparent);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
-#ask h2, #credits h2, #inventory h2, #shortcuts h2, #link-props h2, #export-opts h2 {
+#ask h2, #credits h2, #inventory h2, #shortcuts h2, #link-props h2, #export-opts h2, #collage h2 {
   margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: var(--t-title);
@@ -950,6 +950,62 @@ textarea.lp-url {
   font-size: var(--t-title);
 }
 
+/* ── Collage letters ───────────────────────────────────────────────────────
+   The word on a well like the export box's, then the text, then the settings
+   panel's own rows (sidebar.css), two to a line where there is room. */
+#collage {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+}
+/* A height of its own, so the box holds still while words come and go. */
+#collage-mount {
+  display: grid;
+  place-items: center;
+  height: clamp(160px, min(42vh, 56vw), 380px);
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+}
+#collage-mount canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.collage-line .lp-input { flex: 1 1 0; min-width: 0; }
+#collage-note { margin: 6px 0 0; font-size: var(--t-small); color: var(--ink-3); }
+#collage-note[hidden] { display: none; }
+.collage-rows { display: grid; gap: 2px 12px; margin: 12px 0; }
+@media (min-width: 640px) {
+  .collage-rows { grid-template-columns: 1fr 1fr; }
+  .collage-rows > :nth-child(odd) { margin-right: 12px; }
+  .collage-rows > :nth-child(even) { margin-left: 12px; }
+}
+.collage-rows :is(.field, .check) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--row-h);
+  margin-bottom: 0;
+}
+.collage-rows :is(.field, .check) > span {
+  flex: none;
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--t-body);
+  font-style: normal;
+  color: var(--ink);
+}
+.collage-rows .field > :is(button, input) { flex: 1 1 0; min-width: 0; }
+#collage button:disabled { color: var(--ink-3); pointer-events: none; }
+/* No room for the gap on a phone: the three share the row. */
+@media (max-width: 480px) {
+  #collage .ask-gap { display: none; }
+  #collage .ask-row:not(.collage-line) button { flex: 1 1 auto; padding: 0 8px; }
+}
+
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
    without pictures — building the report must not decode an image on a
@@ -1178,6 +1234,7 @@ button.inv-line:focus-visible {
   #compose::backdrop,
   #link-props::backdrop,
   #export-opts::backdrop,
+  #collage::backdrop,
   #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
   #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
   .dk-tool[aria-pressed="true"] { border-color: rgb(var(--accent-c) / 40%); }

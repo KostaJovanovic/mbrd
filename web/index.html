@@ -1323,6 +1323,31 @@
   </div>
 </dialog>
 
+<!-- Collage letters, from the Debug fold: ui/collage.ts wires it and draws into
+     the mount. The rows are the settings panel's (.field, .check). -->
+<dialog id="collage" aria-labelledby="collage-title">
+  <h2 id="collage-title">Collage letters</h2>
+  <div id="collage-mount"></div>
+  <div class="ask-row collage-line">
+    <input id="collage-word" class="lp-input" type="text" aria-label="Text"
+           autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button type="button" id="collage-shuffle">Shuffle</button>
+  </div>
+  <p id="collage-note" role="status" hidden>Letters and numbers only, up to 8.</p>
+  <div class="collage-rows">
+    <label class="field"><span>Made of</span><button type="button" id="collage-kind" class="field-picker"></button></label>
+    <label class="field"><span>Paper</span><button type="button" id="collage-paper" class="field-picker"></button></label>
+    <label class="field"><span>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
+    <label class="check"><input type="checkbox" id="collage-scraps"> <span>White scraps</span></label>
+  </div>
+  <div class="ask-row">
+    <button type="button" id="collage-close">Close</button>
+    <span class="ask-gap"></span>
+    <button type="button" id="collage-save">Save picture</button>
+    <button type="button" id="collage-put">Put on board</button>
+  </div>
+</dialog>
+
 <input id="file-input" type="file" multiple hidden>
 
 <!-- The esbuild bundle. `npm run dev` rebuilds on save; no source map ships
