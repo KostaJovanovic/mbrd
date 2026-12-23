@@ -267,7 +267,10 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   actAsButton(titleEl, openHeaderPanel);
   titleEl.setAttribute('aria-controls', 'header-panel');
   mastheadEl.appendChild(titleEl);
-  sheet.appendChild(mastheadEl);
+  // The wallpaper on a phone, behind the name and scrolling with it (ui/wallpaper.ts).
+  const art = div('feed-art');
+  art.setAttribute('aria-hidden', 'true');
+  sheet.append(art, mastheadEl);
 
   gridEl = div('feed-grid');
   sheet.appendChild(gridEl);

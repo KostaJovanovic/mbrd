@@ -6,6 +6,7 @@
 import { colourName } from '../colour-words.ts';
 import { hex, type OKLCh } from '../color.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
+import type { PhoneEnd } from './wallpaper-phone.ts';
 
 /** The families, one per basic colour name colourName() gives. */
 export const FAMILIES = [
@@ -56,6 +57,33 @@ export function tierSwitch(whimsy: unknown): 'show' | 'middle' | 'harsh' | null 
  */
 export function edgeShare(zoom: number): number {
   return Math.min(0.3, Math.max(0, (1.2 - zoom) / 2));
+}
+
+/** How far a phone's two ends reach in from the side, as a share of the width: on the canvas and on the Feed's title. */
+const PHONE_REACH = { canvas: { foot: 0.42, top: 0.32 }, feed: { foot: 0.34, top: 0.25 } };
+/** And up or down it, as a share of the height, so the foot's never meets the top's. */
+const PHONE_SHARE = { foot: 0.6, top: 0.38 };
+/** The most of a phone's long side a corner's art may take: this much of its short side. */
+export const PHONE_ALONG = 0.6;
+
+/**
+ * Where one end's parts go in a phone's box of `w` by `h`: `k`, the px for one of
+ * the sheet's units, and `at`, the px its y=0 lies at. `along` is the px of the
+ * long side it may take, `clear` the px the buttons take at the top.
+ */
+export function phoneFit(end: PhoneEnd, which: 'foot' | 'top', on: 'canvas' | 'feed',
+  { w, h, along, clear }: { w: number, h: number, along: number, clear: number }): { k: number, at: number } {
+  const [flag, far, y0, y1] = end;
+  // On its side a phone is wider than the art should be: as wide as it is high, or a title's 3:2.
+  const across = Math.min(w, h * (on === 'feed' ? 1.5 : 1));
+  const from = which === 'foot' || flag ? 0 : clear;
+  const limit = Math.max(0, Math.min(along, h * PHONE_SHARE[which]) - from);
+  // Up to a third may be past the edge it grows from, so a tall one is not shrunk to a sprig.
+  const whole = which === 'foot' ? !!flag : !!from;
+  const k = Math.min(across * PHONE_REACH[on][which] / far, limit / ((y1 - y0) * (whole ? 1 : 0.67)));
+  const at = which === 'top' ? Math.min(from - y0 * k, from + limit - y1 * k)
+    : Math.max(h - Math.min(1000 - y1, 40) * k - y1 * k, h - limit - y0 * k);
+  return { k, at };
 }
 
 /** A picture's moving part, or with no `part` the small one the chooser shows,

@@ -1,7 +1,8 @@
 // The wallpaper chooser: a panel at the foot of the window with a small picture
 // of every wallpaper, the sidebar shut and the board zoomed out so far that the
 // edges show the whole of the one chosen. The choice is the board's
-// (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to.
+// (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to. On a
+// phone it is a sheet with one row, and the corners it covers are lifted over it.
 
 import { board, bus } from '../state.ts';
 import type { Point } from '../geometry.ts';
@@ -42,7 +43,7 @@ export function initWallpaperPicker(viewport: Viewport) {
 const isOpen = () => !!panel && !panel.hidden && panel.classList.contains('is-up');
 
 export function openWallpaperPicker() {
-  if (!panel || !grid || !vp || phoneShaped() || isOpen()) return;
+  if (!panel || !grid || !vp || isOpen()) return;
   grid.replaceChildren(tile(''), ...piecesFrom(wallpaperFamily()).map(tile));
   before = { pan: { ...vp.pan }, zoom: vp.zoom };
   // The middle of what the sidebar leaves, read before it shuts: its own pan
@@ -51,12 +52,15 @@ export function openWallpaperPicker() {
   const middle = vp.toWorld((room.left + room.right) / 2, (room.top + room.bottom) / 2);
   closeSidebar();
   went = null;
-  if (!vp.isMobile) {
+  // A phone's corners look the same at every zoom, so the view stays; a Feed goes up to its title.
+  if (phoneShaped()) document.getElementById('mobile-feed')?.scrollTo({ top: 0, behavior: 'smooth' });
+  else if (!vp.isMobile) {
     before.pan = { x: middle.x, y: middle.y };
     went = { pan: middle, zoom: Math.min(vp.zoom, WHOLE_ZOOM) };
     travel(went);
   }
   panel.hidden = false;
+  document.documentElement.style.setProperty('--wp-sheet', `${panel.offsetHeight}px`);
   // By hand and not loading="lazy", which takes a screenful past the window and
   // so all of them. A row ahead of the scroll.
   seen?.disconnect();
@@ -66,14 +70,14 @@ export function openWallpaperPicker() {
       target.src = target.dataset.src ?? '';
       watch.unobserve(target);
     }
-  }, { root: grid, rootMargin: '110px 0px' });
+  }, { root: grid, rootMargin: '110px' });
   for (const img of grid.querySelectorAll('img')) watch.observe(img);
   mark();
   // A frame for the transition to have somewhere to start from.
   requestAnimationFrame(() => {
     panel?.classList.add('is-up');
     const on = grid?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    on?.scrollIntoView({ block: 'nearest' });
+    on?.scrollIntoView({ block: 'nearest', inline: 'center' });
     on?.focus({ preventScroll: true });
   });
 }

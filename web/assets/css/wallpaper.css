@@ -11,6 +11,9 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  /* Nothing is laid out by it: a phone's top corners start this far down, clear
+     of the buttons and the scale (placeCorners(), ui/wallpaper.ts). */
+  padding-top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + 28px);
 }
 
 .wp-defs { position: absolute; width: 0; height: 0; }
@@ -130,9 +133,16 @@
 :root:not([data-quality="full"]) .wp-float { animation: none; }
 :root:not([data-quality="full"]) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
 :root:not([data-quality="full"]) .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
-@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+/* A phone's still come in one after another. */
+:root:not([data-quality="full"]) .wp-phone:not(.is-leaving) .wp-piece { --wp-wait: var(--wp-turn-in, 0s); }
+@media (pointer: coarse) {
   .wp-float { animation: none; }
-  .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
+  .wp-side:not(.wp-phone) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
+  .wp-side:not(.wp-phone).is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-float { animation: none; }
+  .wp-side .wp-piece { --wp-props: opacity; --wp-time: 0.3s; --wp-wait: 0s; }
   .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
 
@@ -251,9 +261,57 @@
 }
 #wallpaper-picker .wp-foot button:active { background: var(--paper-3); }
 
-/* The Mobile sheet is not paper, as base.css says of the grain. */
-:root[data-board-mode="mobile"] #wallpaper { display: none; }
-/* Nor on a phone-shaped window, either way up (phoneShaped(), ui/wallpaper.ts). */
+/* ---------------------------------------------------------
+   On a phone: a few of the parts in the corners, still once they are in
+   --------------------------------------------------------- */
+.wp-side.wp-phone { width: min(42%, 42vmin); }
+/* Out of the way while the board is dragged or zoomed. */
+#wallpaper.is-moving .wp-phone { opacity: 0; transition-duration: var(--dur-fast); }
+.wp-phone .wp-float { animation: none; will-change: auto; transition: translate var(--dur-base) var(--ease); }
+.wp-phone .wp-own { bottom: 0; max-height: min(60%, 60vmin); }
+
+/* The Feed's: behind the name, on the sheet, as tall as the masthead (mobile.css). */
+.feed-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 293px;
+  padding-top: 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Matches phoneShaped(), ui/wallpaper.ts. */
 @media (max-aspect-ratio: 3/5), (min-aspect-ratio: 5/3) and (max-height: 500px) {
-  #wallpaper { display: none; }
+  /* The chooser as a sheet off the foot of the screen, its pictures in one row. */
+  #wallpaper-picker,
+  #nowplaying:not([hidden]) ~ #wallpaper-picker,
+  #sidebar.is-open ~ #wallpaper-picker {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    padding: 12px 0 max(8px, env(safe-area-inset-bottom));
+    border-width: var(--hairline) 0 0;
+    border-radius: var(--leaf) var(--leaf) 0 0;
+  }
+  #wallpaper-picker .wp-grid {
+    display: flex;
+    max-height: none;
+    margin-right: 0;
+    padding-inline: 12px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  #wallpaper-picker .wp-grid::-webkit-scrollbar { display: none; }
+  #wallpaper-picker .wp-grid button { flex: none; width: 78px; }
+  #wallpaper-picker .wp-foot { padding-inline: 12px; }
+  #wallpaper-picker .wp-foot button { min-height: 44px; }
+  /* The foot's parts stand on the sheet while it is up, so they can be judged. */
+  :root:has(#wallpaper-picker.is-up) #wallpaper .wp-piece:not(.is-top) .wp-float { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
 }

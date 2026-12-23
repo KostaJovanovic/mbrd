@@ -8,8 +8,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
+import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
 import { normalizeWallpaper } from '../web/assets/js/board-schema.ts';
 import { oklch, parseHex } from '../web/assets/js/color.ts';
 
@@ -124,6 +125,34 @@ test('no picture carries metadata: no EXIF, XMP or colour profile, and no prompt
     // An AVIF names what it holds in its header: metadata is an `Exif`, `mime` or `uri ` item.
     const header = bytes.toString('latin1', 0, bytes.indexOf('mdat'));
     assert.doesNotMatch(header, /infe[\s\S]{8}(Exif|mime|uri )|rICC|prof/, file);
+  }
+});
+
+test('a phone has a foot and a top for every picture, of parts that exist', () => {
+  assert.deepEqual(Object.keys(PHONE).sort(), Object.keys(PHOTOS).sort());
+  for (const [name, ends] of Object.entries(PHONE)) {
+    assert.equal(ends.length, 2, name);
+    for (const [, , , , parts] of ends) {
+      assert.ok(parts.length > 0, name);
+      for (const [i] of parts) assert.ok(PHOTOS[name][2][i], `${name} part ${i}`);
+    }
+  }
+});
+
+test('a phone\'s corners stay inside their share of the screen, either way up and in the Feed', () => {
+  const boxes = [['canvas', 390, 844], ['canvas', 844, 390], ['canvas', 320, 568], ['feed', 390, 260], ['feed', 844, 293]];
+  for (const [on, w, h] of boxes) {
+    const along = Math.min(w, on === 'feed' ? 390 : h) * PHONE_ALONG, clear = on === 'feed' ? 8 : 84;
+    for (const [name, ends] of Object.entries(PHONE)) {
+      const [foot, top] = ends.map((end, n) => ({ end, ...phoneFit(end, n ? 'top' : 'foot', on, { w, h, along, clear }) }));
+      const what = `${name} on ${on} ${w}x${h}`;
+      const up = h - (foot.at + foot.end[2] * foot.k), down = top.at + top.end[3] * top.k;
+      assert.ok(foot.k > 0 && top.k > 0, what);
+      assert.ok(up <= along + 0.5 && down <= along + 0.5, `${what}: ${up.toFixed()} and ${down.toFixed()} of ${along}`);
+      assert.ok(up > 0 && down > 0, `${what}: something shows`);
+      assert.ok(up + down <= h, `${what}: the ends do not meet`);
+      assert.ok(foot.end[1] * foot.k <= w / 2 && top.end[1] * top.k <= w / 2, `${what}: nor do the sides`);
+    }
   }
 });
 
