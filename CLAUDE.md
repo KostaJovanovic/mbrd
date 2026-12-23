@@ -246,7 +246,8 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
 - "The photos that enter/slide in from the side(s)" is the **wallpaper**:
   `web/assets/js/ui/wallpaper.ts`, `wallpaper-pieces.ts`, `css/wallpaper.css`.
   Search the code for the user's description under a few names before saying a
-  feature doesn't exist.
+  feature doesn't exist. **It never disappears while the board is panned or
+  zoomed, on a phone included**: do not hide or fade it to save frames.
 
 ## Where a change goes
 

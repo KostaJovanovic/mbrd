@@ -101,8 +101,6 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   view.onChange(vp => {
     placeSides();
     pullAlong(vp);
-    // A phone's corners clear away while the board moves; a settle says so with one more change.
-    host?.classList.toggle('is-moving', vp.moving && phoneShaped());
   });
   host.append(toneFilters());
   const root = document.documentElement;

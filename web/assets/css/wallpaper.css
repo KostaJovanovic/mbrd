@@ -329,8 +329,6 @@
    On a phone: a few of the parts in the corners, still once they are in
    --------------------------------------------------------- */
 .wp-side.wp-phone { width: min(42%, 42vmin); }
-/* Out of the way while the board is dragged or zoomed. */
-#wallpaper.is-moving .wp-phone { opacity: 0; transition-duration: var(--dur-fast); }
 .wp-phone .wp-photo { transition: translate var(--dur-base) var(--ease); }
 
 /* The Feed's: behind the name, on the sheet, as tall as the masthead (mobile.css). */
