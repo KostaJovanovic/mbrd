@@ -24,8 +24,8 @@
    is the board zoom's, as a translate ui/wallpaper.ts puts on each part: they
    slide out past the edge as the board is zoomed in and back as it is zoomed
    out, never further in than where they are drawn to sit, the art keeping its
-   size. At Full they glide there one after another; below Full they follow the
-   zoom exactly. */
+   size. At Full they glide there, landing one after another; below Full they
+   follow the zoom exactly. */
 .wp-side {
   position: absolute;
   top: 0;

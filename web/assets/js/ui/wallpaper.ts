@@ -475,7 +475,7 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   corners = parts.map(p => p.corner ?? null);
   byHand = parts.some(p => p.own?.at);
   rests = motion.map(m => m.rest);
-  paces = motion.map((m, i) => ({ tau: m.dur * PACE, wait: i * PART_WAIT }));
+  paces = motion.map(m => m.dur * PACE);
   shifts = parts.map(() => 0);
   placeParts();
   measure();
@@ -573,8 +573,8 @@ function measure() {
  * gives it (edgeShare()): out past the edge as the board is zoomed in, back
  * in as it is zoomed out, but never further in than where the piece is drawn
  * to sit, so zoomed out each piece reaches as far as its own drawing does.
- * At Full each part glides there at the pace it came in with, a little after
- * the one before it; `snap` (new pieces, a resize) and every other tier put
+ * At Full they glide there as they came in, all starting at once and landing
+ * one after another; `snap` (new pieces, a resize) and every other tier put
  * them there at once.
  */
 function placeSides(snap = false) {
@@ -590,28 +590,26 @@ function placeSides(snap = false) {
   if (snap || phoneShaped() || !glides()) {
     cancelAnimationFrame(gliding);
     gliding = 0;
-    trail = [{ at: 0, to }];
+    target = to;
     shifts.fill(to);
     paintShifts();
     return;
   }
-  if (trail[trail.length - 1]?.to === to) return;
-  trail.push({ at: performance.now(), to });
+  if (target === to) return;
+  target = to;
   if (!gliding) { lastFrame = performance.now(); gliding = requestAnimationFrame(glide); }
 }
 
 /** Each part's shift on screen, in px, in the order of the pieces in a side. */
 let shifts: number[] = [];
-/** How each part follows the zoom: its time constant, and how long after the zoom it starts, both in seconds. */
-let paces: { tau: number, wait: number }[] = [];
-/** The shifts the zoom has asked for and when, the first being the one in force before the rest: what a part that starts late reads. */
-let trail: { at: number, to: number }[] = [];
+/** How each part follows the zoom: its time constant, in seconds. */
+let paces: number[] = [];
+/** The shift the zoom asks for. */
+let target = 0;
 let gliding = 0;
 let lastFrame = 0;
-/** The share of its entrance's length that is a part's time constant: the two curves then pass half way and nine tenths together. */
-const PACE = 0.17;
-/** Between one part's start and the next, in seconds. */
-const PART_WAIT = 0.05;
+/** The share of its entrance's length that is a part's time constant: 0.09s to 0.2s behind the zoom, felt but not waited for. */
+const PACE = 0.08;
 let stillMotion: MediaQueryList | null = null;
 
 function glides() {
@@ -624,19 +622,13 @@ function glide(now: number) {
   // A frame's stamp can come before the performance.now() that started the glide.
   const dt = Math.min(0.064, Math.max(0, now - lastFrame) / 1000);
   lastFrame = now;
-  const end = trail[trail.length - 1].to;
-  let resting = true, oldest = trail.length - 1;
+  let resting = true;
   shifts.forEach((shift, i) => {
-    const { tau, wait } = paces[i] ?? { tau: 0.2, wait: 0 };
-    let n = trail.length - 1;
-    while (n > 0 && trail[n].at > now - wait * 1000) n--;
-    oldest = Math.min(oldest, n);
-    const next = shift + (trail[n].to - shift) * (1 - Math.exp(-dt / tau));
+    const next = shift + (target - shift) * (1 - Math.exp(-dt / (paces[i] ?? 0.1)));
     // The last pixel lands at once: an exponential's tail creeps on for seconds unseen.
-    shifts[i] = Math.abs(trail[n].to - next) < 0.75 ? trail[n].to : next;
-    if (shifts[i] !== end) resting = false;
+    shifts[i] = Math.abs(target - next) < 0.75 ? target : next;
+    if (shifts[i] !== target) resting = false;
   });
-  trail.splice(0, oldest);
   paintShifts();
   gliding = resting ? 0 : requestAnimationFrame(glide);
 }
