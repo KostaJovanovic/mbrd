@@ -73,6 +73,8 @@ export type ButtonSpec = {
   /** The label now, for a button whose word follows a state. `label` is the
    *  word it is built with. */
   says?: (ctx: Ctx) => string,
+  /** The keys that do the same, shown at the row's end. */
+  accel?: string,
   /** True and the button shows but cannot be pressed. */
   idle?: (ctx: Ctx) => boolean,
 };
@@ -135,8 +137,6 @@ export type RangeControl = Common & {
   min?: number, max?: number, step?: number, unit?: string, value?: number,
   /** A dial whose stops are named underneath rather than printed as a number. */
   silent?: boolean,
-  /** The section's heading already says this label: it is only read out. */
-  titled?: true,
   stops?: readonly string[],
   stopsId?: string,
   fieldId?: string,
@@ -218,6 +218,7 @@ export type Control =
 export type Section = {
   id?: string,
   tab: string,
+  /** Read out, and the S box's name for the section. Not drawn. */
   title?: string,
   /** The label on the section's one fold, and the id a stylesheet reaches it by. */
   fold?: string,
@@ -225,8 +226,6 @@ export type Section = {
   /** A titled section's fold label, where "Advanced" is the wrong word. `fold`
    *  cannot say it: that one means the whole section is the fold. */
   foldLabel?: string,
-  /** The tab's name already says this title: it is only read out. */
-  quietTitle?: true,
   when?: (ctx: Ctx) => boolean,
   /** Every control under this heading acts on a board. See Common.needsBoard. */
   needsBoard?: true,
@@ -250,6 +249,39 @@ const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
   label: `Connect ${p.label}`,
   title: () => `Sign in, so boards can be kept in your own ${p.label}`,
 }));
+
+/**
+ * The icon each row leads with, by the control's id or the button's command,
+ * and `fold:` with the section's id for a fold's own row. Only rows that stand
+ * in the open have one: a row inside a fold, or in a run that drops in under a
+ * button, is set in under its parent's label instead.
+ */
+export const ICONS: Record<string, string> = {
+  'install-update': 'i-download',
+  save: 'i-download', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-board',
+  'fold:name': 'i-share',
+  arrangement: 'i-layout', spacing: 'i-distribute-h', 'opt-snap': 'i-snap',
+  'opt-below-title': 'i-align-top', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
+  'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
+  inventory: 'i-info', 'add-style-tile': 'i-swatch',
+  'connect-gdrive': 'i-cloud', 'cloud-sync': 'i-cloud', 'cloud-push': 'i-reload',
+  'cloud-open': 'i-download', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
+  'cloud-sign-out': 'i-log-out', 'fold:cloud': 'i-gear',
+
+  'opt-same-look': 'i-link', 'opt-whimsy': 'i-sticker', 'opt-palette': 'i-swatch',
+  'opt-dark': 'i-moon', 'opt-wallpaper': 'i-picture', 'wallpaper-choose': 'i-plus',
+  'wallpaper-remove': 'i-close', 'opt-wallpaper-tone': 'i-low-opacity', 'fold:appearance': 'i-gear',
+  'opt-tilt': 'i-tilt', 'opt-grid': 'i-grid', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
+  'opt-web': 'i-connect', 'opt-mediafit': 'i-crop', 'toggle-paper': 'i-paper',
+
+  'opt-quality': 'i-gauge', 'fold:quality': 'i-gear',
+  'opt-vision': 'i-eye', 'opt-vision-sim': 'i-board',
+  'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-swap',
+  restart: 'i-reload', 'board-safe': 'i-lock-shut', 'patch-notes': 'i-view-rows',
+  'report-problem': 'i-flag', 'get-app': 'i-download', 'check-updates': 'i-download',
+  'opt-auto-updates': 'i-restore', 'fold:keys': 'i-keyboard', 'fold:debug': 'i-bug',
+  'clear-data': 'i-delete',
+};
 
 /** The three tabs, in order. The first is the one the panel always opens on. */
 export const TABS = [
@@ -424,7 +456,7 @@ export const SECTIONS: Section[] = [
     // Every row here names the board or produces a file out of it, down to the
     // title in the field at the top, so the whole heading comes down together
     // where there is no board to name.
-    id: 'name', tab: 'board', title: 'Board', quietTitle: true, foldLabel: 'More', needsBoard: true,
+    id: 'name', tab: 'board', title: 'Board', foldLabel: 'Export', needsBoard: true,
     controls: [
       // A real input rather than a <p> you can click into, so it is reachable
       // by tab and by touch without inventing a role. Empty rather than
@@ -432,14 +464,8 @@ export const SECTIONS: Section[] = [
       // falls back to it. ui/board-title.ts owns the typing - wireTitleField().
       { id: 'board-title', type: 'text', external: true, className: 'board-title',
         maxlength: 32, placeholder: 'Untitled board', ariaLabel: 'Board name' },
-      // Save alone in the open. It is the only button on this tab with a
-      // deadline attached, so it carries `primary`. Save As and Export are
-      // rarer, and wait in the fold below with the other rows that make a file.
-      { type: 'buttons', buttons: [
-        { cmd: 'save', label: 'Save', className: 'primary', closesPanel: true },
-      ] },
-      // Which board you are on. Three verbs, one row, none of them about the
-      // board's contents.
+      // Save, and which board you are on. Save As is the desktop's, where a
+      // board is a file and it asks where.
       //
       // Merging two boards is *not* a fourth button here. It is reached by
       // dropping a .mbrd on a board that already has something on it, which
@@ -448,44 +474,17 @@ export const SECTIONS: Section[] = [
       // only comes up when a file arrives, and would open a picker to ask what
       // the drop has already answered.
       { type: 'buttons', buttons: [
+        { cmd: 'save', label: 'Save', accel: 'Ctrl S', closesPanel: true },
+        { cmd: 'saveAs', label: 'Save As…', when: isDesktop, closesPanel: true },
         { cmd: 'new', label: 'New', closesPanel: true },
-        { cmd: 'open', label: 'Open', closesPanel: true },
+        { cmd: 'open', label: 'Open', accel: 'Ctrl O', closesPanel: true },
         { cmd: 'library', label: 'Boards', closesPanel: true },
       ] },
-      // The style tile is not a file: it is a card you add to the board - the
-      // palette, the faces and a few of the pictures. The title says what it
-      // draws from, because the answer changes with the selection.
-      //
-      // Below the fold, decided by how often the row is wanted rather than by
-      // what it acts on: as rarely as the three below it. What is left above
-      // the fold is the whole of what this section is for - the board's name,
-      // what happens to it, and which board you are on.
-      //
-      // Save As and Export head the fold. Two rows written out rather than one
-      // row with a button appearing in the middle of it, because `when` is a
-      // control's and not a button's. The desktop's is the longer one, the
-      // shape a document application has: Save As asks where, Export makes a
-      // copy that is not the file.
-      { type: 'buttons', advanced: true, when: () => !isDesktop(), buttons: [
-        { cmd: 'export', label: 'Export', closesPanel: true },
+      // The fold is Export: every row in it makes a file to send or keep, and
+      // the first is the board itself.
+      { type: 'buttons', advanced: true, buttons: [
+        { cmd: 'export', label: 'Export .mbrd', closesPanel: true },
       ] },
-      { type: 'buttons', advanced: true, when: isDesktop, buttons: [
-        { cmd: 'saveAs', label: 'Save As…', closesPanel: true },
-        { cmd: 'export', label: 'Export', closesPanel: true },
-      ] },
-      { type: 'buttons', advanced: true, needsBoard: true, buttons: [
-        { cmd: 'add-style-tile', label: 'Add style tile', closesPanel: true,
-          title: () => (selectionSize()
-            ? 'The palette, the faces and the cards you have selected'
-            : 'The palette, the faces and a few of the pictures') },
-      ] },
-      // And the three that produce a file which is not this board - one idea,
-      // make something to send somebody, stated three ways. Behind the same
-      // fold as the style tile rather than one of their own: a section may have
-      // exactly one fold (buildSection, ui/panel.ts). So the fold is named for
-      // how often its rows are wanted, which is what lets a row that makes no
-      // file sit at the top of it.
-      //
       // Share keeps its own row and guard: it shows only where the engine can
       // put a file into the share sheet, hidden outright otherwise, the rule
       // the paper sheet follows - a Share that quietly turned into a download
@@ -581,10 +580,6 @@ export const SECTIONS: Section[] = [
       // Spacing is a rule the next Rearrange will use. All three are the
       // canvas's: the Feed packs its wall by order, at a fixed gap, with no
       // grid, so on a phone none of them changed anything and they are absent.
-      { type: 'buttons', needsBoard: true, when: desktop,
-        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
-          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
-            title: () => 'Push overlapping cards apart, keeping where they are' }] },
       { id: 'spacing', type: 'range', label: 'Spacing', needsBoard: true, when: desktop,
         min: 0, max: 200, step: 4, unit: 'px',
         get: () => board.settings.spacing,
@@ -599,6 +594,88 @@ export const SECTIONS: Section[] = [
         needsBoard: true, when: ctx => desktop(ctx) && !board.titleHidden,
         get: () => keepsBelowTitle(),
         set: v => setSetting('belowTitle', v ? 'on' : 'off') },
+      { type: 'buttons', needsBoard: true, when: desktop,
+        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
+          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
+            title: () => 'Push overlapping cards apart, keeping where they are' }] },
+    ],
+  },
+
+  // --- Other --------------------------------------------------------------
+  //
+  // The tour, the Timeline and the board's contents: three ways of looking at
+  // this board that are not its settings. Over Sync, which is last. Called
+  // Other since the Timeline and Board contents joined the tour here from the
+  // System tab (R32, 2026-09-14): both are about the board, not the browser.
+  //
+  // The whole of the tour, and the only place in the app that says anything
+  // about one: the item menu's ticked row and the board menu's "Take the tour"
+  // both went when this section arrived (see ui/menu.ts). A tour is an order,
+  // and an order needs a list - a panel, never a menu. A tour is not a way the
+  // board is dressed, it is a thing the board *is*. It travels in the .mbrd
+  // beside the connections and the playlist order, which are board data for
+  // that reason.
+  {
+    id: 'tour', tab: 'board', title: 'Other', needsBoard: true,
+    controls: [
+      // Shows the Timeline bar, or puts it away. A box and not a button, as
+      // Show grid is, because it is on or off. First in the section, so the
+      // gear's "Hide timeline" toast points at a row that is easy to find.
+      // ui/timeline-view.ts ticks it when the bar goes up some other way,
+      // since the panel repaints on nothing the bar announces.
+      //
+      // *Earlier versions* stood beside this until v0.198 and is gone. The
+      // two answered the same question at two grains - "take me back" by
+      // named copy and "take me back" by step - and once a step could be
+      // named, the copies were a second, coarser, more expensive answer.
+      { id: 'opt-timeline', type: 'check', label: 'Show timeline',
+        get: () => timelineShown(),
+        set: v => { if (v !== timelineShown()) toggleTimeline(); } },
+      // Two verbs, one row - the whole of the tour in this panel.
+      //
+      // Both close the panel, unlike every other pair on this tab: neither is a
+      // setting, they are two ways of handing the whole screen to the board.
+      // The editor lives on the board itself - see the head of ui/tour-edit.ts
+      // - and a panel left open under it is hidden anyway (:root.is-tour-edit
+      // in chrome.css), so a row that did not close it would close it invisibly.
+      //
+      // A board with no tour has one row, Create tour: there is nothing to take
+      // and nothing to edit yet, and two dead buttons said so less clearly.
+      { type: 'buttons', buttons: [
+        { cmd: 'tour-edit', label: 'Create tour',
+          closesPanel: true, when: () => !tourStops(),
+          title: () => 'Number the cards on the board, in the order they are seen' },
+        { cmd: 'tour-start', label: 'Take the tour',
+          closesPanel: true, when: () => tourStops() > 0,
+          title: () => `${tourStops()} stops, in order` },
+        // `ariaPressed` as a starting value rather than a `pressed` predicate,
+        // which is why this table does not import ui/tour-edit: the panel
+        // repaints on `board`, `settings`, `layout` and `lens`, and opening the
+        // editor is none of those - a predicate would be read once and then be
+        // wrong until something unrelated repainted. The module writes the
+        // attribute itself, the shape `debug-grips` uses one tab over.
+        { cmd: 'tour-edit', label: 'Edit the tour', ariaPressed: 'false',
+          closesPanel: true, when: () => tourStops() > 0,
+          title: () => 'Number the cards on the board, in the order they are seen' },
+      ] },
+      // The only way to Optimize from this panel, and that is the whole of the
+      // arrangement: the sheet says what the board is made of and what the
+      // heaviest thing in it weighs, and its own footer offers Optimize as the
+      // next step. A label rather than a question - the sheet keeps "What is in
+      // this board" as its own heading, where a heading is allowed to be one.
+      { type: 'buttons', buttons: [
+        { cmd: 'inventory', label: 'Board contents', closesPanel: true,
+          title: () => 'Counts, weights and the heaviest files. A row takes you to the card' },
+      ] },
+      // The style tile: a card made of the palette, the faces and a few of the
+      // pictures. The title says what it draws from, since that follows the
+      // selection.
+      { type: 'buttons', buttons: [
+        { cmd: 'add-style-tile', label: 'Add style tile', closesPanel: true,
+          title: () => (selectionSize()
+            ? 'The palette, the faces and the cards you have selected'
+            : 'The palette, the faces and a few of the pictures') },
+      ] },
     ],
   },
 
@@ -610,9 +687,7 @@ export const SECTIONS: Section[] = [
   // is finished with. This is where the board *lives*, Save and Export's
   // question, the one thing on this tab still true after you close the lid.
   //
-  // Under Arrange, putting the sections in the order they are wanted: what this
-  // board is called and where it goes, then how it is laid out, then this. Tour
-  // follows it - two ways of handing the whole screen to the board, wanted last.
+  // Last on the tab: once it is set up, a board keeps itself in sync.
   //
   // Called Sync and not Cloud, the same choice the buttons make: the provider
   // is an implementation detail that will be two providers soon enough, and
@@ -771,74 +846,6 @@ export const SECTIONS: Section[] = [
       { type: 'buttons', when: () => anyConnected(), buttons: [
         { cmd: 'cloud-sign-out', label: 'Log out',
           title: () => 'Forget the sign-in in this browser. Nothing in your Drive is touched' },
-      ] },
-    ],
-  },
-  // --- Other --------------------------------------------------------------
-  //
-  // The tour, the Timeline and the board's contents: three ways of looking at
-  // this board that are not its settings. Last on the tab, under Sync. Called
-  // Other since the Timeline and Board contents joined the tour here from the
-  // System tab (R32, 2026-09-14): both are about the board, not the browser.
-  //
-  // The whole of the tour, and the only place in the app that says anything
-  // about one: the item menu's ticked row and the board menu's "Take the tour"
-  // both went when this section arrived (see ui/menu.ts). A tour is an order,
-  // and an order needs a list - a panel, never a menu. A tour is not a way the
-  // board is dressed, it is a thing the board *is*. It travels in the .mbrd
-  // beside the connections and the playlist order, which are board data for
-  // that reason.
-  {
-    id: 'tour', tab: 'board', title: 'Other', needsBoard: true,
-    controls: [
-      // Shows the Timeline bar, or puts it away. A box and not a button, as
-      // Show grid is, because it is on or off. First in the section, so the
-      // gear's "Hide timeline" toast points at a row that is easy to find.
-      // ui/timeline-view.ts ticks it when the bar goes up some other way,
-      // since the panel repaints on nothing the bar announces.
-      //
-      // *Earlier versions* stood beside this until v0.198 and is gone. The
-      // two answered the same question at two grains - "take me back" by
-      // named copy and "take me back" by step - and once a step could be
-      // named, the copies were a second, coarser, more expensive answer.
-      { id: 'opt-timeline', type: 'check', label: 'Show timeline',
-        get: () => timelineShown(),
-        set: v => { if (v !== timelineShown()) toggleTimeline(); } },
-      // Two verbs, one row - the whole of the tour in this panel.
-      //
-      // Both close the panel, unlike every other pair on this tab: neither is a
-      // setting, they are two ways of handing the whole screen to the board.
-      // The editor lives on the board itself - see the head of ui/tour-edit.ts
-      // - and a panel left open under it is hidden anyway (:root.is-tour-edit
-      // in chrome.css), so a row that did not close it would close it invisibly.
-      //
-      // A board with no tour has one row, Create tour: there is nothing to take
-      // and nothing to edit yet, and two dead buttons said so less clearly.
-      { type: 'buttons', buttons: [
-        { cmd: 'tour-edit', label: 'Create tour',
-          closesPanel: true, when: () => !tourStops(),
-          title: () => 'Number the cards on the board, in the order they are seen' },
-        { cmd: 'tour-start', label: 'Take the tour',
-          closesPanel: true, when: () => tourStops() > 0,
-          title: () => `${tourStops()} stops, in order` },
-        // `ariaPressed` as a starting value rather than a `pressed` predicate,
-        // which is why this table does not import ui/tour-edit: the panel
-        // repaints on `board`, `settings`, `layout` and `lens`, and opening the
-        // editor is none of those - a predicate would be read once and then be
-        // wrong until something unrelated repainted. The module writes the
-        // attribute itself, the shape `debug-grips` uses one tab over.
-        { cmd: 'tour-edit', label: 'Edit the tour', ariaPressed: 'false',
-          closesPanel: true, when: () => tourStops() > 0,
-          title: () => 'Number the cards on the board, in the order they are seen' },
-      ] },
-      // The only way to Optimize from this panel, and that is the whole of the
-      // arrangement: the sheet says what the board is made of and what the
-      // heaviest thing in it weighs, and its own footer offers Optimize as the
-      // next step. A label rather than a question - the sheet keeps "What is in
-      // this board" as its own heading, where a heading is allowed to be one.
-      { type: 'buttons', buttons: [
-        { cmd: 'inventory', label: 'Board contents', closesPanel: true,
-          title: () => 'Counts, weights and the heaviest files. A row takes you to the card' },
       ] },
     ],
   },
@@ -1109,7 +1116,7 @@ export const SECTIONS: Section[] = [
     id: 'quality', tab: 'system', title: 'Quality', foldLabel: 'More settings',
     controls: [
       { id: 'opt-quality', type: 'range', label: 'Quality',
-        min: 0, max: 2, step: 1, silent: true, titled: true,
+        min: 0, max: 2, step: 1, silent: true,
         stops: QUALITY_LEVELS.map(l => l.label),
         get: () => QUALITY_LEVELS.findIndex(l => l.id === qualityLevel()),
         set: v => setQualityLevel(QUALITY_LEVELS[v]?.id) },
@@ -1159,7 +1166,7 @@ export const SECTIONS: Section[] = [
     // second shows the board as that kind of vision sees it, to check a board by.
     id: 'vision', tab: 'system', title: 'Colour vision',
     controls: [
-      { id: 'opt-vision', type: 'picker', label: 'Draw the interface for',
+      { id: 'opt-vision', type: 'picker', label: 'Colour vision',
         options: () => VISIONS.map(v => ({ value: v.value, label: v.label })),
         get: () => visionMode(), set: v => setVisionMode(v) },
       { id: 'opt-vision-sim', type: 'picker', label: 'Show the board as',
@@ -1318,9 +1325,7 @@ export const SECTIONS: Section[] = [
     // of the same reason: a keyboard row is read once and scrolled past forever,
     // and these three are not read at all by anybody using a board. Three
     // permanent rows at the foot of the tab, none of which is about the board,
-    // is the panel ending on a footnote. `fold` with no `title` is what makes the
-    // summary stand where the heading did rather than hang off a list above it -
-    // see buildFold() and the is-head class in ui/panel.ts.
+    // is the panel ending on a footnote.
     id: 'debug', tab: 'system', fold: 'Debug', foldId: 'debug-fold', needsBoard: true,
     controls: [
       { type: 'buttons', advanced: true, buttons: [

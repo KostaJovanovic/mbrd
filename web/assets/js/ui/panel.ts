@@ -11,7 +11,7 @@ import { field, fieldStops } from './controls.ts';
 import { tickSlider } from './controls.ts';
 import { setMarked } from './wordmark.ts';
 import {
-  TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
+  ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
 } from './settings-schema.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type {
@@ -181,7 +181,7 @@ function buildSection(spec: Section) {
   const el = make('section', 'side-sec');
   el.id = `sec-${spec.id}`;
   if (spec.title) {
-    const h2 = make('h2', spec.quietTitle ? 'vh' : undefined);
+    const h2 = make('h2', 'vh');
     h2.textContent = spec.title;
     el.append(h2);
   }
@@ -233,13 +233,9 @@ function buildSection(spec: Section) {
 
 function buildFold(spec: Section) {
   const details = make('details', 'advanced');
-  // A section with no heading has every control advanced, so the summary
-  // stands where an h2 would and needs that spacing, not a tail hanging off
-  // a list of rows.
-  if (!spec.title) details.classList.add('is-head');
   if (spec.foldId) details.id = spec.foldId;
   const summary = make('summary');
-  summary.textContent = spec.fold || spec.foldLabel || 'Advanced';
+  summary.append(...lead(`fold:${spec.id}`), spec.fold || spec.foldLabel || 'Advanced', icon('i-chevron-right', 'row-chevron'));
   // The rows go in a box of their own rather than straight into the <details>.
   // It is what opening animates: the drawer is one grid row growing from
   // nothing, and a row can only grow if there is exactly one thing in it. See
@@ -473,6 +469,12 @@ function followEdge(box: HTMLElement, live: () => boolean) {
   requestAnimationFrame(step);
 }
 
+/** The icon a row starts with, if it has one - see ICONS in settings-schema.ts. */
+function lead(key: string | undefined): SVGElement[] {
+  const name = key && ICONS[key];
+  return name ? [icon(name)] : [];
+}
+
 function buildControl(c: Control, _spec: Section) {
   // SAFETY: BUILDERS is a mapped type over Control['type'], so the value
   // under `c.type` is by construction the builder for that member -
@@ -516,7 +518,7 @@ function buildCheck(c: CheckControl) {
   const input = make('input');
   input.type = 'checkbox';
   if (c.id) input.id = c.id;
-  label.append(input, document.createTextNode(' ' + c.label));
+  label.append(...lead(c.id), input, document.createTextNode(' ' + c.label));
   const set = c.set;
   if (!c.external && set) {
     // `pick`, not `on`/`off`: every control says `pick` when pressed, and
@@ -534,7 +536,7 @@ function buildRange(c: RangeControl) {
   // `silent` is a dial whose stops are named underneath rather than a value
   // worth printing (whimsy, quality) - plain label, no readout.
   const { label, head, out } = field(c.label, { out: !c.silent });
-  if (c.titled) head.className = 'vh';
+  head.prepend(...lead(c.id));
   if (c.fieldId) label.id = c.fieldId;
   if (out) {
     out.id = `${c.id}-out`;
@@ -590,7 +592,8 @@ function buildRange(c: RangeControl) {
  * a palette is.
  */
 function buildPicker(c: PickerControl) {
-  const { label } = field(c.label);
+  const { label, head } = field(c.label);
+  head.prepend(...lead(c.id));
   if (c.fieldId) label.id = c.fieldId;
   const btn = make('button', 'field-picker');
   btn.type = 'button';
@@ -722,9 +725,17 @@ function buildButtons(c: ButtonsControl) {
     // and would otherwise need a second index by command name.
     if (b.closesPanel) btn.dataset.closesPanel = b.closesPanel === true ? '' : b.closesPanel;
     if (b.ariaPressed != null) btn.setAttribute('aria-pressed', b.ariaPressed);
+    // A box of its own, so whatever renames the button leaves the icon be.
+    const text = make('span', 'btn-label');
+    btn.append(...(c.group ? [] : lead(b.cmd)), text);
+    if (b.accel) {
+      const keys = make('kbd');
+      keys.textContent = b.accel;
+      btn.append(keys);
+    }
     // The app's name in the app's face, if this label says it. See
     // ui/wordmark.ts.
-    setMarked(btn, b.label);
+    setMarked(text, b.label);
     row.append(btn);
     nodes.push(btn);
   }
@@ -904,7 +915,7 @@ function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx
       const node = nodes[i];
       if (node instanceof HTMLButtonElement) node.disabled = !live || !!b.idle?.(c);
       if (typeof b.when === 'function') node.hidden = !b.when(c);
-      if (typeof b.says === 'function') setMarked(node, b.says(c));
+      if (typeof b.says === 'function') setMarked(node.querySelector('.btn-label') ?? node, b.says(c));
       if (typeof b.pressed === 'function') node.setAttribute('aria-pressed', String(b.pressed(c)));
       if (typeof b.title === 'function') node.title = b.title(c);
     }

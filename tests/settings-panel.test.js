@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 
 import { appCss } from './helpers.js';
 import {
-  TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
+  ICONS, TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
 } from '../web/assets/js/ui/settings-schema.ts';
 import { board } from '../web/assets/js/state.ts';
 import { PAPERS } from '../web/assets/js/measure.ts';
@@ -73,6 +73,20 @@ test('every button names a command that exists', () => {
   // The loop has two ways to iterate nothing - no controls, or no
   // buttons with a cmd - and both left this passing with nothing checked.
   assert.ok(checked > 5, `only ${checked} data-cmd buttons found in the schema`);
+});
+
+test('every row in the open has an icon, and every icon has a row', () => {
+  // A row without one starts further left than its neighbours. Rows in a
+  // fold or a reveal run are set in instead, and a switch has only words.
+  const rows = new Set();
+  for (const s of SECTIONS) {
+    if (s.controls.some(c => c.advanced)) rows.add(`fold:${s.id}`);
+    for (const c of s.controls) {
+      if (c.advanced || c.reveal || c.group || ['text', 'hint'].includes(c.type)) continue;
+      for (const key of c.buttons ? c.buttons.map(b => b.cmd) : [c.id]) rows.add(key);
+    }
+  }
+  assert.deepEqual([...rows].sort(), Object.keys(ICONS).sort());
 });
 
 test('a control that can be set can also be read', () => {
@@ -178,8 +192,7 @@ test('a section that is all fold is all fold', () => {
   // both carrying `fold` and no title. buildSection() appends a
   // non-`advanced` control straight to the section, above the fold -
   // which in a section with no h2 puts a bare row over the summary meant
-  // to be its heading. So the two facts must travel together; the
-  // missing title is also what ui/panel.ts marks .is-head from.
+  // to be its heading. So the two facts must travel together.
   for (const s of SECTIONS) {
     if (!s.fold) continue;
     assert.equal(s.title, undefined, `${s.id} is a fold and a heading both`);

@@ -323,6 +323,8 @@
    the rows covers it at the end of the scroll. */
 #sidebar,
 #header-panel { container-type: inline-size; }
+/* The rows stand 8px in from the panel and pad another 10, so what they say
+   starts level with the head at 18 and a hovered row shows all of its shape. */
 .side-body {
   --col: calc(100cqw - 36px);
   --edge: linear-gradient(var(--rule), var(--rule));
@@ -331,7 +333,7 @@
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  padding: 8px 0 0 18px;
+  padding: 4px 0 8px 8px;
   background:
     var(--cover) 18px 0 / var(--col) 1px no-repeat local,
     var(--cover) 18px 100% / var(--col) 1px no-repeat local,
@@ -341,8 +343,8 @@
 /* Sized from the panel and not from what the scrollbar leaves, so the column
    ends level with the close and the foot whatever width the browser's bar is. */
 .side-body > * {
-  width: calc(100% - 18px);   /* where there is no cqw */
-  width: calc(100cqw - 36px);
+  width: calc(100% - 8px);   /* where there is no cqw */
+  width: calc(100cqw - 16px);
 }
 /* The sidebar's bar stays up on every tab, so a short tab does not drop its
    strip and shift the fields sideways. The track is drawn because a bar with
@@ -355,20 +357,68 @@
   border-radius: var(--radius-pill);
 }
 
-.side-sec { padding-bottom: calc(24px * var(--density)); }
-.side-sec h2,
-.advanced.is-head > summary {
-  margin: 0 0 4px;
-  font-size: var(--t-body);
-  font-weight: 650;
+/* Sections are told apart by a line, as the right-click menu's groups are. */
+.side-sec:not([hidden]) ~ .side-sec::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 8px 10px;
+  background: var(--rule);
+}
+
+/* ---- one row ----
+   Everything in the panel is this row, the right-click menu's (.ctx-item in
+   menu.css): an icon, a name, and whatever it carries at the far end. */
+:is(.btn-row button, .side-body .check, .side-body .field, .advanced > summary) {
+  padding: 0 10px 0 var(--row-in, 10px);
+  border-radius: min(var(--radius-sm), 8px);
   color: var(--ink);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+:is(.btn-row button, .side-body .check, .advanced > summary) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-h);
+}
+/* `display` above beats the browser's own [hidden]. */
+.side-body :is(button, .check)[hidden] { display: none; }
+/* Rows inside a fold or a run that drops in start under the label above them:
+   the row's 10, an icon and its gap. */
+:is(.fold-body, .reveal-body) { --row-in: 34px; }
+:is(.btn-row button, .side-body .check, .side-body .field > span, .advanced > summary) > .ico {
+  flex: none;
+  color: var(--ink-3);
+  transition: color var(--dur-fast) var(--ease);
+}
+/* Plain lists, not :is(), which would lend each the heaviest one's weight. */
+@media (hover: hover) {
+  .btn-row button:hover,
+  .side-body .check:hover,
+  .side-body .field:has(> .field-picker):hover,
+  .advanced > summary:hover {
+    background: var(--paper-2);
+    color: var(--accent-deep);
+  }
+  .btn-row button:hover > .ico,
+  .side-body .check:hover > .ico,
+  .side-body .field:has(> .field-picker):hover > span > .ico,
+  .advanced > summary:hover > .ico { color: inherit; }
+}
+.btn-row button:active,
+.side-body .check:active,
+.advanced > summary:active { background: var(--paper-3); }
+.btn-row button:focus-visible,
+.advanced > summary:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -1);
 }
 /* Chromeless input — affordance on hover, box on focus. Pulled out by its own
    padding and border, so the name stands on the column's edge. */
 .board-title {
   display: block;
-  width: calc(100% + 15px);
-  margin: 0 -7.5px 6px;
+  width: calc(100% - 5px);
+  margin: 0 2.5px 4px;
   padding: 3px 6px;
   border: 1.5px solid transparent;
   border-radius: var(--radius-xs);
@@ -445,16 +495,17 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-/* The chevron a <select> draws below, for a picker with no chips in its place. */
-.field-picker:not(:has(.field-picker-chips))::after {
+/* The menu's › (i-chevron-right), as a mask: a picker's face is rewritten on
+   every paint, and three modules build one. */
+.field-picker::after {
   content: '';
   flex: none;
-  width: 11px;
-  height: 7px;
-  background: currentColor;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 2.4 6 6.2 10.5 2.4'/%3E%3C/svg%3E");
-  -webkit-mask: var(--chevron) center / 11px 7px no-repeat;
-  mask: var(--chevron) center / 11px 7px no-repeat;
+  width: 13px;
+  height: 13px;
+  background: var(--ink-3);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E");
+  -webkit-mask: var(--chevron) center / 13px no-repeat;
+  mask: var(--chevron) center / 13px no-repeat;
 }
 .field-picker-chips { flex: none; display: flex; gap: 2px; }
 .field-picker-chips > i {
@@ -466,44 +517,19 @@
   box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-/* Fold for rarely-used settings. */
-.advanced { margin-top: 4px; }
+/* A fold: a row whose › turns down, with its rows under it. */
 .advanced > summary {
-  display: flex;
-  align-items: center;
-  /* Only as wide as the word, so the row's far end is not a hidden press. */
-  width: fit-content;
-  gap: 6px;
-  padding: 5px 0;
   cursor: pointer;
   list-style: none;
-  color: var(--ink-2);
-  transition: color var(--dur-fast) var(--ease);
-}
-.advanced > summary:focus-visible {
-  outline: var(--sel-line) solid var(--select);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
 }
 .advanced > summary::-webkit-details-marker { display: none; }
-.advanced > summary:hover { color: var(--accent-text); }
-/* Drawn caret — rotates on open. ::after, so it follows the word it belongs to
-   rather than leading it. */
-.advanced > summary::after {
-  content: "";
-  flex: none;
-  width: 0; height: 0;
-  border-left: 4px solid currentColor;
-  border-top: 3.5px solid transparent;
-  border-bottom: 3.5px solid transparent;
+.advanced > summary > .row-chevron {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
   transition: transform var(--dur-fast) var(--ease);
 }
-/* Open, the label is at the foot of what it opened and the arrow is the way
-   back, so it points up the way it came. The nudge is mirrored with it: it is
-   there to keep the ink centred after a quarter turn, not to move it. The
-   folds that stay on top turn the other way, below - down is where their rows
-   still are. */
-.advanced[open] > summary::after { transform: rotate(-90deg) translateX(-1px); }
+.advanced[open] > summary > .row-chevron { transform: rotate(90deg); }
 
 /* ---- opening and shutting one ----
    The drawer's own movement is in ui/panel.ts (openAndShut), not here, and for
@@ -537,144 +563,53 @@
    that this one has no label of its own, so it carries no margin and the rows
    inside keep the spacing they would have had as children of the section. */
 .reveal-body { min-height: 0; }
-/* The caret turns back at the *start* of the close rather than snapping at the
-   end of it: `open` is still on the whole way out - that is what the close is
-   - so the rule that rotates it needs saying again, the other way. The
-   transition on it is already there. */
-.advanced[open].is-closing > summary::after { transform: none; }
+/* The chevron turns back at the *start* of the close: `open` is still on the
+   whole way out. */
+.advanced[open].is-closing > summary > .row-chevron { transform: none; }
 
-/* Open, the word travels to the foot of what it opened. It is the way back,
-   and the way back belongs at the end of the thing you are reading rather than
-   above it - the same place a "show less" sits anywhere else. Nothing moves it
-   by hand: the rows grow in the box above it, so it rides down on the same
-   animation and rides back up on the close.
-   `order` rather than a second element, and only while open, so the markup
-   stays one summary and one body whichever way round they are drawn. */
-.advanced[open] {
-  display: flex;
-  flex-direction: column;
-}
-/* `display` from an author sheet beats the UA's `[hidden]`, and paintFold()
-   hides a fold whose every row is hidden. Without this, the rule above would
-   put those back on screen. */
-.advanced[hidden] { display: none; }
-.advanced[open] > summary { order: 1; }
-/* The gap between the rows and the label sits on the body, never on the
-   summary. Spacing that exists only while the fold is open is still there on
-   the last frame of a close and gone the moment `open` comes off - a few
-   pixels snapping shut after the movement has already finished. On the body it
-   is measured and animated with the height (openAndShut, ui/panel.ts), so it
-   arrives at zero exactly when the rows do. */
-.advanced > .fold-body { margin-bottom: 7px; }
-
-/* A fold that IS the section heading (e.g. keyboard legend, Paper).
-   ui/panel.ts marks these when the section has no h2 of its own. */
-.advanced.is-head { margin-top: 0; }
-/* Dressed as the h2 it stands in for (.side-sec h2, above). */
-.advanced.is-head > summary { margin: 0; padding: 0; }
-.advanced.is-head[open] > summary { order: 0; }
-/* Its gap is above the rows, not under them - the label stays on top. Same rule
-   as above: on the body, so the close does not end on a jump. */
-.advanced.is-head > .fold-body { margin: 8px 0 0; }
-.advanced.is-head[open] > summary::after { transform: rotate(90deg) translateX(1px); }
-/* Buttons share the row's width. At rest one is only its centred label; the
-   shape shows under the pointer, on a press and while it is switched on. */
-.btn-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  margin: 1px 0;
-}
 .btn-row button {
-  flex: 1;
-  min-height: calc(var(--row-h) - 2px);
-  padding: 0 8px;
-  color: var(--ink);
-  border: var(--hairline) solid transparent;
-  border-radius: var(--ctl-radius);
+  width: 100%;
+  border: 0;
   background: none;
+  text-align: left;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
-              transform var(--dur-base) var(--ease-back),
-              color var(--dur-fast) var(--ease);
 }
-.btn-row button:focus-visible {
-  outline: var(--sel-line) solid var(--select);
-  outline-offset: 2px;
-}
-.btn-row button[aria-pressed="true"] { border-color: var(--rule-2); background: var(--paper-3); }
-/* Lift/grow/press governed by whimsy-axis tokens. */
-@media (hover: hover) {
-  .btn-row button:hover {
-    border-color: var(--rule-2);
-    background: var(--paper-2);
-    transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
-  }
-}
-.btn-row button:active {
-  border-color: var(--rule-2);
-  background: var(--paper-3);
-  transform: scale(var(--btn-press));
-  /* Faster curve on press — the hover's spring is too slow for a click. */
-  transition: transform var(--dur-fast) var(--ease),
-              background var(--dur-fast) var(--ease);
-}
-/* The margin is room for the row below to lift into on hover. */
-.btn-row button.primary { margin-bottom: 4px; background: var(--accent); color: var(--accent-fg); }
-@media (hover: hover) {
-  .btn-row button.primary:hover { border-color: transparent; background: var(--accent-deep); }
-}
-.btn-row button.primary:active { border-color: transparent; background: var(--accent-deep); }
-/* Harsh's accent can be close to the paper, so an ink line keeps its edge. In
-   the dark that line is a pale ring, and the fill is edge enough. */
-:root[data-whimsy="2"]:not([data-scheme="dark"]) .btn-row button.primary { border-color: var(--ink); }
-.btn-row button.danger { color: var(--danger); }
-@media (hover: hover) {
-  .btn-row button.danger:hover { border-color: var(--danger); }
-}
-.btn-row button.danger:active { border-color: var(--danger); }
-/* Armed (armClear() in ui/board-actions.ts): the next press does it. */
-.btn-row button.danger[data-arming] {
-  border-color: transparent;
-  background: var(--danger);
-  color: var(--paper-card);
-}
-
-/* One of several, exactly one lit (Canvas / Feed, Portrait / Landscape): one
-   well across the column, with the choice standing in it. */
-.btn-row[role="group"] {
-  flex-wrap: nowrap;
-  gap: 0;
-  margin: 4px 0;
-  padding: 2px;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--ctl-radius);
-  background: var(--paper-3);
-}
-:root[data-whimsy="2"] .btn-row[role="group"] { border-color: var(--rule-2); background: none; }
-.btn-row[role="group"] button {
-  min-height: calc(28px * var(--density));
-  border-color: transparent;
-  /* Concentric with the well: its corner less the padding and the border. */
-  border-radius: max(0px, calc(var(--ctl-radius) - 3px));
+.btn-row button[aria-pressed="true"] { background: var(--paper-3); }
+.btn-row kbd {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
   background: none;
+  color: var(--ink-3);
+}
+@media (hover: none) { .btn-row kbd { display: none; } }
+.btn-row button.primary { color: var(--accent-text); }
+.btn-row button.danger,
+.btn-row button.danger:hover { color: var(--danger); }
+.btn-row button.danger > .ico { color: inherit; }
+/* Armed (armClear() in ui/board-actions.ts): the next press does it. */
+.btn-row button.danger[data-arming] { background: var(--danger); color: var(--paper-card); }
+
+/* One of several, exactly one lit (Canvas / Feed / Playlist, Portrait /
+   Landscape), sharing the row's width. */
+.btn-row[role="group"] {
+  display: flex;
+  gap: 2px;
+  margin: 2px 10px 4px var(--row-in, 10px);
+}
+.btn-row[role="group"] button {
+  flex: 1;
+  justify-content: center;
+  padding: 0 4px;
   color: var(--ink-2);
-  transform: none;
 }
-@media (hover: hover) {
-  .btn-row[role="group"] button:hover { color: var(--accent-deep); }
-}
-.btn-row[role="group"] button[aria-pressed="true"] { background: var(--ink); color: var(--paper-card); }
-/* Inside its own half, or it lies over the one beside it. */
-.btn-row[role="group"] button:focus-visible { outline-offset: calc(var(--sel-line) * -1); }
+.btn-row[role="group"] button[aria-pressed="true"] { color: var(--ink); }
 
 :root {
   /* A row of the panel: a setting's name and its control, on one line. Taller
      under a finger (mobile.css). */
-  --row-h: calc(34px * var(--density));
-  /* A button's corner, capped so Softish does not make it a pill. */
+  --row-h: calc(32px * var(--density));
+  /* A boxed control's corner, capped so Softish does not make it a pill. */
   --ctl-radius: min(var(--radius-sm), 10px);
 }
 .field { display: block; margin-bottom: 11px; }
@@ -691,9 +626,9 @@
 /* Centred head for stop-labelled dials (e.g. whimsy card). */
 .field.is-dial > span:first-child { justify-content: center; }
 
-/* In the panels a field is one row: the name at the left, the control at the
-   right. The whimsy hint card borrows .field too (canvas/ghosts.ts), and keeps
-   its name on top. */
+/* In the panels a field is the panel's row: the name at the left, its value at
+   the right, and a slider on a line of its own. The whimsy hint card borrows
+   .field too (canvas/ghosts.ts), and keeps its name on top. */
 .side-body .field {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -704,39 +639,33 @@
 }
 .side-body .field[hidden] { display: none; }
 .side-body .field > span:first-child {
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-start;
-  gap: 0 8px;
+  gap: 8px;
   margin: 0;
   font-family: inherit;
   font-size: var(--t-body);
   font-style: normal;
-  color: var(--ink);
+  color: inherit;
 }
 .side-body .field output {
+  margin-left: auto;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-/* Sliders share one column, so their tracks line up down the panel. */
 .side-body .field:has(> input[type="range"]) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
-}
-.side-body .field:has(> .field-stops) {
-  padding: 6px 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 6px;
+  padding-bottom: 4px;
 }
 .side-body .field > .field-stops {
-  grid-column: 2;
-  margin: -2px 0 0;
+  margin: 0 0 4px;
   font-family: inherit;
   font-size: var(--t-tiny);
   font-style: normal;
 }
 .side-body .field > input[type="range"] { margin: 0; }
-/* A dial its section's heading already names (`titled` in the settings table)
-   hides its own label and takes the whole row. */
-.side-body .field:has(> .field-stops):has(> .vh) { grid-template-columns: minmax(0, 1fr); }
-.side-body .field > .vh ~ .field-stops { grid-column: 1; }
 /* Custom chevron via mask (a data URI cannot see currentColor).
    appearance:none drops the native arrow; this puts one back. */
 .field:has(select) {
@@ -858,7 +787,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 6px;
+  padding: 0 4px 0 calc(var(--row-in) - 6px);
 }
 #appearance-fonts[hidden] { display: none; }
 .font-row {
@@ -901,22 +830,15 @@
 .font-row-remove svg { width: 12px; height: 12px; }
 
 /* Checkboxes with SVG tick, at the end of the row like every other control. The
-   box is first in the markup and last on screen. */
-.check {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--row-h);
-  cursor: pointer;
-}
+   box is before its words in the markup and last on screen. */
+.check { cursor: pointer; }
 .check input {
   -webkit-appearance: none;
           appearance: none;
   flex: none;
+  order: 1;
   width: 18px; height: 18px;
-  margin: 0;
+  margin: 0 0 0 auto;
   border: 1.5px solid var(--rule-2);
   /* A square with an eased corner at every tier: a circle is a radio button.
      Capped, or Softish's --radius-xs is most of the way to one. */
@@ -945,7 +867,7 @@
 }
 
 .hint {
-  margin: 4px 0 6px;
+  margin: 2px 10px 6px var(--row-in, 10px);
   font-size: var(--t-small);
   line-height: 1.5;
   color: var(--ink-3);
@@ -960,7 +882,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 12px;
+  padding-right: 10px;
 }
 .tip-row > .hint { grid-column: 1 / -1; }
 .tip-btn {
@@ -991,7 +913,7 @@
   color: var(--accent-text);
 }
 
-.keys { margin: 0; padding: 0; list-style: none; font-size: var(--t-small); color: var(--ink-2); }
+.keys { margin: 0; padding: 0 10px; list-style: none; font-size: var(--t-small); color: var(--ink-2); }
 .keys li {
   display: flex;
   justify-content: space-between;
