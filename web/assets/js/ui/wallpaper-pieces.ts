@@ -5,7 +5,7 @@
 
 import { colourName } from '../colour-words.ts';
 import { hex, type OKLCh } from '../color.ts';
-import { PHOTOS } from './wallpaper-photos.ts';
+import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import type { PhoneEnd } from './wallpaper-phone.ts';
 
 /** The families, one per basic colour name colourName() gives. */
@@ -42,6 +42,51 @@ export function pieceByName(name: string): { family: Family, n: number } | null 
   const n = Number(m[2]);
   return n >= 1 && n <= PIECES[m[1]] ? { family: m[1], n } : null;
 }
+
+/** Where a board's own pictures go on the sheet, by how many there are: x, y, width and height, the big low one
+ *  first. The eight are where the built-in stones lie. */
+const PLACES: readonly (readonly [number, number, number, number])[][] = [
+  [[-70, 480, 470, 560]],
+  [[-70, 590, 430, 450], [-60, 130, 310, 330]],
+  [[-70, 610, 420, 430], [-70, 300, 290, 290], [-50, 40, 230, 230]],
+  [[-64, 640, 390, 400], [-76, 330, 270, 260], [-45, 60, 220, 220], [180, 560, 220, 220]],
+  [[-64, 670, 370, 385], [-73, 500, 246, 247], [-76, 270, 226, 208], [170, 610, 220, 220], [-41, 40, 200, 200]],
+  [[-64, 690, 359, 374], [-73, 510, 246, 247], [-76, 280, 226, 208], [157, 640, 230, 227], [-41, 60, 190, 195], [80, 420, 180, 180]],
+  [[-64, 690, 359, 374], [-73, 537, 246, 247], [-76, 321, 226, 208], [157, 653, 230, 227], [-41, 78, 188, 193], [58, 464, 186, 187], [58, 220, 150, 150]],
+  [[-64, 690, 359, 374], [-73, 537, 246, 247], [-76, 321, 226, 208], [157, 653, 230, 227], [-41, 78, 188, 193], [58, 464, 186, 187], [58, 243, 149, 151], [91, -14, 161, 158]],
+];
+
+/**
+ * A board's own wallpaper laid out from its pictures' shapes (width over
+ * height, in the order they were added): each in a place of its own at that
+ * place's area, and which of them a phone's corners get.
+ */
+export function customLayout(shapes: readonly number[]): { parts: PhotoPart[], phone: readonly [PhoneEnd, PhoneEnd] } {
+  const places = PLACES[Math.min(shapes.length, PLACES.length) - 1] ?? [];
+  const parts = places.map(([x, y, w, h], i): PhotoPart => {
+    // A long thin one may outgrow its place by half, no more, or it would cross the whole side.
+    const shape = shapes[i] || 1;
+    const k = Math.min(1, (w * 1.5) / Math.sqrt(w * h * shape), (h * 1.5) / Math.sqrt((w * h) / shape));
+    const wide = Math.sqrt(w * h * shape) * k, high = Math.sqrt((w * h) / shape) * k;
+    // Past the edge by the same share, and the first one always down to the foot.
+    const left = x < 0 ? x * (wide / w) : x + (w - wide) / 2;
+    const top = i ? y + (h - high) / 2 : y + h - high;
+    return [left, top, wide, high, 0, top + high * 0.6, i, 1];
+  });
+  const end = (picked: number[]): PhoneEnd => {
+    const p = picked.map(i => parts[i]);
+    return [0, Math.max(...p.map(q => q[0] + q[2])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[1] + q[3])),
+      picked.map(i => [i, parts[i][0], parts[i][1], parts[i][2], parts[i][3], 0, 0])];
+  };
+  const n = parts.length;
+  // Drawn last is on top, so the big one ends the list. One picture alone is in all four corners.
+  const foot = n < 3 ? [0] : n === 3 ? [1, 0] : n === 4 ? [3, 0] : [1, 3, 0];
+  const top = n < 3 ? [n - 1] : n === 3 ? [2] : n < 8 ? [Math.min(n - 1, 4) === 3 ? 2 : 4] : [4, 7];
+  return { parts, phone: [end(foot), end(top)] };
+}
+
+/** `custom-2` as its number, or 0 for any other name. */
+export const customNumber = (name: string | null) => Number(/^custom-(\d{1,3})$/.exec(name ?? '')?.[1] ?? 0);
 
 /** The switch in the wallpaper record a whimsy tier reads, or null off the dial's three stops. */
 export function tierSwitch(whimsy: unknown): 'show' | 'middle' | 'harsh' | null {

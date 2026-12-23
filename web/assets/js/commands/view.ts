@@ -37,7 +37,7 @@ import { deleteStop, stopTourEdit, toggleTourEdit, tourEditing } from '../ui/tou
 import { togglePlayerWindow } from '../ui/playlist.ts';
 import { openCredits } from '../ui/credits.ts';
 import { openInventory } from '../ui/inventory.ts';
-import { addWallpaperPicture, removeWallpaperPicture } from '../ui/wallpaper.ts';
+import { addWallpaperPictures, removeCustomWallpaper } from '../ui/wallpaper.ts';
 import { closeWallpaperPicker, openWallpaperPicker } from '../ui/wallpaper-picker.ts';
 import { toggleTimeline } from '../ui/timeline-view.ts';
 import { paintZoom, zoomText } from '../ui/hud.ts';
@@ -253,8 +253,8 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     // The chooser of side pictures, and the board's own (ui/wallpaper.ts).
     wallpaperChoose: () => openWallpaperPicker(),
     wallpaperChooseStop: () => closeWallpaperPicker(),
-    wallpaperAdd: () => addWallpaperPicture(),
-    wallpaperRemove: () => removeWallpaperPicture(),
+    wallpaperAdd: () => addWallpaperPictures(),
+    wallpaperRemove: () => removeCustomWallpaper(),
     // Toggle the timeline. Which face (strip or sheet) is decided by ui/timeline-view.ts.
     timeline: () => toggleTimeline(),
     // Navigate to patch notes. Same tab — board is flushed on pagehide/visibilitychange

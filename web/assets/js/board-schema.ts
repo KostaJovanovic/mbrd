@@ -10,7 +10,7 @@ import { splitAppearance } from './layout-settings.ts';
 import {
   board, makeItem, dedupeIds, cleanBoardTitle, cloneSettings, layoutSettingsOf, isJoinEnd,
   settingsFor, MAX_ITEMS, TRASH_LIMIT, MOBILE_COLUMNS, MOBILE_APPEARANCE_VARS,
-  DEFAULT_SETTINGS, DEFAULT_MOBILE_HEADER, DEFAULT_WALLPAPER, mobileColumnCount,
+  DEFAULT_SETTINGS, DEFAULT_MOBILE_HEADER, DEFAULT_WALLPAPER, MAX_CUSTOM_PARTS, mobileColumnCount,
   normalizeConnections, normalizeAudioOrder, normalizeTour,
 } from './board-model.ts';
 import type {
@@ -375,20 +375,29 @@ export function normalizePaletteSources(value: unknown) {
  * The wallpaper record, held to the values ui/wallpaper.ts reads. Absent is
  * the default - on at Softish, off at Middle and Harsh, the built-in pieces -
  * and so is anything that is not a record. `show` is off only for a literal
- * false, `middle` and `harsh` on only for a literal true; the picture only for
- * a hash. The piece only for something shaped like a piece's name: whether it
- * names one this version has is ui/wallpaper.ts's to ask, below this layer, and
- * a name from a newer version is kept rather than dropped on the next save.
+ * false, `middle` and `harsh` on only for a literal true. The piece only for
+ * something shaped like a piece's name: whether it names one this version has is
+ * ui/wallpaper.ts's to ask, below this layer, and a name from a newer version is
+ * kept rather than dropped on the next save. `asset`, the one picture a board
+ * could have before `customs`, becomes its first.
  */
 export function normalizeWallpaper(raw: unknown): Wallpaper {
   const w: Record<string, unknown> = isRecord(raw) ? raw : {};
+  const customs: Wallpaper['customs'] = [];
+  for (const c of Array.isArray(w.customs) ? w.customs : []) {
+    if (!isRecord(c) || typeof c.n !== 'number' || !Number.isInteger(c.n) || c.n < 1 || c.n > 999) continue;
+    const parts = (Array.isArray(c.parts) ? c.parts : []).filter(isHash).slice(0, MAX_CUSTOM_PARTS);
+    if (parts.length && !customs.some(o => o.n === c.n)) customs.push({ n: c.n, parts });
+  }
+  const old = isHash(w.asset) && !customs.length ? w.asset : null;
+  if (old) customs.push({ n: 1, parts: [old] });
   return {
     show: w.show !== false,
     middle: w.middle === true,
     harsh: w.harsh === true,
-    asset: isHash(w.asset) ? w.asset : null,
     tone: w.tone === true,
-    piece: typeof w.piece === 'string' && /^[a-z]{1,24}-\d{1,3}$/.test(w.piece) ? w.piece : null,
+    piece: old ? 'custom-1' : typeof w.piece === 'string' && /^[a-z]{1,24}-\d{1,3}$/.test(w.piece) ? w.piece : null,
+    customs,
   };
 }
 
@@ -397,8 +406,8 @@ const wallpaperSaysSomething = (w: Wallpaper) => !sameWallpaper(w, DEFAULT_WALLP
 
 /** The two records agree on every value. */
 export const sameWallpaper = (a: Wallpaper, b: Wallpaper) =>
-  a.show === b.show && a.middle === b.middle && a.harsh === b.harsh && a.asset === b.asset && a.tone === b.tone
-  && a.piece === b.piece;
+  a.show === b.show && a.middle === b.middle && a.harsh === b.harsh && a.tone === b.tone && a.piece === b.piece
+  && JSON.stringify(a.customs) === JSON.stringify(b.customs);
 
 export function normalizeMobileHeader(raw: unknown): MobileHeader {
   const header: Record<string, unknown> = isRecord(raw) ? raw : {};

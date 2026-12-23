@@ -1746,7 +1746,7 @@ export function setSetting(key: string, value: unknown) {
   }
   if (key === 'wallpaper') {
     // Board-level, like mediaFit, and written whole: the three tiers'
-    // switches, the picture, its tone and a piece picked by hand are one
+    // switches, the board's own, their tone and the one picked by hand are one
     // record (ui/wallpaper.ts).
     const next = normalizeWallpaper(value);
     const was = board.wallpaper;

@@ -492,12 +492,14 @@ export const itemHashes = (item: HashBearer): string[] =>
     ...(Array.isArray(item?.meta?.files) ? item.meta.files.map(f => (isRecord(f) ? f.hash : null)) : []),
   ]);
 
-/** The picture a board's `wallpaper` names (ui/wallpaper.ts), or null. On no
- *  item, like a face, so every walk that keeps a face's bytes asks this too:
+/** The pictures a board's `wallpaper` names (ui/wallpaper.ts): its own
+ *  wallpapers', and the single `asset` an older file has instead. On no item, like a face, so every walk that keeps a face's bytes asks this too:
  *  the packer, boardAssetHashes() and the session's sweep. Read out of files,
  *  so nothing about its shape is trusted. */
-export function wallpaperHash(raw: unknown): string | null {
-  return isRecord(raw) && isHash(raw.asset) ? raw.asset : null;
+export function wallpaperHashes(raw: unknown): string[] {
+  if (!isRecord(raw)) return [];
+  const customs = Array.isArray(raw.customs) ? raw.customs : [];
+  return presentHashes([raw.asset, ...customs.flatMap(c => (isRecord(c) && Array.isArray(c.parts) ? c.parts : []))]);
 }
 
 /** The optimiser originals an item still names (ORIGINAL_HASH_KEYS). */

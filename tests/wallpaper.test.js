@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
 import { normalizeWallpaper } from '../web/assets/js/board-schema.ts';
@@ -77,12 +77,23 @@ test('the zoom decides how much of the window each side takes', () => {
 });
 
 test('the wallpaper record keeps only what it may', () => {
-  const plain = { show: true, middle: false, harsh: false, asset: null, tone: false, piece: null };
+  const plain = { show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] };
   assert.deepEqual(normalizeWallpaper(undefined), plain);
-  assert.deepEqual(normalizeWallpaper({ show: 0, middle: 1, harsh: 'yes', asset: 'nope', tone: 'yes', piece: 7 }), plain);
+  assert.deepEqual(normalizeWallpaper({ show: 0, middle: 1, harsh: 'yes', asset: 'nope', tone: 'yes', piece: 7, customs: 'x' }), plain);
+  const hash = 'a'.repeat(64), other = 'b'.repeat(64);
+  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [hash, other] }] };
+  assert.deepEqual(normalizeWallpaper(whole), whole);
+  const junk = [null, { n: 0, parts: [hash] }, { n: 1.5, parts: [hash] }, { n: 3, parts: [] }, { n: 4, parts: ['nope'] }, { n: 5, parts: [hash, 7] }, { n: 5, parts: [other] }];
+  assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [hash] }]);
+  assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(40).fill(hash) }] }).customs[0].parts.length, 8);
+});
+
+test('the one picture an older board had is its first own wallpaper, and still on', () => {
   const hash = 'a'.repeat(64);
-  assert.deepEqual(normalizeWallpaper({ show: false, middle: true, harsh: true, asset: hash, tone: true, piece: 'pink-1' }),
-    { show: false, middle: true, harsh: true, asset: hash, tone: true, piece: 'pink-1' });
+  const w = normalizeWallpaper({ show: true, asset: hash, tone: true, piece: 'pink-1' });
+  assert.deepEqual([w.customs, w.piece, w.tone], [[{ n: 1, parts: [hash] }], 'custom-1', true]);
+  assert.equal('asset' in w, false);
+  assert.deepEqual(normalizeWallpaper(w), w, 'and saving it again changes nothing');
 });
 
 test('a piece picked by hand is the board\'s, and a new board has none', () => {
@@ -154,6 +165,27 @@ test('a phone\'s corners stay inside their share of the screen, either way up an
       assert.ok(foot.end[1] * foot.k <= w / 2 && top.end[1] * top.k <= w / 2, `${what}: nor do the sides`);
     }
   }
+});
+
+test('a board\'s own pictures each get a place, however many and whatever their shape', () => {
+  for (let n = 1; n <= 8; n++) {
+    for (const shape of [0.2, 0.7, 1, 1.6, 5]) {
+      const { parts, phone } = customLayout(Array(n).fill(shape));
+      const what = `${n} of shape ${shape}`;
+      assert.equal(parts.length, n, what);
+      for (const [x, , w, h] of parts) {
+        assert.ok(Math.abs(w / h - shape) < 0.01, `${what}: not stretched`);
+        assert.ok(x + w > 40 && x + w <= 640, `${what}: on the sheet, not across the board (${x + w})`);
+      }
+      assert.ok(parts[0][1] + parts[0][3] >= 1000, `${what}: the big one reaches the foot`);
+      for (const [n2, end] of phone.entries()) {
+        const { k, at } = phoneFit(end, n2 ? 'top' : 'foot', 'canvas', { w: 390, h: 844, along: 234, clear: 84 });
+        const reach = n2 ? at + end[3] * k : 844 - (at + end[2] * k);
+        assert.ok(reach > 20 && reach <= 234.5, `${what}: ${reach} on a phone`);
+      }
+    }
+  }
+  assert.deepEqual([customNumber('custom-12'), customNumber('pink-1'), customNumber(null)], [12, 0, 0]);
 });
 
 test('the chooser shows every picture once, the board\'s own family first', () => {

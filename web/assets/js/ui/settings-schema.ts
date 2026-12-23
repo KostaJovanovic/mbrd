@@ -25,7 +25,7 @@ import { SOUND_STOPS, soundLevel, setSoundLevel } from '../cuelume/engine.ts';
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
 import { chosenWallpaper, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
-import { tierSwitch } from './wallpaper-pieces.ts';
+import { customNumber, pieceByName, tierSwitch } from './wallpaper-pieces.ts';
 import { DEFAULT_WHIMSY } from './look.ts';
 import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
@@ -903,19 +903,19 @@ export const SECTIONS: Section[] = [
       // The pieces at the window's edges (ui/wallpaper.ts), a switch for each
       // whimsy tier: on at Softish, off at Middle and Harsh until turned on, and
       // this row is the current tier's. Board-level and saved in the .mbrd,
-      // like the palette they are chosen by. A board's own picture stands in
-      // for the built-in pieces whatever the palette.
+      // like the palette they are chosen by. The board's own are
+      // chosen among them (ui/wallpaper-picker.ts).
       { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics',
         get: () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; },
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
       { type: 'buttons', buttons: [
         { cmd: 'wallpaper-choose', label: 'Choose a picture…' },
-        { cmd: 'wallpaper-remove', label: 'Remove my picture', when: () => !!board.wallpaper.asset,
+        { cmd: 'wallpaper-remove', label: 'Remove this one', when: () => !!customNumber(chosenWallpaper()),
           title: () => 'Back to the pieces the palette picks' },
       ] },
-      // There only while the board has a picture of its own.
-      { id: 'opt-wallpaper-tone', type: 'check', label: 'Tone my picture to the palette',
-        when: () => !!board.wallpaper.asset,
+      // There only while one of the board's own is on.
+      { id: 'opt-wallpaper-tone', type: 'check', label: 'Tone it to the palette',
+        when: () => !!customNumber(chosenWallpaper()),
         get: () => board.wallpaper.tone,
         set: v => setSetting('wallpaper', { ...board.wallpaper, tone: v }) },
       // The two face menus, in the fold with everything else that sets one
@@ -1367,7 +1367,7 @@ export const SECTIONS: Section[] = [
       // whatever colours the board has. On puts the board in its family's and
       // follows the piece; off puts the board's own colours back.
       { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', advanced: true,
-        when: () => !!chosenWallpaper(),
+        when: () => !!pieceByName(chosenWallpaper()),
         get: () => wallpaperMatched(),
         set: v => matchWallpaper(v) },
       // Shadows in plain black, or white in the dark, instead of mixed from the

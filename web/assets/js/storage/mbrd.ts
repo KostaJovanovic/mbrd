@@ -9,7 +9,7 @@ import type { Asset } from './assets.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
 import { withLift, fileKey as consentKey, nameOf as blobName } from '../consent.ts';
-import { isHash, isRecord, itemHashes, wallpaperHash } from '../util.ts';
+import { isHash, isRecord, itemHashes, wallpaperHashes } from '../util.ts';
 // Read from stored document, not live ledger — must match what the file carries.
 import { timelineHashes } from '../timeline.ts';
 import { VERSION } from '../version.js';
@@ -64,7 +64,7 @@ export type PackedBoard = {
   trash?: TrashEntry[];
   settings?: { fonts?: FontSpec[] };
   /** The board's own wallpaper picture (ui/wallpaper.ts), on no item. `unknown`
-   *  for the timeline's reason: only the hash is asked of it, by wallpaperHash(). */
+   *  for the timeline's reason: only the hashes are asked of it, by wallpaperHashes(). */
   wallpaper?: unknown;
   /**
    * The step ledger, as board-schema.ts writes it. `unknown` on purpose: this
@@ -149,8 +149,7 @@ export function boardHashes(
     }
     // The one class whose purpose is naming what the board no longer has.
     for (const hash of timelineHashes(doc.timeline)) out.add(hash);
-    const wall = wallpaperHash(doc.wallpaper);
-    if (wall) out.add(wall);
+    for (const hash of wallpaperHashes(doc.wallpaper)) out.add(hash);
   };
   level(board);
   if (isRecord(board) && isRecord(board.boards)) for (const doc of Object.values(board.boards)) level(doc);
@@ -331,14 +330,15 @@ async function boardEntries(
     if (asset) assets.push({ hash: font.hash, asset, label: font.family || '' });
   }
 
-  // The board's wallpaper picture - missing is non-fatal, as a face is: the
+  // The board's own wallpaper pictures - missing is non-fatal, as a face is: the
   // built-in pieces stand in for it (ui/wallpaper.ts).
   for (const { data } of levels) {
-    const hash = wallpaperHash(data.wallpaper);
-    if (!hash || seen.has(hash)) continue;
-    seen.add(hash);
-    const asset = getAsset(hash);
-    if (asset) assets.push({ hash, asset, label: 'wallpaper' });
+    for (const hash of wallpaperHashes(data.wallpaper)) {
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      const asset = getAsset(hash);
+      if (asset) assets.push({ hash, asset, label: 'wallpaper' });
+    }
   }
 
   // Timeline assets — a step that deleted a photo is the only thing naming it.

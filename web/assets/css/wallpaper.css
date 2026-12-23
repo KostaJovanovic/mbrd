@@ -3,8 +3,8 @@
    #grain, which comes after it in index.html and so prints over them. The
    photos keep their colours under a share of the tones ui/wallpaper-pieces.ts
    mixes from the palette, through an SVG filter ui/wallpaper.ts fills in.
-   Motion is transform and opacity only, on two layers per piece: the entrance
-   on .wp-piece, the float on .wp-float, both the compositor's. */
+   Motion is the entrance alone, transform and opacity on .wp-piece, and then
+   they are still. */
 
 #wallpaper {
   position: fixed;
@@ -88,27 +88,6 @@
   transition-timing-function: var(--wp-curve) !important;
 }
 
-/* Barely there: a few pixels and under half a degree about the same pivot, each
-   piece on its own period and phase (set inline from the board's seed). */
-.wp-float {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-  animation: wp-float 17s ease-in-out infinite alternate;
-}
-@keyframes wp-float {
-  0%   { transform: translate(0, 0) rotate(0deg); }
-  50%  { transform: translate(3px, -4px) rotate(0.4deg); }
-  100% { transform: translate(-1px, 2px) rotate(-0.3deg); }
-}
-
-/* Cut off at the window's edge, with nothing past it to show: up and down only. */
-.is-flush .wp-float { animation-name: wp-bob; }
-@keyframes wp-bob {
-  from { transform: translateY(-3px); }
-  to   { transform: translateY(3px); }
-}
-
 /* A part of a photo; its place and size come from ui/wallpaper.ts in px. */
 .wp-photo {
   position: absolute;
@@ -116,32 +95,21 @@
   filter: url(#wp-tint);
 }
 
-/* A board's own picture: cut to its subject, crossing the edge, low of centre. */
-.wp-own {
-  position: absolute;
-  left: -12%;
-  bottom: 8%;
-  max-width: 112%;
-  max-height: 78%;
-  object-fit: contain;
-  object-position: left bottom;
-}
-.wp-own.is-toned { filter: url(#wp-tone); }
+/* A board's own pictures: their own colours, or the tones outright. */
+.wp-photo.is-own { filter: none; }
+.wp-photo.is-toned { filter: url(#wp-tone); }
 
 /* Animated at Full only. Below it, on a phone and for reduced motion: a still
-   picture that fades in and out, with no slide and no float. */
-:root:not([data-quality="full"]) .wp-float { animation: none; }
+   picture that fades in and out, with no slide. */
 :root:not([data-quality="full"]) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
 :root:not([data-quality="full"]) .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 /* A phone's still come in one after another. */
 :root:not([data-quality="full"]) .wp-phone:not(.is-leaving) .wp-piece { --wp-wait: var(--wp-turn-in, 0s); }
 @media (pointer: coarse) {
-  .wp-float { animation: none; }
   .wp-side:not(.wp-phone) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
   .wp-side:not(.wp-phone).is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wp-float { animation: none; }
   .wp-side .wp-piece { --wp-props: opacity; --wp-time: 0.3s; --wp-wait: 0s; }
   .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
@@ -241,6 +209,24 @@
   max-width: none;
   filter: url(#wp-tint);
 }
+/* One of the board's own: its pictures as they lie on the sheet, and its name. */
+#wallpaper-picker .wp-custom div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Down to the name. */
+  height: calc(100% - 20px);
+  aspect-ratio: 3 / 5;
+}
+#wallpaper-picker .wp-custom img { filter: none; }
+#wallpaper-picker .wp-custom span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px 0 4px;
+  background: var(--paper-card);
+  font-size: var(--t-tiny);
+  text-align: center;
+}
 #wallpaper-picker .wp-foot {
   display: flex;
   justify-content: space-between;
@@ -267,8 +253,7 @@
 .wp-side.wp-phone { width: min(42%, 42vmin); }
 /* Out of the way while the board is dragged or zoomed. */
 #wallpaper.is-moving .wp-phone { opacity: 0; transition-duration: var(--dur-fast); }
-.wp-phone .wp-float { animation: none; will-change: auto; transition: translate var(--dur-base) var(--ease); }
-.wp-phone .wp-own { bottom: 0; max-height: min(60%, 60vmin); }
+.wp-phone .wp-photo { transition: translate var(--dur-base) var(--ease); }
 
 /* The Feed's: behind the name, on the sheet, as tall as the masthead (mobile.css). */
 .feed-art {
@@ -313,5 +298,5 @@
   #wallpaper-picker .wp-foot { padding-inline: 12px; }
   #wallpaper-picker .wp-foot button { min-height: 44px; }
   /* The foot's parts stand on the sheet while it is up, so they can be judged. */
-  :root:has(#wallpaper-picker.is-up) #wallpaper .wp-piece:not(.is-top) .wp-float { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
+  :root:has(#wallpaper-picker.is-up) #wallpaper .wp-piece:not(.is-top) .wp-photo { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
 }

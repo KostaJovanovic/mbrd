@@ -148,8 +148,10 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
   const binned = await stubAsset('binned', { body: 'binned-bytes' });
   const face = await stubAsset('face', { ext: 'woff2', mime: 'font/woff2', body: 'face-bytes' });
   const stepped = await stubAsset('stepped', { body: 'stepped-bytes' });
-  // The board's own wallpaper picture (ui/wallpaper.ts): on no item, like a face.
+  // The board's own wallpaper pictures (ui/wallpaper.ts): on no item, like a face.
+  // The board inside keeps the older single `asset`.
   const wall = await stubAsset('wall', { body: 'wall-bytes' });
+  const wallToo = await stubAsset('wall-too', { body: 'wall-too-bytes' });
   const insideWall = await stubAsset('inside-wall', { body: 'inside-wall-bytes' });
   // A folder card out of an archive points into it; one off the disk lists its files.
   const zipped = await stubAsset('zipped', { ext: 'zip', mime: 'application/zip', body: 'zip-bytes' });
@@ -172,7 +174,7 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
     boards: { kid: child },
     trash: [{ at: 1, item: withAsset(binned, { id: 'i9', name: 'b.png' }) }],
     settings: { fonts: [{ hash: face, family: 'Test Face' }] },
-    wallpaper: { asset: wall, tone: true },
+    wallpaper: { customs: [{ n: 1, parts: [wall] }, { n: 3, parts: [wallToo] }], tone: true },
     timeline: {
       steps: [{
         delta: {
@@ -199,7 +201,7 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
   );
   // The guard on the guard: two empty sets are deepEqual, so a stubAsset()
   // that stopped registering anything would pass while proving nothing.
-  assert.equal(written.size, 13);
+  assert.equal(written.size, 14);
   // And the web autosave's sweep keeps what the file holds: it walks the same
   // tree, through heldHashes(), which adds only the optimiser's originals.
   assert.deepEqual([...boardHashes(board, heldHashes)].sort(), [...written].sort(),

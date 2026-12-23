@@ -139,17 +139,19 @@ export type TrashEntry = { item: Item; at: number };
 /**
  * The wallpaper pieces at the window's edges, one switch per whimsy tier:
  * `show` is Softish's, on unless somebody turned it off, and `middle` and
- * `harsh` are the other two's, off unless somebody turned them on. `asset` is
- * the board's own picture, already cut out, which stands in for the built-in
- * pieces whatever the palette; `tone` draws it in
- * the palette's tones rather than its own colours. `piece` is one built-in
- * piece picked by hand over the palette's pick, as `pink-1` (Settings → Debug),
- * or null for the palette's. Board-level, like mediaFit: one answer for both
- * layouts.
+ * `harsh` are the other two's, off unless somebody turned them on. `customs`
+ * are the board's own, each a number and the hashes of its pictures, already cut
+ * out; `tone` draws them in the palette's tones rather than their own colours.
+ * `piece` is the one picked by hand over the palette's pick, built in as
+ * `pink-1` or the board's own as `custom-1`, or null for the palette's.
+ * Board-level, like mediaFit: one answer for both layouts.
  */
-export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, asset: string | null, tone: boolean, piece: string | null };
+export type CustomWallpaper = { n: number, parts: string[] };
+export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 
-export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, asset: null, tone: false, piece: null });
+export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] });
+/** The most pictures one of a board's own wallpapers holds: as many places as customLayout() has. */
+export const MAX_CUSTOM_PARTS = 8;
 
 import { uid, isHash, isRecord, baseName, META_HASH_KEYS } from './util.ts';
 import { MIN_SIZE, MAX_SIZE } from './geometry.ts';

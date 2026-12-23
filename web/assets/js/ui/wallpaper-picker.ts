@@ -8,9 +8,10 @@ import { board, bus } from '../state.ts';
 import type { Point } from '../geometry.ts';
 import { travelMs, type Viewport } from '../canvas/viewport.ts';
 import { close as closeSidebar } from './sidebar.ts';
-import { addWallpaperPicture, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
-import { photoURL, piecesFrom } from './wallpaper-pieces.ts';
+import { addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
+import { assetURL } from '../storage/assets.ts';
 
 /** The zoom at which each side has all the room it ever gets (edgeShare()). */
 const WHOLE_ZOOM = 0.6;
@@ -34,9 +35,9 @@ export function initWallpaperPicker(viewport: Viewport) {
   });
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
-  panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPicture(); });
+  panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperPicker());
-  bus.on('settings', (key: unknown) => { if (key === 'wallpaper') mark(); });
+  bus.on('settings', (key: unknown) => { if (key === 'wallpaper') { drawCustoms(); mark(); } });
   // Another board, or a tour, takes the view for itself.
   bus.on('board:load', () => closeWallpaperPicker(false));
   bus.on('tour:at', () => closeWallpaperPicker(false));
@@ -55,7 +56,6 @@ function onArrow(e: KeyboardEvent) {
   if (!step) return;
   e.preventDefault();
   e.stopPropagation();
-  // With a picture of the board's own there is none marked, and the first arrow takes the first.
   const at = tiles.findIndex(t => t.getAttribute('aria-pressed') === 'true');
   const next = at < 0 ? tiles[0] : tiles[at + step];
   if (!next) return;
@@ -67,6 +67,8 @@ function onArrow(e: KeyboardEvent) {
 export function openWallpaperPicker() {
   if (!panel || !grid || !vp || isOpen()) return;
   grid.replaceChildren(tile(''), ...piecesFrom(wallpaperFamily()).map(tile));
+  drawnCustoms = '';
+  drawCustoms();
   before = { pan: { ...vp.pan }, zoom: vp.zoom };
   // The middle of what the sidebar leaves, read before it shuts: its own pan
   // back would be cut short by the zoom.
@@ -140,10 +142,39 @@ function tile(name: string): HTMLButtonElement {
   return button;
 }
 
-/** The ring on the one the board has, none while it has a picture of its own. */
+/** The board's own as the tiles last showed them. */
+let drawnCustoms = '';
+
+/** A tile for each of the board's own wallpapers, after Auto, made again when they change. */
+function drawCustoms() {
+  const { customs } = board.wallpaper;
+  if (!grid || panel?.hidden && drawnCustoms || JSON.stringify(customs) === drawnCustoms) return;
+  drawnCustoms = JSON.stringify(customs);
+  for (const old of grid.querySelectorAll('.wp-custom')) old.remove();
+  grid.firstElementChild?.after(...customs.map(({ n, parts }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'wp-custom';
+    button.dataset.piece = `custom-${n}`;
+    const sheet = document.createElement('div');
+    const imgs = parts.map(hash => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(hash) || ''; return img; });
+    void Promise.allSettled(imgs.map(img => img.decode())).then(() => {
+      const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1));
+      imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%` }));
+    });
+    sheet.append(...imgs.reverse());
+    const name = document.createElement('span');
+    name.textContent = `Custom ${n}`;
+    button.append(sheet, name);
+    return button;
+  }));
+  grid.querySelector(`[data-piece="custom-${customNumber(chosenWallpaper())}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** The ring on the one the board has. */
 function mark() {
   if (!grid || panel?.hidden) return;
-  const on = board.wallpaper.asset ? null : chosenWallpaper();
+  const on = chosenWallpaper();
   for (const button of grid.querySelectorAll<HTMLElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
