@@ -42,6 +42,12 @@ same graphics card. Not a real laptop: its own graphics chip would be slower.
 | rearrange, page frozen for | 2.2 s | 2.3 s |
 
 At 100 cards: pan at 100% 37 to 91 fps, or 36 to 54 with no graphics card at all.
+With no graphics card, so the processor draws everything (checked: compositing
+and raster both in software), 500 cards: pan at 100% 3 to 45 fps, zoom 2 to 37.
+With the whole board in view nothing changes, over six rounds: pan 14 fps, Select
+all freezes the page 2.2 s. Rearrange: 3.6 and 3.4 s, two rounds. Other work kept
+the PC half busy, so these are on the slow side.
+
 Balanced and Light do not rescue the last three rows: a busier run, with other
 work on the PC, gave the same picture at every level. **Those three are what is
 left:** the whole board in view, Select all, and Rearrange. The Balanced shadow
