@@ -2070,7 +2070,10 @@ function placeNode(id: string) {
   const shadow = shadows.get(id);
   const item = byId(id);
   if (el && item) {
-    place(el, item);
+    // Not place(): its raw z would last only until the restack that follows
+    // every 'geom', and writing it out and back restyled every card that a
+    // Timeline jump had left where it was.
+    placeBox(el, item);
     // Every frame of a resize lands here, so this is where a card pulled past
     // the size a lean allows stands up straight - see retilt(). The twin turns
     // with it, or the shadow would keep the old angle.

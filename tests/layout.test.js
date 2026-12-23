@@ -206,6 +206,31 @@ test('obstacles keep a fresh block off what is already on the board', () => {
   }
 });
 
+test('the discs pack every card where a search of the whole board would put it', () => {
+  // slideOut() reads only the cards filed under a ray's direction (lay()). One
+  // filed too narrowly shows as two cards on top of each other, and one huge
+  // card among small ones is the likeliest to be. The last card's place was
+  // worked out by the version that read every card: it moves if any one does.
+  const src = Array.from({ length: 300 }, (_, i) =>
+    ({ x: 0, y: 0, w: i === 40 ? 1800 : 60 + (i * 37) % 260, h: 50 + (i * 53) % 210 }));
+  const obstacles = [{ x: 300, y: 0, w: 500, h: 200 }];
+  for (const [name, flatTop, x, y] of [
+    ['spiral', false, 2531.50, -362.11], ['spiral', true, 2035.78, 887.21],
+    ['scatter', false, -1660.00, -1229.03], ['scatter', true, 2796.21, 896.79],
+  ]) {
+    const lay = (center, avoid = []) => arrange(src, { name, flatTop, center, spacing: 12, seed: 5, obstacles: avoid });
+    const boxes = [...obstacles, ...lay({ x: 0, y: 0 }, obstacles).map((p, i) => ({ ...p, w: src[i].w, h: src[i].h }))];
+    const last = boxes.at(-1);
+    assert.ok(Math.abs(last.x - x) < 0.01 && Math.abs(last.y - y) < 0.01, `${name}: the last card is at ${last.x}, ${last.y}`);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      assert.ok(!boxesOverlap(boxes[i], boxes[j]), `${name}: ${i} and ${j} overlap`);
+    }
+    // Asked for again about another centre, as blockUnder() does, it is the same block.
+    const here = lay({ x: 0, y: 0 }), there = lay({ x: 700, y: -90 });
+    here.forEach((p, i) => assert.ok(Math.abs(there[i].x - p.x - 700) < 1e-6 && Math.abs(there[i].y - p.y + 90) < 1e-6));
+  }
+});
+
 // ---------------------------------------------------------------------------
 // The seed
 //

@@ -283,8 +283,10 @@
 }
 .ed-timer:empty { display: none; }
 /* Locked text fades back: still there to read, plainly not there to change.
-   A highlight, painted over the page without a node added to it. */
-::highlight(ed-locked) { color: var(--ink-3); }
+   A highlight, painted over the page without a node added to it.
+   Always under .ed-page: a bare ::highlight() is worked out for every element
+   on the page as well, each time its style is, cards on the board included. */
+.ed-page ::highlight(ed-locked) { color: var(--ink-3); }
 
 /* ── Find and replace: a second pill, hung under the first ───────────────── */
 
@@ -333,8 +335,8 @@
 
 /* The Custom Highlight API: painted over the page without a node added to it.
    An engine without it still finds - it scrolls to each match - and paints nothing. */
-::highlight(ed-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-::highlight(ed-find-now) { background-color: var(--accent); color: var(--accent-fg); }
+.ed-page ::highlight(ed-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.ed-page ::highlight(ed-find-now) { background-color: var(--accent); color: var(--accent-fg); }
 
 /* ── The outline: a glass panel down the left, as the board's sidebar is ─── */
 
@@ -863,5 +865,5 @@
 @supports not (color: color-mix(in srgb, red, blue)) {
   .ed-btn.is-active, .ed-btn[aria-pressed="true"] { background: rgb(var(--accent-c) / 12%); }
   .ed-ol-item.is-here { background: rgb(var(--accent-c) / 10%); }
-  ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
+  .ed-page ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
 }

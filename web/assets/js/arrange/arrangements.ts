@@ -144,15 +144,16 @@ export function arrange(items: ArrangeItem[], opts: ArrangeOpts = {}): Point[] {
 /** Push new items outward along their rays until they clear all obstacles. */
 function avoidObstacles(items: ArrangeItem[], world: Point[], o: Laying): Point[] {
   const c = o.center;
-  const placed: Placed[] = (o.obstacles ?? [])
-    .map(r => ({ x: r.x - c.x, y: r.y - c.y, hw: r.w / 2, hh: r.h / 2 }));
+  const boxes = items.map(it => roomFor(it, o.spacing));
+  const laid = clearGround(boxes);
+  for (const r of o.obstacles ?? []) lay(laid, { x: r.x - c.x, y: r.y - c.y, hw: r.w / 2, hh: r.h / 2 });
   return world.map((p, i) => {
-    const box = roomFor(items[i], o.spacing);
+    const box = boxes[i];
     const dx = p.x - c.x, dy = p.y - c.y;
     const from = Math.hypot(dx, dy);
     const dir = from < 1e-6 ? { x: 0, y: -1 } : { x: dx / from, y: dy / from };
-    const at = slideOut(dir, box, placed, from);
-    placed.push({ ...box, x: at.x, y: at.y });
+    const at = slideOut(dir, box, laid, from);
+    lay(laid, { ...box, x: at.x, y: at.y });
     return { x: c.x + at.x, y: c.y + at.y };
   });
 }
@@ -218,12 +219,20 @@ const LAYOUTS: Record<string, Layout> = {
     // Variation: rotate the whole spiral.
     const rnd = variation(o);
     const phase = rnd ? rnd() * Math.PI * 2 : 0;
-    if (!o.flatTop) return phyllotaxis(items, o, phase, Infinity);
-    // Cut against the disc this spiral actually makes, which packs looser than
-    // its cards' area says, so an estimate put the cut too low and the top too wide.
-    const whole = phyllotaxis(items, { ...o, center: { x: 0, y: 0 } }, phase, Infinity);
-    const reach = Math.max(...whole.map((p, k) => Math.hypot(p.x, p.y) + roomFor(items[k], o.spacing).hh));
-    return phyllotaxis(items, o, phase, Math.max(FLAT_TOP * reach, tallestHalf(items, o.spacing)));
+    const boxes = items.map(it => roomFor(it, o.spacing));
+    if (!o.flatTop) return about(o.center, phyllotaxis(boxes, phase, Infinity), Infinity);
+    // blockUnder() asks for the same disc again about another centre, and the
+    // centre is the last thing added.
+    const key = JSON.stringify([phase, boxes]);
+    if (lastCut.key !== key) {
+      // Cut against the disc this spiral actually makes, which packs looser than
+      // its cards' area says, so an estimate put the cut too low and the top too wide.
+      const whole = phyllotaxis(boxes, phase, Infinity);
+      const reach = Math.max(...whole.map(p => Math.hypot(p.x, p.y) + p.hh));
+      const cut = Math.max(FLAT_TOP * reach, tallestHalf(boxes));
+      lastCut = { key, cut, placed: phyllotaxis(boxes, phase, cut) };
+    }
+    return about(o.center, lastCut.placed, lastCut.cut);
   },
 
   /** Columns, each item dropped into the currently shortest one. */
@@ -291,10 +300,10 @@ const LAYOUTS: Record<string, Layout> = {
     const kept = o.flatTop ? 1 - (Math.acos(t) - t * Math.sqrt(1 - t * t)) / Math.PI : 1;
     const R = Math.sqrt(area / (Math.PI * SCATTER_FILL * kept));
     const rnd = mulberry32(o.seed ?? (items.length * 2654435761 >>> 0));
-    const cut = o.flatTop ? Math.max(FLAT_TOP * R, tallestHalf(items, o.spacing)) : Infinity;
-    const placed: Placed[] = [];
-    for (const it of items) {
-      const box = roomFor(it, o.spacing);
+    const boxes = items.map(it => roomFor(it, o.spacing));
+    const cut = o.flatTop ? Math.max(FLAT_TOP * R, tallestHalf(boxes)) : Infinity;
+    const laid = clearGround(boxes), { placed } = laid;
+    for (const box of boxes) {
       let r = 0;
       let dir = { x: 1, y: 0 };
       let at = dir;
@@ -306,17 +315,20 @@ const LAYOUTS: Record<string, Layout> = {
         if (r * Math.sin(a) + box.hh > cut) continue;
         dir = { x: Math.cos(a), y: Math.sin(a) };
         // Slide outward only, never back towards the middle.
-        at = slideOut(dir, box, placed, r);
+        at = slideOut(dir, box, laid, r);
         if (at.y + box.hh <= cut) break;
       }
       // Still past the cut: the last spot mirrored below the centre line.
-      if (at.y + box.hh > cut) at = slideOut({ x: dir.x, y: -Math.abs(dir.y) }, box, placed, r);
-      placed.push({ ...box, x: at.x, y: at.y });
+      if (at.y + box.hh > cut) at = slideOut({ x: dir.x, y: -Math.abs(dir.y) }, box, laid, r);
+      lay(laid, { ...box, x: at.x, y: at.y });
     }
     if (cut < Infinity) liftToCut(placed, cut);
-    return placed.map(p => ({ x: o.center.x + p.x, y: o.center.y + flatSide(cut) * p.y }));
+    return about(o.center, placed, cut);
   },
 };
+
+/** The last flat-topped spiral, about no centre yet. */
+let lastCut: { key: string, cut: number, placed: Placed[] } = { key: '', cut: 0, placed: [] };
 
 // ---------------------------------------------------------------------------
 // Room
@@ -421,30 +433,65 @@ const roomFor = (it: ArrangeItem, gap: number): Box =>
   ({ hw: (it.w + gap) / 2, hh: (it.h + gap) / 2 });
 
 /**
- * Slide a box along a ray from the origin, stop at the first clear distance.
- * Exact: each placed box bans an interval of t; the answer is the first gap.
- * O(n) per item -- quadratic on the board, acceptable up to ~2000 items.
+ * The boxes laid so far, also filed by direction: `sectors[k]` holds each one a
+ * ray in that slice of the circle could meet, so slideOut() reads a few dozen
+ * of them instead of the whole board. `hw`/`hh` are the largest box that will
+ * be slid, which is how far from a laid box a ray can still meet it.
  */
-function slideOut(dir: Point, box: Box, placed: Placed[], from = 0): Point {
-  const bans: [number, number][] = [];
-  for (const p of placed) {
-    const span = (d: number, c: number, reach: number): [number, number] | null => {
-      if (d === 0) return Math.abs(c) < reach ? [-Infinity, Infinity] : null;
-      const a = (c - reach) / d, b = (c + reach) / d;
-      return a < b ? [a, b] : [b, a];
-    };
-    const sx = span(dir.x, p.x, box.hw + p.hw);
-    if (!sx) continue;
-    const sy = span(dir.y, p.y, box.hh + p.hh);
-    if (!sy) continue;
-    const lo = Math.max(sx[0], sy[0]), hi = Math.min(sx[1], sy[1]);
-    if (hi > lo && hi > from) bans.push([lo, hi]);
+type Laid = Box & { placed: Placed[], sectors: Placed[][] };
+
+const SECTORS = 128;
+
+/** Where a direction falls on the circle, in sectors: 0 to SECTORS inclusive. */
+const turnOf = (x: number, y: number) => (Math.atan2(y, x) / (2 * Math.PI) + 0.5) * SECTORS;
+
+/** Nothing laid yet, for sliding these boxes. */
+function clearGround(boxes: Box[]): Laid {
+  return {
+    hw: Math.max(...boxes.map(b => b.hw)),
+    hh: Math.max(...boxes.map(b => b.hh)),
+    placed: [],
+    sectors: Array.from({ length: SECTORS }, () => []),
+  };
+}
+
+function lay(laid: Laid, p: Placed): void {
+  laid.placed.push(p);
+  const reach = Math.hypot(p.hw + laid.hw, p.hh + laid.hh);
+  const far = Math.hypot(p.x, p.y);
+  let first = 0, last = SECTORS - 1;
+  // Otherwise it lies over the centre, where any ray may meet it.
+  if (far > reach) {
+    // The hair on top is for rounding: a box filed once too often costs nothing.
+    const half = Math.asin(reach / far) / (2 * Math.PI) * SECTORS + 1e-6;
+    const at = turnOf(p.x, p.y);
+    first = Math.floor(at - half);
+    last = Math.floor(at + half);
   }
-  bans.sort((a, b) => a[0] - b[0]);
+  for (let k = first; k <= last; k++) laid.sectors[(k + SECTORS) % SECTORS].push(p);
+}
+
+/**
+ * Slide a box along a ray from the origin, stop at the first clear distance.
+ * Exact: each placed box bans an interval of t, and t moves to the end of any
+ * ban it stands in until it stands in none. That end is the same whatever order
+ * the bans are met in, so they need no sorting.
+ */
+function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
+  const near = laid.sectors[Math.floor(turnOf(dir.x, dir.y)) % SECTORS] ?? laid.placed;
   let t = from;
-  for (const [lo, hi] of bans) {
-    if (lo > t) break;          // clear from here on out
-    if (hi > t) t = hi;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const p of near) {
+      // A ray along an axis divides by zero, and the infinities say the right
+      // thing: always inside the box's band, or never.
+      const rx = box.hw + p.hw, ry = box.hh + p.hh;
+      const ax = (p.x - rx) / dir.x, bx = (p.x + rx) / dir.x;
+      const ay = (p.y - ry) / dir.y, by = (p.y + ry) / dir.y;
+      const lo = Math.max(Math.min(ax, bx), Math.min(ay, by));
+      const hi = Math.min(Math.max(ax, bx), Math.max(ay, by));
+      if (lo <= t && t < hi) { t = hi; moved = true; }
+    }
   }
   return { x: dir.x * t, y: dir.y * t };
 }
@@ -572,37 +619,38 @@ function spin([col, row]: [number, number], turn: number): [number, number] {
 
 /** Half the height of the tallest card with its gap: a cut must stay above
  *  this, or a card standing on the centre line would cross it. */
-const tallestHalf = (items: ArrangeItem[], gap: number) =>
-  Math.max(...items.map(i => (i.h + gap) / 2));
+const tallestHalf = (boxes: Box[]) => Math.max(...boxes.map(b => b.hh));
 
 /**
  * The spiral's body. `cut` is the flat edge at +y, or Infinity for none; see
- * flatSide() for how it ends up on top.
+ * about() for how it ends up on top.
  *
  * `n` is the place in the golden sequence: one step per card, plus a step for
  * each angle that would land in the cut-off cap. Skipped rather than bent
  * round the cut, so the rest of the disc fills as it would and the cut row is
  * a chord, not a ledge the cap's cards pile along.
  */
-function phyllotaxis(items: ArrangeItem[], o: Laying, phase: number, cut: number): Point[] {
+function phyllotaxis(boxes: Box[], phase: number, cut: number): Placed[] {
   const golden = Math.PI * (3 - Math.sqrt(5));
-  const placed: Placed[] = [];
+  const laid = clearGround(boxes), { placed } = laid;
   let n = 0;
-  for (const it of items) {
-    const box = roomFor(it, o.spacing);
-    const land = (a: number) => slideOut({ x: Math.cos(a), y: Math.sin(a) }, box, placed);
+  for (const box of boxes) {
+    const land = (a: number) => slideOut({ x: Math.cos(a), y: Math.sin(a) }, box, laid);
     const clear = (at: Point) => at.y + box.hh <= cut;
     const best: { at: Point | null, near: number } = { at: null, near: Infinity };
-    const aim = (a: number) => {
-      const at = land(a);
+    const aim = (a: number, at = land(a)) => {
       if (!clear(at)) return;
       const r = at.x * at.x + at.y * at.y; // squared distance suffices
       if (r < best.near) { best.near = r; best.at = at; }
     };
     for (let skips = 0; !best.at && skips < FLAT_SKIPS; skips++) {
       const a = n++ * golden + phase;
-      if (!clear(land(a))) continue;
-      for (let k = 0; k < SPIRAL_TRIES; k++) aim(a + SPIRAL_SWEEP * (k / (SPIRAL_TRIES - 1) - 0.5));
+      const straight = land(a);
+      if (!clear(straight)) continue;
+      for (let k = 0; k < SPIRAL_TRIES; k++) {
+        const b = a + SPIRAL_SWEEP * (k / (SPIRAL_TRIES - 1) - 0.5);
+        aim(b, b === a ? straight : undefined);
+      }
     }
     // Every angle tried landed in the cap: any way down will do, and one does,
     // since the cut clears the tallest card standing on the centre line.
@@ -610,18 +658,22 @@ function phyllotaxis(items: ArrangeItem[], o: Laying, phase: number, cut: number
     // SAFETY: rays are never axis-aligned here, so slideOut() always lands,
     // and the downward rays above always clear the cut.
     const landed = best.at as Point;
-    placed.push({ ...box, x: landed.x, y: landed.y });
+    lay(laid, { ...box, x: landed.x, y: landed.y });
   }
   if (cut < Infinity) liftToCut(placed, cut);
-  return placed.map(p => ({ x: o.center.x + p.x, y: o.center.y + flatSide(cut) * p.y }));
+  return placed;
 }
 
 /**
- * The cut is worked out at +y, and layout space runs the board's y the other
- * way (arrange() negates it), so a cut layout is mirrored to put it on top.
- * An uncut one is left as it always was.
+ * A disc laid about the origin, put about its centre. The cut is worked out at
+ * +y, and layout space runs the board's y the other way (arrange() negates it),
+ * so a cut layout is mirrored to put it on top. An uncut one is left as it
+ * always was.
  */
-const flatSide = (cut: number) => (cut < Infinity ? -1 : 1);
+function about(center: Point, placed: Placed[], cut: number): Point[] {
+  const side = cut < Infinity ? -1 : 1;
+  return placed.map(p => ({ x: center.x + p.x, y: center.y + side * p.y }));
+}
 
 /**
  * Square the top row against the cut. A skipped angle leaves the cards under
