@@ -86,7 +86,7 @@ export function wallpaperMatched(): boolean {
   return !!piece && !!pigment && pigment.accent() === FAMILY_ACCENT[piece.family];
 }
 
-/** Debug: the board in the chosen piece's family's colours, or back out of them. */
+/** The board in the chosen piece's family's colours, or back out of them. */
 export function matchWallpaper(on: boolean) {
   const piece = pieceByName(chosenWallpaper());
   if (on && piece) pigment?.match(FAMILY_ACCENT[piece.family]);

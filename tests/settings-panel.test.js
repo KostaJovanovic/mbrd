@@ -383,14 +383,24 @@ test('the hint measures the sheet and never explains it', () => {
   board.settings.paperShow = was.show;
 });
 
-test('the four demoted controls are below a fold, not gone', () => {
-  // Panel width, the two grid sliders and the palette source count: set
-  // once or never, crowding the two dials that do the work.
-  for (const id of ['opt-palette-sources']) {
-    assert.equal(byId(id).advanced, true, `${id} should be inside the fold`);
+test('a row that depends on another sits right under it', () => {
+  // Each of these comes, goes or greys with the row above it, so anywhere
+  // else its change would be off screen.
+  for (const [id, parent] of [['opt-tilt', 'opt-whimsy'], ['opt-palette-sources', 'opt-palette'],
+    ['opt-mediafit', 'opt-snap']]) {
+    const { controls } = SECTIONS.find(s => s.controls.some(c => c.id === id));
+    assert.equal(controls[controls.findIndex(c => c.id === id) - 1].id, parent, id);
+    assert.equal(byId(id).advanced, undefined, `${id} is in a fold`);
   }
-  // The three living in ui/appearance.ts's own CONTROLS list are checked
-  // there; here we only hold the host they're built into.
+  const look = SECTIONS.find(s => s.id === 'appearance').controls;
+  const at = id => look.findIndex(c => c.id === id);
+  assert.equal(at('opt-wallpaper-match'), at('opt-wallpaper-tone') + 1, 'with the wallpaper rows');
+});
+
+test('the demoted controls are below a fold, not gone', () => {
+  // Panel width and the two grid sliders: set once or never, crowding the
+  // two dials that do the work. They live in ui/appearance.ts's own CONTROLS
+  // list and are checked there; here we only hold the host they're built into.
   const host = byId('appearance-advanced-vars');
   assert.equal(host.type, 'slot');
   assert.equal(host.advanced, true);
@@ -407,7 +417,10 @@ test('the Look tab opens on two dials, the theme and the wallpaper, and the face
   const look = SECTIONS.find(s => s.id === 'appearance');
   for (const ctx of [DESKTOP, MOBILE]) {
     const above = look.controls.filter(c => !c.advanced && controlVisible(c, ctx));
-    assert.deepEqual(above.map(c => c.id ?? c.type), ['opt-whimsy', 'opt-palette', 'opt-dark', 'opt-wallpaper', 'buttons']);
+    // Pictures used is taken down by ui/appearance-controls.ts unless the
+    // palette is Dynamic, which this table cannot see.
+    assert.deepEqual(above.map(c => c.id ?? c.type), ['opt-whimsy', ...(ctx.mobile ? [] : ['opt-tilt']),
+      'opt-palette', 'opt-palette-sources', 'opt-dark', 'opt-wallpaper', 'buttons']);
     const folded = look.controls.filter(c => c.advanced && controlVisible(c, ctx));
     assert.deepEqual(folded.slice(0, 3).map(c => c.id),
       ['appearance-type', 'type-hint', 'appearance-fonts']);

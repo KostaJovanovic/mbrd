@@ -260,7 +260,7 @@ export const ICONS: Record<string, string> = {
   'install-update': 'i-download',
   save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards',
   'fold:name': 'i-share',
-  arrangement: 'i-layout', spacing: 'i-spacing', 'opt-snap': 'i-snap',
+  arrangement: 'i-layout', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
   'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
   inventory: 'i-contents', 'add-style-tile': 'i-style-tile',
@@ -268,11 +268,13 @@ export const ICONS: Record<string, string> = {
   'cloud-open': 'i-download', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
   'cloud-sign-out': 'i-log-out', 'fold:cloud': 'i-sliders',
 
-  'opt-same-look': 'i-link', 'opt-whimsy': 'i-wink', 'opt-palette': 'i-palette',
+  'opt-same-look': 'i-link', 'opt-whimsy': 'i-wink', 'opt-tilt': 'i-tilt',
+  'opt-palette': 'i-palette', 'opt-palette-sources': 'i-pictures',
   'opt-dark': 'i-moon', 'opt-wallpaper': 'i-picture', 'wallpaper-choose': 'i-plus',
-  'wallpaper-remove': 'i-close', 'opt-wallpaper-tone': 'i-swatch', 'fold:appearance': 'i-sliders',
-  'opt-tilt': 'i-tilt', 'opt-grid': 'i-grid', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
-  'opt-web': 'i-connect', 'opt-mediafit': 'i-crop', 'toggle-paper': 'i-paper',
+  'wallpaper-remove': 'i-close', 'opt-wallpaper-tone': 'i-swatch', 'opt-wallpaper-match': 'i-swatch',
+  'fold:appearance': 'i-sliders',
+  'opt-grid': 'i-grid', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
+  'opt-web': 'i-connect', 'toggle-paper': 'i-paper',
 
   'opt-quality': 'i-gauge', 'fold:quality': 'i-sliders',
   'opt-vision': 'i-colours', 'opt-vision-sim': 'i-eye',
@@ -599,9 +601,11 @@ export const SECTIONS: Section[] = [
           .map(a => ({ value: a.id, label: a.label })),
         get: () => board.arrangement,
         set: v => setArrangement(v) },
-      // Between the layout it lays out by and the spacing it packs at.
+      // The two that move cards, between the layout and the spacing they go by.
       { type: 'buttons', needsBoard: true, when: desktop,
-        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true }] },
+        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
+          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
+            title: () => 'Push overlapping cards apart, keeping where they are' }] },
       // Spacing and Snap sit in the open, not behind a fold: an arrangement is
       // picked by name and these two tune how it packs, the everyday dials of
       // the section. Spacing stays edge-to-edge world px - see
@@ -617,6 +621,14 @@ export const SECTIONS: Section[] = [
       { id: 'opt-snap', type: 'check', label: 'Snap to grid', needsBoard: true, when: desktop,
         get: () => !!board.settings.snap,
         set: v => setSetting('snap', v) },
+      // On the grid only, since off it a card is its picture's shape: checked =
+      // photos and videos fill their cells and crop; unchecked = the whole
+      // picture fits inside and letterboxes. Board-wide default; a single item
+      // overrides it from its right-click menu.
+      { id: 'opt-mediafit', type: 'check', label: 'Crop photos to the grid',
+        needsBoard: true, when: ctx => desktop(ctx) && !!board.settings.snap,
+        get: () => board.mediaFit !== 'contain',
+        set: v => setMediaFit(v) },
       // Shows what Rearrange will do now, which while nobody has flipped it is
       // whether the title card is anchored - so unanchoring the card turns this
       // off on its own. A flip here is a choice, and from then on it stays.
@@ -624,9 +636,6 @@ export const SECTIONS: Section[] = [
         needsBoard: true, when: ctx => desktop(ctx) && !board.titleHidden,
         get: () => keepsBelowTitle(),
         set: v => setSetting('belowTitle', v ? 'on' : 'off') },
-      { type: 'buttons', needsBoard: true, when: desktop,
-        buttons: [{ cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
-          title: () => 'Push overlapping cards apart, keeping where they are' }] },
     ],
   },
 
@@ -898,6 +907,13 @@ export const SECTIONS: Section[] = [
         // specimen of the tier it names, set in that tier's own face.
         stopsId: 'whimsy-stop-labels',
         stops: ['Softish', 'Middle', 'Harsh.'] },
+      // The lean each card rests at on Softish and Middle. Greyed at Harsh,
+      // which stands every card square whatever this says (quality.css), so
+      // the box there would change nothing. Desktop only: the Feed does not
+      // tilt its tiles.
+      { id: 'opt-tilt', type: 'check', label: 'Tilt cards', needsBoard: true, when: desktop,
+        idle: () => board.settings.appearance.whimsy === 2,
+        get: () => board.settings.tilt !== false, set: v => setSetting('tilt', v) },
       // Five entries and one of them is not a colour: Dynamic is the board's own
       // pictures, and it replaced a "Take colours from pictures" checkbox that
       // sat below this menu inside the fold. The two were one decision written
@@ -932,6 +948,21 @@ export const SECTIONS: Section[] = [
           { value: 'tearose', label: 'Tea rose' },
           { value: 'orca', label: 'Orca' },
         ] },
+      // How many of the board's pictures the palette is read from, newest first.
+      // `ownVisibility` because ui/appearance.ts takes this row down whenever the
+      // palette is not Dynamic - the dial means nothing while no picture is being
+      // read - and a panel repaint that put it back would fight it every time
+      // any setting changed.
+      // 25 stops, and the last one is not a count: it reads "Every photo" and is
+      // stored as 0. ui/appearance.ts owns the mapping and rewrites `max` from
+      // MAX_SOURCES itself, so this is the shape of the element and not the
+      // second place the number lives.
+      // `needsBoard` on the row: it counts the board's own photographs, where
+      // most of Appearance moves the page the reader is on, changelog included,
+      // which is why this section is not greyed wholesale.
+      { id: 'opt-palette-sources', type: 'range', label: 'Pictures used', needsBoard: true,
+        external: true, ownVisibility: true, fieldId: 'palette-sources-field',
+        min: 1, max: 25, step: 1, value: 12 },
       // Light or dark, beside the palette because it is the same question about
       // colour, and like the palette the board's: `dark` in its look, saved in
       // the .mbrd. Light is the default; idle where the browser has no
@@ -956,6 +987,13 @@ export const SECTIONS: Section[] = [
         when: () => !!customNumber(chosenWallpaper()),
         get: () => board.wallpaper.tone,
         set: v => setSetting('wallpaper', { ...board.wallpaper, tone: v }) },
+      // The palette picks a picture by colour, so one chosen by hand is shown on
+      // whatever colours the board has. On puts the board in its family's and
+      // follows the piece; off puts the board's own colours back.
+      { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', needsBoard: true,
+        when: () => !!pieceByName(chosenWallpaper()),
+        get: () => wallpaperMatched(),
+        set: v => matchWallpaper(v) },
       // The two face menus, in the fold with everything else that sets one
       // token at a time. They stood above it for a year on the argument that a
       // dropped face appears in them and a feature nobody can find is a feature
@@ -982,23 +1020,6 @@ export const SECTIONS: Section[] = [
       // token these set one at a time, which is what makes the rest advanced
       // rather than merely secondary.
       { id: 'appearance-vars', type: 'slot', advanced: true },
-      // How many of the board's pictures the palette is read from, newest first.
-      // `ownVisibility` because ui/appearance.ts takes this row down whenever the
-      // palette is not Dynamic - the dial means nothing while no picture is being
-      // read - and a panel repaint that put it back would fight it every time
-      // any setting changed.
-      // 25 stops, and the last one is not a count: it reads "Every photo" and is
-      // stored as 0. ui/appearance.ts owns the mapping and rewrites `max` from
-      // MAX_SOURCES itself, so this is the shape of the element and not the
-      // second place the number lives.
-      // The one row of Appearance that is about the board rather than about the
-      // look: it counts the board's own photographs. Everything above it - the
-      // whimsy dial, the palette, the two faces, the tokens - moves the page
-      // the reader is on, changelog included, which is why this section is not
-      // greyed wholesale.
-      { id: 'opt-palette-sources', type: 'range', label: 'Pictures used', needsBoard: true,
-        external: true, ownVisibility: true, advanced: true, fieldId: 'palette-sources-field',
-        min: 1, max: 25, step: 1, value: 12 },
       { id: 'appearance-advanced-vars', type: 'slot', advanced: true },
       { type: 'buttons', advanced: true,
         buttons: [{ cmd: 'reset-appearance', label: 'Reset' }] },
@@ -1007,13 +1028,6 @@ export const SECTIONS: Section[] = [
   {
     id: 'board-grid', tab: 'look', title: 'Board & grid', needsBoard: true,
     controls: [
-      // The lean each card rests at on Softish and Middle. Greyed at Harsh,
-      // which stands every card square whatever this says (quality.css), so
-      // the box there would change nothing. Desktop only: the Feed does not
-      // tilt its tiles.
-      { id: 'opt-tilt', type: 'check', label: 'Tilt cards', when: desktop,
-        idle: () => board.settings.appearance.whimsy === 2,
-        get: () => board.settings.tilt !== false, set: v => setSetting('tilt', v) },
       // The grid, the axes and the readout are drawn over the canvas only, so
       // the Feed has nothing for them to show or hide.
       { id: 'opt-grid', type: 'check', label: 'Show grid', when: desktop,
@@ -1034,14 +1048,6 @@ export const SECTIONS: Section[] = [
       // every board that had the web switched on opening blank.
       { id: 'opt-web', type: 'check', label: 'Show connections', when: desktop,
         get: () => board.settings.web !== false, set: v => setSetting('web', v) },
-      // On the grid only, since off it a card is its picture's shape: checked =
-      // photos and videos fill their cells and crop; unchecked = the whole
-      // picture fits inside and letterboxes. Board-wide default; a single item
-      // overrides it from its right-click menu.
-      { id: 'opt-mediafit', type: 'check', label: 'Crop photos to the grid',
-        when: ctx => desktop(ctx) && !!board.settings.snap,
-        get: () => board.mediaFit !== 'contain',
-        set: v => setMediaFit(v) },
       // Volume was the last row here and is not any more, for a reason that has
       // outlived one move: in the panel it was a control you had to go and find,
       // two clicks from the sound it was about, and it sat there the rest of the
@@ -1399,13 +1405,6 @@ export const SECTIONS: Section[] = [
         set: v => setSoundLevel(v) },
       { id: 'sound-hint', type: 'hint', when: () => soundLevel() > 0, advanced: true,
         text: () => 'Experimental feature. Might suck.' },
-      // The palette picks a picture by colour, so one chosen by hand is shown on
-      // whatever colours the board has. On puts the board in its family's and
-      // follows the piece; off puts the board's own colours back.
-      { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', advanced: true,
-        when: () => !!pieceByName(chosenWallpaper()),
-        get: () => wallpaperMatched(),
-        set: v => matchWallpaper(v) },
       // Shadows in plain black, or white in the dark, instead of mixed from the
       // palette's ink - to judge the coloured ones against. Per device (ui/shade.ts).
       { id: 'opt-neutral-shadows', type: 'check', label: 'Black and white shadows', advanced: true,
