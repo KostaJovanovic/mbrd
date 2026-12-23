@@ -6,7 +6,7 @@
 // drawn afresh only when an edge would show - see follow().
 // Fades out below 30% zoom to avoid resampling cost and moire.
 
-import { deviceRatio } from './viewport.ts';
+import { carried as hold, deviceRatio } from './viewport.ts';
 import type { Viewport } from './viewport.ts';
 import { sheetBox } from './mobile-frame.ts';
 import { quality } from '../quality.ts';
@@ -195,7 +195,7 @@ function draw(vp: Viewport, tile: number) {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, w, h);
   }
-  if (carried) { carried = false; el.style.transform = ''; }
+  drop();
   base = { z: vp.zoom, x: o.x, y: o.y, tile };
 }
 
@@ -239,7 +239,8 @@ function follow(vp: Viewport): boolean {
     origin = base;
     el.style.transformOrigin = `${base.x + MARGIN}px ${base.y + MARGIN}px`;
   }
-  el.style.transform = `translate(${snap(dx)}px, ${snap(dy)}px) scale(${s})`;
+  el.style.translate = `${snap(dx)}px ${snap(dy)}px`;
+  el.style.scale = String(s);
   return true;
 }
 
@@ -247,7 +248,7 @@ function follow(vp: Viewport): boolean {
 function drop() {
   if (!carried || !el) return;
   carried = false;
-  el.style.transform = '';
+  el.style.translate = el.style.scale = '';
 }
 
 /**
@@ -284,6 +285,8 @@ export function initGrain(vp: Viewport): void {
     // Its own layer for good: a canvas has nothing to re-raster, so the hint
     // costs no tiles, and the layer tree stays put between gestures.
     el.style.willChange = 'transform';
+    // For good too: moved without it, it brings back the sort the board skips.
+    hold(el);
     url = getComputedStyle(el).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1] ?? null;
     ctx = el.getContext('2d');
     if (url && ctx) {

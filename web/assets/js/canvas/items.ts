@@ -1104,6 +1104,13 @@ function enterAdded(ids: readonly string[]) {
  */
 const buildBudget = () => quality.build;
 
+/**
+ * And how long a frame may spend building them while the view moves. The count
+ * is a laptop's: on a Galaxy S10 twelve cards were 30ms before their layout, so
+ * a pinch out ran at half speed until the board had filled in.
+ */
+const BUILD_MS = 4;
+
 /** Set when a sync ran out of budget, so the next frame knows to carry on. */
 let catchUp = 0;
 
@@ -1245,6 +1252,7 @@ export function sync(restack = true, viewPath = false) {
   syncedRect = r;
   let built = 0;
   let owed = false;
+  const started = vp!.moving ? performance.now() : Infinity;
   // Which items are on screen this pass. Filled by the mount loop and read by
   // the detach loop; the two used to be one loop over the whole board, and
   // splitting them is the point of the spatial index - the mount loop now visits
@@ -1268,7 +1276,7 @@ export function sync(restack = true, viewPath = false) {
     // nothing and is never deferred. A deferred card has no node yet, so its
     // absence from a mounted state is nothing for the detach loop to undo.
     if (!el) {
-      if (built >= buildBudget()) { owed = true; continue; }
+      if (built >= buildBudget() || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
       built++;
     }
     const node = el || build(item);
