@@ -7,7 +7,7 @@ import { board } from '../state.ts';
 import { autoPaletteReady } from '../layout-settings.ts';
 import { oklch, parseHex } from '../color.ts';
 import { toast } from '../notify.ts';
-import { assetURL, getAsset } from '../storage/assets.ts';
+import { assetURL, getAsset, holding } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
 import { extractPalette, samplePixels, MAX_SOURCES, ALL_SOURCES_MAX, PALETTE_TOKENS } from './pigments.ts';
 import { autoOn } from './look.ts';
@@ -59,9 +59,13 @@ export function sourceCount() {
   return Number.isFinite(n) ? Math.max(1, Math.min(MAX_SOURCES, n)) : MAX_SOURCES;
 }
 
+// The pictures a run samples: each counted once, where it first arrived, so a
+// duplicate of an old photo is not a new picture and does not recolour the board.
+export const sampled = (hashes: string[]) => [...new Set([...hashes].reverse())].reverse().slice(0, sourceCount());
+
 // Comparable key for "would re-extraction give a different answer?"
 function sourceKey(hashes = pictureHashes()) {
-  return hashes.slice(0, sourceCount()).join('\n');
+  return sampled(hashes).join('\n');
 }
 
 let lastSources: string | null = null;
@@ -79,7 +83,9 @@ export const dynamicOn = () => autoOn(d.current()) && PALETTE_TOKENS.some(key =>
 
 // Auto-recolour on item changes. Skips if source set unchanged.
 export function autoRecolour() {
-  if (!autoOn(d.current())) return;
+  // A folder still being read would recolour the board once per photograph.
+  // The last one read announces itself, and that is the ask that counts.
+  if (!autoOn(d.current()) || holding()) return;
   const hashes = pictureHashes();
   if (!autoPaletteReady(hashes.length, dynamicOn())) return;
   if (sourceKey(hashes) === lastSources) return;
@@ -91,7 +97,7 @@ export async function recolourFromBoard(
   { silent = false, hashes = pictureHashes() }: { silent?: boolean, hashes?: string[] } = {},
 ) {
   // Slice before resolving URLs — only the sampled pictures get blob URLs.
-  const urls = hashes.slice(0, sourceCount()).map(assetURL)
+  const urls = sampled(hashes).map(assetURL)
     .filter((u): u is string => !!u);
   // Record before reading — avoids re-running on boards with colourless pictures.
   lastSources = sourceKey(hashes);

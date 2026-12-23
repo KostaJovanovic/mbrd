@@ -39,8 +39,11 @@
 }
 .wp-left { left: 0; }
 /* The left side gives way to the sidebar that opens over it, over the same
-   --dur-base the sheet slides in on (sidebar.css), and comes back as it shuts. */
-:root:has(#sidebar.is-open) .wp-left { opacity: 0; }
+   --dur-base the sheet slides in on (sidebar.css), and comes back as it shuts.
+   A class ui/sidebar.ts sets, never :root:has(#sidebar.is-open): with a :has()
+   on the root, every word written anywhere on the page (the zoom figure, a
+   toast) restyled the insides of every card on the board. */
+:root.is-sidebar-open .wp-left { opacity: 0; }
 /* The right side is the left one turned over, so its x=0 lies on the window's
    right edge and every piece below moves and turns as its twin does, mirrored. */
 .wp-right { right: 0; transform: scaleX(-1); }
@@ -316,7 +319,7 @@
 #wallpaper-picker.is-editing .wp-foot { margin-top: -4px; gap: 12px; }
 
 /* A press on a picture card adds it, while the chooser is up. */
-:root:has(#wallpaper-picker.is-up) .item[data-type="image"] { cursor: copy; }
+:root.is-picking-wallpaper .item[data-type="image"] { cursor: copy; }
 @media (hover: hover) {
   #wallpaper-picker .wp-foot button:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
@@ -373,5 +376,5 @@
   #wallpaper-picker .wp-foot { padding-inline: 12px; }
   #wallpaper-picker .wp-foot button { min-height: 44px; }
   /* The foot's parts stand on the sheet while it is up, so they can be judged. */
-  :root:has(#wallpaper-picker.is-up) #wallpaper .wp-piece:not(.is-top) .wp-photo { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
+  :root.is-picking-wallpaper #wallpaper .wp-piece:not(.is-top) .wp-photo { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
 }

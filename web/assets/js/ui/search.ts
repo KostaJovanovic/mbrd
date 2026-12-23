@@ -16,7 +16,7 @@ import type { Viewport } from '../canvas/viewport.ts';
 import type { Item } from '../board-model.ts';
 import { shownHash, shownName } from '../board-model.ts';
 import { swatchHex } from '../canvas/renderers.ts';
-import { assetURL, getAsset } from '../storage/assets.ts';
+import { assetURL, getAsset, heldPreview } from '../storage/assets.ts';
 import { dominantColors, samplePixels } from './pigments.ts';
 import { colourQuery } from '../colour-words.ts';
 
@@ -45,7 +45,8 @@ let reading = false;
 function pictureHashes(item: Item): string[] {
   const own = item.type === 'image' ? shownHash(item) : null;
   return [own, item.meta?.cover, item.meta?.art]
-    .filter((h): h is string => typeof h === 'string' && !!getAsset(h));
+    // Not one still being read, which has no id of its own to file its colours under.
+    .filter((h): h is string => typeof h === 'string' && !!getAsset(h) && heldPreview(h) === null);
 }
 
 function coloursOf(item: Item): string[] {

@@ -8,7 +8,7 @@ import { extOf, baseName, formatBytes, hasOwn, icon, isRecord } from '../util.ts
 import { oklch, parseHex } from '../color.ts';
 import { colourName } from '../colour-words.ts';
 import { shownHash, type Item, type ItemType } from '../board-model.ts';
-import { assetURL, getAsset, readText } from '../storage/assets.ts';
+import { assetURL, getAsset, heldPreview, readText } from '../storage/assets.ts';
 import { noPreview } from '../notify.ts';
 import {
   byId, bus, markDirty, board, isDefaultTitle, itemCrop, itemRotate, itemMatte,
@@ -476,6 +476,14 @@ export async function pictureRatio(item: Item): Promise<number | null> {
 /** Pixel sizes by content id. A hash names its bytes, so an answer never goes stale. */
 const naturalSizes = new Map<string, Size | null>();
 
+/** Copies just decoded for a card about to be rebuilt (import/fill.ts). An async
+ *  decode paints a frame without the picture even when the pixels are in hand. */
+const inHand = new Set<string>();
+export const noteDecoded = (hash: string) => { inHand.add(hash); };
+
+/** A size somebody already knows, so that asking for it decodes nothing. */
+export const noteNaturalSize = (hash: string, { w, h }: Size) => { naturalSizes.set(hash, { w, h }); };
+
 async function naturalSize(
   type: string, hash: string | null | undefined, upright = false,
 ): Promise<Size | null> {
@@ -709,12 +717,13 @@ export function releaseImages(root: Element): void {
 /**
  * A display copy (or the original, when no copy could be made) arriving for a
  * card built before it was ready. `!img.src` lets a card that is not mounted
- * yet take it; a released one never does. A card zoomed past its copy keeps
+ * yet take it, and data-landing one that is about to be (landRead() in
+ * items.ts); a released one never does. A card zoomed past its copy keeps
  * the original - see landCopy().
  */
 export function landDisplay(img: HTMLImageElement, src: string | null): void {
   if (!src || released.has(img)) return;
-  if (img.isConnected || !img.src) landCopy(img, src);
+  if (img.isConnected || !img.src || img.closest('[data-landing]')) landCopy(img, src);
 }
 
 /**
@@ -761,6 +770,21 @@ const RENDERERS = {
     // file had it right and the Feed did not, which is exactly what two copies
     // of a rule are for.
     const hash = shownHash(item);
+    // Landed and not read yet: the camera's small copy, and never the original,
+    // which would be a whole decode per card of a folder just dropped. The card
+    // is built again once its own copies are made (import/fill.ts).
+    const soon = heldPreview(hash);
+    if (soon !== null) {
+      const early = picWell();
+      // A few kilobytes, so the card is never white for the frame it lands on.
+      if (soon) { img.decoding = 'sync'; img.src = soon; early.paint(soon); }
+      else img.alt = '';
+      // Stays up until the picture that follows has loaded: rebuild() in items.ts.
+      img.dataset.unread = '';
+      const pair = document.createDocumentFragment();
+      pair.append(early.el, img);
+      return pair;
+    }
     const vector = (getAsset(hash)?.mime || '').toLowerCase().includes('svg');
     // The crop rides down into the display copy, which is what applies it - see
     // the Crop note in canvas/display.ts. Nothing else in this function changes
@@ -801,10 +825,15 @@ const RENDERERS = {
       // no decode - only for a plain card, since the baked copy is uncropped, and
       // only while the sharpness dial asks for no more than it holds.
       const useBaked = !edited && bakedServes();
-      const displayHash = useBaked ? metaStr(item.meta?.display) : '';
+      // One just decoded for this very card is shown whatever the dial asks:
+      // ensureDisplay() below ends on the same copy, by way of the thumbnail.
+      const own = metaStr(item.meta?.display);
+      const decoded = !edited && !!own && inHand.delete(own);
+      const displayHash = useBaked || decoded ? own : '';
       const baked = displayHash ? assetURL(displayHash) : null;
       const ready = displayURLReady(hash, crop, rot, matte);
       if (baked) {
+        if (decoded) img.decoding = 'sync';
         img.src = baked;
       } else if (ready) {
         img.src = ready;

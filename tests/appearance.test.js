@@ -313,14 +313,25 @@ test('the palette compares pictures by hash, without minting an object URL', () 
   const decl = source.match(/function sourceKey\([\s\S]*?\n}/)[0];
   const body = decl.slice(decl.indexOf('{') + 1);
   assert.ok(body.includes('hashes'), 'the comparison key is built from the hashes it was handed');
-  assert.ok(body.includes('sourceCount()'),
+  assert.ok(body.includes('sampled('),
     'and from the source dial - a key over every picture is a key that never settles');
   assert.ok(!body.includes('assetURL('), 'the key must not mint an object URL either');
 
   // The resolve that does happen is of the slice, which sourceCount() caps at
   // ALL_SOURCES_MAX - all samplePixels() will ever read. Not at MAX_SOURCES:
   // that clamp is what made "Every photo" read 24.
-  assert.match(source, /hashes\.slice\(0, sourceCount\(\)\)\.map\(assetURL\)/);
+  assert.match(source, /sampled\(hashes\)\.map\(assetURL\)/);
+});
+
+test('a second card of the same picture does not change what the palette samples', async () => {
+  const { setSetting } = await import('../web/assets/js/state.ts');
+  const { sampled } = await import('../web/assets/js/ui/picture-palette.ts');
+  setSetting('paletteSources', 2);
+  // Newest first, as the walk hands them over: `a` is the oldest picture.
+  assert.deepEqual(sampled(['c', 'b', 'a']), ['c', 'b']);
+  assert.deepEqual(sampled(['a', 'c', 'b', 'a']), ['c', 'b'], 'a duplicate of an old picture is not a new one');
+  assert.deepEqual(sampled(['d', 'c', 'b', 'a']), ['d', 'c'], 'a new picture is');
+  setSetting('paletteSources', 12);
 });
 
 // ---------------------------------------------------------------------------

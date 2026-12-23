@@ -341,6 +341,9 @@ function axisMoved(level: number) {
 export function setPigments(vars: Record<string, string>) {
   // Named palette left standing underneath — fallback when Dynamic is turned off.
   const clean = safeVars(vars);
+  // Before the writes, for the reason apply() gives: after them, its class was a
+  // second restyle of the whole page.
+  followFade();
   for (const [key, value] of Object.entries(clean)) {
     current.vars[key] = value;
     root.style.setProperty(key, value);
@@ -352,7 +355,6 @@ export function setPigments(vars: Record<string, string>) {
   paintThemeColour();
   persist({ chosen: false });
   syncControls();
-  followFade();
 }
 
 const FADE_MS = 700;

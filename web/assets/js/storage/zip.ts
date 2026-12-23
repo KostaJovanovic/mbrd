@@ -716,8 +716,10 @@ export async function readZip(
  * browser composes rather than copies: a 400 MB board used to cost the file,
  * a copy of it and a copy of every picture in it, and now costs the file.
  *
- * Every check readZip() makes is made here, in the same words, and the kept
- * slices are checksummed too. The one thing this cannot do cheaply is find an
+ * Every check readZip() makes is made here, in the same words, but one: a kept
+ * slice is not checksummed, so the caller must prove its bytes. unpackBoard()
+ * does, against the SHA-256 in the name, which is the stronger test, and a
+ * checksum first read every picture twice. The one thing this cannot do cheaply is find an
  * end record past a comment's reach, which only a save cut short leaves; that
  * archive goes to readZip(), whose search crosses the whole file.
  *
@@ -773,9 +775,7 @@ export async function readZipBlob(
 
     const type = method === 0 ? keep(name) : null;
     if (type !== null) {
-      const slice = blob.slice(start, start + csize, type);
-      if (await crc32Blob(slice) !== crc) throw new Error(`"${name}" is damaged (checksum mismatch)`);
-      blobs.set(name, slice);
+      blobs.set(name, blob.slice(start, start + csize, type));
     } else {
       files.set(name, await entryBytes(await read(start, start + csize), method, usize, crc, name));
     }

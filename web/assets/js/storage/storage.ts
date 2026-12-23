@@ -29,7 +29,7 @@ import { VERSION } from '../version.js';
 import type { PackedBoard } from './mbrd.ts';
 import { layoutFromTail, deadBytes } from './zip.ts';
 import type { ZipLayout } from './zip.ts';
-import { allAssets, clearAssets, getAsset, putAsset } from './assets.ts';
+import { allAssets, clearAssets, getAsset, putAsset, realIds, settled } from './assets.ts';
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
@@ -167,6 +167,8 @@ function carryShot(url: string | null) {
 async function takeThumb() {
   // Inside a child the screen is not the file's picture; the last one is.
   if (!atTop() || (shot && shot.gen === edits)) return shot?.url ?? null;
+  // A photograph still being read would be decoded whole to be drawn this small.
+  await settled();
   const gen = edits;
   const url = await makeThumb().catch(() => null);
   if (url) {
@@ -408,12 +410,14 @@ export async function exportBoard({ pickNew = false, history = true, copy = fals
     // pick must survive the next export to the same file.
     if (picked && !copy) setFileTitle(titleFromFileName(doc!.name));
 
+    let gen = edits;
     // Busy strip after the picker — packing is the slow half, and showing
     // "working" over a file browser would be a lie.
     const job = busy('Packing the board');
-    // An edit made while the pack runs is not in the file.
-    const gen = edits;
     try {
+      await settled();
+      // An edit made while the pack runs is not in the file.
+      gen = edits;
       const data = serializeBoard();
       // Drop the key — a file without a timeline is already a valid older-build shape.
       if (!history) delete data.timeline;
@@ -460,6 +464,7 @@ export function saveBlob(blob: Blob, name: string) {
  *  unavailable, so the button never dead-ends. */
 export async function shareBoard({ history = true } = {}) {
   try {
+    await settled();
     const data = serializeBoard();
     // Share is the one path that asks about history (file goes to someone else).
     if (!history) delete data.timeline;
@@ -486,6 +491,7 @@ export async function shareBoard({ history = true } = {}) {
  *  failure (unlike Export/Share) so the upload caller catches once for all steps.
  *  `viewing` packs the lighter viewing copy instead (storage/viewing-copy.ts). */
 export async function packForShare({ history, viewing = false }: { history: boolean, viewing?: boolean }) {
+  await settled();
   let data = serializeBoard();
   if (!history) delete data.timeline;
   if (viewing) data = viewingCopy(data, hash => !!getAsset(hash));
@@ -697,7 +703,8 @@ async function pushOnce(force: boolean, onProgress?: (done: number, total: numbe
   if (!provider) throw new Error('that cloud account is not available in this build');
   if (!provider.signedIn()) throw new Error(`sign in to ${provider.label} first`);
 
-  const out = await pushBoard(provider, id, serializeBoard(), { known, force, onProgress });
+  await settled();
+  const out = await pushBoard(provider, id, await realIds(serializeBoard()), { known, force, onProgress });
   if (out.ok) {
     await writeSyncRow(id, out.row);
     noteCurrentSync(out.row);
@@ -733,7 +740,8 @@ export async function startSyncingBoard(providerId: string) {
   if (!provider) throw new Error('that cloud account is not available in this build');
   return cloudTurn(async () => {
     const id = await ensureBoardId();
-    const out = await pushBoard(provider, id, serializeBoard(), { known: null });
+    await settled();
+    const out = await pushBoard(provider, id, await realIds(serializeBoard()), { known: null });
     if (out.ok) {
       await writeSyncRow(id, out.row);
       noteCurrentSync(out.row);
@@ -1193,6 +1201,7 @@ export async function stashCurrent() {
     await putLibraryBoard(id, null, { title: fileTitle(), at: Date.now(), thumb, path: doc.path });
     return id;
   }
+  await settled();
   const data = serializeBoard();
   // The shelf tolerates a missing asset; Export does not. Both go through
   // packBoard() and the refusal was written for the file, so a board that had
@@ -1650,6 +1659,7 @@ async function snapshotBoard() {
     // In turn, or a switch part way would take the pictures from under the pack.
     await inTurn(async () => {
       const id = await ensureBoardId();
+      await settled();
       const { blob } = await packBoard(serializeBoard(), { created, allowMissing: true });
       await putSnapshot(id, blob);
     });
@@ -1954,6 +1964,7 @@ export async function compactDocument(): Promise<boolean> {
     if (!ref?.path) return false;
     const prior = await priorLayout(ref);
     if (!prior || !worthCompacting(deadBytes(prior), prior.size)) return false;
+    await settled();
     const gen = edits;
     try {
       await writeBoardFile(ref, serializeBoard(), { allowMissing: true, whole: true });
@@ -1974,6 +1985,8 @@ function writeDocument(): Promise<boolean> {
   return inTurn(async () => {
     // A clean board is written for a picture its file does not hold yet.
     if (doc?.path && !isDirty() && shotFiled) return true;
+    // Photographs that landed unread have no ids to write down yet (import/fill.ts).
+    await settled();
     const gen = edits;
     try {
       // A board a picture short still goes to its file, as it goes to the

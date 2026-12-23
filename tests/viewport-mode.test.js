@@ -217,6 +217,50 @@ test('no view frame writes an inherited custom property onto #viewport', async (
   assert.doesNotMatch(viewport, /--mobile-board-(top|bottom|left|width)/);
 });
 
+test('a moving view is carried by the compositor in Chromium, and put back as one transform', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const agent = userAgent => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent } });
+  const live = new Set();
+  const moved = () => ({ ...element(800, 601), style: style(), animate: () => {
+    const hold = { pause() {}, cancel: () => live.delete(hold) };
+    live.add(hold);
+    return hold;
+  } });
+  const move = () => {
+    const [world, mark, plane] = [moved(), moved(), moved()];
+    const vp = new Viewport(element(800, 601), world, mark, plane);
+    vp.pan = { x: -20, y: 10 };
+    vp.zoom = 0.5;
+    vp._paint();
+    clearTimeout(vp._still);
+    return { vp, world, plane };
+  };
+  try {
+    agent('Mozilla/5.0 Chrome/145.0.0.0 Safari/537.36');
+    const { vp, world, plane } = move();
+    assert.equal(live.size, 3, 'the board, the lines and the origin mark: one left out brings the layer sort back');
+    assert.equal(world.style.translate, '10.000px 5.000px');
+    assert.equal(world.style.scale, '0.5');
+    assert.equal(plane.style.top, '0px');
+    assert.equal(plane.style.translate, 'calc(400px + 10.000px) calc(301px + 5.000px)', 'the middle, rounded as the browser rounds it');
+
+    vp._settle();
+    clearTimeout(vp._still);
+    assert.equal(live.size, 0, 'nothing is held at rest');
+    for (const el of [world, plane]) {
+      assert.equal(el.style.transform, 'translate(10.000px, 5.000px) scale(0.5)');
+      assert.equal(el.style.translate + el.style.scale, '');
+    }
+    assert.equal(plane.style.top, '');
+
+    agent('Mozilla/5.0 Gecko/20100101 Firefox/145.0');
+    assert.equal(move().world.style.transform, 'translate(10.000px, 5.000px) scale(0.5)');
+    assert.equal(live.size, 0, 'another engine moves the board as it always has');
+  } finally {
+    if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
+  }
+});
+
 test('Mobile masthead title preserves a trailing space while it is edited', async () => {
   // The shared inline board-name editor, used by both the masthead and the
   // Desktop title card. Lifted out of main.ts into ui/board-title.ts.

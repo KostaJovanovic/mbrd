@@ -23,7 +23,7 @@ import {
 
 /**
  * The row a delegated click landed on, by selector, or null. The listeners
- * here are delegated (the marks are rebuilt on every change) and share this cast.
+ * here are delegated (marks come and go on every change) and share this cast.
  */
 // SAFETY: these listeners are on elements inside #timeline-strip, so `target`
 // came off this document; the optional chain covers null.
@@ -202,7 +202,7 @@ export function initTimeline(commands: TimelineCommands) {
     menuButton(gear, () => openAnchored(gear.getBoundingClientRect(), gearEntries(),
       { label: 'Timeline', owner: gear, focus: true }));
   }
-  // Delegated: the marks are rebuilt on every change.
+  // Delegated: marks come and go on every change.
   track?.addEventListener('click', event => {
     const dot = rowUnder(event, '.tl-step');
     // Not while Play runs, which only Pause stops.
@@ -347,7 +347,7 @@ function stepKeys(event: KeyboardEvent) {
   if (target === null) return;
   event.preventDefault();
   if (target >= 0 && target <= last && target !== at) goTo(target);
-  // render() rebuilt the marks, so the focus goes to the one the board is at.
+  // render() redrew the mark that had it, so the focus goes to the one the board is at.
   // It is in view already (fitView), and a focus that scrolled would land
   // between two steps.
   track?.querySelector<HTMLElement>('.tl-step.is-at')?.focus({ preventScroll: true });
@@ -416,6 +416,9 @@ function paintPlay() {
   playButton.setAttribute('aria-pressed', String(!!playing));
 }
 
+/** The marks on the track, in order, each under everything it was drawn from. */
+let marks = new Map<string, HTMLElement>();
+
 function render() {
   if (!strip || !track || !where) return;
   const steps = timelineSteps();
@@ -423,20 +426,29 @@ function render() {
   const stale = timelineStale();
   strip.classList.toggle('is-stale', stale);
 
-  // createElement throughout, never innerHTML - a step's label is a string
-  // and the escaping problem is solved by not having one.
-  track.replaceChildren();
   const shown = steps.length > MAX_DOTS ? steps.slice(-MAX_DOTS) : steps;
   const offset = steps.length - shown.length;
 
+  // An edit changes two or three marks of up to four hundred, so the rest stay
+  // as they are: redrawing them all was most of what an edit cost.
+  const before = marks;
+  marks = new Map();
+  const mark = (step: Step | null, position: number, label: string) => {
+    const key = JSON.stringify([position, Math.sign(position - at), label,
+      step && [whenOf(step.at), step.label, stepEditable(step), step.broken, !!step.name]]);
+    marks.set(key, before.get(key) ?? dotFor(step, position, at, label));
+  };
   // The start mark only when the start is what's shown - otherwise the
   // leftmost mark would claim to be the beginning while sitting a thousand
   // steps from its neighbour.
-  if (!offset) track.append(dotFor(null, 0, at, 'Where this board started'));
-  shown.forEach((step, index) => {
-    const position = offset + index + 1;
-    track!.append(dotFor(step, position, at, sentenceFor(step)));
-  });
+  if (!offset) mark(null, 0, 'Where this board started');
+  shown.forEach((step, index) => mark(step, offset + index + 1, sentenceFor(step)));
+  for (const [key, dot] of before) if (!marks.has(key)) dot.remove();
+  let next = track.firstElementChild;
+  for (const dot of marks.values()) {
+    if (dot === next) next = dot.nextElementSibling;
+    else track.insertBefore(dot, next);
+  }
 
   // Words only on a stale history. The step count ("5 of 8") went in R33:
   // the playhead says where the board stands, and the marks say how many.
@@ -880,6 +892,11 @@ function editEntries(index: number): MenuEntry[] {
   }));
 }
 
+/**
+ * One mark. createElement throughout, never innerHTML - a step's label is a
+ * string and the escaping problem is solved by not having one. Anything new it
+ * reads goes into the key in render() as well, or the mark keeps its old face.
+ */
 function dotFor(step: Step | null, position: number, at: number, label: string) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -923,7 +940,10 @@ function dotFor(step: Step | null, position: number, at: number, label: string) 
 function whenOf(stamp: number): string {
   if (!stamp) return '';
   const then = new Date(stamp);
-  const time = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = CLOCK.format(then);
   if (then.toDateString() === new Date().toDateString()) return time;
-  return `${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`;
+  return `${DAY.format(then)} ${time}`;
 }
+// Kept: toLocaleTimeString() builds one of these per call, and a render asks per step.
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });

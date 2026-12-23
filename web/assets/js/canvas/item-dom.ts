@@ -136,8 +136,8 @@ export function kindTag(item: ItemFragment): string {
  * board hangs straight and the rest lean left and right equally; dealt from a
  * bag rather than rolled, so a small board hits those proportions exactly.
  *
- * Kept on the node, not the item: nodes are cached until culled, so a lean
- * lasts until a reload or another board (resetTilt()). It stays out of
+ * Kept on the node and by id in items.ts, not on the item: a lean lasts until
+ * a reload or another board (resetTilt()). It stays out of
  * item.rot because rot is saved geometry that fit, resize and marquee read;
  * this is presentation, and the browser hit-tests the rotated box anyway.
  */
@@ -187,12 +187,14 @@ const tooLarge = (item: ItemLike) => {
  * slot from the bag either, which would bend the one-in-three split. A sticker
  * hangs straight here because its lean is already in item.rot (addSticker), and
  * two leans would compound.
+ *
+ * `had` is the lean this card was dealt before the cull took it (items.ts).
  */
-export function restingTilt(item: ItemLike): string {
+export function restingTilt(item: ItemLike, had?: string): string {
   if (!leans(item)) return '0';
   // Before the bag, so a large card takes no slot; retilt() deals one if it shrinks.
   if (tooLarge(item)) return '0';
-  return tiltFactor().toFixed(3);
+  return had ?? tiltFactor().toFixed(3);
 }
 
 /** A sticker's angle at a size: flat while too large to lean, its own angle
@@ -347,20 +349,25 @@ export function buildShadow(item: ItemLike, tilt: string): HTMLDivElement {
 }
 
 /**
- * A selected card's ring and corner marks, drawn in #item-rings above every
- * card so nothing stacked over a selected card can hide it. Drawing only; the
- * grips stay on the card. No data-id, so a lookup by id never finds this.
+ * A selected card's ring, drawn in #item-rings above every card so nothing
+ * stacked over a selected card can hide it. Drawing only; the grips stay on the
+ * card. No data-id, so a lookup by id never finds this.
  */
 export function buildRing(): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'item-ring';
+  return el;
+}
+
+/** The ring's four corner marks, put on by paintRing() at the zooms that show
+ *  them: most of the work of a Select all from far out was marks nobody saw. */
+export function addMarks(ring: HTMLElement): void {
   for (const g of ['nw', 'ne', 'se', 'sw']) {
     const mark = document.createElement('div');
     mark.className = 'ring-mark';
     mark.dataset.g = g;
-    el.append(mark);
+    ring.append(mark);
   }
-  return el;
 }
 
 /**
@@ -368,21 +375,29 @@ export function buildRing(): HTMLDivElement {
  * single letters, .grip-edge in items.css). They exist only while the card is
  * selected: kept for a card's life they were the largest part of its DOM, and
  * every zoom frame paid a style recalculation for them.
+ *
+ * data-grips says the card takes grips, which is what its ring's corner marks
+ * go by: '1' with the handles here, '0' with them owed. `now` false leaves them
+ * owed, for a large selection, until the pointer comes near (gripsNear() in
+ * canvas/items.ts): Select all on 500 cards built 4,000 invisible elements.
  */
 const GRIPS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
-export function setGrips(el: HTMLElement, want: boolean): void {
+export function setGrips(el: HTMLElement, want: boolean, now = true): void {
   // The title card's size is the style dial, and a ghost holds a fixed 3:2
   // sentence. Grips are the only way into a resize, so this is the whole lock.
   // A pinned sticky is decided by the caller (paintGrips() in canvas/items.ts).
   if (el.dataset.type === 'title' || el.dataset.type === 'ghost') want = false;
-  if (!!el.dataset.grips === want) return;
+  const had = el.dataset.grips;
   if (!want) {
+    if (!had) return;
     delete el.dataset.grips;
-    for (const grip of el.querySelectorAll(':scope > .grip')) grip.remove();
+    if (had === '1') for (const grip of el.querySelectorAll(':scope > .grip')) grip.remove();
     return;
   }
-  el.dataset.grips = '1';
+  if (had === '1' || (had && !now)) return;
+  el.dataset.grips = now ? '1' : '0';
+  if (!now) return;
   for (const g of GRIPS) {
     const grip = document.createElement('div');
     grip.className = g.length === 1 ? 'grip grip-edge' : 'grip';

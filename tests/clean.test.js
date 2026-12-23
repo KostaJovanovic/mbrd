@@ -289,21 +289,20 @@ test('the top row is one line of one height, and stands down to be asked', () =>
     'askLeave() no longer sets the class the pill stands down on');
 });
 
-test('no :has() on the root asks a question every DOM change could answer', () => {
-  // A :has() on :root is asked again whenever the page's DOM changes, and when
-  // the change might have altered the answer the whole document is restyled.
-  // An id or a class in the argument lets Chromium skip changes that touch
-  // neither; a :not() inside it cannot be skipped for anything. The cleaning
-  // game carried :has(#clean-confirm:not([hidden])), and every mote and fleck
-  // it added cost 45ms on a Galaxy S10. A class the script sets is free.
+test('no :has() on the root, which every DOM change on the page would ask again', () => {
+  // A :has() on :root is asked again whenever the page's DOM changes. The
+  // cleaning game carried :has(#clean-confirm:not([hidden])), and every mote
+  // and fleck it added cost 45ms on a Galaxy S10. An id in the argument does
+  // not save it: with :has(#sidebar.is-open), each new text node (the zoom
+  // figure, a toast) restyled what every :has() rule names, which is the inside
+  // of every card on the board. A class the script sets is free.
   const dir = fileURLToPath(new URL('../web/assets/css/', import.meta.url));
   const found = [];
   for (const name of readdirSync(dir).filter(n => n.endsWith('.css'))) {
     const css = readFileSync(join(dir, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of css.matchAll(/(?::root|\bhtml)[^\s,{>+~]*:has\(([^{]*?)\)(?=[\s,{])/g))
-      if (m[1].includes(':not(')) found.push(`${name}: ${m[0]}`);
+    for (const m of css.matchAll(/(?::root|\bhtml)[^\s,{>+~]*:has\(/g)) found.push(`${name}: ${m[0]}`);
   }
-  assert.deepEqual(found, [], 'a root :has() with a :not() in it restyles the page on every DOM change');
+  assert.deepEqual(found, [], 'a root :has() restyles the board on every DOM change');
 });
 
 // ---------------------------------------------------------------------------

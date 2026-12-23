@@ -36,11 +36,24 @@ test('it reads what readZip() reads, with the kept entries as slices of the arch
   assert.deepEqual(await whole(kept), all.get('assets/a.png'));
 });
 
-test('a damaged picture is refused, as readZip() refuses it', async () => {
+test('a damaged picture is refused: not kept, by its checksum; kept, by its name', async () => {
   const bad = await whole(await writeZip(entries(1)));
   // Most of the archive is the picture's 5000 bytes.
   bad[2500] ^= 0xff;
-  await assert.rejects(readZipBlob(new Blob([bad]), { keep: keepPictures }), /damaged/);
+  await assert.rejects(readZipBlob(new Blob([bad]), { keep: () => null }), /damaged/);
+
+  const data = bytes(5000, 4);
+  const h = await sha256(data);
+  const asset = { hash: h, ext: 'png', mime: 'image/png', name: 'p.png' };
+  putAsset(h, new Blob([data], { type: 'image/png' }), asset);
+  const { blob } = await packBoard({
+    title: 'Torn', items: [{ id: 'i1', type: 'image', x: 0, y: 0, w: 10, h: 10, name: 'p.png', asset }],
+  });
+  clearAssets();
+  const torn = await whole(blob);
+  const at = torn.findIndex((_, i) => data.subarray(0, 32).every((b, k) => torn[i + k] === b));
+  torn[at + 100] ^= 0xff;
+  await assert.rejects(unpackBoard(new Blob([torn]), { owned: true }), /does not contain the data its name claims/);
 });
 
 test('two entries under one name are refused', async () => {

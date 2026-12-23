@@ -236,6 +236,8 @@ export function close(): void {
 function setOpen(want: boolean, remember = true): void {
   const was = isOpen();
   sidebar!.classList.toggle('is-open', want);
+  // For what comes before the panel in index.html, where no sibling rule reaches.
+  document.documentElement.classList.toggle('is-sidebar-open', want);
   sidebar!.setAttribute('aria-hidden', String(!want));
   menuBtn!.setAttribute('aria-expanded', String(want));
   if (!remember) return;

@@ -4,7 +4,7 @@
 
 import { appendZip, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
-import { getAsset, putAsset } from './assets.ts';
+import { getAsset, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
@@ -148,7 +148,8 @@ export function boardHashes(
       if (isRecord(f) && typeof f.hash === 'string' && f.hash) out.add(f.hash);
     }
     // The one class whose purpose is naming what the board no longer has.
-    for (const hash of timelineHashes(doc.timeline)) out.add(hash);
+    // Null when it has none: left out, it would be asked about the board on screen.
+    for (const hash of timelineHashes(doc.timeline ?? null)) out.add(hash);
     for (const hash of wallpaperHashes(doc.wallpaper)) out.add(hash);
   };
   level(board);
@@ -242,9 +243,10 @@ type PackOptions = { created?: string | null, allowMissing?: boolean, thumb?: st
 
 /** Every entry a .mbrd of this board holds, in the order they are written. */
 async function boardEntries(
-  boardData: PackedBoard,
+  board: PackedBoard,
   { created = null, allowMissing = false, thumb = null }: PackOptions = {},
 ) {
+  const boardData = await realIds(board);
   const now = new Date();
   const children = childrenOf(boardData);
   const manifest = {
@@ -344,7 +346,7 @@ async function boardEntries(
   // Timeline assets — a step that deleted a photo is the only thing naming it.
   // Missing is non-fatal: a step can reference bytes the optimiser discarded,
   // and refusing to export the board over a history entry would be backwards.
-  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline)])) {
+  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline ?? null)])) {
     if (!isHash(hash) || seen.has(hash)) continue;
     seen.add(hash);
     const asset = getAsset(hash);

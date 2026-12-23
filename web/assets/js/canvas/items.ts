@@ -5,7 +5,7 @@
 import {
   board, byId, selection, bus, renameItem, setFontText, visualStackOrder, travelling, isFence,
   rolledAway, rolledFences,
-  isFiltered, isPinned, settlesIn, setItemsLocked, startSettling,
+  isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling,
 } from '../state.ts';
 import { quality } from '../quality.ts';
 import { editInline, icon, readToken, toHex } from '../util.ts';
@@ -20,7 +20,7 @@ import {
   buildContent, fontFamilyOf, paintStyleTileFaces, releaseImages, retitleContent,
 } from './renderers.ts';
 import {
-  buildItem, buildRing, buildShadow, buildTitleControls, farKind, itemAccessibleName,
+  addMarks, buildItem, buildRing, buildShadow, buildTitleControls, farKind, itemAccessibleName,
   resetTilt, restingTilt, retilt, setGrips, wantsHead, writeFit, writeAdjust, writeFenceLook, writeNoteTint,
   writeMissing, fillCaption, fitCaption,
 } from './item-dom.ts';
@@ -49,6 +49,8 @@ const nodes = new Map<string, HTMLElement>();
 const shadows = new Map<string, HTMLElement>();
 /** id -> selection ring painted above the complete item stack. See paintRing(). */
 const rings = new Map<string, HTMLElement>();
+/** id -> the lean a card was dealt, so one the cull took comes back as it hung. */
+const dealt = new Map<string, string>();
 // The things initItems() sets, together, once, for the rest of the
 // session - hence the `!` on reads below once one of them (e.g. worldEl) has
 // already been checked: a state with one set and another not never happens.
@@ -493,7 +495,8 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   // The rings follow on the settling frame, as the snap does: a selected card
   // that scrolled into view mid-pan gets its ring the moment the view stops.
   vp.onChange(() => {
-    if (!vp!.moving) paintRings();
+    if (!vp!.moving) { paintRings(); gripsNear(); }
+    else for (const ring of rings.values()) oweMarks(ring);
     if (!cullProfile.on) { syncView(); resnap(); return; }
     const t = performance.now();
     syncView();
@@ -822,22 +825,25 @@ export function setBoardLift(ids: Set<string> | null | undefined): void {
 /**
  * How far this card leans, as the fraction of `--tilt-max` it was dealt.
  *
- * Read off the live node, because that is the only place the number exists: the
- * lean is presentational, it is dealt from a bag when the card is built (see
- * tiltFactor), and it is dealt *again* when a card that was culled comes back.
- * Nothing stores it and nothing can - it is not the item's rotation, which is
- * geometry and lives in item.rot.
+ * Read off the live node: the lean is presentational and dealt from a bag when
+ * the card is built (see tiltFactor). It is not the item's rotation, which is
+ * geometry and lives in item.rot, and no file stores it.
  *
  * An inline custom property, so this is a string read and not a computed style:
  * canvas/web.ts asks for every connected card on every frame of a drag, and a
  * getComputedStyle there would be a style flush per card per frame.
  *
- * 0 for a card with no node - one that is culled is off screen, and a lean
- * nobody can see does not change where a line should stop.
+ * A card the cull took answers with the lean it comes back with, or every line
+ * on the board would be routed again each time one left the screen. 0 for a card
+ * that has not been built yet.
  */
 export function tiltOf(id: string) {
   const el = nodeFor(id);
-  if (!el) return 0;
+  if (!el) {
+    const had = dealt.get(id);
+    const item = had ? byId(id) : null;
+    return item ? parseFloat(restingTilt(item, had)) : 0;
+  }
   return parseFloat(el.style.getPropertyValue('--item-tilt')) || 0;
 }
 
@@ -1145,13 +1151,31 @@ let detachOwed = false;
  * Containment, with no slack of its own: the moment a visible edge reaches
  * ground the last sync did not cover, a card there would be missing, so that is
  * exactly when this has to run again. Zooming out grows the visible rectangle
- * and escapes almost at once; zooming in shrinks it and stays inside, which is
- * the right way round - zooming in never reveals anything new.
+ * and escapes almost at once; zooming in shrinks it and stays inside, so nothing
+ * new has to be mounted. What it leaves behind is shed(), below.
  *
  * Dropped on every path that changes what is mounted or where it is: an item
  * moving, arriving or leaving all come in through sync() itself, which forces.
  */
 let syncedRect: Bounds | null = null;
+
+/**
+ * How many times wider than needed the covered rect may be before the cards
+ * outside the view are let go. Two, so a small zoom in and back rebuilds nothing.
+ */
+const SHED = 2;
+
+/**
+ * Whether the view has zoomed in far enough that most of what is mounted is off
+ * screen. A board opens framed whole, so without this every card stayed mounted
+ * for as long as the view stayed inside that first frame, and every pan paid
+ * for all of them (research/performance-2026-12-23.md).
+ */
+function shed() {
+  if (!syncedRect) return false;
+  const need = vp!.visibleRect(cullMargin(vp));
+  return syncedRect.x1 - syncedRect.x0 > SHED * (need.x1 - need.x0);
+}
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
@@ -1159,10 +1183,11 @@ function syncView() {
   // `vp!` three times below: worldEl is set, so the viewport is too - see the
   // note on the declarations.
   // The exception to the containment guard: the view has stopped and the
-  // throttle below owes a detach. Nothing has moved, so the guard would send
-  // this frame away - and the settling frame is the last one that will be
-  // offered until somebody touches the board again.
-  const collecting = detachOwed && !vp!.moving;
+  // throttle below owes a detach, or a zoom in left a screenful of cards
+  // behind. Nothing has moved, so the guard would send this frame away - and
+  // the settling frame is the last one that will be offered until somebody
+  // touches the board again.
+  const collecting = !vp!.moving && (detachOwed || shed());
   if (syncedRect && !collecting) {
     const v = vp!.visibleRect(0);
     if (v.x0 >= syncedRect.x0 && v.x1 <= syncedRect.x1 &&
@@ -1361,13 +1386,16 @@ export function viewStats() {
 export function ensureMounted(id: string) {
   const item = byId(id);
   if (!item) return null;
-  const el = nodes.get(id) || build(item);
+  const had = nodes.get(id);
+  const el = had || build(item);
   // Both non-null: there is an item to mount, so a board is open, so initItems()
   // has run - see the note on the declarations.
   if (!el.isConnected) worldEl!.append(el);
   const shadow = shadows.get(id);
   if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
-  paintStack();
+  // Only a new card has no rank yet: a press on a large selection asks this for
+  // every card in it, and each pass orders the whole board.
+  if (!had) paintStack();
   return el;
 }
 
@@ -1412,7 +1440,9 @@ export function barHeight(id: string) {
  * quietly disappear the moment somebody panned away from it and back.
  */
 function build(item: Item) {
-  const tilt = restingTilt(item);
+  const tilt = restingTilt(item, dealt.get(item.id));
+  // A bare '0' is a type or a size that hangs straight, and takes no lean.
+  if (tilt !== '0') dealt.set(item.id, tilt);
   const el = buildItem(item, tilt, item.id === pickedId);
 
   nodes.set(item.id, el);
@@ -1456,7 +1486,7 @@ function build(item: Item) {
   // sticker would collect handles by being panned away from and back.
   if (selection.has(item.id)) {
     el.classList.add('is-selected');
-    setGrips(el, !isPinned(item));
+    setGrips(el, !isPinned(item), selection.size <= GRIPS_AT_ONCE);
   }
   // Written at build for the reason the connector's pick is: a card culled while
   // a filter is up is thrown away and rebuilt from nothing when it comes back on
@@ -1597,6 +1627,32 @@ function redrawChanged() {
   }
 }
 
+/** The content a card's body is waiting to show, by body. */
+const landing = new WeakMap<Element, Element>();
+
+/**
+ * Give a photograph just read (import/fill.ts) its own picture. The camera's
+ * small copy stays up until that has loaded: a new <img> is empty for a frame
+ * or two even when its picture is decoded, and every card blinked white.
+ */
+function landRead(id: string, el: HTMLElement, body: Element, item: Item) {
+  const next = document.createElement('div');
+  next.dataset.landing = '';
+  next.append(buildContent(item));
+  landing.set(body, next);
+  const land = () => {
+    // Built again or culled while the picture loaded: this one is nobody's.
+    if (landing.get(body) !== next || nodes.get(id) !== el) return releaseCardContent(next);
+    landing.delete(body);
+    releaseCardContent(body);
+    body.replaceChildren(...next.childNodes);
+  };
+  const pic = next.querySelector('img');
+  if (!pic?.src || pic.complete) return land();
+  pic.addEventListener('load', land, { once: true });
+  pic.addEventListener('error', land, { once: true });
+}
+
 /** Rebuild one item's content in place (note edits, renames). */
 function rebuild(id: string) {
   const el = nodes.get(id);
@@ -1618,8 +1674,12 @@ function rebuild(id: string) {
     // former <audio> registered under the volume control and holding its
     // stream, once per rename, and its <img> holding a full-resolution decode.
     // The same teardown discard() does: the same act on a smaller scale.
-    releaseCardContent(body);
-    body.replaceChildren(buildContent(item));
+    if (body.querySelector('img[data-unread]')) landRead(id, el, body, item);
+    else {
+      landing.delete(body);
+      releaseCardContent(body);
+      body.replaceChildren(buildContent(item));
+    }
     drawnSource.set(el, sourceOf(item));
   }
   // data-fit lives on the outer .item and is otherwise only written in build(),
@@ -2004,9 +2064,36 @@ function paintStack() {
   // always was.
   const band = order.findIndex(id => !isFence(byId(id)));
   const fences = band < 0 ? order.length : band;
-  stackIndex = new Map(order.map((id, index) =>
-    [id, index < fences ? index - fences + UNDERLAY_Z : index]));
+  const ranks = stackRanks(order.slice(fences), stackIndex, id => isSticky(byId(id)));
+  order.slice(0, fences).forEach((id, index) => ranks.set(id, index - fences + UNDERLAY_Z));
+  stackIndex = ranks;
   for (const [id, el] of nodes) el.style.zIndex = String(stackIndex.get(id) ?? 0);
+}
+
+/** Room left under the notes, for the cards that arrive or are picked up. */
+const NOTE_GAP = 1000;
+/** Ranks are dealt afresh past this, well under the raised title card (100000)
+ *  and the rings (1000000) in canvas.css. */
+const RANK_MAX = 50_000;
+
+/**
+ * A rank for each id, rising along `order`, with as many as can keep the one
+ * they had. Every rank written restyles its card, and numbering by position
+ * moved everything above a card that was deleted, added or picked up.
+ */
+export function stackRanks(order: string[], was: ReadonlyMap<string, number>, isNote: (id: string) => boolean): Map<string, number> {
+  const ranks = new Map<string, number>();
+  let z = -1;
+  let notes = false;
+  for (const id of order) {
+    const had = was.get(id);
+    const note = isNote(id);
+    if (had !== undefined && had > z) z = had;
+    else z += had === undefined && note && !notes ? NOTE_GAP : 1;
+    notes ||= note;
+    ranks.set(id, z);
+  }
+  return z > RANK_MAX && was.size ? stackRanks(order, new Map(), isNote) : ranks;
 }
 
 /** Place a node and its shadow, and hand back the item it resolved for reuse. */
@@ -2015,12 +2102,18 @@ function placeNode(id: string) {
   const shadow = shadows.get(id);
   const item = byId(id);
   if (el && item) {
-    place(el, item);
+    // Not place(): its raw z would last only until the restack that follows
+    // every 'geom', and writing it out and back restyled every card that a
+    // Timeline jump had left where it was.
+    placeBox(el, item);
     // Every frame of a resize lands here, so this is where a card pulled past
     // the size a lean allows stands up straight - see retilt(). The twin turns
     // with it, or the shadow would keep the old angle.
     const tilt = retilt(el, item);
-    if (tilt !== null) shadow?.style.setProperty('--item-tilt', tilt);
+    if (tilt !== null) {
+      if (tilt !== '0') dealt.set(id, tilt);
+      shadow?.style.setProperty('--item-tilt', tilt);
+    }
   }
   if (shadow && item) placeBox(shadow, item);
   return item;
@@ -2071,13 +2164,14 @@ let gripWatch = 0;
 function paintGrips() {
   clearTimeout(gripWatch);
   let soonest = 0;
+  const now = selection.size <= GRIPS_AT_ONCE;
   for (const id of selection) {
     const it = byId(id);
     // A selected card can be culled: it has no node until it comes back on
     // screen, and build() asks this same question when it does.
     const el = nodes.get(id);
     const pinned = isPinned(it);
-    if (el) { setGrips(el, !pinned); showPin(el, 'is-pin-sel', pinned); }
+    if (el) { setGrips(el, !pinned, now); showPin(el, 'is-pin-sel', pinned); }
     const left = settlesIn(it);
     if (left && (!soonest || left < soonest)) soonest = left;
   }
@@ -2088,6 +2182,39 @@ function paintGrips() {
   // selection change and every frame of a drag, which are the two things a
   // ring has to follow.
   paintRings();
+  gripsNear();
+}
+
+/** The most selected cards that get their handles straight away. */
+const GRIPS_AT_ONCE = 24;
+/** How near the pointer has to be, in screen pixels: the 40 a finger's corner
+ *  target reaches out of its card (--grip-corner, mobile.css) and some to spare,
+ *  so the handles are there before the pointer is. */
+const GRIPS_REACH = 56;
+
+/**
+ * Build the handles a large selection still owes, on the cards by the pointer.
+ *
+ * Asked wherever the two can meet: the pointer moves, the selection changes, the
+ * view settles, and a press, which is the only one a finger has. True when some
+ * were built, so the press can look again at what is under it. Not below the
+ * zoom that hides every handle.
+ */
+export function gripsNear(at = vp?.cursor): boolean {
+  if (!at || !vp || selection.size <= GRIPS_AT_ONCE || worldEl?.classList.contains('zoom-no-resize')) return false;
+  const p = vp.toWorld(at.x, at.y);
+  const reach = GRIPS_REACH / vp.zoom;
+  let built = false;
+  for (const id of spatial.queryRect({ x0: p.x - reach, y0: p.y - reach, x1: p.x + reach, y1: p.y + reach })) {
+    const el = nodes.get(id);
+    const item = byId(id);
+    if (!item || el?.dataset.grips !== '0') continue;
+    const far = itemRadius(item) + reach;
+    if (Math.abs(item.x - p.x) > far || Math.abs(item.y - p.y) > far) continue;
+    setGrips(el, true);
+    built = true;
+  }
+  return built;
 }
 
 /** What a card says on itself that its ring's rules read. Classes go across too:
@@ -2123,16 +2250,17 @@ function paintRing(id: string) {
     rings.set(id, ring);
     fresh = true;
   }
-  if (!ring.isConnected) ringLayerEl!.append(ring);
   // A press on a hover-lifted card selects it and the card settles from the
   // lift. A ring born at rest would show the card sinking through it, so it is
   // born lifted, as the card was, and both settle on the one transition.
   if (fresh && el.classList.contains('is-hover') && !el.classList.contains('is-dragging')) {
+    ringLayerEl!.append(ring);
     ring.className = 'item-ring is-hover';
     placeBox(ring, item);
     ring.style.setProperty('--item-tilt', el.style.getPropertyValue('--item-tilt'));
     void getComputedStyle(ring).scale;   // commit the lifted start before the classes below
   }
+  oweMarks(ring);
   let cls = 'item-ring';
   for (const c of el.classList) if (c.startsWith('is-')) cls += ' ' + c;
   if (ring.className !== cls) ring.className = cls;
@@ -2144,6 +2272,15 @@ function paintRing(id: string) {
   const tilt = el.style.getPropertyValue('--item-tilt');
   if (ring.style.getPropertyValue('--item-tilt') !== tilt) ring.style.setProperty('--item-tilt', tilt);
   placeBox(ring, item);
+  // Last, so a new ring goes in finished: each change to it in place is one more
+  // thing for the browser to look into, five for every card of a Select all.
+  if (!ring.isConnected) ringLayerEl!.append(ring);
+}
+
+/** A ring's corner marks, put on once the zoom shows them. Asked on every view
+ *  frame too, for the one a single wheel step crosses that zoom on. */
+function oweMarks(ring: HTMLElement) {
+  if (!ring.firstChild && !worldEl!.classList.contains('zoom-no-resize')) addMarks(ring);
 }
 
 /** Every ring: the selection's, and any left over from cards no longer in it. */
@@ -2270,6 +2407,7 @@ export function resetItems() {
   // A new board gets a new pack, so its first three items carry a full set of
   // leans rather than whatever was left over from the last one.
   resetTilt();
+  dealt.clear();
   reconcile();
   reindex();
   sync();
