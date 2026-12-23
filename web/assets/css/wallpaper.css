@@ -191,6 +191,10 @@
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
+/* Firefox's bar lies over the tiles and takes no room, so there is none to give back. */
+@supports not selector(::-webkit-scrollbar) {
+  #wallpaper-picker .wp-grid { margin-right: 0; }
+}
 #wallpaper-picker .wp-grid button {
   position: relative;
   display: grid;
