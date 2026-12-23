@@ -1578,6 +1578,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     }
 
     let target = e.target instanceof Element ? e.target : null;
+    // A glide stopped by this press left the cards themselves behind (miniature.ts).
+    if (vp.mini?.press(e.clientX, e.clientY)) target = document.elementFromPoint(e.clientX, e.clientY) ?? target;
     // A large selection's handles are built as the pointer nears them, which for
     // a finger is this press: look again at what it landed on.
     if (gripsNear({ x: e.clientX, y: e.clientY })) {

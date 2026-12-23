@@ -208,12 +208,30 @@ export function editInline(field: HTMLElement, { seed, clean, commit, watch, nex
   else focus();
 }
 
+/** The timing tokens by name, as read under one set of root attributes. */
+const timings = new Map<string, string>();
+let timedFor = '';
+
 /**
- * Read a CSS custom property from :root, trimmed. Not cached — tokens change
- * under the whimsy dial and palette. Not free (style flush) — do not call per frame.
+ * Read a CSS custom property from :root, trimmed. Not free (style flush, 28ms
+ * after a drag on a phone) — do not call per frame. Colours are not cached:
+ * they change under the whimsy dial and palette, and fade as they do. Timings
+ * are, for as long as every data- attribute of :root, which is all tokens.css
+ * hangs them on, and the look's own value stay as they were.
  */
-export const readToken = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export function readToken(name: string): string {
+  const root = document.documentElement;
+  const read = () => getComputedStyle(root).getPropertyValue(name).trim();
+  if (!/^--(dur-\w+|ease|ease-in)$/.test(name)) return read();
+  const now = Object.entries(root.dataset).join('|');
+  if (now !== timedFor) { timedFor = now; timings.clear(); }
+  const key = name + root.style.getPropertyValue(name);
+  const had = timings.get(key);
+  if (had) return had;
+  const value = read();
+  timings.set(key, value);
+  return value;
+}
 
 /** A CSS time token in milliseconds - CSS writes `0.24s` and `150ms` alike -
  *  or `fallback` where there is no stylesheet to read or no number in it. */

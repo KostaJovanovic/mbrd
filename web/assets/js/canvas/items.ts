@@ -150,6 +150,8 @@ export function slideFrom(was: ReadonlyMap<string, { x: number, y: number }>, ms
  * straight down rather than through the board and back).
  */
 export function setDragging(ids: readonly string[], on: boolean) {
+  // Read before a class is written: after, it has the whole board restyled first (29ms on a Galaxy S22+).
+  const ms = on ? 0 : baseMs();
   for (const id of ids) {
     clearTimeout(dropping.get(id));
     dropping.delete(id);
@@ -163,7 +165,7 @@ export function setDragging(ids: readonly string[], on: boolean) {
       dropping.delete(id);
       for (const el of els) el?.classList.remove('is-dropping');
       paintRings();
-    }, baseMs()));
+    }, ms));
   }
   paintRings();
 }
@@ -2108,7 +2110,13 @@ function paintStack() {
   const ranks = stackRanks(order.slice(fences), stackIndex, id => isSticky(byId(id)));
   order.slice(0, fences).forEach((id, index) => ranks.set(id, index - fences + UNDERLAY_Z));
   stackIndex = ranks;
-  for (const [id, el] of nodes) el.style.zIndex = String(stackIndex.get(id) ?? 0);
+  for (const [id, el] of nodes) setZ(el, stackIndex.get(id) ?? 0);
+}
+
+/** Only where it differs: the same number written again still has the browser restyle the card. */
+export function setZ(el: HTMLElement, z: number) {
+  const next = String(z);
+  if (el.style.zIndex !== next) el.style.zIndex = next;
 }
 
 /** Room left under the notes, for the cards that arrive or are picked up. */
@@ -2117,24 +2125,57 @@ const NOTE_GAP = 1000;
  *  and the rings (1000000) in canvas.css. */
 const RANK_MAX = 50_000;
 
+/** Where the first card is dealt, with room under it for the ones sent to the back. */
+const RANK_FIRST = 1000;
+/** Ranks apart, with room for a card put between two others. */
+const RANK_STEP = 4;
+
 /**
  * A rank for each id, rising along `order`, with as many as can keep the one
- * they had. Every rank written restyles its card, and numbering by position
- * moved everything above a card that was deleted, added or picked up.
+ * they had. Every rank written restyles its card, and a card put back where it
+ * lay by an undo used to push every card above it up past the rank it came
+ * back with: 98 of 161 restyled, 30 ms on a Galaxy S22+.
  */
 export function stackRanks(order: string[], was: ReadonlyMap<string, number>, isNote: (id: string) => boolean): Map<string, number> {
   const ranks = new Map<string, number>();
+  const keep = longestRise(order.map(id => was.get(id) ?? -1));
   let z = -1;
   let notes = false;
-  for (const id of order) {
-    const had = was.get(id);
-    const note = isNote(id);
-    if (had !== undefined && had > z) z = had;
-    else z += had === undefined && note && !notes ? NOTE_GAP : 1;
-    notes ||= note;
-    ranks.set(id, z);
+  for (let i = 0; i < order.length; i++) {
+    let end = i;
+    while (end < order.length && !keep.has(end)) end++;
+    const next = end < order.length ? was.get(order[end]!)! : Infinity;
+    const step = Math.max(1, Math.min(RANK_STEP, Math.floor((next - z) / (end - i + 1))));
+    // Down from the card above at the very bottom, and up from the one below everywhere else.
+    if (z < 0) z = Math.max(0, next === Infinity ? RANK_FIRST : next - (end - i) * step) - step;
+    for (; i < end; i++) {
+      const note = isNote(order[i]!);
+      z += note && !notes && next === Infinity ? NOTE_GAP : step;
+      notes ||= note;
+      ranks.set(order[i]!, z);
+    }
+    if (end === order.length) break;
+    notes ||= isNote(order[end]!);
+    z = Math.max(z + 1, next);
+    ranks.set(order[end]!, z);
   }
   return z > RANK_MAX && was.size ? stackRanks(order, new Map(), isNote) : ranks;
+}
+
+/** The places in `of` of its longest run of rising numbers, gaps allowed. One below 0 is never in it. */
+function longestRise(of: number[]): Set<number> {
+  const ends: number[] = [];
+  const before: number[] = [];
+  of.forEach((n, i) => {
+    if (n < 0) return;
+    let lo = 0, hi = ends.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (of[ends[mid]!]! < n) lo = mid + 1; else hi = mid; }
+    before[i] = lo ? ends[lo - 1]! : -1;
+    ends[lo] = i;
+  });
+  const out = new Set<number>();
+  for (let i = ends.length ? ends[ends.length - 1]! : -1; i >= 0; i = before[i]!) out.add(i);
+  return out;
 }
 
 /** Place a node and its shadow, and hand back the item it resolved for reuse. */
@@ -2399,6 +2440,15 @@ function paintRolled() {
 let cleanPlay: Set<string> | null = null;
 
 const cleanOut = (id: string) => !!cleanPlay && !cleanPlay.has(id);
+
+/** Everything above that the board puts on a card, on the picture of one (canvas/miniature.ts), whether or not it is mounted. */
+export function markPicture(el: HTMLElement, item: Item) {
+  el.classList.toggle('is-selected', selection.has(item.id));
+  el.classList.toggle('is-filtered', isFiltered(item));
+  el.classList.toggle('is-rolled-away', rolledAway(item, rolledNow));
+  el.classList.toggle('is-clean-out', cleanOut(item.id));
+  el.classList.toggle('is-spot', !!spot?.has(item.id));
+}
 
 /**
  * Hide every card the cleaning game left out, or show them all again with null.

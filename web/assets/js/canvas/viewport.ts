@@ -38,6 +38,7 @@ export type Mini = {
   move(): void;
   follow(): void;
   land(): void;
+  press(clientX: number, clientY: number): boolean;
 };
 
 /**

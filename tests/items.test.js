@@ -136,6 +136,14 @@ test('a card that comes, goes or is raised leaves the other ranks alone', () => 
     assert.ok(rises(next, order), order.join());
     assert.deepEqual(changed(first, next), moved);
   }
+  // Picked up from the bottom and undone, which puts it back under the rest.
+  const cards = ['a', 'b', 'c', 'n1', 'n2'];
+  const up = stackRanks(['b', 'c', 'a', 'n1', 'n2'], first, isNote), back = stackRanks(cards, up, isNote);
+  assert.ok(rises(back, cards));
+  assert.deepEqual(changed(up, back), ['a']);
+  // And from the middle.
+  const mid = stackRanks(['a', 'c', 'b', 'n1', 'n2'], first, isNote);
+  assert.deepEqual(changed(mid, stackRanks(cards, mid, isNote)), ['b']);
   // Sent to the back over and over: always in order, and never up among the
   // raised title card and the rings (canvas.css).
   let order = Array.from({ length: 300 }, (_, i) => 'c' + i), ranks = stackRanks(order, new Map(), isNote);

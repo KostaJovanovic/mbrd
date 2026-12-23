@@ -6,13 +6,14 @@
 // Touch screens in Chromium only. Unwired (viewport.ts's `mini` null), the board
 // moves as it did before this. research/miniature-2026-12-23.md has the numbers.
 
-import { board, bus, byId, selection } from '../state.ts';
-import { itemRadius } from '../geometry.ts';
+import { board, bus, byId } from '../state.ts';
+import { itemInRect, itemRadius } from '../geometry.ts';
 import type { Bounds } from '../geometry.ts';
 import type { Item } from '../board-model.ts';
 import { surface, surfaceToBlob } from './surface.ts';
 import { captureStills } from './stills.ts';
-import { ensureMounted, filling, nodeFor, placeBox, rankOf, sync } from './items.ts';
+import { writeFit } from './item-dom.ts';
+import { ensureMounted, filling, markPicture, nodeFor, placeBox, rankOf, setZ, sync } from './items.ts';
 import { carried, farZoom, onTouch } from './viewport.ts';
 import type { Mini, Viewport } from './viewport.ts';
 
@@ -111,6 +112,8 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
   /** Those of the first that only finished being built again, which no gesture need wait for. */
   const soft = new Set<string>();
   const missing = new Set<string>();
+  /** Cards lifted off the board (the note composer), which may come back changed. */
+  const away = new Set<string>();
   /** Cards built out of view for their picture, and when they are let go whatever has loaded. */
   const fetched = new Set<string>();
   let fetchedBy = 0;
@@ -127,7 +130,7 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
   let turn = 0, landing = 0, leaving = 0;
   let asleep = false, seeThrough = false;
 
-  const mini: Mini = { on: false, hiding: false, off: false, soon, move, follow, land };
+  const mini: Mini = { on: false, hiding: false, off: false, soon, move, follow, land, press };
 
   // -------------------------------------------------------------------------
   // Keeping it up to date
@@ -230,7 +233,9 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
       if (el?.parentElement === world && item && was) dress(was, el, item);
     }
     moved.clear();
-    if (restacked) for (const [id, el] of pictures) el.style.zIndex = String(rankOf(id));
+    // What the board does to a card rather than the card to itself, which those off the page are not told.
+    for (const [id, el] of pictures) { const item = byId(id); if (item) markPicture(el, item); }
+    if (restacked) for (const [id, el] of pictures) setZ(el, rankOf(id));
     restacked = false;
     if (ringsDirty) redrawRings();
   }
@@ -255,7 +260,7 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
   function drop(id: string) {
     pictures.get(id)?.remove();
     for (const held of [pictures, made, worn, dirty, arrived]) held.delete(id);
-    for (const held of [missing, fetched, soft, moved]) held.delete(id);
+    for (const held of [missing, fetched, soft, moved, away]) held.delete(id);
   }
 
   function forget() {
@@ -269,7 +274,7 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
   function clear() {
     for (const id of pictures.keys()) drop(id);
     forget();
-    dirty.clear(); arrived.clear(); missing.clear(); fetched.clear(); soft.clear(); moved.clear();
+    dirty.clear(); arrived.clear(); missing.clear(); fetched.clear(); soft.clear(); moved.clear(); away.clear();
     plane.hidden = true;
     scale = 0;
   }
@@ -329,8 +334,8 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
     soft.delete(id);
     const el = nodeFor(id), item = byId(id);
     if (!item) { drop(id); return; }
-    // Lifted off the board (the note composer): its picture stays as it was.
-    if (el?.parentElement !== world) return;
+    // Lifted off the board: its picture stays as it was until it is back.
+    if (el?.parentElement !== world) { away.add(id); return; }
     // Written in or playing, it changes many times a second. Asked again when that ends, by the class it drops.
     if (pictures.has(id) && (el.classList.contains('is-editing') || el.querySelector('.is-playing'))) return;
     const next = draw(el, item);
@@ -411,7 +416,12 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
     } else if (fetched.size && ![...fetched].some(id => dirty.has(id))) {
       // Let go again once their pictures have what they show, which goes with the card if it goes first.
       if (t0 < fetchedBy && ![...fetched].every(id => loaded(pictures.get(id)))) busy = true;
-      else { fetched.clear(); later(); sync(false); }
+      else {
+        later();
+        sync(false);
+        // left() is told of the rest, and must know what they were here for.
+        for (const id of fetched) if (nodeFor(id)?.isConnected) fetched.delete(id);
+      }
     }
     if (!dirty.size) sizeText();
     seeThrough = !!world.querySelector(':scope > :is(.is-filtered, .is-spot)');
@@ -426,8 +436,8 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
         for (const n of r.addedNodes) {
           if (!(n instanceof HTMLElement) || !n.dataset.id) continue;
           arrived.set(n.dataset.id, performance.now());
-          missing.delete(n.dataset.id);
-          if (pictures.has(n.dataset.id)) moved.add(n.dataset.id);
+          const stale = [missing, away].filter(held => held.delete(n.dataset.id!)).length > 0;
+          if (pictures.has(n.dataset.id) && !stale) moved.add(n.dataset.id);
           else dirty.set(n.dataset.id, performance.now());
         }
         for (const n of r.removedNodes) if (n instanceof HTMLElement && n.dataset.id) left(n.dataset.id);
@@ -456,16 +466,22 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
       else soft.delete(id);
       dirty.set(id, now);
     }
-    if (dirty.size || moved.size || ringsDirty) plan();
+    if (dirty.size || moved.size || missing.size || ringsDirty) plan();
   }).observe(world, { subtree: true, childList: true, attributes: true, characterData: true });
 
   /** A card off the page: gone from the board, or only out of view. */
   function left(id: string) {
-    dirty.delete(id);
-    arrived.delete(id);
     if (!byId(id)) { drop(id); return; }
-    // Gone before what its picture shows had loaded: once more, unless that is what it was here for.
-    if (!nodeFor(id)?.isConnected && !fetched.delete(id) && (!pictures.has(id) || !loaded(pictures.get(id)))) missing.add(id);
+    const el = nodeFor(id);
+    // Only put somewhere else among the cards.
+    if (el?.parentElement === world) return;
+    const owed = dirty.delete(id) && !soft.has(id), here = fetched.delete(id);
+    soft.delete(id);
+    arrived.delete(id);
+    if (el?.isConnected) away.add(id);
+    // Gone before its picture was taken, or before what that shows had loaded: once more. Not again
+    // for one that was only here to load, or a photo that never does would have it built for ever.
+    else if (owed || !pictures.has(id) || (!here && !loaded(pictures.get(id)))) missing.add(id);
   }
 
   const changed = (id: string) => {
@@ -497,8 +513,14 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
     plan();
   });
   bus.on('layout', survey);
-  // Here and not from the cards: one off the page is selected and let go as well.
-  bus.on('selection', () => { for (const [id, el] of pictures) el.classList.toggle('is-selected', selection.has(id)); });
+  for (const what of ['selection', 'filter'] as const) bus.on(what, () => plan());
+  bus.on('settings', key => {
+    if (key !== 'mediaFit' && key !== 'snap') return;
+    for (const [id, el] of pictures) {
+      const item = byId(id);
+      if (item?.type === 'image' || item?.type === 'video') writeFit(el, item);
+    }
+  });
   bus.on('board:load', () => {
     clear();
     later();
@@ -600,7 +622,8 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
     if (!mini.on) { plan(); return; }
     cancelAnimationFrame(landing);
     const t0 = performance.now();
-    leaving = 0;
+    // Cards already back are left to finish coming back, or the next gesture has the picture over them.
+    if (mini.hiding) leaving = 0;
     const step = () => {
       if (vp.moving || !mini.on) return;
       if (leaving && !--leaving) { park(); plan(); return; }
@@ -613,6 +636,23 @@ export function initMiniature(world: HTMLElement, vp: Viewport): Mini | null {
       landing = requestAnimationFrame(step);
     };
     landing = requestAnimationFrame(step);
+  }
+
+  /**
+   * A finger down while the cards are out of sight, which is also not where the
+   * view is: they are put there, still unseen, and those under it built, so
+   * what it landed on can be asked. True when that has to be asked again.
+   */
+  function press(clientX: number, clientY: number): boolean {
+    if (!mini.hiding) return false;
+    mini.hiding = false;
+    vp._place();
+    mini.hiding = true;
+    const { x, y } = vp.toWorld(clientX, clientY);
+    // The top few: the first may only reach here with an empty corner.
+    const under = board.items.filter(it => itemInRect(it, x, y, x, y)).sort((a, b) => rankOf(b.id) - rankOf(a.id));
+    for (const { id } of under.slice(0, 4)) ensureMounted(id);
+    return true;
   }
 
   /** Whether a card in view has yet to load what it shows. */

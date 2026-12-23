@@ -105,6 +105,8 @@
   transform: scaleZ(2);
   will-change: transform, opacity;
   pointer-events: none;
+  /* Its own, for the reason #world has one above. */
+  cursor: default;
 }
 #board-mini #world { left: 0; top: 0; }
 /* Behind every card and all but clear, so that they are drawn into one layer. */
