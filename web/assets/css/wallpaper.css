@@ -291,11 +291,14 @@
 #wallpaper-editor [data-grip]::before { content: ''; position: absolute; inset: -12px; }
 #wallpaper-editor .is-on [data-grip] { display: block; }
 #wallpaper-editor [data-grip="size"] { border-radius: 3px; cursor: nwse-resize; }
-#wallpaper-editor [data-grip="turn"] { top: calc(50% - 8px); cursor: grab; }
+#wallpaper-editor [data-grip="turn"] { width: 24px; height: 24px; top: calc(50% - 14px); color: var(--ink); cursor: grab; }
+#wallpaper-editor [data-grip="turn"] .ico { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; pointer-events: none; }
 #wallpaper-editor [data-at^="n"] { top: -7px; }
 #wallpaper-editor [data-at^="s"] { bottom: -7px; }
 #wallpaper-editor [data-at$="w"] { left: -7px; }
 #wallpaper-editor [data-at$="e"] { right: -7px; }
+#wallpaper-editor [data-at="w"] { left: -13px; }
+#wallpaper-editor [data-at="e"] { right: -13px; }
 #wallpaper-editor > div:first-child :is([data-at="ne"], [data-at="sw"]),
 #wallpaper-editor > div:last-child :is([data-at="nw"], [data-at="se"]) { cursor: nesw-resize; }
 

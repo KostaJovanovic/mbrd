@@ -5,7 +5,7 @@
 // panel (ui/wallpaper-picker.ts). Every change is one undo step.
 
 import { board, bus } from '../state.ts';
-import { capturePointerSafely, clamp } from '../util.ts';
+import { capturePointerSafely, clamp, icon } from '../util.ts';
 import type { WallpaperPart } from '../board-model.ts';
 import { chosenWallpaper, ownWallpaperOnScreen, phoneShaped, previewOwnWallpaper, removeCustomWallpaper, setWallpaper } from './wallpaper.ts';
 
@@ -15,6 +15,8 @@ type Placed = Stage['parts'][number];
 const LEAST = 40, MOST = 1600;
 /** A turn this near to straight is straight, in degrees. */
 const STRAIGHT = 3;
+/** What one press on Rotate turns, in degrees. */
+const TURN = 15;
 
 let panel: HTMLElement | null = null;
 let layer: HTMLElement | null = null;
@@ -92,6 +94,7 @@ function redraw() {
         const el = document.createElement('span');
         el.dataset.grip = at.length > 1 ? 'size' : 'turn';
         el.dataset.at = at;
+        if (at.length === 1) el.append(icon('i-reload'));
         frame.append(el);
       }
       return frame;
@@ -219,6 +222,9 @@ function act(tool: string) {
   if (tool === 'flip') {
     const { flip, ...rest } = part;
     save('Flip a wallpaper picture', stage.parts.map(p => (p !== part ? p : flip ? rest : { ...rest, flip: true as const })));
+  } else if (tool === 'turn') {
+    pose(chosen, ([x, y, w, t]) => [x, y, w, t + TURN]);
+    save('Turn a wallpaper picture', stage.parts);
   } else if (tool === 'front') save('Bring a wallpaper picture forward', [part, ...others]);
   else if (tool === 'back') save('Send a wallpaper picture back', [...others, part]);
   else if (tool === 'remove') {

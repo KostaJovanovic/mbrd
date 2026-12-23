@@ -115,7 +115,10 @@ test('the editor moves, sizes, turns, flips, reorders and removes, each an undo'
   await drag(await middle(frame.locator('[data-at=se]')), 40, 40);
   expect((await mine()).at[2]).toBeGreaterThan(moved[2] + 5);
   await drag(await middle(frame.locator('[data-at=e]')), 0, 60);
-  expect((await mine()).at[3]).toBeGreaterThan(5);
+  const turned = (await mine()).at[3];
+  expect(turned).toBeGreaterThan(5);
+  await app.locator('[data-do=turn]').click();
+  expect((await mine()).at[3]).toBeCloseTo(turned + 15, 0);
   // The picture is where its frame is.
   const box = await frame.boundingBox();
   const off = (await onScreen(app)).map(p => Math.max(...[box.x, box.y, box.width].map((v, i) => Math.abs(v - p[i]))));
@@ -134,7 +137,7 @@ test('the editor moves, sizes, turns, flips, reorders and removes, each an undo'
   expect(await customs(app)).toEqual([[1, 1]]);
   await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(2);
 
-  for (let i = 0; i < 8; i++) await app.evaluate(() => window.mbrd.cmds.undo());
+  for (let i = 0; i < 9; i++) await app.evaluate(() => window.mbrd.cmds.undo());
   expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
   await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
   await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(2);
