@@ -32,6 +32,8 @@ export function initWallpaperPicker(viewport: Viewport) {
     const tile = e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null;
     if (tile) setChosenWallpaper(tile.dataset.piece ?? '');
   });
+  // Capture, so an open chooser has the arrows before the board, which moves by them.
+  addEventListener('keydown', onArrow, true);
   panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPicture(); });
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperPicker());
   bus.on('settings', (key: unknown) => { if (key === 'wallpaper') mark(); });
@@ -41,6 +43,26 @@ export function initWallpaperPicker(viewport: Viewport) {
 }
 
 const isOpen = () => !!panel && !panel.hidden && panel.classList.contains('is-up');
+
+/** An arrow chooses the picture beside the one the board has, or above or below it. */
+function onArrow(e: KeyboardEvent) {
+  if (!isOpen() || !panel || !grid || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  // Not a dialog's or a text field's.
+  if (e.target !== document.body && !(e.target instanceof Node && panel.contains(e.target))) return;
+  const tiles = [...grid.querySelectorAll<HTMLElement>('button')];
+  const row = tiles.filter(t => t.offsetTop === tiles[0].offsetTop).length;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  e.stopPropagation();
+  // With a picture of the board's own there is none marked, and the first arrow takes the first.
+  const at = tiles.findIndex(t => t.getAttribute('aria-pressed') === 'true');
+  const next = at < 0 ? tiles[0] : tiles[at + step];
+  if (!next) return;
+  setChosenWallpaper(next.dataset.piece ?? '');
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 
 export function openWallpaperPicker() {
   if (!panel || !grid || !vp || isOpen()) return;
