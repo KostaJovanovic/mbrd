@@ -11,11 +11,11 @@ import { field, fieldStops } from './controls.ts';
 import { tickSlider } from './controls.ts';
 import { setMarked } from './wordmark.ts';
 import {
-  ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
+  ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
 } from './settings-schema.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type {
-  ButtonsControl, CheckControl, Control, Ctx, HintControl, KeysControl,
+  ButtonsControl, CheckControl, Control, Ctx, HintControl, KeysControl, LiveIcon,
   PickerControl, RangeControl, Section, SlotControl, TextControl,
 } from './settings-schema.ts';
 
@@ -70,6 +70,7 @@ export function buildPanel(root = document.getElementById('sidebar')) {
   const body = root?.querySelector<HTMLElement>('.side-body');
   if (!strip || !body) return;
   built.length = 0;
+  liveIcons.length = 0;
   reveals.length = 0;
   sections.clear();
   tabs.clear();
@@ -472,7 +473,26 @@ function followEdge(box: HTMLElement, live: () => boolean) {
 /** The icon a row starts with, if it has one - see ICONS in settings-schema.ts. */
 function lead(key: string | undefined): SVGElement[] {
   const name = key && ICONS[key];
-  return name ? [icon(name)] : [];
+  if (!name) return [];
+  const svg = icon(name);
+  const live = LIVE_ICONS[key];
+  if (live) {
+    svg.dataset.row = key;
+    if (live.part) svg.append(...icon(live.part).children);
+    liveIcons.push({ svg, live });
+    paintLead(svg, live);
+  }
+  return [svg];
+}
+
+/** The built icons that show their row's setting - see LIVE_ICONS. */
+const liveIcons: { svg: SVGElement, live: LiveIcon }[] = [];
+
+function paintLead(svg: SVGElement, live: LiveIcon) {
+  const state = live.state();
+  const name = live.swap?.[state];
+  if (name) svg.querySelector('use')?.setAttribute('href', `assets/icons.svg#${name}`);
+  else svg.style.setProperty('--state', String(state));
 }
 
 function buildControl(c: Control, _spec: Section) {
@@ -857,6 +877,9 @@ export function paintPanel() {
   if (!built.length) return;
   const c = ctx();
   for (const entry of built) paintControl(entry, c);
+  // Not in paintControl(), which leaves a slider in the hand and an external
+  // row alone: the icon has to follow both.
+  for (const { svg, live } of liveIcons) paintLead(svg, live);
   // After the rows are painted, so a box about to open measures the text and
   // values it is opening with rather than last turn's. A run is open when any
   // row in it is - they share a `when` by construction, so that is all of them

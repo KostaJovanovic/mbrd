@@ -283,6 +283,33 @@ export const ICONS: Record<string, string> = {
   'clear-data': 'i-delete',
 };
 
+/**
+ * The rows whose icon shows what the row is set to. `state` is that as a
+ * number, painted by paintLead() in ui/panel.ts. `swap` is another drawing for
+ * each state, counted from 0; without it the drawing stays and sidebar.css
+ * moves it by the number. `part` is a second symbol laid over the first, so one
+ * can move against the other. A tick already says on or off, so only a row
+ * whose *result* can be drawn is here.
+ */
+export type LiveIcon = { state: () => number, swap?: readonly string[], part?: string };
+
+const whimsyNow = () => board.settings.appearance.whimsy ?? DEFAULT_WHIMSY;
+
+export const LIVE_ICONS: Record<string, LiveIcon> = {
+  'opt-quality': { state: () => QUALITY_LEVELS.findIndex(l => l.id === qualityLevel()), part: 'i-gauge-needle' },
+  'opt-whimsy': { state: whimsyNow, swap: ['i-face-soft', 'i-wink', 'i-face-harsh'] },
+  'opt-dark': { state: () => +(board.settings.appearance.dark === true), swap: ['i-sun', 'i-moon'] },
+  'opt-tilt': { state: () => +(board.settings.tilt !== false && whimsyNow() !== 2) },
+  'opt-axes': { state: () => +board.settings.axes, swap: ['i-axes-off', 'i-axes'] },
+  // The marks the grid draws, which are crosses at Harsh (harshGrid(), canvas/grid.ts).
+  'opt-grid': { state: () => +(whimsyNow() === 2), swap: ['i-grid', 'i-grid-cross'] },
+  // 0 to 1 along the row's own slider.
+  spacing: { state: () => board.settings.spacing / 200, part: 'i-spacing-card' },
+  'opt-snap': { state: () => +board.settings.snap, swap: ['i-snap', 'i-snap-on'] },
+  'opt-web': { state: () => +(board.settings.web !== false), swap: ['i-connect-off', 'i-connect'] },
+  'toggle-paper': { state: () => +board.settings.paperLandscape },
+};
+
 /** The three tabs, in order. The first is the one the panel always opens on. */
 export const TABS = [
   { id: 'board',  label: 'Board' },

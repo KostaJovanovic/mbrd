@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 
 import { appCss } from './helpers.js';
 import {
-  ICONS, TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
+  ICONS, LIVE_ICONS, TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
 } from '../web/assets/js/ui/settings-schema.ts';
 import { board } from '../web/assets/js/state.ts';
 import { PAPERS } from '../web/assets/js/measure.ts';
@@ -87,6 +87,28 @@ test('every row in the open has an icon, and every icon has a row', () => {
     }
   }
   assert.deepEqual([...rows].sort(), Object.keys(ICONS).sort());
+});
+
+test('an icon that shows its setting has a drawing for every state', () => {
+  // A state past the end of `swap` leaves the last drawing up, silently.
+  const was = board.settings;
+  const look = { palette: '', vars: {} };
+  try {
+    for (const on of [false, true]) {
+      for (const whimsy of [undefined, 0, 1, 2]) {
+        board.settings = { ...was, tilt: on, axes: on, snap: on, web: on, paperLandscape: on,
+          spacing: on ? 200 : 0, appearance: { ...look, dark: on, whimsy } };
+        for (const [key, live] of Object.entries(LIVE_ICONS)) {
+          assert.ok(key in ICONS, `${key} has a state and no icon`);
+          const state = live.state();
+          if (live.swap) assert.ok(live.swap[state], `${key} has no drawing for state ${state}`);
+          else assert.ok(state >= 0 && state <= 2, `${key} is at ${state}`);
+        }
+      }
+    }
+  } finally {
+    board.settings = was;
+  }
 });
 
 test('a control that can be set can also be read', () => {

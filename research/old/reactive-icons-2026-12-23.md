@@ -1,6 +1,8 @@
 # Sidebar icons that show their setting
 
-**Status: open.** Nothing built yet.
+**Status: done, 2026-12-23.** All ten rows built. The table is `LIVE_ICONS`
+(`ui/settings-schema.ts`), and the number is written as `--state`, not
+`data-state`, so one CSS sum can turn or slide a part by it.
 
 The icon at the start of a sidebar row shows what the row is set to: the Quality
 gauge points left, up or right, and the Whimsy face grins at Softish and goes

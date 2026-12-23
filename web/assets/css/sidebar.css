@@ -389,7 +389,26 @@
 :is(.btn-row button, .side-body .check, .side-body .field > span, .advanced > summary) > .ico {
   flex: none;
   color: var(--ink-3);
-  transition: color var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease), rotate var(--dur-fast) var(--ease);
+}
+/* The icons that show their setting by moving (LIVE_ICONS, settings-schema.ts):
+   --state is written by ui/panel.ts. A rule cannot reach inside a <use>, but
+   it can move the <use>. */
+.ico[data-row="opt-tilt"] { rotate: calc(var(--state) * -12deg); }
+.ico[data-row="toggle-paper"] { rotate: calc(var(--state) * -90deg); }
+.ico:is([data-row="opt-quality"], [data-row="spacing"]) > use {
+  transform-box: view-box;
+  transition: rotate var(--dur-fast) var(--ease), translate var(--dur-fast) var(--ease);
+}
+.ico[data-row="opt-quality"] > use + use {
+  transform-origin: 50% 56.25%;   /* the dial's pivot, 8 9 in the 16 box */
+  rotate: calc((var(--state) - 1) * 58deg);
+}
+.ico[data-row="spacing"] > use { translate: calc(var(--state) * -20%) 0; }
+.ico[data-row="spacing"] > use + use { translate: calc(var(--state) * 20%) 0; }
+@media (prefers-reduced-motion: reduce) {
+  .side-body .ico[data-row],
+  .side-body .ico[data-row] > use { transition-property: color; }
 }
 /* Plain lists, not :is(), which would lend each the heaviest one's weight. */
 @media (hover: hover) {
