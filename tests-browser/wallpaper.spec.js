@@ -2,6 +2,7 @@
 // keeps its view, and pictures of one's own become numbered wallpapers. Nothing
 // moves once the pictures are in.
 
+import { Buffer } from 'node:buffer';
 import { test, expect } from './harness.js';
 
 const chosen = page => page.evaluate(() => window.mbrd.board.wallpaper.piece);

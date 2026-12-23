@@ -45,6 +45,7 @@ test('every native port answers null, so every caller falls through', async () =
   assert.equal(await platform.native.firstFrame(bytes, 'clip.mov'), null);
   assert.equal(await platform.native.transcode(bytes, 'clip.mov', {}), null);
   assert.equal(await platform.native.matte(new Float32Array(3)), null);
+  assert.deepEqual(await platform.native.matteFine(true), { model: '', ready: false, share: null });
   assert.equal(await platform.native.decode(bytes, 'photo.heic'), null);
 });
 
@@ -118,7 +119,7 @@ function fakeShell({ canPick = true } = {}) {
     native: {
       canTranscode: () => false,
       firstFrame: async () => null, transcode: async () => null,
-      matte: async () => null, decode: async () => null,
+      matte: async () => null, matteFine: async () => ({ model: '', ready: false, share: null }), decode: async () => null,
     },
     updates: { check: async () => {} },
     setDocument: state => { calls.documents.push(state); },

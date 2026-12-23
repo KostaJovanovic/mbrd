@@ -1123,6 +1123,7 @@ function wireNative(): void {
   });
   ipcMain.handle('native:matte', (_e, input: unknown) =>
     input instanceof Float32Array ? matte.matte(input) : null);
+  ipcMain.handle('native:matteFine', (_e, start: unknown) => matte.fine(start === true));
   ipcMain.handle('native:decode', (_e, bytes: unknown, name: unknown) =>
     bytes instanceof ArrayBuffer && typeof name === 'string' ? decode.decode(bytes, name) : null);
 }

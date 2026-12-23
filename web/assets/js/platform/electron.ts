@@ -5,8 +5,9 @@
 import type {
   Platform, FilesPort, LifecyclePort, NativePort, UpdatesPort, UpdateOffer, AuthPort,
   DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderBoard,
-  GoogleSignIn, GoogleGrant, BoardVersion,
+  GoogleSignIn, GoogleGrant, BoardVersion, FineMatte,
 } from './platform.ts';
+import { NO_FINE_MATTE } from './platform.ts';
 // StoreBackend is not imported: platform/ sits below storage/ in the layer
 // graph, so electronStore() is checked structurally at the wiring point.
 
@@ -56,6 +57,7 @@ export interface Bridge {
     firstFrame(bytes: ArrayBuffer): Promise<Uint8Array | null>;
     transcode(bytes: ArrayBuffer, opts: unknown): Promise<Uint8Array | null>;
     matte(input: Float32Array): Promise<Float32Array | null>;
+    matteFine(start: boolean): Promise<FineMatte>;
     decode(bytes: ArrayBuffer, name: string): Promise<Uint8Array | null>;
   };
   updates: {
@@ -336,6 +338,8 @@ function electronNative(bridge: Bridge): NativePort {
       bytesToBlob(await quiet(bridge.native.transcode(bytes, opts)), 'video/mp4'),
 
     matte: async (input: Float32Array) => quiet(bridge.native.matte(input)),
+
+    matteFine: async (start: boolean) => await quiet(bridge.native.matteFine(start)) ?? NO_FINE_MATTE,
 
     decode: async (bytes: ArrayBuffer, name: string) => {
       const png = bytesToBlob(await quiet(bridge.native.decode(bytes, name)), 'image/png');

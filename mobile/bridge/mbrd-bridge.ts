@@ -80,6 +80,7 @@ const api: AndroidBridge = {
     firstFrame: notYet('read a clip natively'),
     transcode: notYet('convert a clip natively'),
     matte: notYet('cut out a picture natively'),
+    matteFine: () => Promise.resolve({ model: '', ready: false, share: null }),
     decode: notYet('decode a picture natively'),
   }),
 

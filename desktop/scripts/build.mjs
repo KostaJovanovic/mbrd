@@ -21,7 +21,12 @@ const node = { bundle: true, platform: 'node', format: 'cjs', target: 'node20', 
 
 await build({
   ...node,
-  entryPoints: [join(DESKTOP, 'main.ts'), join(DESKTOP, 'preload.ts')],
+  // matte-child.ts is a process of its own, forked by its file (native/matte.ts).
+  entryPoints: {
+    main: join(DESKTOP, 'main.ts'),
+    preload: join(DESKTOP, 'preload.ts'),
+    'matte-child': join(DESKTOP, 'native', 'matte-child.ts'),
+  },
   outdir: DIST,
   external: ['electron', 'sharp', 'onnxruntime-node'],
 });

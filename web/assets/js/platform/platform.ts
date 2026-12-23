@@ -116,14 +116,21 @@ export interface TranscodeOpts {
   bitrate?: number;
 }
 
+/** The shell's downloaded cut-out model: its name, whether it can be used, and
+ *  how much of it has come (0 to 1), null when it is not coming. */
+export type FineMatte = { model: string, ready: boolean, share: number | null };
+export const NO_FINE_MATTE: FineMatte = { model: '', ready: false, share: null };
+
 /** Native-process work. Every method returns null when unavailable; callers fall back. */
 export interface NativePort {
   firstFrame(bytes: ArrayBuffer, name: string): Promise<Blob | null>;
   /** Synchronous: whether the UI should offer clip shrinking at all. */
   canTranscode(): boolean;
   transcode(bytes: ArrayBuffer, name: string, opts: TranscodeOpts): Promise<Blob | null>;
-  /** u2netp background removal. 1x3x320x320 tensor in and out. */
+  /** Background removal: 1x3x320x320 for u2netp, 1x3x1024x1024 for the better model. One value a pixel back. */
   matte(input: Float32Array): Promise<Float32Array | null>;
+  /** Where that better model is. `start` sets off its download, and the answer never waits for it. */
+  matteFine(start: boolean): Promise<FineMatte>;
   decode(bytes: ArrayBuffer, name: string): Promise<ImageBitmap | null>;
 }
 
@@ -469,6 +476,7 @@ const webNative: NativePort = {
   firstFrame: async () => null,
   transcode: async () => null,
   matte: async () => null,
+  matteFine: async () => NO_FINE_MATTE,
   decode: async () => null,
 };
 

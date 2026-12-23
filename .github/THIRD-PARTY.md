@@ -99,8 +99,17 @@ command that needs it is used and none of them in `SHELL`.
 
 **onnxruntime-web** runs **u2netp**, the model behind the background remover,
 in a worker (`web/assets/js/canvas/matte-worker.js`). `canvas/matte.ts` pins
-both, and `tests/vendor.test.js` holds the pin to the files. The obvious
-larger models are CC BY-NC or AGPL and cannot ship here; u2netp is Apache-2.0.
+both, and `tests/vendor.test.js` holds the pin to the files.
+
+The desktop app also downloads a better one on the first cut-out, from Hugging
+Face and into its data folder: **BEN2** on Windows with an NVIDIA or AMD card
+(219 MB, MIT, https://github.com/PramaLLC/BEN2, from
+https://huggingface.co/onnx-community/BEN2-ONNX), and **BiRefNet lite**
+elsewhere (224 MB, MIT, https://github.com/ZhengPeng7/BiRefNet, from
+https://huggingface.co/onnx-community/BiRefNet_lite-ONNX). Neither is in this
+repository or in an installer. `desktop/native/matte-models.ts` pins each to a
+revision and a SHA-256. Other models of their size are CC BY-NC or AGPL; check
+the licence before changing one.
 
 **pdf.js** renders page one of a PDF (and of an `.ai`, which is a PDF) to a
 raster the card draws. It is carried rather than fetched for a reason worth

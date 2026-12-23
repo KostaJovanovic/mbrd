@@ -45,6 +45,8 @@ const LOOK_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a passing answer ("Up to date") stays on the button. */
 const PASSING_MS = 5000;
+/** How long a download may bring nothing before it is given up. */
+const STALL_MS = 60 * 1000;
 
 /** How this copy was installed, and so what an update can do to it. */
 export type Kind = 'dev' | 'installer' | 'appimage' | 'manual';
@@ -295,23 +297,31 @@ async function latestRelease(): Promise<Release> {
 
 /** Download a release asset to `dest`, hashing as it streams, and report how
  *  much has come, in whole percent steps. Nothing lands at `dest` unless the
- *  SHA-256 matches the digest GitHub gives for the file. */
-async function download(asset: Asset, dest: string, onProgress: (share: number) => void): Promise<void> {
+ *  SHA-256 matches the digest GitHub gives for the file. native/matte.ts
+ *  fetches its model through here too, with a digest of its own. */
+export async function download(asset: Asset, dest: string, onProgress: (share: number) => void): Promise<void> {
   const want = /^sha256:([0-9a-f]{64})$/.exec(asset.digest);
   if (!want) throw new Error('the release gives no SHA-256 for ' + asset.name);
-  const res = await net.fetch(asset.url);
+  // A connection that goes quiet would otherwise be waited on for good.
+  const quiet = new AbortController();
+  let stalled = setTimeout(() => quiet.abort(), STALL_MS);
+  const res = await net.fetch(asset.url, { signal: quiet.signal }).finally(() => clearTimeout(stalled));
   if (!res.ok || !res.body) throw new Error('the download failed: ' + res.status);
   const total = Number(res.headers.get('content-length')) || 0;
   mkdirSync(dirname(dest), { recursive: true });
   const part = dest + '.part';
   const hash = createHash('sha256');
   const out = createWriteStream(part);
+  // A full disk: with nobody listening it would be an uncaught exception in main.
+  const broken = new Promise<never>((_resolve, reject) => out.once('error', reject));
+  broken.catch(() => {});
   let got = 0;
   let told = 0;
   try {
     const reader = res.body.getReader();
     for (;;) {
-      const { done, value } = await reader.read();
+      stalled = setTimeout(() => quiet.abort(), STALL_MS);
+      const { done, value } = await reader.read().finally(() => clearTimeout(stalled));
       if (done) break;
       hash.update(value);
       got += value.byteLength;
@@ -320,12 +330,9 @@ async function download(asset: Asset, dest: string, onProgress: (share: number) 
         told = share;
         onProgress(share);
       }
-      if (!out.write(value)) await new Promise<void>(resolve => out.once('drain', () => resolve()));
+      if (!out.write(value)) await Promise.race([broken, new Promise<void>(resolve => out.once('drain', () => resolve()))]);
     }
-    await new Promise<void>((resolve, reject) => {
-      out.once('error', reject);
-      out.end(() => resolve());
-    });
+    await Promise.race([broken, new Promise<void>(resolve => out.end(() => resolve()))]);
   } catch (err) {
     out.destroy();
     rmSync(part, { force: true });

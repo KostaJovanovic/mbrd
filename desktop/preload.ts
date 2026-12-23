@@ -61,6 +61,8 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     firstFrame: (bytes: ArrayBuffer) => invoke('native:firstFrame', bytes),
     transcode: (bytes: ArrayBuffer, opts: unknown) => invoke('native:transcode', bytes, opts),
     matte: (input: Float32Array) => invoke('native:matte', input),
+    // The better cut-out model, downloaded on first use (native/matte.ts).
+    matteFine: (start: boolean) => invoke('native:matteFine', start),
     decode: (bytes: ArrayBuffer, name: string) => invoke('native:decode', bytes, name),
   },
 

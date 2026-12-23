@@ -2,6 +2,8 @@
 // runs in matte-worker.js). cutout() makes the non-subject pixels transparent.
 // Used by display.ts (baked into display copy) and snapshot.ts (export).
 // Every failure degrades to "the picture, uncut" — nothing here throws.
+// An installed app has a better model once it has downloaded it
+// (platform.native.matteFine); this one is used until then.
 // Model is vendored (web/assets/vendor/u2netp) so the feature works offline.
 
 import { canvasReads, surface, type Surface } from './surface.ts';
@@ -15,8 +17,11 @@ export const MODEL_NAME = 'u2netp';
 /** Document-relative worker path. Must stay a literal — tests/csp.test.js reads it. */
 const WORKER_URL = './assets/js/canvas/matte-worker.js';
 
-/** The side of the square the model reads. Fixed in the graph, not a choice. */
-const SIDE = 320;
+/** The side of the square each model reads. Fixed in the graph, not a choice. */
+const SIDE = 320, FINE_SIDE = 1024;
+
+/** The share of a picture the better model has to be sure of before that is a subject. */
+const LEAST_SUBJECT = 0.002;
 
 /** ImageNet normalisation stats — must match training or the mask is subtly wrong everywhere. */
 const MEAN = [0.485, 0.456, 0.406];
@@ -47,19 +52,59 @@ export function matteAvailable(): boolean {
   return canvasReads();
 }
 
-/** Make non-subject pixels transparent, in place. Returns false if nothing was done. */
-export function cutout(face: Surface, w: number, h: number): Promise<boolean> {
-  if (w < 1 || h < 1 || !matteAvailable()) return Promise.resolve(false);
-  return inTurn(() => run(face, w, h)).catch(() => false);
+/** Make non-subject pixels transparent, in place. Answers the name of the model that did it, or '' if nothing was done. */
+export function cutout(face: Surface, w: number, h: number): Promise<string> {
+  if (w < 1 || h < 1 || !matteAvailable()) return Promise.resolve('');
+  return inTurn(() => run(face, w, h)).catch(() => '');
 }
 
-async function run(face: Surface, w: number, h: number): Promise<boolean> {
-  const input = preprocess(face, w, h);
-  if (!input) return false;
+/** The best model there is to use now. Sets off no download. */
+export async function matteModel(): Promise<string> {
+  const { model, ready } = await platform.native.matteFine(false);
+  return ready ? model : MODEL_NAME;
+}
+
+/** Fetch the better model and wait for it, telling how much has come. Settles
+ *  at once where there is none, and when it cannot be had. */
+export async function awaitFineMatte(onShare: (share: number) => void): Promise<void> {
+  let at = await platform.native.matteFine(true);
+  while (!at.ready && at.share !== null) {
+    onShare(at.share);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    at = await platform.native.matteFine(false);
+  }
+}
+
+async function run(face: Surface, w: number, h: number): Promise<string> {
+  // Asking sets off the download too, so the first cut-out is what fetches it.
+  const fine = await platform.native.matteFine(true);
+  if (fine.ready) {
+    const input = preprocess(face, w, h, FINE_SIDE);
+    const mask = input && await platform.native.matte(input);
+    if (mask) return hasSubject(mask) && applyMask(face, w, h, mask, FINE_SIDE) ? fine.model : '';
+  }
+  const input = preprocess(face, w, h, SIDE);
+  if (!input) return '';
   // Shell's native matte first (faster); falls back to the web worker.
   const mask = (await platform.native.matte(input)) ?? await ask(input);
-  if (!mask) return false;
-  return applyMask(face, w, h, mask);
+  if (!mask) return '';
+  spread(mask);
+  return applyMask(face, w, h, mask, SIDE) ? MODEL_NAME : '';
+}
+
+/** Whether the better model found anything. Its map is a probability, so a picture with no subject is near 0 all over. */
+export function hasSubject(map: Float32Array): boolean {
+  let sure = 0;
+  for (const v of map) if (v > 0.5) sure++;
+  return sure > map.length * LEAST_SUBJECT;
+}
+
+/** u2netp's map is confidence and not probability: its own least and most become 0 and 1. */
+export function spread(map: Float32Array) {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of map) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const span = hi - lo;
+  for (let i = 0; i < map.length; i++) map[i] = span > 0 ? (map[i] - lo) / span : 1;
 }
 
 /** Spawn the worker on first use. Not retried after failure. */
@@ -114,22 +159,22 @@ function ask(input: Float32Array): Promise<Float32Array | null> {
   });
 }
 
-/** Resize to 320x320 planar NCHW tensor with ImageNet normalisation. Squashed, not letterboxed — distortion cancels on the way back. */
-function preprocess(face: Surface, w: number, h: number): Float32Array | null {
-  const small = surface(SIDE, SIDE);
+/** Resize to a `side` square planar NCHW tensor with ImageNet normalisation. Squashed, not letterboxed — distortion cancels on the way back. */
+function preprocess(face: Surface, w: number, h: number, side: number): Float32Array | null {
+  const small = surface(side, side);
   if (!small) return null;
   let px;
   try {
-    small.ctx.drawImage(face.canvas, 0, 0, w, h, 0, 0, SIDE, SIDE);
-    px = small.ctx.getImageData(0, 0, SIDE, SIDE);
+    small.ctx.drawImage(face.canvas, 0, 0, w, h, 0, 0, side, side);
+    px = small.ctx.getImageData(0, 0, side, side);
   } catch {
     return null;
   }
   const d = px.data;
-  const n = SIDE * SIDE;
-  // Divide by max channel value (official loader). Falls back to 255 for all-black.
+  const n = side * side;
+  // u2netp divides by the largest channel value (official loader), 255 for all-black. The better ones always by 255.
   let max = 0;
-  for (let i = 0; i < d.length; i += 4) {
+  for (let i = 0; side === SIDE && i < d.length; i += 4) {
     if (d[i] > max) max = d[i];
     if (d[i + 1] > max) max = d[i + 1];
     if (d[i + 2] > max) max = d[i + 2];
@@ -147,25 +192,20 @@ function preprocess(face: Surface, w: number, h: number): Float32Array | null {
 }
 
 /**
- * Stretch mask back to picture size and multiply into alpha. Min-max normalised
- * first (output is confidence, not probability). drawImage provides bilinear
- * interpolation. Existing alpha is preserved (multiplied, not replaced).
+ * Stretch mask back to picture size and multiply into alpha. drawImage provides
+ * bilinear interpolation. Existing alpha is preserved (multiplied, not replaced).
  */
-function applyMask(face: Surface, w: number, h: number, map: Float32Array): boolean {
-  let lo = Infinity, hi = -Infinity;
-  for (const v of map) { if (v < lo) lo = v; if (v > hi) hi = v; }
-  const span = hi - lo;
-  const mask = surface(SIDE, SIDE);
+function applyMask(face: Surface, w: number, h: number, map: Float32Array, side: number): boolean {
+  const mask = surface(side, side);
   if (!mask) return false;
   let out;
   try {
-    out = mask.ctx.createImageData(SIDE, SIDE);
+    out = mask.ctx.createImageData(side, side);
   } catch {
     return false;
   }
-  for (let p = 0; p < SIDE * SIDE; p++) {
-    const v = span > 0 ? (map[p] - lo) / span : 1;
-    const a = Math.round(Math.min(1, Math.max(0, v)) * 255);
+  for (let p = 0; p < side * side; p++) {
+    const a = Math.round(Math.min(1, Math.max(0, map[p])) * 255);
     const i = p * 4;
     // White with confidence in alpha. Must not be black — premultiply would bleed dark edges.
     out.data[i] = 255; out.data[i + 1] = 255; out.data[i + 2] = 255; out.data[i + 3] = a;
@@ -175,7 +215,7 @@ function applyMask(face: Surface, w: number, h: number, map: Float32Array): bool
     // destination-in: keep picture colour, take alpha from mask. One draw call with bilinear stretch.
     face.ctx.save();
     face.ctx.globalCompositeOperation = 'destination-in';
-    face.ctx.drawImage(mask.canvas, 0, 0, SIDE, SIDE, 0, 0, w, h);
+    face.ctx.drawImage(mask.canvas, 0, 0, side, side, 0, 0, w, h);
     face.ctx.restore();
   } catch {
     return false;

@@ -8,7 +8,7 @@ import { quality } from '../quality.ts';
 import { DISPLAY_SIDE } from '../optimize/picture.ts';
 import { blobDimensions } from '../image-header.ts';
 import { serial } from '../util.ts';
-import { cutout, MODEL_NAME, ORT_VERSION } from './matte.ts';
+import { cutout, matteModel, MODEL_NAME, ORT_VERSION } from './matte.ts';
 import { surface, surfaceToPicture, isJpeg } from './surface.ts';
 
 // Driven by the quality dial. Changing it invalidates the cache (resetItems → clearDisplay).
@@ -65,9 +65,10 @@ const derived = (crop: Crop, rot: Turn, matte: Matte) => !!(crop || rot || matte
 const COPY_REV = 1;
 
 // Persist key for cut-outs. Includes sharpness, quality, model version, and COPY_REV.
-export const matteVariant = (hash: string, crop: Crop, rot: Turn) =>
+// The model is the one that made it, so a copy from the small one is made again once there is a better.
+export const matteVariant = (hash: string, crop: Crop, rot: Turn, model = MODEL_NAME) =>
   keyFor(hash, crop, rot, true).slice(hash.length)
-  + `~${displayMax()}~${QUALITY}~${MODEL_NAME}@${ORT_VERSION}~${COPY_REV}`;
+  + `~${displayMax()}~${QUALITY}~${model}@${ORT_VERSION}~${COPY_REV}`;
 
 const cache = new Map<string, { url: string; own: boolean }>();
 const pending = new Map<string, Promise<string | null>>();
@@ -121,7 +122,7 @@ async function start(
   hash: string, crop: Crop, rot: Turn, matte: Matte, mine: Ticket, baked: string,
 ): Promise<string | null> {
   if (matte) {
-    const kept = await loadMatte(hash, matteVariant(hash, crop, rot));
+    const kept = await loadMatte(hash, matteVariant(hash, crop, rot, await matteModel()));
     if (kept) return publish(hash, crop, rot, matte, kept, mine);
   }
   // A plain picture needs only its header to learn whether a copy is due, and
@@ -144,10 +145,9 @@ async function derive(
   if (existing) return existing.url;
   const a = getAsset(hash);
   if (!a) return null;
-  const variant = matte ? matteVariant(hash, crop, rot) : '';
   const made = await shrink(a.blob, crop, rot, matte);
   // Only persist when the model actually ran; a failed cutout must not be pinned to disk.
-  if (matte && made.knocked && made.blob && !mine.forgotten) void saveMatte(hash, variant, made.blob);
+  if (matte && made.knocked && made.blob && !mine.forgotten) void saveMatte(hash, matteVariant(hash, crop, rot, made.knocked), made.blob);
   return publish(hash, crop, rot, matte, made.blob, mine);
 }
 
@@ -168,8 +168,9 @@ function publish(
   return entry.url;
 }
 
-type Made = { blob: Blob | null, knocked: boolean };
-const NOTHING: Made = { blob: null, knocked: false };
+/** `knocked` is the model that cut it out, or ''. */
+type Made = { blob: Blob | null, knocked: string };
+const NOTHING: Made = { blob: null, knocked: '' };
 
 async function shrink(
   blob: Blob | null | undefined, crop: Crop = null, rot: Turn = null, matte: Matte = false,
@@ -204,7 +205,7 @@ async function shrink(
       face.ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
     }
     // After the turn so the model sees the picture upright.
-    const knocked = matte ? await cutout(face, dw, dh) : false;
+    const knocked = matte ? await cutout(face, dw, dh) : '';
     // JPEG only for an opaque JPEG source: a matted image must keep its alpha,
     // so where WebP fails it stays as whatever the canvas produced (PNG).
     const out = await surfaceToPicture(face, QUALITY, { jpeg: !knocked && isJpeg(blob.type) });

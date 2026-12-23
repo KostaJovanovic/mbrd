@@ -13,7 +13,7 @@ import { busy, toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
 import { surface, surfaceToPicture, type Surface } from '../canvas/surface.ts';
-import { cutout, matteAvailable } from '../canvas/matte.ts';
+import { awaitFineMatte, cutout, matteAvailable } from '../canvas/matte.ts';
 import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, TONES, type Family } from './wallpaper-pieces.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
@@ -637,6 +637,9 @@ export async function addWallpaperPictures() {
   const files = await pickPictures();
   if (!files.length) return;
   if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return; }
+  // What is cut here is kept, so the better model is waited for the first time.
+  const model = busy('Fetching the cut-out model');
+  try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
   const job = busy('Cutting out');
   const cut: string[] = [];
   const failed: string[] = [];
