@@ -1682,6 +1682,15 @@ throws, and a miss only costs the picture being derived the way it always was.
 with its background taken off, so leaving one behind after **Clear everything**
 would be leaving the photograph.
 
+The desktop app cuts out with a finer model than the bundled u2netp, once it has
+it. `desktop/native/matte.ts` downloads it on the first cut-out into
+`models/` in the data folder, held to a pinned SHA-256, and runs it in a child
+process: opening it blocks for seconds, and a graphics driver that falls over
+must not take the app down. Which model a machine gets is
+`desktop/native/matte-models.ts`. A failure on the card moves that copy to the
+processor's model until the next version, and everything else falls back to
+u2netp. The cache key above names the model, so small-model copies are redone.
+
 `optimize/` is loaded by dynamic `import()` and never runs on its own; it is a
 button. Nothing in it fires on import, on save or on a timer; it says what it is
 about to do first, and originals stay under `meta.was` so the undo is real. It
