@@ -5,6 +5,15 @@
    Pairs with canvas/items.ts and canvas/renderers.ts.
    ========================================================= */
 
+/* Read by the card and its twins alone, which set their own, so not handed down:
+   a pickup or a hover then restyles the card and not everything inside it. The
+   lean is each card's own number, and while it was inherited no two cards could
+   share a worked-out style for anything they hold. */
+@property --item-tilt { syntax: "*"; inherits: false; }
+@property --lift { syntax: "*"; inherits: false; }
+@property --tilt { syntax: "*"; inherits: false; }
+@property --grow { syntax: "*"; inherits: false; }
+
 .item {
   position: absolute;
   background: var(--item-bg);
@@ -67,10 +76,12 @@
   --lift: calc(var(--lift-hover) / var(--iz));
   --grow: var(--grow-hover);
 }
-/* Selected: now the grab hand appears. */
-.item.is-selected { cursor: grab; }
+/* Selected: now the grab hand appears. Under the pointer only, which is the one
+   place a cursor shows: it is inherited, so on every selected card it restyled
+   the whole inside of each. :where() keeps the weight as it was. */
+.item.is-selected:where(:hover) { cursor: grab; }
+.item.is-dragging:where(:hover) { cursor: grabbing; }
 .item.is-dragging {
-  cursor: grabbing;
   --lift: calc(var(--lift-drag) * min(1, 1 / var(--iz)));
   --tilt: var(--tilt-drag);
   --grow: var(--grow-hover);
@@ -160,8 +171,10 @@
    The split is a performance one — unselected cards were re-deriving three
    --iz values they do not use, sixty times a second, for every card on
    screen. R+d parallels rounded corners; at radius 0 the growth saturates
-   to 0 so a square corner stays square. */
-.item.is-selected,
+   to 0 so a square corner stays square. A selected card's own ring is a twin
+   (canvas.css), so there only the chrome that is placed by the edge needs them:
+   set on the card they are inherited, and Select all restyled all it holds. */
+.item.is-selected > :is(.grip, .item-badge, .tour-mark),
 .item.is-stick-target {
   --sel-edge: calc((var(--sel-gap) + var(--sel-line)) * var(--iz));
   --mark-radius: min(calc(var(--own-radius) + var(--sel-edge)),

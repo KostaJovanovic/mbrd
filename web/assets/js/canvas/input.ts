@@ -26,7 +26,7 @@ import {
 import type { Box, Bounds, Point } from '../geometry.ts';
 import {
   itemIdFromEvent, ensureMounted, nodeFor, sync as syncItems, editItemName, showStickTarget,
-  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom,
+  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom, gripsNear,
 } from './items.ts';
 import { noteFloor } from './notes.ts';
 import { leanAtSize, itemAccessibleName } from './item-dom.ts';
@@ -1574,6 +1574,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     }
 
     let target = e.target instanceof Element ? e.target : null;
+    // A large selection's handles are built as the pointer nears them, which for
+    // a finger is this press: look again at what it landed on.
+    if (gripsNear({ x: e.clientX, y: e.clientY })) {
+      target = document.elementFromPoint(e.clientX, e.clientY) ?? target;
+    }
     // An HTMLElement for `dataset.g`, which names the corner (item-dom.ts).
     let grip = target?.closest<HTMLElement>('.grip') || null;
     // A corner grip paints over the card, so look past it: if a GRIP_YIELD
@@ -1842,7 +1847,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   el.addEventListener('pointermove', e => {
     // Hover, before the guard drops unpressed pointers. Mirrored on the
     // viewport for drop.ts's paste.
-    if (e.pointerType !== 'touch') hover = vp.cursor = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== 'touch') { hover = vp.cursor = { x: e.clientX, y: e.clientY }; gripsNear(); }
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (taps.empty?.pointerId === e.pointerId

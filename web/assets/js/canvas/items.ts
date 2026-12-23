@@ -5,7 +5,7 @@
 import {
   board, byId, selection, bus, renameItem, setFontText, visualStackOrder, travelling, isFence,
   rolledAway, rolledFences,
-  isFiltered, isPinned, settlesIn, setItemsLocked, startSettling,
+  isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling,
 } from '../state.ts';
 import { quality } from '../quality.ts';
 import { editInline, icon, readToken, toHex } from '../util.ts';
@@ -20,7 +20,7 @@ import {
   buildContent, fontFamilyOf, paintStyleTileFaces, releaseImages, retitleContent,
 } from './renderers.ts';
 import {
-  buildItem, buildRing, buildShadow, buildTitleControls, farKind, itemAccessibleName,
+  addMarks, buildItem, buildRing, buildShadow, buildTitleControls, farKind, itemAccessibleName,
   resetTilt, restingTilt, retilt, setGrips, wantsHead, writeFit, writeAdjust, writeFenceLook, writeNoteTint,
   writeMissing, fillCaption, fitCaption,
 } from './item-dom.ts';
@@ -495,7 +495,8 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   // The rings follow on the settling frame, as the snap does: a selected card
   // that scrolled into view mid-pan gets its ring the moment the view stops.
   vp.onChange(() => {
-    if (!vp!.moving) paintRings();
+    if (!vp!.moving) { paintRings(); gripsNear(); }
+    else for (const ring of rings.values()) oweMarks(ring);
     if (!cullProfile.on) { syncView(); resnap(); return; }
     const t = performance.now();
     syncView();
@@ -1385,13 +1386,16 @@ export function viewStats() {
 export function ensureMounted(id: string) {
   const item = byId(id);
   if (!item) return null;
-  const el = nodes.get(id) || build(item);
+  const had = nodes.get(id);
+  const el = had || build(item);
   // Both non-null: there is an item to mount, so a board is open, so initItems()
   // has run - see the note on the declarations.
   if (!el.isConnected) worldEl!.append(el);
   const shadow = shadows.get(id);
   if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
-  paintStack();
+  // Only a new card has no rank yet: a press on a large selection asks this for
+  // every card in it, and each pass orders the whole board.
+  if (!had) paintStack();
   return el;
 }
 
@@ -1482,7 +1486,7 @@ function build(item: Item) {
   // sticker would collect handles by being panned away from and back.
   if (selection.has(item.id)) {
     el.classList.add('is-selected');
-    setGrips(el, !isPinned(item));
+    setGrips(el, !isPinned(item), selection.size <= GRIPS_AT_ONCE);
   }
   // Written at build for the reason the connector's pick is: a card culled while
   // a filter is up is thrown away and rebuilt from nothing when it comes back on
@@ -2059,9 +2063,36 @@ function paintStack() {
   // always was.
   const band = order.findIndex(id => !isFence(byId(id)));
   const fences = band < 0 ? order.length : band;
-  stackIndex = new Map(order.map((id, index) =>
-    [id, index < fences ? index - fences + UNDERLAY_Z : index]));
+  const ranks = stackRanks(order.slice(fences), stackIndex, id => isSticky(byId(id)));
+  order.slice(0, fences).forEach((id, index) => ranks.set(id, index - fences + UNDERLAY_Z));
+  stackIndex = ranks;
   for (const [id, el] of nodes) el.style.zIndex = String(stackIndex.get(id) ?? 0);
+}
+
+/** Room left under the notes, for the cards that arrive or are picked up. */
+const NOTE_GAP = 1000;
+/** Ranks are dealt afresh past this, well under the raised title card (100000)
+ *  and the rings (1000000) in canvas.css. */
+const RANK_MAX = 50_000;
+
+/**
+ * A rank for each id, rising along `order`, with as many as can keep the one
+ * they had. Every rank written restyles its card, and numbering by position
+ * moved everything above a card that was deleted, added or picked up.
+ */
+export function stackRanks(order: string[], was: ReadonlyMap<string, number>, isNote: (id: string) => boolean): Map<string, number> {
+  const ranks = new Map<string, number>();
+  let z = -1;
+  let notes = false;
+  for (const id of order) {
+    const had = was.get(id);
+    const note = isNote(id);
+    if (had !== undefined && had > z) z = had;
+    else z += had === undefined && note && !notes ? NOTE_GAP : 1;
+    notes ||= note;
+    ranks.set(id, z);
+  }
+  return z > RANK_MAX && was.size ? stackRanks(order, new Map(), isNote) : ranks;
 }
 
 /** Place a node and its shadow, and hand back the item it resolved for reuse. */
@@ -2132,13 +2163,14 @@ let gripWatch = 0;
 function paintGrips() {
   clearTimeout(gripWatch);
   let soonest = 0;
+  const now = selection.size <= GRIPS_AT_ONCE;
   for (const id of selection) {
     const it = byId(id);
     // A selected card can be culled: it has no node until it comes back on
     // screen, and build() asks this same question when it does.
     const el = nodes.get(id);
     const pinned = isPinned(it);
-    if (el) { setGrips(el, !pinned); showPin(el, 'is-pin-sel', pinned); }
+    if (el) { setGrips(el, !pinned, now); showPin(el, 'is-pin-sel', pinned); }
     const left = settlesIn(it);
     if (left && (!soonest || left < soonest)) soonest = left;
   }
@@ -2149,6 +2181,39 @@ function paintGrips() {
   // selection change and every frame of a drag, which are the two things a
   // ring has to follow.
   paintRings();
+  gripsNear();
+}
+
+/** The most selected cards that get their handles straight away. */
+const GRIPS_AT_ONCE = 24;
+/** How near the pointer has to be, in screen pixels: the 40 a finger's corner
+ *  target reaches out of its card (--grip-corner, mobile.css) and some to spare,
+ *  so the handles are there before the pointer is. */
+const GRIPS_REACH = 56;
+
+/**
+ * Build the handles a large selection still owes, on the cards by the pointer.
+ *
+ * Asked wherever the two can meet: the pointer moves, the selection changes, the
+ * view settles, and a press, which is the only one a finger has. True when some
+ * were built, so the press can look again at what is under it. Not below the
+ * zoom that hides every handle.
+ */
+export function gripsNear(at = vp?.cursor): boolean {
+  if (!at || !vp || selection.size <= GRIPS_AT_ONCE || worldEl?.classList.contains('zoom-no-resize')) return false;
+  const p = vp.toWorld(at.x, at.y);
+  const reach = GRIPS_REACH / vp.zoom;
+  let built = false;
+  for (const id of spatial.queryRect({ x0: p.x - reach, y0: p.y - reach, x1: p.x + reach, y1: p.y + reach })) {
+    const el = nodes.get(id);
+    const item = byId(id);
+    if (!item || el?.dataset.grips !== '0') continue;
+    const far = itemRadius(item) + reach;
+    if (Math.abs(item.x - p.x) > far || Math.abs(item.y - p.y) > far) continue;
+    setGrips(el, true);
+    built = true;
+  }
+  return built;
 }
 
 /** What a card says on itself that its ring's rules read. Classes go across too:
@@ -2184,16 +2249,17 @@ function paintRing(id: string) {
     rings.set(id, ring);
     fresh = true;
   }
-  if (!ring.isConnected) ringLayerEl!.append(ring);
   // A press on a hover-lifted card selects it and the card settles from the
   // lift. A ring born at rest would show the card sinking through it, so it is
   // born lifted, as the card was, and both settle on the one transition.
   if (fresh && el.classList.contains('is-hover') && !el.classList.contains('is-dragging')) {
+    ringLayerEl!.append(ring);
     ring.className = 'item-ring is-hover';
     placeBox(ring, item);
     ring.style.setProperty('--item-tilt', el.style.getPropertyValue('--item-tilt'));
     void getComputedStyle(ring).scale;   // commit the lifted start before the classes below
   }
+  oweMarks(ring);
   let cls = 'item-ring';
   for (const c of el.classList) if (c.startsWith('is-')) cls += ' ' + c;
   if (ring.className !== cls) ring.className = cls;
@@ -2205,6 +2271,15 @@ function paintRing(id: string) {
   const tilt = el.style.getPropertyValue('--item-tilt');
   if (ring.style.getPropertyValue('--item-tilt') !== tilt) ring.style.setProperty('--item-tilt', tilt);
   placeBox(ring, item);
+  // Last, so a new ring goes in finished: each change to it in place is one more
+  // thing for the browser to look into, five for every card of a Select all.
+  if (!ring.isConnected) ringLayerEl!.append(ring);
+}
+
+/** A ring's corner marks, put on once the zoom shows them. Asked on every view
+ *  frame too, for the one a single wheel step crosses that zoom on. */
+function oweMarks(ring: HTMLElement) {
+  if (!ring.firstChild && !worldEl!.classList.contains('zoom-no-resize')) addMarks(ring);
 }
 
 /** Every ring: the selection's, and any left over from cards no longer in it. */
