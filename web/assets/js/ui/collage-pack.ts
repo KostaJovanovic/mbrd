@@ -4,6 +4,7 @@
 // gives the same collage. ui/collage.ts draws it.
 
 import { mulberry32 } from '../perf/frames.ts';
+import { clamp } from '../util.ts';
 
 export { mulberry32 as seeded };
 
@@ -55,9 +56,9 @@ const TRIES = 5000, NEAR = 95;
 /**
  * Fill a letter: big pieces first, then smaller ones between them, each the best of
  * thousands of random tries, then all of them nudged and grown until they are snug.
- * Yields often, so a caller can stop for breath or for good.
+ * Yields often, so a caller can stop for breath or for good. Fewer `tries` is quicker and looser.
  */
-export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd): Generator<void, Laid[]> {
+export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd, tries = TRIES): Generator<void, Laid[]> {
   const { w, h, cells } = letter;
   // How many times over a cell is taken: neighbours share the hair between them.
   const taken = new Uint16Array(w * h);
@@ -116,7 +117,7 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
       // A second go with the same picture only once the set is all but used up.
       const turns = 1 + Math.floor(laid.length / (pieces.length * .85));
       let best: (Laid & { inside: number }) | null = null, top = 0;
-      for (let t = 0; t < TRIES; t++) {
+      for (let t = 0; t < tries; t++) {
         const piece = Math.floor(rnd() * pieces.length), p = pieces[piece], twins = kinds.get(p.kind) ?? 0;
         if (used[piece] >= turns || twins > 4 * turns) continue;
         const at = free[Math.floor(rnd() * free.length)];
@@ -153,6 +154,19 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
     }
   }
   return laid.map(({ piece, x, y, size, turn }) => ({ piece, x, y, size, turn }));
+}
+
+/**
+ * The same arrangement in other pictures, each changed for one about as full, either
+ * way up. Nothing is packed, so it is all but free; neighbours may touch.
+ */
+export function dress(laid: readonly Laid[], was: readonly Piece[], pieces: readonly Piece[], rnd: Rnd): Laid[] {
+  const order = [...pieces.keys()].sort((a, b) => pieces[a].pts.length - pieces[b].pts.length);
+  return laid.map(b => {
+    const alike = order.findIndex(i => pieces[i].pts.length >= was[b.piece].pts.length);
+    const at = (alike < 0 ? order.length : alike) + Math.floor((rnd() - .5) * 24);
+    return { ...b, piece: order[clamp(at, 0, order.length - 1)], turn: b.turn + (rnd() < .5 ? Math.PI : 0) };
+  });
 }
 
 // ---------------------------------------------------------------------------

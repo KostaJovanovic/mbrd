@@ -975,6 +975,8 @@ textarea.lp-url {
   object-fit: contain;
 }
 .collage-line .lp-input { flex: 1 1 0; min-width: 0; }
+/* It is held, so a finger resting on it must not scroll or select. */
+#collage-shuffle { touch-action: none; -webkit-user-select: none; user-select: none; }
 #collage-note { margin: 6px 0 0; font-size: var(--t-small); color: var(--ink-3); }
 #collage-note[hidden] { display: none; }
 .collage-rows { display: grid; gap: 2px 12px; margin: 12px 0; }

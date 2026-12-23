@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { WEB } from './helpers.js';
 import {
-  GRAIN, deal, fatten, lettersOf, pack, scrapFor, seeded, snip,
+  GRAIN, deal, dress, fatten, lettersOf, pack, scrapFor, seeded, snip,
 } from '../web/assets/js/ui/collage-pack.ts';
 import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
 
@@ -87,6 +87,14 @@ test('no picture comes twice while there are others to use', () => {
   const laid = run(pack(L, PIECES, 60, seeded(5)));
   const first = laid.slice(0, 20).map(b => b.piece);
   assert.equal(new Set(first).size, first.length);
+});
+
+test('a held Shuffle changes the pictures and leaves the arrangement', () => {
+  const laid = run(pack(L, PIECES, 40, seeded(3))), others = PIECES.slice(0, 10);
+  const now = dress(laid, PIECES, others, seeded(1));
+  assert.deepEqual(now.map(({ x, y, size }) => [x, y, size]), laid.map(({ x, y, size }) => [x, y, size]));
+  assert.ok(now.every(b => others[b.piece]), 'only pictures of the set asked for');
+  assert.notDeepEqual(dress(laid, PIECES, others, seeded(2)), now);
 });
 
 test('the scissors keep a hole, and cut in few straight snips', () => {
