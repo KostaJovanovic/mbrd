@@ -117,6 +117,8 @@ const api: AndroidBridge = {
   // A phone has no title bar to name the board in.
   setDocument: () => {},
   relaunch: () => location.reload(),
+  // Settings > App icon: MbrdIcon.java swaps the launcher's entry.
+  appIcon: (id: string) => call<void>('MbrdShell', 'appIcon', { id }),
   // Run on pause, as the desktop runs it before a close.
   onClose: lifecycle.onClose,
   // "Open with" and "Share to".

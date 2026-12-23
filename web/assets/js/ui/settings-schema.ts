@@ -278,6 +278,7 @@ export const ICONS: Record<string, string> = {
 
   'opt-quality': 'i-gauge', 'fold:quality': 'i-sliders',
   'opt-vision': 'i-colours', 'opt-vision-sim': 'i-eye',
+  'fold:app-icon': 'i-flower',
   'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-reverse',
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
@@ -1208,6 +1209,12 @@ export const SECTIONS: Section[] = [
         options: () => VISIONS.map(v => ({ value: v.value, label: v.value ? `Seen with ${v.label.toLowerCase()}` : v.label })),
         get: () => visionSimulated(), set: v => setVisionSimulated(v) },
     ],
+  },
+  {
+    // The app's icon, a small picture of each: ui/app-icon.ts fills the slot.
+    // Per device. Folded, since it is chosen once.
+    id: 'app-icon', tab: 'system', fold: 'App icon', foldId: 'app-icon-fold', needsBoard: true,
+    controls: [{ id: 'app-icons', type: 'slot', advanced: true }],
   },
   {
     // The wheel, and so far nothing else. Both rows are per device and stored

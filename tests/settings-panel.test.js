@@ -223,10 +223,10 @@ test('a section that is all fold is all fold', () => {
         `${c.id || c.type} in ${s.id} would be drawn above that section's own summary`);
     }
   }
-  // Two left. Paper was the third and is a heading again: a section
+  // The app icons, chosen once, are one. Paper was one and is a heading again: a section
   // behind one word is one nobody knows is there, and the sheet rows
   // are what the tab is opened for.
-  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['keys', 'debug']);
+  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'keys', 'debug']);
   const paper = SECTIONS.find(s => s.id === 'real-size');
   assert.equal(paper.title, 'Paper');
   assert.equal(paper.controls.some(c => c.advanced), false,

@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v835';
+const VERSION = 'mbrd-v836';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -72,9 +72,7 @@ const SHELL = [
   './assets/fonts/playfair-OFL.txt',
   './assets/fonts/lora-OFL.txt',
   './assets/fonts/piazzolla-OFL.txt',
-  './assets/img/icon.svg',
-  './assets/img/icon-maskable.svg',
-  // Bitmap icons for platforms that cannot read SVG.
+  // The default app icon. The others are fetched when Settings shows them.
   './assets/img/icon-192.png',
   './assets/img/icon-512.png',
   './assets/img/icon-maskable-192.png',

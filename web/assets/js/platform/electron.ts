@@ -79,6 +79,9 @@ export interface Bridge {
   startupNotes(): Promise<string>;
   setDocument(state: { title: string, name: string | null, path: string | null, dirty: boolean }): void;
   relaunch(): void;
+  /** Wear this app icon, sent at every start and on a change. Optional: a
+   *  shell from before the choice has none, and keeps its own. */
+  appIcon?(id: string): Promise<void>;
   onClose(fn: () => Promise<void>): void;
   onOpenFiles(fn: (files: HandedFile[]) => void): void;
   onCommand(fn: (cmd: string) => void): void;
@@ -391,5 +394,6 @@ export function electronPlatform(bridge: Bridge): Platform {
       dirty: state.dirty,
     }),
     relaunch: () => bridge.relaunch(),
+    setIcon: id => { void bridge.appIcon?.(id).catch(() => {}); },
   };
 }

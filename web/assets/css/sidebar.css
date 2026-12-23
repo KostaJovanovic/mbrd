@@ -801,6 +801,37 @@
 }
 .field .pigment-swatch:hover { border-color: var(--accent-text); }
 
+/* The app icons (ui/app-icon.ts). The pictures carry their own rounded corners. */
+#app-icons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 4px 10px 8px var(--row-in);
+}
+#app-icons button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+#app-icons img { display: block; width: 100%; height: 100%; }
+/* Round the picture's own corner, which is 22% of its side. */
+#app-icons button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 22%;
+  box-shadow: inset 0 0 0 var(--hairline) var(--rule-2);
+}
+@media (hover: hover) {
+  #app-icons button:hover::after { box-shadow: inset 0 0 0 var(--hairline) var(--accent-text); }
+}
+#app-icons button[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#app-icons button:focus-visible { outline: none; }
+#app-icons button:focus-visible::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
+
 /* Dropped font list (ui/fonts.ts). Hidden until a face is added. */
 #appearance-fonts {
   display: flex;

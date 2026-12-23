@@ -225,7 +225,14 @@ function build(api: ChromeBridge): void {
   // Not on macOS, where the traffic lights sit in this corner.
   const mark = document.createElement('img');
   mark.className = 'tb-mark';
-  mark.src = '/assets/img/icon.svg';
+  // The icon chosen in Settings (web/assets/js/ui/app-icon.ts), which raises a
+  // storage event here when it changes.
+  const paintMark = () => {
+    const id = localStorage.getItem('mbrd.appIcon') ?? '';
+    mark.src = /^[a-z-]{1,40}$/.test(id) ? `/assets/img/app-icons/${id}.png` : '/assets/img/icon-192.png';
+  };
+  paintMark();
+  addEventListener('storage', e => { if (!e.key || e.key === 'mbrd.appIcon') paintMark(); });
   mark.alt = '';
   mark.width = 16;
   mark.height = 16;

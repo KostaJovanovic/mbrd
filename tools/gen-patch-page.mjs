@@ -257,7 +257,7 @@ function buildPage(shell, releases, entries) {
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#faf8f3">
 <link rel="canonical" href="${SITE}/patch">
-<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/img/icon-192.png">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 
 <meta property="og:type" content="article">

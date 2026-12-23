@@ -105,7 +105,7 @@ public final class MbrdUpdate {
 
     private MbrdUpdate() {}
 
-    /** MbrdShell.load() sets this before MainActivity's first check. */
+    /** MbrdShell.load() sets this before BoardActivity's first check. */
     static void onOffer(Announce a) {
         announce = a;
     }
@@ -221,7 +221,7 @@ public final class MbrdUpdate {
         }
     }
 
-    /** Called from MainActivity.onCreate. Returns at once: the work runs on NET.
+    /** Called from BoardActivity.onCreate. Returns at once: the work runs on NET.
      *  A download already waiting is offered again, and no check runs. Nothing
      *  at all when the panel's switch is off. */
     static void maybeCheck(Activity activity) {

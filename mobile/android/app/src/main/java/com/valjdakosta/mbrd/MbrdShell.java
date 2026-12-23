@@ -6,6 +6,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.net.Uri;
 import android.webkit.ServiceWorkerClient;
@@ -53,7 +54,7 @@ import org.json.JSONObject;
  * Its methods: startupNotes (where the boards are, when not in Documents/mbrd),
  * share (the navigator.share the WebView lacks), checkUpdates and installUpdate
  * (MbrdUpdate). Its "update" event carries what the daily check found.
- * The status and gesture bands follow the phone's dark mode, in MainActivity,
+ * The status and gesture bands follow the phone's dark mode, in BoardActivity,
  * rather than the page. Its events: "open" (deliver(), for "Open with"
  * and "Share to") and "pause" (the flush the desktop runs before a close).
  */
@@ -290,6 +291,18 @@ public class MbrdShell extends Plugin {
         Activity activity = getActivity();
         if (activity != null) MbrdUpdate.installNow(activity);
         call.resolve();
+    }
+
+    /** Settings > App icon, through appIcon() in the bridge. Sent at every start too. */
+    @PluginMethod
+    public void appIcon(PluginCall call) {
+        String id = call.getString("id");
+        try {
+            if (id != null) MbrdIcon.set(getContext(), id);
+            call.resolve();
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            call.reject("could not change the icon", e);
+        }
     }
 
     // ---- share ----------------------------------------------------------------

@@ -14,8 +14,10 @@ Generators, run when their source changes:
 (→ `stickers.svg`), `research/wallpaper-photos/ship.py [name...]` (→ the side
 pictures in `web/assets/img/wallpaper/` and `ui/wallpaper-photos.ts`, then `phone_ship.mjs` beside it → `ui/wallpaper-phone.ts`; that
 folder is gitignored and only on the maintainer's disk), `node tools/gen-patch-page.mjs` (→ `web/patch.html`),
-`node tools/gen-desktop-icons.mjs` (`icon.svg` → `desktop/icons/`, the `.ico`,
-`.icns` and PNG the three installers want), `node tools/gen-og.mjs`
+`node tools/gen-app-icons.mjs` (`tools/app-icons/` → `web/assets/img/icon-*.png`,
+`web/assets/img/app-icons/` and `desktop/icons/`, then `npm run icons` in
+`mobile/` for Android's; a new icon is also an alias in `AndroidManifest.xml`,
+and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-og.mjs`
 (`tools/og.html` → `web/assets/img/og.png`, the link-preview card), `node
 tools/gen-screenshots.mjs` (a demo board it packs itself → the two
 `screenshot-*.png` that `manifest.json` and the JSON-LD name). Those last three

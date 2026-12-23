@@ -22,7 +22,7 @@ import java.util.concurrent.CountDownLatch;
  * the fallback from a read-only portable folder, in desktop/main.ts. With the
  * storage grant it is Documents/mbrd/, the store in .store/ inside it, so both
  * survive an uninstall. Without it ("Not now") it is the app's private files
- * folder, which an uninstall removes. MainActivity picks one before the bridge.
+ * folder, which an uninstall removes. BoardActivity picks one before the bridge.
  */
 final class MbrdRoot {
 
@@ -205,7 +205,7 @@ final class MbrdRoot {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        if (boards == null) throw new IllegalStateException("MainActivity has not picked a folder yet");
+        if (boards == null) throw new IllegalStateException("BoardActivity has not picked a folder yet");
         return boards;
     }
 

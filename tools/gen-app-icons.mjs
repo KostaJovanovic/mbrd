@@ -1,14 +1,18 @@
-// Render icon.svg into .ico (Windows), .icns (macOS) and .png (Linux).
-// Needs sharp from desktop/node_modules — the one generator that requires
-// an install. Output is committed so nobody else runs it.
+// Render the app icons (tools/app-icons/art.mjs) into every file the site and the
+// desktop app want: web/assets/img/icon-*.png and the installers' .ico, .icns and
+// .png from the default, and each choice in Settings as a PNG in
+// web/assets/img/app-icons/ and an .ico in desktop/icons/. Android's are
+// mobile/tools/make-icons.mjs. Needs sharp from desktop/node_modules. Output is
+// committed so nobody else runs it.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { APP_ICONS, DEFAULT_APP_ICON, maskable, plant, tile } from './app-icons/art.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SOURCE = join(HERE, '..', 'web', 'assets', 'img', 'icon.svg');
+const IMG = join(HERE, '..', 'web', 'assets', 'img');
 const OUT = join(HERE, '..', 'desktop', 'icons');
 
 // Resolved from desktop/, which has sharp as a dependency.
@@ -16,25 +20,43 @@ const require = createRequire(join(HERE, '..', 'desktop', 'package.json'));
 const sharp = require('sharp');
 
 /** Windows needs small sizes (taskbar/titlebar); macOS needs up to 1024 (Retina). */
-const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
+const ICO_SIZES = [16, 24, 32, 48, 64, 256];
 const ICNS_SIZES = [16, 32, 64, 128, 256, 512, 1024];
 
 await mkdir(OUT, { recursive: true });
+await mkdir(join(IMG, 'app-icons'), { recursive: true });
 
-const png = size => sharp(SOURCE, { density: 384 }).resize(size, size).png().toBuffer();
-const rgba = size => sharp(SOURCE, { density: 384 }).resize(size, size).ensureAlpha().raw().toBuffer();
-
-// Linux, and electron-builder's own fallback: one large PNG.
-await writeFile(join(OUT, 'icon.png'), await png(512));
+/** Drawn once at 1024 and shrunk from there. */
+const draw = svg => sharp(svg, { unlimited: true }).resize(1024, 1024).png().toBuffer();
+const png = (art, size) => sharp(art).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+const rgba = (art, size) => sharp(art).resize(size, size).ensureAlpha().raw().toBuffer();
 
 // Microsoft allows PNG compression for the 256 px image only. Every frame was a
 // PNG, and the Windows taskbar, window and shortcuts showed a blank placeholder
 // where they read the small ones, so those are 32-bit bitmaps now.
-const icoFrames = await Promise.all(ICO_SIZES.map(s => (s >= 256 ? png(s) : rgba(s).then(px => dib(px, s)))));
-await writeFile(join(OUT, 'icon.ico'), ico(icoFrames, ICO_SIZES));
-await writeFile(join(OUT, 'icon.icns'), icns(await Promise.all(ICNS_SIZES.map(png)), ICNS_SIZES));
+const icoOf = async art => ico(await Promise.all(
+  ICO_SIZES.map(s => (s >= 256 ? png(art, s) : rgba(art, s).then(px => dib(px, s))))), ICO_SIZES);
 
-console.log(`icons -> ${OUT}`);
+await Promise.all(APP_ICONS.map(async ({ id }) => {
+  const drawn = await plant(sharp, id);
+  const art = await draw(tile(drawn));
+  await writeFile(join(IMG, 'app-icons', `${id}.png`), await png(art, 256));
+  if (id !== DEFAULT_APP_ICON) {
+    await writeFile(join(OUT, `${id}.ico`), await icoOf(art));
+    return;
+  }
+  const masked = await draw(maskable(drawn));
+  for (const size of [192, 512]) {
+    await writeFile(join(IMG, `icon-${size}.png`), await png(art, size));
+    await writeFile(join(IMG, `icon-maskable-${size}.png`), await png(masked, size));
+  }
+  await writeFile(join(OUT, 'icon.ico'), await icoOf(art));
+  await writeFile(join(OUT, 'icon.icns'), icns(await Promise.all(ICNS_SIZES.map(s => png(art, s))), ICNS_SIZES));
+  // Linux, and electron-builder's own fallback: one large PNG.
+  await writeFile(join(OUT, 'icon.png'), await png(art, 512));
+}));
+
+console.log(`${APP_ICONS.length} icons -> ${OUT}, ${IMG}`);
 
 /**
  * One .ico frame as a 32-bit bitmap: a BITMAPINFOHEADER, the pixels bottom row

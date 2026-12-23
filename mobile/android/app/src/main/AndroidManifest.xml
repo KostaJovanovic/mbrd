@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- requestLegacyExternalStorage: Android 10 reads Documents/mbrd/ by path
          with the write permission only when this is set. Later versions ignore
-         it and use MANAGE_EXTERNAL_STORAGE (MainActivity asks, MbrdRoot checks).
+         it and use MANAGE_EXTERNAL_STORAGE (BoardActivity asks, MbrdRoot checks).
          The two backup files say what Android's backup keeps and why. -->
     <application
         android:allowBackup="true"
@@ -18,16 +17,11 @@
         android:theme="@style/AppTheme">
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
-            android:name=".MainActivity"
+            android:name=".BoardActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
             <!-- "Open with" (plan §5.6). Listed in the chooser, never made the
                  default unless the user asks. content:// only: MbrdShell.deliver()
                  refuses file://. A .mbrd often arrives as octet-stream, or as
@@ -81,11 +75,171 @@
             </intent-filter>
         </activity>
 
+        <!-- The way in from the launcher, one for each icon Settings offers, with
+             one enabled at a time (MbrdIcon.java). The default keeps the name the
+             activity had before, which home screens hold. Never rename or remove
+             one: a phone wearing it would lose its icon at the update. Held
+             against ui/app-icon.ts by tests/app-icons.test.js. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/title_activity_main"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_protea"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_protea"
+            android:roundIcon="@mipmap/icon_protea"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_white_peony"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_white_peony"
+            android:roundIcon="@mipmap/icon_white_peony"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_star_magnolia"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_star_magnolia"
+            android:roundIcon="@mipmap/icon_star_magnolia"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_open_magnolia"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_open_magnolia"
+            android:roundIcon="@mipmap/icon_open_magnolia"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_ruffled_peony"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_ruffled_peony"
+            android:roundIcon="@mipmap/icon_ruffled_peony"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_hydrangea"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_hydrangea"
+            android:roundIcon="@mipmap/icon_hydrangea"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_pale_hydrangea"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_pale_hydrangea"
+            android:roundIcon="@mipmap/icon_pale_hydrangea"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_dahlia"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_dahlia"
+            android:roundIcon="@mipmap/icon_dahlia"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_scallop"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_scallop"
+            android:roundIcon="@mipmap/icon_scallop"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_pine_cone"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_pine_cone"
+            android:roundIcon="@mipmap/icon_pine_cone"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_acorn"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_acorn"
+            android:roundIcon="@mipmap/icon_acorn"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- MbrdUpdate's install session reports here. Not exported: only the
              PendingIntent the session was committed with can reach it. -->
-        <receiver
-            android:name=".MbrdUpdate$InstallStatus"
-            android:exported="false" />
+        <receiver android:name=".MbrdUpdate$InstallStatus" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

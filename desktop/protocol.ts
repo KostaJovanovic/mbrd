@@ -115,7 +115,7 @@ async function readPage(file: string): Promise<{ file: string, body: Buffer } | 
 }
 
 /** Where web/ is, found rather than assumed. */
-function webRoot(): string {
+export function webRoot(): string {
   const base = app.getAppPath();
   for (const candidate of [join(base, 'web'), join(base, '..', 'web')]) {
     if (existsSync(join(candidate, 'index.html'))) return resolve(candidate);

@@ -30,12 +30,13 @@ directories:
 #
 # `icons/` joins them because main.ts reads one at runtime for the window's own
 # icon - the taskbar button and the Alt-Tab card, which are not the executable's
-# icon and are not set by anything below. The two files it can ask for and no
-# more: the .icns is the macOS bundle's, electron-builder places it there
-# itself, and 83 KB of it inside the asar would never be opened.
+# icon and are not set by anything below. The .ico files are the default and
+# every other icon Settings offers (app-icon.ts). Not the .icns: it is the macOS
+# bundle's, electron-builder places it there itself, and inside the asar it
+# would never be opened.
 files:
   - dist/**
-  - icons/icon.ico
+  - icons/*.ico
   - icons/icon.png
 
 # Beside the app rather than inside the asar, and every one of these is read by
