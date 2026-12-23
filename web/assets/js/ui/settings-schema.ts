@@ -599,6 +599,9 @@ export const SECTIONS: Section[] = [
           .map(a => ({ value: a.id, label: a.label })),
         get: () => board.arrangement,
         set: v => setArrangement(v) },
+      // Between the layout it lays out by and the spacing it packs at.
+      { type: 'buttons', needsBoard: true, when: desktop,
+        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true }] },
       // Spacing and Snap sit in the open, not behind a fold: an arrangement is
       // picked by name and these two tune how it packs, the everyday dials of
       // the section. Spacing stays edge-to-edge world px - see
@@ -622,9 +625,8 @@ export const SECTIONS: Section[] = [
         get: () => keepsBelowTitle(),
         set: v => setSetting('belowTitle', v ? 'on' : 'off') },
       { type: 'buttons', needsBoard: true, when: desktop,
-        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
-          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
-            title: () => 'Push overlapping cards apart, keeping where they are' }] },
+        buttons: [{ cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
+          title: () => 'Push overlapping cards apart, keeping where they are' }] },
     ],
   },
 
