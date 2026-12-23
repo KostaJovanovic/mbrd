@@ -96,6 +96,7 @@ export const SHORTCUTS: readonly (readonly [group: string, rows: readonly KeyRow
     [['←↑→↓'], 'move (+shift further)'],
     [['+', '-'], 'bigger, smaller'],
     [['[', ']'], 'turn'],
+    [['wheel'], 'over a picture: its size (+shift turn)'],
   ]],
 ];
 

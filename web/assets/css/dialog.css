@@ -1,12 +1,12 @@
 /* =========================================================
-   dialog.css — question, credits, darkroom, shortcuts, inventory, link and
-   export dialogs. Shared sheet dressing for all but the darkroom.
+   dialog.css — question, credits, darkroom, shortcuts, collage, inventory,
+   link and export dialogs. Shared sheet dressing for all but the darkroom.
    The note composer (#compose) is the exception: no card, no sheet.
    ========================================================= */
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,7 +19,7 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#shortcuts::backdrop, #export-opts::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
@@ -813,6 +813,43 @@ dialog:focus { outline: none; }
 .key-combo { flex: none; font-size: var(--t-small); color: var(--ink-3); }
 .keys kbd { padding: 0; border: 0; background: none; color: inherit; }
 
+/* ── Collage letters ───────────────────────────────────────────────────────
+   The word on a well like the export box's, then the text, then the settings
+   panel's own rows (sidebar.css), two to a line where there is room. */
+#collage {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+}
+/* A height of its own, so the box holds still while words come and go. */
+#collage-mount {
+  display: grid;
+  place-items: center;
+  height: clamp(160px, min(42vh, 56vw), 380px);
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+}
+/* Pictures held over the window: they become pieces. */
+#collage-mount.is-drop { box-shadow: 0 0 0 2px var(--accent); }
+#collage-mount canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.collage-line .lp-input { flex: 1 1 0; min-width: 0; }
+.ask-row #collage-shuffle { flex: none; }
+/* It is held, so a finger resting on it must not scroll or select. */
+#collage-shuffle { touch-action: none; -webkit-user-select: none; user-select: none; }
+#collage-note { margin: 6px 0 0; font-size: var(--t-small); color: var(--ink-3); }
+#collage-note[hidden] { display: none; }
+/* Out by the rows' own padding, so what they say lines up with the title. */
+.collage-rows { display: grid; align-items: start; gap: 2px 12px; margin: 8px -10px 12px; }
+@media (min-width: 640px) { .collage-rows { grid-template-columns: 1fr 1fr; } }
+#collage button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
+
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
    without pictures — building the report must not decode an image on a
@@ -1024,6 +1061,7 @@ button.inv-line:focus-visible {
   #compose::backdrop,
   #link-props::backdrop,
   #export-opts::backdrop,
+  #collage::backdrop,
   #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
   #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
 }

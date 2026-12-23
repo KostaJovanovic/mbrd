@@ -17,10 +17,13 @@ folder is gitignored and only on the maintainer's disk), `node tools/gen-patch-p
 `node tools/gen-app-icons.mjs` (`tools/app-icons/` → `web/assets/img/icon-*.png`,
 `web/assets/img/app-icons/` and `desktop/icons/`, then `npm run icons` in
 `mobile/` for Android's; a new icon is also an alias in `AndroidManifest.xml`,
-and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-og.mjs`
+and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-collage.mjs`
+(the same gitignored cut-outs → `web/assets/img/collage/` and
+`ui/collage-pieces.ts`, for the Collage letters pop-up; its header has the rule
+for which cut-outs may ship), `node tools/gen-og.mjs`
 (`tools/og.html` → `web/assets/img/og.png`, the link-preview card), `node
 tools/gen-screenshots.mjs` (a demo board it packs itself → the two
-`screenshot-*.png` that `manifest.json` and the JSON-LD name). Those last three
+`screenshot-*.png` that `manifest.json` and the JSON-LD name). Those last four
 are the only generators that need an install, and it is `desktop/`'s: they go
 through the sharp the shell already depends on, and the last two also need a
 local Edge or Chrome. The screenshots are of the real app, so they need the dev

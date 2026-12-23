@@ -675,17 +675,13 @@
     <button type="button" class="wp-close sheet-btn sheet-close" aria-label="Close the wallpapers"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg></button>
   </div>
   <div class="wp-grid"></div>
+  <!-- The editor's: its pieces, their kinds, and the way back (ui/wallpaper-tray.ts). -->
+  <div class="wp-tray"></div>
   <div class="wp-foot btn-row">
     <button type="button" class="wp-add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add your own…</button>
     <button type="button" class="wp-edit" hidden><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-pen"/></svg>Edit</button>
-    <div class="wp-tools">
-      <button type="button" data-do="add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add</button>
-      <button type="button" data-do="flip"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip</button>
-      <button type="button" data-do="turn"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Rotate</button>
-      <button type="button" data-do="copy"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-duplicate"/></svg>Duplicate</button>
-      <button type="button" data-do="front"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-front"/></svg>To front</button>
-      <button type="button" data-do="back"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-back"/></svg>To back</button>
-      <button type="button" data-do="remove"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-delete"/></svg>Remove</button>
+    <div class="wp-kinds"></div>
+    <div class="wp-history">
       <button type="button" data-history="undo" aria-label="Undo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
       <button type="button" data-history="redo" aria-label="Redo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
     </div>
@@ -1325,6 +1321,34 @@
     </button>
   </header>
   <div class="credits-scroll"><div id="shortcuts-body"></div></div>
+</dialog>
+
+<!-- Collage letters, from the Debug fold: ui/collage.ts wires it and draws into
+     the mount. The rows are the settings panel's (.field, .check). -->
+<dialog id="collage" aria-labelledby="collage-title">
+  <header class="sheet-head">
+    <h2 id="collage-title" class="sheet-title">Collage letters</h2>
+    <button type="button" id="collage-close" class="sheet-btn sheet-close" aria-label="Close the collage letters" title="Close the collage letters  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div id="collage-mount"></div>
+  <div class="ask-row collage-line">
+    <input id="collage-word" class="lp-input" type="text" aria-label="Text"
+           autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button type="button" id="collage-shuffle">Shuffle</button>
+  </div>
+  <p id="collage-note" role="status" hidden>Letters and numbers only, up to 8.</p>
+  <div class="collage-rows rows">
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flower"/></svg>Made of</span><button type="button" id="collage-kind" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Paper</span><button type="button" id="collage-paper" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
+    <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
+  </div>
+  <div class="ask-row">
+    <button type="button" id="collage-save">Save picture</button>
+    <button type="button" id="collage-put" class="primary">Put on board</button>
+  </div>
 </dialog>
 
 <input id="file-input" type="file" multiple hidden>

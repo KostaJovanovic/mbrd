@@ -1,0 +1,262 @@
+// The Collage letters pop-up's sums: which letters it takes, what each is made
+// of, where every cut-out lies in one, and how the paper is cut. No DOM: a letter
+// comes in as a grid of cells and everything goes out in cells. The same `rnd`
+// gives the same collage. ui/collage.ts draws it.
+
+import { mulberry32 } from '../perf/frames.ts';
+import { clamp } from '../util.ts';
+
+export { mulberry32 as seeded };
+
+type Rnd = () => number;
+
+export const MAX_LETTERS = 8;
+
+/** What was typed, down to the letters there are pieces for. */
+export const lettersOf = (typed: string) =>
+  [...typed.normalize('NFC')].filter(c => /[a-zA-Z0-9čćžšđČĆŽŠĐ]/.test(c)).slice(0, MAX_LETTERS).join('');
+
+/** One option for each of `n` letters, never the same twice running, the least used first. */
+export function deal<T>(options: readonly T[], n: number, rnd: Rnd): T[] {
+  const out: T[] = [], used = new Map<T, number>();
+  for (let i = 0; i < n; i++) {
+    const free = options.filter(o => o !== out[i - 1]);
+    const least = Math.min(...free.map(o => used.get(o) ?? 0));
+    const pool = free.filter(o => (used.get(o) ?? 0) === least);
+    const pick = pool[Math.floor(rnd() * pool.length)];
+    used.set(pick, least + 1);
+    out.push(pick);
+  }
+  return out;
+}
+
+/** A shape as a grid of cells, 1 inside. */
+export type Mask = { w: number, h: number, cells: Uint8Array };
+
+/** Points across a cut-out's long side. */
+export const GRAIN = 40;
+
+/**
+ * A cut-out as the packing sees it: x, y pairs, one for every GRAIN'th of the long
+ * side that it covers, about its middle, the long side being 1. In shuffled order,
+ * so a try that does not fit is found out after a few points and not after hundreds.
+ */
+export type Piece = { kind: string, rgb: readonly number[], like: number, pts: Float32Array };
+
+/** Where one lies: its middle, its long side, its turn in radians. */
+export type Laid = { piece: number, x: number, y: number, size: number, turn: number };
+
+/** Each round: how big against the biggest, how many at most, and the share of a piece that must be in the letter. */
+const ROUNDS = [[1, 7, .85], [.8, 14, .85], [.62, 24, .85], [.46, 34, .84], [.33, 44, .84], [.24, 50, .83]] as const;
+/** How many of a piece's points (as numbers, two each) a size needs: about four to a cell, and the shuffle spreads them. */
+const enough = (pts: Float32Array, size: number) => Math.min(pts.length, 2 * Math.ceil(pts.length * 2 * (size / GRAIN) ** 2));
+/** Tries for each piece, and how far off a like piece still counts against one, in cells. */
+const TRIES = 5000, NEAR = 95;
+
+/**
+ * Fill a letter: big pieces first, then smaller ones between them, each the best of
+ * thousands of random tries, then all of them nudged and grown until they are snug.
+ * Yields often, so a caller can stop for breath or for good. Fewer `tries` is quicker and looser.
+ */
+export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd, tries = TRIES): Generator<void, Laid[]> {
+  const { w, h, cells } = letter;
+  // How many times over a cell is taken: neighbours share the hair between them.
+  const taken = new Uint16Array(w * h);
+  const laid: (Laid & { inside: number })[] = [];
+  const used = new Uint8Array(pieces.length);
+  const kinds = new Map<string, number>();
+  // Round pieces fit best, and without this the same few would lead every letter.
+  const luck = pieces.map(() => .5 + rnd() * .5);
+  let free = Int32Array.from(cells.keys()).filter(i => cells[i]);
+
+  /** Mark a piece's cells, and a hair round them, taken (1) or free again (-1). */
+  const stamp = (b: Laid, by: 1 | -1) => {
+    const { pts } = pieces[b.piece];
+    const c = Math.cos(b.turn) * b.size, s = Math.sin(b.turn) * b.size, r = Math.ceil(.5 + b.size / GRAIN * .75);
+    for (let k = 0, n = enough(pts, b.size); k < n; k += 2) {
+      const X = Math.round(b.x + pts[k] * c - pts[k + 1] * s), Y = Math.round(b.y + pts[k] * s + pts[k + 1] * c);
+      for (let y = Math.max(0, Y - r); y <= Math.min(h - 1, Y + r); y++) {
+        for (let x = Math.max(0, X - r); x <= Math.min(w - 1, X + r); x++) {
+          if ((x - X) ** 2 + (y - Y) ** 2 <= r * r) taken[y * w + x] += by;
+        }
+      }
+    }
+  };
+  /** The share of a piece that is in the letter, or -1 when it does not go there. */
+  const fit = (piece: number, x: number, y: number, size: number, turn: number, inside: number) => {
+    const { pts } = pieces[piece];
+    const c = Math.cos(turn) * size, s = Math.sin(turn) * size, n = enough(pts, size) / 2, most = n * (1 - inside);
+    let out = 0;
+    for (let k = 0; k < n * 2; k += 2) {
+      const X = Math.round(x + pts[k] * c - pts[k + 1] * s), Y = Math.round(y + pts[k] * s + pts[k + 1] * c);
+      if (X < 2 || Y < 2 || X > w - 3 || Y > h - 3 || taken[Y * w + X]) return -1;
+      if (!cells[Y * w + X] && ++out > most) return -1;
+    }
+    return 1 - out / n;
+  };
+  /** How much a piece looks like one lying near: 1 for its twin right beside it. */
+  const alike = (piece: number, x: number, y: number) => {
+    const p = pieces[piece];
+    let worst = 0;
+    for (const b of laid) {
+      const far = Math.hypot(b.x - x, b.y - y);
+      if (far >= NEAR) continue;
+      const q = pieces[b.piece];
+      const off = Math.hypot(p.rgb[0] - q.rgb[0], p.rgb[1] - q.rgb[1], p.rgb[2] - q.rgb[2]);
+      const same = p.kind === q.kind ? 1 : Math.max(0, 1 - off / 90);
+      worst = Math.max(worst, (1 - far / NEAR) * same);
+    }
+    return worst;
+  };
+
+  for (const [share, most, inside] of ROUNDS) {
+    const want = Math.max(big * share, 6);
+    for (let count = 0, fails = 0; count < Math.round(most * 48 / big) && fails < 2;) {
+      free = free.filter(i => !taken[i]);
+      if (!free.length) break;
+      // A second go with the same picture only once the set is all but used up.
+      const turns = 1 + Math.floor(laid.length / (pieces.length * .85));
+      let best: (Laid & { inside: number }) | null = null, top = 0;
+      for (let t = 0; t < tries; t++) {
+        const piece = Math.floor(rnd() * pieces.length), p = pieces[piece], twins = kinds.get(p.kind) ?? 0;
+        if (used[piece] >= turns || twins > 4 * turns) continue;
+        const at = free[Math.floor(rnd() * free.length)];
+        const x = at % w + (rnd() - .5) * 8, y = Math.floor(at / w) + (rnd() - .5) * 8;
+        const bulk = p.pts.length / 2 / GRAIN / GRAIN;
+        const size = want * (.85 + rnd() * .3) * (bulk < .3 ? 1.35 : 1), turn = rnd() * Math.PI * 2;
+        const f = fit(piece, x, y, size, turn, inside);
+        if (f < 0) continue;
+        const score = p.like * luck[piece] * (f - (1 - f) * 1.5) * Math.sqrt(bulk) * size / want
+          * (1 - .75 * alike(piece, x, y)) * (1 - .2 * Math.min(4, twins / turns));
+        if (score > top) { top = score; best = { piece, x, y, size, turn, inside }; }
+      }
+      yield;
+      if (!best) { fails++; continue; }
+      const { kind } = pieces[best.piece];
+      used[best.piece]++;
+      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      laid.push(best);
+      stamp(best, 1);
+      count++;
+    }
+    for (let round = 0; round < 12; round++) {
+      for (const b of laid) {
+        stamp(b, -1);
+        let got: Laid | null = null;
+        for (let t = 0; t < 10; t++) {
+          const size = b.size * (1 + rnd() * .035), x = b.x + (rnd() - .5) * 3.5, y = b.y + (rnd() - .5) * 3.5, turn = b.turn + (rnd() - .5) * .16;
+          if (size < Math.max(b.size, big * 1.25) && size > (got?.size ?? 0) && fit(b.piece, x, y, size, turn, b.inside) >= 0) got = { piece: b.piece, x, y, size, turn };
+        }
+        if (got) Object.assign(b, got);
+        stamp(b, 1);
+      }
+      yield;
+    }
+  }
+  return laid.map(({ piece, x, y, size, turn }) => ({ piece, x, y, size, turn }));
+}
+
+/**
+ * The same arrangement in other pictures, each changed for one about as full, either
+ * way up. Nothing is packed, so it is all but free; neighbours may touch.
+ */
+export function dress(laid: readonly Laid[], was: readonly Piece[], pieces: readonly Piece[], rnd: Rnd): Laid[] {
+  const order = [...pieces.keys()].sort((a, b) => pieces[a].pts.length - pieces[b].pts.length);
+  return laid.map(b => {
+    const alike = order.findIndex(i => pieces[i].pts.length >= was[b.piece].pts.length);
+    // No wider than a small set is, or it would mostly be its first and its last.
+    const at = (alike < 0 ? order.length : alike) + Math.floor((rnd() - .5) * Math.min(24, order.length));
+    return { ...b, piece: order[clamp(at, 0, order.length - 1)], turn: b.turn + (rnd() < .5 ? Math.PI : 0) };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Bad scissors
+// ---------------------------------------------------------------------------
+
+/** One closed run of straight snips, as x, y pairs. */
+export type Snips = number[][];
+
+/** A mask, `r` cells fatter all round. */
+export function fatten({ w, h, cells }: Mask, r: number): Mask {
+  const out = cells.slice(), R = Math.ceil(r);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!cells[i] || (cells[i - 1] && cells[i + 1] && cells[i - w] && cells[i + w])) continue;
+    for (let Y = Math.max(0, y - R); Y <= Math.min(h - 1, y + R); Y++) {
+      for (let X = Math.max(0, x - R); X <= Math.min(w - 1, x + R); X++) {
+        if ((X - x) ** 2 + (Y - y) ** 2 <= r * r) out[Y * w + X] = 1;
+      }
+    }
+  }
+  return { w, h, cells: out };
+}
+
+/** Every edge of a mask, walked round cell by cell: the outsides and the holes. */
+function walks({ w, h, cells }: Mask): Snips[] {
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && !!cells[y * w + x];
+  // Each cell's bare sides, clockwise, kept by where they start.
+  const from = new Map<number, number[]>();
+  const side = (x: number, y: number, X: number, Y: number) => {
+    const at = y * (w + 1) + x, to = Y * (w + 1) + X, was = from.get(at);
+    if (was) was.push(to); else from.set(at, [to]);
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!on(x, y)) continue;
+    if (!on(x, y - 1)) side(x, y, x + 1, y);
+    if (!on(x + 1, y)) side(x + 1, y, x + 1, y + 1);
+    if (!on(x, y + 1)) side(x + 1, y + 1, x, y + 1);
+    if (!on(x - 1, y)) side(x, y + 1, x, y);
+  }
+  const loops: Snips[] = [];
+  for (const start of from.keys()) {
+    const loop: Snips = [];
+    for (let at = start, next = from.get(at)?.pop(); next !== undefined; at = next, next = from.get(at)?.pop()) {
+      loop.push([at % (w + 1), Math.floor(at / (w + 1))]);
+    }
+    if (loop.length) loops.push(loop);
+  }
+  return loops;
+}
+
+const areaOf = (loop: Snips) => Math.abs(loop.reduce((sum, [x, y], i) => {
+  const [X, Y] = loop[(i + 1) % loop.length];
+  return sum + x * Y - X * y;
+}, 0)) / 2;
+
+/** The corners worth keeping between two of a loop's points (Douglas and Peucker). */
+function corners(loop: Snips, a: number, b: number, slack: number): Snips {
+  const [ax, ay] = loop[a], [bx, by] = loop[b % loop.length], long = Math.hypot(bx - ax, by - ay) || 1;
+  let far = slack, at = -1;
+  for (let i = a + 1; i < b; i++) {
+    const off = Math.abs((bx - ax) * (loop[i][1] - ay) - (by - ay) * (loop[i][0] - ax)) / long;
+    if (off > far) { far = off; at = i; }
+  }
+  return at < 0 ? [[ax, ay]] : [...corners(loop, a, at, slack), ...corners(loop, at, b, slack)];
+}
+
+/**
+ * Cut round a shape in long straight snips, off the line by up to `slack` and each
+ * corner missed by up to `miss`. A bit or a hole smaller than `least` is left out.
+ */
+export function snip(mask: Mask, slack: number, miss: number, least: number, rnd: Rnd): Snips[] {
+  return walks(mask).filter(loop => areaOf(loop) >= least).map(loop => {
+    // Two corners to start from: the walk's own first, and the point furthest off it.
+    const off = loop.map(([x, y]) => (x - loop[0][0]) ** 2 + (y - loop[0][1]) ** 2);
+    const far = off.indexOf(Math.max(...off));
+    return [...corners(loop, 0, far, slack), ...corners(loop, far, loop.length, slack)]
+      .map(([x, y]) => [x + (rnd() - .5) * 2 * miss, y + (rnd() - .5) * 2 * miss]);
+  });
+}
+
+/** The scrap of paper one piece was cut out with, `margin` cells wider than it, about the piece's middle. */
+export function scrapFor(piece: Piece, size: number, margin: number, rnd: Rnd): Snips {
+  const cell = size / GRAIN, r = margin / cell, pad = Math.ceil(r) + 2, w = GRAIN + pad * 2;
+  const cells = new Uint8Array(w * w);
+  for (let k = 0; k < piece.pts.length; k += 2) {
+    cells[Math.floor((piece.pts[k + 1] + .5) * GRAIN + pad) * w + Math.floor((piece.pts[k] + .5) * GRAIN + pad)] = 1;
+  }
+  const cuts = snip(fatten({ w, h: w, cells }, r), (margin * .55 + size * .012) / cell, margin * .3 / cell, 0, rnd);
+  const outer = cuts.reduce((a, b) => (areaOf(b) > areaOf(a) ? b : a));
+  return outer.map(([x, y]) => [(x - w / 2) * cell, (y - w / 2) * cell]);
+}
