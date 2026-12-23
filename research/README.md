@@ -49,6 +49,8 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   owed, needs the maintainer (with the phone design calls P6 to P11), and
   ideas. What was done, decided or skipped, with the fix list R1 to R38, is in
   `old/done-2026-09-15.md`.
+- `reactive-icons-2026-12-23.md`: the plan for sidebar icons that show their
+  setting: the Quality needle, the Whimsy faces, and eight more. Not yet built.
 - `bench-2026-09-23.md`: the plan for a benchmark built into the app: preset
   moves, zooms and animations on a generated standard board (`#bench`) or the
   board on screen, saved as a JSON file, with real frame timings on Android.
