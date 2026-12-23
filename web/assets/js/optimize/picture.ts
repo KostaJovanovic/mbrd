@@ -32,6 +32,8 @@ export type ShrunkPicture = {
   height: number,
   from: number,
   to: number,
+  /** The picture's own size, upright, as measureSize() would answer it. */
+  natural: { w: number, h: number },
 };
 
 /** What a caller may ask of a shrink; every field has a default. */
@@ -74,7 +76,10 @@ export async function shrinkPicture(
     if (!out) return null;
     // Only keep if the saving exceeds WORTH_IT.
     if (out.size > blob.size * (1 - WORTH_IT)) return null;
-    return { blob: out, width: w, height: h, from: blob.size, to: out.size };
+    return {
+      blob: out, width: w, height: h, from: blob.size, to: out.size,
+      natural: { w: bmp.width, h: bmp.height },
+    };
   } finally {
     bmp.close?.();
   }

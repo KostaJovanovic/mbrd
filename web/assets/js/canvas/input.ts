@@ -1324,8 +1324,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       if (it && !rolledAway(it, rolled) && marqueeHit(it, x0, y0, x1, y1)) hit.push(id);
     }
     // `base!`: an additive band always has one (startMarquee()).
-    if (band.additive) select([...new Set([...band.base!, ...hit])]);
-    else select(hit);
+    const next = new Set(band.additive ? [...band.base!, ...hit] : hit);
+    // Most moves of a band take in nothing new, and an announced selection
+    // repaints every card on screen.
+    if (next.size === selection.size && [...next].every(id => selection.has(id))) return;
+    select(next);
   }
 
   /**

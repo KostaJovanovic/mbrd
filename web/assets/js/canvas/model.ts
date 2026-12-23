@@ -222,7 +222,11 @@ export function buildModelCard(item: Item) {
       const shape = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
       const wanted = stageShape(it.id);
       const fits = wanted === null || Math.abs(shape / wanted - 1) < 0.02;
-      if (long >= shotEdge(it) / SHOT_SLACK && fits) return;
+      if (long >= shotEdge(it) / SHOT_SLACK && fits) {
+        // Fit for this size, so a later move is not a resize to photograph for.
+        if (!shotSize.has(it.id)) shotSize.set(it.id, sizeOf(it));
+        return;
+      }
       if (shotSize.get(it.id) === sizeOf(it)) return;
       shotSize.set(it.id, sizeOf(it));
       takeShot(it.id).catch(() => {});
@@ -511,6 +515,9 @@ bus.on('geom', ids => {
     const it = byId(id);
     if (!it || it.type !== 'model' || turning.has(id)) continue;
     if (shotSize.get(id) === sizeOf(it)) continue;
+    // Not seen since the board opened: its still is judged as it mounts, and a
+    // Rearrange would otherwise parse every model on the board to photograph it.
+    if (!shotSize.has(id) && stillFor(it)) continue;
     clearTimeout(pending.get(id));
     pending.set(id, setTimeout(() => {
       pending.delete(id);

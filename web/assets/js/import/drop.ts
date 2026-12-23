@@ -864,7 +864,7 @@ export async function thumbFor(blob: Blob, naturalWidth = 0) {
 export async function displayFor(blob: Blob) {
   const made = await shrinkPicture(blob, { maxSide: DISPLAY_SIDE }).catch(() => null);
   if (!made) return null;
-  return { hash: await addFile(derivedFile(made.blob, 'display')) };
+  return { hash: await addFile(derivedFile(made.blob, 'display')), blob: made.blob, width: made.width, natural: made.natural };
 }
 
 /**
@@ -1078,6 +1078,9 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // isAllowed() check the yes would be silently overruled by the branch that
   // asked for it - the picture somebody chose to decode arriving as a grey card
   // with no explanation, which is the worst of both behaviours.
+  // The baked display copy, for photos only (displayFor), or null once it has
+  // been asked for and declined. Undefined is "not asked yet".
+  let display: Awaited<ReturnType<typeof displayFor>> | undefined;
   if (size) {
     // Already decided - a stand-in above was found and measured.
   } else if (type === 'image' && !isAllowed(fileKey(file)) && await overPixelBudget(file)) {
@@ -1085,8 +1088,14 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     size = defaultSize('generic');
   } else {
     // Measured before the layout runs, so the arrangement reserves the cell
-    // the item will actually occupy (see renderers.measureSize).
-    size = await measureSize(type, file);
+    // the item will actually occupy (see renderers.measureSize). The display copy
+    // is made first where there is one to make: it needs the same full decode,
+    // which on a phone photo is most of what importing it costs.
+    const portable = !NOT_PORTABLE.has(extOf(file.name));
+    if (type === 'image' && portable) display = await displayFor(file).catch(() => null);
+    size = display
+      ? { ...fitToBox('image', display.natural.w, display.natural.h), measured: true, decodable: true, natural: display.natural }
+      : await measureSize(type, file);
     // A photo this browser can't decode - HEIC, JPEG XL, camera RAW - would
     // mount as a broken <img>. Before falling back to a named card, look inside
     // it for the copy the camera already made (import/preview.ts): most of these
@@ -1101,7 +1110,6 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     // test above never fired on an iPhone and the photograph travelled into the
     // .mbrd with nothing any other engine could draw. See NOT_PORTABLE in
     // import/preview.ts, and the note there on why iOS 27 makes this urgent.
-    const portable = !NOT_PORTABLE.has(extOf(file.name));
     if (type === 'image' && (!size.decodable || !portable)) {
       // The shell first, and everything below is unchanged.
       //
@@ -1253,12 +1261,15 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // hint: measurement can fail, and a preview or a poster is a different file
   // from the one `size` describes, so those pass nothing and take the old path.
   const thumbWidth = type === 'image' && !previewFile ? size.natural?.w || 0 : 0;
-  const thumb = thumbSource ? await thumbFor(thumbSource, thumbWidth).catch(() => null) : null;
   // The baked display copy, for photos only - a video shows its poster, which is
-  // already small. From the same source the thumbnail used (the file, or the
+  // already small. From the same source the thumbnail uses (the file, or the
   // preview pulled out of a HEIC/RAW), so an undecodable original still bakes one.
-  const display = type === 'image' && thumbSource
-    ? await displayFor(thumbSource).catch(() => null) : null;
+  if (type !== 'image' || !thumbSource) display = null;
+  else if (display === undefined || previewFile) display = await displayFor(thumbSource).catch(() => null);
+  // And the thumbnail from that copy rather than from the picture again, unless
+  // the picture is so tall that the copy is hardly wider than a thumbnail.
+  const [from, wide] = display && display.width >= 200 ? [display.blob, display.width] : [thumbSource, thumbWidth];
+  const thumb = from ? await thumbFor(from, wide).catch(() => null) : null;
   // The four optional keys of the meta, decided before the literal below.
   //
   // Each has to be *absent* rather than present-and-undefined: itemHashes() in

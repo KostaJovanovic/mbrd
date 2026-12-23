@@ -258,10 +258,14 @@ async function render(arriving = false) {
   if (arriving && !at) panel.querySelector<HTMLElement>('.library-make')?.focus({ preventScroll: true });
 
   // The board on screen, drawn as it is now rather than as it was when last left.
-  void refreshBoardThumb().then(url => {
-    const thumb = grid.querySelector<HTMLElement>('.library-card.is-current .library-thumb');
-    if (url && thumb && mine === renderToken) showThumb(thumb, url);
-  }, () => {});
+  // Once the list is on screen: drawing a large board blocks the page, and it
+  // used to hold back the frame the list appears in.
+  requestAnimationFrame(() => setTimeout(() => {
+    void refreshBoardThumb().then(url => {
+      const thumb = grid.querySelector<HTMLElement>('.library-card.is-current .library-thumb');
+      if (url && thumb && mine === renderToken) showThumb(thumb, url);
+    }, () => {});
+  }, 0));
 
   // And the cloud, after the paint: a round trip to somebody else's server
   // should not hold up the boards this machine already has.
