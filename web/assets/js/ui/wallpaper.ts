@@ -16,7 +16,7 @@ import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
 import { ask } from './dialog.ts';
 import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
 import type { Gif } from '../import/gif.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
@@ -602,10 +602,11 @@ function placeSides(snap = false) {
   let to = 0;
   if (!still()) {
     const far = extent === null ? fit.w : extent * fit.scale;
-    // One laid out by hand, or in a phone's corners, reaches as far in as it was put, the board zoomed out.
+    const zoom = view.zoom / BASE_ZOOM;
+    // One laid out by hand reaches as far in as it was put, the board zoomed out.
     // The viewport's width for the reason in pullAlong().
-    const whole = byHand || phoneShaped() ? Math.max(view.width, far / edgeShare(0)) : view.width;
-    to = Math.min(edgeShare(view.zoom / BASE_ZOOM) * whole - far, 0);
+    const whole = byHand ? Math.max(view.width, far / edgeShare(0)) : view.width;
+    to = phoneShaped() ? (phoneShare(zoom) - 1) * far : Math.min(edgeShare(zoom) * whole - far, 0);
   }
   if (snap || !glides() || still()) {
     if (!snap && target === to && !gliding) return;
@@ -644,7 +645,7 @@ function pullAlong(vp: Viewport) {
   // viewport's width, not innerWidth, which lays the page out again on every
   // frame of a pan, the board having just moved: 150ms a pan on a Galaxy S10.
   if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > vp.width / 2) return;
-  if (!sides.length || still() || !glides() || editing() || !edgeShare(vp.zoom / BASE_ZOOM)) return;
+  if (!sides.length || still() || !glides() || editing() || !(phoneShaped() ? phoneShare : edgeShare)(vp.zoom / BASE_ZOOM)) return;
   strain.x += dx;
   strain.y += dy;
   startGlide();

@@ -249,7 +249,8 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   feature doesn't exist. **It never disappears while the board is panned or
   zoomed, on a phone included**: do not hide or fade it to save frames. The
   one way off screen is its own slide past the edge as the board is zoomed in,
-  which a phone has at Full only, with the pull of a pan.
+  which a phone has at Full only, with the pull of a pan: almost gone at 60%,
+  fully gone by 100%.
 
 ## Where a change goes
 
