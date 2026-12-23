@@ -168,8 +168,9 @@ Each step is one commit, and the app is whole after each.
 1. **The shared parts** (built): titles, closes, corners, ticks, backdrop and focus rings everywhere. Biggest gain for
    the least risk, and it fixes the ring faults above.
 2. **Bars on the board** (built).
-3. **Dialogs**: Save image, Edit picture, Link properties, colour, questions,
-   Shortcuts, Board contents.
+3. **Dialogs** (built): Save image, Edit picture, Link properties, colour,
+   questions, Shortcuts, Board contents. The column is `.rows` in a
+   `.sheet-split`; `.rows` is what the sidebar's row rules hang off now.
 4. **Panels**: Find, Your boards, Drawer, Stickers, Playlist.
 5. **Viewer, editor, note bar, tour, wallpaper chooser.**
 

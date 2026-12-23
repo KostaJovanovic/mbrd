@@ -342,7 +342,7 @@
        stay in the DOM (preserves scroll position and id references held by other
        modules). -->
   <div class="side-tabs"></div>
-  <div class="side-body"></div>
+  <div class="side-body rows"></div>
 
   <!-- Footer: version, privacy and credits, all dressed as quiet text. The first
        two are real links, not data-cmd buttons: they are this page's only
@@ -370,7 +370,7 @@
       <svg class="ico" viewBox="0 0 28 28" aria-hidden="true"><rect class="close-plate" width="28" height="28" rx="14"/><use href="assets/icons.svg#i-close" x="6" y="6" width="16" height="16"/></svg>
     </button>
   </header>
-  <div class="side-body">
+  <div class="side-body rows">
     <section class="side-sec" id="mobile-header-settings" tabindex="-1">
       <!-- Title input, shared wiring with the sidebar's (wireTitleField).
            Chromeless at rest — reads as a name, not a form field. -->
@@ -851,45 +851,44 @@
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
-  <div class="xo-body">
-  <div class="xo-controls">
-  <label class="lp-label" for="xo-ppi">Detail</label>
-  <div class="xo-line">
-    <input id="xo-ppi" class="lp-input xo-num" type="number" min="36" max="1200" step="1"
-           inputmode="numeric" autocomplete="off">
-    <span class="xo-unit">ppi</span>
-    <output id="xo-size" class="xo-note" for="xo-ppi xo-margin"></output>
-  </div>
-  <label class="lp-label" for="xo-quality">Quality</label>
-  <div class="xo-line xo-dial">
-    <input id="xo-quality" type="range" min="0" max="100" step="1">
-    <output id="xo-quality-out" class="xo-unit" for="xo-quality"></output>
-  </div>
-  <label class="lp-label" for="xo-margin">Margin</label>
-  <div class="xo-line">
-    <input id="xo-margin" class="lp-input xo-num" type="number" min="0" max="200" step="1"
-           inputmode="decimal" autocomplete="off">
-    <span class="xo-unit">mm</span>
-  </div>
-  <label class="xo-check" id="xo-only-row"><input type="checkbox" id="xo-only"> <span id="xo-only-label">Only the selection</span></label>
-  <fieldset id="xo-include" class="xo-include">
-    <legend class="lp-label">Include</legend>
-    <label class="xo-check"><input type="checkbox" id="xo-web"> Connections</label>
-    <label class="xo-check"><input type="checkbox" id="xo-sheet"> Sheet outline</label>
-    <label class="xo-check"><input type="checkbox" id="xo-grid"> Board grid</label>
-    <label class="xo-check"><input type="checkbox" id="xo-grain"> Paper texture</label>
-    <label class="xo-check"><input type="checkbox" id="xo-tilt"> Card tilt</label>
-    <label class="xo-check"><input type="checkbox" id="xo-shadows"> Shadows</label>
-  </fieldset>
-  </div>
-  <figure id="xo-preview" class="xo-preview" aria-label="Preview">
-    <div id="xo-preview-mount" class="xo-preview-mount"></div>
-    <figcaption id="xo-preview-cap" class="xo-note"></figcaption>
-  </figure>
-  </div>
-  <div class="ask-row">
-    <button type="button" id="xo-cancel">Cancel</button>
-    <button type="button" id="xo-go" class="primary">Save</button>
+  <!-- The sidebar's rows on the left, what they make on the right. -->
+  <div class="sheet-split">
+    <div class="rows">
+      <div class="side-sec">
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-demosaic"/></svg>Detail</span>
+          <span class="field-num"><input id="xo-ppi" type="number" min="36" max="1200" step="1"
+                 inputmode="numeric" autocomplete="off"><span>ppi</span></span>
+        </label>
+        <output id="xo-size" class="xo-size" for="xo-ppi xo-margin"></output>
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-fit"/></svg>Margin</span>
+          <span class="field-num"><input id="xo-margin" type="number" min="0" max="200" step="1"
+                 inputmode="decimal" autocomplete="off"><span>mm</span></span>
+        </label>
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-gauge"/><use href="assets/icons.svg#i-gauge-needle"/></svg>Quality<output id="xo-quality-out" for="xo-quality"></output></span>
+          <input id="xo-quality" type="range" min="0" max="100" step="1">
+        </label>
+      </div>
+      <div id="xo-include" class="side-sec" role="group" aria-label="Include">
+        <label class="check" id="xo-only-row"><input type="checkbox" id="xo-only"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-select-all"/></svg><span id="xo-only-label">Only the selection</span></label>
+        <label class="check"><input type="checkbox" id="xo-web"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-connect"/></svg>Connections</label>
+        <label class="check"><input type="checkbox" id="xo-sheet"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Sheet outline</label>
+        <label class="check"><input type="checkbox" id="xo-grid"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-grid"/></svg>Board grid</label>
+        <label class="check"><input type="checkbox" id="xo-grain"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-low-opacity"/></svg>Paper texture</label>
+        <label class="check"><input type="checkbox" id="xo-tilt"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-tilt"/></svg>Card tilt</label>
+        <label class="check"><input type="checkbox" id="xo-shadows"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-duplicate"/></svg>Shadows</label>
+      </div>
+      <div class="ask-row">
+        <button type="button" id="xo-cancel">Cancel</button>
+        <button type="button" id="xo-go" class="primary">Save</button>
+      </div>
+    </div>
+    <figure id="xo-preview" class="xo-preview" aria-label="Preview">
+      <div id="xo-preview-mount" class="xo-preview-mount"></div>
+      <figcaption id="xo-preview-cap" class="xo-note"></figcaption>
+    </figure>
   </div>
 </dialog>
 
@@ -923,6 +922,68 @@
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
+  <div class="sheet-split">
+  <div class="rows">
+    <!-- Rotate (pair, one press each way) and mirror (toggles with aria-pressed).
+         Titles disambiguate flip vs flop. -->
+    <div class="side-sec">
+      <div class="btn-row"><button type="button" id="dk-turn-l"
+              title="Turn the picture a quarter to the left">
+        <svg class="ico dk-mirror" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Turn left
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-turn-r"
+              title="Turn the picture a quarter to the right">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Turn right
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-flip-x" aria-pressed="false"
+              title="Mirror the picture left to right">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-flip-y" aria-pressed="false"
+              title="Mirror the picture top to bottom">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-v"/></svg>Flop
+      </button></div>
+      <!-- Background removal toggle (no settings — the model decides). Hidden
+           entirely when workers or canvas readback are unavailable. -->
+      <div class="btn-row"><button type="button" id="dk-cutout" aria-pressed="false"
+              title="Take the background out and keep the subject">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>Remove background
+      </button></div>
+    </div>
+    <!-- Crop shapes, as the picture is shown (turned). A pressed one holds its
+         shape while the grips are dragged; pressed again, the crop is free. -->
+    <div class="side-sec">
+      <div class="btn-row dk-ratios" role="group" aria-label="Crop shape">
+        <button type="button" data-ratio="original" aria-pressed="false">Original</button>
+        <button type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+        <button type="button" data-ratio="4:5" aria-pressed="false">4:5</button>
+        <button type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+      </div>
+    </div>
+    <div class="side-sec">
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-sun"/></svg>Brightness<output for="dk-brightness">100%</output></span>
+        <input type="range" id="dk-brightness" min="0.4" max="1.6" step="0.01" value="1">
+      </label>
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-contrast"/></svg>Contrast<output for="dk-contrast">100%</output></span>
+        <input type="range" id="dk-contrast" min="0.4" max="1.6" step="0.01" value="1">
+      </label>
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-swatch"/></svg>Saturation<output for="dk-saturation">100%</output></span>
+        <input type="range" id="dk-saturation" min="0" max="2" step="0.01" value="1">
+      </label>
+    </div>
+    <div class="side-sec">
+      <div class="btn-row"><button type="button" id="darkroom-reset">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-restore"/></svg>Reset
+      </button></div>
+    </div>
+    <div class="ask-row">
+      <button type="button" id="darkroom-cancel">Cancel</button>
+      <button type="button" id="darkroom-apply" class="primary">Apply</button>
+    </div>
+  </div>
   <!-- Handles built by the module (same table as the board card handles).
        Plate shrink-wraps the picture — frame is in %, so the parent must be
        exactly the image, not a letterboxed container. Quarter turns use
@@ -937,68 +998,7 @@
       </div>
     </div>
   </div>
-  <!-- Rotate (pair, one press each way) and mirror (toggles with aria-pressed).
-       Titles disambiguate flip vs flop. -->
-  <div id="darkroom-tools">
-    <button type="button" id="dk-turn-l" class="dk-tool"
-            title="Turn the picture a quarter to the left">
-      <svg class="ico dk-mirror" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Left
-    </button>
-    <button type="button" id="dk-turn-r" class="dk-tool"
-            title="Turn the picture a quarter to the right">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Right
-    </button>
-    <button type="button" id="dk-flip-x" class="dk-tool" aria-pressed="false"
-            title="Mirror the picture left to right">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>
-      Flip
-    </button>
-    <button type="button" id="dk-flip-y" class="dk-tool" aria-pressed="false"
-            title="Mirror the picture top to bottom">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-v"/></svg>
-      Flop
-    </button>
-    <!-- Background removal toggle (no settings — the model decides). Hidden
-         entirely when workers or canvas readback are unavailable. -->
-    <button type="button" id="dk-cutout" class="dk-tool" aria-pressed="false"
-            title="Take the background out and keep the subject">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>
-      Remove background
-    </button>
   </div>
-  <!-- Crop shapes, as the picture is shown (turned). A pressed one holds its
-       shape while the grips are dragged; pressed again, the crop is free. -->
-  <div class="dk-ratios" role="group" aria-label="Crop shape">
-    <button type="button" class="dk-tool" data-ratio="original" aria-pressed="false">Original</button>
-    <button type="button" class="dk-tool" data-ratio="1:1" aria-pressed="false">1:1</button>
-    <button type="button" class="dk-tool" data-ratio="4:5" aria-pressed="false">4:5</button>
-    <button type="button" class="dk-tool" data-ratio="16:9" aria-pressed="false">16:9</button>
-  </div>
-  <div id="darkroom-dials">
-    <label class="dk-dial">
-      <span>Brightness</span>
-      <input type="range" id="dk-brightness" min="0.4" max="1.6" step="0.01" value="1">
-      <output for="dk-brightness">100%</output>
-    </label>
-    <label class="dk-dial">
-      <span>Contrast</span>
-      <input type="range" id="dk-contrast" min="0.4" max="1.6" step="0.01" value="1">
-      <output for="dk-contrast">100%</output>
-    </label>
-    <label class="dk-dial">
-      <span>Saturation</span>
-      <input type="range" id="dk-saturation" min="0" max="2" step="0.01" value="1">
-      <output for="dk-saturation">100%</output>
-    </label>
-  </div>
-  <!-- Borrows .ask-row from #ask — one button style across all dialogs. -->
-  <footer id="darkroom-foot" class="ask-row">
-    <button type="button" id="darkroom-reset">Reset</button>
-    <button type="button" id="darkroom-cancel">Cancel</button>
-    <button type="button" id="darkroom-apply" class="primary">Apply</button>
-  </footer>
 </dialog>
 
 <!-- Credits dialog. Static markup (ui/credits.js is just listeners). Faces are
@@ -1306,8 +1306,8 @@
   <div id="inventory-body"></div>
   <!-- Ids, not data-cmd — a <dialog> is in the top layer, outside the sidebar's
        delegated listener. ui/inventory.js wires these. -->
-  <div class="ask-row">
-    <button type="button" id="inventory-optimize">Optimize</button>
+  <div class="btn-row">
+    <button type="button" id="inventory-optimize"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-shrink"/></svg>Optimize</button>
   </div>
 </dialog>
 

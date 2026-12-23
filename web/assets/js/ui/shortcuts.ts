@@ -131,27 +131,27 @@ function keyList(rows: readonly KeyRow[]) {
   for (const [keys, text, when] of rows) {
     if (when && !when()) continue;
     const li = make('li');
+    const span = make('span');
+    span.textContent = text;
     // One box for the keys, so the row spreads the keys from their text and
-    // not each key from the next.
+    // not each key from the next. A chord is spelled with spaces, as the menus
+    // spell theirs, and a comma stands between two keys that are each their own.
     const combo = make('span', 'key-combo');
-    let joined = true;   // no leading space before the first key
+    let joined = true;   // nothing before the first key
     for (const [i, k] of keys.entries()) {
       // A joiner only between two keys; anywhere else '+' is the plus key.
       if (k === '+' && !joined && i < keys.length - 1) {
-        combo.append(document.createTextNode('+'));
+        combo.append(' ');
         joined = true;
         continue;
       }
-      if (!joined) combo.append(document.createTextNode(' '));
+      if (!joined) combo.append(', ');
       const kbd = make('kbd');
       kbd.textContent = k;
       combo.append(kbd);
       joined = false;
     }
-    li.append(combo, document.createTextNode(' '));
-    const span = make('span');
-    span.textContent = text;
-    li.append(span);
+    li.append(span, ' ', combo);
     ul.append(li);
   }
   return ul;

@@ -78,9 +78,7 @@
 .lp-label {
   display: block;
   margin: 0 0 4px;
-  font-family: var(--font-display);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   color: var(--ink-3);
 }
 /* The name field carries the gap down to the next label. */
@@ -141,29 +139,43 @@ textarea.lp-url {
   outline-offset: 2px;
 }
 
-/* ── Export options ────────────────────────────────────────────────────────
-   Labels and fields borrow the link box's look (.lp-label, .lp-input); each
-   control sits on one line with its unit, and the ppi line carries the
-   readout of what that comes to. The quality slider's track is drawn in
-   sidebar.css's :is() list — .xo-dial is an entry on it. */
-/* Controls on the left, the export drawn small on the right; the preview
-   goes on top instead once the two cannot sit side by side. */
-#export-opts {
-  width: min(720px, calc(100vw - 32px));
-  max-width: min(720px, calc(100vw - 32px));
-}
-.xo-body {
+/* ── A dialog with settings in it ──────────────────────────────────────────
+   The sidebar's column on the left (.rows, sidebar.css), what it changes on
+   the right. Save image and Edit picture. The rows pad 10 of their own, so the
+   column reaches out by that and what they say lines up with the title. */
+.sheet-split {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: 294px minmax(0, 1fr);
   gap: 12px;
 }
-.xo-controls { min-width: 0; }
+.sheet-split > .rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: -10px;
+}
+.sheet-split > .rows > .ask-row { margin: auto 10px 0; padding-top: 12px; }
+
+/* ── Export options ──────────────────────────────────────────────────────── */
+#export-opts {
+  width: min(760px, calc(100vw - 32px));
+  max-width: min(760px, calc(100vw - 32px));
+}
+/* What the detail and the margin come to, under the first and level with its name. */
+.xo-size {
+  display: block;
+  margin: -4px 10px 4px 34px;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.xo-size:empty { display: none; }
 .xo-preview {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  margin: 0 0 18px;
+  margin: 0;
 }
 /* A well of the board's own ground, the picture sitting in it as a sheet. */
 .xo-preview-mount {
@@ -181,63 +193,27 @@ textarea.lp-url {
 .xo-preview-mount canvas {
   display: block;
   max-width: 100%;
-  max-height: 320px;
+  max-height: 400px;
   width: auto;
   height: auto;
   box-shadow: var(--shadow-1);
 }
-.xo-preview .xo-note { text-align: center; }
-@media (max-width: 640px) {
-  .xo-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .xo-preview { order: -1; margin-bottom: 4px; }
-  .xo-preview-mount { min-height: 140px; }
+.xo-note {
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: balance;
+}
+/* The picture goes on top once the two cannot stand side by side. */
+@media (max-width: 760px) {
+  .sheet-split { grid-template-columns: minmax(0, 1fr); }
+  .sheet-split > .rows { margin-right: -10px; }
+  .sheet-split > :not(.rows) { order: -1; }
+  /* The picture's most and its padding, so the box does not grow as it lands. */
+  .xo-preview-mount { min-height: 212px; }
   .xo-preview-mount canvas { max-height: 180px; }
 }
-.xo-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.xo-line .xo-num { width: 6.5em; flex: none; }
-.xo-dial input[type="range"] { flex: 1 1 auto; min-width: 0; }
-.xo-unit {
-  flex: none;
-  min-width: 2.5em;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-}
-.xo-note {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
-  color: var(--ink-3);
-  text-align: right;
-}
-.xo-include {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-  margin: 0 0 18px;
-  padding: 0;
-  border: 0;
-}
-.xo-include[hidden] { display: none; }
-/* A legend will not sit in a grid cell by itself; span it across. */
-.xo-include legend { grid-column: 1 / -1; padding: 0; }
-.xo-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--t-small);
-  color: var(--ink);
-  cursor: pointer;
-}
-.xo-check[hidden] { display: none; }
-/* "Only the selection" stands alone above the marks, with their gap under it. */
-#xo-only-row { margin: 0 0 14px; }
-.xo-check input { margin: 0; accent-color: var(--accent-text); }
 
 /* On touch a dialog takes the focus itself (ui/dialog.ts), and the browser's
    ring round the whole sheet says nothing. */
@@ -639,11 +615,11 @@ dialog:focus { outline: none; }
 
 /* ═════════════════════════════════════════════════════════════════════════
    The darkroom: one picture, cropped and graded.
-   Shares .ask-row button styling with #ask above.
+   Its rows and foot are .sheet-split's, above.
    ═════════════════════════════════════════════════════════════════════════ */
 
 #darkroom {
-  width: min(880px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
   padding: 16px 18px 18px;
@@ -655,8 +631,6 @@ dialog:focus { outline: none; }
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-/* display:flex on [open] only — see #compose for why. */
-#darkroom[open] { display: flex; flex-direction: column; gap: 12px; }
 /* Tint only, as every sheet: a blur was redone on every frame of a crop drag,
    about 7ms of a 26ms frame on a Galaxy S22+. */
 #darkroom::backdrop {
@@ -669,17 +643,24 @@ dialog:focus { outline: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 0;
+  min-width: 0;
+  /* Clear of the well's rounded corners, which would cut the picture's. */
+  padding: 8px;
   background: var(--paper-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--leaf);
   overflow: hidden;
 }
 #darkroom-plate {
   position: relative;
   display: inline-block;
   line-height: 0;
-  /* Bounded against the window so a tall portrait cannot push dials off-screen. */
-  --dk-cap: min(56dvh, 560px);
+  /* Bounded against the window so a tall portrait stays whole on screen. */
+  --dk-cap: min(100dvh - 124px, 680px);
+  /* The crop frame's shade reaches everywhere; this keeps it on the picture. */
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  #darkroom-plate { --dk-cap: 38dvh; }
 }
 #darkroom-image {
   display: block;
@@ -714,12 +695,12 @@ dialog:focus { outline: none; }
   max-height: none;
 }
 
-/* The crop area. One enormous spread dims outside; the plate's overflow:hidden
-   clips it to the picture. */
+/* The crop area. One enormous spread dims outside; the plate clips it. */
 #darkroom-frame {
   position: absolute;
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scrim) 55%, transparent);
   outline: var(--hairline) solid var(--paper);
+  outline-offset: calc(var(--hairline) * -1);
   cursor: move;
   touch-action: none;
 }
@@ -774,8 +755,9 @@ dialog:focus { outline: none; }
 .dk-grid::before { inset: 0 33.333%; border-left-width: 1px; border-right-width: 1px; }
 .dk-grid::after { inset: 33.333% 0; border-top-width: 1px; border-bottom-width: 1px; }
 
-/* Crop handles. The drawn square is 10px; the grab area is 22px via ::before,
-   because a 10px target misses on trackpads and touchscreens. */
+/* Crop handles, inside the frame so they are whole at the picture's edge. The
+   drawn square is 10px; the grab area is 22px via ::before, because a 10px
+   target misses on trackpads and touchscreens. */
 .dk-handle {
   position: absolute;
   width: 10px;
@@ -789,65 +771,20 @@ dialog:focus { outline: none; }
   position: absolute;
   inset: -6px;
 }
-.dk-handle[data-h="nw"] { top: -5px;  left: -5px;  cursor: nwse-resize; }
-.dk-handle[data-h="n"]  { top: -5px;  left: 50%; margin-left: -5px; cursor: ns-resize; }
-.dk-handle[data-h="ne"] { top: -5px;  right: -5px; cursor: nesw-resize; }
-.dk-handle[data-h="e"]  { top: 50%; margin-top: -5px; right: -5px; cursor: ew-resize; }
-.dk-handle[data-h="se"] { bottom: -5px; right: -5px; cursor: nwse-resize; }
-.dk-handle[data-h="s"]  { bottom: -5px; left: 50%; margin-left: -5px; cursor: ns-resize; }
-.dk-handle[data-h="sw"] { bottom: -5px; left: -5px;  cursor: nesw-resize; }
-.dk-handle[data-h="w"]  { top: 50%; margin-top: -5px; left: -5px; cursor: ew-resize; }
+.dk-handle[data-h="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.dk-handle[data-h="n"]  { top: 0; left: 50%; margin-left: -5px; cursor: ns-resize; }
+.dk-handle[data-h="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.dk-handle[data-h="e"]  { top: 50%; margin-top: -5px; right: 0; cursor: ew-resize; }
+.dk-handle[data-h="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.dk-handle[data-h="s"]  { bottom: 0; left: 50%; margin-left: -5px; cursor: ns-resize; }
+.dk-handle[data-h="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.dk-handle[data-h="w"]  { top: 50%; margin-top: -5px; left: 0; cursor: ew-resize; }
 
-/* Tool buttons (flip, rotate, crop shape). Pressed state keyed off
-   aria-pressed so the attribute a screen reader reads is the only state to
-   keep in step. */
-:is(#darkroom-tools, .dk-ratios) { display: flex; flex-wrap: wrap; gap: 8px; }
-.dk-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px 6px 10px;
-  font: inherit;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-/* Guarded: unguarded hover left the last-tapped tool looking selected. */
-@media (hover: hover) {
-  .dk-tool:hover { color: var(--ink); background: var(--paper-2); }
-}
-.dk-tool:active { background: var(--paper-3); }
-.dk-tool[aria-pressed="true"] {
-  color: var(--accent-text);
-  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
-  background: var(--paper-3);
-}
-.dk-tool .ico { width: 15px; height: 15px; }
 /* Left turn wears the right turn's glyph mirrored — one symbol, so the pair
    cannot drift apart. */
-.dk-tool .dk-mirror { transform: scaleX(-1); }
-
-/* Adjustment dials. The slider track itself is drawn in sidebar.css's :is()
-   list — .dk-dial is an entry on it. */
-#darkroom-dials { display: flex; flex-direction: column; gap: 8px; }
-.dk-dial {
-  display: grid;
-  grid-template-columns: minmax(72px, auto) 1fr 3.5em;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-}
-.dk-dial output {
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
-  color: var(--ink-3);
-  text-align: right;
-}
+.dk-mirror { transform: scaleX(-1); }
+/* Each shape as wide as its words ask, so Original fits beside three ratios. */
+.btn-row.dk-ratios button { flex: 1 1 auto; }
 
 /* ── The shortcuts sheet ───────────────────────────────────────────────────
    The credits sheet's box and scroller, as wide as three columns of keys. The
@@ -857,35 +794,24 @@ dialog:focus { outline: none; }
 #shortcuts .credits-scroll { outline: none; }
 /* Most of the room between columns is the groups' own padding, paid back at the edges. */
 #shortcuts-body { width: calc(100cqw + 28px); columns: 328px; column-gap: 12px; margin: 0 -14px; }
-.keys-group { break-inside: avoid; padding: 0 14px 20px; }
+.keys-group { break-inside: avoid; padding: 0 14px 16px; }
 .keys-group h3 {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: var(--t-body);
-  font-style: var(--display-italic);
+  margin: 0;
+  font-size: var(--t-small);
   font-weight: 400;
-  color: var(--ink);
+  color: var(--ink-3);
 }
-.keys { margin: 0; padding: 0; list-style: none; font-size: var(--t-small); color: var(--ink-2); }
+.keys { margin: 0; padding: 0; list-style: none; }
+/* The panel's row: what it does, and its keys in grey at the end. */
 .keys li {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   align-items: center;
-  padding: 3px 0;
+  min-height: 28px;
 }
-.keys li span:not(.key-combo) { color: var(--ink-3); text-align: right; text-wrap: balance; }
-/* A row's keys stay together at its left, with the "+" between them. */
-.key-combo { flex: none; display: inline-flex; align-items: center; gap: 4px; }
-/* Each cap is a key: a one-letter one is square, and a longer one is the same
-   height and grows sideways. */
-.keys kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
-}
+.key-combo { flex: none; font-size: var(--t-small); color: var(--ink-3); }
+.keys kbd { padding: 0; border: 0; background: none; color: inherit; }
 
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
@@ -894,47 +820,36 @@ dialog:focus { outline: none; }
 #inventory {
   max-width: min(460px, calc(100vw - 32px));
 }
-#inventory-body { margin-bottom: 18px; }
-.inv-total {
-  margin: 0 0 2px;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  font-weight: 400;
-  color: var(--ink);
+/* Optimize is a row, under the line every group of rows stands under, and
+   reaches out by its own padding as the rows above it do. */
+#inventory > .btn-row { margin: 0 -10px -8px; }
+#inventory > .btn-row::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 8px 10px;
+  background: var(--rule);
 }
+/* What the board is, then what it costs, each with its detail in grey under it. */
+.inv-total, .inv-files { margin: 0; color: var(--ink); }
+.inv-files { margin-top: 12px; }
 .inv-kinds, .inv-binned, .inv-orphans, .inv-where {
-  margin: 0 0 10px;
+  margin: 2px 0 0;
   font-size: var(--t-small);
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
-/* The weight, as a second heading under the count: what the board is, then
-   what it costs. Display face to answer .inv-total, a size down from it. */
-.inv-files {
-  margin: 16px 0 2px;
-  font-family: var(--font-display);
-  font-size: var(--t-body);
-  font-style: var(--display-italic);
-  color: var(--ink);
-}
-.inv-orphans { margin-top: 14px; color: var(--ink-3); }
+.inv-orphans { margin-top: 14px; }
 .inv-head {
-  margin: 16px 0 6px;
-  font-family: var(--font-display);
+  margin: 16px 0 4px;
   font-size: var(--t-small);
   font-weight: 400;
-  font-style: var(--display-italic);
   color: var(--ink-3);
 }
 .inv-list {
-  margin: 0;
+  margin: 0 -6px 0 0;
   padding: 0;
   list-style: none;
 }
-/* Border on the row, everything else on the line (<button> or <div>), so
-   the two measure identically and rows that link do not differ in height. */
-.inv-row { border-bottom: var(--hairline) solid var(--rule); }
-.inv-row:last-child { border-bottom: 0; }
 /* A file and its copies: the twisty, then the line. Both on one flex row so
    the name column lands in the same place whether or not there is a twisty —
    which is what .inv-slot below is for. */
@@ -996,24 +911,24 @@ dialog:focus { outline: none; }
   margin: 16px 0 0;
 }
 .inv-fold .inv-head { flex: 1; min-width: 0; margin: 0; }
-.inv-fold .inv-size { font-size: var(--t-small); color: var(--ink-2); }
+.inv-fold .inv-size { font-size: var(--t-small); }
 /* The list a fold opens is its sibling, not its child - the bar is a flex row
    and a list inside it would lay out as a fourth column. */
 .inv-list[hidden] { display: none; }
 .inv-free {
   flex: none;
   padding: 2px 8px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-3);
+  border: 0;
+  border-radius: min(var(--radius-xs), 5px);
+  background: var(--paper-2);
+  color: var(--danger);
   font: inherit;
-  font-size: var(--t-tiny);
+  font-size: var(--t-small);
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .inv-free:hover { border-color: var(--danger); color: var(--danger); }
+  .inv-free:hover { background: var(--paper-3); }
 }
 .inv-free:focus { outline: none; }
 .inv-free:focus-visible {
@@ -1023,8 +938,7 @@ dialog:focus { outline: none; }
 /* What the cap left out. Counted rather than listed — see TOP in inventory.ts. */
 .inv-more {
   padding: 4px 6px;
-  font-size: var(--t-tiny);
-  font-style: italic;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .inv-line {
@@ -1035,11 +949,10 @@ dialog:focus { outline: none; }
   margin: 0;
   padding: 4px 6px;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--t-small);
   text-align: left;
 }
 button.inv-line { cursor: pointer; transition: background var(--dur-fast) var(--ease); }
@@ -1055,9 +968,7 @@ button.inv-line:focus-visible {
    exists to make visible, since deleting a card then frees nothing. */
 .inv-used {
   flex: none;
-  font-family: var(--font-display);
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 /* Name truncates; size never does — the size column is what is scanned. */
@@ -1067,13 +978,11 @@ button.inv-line:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-2);
 }
 .inv-size {
   flex: none;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--ink-3);
 }
 /* Orphans: stored but claimed by no card. Marked inline so the heaviest-first
    order is kept in one list. */
@@ -1117,5 +1026,4 @@ button.inv-line:focus-visible {
   #export-opts::backdrop,
   #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
   #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
-  .dk-tool[aria-pressed="true"] { border-color: rgb(var(--accent-c) / 40%); }
 }

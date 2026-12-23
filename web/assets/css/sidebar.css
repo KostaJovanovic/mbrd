@@ -424,25 +424,26 @@ dialog > .sheet-title { margin-bottom: 10px; }
 
 /* ---- one row ----
    Everything in the panel is this row, the right-click menu's (.ctx-item in
-   menu.css): an icon, a name, and whatever it carries at the far end. */
-:is(.btn-row button, .side-body .check, .side-body .field, .advanced > summary) {
+   menu.css): an icon, a name, and whatever it carries at the far end. A dialog
+   with settings in it puts .rows on their column and gets the same. */
+:is(.btn-row button, .rows .check, .rows .field, .advanced > summary) {
   padding: 0 10px 0 var(--row-in, 10px);
   border-radius: var(--row-r);
   color: var(--ink);
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-:is(.btn-row button, .side-body .check, .advanced > summary) {
+:is(.btn-row button, .rows .check, .advanced > summary) {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--row-h);
 }
 /* `display` above beats the browser's own [hidden]. */
-.side-body :is(button, .check)[hidden] { display: none; }
+.rows :is(button, .check)[hidden] { display: none; }
 /* Rows inside a fold or a run that drops in start under the label above them:
    the row's 10, an icon and its gap. */
 :is(.fold-body, .reveal-body) { --row-in: 34px; }
-:is(.btn-row button, .side-body .check, .side-body .field > span, .advanced > summary) > .ico {
+:is(.btn-row button, .rows .check, .rows .field > span, .advanced > summary) > .ico {
   flex: none;
   color: var(--ink-3);
   transition: color var(--dur-fast) var(--ease), rotate var(--dur-fast) var(--ease);
@@ -463,25 +464,25 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .ico[data-row="spacing"] > use { translate: calc(var(--state) * -20%) 0; }
 .ico[data-row="spacing"] > use + use { translate: calc(var(--state) * 20%) 0; }
 @media (prefers-reduced-motion: reduce) {
-  .side-body .ico[data-row],
-  .side-body .ico[data-row] > use { transition-property: color; }
+  .rows .ico[data-row],
+  .rows .ico[data-row] > use { transition-property: color; }
 }
 /* Plain lists, not :is(), which would lend each the heaviest one's weight. */
 @media (hover: hover) {
   .btn-row button:hover,
-  .side-body .check:hover,
-  .side-body .field:has(> .field-picker):hover,
+  .rows .check:hover,
+  .rows .field:has(> .field-picker):hover,
   .advanced > summary:hover {
     background: var(--paper-2);
     color: var(--accent-deep);
   }
   .btn-row button:hover > .ico,
-  .side-body .check:hover > .ico,
-  .side-body .field:has(> .field-picker):hover > span > .ico,
+  .rows .check:hover > .ico,
+  .rows .field:has(> .field-picker):hover > span > .ico,
   .advanced > summary:hover > .ico { color: inherit; }
 }
 .btn-row button:active,
-.side-body .check:active,
+.rows .check:active,
 .advanced > summary:active { background: var(--paper-3); }
 .btn-row button:focus-visible,
 .advanced > summary:focus-visible {
@@ -705,7 +706,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 /* In the panels a field is the panel's row: the name at the left, its value at
    the right, and a slider on a line of its own. The whimsy hint card borrows
    .field too (canvas/ghosts.ts), and keeps its name on top. */
-.side-body .field {
+.rows .field {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -713,8 +714,8 @@ dialog > .sheet-title { margin-bottom: 10px; }
   min-height: var(--row-h);
   margin: 0;
 }
-.side-body .field[hidden] { display: none; }
-.side-body .field > span:first-child {
+.rows .field[hidden] { display: none; }
+.rows .field > span:first-child {
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
@@ -724,24 +725,55 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-style: normal;
   color: inherit;
 }
-.side-body .field output {
+.rows .field output {
   margin-left: auto;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-.side-body .field:has(> input[type="range"]) {
+.rows .field:has(> input[type="range"]) {
   grid-template-columns: minmax(0, 1fr);
   padding-top: 6px;
   padding-bottom: 4px;
 }
-.side-body .field > .field-stops {
+.rows .field > .field-stops {
   margin: 0 0 4px;
   font-family: inherit;
   font-size: var(--t-tiny);
   font-style: normal;
 }
-.side-body .field > input[type="range"] { margin: 0; }
+.rows .field > input[type="range"] { margin: 0; }
+/* A number to type: at the end of its row, with its unit after it. */
+.rows .field > .field-num {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
+  font: inherit;
+  font-size: var(--t-body);
+  color: var(--ink-3);
+}
+/* One width for every unit, so the boxes above each other line up. */
+.field-num > span { min-width: 26px; text-align: right; }
+.field-num input {
+  width: 58px;
+  height: 24px;
+  padding: 0 7px;
+  border: var(--hairline) solid transparent;
+  border-radius: min(var(--radius-xs), 5px);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  -webkit-appearance: textfield;
+     -moz-appearance: textfield;
+          appearance: textfield;
+}
+.field-num input::-webkit-inner-spin-button,
+.field-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.field-num input:focus { outline: none; border-color: var(--accent-text); }
 /* Custom chevron via mask (a data URI cannot see currentColor).
    appearance:none drops the native arrow; this puts one back. */
 .field:has(select) {
@@ -777,11 +809,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .field select:hover { border-color: var(--accent-text); }
 
-/* Slider style shared by five hosts: .field, .np-volume, .ctx-range, .dk-dial,
-   .xo-dial.
+/* Slider style shared by three hosts: .field, .np-volume, .ctx-range.
    :is() keeps them in one rule. quality.css squares the thumb at Harsh.
    Add any new slider to this list or it prints a native track. */
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"] {
+:is(.field, .np-volume, .ctx-range) input[type="range"] {
   width: 100%;
   height: 22px;
   -webkit-appearance: none;
@@ -791,19 +822,19 @@ dialog > .sheet-title { margin-bottom: 10px; }
   /* Without this a finger drag gets reinterpreted as a panel scroll. */
   touch-action: none;
 }
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-webkit-slider-runnable-track {
+:is(.field, .np-volume, .ctx-range) input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: var(--radius-pill);
   background: var(--rule-2);
 }
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-moz-range-track {
+:is(.field, .np-volume, .ctx-range) input[type="range"]::-moz-range-track {
   height: 3px;
   border-radius: var(--radius-pill);
   background: var(--rule-2);
 }
 /* background-clip: padding-box on both thumbs — without it the accent fill
    bleeds past the border as a hairline ring at sub-pixel seams. */
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-webkit-slider-thumb {
+:is(.field, .np-volume, .ctx-range) input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 15px; height: 15px;
   margin-top: -6px;
@@ -813,7 +844,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   background-clip: padding-box;
   transform: rotate(45deg);
 }
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-moz-range-thumb {
+:is(.field, .np-volume, .ctx-range) input[type="range"]::-moz-range-thumb {
   width: 13px; height: 13px;
   border: 1.5px solid var(--paper-card);
   border-radius: var(--radius-xs);
@@ -822,11 +853,11 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 /* Remove the browser's thumb focus ring; replace with :focus-visible on the
    track so keyboard users can still find it. */
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-moz-focus-outer,
+:is(.field, .np-volume, .ctx-range) input[type="range"]::-moz-focus-outer,
 #pick-hue::-moz-focus-outer { border: 0; }
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]:focus,
+:is(.field, .np-volume, .ctx-range) input[type="range"]:focus,
 #pick-hue:focus { outline: none; }
-:is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]:focus-visible,
+:is(.field, .np-volume, .ctx-range) input[type="range"]:focus-visible,
 #pick-hue:focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: 2px;
