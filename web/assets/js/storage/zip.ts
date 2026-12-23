@@ -754,34 +754,58 @@ export async function readZipBlob(
   const files = new Map<string, Bytes>();
   const blobs = new Map<string, Blob>();
   const caps = { lift, entryCap: LIMITS.entry, totalCap: LIMITS.total };
+  const entries = new Map<string, ReturnType<typeof cdRecord>>();
   let totalOut = 0;
   let p = 0;
   for (let n = 0; n < count; n++) {
-    const { name, method, crc, csize, usize, localOff, next } = cdRecord(view, cd, p, cd.length);
-    p = next;
+    const entry = cdRecord(view, cd, p, cd.length);
+    const { name, method, csize, usize, localOff } = entry;
+    p = entry.next;
 
     if (name.endsWith('/')) continue;
-    if (files.has(name) || blobs.has(name)) throw new Error(`Corrupt archive: "${name}" appears twice`);
-
-    // The local header's own lengths place the data, as in readZip().
+    if (entries.has(name)) throw new Error(`Corrupt archive: "${name}" appears twice`);
     within(localOff + 30, size, `the header for "${name}"`);
+    admit(name, method, csize, usize, totalOut, caps);
+    totalOut += usize;
+    entries.set(name, entry);
+  }
+
+  // Several at once: each read is a round trip to the browser's own process,
+  // and one after another they were seconds of a board opening on a phone.
+  const readEntry = async ({ name, method, crc, csize, usize, localOff }: ReturnType<typeof cdRecord>) => {
+    // The local header's own lengths place the data, as in readZip().
     const local = await read(localOff, localOff + 30);
     const lv = new DataView(local.buffer);
     if (lv.getUint32(0, true) !== LOCAL_SIG) throw new Error(`Corrupt entry "${name}"`);
     const start = localOff + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
     within(start + csize, size, `the data for "${name}"`);
 
-    admit(name, method, csize, usize, totalOut, caps);
-
     const type = method === 0 ? keep(name) : null;
-    if (type !== null) {
-      blobs.set(name, blob.slice(start, start + csize, type));
-    } else {
-      files.set(name, await entryBytes(await read(start, start + csize), method, usize, crc, name));
-    }
-    totalOut += usize;
-  }
+    return type !== null
+      ? blob.slice(start, start + csize, type)
+      : entryBytes(await read(start, start + csize), method, usize, crc, name);
+  };
+  const list = [...entries.values()];
+  // Filed in the archive's order, whatever order they landed in: a board's
+  // first entry says what it is.
+  (await lanes(list, 16, readEntry)).forEach((data, i) => {
+    if (data instanceof Blob) blobs.set(list[i].name, data);
+    else files.set(list[i].name, data);
+  });
   return { files, blobs };
+}
+
+/** `job` over `list`, `n` at a time, answers in the list's order. */
+export async function lanes<T, R>(list: readonly T[], n: number, job: (it: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (next < list.length) {
+      const i = next++;
+      out[i] = await job(list[i]);
+    }
+  }));
+  return out;
 }
 
 /** The most directory readZipEntry() reads: the entry ceiling at a generous 800 bytes a record. */

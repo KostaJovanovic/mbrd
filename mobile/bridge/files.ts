@@ -13,11 +13,15 @@ export interface Picked {
   name: string;
   path: string;
   token: string;
+  /** A big board: its bytes in order, a token each, to fetch side by side. */
+  parts?: string[];
 }
 
 /** The file's bytes, by its token. Each token serves once. */
 export async function hand(file: Picked): Promise<HandedFile> {
-  const data = await fetchBlob('file', file.token);
+  const parts = await Promise.all((file.parts ?? [file.token]).map(t => fetchBlob('file', t)));
+  const got = parts.filter(p => p !== null);
+  const data = got.length === parts.length && (got.length === 1 ? got[0] : new Blob(got));
   if (!data) throw new Error(`${file.name} could not be read`);
   return { name: file.name, path: file.path, data };
 }

@@ -1589,6 +1589,11 @@ export class Viewport {
     // the middle as it was rounded before, in the screen's own pixels. Not at
     // 100%, which is no scale: there the half pixel counted before as well.
     if (this.plane) {
+      // Held at the raster they have while zooming out, as the cards are, and
+      // drawn again with them: a line drawn afresh at every zoom on the way was
+      // 31 frames a second to 38 on a Galaxy S10 with 40 of them. Not zooming
+      // in, where a held line would grow thick with the picture of it.
+      this.plane.style.willChange = split && this.moving && z < this._pinned ? 'transform' : '';
       const seat = split && z !== 1;
       const d = globalThis.devicePixelRatio || 1, mid = (n: number, move: string) =>
         `calc(${Math.round(n * d) / d}px + ${move})`;
