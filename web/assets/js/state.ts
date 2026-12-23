@@ -1672,11 +1672,15 @@ export function setModelShot(
   // notice. Absent means the model brought its own colours and never goes stale.
   if (typeof ink === 'string' && ink) meta.shotInk = ink; else delete meta.shotInk;
   if (isRecord(view)) {
-    meta.view = {
+    const kept: Record<string, number> = {
       yaw: Number(view.yaw) || 0,
       pitch: Number(view.pitch) || 0,
       zoom: Number(view.zoom) || 1,
     };
+    // How far it is slid across the card, only when it is.
+    if (Number(view.x)) kept.x = Number(view.x);
+    if (Number(view.y)) kept.y = Number(view.y);
+    meta.view = kept;
   }
   it.meta = meta;
   markDirty();

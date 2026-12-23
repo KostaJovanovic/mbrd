@@ -988,8 +988,8 @@
   width: 100%;
   pointer-events: auto;
   cursor: grab;
-  /* A pinch on a phone must reach the board, and a drag must not scroll the
-     page out from under the model. */
+  /* Two fingers slide the model, and a drag must not scroll the page out from
+     under it. */
   touch-action: none;
 }
 .model-stage.is-turning { cursor: grabbing; }

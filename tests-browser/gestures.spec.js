@@ -95,6 +95,87 @@ test('a right click that does not move opens the card menu', async ({ app }) => 
   await expect(app.locator('[role="menu"]:visible')).toHaveCount(0);
 });
 
+/** A cube as an STL, dropped on the board and being turned; its id and the middle of its stage. */
+async function liveModel(app) {
+  const id = (await app.evaluate(async () => {
+    const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
+    const at = n => `vertex ${n & 1} ${(n >> 1) & 1} ${n >> 2}`;
+    const facet = c => `facet normal 0 0 0\nouter loop\n${c.map(at).join('\n')}\nendloop\nendfacet`;
+    const stl = `solid c\n${quads.flatMap(([a, b, c, d]) => [facet([a, b, c]), facet([a, c, d])]).join('\n')}\nendsolid c\n`;
+    const data = new DataTransfer();
+    data.items.add(new File([stl], 'cube.stl'));
+    document.getElementById('viewport').dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: 640, clientY: 330, bubbles: true, cancelable: true }));
+    while (!window.mbrd.board.items.some(i => i.type === 'model' && i.meta?.shot)) await new Promise(requestAnimationFrame);
+    const { id } = window.mbrd.board.items.find(i => i.type === 'model');
+    window.mbrd.selection.has(id) || window.mbrd.cmds.selectAll();
+    window.mbrd.cmds.rotateModel(id);
+    return id;
+  }));
+  const stage = app.locator(`.item[data-id="${id}"] .is-loaded canvas.model-stage`);
+  await expect(stage).toBeVisible();
+  await frames(app, 4);
+  const box = await stage.boundingBox();
+  return { id, at: { x: box.x + box.width / 2, y: box.y + box.height / 2 } };
+}
+
+/** Where the model is drawn on its stage: the middle of its ink and its width, in screen px. */
+const drawn = (app, id) => app.evaluate(id => {
+  const c = document.querySelector(`.item[data-id="${id}"] canvas.model-stage`);
+  const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let i = 3, n = 0; i < data.length; i += 4, n++) {
+    if (data[i] < 128) continue;
+    const x = n % c.width, y = Math.floor(n / c.width);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const k = c.getBoundingClientRect().width / c.width;
+  return { x: (x0 + x1) / 2 * k, y: (y0 + y1) / 2 * k, wide: (x1 - x0) * k };
+}, id);
+
+test('a right drag slides a live model under the hand, and a right click there is still the menu', async ({ app }) => {
+  const { id, at } = await liveModel(app);
+  const board = await view(app), from = await drawn(app, id);
+  await drag(app, at, { x: at.x + 14, y: at.y - 10 }, { button: 'right' });
+  const to = await drawn(app, id);
+  expect(Math.abs(to.x - from.x - 14)).toBeLessThan(3);
+  expect(Math.abs(to.y - from.y + 10)).toBeLessThan(3);
+  expect(Math.abs(to.wide - from.wide)).toBeLessThan(3);
+  expect(await view(app)).toEqual(board);
+  await expect(app.locator('[role="menu"]:visible')).toHaveCount(0);
+  // Windows' own menu event is swallowed for half a second after a drag.
+  await app.waitForTimeout(600);
+  await app.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(app.locator('[role="menu"]:visible').first()).toBeVisible();
+  await app.keyboard.press('Escape');
+  expect(await drawn(app, id)).toEqual(to);
+  // Put down, the card keeps where it was slid.
+  await expect(app.locator('[role="menu"]:visible')).toHaveCount(0);
+  await app.mouse.click(1100, 620);
+  await expect.poll(() => app.evaluate(id => window.mbrd.board.items.find(i => i.id === id).meta.view.x, id)).toBeGreaterThan(0.05);
+});
+
+test('two fingers slide a live model, one turns it, and a pad swipe slides it too', async ({ app }) => {
+  const { id, at } = await liveModel(app);
+  const board = await view(app), from = await drawn(app, id);
+  const finger = (type, pointerId, dx, dy) => app.evaluate(({ id, type, pointerId, x, y }) => document.querySelector(`.item[data-id="${id}"] canvas.model-stage`)
+    .dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true })), { id, type, pointerId, x: at.x + dx, y: at.y + dy });
+  await finger('pointerdown', 11, -10, 0);
+  await finger('pointerdown', 12, 10, 0);
+  await finger('pointermove', 11, 2, 8);
+  await finger('pointermove', 12, 22, 8);
+  const to = await drawn(app, id);
+  expect(Math.abs(to.x - from.x - 12)).toBeLessThan(3);
+  expect(Math.abs(to.y - from.y - 8)).toBeLessThan(3);
+  await finger('pointerup', 12, 22, 8);
+  await finger('pointermove', 11, 42, 8);
+  expect(Math.abs((await drawn(app, id)).wide - to.wide)).toBeGreaterThan(0.5);
+  await finger('pointerup', 11, 42, 8);
+  const before = await drawn(app, id);
+  await app.evaluate(({ id, at }) => { for (let n = 0; n < 4; n++) document.querySelector(`.item[data-id="${id}"] canvas.model-stage`).dispatchEvent(new WheelEvent('wheel', { deltaX: 3, deltaY: 1, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true })); }, { id, at });
+  expect((await drawn(app, id)).x).toBeLessThan(before.x - 5);
+  expect(await view(app)).toEqual(board);
+});
+
 test('the wheel zooms about the cursor', async ({ app }) => {
   const at = { x: 900, y: 300 };
   const under = await app.evaluate(({ x, y }) => window.mbrd.vp.toWorld(x, y), at);

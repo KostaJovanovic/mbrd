@@ -15,8 +15,9 @@ import { makeThumb } from '../optimize/picture.ts';
 import { board, bus, byId, selection, setItemThumb, setModelShot } from '../state.ts';
 import type { Item } from '../board-model.ts';
 
-/** Where a model is being looked at from: two angles and a distance. */
-type View = { yaw: number; pitch: number; zoom: number };
+/** Where a model is being looked at from: two angles, a distance, and how far it
+ *  is slid across the card, right and up, in its own radii. */
+type View = { yaw: number; pitch: number; zoom: number; x: number; y: number };
 
 // Cards actively being rotated. Runtime-only — not persisted in .mbrd.
 const turning = new Set<string>();
@@ -470,7 +471,7 @@ export function resetModels() {
 
 const views = new Map<string, View>();
 
-const DEFAULT_VIEW: View = { yaw: 0.6, pitch: 0.5, zoom: 1 };
+const DEFAULT_VIEW: View = { yaw: 0.6, pitch: 0.5, zoom: 1, x: 0, y: 0 };
 
 // Get or create the live view for an item. Mutated by orbit() in place.
 function liveView(item: Item): View {
@@ -480,7 +481,8 @@ function liveView(item: Item): View {
   // SAFETY: the same test makes m a non-null object, and each field is read through Number().
   const raw = m && typeof m === 'object' ? m as Record<string, unknown> : null;
   const view = raw
-    ? { yaw: Number(raw.yaw) || 0, pitch: Number(raw.pitch) || 0, zoom: Number(raw.zoom) || 1 }
+    ? { yaw: Number(raw.yaw) || 0, pitch: Number(raw.pitch) || 0, zoom: Number(raw.zoom) || 1,
+        x: clamp(Number(raw.x) || 0, -1, 1), y: clamp(Number(raw.y) || 0, -1, 1) }
     : { ...DEFAULT_VIEW };
   views.set(item.id, view);
   return view;
@@ -636,41 +638,77 @@ bus.on('items', delta => {
 // Turning it over
 // ---------------------------------------------------------------------------
 
+// Screen px a right press travels before it slides the model: input.ts's
+// DRAG_SLOP, past which the press owes no menu.
+const SLIDE_SLOP = 3;
+
+type Mover = { slide: (dx: number, dy: number) => void; zoom: (factor: number) => void };
+const movers = new WeakMap<Element, Mover>();
+
+/** A wheel over a live model, as input.ts read it: two fingers on a pad slide
+ *  it, a wheel or a pinch zooms it. False when `stage` is not one. */
+export function wheelModel(stage: Element, w: { kind: string; dx: number; dy: number; factor: number; undo?: { dx: number; dy: number } }): boolean {
+  const mover = movers.get(stage);
+  if (!mover) return false;
+  if (w.undo) mover.slide(w.undo.dx, w.undo.dy);
+  if (w.kind === 'pan') mover.slide(-w.dx, -w.dy);
+  else mover.zoom(w.factor);
+  return true;
+}
+
+/** One finger or the left button turns it; two fingers or the right button slide it. */
 function orbit(stage: HTMLCanvasElement, view: View, paint: () => void) {
-  let dragging = 0;
-  let last: { x: number; y: number } | null = null;
+  // Every pointer down on the stage and where it last was.
+  const down = new Map<number, { x: number; y: number; right: boolean; still: boolean }>();
+
+  const slide = (dx: number, dy: number) => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    // Screen px to radii at the model's middle, so it keeps under the hand at any zoom.
+    const { dist, scale } = frame(1, view.zoom, w, h);
+    const per = dist / (scale * (stage.getBoundingClientRect().width / w));
+    // No further than its middle at the card's edge, so it cannot be lost.
+    view.x = clamp(view.x + dx * per, -1, 1);
+    view.y = clamp(view.y - dy * per, -1, 1);
+    paint();
+  };
+  movers.set(stage, {
+    slide,
+    zoom: factor => { view.zoom = clamp(view.zoom * factor, 0.35, 6); paint(); },
+  });
 
   stage.addEventListener('pointerdown', e => {
-    dragging = e.pointerId;
-    last = { x: e.clientX, y: e.clientY };
+    const right = e.button === 2;
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY, right, still: right });
     capturePointerSafely(stage, e.pointerId);
     stage.classList.add('is-turning');
   });
 
   stage.addEventListener('pointermove', e => {
-    if (dragging !== e.pointerId || !last) return;
-    view.yaw += (e.clientX - last.x) * 0.01;
+    const p = down.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (p.still && Math.hypot(dx, dy) <= SLIDE_SLOP) return;
+    p.still = false;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (p.right || down.size > 1) {
+      // Each finger brings its share, so the model follows the middle of them.
+      slide(dx / down.size, dy / down.size);
+      return;
+    }
+    view.yaw += dx * 0.01;
     // Clamped short of poles to avoid gimbal flip.
-    view.pitch = clamp(view.pitch + (e.clientY - last.y) * 0.01, -1.5, 1.5);
-    last = { x: e.clientX, y: e.clientY };
+    view.pitch = clamp(view.pitch + dy * 0.01, -1.5, 1.5);
     paint();
   });
 
   const stop = (e: PointerEvent) => {
-    if (dragging !== e.pointerId) return;
-    dragging = 0; last = null;
-    stage.classList.remove('is-turning');
+    down.delete(e.pointerId);
+    if (!down.size) stage.classList.remove('is-turning');
   };
   stage.addEventListener('pointerup', stop);
   stage.addEventListener('pointercancel', stop);
-
-  // Wheel zooms the model, not the board — stopPropagation prevents both.
-  stage.addEventListener('wheel', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.001), 0.35, 6);
-    paint();
-  }, { passive: false });
 }
 
 // ---------------------------------------------------------------------------
@@ -760,7 +798,10 @@ function renderShared(mesh: Mesh, view: View, w: number, h: number, cssColor: st
 
   gl.uniformMatrix4fv(uni.proj, false,
     perspective(fov, w / h, radius * 0.02, dist + radius * 4));
-  gl.uniformMatrix4fv(uni.view, false, orbitView(centre, dist, view.yaw, view.pitch));
+  const eye = orbitView(centre, dist, view.yaw, view.pitch);
+  eye[12] += view.x * radius;
+  eye[13] += view.y * radius;
+  gl.uniformMatrix4fv(uni.view, false, eye);
   gl.uniform3fv(uni.color, rgbOf(cssColor));
   gl.uniform1f(uni.ownColor, mesh.colors || mesh.skins ? 1 : 0);
   gl.uniform1f(uni.cutoff, 0);

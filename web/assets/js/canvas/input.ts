@@ -28,6 +28,7 @@ import {
   itemIdFromEvent, ensureMounted, nodeFor, sync as syncItems, editItemName, showStickTarget,
   setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom,
 } from './items.ts';
+import { wheelModel } from './model.ts';
 import { noteFloor } from './notes.ts';
 import { leanAtSize, itemAccessibleName } from './item-dom.ts';
 import { linkURL } from './links.ts';
@@ -1108,9 +1109,10 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
    * because `contextmenu` arrives on the press on macOS and Linux and after the
    * lift on Windows. `owed` is a menu that came on the press and waits for the
    * lift; `hit` is read at the press, before capture retargets the event.
+   * `onModel`: the drag slides a live model (canvas/model.ts), not the board.
    */
   let rightPress: { pointerId: number, x: number, y: number, hit: string | null,
-    dragged: boolean, owed: boolean } | null = null;
+    dragged: boolean, owed: boolean, onModel: boolean } | null = null;
   /** When a right drag ended, so Windows' contextmenu after its lift is swallowed. */
   let rightDragAt = 0;
   // A middle click pastes the primary selection on Linux/X11, which should
@@ -1520,11 +1522,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       vp.onPress();
       rightDragAt = 0;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const onModel = e.target instanceof Element && !!e.target.closest('.model-stage');
       rightPress = {
-        pointerId: e.pointerId, x: e.clientX, y: e.clientY,
+        onModel, pointerId: e.pointerId, x: e.clientX, y: e.clientY,
         hit: itemIdFromEvent(e.target instanceof Element ? e.target : null), dragged: false, owed: false,
       };
-      capturePointerSafely(el, e.pointerId);
+      // The model has captured it, and its events still bubble to here.
+      if (!onModel) capturePointerSafely(el, e.pointerId);
       return;
     }
     // Right/aux: leave alone. A pen's barrel button is its right-click.
@@ -1884,6 +1888,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         && Math.hypot(e.clientX - rightPress.x, e.clientY - rightPress.y) > DRAG_SLOP) {
       rightPress.dragged = true;
       rightPress.owed = false;
+      if (rightPress.onModel) return;
       enter('pan', { lastX: rightPress.x, lastY: rightPress.y });
       el.classList.add('is-panning');
     }
@@ -2708,10 +2713,10 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // pipeline has said for a long time which elements own their own gestures;
     // this is the same list, asked the same question.
     //
-    // Narrower than the pointer list on purpose: .model-stage and .wave claim a
-    // *drag* because a drag on them means something, and neither has anything
-    // to do with a wheel - a wheel there is a zoom like anywhere else. What is
-    // left is the two that genuinely scroll.
+    // Narrower than the pointer list on purpose: .wave claims a *drag* because
+    // a drag on it means something, and has nothing to do with a wheel - a wheel
+    // there is a zoom like anywhere else. What is left is the two that genuinely
+    // scroll. A live model takes the wheel below, once it has been read.
     const over = e.target instanceof Element
       ? e.target.closest('video[controls], [contenteditable="true"], [contenteditable="plaintext-only"]')
       : null;
@@ -2722,6 +2727,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // back to the page and scroll the document behind the board.
     if (cmds.inTour?.()) return;
     const w = readWheel(e, vp.height, ctrlDown, wheelPrefs());
+    const stage = e.target instanceof Element ? e.target.closest('.model-stage') : null;
+    if (stage && wheelModel(stage, w)) return;
     // Mobile is a fixed-width feed with one navigable axis, so everything that
     // arrives moves the feed along it - a sideways swipe and a Shift+wheel
     // included, since neither has anywhere else to go. A pinch too: there is
