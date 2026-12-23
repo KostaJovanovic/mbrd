@@ -1,6 +1,61 @@
 # Performance audit, 23 December 2026
 
-**Status: open.** Nothing built yet; waits on the maintainer's pick.
+**Status: built on the branch `performance`, not merged.** Android is not
+measured. What was built, what was left out and why is in "What was built" below;
+the rest of this file is the audit as it was delivered.
+
+## What was built
+
+Same machine and kind of board as under "Measured": 500 cards at Full, 200 steps of
+history, 50 lines. Middle of three rounds, `main` against the branch, in ms.
+
+| | main | branch |
+| --- | --- | --- |
+| cards mounted at 100% | 501 | 53 |
+| pan at 100%, a frame | 150 | 6 |
+| zoom around 100%, a frame | 126 | 8 |
+| move a card, to the next frame | 82 | 30 |
+| undo | 102 | 34 |
+| duplicate | 101 | 46 |
+| delete | 147 | 60 |
+| jump on the Timeline | 163 | 97 |
+| routing 120 lines after a move: longest block | 170-190 | under 50 |
+| import of twelve 12-megapixel photos | 1,390 | 1,050 (noisy) |
+| apps: opening a 300 MB board | 1,670 | 860 |
+| board list: longest block as it opens | 77 | under 50 |
+
+- **1 Off-screen cards** go when the view settles. A card now keeps the lean it was
+  dealt when it leaves the screen; before, it came back at a new angle, and every
+  line was routed again because of it.
+- **2 Shadow layer** only at Balanced, only while the board moves, only with a
+  mouse. Always on, it changed the picture at rest; while moving it changes how
+  note text is smoothed, so Full does not get it.
+- **3 Palette**: a duplicate of a sampled picture no longer redraws the colours. The
+  crossfade was not built; it looks different halfway.
+- **4 Import**: one full decode per photo instead of three. Cards still arrive
+  together, because the arrangement needs every size first.
+- **5 Opening in the apps**: the pictures are proved by their SHA-256 alone.
+- **6 Timeline strip**: only the marks that changed are redrawn.
+- **9 Board list**: its picture of the board is drawn after the list is on screen.
+- **10 3D models**: a move reads no file; a resize still takes a new still.
+- **12 Lines**: the pass runs in 8 ms slices and paints once; the order is fixed
+  when it starts, so the lines come out as before.
+- **Small ones**: the marquee, the card count, and a pan that owes no route.
+
+Left out, after measuring or reading closer:
+
+- **7, 13**: 1-7 ms an edit with 300 steps. Not worth the risk to undo and saving.
+- **8 Viewer copy first**: built and taken out. The photo got its size at about
+  250 ms instead of 105, because two pictures loaded at once.
+- **11, 15 Dragging**: under 1 ms of script and 6 ms of style a move on the PC.
+  Worth another look on a phone.
+- **14 Web board switch from slices**: needs proof that Firefox and Safari keep the
+  stored file alive after its row is replaced. If not, pictures are lost.
+- **16 No handles when zoomed out**: moves the wait from Select all to the zoom in.
+- **Compiled-code cache in the Windows app**: the browser may run old code after an
+  update of the same length. **The closed settings panel** (7 ms) stays, since the
+  command box reads its values. **A web pan saving the board** costs under 6 ms.
+- **A drop places cards twice** was not looked at again.
 
 The question was "make everything faster", on Windows, Android and the web. Three
 readers went over the canvas, starting and storage, and the interface; a fourth
