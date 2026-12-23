@@ -1114,6 +1114,12 @@ const BUILD_MS = 4;
 /** Set when a sync ran out of budget, so the next frame knows to carry on. */
 let catchUp = 0;
 
+/** Whether cards are still owed from the last sync, for the picture that covers for them. */
+export const filling = () => catchUp !== 0;
+
+/** Whether the board's picture is up in place of cards not built yet (canvas/miniature.ts). */
+const held = () => !!vp?.moving && !!vp.mini?.hiding;
+
 /**
  * How long the detach pass may be left undone while the view is in motion.
  *
@@ -1207,7 +1213,7 @@ function touches(item: Item, r: Bounds) {
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
-  if (!worldEl) return;
+  if (!worldEl || held()) return;
   // `vp!` three times below: worldEl is set, so the viewport is too - see the
   // note on the declarations.
   // The exception to the containment guard: the view has stopped and the
@@ -1252,7 +1258,8 @@ export function sync(restack = true, viewPath = false) {
   syncedRect = r;
   let built = 0;
   let owed = false;
-  const started = vp!.moving ? performance.now() : Infinity;
+  // Rationed under the picture as well, so a finger back on the glass is not kept waiting.
+  const started = vp!.moving || vp!.mini?.on ? performance.now() : Infinity;
   // Which items are on screen this pass. Filled by the mount loop and read by
   // the detach loop; the two used to be one loop over the whole board, and
   // splitting them is the point of the spatial index - the mount loop now visits
@@ -1367,7 +1374,12 @@ export function sync(restack = true, viewPath = false) {
   // is this same pass against a newer rectangle, and two of them queued would
   // build the same cards twice.
   if (owed) {
-    if (!catchUp) catchUp = requestAnimationFrame(() => { catchUp = 0; sync(restack, viewPath); });
+    if (!catchUp) catchUp = requestAnimationFrame(() => {
+      catchUp = 0;
+      // Dropped with the ground it covered, so the settling frame asks again.
+      if (viewPath && held()) syncedRect = null;
+      else sync(restack, viewPath);
+    });
   } else if (catchUp) {
     cancelAnimationFrame(catchUp);
     catchUp = 0;
@@ -1896,8 +1908,8 @@ function place(el: HTMLElement, item: Item) {
   el.style.zIndex = String(Math.round(item.z));
 }
 
-/** Apply the outer geometry shared by an item and its shadow twin. */
-function placeBox(el: HTMLElement, item: Item) {
+/** Apply the outer geometry shared by an item, its shadow twin and its picture (canvas/miniature.ts). */
+export function placeBox(el: HTMLElement, item: Item) {
   el.style.left = (item.x - item.w / 2).toFixed(2) + 'px';
   el.style.top = (-item.y - item.h / 2).toFixed(2) + 'px';
   el.style.width = item.w.toFixed(2) + 'px';
@@ -2054,6 +2066,9 @@ function resnap() {
  * board to be recomputed for the sake of one card scrolling into view.
  */
 let stackIndex = new Map<string, number>();
+
+/** Where a card stands in the stack, on the page or not. */
+export const rankOf = (id: string) => stackIndex.get(id) ?? 0;
 
 // The two underlays inside #world, from canvas.css: #item-shadows at -1 and #web
 // at -2. Named here because the fence band has to be sunk past both of them, and

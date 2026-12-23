@@ -15,7 +15,7 @@ const MAX_STILL = 640;
 /** Minimal viewport dependency: zoom level, whether it is mid-gesture, and a
  *  change listener. `moving` absent (a test's stand-in) reads as at rest, which
  *  is the behaviour this module had before it asked. */
-type ZoomSource = Pick<Viewport, 'zoom' | 'onChange'> & Partial<Pick<Viewport, 'moving'>>;
+type ZoomSource = Pick<Viewport, 'zoom' | 'onChange'> & Partial<Pick<Viewport, 'moving' | 'mini'>>;
 
 /** Twin <img> with its current blob URL, and the one still loading. Tracked on
  * the node so releaseStills() can revoke them — blob URLs outlive the element
@@ -93,14 +93,16 @@ export function initStills(world: HTMLElement, vp: ZoomSource): void {
     // itself restyles the board, about 14ms there (95ms on a Galaxy S10 once,
     // under a :has() rule since removed). The other way stays held: the display
     // copies are the expensive raster, and landing them mid-gesture is that hitch.
-    if (still || far) world.classList.toggle('is-stilled', far);
+    // Under the board's picture neither is seen, and both wait (canvas/miniature.ts).
+    const covered = !still && !!vp.mini?.hiding;
+    if (still || (far && !covered)) world.classList.toggle('is-stilled', far);
     // Photographs' thumbnails, on their own rung (thumbZoom()). Below Full it
     // is the rung above and is held the same way. Full keeps the picture to a
     // far lower zoom, and off a touch screen lands it back mid-gesture rather
     // than on release. On touch it waits, as above: the display copies landing
     // mid-pinch is the hitch, and Full is every phone's default.
     const pics = vp.zoom < thumbZoom(qualityLevel() === 'full');
-    if (sharpensMidGesture() || still || pics) world.classList.toggle('is-thumbs', pics);
+    if (sharpensMidGesture() || still || (pics && !covered)) world.classList.toggle('is-thumbs', pics);
     world.classList.toggle('is-held', held);
   };
 
