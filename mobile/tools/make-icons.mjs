@@ -74,7 +74,7 @@ const adaptive = (front) => `<?xml version="1.0" encoding="utf-8"?>
 `;
 const anydpi = (name, front) => writeFileSync(join(RES, 'mipmap-anydpi-v26', `${name}.xml`), adaptive(front));
 
-await Promise.all(APP_ICONS.map(async ({ id }) => {
+await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id => {
   const drawn = await plant(sharp, id);
   const front = await draw(svg(safe(cards(id) + drawn), BOX)).png().toBuffer();
   const mono = await monochrome(id, drawn);
@@ -110,4 +110,4 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
 // The dotted paper, one for all but the default.
 await Promise.all(['xxhdpi', 'xxxhdpi'].map(density => draw(svg(ground('peony', -128, 768), BOX), 108 * DENSITIES[density])
   .webp({ quality: 90 }).toFile(join(RES, `mipmap-${density}`, 'icon_background.webp'))));
-console.log(`make-icons: adaptive layers for ${APP_ICONS.length} icons`);
+console.log(`make-icons: adaptive layers for ${APP_ICONS.length + 1} icons`);

@@ -9,7 +9,6 @@ import { readPref, writePref } from '../prefs.ts';
 import { platform } from '../platform/platform.ts';
 
 export const APP_ICONS = [
-  { id: 'letter-m', label: 'Letter m' },
   { id: 'peony', label: 'Peony' },
   { id: 'protea', label: 'King protea' },
   { id: 'white-peony', label: 'White peony' },
@@ -24,6 +23,7 @@ export const APP_ICONS = [
   { id: 'feather', label: 'Feather' },
 ] as const;
 
+/** With none of them chosen. Not in the menu: pressing the chosen one again brings it back. */
 export const DEFAULT_APP_ICON = 'letter-m';
 
 /** desktop/chrome/titlebar.ts reads this key too. */
@@ -46,7 +46,8 @@ function paint() {
   const id = appIcon();
   for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
     // A tab is too small for the default's flowers, so there it is the plain letter.
-    const href = id === DEFAULT_APP_ICON && link.rel === 'icon' ? 'assets/img/icon-tab.png' : appIconURL(id);
+    const href = id !== DEFAULT_APP_ICON ? appIconURL(id)
+      : link.rel === 'icon' ? 'assets/img/icon-tab.png' : 'assets/img/icon-192.png';
     if (link.getAttribute('href') !== href) link.href = href;
   }
   for (const tile of document.querySelectorAll<HTMLElement>('#app-icons button')) {
@@ -69,7 +70,7 @@ export function initAppIcon() {
     img.src = appIconURL(id);
     img.alt = '';
     button.append(img);
-    button.addEventListener('click', () => setAppIcon(id));
+    button.addEventListener('click', () => setAppIcon(id === appIcon() ? DEFAULT_APP_ICON : id));
     return button;
   }));
   paint();

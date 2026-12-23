@@ -1,6 +1,6 @@
 // The app icon's art as SVG: three cards on the dotted board and one plant over
 // them, or for the m, the letter alone on near-black. The plants are <id>.webp
-// beside this file, one for each APP_ICONS entry (ui/app-icon.ts), cut from the
+// beside this file, one for the default and each APP_ICONS entry (ui/app-icon.ts), cut from the
 // wallpaper's own pictures. Each is a clear layer 512 units wide and 840 tall over
 // the 512 tile, so a stem carries on past the tile's foot, where the smaller
 // maskable drawing still shows it.

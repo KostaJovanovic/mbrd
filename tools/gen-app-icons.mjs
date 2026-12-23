@@ -37,11 +37,11 @@ const rgba = (art, size) => sharp(art).resize(size, size).ensureAlpha().raw().to
 const icoOf = async (art, small = art) => ico(await Promise.all(
   ICO_SIZES.map(s => (s >= 256 ? png(art, s) : rgba(s > 32 ? art : small, s).then(px => dib(px, s))))), ICO_SIZES);
 
-await Promise.all(APP_ICONS.map(async ({ id }) => {
+await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id => {
   const drawn = await plant(sharp, id);
   const art = await draw(tile(id, drawn));
-  await writeFile(join(IMG, 'app-icons', `${id}.png`), await png(art, 256));
   if (id !== DEFAULT_APP_ICON) {
+    await writeFile(join(IMG, 'app-icons', `${id}.png`), await png(art, 256));
     await writeFile(join(OUT, `${id}.ico`), await icoOf(art));
     return;
   }
@@ -59,7 +59,7 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
   await writeFile(join(OUT, 'icon.png'), await png(art, 512));
 }));
 
-console.log(`${APP_ICONS.length} icons -> ${OUT}, ${IMG}`);
+console.log(`${APP_ICONS.length + 1} icons -> ${OUT}, ${IMG}`);
 
 /**
  * One .ico frame as a 32-bit bitmap: a BITMAPINFOHEADER, the pixels bottom row

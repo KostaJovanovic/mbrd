@@ -11,18 +11,18 @@ import { join } from 'node:path';
 import { ROOT, read } from './helpers.js';
 import { APP_ICONS, DEFAULT_APP_ICON } from '../web/assets/js/ui/app-icon.ts';
 
-const ids = APP_ICONS.map(i => i.id).sort();
-const others = ids.filter(id => id !== DEFAULT_APP_ICON);
+const others = APP_ICONS.map(i => i.id).sort();
+const ids = [...others, DEFAULT_APP_ICON].sort();
 const names = (dir, ext) => readdirSync(join(ROOT, dir)).filter(f => f.endsWith(ext)).map(f => f.slice(0, -ext.length)).sort();
 
 test('every app icon has its art, its PNG and its .ico, and there are no others', () => {
-  assert.ok(ids.includes(DEFAULT_APP_ICON));
+  assert.ok(!others.includes(DEFAULT_APP_ICON), 'the default is what none chosen gives, not a choice');
   // The pattern desktop/app-icon.ts and chrome/titlebar.ts hold an id to.
   for (const id of ids) assert.match(id, /^[a-z-]{1,40}$/);
   // The default's plainer art for 32 px and less besides.
   assert.deepEqual(names('tools/app-icons', '.webp'), [...ids, `${DEFAULT_APP_ICON}-small`].sort());
   assert.ok(existsSync(join(ROOT, 'web/assets/img/icon-tab.png')));
-  assert.deepEqual(names('web/assets/img/app-icons', '.png'), ids);
+  assert.deepEqual(names('web/assets/img/app-icons', '.png'), others);
   assert.deepEqual(names('desktop/icons', '.ico'), [...others, 'icon'].sort());
 });
 
