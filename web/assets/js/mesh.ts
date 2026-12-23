@@ -3,13 +3,14 @@
 // the async CAD-kernel path. STL/OBJ/glTF live here; the rest under mesh/.
 // All parsers must stay synchronous — the ceiling/lift mechanism depends on it.
 
-import { oversize, mb } from './consent.ts';
+import { isOversize, oversize, mb } from './consent.ts';
+import { imageDimensions } from './image-header.ts';
 import { extOf } from './util.ts';
 import {
   CAPS, MeshError, MAX_BUFFER_BYTES, MAX_ELEMENTS, MAX_TRIANGLES,
   clamp01, fillFacetGaps, finish, fixFacet, fixFacetArrays,
   grow, liftCaps, newBox, resetCaps, tooBig,
-  type Mesh, type MeshBounds,
+  type Mesh, type MeshBounds, type MeshSkin,
 } from './mesh/shared.ts';
 import { parsePLY } from './mesh/ply.ts';
 import { parseOFF } from './mesh/off.ts';
@@ -47,13 +48,36 @@ type GLTFNode = {
 type GLTFPrimitive = {
   mode?: number;
   indices?: number;
-  attributes?: { POSITION?: number, NORMAL?: number };
+  material?: number;
+  attributes?: Record<string, number | undefined>;
+};
+
+type GLTFMaterial = {
+  alphaMode?: string;
+  alphaCutoff?: number;
+  pbrMetallicRoughness?: {
+    baseColorFactor?: number[];
+    baseColorTexture?: {
+      index?: number;
+      texCoord?: number;
+      extensions?: { KHR_texture_transform?: {
+        offset?: number[], scale?: number[], rotation?: number, texCoord?: number,
+      } };
+    };
+  };
+};
+
+type GLTFTexture = {
+  source?: number;
+  sampler?: number;
+  extensions?: { EXT_texture_webp?: { source?: number }, EXT_texture_avif?: { source?: number } };
 };
 
 type GLTFAccessor = {
   type?: string;
   componentType?: number;
   count?: number;
+  normalized?: boolean;
   bufferView?: number;
   byteOffset?: number;
 };
@@ -61,6 +85,7 @@ type GLTFAccessor = {
 type GLTFBufferView = {
   buffer?: number;
   byteOffset?: number;
+  byteLength?: number;
   byteStride?: number;
 };
 
@@ -68,6 +93,10 @@ type GLTF = {
   buffers?: { uri?: string }[];
   bufferViews?: GLTFBufferView[];
   accessors?: GLTFAccessor[];
+  materials?: GLTFMaterial[];
+  textures?: GLTFTexture[];
+  images?: { uri?: string, bufferView?: number }[];
+  samplers?: { wrapS?: number, wrapT?: number }[];
   meshes?: { primitives?: GLTFPrimitive[] }[];
   nodes?: GLTFNode[];
   scenes?: { nodes?: number[] }[];
@@ -391,7 +420,8 @@ const GLB_MAGIC = 0x46546c67;   // 'glTF', little-endian
 const CHUNK_JSON = 0x4e4f534a;  // 'JSON'
 const CHUNK_BIN = 0x004e4942;   // 'BIN\0'
 
-// GLB/glTF: reads POSITION+NORMAL through the scene graph. No external buffers.
+// GLB/glTF: reads POSITION+NORMAL through the scene graph, and the base colour
+// picture with its UVs. No external buffers; no metalness, roughness or normal maps.
 export function parseGLB(bytes: ArrayBuffer): Mesh {
   let json: GLTF | null = null;
   let bin: Uint8Array | null = null;
@@ -435,11 +465,23 @@ export function parseGLB(bytes: ArrayBuffer): Mesh {
   const roots = json.scenes?.length
     ? (json.scenes[json.scene ?? 0]?.nodes ?? [])
     : (json.nodes || []).map((_, i) => i);
-  const walk: Walk = { visits: 0, accessors: new Map(), elements: 0 };
+  const pictured = json.materials?.some(m => m?.pbrMetallicRoughness?.baseColorTexture);
+  const walk: Walk = {
+    visits: 0, accessors: new Map(), elements: 0,
+    uvs: pictured ? [] : null, skins: [], material: undefined, pictures: [], pixels: 0,
+    images: new Map(),
+  };
   for (const root of roots) walkNode(json, buffers, root, outP, outN, box, walk);
 
   if (!outP.length) throw new MeshError('This model has no geometry in it');
-  return finish(new Float32Array(outP), new Float32Array(outN), box);
+  const mesh = finish(new Float32Array(outP), new Float32Array(outN), box);
+  // No picture that could be read leaves the model in board ink, as it was.
+  if (walk.uvs && walk.skins.some(s => s.picture >= 0)) {
+    mesh.uvs = new Float32Array(walk.uvs);
+    mesh.skins = walk.skins;
+    mesh.pictures = walk.pictures;
+  }
+  return mesh;
 }
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -465,6 +507,16 @@ type Walk = {
   accessors: Map<number, ReturnType<typeof readAccessor>>;
   /** Elements allocated by those reads, held against the parse ceiling. */
   elements: number;
+  /** Two per vertex, or null when no material has a picture. */
+  uvs: number[] | null;
+  skins: MeshSkin[];
+  /** The material the last skin is made from. */
+  material: number | undefined;
+  pictures: Uint8Array[];
+  /** Pixels in all of them. */
+  pixels: number;
+  /** Image index → its place in `pictures`, or -1 for one that cannot be read. */
+  images: Map<number, number>;
 };
 
 // Iterative scene-graph walk with cycle detection and depth/visit ceilings.
@@ -509,9 +561,9 @@ function walkNode(
 }
 
 /** How many times the per-array ceiling one parse may allocate in total. A
- *  model at the triangle ceiling with positions, normals and indices in
- *  separate primitives reaches about seven. */
-const PARSE_ELEMENTS = 8;
+ *  model at the triangle ceiling with positions, normals, UVs and indices in
+ *  separate primitives reaches about nine. */
+const PARSE_ELEMENTS = 10;
 
 function accessorOnce(json: GLTF, buffers: (Uint8Array | null)[], index: number | undefined, walk: Walk) {
   if (index === undefined) return null;
@@ -554,6 +606,110 @@ function addPrimitive(
       fixFacetArrays(outP, outN, base);
     }
   }
+  if (walk.uvs) addSkin(json, buffers, prim, idx, n, walk, walk.uvs);
+}
+
+/** What a normalised integer is divided by. */
+const UNIT: Record<number, number | undefined> = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+
+const REPEAT = 10497;
+const wrapOf = (w: number | undefined) => (w === 33071 || w === 33648 ? w : REPEAT);
+
+/** glTF colours are linear; the picture and everything the card draws is not. */
+const encoded = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+
+/** `n` vertices just emitted: their UVs, and the run of material they belong to. */
+function addSkin(
+  json: GLTF, buffers: (Uint8Array | null)[], prim: GLTFPrimitive,
+  idx: ArrayLike<number> | null, n: number, walk: Walk, out: number[],
+) {
+  const mat = json.materials?.[prim.material ?? -1];
+  const pbr = mat?.pbrMetallicRoughness;
+  const map = pbr?.baseColorTexture;
+  const move = map?.extensions?.KHR_texture_transform;
+  const texture = json.textures?.[map?.index ?? -1];
+  const which = prim.attributes?.[`TEXCOORD_${move?.texCoord ?? map?.texCoord ?? 0}`];
+  let picture = pictureOnce(json, buffers, texture, walk);
+  const uv = picture < 0 ? null : accessorOnce(json, buffers, which, walk);
+  if (!uv) picture = -1;
+
+  const acc = json.accessors?.[which ?? -1];
+  const unit = (acc?.normalized && UNIT[acc.componentType ?? 0]) || 1;
+  const su = (move?.scale?.[0] ?? 1) / unit, sv = (move?.scale?.[1] ?? 1) / unit;
+  const ou = move?.offset?.[0] ?? 0, ov = move?.offset?.[1] ?? 0;
+  const c = Math.cos(move?.rotation ?? 0), s = Math.sin(move?.rotation ?? 0);
+  const start = out.length / 2;
+  for (let k = 0; k < n; k++) {
+    const v = idx ? idx[k] : k;
+    const x = (uv?.[v * 2] ?? 0) * su, y = (uv?.[v * 2 + 1] ?? 0) * sv;
+    out.push(ou + c * x + s * y, ov - s * x + c * y);
+  }
+
+  const last = walk.skins[walk.skins.length - 1];
+  if (last && walk.material === prim.material && last.picture === picture) {
+    last.count += n;
+    return;
+  }
+  walk.material = prim.material;
+  const sampler = json.samplers?.[texture?.sampler ?? -1];
+  walk.skins.push({
+    start, count: n, picture,
+    tint: [0, 1, 2].map(i => encoded(clamp01(pbr?.baseColorFactor?.[i] ?? 1))),
+    // shortcut: a see-through material is drawn solid where it is mostly there, until the card can blend.
+    cutoff: mat?.alphaMode === 'MASK' ? clamp01(mat.alphaCutoff ?? 0.5) : mat?.alphaMode === 'BLEND' ? 0.1 : 0,
+    wrapS: wrapOf(sampler?.wrapS), wrapT: wrapOf(sampler?.wrapT),
+  });
+}
+
+/** How many times the one-picture ceiling a model's pictures may come to. They
+ *  decode one after another, so this bounds the wait: 64 at 4096x4096. */
+const PARSE_PICTURES = 16;
+
+/** A texture's picture, as its place in `walk.pictures`. -1 for one this file
+ *  does not hold whole: the shape is still worth showing without it. */
+function pictureOnce(
+  json: GLTF, buffers: (Uint8Array | null)[], texture: GLTFTexture | undefined, walk: Walk,
+): number {
+  const more = texture?.extensions;
+  const index = texture?.source ?? more?.EXT_texture_webp?.source ?? more?.EXT_texture_avif?.source;
+  if (index === undefined) return -1;
+  const held = walk.images.get(index);
+  if (held !== undefined) return held;
+
+  let at = -1;
+  const bytes = imageBytes(json, buffers, index);
+  const size = bytes && imageDimensions(bytes);
+  if (bytes && size && size.w > 0 && size.h > 0) {
+    const px = size.w * size.h;
+    if (px > CAPS.px) {
+      throw oversize('pixels', `This model has a ${size.w}x${size.h} picture on it, about ${mb(px * 4)} to decode.`);
+    }
+    walk.pixels += px;
+    if (walk.pixels > CAPS.px * PARSE_PICTURES) {
+      throw oversize('pixels', `The pictures on this model come to more than ${mb(walk.pixels * 4)} to decode.`);
+    }
+    at = walk.pictures.push(bytes) - 1;
+  }
+  walk.images.set(index, at);
+  return at;
+}
+
+function imageBytes(json: GLTF, buffers: (Uint8Array | null)[], index: number): Uint8Array | null {
+  const image = json.images?.[index];
+  if (image?.uri) {
+    if (!image.uri.startsWith('data:')) return null;
+    try {
+      return dataURIBytes(image.uri);
+    } catch (err) {
+      if (isOversize(err)) throw err;
+      return null;
+    }
+  }
+  const bv = json.bufferViews?.[image?.bufferView ?? -1];
+  const buf = buffers[bv?.buffer ?? -1];
+  const from = bv?.byteOffset ?? 0, len = bv?.byteLength ?? 0;
+  if (!buf || !(from >= 0 && len > 0 && from + len <= buf.byteLength)) return null;
+  return buf.subarray(from, from + len);
 }
 
 const COMPONENTS: Record<string, number | undefined> =

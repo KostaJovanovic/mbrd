@@ -6,12 +6,30 @@ import { oversize, mb } from '../consent.ts';
 
 // Indices are expanded — a card draws once at small size, no index buffer needed.
 export type MeshBounds = { min: number[]; max: number[] };
+export type MeshSkin = {
+  start: number;
+  count: number;
+  /** Index into `pictures`, or -1 for a material that is only a colour. */
+  picture: number;
+  tint: number[];
+  /** Alpha below this is a hole. 0 for an opaque material. */
+  cutoff: number;
+  /** WebGL's own wrap numbers, which are glTF's too. */
+  wrapS: number;
+  wrapT: number;
+};
 export type Mesh = {
   positions: Float32Array;
   normals: Float32Array;
   count: number;
   bounds: MeshBounds;
   colors?: Float32Array | null;
+  // glTF only: two per vertex, and the runs of vertices each material covers.
+  uvs?: Float32Array | null;
+  skins?: MeshSkin[] | null;
+  // Colour pictures as the file packs them. No reader may await, so
+  // canvas/model.ts decodes them.
+  pictures?: Uint8Array[] | null;
   mtllib?: string | null;
   triMat?: (string | null)[] | null;
   // From the file (FBX/Collada only); parseMesh() prefers it over the format default.
@@ -27,6 +45,9 @@ export const MAX_ELEMENTS = MAX_TRIANGLES * 3;
 // Checked before decoding — atob/inflate allocate the full result at once.
 export const MAX_BUFFER_BYTES = 512 * 1024 ** 2;
 
+// One colour picture, as IMPORT_LIMITS.pixels gives any other picture.
+export const MAX_PICTURE_PIXELS = 64 * 1024 * 1024;
+
 export class MeshError extends Error {}
 
 // ---------------------------------------------------------------------------
@@ -36,6 +57,7 @@ export const CAPS = {
   tri: MAX_TRIANGLES,
   elem: MAX_ELEMENTS,
   buf: MAX_BUFFER_BYTES,
+  px: MAX_PICTURE_PIXELS,
 };
 
 // Called by parseMesh() after the user accepts the oversize warning.
@@ -43,6 +65,7 @@ export function liftCaps() {
   CAPS.tri = Infinity;
   CAPS.elem = Infinity;
   CAPS.buf = Infinity;
+  CAPS.px = Infinity;
 }
 
 // Restore defaults in parseMesh()'s finally — a lifted cap must not leak.
@@ -50,6 +73,7 @@ export function resetCaps() {
   CAPS.tri = MAX_TRIANGLES;
   CAPS.elem = MAX_ELEMENTS;
   CAPS.buf = MAX_BUFFER_BYTES;
+  CAPS.px = MAX_PICTURE_PIXELS;
 }
 
 // ---------------------------------------------------------------------------
