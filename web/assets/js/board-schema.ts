@@ -15,7 +15,7 @@ import {
 } from './board-model.ts';
 import type {
   Board, BoardSettings, FontAxis, FontSpec, Geometry, Item,
-  LayoutMode, MobileHeader, Wallpaper,
+  LayoutMode, MobileHeader, Wallpaper, WallpaperPart,
 } from './board-model.ts';
 import type { Look } from './layout-settings.ts';
 import {
@@ -386,11 +386,11 @@ export function normalizeWallpaper(raw: unknown): Wallpaper {
   const customs: Wallpaper['customs'] = [];
   for (const c of Array.isArray(w.customs) ? w.customs : []) {
     if (!isRecord(c) || typeof c.n !== 'number' || !Number.isInteger(c.n) || c.n < 1 || c.n > 999) continue;
-    const parts = (Array.isArray(c.parts) ? c.parts : []).filter(isHash).slice(0, MAX_CUSTOM_PARTS);
+    const parts = (Array.isArray(c.parts) ? c.parts : []).flatMap(wallpaperPart).slice(0, MAX_CUSTOM_PARTS);
     if (parts.length && !customs.some(o => o.n === c.n)) customs.push({ n: c.n, parts });
   }
   const old = isHash(w.asset) && !customs.length ? w.asset : null;
-  if (old) customs.push({ n: 1, parts: [old] });
+  if (old) customs.push({ n: 1, parts: [{ asset: old }] });
   return {
     show: w.show !== false,
     middle: w.middle === true,
@@ -399,6 +399,19 @@ export function normalizeWallpaper(raw: unknown): Wallpaper {
     piece: old ? 'custom-1' : typeof w.piece === 'string' && /^[a-z]{1,24}-\d{1,3}$/.test(w.piece) ? w.piece : null,
     customs,
   };
+}
+
+/** A place by hand is four numbers near the sheet, or none. A bare hash is a part with none. */
+function wallpaperPart(raw: unknown): WallpaperPart[] {
+  const p: Record<string, unknown> = isRecord(raw) ? raw : { asset: raw };
+  if (!isHash(p.asset)) return [];
+  const [x, y, w, turn] = Array.isArray(p.at) && p.at.length === 4 && p.at.every(Number.isFinite) ? p.at.map(Number) : [];
+  const to = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10;
+  return [{
+    asset: p.asset,
+    ...(w > 0 && { at: [to(x, -2000, 2000), to(y, -2000, 3000), to(w, 10, 3000), to(turn, -180, 180)] satisfies WallpaperPart['at'] }),
+    ...(p.flip === true && { flip: true as const }),
+  }];
 }
 
 /** Whether a wallpaper record says anything a file has to carry. */

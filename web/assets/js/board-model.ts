@@ -140,13 +140,16 @@ export type TrashEntry = { item: Item; at: number };
  * The wallpaper pieces at the window's edges, one switch per whimsy tier:
  * `show` is Softish's, on unless somebody turned it off, and `middle` and
  * `harsh` are the other two's, off unless somebody turned them on. `customs`
- * are the board's own, each a number and the hashes of its pictures, already cut
+ * are the board's own, each a number and its pictures, already cut
  * out; `tone` draws them in the palette's tones rather than their own colours.
  * `piece` is the one picked by hand over the palette's pick, built in as
  * `pink-1` or the board's own as `custom-1`, or null for the palette's.
  * Board-level, like mediaFit: one answer for both layouts.
  */
-export type CustomWallpaper = { n: number, parts: string[] };
+/** One of a board's own pictures. `at` is where it was put by hand: x, y and width in units of the 600 by 1000
+ *  sheet (ui/wallpaper-photos.ts), and degrees turned; without it customLayout() finds it a place. */
+export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true };
+export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 
 export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] });

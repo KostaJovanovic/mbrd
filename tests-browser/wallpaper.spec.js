@@ -89,6 +89,119 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
   expect(await chosen(app)).toBeNull();
 });
 
+const onScreen = page => page.evaluate(() => [...document.querySelectorAll('#wallpaper .wp-left img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round); }));
+const parts = page => page.evaluate(() => window.mbrd.board.wallpaper.customs[0]?.parts.map(p => ({ ...p })));
+
+test('the editor moves, sizes, turns, flips, reorders and removes, each an undo', async ({ app }) => {
+  test.setTimeout(120_000);
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await upload(app, await pictures(app, 2));
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
+  await app.waitForTimeout(2500);
+  await app.locator('#wallpaper-picker .wp-edit').click();
+  const frame = app.locator('#wallpaper-editor > div:first-child button.is-on');
+  await expect(frame).toHaveCount(1);
+  const drag = async (at, dx, dy) => {
+    await app.mouse.move(at.x, at.y); await app.mouse.down();
+    await app.mouse.move(at.x + dx / 2, at.y + dy / 2); await app.mouse.move(at.x + dx, at.y + dy); await app.mouse.up();
+  };
+  const middle = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+  const top = app.locator('#wallpaper-editor > div:first-child button').first();
+  const id = await top.getAttribute('data-asset');
+  const mine = async () => (await parts(app)).find(p => p.asset === id);
+  await drag(await middle(top), 60, 30);
+  const moved = (await mine()).at;
+  await drag(await middle(frame.locator('[data-at=se]')), 40, 40);
+  expect((await mine()).at[2]).toBeGreaterThan(moved[2] + 5);
+  await drag(await middle(frame.locator('[data-at=e]')), 0, 60);
+  expect((await mine()).at[3]).toBeGreaterThan(5);
+  // The picture is where its frame is.
+  const box = await frame.boundingBox();
+  const off = (await onScreen(app)).map(p => Math.max(...[box.x, box.y, box.width].map((v, i) => Math.abs(v - p[i]))));
+  expect(Math.min(...off)).toBeLessThan(1.5);
+
+  await app.locator('[data-do=flip]').click();
+  expect((await mine()).flip).toBe(true);
+  await app.locator('[data-do=front]').click();
+  expect((await parts(app))[0].asset).toBe(id);
+  // The right side is the left turned over: a drag towards the middle is the same move.
+  const before = (await mine()).at[0];
+  await drag(await middle(app.locator(`#wallpaper-editor > div:last-child [data-asset="${id}"]`)), -40, 0);
+  expect((await mine()).at[0]).toBeGreaterThan(before + 20);
+  await app.keyboard.press('ArrowLeft');
+  await app.keyboard.press('Delete');
+  expect(await customs(app)).toEqual([[1, 1]]);
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(2);
+
+  for (let i = 0; i < 8; i++) await app.evaluate(() => window.mbrd.cmds.undo());
+  expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
+  await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(2);
+  await app.keyboard.press('Escape');
+  await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
+  await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+});
+
+test('a picture on the board is added with a press, and does not move', async ({ app }) => {
+  test.setTimeout(120_000);
+  const [one] = await pictures(app, 1);
+  await app.evaluate(async b64 => {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'card.png', { type: 'image/png' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+  }, one.buffer.toString('base64'));
+  const card = app.locator('.item[data-type=image]');
+  await expect(card).toHaveCount(1);
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await app.waitForTimeout(1200);
+  const place = () => app.evaluate(() => { const it = window.mbrd.board.items.find(i => i.type === 'image'); return [it.x, it.y]; });
+  const was = await place();
+  const b = await card.boundingBox();
+  await app.mouse.move(b.x + b.width / 2, b.y + 12); await app.mouse.down(); await app.mouse.move(b.x + b.width / 2 + 50, b.y + 40); await app.mouse.up();
+  expect(await customs(app)).toEqual([]);
+  await app.mouse.click(b.x + b.width / 2, b.y + 12);
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 1]]);
+  expect(await place()).toEqual(was);
+});
+
+/** Three frames of a red block going right on white, as a GIF: 64 by 64, codes never packed tighter than a clear every 100 dots. */
+function gif() {
+  const u16 = n => [n & 255, n >> 8];
+  const frame = shift => {
+    const bytes = []; let bits = 0, held = 0;
+    const put = c => { bits |= c << held; held += 8; while (held >= 8) { bytes.push(bits & 255); bits >>= 8; held -= 8; } };
+    for (let i = 0; i < 64 * 64; i++) { if (i % 100 === 0) put(128); const x = i % 64, y = i >> 6; put(x > 14 + shift && x < 40 + shift && y > 14 && y < 50 ? 1 : 0); }
+    put(129);
+    const blocks = [];
+    for (let i = 0; i < bytes.length; i += 255) blocks.push(Math.min(255, bytes.length - i), ...bytes.slice(i, i + 255));
+    return [0x21, 0xf9, 4, 0, ...u16(8), 0, 0, 0x2c, 0, 0, 0, 0, ...u16(64), ...u16(64), 0, 7, ...blocks, 0];
+  };
+  return Buffer.from([...Buffer.from('GIF89a'), ...u16(64), ...u16(64), 0x80, 0, 0, 240, 240, 240, 200, 30, 20, ...frame(0), ...frame(4), ...frame(8), 0x3b]);
+}
+
+test('a GIF asks first, then every frame is cut out and it still moves', async ({ app }) => {
+  test.setTimeout(120_000);
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  const file = { name: 'run.gif', mimeType: 'image/gif', buffer: gif() };
+  await upload(app, [file]);
+  await expect(app.getByRole('dialog')).toContainText('Cut out all 3 frames?');
+  await app.getByRole('button', { name: 'Cancel' }).click();
+  expect(await customs(app)).toEqual([]);
+  await upload(app, [file]);
+  await app.getByRole('button', { name: 'Cut them out' }).click();
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 1]]);
+  const made = await app.evaluate(async () => {
+    const bytes = await (await fetch(document.querySelector('#wallpaper img').src)).arrayBuffer();
+    const decoder = new ImageDecoder({ data: bytes, type: 'image/webp' });
+    await decoder.tracks.ready;
+    const { image } = await decoder.decode({ frameIndex: 1 });
+    return { frames: decoder.tracks.selectedTrack.frameCount, ms: image.duration / 1000 };
+  });
+  expect(made).toEqual({ frames: 3, ms: 80 });
+});
+
 test('the wallpaper is still once it is in', async ({ app }) => {
   await app.evaluate(() => { document.documentElement.dataset.quality = 'full'; window.mbrd.cmds.wallpaperChoose(); });
   await app.locator('#wallpaper-picker .wp-grid button').nth(5).click();

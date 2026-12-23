@@ -174,7 +174,7 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
     boards: { kid: child },
     trash: [{ at: 1, item: withAsset(binned, { id: 'i9', name: 'b.png' }) }],
     settings: { fonts: [{ hash: face, family: 'Test Face' }] },
-    wallpaper: { customs: [{ n: 1, parts: [wall] }, { n: 3, parts: [wallToo] }], tone: true },
+    wallpaper: { customs: [{ n: 1, parts: [wall] }, { n: 3, parts: [{ asset: wallToo, at: [0, 0, 100, 0] }] }], tone: true },
     timeline: {
       steps: [{
         delta: {

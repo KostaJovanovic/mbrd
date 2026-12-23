@@ -5,19 +5,21 @@
 // turned off, off at Middle and Harsh unless turned on. The arithmetic is
 // wallpaper-pieces.ts. A phone gets some of the parts in its corners, or behind
 // the Feed's title (wallpaper-phone.ts). This reads the page, owns #wallpaper, and takes a board's
-// own picture in. initWallpaper() wires it; nothing touches document at import.
+// own pictures in. initWallpaper() wires it; nothing touches document at import.
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
 import { busy, toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
-import { surface, surfaceToPicture, type Surface } from '../canvas/surface.ts';
-import { awaitFineMatte, cutout, matteAvailable } from '../canvas/matte.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, TONES, type Family } from './wallpaper-pieces.ts';
+import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
+import { ask } from './dialog.ts';
+import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
+import type { Gif } from '../import/gif.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
-import { MAX_CUSTOM_PARTS, type Wallpaper } from '../board-model.ts';
+import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
 import { BASE_ZOOM, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -27,10 +29,6 @@ const LEAVE_MS = 520;
 const TONE_FILTER = 'wp-tone', TINT_FILTER = 'wp-tint';
 /** How much of the board's tones the photos take on: enough to belong, their own colours still theirs. */
 const TINT = 0.4;
-/** The long edge an upload is kept at. An edge piece never needs more. */
-const KEEP_EDGE = 1600;
-/** Alpha below this is background, when an upload is cropped to its subject. */
-const CROP_ALPHA = 16;
 
 let host: HTMLElement | null = null;
 let funcs: SVGElement[] = [];
@@ -55,7 +53,7 @@ export function chosenWallpaper(): string {
 }
 
 /** The pictures of a board's own wallpaper that are here to be drawn; none for any other name. */
-const customParts = (name: string) => (board.wallpaper.customs.find(c => c.n === customNumber(name))?.parts ?? []).filter(hash => !!getAsset(hash));
+const customParts = (name: string) => (board.wallpaper.customs.find(c => c.n === customNumber(name))?.parts ?? []).filter(part => !!getAsset(part.asset));
 
 /** The 'settings' event this sends is what repaints. A board coloured to match
  *  its piece follows it to the next one, and back to its own colours with none. */
@@ -186,10 +184,15 @@ async function refresh() {
   if (fading) followFade();
   const own = customParts(w.piece ?? '');
   if (own.length) {
-    const key = `${w.piece}:${own.join()}:${w.tone}${where}`;
+    const group = `${w.piece}:${w.tone}${where}`;
+    if (!onPhone && relay(group, own)) return;
+    // A phone's corners are picked by where the parts lie, so a move there is another picture.
+    const key = `${group}:${own.map(p => p.asset).join()}${onPhone ? JSON.stringify(own) : ''}`;
     if (key === shown || held()) return;
     const parts = await customPhoto(key, own, w.tone, onPhone);
-    if (mine === gen) swap(parts ? key : '', parts, on);
+    if (mine !== gen) return;
+    swap(parts ? key : '', parts, on);
+    if (parts && shown === key) { ownShown = group; ownAs = JSON.stringify(own); }
     return;
   }
   if (!seed) seed = await currentBoardId().catch(() => 'board');
@@ -237,7 +240,9 @@ function followFade() {
  *  where it lies in that). */
 type Corner = { end: PhoneEnd, which: 'foot' | 'top', part: PhonePart };
 type Want = { url: string, at: PhotoPart | null, className: string, corner?: Corner };
-type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner };
+type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner, own?: WallpaperPart };
+/** Where a part lies, and for one of the board's own how it is turned about its middle, and whether it is turned over. */
+type Laid = { at: PhotoPart, turn: number, flip: boolean };
 
 /** What is being fetched, so the many refreshes a look change asks for wait on one load. */
 let fetching: { key: string, parts: Promise<Part[] | null> } | null = null;
@@ -271,18 +276,75 @@ const phonePhoto = (key: string, name: string) => load(key, PHONE[name].flatMap(
   { url: photoURL(name, part[0]), at: null, className: 'wp-photo', corner: { end, which: n ? 'top' : 'foot', part } }))));
 
 /** A board's own wallpaper, laid out once its pictures' shapes are known. The big one is drawn last, so it lies on top. */
-async function customPhoto(key: string, hashes: string[], tone: boolean, onPhone: boolean): Promise<Part[] | null> {
+async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onPhone: boolean): Promise<Part[] | null> {
   const className = tone ? 'wp-photo is-toned' : 'wp-photo is-own';
-  const loaded = await load(key, hashes.map(hash => ({ url: assetURL(hash) || '', at: null, className })));
+  const loaded = await load(key, own.map(({ asset }) => ({ url: assetURL(asset) || '', at: null, className })));
   if (!loaded) return null;
-  const { parts, phone } = customLayout(loaded.map(({ imgs: [img] }) => img.naturalWidth / (img.naturalHeight || 1)));
-  if (!onPhone) return loaded.map((part, i) => ({ ...part, at: parts[i] })).reverse();
+  const { parts, phone } = customLayout(loaded.map(({ imgs: [img] }) => shapeOf(img)), own);
+  if (!onPhone) return loaded.map((part, i) => ({ ...part, at: parts[i], own: own[i] })).reverse();
   return phone.flatMap((end, n) => end[4].map((part): Part => ({
     // The same picture can be at both ends, and an element only in one place.
-    imgs: loaded[part[0]].imgs.map(img => { const own = document.createElement('img'); own.className = className; own.alt = ''; own.src = img.src; return own; }),
+    imgs: loaded[part[0]].imgs.map(img => { const twin = document.createElement('img'); twin.className = className; twin.alt = ''; twin.src = img.src; return twin; }),
     at: null, corner: { end, which: n ? 'top' : 'foot', part },
   })));
 }
+
+const shapeOf = (img: HTMLImageElement) => img.naturalWidth / (img.naturalHeight || 1);
+
+/** The board's own wallpaper on the edges, as `custom-1:<tone>`, or '', and its parts as they lie there. */
+let ownShown = '', ownAs = '';
+
+/**
+ * The board's own wallpaper put as `own` says, with the pictures already on the
+ * edges: moved, turned, reordered or fewer, and no entrance again. False when it
+ * is not the one on screen, or has a picture that is not.
+ */
+function relay(group: string, own: readonly WallpaperPart[]): boolean {
+  if (!ownShown || ownShown !== group) return false;
+  const as = JSON.stringify(own);
+  if (as === ownAs) return true;
+  const here = (side: HTMLElement) => new Map(piecesIn(side).map(piece => [piece.dataset.asset, piece]));
+  const held = sides.map(here);
+  if (!held.length || own.some(p => !held[0].has(p.asset))) return false;
+  const imgs = own.map(p => held[0].get(p.asset)?.querySelector('img'));
+  const { parts } = customLayout(imgs.map(img => (img ? shapeOf(img) : 1)), own);
+  sides.forEach((side, s) => {
+    const want = own.map(p => held[s].get(p.asset)).filter(piece => !!piece).reverse();
+    // Only when it changes: taking an element out and back ends its entrance.
+    if (want.length !== held[s].size || want.some((piece, i) => piece !== side.children[i])) side.replaceChildren(...want);
+    want.forEach(piece => { if (own.some(p => p.at)) piece.style.setProperty('--wp-rest', '0deg'); });
+  });
+  laid = own.map((p, i) => layOwn(parts[i], p)).reverse();
+  byHand = own.some(p => p.at);
+  if (byHand) rests = laid.map(() => 0);
+  shifts.length = laid.length;
+  shown = `${group}:${own.map(p => p.asset).join()}`;
+  ownAs = as;
+  placeParts();
+  measure();
+  placeSides(true);
+  return true;
+}
+
+const layOwn = (at: PhotoPart, own?: WallpaperPart): Laid => ({ at, turn: own?.at?.[3] ?? 0, flip: !!own?.flip });
+
+/** The board's own wallpaper on screen as the editor needs it (ui/wallpaper-editor.ts): each part with a place of its own, its
+ *  shape, and the px a sheet unit is and its top lies at. Null for any other, and before it has come in. */
+export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], scale: number, top: number } | null {
+  const own = customParts(board.wallpaper.piece ?? '');
+  if (!own.length || !ownShown || phoneShaped() || !sides[0]) return null;
+  const imgs = own.map(p => piecesIn(sides[0]).find(piece => piece.dataset.asset === p.asset)?.querySelector('img'));
+  if (imgs.some(img => !img)) return null;
+  const shapes = imgs.map(img => (img ? shapeOf(img) : 1));
+  const { parts } = customLayout(shapes, own);
+  return {
+    n: customNumber(board.wallpaper.piece), shapes, scale: fit.scale, top: fit.top,
+    parts: own.map((p, i) => ({ ...p, at: p.at ?? [parts[i][0], parts[i][1], parts[i][2], 0] })),
+  };
+}
+
+/** The parts put as an edit in hand has them, the board not told yet; with none given, back as the board has them. */
+export const previewOwnWallpaper = (parts: readonly WallpaperPart[] = customParts(board.wallpaper.piece ?? '')) => { relay(ownShown, parts); };
 
 /** A small seeded generator, so a board's pieces rest the same way every time. */
 function seeded(text: string) {
@@ -321,6 +383,7 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   // Held, not dropped: refresh() asks again when the sidebar has shut.
   if (held()) return;
   shown = key;
+  ownShown = '';
   for (const side of sides) {
     side.classList.add('is-leaving', 'is-out');
     setTimeout(() => side.remove(), LEAVE_MS + 200);
@@ -349,6 +412,7 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
     parts.forEach((part, i) => {
       const m = motion[i];
       const item = document.createElement('div');
+      if (part.own) item.dataset.asset = part.own.asset;
       item.className = part.corner?.which === 'top' ? 'wp-piece is-top' : 'wp-piece';
       item.style.setProperty('--wp-rest', `${m.rest.toFixed(2)}deg`);
       item.style.setProperty('--wp-from', `${m.from.toFixed(2)}deg`);
@@ -362,10 +426,14 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
     on.append(side);
     sides.push(side);
   }
-  laid = parts.map(p => p.at);
+  laid = parts.map(p => p.at && layOwn(p.at, p.own));
   corners = parts.map(p => p.corner ?? null);
+  byHand = parts.some(p => p.own?.at);
+  rests = motion.map(m => m.rest);
+  paces = motion.map((m, i) => ({ tau: m.dur * PACE, wait: i * PART_WAIT }));
+  shifts = parts.map(() => 0);
   placeParts();
-  measure(motion.map(m => m.rest));
+  measure();
   placeSides(true);
   // Two frames: the first lays the pieces out where they start, the second lets
   // them go, so the transition has a from to run from.
@@ -376,7 +444,11 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
 }
 
 /** Where each part on the edges lies, in the order of the pieces in a side. */
-let laid: (PhotoPart | null)[] = [];
+let laid: (Laid | null)[] = [];
+/** Whether somebody put them there (ui/wallpaper-editor.ts), and the angle each rests at. */
+let byHand = false;
+let rests: number[] = [];
+const piecesIn = (side: HTMLElement) => [...side.querySelectorAll<HTMLElement>('.wp-piece')];
 /** The same for a phone's. */
 let corners: (Corner | null)[] = [];
 
@@ -390,12 +462,15 @@ function placeParts() {
   for (const side of sides) {
     const w = side.clientWidth, h = side.clientHeight;
     const scale = Math.max(w / 600, h / 1000);
-    fit = { w, scale };
     const top = (h - 1000 * scale) / 2;
+    fit = { w, scale, top };
     const px = (units: number, from = 0) => `${(units * scale + from).toFixed(1)}px`;
-    side.querySelectorAll<HTMLElement>('.wp-piece').forEach((item, i) => {
-      const at = laid[i], img = item.firstElementChild;
-      if (at && img instanceof HTMLElement) {
+    piecesIn(side).forEach((item, i) => {
+      const part = laid[i], img = item.firstElementChild;
+      if (part && img instanceof HTMLElement) {
+        const { at, turn, flip } = part;
+        img.style.rotate = turn ? `${turn}deg` : '';
+        img.style.scale = flip ? '-1 1' : '';
         item.style.transformOrigin = `${px(at[4])} ${px(at[5], top)}`;
         img.style.left = px(at[0]);
         img.style.top = px(at[1], top);
@@ -413,7 +488,7 @@ function placeCorners() {
   const on = box === host ? 'canvas' : 'feed';
   const room = { w: box.clientWidth, h: box.clientHeight, along: Math.min(innerWidth, innerHeight) * PHONE_ALONG, clear: parseFloat(getComputedStyle(box).paddingTop) || 0 };
   for (const side of sides) {
-    side.querySelectorAll<HTMLElement>('.wp-piece').forEach((item, i) => {
+    piecesIn(side).forEach((item, i) => {
       const corner = corners[i], img = item.querySelector('img');
       if (!corner || !img) return;
       const { k, at } = phoneFit(corner.end, corner.which, on, room);
@@ -424,72 +499,74 @@ function placeCorners() {
       img.style.width = `${(w * k).toFixed(1)}px`;
       img.style.height = `${(h * k).toFixed(1)}px`;
       img.style.rotate = turn ? `${turn}deg` : '';
-      img.style.scale = over ? '1 -1' : '';
+      img.style.scale = over === 2 ? '-1 1' : over ? '1 -1' : '';
     });
   }
 }
 
 let view: Viewport | null = null;
-/** A side's width and the art's px per sheet unit, kept by placeParts() so a zoom frame reads no layout. */
-let fit = { w: 0, scale: 1 };
-/** How far the art on the edges reaches at rest, in the sheet's units, or null on a phone. */
-let extent: { far: number } | null = null;
+/** A side's width, the art's px per sheet unit and where the sheet's top lies, kept by placeParts() so a zoom frame reads no layout. */
+let fit = { w: 0, scale: 1, top: 0 };
+/** How far in the art on the edges reaches at rest, in the sheet's units, or null on a phone. */
+let extent: number | null = null;
 
 /** The art's farthest x across its parts, each turned to its rest angle about its pivot. */
-function measure(rests: number[]) {
+function measure() {
   let far = -Infinity;
-  laid.forEach((at, i) => {
-    if (!at) return;
-    const [left, top, w, h, px, py] = at;
-    const turn = rests[i] * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn);
-    for (const x of [left, left + w]) {
-      for (const y of [top, top + h]) far = Math.max(far, px + (x - px) * cos - (y - py) * sin);
-    }
+  laid.forEach((part, i) => {
+    if (!part) return;
+    const { at: [x, y, w, h, px, py], turn } = part;
+    const { left, right, top, foot } = reach([x, y, w, h], turn);
+    const rest = (rests[i] ?? 0) * Math.PI / 180, cos = Math.cos(rest), sin = Math.sin(rest);
+    for (const cx of [left, right]) for (const cy of [top, foot]) far = Math.max(far, px + (cx - px) * cos - (cy - py) * sin);
   });
-  extent = Number.isFinite(far) ? { far } : null;
+  extent = Number.isFinite(far) ? far : null;
 }
 
 /**
- * Each side slid along so the art takes as much of the window as the zoom
+ * The parts slid along so the art takes as much of the window as the zoom
  * gives it (edgeShare()): out past the edge as the board is zoomed in, back
  * in as it is zoomed out, but never further in than where the piece is drawn
  * to sit, so zoomed out each piece reaches as far as its own drawing does.
- * At Full the sides glide there; `snap` (new pieces, a resize) and every
- * other tier put them there at once.
+ * At Full each part glides there at the pace it came in with, a little after
+ * the one before it; `snap` (new pieces, a resize) and every other tier put
+ * them there at once.
  */
 function placeSides(snap = false) {
   if (!view || !sides.length) return;
+  let to = 0;
   // A phone's corners stay where they are at every zoom.
-  if (phoneShaped()) {
-    cancelAnimationFrame(gliding);
-    gliding = shiftNow = shiftTo = 0;
-    if (snap) paintShift();
-    return;
+  if (!phoneShaped()) {
+    const far = extent === null ? fit.w : extent * fit.scale;
+    // One laid out by hand reaches as far in as it was put, the board zoomed out.
+    const whole = byHand ? Math.max(innerWidth, far / edgeShare(0)) : innerWidth;
+    to = Math.min(edgeShare(view.zoom / BASE_ZOOM) * whole - far, 0);
   }
-  const room = edgeShare(view.zoom / BASE_ZOOM) * innerWidth;
-  const far = extent ? extent.far * fit.scale : fit.w;
-  shiftTo = Math.min(room - far, 0);
-  if (snap || !glides()) {
+  if (snap || phoneShaped() || !glides()) {
     cancelAnimationFrame(gliding);
     gliding = 0;
-    shiftNow = shiftTo;
-    paintShift();
+    trail = [{ at: 0, to }];
+    shifts.fill(to);
+    paintShifts();
     return;
   }
+  if (trail[trail.length - 1]?.to === to) return;
+  trail.push({ at: performance.now(), to });
   if (!gliding) { lastFrame = performance.now(); gliding = requestAnimationFrame(glide); }
 }
 
-/** The shift on screen and the one the zoom asks for, in px; apart only during a glide. */
-let shiftNow = 0, shiftTo = 0;
+/** Each part's shift on screen, in px, in the order of the pieces in a side. */
+let shifts: number[] = [];
+/** How each part follows the zoom: its time constant, and how long after the zoom it starts, both in seconds. */
+let paces: { tau: number, wait: number }[] = [];
+/** The shifts the zoom has asked for and when, the first being the one in force before the rest: what a part that starts late reads. */
+let trail: { at: number, to: number }[] = [];
 let gliding = 0;
 let lastFrame = 0;
-/**
- * The glide's time constant, in seconds. Each frame closes the same share of
- * what is left, so one wheel step eases out as the pieces' entrance does,
- * settling in about the same 1.2s, and a pinch or a trackpad, which move the
- * target every frame, are followed smoothly with no restart on each one.
- */
-const GLIDE_TAU = 0.25;
+/** The share of its entrance's length that is a part's time constant: the two curves then pass half way and nine tenths together. */
+const PACE = 0.17;
+/** Between one part's start and the next, in seconds. */
+const PART_WAIT = 0.05;
 let stillMotion: MediaQueryList | null = null;
 
 function glides() {
@@ -497,21 +574,31 @@ function glides() {
   return document.documentElement.dataset.quality === 'full' && !stillMotion.matches;
 }
 
+/** Each frame closes the same share of what is left, so a wheel step eases out and a pinch, which asks anew every frame, is followed with no restart. */
 function glide(now: number) {
   // A frame's stamp can come before the performance.now() that started the glide.
   const dt = Math.min(0.064, Math.max(0, now - lastFrame) / 1000);
   lastFrame = now;
-  shiftNow += (shiftTo - shiftNow) * (1 - Math.exp(-dt / GLIDE_TAU));
-  // The last pixel lands at once: an exponential's tail creeps on for seconds unseen.
-  if (Math.abs(shiftTo - shiftNow) < 0.75) shiftNow = shiftTo;
-  paintShift();
-  gliding = shiftNow === shiftTo ? 0 : requestAnimationFrame(glide);
+  const end = trail[trail.length - 1].to;
+  let resting = true, oldest = trail.length - 1;
+  shifts.forEach((shift, i) => {
+    const { tau, wait } = paces[i] ?? { tau: 0.2, wait: 0 };
+    let n = trail.length - 1;
+    while (n > 0 && trail[n].at > now - wait * 1000) n--;
+    oldest = Math.min(oldest, n);
+    const next = shift + (trail[n].to - shift) * (1 - Math.exp(-dt / tau));
+    // The last pixel lands at once: an exponential's tail creeps on for seconds unseen.
+    shifts[i] = Math.abs(trail[n].to - next) < 0.75 ? trail[n].to : next;
+    if (shifts[i] !== end) resting = false;
+  });
+  trail.splice(0, oldest);
+  paintShifts();
+  gliding = resting ? 0 : requestAnimationFrame(glide);
 }
 
-/** Written as each side's own transform, not a variable, so a frame restyles two boxes and not the art inside them. */
-function paintShift() {
-  const x = `translateX(${shiftNow.toFixed(1)}px)`;
-  for (const side of sides) side.style.transform = side.classList.contains('wp-right') ? `scaleX(-1) ${x}` : x;
+/** `translate` and not the transform, which is the entrance's and the rest angle's. */
+function paintShifts() {
+  for (const side of sides) piecesIn(side).forEach((piece, i) => { piece.style.translate = shifts[i] ? `${shifts[i].toFixed(1)}px` : ''; });
 }
 
 // ---------------------------------------------------------------------------
@@ -635,20 +722,49 @@ export async function addWallpaperPictures() {
   if (notUsersBoard()) return;
   const same = onThisBoard();
   const files = await pickPictures();
-  if (!files.length) return;
+  await addCutOuts(files.map(file => ({ name: file.name, blob: file })), same);
+}
+
+/** The same with a picture card on the board, cropped and turned as it is there. */
+export async function addWallpaperCard(item: Item) {
+  const asset = getAsset(item.asset?.hash);
+  if (notUsersBoard() || !asset) return;
+  await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard());
+}
+
+type Source = { name: string, blob: Blob, item?: Item };
+
+async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>) {
+  if (!asked.length) return;
   if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return; }
+  const files: (Source & { gif: Gif | null })[] = [];
+  for (const file of asked) {
+    const gif = await movingGif(file.blob);
+    if (gif && await ask({
+      title: `Cut out all ${gif.frames.length} frames?`,
+      body: `${file.name} is a GIF, and each frame is cut out on its own, which can take a while. You can cancel while it runs.`,
+      go: 'Cut them out', danger: false,
+    }) !== 'go') continue;
+    files.push({ ...file, gif });
+  }
+  if (!files.length) return;
   // What is cut here is kept, so the better model is waited for the first time.
   const model = busy('Fetching the cut-out model');
   try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
-  const job = busy('Cutting out');
-  const cut: string[] = [];
+  const cut: WallpaperPart[] = [];
   const failed: string[] = [];
+  let stopped = false;
+  const job = busy('Cutting out', { onCancel: () => { stopped = true; } });
   try {
     for (const [i, file] of files.entries()) {
+      if (stopped) break;
       job.step(i, files.length);
-      const made = await cutOut(file);
-      if (made) cut.push(await addFile(derivedFile(made, 'wallpaper')));
-      else failed.push(file.name);
+      const { gif } = file;
+      const made = gif ? await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; })
+        : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
+      if (stopped) break;
+      if (!made) { failed.push(file.name); continue; }
+      cut.push({ asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) });
     }
   } finally {
     job.end();
@@ -658,27 +774,20 @@ export async function addWallpaperPictures() {
   if (failed.length) toast(failed.length === 1 ? `No subject found to cut out of ${failed[0]}` : `No subject found to cut out of ${failed.length} pictures`, 'error');
 }
 
-/** A picture's subject alone, trimmed, or null when it cannot be read or has none. */
-async function cutOut(file: File): Promise<Blob | null> {
-  const face = await decode(file);
-  if (!face || !(await cutout(face.surface, face.w, face.h))) return null;
-  return encode(cropToSubject(face.surface, face.w, face.h));
-}
-
-function addToCustoms(hashes: string[]) {
+function addToCustoms(cut: readonly WallpaperPart[]) {
   const customs = board.wallpaper.customs.map(c => ({ n: c.n, parts: [...c.parts] }));
   let open = customs.find(c => c.n === customNumber(board.wallpaper.piece));
-  for (const hash of hashes) {
+  for (const part of cut) {
     if (!open || open.parts.length >= MAX_CUSTOM_PARTS) {
       open = { n: Math.max(0, ...customs.map(c => c.n)) + 1, parts: [] };
       customs.push(open);
     }
-    if (!open.parts.includes(hash)) open.parts.push(hash);
+    if (!open.parts.some(p => p.asset === part.asset)) open.parts.push(part);
   }
   if (!open) return;
   const key = tierSwitch(document.documentElement.dataset.whimsy);
   setWallpaper({ ...board.wallpaper, customs, piece: `custom-${open.n}`, ...(key && { [key]: true }) },
-    hashes.length > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
+    cut.length > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
 }
 
 /** Take away the board's own wallpaper on screen, back to the palette's pick. */
@@ -704,56 +813,3 @@ function pickPictures(): Promise<File[]> {
     input.click();
   });
 }
-
-/** The picture on a surface, at most KEEP_EDGE on its long side. */
-async function decode(file: File): Promise<{ surface: Surface, w: number, h: number } | null> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    return null;
-  }
-  const scale = Math.min(1, KEEP_EDGE / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale)), h = Math.max(1, Math.round(bitmap.height * scale));
-  const face = surface(w, h);
-  if (!face) { bitmap.close(); return null; }
-  face.ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return { surface: face, w, h };
-}
-
-/** The cut-out trimmed to the bounds of what the matte kept, with a little air, its cut side to the left. */
-function cropToSubject(face: Surface, w: number, h: number): Surface {
-  let data: Uint8ClampedArray;
-  try {
-    data = face.ctx.getImageData(0, 0, w, h).data;
-  } catch {
-    return face;
-  }
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (data[(y * w + x) * 4 + 3] < CROP_ALPHA) continue;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-    }
-  }
-  if (x1 < x0 || y1 < y0) return face;
-  const pad = Math.round(Math.max(w, h) * 0.01);
-  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
-  x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
-  const out = surface(x1 - x0 + 1, y1 - y0 + 1);
-  if (!out) return face;
-  // A subject that runs off its photo ends in a straight cut: turned over when
-  // the longer one is on the right, since the left lies on the window's edge.
-  let cut = 0;
-  for (let y = 0; y < h; y++) cut += Number(data[(y * w + w - 2) * 4 + 3] > 127) - Number(data[(y * w + 1) * 4 + 3] > 127);
-  if (cut > 0) { out.ctx.translate(x1 - x0 + 1, 0); out.ctx.scale(-1, 1); }
-  out.ctx.drawImage(face.canvas, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, x1 - x0 + 1, y1 - y0 + 1);
-  return out;
-}
-
-/** WebP, keeping the alpha a cut-out is made of. */
-const encode = (face: Surface) => surfaceToPicture(face, 0.9, { jpeg: false });

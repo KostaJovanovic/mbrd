@@ -3,12 +3,16 @@
 // edges show the whole of the one chosen. The choice is the board's
 // (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to. On a
 // phone it is a sheet with one row, and the corners it covers are lifted over it.
+// While it is open a press on a picture card adds that picture, and Edit swaps the
+// small pictures for the editor's tools (ui/wallpaper-editor.ts).
 
-import { board, bus } from '../state.ts';
+import { board, bus, byId } from '../state.ts';
 import type { Point } from '../geometry.ts';
 import { travelMs, type Viewport } from '../canvas/viewport.ts';
+import { itemIdFromEvent } from '../canvas/items.ts';
 import { close as closeSidebar } from './sidebar.ts';
-import { addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor } from './wallpaper-editor.ts';
+import { addWallpaperCard, addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
 import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
 import { assetURL } from '../storage/assets.ts';
@@ -36,7 +40,17 @@ export function initWallpaperPicker(viewport: Viewport) {
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
   panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
-  panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperPicker());
+  panel?.querySelector('.wp-done')?.addEventListener('click', () => { if (!closeWallpaperEditor()) closeWallpaperPicker(); });
+  if (panel) initWallpaperEditor(panel);
+  panel?.querySelector('.wp-edit')?.addEventListener('click', () => {
+    // The whole of each side has to show to be put anywhere on it.
+    if (vp && vp.zoom > WHOLE_ZOOM) travel({ pan: { ...vp.pan }, zoom: WHOLE_ZOOM });
+    openWallpaperEditor();
+  });
+  addEventListener('resize', mark, { passive: true });
+  // Capture, on the window: ahead of the board, which would pick the card up.
+  addEventListener('pointerdown', onCardPress, true);
+  addEventListener('dblclick', e => { if (pictureUnder(e)) e.stopPropagation(); }, true);
   bus.on('settings', (key: unknown) => { if (key === 'wallpaper') { drawCustoms(); mark(); } });
   // Another board, or a tour, takes the view for itself.
   bus.on('board:load', () => closeWallpaperPicker(false));
@@ -45,9 +59,32 @@ export function initWallpaperPicker(viewport: Viewport) {
 
 const isOpen = () => !!panel && !panel.hidden && panel.classList.contains('is-up');
 
+/** The picture card under a press while the chooser is up, and the editor is not. */
+function pictureUnder(e: MouseEvent) {
+  if (!isOpen() || panel?.classList.contains('is-editing') || e.button !== 0) return null;
+  const item = byId(itemIdFromEvent(e.target) ?? '');
+  return item?.type === 'image' && item.asset ? item : null;
+}
+
+/** A press on a picture card, let go where it began, puts that picture in the wallpaper. */
+function onCardPress(e: PointerEvent) {
+  const item = pictureUnder(e);
+  if (!item) return;
+  e.stopPropagation();
+  e.preventDefault();
+  const done = new AbortController();
+  const end = (up: PointerEvent) => {
+    if (up.pointerId !== e.pointerId) return;
+    done.abort();
+    if (up.type === 'pointerup' && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 8) void addWallpaperCard(item);
+  };
+  addEventListener('pointerup', end, { capture: true, signal: done.signal });
+  addEventListener('pointercancel', end, { capture: true, signal: done.signal });
+}
+
 /** An arrow chooses the picture beside the one the board has, or above or below it. */
 function onArrow(e: KeyboardEvent) {
-  if (!isOpen() || !panel || !grid || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (!isOpen() || !panel || !grid || panel.classList.contains('is-editing') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   // Not a dialog's or a text field's.
   if (e.target !== document.body && !(e.target instanceof Node && panel.contains(e.target))) return;
   const tiles = [...grid.querySelectorAll<HTMLElement>('button')];
@@ -109,6 +146,8 @@ export function openWallpaperPicker() {
 /** Shut it, and answer whether it was open, for Escape. */
 export function closeWallpaperPicker(back = true): boolean {
   if (!isOpen() || !panel || !vp) return false;
+  // Escape steps out of the editor first; anything else shuts both.
+  if (closeWallpaperEditor() && back) return true;
   const held = document.activeElement;
   if (held instanceof HTMLElement && panel.contains(held)) held.blur();
   panel.classList.remove('is-up');
@@ -157,10 +196,10 @@ function drawCustoms() {
     button.className = 'wp-custom';
     button.dataset.piece = `custom-${n}`;
     const sheet = document.createElement('div');
-    const imgs = parts.map(hash => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(hash) || ''; return img; });
+    const imgs = parts.map(({ asset }) => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(asset) || ''; return img; });
     void Promise.allSettled(imgs.map(img => img.decode())).then(() => {
-      const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1));
-      imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%` }));
+      const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1), parts);
+      imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%`, rotate: `${parts[i].at?.[3] ?? 0}deg`, scale: parts[i].flip ? '-1 1' : '' }));
     });
     sheet.append(...imgs.reverse());
     const name = document.createElement('span');
@@ -178,4 +217,6 @@ function mark() {
   for (const button of grid.querySelectorAll<HTMLElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
+  // A phone's corners are picked out of the whole, which is laid out on a wider window.
+  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !customNumber(on) || phoneShaped());
 }

@@ -499,7 +499,7 @@ export const itemHashes = (item: HashBearer): string[] =>
 export function wallpaperHashes(raw: unknown): string[] {
   if (!isRecord(raw)) return [];
   const customs = Array.isArray(raw.customs) ? raw.customs : [];
-  return presentHashes([raw.asset, ...customs.flatMap(c => (isRecord(c) && Array.isArray(c.parts) ? c.parts : []))]);
+  return presentHashes([raw.asset, ...customs.flatMap(c => (isRecord(c) && Array.isArray(c.parts) ? c.parts.map(p => (isRecord(p) ? p.asset : p)) : []))]);
 }
 
 /** The optimiser originals an item still names (ORIGINAL_HASH_KEYS). */

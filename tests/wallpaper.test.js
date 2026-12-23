@@ -81,17 +81,19 @@ test('the wallpaper record keeps only what it may', () => {
   assert.deepEqual(normalizeWallpaper(undefined), plain);
   assert.deepEqual(normalizeWallpaper({ show: 0, middle: 1, harsh: 'yes', asset: 'nope', tone: 'yes', piece: 7, customs: 'x' }), plain);
   const hash = 'a'.repeat(64), other = 'b'.repeat(64);
-  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [hash, other] }] };
+  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other }] }] };
   assert.deepEqual(normalizeWallpaper(whole), whole);
   const junk = [null, { n: 0, parts: [hash] }, { n: 1.5, parts: [hash] }, { n: 3, parts: [] }, { n: 4, parts: ['nope'] }, { n: 5, parts: [hash, 7] }, { n: 5, parts: [other] }];
-  assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [hash] }]);
+  assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [{ asset: hash }] }]);
+  const bent = [{ asset: hash, at: [1e9, -1e9, 1e9, 999], flip: 1 }, { asset: hash, at: [1, 2, 0, 4] }, { asset: hash, at: [1, NaN, 3, 4] }, { asset: hash, at: 'x' }];
+  assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: bent }] }).customs[0].parts, [{ asset: hash, at: [2000, -2000, 3000, 180] }, { asset: hash }, { asset: hash }, { asset: hash }]);
   assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(40).fill(hash) }] }).customs[0].parts.length, 8);
 });
 
 test('the one picture an older board had is its first own wallpaper, and still on', () => {
   const hash = 'a'.repeat(64);
   const w = normalizeWallpaper({ show: true, asset: hash, tone: true, piece: 'pink-1' });
-  assert.deepEqual([w.customs, w.piece, w.tone], [[{ n: 1, parts: [hash] }], 'custom-1', true]);
+  assert.deepEqual([w.customs, w.piece, w.tone], [[{ n: 1, parts: [{ asset: hash }] }], 'custom-1', true]);
   assert.equal('asset' in w, false);
   assert.deepEqual(normalizeWallpaper(w), w, 'and saving it again changes nothing');
 });
@@ -186,6 +188,21 @@ test('a board\'s own pictures each get a place, however many and whatever their 
     }
   }
   assert.deepEqual([customNumber('custom-12'), customNumber('pink-1'), customNumber(null)], [12, 0, 0]);
+});
+
+test('a picture put by hand stays there, turned and flipped on a phone too, and the rest find places', () => {
+  const asset = 'a'.repeat(64);
+  const { parts, phone } = customLayout([1, 2, 0.5], [{ asset }, { asset, at: [10, 20, 200, 90], flip: true }, { asset, at: [0, 800, 100, 0] }]);
+  assert.deepEqual(parts[1].slice(0, 4), [10, 20, 200, 100]);
+  assert.equal(parts[1][7], 0, 'and it rests as it was left');
+  assert.deepEqual(parts[0], customLayout([1, 2, 0.5]).parts[0]);
+  const [foot, top] = phone;
+  assert.deepEqual(top[4], [[1, 10, 20, 200, 100, 90, 2]], 'the highest is the top');
+  assert.deepEqual([top[1], top[2], top[3]].map(Math.round), [160, -30, 170], 'as far as it reaches turned');
+  assert.deepEqual(foot[4].map(p => p[0]), [2, 0]);
+  // Put wholly past the edge, it still has a size.
+  const [gone] = customLayout([1], [{ asset, at: [-500, 0, 100, 0] }]).phone;
+  assert.ok(phoneFit(gone, 'foot', 'canvas', { w: 390, h: 844, along: 234, clear: 84 }).k > 0);
 });
 
 test('the chooser shows every picture once, the board\'s own family first', () => {

@@ -7,6 +7,7 @@ import { colourName } from '../colour-words.ts';
 import { hex, type OKLCh } from '../color.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import type { PhoneEnd } from './wallpaper-phone.ts';
+import type { WallpaperPart } from '../board-model.ts';
 
 /** The families, one per basic colour name colourName() gives. */
 export const FAMILIES = [
@@ -59,13 +60,17 @@ const PLACES: readonly (readonly [number, number, number, number])[][] = [
 /**
  * A board's own wallpaper laid out from its pictures' shapes (width over
  * height, in the order they were added): each in a place of its own at that
- * place's area, and which of them a phone's corners get.
+ * place's area, or where `given` says it was put by hand, and which of them a
+ * phone's corners get.
  */
-export function customLayout(shapes: readonly number[]): { parts: PhotoPart[], phone: readonly [PhoneEnd, PhoneEnd] } {
+export function customLayout(shapes: readonly number[], given: readonly WallpaperPart[] = []): { parts: PhotoPart[], phone: readonly [PhoneEnd, PhoneEnd] } {
   const places = PLACES[Math.min(shapes.length, PLACES.length) - 1] ?? [];
   const parts = places.map(([x, y, w, h], i): PhotoPart => {
     // A long thin one may outgrow its place by half, no more, or it would cross the whole side.
     const shape = shapes[i] || 1;
+    const by = given[i]?.at;
+    // Put there by hand, so it rests as it was left.
+    if (by) return [by[0], by[1], by[2], by[2] / shape, 0, by[1] + by[2] / shape * 0.6, i, 0];
     const k = Math.min(1, (w * 1.5) / Math.sqrt(w * h * shape), (h * 1.5) / Math.sqrt((w * h) / shape));
     const wide = Math.sqrt(w * h * shape) * k, high = Math.sqrt((w * h) / shape) * k;
     // Past the edge by the same share, and the first one always down to the foot.
@@ -74,15 +79,28 @@ export function customLayout(shapes: readonly number[]): { parts: PhotoPart[], p
     return [left, top, wide, high, 0, top + high * 0.6, i, 1];
   });
   const end = (picked: number[]): PhoneEnd => {
-    const p = picked.map(i => parts[i]);
-    return [0, Math.max(...p.map(q => q[0] + q[2])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[1] + q[3])),
-      picked.map(i => [i, parts[i][0], parts[i][1], parts[i][2], parts[i][3], 0, 0])];
+    const p = picked.map(i => reach(parts[i], given[i]?.at?.[3]));
+    // Never nothing: one put wholly past the edge would be sized by a zero.
+    return [0, Math.max(40, ...p.map(q => q.right)), Math.min(...p.map(q => q.top)), Math.max(...p.map(q => q.foot)),
+      picked.map(i => [i, parts[i][0], parts[i][1], parts[i][2], parts[i][3], given[i]?.at?.[3] ?? 0, given[i]?.flip ? 2 : 0])];
   };
   const n = parts.length;
+  // Moved about by hand, which is at the foot and which at the top is read off where they are now.
+  if (given.some(p => p.at)) {
+    const down = parts.map((_, i) => i).sort((a, b) => (parts[b][1] + parts[b][3] / 2) - (parts[a][1] + parts[a][3] / 2));
+    return { parts, phone: [end(down.slice(0, n < 3 ? 1 : n < 5 ? 2 : 3).sort((a, b) => b - a)), end(down.slice(n < 8 ? -1 : -2))] };
+  }
   // Drawn last is on top, so the big one ends the list. One picture alone is in all four corners.
   const foot = n < 3 ? [0] : n === 3 ? [1, 0] : n === 4 ? [3, 0] : [1, 3, 0];
   const top = n < 3 ? [n - 1] : n === 3 ? [2] : n < 8 ? [Math.min(n - 1, 4) === 3 ? 2 : 4] : [4, 7];
   return { parts, phone: [end(foot), end(top)] };
+}
+
+/** How far a part reaches once it is turned about its middle. */
+export function reach([x, y, w, h]: readonly number[], turn = 0): { left: number, right: number, top: number, foot: number } {
+  const a = turn * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const wide = (w * c + h * s) / 2, high = (w * s + h * c) / 2;
+  return { left: x + w / 2 - wide, right: x + w / 2 + wide, top: y + h / 2 - high, foot: y + h / 2 + high };
 }
 
 /** `custom-2` as its number, or 0 for any other name. */
