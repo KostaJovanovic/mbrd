@@ -5,14 +5,30 @@
 
 import { open, rename, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
+/** The write each target is on, so the next waits for it. */
+const writing = new Map<string, Promise<void>>();
 
 /** Write `data` to `tmp`, flush it, and rename it over `target`. `durable`
  *  also flushes the folder, so the rename itself outlives a power loss. A
  *  write that fails (a full disk) takes its temp file with it: nothing else
- *  would, and a board's half-written copy is the size of the board. */
-export async function writeAtomic(
+ *  would, and a board's half-written copy is the size of the board.
+ *
+ *  Two writes to one target take turns, in the order they were asked for: side
+ *  by side, Windows could refuse one, and the older could land last. */
+export function writeAtomic(
   target: string, data: Uint8Array | string, tmp: string, durable = false,
 ): Promise<void> {
+  const write = (writing.get(target) ?? Promise.resolve()).then(() => replace(target, data, tmp, durable));
+  const settled = write.catch(() => {}).then(() => {
+    if (writing.get(target) === settled) writing.delete(target);
+  });
+  writing.set(target, settled);
+  return write;
+}
+
+async function replace(target: string, data: Uint8Array | string, tmp: string, durable: boolean): Promise<void> {
   try {
     const handle = await open(tmp, 'w');
     try {
@@ -21,12 +37,26 @@ export async function writeAtomic(
     } finally {
       await handle.close();
     }
-    await rename(tmp, target);
+    await moveOver(tmp, target);
   } catch (err) {
     await unlink(tmp).catch(() => {});
     throw err;
   }
   if (durable) await syncFolder(dirname(target));
+}
+
+/** The rename, tried again for a third of a second: Windows refuses it while
+ *  anything has the target open, a reader or a virus scanner for a moment. */
+async function moveOver(tmp: string, target: string): Promise<void> {
+  for (let ms = 10; ; ms *= 2) {
+    try {
+      return await rename(tmp, target);
+    } catch (err) {
+      const code = err instanceof Error && 'code' in err ? String(err.code) : '';
+      if (process.platform !== 'win32' || ms > 160 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw err;
+    }
+    await wait(ms);
+  }
 }
 
 /** Windows cannot open a folder for a flush, and NTFS journals the rename. */
