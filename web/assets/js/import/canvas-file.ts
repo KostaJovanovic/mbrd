@@ -9,7 +9,7 @@ import { normalizeBoard } from '../board-schema.ts';
 import { planMerge } from '../merge.ts';
 import { toast, busy } from '../notify.ts';
 import { addFile, getAsset } from '../storage/assets.ts';
-import { saveBlob } from '../storage/storage.ts';
+import { saveBlob, onThisBoard } from '../storage/storage.ts';
 import { writeZip } from '../storage/zip.ts';
 import type { ZipEntry } from '../storage/zip.ts';
 import { boardToCanvas, canvasToBoard } from '../storage/json-canvas.ts';
@@ -33,6 +33,7 @@ const leaf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
  */
 export async function importCanvas(file: File, companions: File[]): Promise<boolean> {
   const job = busy('Reading ' + file.name);
+  const same = onThisBoard();
   try {
     let raw: unknown;
     try {
@@ -60,6 +61,7 @@ export async function importCanvas(file: File, companions: File[]): Promise<bool
       },
       text: async (body, name) => keep(new File([body], name, { type: 'text/markdown' }), 'text'),
     });
+    if (!(await same())) return false;
     const incoming = normalizeBoard({ items, connections });
     const taken = new Set([...board.items.map(i => i.id), ...board.trash.map(t => t.item.id)]);
     const plan = planMerge(incoming, taken, board.items);

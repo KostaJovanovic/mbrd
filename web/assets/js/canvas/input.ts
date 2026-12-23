@@ -1014,6 +1014,7 @@ type InputCommands = {
   // The single keys: N, J, L, ] and [, and Ctrl+G. Each is the command its
   // menu row or toolbar button already runs.
   addNoteAt?(at: Point | null): void,
+  addNote?(): void,
   connect?(): void,
   /** D: drawing mode on or off - the toolbar's Draw button. */
   draw?(): void,
@@ -1034,6 +1035,8 @@ type InputCommands = {
   tourStop?(): boolean,
   tourStep?(delta: number): boolean,
   tourEditStop?(): boolean,
+  /** Shut the wallpaper chooser, answering whether it was open. */
+  wallpaperChooseStop?(): boolean,
   // A click on bare board is the next stop while a tour runs (tourClick).
   inTour?(): boolean,
   // The tour editor: cards hold still, and Delete takes the picked stop off
@@ -3049,8 +3052,9 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       // note at, no anchor to hold and no stack to reorder.
       case 'n': case 'N': if (!onlyLooking() && !vp.isMobile) {
         // At the pointer, where "here" is, as the menu's Add a note here does.
-        const at = hover ? vp.toWorld(hover.x, hover.y) : vp.centreWorld();
-        cmds.addNoteAt?.(at);
+        // With no pointer over the board, as the toolbar's Note does.
+        if (hover) cmds.addNoteAt?.(vp.toWorld(hover.x, hover.y));
+        else cmds.addNote?.();
         e.preventDefault();
       } break;
       case 'j': case 'J': if (!onlyLooking()) { cmds.connect?.(); e.preventDefault(); } break;
@@ -3125,6 +3129,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         // the outer of the two: the marks on the cards are what Escape is most
         // likely being pressed at.
         if (cmds.tourEditStop?.()) { markClosed(e); break; }
+        if (cmds.wallpaperChooseStop?.()) { markClosed(e); break; }
         // And the pick mode next, for the same reason and with the same shape:
         // it is a temporary state, so Escape ends it - and only it, keeping the
         // group the mode was for. A second Escape then clears that group, which

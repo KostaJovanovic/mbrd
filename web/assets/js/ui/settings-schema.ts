@@ -24,8 +24,8 @@ import {
 import { SOUND_STOPS, soundLevel, setSoundLevel } from '../cuelume/engine.ts';
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
-import { chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
-import { FAMILIES, PIECES, PIECE_NAMES, tierSwitch } from './wallpaper-pieces.ts';
+import { chosenWallpaper, phoneShaped, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
+import { tierSwitch } from './wallpaper-pieces.ts';
 import { DEFAULT_WHIMSY } from './look.ts';
 import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
@@ -912,8 +912,7 @@ export const SECTIONS: Section[] = [
         get: () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; },
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
       { type: 'buttons', when: wallpaperRoom, buttons: [
-        { cmd: 'wallpaper-add', label: 'Add your own…',
-          title: () => 'A picture of your own on the edges, its subject cut out of the background' },
+        { cmd: 'wallpaper-choose', label: 'Choose a picture…' },
         { cmd: 'wallpaper-remove', label: 'Remove my picture', when: () => !!board.wallpaper.asset,
           title: () => 'Back to the pieces the palette picks' },
       ] },
@@ -1367,18 +1366,7 @@ export const SECTIONS: Section[] = [
         set: v => setSoundLevel(v) },
       { id: 'sound-hint', type: 'hint', when: () => soundLevel() > 0, advanced: true,
         text: () => 'Experimental feature. Might suck.' },
-      // Any Softish wallpaper piece by hand, over the palette's pick, to look at
-      // each one on a real board. The board's, in its wallpaper record: ui/wallpaper.ts.
-      // A to Z by colour, and the colour first in each row, so the list reads in its order.
-      { id: 'opt-wallpaper-piece', type: 'picker', label: 'Wallpaper', advanced: true, cycle: true, when: wallpaperRoom,
-        options: () => [{ value: '', label: 'From the palette' },
-          ...[...FAMILIES].sort().flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => {
-            const name = `${f}-${i + 1}`;
-            return { value: name, label: `${name}: ${PIECE_NAMES[name] ?? name}` };
-          }))],
-        get: () => chosenWallpaper(),
-        set: v => setChosenWallpaper(v) },
-      // The palette picks a piece by colour, so one chosen by hand is shown in
+      // The palette picks a picture by colour, so one chosen by hand is shown on
       // whatever colours the board has. On puts the board in its family's and
       // follows the piece; off puts the board's own colours back.
       { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', advanced: true,

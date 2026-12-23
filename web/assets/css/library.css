@@ -255,7 +255,11 @@
 }
 /* The mark a card wears until its picture arrives, or when it has none. */
 .library-thumb > svg { width: 28px; height: 28px; opacity: 0.5; }
-.library-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* The whole board, never cropped: pictures are made 4:3 (CARD_ASPECT in
+   ui/snapshot.ts), and an older one of another shape sits inside the box on the
+   board's own ground rather than losing its outer cards. */
+.library-thumb.has-picture { background: var(--paper); }
+.library-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .library-label { min-width: 0; }
 .library-name {
   padding: 9px 11px 2px;

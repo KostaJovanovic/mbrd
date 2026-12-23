@@ -38,6 +38,7 @@ import { openViewer } from './ui/viewer.ts';
 import { openExternal } from './ui/leaving.ts';
 import { samplePixels, dominantColors } from './ui/pigments.ts';
 import { arrange } from './arrange/arrangements.ts';
+import { cascadeFree } from './arrange/cascade.ts';
 import { ask } from './ui/dialog.ts';
 import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
@@ -139,6 +140,13 @@ function layoutItems(ids: string[]) {
   const wanted = new Set(ids);
   return board.items.filter(i => wanted.has(i.id));
 }
+
+/** `ids` and what sits inside any fence among them: a region is dealt a slot as
+ *  one object, so rearrange() has to be handed its cards to carry along. */
+const withFenceContents = (ids: Iterable<string>) => {
+  const list = [...ids];
+  return layoutItems([...list, ...fenceFollowers(list)]);
+};
 
 /** The selected cards Align, Distribute and Same size work on: no furniture,
  *  fences or riders. Anchored ones included - each command decides about those. */
@@ -245,7 +253,7 @@ function registerLayoutOps() {
     matchSizeIds(asIds(params.ids), String(params.ref || ''), params.axis === 'h' ? 'h' : 'w'));
   // Arrangements are pure and reproducible — re-running one yields the same positions.
   registerOp('arrange', params => {
-    const items = layoutItems(asIds(params.ids));
+    const items = withFenceContents(asIds(params.ids));
     if (items.length) rearrange(items, { name: params.name ? String(params.name) : undefined });
   });
 }
@@ -274,6 +282,11 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
   registerLayoutOps();
   // Function, not binding — board.settings is replaced on layout switch.
   const settingsBag = (): Record<string, unknown> => board.settings;
+  // Where a card added with no pointer lands: the view's centre, stepped off any
+  // card already centred there so the last one added is not hidden.
+  const freeCentre = () => cascadeFree(
+    vp.centreWorld(),
+    board.items.filter(i => i.type !== 'ghost').map(i => ({ x: i.x, y: i.y })));
 
   const cmds = {
     ...fileCommands(),
@@ -282,7 +295,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     // composeNote() — item is real from the first keystroke; cancelling takes it
     // back. `tint` from the toolbar flyout; omitted cycles NOTE_TINTS.
     addNote: (tint?: number) => composeNote(
-      () => addNote(vp.centreWorld(), '', tint)),
+      () => addNote(freeCentre(), '', tint)),
     // Pick a colour before the card exists, via the in-app picker.
     addSwatch: async () => {
       const picked = await pickColor({ title: 'Add a colour', go: 'Add', value: SWATCH_DEFAULT });
@@ -314,7 +327,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       if (!typed) return;
       const url = linkTyped(typed);
       if (!url) { toast('That is not an address this can open', 'error'); return; }
-      addLink(vp.centreWorld(), url);
+      addLink(freeCentre(), url);
     },
     /** The address a link card points at, or null for anything that is not a
      *  link carrying a valid http(s) URL. Guards the menu's Properties row. */
@@ -351,6 +364,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       const url = assetURL(hash);
       if (!url) return;
       const [chunk] = await samplePixels([url], 1);
+      // Gone, or another board is on screen now.
+      if (!byId(id)) return;
       if (!chunk) { toast('Could not read colours from that picture', 'error'); return; }
       const hexes = dominantColors(chunk, 5);
       if (!hexes.length) { toast('That picture has no colour worth taking'); return; }
@@ -433,7 +448,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     },
     // Command route so canvas/ (hint card dial) can set whimsy without importing ui/.
     setWhimsy: (level: number | string) => setWhimsy(level),
-    rearrangeSelection: () => rearrange(board.items.filter(i => selection.has(i.id))),
+    rearrangeSelection: () => rearrange(withFenceContents(selection)),
     /** Whether Rearrange selection would do anything - the flyout greys it out. */
     hasSelection: () => selection.size > 0,
 

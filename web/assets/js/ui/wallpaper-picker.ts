@@ -1,0 +1,124 @@
+// The wallpaper chooser: a panel at the foot of the window with a small picture
+// of every wallpaper, the sidebar shut and the board zoomed out so far that the
+// edges show the whole of the one chosen. The choice is the board's
+// (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to.
+
+import { board, bus } from '../state.ts';
+import type { Point } from '../geometry.ts';
+import { travelMs, type Viewport } from '../canvas/viewport.ts';
+import { close as closeSidebar } from './sidebar.ts';
+import { addWallpaperPicture, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { photoURL, piecesFrom } from './wallpaper-pieces.ts';
+import { PHOTOS } from './wallpaper-photos.ts';
+
+/** The zoom at which each side has all the room it ever gets (edgeShare()). */
+const WHOLE_ZOOM = 0.6;
+
+let vp: Viewport | null = null;
+let panel: HTMLElement | null = null;
+let grid: HTMLElement | null = null;
+/** Fetches each small picture as it is scrolled to. */
+let seen: IntersectionObserver | null = null;
+/** The view to go back to, and the one this went to: moved from there by hand, it is left alone. */
+let before: { pan: Point, zoom: number } | null = null;
+let went: { pan: Point, zoom: number } | null = null;
+
+export function initWallpaperPicker(viewport: Viewport) {
+  vp = viewport;
+  panel = document.getElementById('wallpaper-picker');
+  grid = panel?.querySelector('.wp-grid') ?? null;
+  grid?.addEventListener('click', e => {
+    const tile = e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null;
+    if (tile) setChosenWallpaper(tile.dataset.piece ?? '');
+  });
+  panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPicture(); });
+  panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperPicker());
+  bus.on('settings', (key: unknown) => { if (key === 'wallpaper') mark(); });
+  // Another board, or a tour, takes the view for itself.
+  bus.on('board:load', () => closeWallpaperPicker(false));
+  bus.on('tour:at', () => closeWallpaperPicker(false));
+}
+
+const isOpen = () => !!panel && !panel.hidden && panel.classList.contains('is-up');
+
+export function openWallpaperPicker() {
+  if (!panel || !grid || !vp || phoneShaped() || isOpen()) return;
+  grid.replaceChildren(tile(''), ...piecesFrom(wallpaperFamily()).map(tile));
+  before = { pan: { ...vp.pan }, zoom: vp.zoom };
+  // The middle of what the sidebar leaves, read before it shuts: its own pan
+  // back would be cut short by the zoom.
+  const room = vp.room();
+  const middle = vp.toWorld((room.left + room.right) / 2, (room.top + room.bottom) / 2);
+  closeSidebar();
+  went = null;
+  if (!vp.isMobile) {
+    before.pan = { x: middle.x, y: middle.y };
+    went = { pan: middle, zoom: Math.min(vp.zoom, WHOLE_ZOOM) };
+    travel(went);
+  }
+  panel.hidden = false;
+  // By hand and not loading="lazy", which takes a screenful past the window and
+  // so all of them. A row ahead of the scroll.
+  seen?.disconnect();
+  const watch = seen = new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting || !(target instanceof HTMLImageElement)) continue;
+      target.src = target.dataset.src ?? '';
+      watch.unobserve(target);
+    }
+  }, { root: grid, rootMargin: '110px 0px' });
+  for (const img of grid.querySelectorAll('img')) watch.observe(img);
+  mark();
+  // A frame for the transition to have somewhere to start from.
+  requestAnimationFrame(() => {
+    panel?.classList.add('is-up');
+    const on = grid?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    on?.scrollIntoView({ block: 'nearest' });
+    on?.focus({ preventScroll: true });
+  });
+}
+
+/** Shut it, and answer whether it was open, for Escape. */
+export function closeWallpaperPicker(back = true): boolean {
+  if (!isOpen() || !panel || !vp) return false;
+  const held = document.activeElement;
+  if (held instanceof HTMLElement && panel.contains(held)) held.blur();
+  panel.classList.remove('is-up');
+  setTimeout(() => { if (panel && !isOpen()) panel.hidden = true; }, 200);
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+  if (back && before && went && near(vp.zoom, went.zoom) && near(vp.pan.x, went.pan.x) && near(vp.pan.y, went.pan.y)) travel(before);
+  return true;
+}
+
+/** To a view whether or not the zoom is locked: the lock is on the hand, and this puts it back after. */
+function travel(to: { pan: Point, zoom: number }) {
+  if (!vp) return;
+  const locked = vp.zoomLocked;
+  vp.zoomLocked = false;
+  vp.viewTo(to.pan, to.zoom, travelMs());
+  vp.zoomLocked = locked;
+}
+
+/** One small picture, or with no name the palette's pick. */
+function tile(name: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.piece = name;
+  if (!name) { button.textContent = 'Auto'; return button; }
+  const img = document.createElement('img');
+  img.dataset.src = photoURL(name);
+  img.alt = '';
+  button.title = PHOTOS[name][0];
+  button.setAttribute('aria-label', PHOTOS[name][0]);
+  button.append(img);
+  return button;
+}
+
+/** The ring on the one the board has, none while it has a picture of its own. */
+function mark() {
+  if (!grid || panel?.hidden) return;
+  const on = board.wallpaper.asset ? null : chosenWallpaper();
+  for (const button of grid.querySelectorAll<HTMLElement>('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.piece === on));
+  }
+}

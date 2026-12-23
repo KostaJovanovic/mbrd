@@ -17,6 +17,18 @@ test('a file opened on macOS with no window open makes one', () => {
   assert.match(main, /\n {4}createWindow\(\);\n {4}started = true;/);
 });
 
+test('Ctrl+R and View > Reload save the board before they reload it', () => {
+  // The page saves when main asks, not on pagehide, so a bare reload() lost
+  // everything since the last autosave. Only crash recovery may reload bare.
+  const fn = /function reloadBoard\([\s\S]*?\n\}/.exec(main);
+  assert.ok(fn, 'no reloadBoard');
+  assert.match(fn[0], /flushBoard\(wc\)\.then\([\s\S]*wc\.reload\(\)/);
+  const bare = [...main.matchAll(/\bwc\.reload\(\)/g)].length;
+  assert.equal(bare, 2, 'wc.reload() belongs in reloadBoard only (one for /patch, one after the flush)');
+  assert.match(main, /reloadBoard\(wc\);\n {4}\}\);/);
+  assert.match(main, /case 'reload': reloadBoard\(wc\)/);
+});
+
 test('the portable fallback note names the boards folder chooseFolder() picked', () => {
   // Built before chooseFolder(), the note said the boards were in the data
   // folder while they went to Documents/mbrd.

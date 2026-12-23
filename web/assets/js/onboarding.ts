@@ -92,6 +92,17 @@ export function hasContent() {
 
 export const hasGhosts = () => board.items.some(i => i.type === 'ghost');
 
+/**
+ * What a narrow screen frames on a board that still shows the welcome cards:
+ * the title card and the first hint, not all four, which at phone width leaves
+ * the writing too small to read. Empty when this is not that board.
+ */
+export function welcomeFrame() {
+  const first = board.items.find(i => i.id === GHOST_IDS[1]);
+  const title = board.items.find(i => i.type === 'title');
+  return first && title ? [title, first] : [];
+}
+
 // Undo must not re-show ghosts — once dismissed, stays dismissed for the session.
 let ghostsDismissed = false;
 

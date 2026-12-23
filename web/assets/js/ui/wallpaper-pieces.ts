@@ -5,6 +5,7 @@
 
 import { colourName } from '../colour-words.ts';
 import { hex, type OKLCh } from '../color.ts';
+import { PHOTOS } from './wallpaper-photos.ts';
 
 /** The families, one per basic colour name colourName() gives. */
 export const FAMILIES = [
@@ -12,28 +13,12 @@ export const FAMILIES = [
 ] as const;
 export type Family = typeof FAMILIES[number];
 
-/** How many arrangements each family has: web/assets/img/wallpaper/<family>-<n>.svg, n from 1.
- *  Two each for now, a plant and a stone or feather, and five for green: the
- *  drawn stand-ins for the photographs the maintainer means to source later. */
-export const PIECES: Readonly<Record<Family, number>> = Object.freeze({
-  red: 2, orange: 2, yellow: 2, green: 5, blue: 2, purple: 2,
-  pink: 2, brown: 2, white: 2, grey: 2, black: 2,
-});
-
-/** What each arrangement shows, for choosing one by hand (Settings → Debug). */
-export const PIECE_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  'red-1': 'Anthurium', 'red-2': 'Garnets',
-  'orange-1': 'Pincushion protea', 'orange-2': 'Pheasant feathers',
-  'yellow-1': 'Mimosa', 'yellow-2': 'Citrine',
-  'green-1': 'Monstera', 'green-2': 'Majesty palm', 'green-3': 'Zebra haworthia', 'green-4': 'Fritillaria', 'green-5': 'Malachite and jade',
-  'blue-1': 'Sea holly', 'blue-2': 'Lapis and sea glass',
-  'purple-1': 'Lavender', 'purple-2': 'Amethyst geode',
-  'pink-1': 'Peony', 'pink-2': 'Rose quartz',
-  'brown-1': 'Fern', 'brown-2': 'Owl feather and oak',
-  'white-1': 'Magnolia', 'white-2': 'Clear quartz',
-  'grey-1': 'Eucalyptus', 'grey-2': 'River stones',
-  'black-1': 'Hellebores', 'black-2': 'Obsidian and tourmaline',
-});
+/** How many pictures each family has, `<family>-1` up: PHOTOS says what they are. */
+export const PIECES =
+  // SAFETY: the entries are FAMILIES mapped one to one, so every Family is a key.
+  Object.freeze(Object.fromEntries(
+  FAMILIES.map(f => [f, Object.keys(PHOTOS).filter(name => name.startsWith(`${f}-`)).length]),
+)) as Readonly<Record<Family, number>>;
 
 /** A pigment colourName() files under each family, well inside its band, for
  *  putting a board in a piece's colours by hand (Settings → Debug). */
@@ -73,8 +58,23 @@ export function edgeShare(zoom: number): number {
   return Math.min(0.3, Math.max(0, (1.2 - zoom) / 2));
 }
 
-/** Where an arrangement is, document-relative like every asset path. */
-export const pieceURL = (family: Family, n: number) => `./assets/img/wallpaper/${family}-${n}.svg`;
+/** A picture's moving part, or with no `part` the small one the chooser shows,
+ *  document-relative like every asset path. The hash makes changed bytes a new
+ *  address, since sw.js keeps these from one version to the next. */
+export const photoURL = (name: string, part?: number) =>
+  `./assets/img/wallpaper/${name}${part === undefined ? '' : `-${part}`}.avif?${PHOTOS[name]?.[1] ?? ''}`;
+
+/** Every picture for the chooser: `first` ahead of the rest, then on round the
+ *  colour wheel; the last four families are not on it. */
+export function piecesFrom(first: Family): string[] {
+  const from = (list: readonly Family[]) => {
+    const at = Math.max(0, list.indexOf(first));
+    return [...list.slice(at), ...list.slice(0, at)];
+  };
+  const wheel = from(FAMILIES.slice(0, 7)), plain = from(FAMILIES.slice(7));
+  return (plain.includes(first) ? [...plain, ...wheel] : [...wheel, ...plain])
+    .flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => `${f}-${i + 1}`));
+}
 
 /** The family a palette's accent belongs to. */
 export function familyOf(accent: OKLCh): Family {

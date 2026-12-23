@@ -4,9 +4,10 @@
 // On the web this is crash recovery and the durable artefact is an exported
 // .mbrd. In the apps the board's own file is the save, and the store keeps no copy.
 
-import { heldHashes, itemHashes, isRecord } from '../util.ts';
+import { heldHashes, itemHashes, isRecord, uid } from '../util.ts';
 // The one walk over a board's references, the cloud sync's too.
 import { boardHashes } from './mbrd.ts';
+import type { PackedBoard } from './mbrd.ts';
 import { toast, busy } from '../notify.ts';
 import type { ToastAction } from '../notify.ts';
 import { clearPrefs } from '../prefs.ts';
@@ -46,7 +47,13 @@ export interface SessionDeps {
   boardId?: () => Promise<string>;
   /** Boot: make the restored snapshot's id the current one. */
   adoptBoardId?: (id: string) => Promise<void>;
+  /** Put a board that is not on screen on the shelf under `id`, and give the
+   *  one on screen another id if that is its own. */
+  shelve?: (board: PackedBoard, id: string, assets: StoredAsset[]) => Promise<void>;
 }
+
+/** A picture as the store holds it, with the hash it is kept under. */
+export type StoredAsset = { hash: string, blob: Blob, ext?: string, mime?: string, name?: string };
 
 /** The one dialog this module asks for - see ask() in ui/dialog.ts. */
 export interface PromptOptions {
@@ -150,16 +157,32 @@ function claimSlot(): Promise<boolean> {
 function waitForSlot(locks: LockManager) {
   setRefused(true);
   toast(OTHER_TAB, 'error');
-  void locks.request(LOCK, () => {
+  void locks.request(LOCK, async () => {
+    try {
+      await takeSlot();
+    } catch (err) {
+      // Written over blind, the slot would lose the other tab's work.
+      console.warn('[mbrd] could not take over from the other tab:', err);
+      await holdUnreadable();
+    }
     owner = true;
-    lastFailure = '';
-    setRefused(false);
-    toast('This tab is the one this browser keeps now');
-    noteChange();
-    void autosaveTick();
+    if (!unreadable) {
+      lastFailure = '';
+      setRefused(false);
+      toast('This tab is the one this browser keeps now');
+      noteChange();
+      void autosaveTick();
+    }
     return new Promise<never>(() => {});
   }).catch(() => {});
 }
+
+/** Whether anything was done in this tab since its board came out of the store:
+ *  an edit, or another board opened. Not isDirty(), which a stored board comes
+ *  back with. */
+let touched = false;
+bus.on('history', () => { touched = true; });
+bus.on('board:load', () => { touched = true; });
 
 /**
  * The browser refused a write, and the cache is off for the rest of the board.
@@ -468,6 +491,7 @@ function describeMissing(data: BoardLike, hashes: string[]) {
 
 /** Restore the last working state. Returns true when a board was recovered. */
 export async function restoreSession() {
+  unreadable = false;
   try {
     // Comes back as `unknown` — narrowed one key at a time.
     const session = await idbGet('kv', SESSION_KEY);
@@ -518,11 +542,60 @@ export async function restoreSession() {
     return true;
   } catch (err) {
     console.warn('[mbrd] no session restored:', err);
+    await holdUnreadable();
     return false;
   } finally {
     // Store has been read — boardSafety() can now give a definite answer.
     opened = true;
+    touched = false;
   }
+}
+
+let unreadable = false;
+/** Whether the last restoreSession() found a store it could not read, which is
+ *  not the same as finding no board in it. */
+export const restoreFailed = () => unreadable;
+
+/**
+ * The store would not be read, so a board may be in it still. The blank one on
+ * screen gets an id of its own, or shelving it would replace the row of the
+ * board that did not open, and on the web nothing is written to the slot: a
+ * reload may well read it. The apps' board is a file, which nothing here holds.
+ */
+async function holdUnreadable() {
+  unreadable = true;
+  await d?.adoptBoardId?.(uid('brd'));
+  if (isDesktop()) return;
+  cacheOk = false;
+  lastFailure = 'Your board could not be read back, so nothing is saved over it - reload to try again';
+  toast(lastFailure, 'error', { label: 'Reload', run: () => { platform.relaunch(); } });
+  setRefused(true);
+}
+
+/**
+ * This tab has just been given the slot, and what is in it is the other tab's
+ * last write, newer than what this one read at its start. With nothing done
+ * here since, that board is put on screen. With work here, it goes on the
+ * shelf first, and this one, now a board of its own, is saved into the slot.
+ */
+async function takeSlot() {
+  if (!touched) { await restoreSession(); return; }
+  const session = await idbGet('kv', SESSION_KEY);
+  if (!isRecord(session) || !isRecord(session.board) || !session.board.items) return;
+  // SAFETY: serializeBoard() in this app's other tab wrote it, and it is packed
+  // as that tab would have packed it.
+  await d?.shelve?.(session.board as PackedBoard, str(session.boardId) || uid('brd'), await storedAssets(session.board));
+}
+
+/** The pictures a stored board names, out of the store. */
+async function storedAssets(stored: BoardLike) {
+  const hashes = [...referencedHashes(stored)];
+  const recs = await idbGetMany('assets', hashes);
+  return hashes.flatMap((hash, i) => {
+    const rec = recs[i];
+    if (!isRecord(rec) || !(rec.blob instanceof Blob)) return [];
+    return [{ hash, blob: rec.blob, ext: str(rec.ext), mime: str(rec.mime), name: str(rec.name) }];
+  });
 }
 
 /** Wipe working-cache stores. Throws on failure (AUD-03: used to swallow
@@ -539,6 +612,8 @@ export async function clearSession() {
  *  wiped it with clearSession(), so the list lost every row, and the next
  *  shelving swept every packed board the list had held. */
 export async function clearBoardSlot() {
+  // Another tab's board is in the slot, and its pictures.
+  if (!(await claimSlot())) return;
   await idbDel('kv', SESSION_KEY);
   await idbClear('assets');
   await clearMatteCache();

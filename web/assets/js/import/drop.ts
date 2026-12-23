@@ -35,7 +35,7 @@ import { isWordDoc, pageOneRaster } from './page-one.ts';
 import { isTiffFile, tiffRaster } from './tiff.ts';
 import { makeThumb, shrinkPicture, DISPLAY_SIDE } from '../optimize/picture.ts';
 import { looksLikeMbrd } from '../storage/mbrd.ts';
-import { openOrMergeFile, mergeBoardFile } from '../storage/storage.ts';
+import { openOrMergeFile, mergeBoardFile, onThisBoard } from '../storage/storage.ts';
 import { importCanvas, looksLikeCanvas } from './canvas-file.ts';
 import { importPur, looksLikePur } from './pur-file.ts';
 import { stickerShape, stickerTint, DEFAULT_SHAPE } from '../stickers/catalogue.ts';
@@ -244,7 +244,9 @@ export function initDrop(vp: DropViewport) {
       // The overlay is already down and importFiles() has not started, so a
       // folder walk of any size happens on a screen showing nothing at all.
       const walk = busy('Reading the drop');
+      const same = onThisBoard();
       const incoming = await filesFrom(e.dataTransfer).finally(() => walk.end());
+      if (!(await same())) return;
       await importFiles([...incoming.files, ...incoming.folders], at, {
         avoidOverlap: incoming.fromFolder,
         truncated: incoming.truncated,
@@ -570,6 +572,7 @@ export async function importFiles(
 ) {
   let files = incoming.filter(f => f && (!isFile(f) || f.size > 0 || f.type));
   if (!files.length) return [];
+  const same = onThisBoard();
 
   // A .mbrd is a board, not content. openOrMergeFile() asks "open or merge?"
   // when the current board is non-empty. Not out of an archive: Unzip asked
@@ -761,6 +764,8 @@ export async function importFiles(
     // Release the byte budget so overlapping imports do not double-count.
     budget.release();
   }
+  // Reading may have taken minutes, and the board they were dropped on gone.
+  if (!(await same())) return [];
   // A file a card on the board lost, dropped back: that card is healed and no
   // second card is made for it - the person was putting it back, not adding it.
   const found = new Set<string>();

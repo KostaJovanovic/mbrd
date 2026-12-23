@@ -241,6 +241,13 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
 Also: **no apostrophes anywhere inside `SHELL` in `web/sw.js`**, comments
 included, because `tests/sw.test.js` reads that list by pulling out single-quoted runs.
 
+## The user's words for things
+
+- "The photos that enter/slide in from the side(s)" is the **wallpaper**:
+  `web/assets/js/ui/wallpaper.ts`, `wallpaper-pieces.ts`, `css/wallpaper.css`.
+  Search the code for the user's description under a few names before saying a
+  feature doesn't exist.
+
 ## Where a change goes
 
 - **A user-facing action** → an entry in `cmds` (`commands.ts`), never a second

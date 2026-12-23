@@ -25,7 +25,7 @@ import {
   ensureGhostCards, reseedGhostCards, hasContent, dismissGhosts,
   leaveNotFoundBoard, isContent, markBenchBoard,
   defaultBoardTitle,
-  goTo, timelineSteps, timelineStale, lastCommand, timelinePlaying, levelSwap,
+  lastCommand, timelinePlaying, levelSwap,
 } from './state.ts';
 import { freezePrefs } from './prefs.ts';
 import { homePath, isPatchPage, isNotFoundPage, isBenchPage, openingFace, openingShare, openingUpdateCheck } from './page.ts';
@@ -34,6 +34,7 @@ import { setMissingCheck } from './canvas/item-dom.ts';
 import { paintGrid, paintGridOnView } from './canvas/grid.ts';
 import { initGrain, paintGrain } from './canvas/grain.ts';
 import { initWallpaper } from './ui/wallpaper.ts';
+import { initWallpaperPicker } from './ui/wallpaper-picker.ts';
 import { initFarLands } from './canvas/farlands.ts';
 import { initClean, dealSong } from './ui/clean/clean.ts';
 import { initPaper } from './canvas/paper.ts';
@@ -51,13 +52,13 @@ import { initPictureShapes } from './canvas/picture-shape.ts';
 import { initDrop, importFiles, setImportPrompt, setImportRevealer, noteToFile, retryPicture } from './import/drop.ts';
 import { unpackItem } from './import/unpack.ts';
 import {
-  initStorage, restoreSession, openFile, autosave, setPrompt, setBoardThumb,
+  initStorage, restoreSession, restoreFailed, openFile, autosave, setPrompt, setBoardThumb,
   suspendCache, resetSessionLatches, failHandover, boardSafety, openSharedBoard,
   boardSyncState, pushBoardToCloud, adoptFolder, saveDocument, compactDocument,
   refreshBoardThumb, boardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
 } from './storage/storage.ts';
 import { looksLikeMbrd } from './storage/mbrd.ts';
-import { boardThumb } from './ui/snapshot.ts';
+import { boardThumb, CARD_ASPECT } from './ui/snapshot.ts';
 import { flushNoteEdit, growNote, setNoteMenu, setNoteOverflow, fitsNote, unfileNote } from './canvas/notes.ts';
 import type { NoteEntrance } from './canvas/notes.ts';
 import { setMarkdownRenderer, setEmbedEnrich } from './canvas/renderers.ts';
@@ -306,6 +307,7 @@ initAppearance({
 initGrain(vp);
 // The pieces at the edges at Softish; follows the look by watching :root.
 initWallpaper(vp, { accent: handAccent, match: matchPigment });
+initWallpaperPicker(vp);
 // Board-edge warning mark.
 initFarLands(vp);
 initAudio();
@@ -461,7 +463,7 @@ setRiskPrompt(async opts => {
   return answer === 'go' ? 'go' : answer === 'keep' ? 'all' : 'no';
 });
 // Board thumbnail — injected because import paths sit below ui/.
-setBoardThumb(boardThumb);
+setBoardThumb(() => boardThumb(360, CARD_ASPECT));
 initStorage();
 
 // ---------------------------------------------------------------------------
@@ -566,6 +568,22 @@ bus.on('board:load', () => {
   if (!levelSwap()) resetSave();
 });
 
+// While another board is being swapped in, the one on screen is filed already
+// and an edit to it would be lost: nothing pressed, typed, pasted or dropped
+// reaches it. A dialog the swap itself asks and the strip's Cancel still work.
+const SWAP_INPUT = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'keydown', 'beforeinput', 'cut', 'paste', 'drop'] as const;
+const swallow = (e: Event) => {
+  if (e.target instanceof Element && e.target.closest('dialog[open], #busy-cancel')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+};
+bus.on('board:swap', on => {
+  for (const type of SWAP_INPUT) {
+    if (on) addEventListener(type, swallow, { capture: true });
+    else removeEventListener(type, swallow, { capture: true });
+  }
+});
+
 /** `mbrd` console handle + `launchQueue` PWA file-handling (not in lib.dom yet). */
 declare global {
   // eslint-disable-next-line no-var
@@ -654,6 +672,13 @@ async function leaveNotFound() {
   const held = board.items;
   const had = await restoreSession();
   const mine = held.filter(isContent);
+  if (!had && restoreFailed()) {
+    // Their board is in the store and could not be read: nothing may be written
+    // over it, so this one stays unsaved, and restoreSession() has said so.
+    failHandover();
+    dismissGhosts();
+    return;
+  }
   if (had) {
     // Bypass addItems() — handover is not an undoable edit.
     board.items.push(...mine);
@@ -716,11 +741,8 @@ const started = (async function start() {
     // After seeding — mounting cards emits 'items' and would re-enter.
     if (notFound) bus.on('items', onFirstContent);
   }
-  // A reload opens at the newest step. The file keeps the playhead where it
-  // stood, so a board left after a few undos came back that many steps back,
-  // with the newest steps ahead of it. Not on a stale history, which replays
-  // nothing, and not on opening a file, which is not a reload.
-  if (restored && !timelineStale()) goTo(timelineSteps().length);
+  // No jump to the newest step here: the stored board is the board that was on
+  // screen, marker included, so replaying forward would re-apply undone steps.
   // Restore the URL-requested lens (e.g. #timeline). After session, before
   // openingView() — mobile reframes the view and an earlier read would be lost.
   const face = notTheirs ? null : openingFace();

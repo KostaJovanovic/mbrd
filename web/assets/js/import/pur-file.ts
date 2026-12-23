@@ -8,6 +8,7 @@ import { normalizeBoard } from '../board-schema.ts';
 import { planMerge } from '../merge.ts';
 import { toast, busy } from '../notify.ts';
 import { addFile } from '../storage/assets.ts';
+import { onThisBoard } from '../storage/storage.ts';
 import { withLift, fileKey } from '../consent.ts';
 import { readPur } from './pureref.ts';
 import type { PurRead } from './pureref.ts';
@@ -19,6 +20,7 @@ const base = (name: string) => name.replace(/\.pur$/i, '') || 'PureRef';
 
 export async function importPur(file: File): Promise<boolean> {
   const job = busy('Reading ' + file.name);
+  const same = onThisBoard();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const read: PurRead = await withLift(async lift => readPur(bytes, { lift }), fileKey(file), file.name);
@@ -48,6 +50,7 @@ export async function importPur(file: File): Promise<boolean> {
         items.push({ ...box, type: 'note', meta: { text: `Linked in PureRef, not saved in the file: ${p.name || 'a picture'}`.slice(0, NOTE_MAX) } });
       }
     }
+    if (!(await same())) return false;
     const incoming = normalizeBoard({ items, connections: [] });
     const taken = new Set([...board.items.map(i => i.id), ...board.trash.map(t => t.item.id)]);
     const plan = planMerge(incoming, taken, board.items);

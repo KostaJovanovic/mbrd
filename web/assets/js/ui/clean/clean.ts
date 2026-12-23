@@ -4467,6 +4467,7 @@ export async function dealSong(id: string) {
     const file = new File([await res.blob()], SONG_NAME, { type: 'audio/ogg' });
     // The same hash the import files it under, so this is also the lookup.
     const hash = await addFile(file);
+    if (!byId(id)) return;   // another board, by now
     const there = board.items.find(i => i.asset?.hash === hash);
     if (there) {
       select([there.id]);

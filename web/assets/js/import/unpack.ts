@@ -37,7 +37,8 @@ export async function unpackItem(id: string) {
       job.end();
     }
     // Null is a ceiling somebody said no to, which needs no second word.
-    if (!inside) return;
+    // Nor does a card that has gone since, with its board or without.
+    if (!inside || !byId(id)) return;
     if (!inside.length) {
       toast(`There is nothing inside ${item.name}`);
       return;

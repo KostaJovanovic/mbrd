@@ -5,6 +5,11 @@
 __pycache__/
 *.py[cod]
 
+# The side pictures' originals and the scripts that make and ship them: 150-odd
+# megabytes, and ref/ holds somebody else's wallpapers. What the app uses is in
+# web/assets/img/wallpaper/. The only copy is on the maintainer's disk.
+research/wallpaper-photos/
+
 # Editors / OS
 .vscode/
 .idea/
