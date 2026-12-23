@@ -24,7 +24,7 @@
     --panel-inset: 12px;
     /* Over the look's own Panel width, which is written on the element: two
        columns of rows here. */
-    --sidebar-w: min(600px, 100vw - var(--side-l) - var(--side-r)) !important;
+    --sidebar-w: min(600px + env(safe-area-inset-left), 100vw) !important;
   }
 
   /* ── The corners ───────────────────────────────────────────────────────── */
@@ -219,12 +219,17 @@
   /* ── The sheets: the whole height, at one end ──────────────────────────── */
 
   /* The menu: the tabs, the three links and the close in one row, and the rows
-     in two columns under it. */
+     in two columns under it. Flush with its three edges of the screen, a notch
+     kept clear inside it, so the one line it needs is on its right. */
   #sidebar {
     --row-h: 40px;
-    top: var(--side-y);
-    bottom: var(--side-foot);
-    left: var(--side-l);
+    inset: 0 auto var(--dock) 0;
+    width: var(--sidebar-w);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-width: 0 var(--hairline) 0 0;
+    border-radius: 0;
+    /* The shadow falls on the board only, not on an open Timeline. */
+    clip-path: inset(0 -100vmax 0 0);
     display: grid;
     grid-template: 48px minmax(0, 1fr) / auto minmax(0, 1fr) auto;
   }

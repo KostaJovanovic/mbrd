@@ -50,6 +50,10 @@ export function panelFillsScreen(
   return typeof media === 'function' && !!media(PANEL_SCREEN_QUERY)?.matches;
 }
 
+/** Whether an open panel is what the screen is for, and the board behind it is
+ *  left where it is: the whole screen, or most of one held sideways (landscape.css). */
+const panelTakesOver = () => panelFillsScreen() || heldSideways();
+
 /** Isolate one slider under a finger. Headless-testable; event wiring is in initSidebar.
  *  Only where the panel fills the screen: a sheet at the side has the board
  *  beside it already, and fading it for a drag hid the panel for nothing. */
@@ -95,8 +99,8 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
   menuBtn = el('menu-btn');
   sliderFocus = createMobileSliderFocus(sidebar!);
   // Fit and recenter centre in the room the open panel leaves: the same reach
-  // panFor() pans by, and none where the panel is the whole screen.
-  view?.setCover(() => (isOpen() && !panelFillsScreen() ? panelReach(sidebar!) : 0));
+  // panFor() pans by, and none where the panel takes over.
+  view?.setCover(() => (isOpen() && !panelTakesOver() ? panelReach(sidebar!) : 0));
 
   menuBtn!.addEventListener('click', e => {
     if (isOpen()) { close(); return; }
@@ -148,7 +152,7 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
     // Gated on viewport width, not ctx.mobile (user can set Desktop on a phone).
     // 'if-done' waits for the command to settle before closing.
     const closes = btn.dataset.closesPanel;
-    if (closes === undefined || !(panelFillsScreen() || heldSideways())) return;
+    if (closes === undefined || !panelTakesOver()) return;
     if (closes === 'if-done') {
       void Promise.resolve(result).then(done => { if (done) close(); }, () => {});
       return;
@@ -248,12 +252,12 @@ function setOpen(want: boolean, remember = true): void {
 /**
  * Pan the board by half of what the panel covers, so what was in the middle of
  * the window stays in the middle of the part the panel leaves free. Not on a
- * Mobile board, and not where the panel covers the screen, and not on a reload
+ * Mobile board, and not where the panel takes over, and not on a reload
  * that restores it (restoreOpen() does not remember), since the saved view
  * already allows for it.
  */
 function panFor(opening: boolean): void {
-  if (!view || !sidebar || view.isMobile || panelFillsScreen()) return;
+  if (!view || !sidebar || view.isMobile || panelTakesOver()) return;
   const reach = panelReach(sidebar);
   const dx = (opening ? reach : -reach) / 2;
   // The panel's own --dur-base, so the board lands with it rather than drifting
