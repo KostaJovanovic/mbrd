@@ -822,35 +822,9 @@
 }
 #nowplaying .np-volume svg { width: var(--icon-glyph); height: var(--icon-glyph); color: var(--ink-3); }
 #nowplaying .np-volume input { width: 68px; }
-#nowplaying .np-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  /* --radius-pill, not 50%, and the shape block in tokens.css is the
-     instruction: a 50% that is really a rounded rectangle which happens to be
-     square wants the pill. This is a square button with an icon in it, not a
-     disc - the play button two rules up is the disc, and it keeps its 50%. The
-     difference on screen is one tier: at Harsh, where --radius-pill is 0, this
-     squares off with the bar around it instead of being the one thing on a
-     board that declares nothing curves still curving. */
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-@media (hover: hover) {
-  #nowplaying .np-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-#nowplaying .np-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-#nowplaying .np-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 
 /* The right-hand controls: play, and the playlist's shuffle / prev / next /
-   repeat. Round icon buttons in the bar's own idiom, like the close - and
+   repeat. Round icon buttons, like the close (.sheet-btn, sidebar.css) - and
    rounded on the same token, so all three follow the corner axis together. */
 #nowplaying .np-qbtn {
   flex: none;
@@ -870,14 +844,12 @@
   #nowplaying .np-qbtn:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
 #nowplaying .np-qbtn:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-/* The press, for both round buttons at once - the comment above already says the
-   close and these are one idiom, and the pressed look is the half of that idiom
-   they share exactly. One step further into the paper than the hover, which is
-   what #toolbar's press says with the same two tokens.
+/* The press: one step further into the paper than the hover, which is what
+   #toolbar's press says with the same two tokens.
    No transition of its own, unlike the play disc and the two glyph rules up the
    file: what moves here is a background, and both blocks already run that at
    --dur-fast on --ease. There is nothing to shorten and no overshoot to undo. */
-#nowplaying :is(.np-qbtn, .np-close):active { background: var(--paper-3); }
+#nowplaying .np-qbtn:active { background: var(--paper-3); }
 #nowplaying .np-qbtn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* An engaged shuffle or repeat reads in the accent. */
 #nowplaying .np-qbtn[aria-pressed="true"] { color: var(--accent-text); }
@@ -1059,9 +1031,10 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+              rotate var(--dur-base) var(--ease-back);
 }
 @media (hover: hover) {
   #tour button:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
@@ -1354,39 +1327,6 @@
   font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* The cross, at the top right, which is where every closable surface in this app
-   puts it: #side-close and #header-close on the two panels, .tl-close on the
-   Timeline, #viewer-close on the viewer. It was at the bottom right of this bar,
-   on the reasoning that the tour bar's own cross is at the end of its row - true
-   of a bar with one row, where the end and the top right are the same place, and
-   false the moment there are three.
-
-   .tl-close's measurements, which are now every close's measurements: this
-   copied that one faithfully and both were wrong in the same two ways. 24 at
-   --radius-sm was a size nobody chose and a corner meant for the seams inside a
-   segmented control, and the ink wash was described here as "the hover the rest
-   of the app hovers with" when it was the rarest of three. --icon-button,
-   --leaf, and the paper step. */
-#tour-editor .tour-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-#tour-editor .tour-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
-@media (hover: hover) {
-  #tour-editor .tour-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-#tour-editor .tour-close:active { background: var(--paper-3); }
-#tour-editor .tour-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
 /* The strip is the one row that may grow, and it grows *upwards* - the bar is
    pinned to the foot of the window, so a tour long enough to wrap raises the top
    edge and leaves the head, the caption and both verbs exactly where they were. */

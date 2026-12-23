@@ -221,9 +221,8 @@ function openDrawer() {
   win.setAttribute('role', 'dialog');
   win.setAttribute('aria-label', 'Drawer');
 
-  const head = div('drawer-head');
-  const title = div('drawer-title');
-  const spacer = div('drawer-spacer');
+  const head = div('sheet-head');
+  const title = div('sheet-title');
 
   // The switch between the two shelves. The Special one holds what the drawer
   // will not throw out, the title card among it - which is why the title card's
@@ -257,12 +256,12 @@ function openDrawer() {
 
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'drawer-close';
+  close.className = 'sheet-btn sheet-close';
   close.setAttribute('aria-label', 'Close the drawer');
   close.append(icon('i-close'));
   close.addEventListener('click', () => { cue('pick'); closeDrawer(); });
 
-  head.append(title, spacer, specialBtn, restoreBtn, emptyBtn, close);
+  head.append(title, specialBtn, restoreBtn, emptyBtn, close);
   titleEl = title;
 
   body = div('drawer-body');

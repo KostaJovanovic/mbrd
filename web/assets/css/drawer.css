@@ -218,7 +218,7 @@
   flex-direction: column;
   background: var(--paper-card);
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
   overflow: hidden;
   /* #sidebar's entrance, off the same edge. The 22px clears the shadow. */
@@ -249,22 +249,6 @@
   pointer-events: none;
   transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
 }
-.drawer-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 14px 12px 18px;
-  border-bottom: var(--hairline) solid var(--rule-2);
-  -webkit-user-select: none;
-  user-select: none;
-}
-.drawer-title {
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  color: var(--ink);
-}
-.drawer-spacer { flex: 1 1 auto; }
 
 /* The switch to the Special shelf, Restore all, and the destructive button beside them. */
 .drawer-special,
@@ -301,28 +285,6 @@
 .drawer-empty:hover { border-color: var(--danger); }
 .drawer-empty:disabled { color: var(--ink-3); cursor: default; border-color: transparent; }
 
-.drawer-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-/* --paper-2, not --paper-3 -- tokens.css names -3 as the press state. */
-@media (hover: hover) {
-  .drawer-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.drawer-close:active { background: var(--paper-3); }
-.drawer-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-.drawer-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
-
 /* ---------------------------------------------------------------------------
    The Special shelf: the same window, dressed for what it holds.
 
@@ -338,8 +300,7 @@
     var(--paper-card);
   box-shadow: var(--shadow-2), inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 30%, transparent);
 }
-#drawer-window.is-special .drawer-head { border-bottom-color: var(--accent-text); }
-#drawer-window.is-special .drawer-title { color: var(--accent-deep); }
+#drawer-window.is-special .sheet-title { color: var(--accent-deep); }
 #drawer-window.is-special .drawer-shelf {
   border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--rule-2));
 }

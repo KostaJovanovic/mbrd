@@ -275,7 +275,7 @@ function head(count: number) {
 
   const shut = document.createElement('button');
   shut.type = 'button';
-  shut.className = 'library-close';
+  shut.className = 'library-close sheet-btn sheet-close';
   shut.setAttribute('aria-label', 'Close the board list');
   shut.title = 'Close the board list';
   // A cross on the centred panel, a back arrow where the list is a screen of
@@ -284,10 +284,9 @@ function head(count: number) {
   shut.addEventListener('click', closeLibrary);
 
   const title = document.createElement('h2');
+  title.className = 'sheet-title';
   title.textContent = 'Your boards';
-  const spacer = document.createElement('div');
-  spacer.className = 'library-spacer';
-  bar.append(shut, title, spacer);
+  bar.append(shut, title);
 
   if (count >= SEARCH_FROM || query) {
     const search = document.createElement('input');
@@ -386,7 +385,7 @@ function selectBar() {
   bar.className = 'library-selectbar';
   const stop = document.createElement('button');
   stop.type = 'button';
-  stop.className = 'library-close';
+  stop.className = 'library-close sheet-btn sheet-close';
   stop.setAttribute('aria-label', 'Stop selecting');
   stop.title = 'Stop selecting';
   stop.append(icon('i-close'));

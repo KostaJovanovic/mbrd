@@ -70,7 +70,7 @@ export const SHORTCUTS: readonly (readonly [group: string, rows: readonly KeyRow
     [['ctrl', '+', 'shift', '+', 'S'], 'export a .mbrd', inBrowser],
     [['ctrl', '+', 'shift', '+', 'S'], 'save as', isDesktop],
     [['ctrl', '+', 'B'], 'your boards'],
-    // '?' is not here: the sheet's foot says it, large (index.html).
+    [['?'], 'this list'],
     // The desktop menu's own accelerators (desktop/menu.ts).
     [['ctrl', '+', 'N'], 'new board', isDesktop],
     [['F11'], 'full screen', isDesktop],

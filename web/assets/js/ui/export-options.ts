@@ -214,6 +214,7 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     };
     go.addEventListener('click', e => { e.preventDefault(); save(); }, { signal });
     cancel.addEventListener('click', close, { signal });
+    document.getElementById('xo-close')?.addEventListener('click', close, { signal });
     // Enter anywhere in the box saves.
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); save(); }

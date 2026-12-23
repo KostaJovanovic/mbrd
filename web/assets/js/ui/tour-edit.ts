@@ -349,7 +349,7 @@ function headRow(): HTMLElement {
   count.textContent = !n ? 'no stops yet' : n === 1 ? '1 stop' : `${n} stops`;
   row.append(count);
 
-  const close = iconButton('tour-close', 'i-close', 'Stop editing the tour  Esc');
+  const close = iconButton('tour-close sheet-btn sheet-close','i-close', 'Stop editing the tour  Esc');
   close.addEventListener('click', () => { editing = false; paint(); });
   row.append(close);
   return row;

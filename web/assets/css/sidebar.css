@@ -286,6 +286,62 @@
 #side-close:active,
 #header-close:active { color: var(--accent-deep); --plate: var(--paper-3); }
 
+/* ---- the parts every other sheet takes from this panel ----
+   Dialogs, the drawer, the stickers, the playlist, the board list and the
+   viewer: one title, one icon button, one close
+   (research/ui-redesign-2026-12-23.md). */
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px 8px 18px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+dialog > .sheet-head { padding: 0 0 10px; }
+/* The tab names' own dressing: a sheet's name is its headline. */
+.sheet-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--side-title);
+  font-weight: var(--display-weight);
+  line-height: 1.2;
+  color: var(--ink);
+}
+dialog > .sheet-title { margin-bottom: 10px; }
+/* An even glyph in an even button, so a plain background centres on it; the
+   two panel closes above draw theirs in one svg from when it was 15. */
+.sheet-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+              rotate var(--dur-base) var(--ease-back);
+}
+.sheet-btn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
+@media (hover: hover) {
+  .sheet-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .sheet-close:hover { rotate: 90deg; }
+}
+.sheet-btn:active { background: var(--paper-3); color: var(--accent-deep); }
+.sheet-btn:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -1);
+  background: var(--paper-2);
+  color: var(--accent-deep);
+}
+
 /* Tab strip — outside .side-body so it holds still while a tab scrolls. */
 .side-tabs {
   display: flex;
@@ -371,7 +427,7 @@
    menu.css): an icon, a name, and whatever it carries at the far end. */
 :is(.btn-row button, .side-body .check, .side-body .field, .advanced > summary) {
   padding: 0 10px 0 var(--row-in, 10px);
-  border-radius: min(var(--radius-sm), 8px);
+  border-radius: var(--row-r);
   color: var(--ink);
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -628,6 +684,7 @@
   /* A row of the panel: a setting's name and its control, on one line. Taller
      under a finger (mobile.css). */
   --row-h: calc(32px * var(--density));
+  --row-r: min(var(--radius-sm), 8px);
   /* A boxed control's corner, capped so Softish does not make it a pill. */
   --ctl-radius: min(var(--radius-sm), 10px);
 }

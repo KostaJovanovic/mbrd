@@ -1100,51 +1100,6 @@
   visibility: visible;
   transition-delay: 0s;
 }
-.player-window-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 18px;
-  border-bottom: var(--hairline) solid var(--rule-2);
-  -webkit-user-select: none;
-  user-select: none;
-}
-.player-window-title {
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  color: var(--ink);
-}
-.player-window-spacer { flex: 1 1 auto; }
-.player-window-toggle,
-.player-window-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-/* Guarded, and on --paper-2 rather than --paper-3. This is the phone's player
-   and it had both faults at once: the hover step was the press step, and it was
-   unguarded, so a tap left the button lit at the pressed colour until you
-   touched something else. */
-@media (hover: hover) {
-  .player-window-toggle:hover,
-  .player-window-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.player-window-toggle:active,
-.player-window-close:active { background: var(--paper-3); }
-.player-window-toggle:focus-visible,
-.player-window-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-.player-window-toggle svg,
-.player-window-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* The region under the title bar. It holds the body and takes the leftover
    height; the body scrolls inside it. */
 .player-window-content {

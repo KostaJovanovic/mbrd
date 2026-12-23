@@ -637,7 +637,7 @@
         <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-volume"/></svg>
         <input id="np-volume" type="range" min="0" max="100" step="1" value="77" aria-label="Volume">
       </label>
-      <button type="button" class="np-close" aria-label="Close the player" title="Stop and close">
+      <button type="button" class="np-close sheet-btn sheet-close" aria-label="Close the player" title="Stop and close">
         <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
       </button>
     </div>
@@ -661,7 +661,7 @@
     <button type="button" class="tour-next" aria-label="The next stop" title="The next stop  Right">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg>
     </button>
-    <button type="button" class="tour-close" aria-label="End the tour" title="End the tour  Esc">
+    <button type="button" class="tour-close sheet-btn sheet-close" aria-label="End the tour" title="End the tour  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </div>
@@ -781,14 +781,12 @@
 <!-- Confirmation dialog. <dialog> for focus trap, Escape, top layer. Text and
      buttons filled by ui/dialog.js. -->
 <dialog id="ask" aria-labelledby="ask-title">
-  <h2 id="ask-title"></h2>
+  <h2 id="ask-title" class="sheet-title"></h2>
   <p id="ask-body"></p>
   <!-- Shown only when ask() gets a `field` option. -->
   <input id="ask-field" type="text" autocomplete="off" hidden>
   <div class="ask-row">
-    <!-- Keep sits apart from the destructive pair. -->
     <button type="button" id="ask-keep"></button>
-    <span class="ask-gap"></span>
     <button type="button" id="ask-cancel"></button>
     <button type="button" id="ask-go" class="danger"></button>
   </div>
@@ -797,7 +795,7 @@
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one
      field. CSS gradients over --hue; see ui/color-picker.js. -->
 <dialog id="pick" aria-labelledby="pick-title">
-  <h2 id="pick-title"></h2>
+  <h2 id="pick-title" class="sheet-title"></h2>
   <div id="pick-area" tabindex="0" role="slider"
        aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100">
     <div id="pick-dot"></div>
@@ -810,9 +808,8 @@
            autocapitalize="off" maxlength="7" aria-label="Hex colour">
   </div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="pick-cancel"></button>
-    <button type="button" id="pick-go"></button>
+    <button type="button" id="pick-go" class="primary"></button>
   </div>
 </dialog>
 
@@ -821,16 +818,15 @@
 <dialog id="compose" aria-label="Write a note">
   <div id="compose-mount"></div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="compose-cancel">Cancel</button>
-    <button type="button" id="compose-go">Add</button>
+    <button type="button" id="compose-go" class="primary">Add</button>
   </div>
 </dialog>
 
 <!-- Link card properties. The name on the chip and the address it points at,
      edited together or the address copied; filled and read by ui/link-props.js. -->
 <dialog id="link-props" aria-labelledby="lp-title">
-  <h2 id="lp-title">Link properties</h2>
+  <h2 id="lp-title" class="sheet-title">Link properties</h2>
   <label class="lp-label" for="lp-name">Name</label>
   <input id="lp-name" class="lp-input" type="text" autocomplete="off" spellcheck="false">
   <label class="lp-label" for="lp-url">Link</label>
@@ -840,9 +836,8 @@
     <button type="button" id="lp-copy" class="lp-copy">Copy</button>
   </div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="lp-cancel">Cancel</button>
-    <button type="button" id="lp-go">Save</button>
+    <button type="button" id="lp-go" class="primary">Save</button>
   </div>
 </dialog>
 
@@ -850,7 +845,12 @@
      filled and read by ui/export-options.js. The preview on the right is
      the export itself, drawn small - ui/snapshot.js boardPreview(). -->
 <dialog id="export-opts" aria-labelledby="xo-title">
-  <h2 id="xo-title">Save image</h2>
+  <header class="sheet-head">
+    <h2 id="xo-title" class="sheet-title">Save image</h2>
+    <button type="button" id="xo-close" class="sheet-btn sheet-close" aria-label="Close without saving" title="Close without saving  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <div class="xo-body">
   <div class="xo-controls">
   <label class="lp-label" for="xo-ppi">Detail</label>
@@ -888,25 +888,24 @@
   </figure>
   </div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="xo-cancel">Cancel</button>
-    <button type="button" id="xo-go">Save</button>
+    <button type="button" id="xo-go" class="primary">Save</button>
   </div>
 </dialog>
 
 <!-- Viewer: one item full-window. ui/viewer.js dispatches by type into the body.
      Head stays fixed, body scrolls. -->
 <dialog id="viewer" aria-labelledby="viewer-title">
-  <header id="viewer-head">
+  <header id="viewer-head" class="sheet-head">
     <div id="viewer-names">
       <h2 id="viewer-title"></h2>
       <p id="viewer-meta"></p>
     </div>
     <!-- The right-click menu, for a finger: there is no right-click on touch. -->
-    <button type="button" id="viewer-more" aria-label="More" aria-haspopup="menu">
+    <button type="button" id="viewer-more" class="sheet-btn" aria-label="More" aria-haspopup="menu">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-more"/></svg>
     </button>
-    <button type="button" id="viewer-close" aria-label="Close this view" title="Close this view  Esc">
+    <button type="button" id="viewer-close" class="sheet-btn sheet-close" aria-label="Close this view" title="Close this view  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
@@ -918,9 +917,9 @@
      values stored as metadata on the item, original bytes untouched. Stage
      sized by CSS, frame positioned in % by ui/darkroom.js. -->
 <dialog id="darkroom" aria-labelledby="darkroom-title">
-  <header id="darkroom-head">
-    <h2 id="darkroom-title">Edit picture</h2>
-    <button type="button" id="darkroom-close" aria-label="Close the picture editor" title="Close the picture editor  Esc">
+  <header class="sheet-head">
+    <h2 id="darkroom-title" class="sheet-title">Edit picture</h2>
+    <button type="button" id="darkroom-close" class="sheet-btn sheet-close" aria-label="Close the picture editor" title="Close the picture editor  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
@@ -997,16 +996,20 @@
   <!-- Borrows .ask-row from #ask — one button style across all dialogs. -->
   <footer id="darkroom-foot" class="ask-row">
     <button type="button" id="darkroom-reset">Reset</button>
-    <span class="ask-gap"></span>
     <button type="button" id="darkroom-cancel">Cancel</button>
-    <button type="button" id="darkroom-apply">Apply</button>
+    <button type="button" id="darkroom-apply" class="primary">Apply</button>
   </footer>
 </dialog>
 
 <!-- Credits dialog. Static markup (ui/credits.js is just listeners). Faces are
      committed files, not GitHub URLs — no external requests, works offline. -->
 <dialog id="credits" aria-labelledby="credits-title">
-  <h2 id="credits-title">Credits</h2>
+  <header class="sheet-head">
+    <h2 id="credits-title" class="sheet-title">Credits</h2>
+    <button type="button" id="credits-close" class="sheet-btn sheet-close" aria-label="Close the credits" title="Close the credits  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <!-- The scroller. The sheet itself must not scroll: a scrolling <dialog>
        reserves the scrollbar's strip inside its own border box and Chromium
        does not round that strip, so both right corners square off once the
@@ -1289,38 +1292,35 @@
     </ul>
   </details>
   </div>
-
-  <!-- .ask-row, same as every other dialog. -->
-  <div class="ask-row">
-    <span class="ask-gap"></span>
-    <button type="button" id="credits-close">Close</button>
-  </div>
 </dialog>
 
 <!-- Inventory: what the board contains and how large it is. Shell only — body
      built by ui/inventory.js on each open. Leads into the Optimize action. -->
 <dialog id="inventory" aria-labelledby="inventory-title">
-  <h2 id="inventory-title">What is in this board</h2>
+  <header class="sheet-head">
+    <h2 id="inventory-title" class="sheet-title">What is in this board</h2>
+    <button type="button" id="inventory-close" class="sheet-btn sheet-close" aria-label="Close this list" title="Close this list  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <div id="inventory-body"></div>
   <!-- Ids, not data-cmd — a <dialog> is in the top layer, outside the sidebar's
        delegated listener. ui/inventory.js wires these. -->
   <div class="ask-row">
     <button type="button" id="inventory-optimize">Optimize</button>
-    <span class="ask-gap"></span>
-    <button type="button" id="inventory-close">Close</button>
   </div>
 </dialog>
 
 <!-- Every keyboard shortcut. Shell only, filled by ui/shortcuts.ts on first open.
      The scroller is the credits sheet's, for the reason given there. -->
 <dialog id="shortcuts" aria-labelledby="shortcuts-title">
-  <h2 id="shortcuts-title">Shortcuts</h2>
+  <header class="sheet-head">
+    <h2 id="shortcuts-title" class="sheet-title">Shortcuts</h2>
+    <button type="button" id="shortcuts-close" class="sheet-btn sheet-close" aria-label="Close the shortcuts" title="Close the shortcuts  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <div class="credits-scroll"><div id="shortcuts-body"></div></div>
-  <div class="ask-row">
-    <p class="keys-own"><kbd>?</kbd> opens this list</p>
-    <span class="ask-gap"></span>
-    <button type="button" id="shortcuts-close">Close</button>
-  </div>
 </dialog>
 
 <input id="file-input" type="file" multiple hidden>

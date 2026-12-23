@@ -113,17 +113,16 @@ function openStickerWindow() {
   if (win) return;
   win = div('sticker-window');
 
-  const head = div('sticker-window-head');
-  const title = div('sticker-window-title');
+  const head = div('sheet-head');
+  const title = div('sheet-title');
   title.textContent = 'Stickers';
-  const spacer = div('sticker-window-spacer');
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'sticker-window-close';
+  close.className = 'sheet-btn sheet-close';
   close.setAttribute('aria-label', 'Close stickers');
   close.innerHTML = CLOSE_ICON;
   close.addEventListener('click', () => { cue('pick'); closeStickerWindow(); });
-  head.append(title, spacer, close);
+  head.append(title, close);
 
   body = div('sticker-window-body');
   win.append(head, body);

@@ -8,9 +8,9 @@
    overrides below rely on document order. */
 #ask, #credits, #inventory, #shortcuts, #link-props, #export-opts {
   max-width: min(420px, calc(100vw - 32px));
-  padding: 22px 24px 18px;
+  padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
@@ -21,17 +21,7 @@
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-#ask h2, #credits h2, #inventory h2, #shortcuts h2, #link-props h2, #export-opts h2 {
-  margin: 0 0 8px;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  font-weight: 400;
-  color: var(--ink);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
 /* text-wrap: pretty avoids orphans in short question text. */
 #ask p {
@@ -51,9 +41,11 @@
   min-height: calc(35px * var(--density));
   margin: 0 0 14px;
   padding: 0 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  /* A fill and no line, the panel's way of showing a shape; the line comes with
+     the focus. */
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   color: var(--ink);
   font: inherit;
 }
@@ -98,9 +90,9 @@
   width: 100%;
   min-height: calc(35px * var(--density));
   padding: 0 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   color: var(--ink);
   font: inherit;
 }
@@ -132,23 +124,21 @@ textarea.lp-url {
   min-height: calc(35px * var(--density));
   padding: 0 14px;
   color: var(--ink);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
-              color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .lp-copy:hover { background: var(--paper-2); border-color: var(--accent-text); color: var(--accent-deep); }
+  .lp-copy:hover { background: var(--paper-3); color: var(--accent-deep); }
 }
 .lp-copy:active { background: var(--paper-3); }
 .lp-copy:focus { outline: none; }
 .lp-copy:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
 }
 
 /* ── Export options ────────────────────────────────────────────────────────
@@ -249,50 +239,47 @@ textarea.lp-url {
 #xo-only-row { margin: 0 0 14px; }
 .xo-check input { margin: 0; accent-color: var(--accent-text); }
 
-.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* Pushes paired answers to the far end; collapses when the row wraps. */
-.ask-gap { flex: 1 1 0; min-width: 0; }
+/* On touch a dialog takes the focus itself (ui/dialog.ts), and the browser's
+   ring round the whole sheet says nothing. */
+dialog:focus { outline: none; }
+
+/* The foot: the answers share the width evenly, and wrap when their words need
+   more of it. The one that does the thing is the accent's. */
+.ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-row button {
-  min-height: calc(35px * var(--density));
+  flex: 1 1 0;
+  min-height: calc(34px * var(--density));
   padding: 0 14px;
   color: var(--ink);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
               transform var(--dur-base) var(--ease-back),
               color var(--dur-fast) var(--ease);
 }
-/* Guarded: the lift would stay raised on touch until the dialog closed. */
+.ask-row button.primary { background: var(--accent); color: var(--accent-fg); }
+/* The irreversible choice — danger colour, and never the one with focus. */
+.ask-row button.danger { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
-  .ask-row button:hover {
-    background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
-    transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
+  .ask-row button:hover { background: var(--paper-3); color: var(--accent-deep); }
+  .ask-row button.primary:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  .ask-row button.danger:hover {
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+    color: var(--paper-card);
   }
 }
-.ask-row button:active { transform: scale(var(--btn-press)); background: var(--paper-3); }
+.ask-row button:active { transform: scale(var(--btn-press)); }
 /* The dialog opens focused, so the default ring shows every time. Suppressed
    for mouse; drawn in the app's own ring for keyboard navigation. */
 .ask-row button:focus { outline: none; }
 .ask-row button:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
 }
 .ask-row button[hidden] { display: none; }
-/* The irreversible choice — danger colour, and never the one with focus. */
-.ask-row button.danger { border-color: var(--danger); color: var(--danger); }
-@media (hover: hover) {
-  .ask-row button.danger:hover {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: var(--paper-card);
-  }
-}
 @keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
 
 /* Not a sheet: the note being composed is a card, and a card inside a card is
@@ -314,9 +301,7 @@ textarea.lp-url {
    and a closed dialog stays on screen. */
 #compose[open] { display: flex; }
 #compose::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
   transition: opacity calc(var(--dur-travel) / 2) ease-out;
 }
 /* A note outgrown into a document, and one going back: the dim goes with the
@@ -414,7 +399,6 @@ textarea.lp-url {
   display: flex;
   flex-direction: column;
 }
-#credits h2, #shortcuts h2 { margin-bottom: 16px; }
 .credits-scroll {
   overflow: hidden auto;
   /* Without this a flex item refuses to shrink under its content and the
@@ -425,8 +409,8 @@ textarea.lp-url {
      is room for the first face to lift and grow under the pointer, which an
      overflow box would clip. Each negative margin pays its padding back, so
      nothing on the page moves. */
-  margin: -8px -22px 14px -16px;
-  padding: 8px 22px 8px 16px;
+  margin: 0 -16px -8px;
+  padding: 8px 16px;
   /* A hairline at either edge, only while rows are scrolled past it, the way
      .side-body does it (sidebar.css). */
   --edge: linear-gradient(var(--rule), var(--rule));
@@ -662,9 +646,9 @@ textarea.lp-url {
   width: min(880px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
-  padding: 18px 20px 16px;
+  padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
@@ -673,39 +657,11 @@ textarea.lp-url {
 }
 /* display:flex on [open] only — see #compose for why. */
 #darkroom[open] { display: flex; flex-direction: column; gap: 12px; }
-/* Tint only, no blur, unlike its siblings: the blur was redone on every frame
-   of a crop drag, about 7ms of a 26ms frame on a Galaxy S22+. */
+/* Tint only, as every sheet: a blur was redone on every frame of a crop drag,
+   about 7ms of a 26ms frame on a Galaxy S22+. */
 #darkroom::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
-
-#darkroom-head { display: flex; align-items: baseline; gap: 12px; }
-#darkroom-title {
-  margin: 0;
-  flex: 1 1 auto;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-weight: var(--display-weight);
-}
-#darkroom-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  /* Scales with --density, unlike bar buttons pinned to the glass. */
-  width: calc(var(--icon-button) * var(--density));
-  height: calc(var(--icon-button) * var(--density));
-  color: var(--ink-2);
-  border: none;
-  border-radius: var(--leaf);
-  background: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-@media (hover: hover) {
-  #darkroom-close:hover { color: var(--accent-deep); background: var(--paper-2); }
-}
-#darkroom-close:active { background: var(--paper-3); }
-#darkroom-close:focus-visible { color: var(--accent-deep); background: var(--paper-2); }
 
 /* Stage centres the plate; the plate IS the picture. Nothing may size the
    plate independently — the crop frame's percentages depend on it. */
@@ -929,25 +885,6 @@ textarea.lp-url {
   min-width: 26px;
   height: 26px;
   padding: 0 6px;
-}
-
-/* The key that opens the sheet, large at its foot. */
-.keys-own {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  color: var(--ink);
-}
-.keys-own kbd {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  font-size: var(--t-title);
 }
 
 /* ── The inventory sheet ───────────────────────────────────────────────────

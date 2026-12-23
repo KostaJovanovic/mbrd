@@ -153,6 +153,7 @@
 /* Close button stops spinning at Harsh. */
 :root[data-whimsy="2"] #side-close:hover,
 :root[data-whimsy="2"] #header-close:hover { transform: none; }
+:root[data-whimsy="2"] .sheet-close:hover { rotate: none; }
 
 /* Hamburger wave: three bars sample one sine at 0/120/240 degrees, Softish
    only. Eight keyframe samples at 45-degree steps with linear timing (error
@@ -372,6 +373,7 @@
 
   /* Ornament that is only movement. */
   :is(#side-close, #header-close):hover { transform: none; }
+  .sheet-close:hover { rotate: none; }
   :root[data-whimsy="0"] #menu-btn:hover span { animation: none; }
 
   /* Clean mode is a game made of flights and stays as it was: every duration

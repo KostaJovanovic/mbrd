@@ -26,7 +26,7 @@
   left: max(var(--panel-inset), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  background: var(--paper);
+  background: var(--paper-card);
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
@@ -47,32 +47,13 @@
   padding: 8px 12px 8px 18px;
   border-bottom: var(--hairline) solid var(--rule);
 }
-.library-head h2 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.library-head .sheet-title { white-space: nowrap; }
 .library-spacer { flex: 1; }
 /* The close is first in the source, for a phone's back arrow on the left; on
    a wide screen it is the cross at the right end, where every panel has it. */
 .library-head .library-close { order: 10; }
-.library-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-3);
-  cursor: pointer;
-}
-.library-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* The back arrow, shown only where the list fills the screen. */
 .library-close svg:nth-of-type(2) { display: none; }
-@media (hover: hover) {
-  .library-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.library-close:active { background: var(--paper-3); }
-.library-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
 
 .library-search {
   width: 220px;
@@ -537,7 +518,8 @@
   .library-head .library-close { order: 0; }
   .library-head .library-close svg:nth-of-type(1) { display: none; }
   .library-head .library-close svg:nth-of-type(2) { display: block; }
-  .library-head h2 { font-size: 1.05rem; }
+  /* A back arrow does not spin. */
+  .library-head .library-close { rotate: none; }
   /* New board as its plus alone: the head has no room for the words. */
   .library-make { padding: 6px 8px; }
   .library-make span { display: none; }

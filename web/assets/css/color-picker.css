@@ -9,9 +9,9 @@
    ~300px so that 1% of saturation is at least 1px of travel. */
 #pick {
   max-width: min(340px, calc(100vw - 32px));
-  padding: 22px 24px 18px;
+  padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
@@ -29,19 +29,9 @@
 }
 /* Only when open: unconditional display would override <dialog>'s display:none. */
 #pick[open] { display: grid; gap: 12px; }
-#pick::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-#pick h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  font-weight: 400;
-  color: var(--ink);
-}
+#pick::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
+/* The sheet's own gap is under it. */
+#pick .sheet-title { margin: 0; }
 
 /* The SB plane. Three CSS layers avoid repainting on hue change.
    touch-action: none prevents the browser from claiming the drag as a scroll. */
@@ -138,7 +128,7 @@
   flex: 0 0 auto;
   width: calc(38px * var(--density));
   height: calc(38px * var(--density));
-  border-radius: var(--leaf);
+  border-radius: var(--ctl-radius);
   border: var(--hairline) solid var(--rule-2);
   background: var(--picked, var(--paper));
 }
@@ -148,17 +138,16 @@
   min-width: 0;
   min-height: calc(38px * var(--density));
   padding: 0 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   color: var(--ink);
   font: inherit;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
 }
 #pick-hex:focus { outline: none; border-color: var(--accent-text); }
 
 /* Fallback for WebKit below 16.2, which lacks color-mix(). */
 @supports not (color: color-mix(in srgb, red, blue)) {
-  #pick::backdrop { background: rgb(var(--ink-c) / 42%); }
+  #pick::backdrop { background: rgb(var(--ink-c) / 34%); }
 }
