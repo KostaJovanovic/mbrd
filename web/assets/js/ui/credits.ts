@@ -1,6 +1,6 @@
 // Credits sheet. Borrows #ask's dressing (same paper, hairline, radius) but
 // not dialog.ts's queue — this asks nothing and resolves nothing. Faces are
-// committed images, not fetched from GitHub. Its folds (More, and each block
+// committed images, not fetched from GitHub. Its folds (More, and each row
 // under Made with) open and close in motion, at the whimsy level's own pace.
 
 import { el, readToken } from '../util.ts';

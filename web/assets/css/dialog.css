@@ -395,7 +395,11 @@ textarea.lp-url {
 
 /* Credits sheet — wider than the question to fit a quote on two lines. */
 #credits {
-  max-width: min(480px, calc(100vw - 32px));
+  /* A width of its own, since a container cannot take one from what it holds.
+     100cqw is the sheet's column, whatever a scrollbar takes from the box. */
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  container-type: inline-size;
   overflow: hidden;
 }
 /* The sheet holds its shape and .credits-scroll inside it takes the overflow.
@@ -412,20 +416,28 @@ textarea.lp-url {
 }
 #credits h2 { margin-bottom: 16px; }
 .credits-scroll {
-  overflow-y: auto;
+  overflow: hidden auto;
   /* Without this a flex item refuses to shrink under its content and the
      scrollbar lands back on the sheet. */
   min-height: 0;
-  /* The bar rides inside the sheet's own padding rather than on its edge. The
-     -6px on the left pays for the summary's negative margin below, which would
-     otherwise poke out of this box and raise a horizontal bar. The 8px on top
-     is room for the first face to lift and grow under the pointer — an
-     overflow box clips its own first row, and --btn-lift -3px with --btn-grow
-     1.04 and a shadow puts the top of that circle outside it. Each negative
-     margin pays its padding back, so nothing on the page moves. */
-  margin: -8px -10px 0 -6px;
-  padding: 8px 10px 0 6px;
+  /* The bar rides inside the sheet's own padding rather than on its edge, and
+     a row's hover reaches 10px past its words on either side. The 8px on top
+     is room for the first face to lift and grow under the pointer, which an
+     overflow box would clip. Each negative margin pays its padding back, so
+     nothing on the page moves. */
+  margin: -8px -22px 14px -16px;
+  padding: 8px 22px 8px 16px;
+  /* A hairline at either edge, only while rows are scrolled past it, the way
+     .side-body does it (sidebar.css). */
+  --edge: linear-gradient(var(--rule), var(--rule));
+  --cover: linear-gradient(var(--paper-card), var(--paper-card));
+  background:
+    var(--cover) 16px 0 / 100cqw 1px no-repeat local,
+    var(--cover) 16px 100% / 100cqw 1px no-repeat local,
+    var(--edge) 16px 0 / 100cqw 1px no-repeat scroll,
+    var(--edge) 16px 100% / 100cqw 1px no-repeat scroll;
 }
+.credits-scroll > * { width: 100cqw; }
 .credit-list {
   margin: 0 0 18px;
   padding: 0;
@@ -448,7 +460,6 @@ textarea.lp-url {
   border-radius: 50%;
   border: var(--hairline) solid var(--rule-2);
   background: var(--paper-2);
-  box-shadow: var(--shadow-1);
   transition: border-color var(--dur-fast) var(--ease),
               transform var(--dur-base) var(--ease-back);
 }
@@ -473,9 +484,18 @@ textarea.lp-url {
   color: var(--accent-text);
   text-decoration: underline;
 }
-.credit-who { min-width: 0; }
+/* The name at the left and the site at the far end, as the rows under Made with
+   are; the words under them take the whole width. */
+.credit-who {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.credit-who > p { flex: 1 0 100%; }
 .credit-name {
-  display: inline-block;
   font-family: var(--font-display);
   font-size: var(--t-body);
   color: var(--ink);
@@ -486,77 +506,81 @@ textarea.lp-url {
   .credit-name:hover { color: var(--accent-text); text-decoration: underline; }
 }
 .credit-name:focus { outline: none; }
+/* Closer than --sel-gap, which would lie over the quote under it. */
 .credit-name:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 .credit-site {
-  display: block;
-  font-family: var(--font-display);
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
-  letter-spacing: calc(0.06em * var(--ls-scale));
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* Border-left instead of quote marks — avoids nested punctuation around the
-   placeholder line. */
+/* Set in the display face, which is what says it is a quote. */
 .credit-quote {
-  margin: 8px 0 0;
-  padding-left: 10px;
-  border-left: var(--hairline) solid var(--rule-2);
-  font-size: var(--t-small);
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--t-body);
   font-style: var(--display-italic);
   color: var(--ink-2);
   /* Avoids orphans in a short pull quote. */
   text-wrap: pretty;
 }
 
-/* Third-party credits, folded under a <details>. The summary is dressed as
-   the app's own button; the marker is a CSS chevron. */
-.credits-more {
-  margin: 4px 0 18px;
-  border-top: var(--hairline) solid var(--rule);
-  padding-top: 12px;
+/* More, and everything under Made with, is one row: the sidebar's
+   (sidebar.css), a name and whatever it carries at the far end. The row's
+   shape reaches 10px past the words, so the words keep the sheet's edge. */
+.credits-scroll > .credits-more {
+  width: calc(100cqw + 20px);
+  margin: 14px -10px 0;
 }
-.credits-more > summary {
+/* The one line in the sheet, between the author and everybody else. */
+.credits-more::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 10px 8px;
+  background: var(--rule);
+}
+:is(.credits-more, .credits-dep) > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--row-h, calc(30px * var(--density)));
+  padding: 4px 10px;
+  border-radius: min(var(--radius-sm), 8px);
   list-style: none;
   cursor: pointer;
-  font-family: var(--font-display);
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  border-radius: var(--leaf);
-  padding: 4px 6px;
-  margin: -4px -6px;
+  font-size: var(--t-body);
+  line-height: 1.25;
+  color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
   transition: color var(--dur-fast) var(--ease),
               background var(--dur-fast) var(--ease);
 }
-.credits-more > summary::-webkit-details-marker { display: none; }
+:is(.credits-more, .credits-dep) > summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
-  .credits-more > summary:hover { color: var(--ink); background: var(--paper-2); }
+  :is(.credits-more, .credits-dep) > summary:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.credits-more > summary:focus { outline: none; }
-.credits-more > summary:focus-visible {
+:is(.credits-more, .credits-dep) > summary:active { background: var(--paper-3); }
+:is(.credits-more, .credits-dep) > summary:focus { outline: none; }
+/* Inside the row's edge: a fold in motion clips what stands outside it. */
+:is(.credits-more, .credits-dep) > summary:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: calc(var(--sel-line) * -1);
 }
-/* Chevron: two borders on a square. Right when shut, down when open. */
-.credits-more > summary::before {
-  content: "";
+.credits-more .row-chevron {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  rotate: -45deg;
-  translate: 1px 0;
-  transition: rotate var(--dur-fast) var(--ease), translate var(--dur-fast) var(--ease);
+  width: 13px;
+  height: 13px;
+  /* The drawing stops short of its box, so this ends it level with the words. */
+  margin-right: -3px;
+  color: var(--ink-3);
+  transition: transform var(--dur-fast) var(--ease);
 }
-.credits-more[open] > summary::before { rotate: 45deg; translate: 0 -1px; }
+.credits-more[open] .row-chevron { transform: rotate(90deg); }
 
 .credits-note {
   margin: 12px 0 0;
@@ -573,82 +597,28 @@ textarea.lp-url {
 /* The words under the author's card: pulled up to it, since the list's own
    foot margin is the gap before the fold. */
 .credits-about { margin: -6px 0 18px; }
-/* The second card, inside the fold, sits clear of the summary. */
-.credits-fold-list { margin: 10px 0 18px; }
-/* The fold's two parts, people and what ships, each under a small head; the
-   second also gets a rule, so the cards above do not read as more of the list. */
+/* The fold's two parts, people and what ships, each under a name of its own.
+   Inset by the 10px the fold reaches out, back to the sheet's edge. */
 .credits-head {
-  margin: 14px 0 0;
+  margin: 18px 10px 0;
   font-family: var(--font-display);
-  font-size: var(--t-small);
+  font-size: calc(var(--t-body) + 2px);
   font-weight: inherit;
-  color: var(--ink-3);
+  color: var(--ink);
 }
-.credits-head-deps {
-  border-top: var(--hairline) solid var(--rule);
-  padding-top: 12px;
-}
-/* What the app is made with: a block each, three to a row. A block opens in
-   its own column, and the row grows with it rather than the others stretching
-   (align-items: start), so a press never moves the block pressed. */
+.credits-fold-list { margin: 10px 10px 0; }
 .credits-deps {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  align-items: start;
 }
-.credits-dep {
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
-  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-.credits-dep[open] {
-  border-color: var(--accent);
-  background: var(--paper-card);
-}
-.credits-dep > summary {
-  display: block;
-  list-style: none;
-  cursor: pointer;
-  padding: 7px 9px;
-  /* The block's radius less its border, or the hover's corners stand out past
-     the curve of the edge round them. */
-  border-radius: calc(var(--leaf) - var(--hairline));
-  font-family: var(--font-display);
-  font-size: var(--t-small);
-  line-height: 1.25;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-.credits-dep > summary::-webkit-details-marker { display: none; }
-@media (hover: hover) {
-  .credits-dep > summary:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.credits-dep[open] > summary {
-  color: var(--accent-deep);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.credits-dep > summary:focus { outline: none; }
-.credits-dep > summary:focus-visible {
-  outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
-}
-/* What drops: the source, the licence, who, and why - one per line, since a
-   third of the sheet is too narrow to run them together as a sentence. */
+/* What drops: why, across the whole row, then who and where it comes from. */
 .credits-dep-body {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  padding: 0 9px 9px;
-  font-size: var(--t-tiny);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 3px 10px 10px;
+  font-size: var(--t-small);
   line-height: 1.4;
 }
 .credits-dep-body a {
@@ -664,23 +634,17 @@ textarea.lp-url {
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
-/* A chip, not a word — reads as metadata rather than part of the sentence.
-   Allowed to wrap: "Pixabay Content License" is wider than a column. So a
-   rounded box rather than a pill, whose ends would crowd a second line. */
 .credits-lic {
-  display: inline-block;
-  padding: 2px 7px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
-  letter-spacing: calc(0.04em * var(--ls-scale));
+  font-size: var(--t-small);
+  text-align: right;
   color: var(--ink-3);
 }
 .credits-by {
   color: var(--ink-3);
 }
+.credits-src { overflow-wrap: anywhere; }
 .credits-why {
+  flex: 1 0 100%;
   color: var(--ink-2);
   text-wrap: pretty;
 }
