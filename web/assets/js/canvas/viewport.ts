@@ -25,23 +25,6 @@ export type MobileScreenRect = {
 };
 
 /**
- * The board's one small picture (canvas/miniature.ts), injected because that module
- * imports this one. `on` while it is up, `hiding` while the cards under it are out
- * of sight, so none is built or restyled for a view that moves, `off` a console
- * switch for measuring without it.
- */
-export type Mini = {
-  on: boolean;
-  hiding: boolean;
-  off: boolean;
-  soon(): boolean;
-  move(): void;
-  follow(): void;
-  land(): void;
-  press(clientX: number, clientY: number): boolean;
-};
-
-/**
  * What the corner calls 100%, and now also what it is.
  *
  * Used to be 0.8 (a rebase so a board at scale 0.8 read "100%"); now 100% is
@@ -607,8 +590,6 @@ export class Viewport {
   // ui/sidebar.ts injects it. Fit, recenter and the zoom buttons centre in the
   // room that leaves - see _shift(). Unwired it is 0, and the room is the window.
   _cover: () => number;
-  /** The picture shown for the board while it moves zoomed out - see Mini. */
-  mini: Mini | null;
 
   constructor(viewportEl: HTMLElement, worldEl: HTMLElement, originMark?: HTMLElement | null, plane?: HTMLElement | null) {
     this.el = viewportEl;
@@ -649,7 +630,6 @@ export class Viewport {
     this.moving = false;
     this.holding = false;
     this._cover = () => 0;
-    this.mini = null;
 
     this.measure();
     const ro = new ResizeObserver(() => {
@@ -1330,7 +1310,6 @@ export class Viewport {
     // classList test there would be a style read per frame to learn something
     // this object already knows.
     this.moving = true;
-    this.mini?.move();
     this._pin();
     clearTimeout(this._still);
     const seen = ++this._changes;
@@ -1362,13 +1341,11 @@ export class Viewport {
     this._setIz(1 / this.zoom);
     this._rungs(this.zoom);
     this._shadowsOut(this.zoom < farZoom());
-    this.mini?.follow();
     // One more pass over everything that draws the view, now that it has
     // stopped: this is the frame where the cheap versions are exchanged for
     // the proper ones. Announced directly rather than through apply(), which
     // would call this method again and restart the timer it is ending.
     this.bus.emit('change', this);
-    this.mini?.land();
   }
 
   /**
@@ -1416,7 +1393,7 @@ export class Viewport {
       this._outAt = 0;
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
-      this.world.style.willChange = this._layered();
+      this.world.style.willChange = 'transform';
       this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
       return;
     }
@@ -1427,16 +1404,11 @@ export class Viewport {
     if (!this._outAt || z > this._outLow * 1.02) { this._outAt = now; this._outLow = z; }
     else this._outLow = Math.min(this._outLow, z);
     const out = z <= this._peak / PIN_OUT
-      && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP)
-      && !this.mini?.soon();
+      && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP);
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
-    if (this._repin || this.mini?.hiding || (!out && z < this._pinned * pinIn)) return;
+    if (this._repin || (!out && z < this._pinned * pinIn)) return;
     this._reraster();
   }
-
-  /** The hint that keeps #world a layer. With `opacity` where its picture may
-   *  hide it: unhinted, that write drew the board again, 24ms on a Galaxy S22+. */
-  _layered() { return this.mini ? 'transform, opacity' : 'transform'; }
 
   /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
   _reraster() {
@@ -1445,7 +1417,7 @@ export class Viewport {
     this._repin = requestAnimationFrame(() => {
       this._repin = 0;
       this._pinned = this._peak = this.zoom;
-      this.world.style.willChange = this._layered();
+      this.world.style.willChange = 'transform';
     });
   }
 
@@ -1605,9 +1577,7 @@ export class Viewport {
     // sweep through 20-45%, to 3-7). Outside it they are a layer of their own
     // while carried, and otherwise part of the one under the board.
     for (const el of [this.world, this.plane]) {
-      // Out of sight behind its picture it stays where it was: moved, Chromium drew
-      // it again at every doubling all the same, 40-80ms on a Galaxy S22+.
-      if (!el || (el === this.world && this.moving && this.mini?.hiding)) continue;
+      if (!el) continue;
       el.style.translate = split ? `${x} ${y}` : '';
       el.style.scale = split ? String(z) : '';
       el.style.transform = !split ? `translate(${x}, ${y}) scale(${z})` : el === this.world ? OWN_PLANE : '';
@@ -1652,7 +1622,7 @@ export class Viewport {
     if (!this.moving) {
       if (!this._iz) this._setIz(1 / z);
       this._rungs(z);
-    } else if (!this.mini?.hiding) {
+    } else {
       // Out once the gesture zooms out, and out until it ends: bringing them
       // back mid-gesture would be one more raster of the board for a pinch that
       // is about to settle anyway.
@@ -1661,7 +1631,6 @@ export class Viewport {
     if (!this.holding) this._moving();
     // After _moving(), whose first frame decides how the move is written.
     this._place();
-    this.mini?.follow();
 
     // The origin mark, centred on the point the axes cross.
     //
