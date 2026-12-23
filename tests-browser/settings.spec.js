@@ -13,6 +13,7 @@ const state = page => page.evaluate(() => {
     settings: board.settings,
     arrangement: board.arrangement,
     look: board.sharedAppearance,
+    wallpaper: board.wallpaper,
     title: board.mobileHeader,
     mode: board.layoutMode,
     stored: Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])),

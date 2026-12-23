@@ -29,7 +29,7 @@ import { VERSION } from '../version.js';
 import type { PackedBoard } from './mbrd.ts';
 import { layoutFromTail, deadBytes } from './zip.ts';
 import type { ZipLayout } from './zip.ts';
-import { allAssets, clearAssets, getAsset } from './assets.ts';
+import { allAssets, clearAssets, getAsset, putAsset, realIds, settled } from './assets.ts';
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
@@ -167,6 +167,8 @@ function carryShot(url: string | null) {
 async function takeThumb() {
   // Inside a child the screen is not the file's picture; the last one is.
   if (!atTop() || (shot && shot.gen === edits)) return shot?.url ?? null;
+  // A photograph still being read would be decoded whole to be drawn this small.
+  await settled();
   const gen = edits;
   const url = await makeThumb().catch(() => null);
   if (url) {
@@ -426,6 +428,7 @@ export async function exportBoard({ pickNew = false, history = true, copy = fals
       await inTurn(() => writeBoardFile(target, data, {
         allowMissing: false,
         whole: picked,
+        picked,
         compact: true,
         copy: !!copyTo,
         writing: () => { if (picking) job.label('Writing the file'); },
@@ -516,8 +519,23 @@ export async function openBoard() {
  *  current board first (before unpack, because withFreshAssets() swaps the
  *  asset store). Takes the id of the row that already points at this file, or
  *  mints a fresh one so the new board doesn't overwrite the outgoing row. */
-export async function openFile(file: File, ref: DocumentRef | null = null) {
+export function openFile(file: File, ref: DocumentRef | null = null) {
+  return swapTurn(() => replaceWithFile(file, ref));
+}
+
+async function replaceWithFile(file: File, ref: DocumentRef | null) {
   try {
+    // The board on screen, asked for again: a double-click on its file. `file`
+    // was read before its last edits were written, so loading it would undo them.
+    // Loaded after all when something else has changed it on disk since.
+    const isOpen = () => !!ref?.path && !!doc?.path && pathKey(ref.path) === pathKey(doc.path);
+    if (isOpen()) {
+      if (folder && !(await saveDocument())) return false;
+      if (doc && isOpen() && !(await changedElsewhere(doc))) {
+        toast(file.name + ' is open already');
+        return true;
+      }
+    }
     const fate = await askIfNewer(file, file.name, ref);
     if (fate === 'stop') return false;
     let copy = fate === 'copy';
@@ -536,12 +554,19 @@ export async function openFile(file: File, ref: DocumentRef | null = null) {
         // manifest.app decides whether the stored title needs its underscores
         // decoding - see titleForOpenedBoard(). The field was documented as
         // informational; this is the one thing that reads it.
-        loadBoard({ ...data, title: titleForOpenedBoard(data.title, file.name, manifest.app) });
-        carryShot(thumb);
         const unasked = !copy && !!newerWriter(manifest.app);
         if (unasked) copy = true;
+        // A file already on the shelf is that row's board, so opening it twice
+        // lists it once. A copy is a board of its own, or its row would point
+        // at the newer file. Found before the load: nothing may be awaited
+        // between the board, its file and its id changing.
+        const id = (copy ? undefined : await rowForFile(ref)) ?? uid('brd');
+        loadBoard({ ...data, title: titleForOpenedBoard(data.title, file.name, manifest.app) });
+        carryShot(thumb);
         // A copy has no file, so the next save makes one rather than writing this.
         doc = copy ? null : ref;
+        seen = seenAs(doc, file);
+        const idKept = setCurrentBoardId(id);
         reportDocument();
         // The manifest is a file's, so its stamp is only a stamp if it is text.
         // Anything else starts the board's created date afresh at the next save,
@@ -549,15 +574,11 @@ export async function openFile(file: File, ref: DocumentRef | null = null) {
         created = (typeof manifest.created === 'string' && manifest.created) || null;
         opened = true;
         toast(unasked ? copyNote(file.name, manifest.app) : 'Opened ' + file.name);
+        await idKept;
         return true;
       });
     } finally {
       job.end();
-      // Only a successfully opened board gets an id — a failed open keeps the
-      // old board's shelf row. A file already on the shelf is that row's
-      // board, so opening it twice lists it once.
-      // A copy is a board of its own, or its row would point at the newer file.
-      if (opened) await setCurrentBoardId((copy ? undefined : await rowForFile(ref)) ?? uid('brd'));
       // Latches belong to the outgoing board (same as switchBoard/New).
       resetSessionLatches();
       // The board and its row, now, on a desktop with a boards folder: the row
@@ -678,7 +699,7 @@ async function pushOnce(force: boolean, onProgress?: (done: number, total: numbe
   if (!provider) throw new Error('that cloud account is not available in this build');
   if (!provider.signedIn()) throw new Error(`sign in to ${provider.label} first`);
 
-  const out = await pushBoard(provider, id, serializeBoard(), { known, force, onProgress });
+  const out = await pushBoard(provider, id, await realIds(serializeBoard()), { known, force, onProgress });
   if (out.ok) {
     await writeSyncRow(id, out.row);
     noteCurrentSync(out.row);
@@ -714,7 +735,7 @@ export async function startSyncingBoard(providerId: string) {
   if (!provider) throw new Error('that cloud account is not available in this build');
   return cloudTurn(async () => {
     const id = await ensureBoardId();
-    const out = await pushBoard(provider, id, serializeBoard(), { known: null });
+    const out = await pushBoard(provider, id, await realIds(serializeBoard()), { known: null });
     if (out.ok) {
       await writeSyncRow(id, out.row);
       noteCurrentSync(out.row);
@@ -738,7 +759,11 @@ export async function startSyncingBoard(providerId: string) {
  * running it outside would file the incoming board's bytes into the outgoing
  * board's store and then throw them away with it.
  */
-export async function openCloudBoard(remote: { boardId: string, folder: string, modifiedTime: string }) {
+export function openCloudBoard(remote: { boardId: string, folder: string, modifiedTime: string }) {
+  return swapTurn(() => replaceWithCloud(remote));
+}
+
+async function replaceWithCloud(remote: { boardId: string, folder: string, modifiedTime: string }) {
   const { shareProvider } = await import('./cloud/cloud.ts');
   const { pullBoard, adoptedRow, writeSyncRow, noteCurrentSync } = await import('./cloud/sync.ts');
   const provider = shareProvider('gdrive');
@@ -746,51 +771,61 @@ export async function openCloudBoard(remote: { boardId: string, folder: string, 
 
   try {
     if (!(await shelveCurrent())) return false;
-    const job = busy('Fetching the board');
-    let seen: string | null = null;
+    // The board on screen takes no edits while this runs, and a request may
+    // hang, so there has to be a way out of it.
+    let stop = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+      stop = () => reject(Object.assign(new Error('stopped'), { name: 'AbortError' }));
+    });
+    stopped.catch(() => {});
+    const job = busy('Fetching the board', { onCancel: () => stop() });
+    let pulledAt: string | null = null;
     try {
       await withFreshAssets(async stash => {
-        const pulled = await pullBoard(provider, remote, {
+        const pulled = await Promise.race([stopped, pullBoard(provider, remote, {
           onProgress: (done, total) => job.step(done, total),
           // The board being replaced, offered to the one arriving. Two boards
           // sharing a photograph share the bytes, so reopening your own synced
           // board fetches board.json and nothing else.
           reuse: stash,
-        });
-        seen = pulled.seen;
+        })]);
+        pulledAt = pulled.seen;
         // Raw: loadBoard() normalises, and a second pass reads a normalised
         // board as a file with no settings, look or timeline.
         loadBoard(pulled.board);
+        doc = null;
+        created = null;
+        // The board's own id follows the remote's, which is what makes a second
+        // machine's copy the *same* board rather than a duplicate of it: the folder
+        // is named for the id, so a machine that minted a fresh one would push into
+        // a second folder and the two would never converge again.
+        const idKept = setCurrentBoardId(remote.boardId);
+        reportDocument();
+        await idKept;
       });
     } finally {
       job.end();
+      // Failed or not: the board that stayed has to go on saving too.
+      resetSessionLatches();
     }
-    doc = null;
-    reportDocument();
-    created = null;
-    // The board's own id follows the remote's, which is what makes a second
-    // machine's copy the *same* board rather than a duplicate of it: the folder
-    // is named for the id, so a machine that minted a fresh one would push into
-    // a second folder and the two would never converge again.
-    await setCurrentBoardId(remote.boardId);
     // After the board is on screen, deliberately. A pull that succeeded and a
     // load that then failed must not leave this browser believing it holds a
     // current copy - the next push would overwrite the remote from a board that
     // never opened.
-    if (seen) {
-      const row = adoptedRow(provider, remote, seen);
+    if (pulledAt) {
+      const row = adoptedRow(provider, remote, pulledAt);
       // In turn with the pushes, which read and write the same table.
       await cloudTurn(async () => {
         await writeSyncRow(remote.boardId, row);
         noteCurrentSync(row);
       });
     }
-    resetSessionLatches();
     // A file of its own in the boards folder, as every board has on the desktop.
     if (folder) await saveDocument();
     toast('Opened the cloud copy');
     return true;
   } catch (err) {
+    if (isAbort(err)) return false;   // stopped on the busy strip
     console.error(err);
     toast('Could not open that board: ' + detailOf(err), 'error');
     return false;
@@ -836,8 +871,10 @@ export function setShowItems(fn: ((ids: readonly string[]) => void) | null) { sh
  */
 export async function mergeBoardFile(file: File) {
   const job = busy('Merging ' + file.name);
+  const same = onThisBoard();
   try {
     const { board: data } = await unpackBoard(file);
+    if (!(await same())) return false;
     const incoming = normalizeBoard(data);
     // The live ids *and* the bin's: a restored card comes back with the id it
     // had, so an arrival that took that string would collide the moment somebody
@@ -903,7 +940,48 @@ export async function openOrMergeFile(file: File) {
 }
 
 /**
+ * The doors that replace the board - Open, New, a switch, a cloud copy - one at
+ * a time, so two at once cannot file and load over each other. From the moment
+ * the outgoing board is being filed (shelveCurrent()) until the door is done it
+ * is a board an edit would be lost from: 'board:swap' says so, and main.ts
+ * keeps input off it. Always taken back, whatever way the door ends.
+ */
+const oneDoor = serial();
+let swapHeld = false;
+function swapTurn<T>(door: () => Promise<T>): Promise<T> {
+  return oneDoor(async () => {
+    try { return await door(); }
+    finally { if (swapHeld) { swapHeld = false; bus.emit('board:swap', false); } }
+  });
+}
+
+/** Boards put on screen so far, a level of the same file included. */
+let arrivals = 0;
+bus.on('board:load', () => { arrivals++; });
+
+/**
+ * For work that reads files for a while and then puts something on the board.
+ * Call it before the first await; what it returns is asked after the last one,
+ * and answers whether the board it began on is still the one on screen. Waits
+ * out a swap under way, and says what happened when the answer is no.
+ */
+export function onThisBoard(): () => Promise<boolean> {
+  const began = arrivals;
+  return async () => {
+    await oneDoor(() => {});
+    if (began === arrivals) return true;
+    toast('Another board was opened while that was being read, so it was not added', 'error');
+    return false;
+  };
+}
+
+/**
  * Run `commit` against a clean asset registry, atomically.
+ *
+ * In turn with the file writes (inTurn()): one still running reads the outgoing
+ * board's pictures, and one that began in here would write that board without
+ * them. So `commit` changes the board, `doc` and the board's id together, and
+ * must not await a write itself.
  *
  * The current board's assets are set aside rather than cleared outright: a
  * corrupt or half-written file must leave the open board fully intact, and
@@ -912,7 +990,11 @@ export async function openOrMergeFile(file: File) {
  * released once the new board is definitely in - which is why the whole of
  * "open" runs in here rather than just the unpacking.
  */
-async function withFreshAssets<T>(commit: (stash: Map<string, Asset>) => Promise<T>): Promise<T> {
+function withFreshAssets<T>(commit: (stash: Map<string, Asset>) => Promise<T>): Promise<T> {
+  return inTurn(() => swapAssets(commit));
+}
+
+async function swapAssets<T>(commit: (stash: Map<string, Asset>) => Promise<T>): Promise<T> {
   const store = allAssets();
   const stash = new Map(store);
   store.clear();
@@ -958,7 +1040,11 @@ function refuseOnBench() {
 }
 
 /** `seed` is a board.json to start from instead of an empty one: the example board. */
-export async function newBoard(seed?: Record<string, unknown>) {
+export function newBoard(seed?: Record<string, unknown>) {
+  return swapTurn(() => replaceWithNew(seed));
+}
+
+async function replaceWithNew(seed?: Record<string, unknown>) {
   // A not-found board is not the visitor's board. It was never loaded from the
   // session slot, so clearing that slot below would delete a board they cannot
   // see and have not been asked about - and worse now than when this only
@@ -982,30 +1068,8 @@ export async function newBoard(seed?: Record<string, unknown>) {
   // asset store - so a clear before the stash writes an empty board onto the
   // shelf, silently, and the board that was on screen is gone.
   if (!(await shelveCurrent())) return false;
-  clearAssets();
-  doc = null;
-  reportDocument();
-  created = null;
-  // A new board is a new board, and it needs a row of its own. Without this it
-  // would inherit the shelf row of the board just filed and overwrite it at the
-  // next stash.
-  await setCurrentBoardId(uid('brd'));
-  // Announced rather than acted on, because the look lives in ui/appearance.ts
-  // and this module has to keep loading without a browser.
-  //
-  // Emitted *before* the load, and that ordering is the whole trick: resetting
-  // the look calls persist(), which marks the board dirty - and loadBoard()
-  // clears the flag on its way past. The other order leaves a board nobody has
-  // touched claiming unsaved changes, so the next New asks whether to discard
-  // an empty board.
-  bus.emit('board:new');
-  // Settings deliberately *not* carried over. A new board is a new board: grid,
-  // axes, snapping, spacing, the arrangement and the look all start where a
-  // first-run board starts, rather than inheriting whatever the last one drifted
-  // into. That matters more since a board can derive its palette from its own
-  // photographs - without this, every board after the first would open in the
-  // colours of the previous board's pictures.
-  loadBoard(seed ?? { title: defaultBoardTitle() });
+  // In turn with the file writes, as withFreshAssets() is and for its reasons.
+  await inTurn(() => startFresh(seed));
   // A failure here is self-healing: the session is one slot and the new board's
   // first autosave overwrites whatever stale bytes remain, so warn but do not
   // block starting fresh. clearAllData() is the path that must not paper over a
@@ -1023,6 +1087,36 @@ export async function newBoard(seed?: Record<string, unknown>) {
   // On the desktop the new board is a file at once, in the boards folder.
   if (folder) await saveDocument();
   return true;
+}
+
+/** The new board itself, for replaceWithNew(): no await between the pictures
+ *  going, `doc`, the id and the board changing. */
+function startFresh(seed?: Record<string, unknown>): Promise<void> {
+  clearAssets();
+  doc = null;
+  created = null;
+  // A new board is a new board, and it needs a row of its own. Without this it
+  // would inherit the shelf row of the board just filed and overwrite it at the
+  // next stash.
+  const idKept = setCurrentBoardId(uid('brd'));
+  reportDocument();
+  // Announced rather than acted on, because the look lives in ui/appearance.ts
+  // and this module has to keep loading without a browser.
+  //
+  // Emitted *before* the load, and that ordering is the whole trick: resetting
+  // the look calls persist(), which marks the board dirty - and loadBoard()
+  // clears the flag on its way past. The other order leaves a board nobody has
+  // touched claiming unsaved changes, so the next New asks whether to discard
+  // an empty board.
+  bus.emit('board:new');
+  // Settings deliberately *not* carried over. A new board is a new board: grid,
+  // axes, snapping, spacing, the arrangement and the look all start where a
+  // first-run board starts, rather than inheriting whatever the last one drifted
+  // into. That matters more since a board can derive its palette from its own
+  // photographs - without this, every board after the first would open in the
+  // colours of the previous board's pictures.
+  loadBoard(seed ?? { title: defaultBoardTitle() });
+  return idKept;
 }
 
 // ---------------------------------------------------------------------------
@@ -1072,7 +1166,7 @@ export async function listLibrary() {
  * board on the shelf, and a board on the shelf without one is still the board.
  */
 export async function stashCurrent() {
-  const id = await ensureBoardId();
+  let id = await ensureBoardId();
   // The id is the user's board's, and the board on screen is not: filing it
   // would put the benchmark's pictures over their row. Nothing to file.
   if (isBenchBoard()) return id;
@@ -1084,6 +1178,8 @@ export async function stashCurrent() {
   // is for adoptFolder(), which is what sets `folder`.
   await adopted;
   if (folder && !(await saveDocument())) throw new Error('the board could not be written to its file');
+  // Asked again: a file changed elsewhere made this a new board (writeDocument()).
+  id = await ensureBoardId();
   // A board that is a file gets a row that points at the file, and no copy.
   //
   // This is the whole of the desktop shelf. On the web a packed blob is the only
@@ -1247,6 +1343,10 @@ async function shelveCurrent(opening = '') {
   if (isBenchBoard()) return refuseOnBench();
   if (!(await askBeforeLeaving())) return false;
   if (!(await askBeforeEvicting(opening))) return false;
+  // Past the questions, and before the board is read to be filed: swapTurn()
+  // takes it back. Set by hand nowhere else.
+  swapHeld = true;
+  bus.emit('board:swap', true);
   suspendCache();
   await drainSave();
   try {
@@ -1319,6 +1419,12 @@ export async function switchBoard(id: string) {
   // A file in the boards folder with no row yet: opened as a file, which
   // gives it its row.
   if (id.startsWith(FILE_ID)) return openBoardFile(id.slice(FILE_ID.length));
+  return swapTurn(() => replaceWithRow(id));
+}
+
+async function replaceWithRow(id: string) {
+  // Asked for twice while the first was still loading.
+  if (id === boardId) return false;
   const job = busy('Switching boards');
   // Whether shelving began: the writer comes down there, and back up in finally.
   let shelving = false;
@@ -1358,12 +1464,19 @@ export async function switchBoard(id: string) {
     if (!(await shelveCurrent(id))) return false;
     await withFreshAssets(async () => {
       const { manifest, board: data, thumb } = await unpackBoard(file, { owned: isDesktop() });
+      if (!copy && newerWriter(manifest.app)) { copy = true; toast(copyNote(name, manifest.app)); }
       loadBoard(data);
+      // A copy is a board of its own: no file, so the next save makes one, and
+      // its own row, so the row it came from keeps pointing at the newer board.
+      // Before the title below, which renames and writes whatever `doc` names.
+      doc = copy ? null : ref;
+      seen = seenAs(doc, file);
+      const idKept = setCurrentBoardId(copy ? uid('brd') : id);
+      reportDocument();
       // The row's name wins over the one inside the file: a rename in the
       // board list, a duplicate's "copy" and an earlier version's date are all
       // written on the row only. Dirty, so the next write puts it in the file.
       if (row?.title && row.title !== fileTitle()) { setFileTitle(row.title); markDirty(); }
-      if (!copy && newerWriter(manifest.app)) { copy = true; toast(copyNote(name, manifest.app)); }
       // A board filed before boards carried their picture has it on its row,
       // and its file is given it at the next write.
       carryShot(thumb ?? row?.thumb ?? null);
@@ -1371,12 +1484,8 @@ export async function switchBoard(id: string) {
       // A string or nothing, as in openFile() above and for the same reason:
       // this manifest came out of a packed blob rather than out of this run.
       created = (typeof manifest.created === 'string' && manifest.created) || null;
+      await idKept;
     });
-    // A copy is a board of its own: no file, so the next save makes one, and
-    // its own row, so the row it came from keeps pointing at the newer board.
-    doc = copy ? null : ref;
-    reportDocument();
-    await setCurrentBoardId(copy ? uid('brd') : id);
     // Its new file at once, as openFile() gives a board that came with none.
     if (copy && folder) await saveDocument();
     return true;
@@ -1540,9 +1649,12 @@ async function snapshotBoard() {
   snapping = true;
   lastSnapshot = Date.now();
   try {
-    const id = await ensureBoardId();
-    const { blob } = await packBoard(serializeBoard(), { created, allowMissing: true });
-    await putSnapshot(id, blob);
+    // In turn, or a switch part way would take the pictures from under the pack.
+    await inTurn(async () => {
+      const id = await ensureBoardId();
+      const { blob } = await packBoard(serializeBoard(), { created, allowMissing: true });
+      await putSnapshot(id, blob);
+    });
   } catch (err) {
     console.warn('[mbrd] no snapshot this time:', err);
   } finally {
@@ -1680,6 +1792,35 @@ async function priorLayout(ref: DocumentRef): Promise<ZipLayout | null> {
   }
 }
 
+/**
+ * How long the board's file was when this app last read or wrote it. A file of
+ * another length was written by something else since - a second computer,
+ * through OneDrive or Dropbox - and writing over it would lose that work.
+ * shortcut: a change that keeps the length is not seen; compare a time or a
+ * hash if that ever happens.
+ */
+let seen: { path: string, size: number } | null = null;
+const seenAs = (ref: DocumentRef | null, file: Blob) =>
+  (ref?.path ? { path: ref.path, size: file.size } : null);
+
+/** Thrown instead of writing over a file something else has changed. */
+class ChangedElsewhere extends Error {}
+
+async function changedElsewhere(ref: DocumentRef): Promise<boolean> {
+  const tail = platform.files.tail;
+  const was = seen;
+  if (!tail || !was || was.path !== ref.path) return false;
+  // Gone or unreadable is not changed: the write makes it again, as before.
+  const now = await tail(ref, 1).catch(() => null);
+  return !!now && now.size !== was.size;
+}
+
+async function refuseIfChanged(ref: DocumentRef) {
+  if (await changedElsewhere(ref)) {
+    throw new ChangedElsewhere(ref.name + ' was changed by another program or computer');
+  }
+}
+
 /** Bumped by every change the file should hear about, so a write that ran
  *  while somebody kept working does not mark the newer work as written. */
 let edits = 0;
@@ -1749,9 +1890,14 @@ export async function saveDocument(): Promise<boolean> {
  */
 async function writeBoardFile(
   ref: DocumentRef, data: PackedBoard,
-  { allowMissing, whole = false, compact = false, copy = false, writing }:
-    { allowMissing: boolean, whole?: boolean, compact?: boolean, copy?: boolean, writing?: () => void },
+  { allowMissing, whole = false, compact = false, copy = false, picked = false, writing }:
+    {
+      allowMissing: boolean, whole?: boolean, compact?: boolean, copy?: boolean, picked?: boolean,
+      writing?: () => void,
+    },
 ) {
+  // Not a file just picked: replacing that one was the answer to a question.
+  if (ref === doc && !picked) await refuseIfChanged(ref);
   const append = platform.files.append;
   let prior = append && !whole ? await priorLayout(ref) : null;
   // A Save somebody waits for anyway: the moment to drop what appends left.
@@ -1765,6 +1911,8 @@ async function writeBoardFile(
     // Refused when the file changed length under the page: written whole.
     try { await append(ref, packed.blob, prior.size); }
     catch (err) {
+      // It may have been changed since the look above, by the length again.
+      if (ref === doc) await refuseIfChanged(ref);
       console.warn('[mbrd] could not append to the board file, writing it whole:', err);
       packed = await packBoardFile(data, { created, allowMissing, thumb });
       await platform.files.write(ref, packed.blob);
@@ -1776,6 +1924,7 @@ async function writeBoardFile(
   // pending whole write, still describe the board's file.
   if (copy) return;
   fileLayout = ref.path ? { path: ref.path, layout: packed.layout } : null;
+  seen = ref.path ? { path: ref.path, size: packed.layout.size } : null;
   writeWhole = false;
   if (ref === doc && (shot?.url ?? null) === thumb) shotFiled = true;
 }
@@ -1833,14 +1982,28 @@ function writeDocument(): Promise<boolean> {
       // shelf. Refusing would stop the file hearing about every later edit.
       const data = serializeBoard();
       if (doc?.path) {
-        await writeBoardFile(doc, data, { allowMissing: true });
-      } else {
+        try {
+          await writeBoardFile(doc, data, { allowMissing: true });
+        } catch (err) {
+          if (!(err instanceof ChangedElsewhere)) throw err;
+          // Both are kept: that file and its row as they are, and this board as
+          // a new one beside it, made below.
+          const theirs = doc.name;
+          doc = null;
+          const idKept = setCurrentBoardId(uid('brd'));
+          toast(`${theirs} was changed by another program or computer. That file is left as it is, `
+            + 'and the board here is saved as a new one beside it', 'error');
+          await idKept;
+        }
+      }
+      if (!doc?.path) {
         const thumb = shot?.url ?? null;
         const packed = await packBoardFile(data, { created, allowMissing: true, thumb });
         created = packed.manifest.created;
         doc = await port.create(fileNameFor(fileTitle()), packed.blob);
         if ((shot?.url ?? null) === thumb) shotFiled = true;
         fileLayout = doc.path ? { path: doc.path, layout: packed.layout } : null;
+        seen = doc.path ? { path: doc.path, size: packed.layout.size } : null;
         namedTitle = fileTitle();
         reportDocument();
       }
@@ -1879,6 +2042,7 @@ async function renameDocument() {
       const moved = await port.rename(ref, fileNameFor(title));
       if (!moved || moved.path === ref.path) return;
       doc = moved;
+      if (moved.path && seen?.path === ref.path) seen = { path: moved.path, size: seen.size };
       reportDocument();
       await fileRow();
     } catch (err) {
@@ -1967,6 +2131,7 @@ async function reopenFile(path: string): Promise<boolean> {
   try {
     if (!(await platform.files.exists(ref))) {
       toast(`${ref.name} has moved or been deleted, so it could not be reopened`, 'error');
+      await setCurrentBoardId(uid('brd'));
       return false;
     }
     const file = await platform.files.read(ref);
@@ -1990,10 +2155,13 @@ async function reopenFile(path: string): Promise<boolean> {
     });
     // No file: adoptFolder() makes the copy its new one at its first write.
     doc = copy ? null : ref;
+    seen = seenAs(doc, file);
     reportDocument();
     return true;
   } catch (err) {
     console.error(err);
+    // Off its row, or the blank board on screen now would be written over it.
+    await setCurrentBoardId(uid('brd'));
     toast('Could not reopen ' + ref.name + ': ' + detailOf(err), 'error');
     return false;
   } finally {
@@ -2127,7 +2295,7 @@ export async function revealBoardFolder() {
 // rather than as a star re-export for the reason state.ts is: a name that goes
 // missing should break loudly at the import, not quietly at runtime.
 export {
-  autosave, restoreSession, clearAllData, clearSession,
+  autosave, restoreSession, restoreFailed, clearAllData, clearSession,
   // Out to main.ts, which hands it to the global error handler. It is not part
   // of saving at all - it is the one question a broken app has to be able to
   // answer about a board - but the latches that answer it are session.ts's, so
@@ -2169,6 +2337,16 @@ export function initStorage() {
     reopen: reopenFile,
     boardId: ensureBoardId,
     adoptBoardId: async id => { if (id !== boardId) await setCurrentBoardId(id); },
+    shelve: async (data, id, assets) => {
+      // The packer reads the registry. What the board on screen does not use
+      // is swept from the store at its next write, as after a merge.
+      for (const { hash, blob, ...kept } of assets) if (!getAsset(hash)) putAsset(hash, blob, kept);
+      const { blob } = await packBoard(data, { allowMissing: true });
+      const title = data.title || defaultBoardTitle();
+      await putLibraryBoard(id, blob, { title, at: Date.now() });
+      if (id === await ensureBoardId()) await setCurrentBoardId(uid('brd'));
+      toast(`The other tab's ${title} is in your boards. The board here is saved as a separate one`);
+    },
   });
   initSessionStorage();
 }

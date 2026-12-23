@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en" data-whimsy="1">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>mbrd look: hand-made sketches</title>
+<!-- Rough sketches for research/look-2026-12-02.md, "adding a hand": a lettered
+     wordmark, irregular icons, drawn dividers, drawings for empty screens. For
+     judging a direction, not final art. Drawn here by a seeded sketch routine
+     (each stroke jittered and drawn twice, as a pen goes over a line), in the
+     app's own colours: tokens.css is read straight off web/. -->
+<link rel="stylesheet" href="../../web/assets/css/fonts.css">
+<link rel="stylesheet" href="../../web/assets/css/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 var(--font-sans); }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+    padding: 10px 20px; background: var(--paper-2); border-bottom: 1px solid var(--rule); }
+  header h1 { font: 600 15px system-ui, sans-serif; margin: 0 8px 0 0; }
+  .group { display: flex; gap: 2px; align-items: center; font: 13px system-ui, sans-serif; }
+  .group span { margin-right: 6px; color: var(--ink-3); }
+  button { font: 13px system-ui, sans-serif; padding: 5px 10px; border: 1px solid var(--rule-2); background: var(--paper-card); color: var(--ink); border-radius: 4px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  main { padding: 10px 24px 60px; max-width: 1400px; }
+  h2 { font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 36px 0 4px; }
+  p.why { margin: 0 0 14px; color: var(--ink-2); max-width: 75ch; font: 13px/1.45 system-ui, sans-serif; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .tile { background: var(--paper-card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px 10px; }
+  .tile .cap { font: 12px system-ui, sans-serif; color: var(--ink-3); margin-top: 8px; }
+  svg { display: block; overflow: visible; }
+  .icons { display: grid; grid-template-columns: repeat(8, auto); gap: 14px 18px; align-items: center; }
+  .icons.big svg { width: 48px; height: 48px; }
+  .icons.small svg { width: 20px; height: 20px; }
+  .side { width: 300px; background: var(--paper-card); border: 1px solid var(--rule); border-radius: var(--leaf); padding: 12px 18px; }
+  .side h3 { margin: 6px 0 8px; font-size: var(--t-tiny, 11px); font-weight: 400; font-style: var(--body-italic);
+    letter-spacing: calc(0.24em * var(--ls-scale)); text-transform: uppercase; color: var(--ink-3); }
+  .side .fake { height: 30px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); margin: 0 0 8px; }
+  .side .fake.on { background: var(--accent); border-color: var(--accent); }
+  .side svg { margin: 12px 0 10px; width: 100%; height: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hand-made sketches</h1>
+  <div class="group" id="whimsy"><span>Whimsy</span></div>
+  <div class="group" id="scheme"><span>Sheet</span></div>
+</header>
+<main>
+  <h2>1. The wordmark, lettered instead of typed</h2>
+  <p class="why">Today "mbrd." is set in the display face. These draw the same four letters and the
+    full stop by hand. A: a fine pen. B: a slanted brush marker, the dot in the accent. C: a worn
+    rubber stamp in capitals.</p>
+  <div class="row" id="wordmarks"></div>
+
+  <h2>2. Icons with a slight irregularity</h2>
+  <p class="why">Eight of the toolbar's icons (add, close, find, star, note, colour, link, boards),
+    each set at 48 px and at toolbar size. A: a wobbly fine line. B: a felt-tip with spots of colour.
+    C: one-bit pixels, the old desktop.</p>
+  <div id="iconsets"></div>
+
+  <h2>3. Drawn dividers between sidebar sections</h2>
+  <p class="why">In place of the straight hairline between sections. A: a pen line that wanders.
+    B: stitching. C: a row of small doodled marks.</p>
+  <div class="row" id="dividers"></div>
+
+  <h2>4. Drawings for empty screens</h2>
+  <p class="why">Small pictures, no new words: for the board list when there are no boards, and for
+    a board with nothing on it yet. A and B for each.</p>
+  <div class="row" id="empties"></div>
+</main>
+<script>
+'use strict';
+// ---- switches ---------------------------------------------------------------
+const root = document.documentElement;
+function toggles(box, items, label, apply) {
+  for (const v of items) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label(v); b.dataset.value = v;
+    b.onclick = () => { apply(v); mark(); };
+    document.getElementById(box).append(b);
+  }
+}
+toggles('whimsy', ['0', '1', '2'], w => ['Softish', 'Middle', 'Harsh'][w], w => { root.dataset.whimsy = w; });
+toggles('scheme', ['light', 'dark'], s => (s === 'light' ? 'Light' : 'Dark'),
+  s => { if (s === 'dark') root.dataset.scheme = 'dark'; else delete root.dataset.scheme; });
+function mark() {
+  for (const b of document.querySelectorAll('#whimsy button')) b.setAttribute('aria-pressed', String(b.dataset.value === root.dataset.whimsy));
+  for (const b of document.querySelectorAll('#scheme button')) b.setAttribute('aria-pressed', String((b.dataset.value === 'dark') === (root.dataset.scheme === 'dark')));
+}
+mark();
+
+// ---- the sketch routine -----------------------------------------------------
+// Seeded, so a sketch is the same drawing on every load.
+let seed = 7;
+const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const j = a => (rnd() * 2 - 1) * a;
+const NS = 'http://www.w3.org/2000/svg';
+const el = (name, attrs = {}, kids = []) => {
+  const n = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  n.append(...kids);
+  return n;
+};
+/** Points along an ellipse arc, degrees, SVG's y-down sense; rot turns the whole ellipse. */
+function arc(cx, cy, rx, ry, a0, a1, n = 14, rot = 0) {
+  const pts = [], r = rot * Math.PI / 180;
+  for (let i = 0; i <= n; i++) {
+    const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
+    const x = rx * Math.cos(a), y = ry * Math.sin(a);
+    pts.push([cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)]);
+  }
+  return pts;
+}
+/** A smooth path through jittered points (Catmull-Rom as cubic Béziers). */
+function through(pts, jit) {
+  const p = pts.map(([x, y]) => [x + j(jit), y + j(jit)]);
+  if (p.length === 2) {
+    // A straight stroke still bows a little, as a ruled-by-hand line does.
+    const [a, b] = p, mx = (a[0] + b[0]) / 2 + j(jit * 1.6), my = (a[1] + b[1]) / 2 + j(jit * 1.6);
+    return `M${a[0].toFixed(2)} ${a[1].toFixed(2)} Q${mx.toFixed(2)} ${my.toFixed(2)} ${b[0].toFixed(2)} ${b[1].toFixed(2)}`;
+  }
+  let d = `M${p[0][0].toFixed(2)} ${p[0][1].toFixed(2)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  return d;
+}
+/** Strokes, each drawn `passes` times with fresh jitter. */
+function sketch(strokes, { jit = 0.4, passes = 2, width = 1.6, color = 'var(--ink)', cap = 'round', opacity = 1 } = {}) {
+  const g = el('g', { fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linecap': cap, 'stroke-linejoin': 'round', opacity });
+  for (const s of strokes) for (let k = 0; k < passes; k++) {
+    g.append(el('path', { d: through(s, jit), 'stroke-width': k ? width * 0.7 : width }));
+  }
+  return g;
+}
+/** A four-cornered shape as a hand draws it: four strokes, each running a little
+ *  past its corner, instead of one line smoothed round the corners. */
+function edges(pts, over = 2.2) {
+  return pts.map((a, i) => {
+    const b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len, o1 = over * (0.4 + rnd()), o2 = over * (0.4 + rnd());
+    return [[a[0] - ux * o1, a[1] - uy * o1], [b[0] + ux * o2, b[1] + uy * o2]];
+  });
+}
+/** The paper inside such a shape: straight sides, slightly off true. */
+const fillOf = (pts, color, jit = 0.6, extra = {}) =>
+  el('path', { d: 'M' + pts.map(([x, y]) => `${(x + j(jit)).toFixed(2)} ${(y + j(jit)).toFixed(2)}`).join(' L') + 'Z', fill: color, ...extra });
+/** A filled blob: a circle with a wobbly edge. */
+function blob(cx, cy, r, color, wob = 0.18) {
+  const pts = arc(cx, cy, r, r, 0, 360, 10).map(([x, y]) => [x + j(r * wob), y + j(r * wob)]);
+  pts[pts.length - 1] = pts[0];
+  return el('path', { d: through(pts, 0) + 'Z', fill: color, stroke: 'none' });
+}
+const svg = (vb, w, h, kids) => el('svg', { viewBox: vb, width: w, height: h }, kids);
+function tile(label, node) {
+  const t = document.createElement('div');
+  t.className = 'tile';
+  const c = document.createElement('div');
+  c.className = 'cap'; c.textContent = label;
+  t.append(node, c);
+  return t;
+}
+
+// ---- 1. wordmarks -----------------------------------------------------------
+// Lowercase on a 20-unit x-height, baseline at y 20, ascenders to y -12.
+const LOWER = [
+  [[0, 20], [0, 2]], arc(4.5, 7, 4.5, 5, 180, 360, 8).concat([[9, 20]]), arc(13.5, 7, 4.5, 5, 180, 360, 8).concat([[18, 20]]),
+  [[25, -12], [25, 20]], arc(31.5, 12, 6.5, 8.2, -160, 200, 18),
+  [[43, 2], [43, 20]], arc(49.5, 9.5, 6.5, 6.5, 180, 285, 7),
+  arc(61, 12, 6.5, 8.2, -20, 340, 18), [[67.5, -12], [67.5, 18.5], [69.5, 20.5]],
+];
+const word = document.getElementById('wordmarks');
+seed = 11;
+word.append(tile('A: fine pen', svg('-6 -18 88 44', 300, 150, [
+  sketch(LOWER, { jit: 0.55, passes: 2, width: 2.1 }), blob(76, 18.5, 2.3, 'var(--ink)'),
+])));
+seed = 23;
+word.append(tile('B: brush marker, slanted', svg('-6 -18 92 44', 300, 150, [
+  el('g', { transform: 'skewX(-9) translate(4 0)' }, [
+    sketch(LOWER, { jit: 0.35, passes: 1, width: 4.4 }),
+    sketch(LOWER.slice(0, 1).concat(LOWER.slice(3, 4), LOWER.slice(5, 6), LOWER.slice(8, 9)), { jit: 0.2, passes: 1, width: 5.6 }),
+    blob(77, 18, 3.4, 'var(--accent)', 0.25),
+  ]),
+])));
+seed = 5;
+// Capitals for the stamp, 24 units tall.
+const CAPS = [
+  [[0, 24], [0, 0], [7.5, 14], [15, 0], [15, 24]],
+  [[22, 24], [22, 0]], [[22, 0], [29, 0]].concat(arc(29, 5.5, 5.5, 5.5, -90, 90, 8)).concat([[22, 11]]),
+  [[22, 11], [30, 11]].concat(arc(30, 17.5, 6.5, 6.5, -90, 90, 8)).concat([[22, 24]]),
+  [[44, 24], [44, 0], [50, 0]].concat(arc(50, 6, 6, 6, -90, 90, 8)).concat([[44, 12]]), [[48, 12], [56, 24]],
+  [[63, 24], [63, 0], [67, 0]].concat(arc(67, 12, 10, 12, -90, 90, 14)).concat([[63, 24]]),
+];
+const frame = [[-6, -6], [84, -7], [85, 30], [-7, 31], [-6, -6]];
+word.append(tile('C: rubber stamp', svg('-14 -16 108 56', 300, 150, [
+  el('defs', {}, [el('filter', { id: 'worn' }, [
+    el('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.9', numOctaves: '2', seed: '3', result: 'n' }),
+    // Alpha from the noise's red: mostly ink, with the odd pale fleck where the rubber is worn.
+    el('feColorMatrix', { in: 'n', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 3.1', result: 'm' }),
+    el('feComposite', { in: 'SourceGraphic', in2: 'm', operator: 'in' }),
+  ])]),
+  el('g', { transform: 'rotate(-3 40 12)', filter: 'url(#worn)' }, [
+    sketch(CAPS, { jit: 0.3, passes: 1, width: 4.2, color: 'var(--accent-text)', cap: 'square' }),
+    sketch([frame], { jit: 0.6, passes: 1, width: 2.4, color: 'var(--accent-text)' }),
+    el('rect', { x: 75, y: 20, width: 4.5, height: 4.5, fill: 'var(--accent-text)' }),
+  ]),
+])));
+
+// ---- 2. icons ---------------------------------------------------------------
+// Each icon as strokes on a 16-unit grid.
+const ICONS = {
+  add: [[[8, 2.5], [8, 13.5]], [[2.5, 8], [13.5, 8]]],
+  close: [[[3.5, 3.5], [12.5, 12.5]], [[12.5, 3.5], [3.5, 12.5]]],
+  find: [arc(6.8, 6.8, 4.4, 4.4, 0, 375, 16), [[10.2, 10.2], [13.8, 13.8]]],
+  star: [[[8, 1.8], [9.9, 6], [14.3, 6.3], [10.9, 9.2], [12, 13.8], [8, 11.3], [4, 13.8], [5.1, 9.2], [1.7, 6.3], [6.1, 6], [8, 1.8]]],
+  note: [[[3, 13], [3.6, 10.2], [10.8, 3], [13, 5.2], [5.8, 12.4], [3, 13]], [[9.6, 4.2], [11.8, 6.4]]],
+  colour: [[[8, 1.8], [5.6, 5.6], [4.2, 9.2]].concat(arc(8, 9.8, 3.8, 3.9, 175, 5, 10)).concat([[10.4, 5.6], [8, 1.8]])],
+  link: [arc(5.6, 10.4, 3.4, 2.2, 0, 360, 14, -45), arc(10.4, 5.6, 3.4, 2.2, 0, 360, 14, -45), [[6.6, 9.4], [9.4, 6.6]]],
+  boards: [[[2.5, 2.5], [6.8, 2.5], [6.8, 6.8], [2.5, 6.8], [2.5, 2.5]], [[9.2, 2.5], [13.5, 2.5], [13.5, 6.8], [9.2, 6.8], [9.2, 2.5]],
+    [[2.5, 9.2], [6.8, 9.2], [6.8, 13.5], [2.5, 13.5], [2.5, 9.2]], [[9.2, 9.2], [13.5, 9.2], [13.5, 13.5], [9.2, 13.5], [9.2, 9.2]]],
+};
+// One-bit versions, 12 by 12, for C.
+const PIXELS = {
+  add: ['', '     ##', '     ##', '     ##', '     ##', ' ##########', ' ##########', '     ##', '     ##', '     ##', '     ##'],
+  close: ['', ' ##      ##', '  ##    ##', '   ##  ##', '    ####', '     ##', '    ####', '   ##  ##', '  ##    ##', ' ##      ##'],
+  find: ['', '  ####', ' #    #', '#      #', '#      #', '#      #', ' #    #', '  #####', '       ##', '        ##', '         ##'],
+  star: ['     #', '     #', '    ###', '#########', ' #######', '  #####', '  ## ##', ' ##   ##', ' #     #'],
+  note: ['', '        ##', '       ####', '      ####', '     ####', '    ####', '   ####', '  ####', ' # ##', ' ##', ' ###'],
+  colour: ['     #', '     #', '    ###', '    ###', '   #####', '  #######', '  #######', '  ###### ', '  #######', '   #####', '    ###'],
+  link: ['', '       ###', '      #   #', '      #   #', '     # # #', '    # #  #', '   #  # #', '  # # #', '  #   #', '  #   #', '   ###'],
+  boards: ['', ' #### ####', ' #  # #  #', ' #  # #  #', ' #### ####', '', ' #### ####', ' #  # #  #', ' #  # #  #', ' #### ####'],
+};
+const FILLS = { star: 'var(--accent-warm)', colour: 'var(--accent)', add: null };
+function iconA(name) { return svg('0 0 16 16', 48, 48, [sketch(ICONS[name], { jit: 0.32, passes: 2, width: 1.35 })]); }
+function iconB(name) {
+  const kids = [];
+  if (name === 'star') kids.push(blob(8, 8.6, 3.6, FILLS.star, 0.3));
+  if (name === 'colour') kids.push(blob(8, 10, 3.2, FILLS.colour, 0.2));
+  if (name === 'find') kids.push(blob(6.8, 6.8, 2.6, 'var(--accent-warm)', 0.2));
+  if (name === 'boards') kids.push(blob(4.6, 4.6, 1.6, 'var(--accent)', 0.3));
+  kids.push(sketch(ICONS[name], { jit: 0.22, passes: 1, width: 2.1 }));
+  return svg('0 0 16 16', 48, 48, kids);
+}
+function iconC(name) {
+  const rects = [];
+  PIXELS[name].forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === '#') rects.push(el('rect', { x: x + 2, y: y + 2, width: 1, height: 1 }));
+  }));
+  return el('svg', { viewBox: '0 0 16 16', width: 48, height: 48, 'shape-rendering': 'crispEdges' }, [el('g', { fill: 'var(--ink)' }, rects)]);
+}
+const sets = document.getElementById('iconsets');
+for (const [label, make, s] of [['A: wobbly fine line', iconA, 31], ['B: felt-tip, spots of colour', iconB, 47], ['C: one-bit pixels', iconC, 1]]) {
+  const wrap = document.createElement('div');
+  wrap.className = 'row';
+  for (const size of ['big', 'small']) {
+    seed = s;
+    const g = document.createElement('div');
+    g.className = 'icons ' + size;
+    for (const name of Object.keys(ICONS)) g.append(make(name));
+    wrap.append(g);
+  }
+  sets.append(tile(label, wrap));
+  sets.lastChild.style.marginBottom = '14px';
+}
+
+// ---- 3. dividers ------------------------------------------------------------
+function wander() {
+  const pts = [];
+  for (let x = 0; x <= 264; x += 22) pts.push([x, 7 + Math.sin(x / 31) * 1.2]);
+  return [sketch([pts], { jit: 0.9, passes: 2, width: 1.1, color: 'var(--rule-2)' })];
+}
+function stitch() {
+  const strokes = [];
+  for (let x = 2; x < 262; x += 9) { const y = 7 + j(0.6); strokes.push([[x, y + j(0.5)], [x + 5, y + j(0.5)]]); }
+  return [sketch(strokes, { jit: 0.2, passes: 1, width: 1.3, color: 'var(--ink-3)' })];
+}
+function doodles() {
+  const kids = [];
+  for (let x = 6, k = 0; x < 262; x += 18, k++) {
+    if (k % 3 === 1) kids.push(sketch([[[x - 2.5, 4.5], [x + 2.5, 9.5]], [[x + 2.5, 4.5], [x - 2.5, 9.5]]], { jit: 0.3, passes: 1, width: 1.1, color: 'var(--accent-text)' }));
+    else kids.push(blob(x, 7 + j(0.8), 1.2, 'var(--ink-3)', 0.3));
+  }
+  return kids;
+}
+const div = document.getElementById('dividers');
+for (const [label, make, s] of [['A: a wandering pen line', wander, 3], ['B: stitching', stitch, 9], ['C: doodled marks', doodles, 13]]) {
+  seed = s;
+  const side = document.createElement('div');
+  side.className = 'side';
+  // The sidebar's own section heads and words: Board, Arrange, Sync.
+  for (const [i, head] of ['Board', 'Arrange', 'Sync'].entries()) {
+    if (i) side.append(el('svg', { viewBox: '0 0 264 14', preserveAspectRatio: 'none' }, make()));
+    const h = document.createElement('h3'); h.textContent = head;
+    const a = document.createElement('div'); a.className = 'fake' + (i === 0 ? ' on' : '');
+    const b = document.createElement('div'); b.className = 'fake';
+    side.append(h, a, b);
+  }
+  div.append(tile(label, side));
+}
+
+// ---- 4. empty screens -------------------------------------------------------
+const empty = document.getElementById('empties');
+const pic = (kids) => svg('0 0 240 170', 240, 170, kids);
+seed = 61;
+// Board list A: a cork board with one pin and one blank card.
+const CORK = [[22, 22], [218, 20], [220, 150], [20, 152]], INNER = [[32, 32], [208, 31], [209, 140], [31, 141]];
+const CARD = [[94, 60], [150, 58], [151, 116], [93, 118]];
+empty.append(tile('Board list, A: an empty cork board, one pin', pic([
+  fillOf(CORK, 'var(--paper-2)'),
+  sketch([...edges(CORK, 3), ...edges(INNER, 2)], { jit: 0.7, width: 1.5 }),
+  el('g', { transform: 'rotate(-6 120 88)' }, [fillOf(CARD, 'var(--paper-card)'), sketch(edges(CARD), { jit: 0.5, width: 1.3 })]),
+  sketch([[[121, 64], [121, 74]]], { jit: 0.2, width: 1.2 }), blob(121, 61, 5.2, 'var(--accent)', 0.15),
+])));
+seed = 71;
+// Board list B: a fanned stack of blank sheets under a paperclip.
+const SHEET = [[70, 38], [160, 37], [161, 140], [69, 141]];
+empty.append(tile('Board list, B: blank sheets and a paperclip', pic([
+  ...[[-10, 0], [-4, 6], [3, 12]].map(([r, d]) => el('g', { transform: `rotate(${r} 120 90) translate(${d} ${d})` }, [
+    fillOf(SHEET, 'var(--paper-card)'), sketch(edges(SHEET, 1.6), { jit: 0.5, width: 1.3 }),
+  ])),
+  sketch([[[142, 64], [142, 30]].concat(arc(147, 30, 5, 5, 180, 360, 6)).concat([[152, 30], [152, 70]]).concat(arc(148, 70, 4, 4, 0, 180, 6)).concat([[144, 70], [144, 40]])],
+    { jit: 0.25, passes: 1, width: 1.6, color: 'var(--accent-text)' }),
+])));
+seed = 83;
+// Empty board A: a sticky note waiting, a pencil, and an arrow curling to it.
+const NOTE = [[118, 44], [186, 42], [188, 108], [116, 110]];
+empty.append(tile('Empty board, A: a waiting note and a pencil', pic([
+  el('g', { transform: 'rotate(4 150 80)' }, [
+    fillOf(NOTE, 'var(--accent-warm)', 0.6, { opacity: 0.55 }),
+    sketch(edges(NOTE, 1.8), { jit: 0.5, width: 1.3 }),
+    sketch([[[128, 64], [172, 63]], [[128, 76], [164, 75]]], { jit: 0.5, passes: 1, width: 1, color: 'var(--ink-3)' }),
+  ]),
+  sketch([[[30, 120], [40, 96], [62, 86], [86, 88], [104, 80]], [[96, 76], [106, 80], [99, 88]]], { jit: 0.6, width: 1.5, color: 'var(--accent-text)' }),
+  el('g', { transform: 'rotate(-32 60 140)' }, [
+    sketch([...edges([[20, 136], [92, 136], [92, 146], [20, 146]], 1.2), [[92, 136], [104, 141], [92, 146]], [[28, 136], [28, 146]]], { jit: 0.35, width: 1.3 }),
+    blob(101, 141, 1.6, 'var(--ink)', 0.2),
+  ]),
+])));
+seed = 97;
+// Empty board B: a dashed space with a plus, and a few stars doodled round it.
+const dash = [];
+for (let x = 50; x < 190; x += 12) dash.push([[x, 40], [x + 6, 40]], [[x, 132], [x + 6, 132]]);
+for (let y = 46; y < 128; y += 12) dash.push([[48, y], [48, y + 6]], [[192, y], [192, y + 6]]);
+const starAt = (x, y, r) => [[[x, y - r], [x, y + r]], [[x - r, y], [x + r, y]], [[x - r * .6, y - r * .6], [x + r * .6, y + r * .6]], [[x + r * .6, y - r * .6], [x - r * .6, y + r * .6]]];
+empty.append(tile('Empty board, B: a space marked out, doodled stars', pic([
+  sketch(dash, { jit: 0.4, passes: 1, width: 1.4, color: 'var(--ink-3)' }),
+  sketch([[[120, 70], [120, 102]], [[104, 86], [136, 86]]], { jit: 0.5, width: 2.2, color: 'var(--accent-text)' }),
+  sketch([...starAt(30, 34, 6), ...starAt(212, 148, 5), ...starAt(214, 30, 4)], { jit: 0.3, passes: 1, width: 1.1, color: 'var(--accent-warm)' }),
+])));
+</script>
+</body>
+</html>

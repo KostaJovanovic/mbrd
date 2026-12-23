@@ -1198,7 +1198,7 @@ export class Viewport {
   * Framed in the room an open panel leaves, not the whole viewport - see
   * _shift().
   */
-  fit(items: readonly Box[] | null | undefined, pad = 80, ms = 0, maxZoom = MAX_ZOOM) {
+  fit(items: readonly Box[] | null | undefined, pad = 80, ms = 0, maxZoom = MAX_ZOOM, foot = 0) {
     if (this.isMobile) {
       return this.viewTo({ x: 0, y: this._mobileTopPan() }, this._mobileZoom(), ms);
     }
@@ -1208,11 +1208,14 @@ export class Viewport {
     const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
     const room = this.width - this._shift() * 2;
     const z = clamp(
-      Math.min((room - pad * 2) / w, (this.height - pad * 2) / h),
+      Math.min((room - pad * 2) / w, (this.height - foot - pad * 2) / h),
       MIN_ZOOM,
       Math.min(MAX_ZOOM, maxZoom),
     );
-    this._frame({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, z, ms);
+    // `foot` is a strip along the bottom something else covers (the tour's bar):
+    // the box is centred above it, so the view's centre sits lower by half of it.
+    const zEnd = this.zoomLocked ? this.zoom : z;
+    this._frame({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 + foot / 2 / zEnd }, z, ms);
   }
 
   /**

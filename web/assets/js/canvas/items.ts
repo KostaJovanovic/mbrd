@@ -1623,6 +1623,31 @@ function redrawChanged() {
   }
 }
 
+/** The content a card's body is waiting to show, by body. */
+const landing = new WeakMap<Element, Element>();
+
+/**
+ * Give a photograph just read (import/fill.ts) its own picture. The camera's
+ * small copy stays up until that has loaded: a new <img> is empty for a frame
+ * or two even when its picture is decoded, and every card blinked white.
+ */
+function landRead(id: string, el: HTMLElement, body: Element, item: Item) {
+  const next = document.createElement('div');
+  next.append(buildContent(item));
+  landing.set(body, next);
+  const land = () => {
+    // Built again or culled while the picture loaded: this one is nobody's.
+    if (landing.get(body) !== next || nodes.get(id) !== el) return releaseCardContent(next);
+    landing.delete(body);
+    releaseCardContent(body);
+    body.replaceChildren(...next.childNodes);
+  };
+  const pic = next.querySelector('img');
+  if (!pic?.src || pic.complete) return land();
+  pic.addEventListener('load', land, { once: true });
+  pic.addEventListener('error', land, { once: true });
+}
+
 /** Rebuild one item's content in place (note edits, renames). */
 function rebuild(id: string) {
   const el = nodes.get(id);
@@ -1644,8 +1669,12 @@ function rebuild(id: string) {
     // former <audio> registered under the volume control and holding its
     // stream, once per rename, and its <img> holding a full-resolution decode.
     // The same teardown discard() does: the same act on a smaller scale.
-    releaseCardContent(body);
-    body.replaceChildren(buildContent(item));
+    if (body.querySelector('img[data-unread]')) landRead(id, el, body, item);
+    else {
+      landing.delete(body);
+      releaseCardContent(body);
+      body.replaceChildren(buildContent(item));
+    }
     drawnSource.set(el, sourceOf(item));
   }
   // data-fit lives on the outer .item and is otherwise only written in build(),

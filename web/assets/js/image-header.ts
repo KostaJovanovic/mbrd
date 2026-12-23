@@ -111,6 +111,65 @@ export function imageDimensions(b: Uint8Array): Dimensions | null {
   return null;
 }
 
+/**
+ * What a JPEG's EXIF block says: which way up it is (1 upright, to 8), the byte
+ * that says so (0 for none), and where the camera's own small copy of it sits.
+ * Null for anything that is not a JPEG or whose EXIF does not read as one; no
+ * EXIF at all is upright, no copy. Every offset is the file's own claim, so each
+ * is held to the block it is in.
+ */
+export type JpegExif = { turn: number, turnAt: number, preview: { at: number, len: number } | null };
+
+export function jpegExif(b: Uint8Array): JpegExif | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  const plain: JpegExif = { turn: 1, turnAt: 0, preview: null };
+  let o = 2;
+  while (o + 10 < b.length && b[o] === 0xff) {
+    const marker = b[o + 1];
+    if (marker === 0xff) { o++; continue; }
+    const len = u16be(b, o + 2);
+    // The scan, or a segment with no length: the EXIF is never past either.
+    if (marker === 0xda || marker < 0xc0 || len < 2) return plain;
+    const exif = marker === 0xe1 && u32be(b, o + 4) === 0x45786966 && u16be(b, o + 8) === 0;
+    if (exif) return tiffExif(b, o + 10, Math.min(b.length, o + 2 + len));
+    o += 2 + len;
+  }
+  return plain;
+}
+
+function tiffExif(b: Uint8Array, base: number, end: number): JpegExif | null {
+  const size = end - base;
+  if (size < 8) return null;
+  const dv = new DataView(b.buffer, b.byteOffset + base, size);
+  const le = dv.getUint16(0) === 0x4949;
+  if ((!le && dv.getUint16(0) !== 0x4d4d) || dv.getUint16(2, le) !== 42) return null;
+  /** One directory's values, each with the number written in it, the turn's byte, and the next's offset. */
+  const directory = (at: number) => {
+    const tags = new Map<number, number>();
+    const out = { tags, turnAt: 0, next: 0 };
+    if (at < 8 || at + 2 > size) return out;
+    const count = dv.getUint16(at, le);
+    const after = at + 2 + count * 12;
+    if (after + 4 > size) return out;
+    for (let e = at + 2; e < after; e += 12) {
+      const tag = dv.getUint16(e, le);
+      const short = dv.getUint16(e + 2, le) === 3;
+      if (tag === 0x0112 && short) out.turnAt = base + e + (le ? 8 : 9);
+      tags.set(tag, short ? dv.getUint16(e + 8, le) : dv.getUint32(e + 8, le));
+    }
+    out.next = dv.getUint32(after, le);
+    return out;
+  };
+  const main = directory(dv.getUint32(4, le));
+  const turn = main.tags.get(0x0112) ?? 1;
+  if (turn < 1 || turn > 8) return null;
+  const { tags } = directory(main.next);
+  const at = tags.get(0x0201) ?? 0;
+  const len = tags.get(0x0202) ?? 0;
+  const whole = at >= 8 && len > 4 && at + len <= size && dv.getUint16(at) === 0xffd8;
+  return { turn, turnAt: main.turnAt, preview: whole ? { at: base + at, len } : null };
+}
+
 /** How much of a file the header read takes - a JPEG's SOF can sit behind its EXIF. */
 export const HEADER_BYTES = 128 * 1024;
 

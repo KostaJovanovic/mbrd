@@ -535,7 +535,7 @@ function guardBoard(wc: WebContents): void {
       const reload = input.key.toLowerCase() === 'r' && (input.control || input.meta);
       if (input.type !== 'keyDown' || !reload || input.alt || input.shift) return;
       event.preventDefault();
-      wc.reload();
+      reloadBoard(wc);
     });
   }
 
@@ -588,6 +588,21 @@ function flushBoard(board: WebContents): Promise<void> {
     }, 10_000);
     ipcMain.on('app:close-now', onFlushed);
     board.send('app:close-requested');
+  });
+}
+
+/** Reload the board after it saves: the page saves when main asks, not on
+ * pagehide, so a bare reload() loses what came since the last autosave. A
+ * page that never answers costs the 10 s in flushBoard and is reloaded anyway.
+ * Not for crash recovery, where the page cannot answer. */
+let reloading = false;
+function reloadBoard(wc: WebContents): void {
+  if (!boardShown) { wc.reload(); return; }
+  if (reloading) return;
+  reloading = true;
+  void flushBoard(wc).then(() => {
+    reloading = false;
+    if (!wc.isDestroyed()) wc.reload();
   });
 }
 
@@ -719,7 +734,7 @@ function viewAction(what: ViewAction): void {
     applyBarHeight();
   };
   switch (what) {
-    case 'reload': wc.reload(); break;
+    case 'reload': reloadBoard(wc); break;
     case 'devTools': wc.toggleDevTools(); break;
     // Half a level a step, as Electron's zoom roles take it, between
     // FileAnalyser's limits.

@@ -152,6 +152,16 @@ export async function pushBoard(
 ): Promise<SyncOutcome> {
   const store = storeOf(provider);
 
+  // The pictures themselves, before anything is awaited: opening another board
+  // while this runs empties the registry, and a board.json sent without its
+  // pictures was reported as a sync that worked. One already gone is a hole on
+  // this board too, and is skipped.
+  const want = boardAssetHashes(data);
+  const held = [...want].flatMap(hash => {
+    const asset = getAsset(hash);
+    return asset ? [{ hash, asset }] : [];
+  });
+
   // Find or create the board folder (cached in kv after first push).
   const folder = known?.folder
     ?? await store.folder(boardId, await store.folder(APP_FOLDER, null));
@@ -165,19 +175,12 @@ export async function pushBoard(
     return { ok: false, conflict: true, theirs: remote.modifiedTime };
   }
 
-  const want = boardAssetHashes(data);
-  const missing = [...want].filter(hash => {
-    const asset = getAsset(hash);
-    return asset && !byName.has(assetName(hash, asset.ext));
-  });
+  const missing = held.filter(({ hash, asset }) => !byName.has(assetName(hash, asset.ext)));
 
   // Progress in files, not bytes — each upload is separate.
   const total = missing.length + 1;
   let done = 0;
-  for (const hash of missing) {
-    const asset = getAsset(hash);
-    // Re-read: asset store is mutable. Missing hash skipped, not fatal.
-    if (!asset) continue;
+  for (const { hash, asset } of missing) {
     await store.put(folder, assetName(hash, asset.ext), asset.blob, null);
     onProgress(++done, total);
   }

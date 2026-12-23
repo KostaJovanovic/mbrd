@@ -1,13 +1,16 @@
 // The wallpaper at Softish (research/wallpaper-graphics-2026-10-20.md): the
 // family a palette picks, the tones, the stable pick, the board record, and
-// every arrangement file held to the contract ui/wallpaper.ts and the CSP need.
+// every picture's files held to what ui/wallpaper-photos.ts says of them.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, PIECE_NAMES, edgeShare, familyOf, wallpaperTones, pieceByName, pieceFor, pieceURL, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
+import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
 import { normalizeWallpaper } from '../web/assets/js/board-schema.ts';
 import { oklch, parseHex } from '../web/assets/js/color.ts';
 
@@ -53,9 +56,9 @@ test('a board lands on the same arrangement every time, inside its family', () =
 
 test('every piece has a name to be chosen by, and only real pieces can be chosen', () => {
   const all = FAMILIES.flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => `${f}-${i + 1}`));
-  assert.deepEqual(Object.keys(PIECE_NAMES).sort(), [...all].sort());
+  assert.deepEqual(Object.keys(PHOTOS).sort(), [...all].sort());
   for (const name of all) assert.ok(pieceByName(name), name);
-  for (const bad of ['', 'pink', 'pink-0', 'pink-3', 'teal-1', 'pink-1x', '../pink-1']) assert.equal(pieceByName(bad), null, bad);
+  for (const bad of ['', 'pink', 'pink-0', 'pink-99', 'teal-1', 'pink-1x', '../pink-1']) assert.equal(pieceByName(bad), null, bad);
 });
 
 test('a palette starts on a piece that exists', () => {
@@ -102,38 +105,61 @@ test('each whimsy tier reads its own wallpaper switch', () => {
   for (const off of [undefined, '', 'x', 0.5, 3]) assert.equal(tierSwitch(off), null, String(off));
 });
 
-// The art. Read as text: the app parses it with DOMParser, which node has not.
-const COLOUR_ATTRS = /\s(fill|stroke|stop-color|flood-color|lighting-color|color)="([^"]*)"/g;
-const CLASS_TONE = /^(f|k|s)-(hi|[1-5]|eye)$/;
-// One <style> is allowed: preview colours for opening the file on its own,
-// which parsePiece() removes. Only tone classes and the root's background.
-const PREVIEW = /<style>((?:(?:svg\{background|\.f-(?:hi|[1-5]|eye)\{fill|\.k-(?:hi|[1-5]|eye)\{stroke|\.s-(?:hi|[1-5]|eye)\{stop-color):#[0-9a-f]{6}\})*)<\/style>/i;
+const DIR = join(WEB, 'assets/img/wallpaper');
+const filesOf = name => [...PHOTOS[name][2].keys(), undefined].map(i => photoURL(name, i).split('?')[0].split('/').pop());
 
-for (const family of FAMILIES) {
-  for (let n = 1; n <= PIECES[family]; n++) {
-    const name = `${family}-${n}`;
-    test(`${name}.svg keeps the contract`, () => {
-      const path = join(WEB, pieceURL(family, n));
-      assert.ok(existsSync(path), `no ${pieceURL(family, n)}`);
-      const file = readFileSync(path, 'utf8');
-      assert.ok(file.length <= 45 * 1024, `${file.length} bytes`);
-      const svg = file.replace(PREVIEW, '');
-      assert.match(svg, /<svg\b[^>]*\bviewBox="0 0 600 1000"/);
-      assert.doesNotMatch(svg, /<svg\b[^>]*\s(width|height)="/, 'no fixed size on the root');
-      assert.doesNotMatch(svg, /<(script|style|image|text|foreignObject|a|animate\w*|set)\b/i, 'a forbidden element');
-      assert.doesNotMatch(svg, /\sstyle="|\son\w+="/i, 'an inline style or a handler (the CSP blocks both)');
-      assert.doesNotMatch(svg, /(?:xlink:)?href="(?!#)/, 'a reference out of the file');
-      for (const [, attr, value] of svg.matchAll(COLOUR_ATTRS)) {
-        assert.ok(value === 'none' || /^url\(#[^)]+\)$/.test(value), `${attr}="${value}": colour comes from classes`);
-      }
-      assert.doesNotMatch(svg, /\bcurrentColor\b|\brgba?\(|#[0-9a-f]{3}(?:[0-9a-f]{3})?\b(?![-\w])/i, 'a literal colour');
-      for (const [, id] of svg.matchAll(/\sid="([^"]+)"/g)) assert.ok(id.startsWith(`${name}-`), `id ${id}`);
-      for (const [, list] of svg.matchAll(/\sclass="([^"]+)"/g)) {
-        for (const cls of list.split(/\s+/)) assert.ok(cls === 'wp-item' || CLASS_TONE.test(cls), `class ${cls}`);
-      }
-      const items = [...svg.matchAll(/<g\b[^>]*\bclass="[^"]*\bwp-item\b[^"]*"[^>]*>/g)].map(m => m[0]);
-      assert.ok(items.length <= 3, `${items.length} pieces`);
-      for (const tag of items) assert.match(tag, /\sdata-pivot="-?\d+(?:\.\d+)?[\s,]+-?\d+(?:\.\d+)?"/, 'a piece without its pivot');
-    });
+test('every picture has the files its entry asks for, under the hash it gives, and no file is left over', () => {
+  for (const name of Object.keys(PHOTOS)) {
+    const hash = createHash('sha256');
+    for (const file of filesOf(name)) hash.update(readFileSync(join(DIR, file)));
+    // sw.js keeps a picture by its address: new bytes under an old hash never reach anybody.
+    assert.equal(hash.digest('hex').slice(0, 8), PHOTOS[name][1], name);
   }
-}
+  assert.deepEqual(readdirSync(DIR).sort(), Object.keys(PHOTOS).flatMap(filesOf).sort());
+});
+
+test('no picture carries metadata: no EXIF, XMP or colour profile, and no prompt', () => {
+  for (const file of readdirSync(DIR)) {
+    const bytes = readFileSync(join(DIR, file));
+    assert.equal(bytes.toString('latin1', 4, 12), 'ftypavif', file);
+    // An AVIF names what it holds in its header: metadata is an `Exif`, `mime` or `uri ` item.
+    const header = bytes.toString('latin1', 0, bytes.indexOf('mdat'));
+    assert.doesNotMatch(header, /infe[\s\S]{8}(Exif|mime|uri )|rICC|prof/, file);
+  }
+});
+
+test('a phone has a foot and a top for every picture, of parts that exist', () => {
+  assert.deepEqual(Object.keys(PHONE).sort(), Object.keys(PHOTOS).sort());
+  for (const [name, ends] of Object.entries(PHONE)) {
+    assert.equal(ends.length, 2, name);
+    for (const [, , , , parts] of ends) {
+      assert.ok(parts.length > 0, name);
+      for (const [i] of parts) assert.ok(PHOTOS[name][2][i], `${name} part ${i}`);
+    }
+  }
+});
+
+test('a phone\'s corners stay inside their share of the screen, either way up and in the Feed', () => {
+  const boxes = [['canvas', 390, 844], ['canvas', 844, 390], ['canvas', 320, 568], ['feed', 390, 260], ['feed', 844, 293]];
+  for (const [on, w, h] of boxes) {
+    const along = Math.min(w, on === 'feed' ? 390 : h) * PHONE_ALONG, clear = on === 'feed' ? 8 : 84;
+    for (const [name, ends] of Object.entries(PHONE)) {
+      const [foot, top] = ends.map((end, n) => ({ end, ...phoneFit(end, n ? 'top' : 'foot', on, { w, h, along, clear }) }));
+      const what = `${name} on ${on} ${w}x${h}`;
+      const up = h - (foot.at + foot.end[2] * foot.k), down = top.at + top.end[3] * top.k;
+      assert.ok(foot.k > 0 && top.k > 0, what);
+      assert.ok(up <= along + 0.5 && down <= along + 0.5, `${what}: ${up.toFixed()} and ${down.toFixed()} of ${along}`);
+      assert.ok(up > 0 && down > 0, `${what}: something shows`);
+      assert.ok(up + down <= h, `${what}: the ends do not meet`);
+      assert.ok(foot.end[1] * foot.k <= w / 2 && top.end[1] * top.k <= w / 2, `${what}: nor do the sides`);
+    }
+  }
+});
+
+test('the chooser shows every picture once, the board\'s own family first', () => {
+  for (const family of FAMILIES) {
+    const list = piecesFrom(family);
+    assert.deepEqual([...list].sort(), Object.keys(PHOTOS).sort());
+    assert.equal(list[0], `${family}-1`);
+  }
+});

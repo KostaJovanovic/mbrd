@@ -1,6 +1,7 @@
 // In-memory asset registry: content hash -> blob + lazy object URL.
 // Items reference assets by hash only; all actual data lookups go through here,
-// giving free content-based dedup.
+// giving free content-based dedup. A file may also be taken in before it is read
+// (holdFile), under a stand-in id that never leaves this session (realIds).
 
 import { sha256 } from '../crypto.ts';
 import { extOf } from '../util.ts';
@@ -22,7 +23,7 @@ const store = new Map<string, Asset>();
 // Accepts null/undefined so callers can pass item.asset?.hash directly.
 export function getAsset(hash: string | null | undefined) {
   // SAFETY: the Map holds only string keys, so null or undefined misses, the result wanted.
-  return store.get(hash as string);
+  return store.get(real(hash as string));
 }
 export function allAssets() { return store; }
 
@@ -35,7 +36,7 @@ export function assetBytes() {
 
 // Object URL for an asset, created on first call and reused after.
 export function assetURL(hash: string): string | null {
-  const a = store.get(hash);
+  const a = getAsset(hash);
   if (!a) return null;
   if (!a.url) a.url = URL.createObjectURL(a.blob);
   return a.url;
@@ -45,7 +46,9 @@ export function assetURL(hash: string): string | null {
 export const urlOf = (hash: unknown): string | null => (typeof hash === 'string' ? assetURL(hash) : null);
 
 // Register a blob under a known hash (used by .mbrd unpack).
-export function putAsset(hash: string, blob: Blob, meta: AssetMeta = {}): Asset {
+export function putAsset(id: string, blob: Blob, meta: AssetMeta = {}): Asset {
+  // A clipboard may still name the stand-in a file was held under.
+  const hash = real(id);
   const existing = store.get(hash);
   if (existing) return existing;
   const entry: Asset = {
@@ -58,6 +61,79 @@ export function putAsset(hash: string, blob: Blob, meta: AssetMeta = {}): Asset 
   };
   store.set(hash, entry);
   return entry;
+}
+
+// ---------------------------------------------------------------------------
+// Held: a file on the board before it has been read
+// ---------------------------------------------------------------------------
+//
+// A folder of photographs is minutes of disk and decoding, and a card needs its
+// file's id to exist. So a card may land with a stand-in (import/fill.ts) that
+// has the shape of a hash and a start no digest will ever have. The stand-in
+// keeps answering for the rest of the session, because an undo step or a copied
+// card may still name it, but realIds() keeps it out of everything written down.
+
+const HELD = '0'.repeat(24);
+const HELD_ID = new RegExp(HELD + '[0-9a-f]{40}', 'g');
+/** Held and not read yet, each with the small picture to show meanwhile. */
+const held = new Map<string, { preview: string | null }>();
+/** Stand-in -> the content id it turned out to be. */
+const known = new Map<string, string>();
+const onSettled: (() => void)[] = [];
+
+const real = (id: string) => (known.size ? known.get(id) ?? id : id);
+
+/** Take a file in unread. Every call must be answered by one settleFile(). */
+export function holdFile(file: File, preview: Blob | null = null): string {
+  const id = HELD + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');
+  held.set(id, { preview: preview && URL.createObjectURL(preview) });
+  putAsset(id, file, { mime: file.type, ext: extOf(file.name), name: file.name });
+  return id;
+}
+
+/** The file has been read: `hash` is its content id, or null when it would not be. */
+export function settleFile(id: string, hash: string | null): void {
+  const was = held.get(id);
+  if (!was) return;
+  held.delete(id);
+  // After the cards have been redrawn from the file's own copies.
+  if (was.preview) setTimeout(URL.revokeObjectURL, 1000, was.preview);
+  const entry = store.get(id);
+  store.delete(id);
+  if (hash) {
+    known.set(id, hash);
+    if (entry && !store.has(hash)) store.set(hash, entry);
+  }
+  if (held.size) return;
+  for (const done of onSettled.splice(0)) done();
+}
+
+/** The small picture of a file still being read ('' when it has none), or null once it has been. */
+export function heldPreview(hash: unknown): string | null {
+  const wait = typeof hash === 'string' ? held.get(hash) : undefined;
+  return wait ? wait.preview ?? '' : null;
+}
+
+/** Whether any file on the board is still being read. */
+export const holding = () => held.size > 0;
+
+/** Resolves once every held file has been read. */
+export const settled = (): Promise<void> =>
+  (held.size ? new Promise(done => { onSettled.push(done); }) : Promise.resolve());
+
+/**
+ * A serialised board with every stand-in replaced by the content id, waiting for
+ * the files that are still being read. Everything that leaves the session - the
+ * autosave, a .mbrd, the cloud - goes through here first: a .mbrd naming a
+ * stand-in would be refused as damaged by the next open.
+ */
+export async function realIds<T>(data: T): Promise<T> {
+  if (!held.size && !known.size) return data;
+  const text = JSON.stringify(data);
+  if (!text.includes(HELD)) return data;
+  await settled();
+  // SAFETY: the same document, with some of its strings replaced.
+  return JSON.parse(text.replace(HELD_ID, real)) as T;
 }
 
 // Hash a File/Blob and register it. Same bytes -> same hash.

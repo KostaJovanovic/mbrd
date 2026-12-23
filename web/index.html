@@ -667,6 +667,16 @@
   </div>
 </div>
 
+<!-- The wallpaper chooser (ui/wallpaper-picker.ts). After #sidebar and
+     #nowplaying, which its rules look back at. -->
+<div id="wallpaper-picker" role="group" aria-label="Wallpaper" hidden>
+  <div class="wp-grid"></div>
+  <div class="wp-foot">
+    <button type="button" class="wp-add">Add your own…</button>
+    <button type="button" class="wp-done">Done</button>
+  </div>
+</div>
+
 <!-- The cleaning bar (ui/clean/clean.ts). After #tour for the same sibling
      reason, and it is the only chrome .is-cleaning leaves standing. Hidden
      until the konami code opens the thing it belongs to. -->
@@ -1045,6 +1055,9 @@
         </div>
       </li>
     </ul>
+    <h3 class="credits-head credits-head-deps">Inspiration</h3>
+    <p class="credits-note">The wallpapers are inspired by the work of
+      <a href="https://www.andrewzuckerman.com" target="_blank" rel="noopener noreferrer">Andrew Zuckerman</a>.</p>
     <h3 class="credits-head credits-head-deps">Made with</h3>
     <!-- A block each, three to a row, in the order of the names on them. A
          press drops the block's own details: where it comes from, its licence,

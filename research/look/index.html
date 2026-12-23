@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>mbrd look: blind pick</title>
+<!-- The blind pick for research/look-2026-12-02.md. Open from disk; the
+     screenshots come from shoot.mjs. Letters only: key.json says which option
+     is which, and this page never loads it. Neutral grey on purpose, so the
+     page's own colours do not lean on the ones being judged. -->
+<style>
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #e4e4e4; color: #1a1a1a; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+    padding: 10px 16px; background: #f4f4f4; border-bottom: 1px solid #c8c8c8; }
+  h1 { font-size: 15px; margin: 0 8px 0 0; }
+  .group { display: flex; gap: 2px; align-items: center; }
+  .group span { margin-right: 6px; color: #666; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid #b4b4b4; background: #fff; border-radius: 4px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  main { padding: 16px; }
+  .intro { max-width: 70ch; margin: 0 0 14px; color: #444; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #fff; border: 2px solid transparent; border-radius: 6px; overflow: hidden; }
+  figure.is-picked { border-color: #0a7d32; }
+  figure img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; cursor: zoom-in; background: #ccc; }
+  figcaption { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+  figcaption b { font-size: 18px; min-width: 1.5em; }
+  figcaption .pick { margin-left: auto; }
+  figure.is-picked .pick { background: #0a7d32; color: #fff; border-color: #0a7d32; }
+  .notes { display: block; width: 100%; max-width: 70ch; min-height: 4em; margin: 16px 0; font: inherit; padding: 8px; }
+  #out { white-space: pre-wrap; background: #fff; padding: 10px; border: 1px solid #c8c8c8; max-width: 70ch; }
+  #stage { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #111; }
+  #stage[hidden] { display: none; }
+  #stage img { max-width: 100vw; max-height: calc(100vh - 44px); }
+  #stage .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: center;
+    justify-content: center; padding: 8px; color: #eee; background: #111; }
+  #stage .bar b { font-size: 18px; }
+  #stage .bar button { background: #333; color: #eee; border-color: #555; }
+  #stage.is-picked .bar .pick { background: #0a7d32; border-color: #0a7d32; }
+  #stage.is-glancing .bar { display: none; }
+  #stage.is-glancing img { max-height: 100vh; }
+  #glance-count { position: absolute; top: 10px; right: 14px; color: #888; }
+  #start { font-size: 18px; padding: 14px 28px; }
+  [hidden] { display: none !important; }
+</style>
+<script src="blind.js"></script>
+</head>
+<body>
+<header>
+  <h1>Blind pick</h1>
+  <div class="group" id="tests"></div>
+  <div class="group" id="whimsy"><span>Whimsy</span></div>
+  <div class="group" id="scheme"><span>Sheet</span></div>
+  <div class="group" id="view"><span>Screen</span></div>
+  <button id="glance" type="button">Glance again</button>
+  <button id="copy" type="button">Copy all picks</button>
+</header>
+<main>
+  <p class="intro">Each test starts with a glance: every option fills the screen for
+    about a second, in a new random order each time, like a first look at the app.
+    Then the grid. Click a picture to see it full size (arrow keys step, P picks, Esc
+    closes). Pick as many as move the feel the right way. The switches change every
+    picture at once, so options are always compared under the same setting. Some
+    fonts look alike at Softish and Harsh, which set most text in one face;
+    Middle tells them apart. Picks
+    and notes are kept in this browser; "Copy all picks" puts them on the clipboard.</p>
+  <button id="start" type="button" hidden>Start the glance</button>
+  <div class="grid" id="grid"></div>
+  <textarea class="notes" id="notes" placeholder="Notes on this test (optional)"></textarea>
+  <div id="out" hidden></div>
+</main>
+<div id="stage" hidden>
+  <span id="glance-count"></span>
+  <img id="stage-img" alt="">
+  <div class="bar">
+    <button id="prev" type="button">&larr;</button>
+    <b id="stage-letter"></b>
+    <button class="pick" id="stage-pick" type="button">Pick (P)</button>
+    <button id="next" type="button">&rarr;</button>
+    <button id="close" type="button">Close (Esc)</button>
+  </div>
+</div>
+<script>
+'use strict';
+const B = window.BLIND;
+const STORE = 'mbrd-look-blind';
+const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+const state = {
+  test: saved.test || B.tests[0].id,
+  whimsy: saved.whimsy ?? 1,
+  scheme: saved.scheme || 'light',
+  view: saved.view || 'board',
+  picks: saved.picks || {},
+  notes: saved.notes || {},
+  glanced: saved.glanced || {},
+};
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+const $ = id => document.getElementById(id);
+const test = () => B.tests.find(t => t.id === state.test);
+// A test can leave a view out (the board list shows no small headings); it then falls back to the board.
+const view = () => ((test().views || B.views).includes(state.view) ? state.view : 'board');
+const src = letter => `shots/${state.test}/${letter}/w${state.whimsy}-${state.scheme}-${view()}.jpg`;
+const picked = letter => (state.picks[state.test] || []).includes(letter);
+
+function toggles(box, items, key, label = v => v) {
+  for (const v of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label(v);
+    b.onclick = () => { state[key] = v; save(); render(); };
+    b.dataset.value = String(v);
+    box.append(b);
+  }
+}
+toggles($('tests'), B.tests.map(t => t.id), 'test', id => B.tests.find(t => t.id === id).title);
+toggles($('whimsy'), B.whimsy, 'whimsy', w => ['Softish', 'Middle', 'Harsh'][w]);
+toggles($('scheme'), B.schemes, 'scheme', s => (s === 'light' ? 'Light' : 'Dark'));
+toggles($('view'), B.views, 'view', v => (v === 'board' ? 'Board' : 'Boards list'));
+
+function pick(letter) {
+  const list = state.picks[state.test] || (state.picks[state.test] = []);
+  const i = list.indexOf(letter);
+  if (i < 0) list.push(letter); else list.splice(i, 1);
+  list.sort();
+  save();
+  render();
+}
+
+function render() {
+  for (const [box, key] of [['tests', 'test'], ['whimsy', 'whimsy'], ['scheme', 'scheme'], ['view', 'view']]) {
+    const now = key === 'view' ? view() : state[key];
+    for (const b of $(box).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.value === String(now)));
+  }
+  for (const b of $('view').querySelectorAll('button')) b.disabled = !(test().views || B.views).includes(b.dataset.value);
+  const grid = $('grid');
+  grid.replaceChildren(...test().letters.map(letter => {
+    const fig = document.createElement('figure');
+    fig.classList.toggle('is-picked', picked(letter));
+    const img = document.createElement('img');
+    img.src = src(letter);
+    img.alt = `Option ${letter}`;
+    img.loading = 'lazy';
+    img.onclick = () => show(test().letters.indexOf(letter));
+    const cap = document.createElement('figcaption');
+    const b = document.createElement('b');
+    b.textContent = letter;
+    const p = document.createElement('button');
+    p.type = 'button';
+    p.className = 'pick';
+    p.textContent = picked(letter) ? 'Picked' : 'Pick';
+    p.onclick = () => pick(letter);
+    cap.append(b, p);
+    fig.append(img, cap);
+    return fig;
+  }));
+  $('notes').value = state.notes[state.test] || '';
+  if (!$('stage').hidden && at >= 0 && !glancing) show(at);
+  // Not seen yet: the grid stays shut until the glance has run.
+  const fresh = !state.glanced[state.test];
+  $('start').hidden = !fresh;
+  grid.hidden = fresh;
+  $('notes').hidden = fresh;
+}
+$('start').onclick = () => glance();
+
+$('notes').oninput = e => { state.notes[state.test] = e.target.value; save(); };
+
+// ---- the stage: full size, and the glance --------------------------------
+let at = -1, glancing = 0;
+function show(i) {
+  const letters = test().letters;
+  at = (i + letters.length) % letters.length;
+  $('stage').hidden = false;
+  $('stage-img').src = src(letters[at]);
+  $('stage-letter').textContent = letters[at];
+  $('stage').classList.toggle('is-picked', picked(letters[at]));
+  $('glance-count').textContent = '';
+}
+function close() {
+  const cut = glancing && !state.glanced[state.test];
+  $('stage').hidden = true; at = -1; clearTimeout(glancing); glancing = 0;
+  $('stage').classList.remove('is-glancing');
+  // Esc during a first glance still opens the grid: the glance is a help, not a gate.
+  if (cut) { state.glanced[state.test] = true; save(); render(); }
+}
+$('prev').onclick = () => show(at - 1);
+$('next').onclick = () => show(at + 1);
+$('close').onclick = close;
+$('stage-pick').onclick = () => pick(test().letters[at]);
+addEventListener('keydown', e => {
+  if ($('stage').hidden || e.target === $('notes')) return;
+  if (e.key === 'Escape') close();
+  else if (glancing) return;
+  else if (e.key === 'ArrowLeft') show(at - 1);
+  else if (e.key === 'ArrowRight') show(at + 1);
+  else if (e.key.toLowerCase() === 'p') pick(test().letters[at]);
+});
+
+function glance() {
+  const letters = [...test().letters];
+  for (let i = letters.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [letters[i], letters[j]] = [letters[j], letters[i]];
+  }
+  // Preload, so a second of looking is a second of the picture.
+  const ready = letters.map(l => new Promise(res => { const im = new Image(); im.onload = im.onerror = res; im.src = src(l); }));
+  Promise.all(ready).then(() => {
+    let n = 0;
+    const step = () => {
+      if (n === letters.length) {
+        close();
+        state.glanced[state.test] = true;
+        save();
+        render();
+        return;
+      }
+      show(test().letters.indexOf(letters[n]));
+      $('stage').classList.add('is-glancing');
+      $('glance-count').textContent = `glance ${n + 1} / ${letters.length}`;
+      n++;
+      glancing = setTimeout(step, 1100);
+    };
+    step();
+  });
+}
+$('glance').onclick = glance;
+
+// ---- out ------------------------------------------------------------------
+$('copy').onclick = async () => {
+  const setting = `Whimsy ${['Softish', 'Middle', 'Harsh'][state.whimsy]}, ${state.scheme}, ${state.view}`;
+  const lines = B.tests.map(t => {
+    const p = (state.picks[t.id] || []).join(', ') || '(none)';
+    const n = (state.notes[t.id] || '').trim();
+    return `${t.id}: ${p}${n ? `\n  notes: ${n.replace(/\n/g, ' ')}` : ''}`;
+  });
+  const text = `mbrd look blind pick (last setting: ${setting})\n${lines.join('\n')}`;
+  $('out').hidden = false;
+  $('out').textContent = text;
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Copy the text below'; }
+  setTimeout(() => { $('copy').textContent = 'Copy all picks'; }, 2000);
+};
+
+render();
+</script>
+</body>
+</html>

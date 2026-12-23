@@ -30,19 +30,38 @@
 
             <!-- "Open with" (plan §5.6). Listed in the chooser, never made the
                  default unless the user asks. content:// only: MbrdShell.deliver()
-                 refuses file://. A .mbrd often arrives as octet-stream, so its
-                 name or the ZIP magic decides there. -->
+                 refuses file://. A .mbrd often arrives as octet-stream, or as
+                 zip from a file manager that sniffs the bytes, so its name or
+                 the ZIP magic decides there. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="application/vnd.mbrd+zip" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/*" />
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- A file manager that knows no type for .mbrd sends none, and a
+                 filter naming a mimeType never matches an untyped intent. This
+                 one goes by the path instead. pathPattern stops at the first
+                 dot it can match, hence one line per extra dot in the path;
+                 pathSuffix would do it in one but needs Android 12. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.mbrd" />
+                <data android:pathPattern=".*\\..*\\.mbrd" />
+                <data android:pathPattern=".*\\..*\\..*\\.mbrd" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.mbrd" />
             </intent-filter>
 
             <!-- "Share to mbrd": a board opens, everything else lands as cards,

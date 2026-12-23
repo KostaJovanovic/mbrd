@@ -615,6 +615,7 @@ function showThumb(at: HTMLElement, url: string) {
   img.alt = '';
   img.src = url;
   at.replaceChildren(img);
+  at.classList.add('has-picture');
 }
 
 function card(b: BoardEntry) {

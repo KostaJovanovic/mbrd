@@ -12,7 +12,10 @@ import {
 import {
   timelineSteps, timelineAt, replayTo, fingerprint, declareOp, registerOp, stepEditable, editStep,
 } from '../web/assets/js/timeline.ts';
+import { serializeTimeline, adoptTimeline } from '../web/assets/js/timeline.ts';
 import { fresh, photo } from './state-fixtures.js';
+import { JS, read } from './helpers.js';
+import { join } from 'node:path';
 
 beforeEach(() => {
   setBoardMode('desktop');
@@ -161,4 +164,24 @@ test('H8: a rule re-run by a rebuild does not reach the next step', () => {
   renameItem(b.id, 'B');
   const steps = timelineSteps();
   assert.equal(steps[steps.length - 1].op, undefined);
+});
+
+test('a reload after undo keeps the marker where the stored board stands, and redo still works', () => {
+  addItems([photo({ x: 0, y: 0 })]);
+  const [b] = addItems([photo({ x: 400, y: 0 })]);
+  undo();
+  assert.equal(byId(b.id), undefined);
+  const marker = timelineAt();
+  // What the autosave stores, and what a restore hands back.
+  adoptTimeline(JSON.parse(JSON.stringify(serializeTimeline())));
+  assert.equal(timelineAt(), marker, 'the marker is the stored one');
+  assert.equal(byId(b.id), undefined, 'the undone card stays gone');
+  assert.equal(redo(), true, 'redo is still there');
+  assert.ok(byId(b.id));
+});
+
+test('startup does not replay to the newest step after a restore', () => {
+  // The restored board is the board that was on screen; a jump to the newest
+  // step re-applied every undone step (delete two, Ctrl+Z, reload: 0 cards).
+  assert.doesNotMatch(read(join(JS, 'main.ts')), /\bgoTo\(/);
 });

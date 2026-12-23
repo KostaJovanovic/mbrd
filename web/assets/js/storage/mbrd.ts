@@ -4,7 +4,7 @@
 
 import { appendZip, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
-import { getAsset, putAsset } from './assets.ts';
+import { getAsset, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
@@ -243,9 +243,10 @@ type PackOptions = { created?: string | null, allowMissing?: boolean, thumb?: st
 
 /** Every entry a .mbrd of this board holds, in the order they are written. */
 async function boardEntries(
-  boardData: PackedBoard,
+  board: PackedBoard,
   { created = null, allowMissing = false, thumb = null }: PackOptions = {},
 ) {
+  const boardData = await realIds(board);
   const now = new Date();
   const children = childrenOf(boardData);
   const manifest = {

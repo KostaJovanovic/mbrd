@@ -1,0 +1,5 @@
+/* Body text in Atkinson Hyperlegible in place of Geist. Titles unchanged.
+   Softish sets its body in the serif, so there this shows only where the sans is used. */
+:root:root:root:root:root {
+  --font-sans: "Atkinson Hyperlegible", -apple-system, "Segoe UI", sans-serif;
+}

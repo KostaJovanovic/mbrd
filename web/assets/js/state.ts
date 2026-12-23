@@ -880,6 +880,29 @@ export function noteDisplay(id: string, hash: unknown) {
 }
 
 /**
+ * A file that landed unread (holdFile() in storage/assets.ts) has been read:
+ * its content id and its copies go on every card that holds it, the ones in
+ * `landed` too, which an undo may have taken off the board. Not undoable and
+ * not a step, since the card is still the same file. `hash` null is a file
+ * that would not be read, whose card keeps its name and holds nothing. A
+ * `picture` no browser draws is a named card, as an import makes it.
+ */
+export function fillHeld(
+  id: string, hash: string | null, meta: Record<string, unknown>, landed: readonly Item[], picture = true,
+) {
+  for (const it of new Set([...landed, ...board.items, ...board.trash.map(t => t.item)])) {
+    if (it.asset?.hash !== id) continue;
+    it.asset = hash ? { ...it.asset, hash } : null;
+    if (!hash || !picture) it.type = 'generic';
+    it.meta = { ...it.meta, ...meta };
+    // Not when another board is open by now: nothing on that one has changed.
+    if (byId(it.id) !== it) continue;
+    bus.emit('item', it.id);
+    markDirty();
+  }
+}
+
+/**
  * Store a fetched embed's song title and album-art hash on a link card. Not
  * undoable: it is fetched fact, not a choice the user made, the same footing as
  * a thumbnail (setItemThumb above). meta.art rides the asset walk (itemHashes,

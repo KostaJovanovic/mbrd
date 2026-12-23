@@ -1,8 +1,8 @@
 /* The wallpaper at Softish (ui/wallpaper.ts): pieces coming in from the
    window's left and right edges, fixed to the window, over the paper and under
    #grain, which comes after it in index.html and so prints over them. The
-   pieces carry no colour of their own: every fill is a class naming one of the
-   tones ui/wallpaper-pieces.ts mixes from the palette, set on #wallpaper.
+   photos keep their colours under a share of the tones ui/wallpaper-pieces.ts
+   mixes from the palette, through an SVG filter ui/wallpaper.ts fills in.
    Motion is transform and opacity only, on two layers per piece: the entrance
    on .wp-piece, the float on .wp-float, both the compositor's. */
 
@@ -11,6 +11,9 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  /* Nothing is laid out by it: a phone's top corners start this far down, clear
+     of the buttons and the scale (placeCorners(), ui/wallpaper.ts). */
+  padding-top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + 28px);
 }
 
 .wp-defs { position: absolute; width: 0; height: 0; }
@@ -43,10 +46,9 @@
    the shift included (ui/wallpaper.ts writes both into its transform). */
 .wp-right { right: 0; transform: scaleX(-1); }
 
-/* Each piece is a layer of its own (ui/wallpaper.ts gives each its own copy of
-   the file). They all start together from past the edge, each from its own
-   angle, and land one after another at their own rest angle, about their own
-   pivot (transform-origin, set in px from the file's data-pivot). */
+/* Each part is a layer of its own. They all start together from past the edge,
+   each from its own angle, and land one after another at their own rest angle,
+   about their own pivot (transform-origin, set in px by ui/wallpaper.ts). */
 /* The transition is written as four variables so the look-change rule below
    can restate it whole: every state here sets the variables, not the transition. */
 .wp-piece {
@@ -100,12 +102,18 @@
   100% { transform: translate(-1px, 2px) rotate(-0.3deg); }
 }
 
-.wp-float > svg {
+/* Cut off at the window's edge, with nothing past it to show: up and down only. */
+.is-flush .wp-float { animation-name: wp-bob; }
+@keyframes wp-bob {
+  from { transform: translateY(-3px); }
+  to   { transform: translateY(3px); }
+}
+
+/* A part of a photo; its place and size come from ui/wallpaper.ts in px. */
+.wp-photo {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  max-width: none;
+  filter: url(#wp-tint);
 }
 
 /* A board's own picture: cut to its subject, crossing the edge, low of centre. */
@@ -120,46 +128,190 @@
 }
 .wp-own.is-toned { filter: url(#wp-tone); }
 
-/* The tones, as classes the art names. Bare on purpose: a piece draws much of
-   itself through <use>, and a selector naming an ancestor (.f-1)
-   never matches inside a <use> copy. Nothing else in the app uses these names;
-   the --wp-* values still come down from #wallpaper by inheritance. */
-.f-hi { fill: var(--wp-hi); }
-.f-1 { fill: var(--wp-1); }
-.f-2 { fill: var(--wp-2); }
-.f-3 { fill: var(--wp-3); }
-.f-4 { fill: var(--wp-4); }
-.f-5 { fill: var(--wp-5); }
-.f-eye { fill: var(--wp-eye); }
-.k-hi { stroke: var(--wp-hi); }
-.k-1 { stroke: var(--wp-1); }
-.k-2 { stroke: var(--wp-2); }
-.k-3 { stroke: var(--wp-3); }
-.k-4 { stroke: var(--wp-4); }
-.k-5 { stroke: var(--wp-5); }
-.k-eye { stroke: var(--wp-eye); }
-.s-hi { stop-color: var(--wp-hi); }
-.s-1 { stop-color: var(--wp-1); }
-.s-2 { stop-color: var(--wp-2); }
-.s-3 { stop-color: var(--wp-3); }
-.s-4 { stop-color: var(--wp-4); }
-.s-5 { stop-color: var(--wp-5); }
-.s-eye { stop-color: var(--wp-eye); }
-
 /* Animated at Full only. Below it, on a phone and for reduced motion: a still
    picture that fades in and out, with no slide and no float. */
 :root:not([data-quality="full"]) .wp-float { animation: none; }
 :root:not([data-quality="full"]) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
 :root:not([data-quality="full"]) .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
-@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+/* A phone's still come in one after another. */
+:root:not([data-quality="full"]) .wp-phone:not(.is-leaving) .wp-piece { --wp-wait: var(--wp-turn-in, 0s); }
+@media (pointer: coarse) {
   .wp-float { animation: none; }
-  .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
+  .wp-side:not(.wp-phone) .wp-piece { --wp-props: opacity; --wp-time: 0.3s; }
+  .wp-side:not(.wp-phone).is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-float { animation: none; }
+  .wp-side .wp-piece { --wp-props: opacity; --wp-time: 0.3s; --wp-wait: 0s; }
   .wp-side.is-out .wp-piece { transform: rotate(var(--wp-rest, 0deg)); }
 }
 
-/* The Mobile sheet is not paper, as base.css says of the grain. */
-:root[data-board-mode="mobile"] #wallpaper { display: none; }
-/* Nor on a phone-shaped window, either way up (phoneShaped(), ui/wallpaper.ts). */
+/* ---------------------------------------------------------
+   The chooser (ui/wallpaper-picker.ts): the tour bar's place and card
+   --------------------------------------------------------- */
+#wallpaper-picker {
+  position: fixed;
+  z-index: var(--z-chrome-over);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(660px, 100vw - 32px);
+  margin-inline: auto;
+  padding: 12px 12px 8px;
+  border: var(--hairline) solid var(--rule-2);
+  border-radius: var(--leaf);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-1);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(100% + 24px));
+  transition: opacity var(--dur-fast) var(--ease),
+              transform var(--dur-fast) var(--ease);
+}
+#wallpaper-picker[hidden] { display: none; }
+#wallpaper-picker.is-up {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity var(--dur-base) var(--ease),
+              transform var(--dur-base) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  #wallpaper-picker { transform: none; }
+}
+#nowplaying:not([hidden]) ~ #wallpaper-picker {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock) + 76px);
+}
+#sidebar.is-open ~ #wallpaper-picker {
+  left: calc(max(var(--panel-inset), env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
+  width: auto;
+  max-width: 660px;
+}
+
+/* Two rows and a slice of the third, which says there is more below. */
+#wallpaper-picker .wp-grid {
+  --tile: 64px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+  gap: 8px;
+  max-height: min(236px, 34vh);
+  /* The scrollbar in the panel's own margin, so the tiles sit centred. */
+  margin-right: -11px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+/* Firefox's bar lies over the tiles and takes no room, so there is none to give back. */
+@supports not selector(::-webkit-scrollbar) {
+  #wallpaper-picker .wp-grid { margin-right: 0; }
+}
+#wallpaper-picker .wp-grid button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  cursor: pointer;
+}
+/* Over the picture, which would cover a border's inside edge. */
+#wallpaper-picker .wp-grid button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--hairline) var(--rule-2);
+}
+@media (hover: hover) {
+  #wallpaper-picker .wp-grid button:hover::after { box-shadow: inset 0 0 0 var(--hairline) var(--accent-text); }
+}
+#wallpaper-picker .wp-grid button[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#wallpaper-picker .wp-grid button:focus-visible { outline: none; }
+#wallpaper-picker .wp-grid button:focus-visible::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
+#wallpaper-picker .wp-grid img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  max-width: none;
+  filter: url(#wp-tint);
+}
+#wallpaper-picker .wp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+#wallpaper-picker .wp-foot button {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+#wallpaper-picker .wp-foot .wp-done { color: var(--accent-text); }
+@media (hover: hover) {
+  #wallpaper-picker .wp-foot button:hover { background: var(--paper-2); color: var(--accent-deep); }
+}
+#wallpaper-picker .wp-foot button:active { background: var(--paper-3); }
+
+/* ---------------------------------------------------------
+   On a phone: a few of the parts in the corners, still once they are in
+   --------------------------------------------------------- */
+.wp-side.wp-phone { width: min(42%, 42vmin); }
+/* Out of the way while the board is dragged or zoomed. */
+#wallpaper.is-moving .wp-phone { opacity: 0; transition-duration: var(--dur-fast); }
+.wp-phone .wp-float { animation: none; will-change: auto; transition: translate var(--dur-base) var(--ease); }
+.wp-phone .wp-own { bottom: 0; max-height: min(60%, 60vmin); }
+
+/* The Feed's: behind the name, on the sheet, as tall as the masthead (mobile.css). */
+.feed-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 293px;
+  padding-top: 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Matches phoneShaped(), ui/wallpaper.ts. */
 @media (max-aspect-ratio: 3/5), (min-aspect-ratio: 5/3) and (max-height: 500px) {
-  #wallpaper { display: none; }
+  /* The chooser as a sheet off the foot of the screen, its pictures in one row. */
+  #wallpaper-picker,
+  #nowplaying:not([hidden]) ~ #wallpaper-picker,
+  #sidebar.is-open ~ #wallpaper-picker {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    padding: 12px 0 max(8px, env(safe-area-inset-bottom));
+    border-width: var(--hairline) 0 0;
+    border-radius: var(--leaf) var(--leaf) 0 0;
+  }
+  #wallpaper-picker .wp-grid {
+    display: flex;
+    max-height: none;
+    margin-right: 0;
+    padding-inline: 12px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  #wallpaper-picker .wp-grid::-webkit-scrollbar { display: none; }
+  #wallpaper-picker .wp-grid button { flex: none; width: 78px; }
+  #wallpaper-picker .wp-foot { padding-inline: 12px; }
+  #wallpaper-picker .wp-foot button { min-height: 44px; }
+  /* The foot's parts stand on the sheet while it is up, so they can be judged. */
+  :root:has(#wallpaper-picker.is-up) #wallpaper .wp-piece:not(.is-top) .wp-float { translate: 0 calc(-1 * var(--wp-sheet, 0px)); }
 }

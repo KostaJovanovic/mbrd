@@ -1873,6 +1873,10 @@ export async function boardImage(opts: ExportOpts) {
   return jpeg ? new Blob([jpeg.bytes], { type: 'image/jpeg' }) : null;
 }
 
+/** The shape of a board card's picture, width over height. Matches the
+ *  `aspect-ratio` of `.library-thumb` in library.css. */
+export const CARD_ASPECT = 4 / 3;
+
 /**
  * A small thumbnail of the board as a data URL, or null - for the library
  * switcher's cards. Rendered the same way, then shrunk hard, so a shelf of
@@ -1884,6 +1888,7 @@ export async function boardImage(opts: ExportOpts) {
  * and paid for on a gesture somebody is waiting on.
  */
 export async function boardThumb(max = 360, aspect = 0) {
+  // `aspect` 0 is the board's own shape; the shelf's picture passes CARD_ASPECT.
   // Rendered near the size it will end up, not at MAX_EDGE and shrunk. Used
   // to draw the whole board at 8000px - 256MB, four times iOS Safari's
   // canvas ceiling - so the thumbnail came back blank on exactly the

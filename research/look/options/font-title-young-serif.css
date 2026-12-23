@@ -1,0 +1,9 @@
+/* Titles in an odd serif: Young Serif, in place of Playfair and Fraunces. Body unchanged. */
+:root:root:root:root:root {
+  --font-serif-display: "Young Serif", Georgia, serif;
+  --font-serif-text: "Young Serif", Georgia, serif;
+  --font-serif: "Young Serif", Georgia, serif;
+  --font-display: "Young Serif", Georgia, serif;
+  --display-weight: 400;
+  --display-italic: normal;
+}

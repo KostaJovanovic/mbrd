@@ -119,6 +119,19 @@ const boardWith = (hashes, extra = {}) => ({
 // Pushing
 // ---------------------------------------------------------------------------
 
+test('opening another board while a push runs does not send this one without its pictures', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const a = await stubAsset('kept a');
+  const b = await stubAsset('kept b');
+  const push = pushBoard(drive.provider, 'brd-swap', boardWith([a, b]));
+  clearAssets();
+  const out = await push;
+  assert.equal(out.uploaded, 2);
+  assert.equal(drive.writes(`${a}.png`), 1);
+  assert.equal(drive.writes(`${b}.png`), 1);
+});
+
 test('a first push writes every asset and the board', async () => {
   clearAssets();
   const drive = fakeStore();

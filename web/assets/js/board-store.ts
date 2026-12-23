@@ -18,6 +18,9 @@ export type BusEvents = {
   board: void,
   'board:load': void,
   'board:new': void,
+  /** Another board is being swapped in (true), and is in or was given up (false):
+   *  the one on screen is filed already, so main.ts lets no edit reach it. */
+  'board:swap': boolean,
   view: void,
   trash: void,
   'trash:evicted': number,

@@ -24,8 +24,8 @@ import {
 import { SOUND_STOPS, soundLevel, setSoundLevel } from '../cuelume/engine.ts';
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
-import { chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
-import { FAMILIES, PIECES, PIECE_NAMES, tierSwitch } from './wallpaper-pieces.ts';
+import { chosenWallpaper, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
+import { tierSwitch } from './wallpaper-pieces.ts';
 import { DEFAULT_WHIMSY } from './look.ts';
 import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
@@ -343,8 +343,6 @@ const KEYS: readonly KeyRow[] = [
 const desktop = (ctx: Ctx) => !ctx.mobile;
 /** The wallpaper switch the whimsy dial's current tier reads (ui/wallpaper-pieces.ts). */
 const wallpaperKey = () => tierSwitch(board.settings.appearance.whimsy ?? DEFAULT_WHIMSY);
-/** The wallpaper's rows: absent on a phone-shaped window, which never shows it. */
-const wallpaperRoom = () => !phoneShaped();
 
 /** The long side of the box round every item - the board's own extent. */
 function spread() {
@@ -906,20 +904,18 @@ export const SECTIONS: Section[] = [
       // whimsy tier: on at Softish, off at Middle and Harsh until turned on, and
       // this row is the current tier's. Board-level and saved in the .mbrd,
       // like the palette they are chosen by. A board's own picture stands in
-      // for the built-in pieces whatever the palette. None of it on a
-      // phone-shaped window, where there is no wallpaper at all.
-      { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics', when: wallpaperRoom,
+      // for the built-in pieces whatever the palette.
+      { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics',
         get: () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; },
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
-      { type: 'buttons', when: wallpaperRoom, buttons: [
-        { cmd: 'wallpaper-add', label: 'Add your own…',
-          title: () => 'A picture of your own on the edges, its subject cut out of the background' },
+      { type: 'buttons', buttons: [
+        { cmd: 'wallpaper-choose', label: 'Choose a picture…' },
         { cmd: 'wallpaper-remove', label: 'Remove my picture', when: () => !!board.wallpaper.asset,
           title: () => 'Back to the pieces the palette picks' },
       ] },
       // There only while the board has a picture of its own.
       { id: 'opt-wallpaper-tone', type: 'check', label: 'Tone my picture to the palette',
-        when: () => wallpaperRoom() && !!board.wallpaper.asset,
+        when: () => !!board.wallpaper.asset,
         get: () => board.wallpaper.tone,
         set: v => setSetting('wallpaper', { ...board.wallpaper, tone: v }) },
       // The two face menus, in the fold with everything else that sets one
@@ -1367,22 +1363,11 @@ export const SECTIONS: Section[] = [
         set: v => setSoundLevel(v) },
       { id: 'sound-hint', type: 'hint', when: () => soundLevel() > 0, advanced: true,
         text: () => 'Experimental feature. Might suck.' },
-      // Any Softish wallpaper piece by hand, over the palette's pick, to look at
-      // each one on a real board. The board's, in its wallpaper record: ui/wallpaper.ts.
-      // A to Z by colour, and the colour first in each row, so the list reads in its order.
-      { id: 'opt-wallpaper-piece', type: 'picker', label: 'Wallpaper', advanced: true, cycle: true, when: wallpaperRoom,
-        options: () => [{ value: '', label: 'From the palette' },
-          ...[...FAMILIES].sort().flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => {
-            const name = `${f}-${i + 1}`;
-            return { value: name, label: `${name}: ${PIECE_NAMES[name] ?? name}` };
-          }))],
-        get: () => chosenWallpaper(),
-        set: v => setChosenWallpaper(v) },
-      // The palette picks a piece by colour, so one chosen by hand is shown in
+      // The palette picks a picture by colour, so one chosen by hand is shown on
       // whatever colours the board has. On puts the board in its family's and
       // follows the piece; off puts the board's own colours back.
       { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', advanced: true,
-        when: () => wallpaperRoom() && !!chosenWallpaper(),
+        when: () => !!chosenWallpaper(),
         get: () => wallpaperMatched(),
         set: v => matchWallpaper(v) },
       // Shadows in plain black, or white in the dark, instead of mixed from the

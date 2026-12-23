@@ -19,7 +19,7 @@ import { mobileOrder } from '../arrange/arrangements.ts';
 // Shortest-column-first, shared with the board's own masonry - see the head of
 // that file for why the two walls are one rule and two surfaces.
 import { packColumns } from '../arrange/columns.ts';
-import { assetURL, readText, urlOf } from '../storage/assets.ts';
+import { assetURL, heldPreview, readText, urlOf } from '../storage/assets.ts';
 import { buildContent, swatchHex, MARKDOWN, enrichEmbedCard, linkGlyph, fitMode } from '../canvas/renderers.ts';
 import { bareHost, linkURL } from '../canvas/links.ts';
 import { openExternal } from './leaving.ts';
@@ -267,7 +267,10 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   actAsButton(titleEl, openHeaderPanel);
   titleEl.setAttribute('aria-controls', 'header-panel');
   mastheadEl.appendChild(titleEl);
-  sheet.appendChild(mastheadEl);
+  // The wallpaper on a phone, behind the name and scrolling with it (ui/wallpaper.ts).
+  const art = div('feed-art');
+  art.setAttribute('aria-hidden', 'true');
+  sheet.append(art, mastheadEl);
 
   gridEl = div('feed-grid');
   sheet.appendChild(gridEl);
@@ -452,6 +455,12 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   // so the wall may move as well.
   bus.on('item', id => {
     const t = tiles.get(id);
+    // Its photograph has been read, so the tile has copies of its own to show.
+    if (t && 'unread' in t.el.dataset && heldPreview(t.item.asset?.hash) === null) {
+      delete t.el.dataset.unread;
+      t.el.querySelector(':scope > img')?.remove();
+      fillImage(t);
+    }
     if (t) writeTileFit(t);
     // A note's sheet, which its menu can now change after the fact.
     const sheet = t?.kind === 'note' ? t.el.querySelector<HTMLElement>('.feed-note') : null;
@@ -660,7 +669,7 @@ function spareURL(item: Item) {
 function lowResURL(item: Item) {
   const m = item.meta || {};
   const hash = str(m.thumb) || str(m.preview) || str(m.cover) || str(m.poster) || str(m.shot);
-  return hash ? assetURL(hash) : null;
+  return hash ? assetURL(hash) : heldPreview(item.asset?.hash) || null;
 }
 
 /** A raster URL for anything that has one - a preview, a thumb, a poster, a cover, a shot. */
@@ -831,6 +840,7 @@ function fillImage(t: Tile) {
   // upscaled and soft until the sharp layer lands. loading='lazy' holds even
   // this off until the tile nears the screen, so a far tile fetches nothing.
   const preview = lowResURL(t.item);
+  if (shown && heldPreview(shown) !== null) t.el.dataset.unread = '';
 
   // A shimmer until the first pixels paint, dropped on the first load. With a
   // thumb it barely shows; without one it stands in for the blur-up stage.
@@ -856,7 +866,8 @@ function fillImage(t: Tile) {
   // Nothing baked and nothing cached (an old board, or an edited tile): generate
   // the copy as the tile approaches the screen, so opening a big board does not
   // queue a hundred main-thread decodes at once.
-  if (!sharp && shown) wantCopy(t, img, shown, crop, rot, matte);
+  // Not for one still being read, whose tile is drawn again when it has been.
+  if (!sharp && shown && heldPreview(shown) === null) wantCopy(t, img, shown, crop, rot, matte);
 
   applyGrade(img, t.item);
   writeTileFit(t);

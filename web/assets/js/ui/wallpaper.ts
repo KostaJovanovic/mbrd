@@ -1,27 +1,33 @@
-// The wallpaper (research/wallpaper-graphics-2026-10-20.md): pieces that come
-// in from the window's left and right edges, chosen and toned by the board's
-// palette, fixed to the window under the paper grain. On at Softish unless
+// The wallpaper (research/wallpaper-graphics-2026-10-20.md): photos that come
+// in part by part from the window's left and right edges, once all of one has
+// loaded, chosen and tinted by the board's palette, fixed to the window under
+// the paper grain. Only the one a board shows is fetched. On at Softish unless
 // turned off, off at Middle and Harsh unless turned on. The arithmetic is
-// wallpaper-pieces.ts; this reads the page, owns #wallpaper, and takes a board's
+// wallpaper-pieces.ts. A phone gets some of the parts in its corners, or behind
+// the Feed's title (wallpaper-phone.ts). This reads the page, owns #wallpaper, and takes a board's
 // own picture in. initWallpaper() wires it; nothing touches document at import.
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
 import { toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
-import { currentBoardId } from '../storage/storage.ts';
+import { currentBoardId, onThisBoard } from '../storage/storage.ts';
 import { surface, surfaceToPicture, type Surface } from '../canvas/surface.ts';
 import { cutout, matteAvailable } from '../canvas/matte.ts';
 import { ask } from './dialog.ts';
-import { edgeShare, familyOf, FAMILY_ACCENT, pieceByName, tierSwitch, pieceFor, pieceURL, wallpaperTones, PALETTE_PIECE, PIECES, TONES, type Family } from './wallpaper-pieces.ts';
+import { edgeShare, familyOf, FAMILY_ACCENT, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, TONES, type Family } from './wallpaper-pieces.ts';
+import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
+import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import type { Wallpaper } from '../board-model.ts';
 import { BASE_ZOOM, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How long a side takes to leave; matches .wp-side.is-leaving in wallpaper.css. */
 const LEAVE_MS = 520;
-/** The id of the filter that tones a board's own picture (see paintTones()). */
-const TONE_FILTER = 'wp-tone';
+/** The ids of the filters that tone a board's own picture and tint the photos (see paintTones()). */
+const TONE_FILTER = 'wp-tone', TINT_FILTER = 'wp-tint';
+/** How much of the board's tones the photos take on: enough to belong, their own colours still theirs. */
+const TINT = 0.4;
 /** The long edge an upload is kept at. An edge piece never needs more. */
 const KEEP_EDGE = 1600;
 /** Alpha below this is background, when an upload is cropped to its subject. */
@@ -40,13 +46,12 @@ let queued = 0;
 let gen = 0;
 /** A picture being decided on, shown in place of the board's while it is asked about. */
 let trial: { url: string, tone: boolean } | null = null;
-const markup = new Map<string, Promise<SVGSVGElement | null>>();
 
 /** One piece chosen by hand over the palette's pick, as `pink-1`, or '' for
- *  the palette's: under Settings → Debug, and the board's, in its wallpaper
- *  record, so a new board starts from the palette's pick. It was per device,
- *  and every board opened after a choice wore it. A name this version has no
- *  piece for reads as the palette's. The tones stay the palette's either way. */
+ *  the palette's: from the chooser (ui/wallpaper-picker.ts), and the board's, in
+ *  its wallpaper record, so a new board starts from the palette's pick. A name
+ *  this version has no piece for reads as the palette's. The tones stay the
+ *  palette's either way. */
 export function chosenWallpaper(): string {
   const name = board.wallpaper.piece ?? '';
   return pieceByName(name) ? name : '';
@@ -59,8 +64,16 @@ export function setChosenWallpaper(name: string) {
   // Colours first: the setting's event is what repaints the panel, and its
   // switch reads the colours against the new piece.
   if (wallpaperMatched()) pigment?.match(next ? FAMILY_ACCENT[next.family] : null);
-  setSetting('wallpaper', { ...board.wallpaper, piece: next ? name : null });
+  // Choosing one is wanting to see it: the tier's switch goes on with it.
+  const key = tierSwitch(document.documentElement.dataset.whimsy);
+  const record = { ...board.wallpaper, piece: next ? name : null, asset: null, ...(key && { [key]: true }) };
+  // A picture of the board's own is let go of for it, which one undo brings back.
+  if (board.wallpaper.asset) setWallpaper(record, 'Choose a wallpaper picture');
+  else setSetting('wallpaper', record);
 }
+
+/** The family the board's colours ask for, which the chooser opens on. */
+export const wallpaperFamily = (): Family => readTones()?.family ?? 'grey';
 
 /**
  * The look's pigment, handed in by main.ts: ui/appearance.ts cannot be imported
@@ -89,8 +102,12 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   host = document.getElementById('wallpaper');
   if (!host) return;
   view = viewport;
-  view.onChange(() => placeSides());
-  host.append(toneFilter());
+  view.onChange(vp => {
+    placeSides();
+    // A phone's corners clear away while the board moves; a settle says so with one more change.
+    host?.classList.toggle('is-moving', vp.moving && phoneShaped());
+  });
+  host.append(toneFilters());
   const root = document.documentElement;
   new MutationObserver(schedule).observe(root, {
     attributes: true,
@@ -106,7 +123,9 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
       if (!panel.classList.contains('is-open')) setTimeout(schedule, slideOutMs(panel));
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
   }
-  addEventListener('resize', () => { placePivots(); placeSides(true); }, { passive: true });
+  addEventListener('resize', () => { placeParts(); placeSides(true); }, { passive: true });
+  // The Feed's title is made after this and is not on screen in every lens: placed whenever it gets a size.
+  if (typeof ResizeObserver === 'function') titleSize = new ResizeObserver(() => placeParts());
   phoneShaped();
   phoneQuery?.addEventListener('change', schedule);
   schedule();
@@ -120,8 +139,8 @@ function schedule() {
 
 /**
  * A window the shape of a phone, either way up: taller than 3:5, or wider than
- * 5:3 and no more than 500px high. No wallpaper there at all, and no rows for
- * it in the panel: the edges are the board's. Matches wallpaper.css.
+ * 5:3 and no more than 500px high. The pictures go in its corners, and in the
+ * Feed behind the title. Matches wallpaper.css.
  */
 const PHONE_SHAPE = '(max-aspect-ratio: 3/5), (min-aspect-ratio: 5/3) and (max-height: 500px)';
 let phoneQuery: MediaQueryList | null = null;
@@ -136,7 +155,17 @@ export function phoneShaped(): boolean {
 function wanted(w: Wallpaper) {
   const root = document.documentElement;
   const key = tierSwitch(root.dataset.whimsy);
-  return !!key && w[key] && root.dataset.boardMode !== 'mobile' && !phoneShaped();
+  return !!key && w[key] && (root.dataset.boardMode !== 'mobile' || phoneShaped());
+}
+
+let titleSize: ResizeObserver | null = null;
+
+/** Where the pictures go: the window, or on a phone's Feed the box behind its title (ui/feed.ts), which scrolls with it. */
+function ground(): HTMLElement | null {
+  if (!phoneShaped() || document.documentElement.dataset.boardMode !== 'mobile') return host;
+  const title = document.querySelector<HTMLElement>('.feed-art');
+  if (title) titleSize?.observe(title);
+  return title ?? host;
 }
 
 async function refresh() {
@@ -150,7 +179,10 @@ async function refresh() {
   // other one at 0s for the length of it.
   const { classList } = document.documentElement;
   const fading = classList.contains('is-fading') || classList.contains('is-reshaping');
-  if (phoneShaped() || (!wanted(w) && !trial)) { swap('', null); return; }
+  if (!wanted(w) && !trial) { swap('', null); return; }
+  const onPhone = phoneShaped(), on = ground();
+  // The same picture somewhere else is another key, so a turn of the phone or the Feed swaps it over.
+  const where = !onPhone ? '' : on === host ? '@canvas' : '@feed';
   const tones = readTones();
   if (!tones) return;
   paintTones(tones.values);
@@ -158,17 +190,20 @@ async function refresh() {
   // A board's own picture, or the one being asked about, wins over the pieces.
   const own = trial ?? (w.asset && getAsset(w.asset) ? { url: assetURL(w.asset) || '', tone: w.tone } : null);
   if (own?.url) {
-    const key = `own:${own.url}:${own.tone}`;
-    if (key !== shown) swap(key, [{ el: ownPicture(own.url, own.tone), pivot: null }]);
+    const key = `own:${own.url}:${own.tone}${where}`;
+    if (key === shown) return;
+    const parts = await load(key, [{ url: own.url, at: null, className: own.tone ? 'wp-own is-toned' : 'wp-own' }]);
+    if (mine === gen) swap(parts ? key : '', parts, on);
     return;
   }
   if (!seed) seed = await currentBoardId().catch(() => 'board');
   if (mine !== gen) return;
-  const chosen = pieceByName(chosenWallpaper()) ?? paletteDefault();
-  const piece = chosen ? await firstPiece(chosen.family, chosen.n) : await firstPiece(tones.family, pieceFor(seed, tones.family));
-  if (mine !== gen) return;
-  if (!piece) { swap('', null); return; }
-  if (piece.key !== shown) swap(piece.key, partsOf(piece.svg));
+  const chosen = pieceByName(chosenWallpaper()) ?? paletteDefault() ?? { family: tones.family, n: pieceFor(seed, tones.family) };
+  const name = `${chosen.family}-${chosen.n}`;
+  const key = name + where;
+  if (key === shown || held()) return;
+  const parts = await (onPhone ? phonePhoto(key, name) : photo(name));
+  if (mine === gen) swap(parts ? key : '', parts, on);
 }
 
 /**
@@ -201,108 +236,43 @@ function followFade() {
   following = requestAnimationFrame(step);
 }
 
-/** The board's pick, or the next arrangement in its family that loads. */
-async function firstPiece(family: Family, n: number) {
-  const count = PIECES[family];
-  for (let i = 0; i < count; i++) {
-    const at = ((n - 1 + i) % count) + 1;
-    const svg = await pieceSVG(pieceURL(family, at));
-    if (svg) return { key: `${family}-${at}`, svg };
-  }
-  return null;
+/** One moving part of a picture: its image for each side, and where it lies
+ *  (null for a board's own picture, which the sheet places). On a phone, which
+ *  end it is part of and where it lies in that. */
+type Corner = { end: PhoneEnd, which: 'foot' | 'top', part: PhonePart };
+type Want = { url: string, at: PhotoPart | null, className: string, corner?: Corner };
+type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner };
+
+/** What is being fetched, so the many refreshes a look change asks for wait on one load. */
+let fetching: { key: string, parts: Promise<Part[] | null> } | null = null;
+
+/** A picture's parts with every image decoded, or null when one would not load:
+ *  nothing moves before all of it can be drawn. */
+function load(key: string, wants: Want[]) {
+  if (fetching?.key === key) return fetching.parts;
+  const parts = wants.map(({ url, at, className, corner }) => ({
+    at,
+    corner,
+    imgs: [0, 1].map(() => {
+      const img = document.createElement('img');
+      img.className = className;
+      img.alt = '';
+      img.src = url;
+      return img;
+    }),
+  }));
+  const done = Promise.all(parts.flatMap(p => p.imgs.map(img => img.decode()))).then(() => parts, () => null);
+  fetching = { key, parts: done };
+  // Let go once settled: the elements move into the page, and a failure may be tried again.
+  void done.then(() => { if (fetching?.parts === done) fetching = null; });
+  return done;
 }
 
-/** One arrangement's markup, fetched once a session and parsed detached. */
-function pieceSVG(url: string): Promise<SVGSVGElement | null> {
-  let got = markup.get(url);
-  if (!got) {
-    got = fetch(url).then(r => (r.ok ? r.text() : '')).then(parsePiece).catch(() => null);
-    markup.set(url, got);
-  }
-  return got;
-}
+const photo = (name: string) => load(name, PHOTOS[name][2].map((at, i) => ({ url: photoURL(name, i), at, className: 'wp-photo' })));
 
-/**
- * The file as an <svg> this document can hold. Our own files, but held to their
- * contract anyway (tests/wallpaper.test.js): no script, no foreign content, no
- * style, no handlers, no reference out of the file.
- */
-function parsePiece(text: string): SVGSVGElement | null {
-  if (!text) return null;
-  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
-  const svg = doc.documentElement;
-  if (!(svg instanceof SVGSVGElement) || doc.querySelector('parsererror')) return null;
-  // style goes too: a piece's own is preview colours, and would paint the whole page.
-  for (const el of svg.querySelectorAll('script, foreignObject, style, image, a')) el.remove();
-  for (const el of [svg, ...svg.querySelectorAll('*')]) {
-    // A copy: `attributes` is live, and removing from it mid-walk skips the next one.
-    for (const { name, value } of [...el.attributes]) {
-      if (/^on/i.test(name) || name === 'style' || (/href$/i.test(name) && !value.startsWith('#'))) el.removeAttribute(name);
-    }
-  }
-  svg.setAttribute('preserveAspectRatio', 'xMinYMid slice');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  return document.importNode(svg, true);
-}
-
-/** A board's own picture as the piece on one side. */
-function ownPicture(url: string, tone: boolean): HTMLElement {
-  const img = document.createElement('img');
-  img.className = 'wp-own';
-  img.alt = '';
-  img.decoding = 'async';
-  img.src = url;
-  if (tone) img.classList.add('is-toned');
-  return img;
-}
-
-/** One piece of an arrangement: what is drawn, and the point it turns about. */
-type Part = { el: Node, pivot: [number, number] | null };
-
-/**
- * An arrangement as the pieces that move on their own: each top-level
- * `g.wp-item` in a copy of the file holding only it and the shared <defs>, so
- * each is a layer of its own the compositor can slide and turn. A file with
- * none moves as one.
- */
-function partsOf(svg: SVGSVGElement): Part[] {
-  const items = [...svg.children].filter(el => el.localName === 'g' && el.classList.contains('wp-item'));
-  // A copy either way: the parsed file is kept for the next board that wants it.
-  if (!items.length) return [{ el: svg.cloneNode(true), pivot: null }];
-  return items.map(item => {
-    const copy = document.createElementNS(SVG_NS, 'svg');
-    for (const { name, value } of svg.attributes) copy.setAttribute(name, value);
-    for (const child of svg.children) if (child.localName === 'defs') copy.append(child.cloneNode(true));
-    copy.append(item.cloneNode(true));
-    const [x, y] = (item.getAttribute('data-pivot') || '').split(/[\s,]+/).map(Number);
-    return { el: copy, pivot: Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null };
-  });
-}
-
-let copies = 0;
-
-/**
- * Ids of its own for one copy of a piece. The same file is in the page once
- * per piece and per side, and a leaving copy can overlap the arriving one, so
- * a shared id would resolve every url(#…) to whichever copy came first, and
- * lose its gradient when that one is removed.
- */
-function ownIds(root: Node): Node {
-  if (!(root instanceof Element)) return root;
-  const tag = `-c${++copies}`;
-  const els = [root, ...root.querySelectorAll('*')];
-  for (const el of els) if (el.id) el.id += tag;
-  for (const el of els) {
-    // A copy, as in parsePiece(): setting an attribute mid-walk reorders the live list.
-    for (const { name, value } of Array.from(el.attributes)) {
-      if (name === 'id') continue;
-      if (value.includes('url(#')) el.setAttribute(name, value.replace(/url\(#([^)]+)\)/g, `url(#$1${tag})`));
-      else if (/href$/i.test(name) && value.startsWith('#')) el.setAttribute(name, value + tag);
-    }
-  }
-  return root;
-}
+/** What a phone shows of a picture, and so all that it fetches: the foot's parts, then the top's. */
+const phonePhoto = (key: string, name: string) => load(key, PHONE[name].flatMap((end, n) => end[4].map((part): Want => (
+  { url: photoURL(name, part[0]), at: null, className: 'wp-photo', corner: { end, which: n ? 'top' : 'foot', part } }))));
 
 /** A small seeded generator, so a board's pieces rest the same way every time. */
 function seeded(text: string) {
@@ -325,6 +295,10 @@ function underSidebar() {
   return onSmallScreen() && !!document.getElementById('sidebar')?.classList.contains('is-open');
 }
 
+/** Whether a swap has to wait for the sidebar. A picture being decided on does
+ *  not: it is shown so it can be decided. */
+const held = () => underSidebar() && !trial;
+
 /** The sidebar's slide out, the first of its transitions (sidebar.css), in ms. */
 function slideOutMs(panel: HTMLElement) {
   const first = getComputedStyle(panel).transitionDuration.split(',')[0]?.trim() ?? '';
@@ -333,11 +307,10 @@ function slideOutMs(panel: HTMLElement) {
 }
 
 /** Send what is on the edges out, and bring `parts` in on both. */
-function swap(key: string, parts: Part[] | null) {
-  if (!host || key === shown) return;
-  // Held, not dropped: refresh() asks again when the sidebar has shut. A
-  // picture being decided on is not held - it is shown so it can be decided.
-  if (underSidebar() && !trial) return;
+function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) {
+  if (!on || key === shown) return;
+  // Held, not dropped: refresh() asks again when the sidebar has shut.
+  if (held()) return;
   shown = key;
   for (const side of sides) {
     side.classList.add('is-leaving', 'is-out');
@@ -348,44 +321,49 @@ function swap(key: string, parts: Part[] | null) {
   // Each piece's own rest angle, the angle it comes in at, how long it takes
   // and how it drifts: all start together, and they land one after another.
   const rand = seeded(seed + key);
-  const motion = parts.map((_, i) => {
-    const swing = parts.length > 1 ? 3.5 : 1.5;
+  // Eight parts land in about the time of four.
+  const step = Math.min(0.32, 1.1 / Math.max(parts.length - 1, 1));
+  const motion = parts.map(({ at, corner }, i) => {
+    // A photo cut off at the window's edge has nothing past it, so it rests straight.
+    const swing = corner ? 0 : !at ? 1.5 : at[7] ? 3.5 : 0;
     const rest = (rand() * 2 - 1) * swing;
     return {
       rest,
       from: rest - (5 + rand() * 6),
-      dur: 1.1 + i * 0.32 + rand() * 0.2,
+      dur: 1.1 + (at?.[6] ?? i) * step + rand() * 0.2,
       floatDur: 15 + rand() * 9,
       floatDelay: -rand() * 12,
       leave: i * 0.05,
     };
   });
-  for (const which of ['wp-left', 'wp-right']) {
+  for (const [s, which] of ['wp-left', 'wp-right'].entries()) {
     const side = document.createElement('div');
-    side.className = `wp-side ${which} is-out`;
+    side.className = `wp-side ${which} is-out${phoneShaped() ? ' wp-phone' : ''}`;
     parts.forEach((part, i) => {
       const m = motion[i];
       const item = document.createElement('div');
-      // Not `wp-item`, which is what the file's own groups are called.
-      item.className = 'wp-piece';
+      item.className = part.at && !part.at[7] ? 'wp-piece is-flush' : part.corner?.which === 'top' ? 'wp-piece is-top' : 'wp-piece';
       item.style.setProperty('--wp-rest', `${m.rest.toFixed(2)}deg`);
       item.style.setProperty('--wp-from', `${m.from.toFixed(2)}deg`);
       item.style.setProperty('--wp-dur', `${m.dur.toFixed(2)}s`);
+      item.style.setProperty('--wp-turn-in', `${(i * step).toFixed(2)}s`);
       item.style.setProperty('--wp-leave', `${m.leave.toFixed(2)}s`);
       const float = document.createElement('div');
       float.className = 'wp-float';
       float.style.animationDuration = `${m.floatDur.toFixed(1)}s`;
       float.style.animationDelay = `${m.floatDelay.toFixed(1)}s`;
-      float.append(ownIds(part.el.cloneNode(true)));
+      float.append(part.imgs[s]);
       item.append(float);
-      item.dataset.pivot = part.pivot ? part.pivot.join(' ') : '';
       side.append(item);
     });
-    host.append(side);
+    // Under the Feed's title and over the paper; #wallpaper holds nothing else.
+    on.append(side);
     sides.push(side);
   }
-  placePivots();
-  measure(sides[0]);
+  laid = parts.map(p => p.at);
+  corners = parts.map(p => p.corner ?? null);
+  placeParts();
+  measure(motion.map(m => m.rest));
   placeSides(true);
   // Two frames: the first lays the pieces out where they start, the second lets
   // them go, so the transition has a from to run from.
@@ -395,55 +373,82 @@ function swap(key: string, parts: Part[] | null) {
   }));
 }
 
+/** Where each part on the edges lies, in the order of the pieces in a side. */
+let laid: (PhotoPart | null)[] = [];
+/** The same for a phone's. */
+let corners: (Corner | null)[] = [];
+
 /**
- * Each piece turns about its own pivot, which the file gives in its viewBox's
- * units. The art is sliced to the side's box (xMinYMid slice, 600 by 1000), so
- * a unit is the larger of the two scales and the box is centred vertically.
- * A board's own picture, with no pivot, turns about where it crosses the edge.
+ * Each part put where its picture has it, and its pivot with it. The sheet they
+ * are given on (600 by 1000) covers the side's box, so a unit is the larger of
+ * the two scales and the sheet is centred vertically. A board's own picture
+ * turns about where it crosses the edge.
  */
-function placePivots() {
+function placeParts() {
+  if (corners.some(Boolean)) { placeCorners(); return; }
   for (const side of sides) {
     const w = side.clientWidth, h = side.clientHeight;
     const scale = Math.max(w / 600, h / 1000);
     fit = { w, scale };
     const top = (h - 1000 * scale) / 2;
-    for (const item of side.querySelectorAll<HTMLElement>('.wp-piece')) {
-      const [x, y] = (item.dataset.pivot || '').split(' ').map(Number);
-      const origin = item.dataset.pivot ? `${(x * scale).toFixed(1)}px ${(y * scale + top).toFixed(1)}px` : '0 70%';
+    const px = (units: number, from = 0) => `${(units * scale + from).toFixed(1)}px`;
+    side.querySelectorAll<HTMLElement>('.wp-piece').forEach((item, i) => {
+      const at = laid[i], float = item.firstElementChild, img = float?.firstElementChild;
+      const origin = at ? `${px(at[4])} ${px(at[5], top)}` : '0 70%';
       item.style.transformOrigin = origin;
-      const float = item.firstElementChild;
       if (float instanceof HTMLElement) float.style.transformOrigin = origin;
-    }
+      if (at && img instanceof HTMLElement) {
+        img.style.left = px(at[0]);
+        img.style.top = px(at[1], top);
+        img.style.width = px(at[2]);
+        img.style.height = px(at[3]);
+      }
+    });
+  }
+}
+
+/** Each part of a phone's picture put in its corner. The box's top padding is the room its buttons take (wallpaper.css). */
+function placeCorners() {
+  const box = sides[0]?.parentElement;
+  if (!box?.clientWidth) return;
+  const on = box === host ? 'canvas' : 'feed';
+  const room = { w: box.clientWidth, h: box.clientHeight, along: Math.min(innerWidth, innerHeight) * PHONE_ALONG, clear: parseFloat(getComputedStyle(box).paddingTop) || 0 };
+  for (const side of sides) {
+    side.querySelectorAll<HTMLElement>('.wp-piece').forEach((item, i) => {
+      const corner = corners[i], img = item.querySelector('img');
+      if (!corner || !img) return;
+      const { k, at } = phoneFit(corner.end, corner.which, on, room);
+      const [, x, y, w, h, turn, over] = corner.part;
+      item.style.transformOrigin = `0 ${(at + (y + h / 2) * k).toFixed(1)}px`;
+      img.style.left = `${(x * k).toFixed(1)}px`;
+      img.style.top = `${(at + y * k).toFixed(1)}px`;
+      img.style.width = `${(w * k).toFixed(1)}px`;
+      img.style.height = `${(h * k).toFixed(1)}px`;
+      img.style.rotate = turn ? `${turn}deg` : '';
+      img.style.scale = over ? '1 -1' : '';
+    });
   }
 }
 
 let view: Viewport | null = null;
-/** A side's width and the art's px per file unit, kept by placePivots() so a zoom frame reads no layout. */
+/** A side's width and the art's px per sheet unit, kept by placeParts() so a zoom frame reads no layout. */
 let fit = { w: 0, scale: 1 };
-/** How far the art on the edges reaches at rest, in the file's units, or null for a board's own picture. */
+/** How far the art on the edges reaches at rest, in the sheet's units, or null for a board's own picture. */
 let extent: { far: number } | null = null;
-/** Units past the drawn edge, for the shadows and the float, which the box leaves out. */
+/** Units past the picture's edge, for the float, which the box leaves out. */
 const EXTENT_PAD = 12;
 
-/** The art's farthest x across its pieces, each turned to its rest angle about its pivot. */
-function measure(side: HTMLElement | undefined) {
+/** The art's farthest x across its parts, each turned to its rest angle about its pivot. */
+function measure(rests: number[]) {
   let far = -Infinity;
-  for (const item of side?.querySelectorAll<HTMLElement>('.wp-piece') ?? []) {
-    const svg = item.querySelector('svg');
-    if (!svg) continue;
-    let box: DOMRect;
-    try { box = svg.getBBox(); } catch { continue; }
-    if (!box.width) continue;
-    // A piece with no pivot turns about '0 70%' (placePivots()).
-    const [px, py] = item.dataset.pivot ? item.dataset.pivot.split(' ').map(Number) : [0, 700];
-    const turn = (parseFloat(item.style.getPropertyValue('--wp-rest')) || 0) * Math.PI / 180;
-    const cos = Math.cos(turn), sin = Math.sin(turn);
-    for (const x of [box.x, box.x + box.width]) {
-      for (const y of [box.y, box.y + box.height]) {
-        far = Math.max(far, px + (x - px) * cos - (y - py) * sin);
-      }
+  laid.forEach((at, i) => {
+    if (!at) return;
+    const [left, top, w, h, px, py] = at;
+    const turn = rests[i] * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn);
+    for (const x of [left, left + w]) {
+      for (const y of [top, top + h]) far = Math.max(far, px + (x - px) * cos - (y - py) * sin);
     }
-  }
+  });
   extent = Number.isFinite(far) ? { far: far + EXTENT_PAD } : null;
 }
 
@@ -457,6 +462,13 @@ function measure(side: HTMLElement | undefined) {
  */
 function placeSides(snap = false) {
   if (!view || !sides.length) return;
+  // A phone's corners stay where they are at every zoom.
+  if (phoneShaped()) {
+    cancelAnimationFrame(gliding);
+    gliding = shiftNow = shiftTo = 0;
+    if (snap) paintShift();
+    return;
+  }
   const room = edgeShare(view.zoom / BASE_ZOOM) * innerWidth;
   const far = extent ? extent.far * fit.scale : fit.w;
   shiftTo = Math.min(room - far, 0);
@@ -565,39 +577,52 @@ function readTones() {
   return { family, values: wallpaperTones(paper, accent, dark) };
 }
 
-/** The tones onto #wallpaper, where the pieces' classes read them, and into the filter. */
+/** The tones into the filters. */
 function paintTones(values: Record<string, string>) {
-  if (!host) return;
-  for (const [name, value] of Object.entries(values)) host.style.setProperty(`--wp-${name}`, value);
   // Dark to light, so a picture's shadows land on tone 5 and its highlights on hi.
   const ramp = [...TONES].reverse().map(t => values[t]);
   for (const [i, fn] of funcs.entries()) {
-    fn.setAttribute('tableValues', ramp.map(h => (parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255).toFixed(3)).join(' '));
+    const c = (i % 3) * 2;
+    const table = ramp.map(h => (parseInt(h.slice(1 + c, 3 + c), 16) / 255).toFixed(3)).join(' ');
+    // Written only when it changes: each write has the browser filter every picture again.
+    if (fn.getAttribute('tableValues') !== table) fn.setAttribute('tableValues', table);
   }
 }
 
-/** Greyscale by luminance, then each channel mapped through the tones. */
-function toneFilter(): SVGSVGElement {
+/** The two filters: a board's own picture in the tones outright, and the photos
+ *  with a share of them over their own colours. */
+function toneFilters(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'wp-defs');
   svg.setAttribute('aria-hidden', 'true');
-  const filter = document.createElementNS(SVG_NS, 'filter');
-  filter.id = TONE_FILTER;
-  filter.setAttribute('color-interpolation-filters', 'sRGB');
-  const grey = document.createElementNS(SVG_NS, 'feColorMatrix');
-  grey.setAttribute('type', 'matrix');
-  const row = '0.2126 0.7152 0.0722 0 0';
-  grey.setAttribute('values', `${row} ${row} ${row} 0 0 0 1 0`);
-  const transfer = document.createElementNS(SVG_NS, 'feComponentTransfer');
-  funcs = ['feFuncR', 'feFuncG', 'feFuncB'].map(name => {
-    const fn = document.createElementNS(SVG_NS, name);
-    fn.setAttribute('type', 'table');
-    transfer.append(fn);
-    return fn;
-  });
-  filter.append(grey, transfer);
-  svg.append(filter);
+  funcs = [];
+  svg.append(toneFilter(TONE_FILTER, 1), toneFilter(TINT_FILTER, TINT));
   return svg;
+}
+
+/** Greyscale by luminance, each channel mapped through the tones, and that laid over the picture at `share`. */
+function toneFilter(id: string, share: number): SVGFilterElement {
+  const make = (name: string, attrs: Record<string, string>) => {
+    const el = document.createElementNS(SVG_NS, name);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  };
+  const filter = document.createElementNS(SVG_NS, 'filter');
+  filter.id = id;
+  // The picture's own box: the default adds a tenth all round for nothing.
+  for (const [key, value] of Object.entries({ 'color-interpolation-filters': 'sRGB', x: '0', y: '0', width: '1', height: '1' })) filter.setAttribute(key, value);
+  const row = '0.2126 0.7152 0.0722 0 0';
+  const transfer = make('feComponentTransfer', { result: 'toned' });
+  for (const name of ['feFuncR', 'feFuncG', 'feFuncB']) {
+    const fn = make(name, { type: 'table' });
+    funcs.push(fn);
+    transfer.append(fn);
+  }
+  filter.append(make('feColorMatrix', { type: 'matrix', values: `${row} ${row} ${row} 0 0 0 1 0` }), transfer);
+  if (share < 1) {
+    filter.append(make('feComposite', { in: 'toned', in2: 'SourceGraphic', operator: 'arithmetic', k1: '0', k2: String(share), k3: String(1 - share), k4: '0' }));
+  }
+  return filter;
 }
 
 // ---------------------------------------------------------------------------
@@ -606,7 +631,8 @@ function toneFilter(): SVGSVGElement {
 
 /** Ask for a picture, cut its subject out, show it on the edges, and ask whether to keep it. */
 export async function addWallpaperPicture() {
-  if (notUsersBoard() || phoneShaped()) return;
+  if (notUsersBoard()) return;
+  const same = onThisBoard();
   const file = await pickPicture();
   if (!file) return;
   const face = await decode(file);
@@ -643,6 +669,7 @@ export async function addWallpaperPicture() {
   if (answer === 'cancel') { schedule(); return; }
   const chosen = answer === 'keep' ? whole : shownBlob;
   const hash = await addFile(derivedFile(chosen, 'wallpaper'));
+  if (!(await same())) { schedule(); return; }
   setWallpaper({ ...board.wallpaper, show: true, asset: hash }, 'Set the wallpaper picture');
 }
 

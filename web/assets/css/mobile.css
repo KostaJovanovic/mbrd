@@ -91,6 +91,8 @@
 /* Masthead — the board name, styled by styleFeedMasthead() in feed/playlist.
    Width capped so the 3:2 band does not overgrow on desktop sheets. */
 .feed-masthead {
+  /* Over .feed-art (wallpaper.css), which comes before it. */
+  position: relative;
   width: 100%;
   max-width: 440px;
   margin-inline: auto;

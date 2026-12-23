@@ -6,7 +6,7 @@
 
 import { bus, board, byId, canTour, clearSelection, setBoardMode } from '../state.ts';
 import type { Item } from '../board-model.ts';
-import { shownName } from '../board-model.ts';
+import { noteNameOf, shownName } from '../board-model.ts';
 import { toast } from '../notify.ts';
 import { BASE_ZOOM, travelMs } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -129,8 +129,9 @@ export function startTour() {
   presentation(true);
   // One frame delay so the transition has a starting state (display:none → visible).
   requestAnimationFrame(() => bar?.classList.add('is-up'));
-  travel();
+  // Painted first so the bar has its final height when travel() frames above it.
   paint();
+  travel();
   bus.emit('tour:at', at);
   return true;
 }
@@ -196,12 +197,22 @@ export function goToStop(i: number) {
   return true;
 }
 
+/**
+ * How much of the screen's foot the bar covers: its height plus the gap it keeps
+ * from the edge. The stop is framed above that, so the caption never sits on the
+ * card it is about. offsetHeight ignores the entrance transform.
+ */
+function barFoot() {
+  if (!bar || bar.hidden) return 0;
+  return bar.offsetHeight + (parseFloat(getComputedStyle(bar).bottom) || 0);
+}
+
 /** Fly to the current stop, framing all its cards together, and open it. */
 function travel() {
   const stop = stops()[at];
   if (!stop) return;
   // travelMs() answers 0 under prefers-reduced-motion, so the flight is a cut.
-  vp.fit(stop.items, TOUR_PAD, travelMs(), TOUR_MAX_ZOOM);
+  vp.fit(stop.items, TOUR_PAD, travelMs(), TOUR_MAX_ZOOM, barFoot());
   arrive(stop);
 }
 
@@ -245,7 +256,7 @@ function barEntries(): MenuEntry[] {
     {
       label: 'Go to stop',
       sub: list.map((stop, i) => ({
-        label: `${i + 1}. ${stopLabel(stop).text}`,
+        label: `${i + 1}.${stopLabel(stop).text ? ' ' + stopLabel(stop).text : ''}`,
         check: i === at,
         action: () => { goToStop(i); },
       })),
@@ -257,10 +268,14 @@ function barEntries(): MenuEntry[] {
 
 /** Label for the bar: first name + count; full list in title attribute. */
 function stopLabel(stop: Stop): { text: string, full: string } {
-  const names = stop.items.map(i => shownName(i).trim() || 'Untitled');
+  // A nameless note goes by its first line, and any other nameless card leaves
+  // the title out rather than reading "Untitled".
+  const names = stop.items.map(i => shownName(i).trim()
+    || (i.type === 'note' && typeof i.meta.text === 'string' && i.meta.text.trim() ? noteNameOf(i.meta.text) : ''))
+    .filter(Boolean);
   const full = names.join(', ');
   return {
-    text: names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0],
+    text: names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] ?? '',
     full,
   };
 }

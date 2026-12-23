@@ -5,6 +5,7 @@ import { ask } from '../ui/dialog.ts';
 import { formatBytes } from '../util.ts';
 import { toast, busy } from '../notify.ts';
 import { discardOriginals, originalsHeld } from '../state.ts';
+import { settled } from '../storage/assets.ts';
 import { forgetFileLayout } from '../storage/storage.ts';
 import { planOptimize, runOptimize, describeSaving, clipsWantingStills } from './optimize.ts';
 import type { Plan } from './optimize.ts';
@@ -33,6 +34,8 @@ export function workCounts(plan: Plan): [number, string][] {
 
 /** Ask, run, and report. Dialog text is built from the plan, not a fixed sentence. */
 export async function optimizeBoard() {
+  // Photographs still being read have no copies to weigh yet (import/fill.ts).
+  await settled();
   const plan = planOptimize();
   const counts = workCounts(plan);
 

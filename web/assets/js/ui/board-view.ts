@@ -5,6 +5,10 @@
 import { board, bus, mobileBoardWidth, mobileBoardTop, mobileBoardBottom } from '../state.ts';
 import { BASE_ZOOM } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
+import { welcomeFrame } from '../onboarding.ts';
+
+/** Narrower than this, the welcome cards are framed two at a time. */
+const PHONE_WIDTH = 600;
 
 /** Which mobile lens is up. */
 export type Lens = 'feed' | 'playlist';
@@ -64,6 +68,9 @@ export function openingView(): void {
   // below is because board-model.ts's migration pragma still leaves
   // `board.items`'s element type unknowable from here.
   if (!vp!.isMobile && board.items.every((it: { type: string }) => it.type === 'title')) return vp!.recenter(0);
+  // A phone's first run: the welcome cards, framed two at a time so they can be read.
+  const welcome = vp!.isMobile || vp!.width >= PHONE_WIDTH ? [] : welcomeFrame();
+  if (welcome.length) return vp!.fit(welcome, 24, 0, BASE_ZOOM);
   // Capped at 100%: a small board opens at actual size, not magnified. A board
   // bigger than the window still zooms out to frame it - see fit()'s maxZoom.
   vp!.fit(board.items, 80, 0, BASE_ZOOM);

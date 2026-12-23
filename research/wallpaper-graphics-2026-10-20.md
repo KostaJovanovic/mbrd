@@ -19,11 +19,38 @@ were settled by default where the build needed an answer: the Mobile sheet
 hides the pieces, the art is fetched on first use and cached by the service
 worker at runtime, and cards simply cover the pieces.
 
+**Photos since 2026-12-23.** The drawn stand-ins are gone. 78 photos made with
+AI models and picked by the maintainer replace them, so what the sections
+below say about SVG art no longer holds:
+
+- Each is a few AVIF files, one per part that moves (a flower, a leaf, a
+  stone), in `web/assets/img/wallpaper/<family>-<n>-<part>.avif`, and a small
+  `<family>-<n>.avif` for the chooser. `ui/wallpaper-photos.ts` says where the
+  parts lie. AVIF was half of WebP's size and two thirds of JXL's at the same
+  quality, and Edge did not show JXL.
+- Only the picture a board shows is fetched, and nothing moves before all of
+  its parts can be drawn. The service worker keeps them across versions.
+- They take on 40% of the board's tones and keep the rest of their own colour.
+- "Choose a picture…" in Look opens the chooser (`ui/wallpaper-picker.ts`): it
+  shuts the sidebar and zooms out to 60%, where a side has all its room.
+- The originals and the scripts are in `research/wallpaper-photos/`, which is
+  gitignored.
+
 ## The look
 
-The references are three studio botanical photographs (pincushion protea on
-peach, black hellebore on mauve, green fritillaria on pale green) and the
-Pixel 6 / Pixel 8 wallpapers on the "New board Sep 20" board. What they share:
+**The point:** realistic plants, gems, rocks and other things found in nature,
+but looking flat. The subject is real and the presentation is flat: one plain
+background colour, the subject in that colour's deeper tones, and no visible
+depth or setting.
+
+The references are Andrew Zuckerman's Pixel 6 Pro wallpapers (light set:
+Pincushion Protea on peach, Cattleya Orchid on coral, Echeveria Blue Prince on
+dark plum, Persian Lily on pale green), three studio botanical photographs
+(pincushion protea on peach, black hellebore on mauve, green fritillaria on
+pale green), the Pixel 6 / Pixel 8 wallpapers on the "New board Sep 20" board,
+and the Android app Doodle
+(<https://play.google.com/store/apps/details?id=xyz.zedler.patrick.doodle>).
+What they share:
 
 - **Tone on tone.** The plant is the background's own colour a few steps
   deeper, with no second hue except a small accent in the centre of a flower.

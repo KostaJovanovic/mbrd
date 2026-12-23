@@ -78,8 +78,9 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   whimsy, colour and words are deliberate and stay. The hypothesis is the stock
   parts inside those choices (terracotta on cream, Playfair/Fraunces/Geist,
   tracked italic capitals, the same polish everywhere, clip-art ornament), and
-  an experiment that tests each one side by side as a blind pick. Decided
-  2026-12-02; not yet run.
+  an experiment that tests each one side by side as a blind pick. Built
+  2026-12-02 in `research/look/` (the pick page, the screenshot script, the
+  options, hand-drawn sketches); waits on the maintainer's pick.
 - `performance-2026-12-23.md`: the performance audit across Windows, Android and
   the web: cards that stay mounted after zooming in are the main cause, then the
   shadow layers and the automatic palette, with a ranked list. Its status line

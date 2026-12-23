@@ -1,0 +1,106 @@
+// Two tabs, one slot (storage/session.ts). The tab without it reads the board at
+// its start and goes stale as the other one writes; when the other closes, it
+// used to save that stale copy over the newer board. And a store that cannot be
+// read is not an empty one. The other tab here is a fake lock and a slot
+// written by hand.
+
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { memoryStore, item } from './helpers.js';
+import { setStoreBackend, idbGet, idbSet } from '../web/assets/js/storage/idb.ts';
+import { getLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
+import { unpackBoard } from '../web/assets/js/storage/mbrd.ts';
+import { board, loadBoard, addItems, leaveNotFoundBoard } from '../web/assets/js/state.ts';
+import {
+  initStorage, autosave, restoreSession, restoreFailed, newBoard, currentBoardId, lastSaveFailure,
+} from '../web/assets/js/storage/storage.ts';
+
+let store;
+/** Runs the waiting tab's callback: the other tab has closed. */
+let release = null;
+Object.defineProperty(globalThis.navigator, 'locks', {
+  configurable: true,
+  value: {
+    request: async (_name, a, b) => {
+      if (typeof a === 'function') { release = a; return undefined; }
+      return b(null);   // ifAvailable, and the other tab has it
+    },
+  },
+});
+
+const slotOf = (title, texts, boardId) => ({
+  board: { title, items: texts.map((text, i) => item({ id: `n${i}`, type: 'note', meta: { text } })) },
+  boardId, dirty: true, at: 1,
+});
+/** The notes' words; a load gives a first line its heading mark. */
+const notes = b => b.items.filter(i => i.type === 'note').map(i => i.meta.text.replace(/^# /, ''));
+const settle = () => new Promise(r => setTimeout(r, 30));
+
+before(() => {
+  store = memoryStore();
+  setStoreBackend(store);
+  const real = globalThis.setInterval;
+  globalThis.setInterval = () => 0;
+  initStorage();
+  globalThis.setInterval = real;
+  // The autosave cooldown, five seconds the runner need not wait out.
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    const t = realTimeout(fn, ms, ...rest);
+    if (ms > 1000) t?.unref?.();
+    return t;
+  };
+  leaveNotFoundBoard();
+});
+
+test('New in a tab that does not have the slot leaves the other tab\'s board in it', async () => {
+  const slot = slotOf('Theirs', ['one'], 'brd-t');
+  await idbSet('kv', 'session', slot);
+  assert.equal(await newBoard(), true);
+  assert.equal(await idbGet('kv', 'session'), slot);
+});
+
+test('the slot freed with work done here: the other tab\'s board goes on the shelf, and this one is saved', async () => {
+  // Both tabs opened the same board; each has work the other has not.
+  await idbSet('kv', 'session', slotOf('Shared', ['one'], 'brd-s'));
+  assert.equal(await restoreSession(), true);
+  addItems([{ type: 'note', meta: { text: 'mine' } }]);
+  assert.equal(await autosave(), false);
+  await idbSet('kv', 'session', slotOf('Shared', ['one', 'theirs'], 'brd-s'));
+
+  void release();
+  await settle();
+  assert.deepEqual(notes(board), ['one', 'mine'], 'the board here stays on screen');
+  const row = (await libraryIndex()).find(e => e.id === 'brd-s');
+  assert.ok(row, 'the other one is on the shelf, under its own id');
+  const kept = await unpackBoard(new File([await getLibraryBoard('brd-s')], 'x.mbrd'));
+  assert.deepEqual(notes(kept.board), ['one', 'theirs']);
+  assert.notEqual(await currentBoardId(), 'brd-s');
+  assert.deepEqual(notes((await idbGet('kv', 'session')).board), ['one', 'mine']);
+});
+
+test('the slot freed with nothing done here: the newer board comes on screen', async () => {
+  assert.equal(await restoreSession(), true);
+  await idbSet('kv', 'session', slotOf('Newer', ['one', 'mine', 'and later'], 'brd-l'));
+  void release();
+  await settle();
+  assert.equal(board.title, 'Newer');
+  assert.deepEqual(notes(board), ['one', 'mine', 'and later']);
+});
+
+test('a store that cannot be read is not written over', async () => {
+  const slot = await idbGet('kv', 'session');
+  const was = await currentBoardId();
+  const real = store.get;
+  store.get = async (s, k) => { if (k === 'session') throw new Error('a bad read'); return real(s, k); };
+  loadBoard({ title: 'Blank', items: [] });
+  assert.equal(await restoreSession(), false);
+  store.get = real;
+  assert.equal(restoreFailed(), true);
+  addItems([{ type: 'note', name: 'x', meta: { text: 'x' } }]);
+  assert.equal(await autosave(), false);
+  assert.match(lastSaveFailure(), /could not be read|will not store/);
+  assert.equal(await idbGet('kv', 'session'), slot);
+  assert.notEqual(await currentBoardId(), was);
+});

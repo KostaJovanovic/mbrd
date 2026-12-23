@@ -13,6 +13,8 @@ import {
 import { cleanPath } from './archive.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { makeByteBudget, overPixelBudget, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
+import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
+import type { Quick } from './fill.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
 import {
   classify, defaultSize, measureSize, fitToBox, linkDraft, videoFrame, isRetryable,
@@ -35,7 +37,7 @@ import { isWordDoc, pageOneRaster } from './page-one.ts';
 import { isTiffFile, tiffRaster } from './tiff.ts';
 import { makeThumb, shrinkPicture, DISPLAY_SIDE } from '../optimize/picture.ts';
 import { looksLikeMbrd } from '../storage/mbrd.ts';
-import { openOrMergeFile, mergeBoardFile } from '../storage/storage.ts';
+import { openOrMergeFile, mergeBoardFile, onThisBoard } from '../storage/storage.ts';
 import { importCanvas, looksLikeCanvas } from './canvas-file.ts';
 import { importPur, looksLikePur } from './pur-file.ts';
 import { stickerShape, stickerTint, DEFAULT_SHAPE } from '../stickers/catalogue.ts';
@@ -244,7 +246,9 @@ export function initDrop(vp: DropViewport) {
       // The overlay is already down and importFiles() has not started, so a
       // folder walk of any size happens on a screen showing nothing at all.
       const walk = busy('Reading the drop');
+      const same = onThisBoard();
       const incoming = await filesFrom(e.dataTransfer).finally(() => walk.end());
+      if (!(await same())) return;
       await importFiles([...incoming.files, ...incoming.folders], at, {
         avoidOverlap: incoming.fromFolder,
         truncated: incoming.truncated,
@@ -567,9 +571,10 @@ export async function importFiles(
       /** The whole of a `truncated` drop, walked again with no cap. */
       whole?: (() => Promise<Incoming[]>) | null,
     } = {},
-) {
+): Promise<Item[]> {
   let files = incoming.filter(f => f && (!isFile(f) || f.size > 0 || f.type));
   if (!files.length) return [];
+  const same = onThisBoard();
 
   // A .mbrd is a board, not content. openOrMergeFile() asks "open or merge?"
   // when the current board is non-empty. Not out of an archive: Unzip asked
@@ -645,6 +650,20 @@ export async function importFiles(
     if (!files.length) return [];
   }
 
+  // Asked before anything is read - see missingHashes(). Not for Unzip and
+  // Open, whose files are a card's own contents rather than somebody's fix.
+  const lost = replace ? new Set<string>() : missingHashes();
+  // Photographs that can land before they are read (import/fill.ts). Not while a
+  // card is missing its file: only the bytes say whether this is that file.
+  const quick: ReadonlyMap<File, Quick> = lost.size ? new Map() : await quickPhotos(files.filter(isFile));
+  // Whatever has to be read first would hold them all up, so it lands after.
+  if (quick.size && quick.size < files.length && !replace) {
+    const isQuick = (f: Incoming) => isFile(f) && quick.has(f);
+    const first = await importFiles(files.filter(isQuick), centre, { avoidOverlap });
+    if (!(await same())) return first;
+    return [...first, ...await importFiles(files.filter(f => !isQuick(f)), centre, { avoidOverlap })];
+  }
+
   // One warning for the whole drop if anything is over warnBytes.
   // After .mbrd and font extraction — those are not imported as content.
   const big = files.filter((f): f is File => isFile(f) && (f.size || 0) > IMPORT_LIMITS.warnBytes);
@@ -694,9 +713,9 @@ export async function importFiles(
   for (const f of files) {
     // Nothing has landed yet, so cancelling here means none of it.
     if (control.signal.aborted) { keep.length = 0; break; }
+    // Read later, one at a time and inside every ceiling, so there is nothing to ask.
+    if (!isFile(f) || quick.has(f)) { keep.push(f); continue; }
     job.step(++scanned, files.length);
-    // A card already made, or a folder whose files are filed one at a time.
-    if (!isFile(f)) { keep.push(f); continue; }
     const reasons = budget.check(f.size || 0);
     // Decode-bomb check from header dimensions, folded into the same question.
     const px = await pixelCrossing(f).catch(() => null);
@@ -722,13 +741,11 @@ export async function importFiles(
   job.label(files.length > 1 ? `Reading ${files.length} files` : 'Reading');
   job.step(0, files.length);
 
-  // Asked before anything is read - see missingHashes(). Not for Unzip and
-  // Open, whose files are a card's own contents rather than somebody's fix.
-  const lost = replace ? new Set<string>() : missingHashes();
-
   // Bounded work pool (IMPORT_WORKERS at a time). Results land by index
   // so the arrangement sees file order, not completion order.
   const prepared: (Draft | null)[] = new Array(files.length).fill(null);
+  /** The cards of this drop that land before their files are read. */
+  const unread = new Map<Draft, Quick>();
   const failed: string[] = [];
   // Undecodable photos that fell back to named cards — counted for one final toast.
   const stats = { undecodable: 0 };
@@ -742,8 +759,11 @@ export async function importFiles(
       const i = next++;
       if (i >= files.length) return;
       const file = files[i];
+      const photo = isFile(file) ? quick.get(file) : undefined;
       try {
-        prepared[i] = await prepareOne(file, stats);
+        const draft = photo ? quickDraft(photo) : await prepareOne(file, stats);
+        if (photo) unread.set(draft, photo);
+        prepared[i] = draft;
       } catch (err) {
         console.error('[mbrd] import failed for', file.name, err);
         firstError ??= err;
@@ -761,6 +781,8 @@ export async function importFiles(
     // Release the byte budget so overlapping imports do not double-count.
     budget.release();
   }
+  // Reading may have taken minutes, and the board they were dropped on gone.
+  if (!(await same())) return [];
   // A file a card on the board lost, dropped back: that card is healed and no
   // second card is made for it - the person was putting it back, not adding it.
   const found = new Set<string>();
@@ -817,6 +839,14 @@ export async function importFiles(
     drafts.forEach((d, i) => { d.x = centre.x + i * 0.01; d.y = centre.y; });
   }
 
+  // Taken in here and not sooner: from this line every one of them is read.
+  const held = drafts.flatMap(d => {
+    const photo = unread.get(d);
+    if (!photo) return [];
+    const id = holdPhoto(photo);
+    d.asset = { hash: id, embedded: true };
+    return [{ id, photo }];
+  });
   const added = replace
     ? replaceItem(replace.id, drafts, replace.label)
     : addItems(
@@ -842,6 +872,7 @@ export async function importFiles(
 
   // Layering: import/ cannot touch document, so it announces and ui/ acts.
   bus.emit('imported', added);
+  void fillPhotos(held, added);
   return added;
 }
 

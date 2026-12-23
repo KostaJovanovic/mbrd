@@ -300,6 +300,18 @@ test('a runtime miss goes to the network and is cached under this version only',
   assert.equal(store.get('someone-else-v9').get(url).body, 'stale', 'the other cache is left untouched');
 });
 
+test('the side pictures outlive a version, each at its own address', async () => {
+  const at = 'https://mbrd.example/assets/img/wallpaper/pink-1-0.avif';
+  const { store, fire, fireFetch } = runWorker({
+    seed: { 'mbrd-v1': [], 'mbrd-pictures': [[`${at}?old`, { body: 'old' }]] },
+  });
+  await fire('activate');
+  assert.deepEqual([...store.keys()], ['mbrd-pictures'], 'the old version goes and the pictures stay');
+  assert.equal((await fireFetch({ url: `${at}?old` })).body, 'old');
+  assert.equal((await fireFetch({ url: `${at}?new` })).body, 'network', 'another hash is another picture');
+  assert.ok(store.get('mbrd-pictures').has(`${at}?new`));
+});
+
 test('the service worker still recognises a LAN dev host', () => {
   // Without it a service worker starts caching the dev server.
   const pattern = /\^\(10\\\.\|192\\\.168\\\.\|172\\\.\(1\[6-9\]\|2\\d\|3\[01\]\)\\\.\|169\\\.254\\\.\)/;

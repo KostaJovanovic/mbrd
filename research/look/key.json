@@ -1,0 +1,47 @@
+{
+  "colour": {
+    "A": "colour-tearose",
+    "B": "colour-cool-paper",
+    "C": "colour-riso",
+    "D": "colour-current",
+    "E": "colour-absinthe",
+    "F": "colour-orca",
+    "G": "colour-bold-fluoro",
+    "H": "colour-violet",
+    "I": "colour-two-accents",
+    "J": "colour-grey-paper"
+  },
+  "font": {
+    "A": "font-title-courier",
+    "B": "font-current",
+    "C": "font-body-atkinson",
+    "D": "font-title-fredoka",
+    "E": "font-title-pixelify",
+    "F": "font-pair-young-plex",
+    "G": "font-body-plex",
+    "H": "font-bold-typewriter",
+    "I": "font-pair-pixelify-courier",
+    "J": "font-title-young-serif",
+    "K": "font-pair-fredoka-atkinson"
+  },
+  "label": {
+    "A": "label-stamp",
+    "B": "label-bold-marker",
+    "C": "label-current",
+    "D": "label-sentence",
+    "E": "label-maker",
+    "F": "label-sentence-upright",
+    "G": "label-heavy-tight",
+    "H": "label-small-caps"
+  },
+  "edge": {
+    "A": "edge-current",
+    "B": "edge-bold-old-os",
+    "C": "edge-tight",
+    "D": "edge-square",
+    "E": "edge-tinted",
+    "F": "edge-mixed",
+    "G": "edge-hard-offset",
+    "H": "edge-ink-outline"
+  }
+}

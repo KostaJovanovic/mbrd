@@ -4,6 +4,7 @@
 
 import { surface, surfaceToBlob, surfaceToPicture, isJpeg, type Surface } from '../canvas/surface.ts';
 import { getAsset, addFile, derivedFile } from '../storage/assets.ts';
+import { imageDimensions, jpegExif, HEADER_BYTES } from '../image-header.ts';
 
 /** Max long edge — 1200px is where a card stops being pixel-limited. */
 export const MAX_SIDE = 1200;
@@ -43,6 +44,68 @@ export type ShrinkOptions = {
   type?: string,
 };
 
+/** A decoded picture to draw a copy from, the size the picture itself has the
+ *  way up it is seen, and the EXIF turn its pixels still need (1 is none). */
+type Decoded = { image: ImageBitmap | VideoFrame, w: number, h: number, turn: number };
+
+/** EXIF's eight ways up, as canvas transforms of a unit box. */
+const TURNS = [
+  [1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, 1, 0], [-1, 0, 0, -1, 1, 1], [1, 0, 0, -1, 0, 1],
+  [0, 1, 1, 0, 0, 0], [0, 1, -1, 0, 1, 0], [0, -1, -1, 0, 1, 1], [0, -1, 1, 0, 0, 1],
+];
+
+/** Draw `got` over the whole of a w by h face, the right way up. */
+function drawUpright({ ctx }: Surface, { image, turn }: Decoded, w: number, h: number) {
+  if (turn === 1) return void ctx.drawImage(image, 0, 0, w, h);
+  const [a, b, c, d, e, f] = TURNS[turn - 1];
+  ctx.setTransform(a, b, c, d, e * w, f * h);
+  if (turn > 4) ctx.drawImage(image, 0, 0, h, w);
+  else ctx.drawImage(image, 0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/**
+ * A picture decoded with at least `side` pixels along its long edge.
+ *
+ * A JPEG can be decoded straight to a half, a quarter or an eighth of its size
+ * for a fraction of the work, and an ImageDecoder will do it where
+ * createImageBitmap() decodes the whole picture first, even for a resize: 105 ms
+ * against 22 ms for a 24-megapixel photograph. How a VideoFrame carries a turn
+ * differs between versions, so the decoder is told there is none and it is made
+ * here (drawUpright). With a third to spare, so the last step down to `side` is
+ * still a real reduction.
+ */
+async function decodeAtLeast(blob: Blob, side: number): Promise<Decoded> {
+  const small = await decodeScaled(blob, side * 1.3).catch(() => null);
+  if (small) return small;
+  const image = await createImageBitmap(blob);
+  return { image, w: image.width, h: image.height, turn: 1 };
+}
+
+async function decodeScaled(blob: Blob, side: number): Promise<Decoded | null> {
+  if (typeof ImageDecoder !== 'function' || !isJpeg(blob.type)) return null;
+  const data = await blob.arrayBuffer();
+  const head = new Uint8Array(data, 0, Math.min(data.byteLength, HEADER_BYTES));
+  const dims = imageDimensions(head);
+  const exif = jpegExif(head);
+  if (!dims || !exif || (exif.turn > 1 && !exif.turnAt)) return null;
+  // `data` is this function's own copy of the file.
+  if (exif.turnAt) head[exif.turnAt] = 1;
+  const { turn } = exif;
+  const eighths = Math.ceil(8 * side / Math.max(dims.w, dims.h));
+  if (eighths >= 8) return null;
+  const decoder = new ImageDecoder({
+    data, type: 'image/jpeg',
+    desiredWidth: Math.ceil(dims.w * eighths / 8), desiredHeight: Math.ceil(dims.h * eighths / 8),
+  });
+  try {
+    const { image } = await decoder.decode();
+    return turn > 4 ? { image, w: dims.h, h: dims.w, turn } : { image, ...dims, turn };
+  } finally {
+    decoder.close();
+  }
+}
+
 /** Shrink this picture, or null if it should be left alone. */
 export async function shrinkPicture(
   blob: Blob | null | undefined,
@@ -52,25 +115,25 @@ export async function shrinkPicture(
   // Animated WebP: canvas would freeze it, so check by bytes, not type.
   if (await isAnimated(blob)) return null;
 
-  let bmp;
+  let got: Decoded;
   try {
-    bmp = await createImageBitmap(blob);
+    got = await decodeAtLeast(blob, maxSide);
   } catch {
     // Cannot decode — leave it alone.
     return null;
   }
 
   try {
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
+    const scale = Math.min(1, maxSide / Math.max(got.w, got.h));
+    const w = Math.max(1, Math.round(got.w * scale));
+    const h = Math.max(1, Math.round(got.h * scale));
     // Already inside ceiling and in the right format — keep original bytes.
     if (scale === 1 && blob.type.toLowerCase() === type) return null;
 
     // Via canvas/surface.ts for OffscreenCanvas compat (Safari 16.4+).
     const face = surface(w, h);
     if (!face) return null;
-    face.ctx.drawImage(bmp, 0, 0, w, h);
+    drawUpright(face, got, w, h);
 
     const out = await encodeShrunk(face, type, quality, blob.type);
     if (!out) return null;
@@ -78,10 +141,10 @@ export async function shrinkPicture(
     if (out.size > blob.size * (1 - WORTH_IT)) return null;
     return {
       blob: out, width: w, height: h, from: blob.size, to: out.size,
-      natural: { w: bmp.width, h: bmp.height },
+      natural: { w: got.w, h: got.h },
     };
   } finally {
-    bmp.close?.();
+    got.image.close?.();
   }
 }
 

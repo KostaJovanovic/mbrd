@@ -7,7 +7,7 @@ import { board } from '../state.ts';
 import { autoPaletteReady } from '../layout-settings.ts';
 import { oklch, parseHex } from '../color.ts';
 import { toast } from '../notify.ts';
-import { assetURL, getAsset } from '../storage/assets.ts';
+import { assetURL, getAsset, holding } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
 import { extractPalette, samplePixels, MAX_SOURCES, ALL_SOURCES_MAX, PALETTE_TOKENS } from './pigments.ts';
 import { autoOn } from './look.ts';
@@ -83,7 +83,9 @@ export const dynamicOn = () => autoOn(d.current()) && PALETTE_TOKENS.some(key =>
 
 // Auto-recolour on item changes. Skips if source set unchanged.
 export function autoRecolour() {
-  if (!autoOn(d.current())) return;
+  // A folder still being read would recolour the board once per photograph.
+  // The last one read announces itself, and that is the ask that counts.
+  if (!autoOn(d.current()) || holding()) return;
   const hashes = pictureHashes();
   if (!autoPaletteReady(hashes.length, dynamicOn())) return;
   if (sourceKey(hashes) === lastSources) return;

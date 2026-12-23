@@ -4,8 +4,11 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v807';
+const VERSION = 'mbrd-v809';
 const PREFIX = 'mbrd-';
+// The side pictures, kept from one version to the next: megabytes that a deploy
+// does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
+const PICTURES = 'mbrd-pictures';
 
 // Local dev: pass-through so a refresh always shows the latest edit. 169.254 is
 // link-local, where a dev server bound to a direct cable or an unconfigured
@@ -137,7 +140,7 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(
-      keys.filter(k => k.startsWith(PREFIX) && k !== VERSION).map(k => caches.delete(k))
+      keys.filter(k => k.startsWith(PREFIX) && k !== VERSION && k !== PICTURES).map(k => caches.delete(k))
     );
     await self.clients.claim();
   })());
@@ -178,8 +181,9 @@ self.addEventListener('fetch', event => {
 
   // Cache-first; a new VERSION (bumped by save.bat) is what ships fresh code.
   event.respondWith((async () => {
-    const cache = await caches.open(VERSION);
-    const hit = await cache.match(req, { ignoreSearch: true });
+    const picture = url.pathname.includes('/assets/img/wallpaper/');
+    const cache = await caches.open(picture ? PICTURES : VERSION);
+    const hit = await cache.match(req, { ignoreSearch: !picture });
     if (hit) return hit;
     const res = await fetch(req);
     if (res.ok && res.type === 'basic') {
