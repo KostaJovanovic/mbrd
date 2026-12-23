@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -89,13 +89,44 @@ test('a pan nudges a part, and one cut off at an edge never leaves it', () => {
   assert.equal(nudge(9, 0, 200, 800, 0), 0, 'one put there by hand does not come in');
 });
 
+/** A corner of a place by hand, on the sheet. */
+const cornerAt = ([x, y, w, turn], shape, sx, sy) => {
+  const a = turn * Math.PI / 180, dx = sx * w / 2, dy = sy * w / shape / 2;
+  return [x + w / 2 + dx * Math.cos(a) - dy * Math.sin(a), y + w / shape / 2 + dx * Math.sin(a) + dy * Math.cos(a)];
+};
+
+test('a built-in part copied by hand lies where it had come to rest', () => {
+  const part = [-20, 100, 200, 300, 0, 360, 0, 1], shape = 200 / 300;
+  assert.deepEqual(restingAt(part, 0), [-20, 100, 200, 0]);
+  // Its top right corner, turned about the pivot, is the copy's own.
+  const a = 3 * Math.PI / 180, dx = 180, dy = 100 - 360;
+  const [x, y] = cornerAt(restingAt(part, 3), shape, 1, -1);
+  assert.ok(Math.hypot(x - (dx * Math.cos(a) - dy * Math.sin(a)), y - (360 + dx * Math.sin(a) + dy * Math.cos(a))) < 1e-9);
+});
+
+test('a picture is sized and turned about the point it is held at', () => {
+  const at = [100, 200, 80, 10], shape = 0.5, [x, y] = cornerAt(at, shape, -1, 1), root = { x, y };
+  const next = growAbout(at, shape, root, 1.5, 25);
+  assert.equal(next[2], 120);
+  assert.equal(next[3], 35);
+  const [X, Y] = cornerAt(next, shape, -1, 1);
+  assert.ok(Math.hypot(X - x, Y - y) < 1e-9, 'which stays where it was');
+});
+
+test('the editor\'s tray has a kind for every built-in picture, and none is empty', () => {
+  const kinds = Object.keys(PHOTOS).map(trayOf);
+  for (const kind of TRAY) assert.ok(kinds.filter(k => k === kind).length > 1, kind);
+  assert.deepEqual(['grey-2', 'orange-2', 'pink-3', 'brown-1'].map(trayOf), ['Stones', 'Feathers', 'Flowers', 'Leaves']);
+});
+
 test('the wallpaper record keeps only what it may', () => {
   const plain = { show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] };
   assert.deepEqual(normalizeWallpaper(undefined), plain);
   assert.deepEqual(normalizeWallpaper({ show: 0, middle: 1, harsh: 'yes', asset: 'nope', tone: 'yes', piece: 7, customs: 'x' }), plain);
   const hash = 'a'.repeat(64), other = 'b'.repeat(64);
-  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other }] }] };
+  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other, stock: true }] }] };
   assert.deepEqual(normalizeWallpaper(whole), whole);
+  assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, stock: 'yes' }] }] }).customs[0].parts, [{ asset: hash }]);
   const junk = [null, { n: 0, parts: [hash] }, { n: 1.5, parts: [hash] }, { n: 3, parts: [] }, { n: 4, parts: ['nope'] }, { n: 5, parts: [hash, 7] }, { n: 5, parts: [other] }];
   assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [{ asset: hash }] }]);
   const bent = [{ asset: hash, at: [1e9, -1e9, 1e9, 999], flip: 1 }, { asset: hash, at: [1, 2, 0, 4] }, { asset: hash, at: [1, NaN, 3, 4] }, { asset: hash, at: 'x' }];

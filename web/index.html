@@ -671,17 +671,13 @@
      #nowplaying, which its rules look back at. -->
 <div id="wallpaper-picker" role="group" aria-label="Wallpaper" hidden>
   <div class="wp-grid"></div>
+  <!-- The editor's: its pieces, their kinds, and the way back (ui/wallpaper-tray.ts). -->
+  <div class="wp-tray"></div>
   <div class="wp-foot">
     <button type="button" class="wp-add">Add your own…</button>
     <button type="button" class="wp-edit" hidden>Edit</button>
-    <div class="wp-tools">
-      <button type="button" data-do="add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add</button>
-      <button type="button" data-do="flip"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip</button>
-      <button type="button" data-do="turn"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Rotate</button>
-      <button type="button" data-do="copy"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-duplicate"/></svg>Duplicate</button>
-      <button type="button" data-do="front"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-front"/></svg>To front</button>
-      <button type="button" data-do="back"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-back"/></svg>To back</button>
-      <button type="button" data-do="remove"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-delete"/></svg>Remove</button>
+    <div class="wp-kinds"></div>
+    <div class="wp-history">
       <button type="button" data-history="undo" aria-label="Undo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
       <button type="button" data-history="redo" aria-label="Redo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
     </div>

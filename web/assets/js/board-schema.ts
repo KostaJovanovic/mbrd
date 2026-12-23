@@ -411,6 +411,7 @@ function wallpaperPart(raw: unknown): WallpaperPart[] {
     asset: p.asset,
     ...(w > 0 && { at: [to(x, -2000, 2000), to(y, -2000, 3000), to(w, 10, 3000), to(turn, -180, 180)] satisfies WallpaperPart['at'] }),
     ...(p.flip === true && { flip: true as const }),
+    ...(p.stock === true && { stock: true as const }),
   }];
 }
 

@@ -105,6 +105,28 @@ export function reach([x, y, w, h]: readonly number[], turn = 0): { left: number
   return { left: x + w / 2 - wide, right: x + w / 2 + wide, top: y + h / 2 - high, foot: y + h / 2 + high };
 }
 
+/** Where a built-in part lies once it has settled `rest` degrees about its pivot, as a place put by hand: about its middle. */
+export function restingAt([x, y, w, h, px, py]: PhotoPart, rest: number): [number, number, number, number] {
+  const a = rest * Math.PI / 180, dx = x + w / 2 - px, dy = y + h / 2 - py;
+  return [px + dx * Math.cos(a) - dy * Math.sin(a) - w / 2, py + dx * Math.sin(a) + dy * Math.cos(a) - h / 2, w, rest];
+}
+
+/** A place by hand grown `k` times and turned `by` degrees about a point of the sheet. */
+export function growAbout([x, y, w, turn]: readonly [number, number, number, number], shape: number, root: { x: number, y: number }, k: number, by: number): [number, number, number, number] {
+  const h = w / shape, a = by * Math.PI / 180;
+  const dx = (x + w / 2 - root.x) * k, dy = (y + h / 2 - root.y) * k;
+  return [root.x + dx * Math.cos(a) - dy * Math.sin(a) - w * k / 2, root.y + dx * Math.sin(a) + dy * Math.cos(a) - h * k / 2, w * k, turn + by];
+}
+
+/** What the editor's tray sorts the built-in pictures' parts into, by the picture's name. */
+export const TRAY = ['Flowers', 'Leaves', 'Feathers', 'Stones'] as const;
+export function trayOf(photo: string): typeof TRAY[number] {
+  const name = PHOTOS[photo][0];
+  return /feather/i.test(name) ? 'Feathers'
+    : /garnet|citrine|malachite|lapis|amethyst|quartz|stones/i.test(name) ? 'Stones'
+    : /fern|palm|monstera|haworthia|echeveria|leaves|ginkgo|pine|grasses|eucalyptus|berries/i.test(name) ? 'Leaves' : 'Flowers';
+}
+
 /** `custom-2` as its number, or 0 for any other name. */
 export const customNumber = (name: string | null) => Number(/^custom-(\d{1,3})$/.exec(name ?? '')?.[1] ?? 0);
 

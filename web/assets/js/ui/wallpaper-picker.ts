@@ -48,7 +48,7 @@ export function initWallpaperPicker(viewport: Viewport) {
   panel?.querySelector('.wp-edit')?.addEventListener('click', () => {
     // The whole of each side has to show to be put anywhere on it.
     if (vp && vp.zoom > WHOLE_ZOOM) travel({ pan: { ...vp.pan }, zoom: WHOLE_ZOOM });
-    openWallpaperEditor();
+    void openWallpaperEditor();
   });
   addEventListener('resize', mark, { passive: true });
   // Capture, on the window: ahead of the board, which would pick the card up.
@@ -243,7 +243,7 @@ function drawCustoms() {
     button.className = 'wp-custom';
     button.dataset.piece = `custom-${n}`;
     const art = document.createElement('div'), sheet = document.createElement('div');
-    const imgs = parts.map(({ asset }) => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(asset) || ''; return img; });
+    const imgs = parts.map(({ asset, stock }) => { const img = document.createElement('img'); img.alt = ''; img.classList.toggle('is-stock', !!stock); img.src = assetURL(asset) || ''; return img; });
     void Promise.allSettled(imgs.map(img => img.decode())).then(() => {
       const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1), parts);
       imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%`, rotate: `${parts[i].at?.[3] ?? 0}deg`, scale: parts[i].flip ? '-1 1' : '' }));
@@ -264,5 +264,5 @@ function mark() {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
   // A phone's corners are picked out of the whole, which is laid out on a wider window.
-  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !customNumber(on) || phoneShaped());
+  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !!vp?.isMobile || phoneShaped());
 }
