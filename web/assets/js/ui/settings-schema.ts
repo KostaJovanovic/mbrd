@@ -223,6 +223,8 @@ export type Section = {
   when?: (ctx: Ctx) => boolean,
   /** Every control under this heading acts on a board. See Common.needsBoard. */
   needsBoard?: true,
+  /** Where the panel stands in two columns (landscape.css), the second starts here. */
+  column?: true,
   controls: Control[],
 };
 
@@ -464,7 +466,7 @@ export const SECTIONS: Section[] = [
     // Board layout and Arrange were one idea under two headings: which of the
     // two arrangements you are in, how wide it is, and how things are placed
     // within it are the same question asked three times.
-    id: 'arrange', tab: 'board', title: 'Arrange',
+    id: 'arrange', tab: 'board', title: 'Arrange', column: true,
     controls: [
       // How the board is shown, above how it is laid out: the same question at
       // two scales - which of the board's three faces you are looking at, and
@@ -937,7 +939,7 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'board-grid', tab: 'look', title: 'Board & grid', needsBoard: true,
+    id: 'board-grid', tab: 'look', title: 'Board & grid', needsBoard: true, column: true,
     controls: [
       // The grid, the axes and the readout are drawn over the canvas only, so
       // the Feed has nothing for them to show or hide.
@@ -1187,7 +1189,7 @@ export const SECTIONS: Section[] = [
     // is a button that would have to explain itself.
     // A getter, read when the panel is built, which is after main.ts has wired
     // the shell: in the apps there is no browser to name.
-    id: 'browser', tab: 'system', get title() { return isDesktop() ? 'This app' : 'This browser'; },
+    id: 'browser', tab: 'system', column: true, get title() { return isDesktop() ? 'This app' : 'This browser'; },
     needsBoard: true,
     controls: [
       // Board contents and Timeline stood here until R32 (2026-09-14), and went

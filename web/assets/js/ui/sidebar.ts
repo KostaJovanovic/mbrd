@@ -5,7 +5,7 @@
 import { bus, setSetting } from '../state.ts';
 import { TITLE_ID } from '../board-model.ts';
 import { VERSION } from '../version.js';
-import { el } from '../util.ts';
+import { el, heldSideways } from '../util.ts';
 import { readPref, removePref, writePref } from '../prefs.ts';
 import { runCommand } from '../notify.ts';
 import { cue } from '../cuelume/engine.ts';
@@ -148,7 +148,7 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
     // Gated on viewport width, not ctx.mobile (user can set Desktop on a phone).
     // 'if-done' waits for the command to settle before closing.
     const closes = btn.dataset.closesPanel;
-    if (closes === undefined || !panelFillsScreen()) return;
+    if (closes === undefined || !(panelFillsScreen() || heldSideways())) return;
     if (closes === 'if-done') {
       void Promise.resolve(result).then(done => { if (done) close(); }, () => {});
       return;

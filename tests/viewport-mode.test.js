@@ -327,6 +327,12 @@ test('the top-stop pen opens persisted header typography controls', async () => 
     /transform:[\s\S]*translateY\(calc\(var\(--mobile-header-height[\s\S]*var\(--mobile-title-offset[\s\S]*scaleY\(var\(--mobile-title-stretch,\s*1\)\);[\s\S]*transform-origin:\s*50%\s*52%;/);
 });
 
+test('a strip covered at the foot lifts what is framed above it', () => {
+  const vp = new Viewport(element(1000, 800), element());
+  vp.fit([{ x: 0, y: 0, w: 100, h: 100 }], 100, 0, 1, 200);
+  assertNear(vp.toScreen(0, 0).y, 300, 'the middle of the 600 left over the strip');
+});
+
 test('Mobile viewport permits vertical movement only', () => {
   const vp = new Viewport(element(), element());
   vp.setBoardMode('mobile', 384, 384, -1216);

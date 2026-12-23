@@ -3,7 +3,7 @@
 // disarms (Shift to stay armed). cmds is injected because commands.ts imports
 // this module — the arrow may only go one way.
 
-import { SIDEWAYS, animMs, el, readToken, reducedMotion } from '../util.ts';
+import { SIDEWAYS, animMs, el, heldSideways, readToken, reducedMotion } from '../util.ts';
 import { board, bus, isJoinEnd, toggleConnection } from '../state.ts';
 import { toast, runCommand } from '../notify.ts';
 import { cue } from '../cuelume/engine.ts';
@@ -49,6 +49,11 @@ export function initToolbar(cmds: ToolbarCommands): void {
 
   // Both ids from index.html.
   toggle!.addEventListener('click', () => setOpen(!isOpen()));
+  // Held sideways the open tools stand over the board, so a press off them
+  // puts them away, as it does a menu.
+  addEventListener('pointerdown', e => {
+    if (isOpen() && heldSideways() && e.target instanceof Node && !bar!.contains(e.target)) setOpen(false);
+  }, true);
 
   bar!.addEventListener('click', e => {
     // SAFETY: the listener is on #toolbar, and a click is dispatched at an element under it.
@@ -170,7 +175,7 @@ function relay(): void {
  */
 const FITS = ['full', 'icons', 'more'];
 /** The phone's layouts, which the sheets fit: the Add handle at the foot
- *  (mobile.css), or the column at the right end held sideways (landscape.css). */
+ *  (mobile.css), or in its right corner held sideways (landscape.css). */
 const PHONE = `(max-width: 700px), ${SIDEWAYS}`;
 
 let fitFrame = 0;

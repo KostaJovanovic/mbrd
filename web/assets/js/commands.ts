@@ -711,12 +711,16 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       // Second tap closes — menu already dismissed by its own outside-press listener.
       if (justDismissed(btn)) return;
       const table: Record<string, ((...args: never[]) => void) | undefined> = cmds;
+      // Held sideways every tool with a button has it in view (landscape.css).
+      const shown = (cmd: string) => heldSideways()
+        && !!document.querySelector(`#toolbar [data-cmd="${cmd.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}"]`);
       const r = btn.getBoundingClientRect();
-      // Held sideways the tools are a column at the right end: beside it, top to top.
-      const at = heldSideways()
-        ? { left: r.left, right: r.left, top: r.top, bottom: r.top, bounds: { left: 8, right: r.left - 8 } }
+      // Beside the card the tools stand on there, not over it.
+      const edge = heldSideways() ? btn.parentElement!.getBoundingClientRect().left : 0;
+      const at = edge
+        ? { left: edge, right: edge, top: r.top, bottom: r.bottom, bounds: { left: 8, right: edge - 8 } }
         : r;
-      openAnchored(at, MORE_TOOLS.filter(t => !t.when || t.when()).map(t => ({
+      openAnchored(at, MORE_TOOLS.filter(t => (!t.when || t.when()) && !shown(t.cmd)).map(t => ({
         label: t.label, icon: t.icon, action: () => runCommand(table[t.cmd]?.(), t.label),
       // focus: true — opened by a press, not a hover.
       })), { label: 'More tools', owner: btn, focus: true });

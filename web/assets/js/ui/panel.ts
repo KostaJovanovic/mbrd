@@ -167,7 +167,7 @@ export function revealControl(el: HTMLElement) {
 // ---------------------------------------------------------------------------
 
 function buildSection(spec: Section) {
-  const el = make('section', 'side-sec');
+  const el = make('section', spec.column ? 'side-sec side-col' : 'side-sec');
   el.id = `sec-${spec.id}`;
   if (spec.title) {
     const h2 = make('h2', 'vh');
