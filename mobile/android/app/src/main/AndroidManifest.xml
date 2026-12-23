@@ -133,10 +133,10 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".Icon_ruffled_peony"
+            android:name=".Icon_red_berries"
             android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_ruffled_peony"
-            android:roundIcon="@mipmap/icon_ruffled_peony"
+            android:icon="@mipmap/icon_red_berries"
+            android:roundIcon="@mipmap/icon_red_berries"
             android:label="@string/title_activity_main"
             android:enabled="false"
             android:exported="true">
@@ -159,10 +159,10 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".Icon_cotton"
+            android:name=".Icon_lavender"
             android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_cotton"
-            android:roundIcon="@mipmap/icon_cotton"
+            android:icon="@mipmap/icon_lavender"
+            android:roundIcon="@mipmap/icon_lavender"
             android:label="@string/title_activity_main"
             android:enabled="false"
             android:exported="true">
