@@ -65,6 +65,24 @@ test('a card culled off screen comes back as it was', async ({ app }) => {
   expect(await item(app, id)).toMatchObject({ x: 0, y: -150 });
 });
 
+test('switching Canvas and Feed plays no exit or entrance on the hint cards', async ({ app }) => {
+  await settle(app);
+  for (const mode of ['mobile', 'desktop']) {
+    const played = await app.evaluate(mode => {
+      window.mbrd.cmds.setBoardMode(mode);
+      return {
+        mode: window.mbrd.board.layoutMode,
+        exits: document.querySelectorAll('#exit-layer .exit-anim').length,
+        entrances: document.getAnimations().filter(a => !(a instanceof CSSAnimation)
+          && !(a instanceof CSSTransition) && a.effect?.target?.closest?.('.item[data-type="ghost"]')).length,
+      };
+    }, mode);
+    expect(played).toEqual({ mode, exits: 0, entrances: 0 });
+    await frames(app, 4);
+  }
+  await expect(app.locator('#world .item[data-type="ghost"]')).toHaveCount(4);
+});
+
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('belowTitle', 'on'));
   // Spiral, the default: a disc, which hung by its rounded top was a cone.
