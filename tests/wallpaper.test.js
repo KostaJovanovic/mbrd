@@ -63,7 +63,7 @@ test('every piece has a name to be chosen by, and only real pieces can be chosen
 });
 
 test('a palette starts on a piece that exists', () => {
-  assert.deepEqual({ ...PALETTE_PIECE }, { '': 'red-1', absinthe: 'green-1', orca: 'blue-1' });
+  assert.deepEqual({ ...PALETTE_PIECE }, { '': 'orange-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5' });
   for (const name of Object.values(PALETTE_PIECE)) assert.ok(pieceByName(name), name);
 });
 
