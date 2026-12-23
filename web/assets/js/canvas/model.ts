@@ -1,4 +1,5 @@
-// 3D model cards. mesh.ts parses geometry; this draws it and lets you turn it.
+// 3D model cards. mesh.ts parses geometry; this decodes the pictures on it, draws
+// it and lets you turn it.
 // One shared offscreen WebGL context, blitted into each card's 2D canvas — browsers
 // kill contexts past ~16, so per-card contexts die as you pan. Cards show a still
 // (WebP snapshot) by default; live geometry only while actively turning.
@@ -9,6 +10,7 @@ import { surface, surfaceToBlob } from './surface.ts';
 import { applyMaterials, meshKind, readModel, parseMTL, MeshError } from '../mesh.ts';
 import { withLift, isOversize } from '../consent.ts';
 import type { Mesh } from '../mesh.ts';
+import { imageDimensions } from '../image-header.ts';
 import { makeThumb } from '../optimize/picture.ts';
 import { board, bus, byId, selection, setItemThumb, setModelShot } from '../state.ts';
 import type { Item } from '../board-model.ts';
@@ -39,20 +41,34 @@ let buffers: {
   pos: WebGLBuffer | null;
   normal: WebGLBuffer | null;
   color: WebGLBuffer | null;
+  uv: WebGLBuffer | null;
+  // One white pixel, for everything drawn without a picture.
+  blank: WebGLTexture | null;
+  textures: (WebGLTexture | null)[];
   of: Mesh | null;
 } | null = null;
-let attribs: { pos: number; normal: number; color: number } | null = null;
+let attribs: { pos: number; normal: number; color: number; uv: number } | null = null;
 let uniforms: {
   proj: WebGLUniformLocation | null;
   view: WebGLUniformLocation | null;
   color: WebGLUniformLocation | null;
   ownColor: WebGLUniformLocation | null;
+  cutoff: WebGLUniformLocation | null;
 } | null = null;
 let contextDead = false;
 
 // Parsed meshes by asset hash, LRU-evicted past the cap.
 const meshes = new Map<string, Mesh>();
 const MESH_CACHE_MAX = 12;
+
+// A mesh's decoded pictures, in the order its skins number them. Null for one
+// this browser could not decode.
+const coats = new WeakMap<Mesh, (ImageBitmap | null)[]>();
+
+// Longest edge a picture is kept at: a card draws at MAX_BUFFER at most.
+const COAT_EDGE = 2048;
+// What one model's pictures may take decoded, and all the cached ones together.
+const COAT_BYTES = 96 * 1024 ** 2;
 
 // Camera distance in bounding-sphere radii. Fixed so stills are a rigid scale
 // of the live render — framing is done by the lens (see frame()), not distance.
@@ -104,12 +120,15 @@ const VERT = `
 attribute vec3 aPos;
 attribute vec3 aNormal;
 attribute vec3 aColor;
+attribute vec2 aUV;
 uniform mat4 uProj;
 uniform mat4 uView;
 varying vec3 vNormal;
 varying vec3 vEye;
 varying vec3 vColor;
+varying vec2 vUV;
 void main() {
+  vUV = aUV;
   vec4 eye = uView * vec4(aPos, 1.0);
   vEye = eye.xyz;
   // No inverse transpose needed — view matrix has no scale.
@@ -125,9 +144,19 @@ precision mediump float;
 varying vec3 vNormal;
 varying vec3 vEye;
 varying vec3 vColor;
+// A phone's mediump is too coarse to find a pixel in a repeated picture.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+varying highp vec2 vUV;
+#else
+varying vec2 vUV;
+#endif
+uniform sampler2D uPicture;
+uniform float uCutoff;
 uniform vec3 uColor;
 uniform float uOwnColor;
 void main() {
+  vec4 picture = texture2D(uPicture, vUV);
+  if (picture.a < uCutoff) discard;
   vec3 n = normalize(vNormal);
   if (!gl_FrontFacing) n = -n;
   float key  = max(dot(n, normalize(vec3(0.35, 0.55, 0.75))), 0.0);
@@ -135,7 +164,7 @@ void main() {
   // Rim light for silhouette edge visibility.
   float rim = pow(1.0 - max(dot(n, normalize(-vEye)), 0.0), 2.5);
   float light = 0.26 + key * 0.72 + fill * 0.18 + rim * 0.22;
-  gl_FragColor = vec4(mix(uColor, vColor, uOwnColor) * light, 1.0);
+  gl_FragColor = vec4(mix(uColor, vColor * picture.rgb, uOwnColor) * light, 1.0);
 }`;
 
 function ensureGL(): WebGLRenderingContext | null {
@@ -177,15 +206,35 @@ function ensureProgram(gl: WebGLRenderingContext): WebGLProgram | null {
     pos: gl.getAttribLocation(p, 'aPos'),
     normal: gl.getAttribLocation(p, 'aNormal'),
     color: gl.getAttribLocation(p, 'aColor'),
+    uv: gl.getAttribLocation(p, 'aUV'),
   };
   uniforms = {
     proj: gl.getUniformLocation(p, 'uProj'),
     view: gl.getUniformLocation(p, 'uView'),
     color: gl.getUniformLocation(p, 'uColor'),
     ownColor: gl.getUniformLocation(p, 'uOwnColor'),
+    cutoff: gl.getUniformLocation(p, 'uCutoff'),
   };
-  buffers = { pos: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer(), of: null };
+  const blank = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, blank);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  buffers = {
+    pos: gl.createBuffer(), normal: gl.createBuffer(), color: gl.createBuffer(), uv: gl.createBuffer(),
+    blank, textures: [], of: null,
+  };
   return program;
+}
+
+/** One decoded picture on the GPU. Its edges are powers of two, so it can repeat. */
+function upload(gl: WebGLRenderingContext, picture: ImageBitmap | null): WebGLTexture | null {
+  if (!picture) return null;
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  return texture;
 }
 
 function compile(gl: WebGLRenderingContext, kind: number, src: string): WebGLShader | null {
@@ -225,6 +274,7 @@ export function buildModelCard(item: Item) {
       if (long >= shotEdge(it) / SHOT_SLACK && fits) {
         // Fit for this size, so a later move is not a resize to photograph for.
         if (!shotSize.has(it.id)) shotSize.set(it.id, sizeOf(it));
+        lacksPicture(it).then(lacks => lacks && takeShot(it.id)).catch(() => {});
         return;
       }
       if (shotSize.get(it.id) === sizeOf(it)) return;
@@ -324,9 +374,58 @@ async function load(item: Item): Promise<Mesh> {
   const mesh: Mesh = await withLift(async lift => readModel(kind, buf, item.meta?.upAxis, lift),
     `mesh:${hash}`, name, 'Open it');
   await paint(mesh);
+  await decodePictures(mesh);
   meshes.set(key, mesh);
   while (meshes.size > MESH_CACHE_MAX) meshes.delete(meshes.keys().next().value!);
+  let held = 0;
+  for (const [k, m] of [...meshes].reverse()) {
+    for (const p of coats.get(m) ?? []) held += p ? p.width * p.height * 4 : 0;
+    if (m !== mesh && held > COAT_BYTES) meshes.delete(k);
+  }
   return mesh;
+}
+
+/** Decode the pictures the reader found. With none that decode, the model is
+ *  drawn in board ink like any other without colours. */
+async function decodePictures(mesh: Mesh) {
+  const packed = mesh.pictures;
+  if (!packed?.length) return;
+  let edge = COAT_EDGE;
+  while (edge > 64 && packed.length * edge * edge * 4 > COAT_BYTES) edge /= 2;
+  const coat: (ImageBitmap | null)[] = [];
+  for (const bytes of packed) coat.push(await decodePicture(bytes, edge));
+  // Views into the file, which would stay in memory with the cached mesh.
+  mesh.pictures = null;
+  if (coat.some(Boolean)) coats.set(mesh, coat);
+  else mesh.skins = null;
+}
+
+async function decodePicture(bytes: Uint8Array, edge: number): Promise<ImageBitmap | null> {
+  const size = imageDimensions(bytes);
+  if (!size) return null;
+  // WebGL 1 repeats and mipmaps a picture only when both edges are powers of two.
+  const fit = (n: number) => Math.min(edge, 2 ** Math.round(Math.log2(n)));
+  return createImageBitmap(new Blob([bytes.slice()]), {
+    resizeWidth: fit(size.w), resizeHeight: fit(size.h), resizeQuality: 'high',
+    premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+  }).catch(() => null);
+}
+
+/** Items whose still has been looked into this session. */
+const lookedInto = new Set<string>();
+
+/** Whether a still in board ink is of a model that has pictures: it was taken
+ *  before the app read them. Asks the file's own text, so nothing is parsed. */
+async function lacksPicture(item: Item): Promise<boolean> {
+  const asset = getAsset(item.asset?.hash ?? '');
+  if (!asset || !item.meta?.shotInk || lookedInto.has(item.id)) return false;
+  if (meshKind(asset.name || item.name || '') !== 'glb') return false;
+  lookedInto.add(item.id);
+  // A GLB's text is its first chunk; a .gltf is all text.
+  const head = new DataView(await asset.blob.slice(0, 20).arrayBuffer());
+  const packed = head.byteLength === 20 && head.getUint32(0, true) === 0x46546c67;
+  const text = packed ? asset.blob.slice(20, 20 + head.getUint32(12, true)) : asset.blob;
+  return (await text.text()).includes('"baseColorTexture"');
 }
 
 // Apply OBJ .mtl colours if the library was dropped alongside the model.
@@ -362,6 +461,7 @@ export function resetModels() {
   turning.clear();
   views.clear();
   shotSize.clear();
+  lookedInto.clear();
   for (const t of pending.values()) clearTimeout(t);
   pending.clear();
 }
@@ -467,7 +567,7 @@ async function takeShot(id: string): Promise<boolean> {
 
   const hash = await addFile(derivedFile(blob, `${id}-still`));
   shotSize.set(id, sizeOf(item));
-  setModelShot(id, { hash, ink: mesh.colors ? '' : ink, view });
+  setModelShot(id, { hash, ink: mesh.colors || mesh.skins ? '' : ink, view });
   cutThumb(id, blob, w).catch(() => {});
   return true;
 }
@@ -634,6 +734,12 @@ function renderShared(mesh: Mesh, view: View, w: number, h: number, cssColor: st
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.color);
       gl.bufferData(gl.ARRAY_BUFFER, mesh.colors, gl.STATIC_DRAW);
     }
+    for (const t of bufs.textures) gl.deleteTexture(t);
+    bufs.textures = (coats.get(mesh) ?? []).map(p => upload(gl, p));
+    if (mesh.skins && mesh.uvs) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.uv);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.uvs, gl.STATIC_DRAW);
+    }
     bufs.of = mesh;
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos);
@@ -661,9 +767,29 @@ function renderShared(mesh: Mesh, view: View, w: number, h: number, cssColor: st
     perspective(fov, w / h, radius * 0.02, dist + radius * 4));
   gl.uniformMatrix4fv(uni.view, false, orbitView(centre, dist, view.yaw, view.pitch));
   gl.uniform3fv(uni.color, rgbOf(cssColor));
-  gl.uniform1f(uni.ownColor, mesh.colors ? 1 : 0);
+  gl.uniform1f(uni.ownColor, mesh.colors || mesh.skins ? 1 : 0);
+  gl.uniform1f(uni.cutoff, 0);
+  gl.bindTexture(gl.TEXTURE_2D, bufs.blank);
 
-  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  if (!mesh.skins) {
+    gl.disableVertexAttribArray(attr.uv);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    return true;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufs.uv);
+  gl.enableVertexAttribArray(attr.uv);
+  gl.vertexAttribPointer(attr.uv, 2, gl.FLOAT, false, 0, 0);
+  for (const skin of mesh.skins) {
+    const texture = bufs.textures[skin.picture] ?? null;
+    gl.bindTexture(gl.TEXTURE_2D, texture ?? bufs.blank);
+    if (texture) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, skin.wrapS);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, skin.wrapT);
+    }
+    gl.uniform1f(uni.cutoff, texture ? skin.cutoff : 0);
+    gl.vertexAttrib3f(attr.color, skin.tint[0], skin.tint[1], skin.tint[2]);
+    gl.drawArrays(gl.TRIANGLES, skin.start, skin.count);
+  }
   return true;
 }
 

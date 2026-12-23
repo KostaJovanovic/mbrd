@@ -236,6 +236,90 @@ test('a GLB with no geometry is an error', () => {
   assert.throws(() => parseGLB(buf), MeshError);
 });
 
+/** The triangle again, wearing a picture: normalised ushort UVs, and a PNG's
+ *  header, which is all the reader looks at. `edit` breaks or changes the document. */
+function picturedGLB({ w = 4, h = 2, edit = () => {} } = {}) {
+  const bin = new Uint8Array(72);
+  bin.set(new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer), 0);
+  bin.set(new Uint8Array(new Uint16Array([0, 0, 65535, 0, 0, 65535]).buffer), 36);
+  bin.set([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 48);
+  new DataView(bin.buffer).setUint32(64, w);
+  new DataView(bin.buffer).setUint32(68, h);
+  const doc = {
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ bufferView: 2, mimeType: 'image/png' }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5123, normalized: true, count: 3, type: 'VEC2' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 12 },
+      { buffer: 0, byteOffset: 48, byteLength: 24 },
+    ],
+    buffers: [{ byteLength: 72 }],
+  };
+  edit(doc);
+  return glb(doc, bin);
+}
+
+test('a GLB hands over its colour picture and where it goes', () => {
+  const m = parseGLB(picturedGLB());
+  assert.deepEqual([...m.uvs], [0, 0, 1, 0, 0, 1]);
+  assert.equal(m.pictures.length, 1);
+  assert.equal(m.pictures[0].length, 24);
+  const [{ tint, ...skin }] = m.skins;
+  assert.deepEqual(skin, { start: 0, count: 3, picture: 0, cutoff: 0, wrapS: 10497, wrapT: 10497 });
+  tint.forEach(v => near(v, 1, 'white'));
+});
+
+test('a picture moved, sized and turned by KHR_texture_transform lands where the file says', () => {
+  const m = parseGLB(picturedGLB({ edit: d => {
+    d.materials[0].pbrMetallicRoughness.baseColorTexture.extensions = {
+      KHR_texture_transform: { offset: [0.5, 0.25], scale: [2, 4], rotation: Math.PI / 2 },
+    };
+  } }));
+  [0.5, 0.25, 0.5, -1.75, 4.5, 0.25].forEach((v, i) => near(m.uvs[i], v, `uv ${i}`));
+});
+
+test('two materials are two runs, and a plain one keeps its colour', () => {
+  const m = parseGLB(picturedGLB({ edit: d => {
+    const plain = { attributes: { POSITION: 0 }, material: 1 };
+    d.meshes[0].primitives.push(plain, plain);
+    d.materials.push({ alphaMode: 'MASK', pbrMetallicRoughness: { baseColorFactor: [0, 1, 0.2140411, 1] } });
+  } }));
+  assert.equal(m.uvs.length, m.count * 2);
+  assert.deepEqual(m.skins.map(s => [s.start, s.count, s.picture, s.cutoff]), [[0, 3, 0, 0], [3, 6, -1, 0.5]]);
+  m.skins[1].tint.forEach((v, i) => near(v, [0, 1, 0.5][i], `tint ${i}`));
+});
+
+test('a picture the file does not really hold leaves the shape, in board ink', () => {
+  const broken = {
+    'past the end': d => { d.bufferViews[2].byteLength = 4000; },
+    'before the start': d => { d.bufferViews[2].byteOffset = -8; },
+    'no such view': d => { d.images[0].bufferView = 99; },
+    'no such image': d => { d.textures[0].source = 99; },
+    'not a picture': d => { d.images[0].bufferView = 0; },
+    'in another file': d => { d.images[0] = { uri: 'skin.png' }; },
+    'bad base64': d => { d.images[0] = { uri: 'data:image/png;base64,%%%' }; },
+    'no UVs': d => { delete d.meshes[0].primitives[0].attributes.TEXCOORD_0; },
+  };
+  for (const [what, edit] of Object.entries(broken)) {
+    const m = parseGLB(picturedGLB({ edit }));
+    assert.equal(m.count, 3, what);
+    assert.equal(m.skins, undefined, what);
+  }
+});
+
+test('a picture too large to decode is a question, and a yes opens it', () => {
+  const huge = picturedGLB({ w: 20000, h: 20000 });
+  assert.throws(() => parseMesh('glb', huge), isOversize);
+  assert.equal(parseMesh('glb', huge, undefined, true).pictures.length, 1);
+});
+
 test('a truncated GLB is refused rather than read past its end', () => {
   const full = triangleGLB();
   assert.throws(() => parseGLB(full.slice(0, full.byteLength - 20)), MeshError);
