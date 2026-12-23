@@ -1637,6 +1637,7 @@ const landing = new WeakMap<Element, Element>();
  */
 function landRead(id: string, el: HTMLElement, body: Element, item: Item) {
   const next = document.createElement('div');
+  next.dataset.landing = '';
   next.append(buildContent(item));
   landing.set(body, next);
   const land = () => {

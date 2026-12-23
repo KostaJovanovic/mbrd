@@ -9,14 +9,20 @@ import assert from 'node:assert/strict';
 import { jpegExif } from '../web/assets/js/image-header.ts';
 import { quickPhotos } from '../web/assets/js/import/fill.ts';
 import {
-  clearAssets, getAsset, heldPreview, holdFile, holding, putAsset, realIds, settleFile,
+  clearAssets, forgetAssets, getAsset, heldPreview, holdFile, holding, putAsset, realIds, settleFile,
 } from '../web/assets/js/storage/assets.ts';
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
-import { addItems, board, byId, fillHeld, redo, removeItems, undo } from '../web/assets/js/state.ts';
+import {
+  addItems, board, byId, childOf, copyItems, emptyTrash, enterBoard, fillHeld, fillRecorded, leaveBoard,
+  newChildBoard, pasteItems, redo, removeItems, serializeBoard, setAssetPurge, undo,
+} from '../web/assets/js/state.ts';
+import { docFingerprint } from '../web/assets/js/timeline.ts';
 import { item, realHash } from './helpers.js';
 import { fresh, photo } from './state-fixtures.js';
 
 beforeEach(() => { fresh(); clearAssets(); });
+// As main.ts wires it.
+setAssetPurge(forgetAssets);
 
 const u16 = (n, le) => (le ? [n & 255, n >> 8] : [n >> 8, n & 255]);
 const u32 = (n, le) => (le ? [...u16(n & 0xffff, le), ...u16(n >>> 16, le)] : [...u16(n >>> 16, le), ...u16(n & 0xffff, le)]);
@@ -70,6 +76,10 @@ test('a drop of many photographs can land unread, a few cannot', async () => {
 
 const held = name => { const f = file(name, new Uint8Array([1, 2, 3])); return { f, id: holdFile(f) }; };
 
+/** The last file of a drop has been read, as fillPhotos() reports it. */
+const read = (id, hash, ...rest) => { settleFile(id, hash); fillHeld(id, hash, ...rest); fillRecorded(); };
+const standIn = value => /0{24}[0-9a-f]{40}/.test(JSON.stringify(value));
+
 test('a held card is filled in where it is, in the bin, and off an undo', () => {
   const { id } = held('a.jpg');
   const added = addItems([photo({ asset: { hash: id } }), photo({ asset: { hash: id } }), photo({ asset: { hash: id } })]);
@@ -77,8 +87,7 @@ test('a held card is filled in where it is, in the bin, and off an undo', () => 
   undo(); undo();
   assert.equal(board.items.length, 0);
   const real = 'ab'.repeat(32);
-  settleFile(id, real);
-  fillHeld(id, real, { thumb: 'cd'.repeat(32) }, added);
+  read(id, real, { thumb: 'cd'.repeat(32) });
   redo();
   assert.equal(board.items.length, 3);
   for (const it of board.items) {
@@ -90,12 +99,47 @@ test('a held card is filled in where it is, in the bin, and off an undo', () => 
 test('one that could not be read or drawn is a named card', () => {
   const a = held('a.jpg').id, b = held('b.jpg').id;
   const [x, y] = addItems([photo({ asset: { hash: a } }), photo({ asset: { hash: b } })]);
-  settleFile(a, null);
-  fillHeld(a, null, {}, [x, y]);
-  settleFile(b, 'ef'.repeat(32));
-  fillHeld(b, 'ef'.repeat(32), {}, [x, y], false);
+  // One away in an undone step while its file fails, which is where it stayed.
+  const c = held('c.jpg').id;
+  const [z] = addItems([photo({ asset: { hash: c } })]);
+  undo();
+  read(c, null, {});
+  read(a, null, {});
+  read(b, 'ef'.repeat(32), {}, false);
+  redo();
   assert.deepEqual([byId(x.id).type, byId(x.id).asset], ['generic', null]);
   assert.deepEqual([byId(y.id).type, byId(y.id).asset.hash], ['generic', 'ef'.repeat(32)]);
+  assert.deepEqual([byId(z.id).type, byId(z.id).asset], ['generic', null]);
+  assert.equal(standIn(serializeBoard()), false);
+});
+
+test('no stand-in stays in the history, another board or the clipboard', async () => {
+  const bytes = new Uint8Array([7, 8, 9]);
+  const f = file('a.jpg', bytes), id = holdFile(f);
+  const child = childOf(newChildBoard({ x: 900, y: 0 }));
+  const [a, b] = addItems([photo({ name: 'a.jpg', asset: { hash: id } }), photo({ name: 'b.jpg', asset: { hash: id } })]);
+  removeItems([b.id]);
+  copyItems([a.id]);
+  // Read while a board inside this one is on screen.
+  assert.ok(enterBoard(child));
+  const real = await realHash(bytes);
+  putAsset(real, f, { ext: 'jpg', mime: 'image/jpeg', name: 'a.jpg' });
+  read(id, real, { thumb: real });
+  const inside = serializeBoard();
+  assert.equal(standIn(inside), false);
+  // The file opens, and its history still belongs to its cards.
+  const { board: back } = await unpackBoard((await packBoard(inside)).blob);
+  assert.equal(back.items.find(i => i.id === a.id).asset.hash, real);
+  assert.equal(back.timeline.fingerprint, docFingerprint(back));
+
+  leaveBoard();
+  assert.equal(standIn(serializeBoard()), false);
+  // Pasted after, the copy still counts when the bin lets go of the original.
+  const [copy] = pasteItems();
+  removeItems([a.id]);
+  emptyTrash();
+  assert.equal(copy.asset.hash, real);
+  assert.ok(getAsset(real), 'a pasted card kept its picture');
 });
 
 test('a board waits for its held files, and is packed under their real ids', async () => {

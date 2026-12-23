@@ -1,8 +1,76 @@
 # Performance audit, 23 December 2026
 
 **Status: built on the branch `performance`, not merged.** Android is not
-measured. What was built, what was left out and why is in "What was built" below;
-the rest of this file is the audit as it was delivered.
+measured. What was built, what was left out and why is in "What was built" and
+"The second round" below; the rest of this file is the audit as it was delivered.
+
+## The second round
+
+Two asks: the three rows the first round left (the whole board in view, Select
+all, Rearrange), and a folder of 459 photographs that sat on "Reading 459 files"
+for minutes.
+
+### A folder of photographs
+
+459 JPEGs, 24 megapixels each, 1.1 GB, on a hard disk, dropped as a folder:
+
+| | before | now |
+| --- | --- | --- |
+| cards on the board, files cached by Windows | about 64 s | 0.7 s |
+| cards on the board, disk cold | not measured | 2.8 s |
+| every photo read and sharp | the same 64 s | 20-24 s cached, 30-34 s cold |
+
+The 64 s is worked out from 60 photos in 8.4 s; `main` took 11.9 s for those.
+
+- **Cards land from the headers** (`import/fill.ts`), each showing the small
+  picture the camera left in the file. The files are read, hashed and copied
+  after, up to eight at once. Until then a card holds a stand-in id, which
+  `realIds()` in `storage/assets.ts` keeps out of everything written down.
+- **What waits until the photos are read**: the autosave, a save or export, the
+  cloud, Optimise, the board's picture, and opening another board. An edit made
+  meanwhile waits with them, so the tab asks before it closes, and the apps hold
+  their closing for up to a minute.
+- **No stand-in may be left behind.** When a drop has been read, `fillRecorded()` in
+  `state.ts` goes through the history, the other boards of the file and the
+  clipboard. A review found the hole this closes: a photo deleted while the rest
+  were being read could put its stand-in in the `.mbrd`, which then did not open.
+- **The decode**: an `ImageDecoder` reads a JPEG at a half or an eighth of its size,
+  22 ms against 105. Checked against the old one for all eight EXIF turns: the
+  average difference is 0.3 of 255.
+- Six files or fewer, anything but JPEG, and a board with a missing file go the old
+  way. A mixed drop lands in two steps, so it takes two undos.
+- **What is left is the disk**: 1.1 GB at about 50 MB/s is over 20 s.
+
+### Large boards
+
+500 cards at Full with the whole board in view, `performance` before and after.
+
+| | before | now | slowed 4x, before | slowed 4x, now |
+| --- | --- | --- | --- | --- |
+| pan | 42 fps | 221 fps | 9 fps | 133 fps |
+| zoom | 27 fps | 224 fps | 2 fps | 32 fps |
+| select all, page frozen for | | | over 6 s | 1.6 s |
+| delete a photo, frozen for | | | 1.9 s | 0.3 s |
+| undo that | | | 2.3 s | 0.9 s |
+| open the sidebar, frozen for | | | over 6 s | 1.4 s |
+| rearrange, frozen for, twelve runs | 1.05 s | 0.4 s | crashed the tab | crashed it one time in two |
+
+The crash comes with DevTools' slowing down: twelve rearranges in a row at full
+speed, on each version, had none, and memory stayed level.
+
+- **Pan and zoom** (`carried()` in `canvas/viewport.ts`): Chromium sorted every
+  card into layers again on every frame. A paused animation on the board makes it
+  hand the move straight to the compositor. Chrome, Edge and the Windows app with a
+  mouse; phones and other browsers move the board as before. While moving at
+  exactly 100% the connection lines are a touch softer.
+- **`:has()` on the root**, asked again on every change of the page, restyled every
+  card. It is a class now, and `tests/clean.test.js` keeps it out.
+- **Select all**: with more than 24 cards selected the resize handles are made as
+  the pointer comes near. A card keeps its number in the stack when others come
+  and go.
+- **Rearrange**: the arrangements look only at nearby cards. The positions are the
+  same to the last digit.
+- Thirty random edits on both versions left the same board, stack, rings and undo.
 
 ## What was built
 

@@ -717,12 +717,13 @@ export function releaseImages(root: Element): void {
 /**
  * A display copy (or the original, when no copy could be made) arriving for a
  * card built before it was ready. `!img.src` lets a card that is not mounted
- * yet take it; a released one never does. A card zoomed past its copy keeps
+ * yet take it, and data-landing one that is about to be (landRead() in
+ * items.ts); a released one never does. A card zoomed past its copy keeps
  * the original - see landCopy().
  */
 export function landDisplay(img: HTMLImageElement, src: string | null): void {
   if (!src || released.has(img)) return;
-  if (img.isConnected || !img.src) landCopy(img, src);
+  if (img.isConnected || !img.src || img.closest('[data-landing]')) landCopy(img, src);
 }
 
 /**
@@ -824,11 +825,15 @@ const RENDERERS = {
       // no decode - only for a plain card, since the baked copy is uncropped, and
       // only while the sharpness dial asks for no more than it holds.
       const useBaked = !edited && bakedServes();
-      const displayHash = useBaked ? metaStr(item.meta?.display) : '';
+      // One just decoded for this very card is shown whatever the dial asks:
+      // ensureDisplay() below ends on the same copy, by way of the thumbnail.
+      const own = metaStr(item.meta?.display);
+      const decoded = !edited && !!own && inHand.delete(own);
+      const displayHash = useBaked || decoded ? own : '';
       const baked = displayHash ? assetURL(displayHash) : null;
       const ready = displayURLReady(hash, crop, rot, matte);
       if (baked) {
-        if (inHand.delete(displayHash)) img.decoding = 'sync';
+        if (decoded) img.decoding = 'sync';
         img.src = baked;
       } else if (ready) {
         img.src = ready;

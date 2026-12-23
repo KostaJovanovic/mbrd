@@ -872,7 +872,7 @@ export async function importFiles(
 
   // Layering: import/ cannot touch document, so it announces and ui/ acts.
   bus.emit('imported', added);
-  void fillPhotos(held, added);
+  void fillPhotos(held);
   return added;
 }
 

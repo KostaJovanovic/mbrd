@@ -4,15 +4,16 @@
 // (meta.display, meta.thumb) follow here, a few files at a time.
 // Until then a card holds a stand-in id - see holdFile() in storage/assets.ts.
 
-import { fillHeld } from '../state.ts';
+import { fillHeld, fillRecorded } from '../state.ts';
 import { busy, toast } from '../notify.ts';
 import { extOf } from '../util.ts';
-import { addFile, assetURL, derivedFile, holdFile, settleFile } from '../storage/assets.ts';
+import { addFile, assetURL, derivedFile, holdFile, settleFile, settled } from '../storage/assets.ts';
+import { guardWhile } from '../storage/session.ts';
 import { makeThumb, shrinkPicture, DISPLAY_SIDE } from '../optimize/picture.ts';
 import { classify, fitToBox, noteDecoded, noteNaturalSize } from '../canvas/renderers.ts';
 import { photoHead, IMPORT_LIMITS } from './budget.ts';
 import type { PhotoHead } from './budget.ts';
-import type { Item, ItemMeta } from '../board-model.ts';
+import type { ItemMeta } from '../board-model.ts';
 
 /** Headers read at once. A hard disk answers a queue faster than one at a time. */
 const HEADS_AT_ONCE = 24;
@@ -78,12 +79,10 @@ export function holdPhoto({ file, preview, w, h }: Quick): string {
 /** How many photographs are read at once: the decoding is not the page's thread, but it is the machine's. */
 const atOnce = () => Math.max(2, Math.min(8, (globalThis.navigator?.hardwareConcurrency || 4) - 2));
 
-/**
- * Read what landed unread, first card first. `landed` are the cards of this
- * drop, which stay filled in even if an undo has taken them off meanwhile.
- */
-export async function fillPhotos(held: readonly { id: string, photo: Quick }[], landed: readonly Item[]) {
+/** Read what landed unread, first card first. */
+export async function fillPhotos(held: readonly { id: string, photo: Quick }[]) {
   if (!held.length) return;
+  guardWhile(settled());
   const job = busy(`Reading ${held.length} photos`);
   const failed: string[] = [];
   let done = 0;
@@ -106,10 +105,12 @@ export async function fillPhotos(held: readonly { id: string, photo: Quick }[], 
     const shown = await decoded(meta.display);
     // Always, or everything that saves would wait on this file for good.
     settleFile(id, hash);
-    fillHeld(id, hash, meta, landed, picture);
+    fillHeld(id, hash, meta, picture);
+    // In the same breath as the last settleFile(), before anything it lets go on.
+    if (++done === held.length) fillRecorded();
     // Held past the frame that paints the card, or the decode may be let go first.
     if (shown) setTimeout(() => shown.removeAttribute('src'), 1000);
-    job.step(++done, held.length);
+    job.step(done, held.length);
   });
   job.end();
   if (failed.length) {
@@ -123,7 +124,9 @@ export async function fillPhotos(held: readonly { id: string, photo: Quick }[], 
 /**
  * The copy a card is about to show, decoded and held until the card has it. An
  * image whose picture is not decoded yet paints nothing, and every card would
- * blink white on its way from the camera's small copy to this one.
+ * blink white on its way from the camera's small copy to this one. Two seconds
+ * at most: a browser may leave a hidden tab's decode waiting, and every save
+ * waits on this.
  */
 async function decoded(display: unknown): Promise<HTMLImageElement | null> {
   const hash = typeof display === 'string' ? display : '';
@@ -131,7 +134,10 @@ async function decoded(display: unknown): Promise<HTMLImageElement | null> {
   if (!url) return null;
   const img = new Image();
   img.src = url;
-  await img.decode().then(() => noteDecoded(hash), () => {});
+  await Promise.race([
+    img.decode().then(() => noteDecoded(hash), () => {}),
+    new Promise(done => { setTimeout(done, 2000); }),
+  ]);
   return img;
 }
 

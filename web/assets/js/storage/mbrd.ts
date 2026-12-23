@@ -148,7 +148,8 @@ export function boardHashes(
       if (isRecord(f) && typeof f.hash === 'string' && f.hash) out.add(f.hash);
     }
     // The one class whose purpose is naming what the board no longer has.
-    for (const hash of timelineHashes(doc.timeline)) out.add(hash);
+    // Null when it has none: left out, it would be asked about the board on screen.
+    for (const hash of timelineHashes(doc.timeline ?? null)) out.add(hash);
     const wall = wallpaperHash(doc.wallpaper);
     if (wall) out.add(wall);
   };
@@ -345,7 +346,7 @@ async function boardEntries(
   // Timeline assets — a step that deleted a photo is the only thing naming it.
   // Missing is non-fatal: a step can reference bytes the optimiser discarded,
   // and refusing to export the board over a history entry would be backwards.
-  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline)])) {
+  for (const hash of levels.flatMap(({ data }) => [...timelineHashes(data.timeline ?? null)])) {
     if (!isHash(hash) || seen.has(hash)) continue;
     seen.add(hash);
     const asset = getAsset(hash);
