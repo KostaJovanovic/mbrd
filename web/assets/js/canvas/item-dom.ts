@@ -136,8 +136,8 @@ export function kindTag(item: ItemFragment): string {
  * board hangs straight and the rest lean left and right equally; dealt from a
  * bag rather than rolled, so a small board hits those proportions exactly.
  *
- * Kept on the node, not the item: nodes are cached until culled, so a lean
- * lasts until a reload or another board (resetTilt()). It stays out of
+ * Kept on the node and by id in items.ts, not on the item: a lean lasts until
+ * a reload or another board (resetTilt()). It stays out of
  * item.rot because rot is saved geometry that fit, resize and marquee read;
  * this is presentation, and the browser hit-tests the rotated box anyway.
  */
@@ -187,12 +187,14 @@ const tooLarge = (item: ItemLike) => {
  * slot from the bag either, which would bend the one-in-three split. A sticker
  * hangs straight here because its lean is already in item.rot (addSticker), and
  * two leans would compound.
+ *
+ * `had` is the lean this card was dealt before the cull took it (items.ts).
  */
-export function restingTilt(item: ItemLike): string {
+export function restingTilt(item: ItemLike, had?: string): string {
   if (!leans(item)) return '0';
   // Before the bag, so a large card takes no slot; retilt() deals one if it shrinks.
   if (tooLarge(item)) return '0';
-  return tiltFactor().toFixed(3);
+  return had ?? tiltFactor().toFixed(3);
 }
 
 /** A sticker's angle at a size: flat while too large to lean, its own angle

@@ -49,6 +49,8 @@ const nodes = new Map<string, HTMLElement>();
 const shadows = new Map<string, HTMLElement>();
 /** id -> selection ring painted above the complete item stack. See paintRing(). */
 const rings = new Map<string, HTMLElement>();
+/** id -> the lean a card was dealt, so one the cull took comes back as it hung. */
+const dealt = new Map<string, string>();
 // The things initItems() sets, together, once, for the rest of the
 // session - hence the `!` on reads below once one of them (e.g. worldEl) has
 // already been checked: a state with one set and another not never happens.
@@ -822,22 +824,25 @@ export function setBoardLift(ids: Set<string> | null | undefined): void {
 /**
  * How far this card leans, as the fraction of `--tilt-max` it was dealt.
  *
- * Read off the live node, because that is the only place the number exists: the
- * lean is presentational, it is dealt from a bag when the card is built (see
- * tiltFactor), and it is dealt *again* when a card that was culled comes back.
- * Nothing stores it and nothing can - it is not the item's rotation, which is
- * geometry and lives in item.rot.
+ * Read off the live node: the lean is presentational and dealt from a bag when
+ * the card is built (see tiltFactor). It is not the item's rotation, which is
+ * geometry and lives in item.rot, and no file stores it.
  *
  * An inline custom property, so this is a string read and not a computed style:
  * canvas/web.ts asks for every connected card on every frame of a drag, and a
  * getComputedStyle there would be a style flush per card per frame.
  *
- * 0 for a card with no node - one that is culled is off screen, and a lean
- * nobody can see does not change where a line should stop.
+ * A card the cull took answers with the lean it comes back with, or every line
+ * on the board would be routed again each time one left the screen. 0 for a card
+ * that has not been built yet.
  */
 export function tiltOf(id: string) {
   const el = nodeFor(id);
-  if (!el) return 0;
+  if (!el) {
+    const had = dealt.get(id);
+    const item = had ? byId(id) : null;
+    return item ? parseFloat(restingTilt(item, had)) : 0;
+  }
   return parseFloat(el.style.getPropertyValue('--item-tilt')) || 0;
 }
 
@@ -1431,7 +1436,9 @@ export function barHeight(id: string) {
  * quietly disappear the moment somebody panned away from it and back.
  */
 function build(item: Item) {
-  const tilt = restingTilt(item);
+  const tilt = restingTilt(item, dealt.get(item.id));
+  // A bare '0' is a type or a size that hangs straight, and takes no lean.
+  if (tilt !== '0') dealt.set(item.id, tilt);
   const el = buildItem(item, tilt, item.id === pickedId);
 
   nodes.set(item.id, el);
@@ -2039,7 +2046,10 @@ function placeNode(id: string) {
     // the size a lean allows stands up straight - see retilt(). The twin turns
     // with it, or the shadow would keep the old angle.
     const tilt = retilt(el, item);
-    if (tilt !== null) shadow?.style.setProperty('--item-tilt', tilt);
+    if (tilt !== null) {
+      if (tilt !== '0') dealt.set(id, tilt);
+      shadow?.style.setProperty('--item-tilt', tilt);
+    }
   }
   if (shadow && item) placeBox(shadow, item);
   return item;
@@ -2289,6 +2299,7 @@ export function resetItems() {
   // A new board gets a new pack, so its first three items carry a full set of
   // leans rather than whatever was left over from the last one.
   resetTilt();
+  dealt.clear();
   reconcile();
   reindex();
   sync();

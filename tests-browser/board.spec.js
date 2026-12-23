@@ -72,11 +72,16 @@ test('zooming in lets go of the cards it leaves off screen, and zooming out brin
   await cmd(app, 'fit');
   await expect(cards, 'the whole board is in view').toHaveCount(ids.length);
   const wide = await view(app);
+  const other = await note(app, 2900, 1500, 'leaning');
+  const lean = () => app.locator(`#world .item[data-id="${other}"]`).evaluate(el => el.style.getPropertyValue('--item-tilt'));
+  const hung = await lean();
   // The centre of the board, so the view stays inside what the fit covered.
   await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, 1), wide);
   await expect.poll(() => cards.count(), 'only what is near the view stays').toBeLessThan(ids.length / 2);
+  await expect(app.locator(`#world .item[data-id="${other}"]`)).toHaveCount(0);
   await app.evaluate(v => window.mbrd.vp.setView({ x: v.x, y: v.y }, v.zoom), wide);
   await expect(cards).toHaveCount(ids.length);
+  expect(await lean(), 'a card comes back leaning as it did').toBe(hung);
 });
 
 test('an edit redraws only the marks it changed on the Timeline', async ({ app }) => {

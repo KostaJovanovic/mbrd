@@ -1751,13 +1751,11 @@ export function exportSize(opts: ExportOpts) {
  * measured from the board's top edge. Drawn in z order, turned by its own
  * rotation *and* the lean it's resting at, so a scrapbook board comes out as one.
  *
- * `--item-tilt` is dealt from a bag when a card is built and lives only on
- * the mounted node - nothing stores it. Read back through tiltOf(), which
- * answers 0 for a card with none. Consequence: **a culled card has no
- * node**, so an export taken zoomed out far enough for culling comes out
- * with some cards leaning and some straight - right for every card on
- * screen, straight for the rest, until an optional durable `meta.tilt` is
- * added deliberately rather than as an export side effect.
+ * `--item-tilt` is dealt from a bag when a card is first built, and no file
+ * stores it. Read back through tiltOf(), which answers 0 for a card with none.
+ * Consequence: **a card that has not been on screen yet comes out straight**,
+ * until an optional durable `meta.tilt` is added deliberately rather than as an
+ * export side effect.
  */
 async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, cards = true, aspect = 0) {
   const plan = planRender(detail, opts, maxEdge, aspect);
