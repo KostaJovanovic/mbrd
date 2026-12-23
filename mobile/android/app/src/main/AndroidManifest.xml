@@ -210,6 +210,32 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".Icon_fiddlehead"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_fiddlehead"
+            android:roundIcon="@mipmap/icon_fiddlehead"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_feather"
+            android:targetActivity=".BoardActivity"
+            android:icon="@mipmap/icon_feather"
+            android:roundIcon="@mipmap/icon_feather"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- MbrdUpdate's install session reports here. Not exported: only the
              PendingIntent the session was committed with can reach it. -->

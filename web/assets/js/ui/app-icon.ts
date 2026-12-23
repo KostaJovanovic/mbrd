@@ -16,9 +16,11 @@ export const APP_ICONS = [
   { id: 'ruffled-peony', label: 'Ruffled peony' },
   { id: 'hydrangea', label: 'Hydrangea' },
   { id: 'cotton', label: 'Cotton' },
+  { id: 'fiddlehead', label: 'Fiddlehead' },
   { id: 'scallop', label: 'Scallop shell' },
   { id: 'turban', label: 'Turban shell' },
   { id: 'acorn', label: 'Acorn' },
+  { id: 'feather', label: 'Feather' },
 ] as const;
 
 export const DEFAULT_APP_ICON = 'peony';
