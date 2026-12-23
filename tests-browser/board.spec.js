@@ -79,6 +79,21 @@ test('zooming in lets go of the cards it leaves off screen, and zooming out brin
   await expect(cards).toHaveCount(ids.length);
 });
 
+test('an edit redraws only the marks it changed on the Timeline', async ({ app }) => {
+  if (await app.locator('#timeline-strip').isHidden()) await cmd(app, 'timeline');
+  for (let k = 0; k < 4; k++) await sticker(app, k * 300, 0);
+  const mark = n => app.locator(`.tl-step[data-at="${n}"]`);
+  await mark(1).evaluate(el => { el.dataset.kept = 'yes'; });
+  await sticker(app, 1500, 0);
+  await expect(mark(5)).toHaveClass(/is-at/);
+  await expect(app.locator('.tl-step.is-at'), 'the mark before it lets go').toHaveCount(1);
+  await expect(mark(1), 'and the first is the one that was there').toHaveAttribute('data-kept', 'yes');
+  await cmd(app, 'undo');
+  await expect(mark(4)).toHaveClass(/is-at/);
+  await expect(mark(5)).toHaveClass(/is-ahead/);
+  expect(await app.locator('.tl-step').evaluateAll(els => els.map(el => Number(el.dataset.at)))).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('belowTitle', 'on'));
   // Spiral, the default: a disc, which hung by its rounded top was a cone.
