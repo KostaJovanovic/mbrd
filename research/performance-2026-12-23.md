@@ -24,6 +24,30 @@ history, 50 lines. Middle of three rounds, `main` against the branch, in ms.
 | apps: opening a 300 MB board | 1,670 | 860 |
 | board list: longest block as it opens | 77 | under 50 |
 
+### On an imitated cheap laptop
+
+The page's processor slowed 4x, the browser held to two cores, 1366x768, the
+same graphics card. Not a real laptop: its own graphics chip would be slower.
+500 cards at Full, `main` against the branch, one round:
+
+| | main | branch |
+| --- | --- | --- |
+| pan at 100% | 2 fps | 99 fps |
+| zoom around 100% | 2 fps | 69 fps |
+| pan, whole board in view | 16 fps | 17 fps |
+| move a card | 135 ms | 69 ms |
+| undo | 136 ms | 80 ms |
+| duplicate, page frozen for | 2.9 s | under 50 ms |
+| select all, whole board in view, page frozen for | 0.7 s | 0.75 s |
+| rearrange, page frozen for | 2.2 s | 2.3 s |
+
+At 100 cards: pan at 100% 37 to 91 fps, or 36 to 54 with no graphics card at all.
+Balanced and Light do not rescue the last three rows: a busier run, with other
+work on the PC, gave the same picture at every level. **Those three are what is
+left:** the whole board in view, Select all, and Rearrange. The Balanced shadow
+layer doubles panning at 60% and 100% (28 to 59 and 34 to 73 fps) and does
+nothing with the whole board in view.
+
 - **1 Off-screen cards** go when the view settles. A card now keeps the lean it was
   dealt when it leaves the screen; before, it came back at a new angle, and every
   line was routed again because of it.
