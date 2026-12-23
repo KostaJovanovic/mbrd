@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v884';
+const VERSION = 'mbrd-v885';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -57,7 +57,6 @@ const SHELL = [
   // Stylesheets: end.
   // Document-page sheets (not in the cascade above).
   './assets/css/patch.css',
-  './assets/css/privacy.css',
   // Chrome sprite (buttons, menus). Stickers are a separate sprite.
   './assets/icons.svg',
   './assets/stickers.svg',

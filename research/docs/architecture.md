@@ -1893,10 +1893,10 @@ specificity:
 | `timeline.css` | the Timeline in both its faces: the foot strip and the sheet |
 | `quality.css` | the `[data-whimsy]` and `[data-quality]` tails. **Must stay last**, because both have the same specificity as what they override and win on document order alone |
 
-Twenty-four, and that is the whole of `index.html`'s list. Two more sheets
-exist and are not in it, which is why they are not in the table: `patch.css`,
-loaded by `web/patch.html` alone to hide the board behind the changelog, and
-`privacy.css`. `SHELL` in `web/sw.js` caches all twenty-five, since an installed
+Twenty-four, and that is the whole of `index.html`'s list. One more sheet
+exists and is not in it, which is why it is not in the table: `patch.css`,
+which dresses the two documents, `web/patch.html` and `web/privacy.html`, in the
+sidebar's parts. `SHELL` in `web/sw.js` caches all twenty-five, since an installed
 app is offline on every page it has.
 
 This was one 6,000-line `app.css` until it became the file every interface

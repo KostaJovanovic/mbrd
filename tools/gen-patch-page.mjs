@@ -4,9 +4,9 @@
 //
 // Takes index.html's <head> (fonts, cascade, pre-paint script) and appends the
 // changelog as prose. No sidebar, no toolbar, no bundle — a document only.
-// The pre-paint script is copied byte-for-byte (same CSP hash). The whimsy
-// axis dresses the page in the reader's saved look; patch.css defines the three
-// printings. main.ts's isPatch branch is not dead — sw.js precaches this page.
+// The pre-paint script is copied byte-for-byte (same CSP hash) and dresses the
+// page in the reader's saved look. The markup and patch.css are shared with
+// web/privacy.html, which is written by hand. main.ts's isPatch branch is not dead — sw.js precaches this page.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -90,16 +90,6 @@ const TAG_WORD = { new: 'New', fix: 'Fix', faster: 'Faster' };
 /** Stable anchor from codename (not a counter — stays valid as releases are added). */
 const idOf = name => 'r-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** Commit count from the version span (version = commit count, see save.bat).
- * Null if unparseable — an empty margin beats a wrong number. */
-function commitsIn(version) {
-  const ends = [...version.matchAll(/(\d+)\.(\d+)/g)]
-    .map(m => Number(m[1]) * 100 + Number(m[2]));
-  if (!ends.length) return null;
-  const lo = Math.min(...ends), hi = Math.max(...ends);
-  return hi - lo + 1;
-}
-
 // ---------------------------------------------------------------------------
 // Markup
 // ---------------------------------------------------------------------------
@@ -144,35 +134,22 @@ const inline = s => wordmark(esc(s)
 /** One release, as the article it is on the page. */
 function buildRelease(r) {
   const out = [];
-  const commits = commitsIn(r.version);
-  out.push(`<li class="pn-rel" id="${idOf(r.name)}">`);
-  // The margin: a mark on the spine and, beside it, the size of the release in
-  // the only unit this project has. aria-hidden because the count is furniture
-  // to a reader who is being read to - the version span two lines down already
-  // says which release this is, and in words that mean something out loud.
-  out.push('  <div class="pn-margin" aria-hidden="true">');
-  out.push('    <span class="pn-mark"></span>');
-  if (commits) out.push(`    <span class="pn-count">${commits}</span>`);
-  out.push('  </div>');
-  out.push('  <article class="pn-plate">');
-  out.push('    <header class="pn-plate-head">');
-  out.push(`      <p class="pn-ver">${esc(r.version)}</p>`);
-  out.push(`      <h2 class="pn-name">${esc(r.name)}</h2>`);
-  out.push(`      <p class="pn-date">${esc(r.date)}</p>`);
-  out.push('    </header>');
+  out.push(`<li class="pn-sec" id="${idOf(r.name)}">`);
+  out.push('  <header class="pn-sec-head">');
+  out.push(`    <h2 class="pn-name">${esc(r.name)}</h2>`);
+  out.push(`    <p class="pn-when"><span>${esc(r.version)}</span> <span>${esc(r.date)}</span></p>`);
+  out.push('  </header>');
   for (const part of r.parts) {
     if (!part.bullets.length) continue;
-    if (part.head) out.push(`    <h3 class="pn-part">${esc(part.head)}</h3>`);
-    out.push('    <ul class="pn-notes">');
+    if (part.head) out.push(`  <h3 class="pn-part">${esc(part.head)}</h3>`);
+    out.push('  <ul class="pn-notes">');
     for (const b of part.bullets) {
-      const tag = b.tag
-        ? `<span class="pn-tag is-${b.tag}">${TAG_WORD[b.tag]}</span>`
-        : '';
-      out.push(`      <li${b.tag ? '' : ' class="is-plain"'}>${tag}${inline(b.body)}</li>`);
+      const tag = b.tag ? `<span class="pn-tag">${TAG_WORD[b.tag]}</span> ` : '';
+      // The note in a box of its own: a bare one would be cut up at every mark by the row's flex.
+      out.push(`    <li>${tag}<span>${inline(b.body)}</span></li>`);
     }
-    out.push('    </ul>');
+    out.push('  </ul>');
   }
-  out.push('  </article>');
   out.push('</li>');
   return out.join('\n');
 }
@@ -315,21 +292,16 @@ ${loads}
 
 <link rel="stylesheet" href="assets/css/patch.css">
 </head>
-<body class="is-patch">
+<body>
 
 <!-- The whole page. index.html's body is NOT copied here - see the head of
      tools/gen-patch-page.mjs. There is no sidebar, no board furniture and no
      bundle: this is a document, and the only thing it takes from the app is the
      cascade above and the look that cascade is read at. -->
 <main class="pn">
- <div class="pn-inner">
-  <!-- The way back, and it is a real one.
-
-       There is a link in the footer and there has been all along, which is the
-       bottom of a page fifteen thousand pixels tall - a way out you have to
-       read the whole changelog to reach. So: a button, at the top, that stays
-       at the top. Sticky inside the column rather than fixed to the window, so
-       it rides the measure and cannot land somewhere different on a phone.
+ <div class="pn-side">
+  <!-- The way back stays in the window for the whole of a page fifteen thousand
+       pixels tall: in the panel beside the text, or on a phone along the top.
 
        An <a> and not a button: this is a document, and the way out of a
        document is a link. Nothing on this page runs, so there is nothing else
@@ -343,12 +315,12 @@ ${loads}
        the check needs the service worker or the shell's updater, and neither
        is on this page. -->
   <nav class="pn-bar">
-    <a class="pn-back" href="/">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
+    <a class="pn-row" href="/">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
       Back to the board
     </a>
-    <a class="pn-update" href="/#update">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
+    <a class="pn-row" href="/#update">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
       Check for updates
     </a>
   </nav>
@@ -365,7 +337,9 @@ ${loads}
       <span>since ${esc(oldest.date)}</span>
     </p>
   </header>
+ </div>
 
+ <div class="pn-body">
   <ol class="pn-list">
 ${entries}
   </ol>
