@@ -89,7 +89,7 @@ await Promise.all(APP_ICONS.map(async ({ id }) => {
     return;
   }
   // The others in the two sharpest sizes only, which Android scales down for the
-  // rest, and as WebP: eleven full sets would be most of the APK's growth.
+  // rest, and as WebP: a full set of each would be most of the APK's growth.
   const name = `icon_${id.replaceAll('-', '_')}`;
   await Promise.all(['xxhdpi', 'xxxhdpi'].flatMap(density => {
     const to = part => join(RES, `mipmap-${density}`, `${name}${part}.webp`);

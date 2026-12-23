@@ -12,14 +12,12 @@ export const APP_ICONS = [
   { id: 'peony', label: 'Peony' },
   { id: 'protea', label: 'King protea' },
   { id: 'white-peony', label: 'White peony' },
-  { id: 'star-magnolia', label: 'Star magnolia' },
   { id: 'open-magnolia', label: 'Open magnolia' },
   { id: 'ruffled-peony', label: 'Ruffled peony' },
   { id: 'hydrangea', label: 'Hydrangea' },
-  { id: 'pale-hydrangea', label: 'Pale hydrangea' },
-  { id: 'dahlia', label: 'Dahlia' },
+  { id: 'cotton', label: 'Cotton' },
   { id: 'scallop', label: 'Scallop shell' },
-  { id: 'pine-cone', label: 'Pine cone' },
+  { id: 'turban', label: 'Turban shell' },
   { id: 'acorn', label: 'Acorn' },
 ] as const;
 

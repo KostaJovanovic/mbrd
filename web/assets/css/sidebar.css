@@ -804,7 +804,7 @@
 /* The app icons (ui/app-icon.ts). The pictures carry their own rounded corners. */
 #app-icons {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   padding: 4px 10px 8px var(--row-in);
 }

@@ -120,19 +120,6 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".Icon_star_magnolia"
-            android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_star_magnolia"
-            android:roundIcon="@mipmap/icon_star_magnolia"
-            android:label="@string/title_activity_main"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
             android:name=".Icon_open_magnolia"
             android:targetActivity=".BoardActivity"
             android:icon="@mipmap/icon_open_magnolia"
@@ -172,23 +159,10 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".Icon_pale_hydrangea"
+            android:name=".Icon_cotton"
             android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_pale_hydrangea"
-            android:roundIcon="@mipmap/icon_pale_hydrangea"
-            android:label="@string/title_activity_main"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".Icon_dahlia"
-            android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_dahlia"
-            android:roundIcon="@mipmap/icon_dahlia"
+            android:icon="@mipmap/icon_cotton"
+            android:roundIcon="@mipmap/icon_cotton"
             android:label="@string/title_activity_main"
             android:enabled="false"
             android:exported="true">
@@ -211,10 +185,10 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".Icon_pine_cone"
+            android:name=".Icon_turban"
             android:targetActivity=".BoardActivity"
-            android:icon="@mipmap/icon_pine_cone"
-            android:roundIcon="@mipmap/icon_pine_cone"
+            android:icon="@mipmap/icon_turban"
+            android:roundIcon="@mipmap/icon_turban"
             android:label="@string/title_activity_main"
             android:enabled="false"
             android:exported="true">
