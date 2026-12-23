@@ -124,6 +124,21 @@ export function edgeShare(zoom: number): number {
   return Math.min(0.3, Math.max(0, (1.2 - zoom) / 2));
 }
 
+/**
+ * A part pulled `by` px along one axis, on which it runs from `from` to `to`,
+ * the window from 0 to `end`, and it is scaled about `pivot`. One that hangs
+ * free moves; one that comes in over an edge is held there and stretches, or
+ * its cut side would show; one held at both ends does neither.
+ */
+export function give(by: number, pivot: number, from: number, to: number, end: number): { move: number, stretch: number } {
+  const near = from <= 1, far = to >= end - 1;
+  if (near && far) return { move: 0, stretch: 1 };
+  if (!near && !far) return { move: by, stretch: 1 };
+  const hold = near ? 0 : end, long = Math.max(near ? to : end - from, 1);
+  const stretch = 1 + Math.min(0.12, Math.max(-0.12, (near ? by : -by) / long));
+  return { move: (hold - pivot) * (1 - stretch), stretch };
+}
+
 /** How far a phone's two ends reach in from the side, as a share of the width: on the canvas and on the Feed's title. */
 const PHONE_REACH = { canvas: { foot: 0.42, top: 0.32 }, feed: { foot: 0.34, top: 0.25 } };
 /** And up or down it, as a share of the height, so the foot's never meets the top's. */

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, give, wallpaperTones, phoneFit, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -75,6 +75,20 @@ test('the zoom decides how much of the window each side takes', () => {
   assert.equal(edgeShare(3), 0);
   assert.ok(near(edgeShare(0.6), 0.3));
   assert.equal(edgeShare(0.1), 0.3, 'never more than 30%');
+});
+
+test('a pan moves a part that hangs free, and stretches one held at an edge without letting go of it', () => {
+  assert.deepEqual(give(10, 50, 20, 120, 800), { move: 10, stretch: 1 });
+  assert.deepEqual(give(10, 50, -5, 900, 800), { move: 0, stretch: 1 }, 'held at both ends');
+  const after = ({ move, stretch }, pivot, at) => pivot + (at - pivot) * stretch + move;
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`);
+  for (const by of [10, -10]) {
+    const left = give(by, 30, -20, 200, 800), foot = give(by, 700, 500, 800, 800);
+    near(after(left, 30, 0), 0);
+    near(after(left, 30, 200), 200 + by);
+    near(after(foot, 700, 800), 800);
+    near(after(foot, 700, 500), 500 + by);
+  }
 });
 
 test('the wallpaper record keeps only what it may', () => {

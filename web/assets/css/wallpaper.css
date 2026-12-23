@@ -4,7 +4,7 @@
    photos keep their colours under a share of the tones ui/wallpaper-pieces.ts
    mixes from the palette, through an SVG filter ui/wallpaper.ts fills in.
    Motion is the entrance, transform and opacity on .wp-piece, and the board's
-   zoom, a translate on each; otherwise they are still. */
+   zoom and pan, a translate and scale on each; otherwise they are still. */
 
 #wallpaper {
   position: fixed;

@@ -16,7 +16,7 @@ import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
 import { ask } from './dialog.ts';
 import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
 import type { Gif } from '../import/gif.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, give, phoneFit, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
@@ -100,6 +100,7 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   view = viewport;
   view.onChange(vp => {
     placeSides();
+    pullAlong(vp);
     // A phone's corners clear away while the board moves; a settle says so with one more change.
     host?.classList.toggle('is-moving', vp.moving && phoneShaped());
   });
@@ -592,12 +593,39 @@ function placeSides(snap = false) {
     gliding = 0;
     target = to;
     shifts.fill(to);
+    pulls = [];
+    strain = { x: 0, y: 0 };
     paintShifts();
     return;
   }
   if (target === to) return;
   target = to;
+  startGlide();
+}
+
+function startGlide() {
   if (!gliding) { lastFrame = performance.now(); gliding = requestAnimationFrame(glide); }
+}
+
+/** Where the board last was, and how far a pan has pulled on the parts, in px: it drains away as fast as PULL_FADE says. */
+let was = { x: 0, y: 0, zoom: 0 };
+let strain = { x: 0, y: 0 };
+/** How far each part is pulled and how fast it moves, as a spring. */
+let pulls: { x: number, y: number, vx: number, vy: number }[] = [];
+/** The most a part is pulled, in px, and the seconds a pan's pull takes to drain. */
+const PULL_MAX = 16;
+const PULL_FADE = 0.12;
+
+/** A pan pulls the parts along with the board, and they spring back as it slows. At Full only, and not while they are edited. */
+function pullAlong(vp: Viewport) {
+  const dx = (was.x - vp.pan.x) * vp.zoom, dy = (vp.pan.y - was.y) * vp.zoom, zoomed = was.zoom !== vp.zoom;
+  was = { x: vp.pan.x, y: vp.pan.y, zoom: vp.zoom };
+  // A zoom moves the pan too, and a jump is another place, not a pull.
+  if (zoomed || !(dx || dy) || Math.hypot(dx, dy) > innerWidth / 2) return;
+  if (!sides.length || phoneShaped() || !glides() || editing() || !edgeShare(vp.zoom / BASE_ZOOM)) return;
+  strain.x += dx;
+  strain.y += dy;
+  startGlide();
 }
 
 /** Each part's shift on screen, in px, in the order of the pieces in a side. */
@@ -629,13 +657,52 @@ function glide(now: number) {
     shifts[i] = Math.abs(target - next) < 0.75 ? target : next;
     if (shifts[i] !== target) resting = false;
   });
+  if (spring(dt)) resting = false;
   paintShifts();
   gliding = resting ? 0 : requestAnimationFrame(glide);
 }
 
-/** `translate` and not the transform, which is the entrance's and the rest angle's. */
+/** One frame of every part's pull, each at its own stiffness and share of it; whether any still moves. */
+function spring(dt: number): boolean {
+  strain.x *= Math.exp(-dt / PULL_FADE);
+  strain.y *= Math.exp(-dt / PULL_FADE);
+  if (Math.hypot(strain.x, strain.y) < 0.5) strain = { x: 0, y: 0 };
+  // The same room whichever way it is pulled: x / (x + 80) of the most there is.
+  const long = Math.hypot(strain.x, strain.y), most = PULL_MAX / (long + 80);
+  let moving = !!long;
+  pulls = shifts.map((_, i) => {
+    const p = pulls[i] ?? { x: 0, y: 0, vx: 0, vy: 0 };
+    const share = most * (1 - (i % 3) * 0.2), w = 1.6 / (paces[i] ?? 0.1);
+    // Quarter steps, so a long frame cannot throw a stiff one.
+    for (let n = 0, h = dt / 4; n < 4; n++) {
+      p.vx += ((strain.x * share - p.x) * w * w - 1.2 * w * p.vx) * h;
+      p.vy += ((strain.y * share - p.y) * w * w - 1.2 * w * p.vy) * h;
+      p.x += p.vx * h;
+      p.y += p.vy * h;
+    }
+    if (long || Math.hypot(p.x, p.y) > 0.05 || Math.hypot(p.vx, p.vy) > 1) { moving = true; return p; }
+    return { x: 0, y: 0, vx: 0, vy: 0 };
+  });
+  return moving;
+}
+
+/** `translate` and `scale`, not the transform, which is the entrance's and the rest angle's. */
 function paintShifts() {
-  for (const side of sides) piecesIn(side).forEach((piece, i) => { piece.style.translate = shifts[i] ? `${shifts[i].toFixed(1)}px` : ''; });
+  sides.forEach((side, s) => piecesIn(side).forEach((piece, i) => {
+    const shift = shifts[i] ?? 0, p = pulls[i], part = laid[i];
+    if (!part || !p || !(p.x || p.y)) {
+      piece.style.translate = shift ? `${shift.toFixed(1)}px` : '';
+      piece.style.scale = '';
+      return;
+    }
+    const { at, turn } = part, { scale, top } = fit;
+    const box = reach(at, turn);
+    // The right side is the left one mirrored, so the same pull is the other way there.
+    const x = give(s ? -p.x : p.x, at[4] * scale, box.left * scale, box.right * scale, Infinity);
+    const y = give(p.y, at[5] * scale + top, box.top * scale + top, box.foot * scale + top, side.clientHeight);
+    piece.style.translate = `${(shift + x.move).toFixed(2)}px ${y.move.toFixed(2)}px`;
+    piece.style.scale = `${x.stretch.toFixed(4)} ${y.stretch.toFixed(4)}`;
+  }));
 }
 
 // ---------------------------------------------------------------------------

@@ -261,6 +261,28 @@ test('a GIF asks first, then every frame is cut out and it still moves', async (
   expect(made).toEqual({ frames: 3, ms: 80 });
 });
 
+test('a pan pulls the wallpaper along a little, and it springs back to where it was', async ({ app }) => {
+  await app.evaluate(() => { document.documentElement.dataset.quality = 'full'; window.mbrd.cmds.wallpaperChoose(); });
+  await app.locator('#wallpaper-picker .wp-grid button').nth(5).click();
+  await app.waitForTimeout(3500);
+  const at = () => app.evaluate(() => [...document.querySelectorAll('#wallpaper img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }));
+  const before = await at();
+  const most = await app.evaluate(async () => {
+    const img = document.querySelectorAll('#wallpaper img'), from = [...img].map(i => i.getBoundingClientRect());
+    let far = 0;
+    for (let n = 0; n < 30; n++) {
+      window.mbrd.vp.panByScreen(20, 12);
+      await new Promise(requestAnimationFrame);
+      img.forEach((i, k) => { const r = i.getBoundingClientRect(); far = Math.max(far, Math.abs(r.right - from[k].right), Math.abs(r.x - from[k].x)); });
+    }
+    return far;
+  });
+  expect(most).toBeGreaterThan(3);
+  expect(most).toBeLessThan(25);
+  await app.waitForTimeout(2000);
+  expect(await at()).toEqual(before);
+});
+
 test('the wallpaper is still once it is in', async ({ app }) => {
   await app.evaluate(() => { document.documentElement.dataset.quality = 'full'; window.mbrd.cmds.wallpaperChoose(); });
   await app.locator('#wallpaper-picker .wp-grid button').nth(5).click();
