@@ -549,14 +549,15 @@ function drawMarks(canvas: InkCanvas, box: InkBox, o: { x: number; y: number },
 /**
  * Whether the lattice leaves its middle mark out.
  *
- * It does whenever the origin mark is on screen, because that spot already has
- * something on it: a ring, a pip and four ticks, all of them saying "this is
+ * It does whenever the axes cross there, because that spot already has
+ * something on it: a ring, a pip and the crossing, all of them saying "this is
  * 0,0" - and a registration cross underneath is a second, fainter mark trying
  * to say the same thing inside the first one. The mark is the statement; the
  * grid should get out of its way.
  *
- * Conditional rather than always, because "Show axes" takes the origin mark
- * with it - and with nothing there, a missing mark is just a hole in the grid.
+ * With the axes off the origin mark is an empty circle, and the grid's own mark
+ * stays in the middle of it. The held grid's tiles cannot leave one out, so a
+ * hole there would fill and empty again on every pan.
  */
 const originHole = () => axesVisible();
 
