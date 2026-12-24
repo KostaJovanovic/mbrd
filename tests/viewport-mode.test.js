@@ -296,6 +296,9 @@ test('on a phone the board is laid out four times over and shown as large as eve
     vp.pan = { x: -20, y: 10 };
     vp.zoom = 0.5;
     vp._place();
+    assert.ok(!world.style.zoom, 'a WebView before 128 measures a zoomed card in its own units');
+    world.currentCSSZoom = 1;
+    vp._place();
     assert.equal(world.style.zoom, '4');
     assert.equal(world.style.transform, 'translate(2.50000px, 1.25000px) scale(0.125)', 'four of each is 10px, 5px and 0.5');
     assert.equal(vp._hint(), 'transform');

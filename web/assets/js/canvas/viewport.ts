@@ -205,7 +205,9 @@ const PIN_IN_FULL = 1.25;
  * drawing them all at that size. What is shown at under a quarter of its size is
  * exempt, and laid out four times over the board is, all the way up to 100%: 30
  * to 38MB, at the raster it was pinned at. Nothing measured in a card changes,
- * since the page answers in the sizes the cards were given.
+ * since the page answers in the sizes the cards were given: from Chromium 128,
+ * that is, which is also where `currentCSSZoom` came in. Before it, a card's
+ * place on screen came back in its own zoomed units, so those are left alone.
  */
 const LAID_OUT = 4;
 /** But not this far out, in board units: a box past 33 million pixels is put
@@ -1593,7 +1595,7 @@ export class Viewport {
   /** Put #world and the lines where the view is: one transform, or while carried, its parts. */
   _place() {
     const z = this.zoom;
-    const large = onTouch() && navigator.userAgent.includes('Chrome/')
+    const large = onTouch() && navigator.userAgent.includes('Chrome/') && 'currentCSSZoom' in this.world
       && Math.max(Math.abs(this.pan.x), Math.abs(this.pan.y)) < LAID_OUT_REACH ? LAID_OUT : 1;
     if (large !== this._large) {
       this._large = large;
