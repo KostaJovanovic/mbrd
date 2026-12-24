@@ -6,7 +6,7 @@
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cut-editor {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,7 +19,7 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cut-editor::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
@@ -878,6 +878,85 @@ dialog:focus { outline: none; }
 .collage-rows { display: grid; align-items: start; gap: 2px 12px; margin: 8px -10px 12px; }
 @media (min-width: 640px) { .collage-rows { grid-template-columns: 1fr 1fr; } }
 #collage button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
+/* One's own cut-outs, in the wallpaper tray's own tiles (wallpaper.css). */
+#collage-own {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#collage-own[hidden] { display: none; }
+#collage-own button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 68px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#collage-own img { width: 56px; height: 60px; object-fit: contain; pointer-events: none; }
+@media (hover: hover) { #collage-own button:hover { background: var(--paper-2); } }
+#collage-own button:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+
+/* ── The brush over a cut-out ──────────────────────────────────────────────
+   Collage letters' box, with the cut-out in the well and its photo faint
+   behind it. The brush is a ring at the pointer and the cursor is hidden. */
+#cut-editor {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+}
+#cut-stage {
+  position: relative;
+  height: clamp(160px, 56dvh, 560px);
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.cut-view {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  cursor: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.cut-view.is-panning { cursor: grabbing; }
+.cut-view canvas {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+.cut-view canvas:first-child { opacity: 0.22; }
+/* A dark line in a light one, to be seen on any picture. */
+.cut-ring {
+  position: absolute;
+  border: 1px solid var(--paper-card);
+  border-radius: 50%;
+  outline: 1px solid var(--ink);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.cut-ring[hidden], .cut-view.is-panning + .cut-ring { display: none; }
+#cut-editor .btn-row button { flex: 1 1 auto; white-space: nowrap; }
+#cut-editor .btn-row :is(#cut-undo, #cut-redo) { flex: 0 0 36px; }
+#cut-editor .btn-row button:disabled { opacity: 0.35; pointer-events: none; }
+#cut-note { margin: 0 0 12px; font-size: var(--t-small); color: var(--ink-3); }
+#cut-note[hidden] { display: none; }
 
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
@@ -1091,6 +1170,7 @@ button.inv-line:focus-visible {
   #link-props::backdrop,
   #export-opts::backdrop,
   #collage::backdrop,
+  #cut-editor::backdrop,
   #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
   #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
 }

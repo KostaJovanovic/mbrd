@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -121,6 +121,19 @@ test('a picture is sized and turned about the point it is held at', () => {
   assert.ok(Math.hypot(X - x, Y - y) < 1e-9, 'which stays where it was');
 });
 
+test('a cut-out trimmed anew leaves the rest of its picture where it was', () => {
+  const was = { x: 40, y: 20, w: 200, h: 100 }, now = { x: 90, y: 20, w: 120, h: 140 }, at = [100, 200, 80, 25];
+  // Where a point of the photo falls on the sheet, the picture lying as `place` says.
+  const seen = (place, box, flip, px, py) => cornerAt(place, box.w / box.h, (px - box.x - box.w / 2) / (box.w / 2) * (flip ? -1 : 1), (py - box.y - box.h / 2) / (box.h / 2));
+  for (const flip of [false, true]) {
+    const next = refit(at, flip, was, now);
+    for (const [px, py] of [[100, 50], [200, 110]]) {
+      const [x, y] = seen(at, was, flip, px, py), [X, Y] = seen(next, now, flip, px, py);
+      assert.ok(Math.hypot(X - x, Y - y) < 1e-9, `${px},${py} ${flip}`);
+    }
+  }
+});
+
 test('the editor\'s tray has a kind for every built-in picture, and none is empty', () => {
   const kinds = Object.keys(PHOTOS).map(trayOf);
   for (const kind of TRAY) assert.ok(kinds.filter(k => k === kind).length > 1, kind);
@@ -135,6 +148,10 @@ test('the wallpaper record keeps only what it may', () => {
   const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other, stock: true }] }] };
   assert.deepEqual(normalizeWallpaper(whole), whole);
   assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, stock: 'yes' }] }] }).customs[0].parts, [{ asset: hash }]);
+  const cut = photo => normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, photo }] }] }).customs[0].parts[0];
+  assert.deepEqual(cut({ asset: other, x: 12, y: 0 }), { asset: hash, photo: { asset: other, x: 12, y: 0 } });
+  assert.deepEqual(cut({ asset: other, x: -5, y: 'far' }), { asset: hash, photo: { asset: other, x: 0, y: 0 } });
+  for (const bad of [{ asset: 'nope', x: 1, y: 1 }, other, null]) assert.deepEqual(cut(bad), { asset: hash });
   const junk = [null, { n: 0, parts: [hash] }, { n: 1.5, parts: [hash] }, { n: 3, parts: [] }, { n: 4, parts: ['nope'] }, { n: 5, parts: [hash, 7] }, { n: 5, parts: [other] }];
   assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [{ asset: hash }] }]);
   const bent = [{ asset: hash, at: [1e9, -1e9, 1e9, 999], flip: 1 }, { asset: hash, at: [1, 2, 0, 4] }, { asset: hash, at: [1, NaN, 3, 4] }, { asset: hash, at: 'x' }];

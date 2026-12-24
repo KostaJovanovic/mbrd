@@ -46,8 +46,10 @@ export const cssEase = () => getComputedStyle(document.documentElement).getPrope
  * the picture settles back when let go. Returns its own detach, since one of
  * the listeners isn't on the picture and would outlive it, and the way back to
  * fitted. `frame` is what the picture is seen through, the window when left out.
+ * With `brush`, one finger and the left button are for drawing on it
+ * (ui/cut-editor.ts): the other buttons pan, and so do two fingers as they pinch.
  */
-export function attachZoomPan(img: HTMLElement, frame?: HTMLElement): { detach: () => void, reset: () => void } {
+export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void } {
   let scale = 1, tx = 0, ty = 0;
   // Whatever the view already wrote (the mirror, see the viewer's image view),
   // read once and kept underneath - so this knows nothing about flips and
@@ -163,10 +165,12 @@ export function attachZoomPan(img: HTMLElement, frame?: HTMLElement): { detach: 
       const [a, b] = [...points.values()];
       pinchFrom = Math.hypot(a.x - b.x, a.y - b.y);
       pinchScale = scale;
+      lastX = (a.x + b.x) / 2;
+      lastY = (a.y + b.y) / 2;
       dragging = false;
       // A pinch that ended where it started is still a pinch, never a click.
       moved = true;
-    } else if (scale > 1) {
+    } else if (scale > 1 && !(brush && e.button === 0)) {
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -184,8 +188,11 @@ export function attachZoomPan(img: HTMLElement, frame?: HTMLElement): { detach: 
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > DRAG_SLOP) moved = true;
     if (points.size === 2 && pinchFrom) {
       const [a, b] = [...points.values()];
-      const now = Math.hypot(a.x - b.x, a.y - b.y);
-      zoomTo(pinchScale * (now / pinchFrom), (a.x + b.x) / 2, (a.y + b.y) / 2);
+      const now = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      if (brush && scale > 1) { tx += x - lastX; ty += y - lastY; clampPan(); paint(); }
+      lastX = x;
+      lastY = y;
+      zoomTo(pinchScale * (now / pinchFrom), x, y);
       return;
     }
     if (!dragging) return;
@@ -244,7 +251,7 @@ export function attachZoomPan(img: HTMLElement, frame?: HTMLElement): { detach: 
   img.addEventListener('pointermove', onMove);
   img.addEventListener('pointerup', onUp);
   img.addEventListener('pointercancel', onUp);
-  img.addEventListener('click', onClick);
+  if (!brush) img.addEventListener('click', onClick);
   img.addEventListener('transitionend', onSettled);
   img.addEventListener('transitioncancel', onSettled);
   addEventListener('resize', onResize);

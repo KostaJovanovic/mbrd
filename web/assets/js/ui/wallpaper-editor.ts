@@ -11,11 +11,11 @@ import { MAX_CUSTOM_PARTS, type WallpaperPart } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import { itemIdFromEvent } from '../canvas/items.ts';
 import { canvasReads, surface } from '../canvas/surface.ts';
-import { toast } from '../notify.ts';
+import { runCommand, toast } from '../notify.ts';
 import { isMenuOpen, openAnchored, type MenuEntry } from './menu.ts';
 import {
-  addPiece, addWallpaperCard, addWallpaperPictures, chosenWallpaper, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
-  phoneShaped, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
+  addPiece, addWallpaperCard, addWallpaperPictures, chosenWallpaper, editPicture, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
+  phoneShaped, previewOwnWallpaper, removeCustomWallpaper, removePicture, setChosenWallpaper, setWallpaper, wallpaperUp,
 } from './wallpaper.ts';
 import { growAbout, reach } from './wallpaper-pieces.ts';
 import { emptyHand, fillTray, initTray, refillTray } from './wallpaper-tray.ts';
@@ -68,7 +68,13 @@ let rest: ReturnType<typeof setTimeout> | undefined;
 
 export function initWallpaperEditor(chooser: HTMLElement) {
   panel = chooser;
-  initTray(panel, { add: () => { saveNudge(); void addWallpaperPictures(); }, scale: () => stage?.scale ?? 1, put });
+  initTray(panel, {
+    add: () => { saveNudge(); void addWallpaperPictures(); },
+    edit,
+    // Nothing chosen, or the outline would pass to whatever is counted in its place.
+    remove: asset => { saveNudge(); chosen = -1; removePicture(asset); },
+    scale: () => stage?.scale ?? 1, put,
+  });
   panel.querySelector('.wp-history')?.addEventListener('click', e => {
     const which = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-history]')?.dataset.history : '';
     if (which) saveNudge();
@@ -580,6 +586,12 @@ function put(coming: Promise<WallpaperPart>, w: number, shape: number, at?: Poin
   });
 }
 
+/** The brush over one of the board's own cut-outs. */
+function edit(asset: string) {
+  saveNudge();
+  runCommand(editPicture(asset), 'Editing the cut-out');
+}
+
 function act(tool: string) {
   saveNudge();
   if (tool === 'add') { void addWallpaperPictures(); return; }
@@ -597,7 +609,8 @@ function act(tool: string) {
   const turned = (label: string, dt: number, from = part) => change(label, { ...from, at: hold([x, y, w, t + dt], shapes[chosen]) });
   const { flip, ...rest } = part;
   const flipped: Placed = flip ? rest : { ...rest, flip: true };
-  if (tool === 'flip') change('Flip a wallpaper picture', flipped);
+  if (tool === 'edit') edit(part.asset);
+  else if (tool === 'flip') change('Flip a wallpaper picture', flipped);
   // Turned over and half way round is upside down.
   else if (tool === 'flip-y') turned('Flip a wallpaper picture', 180, flipped);
   else if (tool === 'turn') turned('Turn a wallpaper picture', TURN);
@@ -631,6 +644,7 @@ function onMenu(e: MouseEvent) {
     row('Add pictures…', 'add', 'i-picture'),
     row('Arrange again', 'arrange', 'i-rearrange'),
   ] : [
+    row('Edit cut-out…', 'edit', 'i-pen', { hidden: !!stage.parts[i].stock }),
     row('Flip', 'flip', 'i-flip-h'),
     row('Flip upside down', 'flip-y', 'i-flip-v'),
     row('Rotate', 'turn', 'i-reload'),

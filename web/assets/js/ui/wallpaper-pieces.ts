@@ -8,6 +8,7 @@ import { hex, type OKLCh } from '../color.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import type { PhoneEnd } from './wallpaper-phone.ts';
 import type { WallpaperPart } from '../board-model.ts';
+import type { Box } from './wallpaper-cut.ts';
 
 /** The families, one per basic colour name colourName() gives. */
 export const FAMILIES = [
@@ -116,6 +117,13 @@ export function growAbout([x, y, w, turn]: readonly [number, number, number, num
   const h = w / shape, a = by * Math.PI / 180;
   const dx = (x + w / 2 - root.x) * k, dy = (y + h / 2 - root.y) * k;
   return [root.x + dx * Math.cos(a) - dy * Math.sin(a) - w * k / 2, root.y + dx * Math.sin(a) + dy * Math.cos(a) - h * k / 2, w * k, turn + by];
+}
+
+/** A place by hand of a picture cut anew (ui/cut-editor.ts), so that what is left of it does not move. Both boxes are where it lay in its photo. */
+export function refit([x, y, w, turn]: readonly [number, number, number, number], flip: boolean, was: Box, now: Box): [number, number, number, number] {
+  const k = w / was.w, a = turn * Math.PI / 180;
+  const dx = (now.x + now.w / 2 - was.x - was.w / 2) * k * (flip ? -1 : 1), dy = (now.y + now.h / 2 - was.y - was.h / 2) * k;
+  return [x + (w - now.w * k) / 2 + dx * Math.cos(a) - dy * Math.sin(a), y + (was.h - now.h) * k / 2 + dx * Math.sin(a) + dy * Math.cos(a), now.w * k, turn];
 }
 
 /** What the editor's tray sorts the built-in pictures' parts into, by the picture's name. */

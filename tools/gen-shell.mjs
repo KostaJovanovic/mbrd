@@ -89,6 +89,8 @@ ${part(/<link rel="preload"[\s\S]*?(?=<\/head>)/).trim()}
 
 ${box}
 
+${part(/<dialog id="cut-editor"[\s\S]*?<\/dialog>/)}
+
 ${part(/<div id="busy"[\s\S]*?<div id="toast"[^>]*><\/div>/)}
 
 ${part(/<dialog id="ask"[\s\S]*?<\/dialog>/)}

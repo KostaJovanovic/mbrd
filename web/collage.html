@@ -127,9 +127,34 @@
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
     <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
   </div>
+  <div id="collage-own" role="group" aria-label="Your cut-outs" hidden></div>
   <div class="ask-row">
     <button type="button" id="collage-save">Save picture</button>
     <button type="button" id="collage-put" class="primary">Copy picture</button>
+  </div>
+</dialog>
+
+<dialog id="cut-editor" aria-labelledby="cut-title">
+  <header class="sheet-head">
+    <h2 id="cut-title" class="sheet-title">Edit cut-out</h2>
+    <button type="button" id="cut-close" class="sheet-btn sheet-close" aria-label="Close the cut-out" title="Close the cut-out  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div id="cut-stage"></div>
+  <div class="collage-rows rows">
+    <div class="btn-row" role="group" aria-label="Brush">
+      <button type="button" id="cut-rub" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eraser"/></svg>Rub out</button>
+      <button type="button" id="cut-back" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-restore"/></svg>Bring back</button>
+      <button type="button" id="cut-undo" aria-label="Undo" title="Undo  Ctrl+Z"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
+      <button type="button" id="cut-redo" aria-label="Redo" title="Redo  Ctrl+Y"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
+    </div>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Brush size</span><input id="cut-size" type="range" min="6" max="120" step="2" value="36"></label>
+  </div>
+  <p id="cut-note" role="status" hidden>Nothing is left of it.</p>
+  <div class="ask-row">
+    <button type="button" id="cut-cancel">Cancel</button>
+    <button type="button" id="cut-apply" class="primary">Apply</button>
   </div>
 </dialog>
 

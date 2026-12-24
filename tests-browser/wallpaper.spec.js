@@ -235,6 +235,37 @@ test('a right-click in the editor has a menu for the picture, and one for the em
   expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
 });
 
+test('one of your own is edited with the brush and deleted, from the tray\'s menu', async ({ app }) => {
+  test.setTimeout(120_000);
+  await edit(app, 2);
+  await app.locator('.wp-kinds button', { hasText: 'Yours' }).click();
+  const own = app.locator('.wp-tray button:not(.wp-plus)'), menu = app.locator('#ctx-menu');
+  await expect(own).toHaveCount(2);
+  const was = await parts(app);
+  expect(was.every(p => p.photo), 'the photo is kept beside each').toBe(true);
+
+  const tile = await own.first().getAttribute('data-asset'), i = was.findIndex(p => p.asset === tile);
+  await own.first().click({ button: 'right' });
+  await menu.getByText('Edit…').click();
+  const stage = await app.locator('#cut-stage').boundingBox();
+  // The top half of it rubbed out.
+  await app.locator('#cut-size').fill('120');
+  for (let y = 20; y < stage.height / 2 - 60; y += 60) await drag(app, { x: stage.x + 100, y: stage.y + y }, stage.width - 200, 0);
+  await app.locator('#cut-apply').click();
+  await expect.poll(async () => (await parts(app))[i].asset).not.toBe(tile);
+  const now = (await parts(app))[i];
+  expect(now.photo.asset, 'and is the same one after').toBe(was[i].photo.asset);
+  expect(now.photo.y).toBeGreaterThan(was[i].photo.y + 20);
+  await expect(own).toHaveCount(2);
+
+  await own.first().click({ button: 'right' });
+  await menu.getByText('Delete').click();
+  expect(await customs(app)).toEqual([[1, 1]]);
+  await expect(own).toHaveCount(1);
+  await undoButton(app).click(); await undoButton(app).click();
+  expect(await parts(app)).toEqual(was);
+});
+
 test('a file dropped on the editor goes in the wallpaper where it landed, and not on the board', async ({ app }) => {
   test.setTimeout(120_000);
   await edit(app, 1);

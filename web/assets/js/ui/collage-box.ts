@@ -13,7 +13,8 @@ import { getAsset } from '../storage/assets.ts';
 import type { Point } from '../geometry.ts';
 import { clearCollage, wireCollage } from './collage.ts';
 import { openModal } from './dialog.ts';
-import { addPicturesAside, ownPictures } from './wallpaper.ts';
+import { undoAction } from '../state.ts';
+import { addPicturesAside, editPicture, ownPictures, removePicture } from './wallpaper.ts';
 
 // Wired on first open: most sessions never do.
 let refresh: (() => void) | null = null;
@@ -30,6 +31,8 @@ export async function openCollage(centre: () => Point): Promise<void> {
       own: ownPictures,
       picture: hash => getAsset(hash)!.blob,
       add: addPicturesAside,
+      edit: editPicture,
+      remove: hash => { removePicture(hash); return undoAction()?.run; },
       dropped: async data => (await filesFrom(data)).files,
       finish: async file => {
         const made = await file;

@@ -12,6 +12,7 @@ import { runCommand, toast } from '../notify.ts';
 import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { platform } from '../platform/platform.ts';
 import { tickSlider } from './controls.ts';
+import { cutMenu } from './cut-editor.ts';
 import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
@@ -30,6 +31,10 @@ export type CollageHost = {
   picture(name: string): Blob;
   /** Take in more, asked for when none are given. True once there are new ones. */
   add(files?: readonly File[]): Promise<boolean>;
+  /** Put the brush on one. True once it is changed, under another name. */
+  edit(name: string): Promise<boolean>;
+  /** Take one away. Answers what brings it back. */
+  remove(name: string): (() => void) | undefined;
   dropped(data: DataTransfer): Promise<readonly File[]>;
   /** The last button's work, on the picture as it is being written. */
   finish(file: Promise<File>): Promise<void>;
@@ -508,6 +513,7 @@ function wireHold(btn: HTMLButtonElement, pressed: () => void, held: () => void,
   let timer = 0, on = false, spent = false;
   const down = () => {
     clearTimeout(timer);
+    spent = false;
     timer = setTimeout(() => { on = spent = true; held(); }, HOLD_MS);
   };
   const up = () => {
@@ -515,8 +521,6 @@ function wireHold(btn: HTMLButtonElement, pressed: () => void, held: () => void,
     if (!on) return;
     on = false;
     letGo();
-    // The click this ends in is not a press; the next one is.
-    setTimeout(() => { spent = false; });
   };
   btn.addEventListener('pointerdown', e => {
     if (e.button) return;
@@ -530,7 +534,9 @@ function wireHold(btn: HTMLButtonElement, pressed: () => void, held: () => void,
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup', 'blur']) btn.addEventListener(end, up);
   // A long touch would open the system's menu over it.
   btn.addEventListener('contextmenu', e => { e.preventDefault(); });
-  btn.addEventListener('click', () => { if (!spent) pressed(); });
+  // The click a hold ends in is not a press; the next one is. By its own turn and not by
+  // the clock: a menu that opens on the hold takes the focus, and the finger is still down.
+  btn.addEventListener('click', () => { if (!spent) pressed(); spent = false; });
 }
 
 /** Back to the whole word, from wherever it was zoomed to. */
@@ -606,11 +612,40 @@ export function wireCollage(its: CollageHost): () => void {
   const madeOf = wirePicker(button('collage-kind'), () => [[MIXED, 'Mixed'], ...Object.entries(KINDS)
     .filter(([id]) => id !== OWN || host.own().length).map(([id, k]) => [id, k.label] as const)],
   kindNow, value => { chosen.kind = value; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
+  const tiles = el('collage-own')!;
+  const drawOwn = () => {
+    const names = host.own();
+    tiles.hidden = !names.length;
+    tiles.replaceChildren(...names.map((name, i) => {
+      const tile = makeEl('button'), img = makeEl('img'), url = URL.createObjectURL(host.picture(name));
+      tile.type = 'button';
+      tile.setAttribute('aria-label', `Edit cut-out ${i + 1}`);
+      img.alt = '';
+      img.draggable = false;
+      for (const end of ['load', 'error']) img.addEventListener(end, () => URL.revokeObjectURL(url));
+      img.src = url;
+      tile.append(img);
+      const edit = () => runCommand(host.edit(name).then(changed => { if (changed) ownChanged(); }), 'Editing the cut-out');
+      const menu = () => cutMenu(tile, edit, () => {
+        const back = host.remove(name);
+        ownChanged();
+        toast('Cut-out deleted', '', back && { label: 'Undo', run: () => { back(); ownChanged(); } });
+      });
+      // Held as well as right-clicked: an iPhone's hold is no contextmenu.
+      wireHold(tile, edit, menu, () => {});
+      tile.addEventListener('contextmenu', menu);
+      return tile;
+    }));
+  };
+  const ownChanged = () => {
+    madeOf();
+    drawOwn();
+    if (dlg.open) redo();
+  };
   const add = async (files?: readonly File[]) => {
     if (!(await host.add(files))) return;
     chosen.kind = OWN;
-    madeOf();
-    if (dlg.open) redo();
+    ownChanged();
   };
   const take = (files: readonly File[]) => {
     const pictures = files.filter(f => f.type.startsWith('image/'));
@@ -656,5 +691,5 @@ export function wireCollage(its: CollageHost): () => void {
     if (!(err instanceof Error && err.name === 'AbortError')) throw err;
   }), 'Save picture'));
   put.addEventListener('click', () => runCommand(host.finish(file()), put.textContent));
-  return () => { madeOf(); redo(); };
+  return ownChanged;
 }

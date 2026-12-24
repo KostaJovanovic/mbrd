@@ -6,7 +6,7 @@
 
 import { itemCrop, itemFlip, itemRotate, type Item } from '../board-model.ts';
 import { awaitFineMatte, cutout, matteAvailable } from '../canvas/matte.ts';
-import { surface, surfaceToBlob, surfaceToPicture, type Surface } from '../canvas/surface.ts';
+import { isJpeg, surface, surfaceToBlob, surfaceToPicture, type Surface } from '../canvas/surface.ts';
 import { gifPictures, readGif, type Gif } from '../import/gif.ts';
 import { busy, toast } from '../notify.ts';
 import { animatedWebp, type WebpFrame } from '../optimize/webp-animation.ts';
@@ -18,9 +18,11 @@ const KEEP_EDGE = 1600, GIF_EDGE = 720;
 /** Alpha below this is background, when a cut-out is trimmed to its subject. */
 const CROP_ALPHA = 16;
 
-/** `shape` is its width over its height. */
-export type Cut = { blob: Blob, flip: boolean, shape: number };
-type Box = { x: number, y: number, w: number, h: number };
+/** What a cut-out was cut from, at the same scale, and where in it its corner lay. */
+export type Photo = { blob: Blob, x: number, y: number };
+/** `shape` is its width over its height. A GIF's has no photo: it would be one for every frame. */
+export type Cut = { blob: Blob, flip: boolean, shape: number, photo?: Photo };
+export type Box = { x: number, y: number, w: number, h: number };
 
 /** A picture to cut, and the card it is on when there is one. */
 export type Source = { name: string, blob: Blob, item?: Item };
@@ -96,10 +98,12 @@ async function movingGif(blob: Blob): Promise<Gif | null> {
 /** A picture's subject alone, or null when it cannot be read or has none. */
 async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = null, over: { x: boolean, y: boolean } | null = null): Promise<Cut | null> {
   const face = await decode(blob, crop, turn, over);
+  // Before the cut, which is made in it. Kept for the brush (ui/cut-editor.ts) to bring back from.
+  const photo = face && await surfaceToPicture(face, 0.85, { jpeg: isJpeg(blob.type) });
   if (!face || !(await cutout(face, face.canvas.width, face.canvas.height))) return null;
-  const found = subject(face);
-  const made = found && await surfaceToPicture(trim(face, found.box) ?? face, 0.9, { jpeg: false });
-  return made ? { blob: made, flip: found.cut > 0, shape: found.box.w / found.box.h } : null;
+  const found = subject(face), small = found && trim(face, found.box);
+  const made = small && await surfaceToPicture(small, 0.9, { jpeg: false });
+  return found && made ? { blob: made, flip: found.cut > 0, shape: found.box.w / found.box.h, ...(photo && { photo: { blob: photo, x: found.box.x, y: found.box.y } }) } : null;
 }
 
 /** Every frame of a GIF cut out. A frame with no subject holds the one before it. `null` when none had one, or `go` said stop. */
@@ -164,7 +168,7 @@ async function decode(blob: Blob, crop: Crop, turn: Turn, over: { x: boolean, y:
 
 /** Where the subject is, with a little air and from even pixels (a WebP frame's rule), and how much longer
  *  its straight cut is on the right than on the left. Null when nothing is left, or it cannot be read. */
-function subject(face: Surface): { box: Box, cut: number } | null {
+export function subject(face: Surface): { box: Box, cut: number } | null {
   const { width: w, height: h } = face.canvas;
   let data: Uint8ClampedArray;
   try {
@@ -190,7 +194,7 @@ function subject(face: Surface): { box: Box, cut: number } | null {
   return { box: { x: x0, y: y0, w: Math.min(w, x1 + pad + 1) - x0, h: Math.min(h, y1 + pad + 1) - y0 }, cut };
 }
 
-function trim(face: Surface, { x, y, w, h }: Box): Surface | null {
+export function trim(face: Surface, { x, y, w, h }: Box): Surface | null {
   const out = surface(w, h);
   out?.ctx.drawImage(face.canvas, x, y, w, h, 0, 0, w, h);
   return out;
