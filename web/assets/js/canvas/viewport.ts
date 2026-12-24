@@ -25,23 +25,6 @@ export type MobileScreenRect = {
 };
 
 /**
- * The board's one small picture (canvas/miniature.ts), injected because that module
- * imports this one. `on` while it is up, `hiding` while the cards under it are out
- * of sight, so none is built or restyled for a view that moves, `off` a console
- * switch for measuring without it.
- */
-export type Mini = {
-  on: boolean;
-  hiding: boolean;
-  off: boolean;
-  soon(): boolean;
-  move(): void;
-  follow(): void;
-  land(): void;
-  press(clientX: number, clientY: number): boolean;
-};
-
-/**
  * What the corner calls 100%, and now also what it is.
  *
  * Used to be 0.8 (a rebase so a board at scale 0.8 read "100%"); now 100% is
@@ -188,11 +171,12 @@ const VIEW_SETTLE_MS = 140;
  * 2026-10-17, that pinch drew 80 to 150 frames with tiles missing; re-pinned
  * from the peak, 5 to 12.
  *
- * Two ways to earn the re-pin, because each one costs a raster, which at 35%
- * on that phone took a 1 Hz pinch-in-and-out from 5% of frames missed to 20-30%
- * when it re-pinned on every swing. A zoom-out that has kept going for
- * PIN_OUT_RUN_MS is a pinch out, and gets one at every PIN_OUT; a swing that
- * turns back sooner gets one only past PIN_OUT_DEEP of the gesture's peak.
+ * Every PIN_OUT earns one, however short the pinch has been. A quick one used
+ * to wait for 1.8, to spare a pinch in and out its rasters, and on a Galaxy S22+
+ * the board then ran out of memory as it stopped: all of it, or patches of it,
+ * gone for a frame or two at the end of a zoom out from 60% to 20%. Filmed
+ * 2026-12-24 with 161 cards: in every film before, seldom with this. With 60
+ * connection lines as well it still happens, less of the board at a time.
  *
  * Each of those rasters is a screen of cards drawn afresh at the phone's
  * density, and the view stands still until it lands: 50-150ms on a Nothing
@@ -205,8 +189,6 @@ const VIEW_SETTLE_MS = 140;
  * raster is a bigger one (worst 160ms), and the missing tiles came back (19-23).
  */
 const PIN_OUT = 1.5;
-const PIN_OUT_RUN_MS = 600;
-const PIN_OUT_DEEP = 1.8;
 const PIN_IN = 4;
 /** In at Full off a touch screen, which spends a raster per quarter of zoom so
  *  a zoom-in sharpens as it goes rather than on release. Not on touch: a
@@ -595,9 +577,7 @@ export class Viewport {
   _pinned: number;                  // the zoom #world's layer was rastered at, 0 unpinned - see _pin()
   _repin: number;                   // rAF id of a re-pin in flight - see _pin()
   _peak: number;                    // highest zoom since the last raster - see _pin()
-  _top: number;                     // highest zoom this gesture - see _pin()
-  _outAt: number;                   // when the zoom-out in progress began, 0 none - see _pin()
-  _outLow: number;                  // and the lowest zoom it has reached
+  _begun: boolean;                  // this gesture has its pin - see _pin()
   _shadowsHidden: boolean;          // #item-shadows taken off for a far gesture - see _shadowsOut()
   _iz: number;                     // what --iz was last written as
   _dpr: number;                     // what --dpr was last written as - see _setDpr()
@@ -607,8 +587,6 @@ export class Viewport {
   // ui/sidebar.ts injects it. Fit, recenter and the zoom buttons centre in the
   // room that leaves - see _shift(). Unwired it is 0, and the room is the window.
   _cover: () => number;
-  /** The picture shown for the board while it moves zoomed out - see Mini. */
-  mini: Mini | null;
 
   constructor(viewportEl: HTMLElement, worldEl: HTMLElement, originMark?: HTMLElement | null, plane?: HTMLElement | null) {
     this.el = viewportEl;
@@ -640,16 +618,13 @@ export class Viewport {
     this._pinned = 0;
     this._repin = 0;
     this._peak = 0;
-    this._top = 0;
-    this._outAt = 0;
-    this._outLow = 0;
+    this._begun = false;
     this._shadowsHidden = false;
     this._iz = 0;
     this._dpr = 0;
     this.moving = false;
     this.holding = false;
     this._cover = () => 0;
-    this.mini = null;
 
     this.measure();
     const ro = new ResizeObserver(() => {
@@ -1333,7 +1308,6 @@ export class Viewport {
     // classList test there would be a style read per frame to learn something
     // this object already knows.
     this.moving = true;
-    this.mini?.move();
     this._pin();
     clearTimeout(this._still);
     const seen = ++this._changes;
@@ -1365,13 +1339,11 @@ export class Viewport {
     this._setIz(1 / this.zoom);
     this._rungs(this.zoom);
     this._shadowsOut(this.zoom < farZoom());
-    this.mini?.follow();
     // One more pass over everything that draws the view, now that it has
     // stopped: this is the frame where the cheap versions are exchanged for
     // the proper ones. Announced directly rather than through apply(), which
     // would call this method again and restart the timer it is ending.
     this.bus.emit('change', this);
-    this.mini?.land();
   }
 
   /**
@@ -1412,43 +1384,34 @@ export class Viewport {
    */
   _pin() {
     const z = this.zoom;
-    const now = performance.now();
-    if (!this._top) {
+    if (!this._begun) {
       this._peak = Math.max(this._pinned, z);
-      this._top = z;
-      this._outAt = 0;
+      this._begun = true;
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
-      this.world.style.willChange = this._layered();
+      this.world.style.willChange = 'transform';
       this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
       return;
     }
     this._peak = Math.max(this._peak, z);
-    this._top = Math.max(this._top, z);
-    // A zoom-out runs until the zoom climbs back past a hair above its low, so
-    // a finger's tremble does not restart it.
-    if (!this._outAt || z > this._outLow * 1.02) { this._outAt = now; this._outLow = z; }
-    else this._outLow = Math.min(this._outLow, z);
-    const out = z <= this._peak / PIN_OUT
-      && (now - this._outAt >= PIN_OUT_RUN_MS || z <= this._top / PIN_OUT_DEEP)
-      && !this.mini?.soon();
+    const out = z <= this._peak / PIN_OUT;
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
-    if (this._repin || this.mini?.hiding || (!out && z < this._pinned * pinIn)) return;
+    if (this._repin || (!out && z < this._pinned * pinIn)) return;
     this._reraster();
   }
-
-  /** The hint that keeps #world a layer. With `opacity` where its picture may
-   *  hide it: unhinted, that write drew the board again, 24ms on a Galaxy S22+. */
-  _layered() { return this.mini ? 'transform, opacity' : 'transform'; }
 
   /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
   _reraster() {
     if (this._repin || typeof requestAnimationFrame !== 'function') return;
     this.world.style.willChange = 'opacity';
+    // Two frames: asked for between frames, the next one runs this before anything
+    // is drawn, so with one Chromium never saw the hint change and kept the old raster.
     this._repin = requestAnimationFrame(() => {
-      this._repin = 0;
-      this._pinned = this._peak = this.zoom;
-      this.world.style.willChange = this._layered();
+      this._repin = requestAnimationFrame(() => {
+        this._repin = 0;
+        this._pinned = this._peak = this.zoom;
+        this.world.style.willChange = 'transform';
+      });
     });
   }
 
@@ -1460,7 +1423,7 @@ export class Viewport {
    * (_seat), and a kept layer there would sit between two.
    */
   _unpin() {
-    this._top = 0;
+    this._begun = false;
     if (onTouch() && !this.isMobile && this._pinned) {
       if (this._peak !== this.zoom || this._pinned !== this.zoom) this._reraster();
       this._place();
@@ -1510,12 +1473,19 @@ export class Viewport {
    * So their whole container goes, which restyles the twins and not the cards,
    * where flipping zoom-far would do both. They come back on the settling
    * frame, where zoom-far (item-chrome.css) decides as it always has.
+   *
+   * On touch it only goes clear, and is a layer of its own to do it by
+   * (canvas.css). Taken off the page, Chromium sorted the cards into layers
+   * again without it, and on a Galaxy S22+ up to a dozen of them were gone for
+   * the first frame of a zoom out. Clear, it takes no tiles either.
    */
   _shadowsOut(out: boolean) {
     if (out === this._shadowsHidden) return;
     this._shadowsHidden = out;
     const layer = this.world.querySelector<HTMLElement>('#item-shadows');
-    if (layer) layer.style.display = out ? 'none' : '';
+    if (!layer) return;
+    if (onTouch()) layer.style.opacity = out ? '0' : '';
+    else layer.style.display = out ? 'none' : '';
   }
 
   /**
@@ -1608,9 +1578,7 @@ export class Viewport {
     // sweep through 20-45%, to 3-7). Outside it they are a layer of their own
     // while carried, and otherwise part of the one under the board.
     for (const el of [this.world, this.plane]) {
-      // Out of sight behind its picture it stays where it was: moved, Chromium drew
-      // it again at every doubling all the same, 40-80ms on a Galaxy S22+.
-      if (!el || (el === this.world && this.moving && this.mini?.hiding)) continue;
+      if (!el) continue;
       el.style.translate = split ? `${x} ${y}` : '';
       el.style.scale = split ? String(z) : '';
       el.style.transform = !split ? `translate(${x}, ${y}) scale(${z})` : el === this.world ? OWN_PLANE : '';
@@ -1655,7 +1623,7 @@ export class Viewport {
     if (!this.moving) {
       if (!this._iz) this._setIz(1 / z);
       this._rungs(z);
-    } else if (!this.mini?.hiding) {
+    } else {
       // Out once the gesture zooms out, and out until it ends: bringing them
       // back mid-gesture would be one more raster of the board for a pinch that
       // is about to settle anyway.
@@ -1664,7 +1632,6 @@ export class Viewport {
     if (!this.holding) this._moving();
     // After _moving(), whose first frame decides how the move is written.
     this._place();
-    this.mini?.follow();
 
     // The origin mark, centred on the point the axes cross.
     //

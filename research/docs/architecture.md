@@ -758,12 +758,6 @@ and both are memory ceilings rather than polish:
   animated GIF's *current* frame is painted into a static twin and the two are
   swapped, because a browser gives no way to pause an `<img>`.
 
-`canvas/miniature.ts` does it for the whole board, on touch screens in Chromium:
-a second, small copy of every card, drawn while nothing moves and shown in place
-of the cards while a zoomed-out view does. The viewport asks it at four points
-through `vp.mini` (`Mini` in `canvas/viewport.ts`), and while it is up no card is
-built, restyled or moved. `research/miniature-2026-12-23.md` has why.
-
 **One detail rung, and four names for it.** `farZoom`, `stillZoom` and
 `thumbZoom` in `canvas/viewport.ts` are the same number: 0.4 with a mouse, 0.55
 under a finger, since the same zoom factor is a smaller card on a phone. They
