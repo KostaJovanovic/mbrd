@@ -174,9 +174,7 @@ const VIEW_SETTLE_MS = 140;
  * Every PIN_OUT earns one, however short the pinch has been. A quick one used
  * to wait for 1.8, to spare a pinch in and out its rasters, and on a Galaxy S22+
  * the board then ran out of memory as it stopped: all of it, or patches of it,
- * gone for a frame or two at the end of a zoom out from 60% to 20%. Filmed
- * 2026-12-24 with 161 cards: in every film before, seldom with this. With 60
- * connection lines as well it still happens, less of the board at a time.
+ * gone for a frame or two at the end of a zoom out from 60% to 20%.
  *
  * Each of those rasters is a screen of cards drawn afresh at the phone's
  * density, and the view stands still until it lands: 50-150ms on a Nothing
@@ -195,6 +193,24 @@ const PIN_IN = 4;
  *  re-raster mid-pinch is the phone's hitch, and sharpening on release is how
  *  a pinch stays smooth there - at Full too, which is every phone's default. */
 const PIN_IN_FULL = 1.25;
+
+/**
+ * How many times larger than life #world is laid out on a phone, and shown
+ * smaller by as much (_place()).
+ *
+ * Chromium keeps a layer hinted `will-change: transform` at no less than its
+ * own size: a board moving at 27% was stored as at 100%, fourteen times the
+ * pixels on screen and 175MB of the 194 a Galaxy S22+ gives a WebView, whatever
+ * raster _pin() had asked for. Cards went missing, and each gesture began by
+ * drawing them all at that size. What is shown at under a quarter of its size is
+ * exempt, and laid out four times over the board is, all the way up to 100%: 30
+ * to 38MB, at the raster it was pinned at. Nothing measured in a card changes,
+ * since the page answers in the sizes the cards were given.
+ */
+const LAID_OUT = 4;
+/** But not this far out, in board units: a box past 33 million pixels is put
+ *  somewhere else, and the far lands (farlands.ts) are at 8 million units. */
+const LAID_OUT_REACH = 2 ** 21;
 
 /** Whether the view may sharpen while it moves - see PIN_IN_FULL. */
 export const sharpensMidGesture = () => qualityLevel() === 'full' && !onTouch();
@@ -578,6 +594,7 @@ export class Viewport {
   _repin: number;                   // rAF id of a re-pin in flight - see _pin()
   _peak: number;                    // highest zoom since the last raster - see _pin()
   _begun: boolean;                  // this gesture has its pin - see _pin()
+  _large: number;                   // how many times over #world is laid out: 1, or LAID_OUT
   _shadowsHidden: boolean;          // #item-shadows taken off for a far gesture - see _shadowsOut()
   _iz: number;                     // what --iz was last written as
   _dpr: number;                     // what --dpr was last written as - see _setDpr()
@@ -619,6 +636,7 @@ export class Viewport {
     this._repin = 0;
     this._peak = 0;
     this._begun = false;
+    this._large = 1;
     this._shadowsHidden = false;
     this._iz = 0;
     this._dpr = 0;
@@ -1389,16 +1407,27 @@ export class Viewport {
       this._begun = true;
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
-      this.world.style.willChange = 'transform';
+      this.world.style.willChange = this._hint();
       this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
       return;
     }
     this._peak = Math.max(this._peak, z);
+    // Under the hint that holds nothing, the raster follows the view by itself.
+    const hint = this._hint();
+    if (!this._repin && this.world.style.willChange !== hint) this.world.style.willChange = hint;
+    if (hint === 'opacity') { this._pinned = this._peak = z; return; }
     const out = z <= this._peak / PIN_OUT;
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
     if (this._repin || (!out && z < this._pinned * pinIn)) return;
     this._reraster();
   }
+
+  /**
+   * What keeps #world a layer. A large one past 100% is not held at its raster:
+   * held, it would be at LAID_OUT times life (see there), and that far in there
+   * are few cards to draw again.
+   */
+  _hint() { return this._large > 1 && this.zoom >= this._large / 4 ? 'opacity' : 'transform'; }
 
   /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
   _reraster() {
@@ -1410,7 +1439,7 @@ export class Viewport {
       this._repin = requestAnimationFrame(() => {
         this._repin = 0;
         this._pinned = this._peak = this.zoom;
-        this.world.style.willChange = 'transform';
+        this.world.style.willChange = this._hint();
       });
     });
   }
@@ -1564,11 +1593,18 @@ export class Viewport {
   /** Put #world and the lines where the view is: one transform, or while carried, its parts. */
   _place() {
     const z = this.zoom;
+    const large = onTouch() && navigator.userAgent.includes('Chrome/')
+      && Math.max(Math.abs(this.pan.x), Math.abs(this.pan.y)) < LAID_OUT_REACH ? LAID_OUT : 1;
+    if (large !== this._large) {
+      this._large = large;
+      this.world.style.zoom = large > 1 ? String(large) : '';
+    }
     // +panY (not -panY): items are laid out at cssY = -worldY, so the vertical
     // translate has to undo that flip as well as apply the pan.
     // No promotion written here: #world is a layer only while the view moves,
     // and _pin() is what makes it one - see there for why not translateZ(0).
-    const x = `${(-this.pan.x * z).toFixed(3)}px`, y = `${(this.pan.y * z).toFixed(3)}px`;
+    const move = (n: number, by: number) => `${(n * z / by).toFixed(by > 1 ? 5 : 3)}px`;
+    const x = move(-this.pan.x, 1), y = move(this.pan.y, 1);
     const split = this._carried.length > 0;
     // The lines take the same transform from outside #world. Inside it they
     // were one paint stretching across the board, and Chromium merged every
@@ -1579,9 +1615,12 @@ export class Viewport {
     // while carried, and otherwise part of the one under the board.
     for (const el of [this.world, this.plane]) {
       if (!el) continue;
-      el.style.translate = split ? `${x} ${y}` : '';
-      el.style.scale = split ? String(z) : '';
-      el.style.transform = !split ? `translate(${x}, ${y}) scale(${z})` : el === this.world ? OWN_PLANE : '';
+      // A large #world's own lengths are multiplied with it, so they are written smaller.
+      const by = el === this.world ? large : 1;
+      const dx = move(-this.pan.x, by), dy = move(this.pan.y, by), s = z / by;
+      el.style.translate = split ? `${dx} ${dy}` : '';
+      el.style.scale = split ? String(s) : '';
+      el.style.transform = !split ? `translate(${dx}, ${dy}) scale(${s})` : el === this.world ? OWN_PLANE : '';
     }
     // The plane stands in the middle of the box, half a pixel in on an odd one.
     // Chromium rounds that away under a scale, but not for a layer, where it
@@ -1593,8 +1632,9 @@ export class Viewport {
       // Held at the raster they have while zooming out, as the cards are, and
       // drawn again with them: a line drawn afresh at every zoom on the way was
       // 31 frames a second to 38 on a Galaxy S10 with 40 of them. Not zooming
-      // in, where a held line would grow thick with the picture of it.
-      this.plane.style.willChange = split && this.moving && z < this._pinned ? 'transform' : '';
+      // in, where a held line would grow thick with the picture of it. And not
+      // beside a large #world: held, they were stored at life size (LAID_OUT).
+      this.plane.style.willChange = split && this.moving && z < this._pinned && large === 1 ? 'transform' : '';
       const seat = split && z !== 1;
       const d = globalThis.devicePixelRatio || 1, mid = (n: number, move: string) =>
         `calc(${Math.round(n * d) / d}px + ${move})`;

@@ -295,7 +295,7 @@ export function buildModelCard(item: Item) {
     const small = document.createElement('img');
     small.className = 'still model-still';
     small.alt = '';
-    small.decoding = 'async';
+    small.decoding = 'sync';   // see the picture's twin (renderers.ts)
     small.draggable = false;
     small.addEventListener('load', () => small.classList.add('is-ready'), { once: true });
     small.src = thumb;

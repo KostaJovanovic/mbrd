@@ -927,7 +927,8 @@ const RENDERERS = {
     const still = document.createElement('img');
     still.className = 'still';
     still.alt = '';
-    still.decoding = 'async';
+    // Small, and drawn in the frame the cards change over: decoded later, the card was white until then.
+    still.decoding = 'sync';
     still.draggable = false;
     // is-ready gates the swap, and it is set on load rather than here for both
     // sources alike: the attribute lands at once but the bytes still have to
@@ -1047,7 +1048,7 @@ const RENDERERS = {
       still = document.createElement('img');
       still.className = 'still';
       still.alt = '';
-      still.decoding = 'async';
+      still.decoding = 'sync';   // see the picture's
       still.draggable = false;
       // is-ready gates the swap for the reason it does on a picture: the src
       // lands at once and the bytes still have to decode, and swapping early

@@ -41,7 +41,7 @@ type HiresImage = HTMLImageElement & { _copyUrl?: string };
  * to the thumbnail the sweep had recorded instead.
  */
 export function landCopy(img: HiresImage, url: string): void {
-  if (img.dataset.hires === 'on') img._copyUrl = url;
+  if (img.dataset.hires === 'on' || img.dataset.hires === 'back') img._copyUrl = url;
   else img.src = url;
 }
 
@@ -125,15 +125,29 @@ function sweep(zoom: number): void {
       if (!orig || orig === img.src) continue;
       img.dataset.hires = 'wait';
       void land(img, orig);
+    } else if (wantOriginal && state === 'back') {
+      // Zoomed in again before the copy was in: giveBack() sees this and stands down.
+      img.dataset.hires = 'on';
     } else if (!wantOriginal && state === 'wait') {
       // Zoomed back out before it decoded: land() sees this and stands down.
       img.dataset.hires = '';
     } else if (!wantOriginal && state === 'on') {
-      img.dataset.hires = '';
-      // Swapping back frees the original's bitmap: nothing else holds it.
-      if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
+      img.dataset.hires = 'back';
+      void giveBack(img);
     }
   }
+}
+
+/** Give the card its copy again, decoded first as land() does: put straight on, the card was white for two frames of every zoom out. */
+async function giveBack(img: HiresImage) {
+  const probe = new Image();
+  probe.src = img._copyUrl ?? '';
+  // One that will not decode is put back all the same: the original is not to be kept.
+  await probe.decode().catch(() => {});
+  if (img.dataset.hires !== 'back') return;
+  img.dataset.hires = '';
+  // Swapping back frees the original's bitmap: nothing else holds it.
+  if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
 }
 
 /**

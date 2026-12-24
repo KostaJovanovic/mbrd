@@ -283,6 +283,33 @@ test('a moving view is carried by the compositor in Chromium, and put back as on
   }
 });
 
+test('on a phone the board is laid out four times over and shown as large as ever', () => {
+  // Chromium stores a moving board at no less than its own size, and the
+  // WebView ran out of memory: cards blinked out all through a zoom out.
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), media = globalThis.matchMedia;
+  const agent = userAgent => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent } });
+  try {
+    agent('Mozilla/5.0 (Linux; Android 16) Chrome/145.0.0.0 Mobile Safari/537.36');
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    const world = { ...element(800, 601), style: style() };
+    const vp = new Viewport(element(800, 601), world);
+    vp.pan = { x: -20, y: 10 };
+    vp.zoom = 0.5;
+    vp._place();
+    assert.equal(world.style.zoom, '4');
+    assert.equal(world.style.transform, 'translate(2.50000px, 1.25000px) scale(0.125)', 'four of each is 10px, 5px and 0.5');
+    assert.equal(vp._hint(), 'transform');
+    vp.zoom = 1;
+    assert.equal(vp._hint(), 'opacity', 'held past here it would be stored at four times life');
+    vp.pan = { x: 8e6, y: 0 };
+    vp._place();
+    assert.equal(world.style.zoom, '', 'further out than the browser can lay out four times over');
+  } finally {
+    globalThis.matchMedia = media;
+    if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
+  }
+});
+
 test('Mobile masthead title preserves a trailing space while it is edited', async () => {
   // The shared inline board-name editor, used by both the masthead and the
   // Desktop title card. Lifted out of main.ts into ui/board-title.ts.
