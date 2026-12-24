@@ -14,6 +14,7 @@ import { itemIdFromEvent } from '../canvas/items.ts';
 import { close as closeSidebar } from './sidebar.ts';
 import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor, wallpaperSpot } from './wallpaper-editor.ts';
 import { addWallpaperCard, addWallpaperFiles, addWallpaperPictures, chosenWallpaper, removeCustomWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { ask } from './dialog.ts';
 import { openAnchored } from './menu.ts';
 import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
@@ -54,7 +55,7 @@ export function initWallpaperPicker(viewport: Viewport) {
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
   if (panel) initWallpaperEditor(panel);
   panel?.querySelector('.wp-edit')?.addEventListener('click', edit);
-  panel?.querySelector('.wp-remove')?.addEventListener('click', () => remove(chosenWallpaper()));
+  panel?.querySelector('.wp-remove')?.addEventListener('click', () => { void remove(chosenWallpaper()); });
   addEventListener('resize', mark, { passive: true });
   // Capture, on the window: ahead of the board, which would pick the card up.
   addEventListener('pointerdown', onCardPress, true);
@@ -78,17 +79,19 @@ function edit() {
 /** A phone's corners are picked out of the whole, which is laid out on a wider window. */
 const editable = () => !vp?.isMobile && !phoneShaped();
 
-/** One of the board's own taken away, with the way back. */
-function remove(name: string) {
+/** One of the board's own taken away once that is sure, with the way back. */
+async function remove(name: string) {
+  const called = `Custom ${customNumber(name)}`;
+  if (await ask({ title: `Remove ${called}?`, body: 'Cut-outs used in no other wallpaper go with it.', go: 'Remove' }) !== 'go') return;
   removeCustomWallpaper(name);
-  toast(`Custom ${customNumber(name)} removed`, '', undoAction());
+  toast(`${called} removed`, '', undoAction());
 }
 
 /** The menu on one of the board's own. */
 function customMenu(tile: HTMLElement, name: string) {
   openAnchored(tile.getBoundingClientRect(), [
     { label: 'Edit', icon: 'i-pen', hidden: !editable(), action: () => { setChosenWallpaper(name); edit(); } },
-    { label: 'Remove', icon: 'i-delete', danger: true, action: () => remove(name) },
+    { label: 'Remove', icon: 'i-delete', danger: true, action: () => { void remove(name); } },
   ], { label: `Custom ${customNumber(name)}`, owner: tile, focus: true });
 }
 

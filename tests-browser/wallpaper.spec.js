@@ -85,7 +85,8 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
   // The menu on each: Remove leaves the one on screen alone, and Edit goes to the one it is on.
   const pick = async (n, row) => { await app.locator(`#wallpaper-picker [data-piece="custom-${n}"]`).click({ button: 'right' }); await app.locator('#ctx-menu').getByText(row).click(); };
   await pick(1, 'Remove');
-  expect(await customs(app)).toEqual([[2, 1]]);
+  await app.locator('#ask-go').click();
+  await expect.poll(() => customs(app)).toEqual([[2, 1]]);
   expect(await chosen(app)).toBe('custom-2');
   await app.locator('#toast button').click();
   expect(await customs(app)).toEqual([[1, 2], [2, 1]]);
@@ -109,7 +110,13 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
   await expect(remove).toBeHidden();
   await app.locator('#wallpaper-picker [data-piece="custom-1"]').click();
   await remove.click();
-  expect(await customs(app)).toEqual([]);
+  await app.keyboard.press('Escape'); // no, and the chooser stays
+  await expect(app.locator('#ask')).toBeHidden();
+  await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+  expect(await customs(app)).toEqual([[1, 2]]);
+  await remove.click();
+  await app.locator('#ask-go').click();
+  await expect.poll(() => customs(app)).toEqual([]);
   expect(await chosen(app)).toBeNull();
   await expect(remove).toBeHidden();
 });
