@@ -61,9 +61,10 @@ export function ground(id, x = 0, size = 512, rx = 0) {
   return COLOURS[id] ? DOTS + sheet(PAPER) + sheet('url(#dots)') : sheet(DARK);
 }
 
-/** Inside the circle a mask may cut to. The cards' half diagonal is 253 units,
- *  so 0.74 puts it at 187, and the safe circle's radius is 204. */
-export const safe = body => `<g transform="translate(256 256) scale(0.74) translate(-256 -256)">${body}</g>`;
+/** Inside the circle a mask may cut to, whose radius is `reach` units: 204 for a web
+ *  maskable. The m's corners go furthest, 257 from the middle; the cards' go 245. */
+export const safe = (body, reach = 204) =>
+  `<g transform="translate(256 256) scale(${reach / 257}) translate(-256 -256)">${body}</g>`;
 
 export const svg = (body, box = '0 0 512 512') => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="1024" height="1024">${body}</svg>`);

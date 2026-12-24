@@ -45,13 +45,15 @@ execFileSync(process.execPath, [
 // launcher has a margin to move them in, and the 768-unit box lets the dots and a
 // stem run on into it.
 const BOX = '-128 -128 768 768';
+// 66dp of the 72dp a launcher shows is safe under any mask: a radius of 235 units.
+const REACH = 235;
 const RES = join(MOBILE, 'android', 'app', 'src', 'main', 'res');
 const DENSITIES = { ldpi: 0.75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 /** Android uses only the alpha of this layer and tints it to the wallpaper: faint
  *  cards, and the plant as solid as each part of it is light, so petals still show. */
 async function monochrome(id, drawn) {
-  const { data, info } = await draw(svg(safe(drawn), BOX)).raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await draw(svg(safe(drawn, REACH), BOX)).raw().toBuffer({ resolveWithObject: true });
   const light = i => (0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]) / 255;
   // Against its own lightest part, or a dark flower would all but vanish.
   let top = 0;
@@ -59,8 +61,8 @@ async function monochrome(id, drawn) {
   for (let i = 0; i < data.length; i += 4) data[i + 3] *= 0.4 + 0.6 * light(i) / top;
   const flower = await sharp(data, { raw: info }).png().toBuffer();
   // The plant's own shape out of the cards first, or they would show through it.
-  const shape = await draw(svg(safe(drawn), BOX)).png().toBuffer();
-  const behind = await draw(svg(`<g opacity="0.35">${safe(cards(id))}</g>`, BOX))
+  const shape = await draw(svg(safe(drawn, REACH), BOX)).png().toBuffer();
+  const behind = await draw(svg(`<g opacity="0.35">${safe(cards(id), REACH)}</g>`, BOX))
     .composite([{ input: shape, blend: 'dest-out' }]).png().toBuffer();
   return sharp(behind).composite([{ input: flower }]).png().toBuffer();
 }
@@ -76,7 +78,7 @@ const anydpi = (name, front) => writeFileSync(join(RES, 'mipmap-anydpi-v26', `${
 
 await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id => {
   const drawn = await plant(sharp, id);
-  const front = await draw(svg(safe(cards(id) + drawn), BOX)).png().toBuffer();
+  const front = await draw(svg(safe(cards(id) + drawn, REACH), BOX)).png().toBuffer();
   const mono = await monochrome(id, drawn);
   if (id === DEFAULT_APP_ICON) {
     const behind = await draw(svg(ground(id, -128, 768), BOX)).png().toBuffer();
@@ -85,7 +87,7 @@ await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id =
         sharp(art).resize(108 * scale).png().toFile(join(RES, `mipmap-${density}`, `ic_launcher_${name}.png`)))));
     // Android 7's round one, which capacitor-assets cuts out of the square and through the m's feet.
     const round = await draw(svg(`<clipPath id="round"><circle cx="256" cy="256" r="256"/></clipPath>
-      <g clip-path="url(#round)">${ground(id)}${safe(cards(id) + drawn)}</g>`)).png().toBuffer();
+      <g clip-path="url(#round)">${ground(id)}${safe(cards(id) + drawn, REACH)}</g>`)).png().toBuffer();
     await Promise.all(Object.entries(DENSITIES).map(([density, scale]) =>
       sharp(round).resize(48 * scale).png().toFile(join(RES, `mipmap-${density}`, 'ic_launcher_round.png'))));
     anydpi('ic_launcher', 'ic_launcher');
