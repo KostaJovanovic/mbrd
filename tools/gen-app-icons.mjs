@@ -1,5 +1,5 @@
 // Render the app icons (tools/app-icons/art.mjs) into every file the site and the
-// desktop app want: web/assets/img/icon-*.png and the installers' .ico, .icns and
+// desktop app want: web/assets/img/icon-*.png, the tab's favicon.ico and the installers' .ico, .icns and
 // .png from the default, which has plainer art for 32 px and less, and each choice in Settings as a PNG in
 // web/assets/img/app-icons/ and an .ico in desktop/icons/. Android's are
 // mobile/tools/make-icons.mjs. Needs sharp from desktop/node_modules. Output is
@@ -21,6 +21,8 @@ const sharp = require('sharp');
 
 /** Windows needs small sizes (taskbar/titlebar); macOS needs up to 1024 (Retina). */
 const ICO_SIZES = [16, 24, 32, 48, 64, 256];
+/** A tab's 16 px at every usual screen scale, and the 48 a search engine asks for. */
+const TAB_SIZES = [16, 20, 24, 32, 48];
 const ICNS_SIZES = [16, 32, 64, 128, 256, 512, 1024];
 
 await mkdir(OUT, { recursive: true });
@@ -51,7 +53,9 @@ await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id =
     await writeFile(join(IMG, `icon-maskable-${size}.png`), await png(masked, size));
   }
   const small = await draw(tile(id, await plant(sharp, `${id}-small`)));
-  // The desktop title bar, 16 px and up to three times that. A browser tab has icon.svg.
+  const tab = await draw(tile(id, await plant(sharp, `${id}-tab`)));
+  await writeFile(join(IMG, 'favicon.ico'), ico(await Promise.all(TAB_SIZES.map(async s => dib(await rgba(tab, s), s))), TAB_SIZES));
+  // The desktop title bar, 16 px and up to three times that.
   await writeFile(join(IMG, 'icon-tab.png'), await png(small, 48));
   await writeFile(join(OUT, 'icon.ico'), await icoOf(art, small));
   await writeFile(join(OUT, 'icon.icns'), icns(await Promise.all(ICNS_SIZES.map(s => png(s > 32 ? art : small, s))), ICNS_SIZES));

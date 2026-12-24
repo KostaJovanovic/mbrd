@@ -7,6 +7,8 @@
 // letter-m.webp is out of Collage letters: "m", Flowers, no paper, white scraps, piece
 // size 40, weight 700, seed 12. letter-m-small.webp is the white paper of the same
 // letter with nothing on it, for 32 px and less, where the flowers turn to noise.
+// letter-m-tab.webp is the browser tab's alone: weight 500, seed 5, and white scraps
+// 5 cells wider than the flower, not the pop-up's 2.7.
 // Read by tools/gen-app-icons.mjs and mobile/tools/make-icons.mjs.
 
 import { fileURLToPath } from 'node:url';

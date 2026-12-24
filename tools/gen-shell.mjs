@@ -73,7 +73,7 @@ export function collagePage(html) {
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#faf8f3">
-<link rel="icon" href="assets/img/icon.svg">
+<link rel="icon" href="assets/img/favicon.ico">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="mbrd">
