@@ -175,7 +175,8 @@ const VIEW_SETTLE_MS = 140;
  * to wait for 1.8, to spare a pinch in and out its rasters, and on a Galaxy S22+
  * the board then ran out of memory as it stopped: all of it, or patches of it,
  * gone for a frame or two at the end of a zoom out from 60% to 20%. Filmed
- * 2026-12-24: the whole board in 6 of 6 films, and in none of 5 with this.
+ * 2026-12-24 with 161 cards: in every film before, seldom with this. With 60
+ * connection lines as well it still happens, less of the board at a time.
  *
  * Each of those rasters is a screen of cards drawn afresh at the phone's
  * density, and the view stands still until it lands: 50-150ms on a Nothing
