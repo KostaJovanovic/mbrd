@@ -23,6 +23,7 @@ const html = read(join(WEB, 'index.html'));
  */
 const JS_BUILT = {
   'appearance-fonts': 'the font list, poured into a slot the settings schema declares',
+  'app-icons': 'the small pictures of the app icons, poured into a slot the settings schema declares',
   'conn-chip': 'the little editor that follows a selected connection',
   'wallpaper-editor': 'the frames over a board\'s own wallpaper while it is edited, there only then',
   'drawer-ghost': 'the copy of a card that follows the pointer out of the drawer',

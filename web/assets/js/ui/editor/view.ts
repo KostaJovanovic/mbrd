@@ -917,14 +917,14 @@ export function mountEditor(opts: EditorOptions): Editor {
     b.addEventListener('click', run);
     return b;
   };
-  /** A group of the ribbon: its commands, and its name under them as Word labels one. */
+  /** A group of the ribbon: its commands, and its name for a screen reader. */
   const group = (label: string, ...kids: HTMLElement[]) => {
     const g = h('div', 'ed-group');
     g.setAttribute('role', 'group');
     g.setAttribute('aria-label', label);
     const body = h('div', 'ed-group-body');
     body.append(...kids);
-    g.append(body, h('div', 'ed-group-label', label));
+    g.append(body);
     return g;
   };
   /** Small commands stacked one over another, as Word stacks Find and Replace. */

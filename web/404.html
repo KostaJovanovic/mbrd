@@ -24,8 +24,8 @@
      from it. Trailing slash + https so it never redirects. -->
 <link rel="canonical" href="https://mbrd.valjdakosta.com/">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
-<!-- PNG required: iOS ignores SVG for apple-touch-icon. -->
+<!-- Both follow the icon chosen in Settings (ui/app-icon.ts). -->
+<link rel="icon" href="assets/img/icon-tab.png">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 
 <!-- Open Graph / Twitter card. URLs must be absolute (scrapers resolve nothing).
@@ -343,7 +343,7 @@
        stay in the DOM (preserves scroll position and id references held by other
        modules). -->
   <div class="side-tabs"></div>
-  <div class="side-body"></div>
+  <div class="side-body rows"></div>
 
   <!-- Footer: version, privacy and credits, all dressed as quiet text. The first
        two are real links, not data-cmd buttons: they are this page's only
@@ -371,7 +371,7 @@
       <svg class="ico" viewBox="0 0 28 28" aria-hidden="true"><rect class="close-plate" width="28" height="28" rx="14"/><use href="assets/icons.svg#i-close" x="6" y="6" width="16" height="16"/></svg>
     </button>
   </header>
-  <div class="side-body">
+  <div class="side-body rows">
     <section class="side-sec" id="mobile-header-settings" tabindex="-1">
       <!-- Title input, shared wiring with the sidebar's (wireTitleField).
            Chromeless at rest — reads as a name, not a form field. -->
@@ -638,7 +638,7 @@
         <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-volume"/></svg>
         <input id="np-volume" type="range" min="0" max="100" step="1" value="77" aria-label="Volume">
       </label>
-      <button type="button" class="np-close" aria-label="Close the player" title="Stop and close">
+      <button type="button" class="np-close sheet-btn sheet-close" aria-label="Close the player" title="Stop and close">
         <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
       </button>
     </div>
@@ -662,7 +662,7 @@
     <button type="button" class="tour-next" aria-label="The next stop" title="The next stop  Right">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg>
     </button>
-    <button type="button" class="tour-close" aria-label="End the tour" title="End the tour  Esc">
+    <button type="button" class="tour-close sheet-btn sheet-close" aria-label="End the tour" title="End the tour  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </div>
@@ -671,18 +671,18 @@
 <!-- The wallpaper chooser (ui/wallpaper-picker.ts). After #sidebar and
      #nowplaying, which its rules look back at. -->
 <div id="wallpaper-picker" role="group" aria-label="Wallpaper" hidden>
+  <div class="wp-head">
+    <h2 class="sheet-title">Wallpaper</h2>
+    <button type="button" class="wp-close sheet-btn sheet-close" aria-label="Close the wallpapers"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg></button>
+  </div>
   <div class="wp-grid"></div>
-  <div class="wp-foot">
-    <button type="button" class="wp-add">Add your own…</button>
-    <button type="button" class="wp-edit" hidden>Edit</button>
-    <div class="wp-tools">
-      <button type="button" data-do="add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add</button>
-      <button type="button" data-do="flip"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip</button>
-      <button type="button" data-do="turn"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Rotate</button>
-      <button type="button" data-do="copy"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-duplicate"/></svg>Duplicate</button>
-      <button type="button" data-do="front"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-front"/></svg>To front</button>
-      <button type="button" data-do="back"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-back"/></svg>To back</button>
-      <button type="button" data-do="remove"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-delete"/></svg>Remove</button>
+  <!-- The editor's: its pieces, their kinds, and the way back (ui/wallpaper-tray.ts). -->
+  <div class="wp-tray"></div>
+  <div class="wp-foot btn-row">
+    <button type="button" class="wp-add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add your own…</button>
+    <button type="button" class="wp-edit" hidden><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-pen"/></svg>Edit</button>
+    <div class="wp-kinds"></div>
+    <div class="wp-history">
       <button type="button" data-history="undo" aria-label="Undo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
       <button type="button" data-history="redo" aria-label="Redo" disabled><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
     </div>
@@ -782,14 +782,12 @@
 <!-- Confirmation dialog. <dialog> for focus trap, Escape, top layer. Text and
      buttons filled by ui/dialog.js. -->
 <dialog id="ask" aria-labelledby="ask-title">
-  <h2 id="ask-title"></h2>
+  <h2 id="ask-title" class="sheet-title"></h2>
   <p id="ask-body"></p>
   <!-- Shown only when ask() gets a `field` option. -->
   <input id="ask-field" type="text" autocomplete="off" hidden>
   <div class="ask-row">
-    <!-- Keep sits apart from the destructive pair. -->
     <button type="button" id="ask-keep"></button>
-    <span class="ask-gap"></span>
     <button type="button" id="ask-cancel"></button>
     <button type="button" id="ask-go" class="danger"></button>
   </div>
@@ -798,7 +796,7 @@
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one
      field. CSS gradients over --hue; see ui/color-picker.js. -->
 <dialog id="pick" aria-labelledby="pick-title">
-  <h2 id="pick-title"></h2>
+  <h2 id="pick-title" class="sheet-title"></h2>
   <div id="pick-area" tabindex="0" role="slider"
        aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100">
     <div id="pick-dot"></div>
@@ -811,9 +809,8 @@
            autocapitalize="off" maxlength="7" aria-label="Hex colour">
   </div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="pick-cancel"></button>
-    <button type="button" id="pick-go"></button>
+    <button type="button" id="pick-go" class="primary"></button>
   </div>
 </dialog>
 
@@ -822,16 +819,15 @@
 <dialog id="compose" aria-label="Write a note">
   <div id="compose-mount"></div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="compose-cancel">Cancel</button>
-    <button type="button" id="compose-go">Add</button>
+    <button type="button" id="compose-go" class="primary">Add</button>
   </div>
 </dialog>
 
 <!-- Link card properties. The name on the chip and the address it points at,
      edited together or the address copied; filled and read by ui/link-props.js. -->
 <dialog id="link-props" aria-labelledby="lp-title">
-  <h2 id="lp-title">Link properties</h2>
+  <h2 id="lp-title" class="sheet-title">Link properties</h2>
   <label class="lp-label" for="lp-name">Name</label>
   <input id="lp-name" class="lp-input" type="text" autocomplete="off" spellcheck="false">
   <label class="lp-label" for="lp-url">Link</label>
@@ -841,9 +837,8 @@
     <button type="button" id="lp-copy" class="lp-copy">Copy</button>
   </div>
   <div class="ask-row">
-    <span class="ask-gap"></span>
     <button type="button" id="lp-cancel">Cancel</button>
-    <button type="button" id="lp-go">Save</button>
+    <button type="button" id="lp-go" class="primary">Save</button>
   </div>
 </dialog>
 
@@ -851,63 +846,66 @@
      filled and read by ui/export-options.js. The preview on the right is
      the export itself, drawn small - ui/snapshot.js boardPreview(). -->
 <dialog id="export-opts" aria-labelledby="xo-title">
-  <h2 id="xo-title">Save image</h2>
-  <div class="xo-body">
-  <div class="xo-controls">
-  <label class="lp-label" for="xo-ppi">Detail</label>
-  <div class="xo-line">
-    <input id="xo-ppi" class="lp-input xo-num" type="number" min="36" max="1200" step="1"
-           inputmode="numeric" autocomplete="off">
-    <span class="xo-unit">ppi</span>
-    <output id="xo-size" class="xo-note" for="xo-ppi xo-margin"></output>
-  </div>
-  <label class="lp-label" for="xo-quality">Quality</label>
-  <div class="xo-line xo-dial">
-    <input id="xo-quality" type="range" min="0" max="100" step="1">
-    <output id="xo-quality-out" class="xo-unit" for="xo-quality"></output>
-  </div>
-  <label class="lp-label" for="xo-margin">Margin</label>
-  <div class="xo-line">
-    <input id="xo-margin" class="lp-input xo-num" type="number" min="0" max="200" step="1"
-           inputmode="decimal" autocomplete="off">
-    <span class="xo-unit">mm</span>
-  </div>
-  <label class="xo-check" id="xo-only-row"><input type="checkbox" id="xo-only"> <span id="xo-only-label">Only the selection</span></label>
-  <fieldset id="xo-include" class="xo-include">
-    <legend class="lp-label">Include</legend>
-    <label class="xo-check"><input type="checkbox" id="xo-web"> Connections</label>
-    <label class="xo-check"><input type="checkbox" id="xo-sheet"> Sheet outline</label>
-    <label class="xo-check"><input type="checkbox" id="xo-grid"> Board grid</label>
-    <label class="xo-check"><input type="checkbox" id="xo-grain"> Paper texture</label>
-    <label class="xo-check"><input type="checkbox" id="xo-tilt"> Card tilt</label>
-    <label class="xo-check"><input type="checkbox" id="xo-shadows"> Shadows</label>
-  </fieldset>
-  </div>
-  <figure id="xo-preview" class="xo-preview" aria-label="Preview">
-    <div id="xo-preview-mount" class="xo-preview-mount"></div>
-    <figcaption id="xo-preview-cap" class="xo-note"></figcaption>
-  </figure>
-  </div>
-  <div class="ask-row">
-    <span class="ask-gap"></span>
-    <button type="button" id="xo-cancel">Cancel</button>
-    <button type="button" id="xo-go">Save</button>
+  <header class="sheet-head">
+    <h2 id="xo-title" class="sheet-title">Save image</h2>
+    <button type="button" id="xo-close" class="sheet-btn sheet-close" aria-label="Close without saving" title="Close without saving  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <!-- The sidebar's rows on the left, what they make on the right. -->
+  <div class="sheet-split">
+    <div class="rows">
+      <div class="side-sec">
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-demosaic"/></svg>Detail</span>
+          <span class="field-num"><input id="xo-ppi" type="number" min="36" max="1200" step="1"
+                 inputmode="numeric" autocomplete="off"><span>ppi</span></span>
+        </label>
+        <output id="xo-size" class="xo-size" for="xo-ppi xo-margin"></output>
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-fit"/></svg>Margin</span>
+          <span class="field-num"><input id="xo-margin" type="number" min="0" max="200" step="1"
+                 inputmode="decimal" autocomplete="off"><span>mm</span></span>
+        </label>
+        <label class="field">
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-gauge"/><use href="assets/icons.svg#i-gauge-needle"/></svg>Quality<output id="xo-quality-out" for="xo-quality"></output></span>
+          <input id="xo-quality" type="range" min="0" max="100" step="1">
+        </label>
+      </div>
+      <div id="xo-include" class="side-sec" role="group" aria-label="Include">
+        <label class="check" id="xo-only-row"><input type="checkbox" id="xo-only"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-select-all"/></svg><span id="xo-only-label">Only the selection</span></label>
+        <label class="check"><input type="checkbox" id="xo-web"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-connect"/></svg>Connections</label>
+        <label class="check"><input type="checkbox" id="xo-sheet"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Sheet outline</label>
+        <label class="check"><input type="checkbox" id="xo-grid"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-grid"/></svg>Board grid</label>
+        <label class="check"><input type="checkbox" id="xo-grain"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-low-opacity"/></svg>Paper texture</label>
+        <label class="check"><input type="checkbox" id="xo-tilt"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-tilt"/></svg>Card tilt</label>
+        <label class="check"><input type="checkbox" id="xo-shadows"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-duplicate"/></svg>Shadows</label>
+      </div>
+      <div class="ask-row">
+        <button type="button" id="xo-cancel">Cancel</button>
+        <button type="button" id="xo-go" class="primary">Save</button>
+      </div>
+    </div>
+    <figure id="xo-preview" class="xo-preview" aria-label="Preview">
+      <div id="xo-preview-mount" class="xo-preview-mount"></div>
+      <figcaption id="xo-preview-cap" class="xo-note"></figcaption>
+    </figure>
   </div>
 </dialog>
 
 <!-- Viewer: one item full-window. ui/viewer.js dispatches by type into the body.
      Head stays fixed, body scrolls. -->
 <dialog id="viewer" aria-labelledby="viewer-title">
-  <header id="viewer-head">
+  <header id="viewer-head" class="sheet-head">
     <div id="viewer-names">
       <h2 id="viewer-title"></h2>
       <p id="viewer-meta"></p>
     </div>
     <!-- The right-click menu, for a finger: there is no right-click on touch. -->
-    <button type="button" id="viewer-more" aria-label="More" aria-haspopup="menu">
+    <button type="button" id="viewer-more" class="sheet-btn" aria-label="More" aria-haspopup="menu">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-more"/></svg>
     </button>
-    <button type="button" id="viewer-close" aria-label="Close this view" title="Close this view  Esc">
+    <button type="button" id="viewer-close" class="sheet-btn sheet-close" aria-label="Close this view" title="Close this view  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
@@ -919,12 +917,74 @@
      values stored as metadata on the item, original bytes untouched. Stage
      sized by CSS, frame positioned in % by ui/darkroom.js. -->
 <dialog id="darkroom" aria-labelledby="darkroom-title">
-  <header id="darkroom-head">
-    <h2 id="darkroom-title">Edit picture</h2>
-    <button type="button" id="darkroom-close" aria-label="Close the picture editor" title="Close the picture editor  Esc">
+  <header class="sheet-head">
+    <h2 id="darkroom-title" class="sheet-title">Edit picture</h2>
+    <button type="button" id="darkroom-close" class="sheet-btn sheet-close" aria-label="Close the picture editor" title="Close the picture editor  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
+  <div class="sheet-split">
+  <div class="rows">
+    <!-- Rotate (pair, one press each way) and mirror (toggles with aria-pressed).
+         Titles disambiguate flip vs flop. -->
+    <div class="side-sec">
+      <div class="btn-row"><button type="button" id="dk-turn-l"
+              title="Turn the picture a quarter to the left">
+        <svg class="ico dk-mirror" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Turn left
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-turn-r"
+              title="Turn the picture a quarter to the right">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>Turn right
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-flip-x" aria-pressed="false"
+              title="Mirror the picture left to right">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>Flip
+      </button></div>
+      <div class="btn-row"><button type="button" id="dk-flip-y" aria-pressed="false"
+              title="Mirror the picture top to bottom">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-v"/></svg>Flop
+      </button></div>
+      <!-- Background removal toggle (no settings — the model decides). Hidden
+           entirely when workers or canvas readback are unavailable. -->
+      <div class="btn-row"><button type="button" id="dk-cutout" aria-pressed="false"
+              title="Take the background out and keep the subject">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>Remove background
+      </button></div>
+    </div>
+    <!-- Crop shapes, as the picture is shown (turned). A pressed one holds its
+         shape while the grips are dragged; pressed again, the crop is free. -->
+    <div class="side-sec">
+      <div class="btn-row dk-ratios" role="group" aria-label="Crop shape">
+        <button type="button" data-ratio="original" aria-pressed="false">Original</button>
+        <button type="button" data-ratio="1:1" aria-pressed="false">1:1</button>
+        <button type="button" data-ratio="4:5" aria-pressed="false">4:5</button>
+        <button type="button" data-ratio="16:9" aria-pressed="false">16:9</button>
+      </div>
+    </div>
+    <div class="side-sec">
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-sun"/></svg>Brightness<output for="dk-brightness">100%</output></span>
+        <input type="range" id="dk-brightness" min="0.4" max="1.6" step="0.01" value="1">
+      </label>
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-contrast"/></svg>Contrast<output for="dk-contrast">100%</output></span>
+        <input type="range" id="dk-contrast" min="0.4" max="1.6" step="0.01" value="1">
+      </label>
+      <label class="field">
+        <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-swatch"/></svg>Saturation<output for="dk-saturation">100%</output></span>
+        <input type="range" id="dk-saturation" min="0" max="2" step="0.01" value="1">
+      </label>
+    </div>
+    <div class="side-sec">
+      <div class="btn-row"><button type="button" id="darkroom-reset">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-restore"/></svg>Reset
+      </button></div>
+    </div>
+    <div class="ask-row">
+      <button type="button" id="darkroom-cancel">Cancel</button>
+      <button type="button" id="darkroom-apply" class="primary">Apply</button>
+    </div>
+  </div>
   <!-- Handles built by the module (same table as the board card handles).
        Plate shrink-wraps the picture — frame is in %, so the parent must be
        exactly the image, not a letterboxed container. Quarter turns use
@@ -939,75 +999,18 @@
       </div>
     </div>
   </div>
-  <!-- Rotate (pair, one press each way) and mirror (toggles with aria-pressed).
-       Titles disambiguate flip vs flop. -->
-  <div id="darkroom-tools">
-    <button type="button" id="dk-turn-l" class="dk-tool"
-            title="Turn the picture a quarter to the left">
-      <svg class="ico dk-mirror" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Left
-    </button>
-    <button type="button" id="dk-turn-r" class="dk-tool"
-            title="Turn the picture a quarter to the right">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Right
-    </button>
-    <button type="button" id="dk-flip-x" class="dk-tool" aria-pressed="false"
-            title="Mirror the picture left to right">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-h"/></svg>
-      Flip
-    </button>
-    <button type="button" id="dk-flip-y" class="dk-tool" aria-pressed="false"
-            title="Mirror the picture top to bottom">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flip-v"/></svg>
-      Flop
-    </button>
-    <!-- Background removal toggle (no settings — the model decides). Hidden
-         entirely when workers or canvas readback are unavailable. -->
-    <button type="button" id="dk-cutout" class="dk-tool" aria-pressed="false"
-            title="Take the background out and keep the subject">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>
-      Remove background
-    </button>
   </div>
-  <!-- Crop shapes, as the picture is shown (turned). A pressed one holds its
-       shape while the grips are dragged; pressed again, the crop is free. -->
-  <div class="dk-ratios" role="group" aria-label="Crop shape">
-    <button type="button" class="dk-tool" data-ratio="original" aria-pressed="false">Original</button>
-    <button type="button" class="dk-tool" data-ratio="1:1" aria-pressed="false">1:1</button>
-    <button type="button" class="dk-tool" data-ratio="4:5" aria-pressed="false">4:5</button>
-    <button type="button" class="dk-tool" data-ratio="16:9" aria-pressed="false">16:9</button>
-  </div>
-  <div id="darkroom-dials">
-    <label class="dk-dial">
-      <span>Brightness</span>
-      <input type="range" id="dk-brightness" min="0.4" max="1.6" step="0.01" value="1">
-      <output for="dk-brightness">100%</output>
-    </label>
-    <label class="dk-dial">
-      <span>Contrast</span>
-      <input type="range" id="dk-contrast" min="0.4" max="1.6" step="0.01" value="1">
-      <output for="dk-contrast">100%</output>
-    </label>
-    <label class="dk-dial">
-      <span>Saturation</span>
-      <input type="range" id="dk-saturation" min="0" max="2" step="0.01" value="1">
-      <output for="dk-saturation">100%</output>
-    </label>
-  </div>
-  <!-- Borrows .ask-row from #ask — one button style across all dialogs. -->
-  <footer id="darkroom-foot" class="ask-row">
-    <button type="button" id="darkroom-reset">Reset</button>
-    <span class="ask-gap"></span>
-    <button type="button" id="darkroom-cancel">Cancel</button>
-    <button type="button" id="darkroom-apply">Apply</button>
-  </footer>
 </dialog>
 
 <!-- Credits dialog. Static markup (ui/credits.js is just listeners). Faces are
      committed files, not GitHub URLs — no external requests, works offline. -->
 <dialog id="credits" aria-labelledby="credits-title">
-  <h2 id="credits-title">Credits</h2>
+  <header class="sheet-head">
+    <h2 id="credits-title" class="sheet-title">Credits</h2>
+    <button type="button" id="credits-close" class="sheet-btn sheet-close" aria-label="Close the credits" title="Close the credits  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <!-- The scroller. The sheet itself must not scroll: a scrolling <dialog>
        reserves the scrollbar's strip inside its own border box and Chromium
        does not round that strip, so both right corners square off once the
@@ -1047,7 +1050,8 @@
   <!-- The fold. <details> for free open/close state. Its links are checked
        against THIRD-PARTY.md by tests/credits.test.js. -->
   <details class="credits-more">
-    <summary>More</summary>
+    <summary>More
+      <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
     <h3 class="credits-head">Contributors</h3>
     <ul class="credit-list credits-fold-list">
       <li class="credit">
@@ -1068,264 +1072,284 @@
         </div>
       </li>
     </ul>
-    <h3 class="credits-head credits-head-deps">Inspiration</h3>
-    <p class="credits-note">The wallpapers are inspired by the work of
-      <a href="https://www.andrewzuckerman.com" target="_blank" rel="noopener noreferrer">Andrew Zuckerman</a>.</p>
-    <h3 class="credits-head credits-head-deps">Made with</h3>
-    <!-- A block each, three to a row, in the order of the names on them. A
-         press drops the block's own details: where it comes from, its licence,
-         who made it, what it does here. Both ways in motion - ui/credits.ts
-         takes the toggle over.
+    <h3 class="credits-head">Made with</h3>
+    <!-- A row each, in the order of the names: the name, and its licence at the
+         far end. A press drops what it does here, who made it and where it
+         comes from. Both ways in motion - ui/credits.ts takes the toggle over.
          Every source link stays in here (tests/credits.test.js holds them
          against THIRD-PARTY.md). -->
     <ul class="credits-deps">
       <li><details class="credits-dep">
-        <summary>Ambient Piano</summary>
+        <summary>Ambient Piano <span class="credits-lic">Pixabay Content License</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://pixabay.com/music/ambient-ambient-piano-595681/" target="_blank" rel="noopener noreferrer">Ambient Piano</a></span>
-          <span class="credits-lic">Pixabay Content License</span>
-          <span class="credits-by">leberch</span>
           <span class="credits-why">i like how calm it is, clears my mind</span>
+          <span class="credits-by">leberch</span>
+          <span class="credits-src"><a href="https://pixabay.com/music/ambient-ambient-piano-595681/" target="_blank" rel="noopener noreferrer">pixabay.com</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Capacitor</summary>
+        <!-- An inspiration, not a dependency: no code or data taken, so no
+             licence and no THIRD-PARTY.md entry. Vomit Draft is the other. -->
+        <summary>Andrew Zuckerman</summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/ionic-team/capacitor" target="_blank" rel="noopener noreferrer">Capacitor</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Ionic</span>
+          <span class="credits-why">The inspiration for the wallpapers.</span>
+          <span class="credits-src"><a href="https://www.andrewzuckerman.com/" target="_blank" rel="noopener noreferrer">andrewzuckerman.com</a></span>
+        </div>
+      </details></li>
+      <li><details class="credits-dep">
+        <summary>Capacitor <span class="credits-lic">MIT</span></summary>
+        <div class="credits-dep-body">
           <span class="credits-why">The Android app&rsquo;s shell.</span>
+          <span class="credits-by">Ionic</span>
+          <span class="credits-src"><a href="https://github.com/ionic-team/capacitor" target="_blank" rel="noopener noreferrer">github.com/ionic-team/capacitor</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Cuelume</summary>
+        <summary>Cuelume <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/Danilaa1/cuelume" target="_blank" rel="noopener noreferrer">Cuelume</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Danila</span>
           <span class="credits-why">The interface sounds, synthesised live.</span>
+          <span class="credits-by">Danila</span>
+          <span class="credits-src"><a href="https://github.com/Danilaa1/cuelume" target="_blank" rel="noopener noreferrer">github.com/Danilaa1/cuelume</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Electron</summary>
+        <summary>Electron <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/electron/electron" target="_blank" rel="noopener noreferrer">Electron</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">OpenJS Foundation</span>
           <span class="credits-why">The desktop app&rsquo;s window.</span>
+          <span class="credits-by">OpenJS Foundation</span>
+          <span class="credits-src"><a href="https://github.com/electron/electron" target="_blank" rel="noopener noreferrer">github.com/electron/electron</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
         <!-- Desktop FFmpeg — GPL (separate from the browser LGPL build, ffmpeg.wasm). -->
-        <summary>FFmpeg</summary>
+        <summary>FFmpeg <span class="credits-lic">GPL-3.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/FFmpeg/FFmpeg" target="_blank" rel="noopener noreferrer">FFmpeg</a>,
-            <a href="https://github.com/GyanD/codexffmpeg" target="_blank" rel="noopener noreferrer">GyanD</a>,
-            <a href="https://evermeet.cx/ffmpeg/" target="_blank" rel="noopener noreferrer">evermeet.cx</a>
-            and <a href="https://johnvansickle.com/ffmpeg/" target="_blank" rel="noopener noreferrer">John Van Sickle</a> builds</span>
-          <span class="credits-lic">GPL-3.0</span>
-          <span class="credits-by">The FFmpeg authors</span>
           <span class="credits-why">In the desktop app only: pulls a poster frame
             straight from a clip, with no download and no network. Its source is
             published beside each build: see
             <a href="https://github.com/KostaJovanovic/mbrd/blob/main/.github/THIRD-PARTY.md#code" target="_blank" rel="noopener noreferrer">THIRD-PARTY.md</a>.</span>
+          <span class="credits-by">The FFmpeg authors</span>
+          <span class="credits-src"><a href="https://github.com/FFmpeg/FFmpeg" target="_blank" rel="noopener noreferrer">FFmpeg</a>,
+            <a href="https://github.com/GyanD/codexffmpeg" target="_blank" rel="noopener noreferrer">GyanD</a>,
+            <a href="https://evermeet.cx/ffmpeg/" target="_blank" rel="noopener noreferrer">evermeet.cx</a>
+            and <a href="https://johnvansickle.com/ffmpeg/" target="_blank" rel="noopener noreferrer">John Van Sickle</a> builds</span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>ffmpeg.wasm</summary>
+        <summary>ffmpeg.wasm <span class="credits-lic">MIT over LGPL-2.1</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener noreferrer">ffmpeg.wasm</a></span>
-          <span class="credits-lic">MIT over LGPL-2.1</span>
-          <span class="credits-by">ffmpegwasm</span>
           <span class="credits-why">Fetched on request to pull a still from a clip
             this browser cannot open.</span>
+          <span class="credits-by">ffmpegwasm</span>
+          <span class="credits-src"><a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener noreferrer">github.com/ffmpegwasm/ffmpeg.wasm</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>file&#8209;analyser</summary>
+        <summary>file&#8209;analyser <span class="credits-lic">borrowed data</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/KostaJovanovic/Universal-File-Analyser" target="_blank" rel="noopener noreferrer">file&#8209;analyser</a></span>
-          <span class="credits-lic">borrowed data</span>
-          <span class="credits-by">valjdakosta</span>
           <span class="credits-why">File-type names, so a dropped <code>.sldprt</code>
             reads &ldquo;SolidWorks&rdquo;.</span>
+          <span class="credits-by">valjdakosta</span>
+          <span class="credits-src"><a href="https://github.com/KostaJovanovic/Universal-File-Analyser" target="_blank" rel="noopener noreferrer">github.com/KostaJovanovic/Universal-File-Analyser</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>heic2any</summary>
+        <summary>heic2any <span class="credits-lic">MIT, LGPL-3.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/alexcorvi/heic2any" target="_blank" rel="noopener noreferrer">heic2any</a>,
-            <a href="https://github.com/strukturag/libheif" target="_blank" rel="noopener noreferrer">libheif</a></span>
-          <span class="credits-lic">MIT, LGPL-3.0</span>
-          <span class="credits-by">Alex Corvi, struktur&#160;AG</span>
           <span class="credits-why">Draws a HEIC photograph where the browser has
             no decoder of its own to lend.</span>
+          <span class="credits-by">Alex Corvi, struktur&#160;AG</span>
+          <span class="credits-src"><a href="https://github.com/alexcorvi/heic2any" target="_blank" rel="noopener noreferrer">heic2any</a>,
+            <a href="https://github.com/strukturag/libheif" target="_blank" rel="noopener noreferrer">libheif</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>KaTeX</summary>
+        <summary>KaTeX <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/KaTeX/KaTeX" target="_blank" rel="noopener noreferrer">KaTeX</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Khan Academy and contributors</span>
           <span class="credits-why">Typesets the mathematics in a LaTeX document
             and in Markdown.</span>
+          <span class="credits-by">Khan Academy and contributors</span>
+          <span class="credits-src"><a href="https://github.com/KaTeX/KaTeX" target="_blank" rel="noopener noreferrer">github.com/KaTeX/KaTeX</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>libarchive.js</summary>
+        <summary>libarchive.js <span class="credits-lic">MIT, BSD-2-Clause</span></summary>
         <div class="credits-dep-body">
+          <span class="credits-why">Opens 7z and RAR archives, in a worker.</span>
+          <span class="credits-by">Nika Begiashvili, the libarchive project</span>
           <span class="credits-src"><a href="https://github.com/nika-begiashvili/libarchivejs" target="_blank" rel="noopener noreferrer">libarchive.js</a>,
             <a href="https://github.com/libarchive/libarchive" target="_blank" rel="noopener noreferrer">libarchive</a></span>
-          <span class="credits-lic">MIT, BSD-2-Clause</span>
-          <span class="credits-by">Nika Begiashvili, the libarchive project</span>
-          <span class="credits-why">Opens 7z and RAR archives, in a worker.</span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>LibRaw</summary>
+        <summary>LibRaw <span class="credits-lic">ISC, LGPL-2.1</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/ybouane/LibRaw-Wasm" target="_blank" rel="noopener noreferrer">LibRaw&#8209;Wasm</a>,
-            <a href="https://github.com/LibRaw/LibRaw" target="_blank" rel="noopener noreferrer">LibRaw</a></span>
-          <span class="credits-lic">ISC, LGPL-2.1</span>
-          <span class="credits-by">ybouane, LibRaw LLC</span>
           <span class="credits-why">Demosaics a camera RAW into a full picture,
             in a worker.</span>
+          <span class="credits-by">ybouane, LibRaw LLC</span>
+          <span class="credits-src"><a href="https://github.com/ybouane/LibRaw-Wasm" target="_blank" rel="noopener noreferrer">LibRaw&#8209;Wasm</a>,
+            <a href="https://github.com/LibRaw/LibRaw" target="_blank" rel="noopener noreferrer">LibRaw</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>occt&#8209;import&#8209;js</summary>
+        <summary>occt&#8209;import&#8209;js <span class="credits-lic">LGPL-2.1</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/kovacsv/occt-import-js" target="_blank" rel="noopener noreferrer">occt&#8209;import&#8209;js</a></span>
-          <span class="credits-lic">LGPL-2.1</span>
-          <span class="credits-by">Viktor Kov&#225;cs, Open CASCADE</span>
           <span class="credits-why">Turns a STEP or IGES file, which holds surfaces
             rather than triangles, into a model a card can draw.</span>
+          <span class="credits-by">Viktor Kov&#225;cs, Open CASCADE</span>
+          <span class="credits-src"><a href="https://github.com/kovacsv/occt-import-js" target="_blank" rel="noopener noreferrer">github.com/kovacsv/occt-import-js</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>ONNX Runtime</summary>
+        <summary>ONNX Runtime <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">ONNX Runtime</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Microsoft</span>
           <span class="credits-why">Runs the background remover: the web build in
             a browser and on a phone, the Node build in the desktop app.</span>
+          <span class="credits-by">Microsoft</span>
+          <span class="credits-src"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">github.com/microsoft/onnxruntime</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>pdf.js</summary>
+        <summary>pdf.js <span class="credits-lic">Apache-2.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">pdf.js</a></span>
-          <span class="credits-lic">Apache-2.0</span>
-          <span class="credits-by">Mozilla</span>
           <span class="credits-why">Draws page one of a PDF or <code>.ai</code> as a
             card picture.</span>
+          <span class="credits-by">Mozilla</span>
+          <span class="credits-src"><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">github.com/mozilla/pdf.js</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Phosphor Icons</summary>
+        <summary>Phosphor Icons <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/phosphor-icons/core" target="_blank" rel="noopener noreferrer">Phosphor Icons</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Phosphor</span>
           <span class="credits-why">The sticker shapes.</span>
+          <span class="credits-by">Phosphor</span>
+          <span class="credits-src"><a href="https://github.com/phosphor-icons/core" target="_blank" rel="noopener noreferrer">github.com/phosphor-icons/core</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>sharp</summary>
+        <summary>sharp <span class="credits-lic">Apache-2.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/lovell/sharp" target="_blank" rel="noopener noreferrer">sharp</a></span>
-          <span class="credits-lic">Apache-2.0</span>
-          <span class="credits-by">Lovell Fuller, libvips</span>
           <span class="credits-why">In the desktop app only: opens pictures a
             browser cannot, such as HEIC.</span>
+          <span class="credits-by">Lovell Fuller, libvips</span>
+          <span class="credits-src"><a href="https://github.com/lovell/sharp" target="_blank" rel="noopener noreferrer">github.com/lovell/sharp</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Simple Icons</summary>
+        <summary>Simple Icons <span class="credits-lic">CC0-1.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener noreferrer">Simple Icons</a></span>
-          <span class="credits-lic">CC0-1.0</span>
-          <span class="credits-by">Simple Icons</span>
           <span class="credits-why">The site logos on link cards.</span>
+          <span class="credits-by">Simple Icons</span>
+          <span class="credits-src"><a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener noreferrer">github.com/simple-icons/simple-icons</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Typefaces</summary>
+        <summary>Typefaces <span class="credits-lic">OFL 1.1</span></summary>
         <div class="credits-dep-body">
+          <span class="credits-why">The typefaces, and the Cyrillic ones.</span>
+          <span class="credits-by">Google Fonts, Undercase Type, Vercel, Cyreal, Huerta Tipográfica</span>
           <span class="credits-src"><a href="https://github.com/googlefonts/Playfair" target="_blank" rel="noopener noreferrer">Playfair</a>,
             <a href="https://github.com/undercasetype/Fraunces" target="_blank" rel="noopener noreferrer">Fraunces</a>,
             <a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist and Geist&#160;Mono</a>,
             <a href="https://github.com/cyrealtype/Lora-Cyrillic" target="_blank" rel="noopener noreferrer">Lora</a>,
             <a href="https://github.com/huertatipografica/piazzolla" target="_blank" rel="noopener noreferrer">Piazzolla</a></span>
-          <span class="credits-lic">OFL 1.1</span>
-          <span class="credits-by">Google Fonts, Undercase Type, Vercel, Cyreal, Huerta Tipográfica</span>
-          <span class="credits-why">The typefaces, and the Cyrillic ones.</span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>U&#178;&#8209;Net</summary>
+        <summary>U&#178;&#8209;Net <span class="credits-lic">Apache-2.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/xuebinqin/U-2-Net" target="_blank" rel="noopener noreferrer">U&#178;&#8209;Net (u2netp)</a></span>
-          <span class="credits-lic">Apache-2.0</span>
-          <span class="credits-by">Xuebin Qin and others</span>
           <span class="credits-why">The model that finds the subject when a
             picture&rsquo;s background is removed.</span>
+          <span class="credits-by">Xuebin Qin and others</span>
+          <span class="credits-src"><a href="https://github.com/xuebinqin/U-2-Net" target="_blank" rel="noopener noreferrer">U&#178;&#8209;Net (u2netp)</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>BEN2 and BiRefNet</summary>
+        <summary>BEN2 and BiRefNet <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://github.com/PramaLLC/BEN2" target="_blank" rel="noopener noreferrer">BEN2</a>, <a href="https://github.com/ZhengPeng7/BiRefNet" target="_blank" rel="noopener noreferrer">BiRefNet</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Prama LLC, and Peng Zheng and others</span>
           <span class="credits-why">The finer ones the desktop app downloads
             for the same job.</span>
+          <span class="credits-by">Prama LLC, and Peng Zheng and others</span>
+          <span class="credits-src"><a href="https://github.com/PramaLLC/BEN2" target="_blank" rel="noopener noreferrer">BEN2</a>, <a href="https://github.com/ZhengPeng7/BiRefNet" target="_blank" rel="noopener noreferrer">BiRefNet</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>UTIF.js</summary>
+        <summary>UTIF.js <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
+          <span class="credits-why">Decodes TIFF, in a worker.</span>
+          <span class="credits-by">Photopea, Nodeca</span>
           <span class="credits-src"><a href="https://github.com/photopea/UTIF.js" target="_blank" rel="noopener noreferrer">UTIF.js</a>,
             <a href="https://github.com/nodeca/pako" target="_blank" rel="noopener noreferrer">pako</a></span>
-          <span class="credits-lic">MIT</span>
-          <span class="credits-by">Photopea, Nodeca</span>
-          <span class="credits-why">Decodes TIFF, in a worker.</span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <!-- An inspiration, not a dependency: no code or data taken, so no
-             licence chip and no THIRD-PARTY.md entry. -->
         <summary>Vomit Draft</summary>
         <div class="credits-dep-body">
-          <span class="credits-src"><a href="https://vomitdraft.com" target="_blank" rel="noopener noreferrer">vomitdraft.com</a></span>
           <span class="credits-why">The inspiration for the text editor&rsquo;s
             Vomit Mode.</span>
+          <span class="credits-src"><a href="https://vomitdraft.com" target="_blank" rel="noopener noreferrer">vomitdraft.com</a></span>
         </div>
       </details></li>
     </ul>
   </details>
-  </div>
-
-  <!-- .ask-row, same as every other dialog. -->
-  <div class="ask-row">
-    <span class="ask-gap"></span>
-    <button type="button" id="credits-close">Close</button>
   </div>
 </dialog>
 
 <!-- Inventory: what the board contains and how large it is. Shell only — body
      built by ui/inventory.js on each open. Leads into the Optimize action. -->
 <dialog id="inventory" aria-labelledby="inventory-title">
-  <h2 id="inventory-title">What is in this board</h2>
+  <header class="sheet-head">
+    <h2 id="inventory-title" class="sheet-title">What is in this board</h2>
+    <button type="button" id="inventory-close" class="sheet-btn sheet-close" aria-label="Close this list" title="Close this list  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
   <div id="inventory-body"></div>
   <!-- Ids, not data-cmd — a <dialog> is in the top layer, outside the sidebar's
        delegated listener. ui/inventory.js wires these. -->
+  <div class="btn-row">
+    <button type="button" id="inventory-optimize"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-shrink"/></svg>Optimize</button>
+  </div>
+</dialog>
+
+<!-- Every keyboard shortcut. Shell only, filled by ui/shortcuts.ts on first open.
+     The scroller is the credits sheet's, for the reason given there. -->
+<dialog id="shortcuts" aria-labelledby="shortcuts-title">
+  <header class="sheet-head">
+    <h2 id="shortcuts-title" class="sheet-title">Shortcuts</h2>
+    <button type="button" id="shortcuts-close" class="sheet-btn sheet-close" aria-label="Close the shortcuts" title="Close the shortcuts  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div class="credits-scroll"><div id="shortcuts-body"></div></div>
+</dialog>
+
+<!-- Collage letters, from the Debug fold: ui/collage.ts wires it and draws into
+     the mount. The rows are the settings panel's (.field, .check). The page at
+     /collage has a copy of this block, made by tools/gen-shell.mjs. -->
+<dialog id="collage" aria-labelledby="collage-title">
+  <header class="sheet-head">
+    <h2 id="collage-title" class="sheet-title">Collage letters</h2>
+    <button type="button" id="collage-close" class="sheet-btn sheet-close" aria-label="Close the collage letters" title="Close the collage letters  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div id="collage-mount"></div>
+  <div class="ask-row collage-line">
+    <input id="collage-word" class="lp-input" type="text" aria-label="Text"
+           autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button type="button" id="collage-shuffle">Shuffle</button>
+  </div>
+  <p id="collage-note" role="status" hidden>Letters, numbers and signs only, up to 8.</p>
+  <div class="collage-rows rows">
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flower"/></svg>Made of</span><button type="button" id="collage-kind" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Paper</span><button type="button" id="collage-paper" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
+    <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
+  </div>
   <div class="ask-row">
-    <button type="button" id="inventory-optimize">Optimize</button>
-    <span class="ask-gap"></span>
-    <button type="button" id="inventory-close">Close</button>
+    <button type="button" id="collage-save">Save picture</button>
+    <button type="button" id="collage-put" class="primary">Put on board</button>
   </div>
 </dialog>
 

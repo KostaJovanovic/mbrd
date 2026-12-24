@@ -13,7 +13,7 @@
   max-height: none;
   padding: 0;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
@@ -24,60 +24,35 @@
 }
 /* display:flex on [open] only — a flat flex outranks UA display:none. */
 #viewer[open] { display: flex; flex-direction: column; }
-#viewer::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
+#viewer::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
 
-#viewer-head {
-  flex: none;
+/* The one dialog with no padding of its own, so its head brings it. */
+#viewer-head { padding: 10px 14px 6px 18px; }
+/* A row and not a headline: the name is the user's own file, and a headline
+   over a document that opens with its own heading read as two. */
+#viewer-names {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px 12px 20px;
-  border-bottom: var(--hairline) solid var(--rule-2);
+  align-items: baseline;
+  gap: 8px;
 }
-#viewer-names { min-width: 0; flex: 1 1 auto; }
 #viewer-title {
+  min-width: 0;
   margin: 0;
-  font-family: var(--font-display);
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #viewer-meta {
-  margin: 2px 0 0;
+  flex: none;
+  margin: 0;
   color: var(--ink-3);
-  font-size: var(--t-tiny);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--t-small);
 }
 #viewer-meta:empty { display: none; }
-/* The ⋯ button wears the close's dress: two quiet buttons at the end of the head. */
-:is(#viewer-close, #viewer-more) {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button); height: var(--icon-button);
-  /* No browser padding: in the picture viewer the 20px glyph is wider than
-     what a button's default 6px a side leaves of 28. */
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-@media (hover: hover) {
-  :is(#viewer-close, #viewer-more):hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-:is(#viewer-close, #viewer-more):active { background: var(--paper-3); }
-:is(#viewer-close, #viewer-more):focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-:is(#viewer-close, #viewer-more) svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* A document being written has its own menus in the ribbon. */
 #viewer[data-edit] #viewer-more { display: none; }
 
@@ -144,12 +119,27 @@
   border-radius: var(--leaf);
   box-shadow: var(--shadow-1);
 }
-.viewer-audio { width: min(640px, 100%); margin-top: 16px; }
+/* A sound's controls (soundControls(), ui/viewer.ts): the playlist window's
+   player on one line. Two classes, over that one's own column (mobile.css). */
+.viewer-sound.pw-player {
+  flex-direction: row;
+  align-items: center;
+  width: min(640px, 100%);
+  margin-top: 16px;
+  padding: 0;
+}
+.viewer-sound.pw-player::after { content: none; }
+.viewer-sound .pw-play { flex: none; }
+.viewer-sound .pw-seek { flex: 1 1 auto; min-width: 0; }
+.viewer-sound .np-volume { flex: none; display: flex; align-items: center; gap: 6px; }
+.viewer-sound .np-volume .ico { color: var(--ink-3); }
+.viewer-sound .np-volume input { width: 68px; }
+@media (max-width: 460px) { .viewer-sound .np-volume { display: none; } }
 
 /* ── The lightbox: what the viewer becomes for a picture or a clip ─────────
    A photo in a 1100px paper card on a wide monitor is too small for its room,
    but a full-window stage boxes the reader out of the board. data-media is a
-   near-full inset card: a big near-black stage floating on the dimmed, blurred
+   near-full inset card: a big near-black stage floating on the dimmed
    board, which stays visible around its edges. max-height: 100% works because
    the grid row is pinned to minmax(0, 1fr). */
 #viewer[data-media] {
@@ -159,29 +149,19 @@
   max-width: none;
   max-height: none;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
   /* Near-black, not the ink token — neutral ground for judging photos. */
   background: rgb(14 13 12 / 0.94);
   color: rgb(255 255 255 / 0.92);
 }
-/* Dims and blurs the board rather than hiding it, so the inset card reads as
-   floating over the work, not a new full screen. */
-#viewer[data-media]::backdrop {
-  background: color-mix(in srgb, var(--scrim) 58%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-/* Head becomes a caption over the picture, not a bar. */
-#viewer[data-media] #viewer-head {
-  border-bottom: 0;
-  background: none;
-}
+/* Dims the board rather than hiding it, so the inset card reads as floating
+   over the work, not a new full screen. */
+#viewer[data-media]::backdrop { background: color-mix(in srgb, var(--scrim) 58%, transparent); }
 #viewer[data-media] #viewer-meta { color: rgb(255 255 255 / 0.55); }
 /* A solid disc over the stage, not a bare icon that vanishes on a busy photo.
    Square at Harsh, as the other closes are: it is a close, not a circle with a meaning. */
 #viewer[data-media] :is(#viewer-close, #viewer-more) {
-  border-radius: var(--radius-pill);
   background: rgb(14 13 12 / 0.55);
   border: var(--hairline) solid rgb(255 255 255 / 0.32);
   color: rgb(255 255 255 / 0.92);
@@ -593,15 +573,16 @@
 .viewer-more {
   display: block;
   margin: 14px auto 0;
-  padding: 8px 18px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  color: var(--ink-2);
-  font-size: var(--t-small);
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   cursor: pointer;
 }
-.viewer-more:hover { background: var(--paper-2); color: var(--accent-deep); }
+@media (hover: hover) {
+  .viewer-more:hover { background: var(--paper-3); color: var(--accent-deep); }
+}
 .viewer-more:disabled { color: var(--ink-3); cursor: default; }
 
 .doc-svg { display: grid; place-items: center; }

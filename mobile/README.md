@@ -61,7 +61,7 @@ APK. Nobody has tried this on a phone yet.
 | `bridge/lifecycle.ts` | What the desktop's main process sends the page: opened files, the pause, Back, the bar colour |
 | `bridge/share.ts` | `navigator.share` and download links, which the WebView lacks |
 | `bridge/bytes.ts`, `native.ts`, `boot.ts` | The page half of the byte channel, plugin calls and events, and the boot object |
-| `android/.../MainActivity.java` | Registers the plugins, asks for the storage grant, and owns the insets, the bar colour, full screen in landscape, Back and incoming intents |
+| `android/.../BoardActivity.java` | Registers the plugins, asks for the storage grant, and owns the insets, the bar colour, full screen in landscape, Back and incoming intents |
 | `android/.../MbrdShell.java` | Injects the bridge and installs the routing. Startup notes, share, the bar colour, incoming files, the pause, the update check |
 | `android/.../MbrdWebViewClient.java` | Every request to the app origin, for the page and its service worker, with the CSP |
 | `android/.../MbrdRouter.java` | Which staged file a path names: the twin of `readPage()` in `desktop/protocol.ts` |
@@ -96,14 +96,14 @@ The bridge also adds what a WebView lacks:
   the bytes to the Save dialog a board uses.
 - **`navigator.share`**: text, a link, or one file, through the system share
   sheet.
-- **Back.** `MainActivity` asks `window.__mbrdBack()` first. The page closes its
+- **Back.** `BoardActivity` asks `window.__mbrdBack()` first. The page closes its
   top layer: an open menu, then a dialog, then whatever answers Escape, which
   marks the press with `markClosed()` in `util.ts`. With nothing left open, the
   app goes to the background and keeps the board.
 - **The pause.** A phone does not close, it pauses and may be killed after. So
   the flush the desktop runs before a close runs on the pause.
 - **The bar colour.** The status and gesture bands are black when the phone is
-  in dark mode and white in light mode (`MainActivity.applyBars`). They used to
+  in dark mode and white in light mode (`BoardActivity.applyBars`). They used to
   follow the page's background through a bridge call, and a flood of those
   calls made the bars flicker.
 
@@ -152,7 +152,7 @@ desktop.
 With the storage grant, the boards live in `Documents/mbrd/` and the store in
 `Documents/mbrd/.store/`, so both survive an uninstall and the boards show in
 Files. The grant is All files access on Android 11 and later, and the write
-permission before that. Before the bridge loads, `MainActivity` shows a screen
+permission before that. Before the bridge loads, `BoardActivity` shows a screen
 that says why, with Allow and Not now. Not now keeps everything in the app's
 private folder for that run, a note on the board says where, and the next start
 asks again. The first run with the grant moves the private store across.

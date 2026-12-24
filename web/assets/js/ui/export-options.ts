@@ -33,7 +33,7 @@ const PPI_MAX = 1200;
 const MARGIN_MAX = 200;
 
 /** The preview's long edge in CSS pixels, and how long typing may run before it redraws. */
-const PREVIEW_EDGE = 320;
+const PREVIEW_EDGE = 400;
 const SETTLE_MS = 180;
 
 /**
@@ -141,7 +141,7 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     const row = boxes[key].closest('label');
     if (row) row.hidden = !applies[key];
   }
-  include.hidden = !Object.values(applies).some(Boolean);
+  include.hidden = onlyRow.hidden && !Object.values(applies).some(Boolean);
 
   /** The options as the box shows them now, bounded. */
   const read = (): ExportOpts => ({
@@ -214,6 +214,7 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     };
     go.addEventListener('click', e => { e.preventDefault(); save(); }, { signal });
     cancel.addEventListener('click', close, { signal });
+    document.getElementById('xo-close')?.addEventListener('click', close, { signal });
     // Enter anywhere in the box saves.
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); save(); }

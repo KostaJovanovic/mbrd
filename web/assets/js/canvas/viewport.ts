@@ -3,7 +3,7 @@
 // translate+scale, and one GPU layer only while the view moves (see _pin).
 // Items lay out at cssY = -worldY, so the vertical translate is +panY*zoom.
 
-import { clamp, cssMs, rafThrottle, emitter, reducedMotion } from '../util.ts';
+import { clamp, cssMs, emitter, heldSideways, rafThrottle, reducedMotion } from '../util.ts';
 import { qualityLevel } from '../quality.ts';
 import type { Emitter } from '../util.ts';
 import { itemBounds } from '../geometry.ts';
@@ -1232,6 +1232,9 @@ export class Viewport {
     }
     const box = items && items.length ? itemBounds(items) : null;
     if (!box) return this.recenter(ms);
+    // The margins are written for a tall window; on a phone held sideways they
+    // took most of its height, and the tour's took all of it.
+    if (heldSideways()) pad = Math.min(pad, this.height / 8);
     const { x0, y0, x1, y1 } = box;
     const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
     const room = this.width - this._shift() * 2;
@@ -1243,7 +1246,7 @@ export class Viewport {
     // `foot` is a strip along the bottom something else covers (the tour's bar):
     // the box is centred above it, so the view's centre sits lower by half of it.
     const zEnd = this.zoomLocked ? this.zoom : z;
-    this._frame({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 + foot / 2 / zEnd }, z, ms);
+    this._frame({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 - foot / 2 / zEnd }, z, ms);
   }
 
   /**

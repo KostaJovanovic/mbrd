@@ -121,7 +121,7 @@ if errorlevel 1 (
   echo   adb could not install on %1. See above.
   exit /b 0
 )
-adb -s %1 shell am start -n com.valjdakosta.mbrd/.MainActivity >nul
+adb -s %1 shell am start -n com.valjdakosta.mbrd/.BoardActivity >nul
 set /a MBRD_PHONES+=1
 exit /b 0
 

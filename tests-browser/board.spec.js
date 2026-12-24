@@ -65,6 +65,24 @@ test('a card culled off screen comes back as it was', async ({ app }) => {
   expect(await item(app, id)).toMatchObject({ x: 0, y: -150 });
 });
 
+test('switching Canvas and Feed plays no exit or entrance on the hint cards', async ({ app }) => {
+  await settle(app);
+  for (const mode of ['mobile', 'desktop']) {
+    const played = await app.evaluate(mode => {
+      window.mbrd.cmds.setBoardMode(mode);
+      return {
+        mode: window.mbrd.board.layoutMode,
+        exits: document.querySelectorAll('#exit-layer .exit-anim').length,
+        entrances: document.getAnimations().filter(a => !(a instanceof CSSAnimation)
+          && !(a instanceof CSSTransition) && a.effect?.target?.closest?.('.item[data-type="ghost"]')).length,
+      };
+    }, mode);
+    expect(played).toEqual({ mode, exits: 0, entrances: 0 });
+    await frames(app, 4);
+  }
+  await expect(app.locator('#world .item[data-type="ghost"]')).toHaveCount(4);
+});
+
 test('zooming in lets go of the cards it leaves off screen, and zooming out brings them back', async ({ app }) => {
   const ids = [];
   for (let k = 0; k < 24; k++) ids.push(await sticker(app, -3000 + (k % 8) * 850, -1500 + Math.floor(k / 8) * 1500));

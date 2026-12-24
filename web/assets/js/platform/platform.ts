@@ -253,6 +253,8 @@ export interface Platform {
   setDocument(state: DocumentState): void;
   /** Reload on web; relaunch the process on desktop. */
   relaunch(): void;
+  /** Wear this app icon, an APP_ICONS id. The page's own links are ui/app-icon.ts's. */
+  setIcon(id: string): void;
 }
 
 // ---------------------------------------------------------------------------
@@ -517,6 +519,7 @@ const web: Platform = {
   auth: webAuth,
   setDocument: webSetDocument,
   relaunch: () => { location.reload(); },
+  setIcon: () => {},
 };
 
 // ---------------------------------------------------------------------------
@@ -546,4 +549,5 @@ export const platform: Readonly<Platform> = {
   get auth() { return current.auth; },
   setDocument(state) { current.setDocument(state); },
   relaunch() { current.relaunch(); },
+  setIcon(id) { current.setIcon(id); },
 };

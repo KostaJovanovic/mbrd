@@ -148,57 +148,8 @@
   gap: 8px;
 }
 
-/* Segmented undo/redo pill, matching #zoom-ctl. */
-#history-ctl {
-  display: flex;
-  align-items: stretch;
-  height: var(--chrome-button-h);
-  /* The ring inside, over the two buttons, as on #zoom-ctl (chrome.css), so
-     each half is a whole square button. */
-  outline: var(--hairline) solid var(--rule-2);
-  outline-offset: calc(-1 * var(--hairline));
-  border-radius: var(--leaf);
-  overflow: hidden;
-  background: var(--paper-card);
-  box-shadow: var(--shadow-1);
-  transition: opacity var(--dur-base) var(--ease);
-}
-#history-ctl button {
-  display: grid;
-  place-items: center;
-  /* The same inside on both halves, as #zoom-ctl's segments (chrome.css): undo
-     carries one edge and redo two, so halves of one width were 41 and 40
-     inside, and undo's glyph sat on a half pixel. */
-  flex: none;
-  box-sizing: content-box;
-  width: calc(var(--chrome-button-w) - 2px);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-#history-ctl button + button { border-left: 1px solid var(--rule); }
-/* The ring's allowance at the two ends, as on #zoom-ctl (chrome.css). */
-#history-ctl > button:first-child { border-left: var(--hairline) solid transparent; }
-#history-ctl > button:last-child { border-right: var(--hairline) solid transparent; }
-#history-ctl button:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
-#history-ctl button:active:not(:disabled) { background: var(--paper-3); }
-#history-ctl button:disabled { color: var(--ink-3); cursor: default; }
-#history-ctl svg {
-  width: 16px; height: 16px;
-  /* Scale the glyph, not the button -- scaling the button drags the seam. */
-  transition: transform var(--dur-base) var(--ease-back);
-}
-@media (hover: hover) {
-  #history-ctl button:hover:not(:disabled) svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
-}
-#history-ctl button:active:not(:disabled) svg {
-  /* The glyph press and its curve, argued at #zoom-ctl's copy (chrome.css). */
-  transform: scale(max(0.85, calc(1 - (1 - var(--btn-press)) * 6.33)));
-  transition: transform var(--dur-fast) var(--ease);
-}
+/* Undo and redo are dressed with the zoom bar (chrome.css). */
+#history-ctl { transition: opacity var(--dur-base) var(--ease); }
 
 /* ----------------------------------------------------------
    The drawer window (ui/drawer.ts)
@@ -218,7 +169,7 @@
   flex-direction: column;
   background: var(--paper-card);
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
   overflow: hidden;
   /* #sidebar's entrance, off the same edge. The 22px clears the shadow. */
@@ -249,79 +200,35 @@
   pointer-events: none;
   transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
 }
-.drawer-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 14px 12px 18px;
-  border-bottom: var(--hairline) solid var(--rule-2);
-  -webkit-user-select: none;
-  user-select: none;
-}
-.drawer-title {
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  color: var(--ink);
-}
-.drawer-spacer { flex: 1 1 auto; }
 
-/* The switch to the Special shelf, Restore all, and the destructive button beside them. */
-.drawer-special,
-.drawer-restore,
-.drawer-empty {
-  flex: none;
-  padding: 2px 7px;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--radius-xs);
-  background: none;
-  font-size: var(--t-tiny);
-  cursor: pointer;
-}
+/* The switch to the Special shelf, filled while that shelf is the one on show. */
 .drawer-special {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent-deep);
-}
-.drawer-special:hover { border-color: var(--accent-text); }
-/* Held in while that shelf is the one on show. */
-.drawer-special.is-on {
-  border-color: var(--accent-text);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.drawer-special[hidden],
-.drawer-restore[hidden],
-.drawer-empty[hidden] { display: none; }
-.drawer-restore { color: var(--ink-2); }
-.drawer-restore:hover { border-color: var(--rule-2); }
-.drawer-restore:disabled { color: var(--ink-3); cursor: default; border-color: transparent; }
-/* Destructive -- wears danger colour at rest. Asks before acting. */
-.drawer-empty { color: var(--danger); }
-.drawer-empty:hover { border-color: var(--danger); }
-.drawer-empty:disabled { color: var(--ink-3); cursor: default; border-color: transparent; }
-
-.drawer-close {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
+  height: 28px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
-  color: var(--ink-2);
+  font-size: var(--t-small);
+  color: var(--accent-deep);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-/* --paper-2, not --paper-3 -- tokens.css names -3 as the press state. */
+.drawer-special.is-on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 @media (hover: hover) {
-  .drawer-close:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .drawer-special:not(.is-on):hover { background: var(--paper-2); }
 }
-.drawer-close:active { background: var(--paper-3); }
-.drawer-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-.drawer-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
+.drawer-special:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+.drawer-special[hidden], .drawer-all[hidden] { display: none; }
+
+/* Restore all and Empty, under the shelves behind the panels' own line. */
+.drawer-all { flex: none; padding: 0 8px 8px; }
+.drawer-all::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 10px 8px;
+  background: var(--rule);
+}
 
 /* ---------------------------------------------------------------------------
    The Special shelf: the same window, dressed for what it holds.
@@ -338,8 +245,7 @@
     var(--paper-card);
   box-shadow: var(--shadow-2), inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 30%, transparent);
 }
-#drawer-window.is-special .drawer-head { border-bottom-color: var(--accent-text); }
-#drawer-window.is-special .drawer-title { color: var(--accent-deep); }
+#drawer-window.is-special .sheet-title { color: var(--accent-deep); }
 #drawer-window.is-special .drawer-shelf {
   border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--rule-2));
 }
@@ -349,7 +255,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 12px 14px;
+  padding: 4px 18px 14px;
 }
 
 /* One shelf: three slots on a ledge. The ledge is a border -- the edge
@@ -433,9 +339,8 @@
 }
 
 .drawer-none, .drawer-hint {
-  margin: 10px 2px 4px;
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
+  margin: 8px 0 0;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 

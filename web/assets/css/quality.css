@@ -71,14 +71,15 @@
 }
 
 /* Round, not nearly round. --leaf is 20px at this end, which caps a 35px
-   control to a pill but left the 42-45px glass buttons and the two short
-   drawer buttons a pixel or two short of one: a circle drawn slightly wrong.
+   control to a pill but left the 42-45px glass buttons a pixel or two short
+   of one: a circle drawn slightly wrong.
    These go the rest of the way. A new glass control joins this list. */
 :root[data-whimsy="0"] :is(#menu-btn, #mobile-header-edit-btn, #mobile-find-btn,
-  #drawer-btn, #history-ctl, #zoom-ctl, #toolbar, #toolbar-tools,
-  .field .pigment-swatch, .drawer-special, .drawer-restore, .drawer-empty) {
+  #drawer-btn, #history-ctl, #zoom-ctl, #toolbar, #toolbar-tools) {
   border-radius: var(--radius-pill);
 }
+/* And what is set inside the bars follows them (chrome.css). */
+:root[data-whimsy="0"] { --bar-in: var(--radius-pill); }
 
 /* Origin mark shape per tier: Softish keeps the compass ring, Harsh squares
    it to a registration mark. Middle is the unset default (rounded square). */
@@ -128,7 +129,7 @@
 
 /* Lozenges become squares. */
 :root[data-whimsy="2"] .grip,
-:root[data-whimsy="2"] :is(.field, .np-volume, .ctx-range, .dk-dial, .xo-dial) input[type="range"]::-webkit-slider-thumb { transform: none; }
+:root[data-whimsy="2"] :is(.field, .np-volume, .ctx-range) input[type="range"]::-webkit-slider-thumb { transform: none; }
 
 /* Toast sits straight. */
 :root[data-whimsy="2"] .toast-line {
@@ -153,6 +154,7 @@
 /* Close button stops spinning at Harsh. */
 :root[data-whimsy="2"] #side-close:hover,
 :root[data-whimsy="2"] #header-close:hover { transform: none; }
+:root[data-whimsy="2"] .sheet-close:hover { rotate: none; }
 
 /* Hamburger wave: three bars sample one sine at 0/120/240 degrees, Softish
    only. Eight keyframe samples at 45-degree steps with linear timing (error
@@ -372,6 +374,7 @@
 
   /* Ornament that is only movement. */
   :is(#side-close, #header-close):hover { transform: none; }
+  .sheet-close:hover { rotate: none; }
   :root[data-whimsy="0"] #menu-btn:hover span { animation: none; }
 
   /* Clean mode is a game made of flights and stays as it was: every duration
@@ -391,6 +394,8 @@
   #ask::backdrop,
   #credits::backdrop,
   #inventory::backdrop,
+  #shortcuts::backdrop,
+  #collage::backdrop,
   #compose::backdrop,
   #darkroom::backdrop,
   #pick::backdrop,

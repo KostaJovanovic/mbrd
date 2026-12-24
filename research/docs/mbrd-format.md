@@ -334,8 +334,11 @@ and up to twenty pictures already cut to their subjects, in `assets/` like any
 other (a GIF as an animated WebP), the one on top first. `at` is where one was
 put by hand: x, y and width in units of a 600 by 1000 sheet whose left side is
 the window's edge, and degrees turned about its middle; absent, the reader finds
-it a place. `flip` mirrors it. A bare hash in place of a part is one with
-neither. They replace `asset`, the single picture a file
+it a place. `flip` mirrors it. `stock: true` (added later; an older reader drops
+it) says the picture is one of the app's own cut-outs, which are drawn with a
+share of the palette's tones, as the built-in pieces are; its bytes are in
+`assets/` all the same. A bare hash in place of a part is one with
+none of them. They replace `asset`, the single picture a file
 could have before: a reader that finds it makes it wallpaper 1 and chooses it. A
 missing asset is not an error: the rest are laid out without it, and with none
 left the built-in pieces show. `tone` (default `false`) draws them in the

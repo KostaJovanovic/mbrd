@@ -101,8 +101,9 @@ async function edit(app, n) {
   await app.locator('#wallpaper-picker .wp-edit').click();
   await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(n);
 }
-const frame = (app, i, side = 'first') => app.locator(`#wallpaper-editor > div:${side}-child button`).nth(i);
-const grip = (app, n) => app.locator(`#wallpaper-editor > div:first-child .is-on [data-grip]`).nth(n);
+const frame = (app, i) => app.locator('#wallpaper-editor > div:first-child button').nth(i);
+const handle = app => app.locator('.we-handle');
+const undoButton = app => app.locator('.wp-history [data-history=undo]');
 const middle = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 async function drag(app, from, dx, dy) {
   await app.mouse.move(from.x, from.y); await app.mouse.down();
@@ -117,19 +118,29 @@ test('the editor moves, sizes, turns, flips, copies, reorders and removes, each 
   await drag(app, await middle(frame(app, 1)), 60, 30);
   const moved = await at(1);
   expect(moved).toHaveLength(4);
-  await drag(app, await middle(grip(app, 3)), 40, 40);
+  await expect(app.locator('#wallpaper .wp-left img.is-on')).toHaveCount(1);
+  // The handle away from the picture's middle is bigger, and round it a turn.
+  let mid = await middle(frame(app, 1)), h = await middle(handle(app));
+  await drag(app, h, (h.x - mid.x) * 0.5, (h.y - mid.y) * 0.5);
   const sized = await at(1);
-  expect(sized[2]).toBeGreaterThan(moved[2] + 5);
-  expect([sized[0] - moved[0], sized[1] - moved[1]].every(d => Math.abs(d) < 0.3), 'the far corner stays put').toBe(true);
-  await drag(app, await middle(grip(app, 5)), 0, 60);
+  expect(sized[2]).toBeGreaterThan(moved[2] * 1.2);
+  expect(sized[3], 'and only that').toBe(0);
+  mid = await middle(frame(app, 1)); h = await middle(handle(app));
+  const [x, y] = [h.x - mid.x, h.y - mid.y], a = Math.PI / 6;
+  await drag(app, h, x * Math.cos(a) - y * Math.sin(a) - x, x * Math.sin(a) + y * Math.cos(a) - y);
   const turned = (await at(1))[3];
   expect(turned).toBeGreaterThan(5);
-  await app.locator('[data-do=turn]').click();
-  expect((await at(1))[3]).toBeCloseTo(turned + 15, 0);
+  await app.keyboard.press(']');
+  expect((await at(1))[3]).toBeCloseTo(turned + 5, 0);
+  // The wheel sizes it, a run of it one step.
+  mid = await middle(frame(app, 1));
+  const small = (await at(1))[2];
+  await app.mouse.move(mid.x, mid.y); await app.mouse.wheel(0, 100); await app.mouse.wheel(0, 100);
+  await expect.poll(async () => (await at(1))[2]).toBeLessThan(small * 0.9);
   // The picture is where its frame is.
   const box = await frame(app, 1).boundingBox();
-  const off = (await onScreen(app)).map(p => Math.max(...[box.x, box.y, box.width].map((v, i) => Math.abs(v - p[i]))));
-  expect(Math.min(...off)).toBeLessThan(1.5);
+  const near = async () => Math.min(...(await onScreen(app)).map(p => Math.max(...[box.x, box.y, box.width].map((v, i) => Math.abs(v - p[i])))));
+  expect(await near()).toBeLessThan(1.5);
 
   await app.locator('[data-do=flip]').click();
   expect((await parts(app))[1].flip).toBe(true);
@@ -137,7 +148,9 @@ test('the editor moves, sizes, turns, flips, copies, reorders and removes, each 
   expect((await parts(app))[0].asset).toBe(id);
   // The right side is the left turned over: a drag towards the middle is the same move.
   const before = (await at(0))[0];
-  await drag(app, await middle(frame(app, 0, 'last')), -40, 0);
+  const left = await middle(frame(app, 0));
+  await drag(app, { x: 1280 - left.x, y: left.y }, -40, 0);
+  await expect(app.locator('#wallpaper .wp-right img.is-on')).toHaveCount(1);
   expect((await at(0))[0]).toBeGreaterThan(before + 20);
   // A key held is one step.
   await app.keyboard.down('ArrowLeft'); await app.keyboard.down('ArrowLeft'); await app.keyboard.up('ArrowLeft');
@@ -147,9 +160,9 @@ test('the editor moves, sizes, turns, flips, copies, reorders and removes, each 
   await app.keyboard.press('Delete');
   expect(await customs(app)).toEqual([[1, 2]]);
 
-  // Undo from the keys and the panel, ten steps back to where the app had put them.
+  // Undo from the keys and the panel, eleven steps back to where the app had put them.
   await app.keyboard.press('Control+z');
-  for (let i = 0; i < 9; i++) await app.locator('.wp-tools [data-history=undo]').click();
+  for (let i = 0; i < 10; i++) await undoButton(app).click();
   expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
   await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
 
@@ -161,6 +174,49 @@ test('the editor moves, sizes, turns, flips, copies, reorders and removes, each 
   await app.keyboard.press('Escape');
   await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
   await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+});
+
+test('a built-in wallpaper is edited as a copy, and is itself again when nothing was done to it', async ({ app }) => {
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await app.locator('#wallpaper-picker [data-piece="orange-1"]').evaluate(tile => tile.click());
+  const left = () => app.evaluate(() => [...document.querySelectorAll('#wallpaper .wp-side:not(.is-leaving) img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.width]; }));
+  await app.waitForTimeout(3500);
+  const open = async () => { await app.locator('.wp-edit').click(); await expect(app.locator('#wallpaper-editor')).toHaveCount(1); };
+  const before = await left();
+  await open();
+  await app.waitForTimeout(1200);
+  const n = before.length / 2;
+  expect(await customs(app)).toEqual([[1, n]]);
+  expect((await parts(app)).every(p => p.stock && p.at)).toBe(true);
+  // The view goes further out for it, which may bring the whole in from the edge, but turns and sizes nothing.
+  (await left()).forEach((r, i) => { expect(Math.abs(r[1] - before[i][1])).toBeLessThan(1); expect(Math.abs(r[2] - before[i][2])).toBeLessThan(1); });
+  await app.keyboard.press('Escape');
+  expect(await customs(app)).toEqual([]);
+  expect(await chosen(app)).toBe('orange-1');
+  await expect(app.locator('#wallpaper .is-leaving')).toHaveCount(0);
+
+  await open();
+  await app.locator('.wp-kinds button', { hasText: 'Stones' }).click();
+  const tile = app.locator('.wp-tray button').first();
+  await expect.poll(() => tile.evaluate(b => b.firstElementChild.naturalWidth)).toBeGreaterThan(0);
+  // Dropped on the panel it is let go; out of it, it lands where it was dropped.
+  const from = await middle(tile);
+  await drag(app, from, 80, 10);
+  expect(await customs(app)).toEqual([[1, n]]);
+  await drag(app, from, 1000 - from.x, 300 - from.y);
+  await expect.poll(() => customs(app)).toEqual([[1, n + 1]]);
+  await expect(app.locator('.wp-ghost')).toHaveCount(0);
+  await expect(app.locator('#wallpaper .wp-right img.is-on')).toHaveCount(1);
+  const at = await middle(frame(app, 0));
+  expect(Math.hypot(at.x - 280, at.y - 300)).toBeLessThan(10);
+  await tile.click();
+  await expect.poll(() => customs(app)).toEqual([[1, n + 2]]);
+  await app.keyboard.press('Escape');
+  await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
+  expect(await chosen(app)).toBe('custom-1');
+  await app.evaluate(() => { window.mbrd.cmds.undo(); window.mbrd.cmds.undo(); });
+  expect(await customs(app)).toEqual([]);
+  expect(await chosen(app)).toBe('orange-1');
 });
 
 test('a right-click in the editor has a menu for the picture, and one for the empty board', async ({ app }) => {
@@ -193,7 +249,7 @@ test('a file dropped on the editor goes in the wallpaper where it landed, and no
   await drop(200, 260);
   await expect(app.locator('#drop-overlay')).toBeHidden();
   await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
-  await expect(frame(app, 0)).toHaveClass(/is-on/);
+  await expect(app.locator('#wallpaper .wp-left .wp-piece').last().locator('img')).toHaveClass(/is-on/);
   const at = await middle(frame(app, 0));
   expect(Math.hypot(at.x - 200, at.y - 260)).toBeLessThan(3);
   expect(await app.evaluate(() => window.mbrd.board.items.length)).toBe(cards);
@@ -294,5 +350,6 @@ test('the wallpaper is still once it is in', async ({ app }) => {
   expect(before.length).toBeGreaterThan(0);
   await app.waitForTimeout(1500);
   expect(await at()).toEqual(before);
-  expect(await app.evaluate(() => document.getElementById('wallpaper').getAnimations({ subtree: true }).length)).toBe(0);
+  // Running ones: a paused one is a hold, which never plays (carried() in canvas/viewport.ts).
+  expect(await app.evaluate(() => document.getElementById('wallpaper').getAnimations({ subtree: true }).filter(a => a.playState === 'running').length)).toBe(0);
 });

@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- GENERATED - do not edit. Run: node tools/gen-shell.mjs
+     The Collage letters pop-up of index.html as a page of its own, to be shared.
+     ui/collage-page.ts runs it. No <base>, like patch.html: it has one address. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Collage letters - mbrd</title>
+<meta name="description" content="Make a word out of flowers, leaves and stones on cut paper.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#faf8f3">
+<link rel="icon" href="assets/img/icon-tab.png">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="mbrd">
+<meta property="og:title" content="Collage letters - mbrd">
+<meta property="og:description" content="Make a word out of flowers, leaves and stones on cut paper.">
+<meta property="og:url" content="https://mbrd.valjdakosta.com/collage">
+<meta property="og:image" content="https://mbrd.valjdakosta.com/assets/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+
+<!-- The order below IS the cascade: later files win at equal specificity, and
+     quality.css must stay last (see the banner at the top of base.css). A new
+     stylesheet goes in this list and in SHELL in sw.js. -->
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/wallpaper.css">
+<link rel="stylesheet" href="assets/css/canvas.css">
+<link rel="stylesheet" href="assets/css/items.css">
+<link rel="stylesheet" href="assets/css/ghosts.css">
+<link rel="stylesheet" href="assets/css/fences.css">
+<link rel="stylesheet" href="assets/css/media.css">
+<link rel="stylesheet" href="assets/css/cards.css">
+<link rel="stylesheet" href="assets/css/item-chrome.css">
+<link rel="stylesheet" href="assets/css/sidebar.css">
+<link rel="stylesheet" href="assets/css/chrome.css">
+<link rel="stylesheet" href="assets/css/drawer.css">
+<link rel="stylesheet" href="assets/css/menu.css">
+<link rel="stylesheet" href="assets/css/library.css">
+<link rel="stylesheet" href="assets/css/status.css">
+<link rel="stylesheet" href="assets/css/dialog.css">
+<link rel="stylesheet" href="assets/css/viewer.css">
+<link rel="stylesheet" href="assets/css/editor.css">
+<link rel="stylesheet" href="assets/css/color-picker.css">
+<link rel="stylesheet" href="assets/css/sticker-pad.css">
+<link rel="stylesheet" href="assets/css/mobile.css">
+<link rel="stylesheet" href="assets/css/timeline.css">
+<link rel="stylesheet" href="assets/css/clean.css">
+<link rel="stylesheet" href="assets/css/landscape.css">
+<link rel="stylesheet" href="assets/css/quality.css">
+<script>
+  /* Before first paint: apply the saved look - whimsy level, palette, and any
+     per-token overrides - so an installed PWA never flashes the default
+     pigment on launch. An unset whimsy is the middle, which is what the bare
+     stylesheet already renders, so the common case sets nothing at all. */
+  try {
+    var s = JSON.parse(localStorage.getItem('mbrd.appearance') || '{}');
+    /* != null, not truthiness: 0 is Softish, a real level with its own rules.
+       Both are held to their shape for the reason the quality dial below is
+       and the vars loop further down is: this runs before ui/look.js can
+       filter anything, all three reach the page as attribute selectors, and
+       until now only one of the three said so. Same rules as readLook() -
+       whimsy is a stop on a three-point axis, a palette id is a short slug. */
+    if (s.whimsy != null && /^[0-2]$/.test(String(s.whimsy))) {
+      document.documentElement.dataset.whimsy = s.whimsy;
+    }
+    if (typeof s.palette === 'string' && /^[a-z0-9-]{1,24}$/i.test(s.palette)) {
+      document.documentElement.dataset.palette = s.palette;
+    }
+    /* Quality dial: restore before first paint so no blurred frame shows.
+       Validated against known stops — reaches the page as an attribute selector. */
+    var q = JSON.parse(localStorage.getItem('mbrd.quality') || '{}');
+    if (q && /^(light|balanced|full)$/.test(q.level)) document.documentElement.dataset.quality = q.level;
+    /* Per-token look overrides, inline-guarded before ui/look.js loads. Key must
+       be a custom property, value must match the token grammar, functions must be
+       arithmetic/colour only. Blocks url() injection from a poisoned store.
+       Kept in sync with look.js by tests/appearance.test.js. AUD-15. */
+    var SAFE_VALUE = /^[-a-z0-9#%.,()/+*_'" ]{1,160}$/i;
+    var SAFE_FN = /^(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix|calc|min|max|clamp|var|cubic-bezier|steps|linear)$/;
+    var put = function (vars) {
+      for (var k in vars) {
+        if (!/^--[a-z0-9-]+$/i.test(k)) continue;
+        var v = vars[k];
+        if (typeof v !== 'string' || !SAFE_VALUE.test(v)) continue;
+        var fns = v.match(/[a-z][a-z0-9-]*\s*\(/gi) || [], ok = true;
+        for (var i = 0; i < fns.length; i++) {
+          if (!SAFE_FN.test(fns[i].replace(/\s*\($/, '').toLowerCase())) { ok = false; break; }
+        }
+        if (ok) document.documentElement.style.setProperty(k, v);
+      }
+    };
+    put(s.vars || {});
+    /* Dark or light: the board's look says, `dark` present only as true, and
+       only where color-mix() is - the two questions ui/scheme.ts asks once it
+       is up. In the dark the pigments above are painted over by their dark
+       twins, which ui/appearance.ts stores beside the look because working
+       them out takes ui/pigments.ts. */
+    if (s.dark === true && CSS.supports('color', 'color-mix(in srgb, red, blue)')) {
+      document.documentElement.dataset.scheme = 'dark';
+      put(JSON.parse(localStorage.getItem('mbrd.appearance.dark') || '{}') || {});
+    }
+  } catch (e) {}
+</script>
+</head>
+<body class="collage-page">
+
+<dialog open id="collage" aria-labelledby="collage-title">
+  <header class="sheet-head">
+    <h2 id="collage-title" class="sheet-title">Collage letters</h2>
+  </header>
+  <div id="collage-mount"></div>
+  <div class="ask-row collage-line">
+    <input id="collage-word" class="lp-input" type="text" aria-label="Text"
+           autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button type="button" id="collage-shuffle">Shuffle</button>
+  </div>
+  <p id="collage-note" role="status" hidden>Letters, numbers and signs only, up to 8.</p>
+  <div class="collage-rows rows">
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-flower"/></svg>Made of</span><button type="button" id="collage-kind" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Paper</span><button type="button" id="collage-paper" class="field-picker"></button></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
+    <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
+  </div>
+  <div class="ask-row">
+    <button type="button" id="collage-save">Save picture</button>
+    <button type="button" id="collage-put" class="primary">Copy picture</button>
+  </div>
+</dialog>
+
+<div id="busy" role="status" aria-live="polite" hidden>
+  <div class="busy-head">
+    <span id="busy-label"></span>
+    <span id="busy-count"></span>
+    <!-- Shown only for cancellable jobs (large imports). -->
+    <button id="busy-cancel" type="button" hidden>Cancel</button>
+  </div>
+  <div id="busy-track"><div id="busy-fill"></div></div>
+</div>
+
+<!-- Toast. role=status + aria-live so screen readers announce save/error messages. -->
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title" class="sheet-title"></h2>
+  <p id="ask-body"></p>
+  <!-- Shown only when ask() gets a `field` option. -->
+  <input id="ask-field" type="text" autocomplete="off" hidden>
+  <div class="ask-row">
+    <button type="button" id="ask-keep"></button>
+    <button type="button" id="ask-cancel"></button>
+    <button type="button" id="ask-go" class="danger"></button>
+  </div>
+</dialog>
+
+<script type="module">
+import { initCollagePage } from './assets/collage.js';
+initCollagePage();
+</script>
+</body>
+</html>

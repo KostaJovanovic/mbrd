@@ -1,6 +1,6 @@
 # Performance audit, 23 December 2026
 
-**Status: built on the branch `performance`, not merged.** Android is not
+**Status: built and merged.** Android is not
 measured. What was built, what was left out and why is in "What was built" and
 "The second round" below; the rest of this file is the audit as it was delivered.
 

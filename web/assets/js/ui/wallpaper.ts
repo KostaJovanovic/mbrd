@@ -9,17 +9,15 @@
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
-import { busy, toast } from '../notify.ts';
+import { toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
-import { awaitFineMatte, matteAvailable } from '../canvas/matte.ts';
-import { ask } from './dialog.ts';
-import { cutGif, cutPicture, movingGif } from './wallpaper-cut.ts';
-import type { Gif } from '../import/gif.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { cutOut, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
+import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, TONES, type Family } from './wallpaper-pieces.ts';
+import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
-import { itemCrop, itemFlip, itemRotate, MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
+import { MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import { BASE_ZOOM, carried, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
@@ -86,7 +84,7 @@ export function wallpaperMatched(): boolean {
   return !!piece && !!pigment && pigment.accent() === FAMILY_ACCENT[piece.family];
 }
 
-/** Debug: the board in the chosen piece's family's colours, or back out of them. */
+/** The board in the chosen piece's family's colours, or back out of them. */
 export function matchWallpaper(on: boolean) {
   const piece = pieceByName(chosenWallpaper());
   if (on && piece) pigment?.match(FAMILY_ACCENT[piece.family]);
@@ -280,14 +278,13 @@ const phonePhoto = (key: string, name: string) => load(key, PHONE[name].flatMap(
 
 /** A board's own wallpaper, laid out once its pictures' shapes are known. The big one is drawn last, so it lies on top. */
 async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onPhone: boolean): Promise<Part[] | null> {
-  const className = ownClass(tone);
-  const loaded = await load(key, own.map(({ asset }) => ({ url: assetURL(asset) || '', at: null, className })));
+  const loaded = await load(key, own.map(part => ({ url: assetURL(part.asset) || '', at: null, className: ownClass(tone, part) })));
   if (!loaded) return null;
   const { parts, phone } = customLayout(loaded.map(({ imgs: [img] }) => shapeOf(img)), own);
   if (!onPhone) return loaded.map((part, i) => ({ ...part, at: parts[i], own: own[i] })).reverse();
   return phone.flatMap((end, n) => end[4].map((part): Part => ({
     // The same picture can be at both ends, and an element only in one place.
-    imgs: loaded[part[0]].imgs.map(img => { const twin = document.createElement('img'); twin.className = className; twin.alt = ''; twin.src = img.src; return twin; }),
+    imgs: loaded[part[0]].imgs.map(img => { const twin = document.createElement('img'); twin.className = img.className; twin.alt = ''; twin.src = img.src; return twin; }),
     at: null, corner: { end, which: n ? 'top' : 'foot', part },
   })));
 }
@@ -314,7 +311,7 @@ async function joinIn(mine: number, group: string, own: readonly WallpaperPart[]
   if (!ownShown || ownShown !== group || held() || !(editing() || own.every(p => p.at))) return false;
   const keys = keysOf(own), here = new Set(piecesIn(sides[0]).map(piece => piece.dataset.key));
   const fresh = own.map((part, i) => ({ part, key: keys[i] })).filter(({ key }) => !here.has(key));
-  const loaded = await load(`${group}+${fresh.map(f => f.key).join()}`, fresh.map(({ part }) => ({ url: assetURL(part.asset) || '', at: null, className: ownClass(tone) })));
+  const loaded = await load(`${group}+${fresh.map(f => f.key).join()}`, fresh.map(({ part }) => ({ url: assetURL(part.asset) || '', at: null, className: ownClass(tone, part) })));
   // Something newer is on its way, or it could not be read, which the whole then finds out too.
   if (mine !== gen) return true;
   if (!loaded || ownShown !== group) return false;
@@ -332,7 +329,7 @@ async function joinIn(mine: number, group: string, own: readonly WallpaperPart[]
   return true;
 }
 
-const ownClass = (tone: boolean) => (tone ? 'wp-photo is-toned' : 'wp-photo is-own');
+const ownClass = (tone: boolean, { stock }: WallpaperPart) => (tone ? 'wp-photo is-toned' : stock ? 'wp-photo' : 'wp-photo is-own');
 const shapeOf = (img: HTMLImageElement) => img.naturalWidth / (img.naturalHeight || 1);
 
 /** The board's own wallpaper on the edges, as `custom-1:<tone>`, or '', and its parts as they lie there. */
@@ -373,15 +370,20 @@ function relay(group: string, own: readonly WallpaperPart[]): boolean {
 
 const layOwn = (at: PhotoPart, own?: WallpaperPart): Laid => ({ at, turn: own?.at?.[3] ?? 0, flip: !!own?.flip });
 
+/** Whether any wallpaper is on the edges: the tier's switch may be off. */
+export const wallpaperUp = () => !!shown;
+
 /** The board's own wallpaper on screen as the editor needs it (ui/wallpaper-editor.ts): each part with a place of its own, its
- *  shape, and the px a sheet unit is and its top lies at. Null for any other, and before it has come in. */
-export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], imgs: HTMLImageElement[], scale: number, top: number } | null {
+ *  shape, its picture on each side, and the px a sheet unit is and its top lies at. Null for any other, and before it has come in. */
+export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], imgs: HTMLImageElement[][], scale: number, top: number } | null {
   const own = customParts(board.wallpaper.piece ?? '');
   if (!own.length || !ownShown || phoneShaped() || !sides[0]) return null;
-  const here = piecesIn(sides[0]);
-  const imgs = keysOf(own).map(key => here.find(piece => piece.dataset.key === key)?.querySelector('img')).filter(img => !!img);
-  if (imgs.length < own.length) return null;
-  const shapes = imgs.map(shapeOf);
+  const imgs = sides.map(side => {
+    const here = piecesIn(side);
+    return keysOf(own).map(key => here.find(piece => piece.dataset.key === key)?.querySelector('img')).filter(img => !!img);
+  });
+  if (imgs.some(list => list.length < own.length)) return null;
+  const shapes = imgs[0].map(shapeOf);
   const { parts } = customLayout(shapes, own);
   return {
     n: customNumber(board.wallpaper.piece), shapes, imgs, scale: fit.scale, top: fit.top,
@@ -391,6 +393,62 @@ export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { a
 
 /** The parts put as an edit in hand has them, the board not told yet; with none given, back as the board has them. */
 export const previewOwnWallpaper = (parts: readonly WallpaperPart[] = customParts(board.wallpaper.piece ?? '')) => { relay(ownShown, parts); };
+
+/** One of the app's own cut-outs as a part of a board's wallpaper: its bytes go with the board. */
+export async function stockPart(photo: string, i: number): Promise<WallpaperPart> {
+  const res = await fetch(photoURL(photo, i));
+  if (!res.ok) throw new Error(`${photo}-${i}: ${res.status}`);
+  const [x, y, w] = PHOTOS[photo][2][i];
+  return { asset: await addFile(new File([await res.blob()], `${photo}-${i}.avif`, { type: 'image/avif' })), at: [x, y, w, 0], stock: true };
+}
+
+/** A built-in wallpaper made the board's own to be edited: the record before and after, and the one it was. Until something
+ *  is changed it can be let go again, and the first change is undone to `from`. */
+let copied: { from: Wallpaper, to: Wallpaper, name: string } | null = null;
+
+/** Make the built-in wallpaper on the edges one of the board's own, with nothing on screen moving. True once the one there is its own. */
+export async function ownTheWallpaper(): Promise<boolean> {
+  if (ownWallpaperOnScreen()) return true;
+  const name = shown, from = { ...board.wallpaper };
+  if (!pieceByName(name) || notUsersBoard()) return false;
+  const same = onThisBoard();
+  const { scale, top, h: high } = fit;
+  const parts = await Promise.all(PHOTOS[name][2].map(async (at, i): Promise<WallpaperPart> => {
+    // Tucked past the edges as it is drawn (paintShifts()), which one of the board's own is not.
+    const box = reach(at), [x, y, w, turn] = restingAt(at, rests[i] ?? 0);
+    const dx = nudge(0, box.left * scale, box.right * scale, Infinity, PULL_MAX), dy = nudge(0, box.top * scale + top, box.foot * scale + top, high, PULL_MAX);
+    return { ...await stockPart(name, i), at: [x + dx / scale, y + dy / scale, w, turn] };
+  }));
+  if (!(await same()) || shown !== name || !sameWallpaper(from, board.wallpaper)) return false;
+  // The top one first, where the page has it last.
+  const own = parts.reverse(), keys = keysOf(own).reverse();
+  const n = Math.max(0, ...from.customs.map(c => c.n)) + 1;
+  for (const side of sides) piecesIn(side).forEach((piece, i) => {
+    piece.dataset.key = keys[i];
+    if (piece.firstElementChild) piece.firstElementChild.className = ownClass(from.tone, own[own.length - 1 - i]);
+    // The turn goes from the piece to its picture in one frame, so neither may ease.
+    piece.style.setProperty('--wp-time', '0s');
+    requestAnimationFrame(() => requestAnimationFrame(() => piece.style.removeProperty('--wp-time')));
+  });
+  ownShown = `custom-${n}:${from.tone}`;
+  ownAs = '';
+  setSetting('wallpaper', { ...from, customs: [...from.customs, { n, parts: own }], piece: `custom-${n}` });
+  copied = { from, to: board.wallpaper, name };
+  return relay(ownShown, customParts(`custom-${n}`));
+}
+
+/** The editor is shut: a copy nothing was done to is the built-in one again. */
+export function letGoOfCopy() {
+  if (copied && sameWallpaper(board.wallpaper, copied.to)) {
+    // What is on the edges is the same pictures in the same places, so it is not sent out and in again.
+    shown = copied.name;
+    ownShown = '';
+    byHand = false;
+    setSetting('wallpaper', copied.from);
+    placeSides();
+  }
+  copied = null;
+}
 
 /** A small seeded generator, so a board's pieces rest the same way every time. */
 function seeded(text: string) {
@@ -800,38 +858,68 @@ function paintTones(values: Record<string, string>) {
   }
 }
 
-/** The two filters: a board's own picture in the tones outright, and the photos
- *  with a share of them over their own colours. */
+/** The filters: a board's own picture in the tones outright, the photos with a
+ *  share of them over their own colours, and the editor's two outlines. */
 function toneFilters(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'wp-defs');
   svg.setAttribute('aria-hidden', 'true');
   funcs = [];
-  svg.append(toneFilter(TONE_FILTER, 1), toneFilter(TINT_FILTER, TINT));
+  svg.append(toneFilter(TONE_FILTER, 1), toneFilter(TINT_FILTER, TINT), outlineFilter('wp-over', 0.12, 0.05), outlineFilter('wp-on', 0.15, 0.03));
   return svg;
+}
+
+const svgEl = (name: string, attrs: Record<string, string>) => {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  return el;
+};
+
+/**
+ * A line of the accent round a picture's own shape, for the editor. A soft shadow in the photograph is not picture. The
+ * shape is blurred, and the line is where that is between `near` and `far`: a few px out, round, and past the gaps between petals.
+ */
+function outlineFilter(id: string, near: number, far: number): SVGElement {
+  // Steep enough for a clean edge, and no more, or it would be jagged.
+  const cut = (level: number, slope: number, result: string) => {
+    const el = svgEl('feComponentTransfer', { in: 'soft', result });
+    el.append(svgEl('feFuncA', { type: 'linear', slope: String(slope), intercept: String(0.5 - slope * level) }));
+    return el;
+  };
+  const filter = svgEl('filter', { id, 'color-interpolation-filters': 'sRGB', x: '-0.1', y: '-0.1', width: '1.2', height: '1.2' });
+  const solid = svgEl('feComponentTransfer', { in: 'SourceAlpha', result: 'solid' });
+  solid.append(svgEl('feFuncA', { type: 'linear', slope: '6', intercept: '-3' }));
+  filter.append(
+    solid,
+    svgEl('feGaussianBlur', { in: 'solid', stdDeviation: '3', result: 'soft' }),
+    cut(far, 30, 'outer'),
+    cut(near, 13, 'inner'),
+    svgEl('feComposite', { in: 'outer', in2: 'inner', operator: 'out', result: 'ring' }),
+    svgEl('feFlood', {}),
+    svgEl('feComposite', { in2: 'ring', operator: 'in', result: 'line' }),
+  );
+  const both = svgEl('feMerge', {});
+  both.append(svgEl('feMergeNode', { in: 'SourceGraphic' }), svgEl('feMergeNode', { in: 'line' }));
+  filter.append(both);
+  return filter;
 }
 
 /** Greyscale by luminance, each channel mapped through the tones, and that laid over the picture at `share`. */
 function toneFilter(id: string, share: number): SVGFilterElement {
-  const make = (name: string, attrs: Record<string, string>) => {
-    const el = document.createElementNS(SVG_NS, name);
-    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-    return el;
-  };
   const filter = document.createElementNS(SVG_NS, 'filter');
   filter.id = id;
   // The picture's own box: the default adds a tenth all round for nothing.
   for (const [key, value] of Object.entries({ 'color-interpolation-filters': 'sRGB', x: '0', y: '0', width: '1', height: '1' })) filter.setAttribute(key, value);
   const row = '0.2126 0.7152 0.0722 0 0';
-  const transfer = make('feComponentTransfer', { result: 'toned' });
+  const transfer = svgEl('feComponentTransfer', { result: 'toned' });
   for (const name of ['feFuncR', 'feFuncG', 'feFuncB']) {
-    const fn = make(name, { type: 'table' });
+    const fn = svgEl(name, { type: 'table' });
     funcs.push(fn);
     transfer.append(fn);
   }
-  filter.append(make('feColorMatrix', { type: 'matrix', values: `${row} ${row} ${row} 0 0 0 1 0` }), transfer);
+  filter.append(svgEl('feColorMatrix', { type: 'matrix', values: `${row} ${row} ${row} 0 0 0 1 0` }), transfer);
   if (share < 1) {
-    filter.append(make('feComposite', { in: 'toned', in2: 'SourceGraphic', operator: 'arithmetic', k1: '0', k2: String(share), k3: String(1 - share), k4: '0' }));
+    filter.append(svgEl('feComposite', { in: 'toned', in2: 'SourceGraphic', operator: 'arithmetic', k1: '0', k2: String(share), k3: String(1 - share), k4: '0' }));
   }
   return filter;
 }
@@ -866,60 +954,48 @@ export async function addWallpaperCard(item: Item, spot?: Point) {
   await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard(), spot);
 }
 
-type Source = { name: string, blob: Blob, item?: Item };
+/** The board's own pictures, each once: the Collage letters pop-up (ui/collage-box.ts) makes letters of them too. */
+export const ownPictures = () => [...new Set(board.wallpaper.customs.flatMap(c => c.parts.filter(p => !p.stock).map(p => p.asset)))].filter(hash => !!getAsset(hash));
+
+/** A picture there already, or one of the app's, put on top of the wallpaper being edited. */
+export const addPiece = (part: WallpaperPart) => addToCustoms([part], false);
+
+/** Pictures added from that pop-up, asked for when none are given: kept as a wallpaper
+ *  of their own, the one on screen left as it is. True once there are new ones. */
+export async function addPicturesAside(files?: readonly File[]): Promise<boolean> {
+  if (notUsersBoard()) return false;
+  const same = onThisBoard();
+  return addCutOuts((files ?? await pickPictures()).map(fromFile), same, undefined, true);
+}
+
+/** The last picture added aside: the wallpaper that ends in it takes the next. */
+let lastAside = '';
 
 /** A new picture's size while editing: the side of a square of its area, in the sheet's units. */
 const NEW_SIDE = 260;
 
-async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }) {
-  if (!asked.length) return;
-  if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return; }
-  const files: (Source & { gif: Gif | null })[] = [];
-  for (const file of asked) {
-    const gif = await movingGif(file.blob);
-    if (gif && await ask({
-      title: `Cut out all ${gif.frames.length} frames?`,
-      body: `${file.name} is a GIF, and each frame is cut out on its own, which can take a while. You can cancel while it runs.`,
-      go: 'Cut them out', danger: false,
-    }) !== 'go') continue;
-    files.push({ ...file, gif });
-  }
-  if (!files.length) return;
-  // What is cut here is kept, so the better model is waited for the first time.
-  const model = busy('Fetching the cut-out model');
-  try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
+/** True when at least one was cut out and kept. */
+async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }, aside = false) {
   const cut: WallpaperPart[] = [];
-  const failed: string[] = [];
-  let stopped = false;
-  const job = busy('Cutting out', { onCancel: () => { stopped = true; } });
-  try {
-    for (const [i, file] of files.entries()) {
-      if (stopped) break;
-      job.step(i, files.length);
-      const { gif } = file;
-      const made = gif ? await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; })
-        : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
-      if (stopped) break;
-      if (!made) { failed.push(file.name); continue; }
-      const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
-      if (editing()) {
-        const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
-        part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
-      }
-      cut.push(part);
+  const failed = await cutOut(asked, async made => {
+    const part: WallpaperPart = { asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }) };
+    if (editing() && !aside) {
+      const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
+      part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
     }
-  } finally {
-    job.end();
-  }
-  if (!(await same())) return;
-  if (cut.length) addToCustoms(cut);
-  if (failed.length) toast(failed.length === 1 ? `No subject found to cut out of ${failed[0]}` : `No subject found to cut out of ${failed.length} pictures`, 'error');
+    cut.push(part);
+  });
+  if (!(await same())) return false;
+  if (cut.length) addToCustoms(cut, aside);
+  sayUncut(failed);
+  return cut.length > 0;
 }
 
-function addToCustoms(cut: readonly WallpaperPart[]) {
+function addToCustoms(cut: readonly WallpaperPart[], aside: boolean) {
   const customs = board.wallpaper.customs.map(c => ({ n: c.n, parts: [...c.parts] }));
-  let open = customs.find(c => c.n === customNumber(board.wallpaper.piece));
-  const stage = editing() ? ownWallpaperOnScreen() : null;
+  const onScreen = customNumber(board.wallpaper.piece);
+  let open = customs.find(c => (aside ? c.n !== onScreen && c.parts[c.parts.length - 1]?.asset === lastAside && !c.parts.some(p => p.at) : c.n === onScreen));
+  const stage = editing() && !aside ? ownWallpaperOnScreen() : null;
   if (open && stage) {
     // On top of the rest, and the rest stay as they are on screen.
     const parts = [...[...cut].reverse(), ...stage.parts];
@@ -936,6 +1012,11 @@ function addToCustoms(cut: readonly WallpaperPart[]) {
     open.parts.push(part);
   }
   if (!open) return;
+  if (aside) {
+    lastAside = open.parts[open.parts.length - 1].asset;
+    setWallpaper({ ...board.wallpaper, customs }, adding > 1 ? 'Add your own cut-outs' : 'Add your own cut-out');
+    return;
+  }
   const key = tierSwitch(document.documentElement.dataset.whimsy);
   setWallpaper({ ...board.wallpaper, customs, piece: `custom-${open.n}`, ...(key && { [key]: true }) },
     adding > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
@@ -950,17 +1031,7 @@ export function removeCustomWallpaper() {
 /** One undo step for any change to the record. */
 export function setWallpaper(next: Wallpaper, label: string) {
   const prev = { ...board.wallpaper };
-  commit(label, () => setSetting('wallpaper', next), () => setSetting('wallpaper', prev));
-}
-
-function pickPictures(): Promise<File[]> {
-  return new Promise(resolve => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.multiple = true;
-    input.addEventListener('change', () => resolve([...input.files ?? []]), { once: true });
-    input.addEventListener('cancel', () => resolve([]), { once: true });
-    input.click();
-  });
+  // The first change to a copy goes back to the built-in one, unless it is still being edited.
+  const from = copied && sameWallpaper(prev, copied.to) ? copied.from : prev;
+  commit(label, () => setSetting('wallpaper', next), () => setSetting('wallpaper', editing() ? prev : from));
 }

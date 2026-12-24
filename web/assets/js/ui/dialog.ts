@@ -134,7 +134,9 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
   if (o.field?.maxLength) field.maxLength = o.field.maxLength;
   else field.removeAttribute('maxlength');
   // Danger styling: on by default for button questions, off for field questions.
-  go.classList.toggle('danger', o.danger ?? !o.field);
+  const danger = o.danger ?? !o.field;
+  go.classList.toggle('danger', danger);
+  go.classList.toggle('primary', !danger);
 
   // Escape and the backdrop leave this at 'cancel'. A getter, because tsc
   // narrows a `let` to its initial value and cannot see the closure set it.

@@ -1,208 +1,156 @@
 /* =========================================================
    mbrd - a phone held sideways
 
-   The height is what is short, so nothing lies along the top or the foot: the
-   menu and the view stand in a column at the left end, the tools, the drawer
-   and undo at the right, and the board has every row between them. A sheet takes
-   the whole height at one end. Starts from the phone's layout (mobile.css) and
-   is last but quality.css, so it wins on order. The query is SIDEWAYS in
-   util.ts, which the scripts ask.
+   Everything stands in the corner it has upright (mobile.css), so turning the
+   phone moves nothing: the menu and the view at the top, the drawer and undo
+   under the left thumb, Add under the right, and the board between them. A
+   sheet takes the whole height at one end. Last but quality.css, so it wins on
+   order. The query is SIDEWAYS in util.ts, which the scripts ask.
    ========================================================= */
 
 @media (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   :root {
-    /* How far everything stands off the top and foot: less where a browser's
-       bar or the Timeline leaves the right column no room to spare. */
-    --side-y: clamp(4px, (100dvh - var(--dock) - 286px) / 2, 12px);
+    --side-y: max(12px, env(safe-area-inset-top));
     --side-l: max(12px, env(safe-area-inset-left));
     --side-r: max(12px, env(safe-area-inset-right));
-    /* What a column keeps from its end of the window, its gap included. */
+    /* What one button in a corner keeps from its end of the window. */
     --side-clear-l: calc(var(--side-l) + var(--chrome-button-w) + 12px);
     --side-clear-r: calc(var(--side-r) + var(--chrome-button-w) + 12px);
-    --side-foot: calc(var(--side-y) + var(--dock));
-    /* One button after the first in a column: its seam and an odd inside, so
-       an odd glyph centres on a whole pixel. */
-    --side-seg: 44px;
-    --panel-inset: var(--side-y);
-    /* Over the look's own Panel width, which is written on the element: the
-       tabs stand beside the page here. */
-    --sidebar-w: 412px !important;
+    --side-foot: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
+    --side-add-w: 96px;
+    /* And what the drawer with undo, and Add, keep from the foot. */
+    --side-foot-l: calc(var(--side-l) + var(--foot-bin-w) + 12px);
+    --side-foot-r: calc(var(--side-r) + var(--side-add-w) + 12px);
+    --panel-inset: 12px;
+    /* Over the look's own Panel width, which is written on the element: two
+       columns of rows here. */
+    --sidebar-w: min(600px + env(safe-area-inset-left), 100vw) !important;
   }
 
-  /* ── The left end: the menu, then the view ─────────────────────────────── */
+  /* ── The corners ───────────────────────────────────────────────────────── */
 
-  #menu-btn { top: var(--side-y); left: var(--side-l); }
-  #corner {
+  /* Two fingers do these. */
+  #zoom-ctl > :is([data-zoom="in"], [data-zoom="out"], [data-zoom="home"]) { display: none; }
+
+  /* Undo beside the drawer: the far corner is Add's. */
+  #history-ctl { position: static; }
+
+  #toolbar,
+  :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar {
+    left: auto;
+    right: var(--side-r);
+    width: var(--side-add-w);
+  }
+  /* The tools stand over their button, each with its name, in two columns. */
+  #toolbar-tools,
+  :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar-tools {
+    left: auto;
+    right: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    width: 276px;
+    height: auto;
+    max-height: calc(100dvh - var(--side-y) - var(--side-foot) - var(--bar-h) - var(--bar-gap));
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform-origin: 100% 100%;
+  }
+  /* Inherited, or a tool left open could be pressed under an open menu. */
+  #toolbar.is-open #toolbar-tools { visibility: inherit; pointer-events: inherit; }
+  #toolbar #toolbar-tools button {
+    justify-content: flex-start;
+    gap: 8px;
+    width: auto;
+    /* Odd, for the 17px glyph; five of them clear the view's bar on a short phone. */
+    height: 39px;
+    margin: 0;
+    padding: 0 12px;
+    font-size: var(--t-body);
+  }
+  /* No lines between the groups in two columns, and no reach past a row. */
+  #toolbar-tools > button::before,
+  #toolbar-tools > button::after { display: none; }
+  /* There is room for every tool, so More keeps only what has no button. */
+  :root:not([data-board-mode="mobile"]) #toolbar :is([data-more], [data-desktop]),
+  :root[data-board-mode="mobile"] #toolbar [data-more]:not([data-cmd="draw"]) { display: flex; }
+  #toolbar [data-cmd="more-tools"] { order: 1; }
+
+  /* Join waiting for its two cards: its button alone stands over Add, lit, and
+     a press puts it down. */
+  :root.is-connecting #toolbar:not(.is-open) #toolbar-tools {
+    grid-template-columns: 1fr;
+    width: 100%;
+    opacity: 1;
+    visibility: inherit;
+    pointer-events: inherit;
+    transform: none;
+  }
+  :root.is-connecting #toolbar:not(.is-open) #toolbar-tools > :not([data-cmd="connect"]) { display: none; }
+
+  /* The Feed's sheet runs down the middle, so what is beside it stays one
+     button wide: undo over the drawer, and Add without its word. */
+  :root[data-board-mode="mobile"] {
+    --side-add-w: var(--chrome-button-w);
+    --side-foot-l: var(--side-clear-l);
+  }
+  /* Not display: none on the word, which is the button's name. */
+  :root[data-board-mode="mobile"] #toolbar #toolbar-toggle { gap: 0; padding: 0; font-size: 0; }
+  :root[data-board-mode="mobile"] .drawer-row { flex-direction: column-reverse; }
+  :root[data-board-mode="mobile"] #history-ctl { flex-direction: column; height: auto; }
+  :root[data-board-mode="mobile"] #history-ctl > button { width: 100%; height: 41px; }
+  #mobile-find-btn:not([hidden]) { display: grid; }
+  #mobile-header-edit-btn:not([hidden]) ~ #mobile-find-btn {
     top: calc(var(--side-y) + var(--chrome-button-h) + 8px);
-    left: var(--side-l);
-    right: auto;
-    bottom: auto;
+    right: var(--side-r);
   }
-  #zoom-ctl {
-    --seg: min(var(--side-seg), round(down, (100dvh - var(--side-y) - var(--side-foot) - 54px) / 6, 2px));
-    flex-direction: column;
-  }
-  #zoom-ctl > button[data-zoom] {
-    box-sizing: border-box;
-    width: var(--chrome-button-w);
-    height: var(--seg, var(--side-seg));
-    border: 0 solid var(--rule);
-    border-top-width: 1px;
-  }
-  #zoom-ctl > button[data-zoom="in"] { order: -2; height: calc(var(--seg, var(--side-seg)) + 1px); border-top: 0; }
-  #zoom-ctl > #zoom-level { order: -1; }
-  #zoom-ctl > button:is([data-zoom="fit"], #zoom-lock) { border-left: 0; border-top: 3px double var(--rule); }
-  /* The scale at the top of the board, where nothing else stands. */
-  #scale-bar {
-    position: fixed;
-    top: var(--side-y);
-    right: var(--side-clear-r);
-    flex-direction: column;
-    padding: 0;
-  }
-  #scale-bar-stick::before { top: auto; bottom: 0; }
-  /* The sidebar stands where this column does. */
-  #sidebar.is-open ~ #corner {
+
+  /* The menu is most of the screen, so the rest goes while it is up, as it
+     does upright. */
+  #sidebar.is-open ~ :is(#corner, #toolbar, #mobile-header-edit-btn) {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
   }
-  /* The Feed has no view to set, so its pen and Find go under the menu. */
-  #mobile-header-edit-btn,
-  #mobile-find-btn {
-    top: calc(var(--side-y) + var(--chrome-button-h) + 8px);
-    left: var(--side-l);
-    right: auto;
-  }
-  #mobile-find-btn:not([hidden]) { display: grid; }
-  #mobile-header-edit-btn:not([hidden]) ~ #mobile-find-btn {
-    top: calc(var(--side-y) + 2 * (var(--chrome-button-h) + 8px));
-    right: auto;
-  }
-  #sidebar.is-open ~ #mobile-header-edit-btn { opacity: 0; pointer-events: none; }
 
-  /* ── The right end: the tools, then the drawer and undo ────────────────── */
-
-  #toolbar,
-  :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar {
-    top: var(--side-y);
-    right: var(--side-r);
-    bottom: auto;
-    left: auto;
-    width: var(--chrome-button-w);
-    height: auto;
-    overflow: hidden;
-  }
-  #toolbar #toolbar-toggle { display: none; }
-  /* As many whole tools as the column has room for, three at least. The rest
-     wrap into a second column, which the clip takes away. */
-  #toolbar-tools {
-    position: static;
-    flex-flow: column wrap;
-    align-content: flex-start;
-    width: 100%;
-    height: calc(3 * var(--side-seg) + 1px);
-    height: clamp(3 * var(--side-seg) + 1px,
-      round(down, 100dvh - var(--side-y) - var(--side-foot) - 150px, var(--side-seg)) + 1px,
-      6 * var(--side-seg) + 1px);
-    border: 0;
-    border-radius: 0;
-    overflow: clip;
-    background: none;
-    box-shadow: none;
-    opacity: 1;
-    visibility: inherit;
-    pointer-events: inherit;
-    transform: none;
-    transition: none;
-  }
-  #toolbar.is-open #toolbar-tools { visibility: inherit; pointer-events: inherit; transition: none; }
-  #toolbar #toolbar-tools button {
-    flex: none;
-    width: var(--chrome-button-w);
-    height: var(--side-seg);
-    padding: 0;
-    border: 0;
-    border-top: 1px solid var(--rule);
-  }
-  #toolbar #toolbar-tools button:first-child { height: calc(var(--side-seg) + 1px); border-top: 0; }
-  #toolbar-tools button span { display: none; }
-  #toolbar svg { width: 17px; height: 17px; }
-  /* The Feed's three. */
-  :root[data-board-mode="mobile"] #toolbar-tools { height: calc(3 * var(--side-seg) + 1px); }
-  /* What a taller window adds, in the order it is missed. */
-  :root:not([data-board-mode="mobile"]) #toolbar [data-desktop] { display: flex; }
-  #toolbar [data-cmd="rearrange"] { order: 2; }
-  #toolbar [data-cmd="connect"] { order: 3; }
-  #toolbar [data-cmd="find"] { order: 1; }
-
-  #drawer-dock {
-    left: auto;
-    right: var(--side-r);
-    bottom: var(--side-foot);
-  }
-  .drawer-row { flex-direction: column; }
-  #history-ctl { position: static; flex-direction: column; height: auto; }
-  #history-ctl > button {
-    box-sizing: border-box;
-    width: var(--chrome-button-w);
-    height: var(--side-seg);
-  }
-  #history-ctl > button:first-child { height: calc(var(--side-seg) + 1px); border: 0; }
-  #history-ctl > button:last-child { border: 0; border-top: 1px solid var(--rule); }
-  /* Saved, and Undid, beside their button rather than over it. */
-  #saved, #undid, #not-saved { bottom: 0; left: auto; right: calc(100% + 8px); }
-
-  /* The sidebar leaves the right end alone. Not over the states that put every
-     control away (chrome.css), which these ids would outrank. */
-  :root:not(.is-idle, .is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) #sidebar.is-open ~ :is(#toolbar, #drawer-dock) {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition: opacity var(--dur-base) var(--ease);
-  }
-
-  /* The keyboard is up, in the app, where it shortens the window: the columns
-     do not fit what is left, and are not what is being used. */
+  /* The keyboard is up, in the app, where it shortens the window: the corners
+     meet, and are not what is being used. */
   @media (max-height: 280px) {
     :is(#menu-btn, #corner, #toolbar, #drawer-dock, #mobile-header-edit-btn, #mobile-find-btn) { visibility: hidden; }
   }
 
   /* ── Between the two ends ──────────────────────────────────────────────── */
 
-  #board-path {
-    top: var(--side-y);
-    left: var(--side-clear-l);
-    max-width: calc(100vw - var(--side-clear-l) - var(--side-clear-r));
-  }
-  /* Under the pen's bar, which is as wide as a short phone's middle. */
-  #pen-bar:not([hidden]) ~ #board-path { top: calc(var(--side-y) + 60px); }
+  /* Beside the menu, which leaves the row under it to the board. */
+  #board-path { top: var(--side-y); left: var(--side-clear-l); }
   #board-path button { min-width: 44px; min-height: 39px; }
+  /* Along the foot, between undo and Add. */
   #pen-bar {
-    top: var(--side-y);
-    bottom: auto;
+    bottom: var(--side-foot);
+    left: var(--side-foot-l);
+    right: var(--side-foot-r);
+    translate: none;
     gap: 0;
-    max-width: calc(100vw - var(--side-clear-l) - var(--side-clear-r));
+    width: fit-content;
+    max-width: calc(100vw - var(--side-foot-l) - var(--side-foot-r));
+    margin-inline: auto;
   }
-  /* The bar reaches the scale on a short phone. */
-  @media (max-width: 760px) {
-    #corner:has(~ #pen-bar:not([hidden])) #scale-bar { display: none; }
-  }
-  #pen-bar button { flex: none; width: 44px; height: 44px; }
-  .pen-inks { gap: 0; padding-inline: 0; }
-  #busy { top: var(--side-y); }
+  #pen-bar button { flex: 0 1 44px; min-width: 0; height: 37px; }
+  .pen-inks { flex: 0 1 220px; min-width: 0; gap: 0; margin-inline: 0; }
+  .pen-inks::before, .pen-inks::after { display: none; }
   #pick-done { top: var(--side-y); }
   #toast { bottom: calc(var(--side-foot) + 4px); }
-  :is(#nowplaying, #tour, #tour-editor).is-up ~ #toast { bottom: calc(var(--side-foot) + 64px); }
+  :is(#pen-bar:not([hidden]), #nowplaying.is-up, #tour.is-up, #tour-editor.is-up) ~ #toast { bottom: calc(var(--side-foot) + 64px); }
 
   .toast-act { position: relative; }
   .toast-act::before { content: ''; position: absolute; inset: -14px -10px; }
 
   /* The player in one row: play, the name, the line, the rest. */
   :is(#nowplaying, #timeline-strip) {
-    --foot-left: var(--side-clear-l);
-    --foot-right: var(--side-clear-r);
+    --foot-left: var(--side-foot-l);
+    --foot-right: var(--side-foot-r);
   }
   #nowplaying { --icon-button: 44px; }
   #nowplaying,
@@ -210,8 +158,10 @@
     --np-w: min(600px, 100vw - var(--foot-left) - var(--foot-right));
     bottom: var(--side-foot);
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr) auto;
+    align-items: center;
     column-gap: 12px;
-    padding: 4px 4px 4px 7px;
+    height: var(--bar-h);
+    padding: 0 4px;
   }
   #nowplaying .np-lead { grid-row: 1; }
   #nowplaying .np-top { display: contents; }
@@ -220,24 +170,14 @@
   #nowplaying .np-controls { grid-area: 1 / 4; }
   /* 44 to a finger; the line stays the line. */
   #nowplaying .np-line::before { content: ''; position: absolute; inset: -15px 0; }
-  #nowplaying .np-play { width: 44px; height: 44px; }
+  #nowplaying .np-play { position: relative; width: 37px; height: 37px; }
+  #nowplaying .np-play::before { content: ''; position: absolute; inset: -4px; }
   @container np (max-width: 520px) {
     #nowplaying .np-volume { display: none; }
   }
   @container np (max-width: 380px) {
     #nowplaying .np-time { display: none; }
   }
-  /* Beside the sidebar where that leaves a player's room, as on a desk. */
-  @media (min-width: 780px) {
-    :root:not(.is-idle, .is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) #sidebar.is-open ~ #nowplaying.is-up {
-      --foot-left: calc(var(--side-l) + var(--sidebar-w) + 12px);
-      --foot-right: var(--side-clear-r);
-      bottom: var(--side-foot);
-      opacity: 1;
-      pointer-events: auto;
-    }
-  }
-
   /* 44 to a finger, at the size the strip draws them. */
   #timeline-strip { padding-inline: var(--side-l) var(--side-r); }
   #timeline-strip :is(.tl-play, .tl-gear) { position: relative; }
@@ -254,6 +194,8 @@
     padding: 4px 4px 4px 12px;
   }
   #tour .tour-where { flex: 1 1 auto; padding: 0; }
+  /* The room for a second line is the row's own height here. */
+  #tour .tour-caption { min-height: 0; }
   #tour .tour-controls { flex: none; }
   :root.is-touring #nowplaying:not([hidden]) ~ #tour { bottom: var(--side-foot); }
   /* Its editor: the title, the stops and the close share a row. */
@@ -276,84 +218,75 @@
 
   /* ── The sheets: the whole height, at one end ──────────────────────────── */
 
-  /* The sidebar: its close where the menu button was, the tabs under it, the
-     three links at the foot, and beside them the page with every row. */
+  /* The menu: the tabs, the three links and the close in one row, and the rows
+     in two columns under it. Flush with its three edges of the screen, a notch
+     kept clear inside it, so the one line it needs is on its right. */
   #sidebar {
-    --density: 1.26;
-    left: var(--side-l);
+    --row-h: 40px;
+    inset: 0 auto var(--dock) 0;
+    width: var(--sidebar-w);
+    padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
+    border-width: 0 var(--hairline) 0 0;
+    border-radius: 0;
+    /* The shadow falls on the board only, not on an open Timeline. */
+    clip-path: inset(0 -100vmax 0 0);
     display: grid;
-    grid-template: auto auto minmax(0, 1fr) / 112px minmax(0, 1fr);
+    grid-template: 48px minmax(0, 1fr) / auto minmax(0, 1fr) auto;
   }
-  #sidebar .side-head {
-    justify-content: flex-start;
-    align-items: center;
-    gap: 2px;
-    padding: 0;
-    border: 0;
-  }
-  #sidebar .side-head .sub { display: none; }
-  #sidebar .wordmark h1 { font-size: calc(0.86 * var(--t-title)); letter-spacing: calc(0.08em * var(--ls-scale)); }
+  #sidebar .side-head { grid-area: 1 / 3; align-items: center; padding: 0 4px 0 0; border: 0; }
+  /* Out of sight only: it holds the page's heading. */
+  #sidebar .wordmark { position: absolute; opacity: 0; pointer-events: none; }
   #side-close, #header-close {
-    order: -1;
+    align-self: center;
     width: 44px;
     height: 44px;
     margin: 0;
     padding: 8px;
   }
-  #sidebar .side-tabs { grid-area: 2 / 1; flex-direction: column; gap: 0; padding: 4px 6px; border: 0; }
-  #sidebar .side-tab {
-    flex: none;
-    min-height: 44px;
-    margin: 0;
-    padding: 0 10px;
-    border: 0;
-    border-radius: max(0px, calc(var(--leaf) - 6px));
-    letter-spacing: calc(0.1em * var(--ls-scale));
-    text-align: left;
-  }
-  #sidebar .side-tab.is-on { background: var(--paper-2); }
-  #sidebar .side-body { grid-area: 1 / 2 / -1 / 2; border-left: 1px solid var(--rule); }
+  #sidebar .side-tabs { grid-area: 1 / 1; flex-wrap: nowrap; gap: 0 12px; padding: 0 16px; }
+  #sidebar .side-tab { min-height: 48px; }
   #sidebar .side-foot {
-    grid-area: 3 / 1;
-    align-self: end;
-    flex-direction: column;
+    grid-area: 1 / 2;
+    justify-content: flex-end;
     align-items: stretch;
     gap: 0;
-    height: 100%;
-    max-height: 132px;
-    padding: 0 6px;
+    padding: 0;
     border: 0;
   }
-  #sidebar .side-foot .by {
-    flex: 1 1 44px;
-    display: flex;
-    align-items: center;
-    min-height: 0;
-    padding: 0 10px;
+  #sidebar .side-foot .by { display: flex; align-items: center; padding: 0 8px; }
+  /* The rows run on under a home bar, and the last one scrolls clear of it. */
+  #sidebar .side-body { grid-area: 2 / 1 / 3 / -1; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  /* The second column starts at a section the schema names, so a fold opening
+     moves only the rows under it. */
+  .side-panel { columns: 2; column-gap: 12px; }
+  .side-col { break-before: column; }
+  /* Board's stands beside the sections either side of it, not after them. */
+  .side-panel:first-child:not([hidden]) {
+    display: grid;
+    grid-template: auto auto auto 1fr / repeat(2, minmax(0, 1fr));
   }
+  .side-panel:first-child > * { grid-column: 1; }
+  .side-panel:first-child > .side-col { grid-area: 1 / 2 / -1 / 3; align-self: start; }
+  /* Nothing above it to be told apart from. */
+  .side-sec:not([hidden]) ~ .side-col::before { display: none; }
 
   /* The masthead's panel, from the other end over the tools. */
-  #header-panel { --density: 1.26; right: var(--side-r); width: 340px; }
+  #header-panel { --density: 1.26; top: var(--side-y); right: var(--side-r); bottom: var(--side-foot); width: 340px; }
   #header-panel .side-head { align-items: center; padding: 0 0 0 18px; }
   #header-panel .wordmark h2 { font-size: var(--t-title); }
-  #header-close { order: 0; }
 
-  :is(#sidebar, #header-panel) .check { min-height: 44px; }
+  #sidebar .check { min-height: var(--row-h); }
+  #header-panel .check { min-height: 44px; }
 
-  /* The Playlist, the stickers and the drawer, over the tools as well: each is
-     what is being used while it is up. */
+  /* The Playlist and the stickers at the right, the drawer at the left where
+     its button is: each over its corner while it is up. */
   :is(.player-window, .sticker-window, #drawer-window) {
     --icon-button: 44px;
-    left: auto;
-    right: var(--side-r);
     bottom: var(--side-foot);
     max-height: calc(100dvh - var(--side-y) - var(--side-foot));
   }
-  :is(.player-window, .sticker-window) { top: var(--side-y); }
-  :is(.player-window-head, .sticker-window-head, .drawer-head) { padding: 0 0 0 18px; }
-  /* The drawer's button is at this end now, so its window comes from here. */
-  #drawer-window:not(.is-open) { transform: translateX(calc(100% + 22px)); }
-  :is(.drawer-special, .drawer-restore, .drawer-empty) { min-height: 44px; }
+  :is(.player-window, .sticker-window) { top: var(--side-y); left: auto; right: var(--side-r); }
+  :is(.player-window, .sticker-window, #drawer-window) > .sheet-head { padding: 0 0 0 18px; }
   .pw-player { gap: 4px; padding: 8px 12px; }
   .pw-cover { width: 48px; height: 48px; }
   .pw-btn { width: 44px; height: 44px; }
@@ -364,11 +297,16 @@
   #sidebar.is-open ~ #wallpaper-picker {
     padding: 8px var(--side-r) max(8px, env(safe-area-inset-bottom)) var(--side-l);
   }
-  #wallpaper-picker:not(.is-editing) { display: flex; gap: 12px; }
+  #wallpaper-picker:not(.is-editing) {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
   #wallpaper-picker[hidden] { display: none; }
-  #wallpaper-picker .wp-grid { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+  #wallpaper-picker .wp-grid { grid-area: 1 / 1 / 3 / 1; min-width: 0; padding-inline: 0; }
+  #wallpaper-picker .wp-head { grid-area: 1 / 2; padding: 0 0 0 10px; }
   #wallpaper-picker .wp-grid button { width: 66px; }
-  #wallpaper-picker .wp-foot { flex: none; margin: 0; padding: 0; }
+  #wallpaper-picker .wp-foot { margin: 0; padding: 0; }
   #wallpaper-picker:not(.is-editing) .wp-foot { flex-direction: column; justify-content: flex-start; }
   #wallpaper-picker:not(.is-editing) .wp-foot button { margin: 0; text-align: left; }
 
@@ -379,6 +317,8 @@
     --feed-inset-bottom: var(--side-foot);
   }
   #mobile-playlist { --feed-inset-bottom: calc(var(--side-foot) + 64px); }
+  /* Under the menu, not beside it: there is no column's width left there. */
+  :root.is-sidebar-open #mobile-playlist { padding-left: 0; }
   /* The gutters are the scroller's own, on top of what the columns need. */
   #mobile-feed .feed-sheet { width: auto; margin-inline: var(--side-clear-l) var(--side-clear-r); }
   #mobile-playlist .feed-sheet { width: min(620px, 100vw - var(--side-clear-l) - var(--side-clear-r)); }
@@ -406,7 +346,7 @@
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
   :is(.library-head, .library-selectbar) { min-height: 0; padding-block: 2px; }
-  :is(.library-make, .library-sort, .library-connect, .library-search) { min-height: 44px; }
+  :is(.library-make, .library-sort, .library-search) { min-height: 44px; }
   .library-view { position: relative; width: 44px; height: 38px; }
   .library-view::before { content: ''; position: absolute; inset: -3px 0; }
   .library-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); padding-block: 12px; }
@@ -430,7 +370,7 @@
   #search {
     top: var(--side-y);
     left: var(--side-clear-l);
-    right: var(--side-clear-r);
+    right: var(--side-r);
   }
   #search-hits { max-height: min(52dvh, 100dvh - 76px); }
   .search-hit { min-height: 44px; }
@@ -438,14 +378,15 @@
 
   /* The most of the height a dialog can have, and its answers always in it. At
      the top, clear of a keyboard that covers the page rather than shortening it. */
-  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory) {
+  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage) {
     --density: 1.26;
     max-height: calc(100dvh - 16px);
     margin-block: 8px auto;
     padding: 14px 20px 0;
   }
-  :is(#credits, #inventory, #export-opts) { margin-block: auto; }
-  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory) > .ask-row {
+  :is(#credits, #inventory, #export-opts, #collage) { margin-block: auto; }
+  #inventory { padding-bottom: 8px; }
+  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage) > .ask-row:not(.collage-line) {
     position: sticky;
     bottom: 0;
     z-index: 1;
@@ -453,10 +394,15 @@
     padding: 8px 20px 12px;
     background: var(--paper-card);
   }
-  /* The preview beside the controls at every width a phone has here. */
-  #export-opts .xo-body { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  #export-opts .xo-preview { order: 0; margin-bottom: 0; }
-  .xo-check { min-height: 44px; }
+  /* The rows beside the picture at every width a phone has here, and only they
+     scroll: the picture and the answers stay. */
+  .sheet-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sheet-split > .rows { margin-right: 0; }
+  .sheet-split > :not(.rows) { order: 0; }
+  .sheet-split > .rows > .ask-row { position: sticky; bottom: 0; z-index: 1; padding: 8px 0 12px; background: var(--paper-card); }
+  .xo-preview { position: sticky; top: 0; align-self: start; height: calc(100dvh - 88px); }
+  .xo-preview-mount { min-height: 0; }
+  .xo-preview-mount canvas { max-height: calc(100dvh - 140px); }
   #ask p { margin-bottom: 10px; }
   #ask-field { margin-bottom: 4px; }
   /* The square beside its hue and its answer. */
@@ -479,36 +425,25 @@
   #compose .note-toolbar .ntb-btn { min-width: 44px; height: 44px; line-height: 44px; }
   #compose .ask-row { --density: 1.26; flex-direction: column-reverse; align-items: stretch; align-self: start; }
 
-  /* The picture on the left, everything done to it on the right. */
+  /* The picture on the left at the whole height, its rows on the right. */
   #darkroom {
+    --density: 1.26;
     width: calc(100vw - 2 * var(--side-l));
     max-height: none;
     height: calc(100dvh - 16px);
-    padding: 8px 12px;
+    padding: 8px 12px 0;
   }
   #darkroom[open] {
     display: grid;
-    grid-template: auto auto auto auto minmax(auto, 1fr) / minmax(0, 1fr) 316px;
-    gap: 8px 12px;
-    overflow-y: auto;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 306px;
+    column-gap: 12px;
   }
-  #darkroom-head { grid-area: 1 / 2; align-items: center; }
-  #darkroom-close { width: 44px; height: 44px; }
-  #darkroom-stage { grid-area: 1 / 1 / -1 / 2; position: sticky; top: 0; height: calc(100dvh - 34px); }
-  #darkroom-plate { --dk-cap: calc(100dvh - 40px); min-width: 0; max-width: 100%; }
-  :is(#darkroom-tools, .dk-ratios) { grid-column: 2; gap: 4px; }
-  .dk-tool { min-height: 44px; }
-  #darkroom-dials { grid-column: 2; gap: 0; }
-  .dk-dial { min-height: 44px; gap: 8px; }
-  #darkroom-foot {
-    --density: 1.26;
-    grid-column: 2;
-    position: sticky;
-    bottom: 0;
-    align-self: end;
-    padding-block: 4px;
-    background: var(--paper-card);
-  }
+  #darkroom > .sheet-head { grid-area: 1 / 2; padding: 0 0 0 10px; }
+  #darkroom > .sheet-split { display: contents; }
+  #darkroom .sheet-split > .rows { grid-area: 2 / 2; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #darkroom .sheet-split > .rows > .ask-row { padding-bottom: 8px; }
+  #darkroom-stage { grid-area: 1 / 1 / 3 / 1; margin-bottom: 8px; }
+  #darkroom-plate { --dk-cap: calc(100dvh - 50px); min-width: 0; max-width: 100%; }
 
   /* ── The viewer and the editor ─────────────────────────────────────────── */
 

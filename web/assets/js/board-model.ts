@@ -147,8 +147,9 @@ export type TrashEntry = { item: Item; at: number };
  * Board-level, like mediaFit: one answer for both layouts.
  */
 /** One of a board's own pictures. `at` is where it was put by hand: x, y and width in units of the 600 by 1000
- *  sheet (ui/wallpaper-photos.ts), and degrees turned; without it customLayout() finds it a place. */
-export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true };
+ *  sheet (ui/wallpaper-photos.ts), and degrees turned; without it customLayout() finds it a place. `stock` is one of
+ *  the app's own cut-outs, tinted as those are and not counted among somebody's own. */
+export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true };
 export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 
@@ -191,7 +192,8 @@ export const DEFAULT_MOBILE_HEADER = Object.freeze({
 
 export const DEFAULT_SETTINGS: BoardSettings = {
   grid: true,
-  axes: true,
+  // Off, the board's centre is a circle and nothing else (#origin-mark, canvas.css).
+  axes: false,
   snap: false,
   // Named `web` for backward compat with older builds.
   web: true,

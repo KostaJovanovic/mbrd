@@ -1,16 +1,16 @@
 /* =========================================================
-   dialog.css — question, credits, darkroom, inventory, link and export
-   dialogs. Shared sheet dressing for all but the darkroom.
+   dialog.css — question, credits, darkroom, shortcuts, collage, inventory,
+   link and export dialogs. Shared sheet dressing for all but the darkroom.
    The note composer (#compose) is the exception: no card, no sheet.
    ========================================================= */
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #link-props, #export-opts {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage {
   max-width: min(420px, calc(100vw - 32px));
-  padding: 22px 24px 18px;
+  padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
@@ -19,19 +19,9 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#export-opts::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-#ask h2, #credits h2, #inventory h2, #link-props h2, #export-opts h2 {
-  margin: 0 0 8px;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  font-weight: 400;
-  color: var(--ink);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
 /* text-wrap: pretty avoids orphans in short question text. */
 #ask p {
@@ -51,9 +41,11 @@
   min-height: calc(35px * var(--density));
   margin: 0 0 14px;
   padding: 0 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  /* A fill and no line, the panel's way of showing a shape; the line comes with
+     the focus. */
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   color: var(--ink);
   font: inherit;
 }
@@ -86,9 +78,7 @@
 .lp-label {
   display: block;
   margin: 0 0 4px;
-  font-family: var(--font-display);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   color: var(--ink-3);
 }
 /* The name field carries the gap down to the next label. */
@@ -98,9 +88,9 @@
   width: 100%;
   min-height: calc(35px * var(--density));
   padding: 0 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   color: var(--ink);
   font: inherit;
 }
@@ -132,48 +122,60 @@ textarea.lp-url {
   min-height: calc(35px * var(--density));
   padding: 0 14px;
   color: var(--ink);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--ctl-radius);
+  background: var(--paper-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
-              color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .lp-copy:hover { background: var(--paper-2); border-color: var(--accent-text); color: var(--accent-deep); }
+  .lp-copy:hover { background: var(--paper-3); color: var(--accent-deep); }
 }
 .lp-copy:active { background: var(--paper-3); }
 .lp-copy:focus { outline: none; }
 .lp-copy:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
 }
 
-/* ── Export options ────────────────────────────────────────────────────────
-   Labels and fields borrow the link box's look (.lp-label, .lp-input); each
-   control sits on one line with its unit, and the ppi line carries the
-   readout of what that comes to. The quality slider's track is drawn in
-   sidebar.css's :is() list — .xo-dial is an entry on it. */
-/* Controls on the left, the export drawn small on the right; the preview
-   goes on top instead once the two cannot sit side by side. */
-#export-opts {
-  width: min(720px, calc(100vw - 32px));
-  max-width: min(720px, calc(100vw - 32px));
-}
-.xo-body {
+/* ── A dialog with settings in it ──────────────────────────────────────────
+   The sidebar's column on the left (.rows, sidebar.css), what it changes on
+   the right. Save image and Edit picture. The rows pad 10 of their own, so the
+   column reaches out by that and what they say lines up with the title. */
+.sheet-split {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: 294px minmax(0, 1fr);
   gap: 12px;
 }
-.xo-controls { min-width: 0; }
+.sheet-split > .rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: -10px;
+}
+.sheet-split > .rows > .ask-row { margin: auto 10px 0; padding-top: 12px; }
+
+/* ── Export options ──────────────────────────────────────────────────────── */
+#export-opts {
+  width: min(760px, calc(100vw - 32px));
+  max-width: min(760px, calc(100vw - 32px));
+}
+/* What the detail and the margin come to, under the first and level with its name. */
+.xo-size {
+  display: block;
+  margin: -4px 10px 4px 34px;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.xo-size:empty { display: none; }
 .xo-preview {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  margin: 0 0 18px;
+  margin: 0;
 }
 /* A well of the board's own ground, the picture sitting in it as a sheet. */
 .xo-preview-mount {
@@ -191,108 +193,69 @@ textarea.lp-url {
 .xo-preview-mount canvas {
   display: block;
   max-width: 100%;
-  max-height: 320px;
+  max-height: 400px;
   width: auto;
   height: auto;
   box-shadow: var(--shadow-1);
 }
-.xo-preview .xo-note { text-align: center; }
-@media (max-width: 640px) {
-  .xo-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .xo-preview { order: -1; margin-bottom: 4px; }
-  .xo-preview-mount { min-height: 140px; }
+.xo-note {
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: balance;
+}
+/* The picture goes on top once the two cannot stand side by side. */
+@media (max-width: 760px) {
+  .sheet-split { grid-template-columns: minmax(0, 1fr); }
+  .sheet-split > .rows { margin-right: -10px; }
+  .sheet-split > :not(.rows) { order: -1; }
+  /* The picture's most and its padding, so the box does not grow as it lands. */
+  .xo-preview-mount { min-height: 212px; }
   .xo-preview-mount canvas { max-height: 180px; }
 }
-.xo-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.xo-line .xo-num { width: 6.5em; flex: none; }
-.xo-dial input[type="range"] { flex: 1 1 auto; min-width: 0; }
-.xo-unit {
-  flex: none;
-  min-width: 2.5em;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-}
-.xo-note {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
-  color: var(--ink-3);
-  text-align: right;
-}
-.xo-include {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-  margin: 0 0 18px;
-  padding: 0;
-  border: 0;
-}
-.xo-include[hidden] { display: none; }
-/* A legend will not sit in a grid cell by itself; span it across. */
-.xo-include legend { grid-column: 1 / -1; padding: 0; }
-.xo-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--t-small);
-  color: var(--ink);
-  cursor: pointer;
-}
-.xo-check[hidden] { display: none; }
-/* "Only the selection" stands alone above the marks, with their gap under it. */
-#xo-only-row { margin: 0 0 14px; }
-.xo-check input { margin: 0; accent-color: var(--accent-text); }
 
-.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* Pushes paired answers to the far end; collapses when the row wraps. */
-.ask-gap { flex: 1 1 0; min-width: 0; }
+/* On touch a dialog takes the focus itself (ui/dialog.ts), and the browser's
+   ring round the whole sheet says nothing. */
+dialog:focus { outline: none; }
+
+/* The foot: the answers share the width evenly, and wrap when their words need
+   more of it. The one that does the thing is the accent's. */
+.ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-row button {
-  min-height: calc(35px * var(--density));
+  flex: 1 1 0;
+  min-height: calc(34px * var(--density));
   padding: 0 14px;
   color: var(--ink);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
               transform var(--dur-base) var(--ease-back),
               color var(--dur-fast) var(--ease);
 }
-/* Guarded: the lift would stay raised on touch until the dialog closed. */
+.ask-row button.primary { background: var(--accent); color: var(--accent-fg); }
+/* The irreversible choice — danger colour, and never the one with focus. */
+.ask-row button.danger { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
-  .ask-row button:hover {
-    background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
-    transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
+  .ask-row button:hover { background: var(--paper-3); color: var(--accent-deep); }
+  .ask-row button.primary:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  .ask-row button.danger:hover {
+    background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+    color: var(--paper-card);
   }
 }
-.ask-row button:active { transform: scale(var(--btn-press)); background: var(--paper-3); }
+.ask-row button:active { transform: scale(var(--btn-press)); }
 /* The dialog opens focused, so the default ring shows every time. Suppressed
    for mouse; drawn in the app's own ring for keyboard navigation. */
 .ask-row button:focus { outline: none; }
 .ask-row button:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
 }
 .ask-row button[hidden] { display: none; }
-/* The irreversible choice — danger colour, and never the one with focus. */
-.ask-row button.danger { border-color: var(--danger); color: var(--danger); }
-@media (hover: hover) {
-  .ask-row button.danger:hover {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: var(--paper-card);
-  }
-}
 @keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
 
 /* Not a sheet: the note being composed is a card, and a card inside a card is
@@ -314,9 +277,7 @@ textarea.lp-url {
    and a closed dialog stays on screen. */
 #compose[open] { display: flex; }
 #compose::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
   transition: opacity calc(var(--dur-travel) / 2) ease-out;
 }
 /* A note outgrown into a document, and one going back: the dim goes with the
@@ -394,8 +355,12 @@ textarea.lp-url {
 }
 
 /* Credits sheet — wider than the question to fit a quote on two lines. */
-#credits {
-  max-width: min(480px, calc(100vw - 32px));
+#credits, #shortcuts {
+  /* A width of its own, since a container cannot take one from what it holds.
+     100cqw is the sheet's column, whatever a scrollbar takes from the box. */
+  width: min(480px, calc(100vw - 32px));
+  max-width: none;
+  container-type: inline-size;
   overflow: hidden;
 }
 /* The sheet holds its shape and .credits-scroll inside it takes the overflow.
@@ -406,26 +371,33 @@ textarea.lp-url {
    `dialog:not([open]) { display: none }`, and any author `display` beats the
    UA sheet whatever its specificity — an unqualified `display: flex` here
    leaves the credits sitting on the board from boot. */
-#credits[open] {
+#credits[open], #shortcuts[open] {
   display: flex;
   flex-direction: column;
 }
-#credits h2 { margin-bottom: 16px; }
 .credits-scroll {
-  overflow-y: auto;
+  overflow: hidden auto;
   /* Without this a flex item refuses to shrink under its content and the
      scrollbar lands back on the sheet. */
   min-height: 0;
-  /* The bar rides inside the sheet's own padding rather than on its edge. The
-     -6px on the left pays for the summary's negative margin below, which would
-     otherwise poke out of this box and raise a horizontal bar. The 8px on top
-     is room for the first face to lift and grow under the pointer — an
-     overflow box clips its own first row, and --btn-lift -3px with --btn-grow
-     1.04 and a shadow puts the top of that circle outside it. Each negative
-     margin pays its padding back, so nothing on the page moves. */
-  margin: -8px -10px 0 -6px;
-  padding: 8px 10px 0 6px;
+  /* The bar rides inside the sheet's own padding rather than on its edge, and
+     a row's hover reaches 10px past its words on either side. The 8px on top
+     is room for the first face to lift and grow under the pointer, which an
+     overflow box would clip. Each negative margin pays its padding back, so
+     nothing on the page moves. */
+  margin: 0 -16px -8px;
+  padding: 8px 16px;
+  /* A hairline at either edge, only while rows are scrolled past it, the way
+     .side-body does it (sidebar.css). */
+  --edge: linear-gradient(var(--rule), var(--rule));
+  --cover: linear-gradient(var(--paper-card), var(--paper-card));
+  background:
+    var(--cover) 16px 0 / 100cqw 1px no-repeat local,
+    var(--cover) 16px 100% / 100cqw 1px no-repeat local,
+    var(--edge) 16px 0 / 100cqw 1px no-repeat scroll,
+    var(--edge) 16px 100% / 100cqw 1px no-repeat scroll;
 }
+.credits-scroll > * { width: 100cqw; }
 .credit-list {
   margin: 0 0 18px;
   padding: 0;
@@ -448,7 +420,6 @@ textarea.lp-url {
   border-radius: 50%;
   border: var(--hairline) solid var(--rule-2);
   background: var(--paper-2);
-  box-shadow: var(--shadow-1);
   transition: border-color var(--dur-fast) var(--ease),
               transform var(--dur-base) var(--ease-back);
 }
@@ -473,9 +444,18 @@ textarea.lp-url {
   color: var(--accent-text);
   text-decoration: underline;
 }
-.credit-who { min-width: 0; }
+/* The name at the left and the site at the far end, as the rows under Made with
+   are; the words under them take the whole width. */
+.credit-who {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.credit-who > p { flex: 1 0 100%; }
 .credit-name {
-  display: inline-block;
   font-family: var(--font-display);
   font-size: var(--t-body);
   color: var(--ink);
@@ -486,77 +466,81 @@ textarea.lp-url {
   .credit-name:hover { color: var(--accent-text); text-decoration: underline; }
 }
 .credit-name:focus { outline: none; }
+/* Closer than --sel-gap, which would lie over the quote under it. */
 .credit-name:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 .credit-site {
-  display: block;
-  font-family: var(--font-display);
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
-  letter-spacing: calc(0.06em * var(--ls-scale));
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* Border-left instead of quote marks — avoids nested punctuation around the
-   placeholder line. */
+/* Set in the display face, which is what says it is a quote. */
 .credit-quote {
-  margin: 8px 0 0;
-  padding-left: 10px;
-  border-left: var(--hairline) solid var(--rule-2);
-  font-size: var(--t-small);
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--t-body);
   font-style: var(--display-italic);
   color: var(--ink-2);
   /* Avoids orphans in a short pull quote. */
   text-wrap: pretty;
 }
 
-/* Third-party credits, folded under a <details>. The summary is dressed as
-   the app's own button; the marker is a CSS chevron. */
-.credits-more {
-  margin: 4px 0 18px;
-  border-top: var(--hairline) solid var(--rule);
-  padding-top: 12px;
+/* More, and everything under Made with, is one row: the sidebar's
+   (sidebar.css), a name and whatever it carries at the far end. The row's
+   shape reaches 10px past the words, so the words keep the sheet's edge. */
+.credits-scroll > .credits-more {
+  width: calc(100cqw + 20px);
+  margin: 14px -10px 0;
 }
-.credits-more > summary {
+/* The one line in the sheet, between the author and everybody else. */
+.credits-more::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 10px 8px;
+  background: var(--rule);
+}
+:is(.credits-more, .credits-dep) > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--row-h, calc(30px * var(--density)));
+  padding: 4px 10px;
+  border-radius: min(var(--radius-sm), 8px);
   list-style: none;
   cursor: pointer;
-  font-family: var(--font-display);
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  border-radius: var(--leaf);
-  padding: 4px 6px;
-  margin: -4px -6px;
+  font-size: var(--t-body);
+  line-height: 1.25;
+  color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
   transition: color var(--dur-fast) var(--ease),
               background var(--dur-fast) var(--ease);
 }
-.credits-more > summary::-webkit-details-marker { display: none; }
+:is(.credits-more, .credits-dep) > summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
-  .credits-more > summary:hover { color: var(--ink); background: var(--paper-2); }
+  :is(.credits-more, .credits-dep) > summary:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.credits-more > summary:focus { outline: none; }
-.credits-more > summary:focus-visible {
+:is(.credits-more, .credits-dep) > summary:active { background: var(--paper-3); }
+:is(.credits-more, .credits-dep) > summary:focus { outline: none; }
+/* Inside the row's edge: a fold in motion clips what stands outside it. */
+:is(.credits-more, .credits-dep) > summary:focus-visible {
   outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
+  outline-offset: calc(var(--sel-line) * -1);
 }
-/* Chevron: two borders on a square. Right when shut, down when open. */
-.credits-more > summary::before {
-  content: "";
+.credits-more .row-chevron {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  rotate: -45deg;
-  translate: 1px 0;
-  transition: rotate var(--dur-fast) var(--ease), translate var(--dur-fast) var(--ease);
+  width: 13px;
+  height: 13px;
+  /* The drawing stops short of its box, so this ends it level with the words. */
+  margin-right: -3px;
+  color: var(--ink-3);
+  transition: transform var(--dur-fast) var(--ease);
 }
-.credits-more[open] > summary::before { rotate: 45deg; translate: 0 -1px; }
+.credits-more[open] .row-chevron { transform: rotate(90deg); }
 
 .credits-note {
   margin: 12px 0 0;
@@ -573,82 +557,28 @@ textarea.lp-url {
 /* The words under the author's card: pulled up to it, since the list's own
    foot margin is the gap before the fold. */
 .credits-about { margin: -6px 0 18px; }
-/* The second card, inside the fold, sits clear of the summary. */
-.credits-fold-list { margin: 10px 0 18px; }
-/* The fold's two parts, people and what ships, each under a small head; the
-   second also gets a rule, so the cards above do not read as more of the list. */
+/* The fold's two parts, people and what ships, each under a name of its own.
+   Inset by the 10px the fold reaches out, back to the sheet's edge. */
 .credits-head {
-  margin: 14px 0 0;
+  margin: 18px 10px 0;
   font-family: var(--font-display);
-  font-size: var(--t-small);
+  font-size: calc(var(--t-body) + 2px);
   font-weight: inherit;
-  color: var(--ink-3);
+  color: var(--ink);
 }
-.credits-head-deps {
-  border-top: var(--hairline) solid var(--rule);
-  padding-top: 12px;
-}
-/* What the app is made with: a block each, three to a row. A block opens in
-   its own column, and the row grows with it rather than the others stretching
-   (align-items: start), so a press never moves the block pressed. */
+.credits-fold-list { margin: 10px 10px 0; }
 .credits-deps {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  align-items: start;
 }
-.credits-dep {
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
-  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-.credits-dep[open] {
-  border-color: var(--accent);
-  background: var(--paper-card);
-}
-.credits-dep > summary {
-  display: block;
-  list-style: none;
-  cursor: pointer;
-  padding: 7px 9px;
-  /* The block's radius less its border, or the hover's corners stand out past
-     the curve of the edge round them. */
-  border-radius: calc(var(--leaf) - var(--hairline));
-  font-family: var(--font-display);
-  font-size: var(--t-small);
-  line-height: 1.25;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-.credits-dep > summary::-webkit-details-marker { display: none; }
-@media (hover: hover) {
-  .credits-dep > summary:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.credits-dep[open] > summary {
-  color: var(--accent-deep);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.credits-dep > summary:focus { outline: none; }
-.credits-dep > summary:focus-visible {
-  outline: var(--sel-line) solid var(--select);
-  outline-offset: var(--sel-gap);
-}
-/* What drops: the source, the licence, who, and why - one per line, since a
-   third of the sheet is too narrow to run them together as a sentence. */
+/* What drops: why, across the whole row, then who and where it comes from. */
 .credits-dep-body {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  padding: 0 9px 9px;
-  font-size: var(--t-tiny);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 3px 10px 10px;
+  font-size: var(--t-small);
   line-height: 1.4;
 }
 .credits-dep-body a {
@@ -664,23 +594,17 @@ textarea.lp-url {
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
-/* A chip, not a word — reads as metadata rather than part of the sentence.
-   Allowed to wrap: "Pixabay Content License" is wider than a column. So a
-   rounded box rather than a pill, whose ends would crowd a second line. */
 .credits-lic {
-  display: inline-block;
-  padding: 2px 7px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
-  letter-spacing: calc(0.04em * var(--ls-scale));
+  font-size: var(--t-small);
+  text-align: right;
   color: var(--ink-3);
 }
 .credits-by {
   color: var(--ink-3);
 }
+.credits-src { overflow-wrap: anywhere; }
 .credits-why {
+  flex: 1 0 100%;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -691,57 +615,27 @@ textarea.lp-url {
 
 /* ═════════════════════════════════════════════════════════════════════════
    The darkroom: one picture, cropped and graded.
-   Shares .ask-row button styling with #ask above.
+   Its rows and foot are .sheet-split's, above.
    ═════════════════════════════════════════════════════════════════════════ */
 
 #darkroom {
-  width: min(880px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
-  padding: 18px 20px 16px;
+  padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius);
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-/* display:flex on [open] only — see #compose for why. */
-#darkroom[open] { display: flex; flex-direction: column; gap: 12px; }
-/* Tint only, no blur, unlike its siblings: the blur was redone on every frame
-   of a crop drag, about 7ms of a 26ms frame on a Galaxy S22+. */
+/* Tint only, as every sheet: a blur was redone on every frame of a crop drag,
+   about 7ms of a 26ms frame on a Galaxy S22+. */
 #darkroom::backdrop {
-  background: color-mix(in srgb, var(--scrim) 42%, transparent);
+  background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
-
-#darkroom-head { display: flex; align-items: baseline; gap: 12px; }
-#darkroom-title {
-  margin: 0;
-  flex: 1 1 auto;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-weight: var(--display-weight);
-}
-#darkroom-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  /* Scales with --density, unlike bar buttons pinned to the glass. */
-  width: calc(var(--icon-button) * var(--density));
-  height: calc(var(--icon-button) * var(--density));
-  color: var(--ink-2);
-  border: none;
-  border-radius: var(--leaf);
-  background: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-@media (hover: hover) {
-  #darkroom-close:hover { color: var(--accent-deep); background: var(--paper-2); }
-}
-#darkroom-close:active { background: var(--paper-3); }
-#darkroom-close:focus-visible { color: var(--accent-deep); background: var(--paper-2); }
 
 /* Stage centres the plate; the plate IS the picture. Nothing may size the
    plate independently — the crop frame's percentages depend on it. */
@@ -749,17 +643,24 @@ textarea.lp-url {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 0;
+  min-width: 0;
+  /* Clear of the well's rounded corners, which would cut the picture's. */
+  padding: 8px;
   background: var(--paper-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--leaf);
   overflow: hidden;
 }
 #darkroom-plate {
   position: relative;
   display: inline-block;
   line-height: 0;
-  /* Bounded against the window so a tall portrait cannot push dials off-screen. */
-  --dk-cap: min(56dvh, 560px);
+  /* Bounded against the window so a tall portrait stays whole on screen. */
+  --dk-cap: min(100dvh - 124px, 680px);
+  /* The crop frame's shade reaches everywhere; this keeps it on the picture. */
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  #darkroom-plate { --dk-cap: 38dvh; }
 }
 #darkroom-image {
   display: block;
@@ -794,12 +695,12 @@ textarea.lp-url {
   max-height: none;
 }
 
-/* The crop area. One enormous spread dims outside; the plate's overflow:hidden
-   clips it to the picture. */
+/* The crop area. One enormous spread dims outside; the plate clips it. */
 #darkroom-frame {
   position: absolute;
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scrim) 55%, transparent);
   outline: var(--hairline) solid var(--paper);
+  outline-offset: calc(var(--hairline) * -1);
   cursor: move;
   touch-action: none;
 }
@@ -854,8 +755,9 @@ textarea.lp-url {
 .dk-grid::before { inset: 0 33.333%; border-left-width: 1px; border-right-width: 1px; }
 .dk-grid::after { inset: 33.333% 0; border-top-width: 1px; border-bottom-width: 1px; }
 
-/* Crop handles. The drawn square is 10px; the grab area is 22px via ::before,
-   because a 10px target misses on trackpads and touchscreens. */
+/* Crop handles, inside the frame so they are whole at the picture's edge. The
+   drawn square is 10px; the grab area is 22px via ::before, because a 10px
+   target misses on trackpads and touchscreens. */
 .dk-handle {
   position: absolute;
   width: 10px;
@@ -869,65 +771,93 @@ textarea.lp-url {
   position: absolute;
   inset: -6px;
 }
-.dk-handle[data-h="nw"] { top: -5px;  left: -5px;  cursor: nwse-resize; }
-.dk-handle[data-h="n"]  { top: -5px;  left: 50%; margin-left: -5px; cursor: ns-resize; }
-.dk-handle[data-h="ne"] { top: -5px;  right: -5px; cursor: nesw-resize; }
-.dk-handle[data-h="e"]  { top: 50%; margin-top: -5px; right: -5px; cursor: ew-resize; }
-.dk-handle[data-h="se"] { bottom: -5px; right: -5px; cursor: nwse-resize; }
-.dk-handle[data-h="s"]  { bottom: -5px; left: 50%; margin-left: -5px; cursor: ns-resize; }
-.dk-handle[data-h="sw"] { bottom: -5px; left: -5px;  cursor: nesw-resize; }
-.dk-handle[data-h="w"]  { top: 50%; margin-top: -5px; left: -5px; cursor: ew-resize; }
+.dk-handle[data-h="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.dk-handle[data-h="n"]  { top: 0; left: 50%; margin-left: -5px; cursor: ns-resize; }
+.dk-handle[data-h="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.dk-handle[data-h="e"]  { top: 50%; margin-top: -5px; right: 0; cursor: ew-resize; }
+.dk-handle[data-h="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.dk-handle[data-h="s"]  { bottom: 0; left: 50%; margin-left: -5px; cursor: ns-resize; }
+.dk-handle[data-h="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.dk-handle[data-h="w"]  { top: 50%; margin-top: -5px; left: 0; cursor: ew-resize; }
 
-/* Tool buttons (flip, rotate, crop shape). Pressed state keyed off
-   aria-pressed so the attribute a screen reader reads is the only state to
-   keep in step. */
-:is(#darkroom-tools, .dk-ratios) { display: flex; flex-wrap: wrap; gap: 8px; }
-.dk-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px 6px 10px;
-  font: inherit;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-/* Guarded: unguarded hover left the last-tapped tool looking selected. */
-@media (hover: hover) {
-  .dk-tool:hover { color: var(--ink); background: var(--paper-2); }
-}
-.dk-tool:active { background: var(--paper-3); }
-.dk-tool[aria-pressed="true"] {
-  color: var(--accent-text);
-  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
-  background: var(--paper-3);
-}
-.dk-tool .ico { width: 15px; height: 15px; }
 /* Left turn wears the right turn's glyph mirrored — one symbol, so the pair
    cannot drift apart. */
-.dk-tool .dk-mirror { transform: scaleX(-1); }
+.dk-mirror { transform: scaleX(-1); }
+/* Each shape as wide as its words ask, so Original fits beside three ratios. */
+.btn-row.dk-ratios button { flex: 1 1 auto; }
 
-/* Adjustment dials. The slider track itself is drawn in sidebar.css's :is()
-   list — .dk-dial is an entry on it. */
-#darkroom-dials { display: flex; flex-direction: column; gap: 8px; }
-.dk-dial {
-  display: grid;
-  grid-template-columns: minmax(72px, auto) 1fr 3.5em;
-  align-items: center;
-  gap: 12px;
+/* ── The shortcuts sheet ───────────────────────────────────────────────────
+   The credits sheet's box and scroller, as wide as three columns of keys. The
+   columns come from the room there is, so a phone gets one. */
+#shortcuts { width: min(1160px, calc(100vw - 32px)); }
+/* Focused on opening, so the arrows scroll it: a ring round the whole list says nothing. */
+#shortcuts .credits-scroll { outline: none; }
+/* Most of the room between columns is the groups' own padding, paid back at the edges. */
+#shortcuts-body { width: calc(100cqw + 28px); columns: 328px; column-gap: 12px; margin: 0 -14px; }
+.keys-group { break-inside: avoid; padding: 0 14px 16px; }
+.keys-group h3 {
+  margin: 0;
   font-size: var(--t-small);
-  color: var(--ink-2);
-}
-.dk-dial output {
-  font-family: var(--font-mono);
-  font-size: var(--t-tiny);
+  font-weight: 400;
   color: var(--ink-3);
-  text-align: right;
 }
+.keys { margin: 0; padding: 0; list-style: none; }
+/* The panel's row: what it does, and its keys in grey at the end. */
+.keys li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  min-height: 28px;
+}
+.key-combo { flex: none; font-size: var(--t-small); color: var(--ink-3); }
+.keys kbd { padding: 0; border: 0; background: none; color: inherit; }
+
+/* ── Collage letters ───────────────────────────────────────────────────────
+   The word on a well like the export box's, then the text, then the settings
+   panel's own rows (sidebar.css), two to a line where there is room. */
+#collage {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+}
+/* The page at /collage: the same box in the middle of the window, open from the
+   start. It scrolls itself in a low window, as the browser has a modal one do. */
+.collage-page { display: grid; }
+.collage-page #collage {
+  position: static;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  animation: none;
+}
+/* A height of its own, so the box holds still while words come and go. */
+#collage-mount {
+  display: grid;
+  place-items: center;
+  height: clamp(160px, min(42vh, 56vw), 380px);
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+}
+/* Pictures held over the window: they become pieces. */
+#collage-mount.is-drop { box-shadow: 0 0 0 2px var(--accent); }
+#collage-mount canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.collage-line .lp-input { flex: 1 1 0; min-width: 0; }
+.ask-row #collage-shuffle { flex: none; }
+/* It is held, so a finger resting on it must not scroll or select. */
+#collage-shuffle { touch-action: none; -webkit-user-select: none; user-select: none; }
+#collage-note { margin: 6px 0 0; font-size: var(--t-small); color: var(--ink-3); }
+#collage-note[hidden] { display: none; }
+/* Out by the rows' own padding, so what they say lines up with the title. */
+.collage-rows { display: grid; align-items: start; gap: 2px 12px; margin: 8px -10px 12px; }
+@media (min-width: 640px) { .collage-rows { grid-template-columns: 1fr 1fr; } }
+#collage button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
 
 /* ── The inventory sheet ───────────────────────────────────────────────────
    Dressed as #ask/#credits (shared block above). The list is deliberately
@@ -936,47 +866,36 @@ textarea.lp-url {
 #inventory {
   max-width: min(460px, calc(100vw - 32px));
 }
-#inventory-body { margin-bottom: 18px; }
-.inv-total {
-  margin: 0 0 2px;
-  font-family: var(--font-display);
-  font-size: var(--t-title);
-  font-style: var(--display-italic);
-  font-weight: 400;
-  color: var(--ink);
+/* Optimize is a row, under the line every group of rows stands under, and
+   reaches out by its own padding as the rows above it do. */
+#inventory > .btn-row { margin: 0 -10px -8px; }
+#inventory > .btn-row::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 8px 10px;
+  background: var(--rule);
 }
+/* What the board is, then what it costs, each with its detail in grey under it. */
+.inv-total, .inv-files { margin: 0; color: var(--ink); }
+.inv-files { margin-top: 12px; }
 .inv-kinds, .inv-binned, .inv-orphans, .inv-where {
-  margin: 0 0 10px;
+  margin: 2px 0 0;
   font-size: var(--t-small);
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
-/* The weight, as a second heading under the count: what the board is, then
-   what it costs. Display face to answer .inv-total, a size down from it. */
-.inv-files {
-  margin: 16px 0 2px;
-  font-family: var(--font-display);
-  font-size: var(--t-body);
-  font-style: var(--display-italic);
-  color: var(--ink);
-}
-.inv-orphans { margin-top: 14px; color: var(--ink-3); }
+.inv-orphans { margin-top: 14px; }
 .inv-head {
-  margin: 16px 0 6px;
-  font-family: var(--font-display);
+  margin: 16px 0 4px;
   font-size: var(--t-small);
   font-weight: 400;
-  font-style: var(--display-italic);
   color: var(--ink-3);
 }
 .inv-list {
-  margin: 0;
+  margin: 0 -6px 0 0;
   padding: 0;
   list-style: none;
 }
-/* Border on the row, everything else on the line (<button> or <div>), so
-   the two measure identically and rows that link do not differ in height. */
-.inv-row { border-bottom: var(--hairline) solid var(--rule); }
-.inv-row:last-child { border-bottom: 0; }
 /* A file and its copies: the twisty, then the line. Both on one flex row so
    the name column lands in the same place whether or not there is a twisty —
    which is what .inv-slot below is for. */
@@ -1038,24 +957,24 @@ textarea.lp-url {
   margin: 16px 0 0;
 }
 .inv-fold .inv-head { flex: 1; min-width: 0; margin: 0; }
-.inv-fold .inv-size { font-size: var(--t-small); color: var(--ink-2); }
+.inv-fold .inv-size { font-size: var(--t-small); }
 /* The list a fold opens is its sibling, not its child - the bar is a flex row
    and a list inside it would lay out as a fourth column. */
 .inv-list[hidden] { display: none; }
 .inv-free {
   flex: none;
   padding: 2px 8px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-3);
+  border: 0;
+  border-radius: min(var(--radius-xs), 5px);
+  background: var(--paper-2);
+  color: var(--danger);
   font: inherit;
-  font-size: var(--t-tiny);
+  font-size: var(--t-small);
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .inv-free:hover { border-color: var(--danger); color: var(--danger); }
+  .inv-free:hover { background: var(--paper-3); }
 }
 .inv-free:focus { outline: none; }
 .inv-free:focus-visible {
@@ -1065,8 +984,7 @@ textarea.lp-url {
 /* What the cap left out. Counted rather than listed — see TOP in inventory.ts. */
 .inv-more {
   padding: 4px 6px;
-  font-size: var(--t-tiny);
-  font-style: italic;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 .inv-line {
@@ -1077,11 +995,10 @@ textarea.lp-url {
   margin: 0;
   padding: 4px 6px;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--t-small);
   text-align: left;
 }
 button.inv-line { cursor: pointer; transition: background var(--dur-fast) var(--ease); }
@@ -1097,9 +1014,7 @@ button.inv-line:focus-visible {
    exists to make visible, since deleting a card then frees nothing. */
 .inv-used {
   flex: none;
-  font-family: var(--font-display);
-  font-size: var(--t-tiny);
-  font-style: var(--display-italic);
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 /* Name truncates; size never does — the size column is what is scanned. */
@@ -1109,13 +1024,11 @@ button.inv-line:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-2);
 }
 .inv-size {
   flex: none;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--ink-3);
 }
 /* Orphans: stored but claimed by no card. Marked inline so the heaviest-first
    order is kept in one list. */
@@ -1153,10 +1066,11 @@ button.inv-line:focus-visible {
   #ask::backdrop,
   #credits::backdrop,
   #inventory::backdrop,
+  #shortcuts::backdrop,
   #compose::backdrop,
   #link-props::backdrop,
   #export-opts::backdrop,
+  #collage::backdrop,
   #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
   #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
-  .dk-tool[aria-pressed="true"] { border-color: rgb(var(--accent-c) / 40%); }
 }

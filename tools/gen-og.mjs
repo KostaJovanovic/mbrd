@@ -1,6 +1,6 @@
 // Render tools/og.html into web/assets/img/og.png, the 1200x630 link-preview card.
 // Headless Edge draws it with the app's own fonts inlined, and sharp (from
-// desktop/node_modules, like gen-desktop-icons.mjs) packs it into a palette PNG:
+// desktop/node_modules, like gen-app-icons.mjs) packs it into a palette PNG:
 // WhatsApp drops a preview image much over 300 KB. Output is committed.
 
 import { execFileSync } from 'node:child_process';

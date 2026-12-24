@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 
 import { appCss } from './helpers.js';
 import {
-  TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
+  ICONS, LIVE_ICONS, TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
 } from '../web/assets/js/ui/settings-schema.ts';
 import { board } from '../web/assets/js/state.ts';
 import { PAPERS } from '../web/assets/js/measure.ts';
@@ -73,6 +73,42 @@ test('every button names a command that exists', () => {
   // The loop has two ways to iterate nothing - no controls, or no
   // buttons with a cmd - and both left this passing with nothing checked.
   assert.ok(checked > 5, `only ${checked} data-cmd buttons found in the schema`);
+});
+
+test('every row in the open has an icon, and every icon has a row', () => {
+  // A row without one starts further left than its neighbours. Rows in a
+  // fold or a reveal run are set in instead, and a switch has only words.
+  const rows = new Set();
+  for (const s of SECTIONS) {
+    if (s.controls.some(c => c.advanced)) rows.add(`fold:${s.id}`);
+    for (const c of s.controls) {
+      if (c.advanced || c.reveal || c.group || ['text', 'hint'].includes(c.type)) continue;
+      for (const key of c.buttons ? c.buttons.map(b => b.cmd) : [c.id]) rows.add(key);
+    }
+  }
+  assert.deepEqual([...rows].sort(), Object.keys(ICONS).sort());
+});
+
+test('an icon that shows its setting has a drawing for every state', () => {
+  // A state past the end of `swap` leaves the last drawing up, silently.
+  const was = board.settings;
+  const look = { palette: '', vars: {} };
+  try {
+    for (const on of [false, true]) {
+      for (const whimsy of [undefined, 0, 1, 2]) {
+        board.settings = { ...was, tilt: on, axes: on, snap: on, web: on, paperLandscape: on,
+          spacing: on ? 200 : 0, appearance: { ...look, dark: on, whimsy } };
+        for (const [key, live] of Object.entries(LIVE_ICONS)) {
+          assert.ok(key in ICONS, `${key} has a state and no icon`);
+          const state = live.state();
+          if (live.swap) assert.ok(live.swap[state], `${key} has no drawing for state ${state}`);
+          else assert.ok(state >= 0 && state <= 2, `${key} is at ${state}`);
+        }
+      }
+    }
+  } finally {
+    board.settings = was;
+  }
 });
 
 test('a control that can be set can also be read', () => {
@@ -162,24 +198,19 @@ test('no tab can show a heading with nothing under it', () => {
 
 test('each section keeps something above its fold', () => {
   // A section entirely advanced is a heading you have to open to find
-  // out is empty. The keyboard legend is the one exception: it has no
-  // heading at all, only the fold's own summary.
+  // out is empty.
   for (const s of SECTIONS) {
     if (s.fold) continue;
     assert.ok(s.controls.some(c => !c.advanced), `${s.id} is nothing but a fold`);
   }
-  const keys = SECTIONS.find(s => s.id === 'keys');
-  assert.equal(keys.title, undefined, 'the legend section draws no h2 of its own');
-  assert.equal(keys.fold, 'Shortcuts');
 });
 
 test('a section that is all fold is all fold', () => {
-  // The keyboard legend and Paper are whole sections behind one summary,
-  // both carrying `fold` and no title. buildSection() appends a
+  // App icon and Debug are whole sections behind one summary, both
+  // carrying `fold` and no title. buildSection() appends a
   // non-`advanced` control straight to the section, above the fold -
   // which in a section with no h2 puts a bare row over the summary meant
-  // to be its heading. So the two facts must travel together; the
-  // missing title is also what ui/panel.ts marks .is-head from.
+  // to be its heading. So the two facts must travel together.
   for (const s of SECTIONS) {
     if (!s.fold) continue;
     assert.equal(s.title, undefined, `${s.id} is a fold and a heading both`);
@@ -188,10 +219,10 @@ test('a section that is all fold is all fold', () => {
         `${c.id || c.type} in ${s.id} would be drawn above that section's own summary`);
     }
   }
-  // Two left. Paper was the third and is a heading again: a section
+  // The app icons, chosen once, are one. Paper was one and is a heading again: a section
   // behind one word is one nobody knows is there, and the sheet rows
   // are what the tab is opened for.
-  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['keys', 'debug']);
+  assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'debug']);
   const paper = SECTIONS.find(s => s.id === 'real-size');
   assert.equal(paper.title, 'Paper');
   assert.equal(paper.controls.some(c => c.advanced), false,
@@ -348,14 +379,24 @@ test('the hint measures the sheet and never explains it', () => {
   board.settings.paperShow = was.show;
 });
 
-test('the four demoted controls are below a fold, not gone', () => {
-  // Panel width, the two grid sliders and the palette source count: set
-  // once or never, crowding the two dials that do the work.
-  for (const id of ['opt-palette-sources']) {
-    assert.equal(byId(id).advanced, true, `${id} should be inside the fold`);
+test('a row that depends on another sits right under it', () => {
+  // Each of these comes, goes or greys with the row above it, so anywhere
+  // else its change would be off screen.
+  for (const [id, parent] of [['opt-tilt', 'opt-whimsy'], ['opt-palette-sources', 'opt-palette'],
+    ['opt-mediafit', 'opt-snap']]) {
+    const { controls } = SECTIONS.find(s => s.controls.some(c => c.id === id));
+    assert.equal(controls[controls.findIndex(c => c.id === id) - 1].id, parent, id);
+    assert.equal(byId(id).advanced, undefined, `${id} is in a fold`);
   }
-  // The three living in ui/appearance.ts's own CONTROLS list are checked
-  // there; here we only hold the host they're built into.
+  const look = SECTIONS.find(s => s.id === 'appearance').controls;
+  const at = id => look.findIndex(c => c.id === id);
+  assert.equal(at('opt-wallpaper-match'), at('opt-wallpaper-tone') + 1, 'with the wallpaper rows');
+});
+
+test('the demoted controls are below a fold, not gone', () => {
+  // Panel width and the two grid sliders: set once or never, crowding the
+  // two dials that do the work. They live in ui/appearance.ts's own CONTROLS
+  // list and are checked there; here we only hold the host they're built into.
   const host = byId('appearance-advanced-vars');
   assert.equal(host.type, 'slot');
   assert.equal(host.advanced, true);
@@ -372,7 +413,10 @@ test('the Look tab opens on two dials, the theme and the wallpaper, and the face
   const look = SECTIONS.find(s => s.id === 'appearance');
   for (const ctx of [DESKTOP, MOBILE]) {
     const above = look.controls.filter(c => !c.advanced && controlVisible(c, ctx));
-    assert.deepEqual(above.map(c => c.id ?? c.type), ['opt-whimsy', 'opt-palette', 'opt-dark', 'opt-wallpaper', 'buttons']);
+    // Pictures used is taken down by ui/appearance-controls.ts unless the
+    // palette is Dynamic, which this table cannot see.
+    assert.deepEqual(above.map(c => c.id ?? c.type), ['opt-whimsy', ...(ctx.mobile ? [] : ['opt-tilt']),
+      'opt-palette', 'opt-palette-sources', 'opt-dark', 'opt-wallpaper', 'buttons']);
     const folded = look.controls.filter(c => c.advanced && controlVisible(c, ctx));
     assert.deepEqual(folded.slice(0, 3).map(c => c.id),
       ['appearance-type', 'type-hint', 'appearance-fonts']);

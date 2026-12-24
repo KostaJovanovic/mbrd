@@ -36,6 +36,8 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
 /**
+ * Not to be renamed back: .MainActivity is the default icon's alias (MbrdIcon).
+ *
  * The one activity: Capacitor's BridgeActivity with the shell's plugins, and the
  * question of where the boards live. Desktop twin: the BrowserWindow that
  * desktop/main.ts opens, and its choice of a data folder. It also owns what the
@@ -49,7 +51,7 @@ import com.getcapacitor.PluginHandle;
  * instance builds no bridge, and the answer recreates the activity, which then
  * builds it in onCreate as usual.
  */
-public class MainActivity extends BridgeActivity {
+public class BoardActivity extends BridgeActivity {
 
     private static final int ASK_STORAGE = 7001;
     // manifest.json's paper and the app's ink.

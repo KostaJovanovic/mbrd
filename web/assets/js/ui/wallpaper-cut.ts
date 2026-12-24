@@ -1,13 +1,17 @@
-// A picture's subject alone, for a board's own wallpaper (ui/wallpaper.ts): cut
+// A picture's subject alone, for a board's own wallpaper (ui/wallpaper.ts) and
+// the page at /collage (ui/collage-page.ts), so nothing here knows of a board: cut
 // out, trimmed, and a GIF frame by frame into a WebP that moves. Says which way
 // round it should lie, since a subject that runs off its photo ends in a
 // straight cut, which belongs on the window's edge.
 
-import { cutout } from '../canvas/matte.ts';
+import { itemCrop, itemFlip, itemRotate, type Item } from '../board-model.ts';
+import { awaitFineMatte, cutout, matteAvailable } from '../canvas/matte.ts';
 import { surface, surfaceToBlob, surfaceToPicture, type Surface } from '../canvas/surface.ts';
 import { gifPictures, readGif, type Gif } from '../import/gif.ts';
+import { busy, toast } from '../notify.ts';
 import { animatedWebp, type WebpFrame } from '../optimize/webp-animation.ts';
 import type { Crop, Turn } from '../canvas/display.ts';
+import { ask } from './dialog.ts';
 
 /** The long edge a picture is kept at. An edge piece never needs more; a GIF's frames add up. */
 const KEEP_EDGE = 1600, GIF_EDGE = 720;
@@ -18,8 +22,69 @@ const CROP_ALPHA = 16;
 export type Cut = { blob: Blob, flip: boolean, shape: number };
 type Box = { x: number, y: number, w: number, h: number };
 
+/** A picture to cut, and the card it is on when there is one. */
+export type Source = { name: string, blob: Blob, item?: Item };
+
+/** Ask for picture files. None when the window is closed. */
+export function pickPictures(): Promise<File[]> {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.addEventListener('change', () => resolve([...input.files ?? []]), { once: true });
+    input.addEventListener('cancel', () => resolve([]), { once: true });
+    input.click();
+  });
+}
+
+/**
+ * Cut the subject out of each picture, showing how far it is, and hand each to
+ * `keep`. Answers the names of those with no subject, for sayUncut().
+ */
+export async function cutOut(asked: readonly Source[], keep: (made: Cut) => void | Promise<void>): Promise<string[]> {
+  const failed: string[] = [];
+  if (!asked.length) return failed;
+  if (!matteAvailable()) { toast('This browser cannot cut a picture out of its background', 'error'); return failed; }
+  const files: (Source & { gif: Gif | null })[] = [];
+  for (const file of asked) {
+    const gif = await movingGif(file.blob);
+    if (gif && await ask({
+      title: `Cut out all ${gif.frames.length} frames?`,
+      body: `${file.name} is a GIF, and each frame is cut out on its own, which can take a while. You can cancel while it runs.`,
+      go: 'Cut them out', danger: false,
+    }) !== 'go') continue;
+    files.push({ ...file, gif });
+  }
+  if (!files.length) return failed;
+  // What is cut here is kept, so the better model is waited for the first time.
+  const model = busy('Fetching the cut-out model');
+  try { await awaitFineMatte(share => model.step(Math.round(share * 100), 100)); } finally { model.end(); }
+  let stopped = false;
+  const job = busy('Cutting out', { onCancel: () => { stopped = true; } });
+  try {
+    for (const [i, file] of files.entries()) {
+      if (stopped) break;
+      job.step(i, files.length);
+      const { gif } = file;
+      const made = gif ? await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; })
+        : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
+      if (stopped) break;
+      if (made) await keep(made); else failed.push(file.name);
+    }
+  } finally {
+    job.end();
+  }
+  return failed;
+}
+
+/** Say which pictures had nothing to cut out, if any. */
+export function sayUncut(failed: readonly string[]) {
+  if (failed.length) toast(failed.length === 1 ? `No subject found to cut out of ${failed[0]}` : `No subject found to cut out of ${failed.length} pictures`, 'error');
+}
+
 /** A GIF of more than one frame, or null for any other picture. */
-export async function movingGif(blob: Blob): Promise<Gif | null> {
+async function movingGif(blob: Blob): Promise<Gif | null> {
   try {
     const gif = readGif(new Uint8Array(await blob.arrayBuffer()));
     return gif.frames.length > 1 ? gif : null;
@@ -29,7 +94,7 @@ export async function movingGif(blob: Blob): Promise<Gif | null> {
 }
 
 /** A picture's subject alone, or null when it cannot be read or has none. */
-export async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = null, over: { x: boolean, y: boolean } | null = null): Promise<Cut | null> {
+async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = null, over: { x: boolean, y: boolean } | null = null): Promise<Cut | null> {
   const face = await decode(blob, crop, turn, over);
   if (!face || !(await cutout(face, face.canvas.width, face.canvas.height))) return null;
   const found = subject(face);
@@ -38,7 +103,7 @@ export async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = nul
 }
 
 /** Every frame of a GIF cut out. A frame with no subject holds the one before it. `null` when none had one, or `go` said stop. */
-export async function cutGif(gif: Gif, go: (done: number) => boolean): Promise<Cut | null> {
+async function cutGif(gif: Gif, go: (done: number) => boolean): Promise<Cut | null> {
   const page = surface(gif.w, gif.h);
   const k = Math.min(1, GIF_EDGE / Math.max(gif.w, gif.h));
   const w = Math.max(2, Math.round(gif.w * k)), h = Math.max(2, Math.round(gif.h * k));

@@ -14,11 +14,16 @@ Generators, run when their source changes:
 (→ `stickers.svg`), `research/wallpaper-photos/ship.py [name...]` (→ the side
 pictures in `web/assets/img/wallpaper/` and `ui/wallpaper-photos.ts`, then `phone_ship.mjs` beside it → `ui/wallpaper-phone.ts`; that
 folder is gitignored and only on the maintainer's disk), `node tools/gen-patch-page.mjs` (→ `web/patch.html`),
-`node tools/gen-desktop-icons.mjs` (`icon.svg` → `desktop/icons/`, the `.ico`,
-`.icns` and PNG the three installers want), `node tools/gen-og.mjs`
+`node tools/gen-app-icons.mjs` (`tools/app-icons/` → `web/assets/img/icon-*.png`,
+`web/assets/img/app-icons/` and `desktop/icons/`, then `npm run icons` in
+`mobile/` for Android's; a new icon is also an alias in `AndroidManifest.xml`,
+and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-collage.mjs`
+(the same gitignored cut-outs → `web/assets/img/collage/` and
+`ui/collage-pieces.ts`, for the Collage letters pop-up; its header has the rule
+for which cut-outs may ship), `node tools/gen-og.mjs`
 (`tools/og.html` → `web/assets/img/og.png`, the link-preview card), `node
 tools/gen-screenshots.mjs` (a demo board it packs itself → the two
-`screenshot-*.png` that `manifest.json` and the JSON-LD name). Those last three
+`screenshot-*.png` that `manifest.json` and the JSON-LD name). Those last four
 are the only generators that need an install, and it is `desktop/`'s: they go
 through the sharp the shell already depends on, and the last two also need a
 local Edge or Chrome. The screenshots are of the real app, so they need the dev

@@ -42,8 +42,9 @@ import { cascadeFree } from './arrange/cascade.ts';
 import { ask } from './ui/dialog.ts';
 import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
-import { close as closeSidebar, open as openSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
-import { revealFold } from './ui/panel.ts';
+import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
+import { openShortcuts } from './ui/shortcuts.ts';
+import { openCollage } from './ui/collage-box.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
@@ -631,12 +632,10 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       closeToolbar();
       return open;
     },
-    // '?' and the desktop's Help row. The legend stays where it is, folded at
-    // the foot of the System tab; this is the way to it.
-    shortcuts: () => {
-      openSidebar();
-      revealFold('system', 'keys-fold');
-    },
+    // '?', the Settings tab's row and the desktop's Help row.
+    shortcuts: () => openShortcuts(),
+    // The Debug fold's row.
+    collage: () => openCollage(freeCentre),
     // Open the note composer dialog (falls back to on-board editor without <dialog>).
     editNote: (id: string) => editNoteInComposer(id),
     // Edit a font card's specimen text inline on the board.
@@ -712,12 +711,16 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       // Second tap closes — menu already dismissed by its own outside-press listener.
       if (justDismissed(btn)) return;
       const table: Record<string, ((...args: never[]) => void) | undefined> = cmds;
+      // Held sideways every tool with a button has it in view (landscape.css).
+      const shown = (cmd: string) => heldSideways()
+        && !!document.querySelector(`#toolbar [data-cmd="${cmd.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}"]`);
       const r = btn.getBoundingClientRect();
-      // Held sideways the tools are a column at the right end: beside it, top to top.
-      const at = heldSideways()
-        ? { left: r.left, right: r.left, top: r.top, bottom: r.top, bounds: { left: 8, right: r.left - 8 } }
+      // Beside the card the tools stand on there, not over it.
+      const edge = heldSideways() ? btn.parentElement!.getBoundingClientRect().left : 0;
+      const at = edge
+        ? { left: edge, right: edge, top: r.top, bottom: r.bottom, bounds: { left: 8, right: edge - 8 } }
         : r;
-      openAnchored(at, MORE_TOOLS.filter(t => !t.when || t.when()).map(t => ({
+      openAnchored(at, MORE_TOOLS.filter(t => (!t.when || t.when()) && !shown(t.cmd)).map(t => ({
         label: t.label, icon: t.icon, action: () => runCommand(table[t.cmd]?.(), t.label),
       // focus: true — opened by a press, not a hover.
       })), { label: 'More tools', owner: btn, focus: true });

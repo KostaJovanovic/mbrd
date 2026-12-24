@@ -1,8 +1,9 @@
-// Write what index.html decides into the two files that repeat it:
-// web/404.html, a byte copy of the page, and the stylesheet block of SHELL in
-// web/sw.js, every sheet index.html links in its order. save.bat runs this on
-// every save; tests/css-order.test.js and tests/notfound.test.js fail when a
-// commit went round it. Pure Node, no dependencies.
+// Write what index.html decides into the three files that repeat it:
+// web/404.html, a byte copy of the page; web/collage.html, its Collage letters
+// pop-up as a page of its own; and the stylesheet block of SHELL in web/sw.js,
+// every sheet index.html links in its order. save.bat runs this on every save;
+// tests/css-order.test.js, tests/notfound.test.js and tests/collage.test.js fail
+// when a commit went round it. Pure Node, no dependencies.
 //
 //   node tools/gen-shell.mjs
 
@@ -37,6 +38,70 @@ export function shellWithSheets(sw, sheets) {
   return sw.slice(0, start) + lines.join(eol) + sw.slice(stop);
 }
 
+/**
+ * web/collage.html: index.html's stylesheets and pre-paint look, then the pop-up,
+ * open, with the few parts of the page it leans on. It has nothing to close and no
+ * board, so the close button goes and the last button copies instead. noindex and
+ * out of sitemap.xml while it is not announced anywhere.
+ */
+export function collagePage(html) {
+  const part = (what) => {
+    const found = what.exec(html);
+    if (!found) throw new Error(`index.html has nothing like ${what} for web/collage.html`);
+    return found[0];
+  };
+  const swap = (text, from, to) => {
+    if (!from.test(text)) throw new Error(`the #collage block has nothing like ${from}`);
+    return text.replace(from, to);
+  };
+  let box = part(/<dialog id="collage"[\s\S]*?<\/dialog>/);
+  box = swap(box, /<dialog /, '<dialog open ');
+  box = swap(box, /\s*<button[^>]*id="collage-close"[\s\S]*?<\/button>/, '');
+  box = swap(box, />Put on board</, '>Copy picture<');
+  const title = 'Collage letters - mbrd', about = 'Make a word out of flowers, leaves and stones on cut paper.';
+  const site = 'https://mbrd.valjdakosta.com';
+  return `<!doctype html>
+<!-- GENERATED - do not edit. Run: node tools/gen-shell.mjs
+     The Collage letters pop-up of index.html as a page of its own, to be shared.
+     ui/collage-page.ts runs it. No <base>, like patch.html: it has one address. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title}</title>
+<meta name="description" content="${about}">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#faf8f3">
+<link rel="icon" href="assets/img/icon-tab.png">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="mbrd">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${about}">
+<meta property="og:url" content="${site}/collage">
+<meta property="og:image" content="${site}/assets/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+
+${part(/<link rel="preload"[\s\S]*?(?=<\/head>)/).trim()}
+</head>
+<body class="collage-page">
+
+${box}
+
+${part(/<div id="busy"[\s\S]*?<div id="toast"[^>]*><\/div>/)}
+
+${part(/<dialog id="ask"[\s\S]*?<\/dialog>/)}
+
+<script type="module">
+import { initCollagePage } from './assets/collage.js';
+initCollagePage();
+</script>
+</body>
+</html>
+`;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const index = join(WEB, 'index.html');
   // Bytes, not text: tests/notfound.test.js fails on one differing byte.
@@ -45,4 +110,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const sw = readFileSync(swPath, 'utf8');
   const next = shellWithSheets(sw, linkedSheets(readFileSync(index, 'utf8')));
   if (next !== sw) writeFileSync(swPath, next);
+  writeFileSync(join(WEB, 'collage.html'), collagePage(readFileSync(index, 'utf8')));
 }

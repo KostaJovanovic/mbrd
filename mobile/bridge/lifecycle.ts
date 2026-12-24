@@ -2,7 +2,7 @@
 // sends the page. Files from "Open with" and "Share to" (MbrdShell.deliver), the
 // pause that stands in for a close, and the Back button. FileAnalyser's, over
 // mbrd's plugins. The status and gesture bands follow the phone's dark mode in
-// MainActivity: reporting the page's colour on every change made them flicker.
+// BoardActivity: reporting the page's colour on every change made them flicker.
 
 import type { HandedFile } from '../../web/assets/js/platform/electron.ts';
 import { hand, type Picked } from './files.ts';
@@ -57,7 +57,7 @@ export function onBack(fn: () => boolean): void {
   back = fn;
 }
 
-/** MainActivity's Back asks this first: 'handled', or 'exit' to go to the background. */
+/** BoardActivity's Back asks this first: 'handled', or 'exit' to go to the background. */
 export function installBack(): void {
   Object.defineProperty(window, '__mbrdBack', {
     value: () => {

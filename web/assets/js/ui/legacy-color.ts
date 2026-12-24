@@ -28,14 +28,9 @@ const BLENDS: [string, string, string, string][] = [
   ['--lc-accent-6-white',      '--accent', '6%',  '#fff'],
   ['--lc-accent-10-paper-3',   '--accent', '10%', '--paper-3'],
   ['--lc-accent-12-paper-3',   '--accent', '12%', '--paper-3'],
-  ['--lc-accent-9-paper-2',    '--accent', '9%',  '--paper-2'],
-  ['--lc-accent-14-paper-2',   '--accent', '14%', '--paper-2'],
-  ['--lc-accent-10-paper-card', '--accent', '10%', '--paper-card'],
-  ['--lc-accent-14-paper-card', '--accent', '14%', '--paper-card'],
   ['--lc-accent-58-ink-3',     '--accent', '58%', '--ink-3'],
   ['--lc-accent-65-ink-3',     '--accent', '65%', '--ink-3'],
   ['--lc-accent-70-ink-3',     '--accent', '70%', '--ink-3'],
-  ['--lc-ink-2-75-accent',     '--ink-2',  '75%', '--accent'],
 ];
 
 // Tokens that have a `--x-c` channel companion in tokens.css.

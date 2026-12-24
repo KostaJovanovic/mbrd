@@ -96,6 +96,9 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
 
   relaunch: () => ipcRenderer.send('app:relaunch'),
 
+  // Settings > App icon, sent at every start as well (app-icon.ts).
+  appIcon: (id: string) => invoke('app:icon', id),
+
   onCommand: (fn: (cmd: string) => void) => {
     ipcRenderer.removeAllListeners('app:command');
     ipcRenderer.on('app:command', (_event, cmd: string) => fn(cmd));

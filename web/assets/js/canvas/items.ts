@@ -398,7 +398,7 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
     if (!delta) redrawChanged();
     sync();
     paintGrips();
-    if (delta?.added) enterAdded(delta.added);
+    if (delta?.added) enterAdded(delta.added.filter(id => !delta.removed?.includes(id)));
   });
   bus.on('geom', ids => {
     for (const id of ids) {
@@ -1038,8 +1038,13 @@ function reconcile(delta?: ItemsDelta) {
     // a load or clear reconciles by diff and reaches the else branch, so a
     // board swap never animates. Animate before dropNode discards the node -
     // flyOut clones it, so the snapshot survives the discard on the next line.
+    // An id in both lists was rebuilt, not deleted (the hint cards on a layout
+    // switch, reseedGhostCards()), so it neither leaves nor arrives.
     if (delta.removed.length <= EXIT_ANIM_CAP) {
-      for (const id of delta.removed) { const el = nodes.get(id); if (el) flyOut(el, vp?.zoom); }
+      for (const id of delta.removed) {
+        const el = delta.added?.includes(id) ? null : nodes.get(id);
+        if (el) flyOut(el, vp?.zoom);
+      }
     }
     for (const id of delta.removed) dropNode(id);
   } else {

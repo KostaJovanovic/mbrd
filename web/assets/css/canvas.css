@@ -838,7 +838,10 @@
   opacity: 0.7;
   pointer-events: none;
 }
-#viewport.no-axes #origin-mark { display: none; }
+/* With no axes to cross in it, the mark is a plain circle at every whimsy tier:
+   quality.css's three shapes and the pip are for the crossing. */
+#viewport.no-axes #origin-mark > * { display: none; }
+#viewport.no-axes #origin-mark > .om-ring { display: inline; }
 
 #marquee {
   position: absolute;

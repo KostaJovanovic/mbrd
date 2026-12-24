@@ -140,12 +140,17 @@ export function resetSave() {
   paintSave();
 }
 
+/** Rename a panel button and leave its icon (buildButtons() in ui/panel.ts). */
+function relabel(btn: HTMLElement, text: string) {
+  (btn.querySelector('.btn-label') ?? btn).textContent = text;
+}
+
 function paintSave() {
   const btn = document.querySelector<HTMLButtonElement>('[data-cmd="save"]');
   if (!btn) return;
   if (saving) {
     btn.disabled = true;
-    btn.textContent = 'Saving…';
+    relabel(btn, 'Saving…');
     return;
   }
   const left = Math.ceil((saveReadyAt - Date.now()) / 1000);
@@ -153,13 +158,13 @@ function paintSave() {
     clearInterval(saveTick);
     saveTick = 0;
     btn.disabled = false;
-    btn.textContent = 'Save';
+    relabel(btn, 'Save');
     btn.removeAttribute('title');
     return;
   }
   btn.disabled = true;
   // Count up: "how stale" is more useful than "how long until enabled".
-  btn.textContent = `Saved ${SAVE_COOLDOWN_MS / 1000 - left}s ago`;
+  relabel(btn, `Saved ${SAVE_COOLDOWN_MS / 1000 - left}s ago`);
   btn.title = 'Everything is already written. Edits keep saving on their own.';
 }
 
@@ -199,12 +204,12 @@ function paintClear() {
   const btn = document.querySelector<HTMLButtonElement>('[data-cmd="clear-data"]');
   if (!btn) return;
   if (clearLeft <= 0) {
-    btn.textContent = 'Clear everything';
+    relabel(btn, 'Clear everything');
     btn.removeAttribute('title');
     delete btn.dataset.arming;
     return;
   }
-  btn.textContent = `Press ${clearLeft} more time${clearLeft === 1 ? '' : 's'}`;
+  relabel(btn, `Press ${clearLeft} more time${clearLeft === 1 ? '' : 's'}`);
   btn.title = 'Then it will ask, and then it will wipe this browser’s copy.';
   btn.dataset.arming = '';
 }

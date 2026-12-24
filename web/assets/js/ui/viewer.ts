@@ -24,7 +24,11 @@ import { fileKey, lift } from '../consent.ts';
 import { mountEditor } from './editor/view.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
 import { measureForEdit } from './editor/markdown.ts';
-import { baseName, capturePointerSafely, copyText, formatBytes, icon, markClosed, str, wasClosed } from '../util.ts';
+import { baseName, capturePointerSafely, clamp, copyText, div, formatBytes, icon, markClosed, str, wasClosed } from '../util.ts';
+import { bindScrub, clock, PAUSE_ICON, PLAY_ICON, reportPlayError, seekInnerHTML, sizeSeekWave, trackLength } from '../media/transport.ts';
+import {
+  getVolume, registerPlayer, releasePlayers, setVolume, sliderToVolume, volumeLocked, volumeToSlider,
+} from '../canvas/audio.ts';
 import { MARKDOWN, enrichEmbedCard } from '../canvas/renderers.ts';
 import { linkURL } from '../canvas/links.ts';
 import { embedFor, frameFor } from '../canvas/embed.ts';
@@ -1002,6 +1006,7 @@ function viewerEntries(id: string): MenuEntry[] {
  * per asset for the board's life and revokes them all on close.
  */
 function teardown() {
+  if (bodyEl) releasePlayers(bodyEl);
   for (const el of bodyEl?.querySelectorAll?.<HTMLMediaElement>('video, audio') || []) {
     try { el.pause(); } catch { /* already gone */ }
     el.removeAttribute('src');
@@ -1043,6 +1048,88 @@ function teardown() {
   delete dlg!.dataset.type;
   delete dlg!.dataset.media;
   delete dlg!.dataset.edit;
+}
+
+/** How far an arrow key moves a sound, in seconds. */
+const SEEK_STEP = 5;
+
+/**
+ * A sound's controls: play, its line between two times, and the volume, in the
+ * playlist window's parts (mobile.css). `stated` is the file's own length.
+ */
+function soundControls(el: HTMLAudioElement, stated: unknown): HTMLElement {
+  const box = div('pw-player viewer-sound is-paused');
+
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'pw-btn pw-play';
+  play.addEventListener('click', () => {
+    if (el.paused) el.play().catch(reportPlayError); else el.pause();
+  });
+
+  const elapsed = div('pw-time'), total = div('pw-time');
+  const line = div('pw-line');
+  line.setAttribute('role', 'slider');
+  line.setAttribute('aria-label', 'Seek');
+  line.setAttribute('aria-valuemin', '0');
+  line.tabIndex = 0;
+  line.innerHTML = seekInnerHTML('pw-line');
+  new ResizeObserver(() => sizeSeekWave(line, line.querySelector('.pw-line-wave-svg'), line.querySelector('.pw-line-fill-wave'))).observe(line);
+  const seek = div('pw-seek');
+  seek.append(elapsed, line, total);
+
+  const paint = () => {
+    const long = trackLength(el, stated);
+    const at = el.currentTime;
+    line.style.setProperty('--pw-progress', (long ? clamp(at / long, 0, 1) : 0).toFixed(4));
+    line.setAttribute('aria-valuemax', String(Math.round(long)));
+    line.setAttribute('aria-valuenow', String(Math.round(at)));
+    line.setAttribute('aria-valuetext', `${clock(at)} of ${clock(long)}`);
+    elapsed.textContent = clock(at);
+    total.textContent = clock(long);
+  };
+  const follow = () => {
+    paint();
+    if (!el.paused && box.isConnected) requestAnimationFrame(follow);
+  };
+  const refresh = () => {
+    box.classList.toggle('is-paused', el.paused);
+    play.innerHTML = el.paused ? PLAY_ICON : PAUSE_ICON;
+    play.title = el.paused ? 'Play' : 'Pause';
+    play.setAttribute('aria-label', play.title);
+    follow();
+  };
+  for (const type of ['play', 'pause', 'ended'] as const) el.addEventListener(type, refresh);
+  for (const type of ['seeked', 'durationchange'] as const) el.addEventListener(type, paint);
+  bindScrub(line, clientX => {
+    const long = trackLength(el, stated), at = line.getBoundingClientRect();
+    if (long && at.width) el.currentTime = clamp((clientX - at.left) / at.width, 0, 1) * long;
+    paint();
+  });
+  line.addEventListener('keydown', e => {
+    const to = { ArrowLeft: el.currentTime - SEEK_STEP, ArrowRight: el.currentTime + SEEK_STEP, Home: 0, End: trackLength(el, stated) }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Handled, so the viewer does not step to the next card on the same press.
+    e.preventDefault();
+    el.currentTime = clamp(to, 0, trackLength(el, stated));
+    paint();
+  });
+  refresh();
+  box.append(play, seek);
+
+  // iPhone Safari ignores volume writes, so there is no slider to offer there.
+  if (!volumeLocked()) {
+    const volume = document.createElement('label');
+    volume.className = 'np-volume';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.setAttribute('aria-label', 'Volume');
+    range.value = String(Math.round(volumeToSlider(getVolume()) * 100));
+    range.addEventListener('input', () => setVolume(sliderToVolume(+range.value / 100)));
+    volume.append(icon('i-volume'), range);
+    box.append(volume);
+  }
+  return box;
 }
 
 // ---------------------------------------------------------------------------
@@ -1410,11 +1497,12 @@ const VIEWS: Record<string, View> = {
     const url = urlOf(item.asset?.hash);
     if (!url) return void host.append(nothing('That track is not in this board'));
     const el = document.createElement('audio');
-    el.className = 'viewer-audio';
-    el.controls = true;
     el.preload = 'metadata';
     el.src = url;
-    host.append(el);
+    // The volume, and one clip at a time. Without the item, so a listen in here
+    // does not raise the now-playing bar behind the window.
+    registerPlayer(el);
+    host.append(el, soundControls(el, item.meta?.duration));
   },
 
   /**

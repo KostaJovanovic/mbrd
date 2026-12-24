@@ -43,12 +43,14 @@ export function initWallpaperPicker(viewport: Viewport) {
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
   panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
-  panel?.querySelector('.wp-done')?.addEventListener('click', () => { if (!closeWallpaperEditor()) closeWallpaperPicker(); });
+  panel?.querySelector('.wp-close')?.addEventListener('click', () => closeWallpaperPicker());
+  // The editor's own way back to the small pictures; it has no head.
+  panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
   if (panel) initWallpaperEditor(panel);
   panel?.querySelector('.wp-edit')?.addEventListener('click', () => {
     // The whole of each side has to show to be put anywhere on it.
     if (vp && vp.zoom > WHOLE_ZOOM) travel({ pan: { ...vp.pan }, zoom: WHOLE_ZOOM });
-    openWallpaperEditor();
+    void openWallpaperEditor();
   });
   addEventListener('resize', mark, { passive: true });
   // Capture, on the window: ahead of the board, which would pick the card up.
@@ -176,7 +178,8 @@ export function openWallpaperPicker() {
       watch.unobserve(target);
     }
   }, { root: grid, rootMargin: '110px' });
-  for (const img of grid.querySelectorAll('img')) watch.observe(img);
+  // Not the board's own, which have their pictures already and would lose them.
+  for (const img of grid.querySelectorAll('img[data-src]')) watch.observe(img);
   mark();
   // A frame for the transition to have somewhere to start from.
   requestAnimationFrame(() => {
@@ -245,7 +248,7 @@ function drawCustoms() {
     button.className = 'wp-custom';
     button.dataset.piece = `custom-${n}`;
     const art = document.createElement('div'), sheet = document.createElement('div');
-    const imgs = parts.map(({ asset }) => { const img = document.createElement('img'); img.alt = ''; img.src = assetURL(asset) || ''; return img; });
+    const imgs = parts.map(({ asset, stock }) => { const img = document.createElement('img'); img.alt = ''; img.classList.toggle('is-stock', !!stock); img.src = assetURL(asset) || ''; return img; });
     void Promise.allSettled(imgs.map(img => img.decode())).then(() => {
       const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1), parts);
       imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%`, rotate: `${parts[i].at?.[3] ?? 0}deg`, scale: parts[i].flip ? '-1 1' : '' }));
@@ -266,5 +269,5 @@ function mark() {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
   // A phone's corners are picked out of the whole, which is laid out on a wider window.
-  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !customNumber(on) || phoneShaped());
+  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !!vp?.isMobile || phoneShaped());
 }

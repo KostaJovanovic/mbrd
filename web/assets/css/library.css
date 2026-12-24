@@ -26,7 +26,7 @@
   left: max(var(--panel-inset), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  background: var(--paper);
+  background: var(--paper-card);
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
@@ -41,125 +41,96 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* 55 less 16 of padding and the 1px rule leaves 38, and the 34px switch
-     sits 2px from the top: a whole pixel, as its icon needs. */
-  min-height: 55px;
+  /* 54 less 16 of padding leaves 38, and the 32px controls sit 3px from the
+     top: a whole pixel, as their icons need. */
+  min-height: 54px;
   padding: 8px 12px 8px 18px;
-  border-bottom: var(--hairline) solid var(--rule);
 }
-.library-head h2 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.library-head .sheet-title { white-space: nowrap; }
 .library-spacer { flex: 1; }
 /* The close is first in the source, for a phone's back arrow on the left; on
    a wide screen it is the cross at the right end, where every panel has it. */
 .library-head .library-close { order: 10; }
-.library-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--icon-button);
-  height: var(--icon-button);
-  padding: 0;
-  border: 0;
-  border-radius: var(--leaf);
-  background: none;
-  color: var(--ink-3);
-  cursor: pointer;
-}
-.library-close svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* The back arrow, shown only where the list fills the screen. */
 .library-close svg:nth-of-type(2) { display: none; }
-@media (hover: hover) {
-  .library-close:hover { background: var(--paper-2); color: var(--accent-deep); }
-}
-.library-close:active { background: var(--paper-3); }
-.library-close:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
 
 .library-search {
   width: 220px;
   min-width: 0;
-  padding: 6px 10px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   color: var(--ink);
-  font: inherit;
-  font-size: var(--t-small);
 }
-.library-search:focus-visible { outline: none; border-color: var(--accent-text); }
+.library-search:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
-/* Tiles | List: a sunken track, the chosen one a raised chip on it. No border
-   on either, so the two radii are the track's and the track's less its 3px
-   padding, and nothing has a hairline to round off differently. */
+/* Tiles | List, the filled one chosen, as the sidebar's switches. */
 .library-views {
   flex: none;
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--leaf);
-  background: var(--paper-3);
 }
-/* Even sizes throughout, 16px in 32 by 28, so the icon sits a whole pixel
+/* Even sizes throughout, 16px in 34 by 32, so the icon sits a whole pixel
    from each edge: --icon-glyph's 15px landed it on a half pixel, which the
-   chip's background snaps and the icon does not, so it showed off centre. */
+   background snaps and the icon does not, so it showed off centre. */
 .library-view {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 28px;
+  width: 34px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: max(0px, calc(var(--leaf) - 3px));
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink-3);
   cursor: pointer;
 }
 .library-view svg { width: 16px; height: 16px; }
-.library-view[aria-pressed="true"] { background: var(--paper-card); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); cursor: default; }
+.library-view[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); cursor: default; }
 @media (hover: hover) {
-  .library-view[aria-pressed="false"]:hover { color: var(--ink); }
+  .library-view[aria-pressed="false"]:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.library-view:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.library-view:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
 /* Quiet: it changes how the list reads, not what is on it. */
 .library-sort {
   flex: none;
-  padding: 6px 9px;
+  height: 32px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink-2);
-  font: inherit;
-  font-size: var(--t-small);
   cursor: pointer;
 }
 @media (hover: hover) {
   .library-sort:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.library-sort:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+.library-sort:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
-/* New board, filled like the sidebar's primary. */
+/* New board: the one filled button here, as a dialog's foot has one. */
 .library-make {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 13px 6px 10px;
-  border: var(--hairline) solid var(--accent-deep);
-  border-radius: var(--leaf);
+  height: 32px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: var(--row-r);
   background: var(--accent);
   color: var(--accent-fg);
-  font: inherit;
-  font-size: var(--t-small);
   white-space: nowrap;
   cursor: pointer;
 }
-.library-make svg { width: var(--icon-glyph); height: var(--icon-glyph); }
+.library-make svg { width: 16px; height: 16px; }
 @media (hover: hover) {
   .library-make:hover:not(:disabled) { background: var(--accent-deep); }
 }
 .library-make:active:not(:disabled) { background: var(--accent-deep); }
-.library-make:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-:root[data-whimsy="2"] .library-make { border-color: var(--ink); }
+.library-make:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: 2px; }
 
 /* ---- picking several ------------------------------------------------------ */
 
@@ -167,12 +138,12 @@
 .is-selecting > .library-head { display: none; }
 .is-selecting > .library-selectbar { display: flex; }
 .library-count { font-size: 1rem; font-weight: 600; }
-/* Delete, outlined until hover like the sidebar's danger buttons. */
-.library-remove { background: var(--paper-card); border-color: var(--danger); color: var(--danger); }
+/* Delete, filled like a dialog's. */
+.library-remove { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
-  .library-remove:hover:not(:disabled) { background: var(--danger); color: var(--accent-fg); }
+  .library-remove:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, var(--ink)); }
 }
-.library-remove:active:not(:disabled) { background: var(--danger); color: var(--accent-fg); }
+.library-remove:active:not(:disabled) { background: var(--danger); }
 .library-remove:disabled { opacity: 0.45; cursor: default; }
 
 /* ---- tiles (the default) ---------------------------------------------------- */
@@ -184,7 +155,7 @@
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   align-content: start;
   gap: 12px;
-  padding: 16px 18px 18px;
+  padding: 6px 18px 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
   /* A scrollbar arriving must not narrow the columns under the cursor. */
@@ -203,56 +174,47 @@
   color: var(--ink-3);
   font-size: var(--t-small, 0.85rem);
 }
-.library-card { position: relative; border-radius: var(--radius-sm); }
-/* Every state ring (on screen, picked) is drawn here, on a layer over the
-   whole card. An inset shadow on the button itself is painted under its
-   children, so the picture covered the top of the ring and it showed only
-   round the name. */
-.library-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
+/* A picture with its name under it, and no box round the two. */
+.library-card { position: relative; border-radius: var(--row-r); }
 .library-open {
   display: block;
   width: 100%;
   padding: 0;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-sm);
-  background: var(--paper-card);
+  border: 0;
+  border-radius: var(--row-r);
+  background: none;
   cursor: pointer;
-  overflow: hidden;
   text-align: left;
-  color: inherit;
-  font: inherit;
 }
-@media (hover: hover) {
-  .library-open:hover { border-color: var(--accent-text); }
-}
-/* Focus thickens the card's one ring rather than drawing a second one round it
-   with a gap: the board on screen has focus on open, and two rings read as a mistake. */
 .library-open:focus-visible { outline: none; }
-/* One shadow, not an inner and an outer pair: two meet in an antialiased seam. */
-.library-card:has(> .library-open:focus-visible)::after { box-shadow: inset 0 0 0 4px var(--accent-text); }
-/* The board on screen: a 2px accent ring over its edge, and "On screen now". */
-.library-card.is-current::after { box-shadow: inset 0 0 0 2px var(--accent-text); }
 .library-card.is-current .library-when { color: var(--accent-text); }
-/* Under any ring the edge is the ring's colour, or the grey hairline peeks out
-   of the antialiased corners. */
-.library-card:is(.is-current, .is-picked) .library-open,
-.library-card:has(> .library-open:focus-visible) .library-open { border-color: var(--accent-text); }
 
 .library-thumb {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
+  border-radius: var(--row-r);
   background: var(--paper-2);
   color: var(--ink-3);
   overflow: hidden;
 }
+/* The picture's edge and every state ring (on screen, picked, focused) are one
+   shadow on a layer over it: under the picture it was covered, and two rings
+   at once read as a mistake. */
+.library-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .library-open:hover .library-thumb::after { box-shadow: inset 0 0 0 1px var(--accent-text); }
+}
+.library-card:is(.is-current, .is-picked) .library-thumb::after { box-shadow: inset 0 0 0 2px var(--accent-text); }
+.library-open:focus-visible .library-thumb::after { box-shadow: inset 0 0 0 4px var(--accent-text); }
 /* The mark a card wears until its picture arrives, or when it has none. */
 .library-thumb > svg { width: 28px; height: 28px; opacity: 0.5; }
 /* The whole board, never cropped: pictures are made 4:3 (CARD_ASPECT in
@@ -262,19 +224,17 @@
 .library-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .library-label { min-width: 0; }
 .library-name {
-  padding: 9px 11px 2px;
-  font-size: var(--t-small, 0.85rem);
-  font-weight: 500;
+  padding: 8px 2px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.library-when { padding: 0 11px 10px; font-size: var(--t-tiny); color: var(--ink-3); white-space: nowrap; }
+.library-when { padding: 0 2px 6px; font-size: var(--t-small); color: var(--ink-3); white-space: nowrap; }
 /* The file a desktop row points at, under the title: an address to tell two
    boards of one name apart. Never present in a browser. */
 .library-file {
-  padding: 0 11px 2px;
-  font-size: var(--t-tiny);
+  padding: 0 2px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -292,21 +252,20 @@
   right: 6px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--paper) 86%, transparent);
-  color: var(--ink-2);
-  box-shadow: 0 0 0 var(--hairline) var(--rule);
+  border-radius: var(--row-r);
+  background: var(--paper-card);
+  color: var(--ink-3);
   cursor: pointer;
 }
-.library-more svg { width: var(--icon-glyph); height: var(--icon-glyph); }
+.library-more svg { width: 16px; height: 16px; }
 @media (hover: hover) {
-  .library-more:hover { background: var(--paper); color: var(--accent-deep); }
+  .library-more:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.library-more:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.library-more:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 @media (pointer: coarse) {
   .library-more { width: 36px; height: 36px; top: 4px; right: 4px; }
 }
@@ -333,7 +292,6 @@
 .is-selecting .library-more { display: none; }
 .library-card.is-picked .library-check { background: var(--accent); border-color: var(--accent); }
 .library-card.is-picked .library-check svg { opacity: 1; }
-.library-card.is-picked::after { box-shadow: inset 0 0 0 2px var(--accent-text); }
 .is-selecting .library-card.is-current { opacity: 0.55; }
 
 /* A row whose file has gone. Dimmed rather than tinted with the error colour:
@@ -342,21 +300,20 @@
 .library-card.is-missing .library-open { opacity: 0.45; }
 .library-locate {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 3px 9px;
-  font: inherit;
-  font-size: var(--t-tiny);
-  color: inherit;
-  background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--radius-sm);
+  right: 0;
+  bottom: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--t-small);
+  background: var(--paper-2);
+  border: 0;
+  border-radius: var(--row-r);
   cursor: pointer;
 }
 @media (hover: hover) {
-  .library-locate:hover { border-color: var(--accent-text); }
+  .library-locate:hover { background: var(--paper-3); color: var(--accent-deep); }
 }
-.library-locate:focus-visible { border-color: var(--accent-text); }
+.library-locate:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
 /* The mark on a board that is on both shelves: top left, opposite the ⋯, and
    not a button - a fact about the board. Gone while picking, for the tick. */
@@ -398,68 +355,52 @@
   /* Edge to edge of the scroller; the padding lines each head up over its
      column in the rows (the rows' own padding, plus the 12px they sit in). */
   margin: 0 -12px;
-  padding: 6px 68px 6px 20px;
-  background: var(--paper);
-  border-bottom: var(--hairline) solid var(--rule);
+  padding: 0 68px 4px 20px;
+  background: var(--paper-card);
 }
 .library-col {
   justify-self: start;
   padding: 4px 6px;
   margin-left: -6px;
   border: 0;
-  border-radius: var(--leaf);
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink-3);
-  font: inherit;
-  font-size: var(--t-tiny);
+  font-size: var(--t-small);
   cursor: pointer;
 }
-.library-col.is-on { color: var(--ink); font-weight: 600; cursor: default; }
+.library-col.is-on { color: var(--ink); cursor: default; }
 @media (hover: hover) {
   .library-col:not(.is-on):hover { background: var(--paper-2); color: var(--accent-deep); }
 }
-.library-col:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.library-col:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
-/* Square rows with straight rules between them, as a file list draws them. */
-.is-list .library-card { border-radius: 0; }
-.is-list .library-card + .library-card { border-top: var(--hairline) solid var(--rule); }
-/* An absolute child starts inside the border, so the ring is pulled up over
-   the rule, or a grey line shows above it. */
-.is-list .library-card + .library-card::after { top: calc(-1 * var(--hairline)); }
+/* The panel's rows, taller for the picture: filled when picked, or on screen. */
 .is-list .library-open {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 160px;
   align-items: center;
   column-gap: 12px;
   padding: 6px 56px 6px 8px;
-  border: 0;
-  border-radius: 0;
-  background: none;
 }
 @media (hover: hover) {
   .is-list .library-open:hover { background: var(--paper-2); }
 }
-/* Rows touch, so the list's focus ring stays inside the row. */
-.is-list .library-card:has(> .library-open:focus-visible)::after { box-shadow: inset 0 0 0 2px var(--accent-text); }
-.is-list .library-card.is-current:has(> .library-open:focus-visible)::after {
-  box-shadow: inset 3px 0 0 var(--accent-text), inset 0 0 0 2px var(--accent-text);
-}
-.is-list .library-card.is-current::after { box-shadow: inset 3px 0 0 var(--accent-text); }
-.is-list .library-card.is-current .library-name { font-weight: 600; }
-.is-list .library-card.is-picked::after { box-shadow: inset 0 0 0 2px var(--accent-text); }
-.is-list .library-card.is-picked .library-open { background: var(--paper-2); }
-.is-list .library-thumb { width: 48px; border-radius: 4px; }
+.is-list .library-card:is(.is-current, .is-picked) .library-open { background: var(--paper-3); }
+.is-list .library-open:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+.is-list .library-thumb { width: 48px; border-radius: min(4px, var(--row-r)); }
+/* Darker than on a tile: this one reads on a fill. */
+.is-list .library-card.is-current .library-when { color: var(--accent-deep); }
+/* The row says it here, so the picture keeps its plain edge. */
+.is-list .library-card .library-open .library-thumb::after { box-shadow: inset 0 0 0 1px var(--rule); }
 .is-list .library-thumb > svg { width: 16px; height: 16px; }
 .is-list :is(.library-name, .library-file, .library-when) { padding: 0; }
-.is-list .library-name { font-size: var(--t-small, 0.85rem); }
-.is-list .library-when { font-size: var(--t-small, 0.85rem); }
 
 .is-list .library-more {
   top: 50%;
   right: 8px;
   translate: 0 -50%;
   background: none;
-  box-shadow: none;
 }
 .is-list .library-check { top: 50%; left: 20px; translate: 0 -50%; }
 .is-list .library-cloud { top: auto; left: 40px; bottom: 4px; width: 18px; height: 18px; }
@@ -470,46 +411,25 @@
 
 /* ---- the foot ------------------------------------------------------------------ */
 
-/* The boards folder, and the cloud offer while there is one. No border and
-   no padding until it has a child, which :empty states directly. */
+/* The boards folder, and the cloud offer while there is one: the panel's rows,
+   as wide as their words. No padding until it has a child. */
 .library-foot {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 18px;
-  border-top: var(--hairline) solid var(--rule);
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 8px 10px;
 }
-.library-foot:empty { padding: 0; border-top: 0; }
-.library-foot-note { font-size: var(--t-tiny); color: var(--ink-3); }
-/* Quieter than New board: the boards are what this panel is for. */
-.library-connect {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--t-small);
-  cursor: pointer;
-}
-.library-connect svg { width: var(--icon-glyph); height: var(--icon-glyph); }
-.library-folder { margin-right: auto; }
-@media (hover: hover) {
-  .library-connect:hover { border-color: var(--accent-text); color: var(--accent-deep); }
-}
-.library-connect:focus-visible { border-color: var(--accent-text); color: var(--accent-deep); }
+.library-foot:empty { padding: 0; }
+.library-foot button { width: auto; }
+.library-foot-note { padding: 0 10px; font-size: var(--t-small); color: var(--ink-3); }
 
 /* Without color-mix(), for WebKit below 16.2 - section 7 of tokens.css carries
    the argument and declares the channel-form tokens. Above the phone section,
    so its opaque backdrop still wins there. */
 @supports not (color: color-mix(in srgb, red, blue)) {
   #library { background: rgb(var(--ink-c) / 34%); }
-  .library-more { background: rgb(var(--paper-c) / 86%); }
   .library-cloud { background: rgb(var(--paper-c) / 82%); }
   .library-check { background: rgb(var(--ink-c) / 30%); }
 }
@@ -537,12 +457,13 @@
   .library-head .library-close { order: 0; }
   .library-head .library-close svg:nth-of-type(1) { display: none; }
   .library-head .library-close svg:nth-of-type(2) { display: block; }
-  .library-head h2 { font-size: 1.05rem; }
+  /* A back arrow does not spin. */
+  .library-head .library-close { rotate: none; }
   /* New board as its plus alone: the head has no room for the words. */
-  .library-make { padding: 6px 8px; }
+  .library-make { padding: 0 8px; }
   .library-make span { display: none; }
   /* Its own row under the title, full width, as a phone's search sits. */
-  .library-search { order: 20; flex-basis: 100%; width: auto; margin: 2px 0 0 6px; padding: 8px 12px; }
+  .library-search { order: 20; flex-basis: 100%; width: auto; height: 40px; margin: 2px 0 0 6px; }
   .library-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -564,5 +485,5 @@
   .is-list .library-check { left: 18px; }
   .is-list .library-cloud { left: 38px; }
   .is-list .library-locate { right: 48px; }
-  .library-foot { padding: 10px 14px max(10px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .library-foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }

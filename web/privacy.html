@@ -16,21 +16,17 @@
   server of ours", which is the claim that is true and does the work.
 
   A plain document, not the app. It loads fonts.css and tokens.css so it
-  belongs to the site, and assets/css/privacy.css for the rest - no bundle, no
+  belongs to the site, and assets/css/patch.css for the rest - no bundle, no
   service worker registration and no inline style. Its one inline script is
   index.html's pre-paint look restore, copied byte for byte, so the page wears
   the reader's whimsy level, palette and dark sheet the way /patch does and
   needs no hash of its own: the same bytes are the same hash. Change one copy
   and not the other and tests/csp.test.js fails on the one left behind.
 
-  It wears the changelog's clothes: the sticky pill back to the board, the
-  display title over a lede and a tracked line of facts, and the prose on plates
-  down a spine with the subject of each in the margin. Same shapes, same class
-  shape (pv- for pn-), and every one of them struck from the same tokens - the
-  two documents on this site should not look like two different sites. What it
-  does *not* copy is the machinery: /patch is index.html's body with the app
-  booted inside it, and this page is three paragraphs that must render with the
-  network off and nothing parsed.
+  It has the changelog's markup and stylesheet, which are the sidebar's parts:
+  the two documents on this site should not look like two different sites. The
+  changelog's is written by tools/gen-patch-page.mjs, so a class renamed there is
+  renamed here.
 
   Precached in SHELL in web/sw.js along with its stylesheet, the way the
   changelog is: a page about what happens to your files that cannot be read
@@ -47,7 +43,7 @@
 <title>Privacy - mbrd</title>
 <meta name="description" content="mbrd keeps your boards on your own computer. No account, no server of ours, no tracking.">
 <link rel="canonical" href="https://mbrd.valjdakosta.com/privacy">
-<link rel="icon" href="assets/img/icon.svg">
+<link rel="icon" href="assets/img/icon-tab.png">
 <!-- The link-preview card, so a shared link to this page unfurls with the
      picture index.html and /patch show. Absolute URLs: scrapers resolve nothing. -->
 <meta property="og:type" content="article">
@@ -69,7 +65,7 @@
 <meta name="color-scheme" content="light">
 <link rel="stylesheet" href="assets/css/fonts.css">
 <link rel="stylesheet" href="assets/css/tokens.css">
-<link rel="stylesheet" href="assets/css/privacy.css">
+<link rel="stylesheet" href="assets/css/patch.css">
 <script>
   /* Before first paint: apply the saved look - whimsy level, palette, and any
      per-token overrides - so an installed PWA never flashes the default
@@ -126,40 +122,37 @@
 </head>
 <body>
 
-<main class="pv">
- <div class="pv-inner">
+<main class="pn">
+ <div class="pn-side">
+  <!-- The way out, where /patch puts it. A link and not the app's own menu
+       button, for the same reason the changelog gives: this is a document, and
+       the way out of a document is a link that works with nothing parsed. -->
+  <nav class="pn-bar">
+    <a class="pn-row" href="/">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
+      Back to the board
+    </a>
+  </nav>
 
-  <!-- The way out, in the corner /patch puts it. A link and not the app's own
-       menu button, for the same reason the changelog gives: this is a document,
-       and the way out of a document is a link that works with nothing parsed.
-
-       A character and not <use href="assets/icons.svg#i-chevron-left"/>, which
-       is what the changelog can afford - an external sprite reference in <use>
-       is not fetched by every browser, and there is no bundle here to inline
-       the sheet the way the app does. -->
-  <a class="pv-back" href="/"><span class="pv-arrow" aria-hidden="true">&#8592;</span> Back to the board</a>
-
-  <header class="pv-head">
-    <h1 class="pv-title">Privacy</h1>
-    <p class="pv-lede">What mbrd does with your things, which is nothing at all - and this is the long way of saying so.</p>
+  <header class="pn-head">
+    <h1 class="pn-title">Privacy</h1>
+    <p class="pn-lede">What mbrd does with your things, which is nothing at all - and this is the long way of saying so.</p>
     <!-- The changelog's tally counts releases; the only numbers this page has
          are zeroes, so it states them as the three absences it is really about,
          and the date it last changed. -->
-    <p class="pv-tally">
+    <p class="pn-tally">
       <span>no account</span>
       <span>no server of ours</span>
       <span>no tracking</span>
       <span>last changed 7 October 2026</span>
     </p>
   </header>
+ </div>
 
-  <ol class="pv-list">
-   <li class="pv-sec">
-    <div class="pv-margin" aria-hidden="true">
-      <span class="pv-mark"></span>
-      <span class="pv-count">Your things</span>
-    </div>
-    <article class="pv-plate">
+ <div class="pn-body">
+  <ol class="pn-list">
+   <li class="pn-sec">
+     <header class="pn-sec-head"><h2 class="pn-name">Your things</h2></header>
      <p>
       There is no account and no server that holds your work. On the web, mbrd
       runs in your browser and keeps your boards in your browser's storage on
@@ -180,15 +173,10 @@
       and Safari deletes a site's storage by itself when you have not visited it
       for seven days, so save anything you would be sorry to lose to a file.
      </p>
-    </article>
    </li>
 
-   <li class="pv-sec">
-    <div class="pv-margin" aria-hidden="true">
-      <span class="pv-mark"></span>
-      <span class="pv-count">The network</span>
-    </div>
-    <article class="pv-plate">
+   <li class="pn-sec">
+     <header class="pn-sec-head"><h2 class="pn-name">The network</h2></header>
      <p>
       This is every place mbrd reaches, and what each one sees.
      </p>
@@ -234,15 +222,10 @@
       If you never play a YouTube or Spotify card and never connect Drive,
       nothing about your boards leaves your machine.
      </p>
-    </article>
    </li>
 
-   <li class="pv-sec">
-    <div class="pv-margin" aria-hidden="true">
-      <span class="pv-mark"></span>
-      <span class="pv-count">The rest</span>
-    </div>
-    <article class="pv-plate">
+   <li class="pn-sec">
+     <header class="pn-sec-head"><h2 class="pn-name">The rest</h2></header>
      <p>
       There is no account to create and nothing is gathered, so a child's data is
       treated no differently from anybody else's - neither is collected. If any
@@ -252,11 +235,10 @@
       so you do not have to take our word for any of it. Questions go to
       <a href="https://github.com/KostaJovanovic/mbrd/issues">the project's issues page</a>.
      </p>
-    </article>
    </li>
   </ol>
 
-  <footer class="pv-foot">
+  <footer class="pn-foot">
     <span>mbrd by valjdakosta</span>
     <a href="/">Back to the board</a>
   </footer>

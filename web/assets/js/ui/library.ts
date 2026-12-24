@@ -279,7 +279,7 @@ function head(count: number) {
 
   const shut = document.createElement('button');
   shut.type = 'button';
-  shut.className = 'library-close';
+  shut.className = 'library-close sheet-btn sheet-close';
   shut.setAttribute('aria-label', 'Close the board list');
   shut.title = 'Close the board list';
   // A cross on the centred panel, a back arrow where the list is a screen of
@@ -288,10 +288,9 @@ function head(count: number) {
   shut.addEventListener('click', closeLibrary);
 
   const title = document.createElement('h2');
+  title.className = 'sheet-title';
   title.textContent = 'Your boards';
-  const spacer = document.createElement('div');
-  spacer.className = 'library-spacer';
-  bar.append(shut, title, spacer);
+  bar.append(shut, title);
 
   if (count >= SEARCH_FROM || query) {
     const search = document.createElement('input');
@@ -390,7 +389,7 @@ function selectBar() {
   bar.className = 'library-selectbar';
   const stop = document.createElement('button');
   stop.type = 'button';
-  stop.className = 'library-close';
+  stop.className = 'library-close sheet-btn sheet-close';
   stop.setAttribute('aria-label', 'Stop selecting');
   stop.title = 'Stop selecting';
   stop.append(icon('i-close'));
@@ -562,13 +561,12 @@ function cloudCard(b: RemoteBoard) {
  */
 function foot() {
   const bar = document.createElement('div');
-  bar.className = 'library-foot';
+  bar.className = 'library-foot btn-row';
   const home = boardFolder();
   if (home) {
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'library-connect library-folder';
-    open.textContent = 'Open folder';
+    open.append(icon('i-folder'), document.createTextNode('Open folder'));
     open.title = home;
     open.addEventListener('click', () => { void revealBoardFolder(); });
     bar.append(open);
@@ -585,14 +583,13 @@ function foot() {
     note.textContent = 'Boards from your other machines';
     const go = document.createElement('button');
     go.type = 'button';
-    go.className = 'library-connect';
     go.append(icon('i-cloud'), document.createTextNode('Connect Google Drive'));
     // The press is the user gesture the sign-in popup needs, so the panel
     // stays up through it. Redrawn on success: there are cloud boards to fetch.
     go.addEventListener('click', () => {
       void connectCloud('gdrive').then(on => { if (on) return render(); });
     });
-    bar.append(note, go);
+    bar.append(go, note);
   })();
   return bar;
 }

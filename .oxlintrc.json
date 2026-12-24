@@ -32,6 +32,7 @@
     "web/assets/vendor/**",
     "web/assets/app.js",
     "web/assets/app.js.map",
+    "web/assets/collage.js",
     "web/assets/lab-pigments.js",
     "web/assets/lab-sound.js",
     "web/assets/lab-grime.js",

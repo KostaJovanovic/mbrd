@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -65,6 +65,40 @@ test('two writes to one store key at once each have a temp file of their own', a
     await Promise.all([writeAtomic(target, a, target + '.1.tmp'), writeAtomic(target, b, target + '.2.tmp')]);
     assert.ok([a, b].includes(readFileSync(target, 'utf8')));
     assert.deepEqual(readdirSync(dir), ['key']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('writes to one target at once land in the order they were asked for', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
+  try {
+    const target = join(dir, 'key');
+    // The first is the slowest: side by side, it would land last.
+    const texts = Array.from({ length: 12 }, (_, i) => String(i).repeat(i ? 10 : 1 << 22));
+    await Promise.all(texts.map((text, i) => writeAtomic(target, text, `${target}.${i}.tmp`)));
+    assert.equal(readFileSync(target, 'utf8'), texts.at(-1));
+    assert.deepEqual(readdirSync(dir), ['key']);
+    // One that fails does not hold up the next.
+    const [bad, good] = await Promise.allSettled([
+      writeAtomic(target, 'x', join(dir, 'gone', 'x.tmp')), writeAtomic(target, 'after', target + '.tmp')]);
+    assert.equal(bad.status, 'rejected');
+    assert.equal(good.status, 'fulfilled');
+    assert.equal(readFileSync(target, 'utf8'), 'after');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a write Windows refuses for a moment is tried again', { skip: process.platform !== 'win32' }, async () => {
+  // A folder in the way is refused with the EPERM a scanned file gives, every time.
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
+  try {
+    const target = join(dir, 'key');
+    mkdirSync(target);
+    setTimeout(() => rmdirSync(target), 60);
+    await writeAtomic(target, 'new', target + '.tmp');
+    assert.equal(readFileSync(target, 'utf8'), 'new');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

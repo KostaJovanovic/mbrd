@@ -73,8 +73,8 @@ html, body {
 
 /* Asides in the display face. */
 .card-icon, .card-meta, .item-label, .wordmark :is(h1, h2), .wordmark .sub,
-.side-sec h2, .field > span, .dk-dial > span, .hint, .keys li, .side-foot,
-.drawer-none, .drawer-hint, #drop-overlay div, #toast {
+.field > span,
+#drop-overlay div, #toast {
   font-family: var(--font-display);
 }
 

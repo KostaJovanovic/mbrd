@@ -342,7 +342,8 @@ const insideMenu = (target: EventTarget | null) =>
 const ownsKeyboard = () =>
   !!lastOpts.focus || insideMenu(document.activeElement);
 
-export function initMenu(viewport: Viewport, commands: MenuCommands) {
+/** Both null on a page with no board (ui/collage-page.ts), where only openAnchored() menus are opened. */
+export function initMenu(viewport: Viewport | null, commands: MenuCommands | null) {
   vp = viewport;
   cmds = commands;
 
