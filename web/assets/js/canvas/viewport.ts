@@ -1061,6 +1061,10 @@ export class Viewport {
     const limit = raw > MAX_ZOOM ? MAX_ZOOM : raw < MIN_ZOOM ? MIN_ZOOM : 0;
     const z = limit ? limit * Math.exp(give(Math.log(raw / limit), Math.LN2)) : raw;
     if (!(z > 0) || z === this.zoom) return;
+    // Moving from its first frame on: that frame can come late with the zoom far
+    // along, and taken for a still one it flipped the rungs (_paint()), so every
+    // card's text went and came as pinches followed each other.
+    if (!this.moving) this._moving();
     const w = this.toWorld(clientX, clientY);
     const sx = clientX - this.left - this.cx;
     const sy = clientY - this.top - this.cy;

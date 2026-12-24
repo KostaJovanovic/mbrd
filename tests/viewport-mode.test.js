@@ -283,6 +283,22 @@ test('a moving view is carried by the compositor in Chromium, and put back as on
   }
 });
 
+test('a pinch never switches the far-away look on its way, however late its first frame', () => {
+  const vp = new Viewport(element(800, 600), { ...element(800, 600), style: style(), querySelector: () => null });
+  vp.zoom = 0.65;
+  vp._paint();
+  vp._settle();
+  const flips = [];
+  vp._rungs = z => flips.push(z);
+  vp.pinchTo(400, 300, 0.2);
+  vp._paint();
+  clearTimeout(vp._still);
+  assert.deepEqual(flips, [], 'or every text card loses its text mid-zoom');
+  vp._settle();
+  clearTimeout(vp._still);
+  assert.deepEqual([...new Set(flips)], [0.2], 'and catches up once the view stands still');
+});
+
 test('on a phone the board is laid out four times over and shown as large as ever', () => {
   // Chromium stores a moving board at no less than its own size, and the
   // WebView ran out of memory: cards blinked out all through a zoom out.
