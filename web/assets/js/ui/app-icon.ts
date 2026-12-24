@@ -45,9 +45,9 @@ export function setAppIcon(id: string) {
 function paint() {
   const id = appIcon();
   for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
-    // A tab is too small for the default's flowers, so there it is the plain letter.
+    // A tab is too small for the default's flowers, so there it is three plain cards.
     const href = id !== DEFAULT_APP_ICON ? appIconURL(id)
-      : link.rel === 'icon' ? 'assets/img/icon-tab.png' : 'assets/img/icon-192.png';
+      : link.rel === 'icon' ? 'assets/img/icon.svg' : 'assets/img/icon-192.png';
     if (link.getAttribute('href') !== href) link.href = href;
   }
   for (const tile of document.querySelectorAll<HTMLElement>('#app-icons button')) {

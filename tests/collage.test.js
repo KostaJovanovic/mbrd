@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { WEB } from './helpers.js';
 import { collagePage } from '../tools/gen-shell.mjs';
 import {
-  GRAIN, deal, dress, fatten, lettersOf, pack, scrapFor, seeded, snip,
+  GRAIN, deal, dress, fatten, lettersOf, linesOf, pack, scrapFor, seeded, snip,
 } from '../web/assets/js/ui/collage-pack.ts';
 import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
 
@@ -42,14 +42,22 @@ function run(gen) {
   for (;;) { const step = gen.next(); if (step.done) return step.value; }
 }
 
-test('the text keeps the letters there are, in their own case, and no more than eight', () => {
+test('a text is broken into the lines that let its letters be biggest', () => {
+  const lines = (text, ratio = 2) => linesOf(text, line => line.length, 2, ratio);
+  assert.deepEqual(lines('mbrd'), ['mbrd'], 'one word is one line, however long');
+  assert.deepEqual(lines('aaaa bbbb'), ['aaaa', 'bbbb']);
+  assert.deepEqual(lines('aaaa bbbb', 9), ['aaaa bbbb'], 'and one line in a wide enough picture');
+  assert.deepEqual(lines('aa bb cc dd', 1.5), ['aa bb', 'cc dd'], 'evenly');
+});
+
+test('the text keeps the letters there are, in their own case, and no more than eighty', () => {
   assert.equal(lettersOf('čćžšđ'), 'čćžšđ');
   assert.equal(lettersOf('ČĆŽŠĐ'), 'ČĆŽŠĐ');
-  assert.equal(lettersOf('Ko 2-6!ß'), 'Ko2-6!ß');
+  assert.equal(lettersOf('Ko\u00A02-6!  ß '), 'Ko 2-6!  ß ');
   assert.equal(lettersOf('Љубав&ğő'), 'Љубав&ğő');
   assert.equal(lettersOf('a😀漢\u00AD\u0149b'), 'ab', 'nothing the fonts have no shape for');
   assert.equal(lettersOf('c\u030Cs\u030C'), 'čš', 'a letter typed as two is one letter');
-  assert.equal(lettersOf('abcdefghij'), 'abcdefgh');
+  assert.equal(lettersOf('a'.repeat(90)), 'a'.repeat(80));
 });
 
 test('Mixed never gives two neighbours the same, and a longer word starts the same way', () => {

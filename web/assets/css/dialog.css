@@ -838,11 +838,31 @@ dialog:focus { outline: none; }
   padding: 12px;
   border-radius: var(--leaf);
   background: var(--paper-2);
+  overflow: hidden;
 }
 /* Pictures held over the window: they become pieces. */
 #collage-mount.is-drop { box-shadow: 0 0 0 2px var(--accent); }
-#collage-mount canvas {
+/* What is zoomed (ui/zoom-pan.ts), and the word inside it. Fitted, a finger still
+   scrolls the box by it: held sideways it is most of what there is to touch. */
+.collage-view {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  cursor: zoom-in;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.collage-view.is-zoomed { cursor: grab; touch-action: none; }
+.collage-view.is-panning { cursor: grabbing; }
+/* The picture and its small copy (show() in ui/collage.ts), one on the other. */
+.collage-view:not(.is-zoomed) > canvas:not(:last-child) { opacity: 0; }
+.collage-view.is-zoomed > canvas + .collage-small { visibility: hidden; }
+.collage-view canvas {
   display: block;
+  grid-area: 1 / 1;
+  min-width: 0;
   width: 100%;
   height: 100%;
   min-height: 0;

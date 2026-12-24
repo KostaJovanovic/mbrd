@@ -175,7 +175,7 @@
   height: calc(var(--icon-glyph) + 4px);
 }
 /* Definite row/column so max-height:100% resolves. No scroll — zoomed
-   pictures are panned (attachZoomPan in ui/viewer.ts). */
+   pictures are panned (attachZoomPan in ui/zoom-pan.ts). */
 #viewer[data-media] #viewer-body {
   overflow: hidden;
   background: none;
