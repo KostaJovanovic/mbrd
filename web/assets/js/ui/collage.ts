@@ -61,7 +61,9 @@ const PAPERS: Record<string, { label: string, tint: string }> = {
 const SCRAP = '#ffffff';
 
 /** Fraunces, an em in cells, and Lora for the Cyrillic it has none of. Set at 9 px and scaled up: Fraunces draws its sturdiest letters for that size. */
-const EM = 490, SET_PX = 9, FONT = `480 ${SET_PX}px Fraunces, Lora`;
+const EM = 490, SET_PX = 9;
+/** Lora only goes from 400 to 700, so past either end Cyrillic stays as it is there. */
+const fontNow = () => `${chosen.weight} ${SET_PX}px Fraunces, Lora`;
 /** Clear cells round a letter, for the pieces that hang over its edge, and the room added between two. */
 const PAD = 16, TRACK = 9;
 /** From one line to the next, and how much wider than high the lines are broken to be: the box's own shape. */
@@ -78,8 +80,8 @@ const PEEK_MS = 250;
 const HOLD_MS = 300, WHIRL_MS = 33, WHIRL_CALM_MS = 400;
 
 const newSeed = () => Math.floor(Math.random() * 1e6);
-/** The choices, kept until the page is reloaded. `size` is the biggest pieces' long side in cells. */
-const chosen = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40 };
+/** The choices, kept until the page is reloaded. `size` is the biggest pieces' long side in cells, `weight` the font's. */
+const chosen = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480 };
 
 // ---------------------------------------------------------------------------
 // The pictures
@@ -186,8 +188,9 @@ type Glyph = { mask: Mask, fat: Mask, x: number, y: number };
 const glyphs = new Map<string, Glyph>();
 /** The letters already made, by all that decides one, so typing on keeps those before. `hurry` is one a held Shuffle stopped at, painted as it was then. */
 const packed = new Map<string, { laid: Laid[], hurry: boolean }>();
-/** The last packing of each letter at each size, for a held Shuffle to put other pictures in. */
+/** The last packing of each letter at each size and weight, for a held Shuffle to put other pictures in. */
 const slots = new Map<string, { laid: Laid[], pieces: Cut[] }>();
+const slot = (char: string) => [char, chosen.size, chosen.weight].join();
 /** One scrap for each cut-out, `UNIT` cells long, and one paper for each shape, for when there is no time to cut every one. */
 const scrapsCut = new WeakMap<PieceBox, Path2D>(), papersCut = new WeakMap<Mask, Path2D>(), UNIT = 30;
 
@@ -196,7 +199,7 @@ function glyph(char: string): Glyph {
   if (had) return had;
   const ruler = surface(1, 1), k = EM / SET_PX;
   if (!ruler) throw new Error('no canvas');
-  ruler.ctx.font = FONT;
+  ruler.ctx.font = fontNow();
   const m = ruler.ctx.measureText(char);
   // Measured in whole pixels of 9, so roomy: the box is taken from the ink itself.
   const px = Math.ceil(m.actualBoundingBoxLeft * k) + PAD, py = Math.ceil(m.actualBoundingBoxAscent * k) + PAD;
@@ -204,7 +207,7 @@ function glyph(char: string): Glyph {
   const face = surface(across, down);
   if (!face) throw new Error('no canvas');
   face.ctx.setTransform(k, 0, 0, k, px, py);
-  face.ctx.font = FONT;
+  face.ctx.font = fontNow();
   face.ctx.fillText(char, 0, 0);
   const { data } = face.ctx.getImageData(0, 0, across, down);
   let [x0, y0, x1, y1] = [across, down, 0, 0];
@@ -326,7 +329,7 @@ const turn = () => new Promise(resolve => { setTimeout(resolve); });
 /** The cut-outs, the papers and the font, there and ready. */
 async function supplies() {
   stock ??= takeStock();
-  const [from] = await Promise.all([stock, document.fonts.load(FONT, chosen.word), takeOwn()]);
+  const [from] = await Promise.all([stock, document.fonts.load(fontNow(), chosen.word), takeOwn()]);
   return from;
 }
 
@@ -375,7 +378,7 @@ const scrap = (canvas: HTMLCanvasElement) => { canvas.width = canvas.height = 0;
 function easel(from: Stock, wide: number, high: number) {
   const { word, scraps } = chosen, letters = lettersNow(), shapes = letters.map(glyph);
   const ruler = surface(1, 1)!;
-  ruler.ctx.font = FONT;
+  ruler.ctx.font = fontNow();
   const across = (text: string) => ruler.ctx.measureText(text).width * EM / SET_PX + text.length * TRACK;
   const lines = linesOf(word, across, LINE, RATIO);
   // Measured as one line up to each letter, so the font's own kerning holds. Each line is centred.
@@ -409,7 +412,7 @@ function easel(from: Stock, wide: number, high: number) {
 
 /** A letter's last arrangement in the pictures this seed gives it, or null when it has had none. */
 function draft(char: string, i: number, pieces: Cut[]) {
-  const had = slots.get(char + chosen.size);
+  const had = slots.get(slot(char));
   return had ? dress(had.laid, had.pieces, pieces, seeded(chosen.seed * 107 + i)) : null;
 }
 
@@ -418,7 +421,7 @@ function draft(char: string, i: number, pieces: Cut[]) {
  * let go: what it stopped at stays, only sharp. Answers the picture, or null when overtaken.
  */
 async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElement | null> {
-  const mine = ++run, { word, seed, size } = chosen;
+  const mine = ++run, { word, seed, size, weight } = chosen;
   if (!word) { mount.replaceChildren(); return null; }
   const from = await supplies();
   if (mine !== run) return null;
@@ -427,7 +430,7 @@ async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElemen
   let until = performance.now() + SLICE_MS, next = 0;
   for (const [i, char] of letters.entries()) {
     const pieces = piecesFor(kinds[i]);
-    const key = [char, i, seed, kinds[i], size, ...(KINDS[kinds[i]].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
+    const key = [char, i, seed, kinds[i], size, weight, ...(KINDS[kinds[i]].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
     let made = packed.get(key);
     if (!made) {
       const shown = held ? draft(char, i, pieces) : null;
@@ -441,7 +444,7 @@ async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElemen
       packed.set(key, made);
     }
     // Not one with its pictures changed: changed again and again, they would fit worse and worse.
-    if (!made.hurry) slots.set(char + size, { laid: made.laid, pieces });
+    if (!made.hurry) slots.set(slot(char), { laid: made.laid, pieces });
     put(i, pieces, made.laid, papers[i], made.hurry);
     // A sentence takes a while only to paint, and is painted at every letter typed.
     if (performance.now() < until) continue;
@@ -475,13 +478,13 @@ async function whirl(mount: HTMLElement) {
     for (const [i, char] of letters.entries()) {
       const pieces = piecesFor(kinds[i]);
       // Held before this letter was ever made: a loose arrangement will do, one letter to a frame.
-      if (!slots.has(char + size)) {
+      if (!slots.has(slot(char))) {
         if (!spare) continue;
         spare = false;
         const packing = pack(shapes[i].mask, pieces, size, seeded(chosen.seed), 120);
         let step = packing.next();
         while (!step.done) step = packing.next();
-        slots.set(char + size, { laid: step.value, pieces });
+        slots.set(slot(char), { laid: step.value, pieces });
       }
       put(i, pieces, draft(char, i, pieces)!, papers[i], true);
     }
@@ -558,7 +561,7 @@ export function wireCollage(its: CollageHost): () => void {
   // SAFETY: each is what index.html's #collage block, which /collage has a copy of, says it is.
   const dlg = el('collage') as HTMLDialogElement, button = (id: string) => el(id) as HTMLButtonElement;
   // SAFETY: the inputs of the same block.
-  const [word, scraps, size] = ['word', 'scraps', 'size'].map(id => el(`collage-${id}`) as HTMLInputElement);
+  const [word, scraps, size, weight] = ['word', 'scraps', 'size', 'weight'].map(id => el(`collage-${id}`) as HTMLInputElement);
   const well = el('collage-mount')!, note = el('collage-note')!, put = button('collage-put'), save = button('collage-save');
   let done: HTMLCanvasElement | null = null;
 
@@ -596,6 +599,7 @@ export function wireCollage(its: CollageHost): () => void {
   word.value = chosen.word;
   scraps.checked = chosen.scraps;
   size.value = String(chosen.size);
+  weight.value = String(chosen.weight);
   word.addEventListener('input', e => {
     // Letters still being composed are not to be tidied from under the keyboard.
     if (e instanceof InputEvent && e.isComposing) return;
@@ -681,6 +685,13 @@ export function wireCollage(its: CollageHost): () => void {
   scraps.addEventListener('change', () => { chosen.scraps = scraps.checked; redo(); });
   size.addEventListener('input', () => { chosen.size = +size.value; redo(); });
   tickSlider(size);
+  weight.addEventListener('input', () => {
+    chosen.weight = +weight.value;
+    // Shapes are kept by letter alone, and cut again in no time: not one set for every weight.
+    glyphs.clear();
+    redo();
+  });
+  tickSlider(weight);
   wireHold(button('collage-shuffle'), () => {
     cue('pick');
     chosen.seed = newSeed();
