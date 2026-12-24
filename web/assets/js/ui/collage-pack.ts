@@ -120,9 +120,8 @@ type Settled = Laid & { inside: number, stuck: boolean, on: Int32Array };
  * thousands of random tries, then all of them nudged and grown until they are snug.
  * A lot of tries places several: a piece going down only ever lowers the other
  * scores, so just the one on top is worked out again.
- * Yields often, so a caller can stop for breath or for good. Fewer `tries` is quicker and looser.
  */
-export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd, tries = TRIES): Generator<void, Laid[]> {
+export function pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd): Laid[] {
   const { w, h, cells } = letter;
   // How many times over a cell is taken: neighbours share the hair between them.
   const taken = new Uint16Array(w * h);
@@ -204,7 +203,7 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
       left = still;
       if (!left) break;
       const pool: Try[] = [], before = laid.length, may = turns();
-      for (let t = 0; t < tries; t++) {
+      for (let t = 0; t < TRIES; t++) {
         const piece = Math.floor(rnd() * pieces.length), p = pieces[piece];
         if (used[piece] >= may) continue;
         const at = free[Math.floor(rnd() * left)];
@@ -217,7 +216,6 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
         pool.push({ piece, x, y, size, turn, base, score: base, seen: -1 });
       }
       pool.sort((a, b) => b.base - a.base);
-      yield;
       while (laid.length < Math.min(room, before + LOT)) {
         let best: Try | null = null;
         for (const p of pool) {
@@ -256,7 +254,6 @@ export function* pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: 
         if (got) b.on = cover(Object.assign(b, got));
         stamp(b.on, 1);
       }
-      yield;
     }
   }
   return laid.map(({ piece, x, y, size, turn }) => ({ piece, x, y, size, turn }));
@@ -354,6 +351,9 @@ export function snip(mask: Mask, slack: number, miss: number, least: number, rnd
       .map(([x, y]) => [x + (rnd() - .5) * 2 * miss, y + (rnd() - .5) * 2 * miss]);
   });
 }
+
+/** A letter's paper, from its shape already made as fat as the paper is. */
+export const cutPaper = (fat: Mask, rnd: Rnd) => snip(fat, 3.8, 1.6, 40, rnd);
 
 /** The scrap of paper one piece was cut out with, `margin` cells wider than it, about the piece's middle. */
 export function scrapFor(piece: Piece, size: number, margin: number, rnd: Rnd): Snips {

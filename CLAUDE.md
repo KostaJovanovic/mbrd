@@ -239,7 +239,7 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
 | --- | --- | --- |
 | `web/assets/js/version.js`, the `VERSION` line in `web/sw.js` | `save.bat` stamps both by regex | reformatting breaks the stamp silently |
 | `web/404.html` | byte-for-byte copy of `index.html`, remade by `save.bat` | `tests/notfound.test.js`, on one byte |
-| `web/collage.html`, `web/assets/collage.js` | the page at `/collage`: the Collage letters pop-up's markup copied from `index.html` by `tools/gen-shell.mjs`, and its bundle (`npm run dev:collage` watches it). **The pop-up and the page share all their code and look the same**; what differs is a `CollageHost` (`ui/collage-box.ts`, `ui/collage-page.ts`) | `tests/collage.test.js`; the bundle drifts silently |
+| `web/collage.html`, `web/assets/collage.js`, `web/assets/collage-worker.js` | the page at `/collage`: the Collage letters pop-up's markup copied from `index.html` by `tools/gen-shell.mjs`, and its bundle (`npm run dev:collage` watches it). The worker packs the letters for the page and the pop-up both, and no watch rebuilds it: `npm run build` after a change to `ui/collage-pack.ts` or `ui/collage-worker.ts`. **The pop-up and the page share all their code and look the same**; what differs is a `CollageHost` (`ui/collage-box.ts`, `ui/collage-page.ts`) | `tests/collage.test.js`; the bundle drifts silently |
 | `web/patch.html` | generated from `patch-notes.md` | nothing; `save.bat` regenerates it and a hand edit is overwritten |
 | `web/assets/js/import/formats.ts`, `web/assets/stickers.svg` | generated | |
 | `web/assets/app.js` | the bundle, and it **is committed**: wrangler serves `./web` statically, so the last committed bundle is what visitors get | drifts behind its sources |

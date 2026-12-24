@@ -38,10 +38,6 @@ const L = (() => {
   return { w, h, cells };
 })();
 
-function run(gen) {
-  for (;;) { const step = gen.next(); if (step.done) return step.value; }
-}
-
 test('a text is broken into the lines that let its letters be biggest', () => {
   const lines = (text, ratio = 2) => linesOf(text, line => line.length, 2, ratio);
   assert.deepEqual(lines('mbrd'), ['mbrd'], 'one word is one line, however long');
@@ -69,13 +65,13 @@ test('Mixed never gives two neighbours the same, and a longer word starts the sa
 });
 
 test('one seed packs one way', () => {
-  const once = run(pack(L, PIECES, 40, seeded(7)));
-  assert.deepEqual(run(pack(L, PIECES, 40, seeded(7))), once);
-  assert.notDeepEqual(run(pack(L, PIECES, 40, seeded(8))), once);
+  const once = pack(L, PIECES, 40, seeded(7));
+  assert.deepEqual(pack(L, PIECES, 40, seeded(7)), once);
+  assert.notDeepEqual(pack(L, PIECES, 40, seeded(8)), once);
 });
 
 test('pieces keep off each other, stay mostly in the letter and cover most of it', () => {
-  const laid = run(pack(L, PIECES, 40, seeded(3)));
+  const laid = pack(L, PIECES, 40, seeded(3));
   const over = new Uint8Array(L.w * L.h);
   for (const { piece: p, x, y, size, turn } of laid) {
     const { pts } = PIECES[p], own = new Set();
@@ -95,13 +91,13 @@ test('pieces keep off each other, stay mostly in the letter and cover most of it
 });
 
 test('no picture comes twice while there are others to use', () => {
-  const laid = run(pack(L, PIECES, 60, seeded(5)));
+  const laid = pack(L, PIECES, 60, seeded(5));
   const first = laid.slice(0, 20).map(b => b.piece);
   assert.equal(new Set(first).size, first.length);
 });
 
 test('a held Shuffle changes the pictures and leaves the arrangement', () => {
-  const laid = run(pack(L, PIECES, 40, seeded(3))), others = PIECES.slice(0, 10);
+  const laid = pack(L, PIECES, 40, seeded(3)), others = PIECES.slice(0, 10);
   const now = dress(laid, PIECES, others, seeded(1));
   assert.deepEqual(now.map(({ x, y, size }) => [x, y, size]), laid.map(({ x, y, size }) => [x, y, size]));
   assert.ok(now.every(b => others[b.piece]), 'only pictures of the set asked for');
@@ -110,7 +106,7 @@ test('a held Shuffle changes the pictures and leaves the arrangement', () => {
 
 test('a few pictures of one\'s own, or only one, still fill a letter, and each gets its turn', () => {
   for (const n of [1, 4]) {
-    const few = PIECES.slice(0, n), laid = run(pack(L, few, 40, seeded(3)));
+    const few = PIECES.slice(0, n), laid = pack(L, few, 40, seeded(3));
     const area = laid.reduce((sum, b) => sum + few[b.piece].pts.length / 2 * (b.size / GRAIN) ** 2, 0) / L.cells.reduce((a, b) => a + b);
     assert.ok(area > .6, `${Math.round(area * 100)}% from ${n}`);
     // Over many frames: a single one may well be short of a picture.

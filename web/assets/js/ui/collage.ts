@@ -1,7 +1,7 @@
 // Collage letters: a word or a sentence as a scrapbook collage, each letter a crooked
-// piece of coloured paper covered in cut-outs. ui/collage-pack.ts does the sums;
-// this loads the pictures, draws and wires the box. Two places show it, the
-// pop-up in the app (ui/collage-box.ts) and the page at /collage
+// piece of coloured paper covered in cut-outs. ui/collage-pack.ts does the sums, in
+// workers (ui/collage-worker.ts), so every letter comes at once; this loads the
+// pictures, draws and wires the box. Two places show it, the pop-up in the app (ui/collage-box.ts) and the page at /collage
 // (ui/collage-page.ts), and what differs between them is a CollageHost, so
 // nothing here may know of a board. Nothing is fetched before wireCollage(), and
 // the decoded sheets are about 50 MB. Works in the packing's cells throughout.
@@ -17,9 +17,10 @@ import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
-  GRAIN, deal, dress, fatten, lettersOf, linesOf, pack, scrapFor, seeded, snip,
+  GRAIN, deal, dress, fatten, lettersOf, linesOf, scrapFor, seeded, cutPaper,
   type Laid, type Mask, type Piece, type Snips,
 } from './collage-pack.ts';
+import type { Answer, Ask } from './collage-worker.ts';
 
 type Sheet = keyof typeof PIECE_SHEETS;
 const MIXED = 'mixed', NONE = 'none', OWN = 'own';
@@ -72,10 +73,10 @@ const LINE = 540, RATIO = 16 / 9;
 const HIGH = 1000, WIDE = 4096;
 /** The long side a picture of one's own is kept at: the biggest piece at HIGH is drawn a little smaller. */
 const OWN_PX = 256;
-/** How long the packing runs before the page gets its turn. A turn costs 4 ms even when nothing wants it. */
+/** How long the painting runs before the page gets its turn. A turn costs 4 ms even when nothing wants it. */
 const SLICE_MS = 24;
-/** How often a word being made is shown as far as it is. */
-const PEEK_MS = 250;
+/** The most letters packed at the same time. */
+const CREW = 8;
 /** How long Shuffle is held before it runs on, and how long each arrangement then shows. */
 const HOLD_MS = 300, WHIRL_MS = 33, WHIRL_CALM_MS = 400;
 
@@ -186,8 +187,8 @@ function paperIn(ctx: CanvasRenderingContext2D, from: Stock, tint: string, rnd: 
 /** A letter's shape, the same as fat as its paper, and where the pen stood in it. */
 type Glyph = { mask: Mask, fat: Mask, x: number, y: number };
 const glyphs = new Map<string, Glyph>();
-/** The letters already made, by all that decides one, so typing on keeps those before. `hurry` is one a held Shuffle stopped at, painted as it was then. */
-const packed = new Map<string, { laid: Laid[], hurry: boolean }>();
+/** The letters already made, by all that decides one, so typing on keeps those before. With no `cut` it is one a held Shuffle stopped at, painted as it was then. */
+const packed = new Map<string, { laid: Laid[], cut: Cutting | null }>();
 /** The last packing of each letter at each size and weight, for a held Shuffle to put other pictures in. */
 const slots = new Map<string, { laid: Laid[], pieces: Cut[] }>();
 const slot = (char: string) => [char, chosen.size, chosen.weight].join();
@@ -236,19 +237,7 @@ const trace = (cuttings: readonly Snips[]) => {
 
 /** How a letter's paper and the scrap under each of its pieces are cut, and how far off that scrap lies. */
 type Cutting = { paper: Path2D, scraps: { path: Path2D, x: number, y: number }[] };
-/** Kept, for the scissors are most of the work, and a sentence is painted again at every letter typed. */
-const cuttings = new WeakMap<Laid[], Cutting>();
-
-const cutPaper = (fat: Mask, rnd: () => number) => trace(snip(fat, 3.8, 1.6, 40, rnd));
-
-function cutting(fat: Mask, pieces: Cut[], laid: Laid[], rnd: () => number): Cutting {
-  const made = cuttings.get(laid) ?? {
-    paper: cutPaper(fat, rnd),
-    scraps: laid.map(b => ({ x: rnd() * 1.6 - .8, y: rnd() * 1.6 - .8, path: trace([scrapFor(pieces[b.piece], b.size * .9, 2.7, rnd)]) })),
-  };
-  cuttings.set(laid, made);
-  return made;
-}
+const cuttingOf = ({ paper, scraps }: Answer): Cutting => ({ paper: trace(paper), scraps: scraps.map(({ cut, x, y }) => ({ path: trace([cut]), x, y })) });
 
 /** The thin shadow of paper lying on paper. Shadows are set in the picture's own pixels, `k` to a cell. */
 function shade(ctx: CanvasRenderingContext2D, k: number, blur: number, drop: number, alpha: number) {
@@ -259,14 +248,13 @@ function shade(ctx: CanvasRenderingContext2D, k: number, blur: number, drop: num
   ctx.shadowOffsetY = drop * k;
 }
 
-/** Paint a packed letter with its box's corner at the origin. In a `hurry`, the paper and each scrap are ones cut before. */
+/** Paint a packed letter with its box's corner at the origin. With no `cut` there is no time for it: the paper and each scrap are ones cut before. */
 function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask, pieces: Cut[], laid: Laid[],
-  paper: string, scraps: boolean, rnd: () => number, hurry: boolean) {
+  paper: string, scraps: boolean, rnd: () => number, cut: Cutting | null) {
   const sheet = paper === NONE ? '' : paperIn(ctx, from, PAPERS[paper].tint, rnd), white = scraps ? paperIn(ctx, from, SCRAP, rnd) : '';
-  const cut = hurry ? null : cutting(fat, pieces, laid, rnd);
   if (sheet) {
-    const shape = cut?.paper ?? papersCut.get(fat) ?? cutPaper(fat, rnd);
-    if (hurry) papersCut.set(fat, shape);
+    const shape = cut?.paper ?? papersCut.get(fat) ?? trace(cutPaper(fat, rnd));
+    if (!cut) papersCut.set(fat, shape);
     ctx.save();
     shade(ctx, k, 2, .85, .4);
     ctx.fillStyle = sheet;
@@ -282,7 +270,7 @@ function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask,
     ctx.rotate(turn);
     shade(ctx, k, 1, .6, scraps ? .42 : .3);
     // Under its scrap a piece shows only where it hangs over, which a moment does not miss.
-    if (!scraps || !hurry) draw();
+    if (!scraps || cut) draw();
     if (scraps) {
       ctx.save();
       ctx.fillStyle = white;
@@ -310,17 +298,35 @@ function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask,
 /** Counts up with every change, so a word overtaken by a newer one stops. */
 let run = 0;
 
-/** Run the packing in slices. Null when a newer word has taken over. */
-async function settle(packing: Generator<void, Laid[]>, mine: number): Promise<Laid[] | null> {
-  for (;;) {
-    const until = performance.now() + SLICE_MS;
-    do {
-      const step = packing.next();
-      if (step.done) return step.value;
-    } while (performance.now() < until);
-    await turn();
-    if (mine !== run) return null;
+/** A letter waiting for a worker. It is `done` with null when nobody wants it any more. */
+type Job = { ask: Ask, done: (answer: Answer | null) => void, lost: (why: Error) => void };
+const crew: Worker[] = [], idle: Worker[] = [], waiting: Job[] = [];
+
+/** Give the letters waiting to the workers with nothing to do, taking on more while there may be more. */
+function work() {
+  while (waiting.length) {
+    let worker = idle.pop();
+    if (!worker) {
+      // One core is left for the page.
+      if (crew.length >= Math.max(1, Math.min(CREW, navigator.hardwareConcurrency - 1))) return;
+      worker = new Worker('./assets/collage-worker.js');
+      crew.push(worker);
+    }
+    const its = worker, { ask, done, lost } = waiting.shift()!;
+    its.onmessage = ({ data }: MessageEvent<Answer>) => { idle.push(its); done(data); work(); };
+    its.onerror = e => lost(new Error(e.message || 'the packing did not load'));
+    its.postMessage(ask);
   }
+}
+
+/** Forget the letters still waiting. */
+const dropWaiting = () => { for (const { done } of waiting.splice(0)) done(null); };
+
+/** Let the workers go. The next letter takes on new ones. */
+function dismiss() {
+  dropWaiting();
+  for (const worker of crew) worker.terminate();
+  crew.length = idle.length = 0;
 }
 
 /** Let the page have a go. */
@@ -351,7 +357,7 @@ function look() {
 /**
  * Put the picture up, and over it, until it is zoomed, a copy the size it is seen at:
  * the browser shrinks a canvas this big roughly, and small letters turn to gravel.
- * Before it is `done` only the copy: the big one on screen slows its own painting.
+ * Before it is `done` only the copy: there is no big one yet.
  */
 function show(mount: HTMLElement, canvas: HTMLCanvasElement, done: boolean) {
   const k = Math.min(1, devicePixelRatio * Math.min(mount.clientWidth / canvas.width, mount.clientHeight / canvas.height));
@@ -398,14 +404,14 @@ function easel(from: Stock, wide: number, high: number) {
   ctx.imageSmoothingQuality = 'high';
 
   return {
-    canvas, letters, shapes,
+    canvas, letters,
     clear() {
       ctx.resetTransform();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     },
-    put(i: number, pieces: Cut[], laid: Laid[], paper: string, hurry = false) {
+    put(i: number, pieces: Cut[], laid: Laid[], paper: string, cut: Cutting | null) {
       ctx.setTransform(k, 0, 0, k, (lefts[i] - left) * k, (tops[i] - top) * k);
-      paint(ctx, k, from, shapes[i].fat, pieces, laid, paper, scraps, seeded(chosen.seed * 103 + i), hurry);
+      paint(ctx, k, from, shapes[i].fat, pieces, laid, paper, scraps, seeded(chosen.seed * 103 + i), cut);
     },
   };
 }
@@ -416,54 +422,81 @@ function draft(char: string, i: number, pieces: Cut[]) {
   return had ? dress(had.laid, had.pieces, pieces, seeded(chosen.seed * 107 + i)) : null;
 }
 
-/**
- * Make the word as it is chosen now, shown letter by letter. `held` is a held Shuffle
- * let go: what it stopped at stays, only sharp. Answers the picture, or null when overtaken.
- */
-async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElement | null> {
-  const mine = ++run, { word, seed, size, weight } = chosen;
-  if (!word) { mount.replaceChildren(); return null; }
-  const from = await supplies();
-  if (mine !== run) return null;
-
-  const { canvas, letters, shapes, put } = easel(from, WIDE, WIDE), { kinds, papers } = look();
-  let until = performance.now() + SLICE_MS, next = 0;
-  for (const [i, char] of letters.entries()) {
-    const pieces = piecesFor(kinds[i]);
+/** Where every piece of every letter lies as it is chosen now, or null when overtaken. `held` as in make(). */
+async function arrange(held: boolean) {
+  const { seed, size, weight } = chosen, { kinds, papers } = look();
+  dropWaiting();
+  const all = await Promise.all(lettersNow().map(async (char, i) => {
+    const pieces = piecesFor(kinds[i]), place = slot(char);
     const key = [char, i, seed, kinds[i], size, weight, ...(KINDS[kinds[i]].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
     let made = packed.get(key);
     if (!made) {
       const shown = held ? draft(char, i, pieces) : null;
-      if (!shown && i && performance.now() > next) {
-        show(mount, canvas, false);
-        next = performance.now() + PEEK_MS;
-      }
-      const laid = shown ?? await settle(pack(shapes[i].mask, pieces, size, seeded(seed * 101 + i)), mine);
-      if (!laid) { scrap(canvas); return null; }
-      made = { laid, hurry: !!shown };
+      const answer = shown ? null : await new Promise<Answer | null>((done, lost) => {
+        // Only what the packing reads: a picture of one's own is a canvas, which no worker can be sent.
+        const plain = pieces.map(({ kind, rgb, like, pts }) => ({ kind, rgb, like, pts }));
+        const { mask, fat } = glyph(char);
+        waiting.push({ ask: { mask, fat, pieces: plain, big: size, seed: seed * 101 + i }, done, lost });
+        work();
+      });
+      if (shown) made = { laid: shown, cut: null };
+      else if (answer) made = { laid: answer.laid, cut: cuttingOf(answer) };
+      else return null;
       packed.set(key, made);
     }
     // Not one with its pictures changed: changed again and again, they would fit worse and worse.
-    if (!made.hurry) slots.set(slot(char), { laid: made.laid, pieces });
-    put(i, pieces, made.laid, papers[i], made.hurry);
-    // A sentence takes a while only to paint, and is painted at every letter typed.
-    if (performance.now() < until) continue;
-    await turn();
-    if (mine !== run) { scrap(canvas); return null; }
-    until =performance.now() + SLICE_MS;
-  }
-  show(mount, canvas, true);
+    if (made.cut) slots.set(place, { laid: made.laid, pieces });
+    return { ...made, pieces, paper: papers[i] };
+  }));
+  const there = all.filter(one => one !== null);
+  return there.length === all.length ? there : null;
+}
+
+/**
+ * Make the word as it is chosen now, every letter shown at once. `held` is a held Shuffle
+ * let go: what it stopped at stays, only sharp. Answers the picture, or null when overtaken.
+ */
+async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElement | null> {
+  const mine = ++run;
+  if (!chosen.word) { mount.replaceChildren(); return null; }
+  const from = await supplies();
+  if (mine !== run) return null;
+  const all = await arrange(held);
+  if (!all || mine !== run) return null;
+
+  const painted = async (wide: number, high: number) => {
+    const { canvas, put } = easel(from, wide, high);
+    let until = performance.now() + SLICE_MS;
+    for (const [i, { pieces, laid, paper, cut }] of all.entries()) {
+      put(i, pieces, laid, paper, cut);
+      if (performance.now() < until) continue;
+      await turn();
+      if (mine !== run) { scrap(canvas); return null; }
+      until = performance.now() + SLICE_MS;
+    }
+    return canvas;
+  };
+  // First the size it is seen at: the big one takes several times as long to paint.
+  const small = await painted(mount.clientWidth * devicePixelRatio, mount.clientHeight * devicePixelRatio);
+  if (!small) return null;
+  show(mount, small, false);
+  scrap(small);
+  const canvas = await painted(WIDE, WIDE);
+  if (canvas) show(mount, canvas, true);
   return canvas;
 }
 
 /** Shuffle on and on, until something else is asked for. The seed it is left at is the one to make. */
 async function whirl(mount: HTMLElement) {
-  const mine = ++run, { size } = chosen;
+  const mine = ++run;
   if (!chosen.word) return;
   const from = await supplies();
   if (mine !== run) return;
+  // Held before some letter was ever made: there is nothing yet to put other pictures in.
+  if (lettersNow().some(char => !slots.has(slot(char)))) await arrange(false);
+  if (mine !== run) return;
   // One pixel to a CSS pixel: nothing stays long enough to look closer.
-  const { canvas, letters, shapes, clear, put } = easel(from, mount.clientWidth, mount.clientHeight);
+  const { canvas, letters, clear, put } = easel(from, mount.clientWidth, mount.clientHeight);
   const rest = reducedMotion() ? WHIRL_CALM_MS : WHIRL_MS;
   for (let last = -rest; ;) {
     const now = await new Promise<number>(resolve => { requestAnimationFrame(resolve); });
@@ -474,19 +507,9 @@ async function whirl(mount: HTMLElement) {
     chosen.seed = newSeed();
     const { kinds, papers } = look();
     clear();
-    let spare = true;
     for (const [i, char] of letters.entries()) {
       const pieces = piecesFor(kinds[i]);
-      // Held before this letter was ever made: a loose arrangement will do, one letter to a frame.
-      if (!slots.has(slot(char))) {
-        if (!spare) continue;
-        spare = false;
-        const packing = pack(shapes[i].mask, pieces, size, seeded(chosen.seed), 120);
-        let step = packing.next();
-        while (!step.done) step = packing.next();
-        slots.set(slot(char), { laid: step.value, pieces });
-      }
-      put(i, pieces, draft(char, i, pieces)!, papers[i], true);
+      put(i, pieces, draft(char, i, pieces)!, papers[i], null);
     }
     if (!canvas.isConnected) mount.replaceChildren(canvas);
   }
@@ -550,6 +573,7 @@ export async function clearCollage(): Promise<void> {
   run++;
   fitView();
   document.querySelector('.collage-view')?.replaceChildren();
+  dismiss();
   const held = stock;
   stock = null;
   await held?.then(({ sheets, paper }) => { for (const img of [...Object.values(sheets), paper]) img.close(); }, () => {});
@@ -580,6 +604,7 @@ export function wireCollage(its: CollageHost): () => void {
     console.error(err);
     // Asked for again by the next change, so a lost connection is not for good.
     stock = null;
+    dismiss();
     toast('The collage could not be made', 'error');
   };
   const redo = (drafts = false) => {
