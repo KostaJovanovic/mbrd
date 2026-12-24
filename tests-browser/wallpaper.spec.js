@@ -103,9 +103,15 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
 
   await app.evaluate(() => window.mbrd.cmds.undo());
   expect(await customs(app)).toEqual([[1, 2]]);
-  await app.evaluate(() => { document.querySelector('#wallpaper-picker [data-piece="custom-1"]').click(); window.mbrd.cmds.wallpaperRemove(); });
+  // The button at the foot is there only for one of the board's own.
+  const remove = app.locator('#wallpaper-picker .wp-remove');
+  await app.locator('#wallpaper-picker [data-piece="orange-1"]').evaluate(tile => tile.click());
+  await expect(remove).toBeHidden();
+  await app.locator('#wallpaper-picker [data-piece="custom-1"]').click();
+  await remove.click();
   expect(await customs(app)).toEqual([]);
   expect(await chosen(app)).toBeNull();
+  await expect(remove).toBeHidden();
 });
 
 const onScreen = page => page.evaluate(() => [...document.querySelectorAll('#wallpaper .wp-left img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round); }));

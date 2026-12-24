@@ -54,6 +54,7 @@ export function initWallpaperPicker(viewport: Viewport) {
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
   if (panel) initWallpaperEditor(panel);
   panel?.querySelector('.wp-edit')?.addEventListener('click', edit);
+  panel?.querySelector('.wp-remove')?.addEventListener('click', () => remove(chosenWallpaper()));
   addEventListener('resize', mark, { passive: true });
   // Capture, on the window: ahead of the board, which would pick the card up.
   addEventListener('pointerdown', onCardPress, true);
@@ -77,14 +78,17 @@ function edit() {
 /** A phone's corners are picked out of the whole, which is laid out on a wider window. */
 const editable = () => !vp?.isMobile && !phoneShaped();
 
+/** One of the board's own taken away, with the way back. */
+function remove(name: string) {
+  removeCustomWallpaper(name);
+  toast(`Custom ${customNumber(name)} removed`, '', undoAction());
+}
+
 /** The menu on one of the board's own. */
 function customMenu(tile: HTMLElement, name: string) {
   openAnchored(tile.getBoundingClientRect(), [
     { label: 'Edit', icon: 'i-pen', hidden: !editable(), action: () => { setChosenWallpaper(name); edit(); } },
-    { label: 'Remove', icon: 'i-delete', danger: true, action: () => {
-      removeCustomWallpaper(name);
-      toast(`Custom ${customNumber(name)} removed`, '', undoAction());
-    } },
+    { label: 'Remove', icon: 'i-delete', danger: true, action: () => remove(name) },
   ], { label: `Custom ${customNumber(name)}`, owner: tile, focus: true });
 }
 
@@ -292,4 +296,5 @@ function mark() {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
   panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !editable());
+  panel?.querySelector('.wp-remove')?.toggleAttribute('hidden', !customNumber(on));
 }
