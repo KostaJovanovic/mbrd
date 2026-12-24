@@ -258,6 +258,13 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   which a phone has at Full only, with the pull of a pan: almost gone at 60%,
   fully gone by 100%.
 
+## Quality levels are global
+
+A level means the same on every device; only the starting level may depend on the
+device. Never add a drawing rule for looks that asks whether it is a phone. The
+code does not follow this everywhere yet: the decisions and the work left are in
+`research/quality-levels-and-phone-zoom-2026-12-25.md`.
+
 ## Where a change goes
 
 - **A user-facing action** → an entry in `cmds` (`commands.ts`), never a second
