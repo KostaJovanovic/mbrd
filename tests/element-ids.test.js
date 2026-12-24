@@ -40,7 +40,6 @@ const JS_BUILT = {
   // one. Styled through .whimsy-stops now, with a per-item id no stylesheet
   // can be written against.
   'library': 'the board switcher',
-  'board-mini': 'the board as one small picture, shown while a finger moves it zoomed out',
   'not-saved': 'the standing mark once the browser stops storing the board',
   'undid': 'what an undo or redo just did, in the Saved mark\'s spot',
   'search': 'the Find panel',
