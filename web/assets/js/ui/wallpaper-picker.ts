@@ -7,13 +7,15 @@
 // pasted go in the wallpaper and not on the board, and Edit swaps the small
 // pictures for the editor's tools (ui/wallpaper-editor.ts).
 
-import { board, bus, byId } from '../state.ts';
+import { board, bus, byId, undoAction } from '../state.ts';
 import type { Point } from '../geometry.ts';
 import { travelMs, type Viewport } from '../canvas/viewport.ts';
 import { itemIdFromEvent } from '../canvas/items.ts';
 import { close as closeSidebar } from './sidebar.ts';
 import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor, wallpaperSpot } from './wallpaper-editor.ts';
-import { addWallpaperCard, addWallpaperFiles, addWallpaperPictures, chosenWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { addWallpaperCard, addWallpaperFiles, addWallpaperPictures, chosenWallpaper, removeCustomWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { ask } from './dialog.ts';
+import { openAnchored } from './menu.ts';
 import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
 import { assetURL } from '../storage/assets.ts';
@@ -40,6 +42,11 @@ export function initWallpaperPicker(viewport: Viewport) {
     const tile = e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null;
     if (tile) setChosenWallpaper(tile.dataset.piece ?? '');
   });
+  grid?.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const tile = e.target instanceof Element ? e.target.closest<HTMLElement>('.wp-custom') : null;
+    if (tile) customMenu(tile, tile.dataset.piece ?? '');
+  });
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
   panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
@@ -47,11 +54,8 @@ export function initWallpaperPicker(viewport: Viewport) {
   // The editor's own way back to the small pictures; it has no head.
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
   if (panel) initWallpaperEditor(panel);
-  panel?.querySelector('.wp-edit')?.addEventListener('click', () => {
-    // The whole of each side has to show to be put anywhere on it.
-    if (vp && vp.zoom > WHOLE_ZOOM) travel({ pan: { ...vp.pan }, zoom: WHOLE_ZOOM });
-    void openWallpaperEditor();
-  });
+  panel?.querySelector('.wp-edit')?.addEventListener('click', edit);
+  panel?.querySelector('.wp-remove')?.addEventListener('click', () => { void remove(chosenWallpaper()); });
   addEventListener('resize', mark, { passive: true });
   // Capture, on the window: ahead of the board, which would pick the card up.
   addEventListener('pointerdown', onCardPress, true);
@@ -65,7 +69,33 @@ export function initWallpaperPicker(viewport: Viewport) {
   bus.on('tour:at', () => closeWallpaperPicker(false));
 }
 
-const isOpen = () => !!panel && !panel.hidden && panel.classList.contains('is-up');
+/** The editor on the wallpaper chosen. */
+function edit() {
+  // The whole of each side has to show to be put anywhere on it.
+  if (vp && vp.zoom > WHOLE_ZOOM) travel({ pan: { ...vp.pan }, zoom: WHOLE_ZOOM });
+  void openWallpaperEditor();
+}
+
+/** A phone's corners are picked out of the whole, which is laid out on a wider window. */
+const editable = () => !vp?.isMobile && !phoneShaped();
+
+/** One of the board's own taken away once that is sure, with the way back. */
+async function remove(name: string) {
+  const called = `Custom ${customNumber(name)}`;
+  if (await ask({ title: `Remove ${called}?`, body: 'Cut-outs used in no other wallpaper go with it.', go: 'Remove' }) !== 'go') return;
+  removeCustomWallpaper(name);
+  toast(`${called} removed`, '', undoAction());
+}
+
+/** The menu on one of the board's own. */
+function customMenu(tile: HTMLElement, name: string) {
+  openAnchored(tile.getBoundingClientRect(), [
+    { label: 'Edit', icon: 'i-pen', hidden: !editable(), action: () => { setChosenWallpaper(name); edit(); } },
+    { label: 'Remove', icon: 'i-delete', danger: true, action: () => { void remove(name); } },
+  ], { label: `Custom ${customNumber(name)}`, owner: tile, focus: true });
+}
+
+const isOpen = () => !!panel &&!panel.hidden && panel.classList.contains('is-up');
 
 /** The picture card under a press while the chooser is up, and the editor is not. */
 function pictureUnder(e: MouseEvent) {
@@ -268,6 +298,6 @@ function mark() {
   for (const button of grid.querySelectorAll<HTMLElement>('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.piece === on));
   }
-  // A phone's corners are picked out of the whole, which is laid out on a wider window.
-  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !!vp?.isMobile || phoneShaped());
+  panel?.querySelector('.wp-edit')?.toggleAttribute('hidden', !editable());
+  panel?.querySelector('.wp-remove')?.toggleAttribute('hidden', !customNumber(on));
 }

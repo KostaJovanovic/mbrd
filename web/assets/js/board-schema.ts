@@ -407,11 +407,13 @@ function wallpaperPart(raw: unknown): WallpaperPart[] {
   if (!isHash(p.asset)) return [];
   const [x, y, w, turn] = Array.isArray(p.at) && p.at.length === 4 && p.at.every(Number.isFinite) ? p.at.map(Number) : [];
   const to = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10;
+  const from = isRecord(p.photo) ? p.photo : {}, px = (v: unknown) => clamp(Math.round(Number(v)) || 0, 0, 1e4);
   return [{
     asset: p.asset,
     ...(w > 0 && { at: [to(x, -2000, 2000), to(y, -2000, 3000), to(w, 10, 3000), to(turn, -180, 180)] satisfies WallpaperPart['at'] }),
     ...(p.flip === true && { flip: true as const }),
     ...(p.stock === true && { stock: true as const }),
+    ...(isHash(from.asset) && { photo: { asset: from.asset, x: px(from.x), y: px(from.y) } }),
   }];
 }
 

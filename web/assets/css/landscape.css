@@ -378,14 +378,25 @@
 
   /* The most of the height a dialog can have, and its answers always in it. At
      the top, clear of a keyboard that covers the page rather than shortening it. */
-  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage) {
+  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage, #cut-editor) {
     --density: 1.26;
     max-height: calc(100dvh - 16px);
     margin-block: 8px auto;
     padding: 14px 20px 0;
   }
-  :is(#credits, #inventory, #export-opts, #collage) { margin-block: auto; }
+  :is(#credits, #inventory, #export-opts, #collage, #cut-editor) { margin-block: auto; }
   #inventory { padding-bottom: 8px; }
+  /* The brush: the cut-out as high as the window, and all else beside it. */
+  #cut-editor[open] {
+    display: grid;
+    grid-template: auto auto 1fr auto / minmax(0, 1fr) 290px;
+    column-gap: 12px;
+    padding: 14px 20px 14px 14px;
+  }
+  #cut-stage { grid-area: 1 / 1 / 5 / 2; height: calc(100dvh - 46px); }
+  #cut-editor > :not(#cut-stage) { grid-column: 2; }
+  #cut-editor > .collage-rows { grid-template-columns: 1fr; }
+  #cut-editor > .ask-row { grid-row: 4; }
   :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage) > .ask-row:not(.collage-line) {
     position: sticky;
     bottom: 0;

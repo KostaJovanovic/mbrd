@@ -10,14 +10,38 @@ export { mulberry32 as seeded };
 
 type Rnd = () => number;
 
-export const MAX_LETTERS = 8;
+const MAX_LETTERS = 80;
 
-/** The letters, numbers and signs there are in fraunces-latin, fraunces-latin-ext and lora-cyrillic. No spaces. */
-const DRAWN = /[!-~¡-¬®-ňŊ-žȘ-țẞ–—‘’‚“”„†•…‹›€™№Ѐ-џҐґ]/;
+/** A space, and the letters, numbers and signs there are in fraunces-latin, fraunces-latin-ext and lora-cyrillic. */
+const DRAWN = /[ -~¡-¬®-ňŊ-žȘ-țẞ–—‘’‚“”„†•…‹›€™№Ѐ-џҐґ]/;
 
-/** What was typed, down to the letters that can be drawn. */
+/** What was typed, down to the letters that can be drawn. Its spaces are left as typed, or one could not be typed before a word. */
 export const lettersOf = (typed: string) =>
-  [...typed.normalize('NFC')].filter(c => DRAWN.test(c)).slice(0, MAX_LETTERS).join('');
+  [...typed.normalize('NFC').replace(/\s/g, ' ')].filter(c => DRAWN.test(c)).slice(0, MAX_LETTERS).join('');
+
+/**
+ * A text broken where its letters come out biggest in a picture `ratio` times as wide
+ * as it is high. `across` is how wide a line of text is, `pitch` how far apart two are.
+ */
+export function linesOf(text: string, across: (line: string) => number, pitch: number, ratio: number): string[] {
+  const words = text.split(' '), run = (from: number, to: number) => words.slice(from, to).join(' ');
+  const wide = words.map((_, from) => words.slice(from).map((_, n) => across(run(from, from + n + 1))));
+  let best: string[] = [], top = 0;
+  // The lines can only be as wide as some run of words is. Narrowest first, so of two as good the more even wins.
+  for (const most of wide.flat().sort((a, b) => a - b)) {
+    const lines: string[] = [];
+    let widest = 0;
+    for (let from = 0; from < words.length;) {
+      let n = 1;
+      while (wide[from][n] <= most) n++;
+      widest = Math.max(widest, wide[from][n - 1]);
+      lines.push(run(from, from += n));
+    }
+    const big = Math.min(ratio / widest, 1 / (lines.length * pitch));
+    if (big > top) { top = big; best = lines; }
+  }
+  return best;
+}
 
 /** One option for each of `n` letters, never the same twice running, the least used first. */
 export function deal<T>(options: readonly T[], n: number, rnd: Rnd): T[] {

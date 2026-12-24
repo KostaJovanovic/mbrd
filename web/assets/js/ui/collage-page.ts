@@ -9,9 +9,10 @@ import { canvasBlocked, toast } from '../notify.ts';
 import { canvasReads } from '../canvas/surface.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { wireCollage } from './collage.ts';
+import { editCut } from './cut-editor.ts';
 import { initMenu } from './menu.ts';
 import { initOverlays } from './overlays.ts';
-import { cutOut, pickPictures, sayUncut } from './wallpaper-cut.ts';
+import { cutOut, pickPictures, sayUncut, type Photo } from './wallpaper-cut.ts';
 
 /** Called from the page, not at import (tests/imports.test.js). */
 export function initCollagePage(): void {
@@ -19,14 +20,29 @@ export function initCollagePage(): void {
   initCuelume();
   initMenu(null, null);
   if (!canvasReads()) { canvasBlocked(); return; }
-  const kept = new Map<string, Blob>();
+  let kept: { name: string, blob: Blob, photo?: Photo }[] = [], named = 0;
+  // Each its own for good: a letter made of the one before is known by its name.
+  const name = () => `own-${named++}`;
   const make = wireCollage({
-    own: () => [...kept.keys()],
-    picture: name => kept.get(name)!,
+    own: () => kept.map(cut => cut.name),
+    picture: which => kept.find(cut => cut.name === which)!.blob,
     add: async files => {
-      const had = kept.size, asked = (files ?? await pickPictures()).map(file => ({ name: file.name, blob: file }));
-      sayUncut(await cutOut(asked, made => { kept.set(`own-${kept.size}`, made.blob); }));
-      return kept.size > had;
+      const had = kept.length, asked = (files ?? await pickPictures()).map(file => ({ name: file.name, blob: file }));
+      sayUncut(await cutOut(asked, ({ blob, photo }) => { kept.push({ name: name(), blob, photo }); }));
+      return kept.length > had;
+    },
+    edit: async which => {
+      const cut = kept.find(one => one.name === which);
+      const made = cut && await editCut(cut.blob, cut.photo ?? null);
+      if (!made) return false;
+      const next = { name: name(), blob: made.blob, photo: { blob: (cut.photo ?? cut).blob, x: made.now.x, y: made.now.y } };
+      kept = kept.map(one => (one === cut ? next : one));
+      return true;
+    },
+    remove: which => {
+      const had = kept;
+      kept = kept.filter(cut => cut.name !== which);
+      return () => { kept = had; };
     },
     dropped: async data => [...data.files],
     // The promise and not the picture: Safari lets a page copy only while the press is fresh.

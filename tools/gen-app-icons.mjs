@@ -51,7 +51,7 @@ await Promise.all([DEFAULT_APP_ICON, ...APP_ICONS.map(i => i.id)].map(async id =
     await writeFile(join(IMG, `icon-maskable-${size}.png`), await png(masked, size));
   }
   const small = await draw(tile(id, await plant(sharp, `${id}-small`)));
-  // A browser tab and the desktop title bar, 16 px and up to three times that.
+  // The desktop title bar, 16 px and up to three times that. A browser tab has icon.svg.
   await writeFile(join(IMG, 'icon-tab.png'), await png(small, 48));
   await writeFile(join(OUT, 'icon.ico'), await icoOf(art, small));
   await writeFile(join(OUT, 'icon.icns'), icns(await Promise.all(ICNS_SIZES.map(s => png(s > 32 ? art : small, s))), ICNS_SIZES));

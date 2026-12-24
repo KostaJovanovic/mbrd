@@ -2,10 +2,12 @@
 // by kind, and the board's own pictures, in one row at the foot of the window.
 // A press puts one where it was drawn to go; dragged out, it lands where it is
 // let go. Each small picture is the piece itself, fetched as it is scrolled to.
+// The board's own have a menu, to be edited or deleted.
 
 import { icon } from '../util.ts';
 import { assetURL } from '../storage/assets.ts';
 import type { WallpaperPart } from '../board-model.ts';
+import { cutMenu } from './cut-editor.ts';
 import { ownPictures, stockPart, wallpaperFamily } from './wallpaper.ts';
 import { photoURL, piecesFrom, TRAY, trayOf } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
@@ -19,6 +21,8 @@ const PULL = 6;
 /** What the editor does with a piece: `at` is where on the window it was let go. */
 type Hooks = {
   add: () => void,
+  edit: (asset: string) => void,
+  remove: (asset: string) => void,
   scale: () => number,
   put: (part: Promise<WallpaperPart>, w: number, shape: number, at?: { x: number, y: number }) => void,
 };
@@ -48,6 +52,12 @@ export function initTray(panel: HTMLElement, wired: Hooks) {
     const tile = tileOf(e);
     if (tile && !dragged) put(tile);
     dragged = false;
+  });
+  row?.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    letGo?.();
+    const tile = tileOf(e), asset = tile?.dataset.asset;
+    if (tile && asset) cutMenu(tile, () => wired.edit(asset), () => wired.remove(asset));
   });
   // A wheel goes along the row, there being nothing above or below it.
   row?.addEventListener('wheel', e => {
