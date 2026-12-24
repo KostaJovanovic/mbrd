@@ -216,6 +216,11 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
   for every file the app can reach. Do not route them back in, and do not
   install a general-purpose Capacitor plugin as a shortcut. Every check lives in
   the Java plugins: a crafted file that finds an XSS can call them directly.
+- **One test app on the maintainer's phone, and it is called "mbrd TEST".** It is
+  installed as `com.valjdakosta.mbrd.bench`, over the copy before it, beside the
+  real `com.valjdakosta.mbrd`. Never add a third copy under another id. The name
+  goes on every launcher icon: each alias in `AndroidManifest.xml` takes it from
+  `strings.xml`, so changing the application's label alone is not enough.
 - **The release key is forever.** Android refuses an update signed with another
   key, so a new key strands every installed copy. The steps are in
   `mobile/README.md`, and the key is the maintainer's, kept offline.
