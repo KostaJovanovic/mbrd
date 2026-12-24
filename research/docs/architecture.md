@@ -676,11 +676,11 @@ space). That sign flip lives in `canvas/viewport.ts` and `canvas/items.ts`
 
 `#world` is one absolutely-positioned layer moved by a single
 `translate(...) scale(...)`, so pan/zoom composite on the GPU and native
-`<img>`/`<video>`/`<audio>` keep working. It carries `will-change: transform`
-**permanently**. Toggling it around a gesture costs two full re-rasters of the
-whole board per interaction (one when the layer is promoted, one when it is
-thrown away), and each of them lands every hairline on a fresh pixel phase, which
-reads as the borders changing weight every time the board is touched.
+`<img>`/`<video>`/`<audio>` keep working. It is a layer only while the view
+moves: `_pin()` holds it at one raster for the length of a gesture and lets go
+when it settles. On a phone it is also laid out four times life size and shown
+that much smaller (`LAID_OUT`). Chromium stores a held layer at no less than its
+own size, which outgrew the WebView's memory, and cards blinked out mid-zoom.
 
 **Every line drawn inside `#world` is measured in screen pixels, not world
 pixels.** A line authored in world units is scaled by the layer transform, so at
