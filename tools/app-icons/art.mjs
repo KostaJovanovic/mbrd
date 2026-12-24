@@ -4,9 +4,9 @@
 // wallpaper's own pictures. Each is a clear layer 512 units wide and 840 tall over
 // the 512 tile, so a stem carries on past the tile's foot, where the smaller
 // maskable drawing still shows it.
-// letter-m.webp is out of Collage letters: "m", Flowers on White, no scraps, piece
-// size 40. letter-m-small.webp is its paper with nothing on it, for 32 px and less,
-// where the flowers turn to noise.
+// letter-m.webp is out of Collage letters: "m", Flowers, no paper, white scraps, piece
+// size 40, weight 700, seed 12. letter-m-small.webp is the white paper of the same
+// letter with nothing on it, for 32 px and less, where the flowers turn to noise.
 // Read by tools/gen-app-icons.mjs and mobile/tools/make-icons.mjs.
 
 import { fileURLToPath } from 'node:url';
