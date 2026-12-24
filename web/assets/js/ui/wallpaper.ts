@@ -378,7 +378,7 @@ export const wallpaperUp = () => !!shown;
  *  shape, its picture on each side, and the px a sheet unit is and its top lies at. Null for any other, and before it has come in. */
 export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { at: [number, number, number, number] })[], shapes: number[], imgs: HTMLImageElement[][], scale: number, top: number } | null {
   const own = customParts(board.wallpaper.piece ?? '');
-  if (!own.length || !ownShown || phoneShaped() || !sides[0]) return null;
+  if (!own.length || !ownShown.startsWith(`${board.wallpaper.piece}:`) || phoneShaped() || !sides[0]) return null;
   const imgs = sides.map(side => {
     const here = piecesIn(side);
     return keysOf(own).map(key => here.find(piece => piece.dataset.key === key)?.querySelector('img')).filter(img => !!img);
@@ -411,7 +411,8 @@ let copied: { from: Wallpaper, to: Wallpaper, name: string } | null = null;
 export async function ownTheWallpaper(): Promise<boolean> {
   if (ownWallpaperOnScreen()) return true;
   const name = shown, from = { ...board.wallpaper };
-  if (!pieceByName(name) || notUsersBoard()) return false;
+  // With one of the board's own chosen, the built-in one is only still on its way out.
+  if (!pieceByName(name) || customNumber(chosenWallpaper()) || notUsersBoard()) return false;
   const same = onThisBoard();
   const { scale, top, h: high } = fit;
   const parts = await Promise.all(PHOTOS[name][2].map(async (at, i): Promise<WallpaperPart> => {
@@ -1058,10 +1059,10 @@ function addToCustoms(cut: readonly WallpaperPart[], aside: boolean) {
     adding > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
 }
 
-/** Take away the board's own wallpaper on screen, back to the palette's pick. */
-export function removeCustomWallpaper() {
-  const n = customNumber(chosenWallpaper());
-  if (n) setWallpaper({ ...board.wallpaper, piece: null, customs: board.wallpaper.customs.filter(c => c.n !== n) }, `Remove Custom ${n}`);
+/** Take away one of the board's own wallpapers, the one on screen when none is named; that one gives way to the palette's pick. */
+export function removeCustomWallpaper(name = chosenWallpaper()) {
+  const n = customNumber(name), { piece } = board.wallpaper;
+  if (n) setWallpaper({ ...board.wallpaper, piece: piece === name ? null : piece, customs: board.wallpaper.customs.filter(c => c.n !== n) }, `Remove Custom ${n}`);
 }
 
 /** One undo step for any change to the record. */

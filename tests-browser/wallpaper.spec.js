@@ -82,6 +82,25 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
   await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2], [2, 1]]);
   expect(await chosen(app)).toBe('custom-2');
 
+  // The menu on each: Remove leaves the one on screen alone, and Edit goes to the one it is on.
+  const pick = async (n, row) => { await app.locator(`#wallpaper-picker [data-piece="custom-${n}"]`).click({ button: 'right' }); await app.locator('#ctx-menu').getByText(row).click(); };
+  await pick(1, 'Remove');
+  expect(await customs(app)).toEqual([[2, 1]]);
+  expect(await chosen(app)).toBe('custom-2');
+  await app.locator('#toast button').click();
+  expect(await customs(app)).toEqual([[1, 2], [2, 1]]);
+  await pick(1, 'Edit');
+  await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(2);
+  expect(await chosen(app)).toBe('custom-1');
+  await app.keyboard.press('Escape');
+  // From a built-in one too, which is not copied on its way out.
+  await app.locator('#wallpaper-picker [data-piece="orange-1"]').evaluate(tile => tile.click());
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo[src*="orange-1"]').first()).toBeAttached();
+  await pick(2, 'Edit');
+  await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(1);
+  expect([await chosen(app), await customs(app)]).toEqual(['custom-2', [[1, 2], [2, 1]]]);
+  await app.keyboard.press('Escape');
+
   await app.evaluate(() => window.mbrd.cmds.undo());
   expect(await customs(app)).toEqual([[1, 2]]);
   await app.evaluate(() => { document.querySelector('#wallpaper-picker [data-piece="custom-1"]').click(); window.mbrd.cmds.wallpaperRemove(); });
