@@ -33,7 +33,7 @@ export const cssEase = () => readToken('--ease') || 'ease-out';
  * window. With `brush`, one finger and the left button draw on it
  * (ui/cut-editor.ts): other buttons and two fingers pan.
  */
-export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void } {
+export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void, zoomOn: (box: { x: number, y: number, w: number, h: number }) => void } {
   let scale = 1, tx = 0, ty = 0;
     // The view's own transform (the mirror), kept underneath and listed last so it
     // applies first: a drag on a mirrored photo then follows the hand.
@@ -242,5 +242,15 @@ export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = fal
     // picture, and detaching the zoom isn't an undo of the flip.
     img.style.transform = base;
   };
-  return { detach, reset: () => { stopGlide(); eased(reset); } };
+  /** Fill the frame with a part of it, in px of the fitted picture, its middle at the part's `x` and `y` from its own middle. */
+  const zoomOn = ({ x, y, w, h }: { x: number, y: number, w: number, h: number }) => {
+    const f = seen();
+    scale = Math.min(ZOOM_MAX, Math.max(1, Math.min(f.w / w, f.h / h)));
+    tx = -x * scale;
+    ty = -y * scale;
+    if (scale === 1) { tx = 0; ty = 0; }
+    clampPan();
+    paint();
+  };
+  return { detach, reset: () => { stopGlide(); eased(reset); }, zoomOn };
 }

@@ -679,7 +679,7 @@
   <!-- The editor's: its pieces, their kinds, and the way back (ui/wallpaper-tray.ts). -->
   <div class="wp-tray"></div>
   <div class="wp-foot btn-row">
-    <button type="button" class="wp-add"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>Add your own…</button>
+    <button type="button" class="wp-box"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>Your cut-outs</button>
     <button type="button" class="wp-edit" hidden><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-pen"/></svg>Edit</button>
     <button type="button" class="wp-remove" hidden><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-delete"/></svg>Remove</button>
     <div class="wp-kinds"></div>
@@ -1204,8 +1204,9 @@
       <li><details class="credits-dep">
         <summary>ONNX Runtime <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-why">Runs the background remover: the web build in
-            a browser and on a phone, the Node build in the desktop app.</span>
+          <span class="credits-why">Runs the background remover and the cut-out
+            editor&rsquo;s Object: the web build in a browser and on a phone, the
+            Node build in the desktop app.</span>
           <span class="credits-by">Microsoft</span>
           <span class="credits-src"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">github.com/microsoft/onnxruntime</a></span>
         </div>
@@ -1242,6 +1243,15 @@
           <span class="credits-why">The site logos on link cards.</span>
           <span class="credits-by">Simple Icons</span>
           <span class="credits-src"><a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener noreferrer">github.com/simple-icons/simple-icons</a></span>
+        </div>
+      </details></li>
+      <li><details class="credits-dep">
+        <summary>SlimSAM <span class="credits-lic">Apache-2.0</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-why">The model that finds the thing you scribble
+            over in the cut-out editor.</span>
+          <span class="credits-by">Zigeng Chen and others, Xenova</span>
+          <span class="credits-src"><a href="https://github.com/czg1225/SlimSAM" target="_blank" rel="noopener noreferrer">github.com/czg1225/SlimSAM</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
@@ -1349,15 +1359,39 @@
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-weight"/></svg>Weight</span><input id="collage-weight" type="range" min="120" max="900" step="60"></label>
     <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
   </div>
-  <div id="collage-own" role="group" aria-label="Your cut-outs" hidden></div>
   <div class="ask-row">
+    <button type="button" id="collage-cutouts">Your cut-outs</button>
     <button type="button" id="collage-save">Save picture</button>
     <button type="button" id="collage-put" class="primary">Put on board</button>
   </div>
 </dialog>
 
-<!-- The brush over one of your own cut-outs (ui/cut-editor.ts), for the wallpaper
-     editor and Collage letters. /collage has a copy of this one too. -->
+<!-- Your cut-outs (ui/cutout-box.ts), opened from Collage letters and the
+     wallpaper chooser. /collage has a copy of this one and the next too. -->
+<dialog id="cutouts" aria-labelledby="cutouts-title">
+  <header class="sheet-head">
+    <h2 id="cutouts-title" class="sheet-title">Your cut-outs</h2>
+    <button type="button" id="cutouts-close" class="sheet-btn sheet-close" aria-label="Close your cut-outs" title="Close your cut-outs  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div class="cutouts-bar btn-row">
+    <div id="cutouts-groups" role="group" aria-label="Groups"></div>
+    <button type="button" id="cutouts-all">Select all</button>
+  </div>
+  <div id="cutouts-grid" role="group" aria-label="Cut-outs"></div>
+  <div class="ask-row">
+    <span id="cutouts-count" role="status"></span>
+    <button type="button" id="cutouts-edit">Edit</button>
+    <button type="button" id="cutouts-group">Group</button>
+    <button type="button" id="cutouts-delete">Delete</button>
+    <button type="button" id="cutouts-wallpaper">Make a wallpaper</button>
+    <button type="button" id="cutouts-letters" class="primary">Make letters</button>
+  </div>
+</dialog>
+
+<!-- The brush over one of your own cut-outs (ui/cut-editor.ts), for that box and
+     the wallpaper editor. -->
 <dialog id="cut-editor" aria-labelledby="cut-title">
   <header class="sheet-head">
     <h2 id="cut-title" class="sheet-title">Edit cut-out</h2>
@@ -1365,17 +1399,21 @@
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
-  <div id="cut-stage"></div>
+  <div id="cut-stage"><p id="cut-note" role="status" hidden></p></div>
   <div class="collage-rows rows">
-    <div class="btn-row" role="group" aria-label="Brush">
-      <button type="button" id="cut-rub" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eraser"/></svg>Rub out</button>
+    <div class="btn-row" role="group" aria-label="What to do">
+      <button type="button" id="cut-rub" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eraser"/></svg>Remove</button>
       <button type="button" id="cut-back" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-restore"/></svg>Bring back</button>
       <button type="button" id="cut-undo" aria-label="Undo" title="Undo  Ctrl+Z"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
       <button type="button" id="cut-redo" aria-label="Redo" title="Redo  Ctrl+Y"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
     </div>
+    <div class="btn-row" role="group" aria-label="What it takes">
+      <button type="button" id="cut-object" aria-pressed="true" title="Scribble over a thing to take all of it"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>Object</button>
+      <button type="button" id="cut-brush" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-draw"/></svg>Brush</button>
+    </div>
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Brush size</span><input id="cut-size" type="range" min="6" max="120" step="2" value="36"></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-shrink"/></svg>Edge</span><input id="cut-edge" type="range" min="-5" max="5" step="0.5" value="0"></label>
   </div>
-  <p id="cut-note" role="status" hidden>Nothing is left of it.</p>
   <div class="ask-row">
     <button type="button" id="cut-cancel">Cancel</button>
     <button type="button" id="cut-apply" class="primary">Apply</button>

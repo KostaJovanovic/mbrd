@@ -43,6 +43,25 @@ test('the card keeps its place, width, tags, anchor and lines, and holds the new
   assert.ok(areConnected(card.id, other.id));
 });
 
+test('a collage carries its recipe, and made anew it keeps its tilt, its bare card and a name given by hand', async () => {
+  const png = name => new File([`the picture of ${name}`], name, { type: 'image/png' });
+  const [made] = await importFiles([png('one.png')], { x: 0, y: 0 }, { meta: { collage: { word: 'one' } } });
+  assert.deepEqual(made.meta.collage, { word: 'one' });
+
+  const [card] = addItems([photo({ name: 'Title', rot: 4, meta: { origName: 'one.png', bare: true, collage: { word: 'one' } } })]);
+  await replaceItemFile(card.id, png('two.png'), { collage: { word: 'two' } });
+  const now = board.items.find(i => i.meta.collage?.word === 'two');
+  assert.deepEqual([now.name, now.rot, now.meta.bare], ['Title', 4, true]);
+
+  now.meta = { ...now.meta, bare: false };
+  await replaceItemFile(now.id, png('three.png'), { collage: { word: 'two' } });
+  const again = board.items.find(i => i.meta.collage?.word === 'two');
+  assert.equal(again.meta.bare, false, 'a card asked for stays');
+
+  await replaceItemFile(again.id, png('other.png'));
+  assert.ok(!board.items.some(i => i.meta.collage?.word === 'two'), 'another file is no collage');
+});
+
 /** A card naming a file the registry has lost, and that file. */
 async function lostCard(name) {
   const file = new File([`the words of ${name}`], name, { type: 'text/plain' });

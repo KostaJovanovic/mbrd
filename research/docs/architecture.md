@@ -1655,6 +1655,14 @@ snapshot, `assets` for Blobs by hash, `library` for the packed boards on the
 shelf, and `matte` for the cut-out cache), and it is **crash recovery only**. The
 durable artefact is always the `.mbrd` the user saved.
 
+One thing in it is not recovery and is in no file: `storage/cutouts.ts`, the box
+of one's own cut-outs, which every board on this device shares. It is in `kv`
+because `assets` is swept on each autosave down to what the board on screen
+names. A wallpaper made from the box (`ui/cutout-box.ts`) copies its pictures
+into the board, so a `.mbrd` still holds all it shows; and a board that comes
+with cut-outs of its own puts them in the box when that is opened
+(`adoptCutouts()`), except those that were deleted from it.
+
 `storage/matte-cache.ts` is the one derived thing in the app that outlives the
 session, and the reason is cost rather than importance. `canvas/display.ts` makes
 a display copy of every picture and holds it for the session; that is right for a
@@ -1676,6 +1684,14 @@ must not take the app down. Which model a machine gets is
 `desktop/native/matte-models.ts`. A failure on the card moves that copy to the
 processor's model until the next version, and everything else falls back to
 u2netp. The cache key above names the model, so small-model copies are redone.
+
+The cut-out editor (`ui/cut-editor.ts`) has a second model, SlimSAM, for picking
+a whole thing with a scribble. `canvas/objects.ts` starts a matte worker of its
+own for it: the photo is read once, which takes seconds, and each scribble is
+then answered in a fraction of one. The model's outline is 256 cells wide, so
+only the parts the scribble touched are kept and the edge is moved to the
+photo's own by a guided filter (`snapTo()` in `canvas/outline.ts`). A cut-out
+made with u2netp gets the same edge. The worker ends with the editor.
 
 `optimize/` is loaded by dynamic `import()` and never runs on its own; it is a
 button. Nothing in it fires on import, on save or on a timer; it says what it is

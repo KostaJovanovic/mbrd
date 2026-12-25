@@ -378,13 +378,16 @@
 
   /* The most of the height a dialog can have, and its answers always in it. At
      the top, clear of a keyboard that covers the page rather than shortening it. */
-  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage, #cut-editor) {
+  :is(#ask, #pick, #link-props, #export-opts, #credits, #inventory, #collage, #cutouts, #cut-editor) {
     --density: 1.26;
     max-height: calc(100dvh - 16px);
     margin-block: 8px auto;
     padding: 14px 20px 0;
   }
-  :is(#credits, #inventory, #export-opts, #collage, #cut-editor) { margin-block: auto; }
+  :is(#credits, #inventory, #export-opts, #collage, #cutouts, #cut-editor) { margin-block: auto; }
+  /* One's own cut-outs: only the tiles scroll, and the answers are always in sight. */
+  #cutouts { padding-bottom: 14px; }
+  #cutouts-grid { height: calc(100dvh - 190px); }
   #inventory { padding-bottom: 8px; }
   /* The brush: the cut-out as high as the window, and all else beside it. */
   #cut-editor[open] {

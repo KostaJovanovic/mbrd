@@ -58,26 +58,33 @@ const pictures = (page, n) => page.evaluate(async n => {
   return out;
 }, n).then(all => all.map((b64, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') })));
 
-async function upload(app, files) {
-  const [chooser] = await Promise.all([app.waitForEvent('filechooser'), app.locator('#wallpaper-picker .wp-add').click()]);
+const cuts = app => app.locator('#cutouts-grid button[data-id]');
+/** Give the box, open already, pictures to cut out. */
+async function add(app, files) {
+  const [chooser] = await Promise.all([app.waitForEvent('filechooser'), app.locator('.cutouts-add').click()]);
   await chooser.setFiles(files);
+}
+/** Cut pictures out into the box, and make a wallpaper of those. */
+async function upload(app, files) {
+  await app.locator('#wallpaper-picker .wp-box').click();
+  const had = await cuts(app).count();
+  await add(app, files);
+  await expect(cuts(app)).toHaveCount(had + files.length, { timeout: 60_000 });
+  await app.locator('#cutouts-wallpaper').click();
 }
 const customs = page => page.evaluate(() => window.mbrd.board.wallpaper.customs.map(c => [c.n, c.parts.length]));
 
-test('uploads become Custom 1, add to it, and start Custom 2 from another', async ({ app }) => {
+test('cut-outs become wallpapers only when asked, and outlive them', async ({ app }) => {
   test.setTimeout(120_000);
   const [one, two, three] = await pictures(app, 3);
   await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
-  await upload(app, [one]);
-  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 1]]);
+  await upload(app, [one, two]);
+  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
   await expect(app.getByRole('dialog')).toHaveCount(0); // nothing is asked
   expect(await chosen(app)).toBe('custom-1');
   await expect(app.locator('#wallpaper-picker .wp-custom')).toHaveText(['Custom 1']);
-  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(2);
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
 
-  await upload(app, [two]);
-  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2]]);
-  await app.locator('#wallpaper-picker .wp-grid button').nth(3).click();
   await upload(app, [three]);
   await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 2], [2, 1]]);
   expect(await chosen(app)).toBe('custom-2');
@@ -119,6 +126,47 @@ test('uploads become Custom 1, add to it, and start Custom 2 from another', asyn
   await expect.poll(() => customs(app)).toEqual([]);
   expect(await chosen(app)).toBeNull();
   await expect(remove).toBeHidden();
+  await app.locator('#wallpaper-picker .wp-box').click();
+  await expect(cuts(app)).toHaveCount(3);
+});
+
+test('the box groups, deletes and brings back, and is the same after a reload', async ({ app }) => {
+  test.setTimeout(120_000);
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await app.locator('#wallpaper-picker .wp-box').click();
+  await add(app, await pictures(app, 3));
+  await expect(cuts(app)).toHaveCount(3, { timeout: 60_000 });
+  expect(await customs(app)).toEqual([]);
+  await expect(app.locator('#cutouts-count')).toHaveText('3 selected');
+  await app.locator('#cutouts-all').click();
+  await cuts(app).nth(0).click();
+  await cuts(app).nth(1).click({ modifiers: ['Shift'] });
+  await expect(app.locator('#cutouts-count')).toHaveText('2 selected');
+  await app.locator('#cutouts-group').click();
+  await app.locator('#ctx-menu').getByText('New group').click();
+  await app.locator('#ask-field').fill('Leaves');
+  await app.keyboard.press('Enter');
+  const leaves = app.locator('#cutouts-groups button', { hasText: 'Leaves' });
+  await leaves.click();
+  await expect(cuts(app)).toHaveCount(2);
+  await app.locator('#cutouts-all').click();
+  await app.keyboard.press('Delete');
+  await expect(cuts(app)).toHaveCount(0);
+  await app.locator('#toast button').click();
+  await expect(cuts(app)).toHaveCount(2);
+
+  await app.reload();
+  await app.waitForFunction(() => !!window.mbrd?.cmds && !document.getElementById('splash'));
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await app.locator('#wallpaper-picker .wp-box').click();
+  await expect(cuts(app)).toHaveCount(3);
+  await leaves.click();
+  await expect(cuts(app)).toHaveCount(2);
+  // The one on show has a menu, and goes without its cut-outs.
+  await leaves.click();
+  await app.locator('#ctx-menu').getByText('Delete group').click();
+  await expect(leaves).toHaveCount(0);
+  await expect(cuts(app)).toHaveCount(3);
 });
 
 const onScreen = page => page.evaluate(() => [...document.querySelectorAll('#wallpaper .wp-left img')].map(i => { const r = i.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round); }));
@@ -267,7 +315,7 @@ test('a right-click in the editor has a menu for the picture, and one for the em
   expect((await parts(app)).map(p => !!p.at)).toEqual([false, false]);
 });
 
-test('one of your own is edited with the brush and deleted, from the tray\'s menu', async ({ app }) => {
+test('one of your own is edited with the brush, in the wallpaper and the box at once, and the box puts more in', async ({ app }) => {
   test.setTimeout(120_000);
   await edit(app, 2);
   await app.locator('.wp-kinds button', { hasText: 'Yours' }).click();
@@ -276,11 +324,18 @@ test('one of your own is edited with the brush and deleted, from the tray\'s men
   const was = await parts(app);
   expect(was.every(p => p.photo), 'the photo is kept beside each').toBe(true);
 
-  const tile = await own.first().getAttribute('data-asset'), i = was.findIndex(p => p.asset === tile);
-  await own.first().click({ button: 'right' });
-  await menu.getByText('Edit…').click();
+  const i = 1, tile = was[i].asset, at = await middle(frame(app, i));
+  await app.mouse.click(at.x, at.y, { button: 'right' });
+  await menu.getByText('Edit cut-out…').click();
   const stage = await app.locator('#cut-stage').boundingBox();
-  // The top half of it rubbed out.
+  // One scribble with Object takes all of it, and Undo brings it back.
+  await drag(app, { x: stage.x + stage.width / 2 - 30, y: stage.y + stage.height / 2 }, 60, 20);
+  await expect(app.locator('#cut-undo')).toBeEnabled({ timeout: 60_000 });
+  await app.locator('#cut-apply').click();
+  await expect(app.locator('#cut-note')).toHaveText('Nothing is left of it');
+  await app.locator('#cut-undo').click();
+  // The top half of it brushed away.
+  await app.locator('#cut-brush').click();
   await app.locator('#cut-size').fill('120');
   for (let y = 20; y < stage.height / 2 - 60; y += 60) await drag(app, { x: stage.x + 100, y: stage.y + y }, stage.width - 200, 0);
   await app.locator('#cut-apply').click();
@@ -288,12 +343,22 @@ test('one of your own is edited with the brush and deleted, from the tray\'s men
   const now = (await parts(app))[i];
   expect(now.photo.asset, 'and is the same one after').toBe(was[i].photo.asset);
   expect(now.photo.y).toBeGreaterThan(was[i].photo.y + 20);
+  await expect.poll(() => own.evaluateAll(all => all.map(t => t.dataset.own))).toContain(now.asset);
   await expect(own).toHaveCount(2);
 
-  await own.first().click({ button: 'right' });
-  await menu.getByText('Delete').click();
-  expect(await customs(app)).toEqual([[1, 1]]);
-  await expect(own).toHaveCount(1);
+  // From the box over the editor, into the wallpaper there; and what is deleted in the box stays in it.
+  await app.locator('.wp-plus').click();
+  await expect(app.locator('#cutouts-wallpaper')).toHaveText('Add to wallpaper');
+  await cuts(app).first().click();
+  await app.locator('#cutouts-wallpaper').click();
+  await expect.poll(() => customs(app)).toEqual([[1, 3]]);
+  await app.locator('.wp-plus').click();
+  await app.locator('#cutouts-all').click();
+  await app.locator('#cutouts-delete').click();
+  await expect(cuts(app)).toHaveCount(0);
+  await app.locator('#cutouts-close').click();
+  await expect(own).toHaveCount(0);
+  expect(await customs(app)).toEqual([[1, 3]]);
   await undoButton(app).click(); await undoButton(app).click();
   expect(await parts(app)).toEqual(was);
 });
@@ -321,7 +386,7 @@ test('a file dropped on the editor goes in the wallpaper where it landed, and no
   await expect(app.locator('#wallpaper .is-leaving')).toHaveCount(0);
 });
 
-test('a picture on the board is added with a press, and does not move', async ({ app }) => {
+test('a picture on the board is cut out with a press, and does not move', async ({ app }) => {
   test.setTimeout(120_000);
   const [one] = await pictures(app, 1);
   await app.evaluate(async b64 => {
@@ -338,9 +403,10 @@ test('a picture on the board is added with a press, and does not move', async ({
   const was = await place();
   const b = await card.boundingBox();
   await app.mouse.move(b.x + b.width / 2, b.y + 12); await app.mouse.down(); await app.mouse.move(b.x + b.width / 2 + 50, b.y + 40); await app.mouse.up();
-  expect(await customs(app)).toEqual([]);
+  await expect(app.locator('#cutouts')).toBeHidden();
   await app.mouse.click(b.x + b.width / 2, b.y + 12);
-  await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 1]]);
+  await expect(cuts(app)).toHaveCount(1, { timeout: 60_000 });
+  expect(await customs(app)).toEqual([]);
   expect(await place()).toEqual(was);
 });
 
@@ -363,12 +429,15 @@ test('a GIF asks first, then every frame is cut out and it still moves', async (
   test.setTimeout(120_000);
   await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
   const file = { name: 'run.gif', mimeType: 'image/gif', buffer: gif() };
-  await upload(app, [file]);
-  await expect(app.getByRole('dialog')).toContainText('Cut out all 3 frames?');
-  await app.getByRole('button', { name: 'Cancel' }).click();
-  expect(await customs(app)).toEqual([]);
-  await upload(app, [file]);
-  await app.getByRole('button', { name: 'Cut them out' }).click();
+  await app.locator('#wallpaper-picker .wp-box').click();
+  await add(app, [file]);
+  await expect(app.locator('#ask')).toContainText('Cut out all 3 frames?');
+  await app.locator('#ask-cancel').click();
+  await expect(cuts(app)).toHaveCount(0);
+  await add(app, [file]);
+  await app.locator('#ask-go').click();
+  await expect(cuts(app)).toHaveCount(1, { timeout: 60_000 });
+  await app.locator('#cutouts-wallpaper').click();
   await expect.poll(() => customs(app), { timeout: 60_000 }).toEqual([[1, 1]]);
   const made = await app.evaluate(async () => {
     const bytes = await (await fetch(document.querySelector('#wallpaper img').src)).arrayBuffer();

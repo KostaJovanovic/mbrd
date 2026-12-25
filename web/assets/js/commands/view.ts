@@ -30,7 +30,7 @@ import { deleteStop, stopTourEdit, toggleTourEdit, tourEditing } from '../ui/tou
 import { togglePlayerWindow } from '../ui/playlist.ts';
 import { openCredits } from '../ui/credits.ts';
 import { openInventory } from '../ui/inventory.ts';
-import { addWallpaperPictures, removeCustomWallpaper } from '../ui/wallpaper.ts';
+import { removeCustomWallpaper } from '../ui/wallpaper.ts';
 import { closeWallpaperPicker, openWallpaperPicker } from '../ui/wallpaper-picker.ts';
 import { toggleTimeline } from '../ui/timeline-view.ts';
 import { paintZoom, zoomText } from '../ui/hud.ts';
@@ -209,7 +209,6 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     inventory: () => openInventory(),
     wallpaperChoose: () => openWallpaperPicker(),
     wallpaperChooseStop: () => closeWallpaperPicker(),
-    wallpaperAdd: () => addWallpaperPictures(),
     wallpaperRemove: () => removeCustomWallpaper(),
     timeline: () => toggleTimeline(),
     // Same tab: the board is flushed on pagehide, and a new tab flashes the theme.

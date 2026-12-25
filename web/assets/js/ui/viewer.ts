@@ -1152,7 +1152,7 @@ const VIEWS: Record<string, View> = {
   note(item, host) {
     const sheet = document.createElement('div');
     sheet.className = 'viewer-note-sheet';
-    sheet.textContent = (noteWords(item.meta) || item.name || '').trim();
+    sheet.textContent = noteWords(item.meta).trim();
     const tint = noteTint(item.meta?.tint);
     if (tint) sheet.style.background = `var(--note-${tint})`;
     host.append(sheet);

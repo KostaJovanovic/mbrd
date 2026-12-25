@@ -146,7 +146,7 @@
 /assets/vendor/pdfjs/pdf.worker.min.mjs
   ! Content-Security-Policy
 
-# Background remover (u2netp on ONNX Runtime wasm backend).
+# Background remover and the cut-out editor's Object (u2netp and SlimSAM on ONNX Runtime wasm backend).
 # WebGL backend does not work (no int64 for Resize nodes — see matte.ts).
 # Same-origin only, no CDN needed. Pinned by ORT_VERSION in canvas/matte.ts.
 /assets/js/canvas/matte-worker.js

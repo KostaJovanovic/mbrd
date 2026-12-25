@@ -43,6 +43,13 @@ export function linesOf(text: string, across: (line: string) => number, pitch: n
   return best;
 }
 
+/**
+ * How long the biggest pieces are, in cells, in a text of so many letters: the more there are the
+ * smaller each is seen, and pieces the size a word has turn to gravel. In steps, or every letter
+ * typed would pack them all again. The slider's 56 comes to 84, the most cover() has hairs for.
+ */
+export const bigFor = (size: number, letters: number) => size * (letters > 24 ? 1.5 : letters > 10 ? 1.25 : 1);
+
 /** One option for each of `n` letters, never the same twice running, the least used first. */
 export function deal<T>(options: readonly T[], n: number, rnd: Rnd): T[] {
   const out: T[] = [], used = new Map<T, number>();

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, entrance, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, kindOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, slideShare, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, entrance, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, kindOf, kindOfPart, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, slideShare, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -149,6 +149,20 @@ test('a picture comes in as the kind of thing it is', () => {
   assert.equal(entrance('stem', PHOTOS['blue-5'][2][0], 0, 0).from, '-45%, 0');
 });
 
+test('a copy of a built-in picture moves as it did, each part about the same point', () => {
+  const copy = (from, i, rest = 0) => ({ asset: 'x', at: restingAt(PHOTOS[from][2][i], rest), stock: true, from: `${from}-${i}` });
+  const laid = part => customLayout([PHOTOS[part.from.slice(0, -2)][2][part.from.slice(-1)].slice(2, 4).reduce((w, h) => w / h)], [part]).parts[0];
+  for (const [name, i, rest] of [['black-5', 3, 3], ['purple-6', 0, -2], ['blue-5', 1, 2], ['orange-1', 4, 0]]) {
+    const was = PHOTOS[name][2][i], now = laid(copy(name, i, rest));
+    assert.ok(Math.hypot(now[4] - was[4], now[5] - was[5]) < 1e-6 && now[7] === was[7], name);
+    assert.equal(entrance('stem', now, 0, 0).from, entrance('stem', was, 0, 0).from, name);
+  }
+  assert.deepEqual([copy('green-5', 0), copy('pink-1', 3), { asset: 'x' }, { asset: 'x', from: 'pink-99-1' }].map(kindOfPart), ['stone', 'drift', 'own', 'own']);
+  // Cut anew since: another shape has the number, or none has.
+  const [x, y, w] = PHOTOS['pink-1'][2][3];
+  for (const from of ['pink-1-3', 'pink-1-88']) assert.deepEqual(customLayout([9], [{ asset: 'x', at: [x, y, w, 0], stock: true, from }]).parts[0], [x, y, w, w / 9, 0, y + w / 9 * 0.6, 0, 0]);
+});
+
 test('zooming in takes the same share off every part, but one photo cut up goes as one', () => {
   // Reaching 300 and 100 px in, with room for 150: half of each is left.
   const slide = 150 - 300;
@@ -163,8 +177,9 @@ test('the wallpaper record keeps only what it may', () => {
   assert.deepEqual(normalizeWallpaper(undefined), plain);
   assert.deepEqual(normalizeWallpaper({ show: 0, middle: 1, harsh: 'yes', asset: 'nope', tone: 'yes', piece: 7, customs: 'x' }), plain);
   const hash = 'a'.repeat(64), other = 'b'.repeat(64);
-  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other, stock: true }] }] };
+  const whole = { show: false, middle: true, harsh: true, tone: true, piece: 'custom-2', customs: [{ n: 2, parts: [{ asset: hash, at: [-20, 40.5, 300, -90], flip: true }, { asset: other, stock: true, from: 'pink-1-3' }] }] };
   assert.deepEqual(normalizeWallpaper(whole), whole);
+  for (const p of [{ from: 'pink-1-3' }, { stock: true, from: '../x' }, { stock: true, from: 7 }]) assert.equal('from' in normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, ...p }] }] }).customs[0].parts[0], false);
   assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, stock: 'yes' }] }] }).customs[0].parts, [{ asset: hash }]);
   const cut = photo => normalizeWallpaper({ customs: [{ n: 1, parts: [{ asset: hash, photo }] }] }).customs[0].parts[0];
   assert.deepEqual(cut({ asset: other, x: 12, y: 0 }), { asset: hash, photo: { asset: other, x: 12, y: 0 } });
@@ -174,7 +189,7 @@ test('the wallpaper record keeps only what it may', () => {
   assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [{ asset: hash }] }]);
   const bent = [{ asset: hash, at: [1e9, -1e9, 1e9, 999], flip: 1 }, { asset: hash, at: [1, 2, 0, 4] }, { asset: hash, at: [1, NaN, 3, 4] }, { asset: hash, at: 'x' }];
   assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: bent }] }).customs[0].parts, [{ asset: hash, at: [2000, -2000, 3000, 180] }, { asset: hash }, { asset: hash }, { asset: hash }]);
-  assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(40).fill(hash) }] }).customs[0].parts.length, MAX_CUSTOM_PARTS);
+  assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(MAX_CUSTOM_PARTS + 20).fill(hash) }] }).customs[0].parts.length, MAX_CUSTOM_PARTS);
 });
 
 test('the one picture an older board had is its first own wallpaper, and still on', () => {
@@ -257,7 +272,7 @@ test('a phone\'s corners stay inside their share of the screen, either way up an
 });
 
 test('a board\'s own pictures each get a place, however many and whatever their shape', () => {
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, MAX_CUSTOM_PARTS]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 20, MAX_CUSTOM_PARTS]) {
     for (const shape of [0.2, 0.7, 1, 1.6, 5]) {
       const { parts, phone } = customLayout(Array(n).fill(shape));
       const what = `${n} of shape ${shape}`;

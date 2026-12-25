@@ -124,6 +124,10 @@ export interface MenuCommands {
   canClearCover: (id: string) => boolean;
   canSetFit: (id: string) => boolean;
   canEditPicture: (id: string) => boolean;
+  canEditCollage: (id: string) => boolean;
+  editCollage: (id: string) => void;
+  canCutOut: () => boolean;
+  addToCutouts: () => void;
   canFlipUpAxis: (id: string) => boolean;
   canRotateModel: (id: string) => boolean;
   canExtractSwatches: (id: string) => boolean;
@@ -843,6 +847,9 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // First row on notes — the most common reason to right-click a sticky.
     short({ label: 'Edit text', icon: 'i-edit-text', accel: 'dbl-click', hidden: !editable,
       action: () => cmds!.editNote(id) }),
+    // The same place on a collage, whose letters are what it is.
+    short({ label: 'Edit letters…', icon: 'i-edit-text', hidden: many || !cmds!.canEditCollage(id),
+      action: () => cmds!.editCollage(id) }),
     // Above Open — unsticking a rider is nearly always why you right-click it.
     // Hidden on non-stickies so it costs other types no row.
     short({ label: many ? 'Unstick these' : 'Unstick', icon: 'i-lock-open',
@@ -883,6 +890,9 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       sub: editable_picture ? pictureEdits : undefined }),
     short({ label: covered ? 'Change picture' : 'Set a picture', icon: 'i-picture',
       hidden: !coverable, action: () => cmds!.setCover(id) }),
+    // Every picture chosen, for wallpapers and Collage letters (ui/cutout-box.ts).
+    { label: 'Add to cut-outs', icon: 'i-plus', hidden: track || !cmds!.canCutOut(),
+      action: () => cmds!.addToCutouts() },
     { label: 'Remove picture', icon: 'i-picture-off', hidden: !covered,
       action: () => cmds!.clearCover(id) },
     // A RAW card draws its camera's preview. This develops the sensor itself.

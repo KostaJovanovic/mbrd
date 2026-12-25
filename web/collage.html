@@ -128,10 +128,32 @@
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-weight"/></svg>Weight</span><input id="collage-weight" type="range" min="120" max="900" step="60"></label>
     <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
   </div>
-  <div id="collage-own" role="group" aria-label="Your cut-outs" hidden></div>
   <div class="ask-row">
+    <button type="button" id="collage-cutouts">Your cut-outs</button>
     <button type="button" id="collage-save">Save picture</button>
     <button type="button" id="collage-put" class="primary">Copy picture</button>
+  </div>
+</dialog>
+
+<dialog id="cutouts" aria-labelledby="cutouts-title">
+  <header class="sheet-head">
+    <h2 id="cutouts-title" class="sheet-title">Your cut-outs</h2>
+    <button type="button" id="cutouts-close" class="sheet-btn sheet-close" aria-label="Close your cut-outs" title="Close your cut-outs  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div class="cutouts-bar btn-row">
+    <div id="cutouts-groups" role="group" aria-label="Groups"></div>
+    <button type="button" id="cutouts-all">Select all</button>
+  </div>
+  <div id="cutouts-grid" role="group" aria-label="Cut-outs"></div>
+  <div class="ask-row">
+    <span id="cutouts-count" role="status"></span>
+    <button type="button" id="cutouts-edit">Edit</button>
+    <button type="button" id="cutouts-group">Group</button>
+    <button type="button" id="cutouts-delete">Delete</button>
+    <button type="button" id="cutouts-wallpaper">Make a wallpaper</button>
+    <button type="button" id="cutouts-letters" class="primary">Make letters</button>
   </div>
 </dialog>
 
@@ -142,17 +164,21 @@
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
-  <div id="cut-stage"></div>
+  <div id="cut-stage"><p id="cut-note" role="status" hidden></p></div>
   <div class="collage-rows rows">
-    <div class="btn-row" role="group" aria-label="Brush">
-      <button type="button" id="cut-rub" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eraser"/></svg>Rub out</button>
+    <div class="btn-row" role="group" aria-label="What to do">
+      <button type="button" id="cut-rub" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eraser"/></svg>Remove</button>
       <button type="button" id="cut-back" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-restore"/></svg>Bring back</button>
       <button type="button" id="cut-undo" aria-label="Undo" title="Undo  Ctrl+Z"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-undo"/></svg></button>
       <button type="button" id="cut-redo" aria-label="Redo" title="Redo  Ctrl+Y"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-redo"/></svg></button>
     </div>
+    <div class="btn-row" role="group" aria-label="What it takes">
+      <button type="button" id="cut-object" aria-pressed="true" title="Scribble over a thing to take all of it"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>Object</button>
+      <button type="button" id="cut-brush" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-draw"/></svg>Brush</button>
+    </div>
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Brush size</span><input id="cut-size" type="range" min="6" max="120" step="2" value="36"></label>
+    <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-shrink"/></svg>Edge</span><input id="cut-edge" type="range" min="-5" max="5" step="0.5" value="0"></label>
   </div>
-  <p id="cut-note" role="status" hidden>Nothing is left of it.</p>
   <div class="ask-row">
     <button type="button" id="cut-cancel">Cancel</button>
     <button type="button" id="cut-apply" class="primary">Apply</button>

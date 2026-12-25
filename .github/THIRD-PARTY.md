@@ -91,15 +91,19 @@ nobody pays a megabyte of precache for a mode most people never open.
 | libraw-wasm 1.6.0 (LibRaw 0.22.1) | `web/assets/vendor/libraw/index.js`, `web/assets/vendor/libraw/worker.js`, `web/assets/vendor/libraw/libraw.js`, `web/assets/vendor/libraw/libraw.wasm` | https://github.com/ybouane/LibRaw-Wasm, https://github.com/LibRaw/LibRaw | ISC, LGPL-2.1 | `web/assets/vendor/libraw/LICENSE.txt` |
 | onnxruntime-web 1.23.0 | `web/assets/vendor/onnxruntime/ort.wasm.min.mjs`, `web/assets/vendor/onnxruntime/ort-wasm-simd-threaded.mjs`, `web/assets/vendor/onnxruntime/ort-wasm-simd-threaded.wasm` | https://github.com/microsoft/onnxruntime | MIT | `web/assets/vendor/onnxruntime/LICENSE.txt` |
 | u2netp (model weights) | `web/assets/vendor/u2netp/u2netp.onnx` | https://github.com/xuebinqin/U-2-Net | Apache-2.0 | `web/assets/vendor/u2netp/LICENSE.txt` |
+| SlimSAM-77 (model weights, 8-bit) | `web/assets/vendor/slimsam/encoder.onnx`, `web/assets/vendor/slimsam/decoder.onnx` | https://github.com/czg1225/SlimSAM | Apache-2.0 | `web/assets/vendor/slimsam/LICENSE.txt` |
 | heic2any 0.0.4 (libheif, libde265) | `web/assets/vendor/heic2any/heic2any.min.js` | https://github.com/alexcorvi/heic2any, https://github.com/strukturag/libheif | MIT, LGPL-3.0 | `web/assets/vendor/heic2any/LICENSE.txt` |
 | KaTeX 0.19.0 | `web/assets/vendor/katex/katex.mjs`, `web/assets/vendor/katex/katex.min.css`, `web/assets/vendor/katex/fonts/*.woff2` | https://github.com/KaTeX/KaTeX | MIT | `web/assets/vendor/katex/LICENSE.txt` |
 
-Eleven vendored builds, none of them modified, each loaded only when a file or a
+Twelve vendored builds, none of them modified, each loaded only when a file or a
 command that needs it is used and none of them in `SHELL`.
 
 **onnxruntime-web** runs **u2netp**, the model behind the background remover,
 in a worker (`web/assets/js/canvas/matte-worker.js`). `canvas/matte.ts` pins
-both, and `tests/vendor.test.js` holds the pin to the files.
+both, and `tests/vendor.test.js` holds the pin to the files. The same worker
+runs **SlimSAM** for the cut-out editor's Object (`canvas/objects.ts`). Its two
+files are the 8-bit ones of https://huggingface.co/Xenova/slimsam-77-uniform at
+revision `5850ab45f587c112167512ffef949107115e26a0`.
 
 The desktop app also downloads a better one on the first cut-out, from Hugging
 Face and into its data folder: **BEN2** on Windows with an NVIDIA or AMD card

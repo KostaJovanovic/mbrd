@@ -142,15 +142,16 @@ export type TrashEntry = { item: Item; at: number };
  * palette, `piece` (`pink-1`, `custom-1`) overrides the palette's pick.
  */
 /** One of a board's own pictures. `at`: hand placement, x, y, width on the
- *  600x1000 sheet (ui/wallpaper-photos.ts) and degrees. `stock`: an app cut-out.
- *  `photo`: the source and offset the brush restores from (ui/cut-editor.ts). */
-export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true, photo?: { asset: string, x: number, y: number } };
+ *  600x1000 sheet (ui/wallpaper-photos.ts) and degrees. `stock`: an app cut-out,
+ *  and `from` which one (`pink-1-3`), so it moves as that one does. `photo`: the
+ *  source and offset the brush restores from (ui/cut-editor.ts). */
+export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true, from?: string, photo?: { asset: string, x: number, y: number } };
 export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 
 export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] });
 /** The most pictures one of a board's own wallpapers holds. Each is a layer on both sides of the window. */
-export const MAX_CUSTOM_PARTS = 20;
+export const MAX_CUSTOM_PARTS = 60;
 
 import { uid, isHash, isRecord, baseName, META_HASH_KEYS } from './util.ts';
 import { MIN_SIZE, MAX_SIZE } from './geometry.ts';

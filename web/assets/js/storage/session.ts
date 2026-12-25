@@ -621,9 +621,9 @@ export async function clearAllData(): Promise<boolean> {
   }
   const answer = await d!.prompt({
     title: 'Clear everything?',
-    body: 'The board kept in this browser, everything in it and the look you '
-      + 'set are all deleted, and mbrd starts over. Boards you exported to a '
-      + 'file are not touched.',
+    body: 'The board kept in this browser, everything in it, your cut-outs and '
+      + 'the look you set are all deleted, and mbrd starts over. Boards you '
+      + 'exported to a file are not touched.',
     keep: board.items.length ? 'Export first' : '',
     cancel: 'Cancel',
     go: 'Delete it all',

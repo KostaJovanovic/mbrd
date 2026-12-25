@@ -397,9 +397,11 @@ const KEPT_META = ['tags', 'locked', 'fit'] as const;
 /**
  * Another file in the same card, as one step. Kept: place, width, tags, anchor,
  * fit and relations (retypeItem()); the height follows the new shape. Kept key
- * by key on purpose: a rotation or crop belonged to the old picture.
+ * by key on purpose: a rotation or crop belonged to the old picture. With
+ * `collage` it is the same letters made anew (ui/collage-box.ts), so the tilt,
+ * a bare card and a name given by hand stay too.
  */
-export async function replaceItemFile(id: string, file: File, retry = false) {
+export async function replaceItemFile(id: string, file: File, { retry = false, collage }: { retry?: boolean, collage?: unknown } = {}) {
   if (!byId(id)) return;
   if (!(await pixelsAllowed(file))) return;
   const missing = missingHashes();
@@ -431,12 +433,18 @@ export async function replaceItemFile(id: string, file: File, retry = false) {
   const { x: _x, y: _y, ...rest } = draft;
   const meta: ItemMeta = { ...rest.meta };
   for (const key of KEPT_META) if (key in card.meta) meta[key] = structuredClone(card.meta[key]);
+  if (collage) {
+    meta.collage = collage;
+    // Off as well as on: a cut-out arrives with no card.
+    if ('bare' in card.meta) meta.bare = card.meta.bare; else delete meta.bare;
+  }
   const w = card.w;
   const h = rest.w > 0 && rest.h > 0 ? Math.round(w * rest.h / rest.w) : card.h;
   // A retry is the same file, so a rename still stands.
-  const name = retry ? card.name : rest.name;
-  if (!retypeItem(id, { ...rest, name, w, h, rot: 0, meta }, retry ? 'Retry picture' : 'Replace file')) return;
-  toast(retry ? `Made a picture for ${card.name || file.name}` : `Replaced with ${file.name}`);
+  const name = retry || (collage && card.name !== card.meta.origName) ? card.name : rest.name;
+  const rot = collage ? card.rot : 0;
+  if (!retypeItem(id, { ...rest, name, w, h, rot, meta }, retry ? 'Retry picture' : collage ? 'Edit letters' : 'Replace file')) return;
+  toast(retry ? `Made a picture for ${card.name || file.name}` : collage ? 'Card updated' : `Replaced with ${file.name}`);
 }
 
 /** Cards being retried now. A second press while the first is reading does nothing. */
@@ -454,7 +462,7 @@ export async function retryPicture(id: string) {
   retrying.add(id);
   const job = busy('Making a picture');
   try {
-    await replaceItemFile(id, file, true);
+    await replaceItemFile(id, file, { retry: true });
   } finally {
     job.end();
     retrying.delete(id);
@@ -494,8 +502,10 @@ export async function applyCover(id: string, file: File) {
 export async function importFiles(
   incoming: Incoming[],
   centre: Point,
-  { avoidOverlap = false, truncated = false, replace = null, whole = null, counted = false }:
+  { avoidOverlap = false, truncated = false, replace = null, whole = null, counted = false, meta = null }:
     {
+      /** What each card carries beside what its file says. */
+      meta?: ItemMeta | null,
       avoidOverlap?: boolean, truncated?: boolean, replace?: Replace | null,
       /** Part of a drop whose size was asked about already. */
       counted?: boolean,
@@ -720,6 +730,7 @@ export async function importFiles(
     toast('Import stopped');
     return [];
   }
+  if (meta) for (const d of drafts) d.meta = { ...d.meta, ...meta };
   if (!drafts.length && healed) return [];
   if (!drafts.length) {
     // Show the reason when every file failed the same way (e.g. crypto.subtle

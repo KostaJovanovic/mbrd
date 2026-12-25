@@ -14,11 +14,12 @@ import { canvasReads, surface } from '../canvas/surface.ts';
 import { runCommand, toast } from '../notify.ts';
 import { isMenuOpen, openAnchored, type MenuEntry } from './menu.ts';
 import {
-  addPiece, addWallpaperCard, addWallpaperPictures, chosenWallpaper, editPicture, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
-  phoneShaped, previewOwnWallpaper, removeCustomWallpaper, removePicture, setChosenWallpaper, setWallpaper, wallpaperUp,
+  addPieces, addToWallpaper, cardSource, chosenWallpaper, editPicture, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
+  phoneShaped, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
 } from './wallpaper.ts';
+import { openCutouts } from './cutout-box.ts';
 import { growAbout, reach } from './wallpaper-pieces.ts';
-import { emptyHand, fillTray, initTray, refillTray } from './wallpaper-tray.ts';
+import { emptyHand, initTray, openTray, refillTray } from './wallpaper-tray.ts';
 
 type Stage = NonNullable<ReturnType<typeof ownWallpaperOnScreen>>;
 type Placed = Stage['parts'][number];
@@ -69,10 +70,7 @@ let rest: ReturnType<typeof setTimeout> | undefined;
 export function initWallpaperEditor(chooser: HTMLElement) {
   panel = chooser;
   initTray(panel, {
-    add: () => { saveNudge(); void addWallpaperPictures(); },
-    edit,
-    // Nothing chosen, or the outline would pass to whatever is counted in its place.
-    remove: asset => { saveNudge(); chosen = -1; removePicture(asset); },
+    add: () => act('add'),
     scale: () => stage?.scale ?? 1, put,
   });
   panel.querySelector('.wp-history')?.addEventListener('click', e => {
@@ -142,7 +140,7 @@ export async function openWallpaperEditor() {
   document.documentElement.classList.add('is-wallpaper-edit');
   chosen = -1;
   over = -1;
-  fillTray();
+  void openTray();
   redraw();
 }
 
@@ -503,7 +501,8 @@ function onPress(e: PointerEvent) {
     const pressed = up.type === 'pointerup' && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 8;
     finish(up.type === 'pointerup');
     // A press on a picture on the board puts it in.
-    if (card && pressed) void addWallpaperCard(card, from);
+    const source = card && pressed && cardSource(card);
+    if (source) void addToWallpaper([source], from);
   };
   target.addEventListener('pointerup', end, { signal: done.signal });
   target.addEventListener('pointercancel', end, { signal: done.signal });
@@ -579,7 +578,7 @@ function put(coming: Promise<WallpaperPart>, w: number, shape: number, at?: Poin
     let place: Place = spot ? snapped([spot.x - w / 2, spot.y - w / shape / 2, w, 0], shape) : part.at ?? [170 - w / 2, 450 - w / shape / 2, w, 0];
     while (!spot && stage.parts.some(p => Math.hypot(p.at[0] - place[0], p.at[1] - place[1]) < 5)) place = [place[0] + 40, place[1] + 40, w, 0];
     if (at) side = Number(at.x > innerWidth / 2);
-    addPiece({ ...part, at: hold(place, shape) });
+    addPieces([{ ...part, at: hold(place, shape) }]);
   }).catch((err: unknown) => {
     console.error(err);
     toast('That piece could not be fetched', 'error');
@@ -594,7 +593,8 @@ function edit(asset: string) {
 
 function act(tool: string) {
   saveNudge();
-  if (tool === 'add') { void addWallpaperPictures(); return; }
+  // The box, which puts what is chosen there in this wallpaper.
+  if (tool === 'add') { void openCutouts().then(refillTray); return; }
   if (!stage) return;
   const { parts, shapes } = stage;
   if (tool === 'arrange') {
@@ -641,7 +641,7 @@ function onMenu(e: MouseEvent) {
   const row = (label: string, tool: string, glyph: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ label, icon: glyph, action: () => act(tool), ...more });
   const last = stage.parts.length - 1;
   const rows: MenuEntry[] = i < 0 ? [
-    row('Add pictures…', 'add', 'i-picture'),
+    row('Your cut-outs…', 'add', 'i-cut-out'),
     row('Arrange again', 'arrange', 'i-rearrange'),
   ] : [
     row('Edit cut-out…', 'edit', 'i-pen', { hidden: !!stage.parts[i].stock }),
