@@ -1124,9 +1124,8 @@ let catchUp = 0;
  *
  * Zooming out runs a full sync on every frame (see syncView), and the mount
  * half of it has a budget while the detach half has none: it walks everything
- * mounted, on every frame, for the whole gesture. The mount half cannot be put
- * off - a card that is not there is a hole in the picture - but nothing is
- * wrong with a card that is there a moment longer than it had to be.
+ * mounted, on every frame, for the whole gesture. Nothing is wrong with a card
+ * that is there a moment longer than it had to be.
  *
  * A throttle rather than a skip, and the distinction is the whole of it. Not
  * detaching at all while the view moves was the first shape of this and it is
@@ -1281,6 +1280,10 @@ export function sync(restack = true, viewPath = false) {
     // nothing and is never deferred. A deferred card has no node yet, so its
     // absence from a mounted state is nothing for the detach loop to undo.
     if (!el) {
+      // A pinch out builds nothing until it pauses: the maintainer's call, a
+      // smooth zoom over a filled edge. A wheel's notches still fill in as they
+      // go. With no covered rect the settling frame comes back for these.
+      if (viewPath && vp!.pinchingOut) { syncedRect = null; continue; }
       if (built >= buildBudget() || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
       built++;
     }

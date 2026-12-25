@@ -299,6 +299,19 @@ test('a pinch never switches the far-away look on its way, however late its firs
   assert.deepEqual([...new Set(flips)], [0.2], 'and catches up once the view stands still');
 });
 
+test('only a pinch out holds new cards back, and only until it pauses', () => {
+  const vp = new Viewport(element(800, 600), { ...element(800, 600), style: style(), querySelector: () => null });
+  const after = move => { move(); clearTimeout(vp._still); return vp.pinchingOut; };
+  vp.zoom = 0.5;
+  assert.equal(after(() => vp.zoomAt(400, 300, 0.9)), false, 'a wheel notch fills in as it goes');
+  assert.equal(after(() => vp.pinchTo(400, 300, 0.6)), false, 'in');
+  assert.equal(after(() => vp.pinchTo(400, 300, 0.4)), true, 'out');
+  assert.equal(after(() => vp.pinchTo(400, 300, 0.41)), true, 'a jitter inwards is still the zoom out');
+  assert.equal(after(() => vp.panByScreen(5, 0)), false, 'a pan fills in');
+  assert.equal(after(() => vp.zoomAt(400, 300, 0.9, true)), true, 'a touchpad pinch');
+  assert.equal(after(() => vp._settle()), false, 'the pause');
+});
+
 test('on a phone the board is laid out four times over and shown as large as ever', () => {
   // Chromium stores a moving board at no less than its own size, and the
   // WebView ran out of memory: cards blinked out all through a zoom out.

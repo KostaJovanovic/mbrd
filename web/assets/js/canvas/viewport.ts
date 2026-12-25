@@ -601,6 +601,8 @@ export class Viewport {
   _iz: number;                     // what --iz was last written as
   _dpr: number;                     // what --dpr was last written as - see _setDpr()
   moving: boolean;                  // is the view mid-gesture? - see _moving()
+  pinchingOut: boolean;             // are two fingers zooming out? New cards wait for the pause - see sync() in items.ts
+  _pinchTop: number;                // the furthest in this pinch has been - see _pinching()
   holding: boolean;                 // is this paint the box resizing under a board held still? - see the ResizeObserver
   // How far an open panel reaches in from the window's left edge, in client px.
   // ui/sidebar.ts injects it. Fit, recenter and the zoom buttons centre in the
@@ -643,6 +645,8 @@ export class Viewport {
     this._iz = 0;
     this._dpr = 0;
     this.moving = false;
+    this.pinchingOut = false;
+    this._pinchTop = 0;
     this.holding = false;
     this._cover = () => 0;
 
@@ -1034,12 +1038,14 @@ export class Viewport {
     this.apply();
   }
 
-  /** Zoom by `factor`, keeping the world point under (clientX, clientY) fixed. */
-  zoomAt(clientX: number, clientY: number, factor: number) {
+  /** Zoom by `factor`, keeping the world point under (clientX, clientY) fixed.
+   *  `pinch` is two fingers on a touchpad, not a wheel - see _pinching(). */
+  zoomAt(clientX: number, clientY: number, factor: number, pinch = false) {
     if (this.zoomLocked || this.isMobile) return;
     this.stopAnim();
     const z = clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM);
     if (z === this.zoom) return;
+    if (pinch) this._pinching(z);
     const w = this.toWorld(clientX, clientY);
     const sx = clientX - this.left - this.cx;
     const sy = clientY - this.top - this.cy;
@@ -1065,6 +1071,7 @@ export class Viewport {
     // along, and taken for a still one it flipped the rungs (_paint()), so every
     // card's text went and came as pinches followed each other.
     if (!this.moving) this._moving();
+    this._pinching(z);
     const w = this.toWorld(clientX, clientY);
     const sx = clientX - this.left - this.cx;
     const sy = clientY - this.top - this.cy;
@@ -1072,6 +1079,13 @@ export class Viewport {
     this.pan.y = w.y + sy / z;
     this.zoom = z;
     this.apply();
+  }
+
+  /** A pinch is going to zoom `z`. Below the furthest in it has been, it is a
+   *  zoom out, however the fingers jitter. Any other move ends that: stopAnim(). */
+  _pinching(z: number) {
+    this._pinchTop = Math.max(this._pinchTop, this.zoom);
+    this.pinchingOut = z < this._pinchTop;
   }
 
   /** Bring a zoom pinchTo() left past a limit back to it, about the given
@@ -1118,6 +1132,7 @@ export class Viewport {
   /** Halt any running view animation, leaving the view where it got to. */
   stopAnim() {
     this._zoomTo = null;
+    this.pinchingOut = false;
     if (this._anim == null) return;
     cancelAnimationFrame(this._anim);
     this._anim = null;
@@ -1354,6 +1369,8 @@ export class Viewport {
   _settle() {
     this._still = 0;
     this.moving = false;
+    this.pinchingOut = false;
+    this._pinchTop = 0;
     this.world.classList.remove('is-viewing');
     this._seat();
     this._unpin();

@@ -473,9 +473,11 @@ test('Control held on the keyboard pans up and down, where a pinch zooms', () =>
   resetWheelKind();
   assert.equal(held({ deltaX: 30, timeStamp: 7_000 }).dy, 30, 'a sideways delta goes onto the vertical');
 
-  // The same event with no key down is a pinch.
+  // The same event with no key down is a pinch, and says so; a wheel's zoom never does.
   resetWheelKind();
-  assert.equal(wheel({ deltaY: 100, ctrlKey: true, timeStamp: 9_000 }).kind, 'zoom');
+  const pinch = wheel({ deltaY: 100, ctrlKey: true, timeStamp: 9_000 });
+  assert.deepEqual([pinch.kind, pinch.pinch], ['zoom', true]);
+  assert.equal(wheel({ deltaY: 100, timeStamp: 10_000 }).pinch, undefined);
 
   // And it leaves the device alone: the next plain notch is a zoom.
   resetWheelKind();
