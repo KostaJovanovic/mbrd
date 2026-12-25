@@ -15,6 +15,8 @@ const shipped = walk(FONTS, ['.woff2'], FONTS);
 
 /** family name -> the OFL file it is meant to be covered by. */
 const COVER = {
+  vollkorn: 'vollkorn-OFL.txt',
+  source: 'source-serif-4-OFL.txt',
   playfair: 'playfair-OFL.txt',
   fraunces: 'fraunces-OFL.txt',
   geist: 'geist-OFL.txt',

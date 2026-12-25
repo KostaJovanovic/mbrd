@@ -192,6 +192,8 @@
   line-height: 1;
   color: var(--ink);
 }
+/* Softish's --t-title is a pixel smaller, but the head is the same as at Middle. */
+:root[data-whimsy="0"] .wordmark h1 { font-size: 21px; }
 /* No tabs here, so the title takes their size. */
 #header-panel .wordmark h2 { font-size: var(--side-title); }
 .wordmark .sub {
@@ -320,7 +322,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 /* At Middle the head of the sidebar is the one place in the serif. */
 :root:not([data-whimsy="0"], [data-whimsy="2"]) #sidebar :is(.wordmark > *, .side-tab) {
   font-family: var(--font-serif);
-  font-weight: 300;
+  font-weight: var(--display-weight);
 }
 .side-tab:focus { outline: none; }
 .side-tab:focus-visible {

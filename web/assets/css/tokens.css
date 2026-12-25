@@ -207,11 +207,10 @@
      --font-body follows --font-display.
      No tier reads --font-serif-display, but both font menus offer Playfair
      and saved boards may set the token. */
-  /* Piazzolla is Cyrillic only (fonts.css) and sets what Fraunces cannot. The
-     soft end swaps it for Lora in its own --font-serif. */
+  /* Piazzolla is Cyrillic only (fonts.css) and sets what Playfair cannot. */
   --font-serif-display: "Playfair", "Piazzolla", "Iowan Old Style", "Palatino Linotype", Palatino,
                         "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
-  --font-serif-text:    "Fraunces", "Piazzolla", "Iowan Old Style", "Palatino Linotype", Palatino,
+  --font-serif-text:    "Vollkorn", "Iowan Old Style", "Palatino Linotype", Palatino,
                         "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
   --font-sans:  "Geist", -apple-system, "Helvetica Neue", Helvetica,
                 "Liberation Sans", system-ui, sans-serif;
@@ -547,9 +546,7 @@
   /* No --grid-alpha or --grid-dot on purpose: a heavier grid competes with the
      items. */
 
-  /* One serif throughout. Fraunces has no Cyrillic; Lora stands in here. */
-  --font-serif: "Fraunces", "Lora", "Iowan Old Style", "Palatino Linotype", Palatino,
-                "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
+  /* One serif throughout. */
   --font-display: var(--font-serif);
   --font-body:    var(--font-display);
   --t-title:   20px;

@@ -11,8 +11,8 @@ export const PALETTE_TOKENS = [
 export const TYPOGRAPHY_TOKENS = ['--font-display', '--font-body'];
 const paletteToken = new Set([...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]);
 
-/** The font menus' two bundled serifs, with Piazzolla behind each for the
- *  Cyrillic neither carries. One string for the menu, the masthead and the
+/** The font menus' two bundled serifs without Cyrillic, with Piazzolla behind
+ *  each for it. One string for the menu, the masthead and the
  *  mapping in ui/look.ts, so a board's stored choice matches its menu entry. */
 export const PLAYFAIR_STACK = '"Playfair", "Piazzolla", Georgia, serif';
 export const FRAUNCES_STACK = '"Fraunces", "Piazzolla", Georgia, serif';
@@ -23,7 +23,7 @@ export const AXIS_TOKENS = [
   '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap',
   '--dur-base', '--dur-fast',
   '--dur-travel', '--dur-zoom', '--ease', '--ease-back',
-  '--font-mono', '--font-serif', '--ghost-edge', '--ghost-ink',
+  '--font-mono', '--ghost-edge', '--ghost-ink',
   '--ghost-ink-2', '--ghost-weight', '--grain', '--grid-alpha', '--grid-dot',
   '--grow-hover', '--highlight', '--highlight-ink', '--item-border',
   '--item-shadow', '--leaf', '--lift-drag', '--lift-hover', '--note-1', '--note-2',

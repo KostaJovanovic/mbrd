@@ -139,6 +139,8 @@ test('--font-serif-display is declared, and kept by the font menus rather than a
 
 test('a face offered by name is a face that ships', () => {
   // A menu may only offer what an @font-face loads, or picking it falls back.
-  assert.match(sheet('fonts.css'), /font-family:\s*["']?Playfair/i,
-    'Playfair is offered in the menus but no @font-face loads it');
+  for (const face of ['Playfair', 'Vollkorn', 'Source Serif 4', 'Fraunces']) {
+    assert.match(sheet('fonts.css'), new RegExp(`font-family:\\s*["']?${face}`, 'i'),
+      `${face} is offered in the menus but no @font-face loads it`);
+  }
 });

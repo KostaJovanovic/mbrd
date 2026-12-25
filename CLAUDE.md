@@ -285,6 +285,12 @@ everything at Softish**: board, menus, bars, cards and fences.
 **In the dark nothing is brown**: charcoal boards with a hint of the palette
 (clearly coloured at Softish), and notes stay light paper with dark words.
 
+## Typefaces
+
+**The app's serif is Vollkorn**, the sidebar's "mbrd." included. **The Collage's
+letters stay Fraunces**, on the board, the loading screen and the app icon.
+Source Serif 4, Fraunces and Playfair are choices in the font menus.
+
 ## Where a change goes
 
 - **A user-facing action** → an entry in `cmds` (`commands.ts`), never a second

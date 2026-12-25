@@ -7,9 +7,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 
+import { WEB, read } from './helpers.js';
 import {
-  axesFromFilename, familyFor, familyFrom, fontAxes, fontIsVariable, headerFontSize,
+  axesFromFilename, familyFor, familyFrom, fontAxes, fontIsVariable, headerFontAxes, headerFontSize,
 } from '../web/assets/js/ui/fonts.ts';
 import {
   axisStep, variationSettings,
@@ -343,12 +345,17 @@ test('a name table that cannot be read falls back to the filename', async () => 
 
 const fixed = value => Math.round(value * 65536);
 
+test('the default serif is read as Vollkorn, not as a system face further down its stack', () => {
+  const stack = /--font-serif-text:\s*([^;]+);/.exec(read(join(WEB, 'assets', 'css', 'tokens.css')))[1];
+  assert.deepEqual(headerFontAxes('', stack), [{ tag: 'wght', min: 400, default: 700, max: 900 }]);
+});
+
 test('only Playfair asks the masthead to open at a size of its own', () => {
   // "Playfair only" is the requirement, so the negative half matters: every
   // other face must leave the size dial alone rather than snapping it.
   assert.equal(headerFontSize('Playfair'), 15);
   for (const face of [
-    'Fraunces', 'Geist', 'Georgia', 'Times New Roman',
+    'Vollkorn', 'Source Serif 4', 'Fraunces', 'Geist', 'Georgia', 'Times New Roman',
     'Iowan Old Style', 'Palatino Linotype',
   ]) assert.equal(headerFontSize(face), null, face);
   assert.equal(headerFontSize(''), null);            // Default follows the display face

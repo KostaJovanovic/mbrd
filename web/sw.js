@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v928';
+const VERSION = 'mbrd-v929';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -68,6 +68,8 @@ const SHELL = [
   // Notice only; the 7 MB wasm binary is not precached.
   './assets/vendor/occt/LICENSE.txt',
   './assets/fonts/geist-OFL.txt',
+  './assets/fonts/vollkorn-OFL.txt',
+  './assets/fonts/source-serif-4-OFL.txt',
   './assets/fonts/fraunces-OFL.txt',
   './assets/fonts/playfair-OFL.txt',
   './assets/fonts/lora-OFL.txt',
@@ -91,6 +93,14 @@ const SHELL = [
   // Outside the bundle: fetched by URL at runtime (see optimize/media.ts).
   './assets/js/optimize/media-worker.js',
   // All font files; tests/sw.test.js asserts this list against the directory.
+  './assets/fonts/vollkorn-latin.woff2',
+  './assets/fonts/vollkorn-latin-ext.woff2',
+  './assets/fonts/vollkorn-latin-italic.woff2',
+  './assets/fonts/vollkorn-latin-ext-italic.woff2',
+  './assets/fonts/source-serif-4-latin.woff2',
+  './assets/fonts/source-serif-4-latin-ext.woff2',
+  './assets/fonts/source-serif-4-latin-italic.woff2',
+  './assets/fonts/source-serif-4-latin-ext-italic.woff2',
   './assets/fonts/playfair-latin.woff2',
   './assets/fonts/playfair-latin-ext.woff2',
   './assets/fonts/playfair-latin-italic.woff2',
@@ -102,8 +112,12 @@ const SHELL = [
   './assets/fonts/geist-latin.woff2',
   './assets/fonts/geist-latin-ext.woff2',
   './assets/fonts/geist-mono-latin.woff2',
-  // Cyrillic, about 130KB together: precached, or a board in Serbian offline
+  // Cyrillic, about 370KB together: precached, or a board in Serbian offline
   // falls back to a system face.
+  './assets/fonts/vollkorn-cyrillic.woff2',
+  './assets/fonts/vollkorn-cyrillic-italic.woff2',
+  './assets/fonts/source-serif-4-cyrillic.woff2',
+  './assets/fonts/source-serif-4-cyrillic-italic.woff2',
   './assets/fonts/lora-cyrillic.woff2',
   './assets/fonts/lora-cyrillic-italic.woff2',
   './assets/fonts/piazzolla-cyrillic.woff2',

@@ -46,6 +46,23 @@ type HeaderFace = {
 
 export const BUILTIN_HEADER_FACES: HeaderFace[] = [
   { label: 'Default', value: '', stack: '' },
+  // The bundled serifs go before the system ones: headerFontAxes() takes the first
+  // name it finds in a stack, and Vollkorn's own ends in Iowan Old Style.
+  {
+    label: 'Vollkorn',
+    value: 'Vollkorn',
+    stack: '"Vollkorn", Georgia, serif',
+    axes: [{ tag: 'wght', min: 400, default: 700, max: 900 }],
+  },
+  {
+    label: 'Source Serif 4',
+    value: 'Source Serif 4',
+    stack: '"Source Serif 4", Georgia, serif',
+    axes: [
+      { tag: 'wght', min: 200, default: 700, max: 900 },
+      { tag: 'opsz', min: 8, default: 60, max: 60 },
+    ],
+  },
   {
     label: 'Playfair',
     value: 'Playfair',

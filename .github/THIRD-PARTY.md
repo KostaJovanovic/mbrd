@@ -27,6 +27,8 @@ tidied away as boilerplate.
 
 | Family | Files | Source | Licence | Licence file |
 | --- | --- | --- | --- | --- |
+| Vollkorn | `vollkorn-latin.woff2`, `vollkorn-latin-ext.woff2`, `vollkorn-cyrillic.woff2`, `vollkorn-latin-italic.woff2`, `vollkorn-latin-ext-italic.woff2`, `vollkorn-cyrillic-italic.woff2` | https://github.com/FAlthausen/Vollkorn-Typeface | SIL Open Font License 1.1 | `web/assets/fonts/vollkorn-OFL.txt` |
+| Source Serif 4 | `source-serif-4-latin.woff2`, `source-serif-4-latin-ext.woff2`, `source-serif-4-cyrillic.woff2`, `source-serif-4-latin-italic.woff2`, `source-serif-4-latin-ext-italic.woff2`, `source-serif-4-cyrillic-italic.woff2` | https://github.com/adobe-fonts/source-serif | SIL Open Font License 1.1 | `web/assets/fonts/source-serif-4-OFL.txt` |
 | Playfair | `playfair-latin.woff2`, `playfair-latin-ext.woff2`, `playfair-latin-italic.woff2`, `playfair-latin-ext-italic.woff2` | https://github.com/googlefonts/Playfair | SIL Open Font License 1.1 | `web/assets/fonts/playfair-OFL.txt` |
 | Fraunces | `fraunces-latin.woff2`, `fraunces-latin-ext.woff2`, `fraunces-latin-italic.woff2`, `fraunces-latin-ext-italic.woff2` | https://github.com/undercasetype/Fraunces | SIL Open Font License 1.1 | `web/assets/fonts/fraunces-OFL.txt` |
 | Geist | `geist-latin.woff2`, `geist-latin-ext.woff2`, `geist-cyrillic.woff2` | https://github.com/vercel/geist-font | SIL Open Font License 1.1 | `web/assets/fonts/geist-OFL.txt` |
@@ -260,8 +262,11 @@ of quiet, a continuous hiss for a tool at work, and each recipe's gain levelled
 to one loudness. No other number was altered.
 
 Every face here is subset to Latin and Latin Extended, or to Cyrillic (Lora and
-Piazzolla ship nothing else, and Geist ships both), rather than shipped whole,
-and that is the only change made to any of them: all variation axes are intact,
+Piazzolla ship nothing else, and Geist, Vollkorn and Source Serif 4 ship both),
+rather than shipped whole, and that is the only change made to any of them but
+Vollkorn: its digits point at its own lining figures instead of its old-style
+ones, and its ascent and descent are both moved up by 0.083 em, so that capitals
+sit in the middle of a line (its licence reserves no name). All variation axes are intact,
 the Serbian and Macedonian localised forms of the Cyrillic faces with them,
 including Playfair's `wdth`, which was briefly instanced out to save 312KB and
 has been restored. Subsetting for a delivery format is what the OFL FAQ covers
