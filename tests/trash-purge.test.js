@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 
 import {
   board, addItems, removeItems, emptyTrash, setAssetPurge, undo, cutItems, pasteItems,
+  setSetting, loadBoard,
 } from '../web/assets/js/state.ts';
 import { serializeTimeline, timelineHashes } from '../web/assets/js/timeline.ts';
 import { fresh } from './state-fixtures.js';
@@ -160,6 +161,34 @@ test('a cut card waiting in the clipboard keeps its file', () => {
   assert.equal(store.has(HASH), true, 'the paste would name bytes that are gone');
   const [pasted] = pasteItems();
   assert.equal(pasted.asset.hash, HASH);
+});
+
+test('the font and the wallpaper of a board keep their files when their cards are emptied', () => {
+  const { store } = fakeRegistry();
+  setSetting('fonts', [{ hash: HASH, family: 'Kitchen Sans' }]);
+  setSetting('wallpaper', { customs: [{ n: 1, parts: [{ asset: OTHER }] }] });
+  const cards = addItems([pic(HASH), pic(OTHER)]);
+  removeItems(cards.map(c => c.id));
+  emptyTrash();
+
+  assert.deepEqual([...store.keys()], [HASH, OTHER], 'the board still draws with both files');
+  assert.equal(board.trash.length, 0);
+});
+
+test('and so do those of a board inside this one', () => {
+  const { store } = fakeRegistry();
+  loadBoard({
+    title: 'T', items: [{ id: 'k', type: 'board', w: 100, h: 100, meta: { board: 'inner' } }],
+    boards: { inner: {
+      title: 'Inner', items: [], settings: { fonts: [{ hash: HASH, family: 'Kitchen Sans' }] },
+      wallpaper: { customs: [{ n: 1, parts: [{ asset: OTHER }] }] },
+    } },
+  });
+  const cards = addItems([pic(HASH), pic(OTHER)]);
+  removeItems(cards.map(c => c.id));
+  emptyTrash();
+
+  assert.deepEqual([...store.keys()], [HASH, OTHER]);
 });
 
 test('with no registry wired, the bin empties the way it always did', () => {

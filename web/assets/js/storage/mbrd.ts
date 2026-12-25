@@ -9,7 +9,7 @@ import type { Asset } from './assets.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
 import { withLift, fileKey as consentKey, nameOf as blobName } from '../consent.ts';
-import { isHash, isRecord, itemHashes, wallpaperHashes } from '../util.ts';
+import { cardlessHashes, isHash, isRecord, itemHashes, wallpaperHashes } from '../util.ts';
 // Read from stored document, not live ledger — must match what the file carries.
 import { timelineHashes } from '../timeline.ts';
 import { VERSION } from '../version.js';
@@ -143,14 +143,10 @@ export function boardHashes(
     for (const t of listOf(doc.trash)) {
       if (isRecord(t) && isRecord(t.item)) for (const h of each(t.item)) out.add(h);
     }
-    const settings = isRecord(doc.settings) ? doc.settings : null;
-    for (const f of listOf(settings?.fonts)) {
-      if (isRecord(f) && typeof f.hash === 'string' && f.hash) out.add(f.hash);
-    }
+    for (const hash of cardlessHashes(doc)) out.add(hash);
     // The one class whose purpose is naming what the board no longer has.
     // Null when it has none: left out, it would be asked about the board on screen.
     for (const hash of timelineHashes(doc.timeline ?? null)) out.add(hash);
-    for (const hash of wallpaperHashes(doc.wallpaper)) out.add(hash);
   };
   level(board);
   if (isRecord(board) && isRecord(board.boards)) for (const doc of Object.values(board.boards)) level(doc);

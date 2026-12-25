@@ -12,10 +12,12 @@ import { cue } from '../cuelume/engine.ts';
 import { toast } from '../notify.ts';
 import { pauseTimeline } from './timeline-view.ts';
 import { allAssets, assetURL, getAsset, forgetAssets } from '../storage/assets.ts';
+import { boardHashes } from '../storage/mbrd.ts';
+import { otherLevels } from '../board-tree.ts';
 import { travelMs } from '../canvas/viewport.ts';
 import { icon } from './menu.ts';
 import { ask } from './dialog.ts';
-import { itemHashes, originalHashes, el, clamp, formatBytes } from '../util.ts';
+import { cardlessHashes, itemHashes, originalHashes, el, clamp, formatBytes } from '../util.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { Item } from '../board-model.ts';
 
@@ -120,6 +122,10 @@ export type Inventory = {
 /** How many of the heaviest to name. */
 const TOP = 10;
 
+/** Files the past may not take with it: the cards, fonts and wallpaper of this
+ *  board, and everything the other boards of the file name, history included. */
+const stillUsed = () => new Set([board, ...otherLevels()].flatMap(doc => [...boardHashes(doc)]));
+
 /**
  * The whole report, as arithmetic over what is already in memory.
  *
@@ -143,6 +149,7 @@ export function boardInventory(): Inventory {
       else users.set(h, [item.id]);
     }
   }
+  for (const h of cardlessHashes(board)) onField.add(h);
   const inDrawer = new Set<string>();
   for (const t of board.trash) for (const h of itemHashes(t.item)) inDrawer.add(h);
   // The third holder: asked of timeline.ts rather than walked here, so the
@@ -214,6 +221,7 @@ export function boardInventory(): Inventory {
   const groups = groupFiles(all);
   const of = (holder: Holder) => groups.filter(g => g.held === holder).slice(0, TOP);
   const field = groups.filter(g => g.held === 'field');
+  const used = stillUsed();
 
   return {
     kinds: [...counts].map(([type, count]) => ({ type, count }))
@@ -226,7 +234,7 @@ export function boardInventory(): Inventory {
     files: field.length,
     largest: field.slice(0, TOP),
     kept: { drawer: of('drawer'), timeline: of('timeline') },
-    freeable: all.filter(a => a.held === 'timeline').map(a => a.hash),
+    freeable: all.filter(a => a.held === 'timeline' && !used.has(a.hash)).map(a => a.hash),
     orphans: { count: orphanCount, bytes: orphanBytes },
   };
 }
@@ -535,6 +543,8 @@ async function freeThePast(): Promise<void> {
   // taken up would leave a card with a hole in it.
   const doomed = new Set(boardInventory().freeable);
   for (const hash of discardOriginals()) doomed.add(hash);
+  // An original can also be a wallpaper, or the picture of another card.
+  for (const hash of stillUsed()) doomed.delete(hash);
   replaceOldVersions(doomed);
   const freed = forgetAssets(doomed);
   let bytes = 0;

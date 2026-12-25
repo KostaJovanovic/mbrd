@@ -4,6 +4,9 @@
 // only the bytes the copy still names, which is where the saving comes from.
 
 import type { Item } from '../board-model.ts';
+import { reachable } from '../board-tree.ts';
+import type { BoardDoc } from '../board-tree.ts';
+import { isRecord } from '../util.ts';
 import type { PackedBoard } from './mbrd.ts';
 
 /** An asset hash out of `meta`, or '' for anything that is not one. */
@@ -21,12 +24,23 @@ const hashIn = (v: unknown): string => (typeof v === 'string' ? v : '');
  *   clip is most of the weight of most heavy boards, and a frame of it is what
  *   a viewer sees before they press play anyway.
  * - The bin and the history go: both hold originals the copy leaves out.
+ * - The boards inside it get the same, and one whose card was in a bin goes.
  *
  * Everything else rides as it is. Nothing given is changed.
  */
 export function viewingCopy<T extends PackedBoard>(data: T, held: (hash: string) => boolean): T {
   const copy: T = { ...data, items: data.items.map(item => lighter(item, held)), trash: [] };
   delete copy.timeline;
+  if (data.boards) {
+    const inner: Record<string, BoardDoc> = {};
+    for (const [id, doc] of Object.entries(data.boards)) {
+      // The packer skips one with no list of items too.
+      if (!isRecord(doc) || !Array.isArray(doc.items)) continue;
+      // SAFETY: a child is a board document like the top's, its items checked above.
+      inner[id] = viewingCopy(doc as PackedBoard, held);
+    }
+    copy.boards = reachable(copy, inner);
+  }
   return copy;
 }
 
