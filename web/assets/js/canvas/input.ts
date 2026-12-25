@@ -979,7 +979,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // move clears them: whether a Mobile board's edges clamp or resist, and
     // whether line routes are held until the drop (holdRoutes() in canvas/web.ts).
     vp.dragging = mode === 'pan';
-    holdRoutes(mode === 'move');
+    holdRoutes(gesture.mode === 'move' ? gesture : null);
     return next;
   }
 

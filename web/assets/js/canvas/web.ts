@@ -5,7 +5,7 @@
 
 import {
   board, bus, byId, isRider, isJoinEnd, baseStep, selection, pairKey, stuckFollowers,
-  itemBare, rolledAway, rolledFences,
+  itemBare, rolledAway, rolledFences, offHost,
 } from '../state.ts';
 import type { ConnMeta, Item } from '../board-model.ts';
 import { rafThrottle, readToken, svgEl } from '../util.ts';
@@ -237,13 +237,14 @@ const staleRoutes = () => {
 
 /**
  * A card is in the hand (canvas/input.ts says when): nothing reroutes, not even
- * on a pause, its own lines run straight, and one pass routes on the drop.
+ * on a pause, its own lines run straight, and one pass routes on the drop. The
+ * drag itself is kept, not its ids: an Alt+drag swaps them for its copies'.
  */
-let carrying = false;
-export function holdRoutes(on: boolean): void {
-  if (carrying === on) return;
-  carrying = on;
-  if (!on) scheduleRoute();
+let carrying: { readonly driven: readonly string[] } | null = null;
+export function holdRoutes(drag: typeof carrying): void {
+  if (carrying === drag) return;
+  carrying = drag;
+  if (!drag) scheduleRoute();
 }
 
 export function initWeb(planeEl: HTMLElement, viewport?: Viewport | null) {
@@ -368,8 +369,10 @@ function centres(): Card[] {
   const maxLean = drawnTilt();
   // A card folded away in a rolled-up fence is no end: its lines go with it.
   const rolled = rolledFences();
+  // A note lifted clear of its host is a card again before the drop unsticks it.
+  const held = new Set(carrying?.driven);
   return board.items
-    .filter(i => !isRider(i) && isJoinEnd(i) && i.type !== 'fence' && !rolledAway(i, rolled))
+    .filter(i => (!isRider(i) || (held.has(i.id) && offHost(i))) && isJoinEnd(i) && i.type !== 'fence' && !rolledAway(i, rolled))
     .map(i => cardOf(i, maxLean));
 }
 

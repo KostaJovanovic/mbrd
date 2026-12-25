@@ -252,7 +252,34 @@ test('two selected cards connect, and the join survives undo and redo', async ({
   expect(await joined()).toBe(true);
 });
 
-test('a middle press mid-drag still commits the move', async ({ app }) => {
+test('a card lifted off the one it is joined to shows its line while it is still held', async ({ app }) => {
+  await note(app, -200, -150, 'one');
+  await note(app, 200, -150, 'two');
+  await cmd(app, 'selectAll');
+  await cmd(app, 'connectSelection');
+  await app.keyboard.press('Escape');
+  const left = await toClient(app, -200, -150);
+  const right = await toClient(app, 200, -150);
+  // Over 0.1: a line dims to 0.18 under its bright copy while the mouse rests on a card.
+  const lines = () => app.evaluate(() => [...document.querySelectorAll('#web .web-bulk, #web .thread')]
+    .filter(p => p.getAttribute('d') && p.checkVisibility() && getComputedStyle(p).opacity > 0.1).length);
+  await expect.poll(lines).toBe(1);
+  // On top of the other it is stuck to it, and a stuck note has no line.
+  await drag(app, right, { x: left.x + 10, y: left.y + 10 });
+  await expect.poll(lines).toBe(0);
+  await app.mouse.move(left.x + 10, left.y + 10);
+  await app.mouse.down();
+  await app.mouse.move(right.x, right.y, { steps: 12 });
+  await expect.poll(lines).toBe(1);
+  // Held back over the other, it is as hidden as before.
+  await app.mouse.move(left.x + 10, left.y + 10, { steps: 12 });
+  await expect.poll(lines).toBe(0);
+  await app.mouse.move(right.x, right.y, { steps: 12 });
+  await app.mouse.up();
+  await expect.poll(lines).toBe(1);
+});
+
+test('a middle press mid-drag still commits the move', async({ app }) => {
   const id = await sticker(app, 0, -150);
   const at = await toClient(app, 0, -150);
   await app.mouse.move(at.x, at.y);

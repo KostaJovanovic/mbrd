@@ -235,6 +235,13 @@ export function isRider(it: Stickable) {
   return isSticky(it) && !!stuckTo(it);
 }
 
+/** Is this rider clear of its host right now? For one in the hand, whose memo
+ *  stands until the drop; a saved stick may have drifted off and still ride. */
+export function offHost(it: Stickable) {
+  const host = stuckTo(it);
+  return !!host && overlapFraction(it, host) <= STICK_MIN;
+}
+
 /**
  * Place riders in a target layout via multi-pass resolution (note-on-note chains).
  * Returns ids that never resolved (deleted host / cycle) for fallback placement.

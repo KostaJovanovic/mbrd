@@ -192,7 +192,7 @@ export type { GeomPatch } from './layout.ts';
 
 export { stuckTo, wouldStick, restick, isRider, isSticky };
 export {
-  STICK_MIN, stuckPlacement, stuckFollowers, isPinned, dragRoot,
+  STICK_MIN, offHost, stuckPlacement, stuckFollowers, isPinned, dragRoot,
   startSettling, isSettling, settlesIn, SETTLE_MS, startFresh,
 } from './sticky.ts';
 
