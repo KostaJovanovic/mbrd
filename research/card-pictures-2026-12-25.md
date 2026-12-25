@@ -3,8 +3,7 @@
 **Status: built, and filmed on the S22+ on 2026-12-25.** With the scale bar fix and new cards held
 until a pinch out pauses (33adef76), a pinch from 80% to 12% went from 37 to 81-90 fps. The maintainer compared every card type both ways
 and chose to change **text files only** (txt, Markdown, code, tables): they show the real card,
-smaller, at every zoom, with no pictures made. Every other type keeps its label. Commit 4cc69ebc on
-`text-zoom`. Still open: cards lose their shadow at the 40% line,
+smaller, at every zoom, with no pictures made. Every other type keeps its label. Commit 4cc69ebc. Still open: cards lose their shadow at the 40% line,
 which belongs to the other brief. The rest of this file is the brief as it was. This is a brief for a new Claude session, to be done
 before `research/quality-levels-and-phone-zoom-2026-12-25.md`, by a different session.
 

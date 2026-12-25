@@ -1,15 +1,16 @@
 # Quality levels, and a phone zoom that does not flicker
 
-**Status: open.** Nothing built yet. This is a brief for a new Claude session.
+**Status: open.** Step 1, the baseline, is done, and so are the questions; nothing is fixed
+yet. The work is on the branch `quality-levels`, which starts from `text-zoom` (v0.921) with
+`look-experiment` merged in, not from `look-experiment` as "Finishing" says.
 
 You are taking over from a session that worked on phone speed for two days. The
 maintainer's verdict: it feels no faster than the older app, and the flickering is
 "ATROCIOUS" and "not acceptable for release". Start with fresh eyes. Read this whole
 file, then `CLAUDE.md`, then the header of every file before you change it.
 
-Do `research/card-pictures-2026-12-25.md` first if it is not done. It is another
-session's job and it changes what a zoomed-out card is, so speed numbers taken before
-it will not hold. If it is still open, say so and ask before you start.
+`research/card-pictures-2026-12-25.md` is done: text files keep their own look zoomed out,
+every other card keeps its label.
 
 ## The goal
 
@@ -29,9 +30,10 @@ targets, menus and phone layouts stay as they are.
 | | Full | Medium (`balanced`) | Low (`light`) |
 |---|---|---|---|
 | In short | How it looks on a PC now. Uncompromised good looks | Made with phones in mind | For the weakest devices, still undeniably mbrd |
-| Animation | All | **As much as Full, same general feel** | Fewer unnecessary ones, the wallpaper's movement for example |
-| Shadows, still | Always, at every zoom | Always, at every zoom | See "Ask first" |
-| Shadows, moving | As on a PC now | Stay when zoomed in; go past a certain zoom-out, back when it stops | See "Ask first" |
+| Animation | All | **As much as Full, same general feel** | Short useful ones: menus opening, cards moving into place. The wallpaper stands still |
+| Shadows, still | Always, at every zoom | Always, at every zoom | None, as now |
+| Shadows, moving | As on a PC now | Stay when zoomed in; go past a certain zoom-out, back when it stops | None, as now |
+| Photos zoomed in | The original | The original | The original, once the board stops. Today never |
 | Work per frame | Whatever it takes, without flicker | Lighter: take out what you find necessary | As little as possible |
 
 - "Shadows, still: always" is a change to Full too. Today both levels drop them when
@@ -44,7 +46,8 @@ targets, menus and phone layouts stay as they are.
 
 **Starting level**, for someone who has never touched the slider:
 
-- PC with more than 8 GB of memory: Full.
+- PC with more than 8 GB of memory: Full. A browser that cannot say (Firefox, Safari, Chromium
+  old enough to stop at 8): Full too.
 - Phone with a Snapdragon 8 series chip: Full.
 - Everything else: Medium.
 - A level somebody has chosen always wins. Never move it for them.
@@ -61,12 +64,20 @@ enough, build it behind a hidden switch for the maintainer to judge.
 - One test app on the phone, "mbrd TEST" (`com.valjdakosta.mbrd.bench`).
 - Look, whimsy and copy are the maintainer's. Do not simplify them away for speed.
 
-## Ask first
+**Cards still to come during a pinch out** (they are not built until it pauses, `text-zoom`):
+a tiny blurred copy of the card is fine and does not count as flicker. A grey rectangle is not
+fine: text, sound, 3D and other cards need a blurred copy of themselves too. Measure what
+making one costs first, and show it.
 
-Ask with AskUserQuestion, after you have looked, with pictures.
+**The slider keeps its names**, Light / Balanced / Full.
 
-1. **What Low may give up.** The maintainer refused to answer until somebody had shown
-   what Low does already. It does this:
+## Asked and answered
+
+On 2026-12-25, with pictures from the phone. The answers are in the section above; what was
+known when asking stays here.
+
+1. **What Low may give up.** It gets back the useful animations and the sharp photos, and
+   nothing else. Until then it does this:
    - no card shadows at all, still or moving
    - no paper texture over the window, no blurred panel backdrops
    - no animations or transitions anywhere, and the wallpaper stands still
@@ -74,17 +85,33 @@ Ask with AskUserQuestion, after you have looked, with pictures.
    - photos at 1024 px, never swapped for the original when zoomed in
    - 4 cards built per frame, against 12 at Full
 
-   Show Low next to Medium on the phone, then ask what to change.
-2. **PCs that do not say how much memory they have.** Browsers round `navigator.deviceMemory`
-   and have capped it at 8, and Firefox and Safari do not report it, so "more than 8 GB"
-   may be unknowable on the web. Check what current browsers do, then ask which level
-   those start on. The desktop app can read the real number (`os.totalmem()`).
-3. **The names.** The slider says Light / Balanced / Full; the maintainer says Low / Medium
-   / Full. Ask whether to rename the labels. Keep the stored ids either way.
+2. **PCs that do not say how much memory they have.** On one PC with 32 GB, Chromium 149
+   says 32, Edge 145 says 8 and Firefox 155 says nothing. So 8 from an old Chromium means "8 or
+   more". The desktop app can read the real number (`os.totalmem()`).
+3. **The names.** Kept.
 
-For the chip: the Android app can read `Build.SOC_MODEL` (Android 12 and later; the
-S22+ says `SM8450`), and older phones need a fallback. On the web, the WebGL renderer
-name gives the Adreno model. Verify both on a device before relying on them.
+For the chip: the Android app can read `Build.SOC_MODEL` (Android 12 and later), and older
+phones need a fallback. On the web, the WebGL renderer name gives the Adreno model. Read on the
+S22+: `ro.soc.model` is `SM8450`, and WebGL's `UNMASKED_RENDERER_WEBGL` is "Adreno (TM) 730".
+
+## The baseline, 2026-12-25
+
+S22+, both builds in the same shell and at Full, the 161-card board, three films each of 800 and
+450 ms pinches from 500% to 10% and back, and of pans at 500%, 100%, 30% and 10%.
+
+| | v0.799 | v0.921 |
+|---|---|---|
+| Memory warnings, 800 ms pinches | 67, 26, 48 | 27, 9, 20 |
+| Memory warnings, 450 ms pinches | 7, 20, 60 | 53, 34, 44 |
+| Memory warnings, pans | 0, 0, 0 | 0, 0, 0 |
+
+- **v0.799 is no better a base.** Photos go white around 100%, and at 21% nearly the whole board
+  is gone for a frame.
+- **v0.921** loses parts of cards at 590%, the whole board at 418% and again at 66%, and shows half
+  cards for several frames around 84%, all on the way out from a zoom-in.
+- `look.py` flags fast pans that are fine, so its count alone means nothing. Look at the frames.
+- The films and scripts are in `research/phone-harness/` in the main checkout, which git ignores.
+  `base.ps1 <build> <label>` takes the whole set, `tree.ps1` builds any worktree into mbrd TEST.
 
 ## What is known
 
