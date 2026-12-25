@@ -1,7 +1,7 @@
 # Slop, tests and waiting time, 25 December 2026
 
-**Status: partly done, 2026-12-25.** Built: B179, B147 and D60 (which also ends
-D54 and A124). "Delete the earlier versions" in the inventory had B179's hole as
+**Status: partly done, 2026-12-25.** Built: B179, B147, B148, D18 and D60 (which
+also ends D54 and A124). "Delete the earlier versions" in the inventory had B179's hole as
 well and is fixed with it. The maintainer picks the rest.
 
 Four agents read every hand-written source and test file in full, about 215,000

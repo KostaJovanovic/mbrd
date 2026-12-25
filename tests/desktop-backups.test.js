@@ -2,10 +2,10 @@
 // board that is not on disk yet. Run against a real temporary folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { keepBackup, folderFor, INTERVAL_MS, KEEP } from '../desktop/backups.mts';
+import { keepBackup, folderFor, moveBackups, INTERVAL_MS, KEEP } from '../desktop/backups.mts';
 
 async function scratch(body) {
   const dir = await mkdtemp(join(tmpdir(), 'mbrd-backups-'));
@@ -46,6 +46,28 @@ test('only the newest KEEP stay', () => scratch(async dir => {
   assert.equal(left.length, KEEP);
   // Copies every half hour from midnight: 00:00, 00:30 and 01:00 went.
   assert.match(left[0], /^2026-01-01T01-30/, 'the three oldest went');
+}));
+
+test('a renamed board takes its copies along, and a deleted board keeps its own', () => scratch(async dir => {
+  const [from, to, into] = ['Kitchen.mbrd', 'Bath.mbrd', 'backups'].map(n => join(dir, n));
+  await writeFile(to, 'deleted');
+  await keepBackup(to, into, 1000);
+  await rm(to);
+  await writeFile(from, 'mine');
+  await keepBackup(from, into, 2000);
+  await rename(from, to);
+  await moveBackups(from, to, into, 3000);
+
+  const folder = folderFor(into, to);
+  const mine = await readdir(folder);
+  assert.equal(mine.length, 1, 'only its own');
+  assert.equal(await readFile(join(folder, mine[0]), 'utf8'), 'mine');
+  assert.equal((await readdir(`${folder}-3000`)).length, 1, 'the deleted board\'s copy is still on disk');
+  await assert.rejects(readdir(folderFor(into, from)), { code: 'ENOENT' });
+}));
+
+test('a board with no copies yet renames without them', () => scratch(async dir => {
+  await moveBackups(join(dir, 'a.mbrd'), join(dir, 'b.mbrd'), join(dir, 'backups'));
 }));
 
 test('two boards with one name keep apart', () => {

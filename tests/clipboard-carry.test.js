@@ -9,6 +9,7 @@ import {
   addItems, copyItems, pasteItems, clipboardSize, setBoardMode, setClipboardCarry,
 } from '../web/assets/js/state.ts';
 import { getAsset, putAsset, clearAssets } from '../web/assets/js/storage/assets.ts';
+import { setChildren } from '../web/assets/js/board-tree.ts';
 import { itemHashes } from '../web/assets/js/util.ts';
 import { hash } from './helpers.js';
 import { fresh, photo } from './state-fixtures.js';
@@ -18,9 +19,9 @@ const THUMB = hash('its thumbnail');
 
 /** The carry main.ts wires, written out again so this file tests the seam. */
 const carry = {
-  hold: items => {
+  hold: (items, more = []) => {
     const held = new Map();
-    for (const it of items) for (const h of itemHashes(it)) if (getAsset(h)) held.set(h, getAsset(h));
+    for (const h of [...items.flatMap(it => itemHashes(it)), ...more]) if (getAsset(h)) held.set(h, getAsset(h));
     return held;
   },
   restore: held => {
@@ -65,6 +66,25 @@ test('with the carry wired, a copy pastes whole onto the next board', () => {
   assert.equal(pasted.asset.hash, PIC);
   assert.ok(getAsset(PIC), 'and its picture came with it');
   assert.ok(getAsset(THUMB), 'derived references too, not only the file');
+});
+
+test('a copied board card brings the font, wallpaper and history of the board inside it', () => {
+  setClipboardCarry(carry);
+  const files = { font: hash('a font'), wallpaper: hash('a wallpaper'), history: hash('a deleted photograph') };
+  for (const h of Object.values(files)) putAsset(h, new Blob([h]), {});
+  setChildren({ kid: {
+    title: 'Kid', items: [], trash: [],
+    settings: { fonts: [{ hash: files.font }] },
+    wallpaper: { customs: [{ parts: [{ asset: files.wallpaper }] }] },
+    timeline: { base: { items: { p: JSON.stringify({ id: 'p', asset: { hash: files.history } }) } }, steps: [] },
+  } });
+  const [a] = addItems([{ type: 'board', x: 0, y: 0, w: 320, h: 240, meta: { board: 'kid' } }]);
+  copyItems([a.id]);
+
+  switchBoards();
+  pasteItems({ x: 0, y: 0 });
+  const missing = Object.keys(files).filter(k => !getAsset(files[k]));
+  assert.deepEqual(missing, []);
 });
 
 test('unwired, a board load empties the clipboard as it always did', () => {

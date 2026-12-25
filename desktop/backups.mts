@@ -4,7 +4,7 @@
 // newest KEEP of them, and never so many that a big board fills the disk.
 // Plain node:fs, no Electron, so tests/desktop-backups.test.js runs it as is.
 
-import { copyFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 
@@ -53,6 +53,22 @@ export async function keepBackup(target: string, dir: string, now = Date.now()):
   names.push(basename(copy));
   await prune(folder, names);
   return copy;
+}
+
+/** Rename a folder, or do nothing when there is none by that name. */
+const moveIfThere = (from: string, to: string) => rename(from, to).catch((err: NodeJS.ErrnoException) => {
+  if (err.code !== 'ENOENT') throw err;
+});
+
+/**
+ * The board at `from` is now at `to`: its copies follow it. Copies already
+ * under the new name are a deleted board's, so they are set aside whole rather
+ * than mixed in, where prune() would count them as this board's and delete some.
+ */
+export async function moveBackups(from: string, to: string, dir: string, now = Date.now()): Promise<void> {
+  const folder = folderFor(dir, to);
+  await moveIfThere(folder, `${folder}-${now}`);
+  await moveIfThere(folderFor(dir, from), folder);
 }
 
 /** Oldest first out, until both limits hold. `names` is sorted, oldest first. */

@@ -56,6 +56,19 @@ final class MbrdBackups {
         return copy;
     }
 
+    /** The board at `from` is now at `to`: its copies follow it. Copies already
+     *  under the new name are a deleted board's, so they are set aside whole, not
+     *  mixed in. As moveBackups() in desktop/backups.mts. */
+    static void move(File from, File to, File dir, long now) throws IOException {
+        File folder = folderFor(dir, to);
+        moveIfThere(folder, new File(dir, folder.getName() + "-" + now));
+        moveIfThere(folderFor(dir, from), folder);
+    }
+
+    private static void moveIfThere(File from, File to) throws IOException {
+        if (from.isDirectory() && !from.renameTo(to)) throw new IOException("could not rename " + from.getName());
+    }
+
     /** The board's name and a hash of its path, as desktop/backups.mts's folderFor(). */
     static File folderFor(File dir, File board) {
         String name = board.getName().replaceAll("(?i)\\.mbrd$", "").replaceAll("[^\\p{L}\\p{N} _-]+", "").trim();

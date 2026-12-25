@@ -119,8 +119,8 @@ export function relink(
  * deleted one, and released at the next Ctrl+C.
  */
 type ByteCarry = {
-  /** `more` is hashes past the cards' own: the pictures of a copied board's
-   *  boards inside it. */
+  /** `more` is hashes past the cards' own: every file the boards inside a
+   *  copied board card name. */
   hold: (items: readonly ItemDraft[], more?: readonly string[]) => HeldBytes,
   restore: (held: HeldBytes) => void,
 };
