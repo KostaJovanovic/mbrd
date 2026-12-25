@@ -271,6 +271,28 @@ export type Route = {
   caps?: number[],
 };
 
+/** Is this box's middle inside the fence? The test fences.ts makes for a card. */
+const holds = (fence: Box, it: Point) =>
+  Math.abs(it.x - fence.x) <= fence.w / 2 && Math.abs(it.y - fence.y) <= fence.h / 2;
+
+/** What a line between two cards goes round: every other card, and each fence that
+ *  holds neither end. A fence with an end inside is open, so the line can go in.
+ *  The cards in a closed fence are left out: whatever goes round it misses them,
+ *  and the router reads only so many. Not where an end lies over its edge, since
+ *  that fence may be crossed (the last rung of routeConnection()). */
+export function obstaclesFor<T extends Box & { id: string }>(
+  from: T, to: T, cards: Iterable<T>, fences: T[],
+): T[] {
+  const closed = fences.filter(f => !holds(f, from) && !holds(f, to));
+  const others = [...cards].filter(c => c.id !== from.id && c.id !== to.id);
+  if (!closed.length) return others;
+  const ends = [blockOf(from), blockOf(to)];
+  const walls = closed.map(f => blockOf(f)).filter(w => !ends.some(e =>
+    w.x0 < e.x1 && w.x1 > e.x0 && w.y0 < e.y1 && w.y1 > e.y0));
+  const inside = (c: Bounds) => walls.some(w => c.x0 >= w.x0 && c.x1 <= w.x1 && c.y0 >= w.y0 && c.y1 <= w.y1);
+  return [...closed, ...others.filter(c => !inside(blockOf(c)))];
+}
+
 /** Route a connection around obstacles. Tries clearance rungs, face escalation,
  *  and falls back to an orthogonal elbow (goes behind cards, never a diagonal). */
 export function routeConnection(

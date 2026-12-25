@@ -46,7 +46,7 @@ for. The rest degrade inside optional paths:
   into a shadow tree: inherited properties reach it (which is how one `.ico` rule
   sets the weight of all forty drawings, and how `currentColor` works at all),
   and selectors do not (which is why `#zoom-lock` swaps two wrappers instead of
-  two paths, and why `#origin-mark` is still written inline).
+  two paths).
 
 ## Safari behaviours the app already accommodates
 

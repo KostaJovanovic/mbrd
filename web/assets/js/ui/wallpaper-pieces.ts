@@ -31,10 +31,10 @@ export const FAMILY_ACCENT: Readonly<Record<Family, string>> = Object.freeze({
 });
 
 /** The piece a palette starts on in its own colours, by its `data-palette`
- *  ('' is Papyrus), over the pick by board. Not one for Dynamic or a hand-set
+ *  ('' is Papyrus too), over the pick by board. Not one for Dynamic or a hand-set
  *  pigment, whose accent is the board's own. A palette absent here hashes. */
 export const PALETTE_PIECE: Readonly<Record<string, string>> = Object.freeze({
-  '': 'orange-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5',
+  '': 'orange-1', papyrus: 'orange-1', neutral: 'white-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5',
 });
 
 /** `pink-1` as its family and number, or null for a name no file answers to. */

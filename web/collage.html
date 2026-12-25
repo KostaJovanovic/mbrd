@@ -10,7 +10,7 @@
 <meta name="description" content="Make a word out of flowers, leaves and stones on cut paper.">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#faf8f3">
+<meta name="theme-color" content="#f7f7f7">
 <link rel="icon" href="assets/img/favicon.ico">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 <meta property="og:type" content="website">
@@ -58,7 +58,9 @@
   /* Before first paint: apply the saved look - whimsy level, palette, and any
      per-token overrides - so an installed PWA never flashes the default
      pigment on launch. An unset whimsy is the middle, which is what the bare
-     stylesheet already renders, so the common case sets nothing at all. */
+     stylesheet already renders. An unset palette is Neutral (DEFAULT_PALETTE in
+     ui/look.js), and a stored empty one is Papyrus, the bare :root. */
+  document.documentElement.dataset.palette = 'neutral';
   try {
     var s = JSON.parse(localStorage.getItem('mbrd.appearance') || '{}');
     /* != null, not truthiness: 0 is Softish, a real level with its own rules.
@@ -70,8 +72,9 @@
     if (s.whimsy != null && /^[0-2]$/.test(String(s.whimsy))) {
       document.documentElement.dataset.whimsy = s.whimsy;
     }
-    if (typeof s.palette === 'string' && /^[a-z0-9-]{1,24}$/i.test(s.palette)) {
-      document.documentElement.dataset.palette = s.palette;
+    if (typeof s.palette === 'string') {
+      if (/^[a-z0-9-]{1,24}$/i.test(s.palette)) document.documentElement.dataset.palette = s.palette;
+      else delete document.documentElement.dataset.palette;
     }
     /* Quality dial: restore before first paint so no blurred frame shows.
        Validated against known stops — reaches the page as an attribute selector. */

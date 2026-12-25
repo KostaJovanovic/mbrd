@@ -61,6 +61,61 @@ test('Gather and fence is one undo step', async () => {
   assert.equal(byId(b.id).x, 90000, 'and back where it was');
 });
 
+const boxOf = id => { const { x, y, w, h } = byId(id); return { x, y, w, h }; };
+
+test('Nudge board leaves a fence where it is, and the loose card makes way', () => {
+  const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
+  const [inside] = addItems([photo({ x: 290, y: 0 })]);          // near the edge, nothing on it
+  const [loose] = addItems([photo({ x: 450, y: 0 })]);           // over the edge, not in it
+  const was = boxOf(f.id);
+  commands().nudgeBoard();
+  assert.deepEqual(boxOf(f.id), was, 'neither moved nor grown');
+  assert.equal(byId(inside.id).x, 290);
+  assert.ok(apart(byId(f.id), byId(loose.id)));
+});
+
+test('Nudge board moves a fence off an anchored card, with what it holds', () => {
+  const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
+  const [inside] = addItems([photo({ x: 0, y: 0 })]);
+  const [anchored] = addItems([photo({ x: 450, y: 0, meta: { locked: true } })]);
+  const [loose] = addItems([photo({ x: -500, y: 0 })]);
+  commands().nudgeBoard();
+  assert.equal(byId(anchored.id).x, 450);
+  assert.ok(apart(byId(f.id), byId(anchored.id)));
+  assert.ok(byId(f.id).x < 0 && byId(f.id).x >= -100, 'by the overlap and the gap, no more');
+  assert.equal(byId(f.id).y, 0);
+  assert.equal(byId(inside.id).x, byId(f.id).x);
+  assert.ok(apart(byId(f.id), byId(loose.id)));
+});
+
+test('Nudge board parts the cards in a fence inside it while there is room', () => {
+  // Two at the right-hand wall: parted by halves, one would go over it.
+  const [f] = addItems([fence({ x: 0, y: 0, w: 1000, h: 260 })]);
+  const [a, b] = addItems([photo({ x: 380, y: 0 }), photo({ x: 390, y: 0 })]);
+  const was = boxOf(f.id);
+  commands().nudgeBoard();
+  assert.deepEqual(boxOf(f.id), was);
+  assert.ok(apart(byId(a.id), byId(b.id)));
+  for (const id of [a.id, b.id]) assert.ok(byId(id).x + 100 <= 500.01 && Math.abs(byId(id).y) <= 30.01);
+});
+
+test('a card hanging over a fence does not stretch it, and clears it once pushed out', () => {
+  const [f] = addItems([fence({ x: 0, y: 0, w: 600, h: 220 })]);
+  const [star] = addItems([photo({ x: 290, y: 100, w: 100, h: 100 })]);
+  addItems([photo({ x: 180, y: 0, meta: { locked: true } })]);
+  const was = boxOf(f.id);
+  commands().nudgeBoard();
+  assert.deepEqual(boxOf(f.id), was);
+  const s = byId(star.id);
+  assert.ok(apart(s, byId(f.id)) || (Math.abs(s.x) <= 300 && Math.abs(s.y) <= 110), 'out of it, or still in it');
+});
+
+test('Nudge board parts two fences that overlap', () => {
+  const [f, g] = addItems([fence({ x: 0, y: 0 }), fence({ x: 700, y: 0 })]);
+  commands().nudgeBoard();
+  assert.ok(apart(byId(f.id), byId(g.id)));
+});
+
 test('Nudge fence moves only what is inside, and grows the fence', () => {
   const [f] = addItems([fence({ x: 0, y: 0, w: 500, h: 500 })]);
   const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 40, y: 0 })]);

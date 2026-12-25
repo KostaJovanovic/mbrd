@@ -115,14 +115,14 @@ const spriteDoc = (url: string) => {
 /**
  * What a card needs of the cascade: the @font-face rules its text is set in,
  * the app's and the board's own, and the stylesheet pictures it shows (a
- * fence's cork, a sheet's grain) as data: URLs by address. Kept apart so a
+ * fence's weave, a sheet's grain) as data: URLs by address. Kept apart so a
  * file of many cards (boardSvg() in ui/snapshot.ts) carries each once.
  */
 async function needsOf(node: Element, faces: Face[]): Promise<{ rules: string[], pictures: Map<string, string> }> {
   const used = new Set<string>();
   const pictures = new Map<string, string>();
   for (const el of [node, ...node.querySelectorAll('*')]) {
-    // The pseudo-elements too: a fence's cork is its ::before.
+    // The pseudo-elements too: a fence's weave is its ::after.
     for (const pseudo of [null, '::before', '::after']) {
       const cs = getComputedStyle(el, pseudo);
       for (const f of familiesOf(cs.fontFamily)) used.add(f);

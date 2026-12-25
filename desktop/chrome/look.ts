@@ -4,7 +4,7 @@
 // it runs before first paint, and imported by titlebar.ts to follow a change.
 // The token filter is the board's own (web/assets/js/ui/look.ts), not a copy.
 
-import { safeVars } from '../../web/assets/js/ui/look.ts';
+import { safeVars, DEFAULT_PALETTE } from '../../web/assets/js/ui/look.ts';
 
 /** Each field is checked where it is read. */
 interface Stored {
@@ -37,7 +37,7 @@ export function applyLook(): void {
   if (/^[0-2]$/.test(whimsy)) root.dataset.whimsy = whimsy;
   else delete root.dataset.whimsy;
 
-  const palette = look.palette;
+  const palette = look.palette ?? DEFAULT_PALETTE;
   if (typeof palette === 'string' && /^[a-z0-9-]{1,24}$/i.test(palette)) root.dataset.palette = palette;
   else delete root.dataset.palette;
 

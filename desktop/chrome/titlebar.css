@@ -78,15 +78,15 @@ body {
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .tb-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .tb-btn:hover { background: var(--paper-2); color: var(--control-deep); }
 }
-.tb-btn:active { background: var(--paper-3); color: var(--accent-deep); }
+.tb-btn:active { background: var(--paper-3); color: var(--control-deep); }
 .tb-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: -3px; }
 
 /* Shares the baseline with .tb-subject; full height so a lit title fills it. */
 .tb-menubar { flex: none; display: flex; align-items: stretch; align-self: baseline; height: 100%; }
 .tb-menu { display: flex; align-items: stretch; }
-.tb-menu.is-open .tb-menu-title { background: var(--paper-3); color: var(--accent-deep); }
+.tb-menu.is-open .tb-menu-title { background: var(--paper-3); color: var(--control-deep); }
 
 /* The board's name, on the menu titles' baseline. */
 .tb-subject {
@@ -244,7 +244,7 @@ body {
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .panel-item:hover,
-.panel-item:focus-visible { background: var(--paper-2); color: var(--accent-deep); outline: 0; }
+.panel-item:focus-visible { background: var(--paper-2); color: var(--control-deep); outline: 0; }
 /* The size .ctx-item's kbd is. */
 .panel-key { font-size: 10px; color: var(--ink-3); }
 .panel-item:hover .panel-key,

@@ -261,7 +261,9 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   zoomed, on a phone included**: do not hide or fade it to save frames. The
   one way off screen is its own slide past the edge as the board is zoomed in,
   which a phone has at Full only, with the pull of a pan: almost gone at 60%,
-  fully gone by 100%.
+  fully gone by 100%. **Things that touch in one photo stay one piece**: never
+  cut a wallpaper photo through its flowers, and never generate new wallpaper
+  pictures unasked.
 
 ## Quality levels are global
 
@@ -269,6 +271,19 @@ A level means the same on every device; only the starting level may depend on th
 device. Never add a drawing rule for looks that asks whether it is a phone. The
 code does not follow this everywhere yet: the decisions and the work left are in
 `research/quality-levels-and-phone-zoom-2026-12-25.md`.
+
+## Palettes
+
+**The default palette is Dynamic**, in Neutral's colours while there are not
+enough photos on the board.
+
+**Neutral is neutral everywhere, Softish included**: grey board, menus and
+cards, with its own yellow and green, and never an orange accent. As Cloudflare
+does it: what is on (ticks, sliders) is black, white in the dark, and blue is
+only for main buttons, links and outlines. **A palette with a colour themes
+everything at Softish**: board, menus, bars, cards and fences.
+**In the dark nothing is brown**: charcoal boards with a hint of the palette
+(clearly coloured at Softish), and notes stay light paper with dark words.
 
 ## Where a change goes
 

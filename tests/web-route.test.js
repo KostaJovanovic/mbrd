@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  routeConnection, anchorsFor, blockOf, trim, pathData,
+  routeConnection, obstaclesFor, anchorsFor, blockOf, trim, pathData,
   endOf, intoMiddles, exitTowards, curvePoints,
   CLEARANCE, STUB, MAX_OBSTACLES,
 } from '../web/assets/js/web-route.ts';
@@ -570,4 +570,38 @@ test('a line leaves its card and does not lie along it, on a board with room', (
   assert.equal(worst.square, 0, `a square route lay ${worst.square} along its card`);
   assert.equal(worst.grid, 0, `a grid route lay ${worst.grid} along its card`);
   assert.ok(worst.curve <= 30, `a curve lay ${worst.curve} along its card`);
+});
+
+test('a line goes round a fence with neither end in it, and into one that holds an end', () => {
+  const fence = card(0, 0, 600, 400), inner = card(150, 0, 200, 200);
+  const left = card(-600, 0), right = card(600, 0), inside = card(-150, 0), far = card(0, 900);
+  const cards = [left, right, inside, far];
+  const ids = list => list.map(c => c.id);
+
+  // The card in the closed fence is behind its wall, so it is not asked about.
+  assert.deepEqual(ids(obstaclesFor(left, right, cards, [fence])), ids([fence, far]));
+  // One end inside: the fence is open, and the cards in it are in the way again.
+  assert.deepEqual(ids(obstaclesFor(left, inside, cards, [fence])), ids([right, far]));
+  // A fence inside the open one is still closed to it.
+  assert.deepEqual(ids(obstaclesFor(left, inside, cards, [fence, inner])), ids([inner, right, far]));
+
+  for (const shape of ['curve', 'square', 'grid']) {
+    const opts = { shape, step: 32, clearance: CLEARANCE };
+    const drawn = r => (shape === 'curve' ? curvePoints(r.points, r.ends, r.caps, 24) : r.points);
+    const round = routeConnection(left, right, obstaclesFor(left, right, cards, [fence]), opts);
+    assert.ok(!round.blocked, shape);
+    assertClears(drawn(round), fence, 0, shape);
+    const into = routeConnection(left, inside, obstaclesFor(left, inside, cards, [fence]), opts);
+    assert.ok(!into.blocked, shape);
+  }
+});
+
+test('a card over the edge of a fence can still be joined, clear of the cards inside', () => {
+  // Its middle is outside, so the fence is closed to it, and lies over one of its ends.
+  const fence = card(0, 0, 600, 400), edge = card(-320, 0), right = card(600, 0), inside = card(0, 0);
+  const near = obstaclesFor(edge, right, [edge, right, inside], [fence]);
+  assert.ok(near.includes(inside), 'a fence that may be crossed keeps its cards');
+  const r = routeConnection(edge, right, near, { shape: 'square', clearance: CLEARANCE });
+  assert.ok(!r.blocked);
+  assertClears(r.points, inside, 0, 'over the edge');
 });

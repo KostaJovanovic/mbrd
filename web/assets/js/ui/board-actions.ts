@@ -14,7 +14,7 @@ import {
   declareOp, undoAction,
   type GeomPatch,
 } from '../state.ts';
-import { latticeBox, itemBounds, rotatedExtents, pictureBox } from '../geometry.ts';
+import { latticeBox, itemBounds, pointInItem, rotatedExtents, pictureBox } from '../geometry.ts';
 import { conformAll, cardRatio, isPicture } from '../canvas/picture-shape.ts';
 import { travelMs } from '../canvas/viewport.ts';
 import { repaintGround, forgetLookInk } from '../canvas/ground.ts';
@@ -31,7 +31,7 @@ import { nudgeApart } from '../arrange/nudge.ts';
 import type { Obstacle } from '../arrange/arrangements.ts';
 import { syncBoardMode } from './board-view.ts';
 import { TITLE_ID, type Item } from '../board-model.ts';
-import type { Point } from '../geometry.ts';
+import type { Bounds, Box, Point } from '../geometry.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { platform } from '../platform/platform.ts';
 
@@ -615,11 +615,26 @@ export function rearrange(items: Item[], options: RearrangeOptions = {}) {
  *  and a wide one would turn a nudge into a spread. */
 const NUDGE_GAP_MAX = 24;
 
+/** Closer than this to an edge is on it: float noise from the lattice. */
+const EDGE = 0.01;
+
+type Walls = (Box & { fixed: true })[];
+
+/** Four boxes round a region, for its cards to be pushed back off. The gap is
+ *  given back, so a card may still lie right at the edge. Too thick to be put past. */
+function wallsOf({ x0, y0, x1, y1 }: Bounds, gap: number): Walls {
+  const T = 1e6, x = (x0 + x1) / 2, y = (y0 + y1) / 2, out = T / 2 + gap;
+  const wall = (cx: number, cy: number): Walls[number] => ({ x: cx, y: cy, w: T, h: T, fixed: true });
+  return [wall(x0 - out, y), wall(x1 + out, y), wall(x, y0 - out), wall(x, y1 + out)];
+}
+
 /**
- * Push overlapping cards apart by as little as it takes. Riders, locks and
- * fences behave as in rearrange(). Innermost fence first, each growing (never
- * shrinking, never if locked) before its parent clears it. `scope` narrows what
- * may move: a selection, or everything inside one fence.
+ * Push overlapping cards apart by as little as it takes. Riders and locks behave
+ * as in rearrange(). A fence stays where it is if it can: it moves only off an
+ * anchored card or another fence, and loose cards make way for it. Innermost
+ * fence first, each growing only when its cards have no room left in it (never
+ * shrinking, never if locked) before its parent clears it. `scope` narrows what may move: a selection, or everything inside
+ * one fence.
  */
 export function nudgeBoard(scope: { ids?: string[], fence?: string } = {}) {
   if (board.layoutMode === 'mobile') { toast('The feed never overlaps'); return; }
@@ -661,9 +676,12 @@ export function nudgeBoard(scope: { ids?: string[], fence?: string } = {}) {
     // Solved at the lattice box; the card takes the same move.
     return { x: room.x, y: room.y, w: 2 * hw, h: 2 * hh, fixed: isLocked(it) || !movable(it) };
   };
-  const solve = (members: Item[]) => {
-    const boxes = members.map(solveBox);
-    const out = nudgeApart(boxes, { gap, step: snap ? step : 0 });
+  const push = (members: Item[], holdFences: boolean, walls: Walls) => {
+    const boxes = members.map(it => {
+      const b = solveBox(it);
+      return { ...b, fixed: b.fixed || (holdFences && isFence(it)) };
+    });
+    const out = nudgeApart([...boxes, ...walls], { gap, step: snap ? step : 0 });
     members.forEach((it, k) => {
       const dx = out[k].x - boxes[k].x, dy = out[k].y - boxes[k].y;
       if (!dx && !dy) return;
@@ -672,6 +690,28 @@ export function nudgeBoard(scope: { ids?: string[], fence?: string } = {}) {
       if (isFence(it)) carry(it.id, dx, dy);
     });
   };
+  // The fences first, off what cannot move and off each other; then they hold
+  // still and the loose cards make way for them.
+  const solve = (members: Item[], walls: Walls = []) => {
+    if (members.some(isFence)) push(members.filter(it => isFence(it) || isLocked(it) || !movable(it)), false, walls);
+    push(members, true, walls);
+  };
+  const moved = (it: Item) => {
+    const b = box.get(it.id)!;
+    return b.x !== it.x || b.y !== it.y || b.w !== it.w || b.h !== it.h;
+  };
+
+  /** The edges of `f` a card was just pushed over, and how far. Not one it hung
+   *  over to begin with, or a star on the corner would stretch the fence. */
+  const spill = (members: Item[], f: Bounds): Partial<Bounds> => {
+    const out: Partial<Bounds> = {};
+    for (const it of members.filter(moved)) {
+      const was = itemBounds([it])!, now = itemBounds([box.get(it.id)!])!;
+      for (const k of ['x0', 'y0'] as const) if (now[k] < f[k] - EDGE && was[k] >= f[k] - EDGE) out[k] = Math.min(out[k] ?? Infinity, now[k] - gap);
+      for (const k of ['x1', 'y1'] as const) if (now[k] > f[k] + EDGE && was[k] <= f[k] + EDGE) out[k] = Math.max(out[k] ?? -Infinity, now[k] + gap);
+    }
+    return out;
+  };
 
   const fences = [...groups.keys()].filter((id): id is string => id !== null)
     .sort((a, b) => depth(b) - depth(a));
@@ -679,23 +719,36 @@ export function nudgeBoard(scope: { ids?: string[], fence?: string } = {}) {
     const members = groups.get(id)!;
     // A fence with nothing in scope is left exactly as it is, size and all.
     if (!members.some(movable)) continue;
+    const f = box.get(id)!, edge = itemBounds([f])!;
+    const save = () => new Map([...box].map(([k, b]) => [k, { ...b }]));
+    const load = (from: typeof box) => { for (const [k, b] of from) Object.assign(box.get(k)!, b); };
+    const start = save();
     solve(members);
-    const fence = byId(id);
-    if (!fence || isLocked(fence)) continue;
-    const f = box.get(id)!;
-    const need = fenceBox(null, itemBounds(members.map(m => box.get(m.id)!)), step);
-    if (!need) continue;
-    const x0 = Math.min(f.x - f.w / 2, need.x - need.w / 2), x1 = Math.max(f.x + f.w / 2, need.x + need.w / 2);
-    const y0 = Math.min(f.y - f.h / 2, need.y - need.h / 2), y1 = Math.max(f.y + f.h / 2, need.y + need.h / 2);
-    Object.assign(f, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 });
+    let over = spill(members, edge);
+    // Pushed over the edge: again between walls, for room inside, before the fence grows.
+    if (Object.keys(over).length) {
+      const open = save();
+      load(start);
+      solve(members, wallsOf(itemBounds([f, ...members.map(m => box.get(m.id)!)])!, gap));
+      if (Object.keys(spill(members, edge)).length) load(open); else over = {};
+    }
+    if (!isLocked(byId(id))) {
+      const { x0, y0, x1, y1 } = { ...edge, ...over };
+      // Room for the name above a card pushed out at the top, in whole cells on the grid.
+      const plate = over.y1 === undefined ? 0 : snap ? Math.ceil(barHeight(id) / step) * step : barHeight(id);
+      if (Object.keys(over).length) Object.assign(f, { x: (x0 + x1) / 2, y: (y0 + y1 + plate) / 2, w: x1 - x0, h: y1 - y0 + plate });
+    }
+    // Pushed right out, a card is a loose one, and clears the fence with the others outside.
+    const gone = members.filter(m => moved(m) && !pointInItem(box.get(m.id)!.x, box.get(m.id)!.y, f));
+    if (gone.length) {
+      groups.set(id, members.filter(m => !gone.includes(m)));
+      groups.get(parentOf.get(id) ?? null)!.push(...gone);
+    }
   }
   const top = groups.get(null) || [];
   if (top.some(movable)) solve(top);
 
-  const changed = items.filter(it => {
-    const b = box.get(it.id)!;
-    return b.x !== it.x || b.y !== it.y || b.w !== it.w || b.h !== it.h;
-  });
+  const changed = items.filter(moved);
   if (!changed.length) { toast(`Nothing ${where} overlaps`); return; }
   const riders = board.items.filter(isRider);
   const before = snapshotGeom([...changed, ...riders].map(it => it.id));

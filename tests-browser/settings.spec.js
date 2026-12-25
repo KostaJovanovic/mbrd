@@ -40,6 +40,46 @@ async function openTab(page, tab) {
   return panel;
 }
 
+test('a new board is Dynamic, in Neutral until it has three pictures', async ({ app }) => {
+  const look = () => app.evaluate(() => {
+    const { style, dataset } = document.documentElement;
+    return [document.getElementById('opt-palette').dataset.value, style.getPropertyValue('--accent') ? 'pictures' : dataset.palette];
+  });
+  const pick = async name => {
+    await app.locator('#opt-palette').click();
+    await app.getByRole('menuitemcheckbox', { name }).or(app.getByRole('menuitemradio', { name })).click();
+  };
+  // A picture of one colour, dropped on the board.
+  const drop = colour => app.evaluate(async colour => {
+    const canvas = new OffscreenCanvas(64, 64), ctx = canvas.getContext('2d');
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 64, 64);
+    const data = new DataTransfer();
+    data.items.add(new File([await canvas.convertToBlob()], `${colour}.png`, { type: 'image/png' }));
+    document.getElementById('viewport').dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: 640, clientY: 330, bubbles: true, cancelable: true }));
+  }, colour);
+  const pictures = () => app.evaluate(() => window.mbrd.board.items.filter(i => i.type === 'image').length);
+
+  await openTab(app, 'look');
+  expect(await look()).toEqual(['dynamic', 'neutral']);
+  await pick('Papyrus');
+  await expect.poll(look).toEqual(['papyrus', 'papyrus']);
+  // No pictures to take colours from, so not Papyrus still.
+  await pick('Dynamic');
+  await expect.poll(look).toEqual(['dynamic', 'neutral']);
+  await pick('Neutral');
+  await expect.poll(look).toEqual(['neutral', 'neutral']);
+  await pick('Dynamic');
+
+  for (const [n, colour] of ['crimson', 'orange'].entries()) {
+    await drop(colour);
+    await expect.poll(pictures).toBe(n + 1);
+  }
+  expect(await look()).toEqual(['dynamic', 'neutral']);
+  await drop('teal');
+  await expect.poll(look).toEqual(['dynamic', 'pictures']);
+});
+
 for (const tab of ['board', 'look', 'system']) {
   test(`every control on the ${tab} tab changes something`, async ({ app }) => {
     // A card on the board: some rows only show over a board with content.

@@ -40,7 +40,7 @@
   height: var(--chrome-button-h);
   /* The ring is drawn inside the bar and not as a border round it: a border
      takes its width off every button's height. */
-  outline: var(--hairline) solid var(--rule-2);
+  outline: var(--hairline) solid var(--panel-edge);
   outline-offset: calc(-1 * var(--hairline));
   border-radius: var(--leaf);
   background: var(--paper-card);
@@ -69,7 +69,7 @@
 @media (hover: hover) {
   :is(#toolbar-tools, #zoom-ctl, #history-ctl) > button:hover:not(:disabled) {
     background: var(--paper-2);
-    color: var(--accent-deep);
+    color: var(--ink);
   }
 }
 :is(#toolbar-tools, #zoom-ctl, #history-ctl) > button:active:not(:disabled) { background: var(--paper-3); }
@@ -143,7 +143,7 @@
   align-items: stretch;
   height: var(--toolbar-h);
   /* Ring inside, not a border: see #zoom-ctl. */
-  outline: var(--hairline) solid var(--rule-2);
+  outline: var(--hairline) solid var(--panel-edge);
   outline-offset: calc(-1 * var(--hairline));
   border-radius: var(--leaf);
   overflow: hidden;
@@ -212,7 +212,7 @@
 /* Phone-only tool (More). */
 #toolbar [data-mobile] { display: none; }
 
-#toolbar button:active { background: var(--paper-3); color: var(--accent-deep); }
+#toolbar button:active { background: var(--paper-3); color: var(--ink); }
 /* The phone's handle fills the bar (mobile.css), so it takes the bar's ring. */
 #toolbar-toggle:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -220,7 +220,7 @@
 }
 /* A button whose flyout is down (ui/flyout.ts) keeps the hover look, so the
    menu shows which tool it belongs to. */
-#toolbar button[aria-expanded="true"] { background: var(--paper-2); color: var(--accent-deep); }
+#toolbar button[aria-expanded="true"] { background: var(--paper-2); color: var(--ink); }
 #toolbar svg {
   /* Even, or every icon lands on a half pixel. */
   width: 16px; height: 16px;
@@ -268,7 +268,7 @@
   gap: 2px;
   padding: 4px;
   border-radius: var(--leaf);
-  outline: var(--hairline) solid var(--rule-2);
+  outline: var(--hairline) solid var(--panel-edge);
   outline-offset: calc(-1 * var(--hairline));
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -290,7 +290,7 @@
 }
 #pen-bar svg { width: 16px; height: 16px; }
 @media (hover: hover) {
-  #pen-bar button:hover { background: var(--paper-2); color: var(--accent-deep); }
+  #pen-bar button:hover { background: var(--paper-2); color: var(--ink); }
 }
 #pen-bar button:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -343,7 +343,7 @@
   gap: 2px;
   padding: 3px 10px 3px 3px;
   border-radius: var(--leaf);
-  outline: var(--hairline) solid var(--rule-2);
+  outline: var(--hairline) solid var(--panel-edge);
   outline-offset: calc(-1 * var(--hairline));
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -368,7 +368,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--accent-text);
+  color: var(--accent-word);
   font: inherit;
   cursor: pointer;
 }
@@ -430,7 +430,7 @@
   column-gap: 8px;
   row-gap: 4px;
   padding: 7px 12px 8px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -644,9 +644,9 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  #nowplaying .np-qbtn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  #nowplaying .np-qbtn:hover { background: var(--paper-2); color: var(--ink); }
 }
-#nowplaying .np-qbtn:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+#nowplaying .np-qbtn:focus-visible { background: var(--paper-2); color: var(--ink); }
 /* The press: one step further into the paper than hover. */
 #nowplaying .np-qbtn:active { background: var(--paper-3); }
 #nowplaying .np-qbtn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
@@ -682,7 +682,7 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -788,13 +788,13 @@
               rotate var(--dur-base) var(--ease-back);
 }
 @media (hover: hover) {
-  #tour button:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
+  #tour button:hover:not(:disabled) { background: var(--paper-2); color: var(--ink); }
 }
 /* A dead end button (stepTour() clamps) must not darken under a press. */
 #tour button:active:not(:disabled) { background: var(--paper-3); }
 /* Half strength when dead, as on the zoom cluster. */
 #tour button:disabled { color: color-mix(in srgb, var(--ink-3) 55%, transparent); cursor: default; }
-#tour button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
+#tour button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--ink); }
 #tour button svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* Leaving keeps the far end. */
 #tour .tour-close { margin-left: auto; }
@@ -859,7 +859,7 @@
   align-items: center;
   gap: 6px;
   min-height: var(--chrome-button-h);
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper);
   box-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 12%, transparent);
@@ -875,12 +875,10 @@
 @media (hover: hover) {
   #pick-done:hover, #clean-top .clean-x:hover {
     background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
     transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
   }
 }
-#pick-done:focus-visible, #clean-top .clean-x:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+#pick-done:focus-visible, #clean-top .clean-x:focus-visible { background: var(--paper-2); color: var(--ink); }
 /* A faster curve on press: the hover's spring is too slow for a click. */
 #pick-done:active, #clean-top .clean-x:active {
   transform: scale(var(--btn-press));
@@ -995,8 +993,8 @@
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  #tour-editor .tour-play:not(:disabled):hover { background: var(--paper-3); color: var(--accent-deep); }
-  #tour-editor .tour-add.is-primary:not(:disabled):hover { background: var(--accent-deep); }
+  #tour-editor .tour-play:not(:disabled):hover { background: var(--paper-3); color: var(--ink); }
+  #tour-editor .tour-add.is-primary:not(:disabled):hover { background: var(--accent-press); }
   /* Mixed toward the ink, so it deepens on a dark palette too. */
   #tour-editor .tour-add.is-cut:not(:disabled):hover {
     background: color-mix(in srgb, var(--danger) 86%, var(--ink));
@@ -1206,7 +1204,7 @@
 #hud {
   display: flex;
   align-items: stretch;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   overflow: hidden;
   background: var(--paper-card);
@@ -1219,5 +1217,5 @@
 /* Nowrap: each slot holds board units and the real measurement. */
 #hud span { padding: 6px 11px; white-space: nowrap; }
 #hud span + span { border-left: 1px solid var(--rule); }
-#hud-xy { color: var(--accent-deep); }
+#hud-xy { color: var(--control-deep); }
 #hud[hidden] { display: none; }

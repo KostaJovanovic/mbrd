@@ -35,7 +35,6 @@
   /* World-space type — zooms with the board, not on the chrome scale.
      Sorted deliberately off-scale by visual-audit item 2. */
   font-size: 12px;
-  font-style: var(--display-italic);
   line-height: 1.25;
   color: var(--ink-2);
   white-space: nowrap;
@@ -115,13 +114,12 @@
 .fh-kind {
   flex: none;
   font-family: var(--font-display);
-  font-style: var(--display-italic);
   font-weight: calc(var(--display-weight) + 100);
   font-size: var(--ix-kind);
   line-height: 1;
   letter-spacing: calc(0.16em * var(--ls-scale));
   text-transform: uppercase;
-  color: var(--accent-text);
+  color: var(--accent-word);
   border-bottom: var(--board-hairline) solid var(--rule);
   padding-bottom: calc(var(--ix-pad) * 0.42);
   white-space: nowrap;
@@ -159,8 +157,8 @@
 #world.zoom-far .item[data-type="audio"] .fh-name { -webkit-line-clamp: 1; text-align: center; }
 
 /* The inner bookplate rule retires once two hairlines would be too close to
-   read as two lines. Not the fence — fences.css puts the cork on this same
-   ::after, and this rule outranks the cork by an id. */
+   read as two lines. Not the fence — fences.css puts the weave on this same
+   ::after, and this rule outranks it by an id. */
 #world.zoom-far .card:not(.fence-card)::after { content: none; }
 /* The card's edge moves to .item while the body is down. ::after rather than
    box-shadow so it paints over children. Ghosts, fences and title cards are

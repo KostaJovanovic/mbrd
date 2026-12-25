@@ -6,10 +6,11 @@
  * tests/appearance.test.js enforces the parity. Without this, vars would let
  * a .mbrd set any CSS property (display:none, url() fetches, etc). */
 export const TOKENS = new Set([
-  '--accent', '--accent-deep', '--accent-fg', '--accent-text', '--accent-warm',
-  '--body-italic', '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap',
-  '--chrome-button-h', '--chrome-button-touch', '--chrome-button-w', '--cork',
-  '--danger', '--density', '--display-italic', '--display-weight', '--dur-base',
+  '--accent', '--accent-deep', '--accent-fg', '--accent-press', '--accent-text', '--accent-warm', '--accent-word',
+  '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap',
+  '--chrome-button-h', '--chrome-button-touch', '--chrome-button-w',
+  '--control', '--control-deep', '--control-fg', '--control-text',
+  '--danger', '--density', '--display-weight', '--dur-base',
   '--dur-fast', '--dur-palette', '--dur-travel', '--dur-zoom',
   '--ease', '--ease-back', '--ease-in',
   '--font-body', '--font-display', '--font-mono', '--font-sans',
@@ -22,10 +23,11 @@ export const TOKENS = new Set([
   '--ink', '--ink-2', '--ink-3',
   '--item-bg', '--item-border', '--item-shadow', '--leaf', '--leafy',
   '--lift-drag', '--lift-hover', '--ls-scale', '--note-1', '--note-2',
-  '--note-3', '--note-4', '--note-radius', '--note-shadow',
+  '--note-3', '--note-4', '--note-fade', '--note-ink', '--note-ink-2',
+  '--note-radius', '--note-shadow', '--note-stock',
   '--note-wash-amber', '--note-wash-graphite', '--note-wash-olive',
   '--note-wash-terracotta',
-  '--paper', '--paper-2', '--paper-3', '--paper-card', '--radius',
+  '--panel-edge', '--paper', '--paper-2', '--paper-3', '--paper-card', '--radius',
   '--radius-pill', '--radius-sm', '--radius-xs', '--rule', '--rule-2', '--scrim', '--sel-corner',
   '--sel-gap', '--sel-line', '--sel-reach', '--select', '--select-fill',
   '--shade', '--shadow-1', '--shadow-2', '--sheet-fill', '--sheet-grip', '--sheet-line',
@@ -90,6 +92,11 @@ export const WHIMSY = ['Softish', 'Middle', 'Harsh.'];
 
 /** Middle. A board that has never been near the slider is at this one. */
 export const DEFAULT_WHIMSY = 1;
+
+/** The palette of a new board and of a first visit. Not what an empty `palette`
+ *  means: that is Papyrus, the bare :root, in every board saved before this.
+ *  The pre-paint scripts (index.html, privacy.html) spell it out. */
+export const DEFAULT_PALETTE = 'neutral';
 
 /** Clamp to a valid whimsy index. || 0 catches NaN (clamp alone returns NaN). */
 export const clampWhimsy = (v: unknown) =>

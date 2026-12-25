@@ -1187,6 +1187,8 @@ function toggleNotes(id: string) {
 function paintNoteSheet(el: HTMLElement, note: Item) {
   const tint = noteTint(note.meta?.tint);
   if (tint) el.style.background = `var(--note-${tint})`;
+  // Its words are dark in the dark as well (tokens.css, 3c); on plain card they are not.
+  el.classList.toggle('is-sheet', !!tint);
 }
 
 /** Keep a press inside the notes off the tile under them. */

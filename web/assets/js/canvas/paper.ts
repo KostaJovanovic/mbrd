@@ -69,7 +69,7 @@ function draw() {
   const w = toUnits(mm.w, s.scale) * vp.zoom;
   const h = toUnits(mm.h, s.scale) * vp.zoom;
 
-  // Use axisOrigin() (not raw origin) so the sheet and the origin mark agree.
+  // Use axisOrigin() (not raw origin) so the sheet and the axes agree.
   const o = vp.axisOrigin();
   const d = deviceRatio();
   // Snap both edges (not edge + width) so the box does not breathe by 1px during pan.
@@ -181,9 +181,8 @@ function build(host: HTMLElement | null): HTMLElement | null {
     node.id = 'paper';
     node.setAttribute('aria-hidden', 'true');
     node.hidden = true;
-    // After #grid-ink (over lattice), before everything else (under axes/items).
-    const grid = host.querySelector(':scope > #grid-ink');
-    grid ? grid.after(node) : host.prepend(node);
+    // Under axes and items.
+    host.prepend(node);
   }
   caption = node.querySelector<HTMLElement>('#paper-label');
   if (!caption) {

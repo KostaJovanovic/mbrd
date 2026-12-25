@@ -38,6 +38,8 @@
   user-select: text;
 }
 
+/* Over a picked fence's open body (canvas/input.ts). */
+#viewport.over-fence { cursor: grab; }
 #viewport.is-panning { cursor: grabbing; }
 #viewport.can-pan    { cursor: grab; }
 /* Z held: the zoom box (canvas/input.ts). */
@@ -65,6 +67,9 @@
   transform-origin: 0 0;
   /* No layer promotion here: _pin() in canvas/viewport.ts sets will-change for
      a gesture only. Permanent, it pins the raster scale (blink on zoom-out). */
+}
+/* #web-plane too, for the fences' faces in it. */
+#world, #web-plane {
   --iz: 1;
   /* One screen pixel at any zoom. Not --hairline, which a .mbrd may set and
      redeclaring it here would override. */
@@ -74,9 +79,17 @@
   --device-px: calc(1px / var(--dpr, 1));
 }
 
+/* The interface's sizes and corner are not the cards', nor a document's. */
+#world, #mobile-feed, .viewer-md, .doc-flow, .tex-doc, .viewer-note-sheet, .ed-scroll {
+  --t-body: 15px;
+  --t-tiny: 11px;
+  --leaf: calc(var(--radius) * 0.77);
+  font-size: var(--t-body);
+}
+
 /* Harsh only: whole device pixels. Elsewhere the line is pale and rounding
    down would make it vanish. */
-:root[data-whimsy="2"] #world {
+:root[data-whimsy="2"] :is(#world, #web-plane) {
   --board-hairline: calc(max(var(--device-px), round(down, var(--hairline), var(--device-px))) * var(--iz));
 }
 
@@ -214,21 +227,28 @@
 /* Grid lattice. Sized in device pixels by canvas/grid.ts and stretched to CSS
    pixels so marks snap to the device grid. Position/size written per paint. */
 #grid-ink {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
 
-/* Stands in for #grid-ink and #axis-ink while the view moves (holdGrid() in
+/* Stand in for #grid-ink and #axis-ink while the view moves (holdGrid() in
    canvas/grid.ts). Deliberately not composited - see there. */
 #grid-hold {
+  position: fixed;
+  pointer-events: none;
+}
+#axis-hold {
   position: absolute;
+  inset: 0;
   pointer-events: none;
   overflow: hidden;
 }
-#grid-hold > i { position: absolute; left: 0; top: 0; }
+#axis-hold > i { position: absolute; left: 0; top: 0; }
+/* As #viewport, which they are not in (mobile.css). */
+:root[data-board-mode="mobile"] :is(#grid-ink, #grid-hold) { visibility: hidden; }
 
 /* Paper outline in screen space (canvas/paper.ts) — a border inside the
    transform would scale with zoom and stop reading as a drawn edge. */
@@ -324,11 +344,10 @@
 }
 /* Dark: card stock for white, and the surround darkens rather than lifts. */
 :root[data-scheme="dark"] #mobile-surround { background: color-mix(in srgb, var(--scrim) 30%, transparent); }
-:root[data-scheme="dark"] #mobile-board-frame {
-  background: color-mix(in srgb, var(--accent) var(--mobile-board-accent), var(--paper-card));
-}
+:root[data-scheme="dark"] #mobile-board-frame { background: var(--paper-card); }
 :root[data-whimsy="0"] #mobile-board-frame { --mobile-board-accent: 7%; }
 :root[data-whimsy="2"] #mobile-board-frame { --mobile-board-accent: 4.5%; }
+:root[data-palette="neutral"] #mobile-board-frame { --mobile-board-accent: 0%; }
 /* The 3:2 masthead on the board's top edge, sized by canvas/mobile-frame.ts.
    Scrolls by transform from `top: 0`, so no layout per frame. Inert to the
    pointer: a finger on it scrolls the board. */
@@ -552,9 +571,9 @@
 #world:not(.zoom-far) .item[data-type="title"]:hover::after,
 #world:not(.zoom-far) .item[data-type="title"].is-selected::after { pointer-events: auto; }
 @media (hover: hover) {
-  .item-pen:hover { background: var(--paper-2); color: var(--accent-deep); border-color: var(--accent-text); }
+  .item-pen:hover { background: var(--paper-2); color: var(--control-deep); border-color: var(--control-text); }
 }
-.item-pen:focus-visible { background: var(--paper-2); color: var(--accent-deep); border-color: var(--accent-text); }
+.item-pen:focus-visible { background: var(--paper-2); color: var(--control-deep); border-color: var(--accent-text); }
 .item-pen svg { width: calc(var(--icon-glyph) * var(--iz, 1)); height: calc(var(--icon-glyph) * var(--iz, 1)); }
 /* Gone from 40% zoom down, with the badges (item-chrome.css). */
 #world.zoom-far .item-pen { display: none; }
@@ -568,27 +587,10 @@
 }
 
 :root[data-board-mode="mobile"] #axis-ink,
-:root[data-board-mode="mobile"] #origin-mark,
 :root[data-board-mode="mobile"] #web { display: none !important; }
 /* By board mode, not screen width, so no width query. */
 :root[data-board-mode="mobile"] #zoom-ctl,
 :root[data-board-mode="mobile"] #scale-bar { display: none; }
-
-/* Origin mark. viewport.ts places it by transform alone, centring included, so
-   left and top stay 0 - see there why. */
-#origin-mark {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 36px;
-  height: 36px;
-  color: var(--accent-text);
-  opacity: 0.7;
-  pointer-events: none;
-}
-/* No axes: a plain circle at every whimsy tier. */
-#viewport.no-axes #origin-mark > * { display: none; }
-#viewport.no-axes #origin-mark > .om-ring { display: inline; }
 
 #marquee {
   position: absolute;
@@ -607,7 +609,8 @@
   z-index: 5;
 }
 
-/* The lines between items (canvas/web.ts). #web-plane takes #world's transform
+/* The lines between items (canvas/web.ts), over the fences' faces (fences.css),
+   so a line shows inside a fence. #web-plane takes #world's transform
    but is not inside it: inside, the lines merged the cards they cross into one
    layer and the WebView ran out of tile memory below 30% zoom. */
 #web-plane {
@@ -619,6 +622,8 @@
   transform-origin: 0 0;
   pointer-events: none;
 }
+/* Off while it is empty: showLines() in canvas/web.ts. */
+#web-plane.no-lines:not(:has(> .item-shadow:not(.is-rolled))) { display: none; }
 #web {
   position: absolute;
   overflow: visible;

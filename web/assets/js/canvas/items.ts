@@ -51,6 +51,7 @@ const dealt = new Map<string, string>();
 // Set together by initItems(), so one being set means all are (hence the `!`).
 let worldEl: HTMLElement | null = null;
 let shadowLayerEl: HTMLElement | null = null;
+let faceLayerEl: HTMLElement | null = null;   // #web-plane, for the fences' twins
 let ringLayerEl: HTMLElement | null = null;
 let vp: Viewport | null = null;
 
@@ -232,6 +233,7 @@ function reindex(delta?: ItemsDelta) {
 export function initItems(world: HTMLElement, viewport: Viewport) {
   worldEl = world;
   shadowLayerEl = world.querySelector('#item-shadows');
+  faceLayerEl = viewport.plane;
   ringLayerEl = world.querySelector('#item-rings');
   vp = viewport;
   // Card buttons, delegated once. The callbacks are wired later, so each row
@@ -259,7 +261,7 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
       return;
     }
     // The corner badges are buttons, so canvas/input.ts never drags from one.
-    const badge = t?.closest('.item-badge');
+    const badge = t?.closest('.item-badge') ?? pickedBadgeAt(e.clientX, e.clientY);
     if (!badge) return;
     const id = itemIdFromEvent(badge);
     if (!id) return;
@@ -784,8 +786,7 @@ export function sync(restack = true, viewPath = false) {
     // A node built without a restack takes its rank from the last one.
     if (!el) node.style.zIndex = String(stackIndex.get(id) ?? 0);
     if (!node.isConnected) worldEl.append(node);
-    const shadow = shadows.get(id);
-    if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
+    hangTwin(id);
   }
   // The title card stays mounted whatever the pan, so ui/mobile-header.ts can
   // always style it. Desktop only: Mobile's title is the masthead.
@@ -797,8 +798,7 @@ export function sync(restack = true, viewPath = false) {
       onScreen.add(title.id);
       const node = nodes.get(title.id) || build(title);
       if (!node.isConnected) worldEl.append(node);
-      const shadow = shadows.get(title.id);
-      if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
+      hangTwin(title.id);
     }
   }
   // Detach pass over what is mounted. A node is discarded, or kept detached for
@@ -868,8 +868,7 @@ export function ensureMounted(id: string) {
   const had = nodes.get(id);
   const el = had || build(item);
   if (!el.isConnected) worldEl!.append(el);
-  const shadow = shadows.get(id);
-  if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
+  hangTwin(id);
   // Only a new card lacks a rank, and each pass orders the whole board.
   if (!had) paintStack();
   return el;
@@ -899,8 +898,7 @@ function build(item: Item) {
   nodes.set(item.id, el);
   drawnFrom.set(el, item);
   drawnSource.set(el, sourceOf(item));
-  // No shadow setting means no twin element at all.
-  if (quality.shadows && !noTwin(item)) {
+  if (wantsTwin(item)) {
     const twin = buildShadow(item, tilt);
     placeBox(twin, item);
     shadows.set(item.id, twin);
@@ -909,7 +907,7 @@ function build(item: Item) {
   place(el, item);
   // Grips on paintGrips()'s terms.
   if (selection.has(item.id)) {
-    el.classList.add('is-selected');
+    mark(item.id, 'is-selected', true, el);
     setGrips(el, !isPinned(item), selection.size <= GRIPS_AT_ONCE);
   }
   if (isFiltered(item)) mark(item.id, 'is-filtered', true, el);
@@ -921,22 +919,33 @@ function build(item: Item) {
 }
 
 /** Types with no twin in #item-shadows: the twin is a rounded box, and their
- *  silhouette is not (or, for a fence, a shadow would read as a huge card).
- *  They cast their own shadows in CSS. */
-const NO_TWIN = new Set(['title', 'ghost', 'fence', 'sticker', 'archive', 'folder', 'drawing']);
+ *  silhouette is not. They cast their own shadows in CSS. */
+const NO_TWIN = new Set(['title', 'ghost', 'sticker', 'archive', 'folder', 'drawing']);
 
-/** Also none for a cut-out (meta.bare) or a faded note, whose twin would show
- *  through the paper as a grey block. */
-function noTwin(item: Item): boolean {
-  return NO_TWIN.has(item.type) || item.meta?.bare === true
-    || (item.type === 'note' && item.meta?.faded === true);
+/** A fence always: its twin is its face, not a shadow (buildShadow()). No shadow
+ *  setting means no other twin at all, and none for a cut-out (meta.bare) or a
+ *  faded note, whose twin would show through the paper as a grey block. */
+function wantsTwin(item: Item): boolean {
+  if (isFence(item)) return true;
+  return quality.shadows && !NO_TWIN.has(item.type) && item.meta?.bare !== true
+    && !(item.type === 'note' && item.meta?.faded === true);
+}
+
+/** Put an item's twin in its layer, if it has one and it is not there. */
+function hangTwin(id: string) {
+  const twin = shadows.get(id);
+  if (!twin || twin.isConnected) return;
+  const face = isFence(byId(id));
+  // The faces stack among themselves, under the lines (paintStack()).
+  if (face) twin.style.zIndex = String(stackIndex.get(id) ?? UNDERLAY_Z - 1);
+  (face ? faceLayerEl : shadowLayerEl)?.append(twin);
 }
 
 /** Add or remove an existing card's twin, since bare and faded change on a live
  *  card. The lean is read off the card: dealing again gives another angle. */
 function syncTwin(el: HTMLElement, item: Item) {
   const had = shadows.get(item.id);
-  const wants = quality.shadows && !noTwin(item);
+  const wants = wantsTwin(item);
   if (had && !wants) {
     had.remove();
     shadows.delete(item.id);
@@ -947,7 +956,7 @@ function syncTwin(el: HTMLElement, item: Item) {
   placeBox(twin, item);
   shadows.set(item.id, twin);
   // Mounted now; the next frame's pass would flicker.
-  if (shadowLayerEl && !twin.isConnected) shadowLayerEl.append(twin);
+  hangTwin(item.id);
 }
 
 /** The item each card was drawn from. A Timeline replay brings new item objects
@@ -1022,7 +1031,7 @@ function rebuild(id: string) {
   // What build() writes on the outer element, which changes on an 'item' too.
   writeFit(el, item);
   writeAdjust(el, item);
-  if (isFence(item)) writeFenceLook(el, item);
+  if (isFence(item)) for (const node of [el, shadows.get(id)]) if (node) writeFenceLook(node, item);
   if (item.type === 'note') writeNoteTint(el, item);
   writeMissing(el, item);
   syncTwin(el, item);
@@ -1204,7 +1213,8 @@ function resnap() {
 /** id -> z-index from the last restack, for nodes mounted on a view change. */
 let stackIndex = new Map<string, number>();
 
-// The lowest underlay in canvas.css (#web at -2); fences sink below it.
+// #web's z-index (canvas.css). Fences sink below it: in #world under the
+// shadows, and their faces under the lines beside #web in #web-plane.
 const UNDERLAY_Z = -2;
 
 /** Write effective z-order (visualStackOrder(), sticky chains as one layer) to
@@ -1217,7 +1227,10 @@ function paintStack() {
   const band = order.findIndex(id => !isFence(byId(id)));
   const fences = band < 0 ? order.length : band;
   const ranks = stackRanks(order.slice(fences), stackIndex, id => isSticky(byId(id)));
-  order.slice(0, fences).forEach((id, index) => ranks.set(id, index - fences + UNDERLAY_Z));
+  order.slice(0, fences).forEach((id, index) => {
+    ranks.set(id, index - fences + UNDERLAY_Z);
+    shadows.get(id)?.style.setProperty('z-index', String(ranks.get(id)));
+  });
   stackIndex = ranks;
   for (const [id, el] of nodes) el.style.zIndex = String(stackIndex.get(id) ?? 0);
 }
@@ -1326,6 +1339,16 @@ export function gripsNear(at = vp?.cursor): boolean {
   return built;
 }
 
+/** A picked item's corner badge under this screen point, whatever lies over it:
+ *  a fence is below every card, and a sticker's empty corner would take the press. */
+export function pickedBadgeAt(x: number, y: number): Element | null {
+  for (const node of document.elementsFromPoint(x, y)) {
+    const badge = node.closest('.item.is-selected > .item-badge');
+    if (badge) return badge;
+  }
+  return null;
+}
+
 /** What a card says on itself that its ring's rules read. Classes go across too:
  *  every `is-` state the card wears, from the drag lift to the roll. */
 const RING_ATTRS = ['data-type', 'data-locked', 'data-bare', 'data-grips', 'data-hint'] as const;
@@ -1431,6 +1454,7 @@ export function setCleanPlay(ids: Set<string> | null) {
 export function resetItems() {
   for (const el of nodes.values()) discard(el);
   nodes.clear();
+  for (const twin of shadows.values()) twin.remove();
   shadows.clear();
   rings.clear();
   ringLayerEl?.replaceChildren();
@@ -1438,7 +1462,6 @@ export function resetItems() {
   lastHoverId = null;
   hoverGroup = new Set();
   worn.stick = worn.pick = worn.aim = null;
-  shadowLayerEl!.replaceChildren();
   clearDisplay();   // display copies of the old board (canvas/display.ts)
   resetTilt();      // a fresh bag of leans
   dealt.clear();

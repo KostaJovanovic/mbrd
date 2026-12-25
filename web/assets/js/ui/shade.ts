@@ -1,5 +1,5 @@
-// A Debug-fold switch: drop shadows in plain black, or white on the dark sheet,
-// instead of mixed from the palette's ink, to judge the coloured ones against.
+// A Debug-fold switch: drop shadows in plain black, on both sheets, instead of
+// mixed from the palette's ink, to judge the coloured ones against.
 // Only marks :root; the colours are tokens.css, after section 3c. Kept on the
 // device, never in a board. No document reach at import.
 

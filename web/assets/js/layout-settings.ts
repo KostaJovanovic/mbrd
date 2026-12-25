@@ -20,16 +20,16 @@ export const FRAUNCES_STACK = '"Fraunces", "Piazzolla", Georgia, serif';
 /** Tokens only the whimsy axis declares; sliding it drops them to the
  *  stylesheet. tests/appearance.test.js holds this against tokens.css. */
 export const AXIS_TOKENS = [
-  '--body-italic', '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap', '--cork',
-  '--display-italic', '--display-weight', '--dur-base', '--dur-fast',
+  '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap',
+  '--dur-base', '--dur-fast',
   '--dur-travel', '--dur-zoom', '--ease', '--ease-back',
   '--font-mono', '--font-serif', '--ghost-edge', '--ghost-ink',
   '--ghost-ink-2', '--ghost-weight', '--grain', '--grid-alpha', '--grid-dot',
   '--grow-hover', '--highlight', '--highlight-ink', '--item-border',
-  '--item-shadow', '--lift-drag', '--lift-hover', '--note-1', '--note-2',
-  '--note-3', '--note-4', '--note-shadow', '--radius', '--radius-pill',
+  '--item-shadow', '--leaf', '--lift-drag', '--lift-hover', '--note-1', '--note-2',
+  '--note-3', '--note-4', '--note-shadow', '--panel-edge', '--radius', '--radius-pill',
   '--sel-corner', '--sel-gap', '--sel-line', '--sel-reach', '--shadow-1',
-  '--shadow-2', '--stock', '--t-title', '--tilt-drag',
+  '--stock', '--t-title', '--tilt-drag',
   '--tilt-max', '--vignette', '--wash',
 ];
 

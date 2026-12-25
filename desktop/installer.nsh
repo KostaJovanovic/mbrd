@@ -41,13 +41,13 @@
 ; scaled display.
 ManifestDPIAware true
 
-; The paper look at the middle whimsy tier (tokens.css :root --paper, --ink,
+; The default look, Neutral at the middle whimsy tier (tokens.css --paper, --ink,
 ; --ink-2, --accent). Light only: themed Windows radio buttons ignore a text
 ; colour, so dark text on a dark page would vanish.
-!define MBRD_BG     faf8f3
-!define MBRD_INK    31261b
-!define MBRD_MUTED  615141
-!define MBRD_ACCENT b94900
+!define MBRD_BG     f7f7f7
+!define MBRD_INK    1c1c1c
+!define MBRD_MUTED  555555
+!define MBRD_ACCENT 056dff
 !define MUI_TEXTCOLOR ${MBRD_INK}
 
 ; The uninstaller is compiled from this same file with BUILD_UNINSTALLER set,
@@ -563,11 +563,11 @@ ManifestDPIAware true
       SetCtlColors $1 ${MBRD_MUTED} ${MBRD_BG}
       SendMessage $1 ${WM_SETFONT} $mbrdFontBody 0
       ; A flat bar in the accent. Themed, Windows paints its own green one and
-      ; ignores the colour. COLORREF is 0x00BBGGRR: b94900 and faf8f3.
+      ; ignores the colour. COLORREF is 0x00BBGGRR: 056dff and f7f7f7.
       GetDlgItem $1 $0 1004
       System::Call "uxtheme::SetWindowTheme(p r1, w ' ', w ' ')"
-      SendMessage $1 ${PBM_SETBARCOLOR} 0 0x000049B9
-      SendMessage $1 ${PBM_SETBKCOLOR} 0 0x00F3F8FA
+      SendMessage $1 ${PBM_SETBARCOLOR} 0 0x00FF6D05
+      SendMessage $1 ${PBM_SETBKCOLOR} 0 0x00F7F7F7
       ${if} $mbrdPortable == "1"
         !insertmacro MUI_HEADER_TEXT "Setting up the portable copy" "mbrd is going into $INSTDIR."
       ${else}

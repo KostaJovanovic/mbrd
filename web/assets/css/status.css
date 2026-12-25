@@ -26,7 +26,6 @@
   box-shadow: var(--shadow-2);
   /* Off the type scale on purpose: a banner read at a glance during a drag. */
   font-size: 19px;
-  font-style: var(--display-italic);
   color: var(--accent-deep);
   animation: bloom var(--dur-base) var(--ease-back);
 }
@@ -44,7 +43,7 @@
   left: 50%;
   width: min(330px, calc(100vw - 28px));
   padding: 10px 14px 11px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
@@ -79,7 +78,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   color: var(--ink);
 }
 #busy-count {
@@ -155,12 +153,11 @@
 .toast-line {
   max-width: 100%;
   padding: 10px 20px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   text-align: center;
   transform: rotate(-0.5deg);
   pointer-events: auto;
@@ -176,7 +173,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent-text);
+  color: var(--accent-word);
   font: inherit;
   font-style: normal;
   text-decoration: underline;

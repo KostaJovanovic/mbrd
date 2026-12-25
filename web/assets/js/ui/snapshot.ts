@@ -12,7 +12,7 @@ import { itemBounds, PRINT_MAT, PRINT_CHIN } from '../geometry.ts';
 import { assetURL, getAsset } from '../storage/assets.ts';
 import { paperMm, toUnits, clampScale, MM_PER_INCH } from '../measure.ts';
 import { connMeta } from '../board-model.ts';
-import { CLEARANCE, routeConnection, pathData } from '../web-route.ts';
+import { CLEARANCE, routeConnection, obstaclesFor, pathData } from '../web-route.ts';
 import type { RouteOpts } from '../web-route.ts';
 // The lattice's policy, shared with the live grid: mark spacing, major
 // frequency and weight, which tier draws crosses. Only the *drawing* is
@@ -164,8 +164,13 @@ function areaBudget(worldW: number, worldH: number, maxEdge: number, want = 1): 
   return drawsPastArea() ? Infinity : MAX_AREA;
 }
 
-/** Everything on the board that is a thing rather than a hint to the person. */
-const drawable = () => board.items.filter(i => i.type !== 'ghost');
+/** Everything on the board that is a thing rather than a hint to the person, a
+ *  fence at the size it is drawn, which on the grid is past its box (fences.css). */
+const drawable = () => {
+  const out = 2 * (parseFloat(readToken('--fence-out')) || 0);
+  return board.items.filter(i => i.type !== 'ghost')
+    .map(i => (out && i.type === 'fence' ? { ...i, w: i.w + out, h: i.h + out } : i));
+};
 
 function loadImage(url: string | null): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
@@ -827,28 +832,39 @@ async function paintText(p: Paint) {
   ctx.restore();
 }
 
-/** A fence: a stroked rounded rectangle with its name on the bottom bar. Stroked,
- *  so it doesn't wash over the cards inside. */
+/** A fence: its face and its name along the top, a black tag at Harsh, as
+ *  fences.css draws them. The cloth's weave and stitching are left out. */
 function paintFence({ ctx, it, w, h, look, scale }: Paint) {
-  const r = Math.min(24 * scale, Math.min(w, h) / 2);
+  const tier = document.documentElement.dataset.whimsy;
+  const tint = Number(it.meta?.tint) || 0;
   ctx.save();
-  ctx.strokeStyle = look.rule;
-  ctx.lineWidth = Math.max(1, 1.5 * scale);
-  roundRect(ctx, -w / 2, -h / 2, w, h, r);
-  ctx.stroke();
+  ctx.fillStyle = readToken(tint ? `--fence-${tint}` : '--fence') || look.card;
+  const r = look.radius * (tier === '0' ? 1 : 1.4) * scale;
+  roundRect(ctx, -w / 2, -h / 2, w, h, Math.min(r, w / 2, h / 2));
+  ctx.fill();
+  if (tier === '2') {
+    ctx.strokeStyle = look.border;
+    ctx.lineWidth = Math.max(1, scale);
+    ctx.stroke();
+  }
 
   const name = (it.name || '').slice(0, 80);
   if (name && look.detail === 'full') {
-    const size = Math.max(11, Math.min(28 * scale, h * 0.08));
-    const bar = size * 1.9;
-    ctx.fillStyle = look.card;
-    roundRect(ctx, -w / 2, h / 2 - bar, w, bar, r);
-    ctx.fill();
-    ctx.fillStyle = look.ink;
-    ctx.font = `600 ${size}px ${look.display}`;
+    // The label's clamp(), in world units.
+    const size = Math.min(24, Math.max(10.5, it.w * 0.02)) * scale;
+    ctx.font = `500 ${size}px ${look.body}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(name, -w / 2 + size, h / 2 - bar / 2, w - size * 2);
+    const tag = tier === '2';
+    const inset = size * (tag ? 0.7 : tier === '0' ? 1.3 : 1);
+    const room = w - inset * 2;
+    const mid = -h / 2 + size * (tag ? 1 : tier === '0' ? 1.68 : 1.38);
+    if (tag) {
+      ctx.fillStyle = look.ink;
+      ctx.fillRect(-w / 2, -h / 2, Math.min(ctx.measureText(name).width, room) + inset * 2, size * 2);
+    }
+    ctx.fillStyle = tag ? look.card : look.ink;
+    ctx.fillText(name, -w / 2 + inset, mid, room);
   }
   ctx.restore();
 }
@@ -861,9 +877,9 @@ function paintFence({ ctx, it, w, h, look, scale }: Paint) {
 function paintNote({ ctx, it, w, h, look, scale }: Paint) {
   ctx.fillStyle = readToken(`--note-${(Number(it.meta?.tint) || 1)}`) || '#fff7d6';
   roundRect(ctx, -w / 2, -h / 2, w, h, Math.min(look.noteRadius * scale, w / 2, h / 2));
-  // Low opacity: the paper at 60% and the words solid, as cards.css draws it.
+  // Low opacity: the paper alone and the words solid, as cards.css draws it.
   const alpha = ctx.globalAlpha;
-  if (itemFaded(it)) ctx.globalAlpha = alpha * 0.6;
+  if (itemFaded(it)) ctx.globalAlpha = alpha * (parseFloat(readToken('--note-fade')) || 60) / 100;
   ctx.fill();
   ctx.globalAlpha = alpha;
   if (look.detail !== 'full') return;
@@ -907,9 +923,11 @@ function paintNote({ ctx, it, w, h, look, scale }: Paint) {
   const room = h - pad * 2;
   let y = -h / 2 + pad + (rich.valign === 'middle' ? Math.max(0, (room - total) / 2)
     : rich.valign === 'bottom' ? Math.max(0, room - total) : 0);
+  // The dark's own: a note is light paper there (tokens.css, 3c).
+  const ink = readToken('--note-ink') || look.ink, ink2 = readToken('--note-ink-2') || look.ink2;
   for (const l of set) {
     ctx.font = l.font;
-    ctx.fillStyle = l.title ? look.ink : look.ink2;
+    ctx.fillStyle = l.title ? ink : ink2;
     for (const row of l.rows) {
       if (y + l.lh > h / 2 - pad + l.lh * 0.25) break;
       ctx.fillText(row, -w / 2 + pad, y + (l.lh - l.px) / 2, maxW);
@@ -1224,7 +1242,9 @@ function paintWeb(
       id: i.id, x: i.x, y: -i.y, w: i.w, h: i.h,
       rot: -(i.rot || 0) + tiltOf(i.id) * look.lean,
     }]));
-  const all = [...boxes.values()];
+  const fences = items
+    .filter(i => i.type === 'fence' && i.meta?.rolled !== true)
+    .map(i => ({ id: i.id, x: i.x, y: -i.y, w: i.w, h: i.h, rot: 0 }));
   // The whimsy tier's own routing shape, the translation look() makes in
   // canvas/web.ts - restated because that one reads the live viewport's grid
   // step, which there isn't one of here.
@@ -1249,8 +1269,11 @@ function paintWeb(
     const a = boxes.get(aId), b = boxes.get(bId);
     if (!a || !b) continue;
     const meta = connMeta(conn[2]);
-    const obstacles = all.filter(o => o.id !== aId && o.id !== bId);
-    const routed = routeConnection(a, b, obstacles, opts);
+    // Round the fences, or across one when there is no way round, as on the board.
+    let routed = routeConnection(a, b, obstaclesFor(a, b, boxes.values(), fences), opts);
+    if (routed.blocked && fences.length) {
+      routed = routeConnection(a, b, obstaclesFor(a, b, boxes.values(), []), opts);
+    }
     const points = routed.points;
     if (points.length < 2) continue;
     // Softish leaves each card square to its face; the router chose the sides.
@@ -1433,12 +1456,24 @@ export function exportSize(opts: ExportOpts) {
   };
 }
 
+/** The fences, largest at the back, and the rest by z: the lines and shadows are
+ *  painted between the two, as on the board. */
+function layersOf(items: Item[]): [Item[], Item[]] {
+  const byZ = [...items].sort((p, q) => (p.z || 0) - (q.z || 0));
+  return [
+    byZ.filter(i => i.type === 'fence').sort((p, q) => q.w * q.h - p.w * p.h),
+    byZ.filter(i => i.type !== 'fence'),
+  ];
+}
+
 /**
  * The board on a canvas, or null when empty. World y is up, canvas y down. A card
  * never yet on screen has no `--item-tilt` (tiltOf() gives 0) and comes out
  * straight.
  */
-async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, cards = true, aspect = 0) {
+async function renderBoardCanvas(
+  detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, aspect = 0, only?: 'ground' | 'lines',
+) {
   const plan = planRender(detail, opts, maxEdge, aspect);
   if (!plan) return null;
   const { items, b, margin, scale, w: W, h: H } = plan;
@@ -1460,22 +1495,28 @@ async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX
     y: ((b.y1 - y) + margin) * scale,
   });
 
-  ctx.fillStyle = look.paper;
-  ctx.fillRect(0, 0, W, H);
-  // On the ground, under the lattice and the cards - where the layer sits.
-  await paintGrain(ctx, look, project, scale, W, H);
+  // `only` is a layer by itself for boardSvg(): the ground under everything, or the
+  // lines and shadows between the fences and the cards.
+  if (only !== 'lines') {
+    ctx.fillStyle = look.paper;
+    ctx.fillRect(0, 0, W, H);
+    // On the ground, under the lattice and the cards - where the layer sits.
+    await paintGrain(ctx, look, project, scale, W, H);
 
-  paintGrid(ctx, look, project, {
-    x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin,
-  }, scale);
-  paintPaper(ctx, look, project, scale);
-  paintWeb(ctx, look, items, project, scale);
-
-  const ordered = [...items].sort((p, q) => (p.z || 0) - (q.z || 0));
-  paintShadows(ctx, look, ordered, project, scale, W, H);
+    paintGrid(ctx, look, project, {
+      x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin,
+    }, scale);
+    paintPaper(ctx, look, project, scale);
+  }
+  const [fences, cards] = layersOf(items);
+  const lines = () => {
+    paintWeb(ctx, look, items, project, scale);
+    paintShadows(ctx, look, cards, project, scale, W, H);
+  };
+  if (only === 'lines') lines();
   const stage = document.createElement('canvas');
-  // `cards` false is the ground alone - everything under the cards, for boardSvg().
-  for (const it of cards ? ordered : []) {
+  for (const it of only ? [] : [...fences, null, ...cards]) {
+    if (!it) { lines(); continue; }
     const at = project(it.x, it.y);
     const w = it.w * scale;
     const h = it.h * scale;
@@ -1538,7 +1579,7 @@ export const CARD_ASPECT = 4 / 3;
 export async function boardThumb(max = 360, aspect = 0) {
     // Rendered near its final size: at MAX_EDGE it passes iOS's canvas ceiling.
     // `aspect` is the board card's window shape; 0 is the board's own.
-  const shot = await renderBoardCanvas('thumb', EXPORT_DEFAULTS, max * 4, true, aspect);
+  const shot = await renderBoardCanvas('thumb', EXPORT_DEFAULTS, max * 4, aspect);
   if (!shot) return null;
   const scale = Math.min(1, max / Math.max(shot.w, shot.h));
   const tw = Math.max(1, Math.round(shot.w * scale));
@@ -1559,19 +1600,26 @@ export async function boardThumb(max = 360, aspect = 0) {
 }
 
 /**
- * The board as SVG, or null: ground as one picture, each card as markup
- * (ui/capture.ts) or else its painter's picture.
+ * The board as SVG, or null: the ground as one picture, the lines and shadows as
+ * another over the fences, each card as markup (ui/capture.ts) or else its
+ * painter's picture.
  */
 export async function boardSvg(opts: ExportOpts) {
   const plan = planRender('full', opts, MAX_EDGE);
-  const ground = await renderBoardCanvas('full', opts, MAX_EDGE, false);
-  if (!plan || !ground) return null;
+  const ground = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'ground');
+  const lines = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'lines');
+  if (!plan || !ground || !lines) return null;
   const { items, b, margin, scale } = plan;
   const look = readLook('full', opts);
-  const ordered = [...items].sort((p, q) => (p.z || 0) - (q.z || 0));
-  const captured = await captureCards(ordered, scale);
+  const worldW = ground.w / scale, worldH = ground.h / scale;
+  const [fences, rest] = layersOf(items);
+  const captured = await captureCards([...fences, ...rest], scale);
   const cards: SvgCard[] = [];
-  for (const it of ordered) {
+  for (const it of [...fences, null, ...rest]) {
+    if (!it) {
+      cards.push({ x: worldW / 2, y: worldH / 2, w: worldW, h: worldH, turn: 0, picture: lines.canvas.toDataURL('image/png') });
+      continue;
+    }
     const at = { x: (it.x - b.x0) + margin, y: (b.y1 - it.y) + margin, w: it.w, h: it.h, turn: turnOf(it, look) };
     const markup = captured?.cards.get(it.id);
     if (markup) { cards.push({ ...at, markup }); continue; }
@@ -1585,7 +1633,6 @@ export async function boardSvg(opts: ExportOpts) {
     await painterFor(it)({ ctx, it, w: c.width, h: c.height, look, scale });
     cards.push({ ...at, picture: c.toDataURL('image/png') });
   }
-  const worldW = ground.w / scale, worldH = ground.h / scale;
   const mm = (units: number) => units / clampScale(board.settings.scale);
   const svg = boardSvgText({
     w: worldW, h: worldH, mmW: mm(worldW), mmH: mm(worldH), rootAttrs: rootAttrs(),

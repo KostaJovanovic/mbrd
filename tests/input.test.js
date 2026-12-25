@@ -962,6 +962,13 @@ test('an unpicked card is the two-step gate under a finger and on Mobile', () =>
     { kind: 'move', id: 'a', additive: false, wasSelected: false });
 });
 
+test('a fence is picked first and moved after, under a mouse too', () => {
+  assert.deepEqual(pressIntent(press({ onCard: 'f', onFence: true, needsTapFirst: true })),
+    { kind: 'tapGate', id: 'f', additive: false });
+  assert.deepEqual(pressIntent(press({ onCard: 'f', onFence: true, wasSelected: true })),
+    { kind: 'move', id: 'f', additive: false, wasSelected: true });
+});
+
 test('a picked card moves under a finger without the gate', () => {
   assert.deepEqual(
     pressIntent(press({ onCard: 'a', pointerType: 'touch', wasSelected: true })),

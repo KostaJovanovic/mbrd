@@ -1,5 +1,5 @@
-// Background grid. Painted in screen space on #viewport so marks stay crisp
-// at any zoom. Spacing quantises in powers of two to avoid crowding.
+// Background grid. Painted in screen space, under the wallpaper and #viewport,
+// so marks stay crisp at any zoom. Spacing quantises in powers of two to avoid crowding.
 // Drawn on a <canvas>: dots at Softish/Middle, registration crosses at Harsh.
 // While the view moves below Full quality, a screen-space stand-in (holdGrid).
 
@@ -158,8 +158,6 @@ export function paintGrid(vp: Viewport) {
   lastView = { pan: { x: vp.pan.x, y: vp.pan.y }, zoom: vp.zoom,
                cx: vp.cx, cy: vp.cy, left: vp.left, top: vp.top, moving: vp.moving };
 
-  el.classList.toggle('no-axes', !axesVisible());
-
   paintAxes(vp);
 
   const canvas = ensureCanvas(el);
@@ -186,23 +184,26 @@ export function paintGrid(vp: Viewport) {
 
 // The held grid. A canvas is a composited layer, and under a moving board
 // (_pin() in viewport.ts) that splits it into a layer per card, which runs a
-// phone out of tile memory. So during a gesture the canvases come off and a
-// <div> carries the grid as SVG tiles (no viewBox, so marks never stretch) and
-// two bars. Screen-sized and outside #world on purpose: inside it, marks fill
+// phone out of tile memory. So during a gesture the canvases come off, a <div>
+// carries the grid as SVG tiles (no viewBox, so marks never stretch) and another
+// the axes as two bars, each where its canvas is: the wallpaper lies between.
+// Screen-sized and outside #world on purpose: inside it, marks fill
 // every tile of the pinned layer. Below Full quality only.
 
 /** The stand-in while a gesture is on; null when none is up. */
 let held: {
   node: HTMLElement;
+  axes: HTMLElement;
   bars: HTMLElement[];
 } | null = null;
 
 function holdGrid(vp: Viewport) {
   if (held) return;
   const grid = ensureCanvas(vp.el), axis = ensureAxisCanvas(vp.el);
-  const node = document.createElement('div');
+  const node = document.createElement('div'), axes = document.createElement('div');
   node.id = 'grid-hold';
-  node.setAttribute('aria-hidden', 'true');
+  axes.id = 'axis-hold';
+  for (const div of [node, axes]) div.setAttribute('aria-hidden', 'true');
   if (board.settings.grid) {
     // Majors first, so they paint on top - as paintGrid() lists them.
     const ink = gridInk();
@@ -217,15 +218,16 @@ function holdGrid(vp: Viewport) {
       bar.style.width = across ? '100%' : `${AXIS_PX}px`;
       bar.style.height = across ? `${AXIS_PX}px` : '100%';
       bar.style.background = gridInk().axis;
-      node.append(bar);
+      axes.append(bar);
       bars.push(bar);
       // Cancelled in releaseGrid().
       carried(bar);
     }
   }
   grid.after(node);
+  axis.after(axes);
   grid.style.display = axis.style.display = 'none';
-  held = { node, bars };
+  held = { node, axes, bars };
 }
 
 /** Lay the stand-in on this frame's view: its box, its tiles' size and offset, the two bars. */
@@ -246,8 +248,8 @@ function paintHeld(vp: Viewport) {
     node.style.backgroundPosition = `${at(major)}, ${at(minor)}`;
   }
   const [across, down] = held.bars;
-  if (across) across.style.translate = `0px ${(oy - AXIS_PX / 2).toFixed(2)}px`;
-  if (down) down.style.translate = `${(ox - AXIS_PX / 2).toFixed(2)}px 0px`;
+  if (across) across.style.translate = `0px ${(o.y - AXIS_PX / 2).toFixed(2)}px`;
+  if (down) down.style.translate = `${(o.x - AXIS_PX / 2).toFixed(2)}px 0px`;
 }
 
 /** The gesture is over: the stand-in goes and the canvases come back, for the caller to paint. */
@@ -255,6 +257,7 @@ function releaseGrid(vp: Viewport) {
   // A paused animation is never let go of by itself, and holds its bar with it.
   for (const bar of held?.bars ?? []) for (const hold of bar.getAnimations()) hold.cancel();
   held?.node.remove();
+  held?.axes.remove();
   held = null;
   ensureCanvas(vp.el).style.display = ensureAxisCanvas(vp.el).style.display = '';
   // The canvases still hold the frame the gesture started from.
@@ -318,7 +321,7 @@ function paintAxes(vp: Viewport) {
   const o = vp.axisOrigin();
   const d = canvas._dpr;
   // Band laid symmetrically about the pixel centre — rounding the start
-  // would push the rule off-centre relative to the origin mark
+  // would push the rule off-centre relative to the grid's marks
   const t = Math.max(1, AXIS_PX * d);
   const y = o.y * d - t / 2;
   const x = o.x * d - t / 2;
@@ -461,7 +464,7 @@ function lattice(ctx: CanvasRenderingContext2D, tileCss: number, o: { x: number;
   const i0 = Math.ceil((-reach - ox) / tile), i1 = Math.floor((W + reach - ox) / tile);
   const j0 = Math.ceil((-reach - oy) / tile), j1 = Math.floor((H + reach - oy) / tile);
 
-  // The axes cross on the middle mark's spot, which has the ring on it as well.
+  // The axes cross on the middle mark's spot.
   // With the axes off the mark stays: the held grid's tiles cannot leave one
   // out, and it would blink on every pan.
   const hole = axesVisible();
@@ -495,10 +498,10 @@ function lattice(ctx: CanvasRenderingContext2D, tileCss: number, o: { x: number;
 
 /** Get or create the grid canvas. Fallback for tests that mount #viewport without the full page. */
 function ensureCanvas(el: HTMLElement): InkCanvas {
-  let canvas = el.querySelector<InkCanvas>(':scope > #grid-ink');
+  let canvas = el.parentElement!.querySelector<InkCanvas>(':scope > #grid-ink');
   if (!canvas) {
     canvas = makeInkCanvas('grid-ink');
-    el.prepend(canvas);
+    el.before(canvas);
     // Fresh canvas has no box yet — invalidate so the first paint places it.
     lastBox = '';
   }

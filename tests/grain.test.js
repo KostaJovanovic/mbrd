@@ -88,37 +88,13 @@ test('everything wearing the stock fades on one band, and nothing writes it on t
     /opacity:\s*calc\(var\(--grain\) \* var\(--grain-fade, 1\)\);/);
 });
 
-test('cork is the softish end of the axis and nowhere else', async () => {
-  // A fence is a cork board at whimsy 0 (a scrapbook) and stays paper at
-  // the other two, where a spec sheet has no cork on it. Unscope either
-  // half and every board grows a pinboard.
+test('a fence is cloth at the softish end of the axis and nowhere else', () => {
   const css = appCss();
-  // Under the fence's own colour when it has one (R24), which is why the cork
-  // is the fallback of --fence-tint rather than the background outright.
-  assert.match(css, /:root\[data-whimsy="0"\] \.item\[data-type="fence"\] \{ background: var\(--fence-tint, var\(--cork\)\); \}/);
-  assert.match(css, /:root\[data-whimsy="0"\] \.fence-card::after\s*\{[^}]*cork-board\.webp/s);
-
-  // Declared in that tier and only there, so the middle/Harsh fallback
-  // stays --paper-2 by never being overwritten.
-  const tokens = await readFile(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
-  assert.equal(tokens.match(/^\s*--cork:/gm)?.length, 1, 'declared once');
-  const tier = tokens.slice(tokens.indexOf(':root[data-whimsy="0"] {'));
-  assert.ok(tier.slice(0, tier.indexOf('\n}')).includes('--cork:'),
-    '--cork escaped the softish block');
-});
-
-test('a cork region fades to cork rather than to grey', async () => {
-  // The tile and tint have to agree: past the band the chips stop
-  // resolving and the tile comes off, leaving the flat tint - if that were
-  // the paper tone, a region would change colour and stop being a region.
-  // --cork is the tile's mean for this reason, so the fade must stay in
-  // the opacity to ever be reached.
-  const css = appCss();
-  const cork = css.slice(css.indexOf(':root[data-whimsy="0"] .fence-card::after'));
-  const rule = cork.slice(0, cork.indexOf('}'));
-  // Pins that the fade is in the opacity, not the whole value, so tuning is free.
-  assert.match(rule, /opacity:[^;]*var\(--grain-fade, 1\)/);
-  // --grain is deliberately absent: that dial is how hard a tooth presses
-  // into paper, and cork is a material rather than a tooth.
-  assert.ok(!/var\(--grain\)/.test(rule), 'cork is not a grain');
+  // The face is the fallback, so a fence's own colour (R24) wins at every level.
+  assert.match(css, /\.item\[data-type="fence"\] \{ background: var\(--fence-tint, var\(--fence\)\); \}/);
+  // Weave and stitching are switched on by the tier alone.
+  assert.match(css, /\n\.fence-card::after \{\s*content: none;/);
+  assert.match(css, /:root\[data-whimsy="0"\] \.fence-card::after \{ content: ''; \}/);
+  assert.doesNotMatch(css, /\n\.fence-card::before/);
+  assert.match(css, /:root\[data-whimsy="0"\] \.fence-card::before \{\s*content: '';/);
 });

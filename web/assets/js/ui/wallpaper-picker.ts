@@ -153,7 +153,7 @@ function take(files: readonly File[], spot?: Point) {
 }
 
 function onPaste(e: ClipboardEvent) {
-  if (!isOpen() || (e.target instanceof Element && e.target.closest('input, textarea, dialog, [contenteditable="true"]'))) return;
+  if (!isOpen() || (e.target instanceof Element && e.target.closest('input, textarea, dialog[open], [contenteditable="true"]'))) return;
   const files = [...e.clipboardData?.files ?? []];
   // Text and cards still paste on the board from the chooser, but not out of sight under the editor.
   if (!files.length && !panel?.classList.contains('is-editing')) return;

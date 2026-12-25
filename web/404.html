@@ -19,7 +19,7 @@
      index,follow is the default; stated so the pair reads as a decision. -->
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#faf8f3">
+<meta name="theme-color" content="#f7f7f7">
 <!-- Canonical origin. All absolute URLs (og:*, JSON-LD, sitemap) are built
      from it. Trailing slash + https so it never redirects. -->
 <link rel="canonical" href="https://mbrd.valjdakosta.com/">
@@ -125,7 +125,9 @@
   /* Before first paint: apply the saved look - whimsy level, palette, and any
      per-token overrides - so an installed PWA never flashes the default
      pigment on launch. An unset whimsy is the middle, which is what the bare
-     stylesheet already renders, so the common case sets nothing at all. */
+     stylesheet already renders. An unset palette is Neutral (DEFAULT_PALETTE in
+     ui/look.js), and a stored empty one is Papyrus, the bare :root. */
+  document.documentElement.dataset.palette = 'neutral';
   try {
     var s = JSON.parse(localStorage.getItem('mbrd.appearance') || '{}');
     /* != null, not truthiness: 0 is Softish, a real level with its own rules.
@@ -137,8 +139,9 @@
     if (s.whimsy != null && /^[0-2]$/.test(String(s.whimsy))) {
       document.documentElement.dataset.whimsy = s.whimsy;
     }
-    if (typeof s.palette === 'string' && /^[a-z0-9-]{1,24}$/i.test(s.palette)) {
-      document.documentElement.dataset.palette = s.palette;
+    if (typeof s.palette === 'string') {
+      if (/^[a-z0-9-]{1,24}$/i.test(s.palette)) document.documentElement.dataset.palette = s.palette;
+      else delete document.documentElement.dataset.palette;
     }
     /* Quality dial: restore before first paint so no blurred frame shows.
        Validated against known stops — reaches the page as an attribute selector. */
@@ -246,6 +249,10 @@
   })();
 </script>
 
+<!-- Grid lattice. Drawn, not tiled — see canvas/grid.js. Outside #viewport, to
+     be under the wallpaper while the cards are over it. -->
+<canvas id="grid-ink" aria-hidden="true"></canvas>
+
 <!-- The pieces at the window's edges at Softish (ui/wallpaper.ts). Before
      #grain, so the grain prints over them as it does over the paper. -->
 <div id="wallpaper" aria-hidden="true"></div>
@@ -254,38 +261,24 @@
      blend). A canvas canvas/grain.ts draws the tile into and moves with the board. -->
 <canvas id="grain" aria-hidden="true"></canvas>
 
-<!-- The canvas. #viewport is fixed to the window and paints the grid; #world is
+<!-- The canvas. #viewport is fixed to the window; #world is
      the single transformed layer every item lives in (see canvas/viewport.js). -->
 <div id="viewport">
   <!-- Mobile tint surround. A static wash instead of a box-shadow (avoids
        whole-window repaint on every scroll). -->
   <div id="mobile-surround" aria-hidden="true"></div>
-  <!-- Mobile sheet: below the grid so its opaque fill does not wash out the
-       lattice. Positioned by canvas/mobile-frame.js. -->
+  <!-- Mobile sheet. Positioned by canvas/mobile-frame.js. -->
   <div id="mobile-board-frame" aria-hidden="true"></div>
-  <!-- Grid lattice (plain whimsy). Drawn, not tiled — see canvas/grid.js.
-       Under axes and items, above the Mobile sheet. -->
-  <canvas id="grid-ink" aria-hidden="true"></canvas>
-  <!-- Paper overlay: over the lattice, under the axes. See canvas/paper.js. -->
+  <!-- Paper overlay: under the axes. See canvas/paper.js. -->
   <div id="paper" hidden aria-hidden="true"><span id="paper-label"></span></div>
   <!-- World axes. Canvas, not 1px divs — a CSS px is not always one device
        pixel, so a div axis can round to 0 and blink out during pan. Separate
-       from the grid (grid cuts a hole at the origin mark). -->
+       from the grid (grid leaves out the mark where they cross). -->
   <canvas id="axis-ink" aria-hidden="true"></canvas>
   <!-- Mobile masthead: board name in a 3:2 band above the strip edge. h2 (not
        h1) because it is a document name, not the app name, and is empty until
        a board loads. -->
 <div id="mobile-board-header"><h2 id="mobile-board-title"></h2></div>
-  <svg id="origin-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" aria-hidden="true">
-    <!-- Three ring shapes (circle, rounded, square) — CSS shows one per whimsy.
-         SVG shapes cannot be rounded with border-radius, hence separate geometry. -->
-    <circle class="om-ring" cx="18" cy="18" r="10" stroke-width="1.3"/>
-    <rect class="om-ring-rd" x="8" y="8" width="20" height="20" rx="5" stroke-width="1.3"/>
-    <rect class="om-ring-sq" x="8" y="8" width="20" height="20" stroke-width="1.3"/>
-    <circle class="om-pip" cx="18" cy="18" r="2" fill="currentColor" stroke="none"/>
-    <rect class="om-pip-sq" x="16" y="16" width="4" height="4" fill="currentColor" stroke="none"/>
-    <!-- Tick marks removed — they duplicated the axis crosshair. -->
-  </svg>
   <!-- The connection lines (canvas/web.ts): #world's transform, outside its layer. -->
   <div id="web-plane" aria-hidden="true"></div>
   <div id="world">

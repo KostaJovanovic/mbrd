@@ -314,6 +314,12 @@ export function buildShadow(item: Item, tilt: string): HTMLDivElement {
   el.dataset.id = item.id;
   el.dataset.type = item.type;
   el.style.setProperty('--item-tilt', tilt);
+  // A fence's twin is its face (fences.css), in #web-plane under the lines, or
+  // a line that goes into the fence would be hidden by it.
+  if (item.type === 'fence') {
+    el.append(buildContent(item));
+    writeFenceLook(el, item);
+  }
   return el;
 }
 

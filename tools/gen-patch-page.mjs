@@ -189,7 +189,7 @@ function buildPage(shell, releases, entries) {
 <meta name="author" content="valjdakosta">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#faf8f3">
+<meta name="theme-color" content="#f7f7f7">
 <link rel="canonical" href="${SITE}/patch">
 <link rel="icon" href="assets/img/favicon.ico">
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">

@@ -21,7 +21,7 @@ import {
 } from './picture-palette.ts';
 // Pure look arithmetic — in its own module so it stays testable without a browser.
 import {
-  safeVars, cloneLook, sameLook, hasLook, autoOn, clampWhimsy, WHIMSY, DEFAULT_WHIMSY,
+  safeVars, cloneLook, sameLook, hasLook, autoOn, clampWhimsy, WHIMSY, DEFAULT_WHIMSY, DEFAULT_PALETTE,
 } from './look.ts';
 import { BUILTIN_HEADER_FACES } from './fonts.ts';
 
@@ -73,11 +73,21 @@ const HOSTS: Record<string, string> = {
 
 const root = document.documentElement;
 const themeColour = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-let current: Look = { whimsy: DEFAULT_WHIMSY, palette: '', vars: {} };
+let current: Look = { whimsy: DEFAULT_WHIMSY, palette: DEFAULT_PALETTE, vars: {} };
 /** Whether `current` is the last look used here, standing in for a board that
  *  has none, and not yet written to it. See syncFromBoard in initAppearance(). */
 let fromPrefs = false;
 let onChange: () => void = () => {};
+
+/** hasLook() without the grid values every Feed starts with. Counted as a look,
+ *  they turned a new board from Neutral to Papyrus when it went to the Feed. */
+const hasOwnLook = (look: Partial<Look>) => {
+  const feed: Record<string, string> = MOBILE_APPEARANCE_VARS;
+  return hasLook({
+    ...look,
+    vars: Object.fromEntries(Object.entries(look.vars || {}).filter(([key, value]) => value !== feed[key])),
+  });
+};
 
 export function initAppearance(handlers: { onChange?: () => void } = {}) {
   onChange = handlers.onChange || (() => {});
@@ -91,6 +101,8 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
     CONTROLS, HOSTS, WHIMSY, ALL_SOURCES_STOP, ALL_SOURCES_MAX,
     current: () => current,
     setVar, previewWhimsy, settleWhimsy, setPalette, goDynamic, sourceCount, dynamicOn,
+    // Neutral chosen by name has the extraction off.
+    dynamicWaiting: () => autoOn(current) && current.palette === DEFAULT_PALETTE,
     handPicked,
   });
 
@@ -102,8 +114,8 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
 
   const stored = readStored();
   const fromBoard = board.settings.appearance;
-  current = hasLook(fromBoard) ? cloneLook(fromBoard) : stored;
-  fromPrefs = !hasLook(fromBoard);
+  fromPrefs = !hasOwnLook(fromBoard);
+  current = fromPrefs ? stored : cloneLook(fromBoard);
   setDarkHandler(setDark);
   apply(current);
 
@@ -138,8 +150,12 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
   const syncFromBoard = (load = false) => {
     if (recording) return;
     const look = board.settings.appearance;
-    const fallback = !hasLook(look) && (load || fromPrefs);
-    const next = fallback ? readStored() : cloneLook(look);
+    const fallback = !hasOwnLook(look) && (load || fromPrefs);
+    const next = cloneLook(look);
+    if (fallback) {
+      const stored = readStored();
+      Object.assign(next, stored, { vars: { ...stored.vars, ...next.vars } });
+    }
     fromPrefs = fallback;
     if (sameLook(next, current)) return;
     // An undo across a dark switch crosses as the switch did. Not a board
@@ -301,6 +317,7 @@ function writeVars(vars: Record<string, string>) {
     root.style.setProperty(key, value);
     applied.add(key);
   }
+  wearPalette(current);
 }
 
 /** Replace pigment tokens wholesale (for picture-derived palettes). */
@@ -420,10 +437,23 @@ function paintPigment() {
 
 // User explicitly chose Dynamic — extract immediately, no minimum-picture floor.
 function goDynamic() {
-  delete current.auto;
+  const look = current;
+  delete look.auto;
+  // Neutral under it, not the palette before: what shows until the pictures give colours.
+  look.palette = DEFAULT_PALETTE;
   persist();
   syncControls();
-  recolourFromBoard().catch(err => reportCaught(err, 'taking colours from the board'));
+  recolourFromBoard().catch(err => {
+    reportCaught(err, 'taking colours from the board');
+    return false;
+  }).then(taken => {
+    // Painted only now, or a board with pictures would blink through Neutral.
+    if (taken || current !== look || !autoOn(look)) return;
+    if (handPicked()) dropPigments();
+    apply(look);
+    persist();
+    syncControls();
+  });
 }
 
 // Switch to a named palette. Drops all pigment tokens (including hand-picked).
@@ -454,6 +484,7 @@ function dropPigments() {
   }
   delete current.derived;
   darkShown = {};
+  wearPalette(current);
   paintThemeColour();
   followFade();
   return true;
@@ -516,12 +547,12 @@ export function matchPigment(hex: string | null) {
 /** The accent picked by hand, or '' while the colours are a palette's or the pictures'. */
 export const handAccent = () => (handPicked() ? current.vars['--accent'] ?? '' : '');
 
-/** Reset to default look: Middle, Papyrus, no overrides, extraction re-enabled. */
+/** Reset to default look: Middle, Neutral, no overrides, extraction re-enabled. */
 export function resetAppearance() {
   const was = current.whimsy;
   current = {
     whimsy: DEFAULT_WHIMSY,
-    palette: '',
+    palette: DEFAULT_PALETTE,
     vars: board.layoutMode === 'mobile' ? { ...MOBILE_APPEARANCE_VARS } : {},
   };
   apply(current);
@@ -540,6 +571,14 @@ let applied = new Set<string>(
   [...document.documentElement.style].filter(name => name.startsWith('--')),
 );
 
+/** The palette's name on :root. Not under a whole sheet of its own (Dynamic's, a
+ *  picked pigment's): Neutral's grey ticks and folders are not theirs. */
+function wearPalette(look: Look) {
+  const covered = PALETTE_TOKENS.every(key => key in look.vars);
+  if (look.palette && !covered) root.dataset.palette = look.palette;
+  else delete root.dataset.palette;   // no attribute = the bare :root, Papyrus
+}
+
 function apply(look: Look) {
   const tier = String(look.whimsy);
   // A new tier eases the corners into place. Not before one is written: the
@@ -550,8 +589,7 @@ function apply(look: Look) {
   followFade();
   // Always written — level 0 has its own rules; absent would fall back to 1.
   root.dataset.whimsy = tier;
-  if (look.palette) root.dataset.palette = look.palette;
-  else delete root.dataset.palette;   // no attribute = the default, Papyrus
+  wearPalette(look);
 
   const vars = look.vars || {};
   for (const key of applied) {
@@ -680,6 +718,6 @@ function setVar(name: string, value: string) {
 }
 
 function readStored() {
-  return cloneLook(readPrefJSON(STORE_KEY));
+  return cloneLook(readPrefJSON<Partial<Look>>(STORE_KEY, { palette: DEFAULT_PALETTE }));
 }
 

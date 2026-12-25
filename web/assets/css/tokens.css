@@ -39,6 +39,18 @@
   /* The accent for text (links, labels, focus rings). Alias of --accent here;
      Harsh splits it to a readable lightness — see section 3b. */
   --accent-text: var(--accent);
+  /* And for small words, 4.5:1 on a card: darker than --accent-text only at the
+     light sheet's two ends, after section 3b. */
+  --accent-word: var(--accent-text);
+  /* A filled button under the pointer. */
+  --accent-press: var(--accent-deep);
+  /* What is on (ticks, sliders), the mark on it, a bare tick or icon, and an icon
+     under the pointer. The accent's, except in Neutral, where only buttons,
+     links and outlines are blue. */
+  --control:      var(--accent);
+  --control-fg:   var(--accent-fg);
+  --control-text: var(--accent-text);
+  --control-deep: var(--accent-deep);
   --leafy:       #66842b;  /* olive - secondary ornament */
   --danger:      color-mix(in srgb, #a83232 85%, var(--ink));
 
@@ -81,8 +93,8 @@
      --scrim, so the Debug fold can neutralise shadows alone. */
   --shade: var(--ink);
   --scrim: var(--ink);
-  --item-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 11%, transparent),
-                 0 10px 22px -10px color-mix(in srgb, var(--shade) 34%, transparent);
+  /* One layer, a step past the interface's --shadow-1: a card lies on the board. */
+  --item-shadow: 0 2px 6px color-mix(in srgb, var(--shade) 20%, transparent);
   /* How much the interface reacts to touch; hover is 60% of Softish's.
      Items, on the board: */
   --lift-hover: -3.6px;
@@ -131,10 +143,7 @@
   --note-wash-graphite:   color-mix(in srgb, var(--ink) 14%, transparent);
   /* Tighter than a card's corner; a fraction of --radius so the slider moves it. */
   --note-radius: calc(var(--radius) * 0.42);
-  /* Tight and close: a sticky lies flat on the board. */
-  --note-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 17%, transparent),
-                 0 5px 9px -5px color-mix(in srgb, var(--shade) 32%, transparent),
-                 0 13px 16px -13px color-mix(in srgb, var(--shade) 28%, transparent);
+  --note-shadow: var(--item-shadow);
 
   /* ---- stickers ----
      Eight inks mixed from the palette, pulled towards the ink so the outline
@@ -162,11 +171,12 @@
      --radius: cards and panels. --leaf: a control on its own. --radius-sm: the
      inner corners of a group sharing one outline (#conn-chip, zoom cluster).
      --radius-xs: chips, kbd. Only --radius is declared per tier or written by
-     the Corner radius slider; the rest are ratios of it. */
+     the Corner radius slider; the rest are ratios of it (Softish restates
+     --leaf's, or a bar there is all corner). */
   --radius:    13px;
   --radius-sm: calc(var(--radius) * 0.615);
   --radius-xs: calc(var(--radius) * 0.308);
-  --leaf:      calc(var(--radius) * 0.77);
+  --leaf:      calc(var(--radius) * 0.92);
   /* Capped ends: hairline meters and pill buttons. Circles that carry meaning
      (swatch dot, slider thumb, picker handle, EQ cap, the four play buttons)
      stay `border-radius: 50%` even at Harsh, on purpose. A square-ish button
@@ -182,15 +192,19 @@
   --sidebar-w: 322px;
   --hairline:  1px;
 
+  /* What parts a panel or a bar from the board: this line, and a shadow under
+     it so light that the line does the work. */
+  --panel-edge: color-mix(in srgb, var(--ink) 12%, transparent);
   --shadow-1: 0 1px 2px color-mix(in srgb, var(--shade) 14%, transparent);
-  --shadow-2: 0 18px 44px -18px color-mix(in srgb, var(--shade) 46%, transparent);
+  --shadow-2: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent),
+              0 8px 24px -8px color-mix(in srgb, var(--shade) 16%, transparent);
 
   /* ---- type ----
-     At this level a serif announces (titles, headings, asides) over a sans for
-     reading; the ends use one face for everything.
+     One face for everything at each level: the sans here and at Harsh, the serif
+     at Softish. The sidebar's head alone keeps the serif here (sidebar.css).
      The faces (--font-serif-display, --font-serif-text, --font-sans) are never
-     redefined below: the whimsy stop labels name them directly. Levels restate
-     only --font-serif; --font-display and --font-body derive from it.
+     redefined below: the whimsy stop labels name them directly. At the ends
+     --font-body follows --font-display.
      No tier reads --font-serif-display, but both font menus offer Playfair
      and saved boards may set the token. */
   /* Piazzolla is Cyrillic only (fonts.css) and sets what Fraunces cannot. The
@@ -202,28 +216,25 @@
   --font-sans:  "Geist", -apple-system, "Helvetica Neue", Helvetica,
                 "Liberation Sans", system-ui, sans-serif;
   --font-serif:   var(--font-serif-text);
-  --font-display: var(--font-serif);
+  --font-display: var(--font-sans);
   --font-body:    var(--font-sans);
   --font-mono:    ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
   /* Display weight. Bolder sites add their offset in calc() (card name +200,
-     note heading +300). Not for 11-13px small print, which stays 400. */
-  --display-weight: 300;
+     note heading +300). Not for 11-13px small print, which stays 400. Geist at
+     300 is too thin to read well. */
+  --display-weight: 400;
   /* Sizes are tokens because the axis changes them. --t-title is a filed
-     card's name. */
+     card's name. The interface's: the board and documents keep their own
+     (#world in canvas.css). */
   --t-title:   21px;
-  --t-body:  15px;
+  --t-body:  14px;
   --t-small: 13px;
-  --t-tiny:  11px;
+  --t-tiny:  12px;
   /* Blink needs telling (Gecko does it by default); Playfair's default opsz is
      its 5pt cut. */
   font-optical-sizing: auto;
-  /* Whether ornamental text is italic. --ls-scale multiplies small-caps
-     tracking; it stays 1 at every level (text moving sideways reads as a bug),
-     though a look may set it. */
-  --display-italic: italic;
-  /* The same for ornamental text in the body face. Upright here: an italic sans
-     reads as a rendering fault. */
-  --body-italic: normal;
+  /* --ls-scale multiplies small-caps tracking; it stays 1 at every level (text
+     moving sideways reads as a bug), though a look may set it. */
   --ls-scale: 1;
 
   /* ---- ornament ----
@@ -402,6 +413,42 @@
    ui/pigments.ts; tools/preset-oklch.mjs prints the spans).
    ========================================================= */
 
+:root[data-palette="neutral"] {
+  /* The default (DEFAULT_PALETTE, ui/look.ts): greys with no hue, a blue for the
+     main button, links and outlines, and a yellow and a green of its own.
+     --ink-3 reads at 4.5:1 here, which the others' does not. */
+  --paper:      #f7f7f7;
+  --paper-2:    #f0f0f0;
+  --paper-3:    #e6e6e6;
+  --paper-card: #ffffff;
+  --ink:        #1c1c1c;
+  --ink-2:      #555555;
+  --ink-3:      #6f6f6f;
+  --rule:       #e6e6e6;
+  --rule-2:     #cccccc;
+  --accent:      #056dff;
+  --accent-warm: #edb500;
+  --accent-deep: #1447e6;
+  --leafy:       #2c8c55;
+}
+/* White words on the blue, and its Pale note is grey, not a faint yellow.
+   Harsh's is already. */
+:root[data-palette="neutral"]:not([data-whimsy="2"]) {
+  --accent-fg: #fff;
+  --accent-word: var(--accent-deep);
+  --note-4: color-mix(in srgb, var(--ink) 9%, var(--paper-card));
+}
+/* At every tier, light and dark: what is on is black (white in the dark), and
+   the board has no tint. */
+:root[data-palette="neutral"]:root {
+  --control:      var(--ink);
+  --control-fg:   var(--paper-card);
+  --control-text: var(--ink);
+  --control-deep: var(--ink);
+  --accent-press: color-mix(in oklab, var(--accent) 86%, #000);
+  --wash: 0;
+}
+
 :root[data-palette="absinthe"] {
   /* Acid olive. */
   --paper:      #f8f9f4;
@@ -416,7 +463,8 @@
   --accent:      #687b00;
   --accent-warm: #b5ad00;
   --accent-deep: #455300;
-  --leafy:       #9b6f24;
+  /* A cooler green than the olive, or the two notes would be one. */
+  --leafy:       #2c8c55;
 }
 
 :root[data-palette="tearose"] {
@@ -451,7 +499,8 @@
   --accent:      #008379;
   --accent-warm: #d99a12;
   --accent-deep: #005852;
-  --leafy:       #947229;
+  /* A yellower green than the teal, for the same reason. */
+  --leafy:       #5b9a2f;
 }
 
 
@@ -478,6 +527,7 @@
   /* --leaf lands at 20px, capping a 35px control to a pill; quality.css rounds
      the few left just short. */
   --radius:    26px;
+  --leaf:      calc(var(--radius) * 0.77);
   --card-rule-gap: 8px;
 
   /* Modest: the blooms are mid-lightness, so more of them darkens the sheet.
@@ -486,11 +536,6 @@
   /* 1.25 is the ceiling: the CSS takes 0.8 of it, the tile at full strength.
      Grain multiplies, so more would read as a grey cast. */
   --grain: 1.25;
-
-  /* A fence is cork here. This is the mean of the tile at .fence-card::after
-     (items.css), which it fades to when zoomed out, so it must match the image
-     and not the palette. */
-  --cork: #b19770;
 
   /* Ghost cards: a softer version of the board's ink. */
   --ghost-ink:    color-mix(in srgb, var(--ink) 92%, transparent);
@@ -505,15 +550,12 @@
   /* One serif throughout. Fraunces has no Cyrillic; Lora stands in here. */
   --font-serif: "Fraunces", "Lora", "Iowan Old Style", "Palatino Linotype", Palatino,
                 "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
-  /* 400, not 300: the serif is also the body copy here. */
-  --display-weight: 400;
-  --font-body:  var(--font-display);
-  --body-italic: var(--display-italic);
+  --font-display: var(--font-serif);
+  --font-body:    var(--font-display);
   --t-title:   20px;
 
-  /* Card shadows stay Middle's: a longer one reads as a second card on hover. */
   --shadow-1: 0 2px 3px color-mix(in srgb, var(--shade) 16%, transparent);
-  --shadow-2: 0 24px 56px -20px color-mix(in srgb, var(--shade) 52%, transparent);
+  --item-shadow: var(--shadow-1);
 
   /* Everything rises to meet the pointer and swings when you pick it up. */
   --lift-hover: -6px;
@@ -576,8 +618,8 @@
   --ghost-edge:   var(--ink);
   --ghost-weight: 1.5px;
   --note-shadow: none;
+  --panel-edge: var(--rule-2);
   --shadow-1: none;
-  --shadow-2: 0 8px 28px color-mix(in srgb, var(--shade) 18%, transparent);
 
   /* Nothing moves on its own. */
   --lift-hover: 0px;
@@ -595,13 +637,8 @@
   --sel-line:   2px;   /* as at :root, but it puts the token on the whimsy axis */
   --sel-reach:  14px;
 
-  /* One sans throughout. */
-  --font-display: var(--font-sans);
-  --font-body:    var(--font-display);
-  /* 400: Geist at 300 is too thin to read well. */
-  --display-weight: 400;
-  --font-mono:    "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  --display-italic: normal;
+  --font-body: var(--font-display);
+  --font-mono:   "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   /* Swiss takes contrast from weight and rule, not size. */
   --t-title:   19px;
 
@@ -663,6 +700,25 @@
   --accent-fg:   var(--ink);
 }
 
+/* Grey at this end too: only the palettes with a hue have a pastel sheet. */
+:root[data-whimsy="0"][data-palette="neutral"] {
+  --paper:       #f4f4f4;
+  --paper-2:     #ececec;
+  --paper-3:     #dfdfdf;
+  --paper-card:  #fcfcfc;
+  --ink:         #2e2e2e;
+  --ink-2:       #5a5a5a;
+  --ink-3:       #6d6d6d;
+  --rule:        #dcdcdc;
+  --rule-2:      #bcbcbc;
+  --accent:      #83b3fa;
+  --accent-warm: #f0cc6a;
+  --accent-deep: #3260b2;
+  --leafy:       #86bd97;
+  --accent-fg:   var(--ink);
+  --accent-text: #558ce0;
+}
+
 :root[data-whimsy="0"][data-palette="absinthe"] {
   --paper:       #f5f7ea;
   --paper-2:     #ecefda;
@@ -676,7 +732,7 @@
   --accent:      #a2b36c;
   --accent-warm: #c2bd5f;
   --accent-deep: #7b8855;
-  --leafy:       #c8a673;
+  --leafy:       #86bd97;
   --accent-fg:   var(--ink);
 }
 
@@ -710,7 +766,7 @@
   --accent:      #73b9b0;
   --accent-warm: #dfaf61;
   --accent-deep: #5a8c86;
-  --leafy:       #c3a875;
+  --leafy:       #a3c77a;
   --accent-fg:   var(--ink);
 }
 
@@ -723,11 +779,30 @@
   --accent-text: #ed6000;
 }
 
+/* The one palette with a sheet of its own here: Harsh's mix would tint it. */
+:root[data-whimsy="2"][data-palette="neutral"] {
+  --paper:       #fafafa;
+  --paper-2:     #f0f0f0;
+  --paper-3:     #e4e4e4;
+  --paper-card:  #ffffff;
+  --ink:         #0a0a0a;
+  --ink-2:       #454545;
+  --ink-3:       #6f6f6f;
+  --rule:        #dedede;
+  --rule-2:      #0a0a0a;
+  --accent:      #1263ff;
+  --accent-warm: #ffcb1f;
+  --accent-deep: #0132d9;
+  --leafy:       #00d27a;
+  --accent-fg:   #fff;
+  --accent-text: #1263ff;
+}
+
 :root[data-whimsy="2"][data-palette="absinthe"] {
   --accent:      #d5fa00;
   --accent-warm: #ccc300;
   --accent-deep: #accc00;
-  --leafy:       #faad00;
+  --leafy:       #00d27a;
   --accent-fg:   var(--ink);
   --accent-text: #839a00;
 }
@@ -745,9 +820,16 @@
   --accent:      #0fffed;
   --accent-warm: #f7ae00;
   --accent-deep: #00cec1;
-  --leafy:       #f0b200;
+  --leafy:       #6fd000;
   --accent-fg:   var(--ink);
   --accent-text: #00a296;
+}
+
+/* The pastel and the neon are too pale for small words on white. The same hue,
+   deeper: mixed with ink instead, an orange goes brown. */
+@supports (color: oklch(from red l c h)) {
+  :root[data-whimsy="0"]:not([data-scheme="dark"]) { --accent-word: oklch(from var(--accent-text) 0.55 calc(c * 1.3) h); }
+  :root[data-whimsy="2"]:not([data-scheme="dark"]) { --accent-word: oklch(from var(--accent-text) 0.55 c h); }
 }
 
 /* =========================================================
@@ -777,48 +859,53 @@
   --vignette: 0;
   /* The light red sinks into the dark sheet. */
   --danger: color-mix(in srgb, #f0605a 85%, var(--ink));
-  /* Thinner note tints: on near-black they get loud, and a fence wears one
-     across its whole region. */
-  --note-1: color-mix(in srgb, var(--accent-warm) 16%, var(--paper-card));
-  --note-2: color-mix(in srgb, var(--accent) 12%, var(--paper-card));
-  --note-3: color-mix(in srgb, var(--leafy) 16%, var(--paper-card));
-  --note-4: color-mix(in srgb, var(--accent-warm) 8%, var(--paper-2));
 }
 
-/* oklab: a pastel mixed into a dark card in srgb comes out grey. */
-:root[data-scheme="dark"][data-whimsy="0"] {
-  --note-1: color-mix(in oklab, var(--accent-warm) 24%, var(--paper-card));
-  --note-2: color-mix(in oklab, var(--accent) 20%, var(--paper-card));
-  --note-3: color-mix(in oklab, var(--leafy) 22%, var(--paper-card));
-  --note-4: color-mix(in oklab, var(--accent-warm) 10%, var(--paper-2));
+/* A note stays light paper in the dark, a little dimmed: a dark yellow or orange
+   one is olive or brown however it is mixed. So its words are dark, below. At
+   every tier, over the light blocks' mixes. */
+:root[data-scheme="dark"]:root {
+  --note-stock: #dad8d4;
+  --note-ink:   #1f1e1c;
+  --note-ink-2: #45423e;
+  --note-fade:  82%;
+  --note-1: color-mix(in oklab, var(--accent-warm) 50%, var(--note-stock));
+  --note-2: color-mix(in oklab, var(--accent) 34%, var(--note-stock));
+  --note-3: color-mix(in oklab, var(--leafy) 45%, var(--note-stock));
+  --note-4: color-mix(in srgb, #000 8%, var(--note-stock));
+}
+/* What is printed on that paper: the item's own card, and the copies of it in the
+   viewer and the Feed. Not one with no card, whose words lie on the board. */
+:root[data-scheme="dark"] :is(.item[data-type="note"]:not([data-bare]) :is(.card, .far-head),
+  .viewer-note-sheet, .feed-note.is-sheet, .feed-rider, .feed-notes-btn) {
+  --ink:   var(--note-ink);
+  --ink-2: var(--note-ink-2);
+  --ink-3: #6a665f;
+  --danger: #a83232;
+  --note-wash-graphite: color-mix(in srgb, var(--note-ink) 14%, transparent);
+  color: var(--ink);
 }
 
 /* Debug (ui/shade.ts): neutral shadows to compare against. Translucent, so each
-   keeps its own percentage. */
+   keeps its own percentage. Black in the dark too: a white shadow glows. */
 :root[data-shade="neutral"] { --shade: rgb(0 0 0 / 0.8); }
-:root[data-shade="neutral"][data-scheme="dark"] { --shade: rgb(255 255 255 / 0.22); }
 
-/* Harsh's light values mix notes into white and edge in full ink, which glares
-   on black. */
+/* Harsh's light values edge in full ink, which glares on black. */
 :root[data-scheme="dark"][data-whimsy="2"] {
   --item-border: var(--rule-2);
   --ghost-edge:  var(--rule-2);
-  --note-1: color-mix(in srgb, var(--accent-warm) 15%, var(--paper-card));
-  --note-2: color-mix(in srgb, var(--accent) 12%, var(--paper-card));
-  --note-3: color-mix(in srgb, var(--leafy) 14%, var(--paper-card));
-  --note-4: color-mix(in srgb, var(--ink) 7%, var(--paper-card));
 }
 
 :root[data-scheme="dark"] {
-  --paper:       #211914;
-  --paper-2:     #322b24;
-  --paper-3:     #423a33;
-  --paper-card:  #2c241e;
-  --ink:         #f4e5d7;
-  --ink-2:       #cfbcaa;
-  --ink-3:       #a38f7d;
-  --rule:        #372f29;
-  --rule-2:      #4e463f;
+  --paper:       #191817;
+  --paper-2:     #2b2a28;
+  --paper-3:     #3a3937;
+  --paper-card:  #232322;
+  --ink:         #efe6de;
+  --ink-2:       #c5bdb6;
+  --ink-3:       #989089;
+  --rule:        #302f2d;
+  --rule-2:      #474643;
   --accent:      #ff7023;
   --accent-warm: #e89100;
   --accent-deep: #ffa57f;
@@ -827,34 +914,52 @@
   --accent-text: #ff7023;
 }
 
+:root[data-scheme="dark"][data-palette="neutral"] {
+  --paper:       #171717;
+  --paper-2:     #313131;
+  --paper-3:     #404040;
+  --paper-card:  #212121;
+  --ink:         #ededed;
+  --ink-2:       #bdbdbd;
+  --ink-3:       #929292;
+  --rule:        #303030;
+  --rule-2:      #464646;
+  --accent:      #056dff;
+  --accent-warm: #edb500;
+  --accent-deep: #8abeff;
+  --leafy:       #3f9f67;
+  --accent-fg:   #ffffff;
+  --accent-text: #56a2ff;
+}
+
 :root[data-scheme="dark"][data-palette="absinthe"] {
-  --paper:       #181912;
-  --paper-2:     #2a2b22;
-  --paper-3:     #393b31;
-  --paper-card:  #23241c;
-  --ink:         #e2ecda;
-  --ink-2:       #b9c4ae;
-  --ink-3:       #8e9982;
-  --rule:        #2e3027;
-  --rule-2:      #44463c;
+  --paper:       #141712;
+  --paper-2:     #262924;
+  --paper-3:     #353933;
+  --paper-card:  #1e221d;
+  --ink:         #e5eae0;
+  --ink-2:       #bcc1b7;
+  --ink-3:       #91958c;
+  --rule:        #2b2e29;
+  --rule-2:      #434741;
   --accent:      #98b300;
   --accent-warm: #b5ad00;
   --accent-deep: #b7ce6a;
-  --leafy:       #b4812b;
+  --leafy:       #3f9f67;
   --accent-fg:   #0b0c06;
   --accent-text: #98b300;
 }
 
 :root[data-scheme="dark"][data-palette="tearose"] {
-  --paper:       #251c1b;
-  --paper-2:     #382e2c;
-  --paper-3:     #493e3c;
-  --paper-card:  #302725;
-  --ink:         #f9e2e1;
-  --ink-2:       #d3b7b7;
-  --ink-3:       #9c8e8e;
-  --rule:        #3b302e;
-  --rule-2:      #554948;
+  --paper:       #1e171a;
+  --paper-2:     #31292c;
+  --paper-3:     #423a3d;
+  --paper-card:  #292225;
+  --ink:         #f1e4e4;
+  --ink-2:       #c6baba;
+  --ink-3:       #968d90;
+  --rule:        #372f32;
+  --rule-2:      #4c4447;
   --accent:      #f83d57;
   --accent-warm: #ff7873;
   --accent-deep: #ff7e84;
@@ -864,33 +969,33 @@
 }
 
 :root[data-scheme="dark"][data-palette="orca"] {
-  --paper:       #0c1615;
-  --paper-2:     #1d2827;
-  --paper-3:     #2c3735;
-  --paper-card:  #17201f;
-  --ink:         #d5eeec;
-  --ink-2:       #aac8c7;
-  --ink-3:       #7f9e9b;
-  --rule:        #232f2d;
-  --rule-2:      #384442;
+  --paper:       #0f1717;
+  --paper-2:     #202829;
+  --paper-3:     #2e3737;
+  --paper-card:  #192122;
+  --ink:         #deebea;
+  --ink-2:       #b8c4c4;
+  --ink-3:       #8e9a99;
+  --rule:        #262f30;
+  --rule-2:      #3e4747;
   --accent:      #00beb0;
   --accent-warm: #d99a12;
   --accent-deep: #73d6cc;
-  --leafy:       #ad8531;
+  --leafy:       #6fa845;
   --accent-fg:   #030908;
   --accent-text: #00beb0;
 }
 
 :root[data-scheme="dark"][data-whimsy="0"] {
-  --paper:       #2a1d16;
-  --paper-2:     #3c3027;
-  --paper-3:     #4b3f34;
-  --paper-card:  #352820;
-  --ink:         #ffe2c6;
-  --ink-2:       #e2c09e;
-  --ink-3:       #b39272;
-  --rule:        #3f3329;
-  --rule-2:      #554a3e;
+  --paper:       #211f1c;
+  --paper-2:     #33312d;
+  --paper-3:     #42403a;
+  --paper-card:  #2b2a26;
+  --ink:         #f6e5d3;
+  --ink-2:       #d4c3b3;
+  --ink-3:       #a69686;
+  --rule:        #36342f;
+  --rule-2:      #4c4b44;
   --accent:      #ff8146;
   --accent-warm: #eba95e;
   --accent-deep: #ffb292;
@@ -899,34 +1004,52 @@
   --accent-text: #ff8146;
 }
 
+:root[data-scheme="dark"][data-whimsy="0"][data-palette="neutral"] {
+  --paper:       #1f1f1f;
+  --paper-2:     #393939;
+  --paper-3:     #484848;
+  --paper-card:  #292929;
+  --ink:         #f0f0f0;
+  --ink-2:       #c8c8c8;
+  --ink-3:       #9a9a9a;
+  --rule:        #363636;
+  --rule-2:      #4b4b4b;
+  --accent:      #77adf5;
+  --accent-warm: #f0cc6a;
+  --accent-deep: #9ec7fe;
+  --leafy:       #86bd97;
+  --accent-fg:   #121212;
+  --accent-text: #77adf5;
+}
+
 :root[data-scheme="dark"][data-whimsy="0"][data-palette="absinthe"] {
-  --paper:       #202214;
-  --paper-2:     #323425;
-  --paper-3:     #414335;
-  --paper-card:  #2b2d1f;
-  --ink:         #daf1c7;
-  --ink-2:       #bdd0a7;
-  --ink-3:       #90a47c;
-  --rule:        #36382a;
-  --rule-2:      #4a4d3e;
+  --paper:       #1b2215;
+  --paper-2:     #2c3426;
+  --paper-3:     #3b4435;
+  --paper-card:  #252d1f;
+  --ink:         #e1ecd8;
+  --ink-2:       #c2ccb7;
+  --ink-3:       #959f8c;
+  --rule:        #2d3628;
+  --rule-2:      #444e3f;
   --accent:      #a2b36c;
   --accent-warm: #c2bd5f;
   --accent-deep: #c1cf99;
-  --leafy:       #c8a673;
+  --leafy:       #86bd97;
   --accent-fg:   #121407;
   --accent-text: #a2b36c;
 }
 
 :root[data-scheme="dark"][data-whimsy="0"][data-palette="tearose"] {
-  --paper:       #2b1c1a;
-  --paper-2:     #3f2f2c;
-  --paper-3:     #51403d;
-  --paper-card:  #362724;
-  --ink:         #ffdfde;
-  --ink-2:       #ebb7b7;
-  --ink-3:       #b98889;
-  --rule:        #433330;
-  --rule-2:      #5c4a49;
+  --paper:       #2a1a21;
+  --paper-2:     #3f2c33;
+  --paper-3:     #503d46;
+  --paper-card:  #35242c;
+  --ink:         #fce0e0;
+  --ink-2:       #d9bebe;
+  --ink-3:       #a88f8f;
+  --rule:        #433038;
+  --rule-2:      #5c4851;
   --accent:      #f18689;
   --accent-warm: #fe9791;
   --accent-deep: #ffafaf;
@@ -936,33 +1059,33 @@
 }
 
 :root[data-scheme="dark"][data-whimsy="0"][data-palette="orca"] {
-  --paper:       #132422;
-  --paper-2:     #243735;
-  --paper-3:     #334642;
-  --paper-card:  #1e2f2c;
-  --ink:         #c7f2f0;
-  --ink-2:       #9cd7d5;
-  --ink-3:       #73aca9;
-  --rule:        #273a37;
-  --rule-2:      #3c4f4b;
+  --paper:       #0b2425;
+  --paper-2:     #1e3639;
+  --paper-3:     #2d4546;
+  --paper-card:  #172f30;
+  --ink:         #d2efed;
+  --ink-2:       #b4d0cf;
+  --ink-3:       #8ba6a4;
+  --rule:        #21393b;
+  --rule-2:      #364f4f;
   --accent:      #73b9b0;
   --accent-warm: #dfaf61;
   --accent-deep: #a0d4cd;
-  --leafy:       #c3a875;
+  --leafy:       #a3c77a;
   --accent-fg:   #051614;
   --accent-text: #73b9b0;
 }
 
 :root[data-scheme="dark"][data-whimsy="2"] {
-  --paper:       #150f0c;
-  --paper-2:     #25201b;
-  --paper-3:     #342d29;
-  --paper-card:  #1f1915;
-  --ink:         #f5e4d8;
-  --ink-2:       #c0afa4;
-  --ink-3:       #8e8681;
-  --rule:        #2e2724;
-  --rule-2:      #827b75;
+  --paper:       #120e0d;
+  --paper-2:     #221f1d;
+  --paper-3:     #302c2b;
+  --paper-card:  #1c1817;
+  --ink:         #ede6e1;
+  --ink-2:       #b7b1ac;
+  --ink-3:       #8a8684;
+  --rule:        #2b2625;
+  --rule-2:      #7e7a78;
   --accent:      #ff690a;
   --accent-warm: #ffa838;
   --accent-deep: #ffa077;
@@ -971,34 +1094,52 @@
   --accent-text: #ff690a;
 }
 
+:root[data-scheme="dark"][data-whimsy="2"][data-palette="neutral"] {
+  --paper:       #0f0f0f;
+  --paper-2:     #292929;
+  --paper-3:     #383838;
+  --paper-card:  #191919;
+  --ink:         #f0f0f0;
+  --ink-2:       #b5b5b5;
+  --ink-3:       #8a8a8a;
+  --rule:        #282828;
+  --rule-2:      #7d7d7d;
+  --accent:      #1263ff;
+  --accent-warm: #ffcb1f;
+  --accent-deep: #8abeff;
+  --leafy:       #00d27a;
+  --accent-fg:   #ffffff;
+  --accent-text: #5da7ff;
+}
+
 :root[data-scheme="dark"][data-whimsy="2"][data-palette="absinthe"] {
-  --paper:       #10110b;
-  --paper-2:     #21221c;
-  --paper-3:     #2f3029;
-  --paper-card:  #1a1b15;
-  --ink:         #e6ead8;
-  --ink-2:       #b2b5a4;
-  --ink-3:       #888981;
-  --rule:        #262821;
-  --rule-2:      #7b7d75;
+  --paper:       #0d100c;
+  --paper-2:     #1e211d;
+  --paper-3:     #2c2f2a;
+  --paper-card:  #171a16;
+  --ink:         #e7e9e1;
+  --ink-2:       #b2b3ac;
+  --ink-3:       #858984;
+  --rule:        #232622;
+  --rule-2:      #797c77;
   --accent:      #d5fa00;
   --accent-warm: #ccc300;
   --accent-deep: #b8d927;
-  --leafy:       #faad00;
+  --leafy:       #00d27a;
   --accent-fg:   #050502;
   --accent-text: #d5fa00;
 }
 
 :root[data-scheme="dark"][data-whimsy="2"][data-palette="tearose"] {
-  --paper:       #150e11;
-  --paper-2:     #261f23;
-  --paper-3:     #342c30;
-  --paper-card:  #1f181b;
-  --ink:         #f8e1e5;
-  --ink-2:       #c1acb1;
-  --ink-3:       #8e8587;
-  --rule:        #2e2629;
-  --rule-2:      #83797b;
+  --paper:       #120d10;
+  --paper-2:     #231e21;
+  --paper-3:     #312c2e;
+  --paper-card:  #1c171a;
+  --ink:         #eee5e7;
+  --ink-2:       #b8b0b2;
+  --ink-3:       #8b8588;
+  --rule:        #2b2628;
+  --rule-2:      #80797c;
   --accent:      #fb0047;
   --accent-warm: #ffa099;
   --accent-deep: #ff6f78;
@@ -1008,19 +1149,19 @@
 }
 
 :root[data-scheme="dark"][data-whimsy="2"][data-palette="orca"] {
-  --paper:       #0a1212;
-  --paper-2:     #1b2323;
-  --paper-3:     #283131;
-  --paper-card:  #141c1c;
-  --ink:         #d6eeeb;
-  --ink-2:       #a2b9b7;
-  --ink-3:       #818b8a;
-  --rule:        #202928;
-  --rule-2:      #757f7d;
+  --paper:       #0b1011;
+  --paper-2:     #1b2122;
+  --paper-3:     #292f30;
+  --paper-card:  #141a1b;
+  --ink:         #e1eae9;
+  --ink-2:       #acb5b4;
+  --ink-3:       #82898a;
+  --rule:        #23292a;
+  --rule-2:      #757d7e;
   --accent:      #0fffed;
   --accent-warm: #f7ae00;
   --accent-deep: #2bdbce;
-  --leafy:       #f0b200;
+  --leafy:       #6fd000;
   --accent-fg:   #020606;
   --accent-text: #0fffed;
 }
@@ -1050,6 +1191,7 @@
   /* A firmer edge replaces the shadow, or a near-white card dissolves into the
      sheet; short of Harsh's full ink. */
   --item-border: color-mix(in srgb, var(--ink) 38%, transparent);
+  --panel-edge: var(--rule-2);
 }
 
 :root[data-quality="light"]:not([data-q-anim]),
@@ -1074,10 +1216,11 @@
   --select:      #0072b2;
   --select-fill: #0072b229;
   --danger:      #d55e00;
-  --note-1: color-mix(in srgb, #e69f00 30%, var(--paper-card));
-  --note-2: color-mix(in srgb, #cc79a7 26%, var(--paper-card));
-  --note-3: color-mix(in srgb, #56b4e9 28%, var(--paper-card));
-  --note-4: color-mix(in srgb, var(--ink) 8%, var(--paper-card));
+  /* --note-stock is the dark's, where a note is light paper still (3c). */
+  --note-1: color-mix(in srgb, #e69f00 30%, var(--note-stock, var(--paper-card)));
+  --note-2: color-mix(in srgb, #cc79a7 26%, var(--note-stock, var(--paper-card)));
+  --note-3: color-mix(in srgb, #56b4e9 28%, var(--note-stock, var(--paper-card)));
+  --note-4: color-mix(in srgb, var(--ink) 8%, var(--note-stock, var(--paper-card)));
   --note-wash-amber:      #f0e4428c;
   --note-wash-terracotta: #cc79a761;
   --note-wash-olive:      #56b4e961;
@@ -1087,10 +1230,10 @@
   --select:      #0072b2;
   --select-fill: #0072b229;
   --danger:      #b2182b;
-  --note-1: color-mix(in srgb, #d55e00 22%, var(--paper-card));
-  --note-2: color-mix(in srgb, #cc79a7 26%, var(--paper-card));
-  --note-3: color-mix(in srgb, #009e73 24%, var(--paper-card));
-  --note-4: color-mix(in srgb, var(--ink) 8%, var(--paper-card));
+  --note-1: color-mix(in srgb, #d55e00 22%, var(--note-stock, var(--paper-card)));
+  --note-2: color-mix(in srgb, #cc79a7 26%, var(--note-stock, var(--paper-card)));
+  --note-3: color-mix(in srgb, #009e73 24%, var(--note-stock, var(--paper-card)));
+  --note-4: color-mix(in srgb, var(--ink) 8%, var(--note-stock, var(--paper-card)));
   --note-wash-amber:      #d55e0052;
   --note-wash-terracotta: #cc79a761;
   --note-wash-olive:      #009e7357;

@@ -29,8 +29,13 @@ test('selection rings are mirrored into one layer above every item', async () =>
 });
 
 test('the fence band is sunk below the underlay its cards cast onto', async () => {
-  // A fence in the item stack would paint out the shadows inside it.
+  // A fence in the item stack would paint out the shadows inside it, and one
+  // drawn in #world at all would hide the lines that go into it.
   const css = appCss();
+  assert.match(css, /#web-plane ~ #world \.item\[data-type="fence"\][^{]*\{ background: none; \}/);
+  // The plane goes off with the last line, but never from under a fence.
+  assert.match(css, /#web-plane\.no-lines:not\(:has\(> \.item-shadow[^{]*\{ display: none; \}/);
+  assert.match(await readFile(new URL('web/index.html', root), 'utf8'), /id="web-plane"[\s\S]*id="world"/);
   assert.match(css, /#web\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(css, /#item-shadows\s*\{[^}]*pointer-events:\s*none;/s);
 });

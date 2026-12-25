@@ -214,8 +214,8 @@ test('a moving view is carried by the compositor in Chromium, and put back as on
     return hold;
   } });
   const move = () => {
-    const [world, mark, plane] = [moved(), moved(), moved()];
-    const vp = new Viewport(element(800, 601), world, mark, plane);
+    const [world, plane] = [moved(), moved()];
+    const vp = new Viewport(element(800, 601), world, plane);
     vp.pan = { x: -20, y: 10 };
     vp.zoom = 0.5;
     vp._paint();
@@ -225,7 +225,7 @@ test('a moving view is carried by the compositor in Chromium, and put back as on
   try {
     agent('Mozilla/5.0 Chrome/145.0.0.0 Safari/537.36');
     const { vp, world, plane } = move();
-    assert.equal(live.size, 3, 'the board, the lines and the origin mark: one left out brings the layer sort back');
+    assert.equal(live.size, 2, 'the board and the lines: one left out brings the layer sort back');
     assert.equal(world.style.translate, '10.000px 5.000px');
     assert.equal(world.style.scale, '0.5');
     assert.equal(plane.style.top, '0px');

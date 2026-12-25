@@ -158,13 +158,14 @@ body {
   align-items: center;
   justify-content: center;
   background-color: var(--paper);
-  transition: opacity var(--dur-base) var(--ease);
 }
-/* Fades out then removed. Pointer events go first so clicks land through. */
+/* Fades out then removed. Pointer events go first so clicks land through. An
+   animation, because .is-fading (tokens.css) is on at boot and stops transitions. */
 #splash.is-done {
-  opacity: 0;
+  animation: splash-out 0.5s ease-in-out forwards;
   pointer-events: none;
 }
+@keyframes splash-out { to { opacity: 0; } }
 .splash-inner {
   display: flex;
   flex-direction: column;

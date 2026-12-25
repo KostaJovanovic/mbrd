@@ -52,6 +52,8 @@ export type LookDeps = {
   goDynamic: () => void,
   sourceCount: () => number,
   dynamicOn: () => boolean,
+  /** Dynamic, but still in Neutral for want of pictures. */
+  dynamicWaiting: () => boolean,
   /** A pigment written by hand rather than by a palette or by the pictures. */
   handPicked: () => boolean,
 };
@@ -219,12 +221,12 @@ export function syncPaletteMode() {
   if (el) {
     // Dynamic first: it is also a look with pigment tokens written into it,
     // and the machine having chosen them is the more useful of the two facts.
-    el.dataset.value = dynamic ? DYNAMIC
+    el.dataset.value = dynamic || d.dynamicWaiting() ? DYNAMIC
       : d.handPicked() ? CUSTOM
-      : (d.current().palette || '');
+      : (d.current().palette || 'papyrus');   // what an empty one is
     el.dispatchEvent(new CustomEvent('repaint'));
   }
-  // Source-count dial only applies in dynamic mode.
+  // Source-count dial only applies once the pictures colour the board.
   const field = document.getElementById('palette-sources-field');
   if (field) field.hidden = !dynamic;
   syncPaletteSources();

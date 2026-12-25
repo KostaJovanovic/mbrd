@@ -48,7 +48,6 @@
 .ghost-title {
   font-family: var(--font-display);
   font-size: 15px;
-  font-style: var(--display-italic);
   letter-spacing: calc(0.01em * var(--ls-scale));
   color: var(--ghost-ink);
 }
@@ -142,10 +141,12 @@ button.ghost-go {
 :root[data-whimsy="0"] .ghost-card:not([data-hint="whimsy"]) {
   border: 0;
   box-shadow: none;
+  /* One rule tiled, not a repeating gradient: Firefox swaps that one's two
+     colours, which made the page blue with white rules. */
   background:
-    repeating-linear-gradient(180deg,
-      transparent 0 21px,
-      color-mix(in srgb, #6f86a8 17%, transparent) 21px 22px),
+    linear-gradient(180deg,
+      transparent 21px,
+      color-mix(in srgb, #6f86a8 17%, transparent) 21px) 0 0 / 100% 22px,
     linear-gradient(90deg,
       transparent 0 26px,
       color-mix(in srgb, #b4544a 42%, transparent) 26px 27px,
@@ -259,9 +260,7 @@ button.ghost-go {
 /* Softish shadow via filter on .item-body (not the card — a mask strips
    box-shadow). Traces the perforated silhouette and tape together. */
 :root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) .item-body {
-  filter:
-    drop-shadow(0 1px 1px color-mix(in srgb, var(--shade) 12%, transparent))
-    drop-shadow(0 7px 10px color-mix(in srgb, var(--shade) 20%, transparent));
+  filter: drop-shadow(var(--shadow-1));
 }
 /* Off with every other shadow when the quality dial asks. */
 :root[data-quality="light"]:not([data-q-shadows]) .item[data-type="ghost"] .item-body,

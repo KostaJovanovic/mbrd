@@ -1,69 +1,93 @@
 /* =========================================================
-   mbrd - fences: a region drawn on the board, not a card lying on it.
+   mbrd - fences: a region of the board, not a card lying on it.
    After items.css (same-weight selectors win by order), before
    item-chrome.css (far-zoom exemptions live beside the rules they exempt).
-   Pairs with fences.ts, commands.ts and canvas/items.ts (paintStack).
+   Pairs with fences.ts, commands.ts, canvas/items.ts (paintStack) and
+   paintFence() in ui/snapshot.ts, which draws the same face.
    ========================================================= */
 
-/* A fence is large — often 2000 world units — so it is an outline, not a sheet.
-   No fill (a wall), no shadow (items.ts skips it), dashed edge ("drawn on").
-   The face keeps .item's paper; paintStack() sinks the fence band below both
-   shadow underlays so cards cast onto it. --paper-2 is the palette's well tone. */
-.item[data-type="fence"] { background: var(--fence-tint, var(--paper-2)); }
-
-/* A fence's own colour (meta.tint, the Colour row of its menu): the four note
-   sheets, so a tinted region and a sticky on it come off one pad. */
-.item[data-type="fence"][data-tint="1"] { --fence-tint: var(--note-1); }
-.item[data-type="fence"][data-tint="2"] { --fence-tint: var(--note-2); }
-.item[data-type="fence"][data-tint="3"] { --fence-tint: var(--note-3); }
-.item[data-type="fence"][data-tint="4"] { --fence-tint: var(--note-4); }
-/* The dashed edge is painted with gradients, not a `dashed` border: Chromium
-   walks a fence's whole perimeter for every tile it rasters, which drops frames
-   on a phone. The border stays, transparent, so the box keeps its insets. */
-.fence-card {
-  --edge: var(--rule-2);
-  --edge-w: 2px;
-  --dash: calc(2 * var(--edge-w));
-  --gap: var(--edge-w);
-  --r: var(--radius);
-  --ri: calc(var(--r) - var(--edge-w));
-  border: var(--edge-w) solid transparent;
-  border-radius: var(--r);
-  box-shadow: none;
-  background-origin: border-box;
-  background-repeat: no-repeat;
-  background-image:
-    repeating-linear-gradient(90deg, var(--edge) 0 var(--dash), transparent 0 calc(var(--dash) + var(--gap))),
-    repeating-linear-gradient(90deg, var(--edge) 0 var(--dash), transparent 0 calc(var(--dash) + var(--gap))),
-    repeating-linear-gradient(180deg, var(--edge) 0 var(--dash), transparent 0 calc(var(--dash) + var(--gap))),
-    repeating-linear-gradient(180deg, var(--edge) 0 var(--dash), transparent 0 calc(var(--dash) + var(--gap))),
-    radial-gradient(circle at 100% 100%, transparent calc(var(--ri) - 0.5px), var(--edge) var(--ri), var(--edge) var(--r), transparent calc(var(--r) + 0.5px)),
-    radial-gradient(circle at 0 100%, transparent calc(var(--ri) - 0.5px), var(--edge) var(--ri), var(--edge) var(--r), transparent calc(var(--r) + 0.5px)),
-    radial-gradient(circle at 100% 0, transparent calc(var(--ri) - 0.5px), var(--edge) var(--ri), var(--edge) var(--r), transparent calc(var(--r) + 0.5px)),
-    radial-gradient(circle at 0 0, transparent calc(var(--ri) - 0.5px), var(--edge) var(--ri), var(--edge) var(--r), transparent calc(var(--r) + 0.5px));
-  background-size:
-    calc(100% - 2 * var(--r)) var(--edge-w), calc(100% - 2 * var(--r)) var(--edge-w),
-    var(--edge-w) calc(100% - 2 * var(--r)), var(--edge-w) calc(100% - 2 * var(--r)),
-    var(--r) var(--r), var(--r) var(--r), var(--r) var(--r), var(--r) var(--r);
-  background-position:
-    var(--r) 0, var(--r) 100%, 0 var(--r), 100% var(--r),
-    0 0, 100% 0, 0 100%, 100% 100%;
+/* The face of a fence with no colour of its own: a white tray, and at Softish a
+   piece of cloth in the palette's own sheet, a step off the board, so the cards
+   on it stay the loudest thing there. The four are its colours by hand: that
+   face stained with a note sheet, not the sheet itself, or a note of the same
+   colour would vanish on it. On the root, where paintFence() reads them. */
+:root {
+  --fence: var(--paper-card);
+  --fence-1: color-mix(in srgb, var(--note-1) 60%, var(--fence));
+  --fence-2: color-mix(in srgb, var(--note-2) 60%, var(--fence));
+  --fence-3: color-mix(in srgb, var(--note-3) 60%, var(--fence));
+  --fence-4: color-mix(in srgb, var(--note-4) 60%, var(--fence));
+}
+:root[data-whimsy="0"] { --fence: var(--paper-3); }
+:root[data-scheme="dark"][data-whimsy="0"] { --fence: var(--paper-2); }
+/* A thin stain: the notes are light paper there (tokens.css, 3c). */
+:root[data-scheme="dark"] {
+  --fence-1: color-mix(in oklab, var(--note-1) 16%, var(--fence));
+  --fence-2: color-mix(in oklab, var(--note-2) 16%, var(--fence));
+  --fence-3: color-mix(in oklab, var(--note-3) 16%, var(--fence));
+  --fence-4: color-mix(in oklab, var(--note-4) 16%, var(--fence));
 }
 
-/* Grain: the board's own paper texture. Same tile, blend and dials as #grain
-   (base.css); size is in world units (no per-frame update needed inside the
-   transform). mix-blend-mode blends against the tint only — .item's z-index
-   makes it a stacking context, so tint is on .item and texture is on the card. */
+/* One calm surface with its name written on it, and no shadow: cards cast onto
+   it. The colour is the outer element's, under a clear .fence-card. */
+.item-shadow[data-type="fence"] { box-shadow: none; }
+.item-shadow[data-type="fence"],
+.item[data-type="fence"] { background: var(--fence-tint, var(--fence)); }
+.item-shadow > .fence-card { position: absolute; inset: 0; width: auto; height: auto; }
+/* On the board the face is the twin's, in #web-plane under the lines, so a line
+   shows inside the fence. The item keeps its own where there is no plane: flying
+   out (exit-anim.ts) and in an export (ui/capture.ts). */
+#web-plane ~ #world .item[data-type="fence"]:not([data-capture]) { background: none; }
+#web-plane ~ #world .item[data-type="fence"]:not([data-capture]) .fence-card { visibility: hidden; }
+/* Softer than a card's corner at Middle. The ring traces the same one. */
+:root:not([data-whimsy="0"]) :is(.item, .item-shadow, .item-ring)[data-type="fence"] {
+  --shape-radius: calc(var(--radius) * 1.4);
+}
+
+/* On the grid a fence and the cards along its edge end on the same line, so it is
+   drawn this much past its box to go round them. Only drawn: the box stays on the
+   lattice. Padding, so the face, the bar, the grips and the ring all follow.
+   drawable() in ui/snapshot.ts reads it for exports. Under the 5.12px seam between
+   two cards (CELL_GAP), so it all but touches the cards outside and never goes under. */
+:root[data-snap] { --fence-out: 4px; }
+:root[data-snap] :is(.item, .item-shadow, .item-ring)[data-type="fence"] {
+  /* Whole device pixels, as the box itself is, or a border between two is lost. */
+  --out: round(down, var(--fence-out), calc(var(--device-px) * var(--iz)));
+  box-sizing: content-box;
+  margin: calc(-1 * var(--out));
+  padding: var(--out);
+}
+
+/* A fence's own colour (meta.tint, the Colour row of its menu). */
+:is(.item, .item-shadow)[data-type="fence"][data-tint="1"] { --fence-tint: var(--fence-1); }
+:is(.item, .item-shadow)[data-type="fence"][data-tint="2"] { --fence-tint: var(--fence-2); }
+:is(.item, .item-shadow)[data-type="fence"][data-tint="3"] { --fence-tint: var(--fence-3); }
+:is(.item, .item-shadow)[data-type="fence"][data-tint="4"] { --fence-tint: var(--fence-4); }
+
+/* A border, not .card's inset shadow, which item-chrome.css takes off at far
+   zoom. Never `dashed`: Chromium walks a fence's whole perimeter for every tile
+   it rasters, which drops frames on a phone. */
+.fence-card {
+  --edge: color-mix(in srgb, var(--ink) 8%, transparent);
+  border: var(--board-hairline) solid var(--edge);
+  background: none;
+  box-shadow: none;
+}
+:root[data-whimsy="0"] .fence-card { --edge: transparent; }
+:root[data-whimsy="2"] .fence-card { --edge: var(--item-border); }
+/* :root, to beat the two above by order. */
+:root .item-shadow[data-type="fence"].is-selected .fence-card { --edge: var(--select); }
+
+/* The cloth's weave is the board's own paper texture: same tile, blend and dials
+   as #grain (base.css), in world units. mix-blend-mode blends against the tint
+   only, since the z-index on a fence and its twin makes a stacking context. */
 .fence-card::after {
-  content: '';
-  position: absolute;
+  content: none;
   inset: 0;
+  border: 0;
   border-radius: inherit;
-  pointer-events: none;
   background-image: url("../img/paper-grain.webp");
-  background-repeat: repeat;
-  /* 1.4x the board's 512 at full weight: a region reads as a surface, so
-     coarser and heavier is the same paper held closer. */
+  /* 1.4x the board's 512: the same paper held closer. */
   background-size: 717px 717px;
   mix-blend-mode: multiply;
   /* The board grain's fade, full at 40% zoom and gone at 30% (FADE_FULL and
@@ -72,88 +96,75 @@
   --grain-fade: clamp(0, (1 / var(--iz, 1) - 0.3) * 10, 1);
   opacity: calc(var(--grain) * var(--grain-fade, 1));
 }
-
-/* Softish: a region becomes a cork board. Tile laid over the tint (not
-   multiplied), --grain-fade fades to --cork (the tile's mean) so zooming out
-   gives a cork-coloured rectangle, not a colour jump. */
-:root[data-whimsy="0"] .item[data-type="fence"] { background: var(--fence-tint, var(--cork)); }
-:root[data-whimsy="0"] .fence-card::after {
-  background-image: url("../img/cork-board.webp");
-  /* Half the grain pitch — cork has chips, and at 512 they read as a print. */
-  background-size: 256px 256px;
-  mix-blend-mode: normal;
-  /* Half strength: scales chip contrast against --cork (the tile's own mean).
-     --grain stays out (cork is not more or less cork); --grain-fade stays
-     (chips below resolution fade to their mean). */
-  opacity: calc(var(--grain-fade, 1) * 0.5);
-}
-/* In the dark the grain turns over as base.css turns #grain, and the cork is a
-   cork board in a dim room: the same chips, the tile and its mean both lowered. */
+/* In the dark the grain turns over, as base.css turns #grain. */
 :root[data-scheme="dark"] .fence-card::after {
   filter: invert(1);
   mix-blend-mode: screen;
   opacity: calc(0.75 * var(--grain) * var(--grain-fade, 1));
 }
-:root[data-scheme="dark"][data-whimsy="0"] .item[data-type="fence"] {
-  /* --cork at 45%, the same lowering the filter below gives the tile. */
-  background: var(--fence-tint, #504432);
+:root[data-whimsy="0"] .fence-card::after { content: ''; }
+
+/* The stitching round the cloth. One 49px picture, three stitches of it kept as
+   corners and the middle one repeated along the sides, so every stitch is whole.
+   Fades with the weave: under 30% zoom it is finer than a pixel. */
+:root[data-whimsy="0"] .fence-card::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 18px solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='49' height='49' fill='none' stroke='white' stroke-width='2'%3E%3Cg stroke-dasharray='8 5.35' stroke-dashoffset='-2.67'%3E%3Cpath d='M1 18A17 17 0 0 1 18 1'/%3E%3Cpath d='M31 1A17 17 0 0 1 48 18'/%3E%3Cpath d='M48 31A17 17 0 0 1 31 48'/%3E%3Cpath d='M18 48A17 17 0 0 1 1 31'/%3E%3C/g%3E%3Cpath d='M20.5 1h8M20.5 48h8M1 20.5v8M48 20.5v8'/%3E%3C/svg%3E") 18 round;
+  pointer-events: none;
+  --grain-fade: clamp(0, (1 / var(--iz, 1) - 0.3) * 10, 1);
+  opacity: calc(0.8 * var(--grain-fade));
 }
-:root[data-scheme="dark"][data-whimsy="0"] .fence-card::after {
-  filter: brightness(0.45);
-  mix-blend-mode: normal;
-  opacity: calc(var(--grain-fade, 1) * 0.5);
-}
-.item[data-type="fence"].is-selected .fence-card { --edge: var(--select); }
+:root[data-scheme="dark"][data-whimsy="0"] .fence-card::before { opacity: calc(0.35 * var(--grain-fade)); }
 
 /* Rolled up (meta.rolled): only the name bar is left, a tab that holds the
-   region's place. The face, its grain and the grips go, and the cards inside
-   go with it (.is-rolled-away, written by paintRolled() in canvas/items.ts).
-   :root so it outranks the cork rule above on specificity's tie, by order. */
-:root .item[data-type="fence"].is-rolled { background: none; }
+   region's place. The face, its weave and the grips go, and the cards inside
+   go with it (.is-rolled-away, written by paintRolled() in canvas/items.ts). */
+.item[data-type="fence"].is-rolled { background: none; }
+.item-shadow[data-type="fence"].is-rolled,
 .item[data-type="fence"].is-rolled .fence-card,
 .item[data-type="fence"].is-rolled .grip { display: none; }
-.item[data-type="fence"].is-rolled .item-bar {
-  background: var(--fence-tint, var(--paper-2));
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
-}
 /* The ring would outline the whole region, which is not on screen. The bar's
    own edge takes the selection colour instead. */
 .item-ring[data-type="fence"].is-rolled::before { border-width: 0; }
-.item[data-type="fence"].is-rolled.is-selected .item-bar { border-color: var(--select); }
 .item.is-rolled-away,
 .item-shadow.is-rolled-away { visibility: hidden; pointer-events: none; }
 
 /* The interior refuses the pointer so presses fall through to cards or the
    board. Without this, a fence swallows pan/marquee over its entire area.
    Must be on .item, not .item-body (which already refuses in favour of .item).
-   The caption bar and resize grips opt back in with `auto`. */
+   The caption bar, the anchor and the resize grips opt back in with `auto`. A
+   picked fence is held by its body too: pickedFenceAt() in canvas/input.ts. */
 .item[data-type="fence"] { pointer-events: none; }
-.item[data-type="fence"] .item-bar { pointer-events: auto; }
+.item[data-type="fence"] > :is(.item-bar, .item-badge, .tour-mark) { pointer-events: auto; }
 
-/* No lean: a drawn line does not arrive crooked, and at 2000 units the corners
-   travel visibly. `rotate` outright because tilt tokens can be set inline on
-   :root, which no selector can outrank. */
-.item[data-type="fence"] { rotate: 0deg; }
-
-/* No grow on hover: a 3% scale moves the corner of a 2000-unit fence ~30px,
+/* No lean, at rest or held: at 2000 units the corners travel visibly. `rotate`
+   outright because tilt tokens can be set inline on :root, which no selector can
+   outrank. No grow either: a 3% scale moves the corner of a 2000-unit fence ~30px,
    pulling the border away from the cards it holds. The lift (translate) is
-   identical for everybody and survives. */
-.item[data-type="fence"].is-hover { --grow: 1; }
+   identical for everybody and survives. The ring and the face stand as it does. */
+:root :is(.item, .item-shadow, .item-ring)[data-type="fence"] { rotate: 0deg; }
+:is(.item, .item-shadow, .item-ring)[data-type="fence"]:is(.is-hover, .is-dragging) { --grow: 1; --sh-grow: 1; }
 
-/* Label on the top edge: a caption over a region names everything below it.
-   Same .item-bar every card carries, moved. */
+/* The name, on the face along the top edge. The bar has no face of its own but
+   keeps the full width: it is all of an unpicked region that takes a press. */
 .item[data-type="fence"] .item-bar {
   top: 0;
   bottom: auto;
-  border-top: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: var(--radius) var(--radius) 0 0;
+  border: 0;
+  background: none;
   /* Hit-area floor for unnamed fences. */
   min-height: 22px;
-  cursor: grab;
 }
 .item[data-type="fence"].is-dragging .item-bar { cursor: grabbing; }
+.item[data-type="fence"].is-rolled .item-bar {
+  background: var(--fence-tint, var(--fence));
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+}
+.item[data-type="fence"].is-rolled.is-selected .item-bar { border-color: var(--select); }
 
 /* Label sized to the region via container query, not a fixed card size.
    Clamp: floor keeps small fences legible, ceiling stops enormous ones from
@@ -161,7 +172,18 @@
    The far-zoom exemption lives beside the hide rule in item-chrome.css. */
 .item[data-type="fence"] { container-type: inline-size; }
 .item[data-type="fence"] .item-label {
-  font-size: clamp(10.5px, 2.8cqi, 30.8px);
-  padding: 0.45em 0.6em 0.5em;
+  font-size: clamp(10.5px, 2cqi, 24px);
+  font-weight: 500;
+  padding: 0.75em 1em 0.4em;
   color: var(--ink);
+}
+/* Clear of the stitching. */
+:root[data-whimsy="0"] .item[data-type="fence"]:not(.is-rolled) .item-label { padding: 1.05em 1.3em 0.2em; }
+/* Harsh: a black tag in the corner. */
+:root[data-whimsy="2"] .item[data-type="fence"] .item-label {
+  flex: 0 1 auto;
+  align-self: flex-start;
+  padding: 0.35em 0.7em 0.4em;
+  background: var(--ink);
+  color: var(--paper-card);
 }

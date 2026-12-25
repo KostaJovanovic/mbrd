@@ -25,7 +25,7 @@ import {
 import type { Box, Bounds, Point } from '../geometry.ts';
 import {
   itemIdFromEvent, ensureMounted, nodeFor, sync as syncItems, editItemName, showStickTarget,
-  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom, gripsNear,
+  setDragging, barHeight, refreshRings, setPressing, seenPlaces, slideFrom, gripsNear, pickedBadgeAt,
 } from './items.ts';
 import { wheelModel } from './model.ts';
 import { noteFloor } from './notes.ts';
@@ -151,6 +151,9 @@ export type PressFacts = {
   pinned: boolean;
   /** Is it unpicked, so a drag would have to select it first? */
   needsTapFirst: boolean;
+  /** Is it a fence? A region is ground before it is a card: any pointer picks it
+   *  first and moves it after. */
+  onFence?: boolean;
   /** Is it already in the selection? */
   wasSelected: boolean;
   selectionSize: number;
@@ -180,7 +183,7 @@ export function pressIntent(f: PressFacts): PressIntent {
     return { kind: 'resize', id: f.onCard };
   }
   if (f.doubleTapDrag) return { kind: 'marqueeDrag' };
-  if (f.onCard && f.needsTapFirst && (f.pointerType === 'touch' || f.isMobile)) {
+  if (f.onCard && f.needsTapFirst && (f.pointerType === 'touch' || f.isMobile || f.onFence)) {
     return { kind: 'tapGate', id: f.onCard, additive: f.additive };
   }
   if (f.onCard) {
@@ -1020,7 +1023,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   let clearIfStill: { x: number, y: number } | null = null;
   /** A press inside a fence, with nothing picked, that picks the fence if it
    *  lifts where it went down. The body refuses the pointer (fences.css) so a
-   *  drag pans or bands; only the name bar moves a fence. */
+   *  drag pans or bands; once picked, a drag anywhere on it moves it
+   *  (pickedFenceAt()). */
   let fenceIfStill: { pointerId: number, x: number, y: number } | null = null;
   /** A press that walks a tour on if it lifts within TAP_MOVE_SLOP: a click off
    *  any card is "next stop", while a drag still pans. Coexists with the pan. */
@@ -1440,6 +1444,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     if (gripsNear({ x: e.clientX, y: e.clientY })) {
       target = document.elementFromPoint(e.clientX, e.clientY) ?? target;
     }
+    target = pickedBadgeAt(e.clientX, e.clientY) ?? target;
     // An HTMLElement for `dataset.g`, which names the corner (item-dom.ts).
     let grip = target?.closest<HTMLElement>('.grip') || null;
     // A corner grip paints over the card, so look past it: if a GRIP_YIELD
@@ -1451,7 +1456,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         break;
       }
     }
-    const id = itemIdFromEvent(target);
+    const id = itemIdFromEvent(target)
+      ?? (e.button === 0 && !(e.shiftKey || e.ctrlKey || e.metaKey) ? pickedFenceAt(e.clientX, e.clientY) : null);
     // Play on the Timeline: the four claims below all edit, so none is asked.
     const viewOnly = timelinePlaying();
     // The armed connector tool claims the press ahead of every branch, widgets
@@ -1528,6 +1534,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       pinned: !!id && isPinned(byId(id)),
       // Moving takes select then drag, so panning over a card never rearranges the board.
       needsTapFirst: !!id && !selection.has(id),
+      onFence: !!id && isFence(byId(id)),
       wasSelected: !!id && selection.has(id),
       selectionSize: selection.size,
       doubleTapDrag,
@@ -1591,8 +1598,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         intent: 'marquee', clientX: e.clientX, clientY: e.clientY, x0: p.x, y0: p.y,
       });
     } else if (intent.kind === 'tapGate') {
-      // Touch, or the mobile layout: a press on an unpicked card pans and selects
-      // on the lift. A desktop mouse grabs at once (the move branch).
+      // Touch, the mobile layout, or a fence: a press on an unpicked one pans and
+      // selects on the lift. A desktop mouse grabs a card at once (the move branch).
       taps.arm = {
         pointerId: e.pointerId,
         id: intent.id,
@@ -1693,7 +1700,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // Hover, before the guard drops unpressed pointers. Mirrored on the
     // viewport for drop.ts's paste.
     if (e.pointerType !== 'touch') { hover = vp.cursor = { x: e.clientX, y: e.clientY }; gripsNear(); }
-    if (!pointers.has(e.pointerId)) return;
+    if (!pointers.has(e.pointerId)) {
+      // The grab hand over a picked fence, whose body cannot say it in CSS.
+      const held = e.pointerType !== 'touch' && !itemIdFromEvent(e.target) && !timelinePlaying()
+        ? pickedFenceAt(e.clientX, e.clientY) : null;
+      el.classList.toggle('over-fence', !!held && !isLocked(byId(held)));
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (taps.empty?.pointerId === e.pointerId
         && Math.hypot(e.clientX - taps.empty.x, e.clientY - taps.empty.y) > TAP_MOVE_SLOP) {
@@ -2760,8 +2773,9 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
   addEventListener('paste', e => {
     if (typingInto(e.target) || !clipboardSize()) return;
-    // A paste aimed into a dialog is not the board's, or copied cards land behind it unseen.
-    if (e.target instanceof Element && e.target.closest('dialog')) return;
+    // A paste aimed into a dialog is not the board's, or copied cards land behind it unseen. Only an
+    // open one: Firefox still aims at the text last chosen after its dialog has closed.
+    if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
     const text = e.clipboardData?.getData('text/plain') || '';
     const files = e.clipboardData?.files;
     // Ours wins only if the system clipboard still carries our receipt, or is
@@ -2851,5 +2865,14 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     const p = vp.toWorld(x, y);
     const rolled = rolledFences();
     return fenceAt(p.x, p.y, f => f.meta?.rolled !== true && !rolledAway(f, rolled))?.id ?? null;
+  }
+
+  /** The picked fence whose open body is under this screen point: it is held
+   *  there as a card is. Null over a line, which is nearer, and where a press on
+   *  bare board means something else (multi-select, a tour or its editor). */
+  function pickedFenceAt(x: number, y: number): string | null {
+    if (!selection.size || isMultiSelect() || cmds.inTour?.() || cmds.tourEditing?.()) return null;
+    const id = fenceBodyAt(x, y);
+    return id && selection.has(id) && !cmds.connectionUnder?.(vp.toWorld(x, y)) ? id : null;
   }
 }

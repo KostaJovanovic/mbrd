@@ -97,10 +97,13 @@ export function matchWallpaper(on: boolean) {
 
 /** The Debug fold's slider: how solid the pieces are, in percent. Kept on the device, never in a board. */
 const OPACITY_KEY = 'mbrd.wallpaper-opacity';
+/** The slider's since the page was opened: the benchmark board stores nothing. */
+let opacity: number | null = null;
 /** 70 is what wallpaper.css draws them at with nothing set. */
-export const wallpaperOpacity = () => Number(readPref(OPACITY_KEY, '70'));
+export const wallpaperOpacity = () => opacity ?? Number(readPref(OPACITY_KEY, '70'));
 const showOpacity = () => host?.style.setProperty('--wp-opacity', String(wallpaperOpacity() / 100));
 export function setWallpaperOpacity(percent: number) {
+  opacity = percent;
   writePref(OPACITY_KEY, percent);
   showOpacity();
 }
@@ -877,7 +880,8 @@ function readTones() {
   // The tones follow the fade frame by frame; the family is the one it is
   // heading for, so the pieces can swap as it starts rather than as it ends.
   const family = familyOf(readColour('--accent', true) ?? accent);
-  return { family, values: wallpaperTones(paper, accent, dark) };
+  // --control, not the accent: they are one colour, but Neutral's blue would dye its magnolias.
+  return { family, values: wallpaperTones(paper, readColour('--control') ?? accent, dark) };
 }
 
 /** The tones into the filters. */

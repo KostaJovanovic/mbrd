@@ -15,7 +15,7 @@
   align-content: center;
   justify-items: center;
   padding: 0;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   /* --leaf: on the glass, not --radius-sm which is for inside panels. */
   border-radius: var(--leaf);
   background: var(--paper-card);
@@ -29,17 +29,11 @@
 @media (hover: hover) {
   #menu-btn:hover,
   #mobile-header-edit-btn:hover,
-  #mobile-find-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  #mobile-find-btn:hover { background: var(--paper-2); color: var(--ink); }
 }
 #menu-btn:active,
 #mobile-header-edit-btn:active,
-#mobile-find-btn:active { background: var(--paper-3); color: var(--accent-deep); }
-/* The bars are painted spans, so the button's color does not reach them. */
-@media (hover: hover) {
-  #menu-btn:hover span { background: var(--accent-deep); }
-}
-/* Outside @media (hover): touch too. */
-#menu-btn:active span { background: var(--accent-deep); }
+#mobile-find-btn:active { background: var(--paper-3); color: var(--ink); }
 /* Top right on Mobile (paintFind, ui/mobile-header.ts); left of the pen while
    the pen is there. */
 #mobile-find-btn {
@@ -59,7 +53,7 @@
 @media not all and (max-width: 700px) {
   #mobile-find-btn { display: none; }
 }
-#mobile-find-btn svg { width: 18px; height: 18px; color: var(--accent-text); }
+#mobile-find-btn svg { width: 18px; height: 18px; color: var(--control-text); }
 /* Fades as #toolbar does: 0.3s at every whimsy tier. */
 #mobile-header-edit-btn {
   right: max(16px, env(safe-area-inset-right));
@@ -78,7 +72,7 @@
               opacity 0.3s var(--ease),
               visibility 0s 0.3s;
 }
-#mobile-header-edit-btn svg { width: 18px; height: 18px; color: var(--accent-text); }
+#mobile-header-edit-btn svg { width: 18px; height: 18px; color: var(--control-text); }
 /* 2px bars + 6px gap: whole device pixels at common DPRs, 18×18 like the pen. */
 #menu-btn { gap: 6px; }
 #menu-btn span {
@@ -112,7 +106,7 @@
   display: flex;
   flex-direction: column;
   background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
   opacity: 0;
@@ -233,17 +227,17 @@
   rx: min(var(--radius-pill), 14px);
   transition: fill var(--dur-fast) var(--ease);
 }
-/* --accent-deep for controls, --accent-text for words. quality.css removes the
-   spin. */
+/* A hover, here and everywhere: the ground fills and a grey glyph darkens. The
+   accent is for what is on. quality.css removes the spin. */
 @media (hover: hover) {
   #side-close:hover,
-  #header-close:hover { color: var(--accent-deep); --plate: var(--paper-2); transform: rotate(90deg); }
+  #header-close:hover { color: var(--ink); --plate: var(--paper-2); transform: rotate(90deg); }
 }
 #side-close:focus-visible,
-#header-close:focus-visible { color: var(--accent-deep); --plate: var(--paper-2); }
+#header-close:focus-visible { color: var(--ink); --plate: var(--paper-2); }
 /* No spin on :active — it would outlast the panel's exit transition. */
 #side-close:active,
-#header-close:active { color: var(--accent-deep); --plate: var(--paper-3); }
+#header-close:active { color: var(--ink); --plate: var(--paper-3); }
 
 /* One title, icon button and close for every other sheet
    (research/ui-redesign-2026-12-23.md). */
@@ -287,15 +281,15 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .sheet-btn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 @media (hover: hover) {
-  .sheet-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .sheet-btn:hover { background: var(--paper-2); color: var(--ink); }
   .sheet-close:hover { rotate: 90deg; }
 }
-.sheet-btn:active { background: var(--paper-3); color: var(--accent-deep); }
+.sheet-btn:active { background: var(--paper-3); color: var(--ink); }
 .sheet-btn:focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-line) * -1);
   background: var(--paper-2);
-  color: var(--accent-deep);
+  color: var(--ink);
 }
 
 /* Tab strip — outside .side-body so it holds still while a tab scrolls. */
@@ -319,10 +313,15 @@ dialog > .sheet-title { margin-bottom: 10px; }
   transition: color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .side-tab:hover { color: var(--accent-deep); }
+  .side-tab:hover { color: var(--ink-2); }
 }
-.side-tab:active { color: var(--accent-text); }
+.side-tab:active { color: var(--ink); }
 .side-tab.is-on { color: var(--ink); }
+/* At Middle the head of the sidebar is the one place in the serif. */
+:root:not([data-whimsy="0"], [data-whimsy="2"]) #sidebar :is(.wordmark > *, .side-tab) {
+  font-family: var(--font-serif);
+  font-weight: 300;
+}
 .side-tab:focus { outline: none; }
 .side-tab:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -417,10 +416,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   .btn-row button:hover,
   .rows .check:hover,
   .rows .field:has(> .field-picker):hover,
-  .advanced > summary:hover {
-    background: var(--paper-2);
-    color: var(--accent-deep);
-  }
+  .advanced > summary:hover { background: var(--paper-2); }
   .btn-row button:hover > .ico,
   .rows .check:hover > .ico,
   .rows .field:has(> .field-picker):hover > span > .ico,
@@ -443,8 +439,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
   border-radius: var(--radius-xs);
   background: none;
   font: inherit;
-  /* Off the type scale, for typing. */
-  font-size: 18px;
+  font-weight: 500;
+  /* Off the type scale: under 16 a phone zooms in on the field. */
+  font-size: 16px;
   color: inherit;
   cursor: text;
   transition: border-color var(--dur-fast) var(--ease),
@@ -476,7 +473,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease);
 }
-.field-picker:hover { color: var(--accent-deep); }
+.field-picker:hover { color: var(--ink); }
 .field-picker:focus { outline: none; }
 .field-picker:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -498,15 +495,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E");
   -webkit-mask: var(--chevron) center / 13px no-repeat;
   mask: var(--chevron) center / 13px no-repeat;
-}
-.field-picker-chips { flex: none; display: flex; gap: 2px; }
-.field-picker-chips > i {
-  width: 11px;
-  height: 11px;
-  /* Capped, or the chip becomes a dot. */
-  border-radius: min(2px, var(--radius-xs));
-  /* So a pale chip shows on pale paper. */
-  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 /* A fold. */
@@ -554,7 +542,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   color: var(--ink-3);
 }
 @media (hover: none) { .btn-row kbd { display: none; } }
-.btn-row button.primary { color: var(--accent-text); }
+.btn-row button.primary { color: var(--accent-word); }
 .btn-row button.danger,
 .btn-row button.danger:hover { color: var(--danger); }
 .btn-row button.danger > .ico { color: inherit; }
@@ -571,14 +559,15 @@ dialog > .sheet-title { margin-bottom: 10px; }
   flex: 1;
   justify-content: center;
   padding: 0 4px;
+  font-weight: 500;
   color: var(--ink-2);
 }
 .btn-row[role="group"] button[aria-pressed="true"] { color: var(--ink); }
 
 :root {
   /* Taller under a finger (mobile.css). */
-  --row-h: calc(32px * var(--density));
-  --row-r: min(var(--radius-sm), 8px);
+  --row-h: calc(30px * var(--density));
+  --row-r: min(calc(var(--radius) * 0.46), 10px);
   /* Capped so Softish does not make a pill. */
   --ctl-radius: min(var(--radius-sm), 10px);
 }
@@ -588,11 +577,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
   justify-content: space-between;
   gap: 8px;
   font-size: var(--t-small);
-  font-style: var(--body-italic);
   color: var(--ink-2);
   margin-bottom: 5px;
 }
-.field output { font-family: var(--font-mono); font-style: normal; color: var(--ink); }
+.field output { font-family: var(--font-mono); color: var(--ink); }
 .field.is-dial > span:first-child { justify-content: center; }
 
 /* In the panels a field is a row. Scoped to .rows: the whimsy hint card
@@ -613,7 +601,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin: 0;
   font-family: inherit;
   font-size: var(--t-body);
-  font-style: normal;
   color: inherit;
 }
 .rows .field output {
@@ -631,7 +618,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin: 0 0 4px;
   font-family: inherit;
   font-size: var(--t-tiny);
-  font-style: normal;
 }
 .rows .field > input[type="range"] { margin: 0; }
 .rows .field > .field-num {
@@ -693,7 +679,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin-top: -6px;
   border: 1.5px solid var(--paper-card);
   border-radius: var(--radius-xs);
-  background: var(--accent);
+  background: var(--control);
   background-clip: padding-box;
   transform: rotate(45deg);
 }
@@ -701,7 +687,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   width: 13px; height: 13px;
   border: 1.5px solid var(--paper-card);
   border-radius: var(--radius-xs);
-  background: var(--accent);
+  background: var(--control);
   background-clip: padding-box;
 }
 /* Our own focus ring, keyboard only. */
@@ -809,10 +795,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .font-row-remove:hover { color: var(--accent-deep); background: var(--paper-2); }
+  .font-row-remove:hover { color: var(--ink); background: var(--paper-2); }
 }
 .font-row-remove:active { background: var(--paper-3); }
-.font-row-remove:focus-visible { color: var(--accent-deep); background: var(--paper-2); }
+.font-row-remove:focus-visible { color: var(--ink); background: var(--paper-2); }
 .font-row-remove svg { width: 12px; height: 12px; }
 
 /* The box is before its words in the markup and last on screen. */
@@ -831,21 +817,21 @@ dialog > .sheet-title { margin-bottom: 10px; }
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
-.check:hover input { border-color: var(--accent-text); }
+.check:hover input { border-color: var(--control-text); }
 .check input:focus { outline: none; }
 .check input:focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: 2px;
 }
 .check input:checked {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  /* White: a data URI cannot read --accent-fg. */
+  background-color: var(--control);
+  border-color: var(--control);
+  /* White: a data URI cannot read --control-fg. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
-/* In the dark the accent is light and its label dark (tokens.css 3c), so the tick is too. */
+/* In the dark --control is light (tokens.css 3c), so the tick is dark. */
 :root[data-scheme="dark"] .check input:checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-opacity='0.86' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
 }
@@ -856,7 +842,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   line-height: 1.5;
   color: var(--ink-3);
 }
-.hint em { font-style: normal; color: var(--accent-text); }
+.hint em { font-style: normal; color: var(--accent-word); }
 
 /* A row, its (?) and the hint under both (buildHint(), ui/panel.ts). */
 .tip-row {
@@ -895,10 +881,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 
 kbd {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-style: normal;
-  /* As .ctx-item kbd (menu.css). */
-  font-size: 10px;
+  font-size: var(--t-tiny);
   padding: 2px 6px;
   border: 1px solid var(--rule-2);
   border-bottom-width: 2px;

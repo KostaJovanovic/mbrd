@@ -408,7 +408,7 @@ uses. Any other value (including the Desktop shapes an older file stored here)
 is read as the nearest order (`scatter` → `shuffle`, everything else → `fit`)
 and is not rewritten on load. The
 Mobile viewport leaves a small gutter outside the side edges and suppresses the
-world axes, origin marker, and relationship web. Those are presentation rules,
+world axes and relationship web. Those are presentation rules,
 not saved settings.
 The top-level geometry in `items` duplicates Desktop deliberately: older
 readers see the Desktop arrangement, and files without `layouts` acquire one

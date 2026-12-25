@@ -21,11 +21,9 @@
       one CSS rule (.ico in base.css) rather than on forty symbols.
     - It cannot be selected. No stylesheet in the page can write a rule that
       matches a shape *inside* one of these symbols. Anything whose insides are
-      addressed from outside cannot live here - see #origin-mark, whose three
-      rings are chosen by whimsy tier in quality.css, and which stays inline in
-      index.html for exactly that reason. The zoom lock had the same problem and
-      was solved the other way: two symbols, and chrome.css swaps which *wrapper*
-      is shown, since the wrapper is an ordinary element in the page.
+      addressed from outside cannot live here. The zoom lock had that problem:
+      it is two symbols, and chrome.css swaps which *wrapper* is shown, since
+      the wrapper is an ordinary element in the page.
 
   The spec every symbol is drawn to, and the reason each is in CSS and not
   repeated here: a 16x16 box, fill none, stroke currentColor, width 1.5, round

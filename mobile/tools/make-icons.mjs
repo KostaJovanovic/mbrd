@@ -13,8 +13,8 @@ import { APP_ICONS, cards, DEFAULT_APP_ICON, ground, plant, safe, svg, tile } fr
 
 const MOBILE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(MOBILE, 'assets');
-// manifest.json's background_color, the paper the site is printed on. The dark
-// variants use it too: the app has no dark launcher of its own.
+// Papyrus's paper (tokens.css :root). The dark variants use it too: the app has no
+// dark launcher of its own.
 const PAPER = '#faf8f3';
 const SIZE = 1024;
 

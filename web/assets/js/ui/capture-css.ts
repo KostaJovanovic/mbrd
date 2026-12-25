@@ -71,7 +71,8 @@ export function inlineFace(face: Face, inline: ReadonlyMap<string, string>): str
 
 /**
  * Rules added after the cascade: the card is drawn at the origin, upright and
- * still (the export turns it and draws its shadow itself), without the page.
+ * still (the export turns it and draws its shadow itself), without the page. A
+ * fence comes at its drawn size already (drawable() in ui/snapshot.ts).
  */
 export const CAPTURE_CSS = `
 body{margin:0;padding:0;background:none !important;overflow:visible}
@@ -79,6 +80,7 @@ body{margin:0;padding:0;background:none !important;overflow:visible}
 background:none !important;overflow:visible !important;contain:none !important}
 #world>.item{left:0 !important;top:0 !important;transform:none !important;translate:none !important;
 rotate:none !important;scale:none !important;box-shadow:none !important;visibility:visible !important}
+#world>.item[data-type="fence"]{margin:0 !important;padding:0 !important}
 #world .item,#world .item *{transition:none !important;animation:none !important}
 `;
 
@@ -112,9 +114,9 @@ const num = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
  * A whole board as one SVG file: the ground as a picture under everything (the
- * paper, its grain, the lattice, the lines and the shadows, drawn by the image
- * export), then every card in order - as its own markup where it was captured,
- * so its words stay words, and as a picture where it was painted. Sized in
+ * paper, its grain and the lattice, drawn by the image export), then every card in
+ * order - as its own markup where it was captured, so its words stay words, and as
+ * a picture where it was painted, the lines and shadows among them. Sized in
  * millimetres so it prints at the board's own scale; drawn in world units.
  */
 export function boardSvg(

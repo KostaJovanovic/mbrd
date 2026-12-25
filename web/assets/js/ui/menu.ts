@@ -6,6 +6,7 @@
 import { canRenameItem, editItemName } from '../canvas/items.ts';
 import { icon, markClosed } from '../util.ts';
 import { STICKER_TINT_NAMES } from '../stickers/catalogue.ts';
+import { UNKNOWN } from './palettes.ts';
 import type { ConnMeta, ConnColor, ConnWeight } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -1151,12 +1152,12 @@ function sheetRows(now: number, pick: (tint: number) => void): MenuEntry[] {
   }));
 }
 
-/** Fence colour: None for the plain well, then the sheets. */
+/** Fence colour: None for the plain face, then the sheets. */
 function fenceTintEntries(id: string): MenuEntry[] {
   const now = cmds!.fenceTintOf(id);
   return [
     // The icon is for rows drawn without a chip; the chip takes its column.
-    { label: 'None', icon: 'i-swatch', swatch: 'var(--paper-2)', check: now === 0,
+    { label: 'None', icon: 'i-swatch', swatch: 'var(--fence)', check: now === 0,
       action: () => cmds!.setFenceTint(id, 0) },
     ...sheetRows(now, tint => cmds!.setFenceTint(id, tint)),
   ];
@@ -1691,12 +1692,13 @@ function rangeRow(entry: MenuEntry) {
   return row;
 }
 
-/** Colour chip in the icon column. Background, not SVG — the actual colour matters, not the shape. */
-function chip(color: string | string[], className = 'ctx-chip') {
+/** Colour chip in the icon column, and a picker's in the panel. Background, not SVG — the actual colour matters, not the shape. */
+export function chip(color: string | string[], className = 'ctx-chip') {
   const dot = document.createElement('span');
   dot.className = className;
   // Multiple colours: hard-stop gradient bands instead of child elements.
-  if (Array.isArray(color)) {
+  if (color[0] === UNKNOWN) dot.classList.add('is-unknown');
+  else if (Array.isArray(color)) {
     const step = 100 / color.length;
     const stops = color.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`);
     dot.style.background = `linear-gradient(90deg, ${stops.join(', ')})`;

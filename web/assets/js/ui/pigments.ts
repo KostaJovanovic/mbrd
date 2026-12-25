@@ -683,22 +683,24 @@ export function neutralPalette(picked: string, { tier = 1 }: { tier?: number } =
 // ---------------------------------------------------------------------------
 
 /** The dark sheet's OKLCh lightness per tier (tokens.css, 3b). */
-const DARK_PAPER = [0.245, 0.215, 0.175];
-/** Middle tier: a darker light ink means a deeper night, or the four presets
- *  are one charcoal. */
-const DARK_DEPTH = 0.6, DARK_DEPTH_MAX = 0.03;
+const DARK_PAPER = [0.24, 0.205, 0.168];
+/** Middle tier: a darker light ink means a slightly deeper night. */
+const DARK_DEPTH = 0.6, DARK_DEPTH_MAX = 0.01;
 /** The dark sheet takes more of its hue than the light one, which would read as
- *  grey down there; capped per tier. */
+ *  grey down there; capped per tier. Charcoal with a hint of it, and clearly
+ *  coloured at Softish. */
 const DARK_SHEET_DYE = 2.2;
-const DARK_SHEET_C = [0.024, 0.016, 0.012];
-/** Cream (hue 90) turns olive-brown when dark, so warm sheets in that band turn
- *  towards red, most at its middle. Chroma stays. */
-const MUD_H = 90, MUD_WIDTH = 25, DARK_UNMUD = 36;
-/** If that turn brings the sheet's hue near the accent's, the accent keeps its
- *  hue and climbs towards this lightness. */
-const DARK_NEAR_L = 0.71, DARK_NEAR_SPAN = 16;
-const unmud = (h: number) =>
-  h - DARK_UNMUD * Math.max(0, 1 - Math.abs(((h - MUD_H + 540) % 360) - 180) / MUD_WIDTH);
+const DARK_SHEET_C = [0.03, 0.012, 0.009];
+/** 1 at hue `mid`, falling to 0 `width` degrees either side. */
+const band = (h: number, mid: number, width: number) =>
+  Math.max(0, 1 - Math.abs(((h - mid + 540) % 360) - 180) / width);
+/** A dark orange or yellow is brown whatever is done to it, so no dark sheet is
+ *  one: reds turn to rose, limes to green, teals a little to blue. Each turn is
+ *  under its width, so hues keep their order. */
+const nightHue = (h: number) => h - 40 * band(h, 30, 40) + 20 * band(h, 117, 27) + 18 * band(h, 187, 35);
+/** And cream, between them, gives up nearly all of its colour. */
+const nightDye = (C: number, h: number, tier: number) =>
+  Math.min(C * DARK_SHEET_DYE, DARK_SHEET_C[tier] ?? DARK_SHEET_C[1]) * (1 - band(h, 80, 40));
 /** The print on it. Not white: white on near-black is glare, not type. */
 const DARK_INK = 0.93;
 /** A card stands above the sheet, and in the dark nearer is lighter. */
@@ -708,7 +710,7 @@ const DARK_CARD_LIFT = 0.045;
 const DARK_SPREAD = 0.7;
 /** The most colour light print may carry before it reads as coloured type, per tier:
  *  Softish writes in a coloured pen, Harsh in white. */
-const DARK_PRINT_C = [0.06, 0.04, 0.025];
+const DARK_PRINT_C = [0.03, 0.014, 0.01];
 /** The accent has to read as words on the dark sheet; washes and second voices only as marks. */
 const DARK_ACCENT_GROUND = 4.5;
 /** 3 let leafy through at L 0.57, a mud nobody would call a second voice. */
@@ -731,7 +733,7 @@ const RAMP = ['--paper-2', '--paper-3', '--rule', '--rule-2', '--ink', '--ink-2'
 
 /** A pigment raised until it clears `ground` on the dark sheet, keeping its share
  *  of the hue's maximum chroma, not its chroma, so acid does not turn olive. */
-function lift(t: Tone, h: number, paper: string, ground: number, reach = DARK_REACH, near = 0): Tone {
+function lift(t: Tone, h: number, paper: string, ground: number, reach = DARK_REACH): Tone {
   const share = clamp(t.C / Math.max(maxChroma(t.L, h, BOLD_C), 1e-4), 0, 1);
   const at = (L: number) => share * maxChroma(L, h, BOLD_C);
   let L = t.L;
@@ -739,12 +741,6 @@ function lift(t: Tone, h: number, paper: string, ground: number, reach = DARK_RE
   // On towards the cusp if higher (teal holds little where it first clears),
   // capped so a light hue stays a pigment.
   L = Math.min(Math.max(L, Math.min(cuspL(h), reach)), CUSP_HI);
-  // Sheet near this hue: separate by lightness, at full chroma or it washes out.
-  if (near > 0) {
-    L = Math.max(L, L + (DARK_NEAR_L - L) * near);
-    const wall = maxChroma(L, h, BOLD_C);
-    return { L, C: at(L) + (wall - at(L)) * near };
-  }
   return { L, C: at(L) };
 }
 
@@ -758,13 +754,13 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
   const read = (key: string) =>
     (/^#[0-9a-f]{6}$/i.test(vars[key] || '') ? oklch(...parseHex(vars[key])) : null);
   const paper = read('--paper'), ink = read('--ink');
-  const sheetH = unmud(paper?.h ?? ink?.h ?? 0);
+  const sheetH = nightHue(paper?.h ?? ink?.h ?? 0);
   const fromP = paper?.L ?? SHEET['--paper'].L, fromI = ink?.L ?? SHEET['--ink'].L;
   const depth = tier === 1
     ? clamp((fromI - SHEET['--ink'].L) * DARK_DEPTH, -DARK_DEPTH_MAX, DARK_DEPTH_MAX) : 0;
   const P = (DARK_PAPER[tier] ?? DARK_PAPER[1]) + depth;
   const printC = DARK_PRINT_C[tier] ?? DARK_PRINT_C[1];
-  const sheetC = Math.min((paper?.C ?? 0) * DARK_SHEET_DYE, DARK_SHEET_C[tier] ?? DARK_SHEET_C[1]);
+  const sheetC = paper ? nightDye(paper.C, paper.h, tier) : 0;
   const ground = hex(P, sheetC, sheetH);
   const out: Vars = {};
   if (paper) out['--paper'] = ground;
@@ -778,11 +774,11 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
     if (!t) continue;
     const at = clamp((fromP - t.L) / Math.max(fromP - fromI, 0.1), 0, key === '--rule-2' ? DARK_LINE : 1);
     let L = P + at ** DARK_SPREAD * (DARK_INK - P);
-    // The paper's half of the ramp takes the sheet's dye, or it reads greyer than the sheet.
-    const C = at < 0.5 ? Math.min(t.C * DARK_SHEET_DYE, DARK_SHEET_C[tier] ?? DARK_SHEET_C[1])
-      : Math.min(t.C, printC);
-    // And the sheet's turn out of the mud; light print in that band is cream, and stays.
-    const h = at < 0.5 ? unmud(t.h) : t.h;
+    // The paper's half of the ramp takes the sheet's dye and hue, or it reads greyer than
+    // the sheet. Light print keeps its own: cream is not brown.
+    const near = at < 0.5;
+    const C = near ? nightDye(t.C, t.h, tier) : Math.min(t.C, printC);
+    const h = near ? nightHue(t.h) : t.h;
     // The light floors, held the other way: up, not down.
     const floor = floors[key];
     while (floor && L < 1 && contrast(hex(L, C, h), ground) < floor) L += 0.02;
@@ -796,9 +792,8 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
 
   const accent = read('--accent');
   if (accent) {
-    const lost = paper ? apart(paper.h, accent.h) - apart(sheetH, accent.h) : 0;
     const accentH = accent.h;
-    const a = lift(accent, accentH, ground, DARK_ACCENT_GROUND, DARK_REACH, clamp(lost / DARK_NEAR_SPAN, 0, 1));
+    const a = lift(accent, accentH, ground, DARK_ACCENT_GROUND);
     out['--accent'] = hex(a.L, a.C, accentH);
     // Already readable as words, so the text form is the fill again.
     if (vars['--accent-text']) out['--accent-text'] = out['--accent'];

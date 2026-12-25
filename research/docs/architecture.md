@@ -844,6 +844,12 @@ Three modules divide the work:
   and a staircase. Obstacles are handed in; this module never reaches for the
   spatial index or the board.
 
+  **A fence is in the way too, unless it holds an end.** `obstaclesFor()` hands
+  over every other card and each fence with neither end's middle inside it, so a
+  line passes round a region it has nothing to do with and goes into one it is
+  joined to. Where there is no way round, the line crosses the fence rather than
+  being given up: only a card may stop a pair from being joined.
+
   **It concedes room before it concedes the route.** A straight line is not a
   failed route: it is the thing this module exists to stop drawing, since it
   scores through every card between the two ends. So a search that finds nothing
@@ -1261,27 +1267,34 @@ Seven things about it are load-bearing and none is obvious:
   item layer, so a region in the item stack painted out the shadow of every card
   inside it, and read as a page with its cards printed flat on it rather than
   lying on it. Ground goes under the shadows. Both underlays refuse the pointer,
-  so passing beneath them costs a fence no hit area.
-- **The face is a well, on the same stock as the board.** `--paper-2` is the
-  palette's inset-and-well tone, so a region reads a shade *under* the board where
-  a card (`--paper-card`) reads a shade over it, and it follows the look without
-  a colour of its own. Over it, `.fence-card::after` repeats the same grain tile
-  as `#grain` with the same blend and the same two dials: a region marked off on
-  the paper is still the paper. Two things differ, both because this copy lives
-  inside `#world`: the tile is 512px flat (world units, so the transform gives the
-  on-screen size `#grain` has to be told every frame), and the phase is the
-  element's own corner, which is invisible because the grain is isotropic noise.
-  `--grain-fade` is written to the **root** rather than to the grain layer, since
-  `#grain` sits outside `#viewport` and a fence is inside it; otherwise a
-  zoomed-out board keeps its texture in exactly the regions that have given it up.
-  At **softish only** (`[data-whimsy="0"]`) the region stops being paper and
-  becomes a cork board: `cork-board.webp` laid over `--cork` instead of the grain
-  multiplied into `--paper-2`. That tier is the one where a board is a scrapbook,
-  and every card already lands on a fence wearing a shadow, so the cards read as
-  pinned to it. `--cork` is the tile's own mean, sampled from it rather than
-  derived from a pigment, because it is what the texture fades back to on the way
-  out; derived from an ink, a region would change colour as it went. The middle
-  and Harsh keep the paper.
+  so passing beneath them costs a fence no hit area. The lines are drawn outside
+  `#world` (`#web-plane`, under it), so a fence's *face* is too: its twin
+  (`buildShadow()`) hangs in the plane below `#web`, and the item in `#world`
+  keeps the name, the grips and the presses and draws no face. A line that goes
+  into a fence shows on it, and an export paints in the same order: fences, lines,
+  shadows, cards (`layersOf()` in `ui/snapshot.ts`).
+- **The face is one calm surface with the name written on it.** `--fence`
+  (`fences.css`) is the colour of a region that has none of its own: the card's
+  white at Middle and Harsh, a cloth in the palette's own sheet at Softish. It sits on
+  the twin, under a `.fence-card` that is clear, or the card's own white hides it
+  and the fence's tint with it. Middle has a faint hairline and a softer corner
+  than a card's; Harsh a black line and the name in a black tag. The name bar has
+  no face but keeps the full width, because it is an unpicked region's only hit
+  area. At
+  **softish only** (`[data-whimsy="0"]`) `.fence-card::after` lays the grain tile
+  of `#grain` over the cloth as its weave and `::before` stitches round it; both
+  fade out between 40% and 30% zoom, worked out from `--iz`, and leave the flat
+  cloth. `paintFence()` (`ui/snapshot.ts`) draws the same face for an exported
+  picture, without the weave and the stitching.
+- **On the grid it is drawn past its box**, by `--fence-out`, so its border goes
+  round the cards along its edge instead of ending on the same line as them. Only
+  the drawing grows: `item.w` and the lattice know nothing of it, so an older board
+  gets it too and snapping off takes it away. It stays under the seam between two
+  cards: the border all but touches a card in the next cell and never goes under it.
+- **A fence is picked first and moved after**, with a mouse as with a finger. A
+  click on its body or its name picks it and a drag pans; once it is picked, a
+  drag anywhere on its open body moves it (`pickedFenceAt()` in
+  `canvas/input.ts`, by the point, since the body still refuses the pointer).
 - **The interior takes no presses**, and the rule that says so is on `.item`, not
   on `.item-body`: `.item` is what takes a card's presses and the body is already
   transparent to them for every type, so the first version of the rule was a copy
@@ -1844,14 +1857,16 @@ canvas, nothing uploaded) and repairs contrast afterwards.
 and borrows the look through `initPicturePalette()` in the same way, so it
 loads in Node where the model cannot.
 
-The palette menu is the one control for "what colour is this board?": four named
+The palette menu is the one control for "what colour is this board?": five named
 palettes and **Dynamic**, which is the board's own pictures. There is no separate
 switch: choosing Dynamic allows the extraction and runs it, and choosing a name
 takes the permission away and drops every pigment the look was carrying. What the
 menu *shows* is derived rather than stored (`dynamicOn()`: permission plus
 pigments actually inline), because neither `auto` (permission) nor `derived`
 (provenance, and absent from older looks) answers "is this board wearing its
-pictures' colours right now". The board reaches Dynamic on its own at
+pictures' colours right now". A new board is Dynamic too, and says so, while it
+waits in Neutral (`DEFAULT_PALETTE`) for enough pictures; choosing Dynamic puts
+Neutral under it for the same wait. The board takes its colours on its own at
 `AUTO_PALETTE_FLOOR` pictures (three, in `layout-settings.ts` with the pure gate
 `autoPaletteReady()`), and that floor is on the automatic path only; asking for
 it by name has none.
@@ -1945,7 +1960,7 @@ number is a claim about the whole screen.
 | 24 | `#exit-layer`, the delete fly-out | `drawer.css` |
 | 20 | `#corner`, `#toolbar`, `#nowplaying`; `#drawer-dock` | `chrome.css`; `drawer.css` |
 | 2 | `#mobile-feed`, `#mobile-playlist` | `mobile.css` |
-| *auto* | `#viewport`, then `#grain`, then the paper on `<body>`: document order, no number | `canvas.css`, `base.css` |
+| *auto* | `#viewport`, then `#grain`, `#wallpaper`, the grid's dots (`#grid-ink`, `#grid-hold` while the view moves), then the paper on `<body>`: document order, no number | `canvas.css`, `base.css`, `wallpaper.css` |
 
 Three of those are worth reading as decisions rather than as numbers. **59, 60,
 61 are one conversation**: the connection chip is below the context menu because
@@ -2051,9 +2066,7 @@ and selectors do not.** Both halves of that are load-bearing:
   surface that had an opinion about size before the sprite existed still has it,
   because every one of those is an id selector and outranks `.ico`.
 - The absence of selectors is what constrains membership. Anything whose
-  *insides* are addressed from a stylesheet cannot live here. `#origin-mark` is
-  the one that stayed inline: `quality.css` picks one of its three rings by
-  whimsy tier. `#zoom-lock` had the same problem and moved anyway: it is two
+  *insides* are addressed from a stylesheet cannot live here. `#zoom-lock` had that problem: it is two
   symbols and two wrappers now, and `chrome.css` hides a wrapper rather than a
   path. Getting this wrong is silent: the rule matches nothing and the padlock
   draws both shackles at once.

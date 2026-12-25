@@ -294,7 +294,6 @@
   bottom: 0;
   padding: 6px 10px;
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   color: var(--ink-3);
   background: var(--paper-card);
   border-top: var(--board-hairline) solid var(--rule);

@@ -31,7 +31,7 @@ below say about SVG art no longer holds:
 - Only the picture a board shows is fetched, and nothing moves before all of
   its parts can be drawn. The service worker keeps them across versions.
 - They take on 40% of the board's tones and keep the rest of their own colour.
-- "Choose a picture…" in Look opens the chooser (`ui/wallpaper-picker.ts`): it
+- "Set wallpaper" in Look opens the chooser (`ui/wallpaper-picker.ts`): it
   shuts the sidebar and zooms out to 60%, where a side has all its room.
 - The originals and the scripts are in `research/wallpaper-photos/`, which is
   gitignored.

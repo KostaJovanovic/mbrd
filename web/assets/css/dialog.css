@@ -7,7 +7,7 @@
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
@@ -89,7 +89,7 @@ textarea.lp-url {
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .lp-copy:hover { background: var(--paper-3); color: var(--accent-deep); }
+  .lp-copy:hover { background: var(--paper-3); }
 }
 .lp-copy:active { background: var(--paper-3); }
 .lp-copy:focus { outline: none; }
@@ -193,8 +193,8 @@ dialog:focus { outline: none; }
 /* Irreversible: never give it the focus. */
 .ask-row button.danger { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
-  .ask-row button:hover { background: var(--paper-3); color: var(--accent-deep); }
-  .ask-row button.primary:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  .ask-row button:hover { background: var(--paper-3); }
+  .ask-row button.primary:hover { background: var(--accent-press); color: var(--accent-fg); }
   .ask-row button.danger:hover {
     background: color-mix(in srgb, var(--danger) 88%, var(--ink));
     color: var(--paper-card);
@@ -392,7 +392,6 @@ dialog:focus { outline: none; }
   margin: 4px 0 0;
   font-family: var(--font-display);
   font-size: var(--t-body);
-  font-style: var(--display-italic);
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -416,7 +415,7 @@ dialog:focus { outline: none; }
   gap: 12px;
   min-height: var(--row-h, calc(30px * var(--density)));
   padding: 4px 10px;
-  border-radius: min(var(--radius-sm), 8px);
+  border-radius: var(--row-r);
   list-style: none;
   cursor: pointer;
   font-size: var(--t-body);
@@ -429,7 +428,7 @@ dialog:focus { outline: none; }
 }
 :is(.credits-more, .credits-dep) > summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
-  :is(.credits-more, .credits-dep) > summary:hover { background: var(--paper-2); color: var(--accent-deep); }
+  :is(.credits-more, .credits-dep) > summary:hover { background: var(--paper-2); }
 }
 :is(.credits-more, .credits-dep) > summary:active { background: var(--paper-3); }
 :is(.credits-more, .credits-dep) > summary:focus { outline: none; }
@@ -460,7 +459,7 @@ dialog:focus { outline: none; }
   font-size: 0.92em;
   color: var(--ink);
 }
-.credits-note a { color: var(--accent-text); }
+.credits-note a { color: var(--accent-word); }
 .credits-about { margin: -6px 0 18px; }
 /* Inset by the 10px the fold reaches out. */
 .credits-head {
@@ -485,7 +484,7 @@ dialog:focus { outline: none; }
   line-height: 1.4;
 }
 .credits-dep-body a {
-  color: var(--accent-text);
+  color: var(--accent-word);
   text-decoration: none;
 }
 @media (hover: hover) {
@@ -1036,7 +1035,7 @@ button.inv-line:focus-visible {
   color: var(--ink-3);
 }
 /* Orphans: stored, claimed by no card. */
-.inv-row[data-orphan] .inv-name { color: var(--ink-3); font-style: italic; }
+.inv-row[data-orphan] .inv-name { color: var(--ink-3); }
 
 /* 168px = PEEK in ui/inventory.ts, so it can be placed before the image
    loads. Inside the <dialog> to paint over the backdrop. */
@@ -1048,7 +1047,7 @@ button.inv-line:focus-visible {
   width: 168px;
   height: 168px;
   padding: 6px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);

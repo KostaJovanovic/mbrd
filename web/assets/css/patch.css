@@ -21,7 +21,7 @@ body {
   background-size: 100% 100vh;
   color: var(--ink-2);
   font-family: var(--font-body);
-  font-size: var(--t-body);
+  font-size: 15px;   /* for reading, so not the interface's --t-body */
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -133,7 +133,7 @@ body::before {
   transition: color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .pn-row:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .pn-row:hover { background: var(--paper-2); color: var(--control-deep); }
   .pn-row:hover svg { color: inherit; }
 }
 .pn-row:active { background: var(--paper-3); }
@@ -216,7 +216,7 @@ body::before {
   color: var(--ink);
 }
 .pn-sec a {
-  color: var(--accent-text);
+  color: var(--accent-word);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }

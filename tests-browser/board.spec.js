@@ -3,7 +3,7 @@
 // come back as they were, and Rearrange keeps the cards under the title card.
 
 import {
-  test, expect, sticker, note, item, view, selected, toClient, drag, frames, settle, cmd,
+  test, expect, sticker, note, item, items, view, selected, toClient, drag, frames, settle, cmd,
 } from './harness.js';
 
 test('a left drag on open board pans', async ({ app }) => {
@@ -64,7 +64,41 @@ test('a card culled off screen comes back as it was', async ({ app }) => {
   expect(await item(app, id)).toMatchObject({ x: 0, y: -150 });
 });
 
-test('switching Canvas and Feed plays no exit or entrance on the hint cards', async ({ app }) => {
+test('on the grid a fence is drawn round the cards along its edge', async ({ app }) => {
+  await cmd(app, 'exampleBoard');
+  // Close enough that a border rounded to a device pixel is not a unit out.
+  await app.evaluate(() => {
+    const { x, y } = window.mbrd.board.items.find(i => i.type === 'fence');
+    window.mbrd.vp.setView({ x, y }, 3);
+  });
+  // How far the border stands out from the box the board has for it, each side in world units.
+  const out = () => app.evaluate(() => {
+    const { vp, board } = window.mbrd, it = board.items.find(i => i.type === 'fence');
+    const r = document.querySelector(`#world .item[data-id="${it.id}"] .fence-card`).getBoundingClientRect();
+    const a = vp.toScreen(it.x - it.w / 2, it.y + it.h / 2), z = vp.toScreen(it.x + it.w / 2, it.y - it.h / 2);
+    return [a.x + vp.left - r.left, a.y + vp.top - r.top, r.right - z.x - vp.left, r.bottom - z.y - vp.top]
+      .map(d => Math.round(d / vp.zoom) + 0);
+  });
+  await app.evaluate(() => window.mbrd.cmds.setWhimsy(1));
+  await expect.poll(out).toEqual([0, 0, 0, 0]);
+  await app.evaluate(() => window.mbrd.cmds.setWhimsy(2));
+  // Under the 5 between two cards, or it would go under the ones outside.
+  await expect.poll(out).toEqual([4, 4, 4, 4]);
+});
+
+// Firefox aims a paste at the text last chosen, here in the box that has just closed.
+test('a collage put on the board can be copied and pasted at once', async ({ app }) => {
+  await app.evaluate(() => { void window.mbrd.cmds.collage(); });
+  await app.locator('#collage-put:enabled').click({ timeout: 30_000 });
+  const images = async () => (await items(app)).filter(i => i.type === 'image').length;
+  await expect.poll(images).toBe(1);
+  await expect(app.locator('#collage')).toBeHidden();
+  await app.keyboard.press('Control+c');
+  await app.keyboard.press('Control+v');
+  await expect.poll(images).toBe(2);
+});
+
+test('switching Canvas and Feed plays no exit or entrance on the hint cards',async ({ app }) => {
   await settle(app);
   for (const mode of ['mobile', 'desktop']) {
     const played = await app.evaluate(mode => {

@@ -182,7 +182,6 @@ export const DEFAULT_MOBILE_HEADER = Object.freeze({
 
 export const DEFAULT_SETTINGS: BoardSettings = {
   grid: true,
-  // Off, the board's centre is a circle and nothing else (#origin-mark, canvas.css).
   axes: false,
   snap: false,
   // Named `web` for backward compat with older builds.

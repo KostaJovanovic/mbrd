@@ -48,8 +48,8 @@ public class BoardActivity extends BridgeActivity {
 
     private static final int ASK_STORAGE = 7001;
     // manifest.json's paper and the app's ink.
-    private static final int PAPER = 0xFFFAF8F3;
-    private static final int INK = 0xFF2B2722;
+    private static final int PAPER = 0xFFF7F7F7;
+    private static final int INK = 0xFF1C1C1C;
 
     /** "Not now", for the rest of this process. The next launch asks again. */
     private static boolean notNow = false;
@@ -317,7 +317,7 @@ public class BoardActivity extends BridgeActivity {
         page.addView(col, new LinearLayout.LayoutParams(Math.min(screen, dp(420)), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // Broken by hand: left to wrap, "files" sat alone on the second line.
-        TextView title = text("Keep your boards\nas files", 30, p.ink, Typeface.create(Typeface.SERIF, Typeface.NORMAL));
+        TextView title = text("Keep your boards\nas files", 30, p.ink, Typeface.create("sans-serif", Typeface.NORMAL));
         title.setLineSpacing(0, 1.05f);
         col.addView(title, gap(0, 14));
 
@@ -369,7 +369,7 @@ public class BoardActivity extends BridgeActivity {
         box.setPadding(dp(24), dp(24), dp(24), dp(16));
         box.setBackground(rounded(p.paper, p.rule, dp(20)));
 
-        box.addView(text("How this works", 20, p.ink, Typeface.create(Typeface.SERIF, Typeface.NORMAL)), gap(0, 12));
+        box.addView(text("How this works", 20, p.ink, Typeface.create("sans-serif", Typeface.NORMAL)), gap(0, 12));
         Typeface sans = Typeface.create("sans-serif", Typeface.NORMAL);
         TextView allow = text("Allow opens Android's All files access page. Turn mbrd on there, then switch back to mbrd.", 15, p.ink2, sans);
         allow.setLineSpacing(dp(2), 1f);
@@ -397,8 +397,8 @@ public class BoardActivity extends BridgeActivity {
 
     /** tokens.css's default palette, light and dark. */
     private enum Palette {
-        LIGHT(PAPER, 0xFFFDFDFA, INK, 0xFF615141, 0xFFDAD7CD),
-        DARK(0xFF211914, 0xFF2C241E, 0xFFF4E5D7, 0xFFCFBCAA, 0xFF4E463F);
+        LIGHT(PAPER, 0xFFFFFFFF, INK, 0xFF555555, 0xFFE6E6E6),
+        DARK(0xFF171717, 0xFF212121, 0xFFEDEDED, 0xFFBDBDBD, 0xFF464646);
 
         final int paper, card, ink, ink2, rule;
 

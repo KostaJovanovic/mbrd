@@ -12,7 +12,7 @@ import { rafThrottle, readToken, svgEl } from '../util.ts';
 import { polyMidpoint, polyMeetsRect, distToSegment } from '../geometry.ts';
 import type { Point, Box, Bounds } from '../geometry.ts';
 import {
-  routeConnection, pathData, curvePoints, blockOf, endOf, intoMiddles, portDir, bestFaces,
+  routeConnection, obstaclesFor, pathData, curvePoints, blockOf, endOf, intoMiddles, portDir, bestFaces,
   CLEARANCE, DRAG_HANDLE, HANDLE_MAX,
 } from '../web-route.ts';
 import { queryRect } from './spatial.ts';
@@ -220,7 +220,7 @@ let routeTimer = 0;
  * starts, because each line avoids the ones routed before it: a pan that
  * reordered the rest would draw other lines than one unbroken pass does.
  */
-let pass: { order: [string, Seg][]; next: number; where: Map<string, Card> } | null = null;
+let pass: { order: [string, Seg][]; next: number; where: Map<string, Card>; fences: Card[] } | null = null;
 /** Whether build() has run since the last pass began: the blocked set is owed. */
 let rebuilt = true;
 const scheduleRoute = () => {
@@ -362,9 +362,9 @@ function cardOf(it: Item, maxLean: number): Card {
 
 
 /** All join-eligible items as Cards (y-down). Excludes riders, ghosts, stickers,
- *  and fences — a fence is a region, not a card, so it is neither an endpoint nor
- *  an obstacle. Left in, its box encloses the cards inside it and every route
- *  between them reads as blocked. Matches the export in ui/snapshot.ts. */
+ *  and fences — a fence is a region, not a card, so it is no endpoint, and an
+ *  obstacle only to a line with neither end inside it: see walls(). Matches the
+ *  export in ui/snapshot.ts. */
 function centres(): Card[] {
   const maxLean = drawnTilt();
   // A card folded away in a rolled-up fence is no end: its lines go with it.
@@ -374,6 +374,15 @@ function centres(): Card[] {
   return board.items
     .filter(i => (!isRider(i) || (held.has(i.id) && offHost(i))) && isJoinEnd(i) && i.type !== 'fence' && !rolledAway(i, rolled))
     .map(i => cardOf(i, maxLean));
+}
+
+/** The fences a line goes round (obstaclesFor()). Not a rolled one, whose region
+ *  is not on screen, nor one folded away inside it. */
+function walls(): Card[] {
+  const rolled = rolledFences();
+  return board.items
+    .filter(i => i.type === 'fence' && !rolled.has(i.id) && !rolledAway(i, rolled))
+    .map(i => cardOf(i, 0));
 }
 
 /** The line shown before a route settles and while a card moves: from face
@@ -464,10 +473,10 @@ const sigOf = (a: Card, b: Card) =>
     .map(n => Math.round(n * 10) / 10).join(',')
   + `,${a.bare ? 1 : 0}${b.bare ? 1 : 0}`;
 
-/** Rolling 32-bit hash of all card boxes — detects when any obstacle has moved. */
-function fieldSig(where: Map<string, Card>): number {
-  let h = where.size | 0;
-  for (const c of where.values()) {
+/** Rolling 32-bit hash of all card and fence boxes — detects when any obstacle has moved. */
+function fieldSig(field: Card[]): number {
+  let h = field.length | 0;
+  for (const c of field) {
     for (const n of [c.x, c.y, c.w, c.h, c.rot]) {
       h = (Math.imul(h, 31) + Math.round(n * 10)) | 0;
     }
@@ -487,14 +496,14 @@ function stretchBox(p: Point) {
 }
 
 /**
- * The lines on the page or off it, their plane along with them: an empty plane
- * moved with the board has nothing painted for the compositor to move, and
- * brings back the sort carried() (viewport.ts) is there to skip.
+ * The lines on the page or off it, their plane along with them unless a fence's
+ * face is in it (canvas.css): an empty plane moved with the board has nothing
+ * painted for the compositor to move, and brings back the sort carried()
+ * (viewport.ts) is there to skip.
  */
 function showLines(on: boolean) {
-  const display = on ? '' : 'none';
-  svg!.style.display = display;
-  if (svg!.parentElement) svg!.parentElement.style.display = display;
+  svg!.style.display = on ? '' : 'none';
+  svg!.parentElement?.classList.toggle('no-lines', !on);
 }
 
 /** Rebuild the connection set — runs on item move/add/remove or connection change. */
@@ -508,7 +517,7 @@ function build() {
   rebuilt = true;
   const where = new Map<string, Card>(centres().map(p => [p.id, p]));
   // Any card moving invalidates all routes (every card is a potential obstacle).
-  const field = fieldSig(where);
+  const field = fieldSig([...where.values(), ...walls()]);
   if (field !== lastField) {
     lastField = field;
     staleRoutes();
@@ -610,11 +619,14 @@ function routePass() {
       return;
     }
     const order = [...owed.filter(([, s]) => inView(s, vis)), ...owed.filter(([, s]) => !inView(s, vis))];
-    pass = { order: order.slice(0, ROUTE_BUDGET), next: 0, where: new Map(centres().map(p => [p.id, p])) };
+    pass = {
+      order: order.slice(0, ROUTE_BUDGET), next: 0,
+      where: new Map(centres().map(p => [p.id, p])), fences: walls(),
+    };
     rebuilt = false;
   }
 
-  const { order, where } = pass;
+  const { order, where, fences } = pass;
   const opts = look();
   for (; pass.next < order.length; pass.next++) {
     if (performance.now() - start > ROUTE_SLICE_MS) {
@@ -625,22 +637,28 @@ function routePass() {
     // Taken off the board since the pass began.
     if (lastSeg.get(key) !== seg) continue;
     const { a, b } = seg;
-    // No fan slots: every line leaves and enters at the middle of a side.
-    const routed = routeConnection(a, b, obstaclesBetween(a, b, where), {
-      ...opts,
-      avoid: linesNear(key, seg),
-    });
-    seg.points = intoMiddles(routed.points, a, b);
-    seg.norms = routed.ends;
-    // Caps align one-to-one with routed.points; a bare end would shift them, so
-    // keep them only when the counts still match (always, for card-to-card).
-    seg.caps = routed.caps && routed.caps.length === seg.points.length ? routed.caps : undefined;
+    const near = linesNear(key, seg);
+    // Round the fences first. With no way round them the line goes across one: only
+    // a card may stop a pair from being joined.
+    for (const around of fences.length ? [fences, []] : [fences]) {
+      // No fan slots: every line leaves and enters at the middle of a side.
+      const routed = routeConnection(a, b, obstaclesFor(a, b, where.values(), around), {
+        ...opts,
+        avoid: near,
+      });
+      seg.points = intoMiddles(routed.points, a, b);
+      seg.norms = routed.ends;
+      // Caps align one-to-one with routed.points; a bare end would shift them, so
+      // keep them only when the counts still match (always, for card-to-card).
+      seg.caps = routed.caps && routed.caps.length === seg.points.length ? routed.caps : undefined;
+      // The router only knew the cards in its search box; a final check against every
+      // card the drawn curve actually reaches catches a bow that swung past that box.
+      const crossId = routed.blocked ? null : curveCrossesCard(seg, where);
+      seg.blocked = routed.blocked || !!crossId || undefined;
+      seg.blockReason = routed.blocked ? 'router' : crossId ? 'cross:' + crossId : undefined;
+      if (!seg.blocked) break;
+    }
     seg.routed = true;
-    // The router only knew the cards in its search box; a final check against every
-    // card the drawn curve actually reaches catches a bow that swung past that box.
-    const crossId = routed.blocked ? null : curveCrossesCard(seg, where);
-    seg.blocked = routed.blocked || !!crossId || undefined;
-    seg.blockReason = routed.blocked ? 'router' : crossId ? 'cross:' + crossId : undefined;
     // A pair that cannot be joined draws nothing — take it off screen at once and
     // let the badge speak for it (ui/join-badge.ts).
     if (seg.blocked) evict(key);
@@ -672,14 +690,6 @@ function curveCrossesCard(seg: Seg, where: Map<string, Card>): string | null {
     if (polyMeetsRect(pts, blockOf(p, 0))) return id;
   }
   return null;
-}
-
-/** Every other card as an obstacle, not just those between the ends: a route
- *  round a cluster passes far outside that box. The router caps at MAX_OBSTACLES. */
-function obstaclesBetween(a: Card, b: Card, where: Map<string, Card>): Card[] {
-  const out: Card[] = [];
-  for (const [id, p] of where) if (id !== a.id && id !== b.id) out.push(p);
-  return out;
 }
 
 /** Visible rect in y-down coords, widened by `margin`. */
@@ -1060,10 +1070,9 @@ function aimDraft(e: PointerEvent) {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
     if (!draftFrom || !draftBox) return;
-    const where = new Map<string, Card>(centres().map(p => [p.id, p]));
     const opts = look();
     const routed = routeConnection(
-      draftBox, to, obstaclesBetween(draftBox, to, where), opts);
+      draftBox, to, obstaclesFor(draftBox, to, centres(), walls()), opts);
     draftPoints = intoMiddles(routed.points, draftBox, to);
     draftEnds = routed.ends ?? draftEnds;
     requestPaint();

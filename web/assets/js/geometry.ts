@@ -228,11 +228,13 @@ export function distSq(a: Point, b: Point) {
   return dx * dx + dy * dy;
 }
 
-/** Squared distance from a point to the midpoint of a segment. Used to sort obstacles for the router. */
-export function distSqToMidpoint(p: Point, from: Point, to: Point) {
-  const mx = (from.x + to.x) / 2;
-  const my = (from.y + to.y) / 2;
-  return (p.x - mx) ** 2 + (p.y - my) ** 2;
+/** Squared distance from a box's edge to the midpoint of a segment, 0 inside it. Used to sort
+ *  obstacles for the router: a fence's middle can be far from a line that runs through it. */
+export function distSqToMidpoint(it: Box, from: Point, to: Point) {
+  const { hw, hh } = rotatedExtents(it);
+  const dx = Math.max(0, Math.abs(it.x - (from.x + to.x) / 2) - hw);
+  const dy = Math.max(0, Math.abs(it.y - (from.y + to.y) / 2) - hh);
+  return dx * dx + dy * dy;
 }
 
 /** Half-diagonal — circumscribed circle radius. No trig, used by the culler every frame. */

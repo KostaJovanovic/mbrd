@@ -192,7 +192,7 @@ export const ICONS: Record<string, string> = {
 
   'opt-same-look': 'i-link', 'opt-whimsy': 'i-wink', 'opt-tilt': 'i-tilt',
   'opt-palette': 'i-palette', 'opt-palette-sources': 'i-pictures',
-  'opt-dark': 'i-moon', 'opt-wallpaper': 'i-picture', 'wallpaper-choose': 'i-plus',
+  'opt-dark': 'i-moon', 'opt-wallpaper': 'i-picture', 'wallpaper-choose': 'i-flower',
   'wallpaper-remove': 'i-close', 'opt-wallpaper-tone': 'i-swatch', 'opt-wallpaper-match': 'i-swatch',
   'fold:appearance': 'i-sliders',
   'opt-grid': 'i-grid', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
@@ -499,7 +499,8 @@ export const SECTIONS: Section[] = [
         unlisted: value => (value === 'custom' ? 'Custom' : ''),
         options: () => [
           { value: 'dynamic', label: 'Dynamic' },
-          { value: '', label: 'Papyrus' },
+          { value: 'neutral', label: 'Neutral' },
+          { value: 'papyrus', label: 'Papyrus' },
           { value: 'absinthe', label: 'Absinthe' },
           { value: 'tearose', label: 'Tea rose' },
           { value: 'orca', label: 'Orca' },
@@ -519,7 +520,7 @@ export const SECTIONS: Section[] = [
         get: () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; },
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
       { type: 'buttons', buttons: [
-        { cmd: 'wallpaper-choose', label: 'Choose a picture…' },
+        { cmd: 'wallpaper-choose', label: 'Set wallpaper' },
         { cmd: 'wallpaper-remove', label: 'Remove this one', when: () => !!customNumber(chosenWallpaper()),
           title: () => 'Back to the pieces the palette picks' },
       ] },
@@ -752,7 +753,7 @@ export const SECTIONS: Section[] = [
         { cmd: 'collage', label: 'Collage letters', closesPanel: true },
       ] },
       // To judge the palette-tinted shadows against (ui/shade.ts).
-      { id: 'opt-neutral-shadows', type: 'check', label: 'Black and white shadows', advanced: true,
+      { id: 'opt-neutral-shadows', type: 'check', label: 'Black shadows', advanced: true,
         get: () => neutralShadows(),
         set: v => setNeutralShadows(v) },
       { id: 'opt-wallpaper-opacity', type: 'range', label: 'Wallpaper opacity', advanced: true,

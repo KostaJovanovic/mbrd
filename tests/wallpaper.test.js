@@ -63,7 +63,7 @@ test('every piece has a name to be chosen by, and only real pieces can be chosen
 });
 
 test('a palette starts on a piece that exists', () => {
-  assert.deepEqual({ ...PALETTE_PIECE }, { '': 'orange-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5' });
+  assert.deepEqual({ ...PALETTE_PIECE }, { '': 'orange-1', papyrus: 'orange-1', neutral: 'white-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5' });
   for (const name of Object.values(PALETTE_PIECE)) assert.ok(pieceByName(name), name);
 });
 
@@ -152,7 +152,7 @@ test('a picture comes in as the kind of thing it is', () => {
 test('a copy of a built-in picture moves as it did, each part about the same point', () => {
   const copy = (from, i, rest = 0) => ({ asset: 'x', at: restingAt(PHOTOS[from][2][i], rest), stock: true, from: `${from}-${i}` });
   const laid = part => customLayout([PHOTOS[part.from.slice(0, -2)][2][part.from.slice(-1)].slice(2, 4).reduce((w, h) => w / h)], [part]).parts[0];
-  for (const [name, i, rest] of [['black-5', 3, 3], ['purple-6', 0, -2], ['blue-5', 1, 2], ['orange-1', 4, 0]]) {
+  for (const [name, i, rest] of [['black-5', 3, 3], ['purple-6', 0, -2], ['blue-5', 1, 2], ['orange-1', 2, 0]]) {
     const was = PHOTOS[name][2][i], now = laid(copy(name, i, rest));
     assert.ok(Math.hypot(now[4] - was[4], now[5] - was[5]) < 1e-6 && now[7] === was[7], name);
     assert.equal(entrance('stem', now, 0, 0).from, entrance('stem', was, 0, 0).from, name);

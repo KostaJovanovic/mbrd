@@ -11,7 +11,7 @@ import { setMarked } from './wordmark.ts';
 import {
   ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
 } from './settings-schema.ts';
-import { openAnchored, menuButton } from './menu.ts';
+import { chip, openAnchored, menuButton } from './menu.ts';
 import type {
   ButtonsControl, CheckControl, Control, Ctx, HintControl, LiveIcon,
   PickerControl, RangeControl, Section, SlotControl, TextControl,
@@ -508,14 +508,8 @@ function paintPicker(el: HTMLElement) {
   name.textContent = chosen?.label ?? c.unlisted?.(value) ?? '';
   el.append(name);
   const chips = c.swatches?.(value) ?? [];
-  if (!chips.length) return;
-  const strip = make('span', 'field-picker-chips');
-  for (const colour of chips) {
-    const chip = make('i');
-    chip.style.background = colour;
-    strip.append(chip);
-  }
-  el.append(strip);
+  // The menu's own, so the row and the menu it opens match.
+  if (chips.length) el.append(chip(chips, 'ctx-chip is-end'));
 }
 
 /** A row of buttons, answered by `data-cmd` in ui/sidebar.ts, except the paper

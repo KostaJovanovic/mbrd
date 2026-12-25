@@ -69,22 +69,9 @@
 /* And what is set inside the bars follows them (chrome.css). */
 :root[data-whimsy="0"] { --bar-in: var(--radius-pill); }
 
-/* Origin mark per tier; Middle is the unset default. */
-#origin-mark .om-ring,
-#origin-mark .om-ring-sq,
-#origin-mark .om-pip-sq { display: none; }
-:root[data-whimsy="0"] #origin-mark .om-ring-rd { display: none; }
-:root[data-whimsy="0"] #origin-mark .om-ring { display: inline; }
-:root[data-whimsy="2"] #origin-mark .om-ring-rd,
-:root[data-whimsy="2"] #origin-mark .om-pip { display: none; }
-:root[data-whimsy="2"] #origin-mark .om-ring-sq,
-:root[data-whimsy="2"] #origin-mark .om-pip-sq { display: inline; }
-
 /* No inner rule at Harsh. Transparent, not `content: none`, so its corner can
-   still ease when the tier changes (tokens.css, 1c). A fence's ::after is its
-   grain and goes. */
+   still ease when the tier changes (tokens.css, 1c). */
 :root[data-whimsy="2"] .card::after { border-color: transparent; }
-:root[data-whimsy="2"] .fence-card::after { content: none; }
 
 /* No lean at Harsh (a turned hairline is not crisp). `rotate` outright because
    tilt tokens can be inline on :root. */
@@ -177,14 +164,12 @@
 .whimsy-stops span:nth-child(2) {
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-style: italic;
   font-weight: 400;
 }
 #whimsy-stop-labels span:nth-child(3),
 .whimsy-stops span:nth-child(3) {
   color: var(--ink);
   font-family: var(--font-sans);
-  font-style: normal;
   font-weight: 700;
 }
 

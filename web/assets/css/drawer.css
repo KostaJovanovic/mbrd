@@ -32,7 +32,7 @@
   place-items: center;
   width: var(--chrome-button-w);
   height: var(--chrome-button-h);
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -48,8 +48,7 @@
 /* Desaturate the icon so an empty drawer on a coloured palette does
    not carry that hue. */
 #drawer-btn:not(.has-things) svg { filter: saturate(0); }
-#drawer-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
-#drawer-btn:not(.has-things):hover { border-color: var(--rule-2); }
+#drawer-btn:hover { background: var(--paper-2); color: var(--ink); }
 #drawer-btn svg {
   /* Even, so it sits on a whole pixel. */
   width: 16px; height: 16px;
@@ -59,7 +58,7 @@
   #drawer-btn:hover svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
 /* Something is in there -- full strength. */
-#drawer-btn.has-things { color: var(--accent-deep); border-color: var(--accent-text); }
+#drawer-btn.has-things { color: var(--control-deep); border-color: var(--control-text); }
 /* Wearing the bin: the press deletes the selection. These win on source order,
    so keep them below the rules above, the desaturate included. */
 #drawer-btn[data-face="i-delete"] {
@@ -108,7 +107,7 @@
   visibility: visible;
   transition: opacity var(--dur-fast) var(--ease), visibility 0s;
 }
-#saved svg { width: 12px; height: 12px; color: var(--accent-text); }
+#saved svg { width: 12px; height: 12px; color: var(--control-text); }
 #saved.is-off { display: none; }
 
 /* The browser stopped storing the board (storage/session.ts, `refused`): the
@@ -299,12 +298,10 @@
 .drawer-card .far-head,
 .drawer-ghost-card .far-head { display: none; }
 
-/* Sub-tiny caption register -- see .ctx-item kbd in menu.css. */
 .drawer-when {
   flex: none;
-  font-size: 10px;
+  font-size: var(--t-tiny);
   color: var(--ink-3);
-  font-family: var(--font-mono);
 }
 
 .drawer-none, .drawer-hint {

@@ -161,9 +161,8 @@ test('the padlock keeps its switch outside the shadow tree', () => {
 });
 
 test('nothing draws an icon inline any more', () => {
-  // Except the origin mark, whose rings quality.css picks by tier.
   const markup = html.replace(/<!--[\s\S]*?-->/g, '');
   const inline = [...markup.matchAll(/<svg\b[^>]*>/g)].map(m => m[0]);
-  const strays = inline.filter(tag => !tag.includes('class="ico') && !tag.includes('id="origin-mark"'));
+  const strays = inline.filter(tag => !tag.includes('class="ico'));
   assert.deepEqual(strays, [], `inline icons left in index.html: ${strays.join(' ')}`);
 });

@@ -18,7 +18,7 @@
   padding: 4px max(var(--panel-inset), env(safe-area-inset-right))
            max(4px, env(safe-area-inset-bottom)) max(var(--panel-inset), env(safe-area-inset-left));
   min-height: var(--chrome-button-h);
-  border-top: var(--hairline) solid var(--rule-2);
+  border-top: var(--hairline) solid var(--panel-edge);
   background: var(--paper-card);
   -webkit-user-select: none;
   user-select: none;
@@ -45,16 +45,16 @@
 @media (hover: hover) {
   #timeline-strip :is(.tl-play, .tl-gear):not(:disabled):hover {
     background: var(--paper-2);
-    color: var(--accent-deep);
+    color: var(--ink);
   }
 }
 #timeline-strip :is(.tl-play, .tl-gear):not(:disabled):active { background: var(--paper-3); }
 #timeline-strip :is(.tl-play, .tl-gear):focus-visible {
   background: var(--paper-2);
-  color: var(--accent-deep);
+  color: var(--ink);
 }
 #timeline-strip .tl-play:disabled { opacity: 0.35; cursor: default; }
-#timeline-strip .tl-play[aria-pressed="true"] { color: var(--accent-deep); }
+#timeline-strip .tl-play[aria-pressed="true"] { color: var(--control-deep); }
 /* 16 keeps the symbols on the pixel grid. */
 #timeline-strip :is(.tl-play, .tl-gear) svg {
   width: 16px;

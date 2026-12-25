@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { TOKENS, safeVars, PLAYFAIR_STACK, FRAUNCES_STACK } from '../web/assets/js/ui/look.ts';
+import { TOKENS, safeVars, DEFAULT_PALETTE, PLAYFAIR_STACK, FRAUNCES_STACK } from '../web/assets/js/ui/look.ts';
 import {
   PALETTE_TOKENS, TYPOGRAPHY_TOKENS, AXIS_TOKENS,
 } from '../web/assets/js/layout-settings.ts';
@@ -217,6 +217,12 @@ test('the anti-flash guard holds whimsy and palette to their shapes too', () => 
   assert.ok(look.includes(PALETTE_SRC), 'look.js moved its palette-id pattern - update the anti-flash guard');
   assert.ok(html.includes(PALETTE_SRC), 'the anti-flash guard writes data-palette without checking it');
 
+  // A first visit has nothing stored, so each page names the default itself.
+  for (const page of ['index.html', 'privacy.html']) {
+    assert.ok(read(join(WEB, page)).includes(`dataset.palette = '${DEFAULT_PALETTE}';`),
+      `${page} paints a first visit in another palette than the app then puts on`);
+  }
+
   // The guard spells WHIMSY's three stops as [0-2].
   const stops = look.match(/WHIMSY = \[([^\]]*)\]/)[1].split(',').length;
   assert.equal(stops, 3, `WHIMSY has ${stops} stops - the inline /^[0-2]$/ no longer covers it`);
@@ -228,7 +234,7 @@ test('the desktop title bar puts on the look by the same rules', () => {
   const html = read(join(WEB, 'index.html'));
   const bar = read(join(ROOT, 'desktop', 'chrome', 'look.ts'));
 
-  assert.match(bar, /import \{ safeVars \} from '\.\.\/\.\.\/web\/assets\/js\/ui\/look\.ts';/,
+  assert.match(bar, /import \{ safeVars, DEFAULT_PALETTE \} from '\.\.\/\.\.\/web\/assets\/js\/ui\/look\.ts';/,
     'the bar no longer takes the token filter from ui/look.ts');
   for (const src of ['/^[0-2]$/', '/^[a-z0-9-]{1,24}$/i', '/^(light|balanced|full)$/']) {
     assert.ok(html.includes(src), `index.html's pre-paint script lost ${src} - update the bar too`);

@@ -158,7 +158,7 @@ setBoardProbe(boardSafety);
 addEventListener('error', () => dismissSplash());
 
 // Non-null: these ids are in index.html's static markup.
-const vp = new Viewport(el('viewport')!, el('world')!, el('origin-mark')!, el('web-plane'));
+const vp = new Viewport(el('viewport')!, el('world')!, el('web-plane'));
 
 // Viewport-only modules, before anything calls into them.
 // appearance is injected into createCommands() to keep commands.ts DOM-free;
@@ -837,7 +837,7 @@ function warnMissingCapabilities() {
 
 /**
  * Remove the boot splash one frame later (rAF) so the board has painted.
- * Timer backs up transitionend — a backgrounded tab may never fire it.
+ * Timer backs up animationend — a backgrounded tab may never fire it.
  */
 function dismissSplash() {
   const splash = el('splash');
@@ -847,7 +847,7 @@ function dismissSplash() {
   requestAnimationFrame(() => {
     splash.classList.add('is-done');
     const drop = () => splash.remove();
-    splash.addEventListener('transitionend', drop, { once: true });
+    splash.addEventListener('animationend', drop, { once: true });
     setTimeout(drop, 1200);
   });
 }

@@ -149,7 +149,7 @@
   width: min(660px, 100vw - 32px);
   margin-inline: auto;
   padding: 12px 12px 8px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -227,7 +227,7 @@
   #wallpaper-picker .wp-grid button:hover > div::after { box-shadow: inset 0 0 0 var(--hairline) var(--accent-text); }
 }
 #wallpaper-picker .wp-grid button[aria-pressed="true"] > div::after { box-shadow: inset 0 0 0 2px var(--accent); }
-#wallpaper-picker .wp-grid button[aria-pressed="true"] > span { color: var(--accent-text); }
+#wallpaper-picker .wp-grid button[aria-pressed="true"] > span { color: var(--accent-word); }
 #wallpaper-picker .wp-grid button:focus-visible { outline: none; }
 #wallpaper-picker .wp-grid button:focus-visible > div::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
 #wallpaper-picker .wp-grid button > span {
@@ -273,7 +273,7 @@
    --------------------------------------------------------- */
 /* The pictures over the cards, and the cards faint, so each can be seen whole. */
 :root.is-wallpaper-edit #wallpaper { z-index: calc(var(--z-chrome) - 2); }
-:root.is-wallpaper-edit #world { opacity: 0.3; }
+:root.is-wallpaper-edit :is(#world, #web-plane) { opacity: 0.3; }
 /* An outline of the picture's own shape (outlineFilter(), ui/wallpaper.ts). */
 .wp-photo.is-over { filter: var(--wp-look) url(#wp-over); }
 .wp-photo.is-on { filter: var(--wp-look) url(#wp-on); }
@@ -306,7 +306,7 @@
   position: absolute;
   display: grid;
   padding: 3px;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
@@ -372,8 +372,8 @@
 /* A press on a picture card adds it, while the chooser is up. */
 :root.is-picking-wallpaper .item[data-type="image"] { cursor: copy; }
 @media (hover: hover) {
-  :is(#wallpaper-picker .wp-tray, .we-tools) button:hover { background: var(--paper-2); color: var(--accent-deep); }
-  #wallpaper-picker .wp-foot .wp-done:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  :is(#wallpaper-picker .wp-tray, .we-tools) button:hover { background: var(--paper-2); color: var(--ink); }
+  #wallpaper-picker .wp-foot .wp-done:hover { background: var(--accent-press); color: var(--accent-fg); }
 }
 
 /* ---------------------------------------------------------

@@ -62,8 +62,10 @@
   background: color-mix(in srgb, var(--accent) 6%, #fff);
   box-shadow: var(--shadow-1);
 }
-/* The card stock rather than white in the dark, as the Canvas's phone sheet. */
-:root[data-scheme="dark"] .feed-sheet { background: color-mix(in srgb, var(--accent) 6%, var(--paper-card)); }
+/* As the Canvas's phone sheet: plain white in Neutral, and in the dark the card
+   stock with no accent, which turned it brown. */
+:root[data-palette="neutral"] .feed-sheet { background: #fff; }
+:root[data-scheme="dark"]:root .feed-sheet { background: var(--paper-card); }
 
 /* On a phone the sheet is full width, cards one GAP (ui/feed.ts) from its
    edges; corners stay rounded so it does not read as cut short. */
@@ -140,15 +142,8 @@
   overflow: hidden;
   border-radius: var(--leaf);
   background: var(--paper-3);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--item-shadow);
   content-visibility: auto;
-}
-/* Keyed to the shadow flag, not a quality stop, so the Card shadows switch
-   works here. Harsh stays flat. The third :not() is Light before ui/quality.ts
-   has written the flags (tokens.css). */
-:root:not([data-q-shadows="off"], [data-whimsy="2"], [data-quality="light"]:not([data-q-shadows])) .feed-tile {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 12%, transparent),
-              0 4px 12px -2px color-mix(in srgb, var(--shade) 24%, transparent);
 }
 /* A fence's name across the wall, over its cards (feedRuns() in ui/feed.ts).
    The caption rule of the fence on the canvas (fences.css), laid flat. */
@@ -255,6 +250,9 @@
 /* A card drawn by the canvas's renderer at its board size, scaled to the tile
    by --feed-s (fillCard() in ui/feed.ts). The card brings its own paper. */
 .feed-tile[data-kind="card"] { background: none; }
+/* A folder's shadow follows its tab, not the tile, which clips the card's own. */
+.feed-tile:has(.pack-card) { box-shadow: none; filter: drop-shadow(var(--note-shadow)); }
+.feed-tile .pack-card { filter: none; }
 .feed-card {
   position: absolute;
   top: 0;
@@ -434,7 +432,7 @@
 }
 .feed-link-host {
   font-size: var(--t-small);
-  color: var(--accent-text);
+  color: var(--accent-word);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -640,7 +638,7 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .feed-empty-back:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .feed-empty-back:hover { background: var(--paper-2); color: var(--ink); }
 }
 .feed-empty-back:active { background: var(--paper-3); }
 
@@ -763,8 +761,8 @@
 .pl-shuffle { background: var(--paper-3); color: var(--ink); }
 /* Guarded: on a phone a hover answers a tap and stays lit. */
 @media (hover: hover) {
-  .pl-play:hover { background: var(--accent-deep); }
-  .pl-shuffle:hover { color: var(--accent-deep); }
+  .pl-play:hover { background: var(--accent-press); }
+  .pl-shuffle:hover { background: color-mix(in srgb, var(--ink) 8%, var(--paper-3)); }
 }
 .pl-shuffle.is-on { color: var(--accent-text); }
 .pl-play:active, .pl-shuffle:active { transform: scale(var(--btn-press)); }
@@ -885,7 +883,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pl-row.is-playing .pl-title { color: var(--accent-text); }
+.pl-row.is-playing .pl-title { color: var(--accent-word); }
 /* Rename, in place (ui/playlist.ts renameRow). */
 .pl-row.is-renaming { cursor: default; }
 .pl-row.is-renaming .pl-title {
@@ -929,7 +927,7 @@
   touch-action: none;
 }
 @media (hover: hover) {
-  .pl-grip:hover { background: var(--paper-3); color: var(--accent-deep); }
+  .pl-grip:hover { background: var(--paper-3); color: var(--ink); }
 }
 .pl-grip:active { background: var(--paper-3); }
 .pl-row.is-dragging .pl-grip { cursor: grabbing; }
@@ -1026,6 +1024,10 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--paper-3));
   box-shadow: var(--shadow-1);
 }
+/* Every cover with no picture: grey in Neutral and in the dark, where the accent's share is brown. */
+:root:is([data-palette="neutral"], [data-scheme="dark"]) :is(.feed-tile[data-kind="audio"], .pl-cover, .pl-art:not(.is-placeholder), .pw-cover) {
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper-3));
+}
 .pw-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pw-cover.is-placeholder { display: grid; place-items: center; color: color-mix(in srgb, var(--accent-text) 65%, var(--ink-3)); }
 .pw-cover.is-placeholder svg { width: 46%; height: 46%; }
@@ -1070,11 +1072,11 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .pw-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
+  .pw-btn:hover { background: var(--paper-2); color: var(--ink); }
 }
 /* :not(.pw-play): a paper wash would undo its fill. */
 .pw-btn:not(.pw-play):active { background: var(--paper-3); }
-.pw-btn:not(.pw-play):focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+.pw-btn:not(.pw-play):focus-visible { background: var(--paper-2); color: var(--ink); }
 .pw-btn.is-on { color: var(--accent-text); }
 /* Flex, or the inline SVG rides the baseline and sits high. */
 .pw-btn .pw-ico { display: flex; }
@@ -1087,7 +1089,7 @@
   color: var(--accent-fg);
 }
 @media (hover: hover) {
-  .pw-play:hover { background: var(--accent-deep); color: var(--accent-fg); }
+  .pw-play:hover { background: var(--accent-press); color: var(--accent-fg); }
 }
 .pw-play svg { width: 18px; height: 18px; }
 /* Ends of the list with repeat and shuffle off (refresh(), ui/playlist.ts).
@@ -1234,7 +1236,7 @@
     right: calc(-1 * (var(--history-w) + var(--bar-gap)));
     bottom: calc(100% + var(--bar-gap));
     height: var(--tools-h);
-    border: var(--hairline) solid var(--rule-2);
+    border: var(--hairline) solid var(--panel-edge);
     border-radius: var(--leaf);
     overflow: hidden;
     background: var(--paper-card);

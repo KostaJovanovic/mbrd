@@ -107,7 +107,7 @@ pinching from the middle of the board through the whole range, 500% to 10% and b
   how it could report the flicker as fixed.
 - The program counts too few: it cannot see cards that arrive late at an edge.
 
-Films and sheets: `%TEMP%\mbrd-phone\full\` (`look-d1.png`, `look-d2.png`, `look-c2.png`,
+Films and sheets: `research\phone-harness\full\` (`look-d1.png`, `look-d2.png`, `look-c2.png`,
 `d1.mp4`, `d2.mp4`). Look at those three pictures first. Do not commit them: this repository
 is public and the board holds a photo.
 
@@ -144,7 +144,7 @@ A browser-engine workaround may still ask what engine it is on. A choice about l
 - **Drawing the board again every 1.5x of zoom** (`PIN_OUT`). 1.25 and 1.8 were both worse.
 - **Keeping every card mounted, small pictures while zooming out, smaller build batches**:
   no gain.
-- **Graphics-chip prototype** (`%TEMP%\mbrd-phone\proto`, scratch): fast zoom out went from 27
+- **Graphics-chip prototype** (`research\phone-harness\proto`, scratch): fast zoom out went from 27
   to 84 fps on the S22+ and 44 to 60 on the S10. It has no lines, grid, shadows or 3D models,
   drew photos as flat colour, and took about 50 seconds to prepare.
 - **Worth keeping, probably:** `carried()`, which stops the browser sorting every card on
@@ -177,7 +177,7 @@ different fixes for the same problem fail, stop and explain instead of stacking 
 
 Being smooth on average is not the test. A frame with something missing is.
 
-- **Film it**: `node fullzoom.mjs <name> 448x976 <pinch ms>` in `%TEMP%\mbrd-phone`. It covers
+- **Film it**: `node fullzoom.mjs <name> 448x976 <pinch ms>` in `research\phone-harness`. It covers
   500% to 10% and back from the middle of the board, with and without rests. Run 800 and
   450 ms, three films each, plus pans at 500%, 100%, 30% and 10%, which it does not do yet.
 - **Look at every frame yourself**, as contact sheets. `look.py` only helps to find the worst.

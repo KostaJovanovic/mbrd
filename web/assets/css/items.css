@@ -259,10 +259,9 @@
   font-family: var(--font-display);
   /* World-space type, deliberately off the chrome scale. */
   font-size: 11px;
-  font-style: var(--display-italic);
   letter-spacing: calc(0.16em * var(--ls-scale));
   text-transform: uppercase;
-  color: var(--accent-text);
+  color: var(--accent-word);
 }
 .card-name {
   font-family: var(--font-display);
@@ -275,7 +274,6 @@
 .card-meta {
   color: var(--ink-3);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
 }
 /* Unzip/Open (import/unpack.ts) and Retry. The card body ignores the pointer,
    so the button takes it back. */
@@ -668,7 +666,6 @@
   text-align: center;
   font-family: var(--font-display);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   color: var(--ink-2);
   /* One line, so a long name cannot shove the specimen off. */
   white-space: nowrap;

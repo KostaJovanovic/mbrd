@@ -243,10 +243,9 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 export class Viewport {
   el: HTMLElement;
   world: HTMLElement;
-  originMark: HTMLElement | null;
   /** The holds on what each view frame moves, for the length of a gesture - see carried(). */
   _carried: Animation[];
-  /** #web-plane: the connection lines, moved with #world but never pinned with it - see _paint(). */
+  /** #web-plane: the connection lines and the fences' faces under them, moved with #world but never pinned with it - see _paint(). */
   plane: HTMLElement | null;
   pan: Point;
   zoom: number;
@@ -290,10 +289,9 @@ export class Viewport {
   // ui/sidebar.ts.
   _cover: () => number;
 
-  constructor(viewportEl: HTMLElement, worldEl: HTMLElement, originMark?: HTMLElement | null, plane?: HTMLElement | null) {
+  constructor(viewportEl: HTMLElement, worldEl: HTMLElement, plane?: HTMLElement | null) {
     this.el = viewportEl;
     this.world = worldEl;
-    this.originMark = originMark || null;
     this.plane = plane || null;
     this._carried = [];
     this.pan = { x: 0, y: 0 };
@@ -850,7 +848,7 @@ export class Viewport {
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
       this.world.style.willChange = this._hint();
-      this._carried = [this.world, this.plane, this.originMark].map(carried).filter(hold => !!hold);
+      this._carried = [this.world, this.plane].map(carried).filter(hold => !!hold);
       return;
     }
     this._peak = Math.max(this._peak, z);
@@ -933,7 +931,7 @@ export class Viewport {
     const dpr = deviceRatio();
     if (dpr === this._dpr) return;
     this._dpr = dpr;
-    this.world.style.setProperty('--dpr', String(dpr));
+    for (const el of [this.world, this.plane]) el?.style.setProperty('--dpr', String(dpr));
   }
 
   /** --iz (1/zoom) keeps item chrome one size on screen. A new value restyles
@@ -941,7 +939,7 @@ export class Viewport {
   _setIz(iz: number) {
     if (iz === this._iz) return;
     this._iz = iz;
-    this.world.style.setProperty('--iz', String(iz));
+    for (const el of [this.world, this.plane]) el?.style.setProperty('--iz', String(iz));
   }
 
   /** The Mobile board on screen, CSS px; top and bottom are screen rows and may
@@ -1013,18 +1011,6 @@ export class Viewport {
     if (!this.holding) this._moving();
     // After _moving(), whose first frame decides how the move is written.
     this._place();
-
-    // The origin mark on the axis crossing (axes: paintAxes(), grid.ts).
-    const a = this.axisOrigin();
-    if (this.originMark) {
-      // By transform, not left/top or margin: layout snaps a box on a half
-      // pixel and the mark sits off its crosshair. Whole device pixels in
-      // `translate`, the half in `transform`, so a carried layer is never
-      // resampled.
-      const half = 0.5 / deviceRatio();
-      this.originMark.style.translate = `${a.x - half}px ${a.y - half}px`;
-      this.originMark.style.transform = `translate(${half}px, ${half}px) translate(-50%, -50%)`;
-    }
 
     this.bus.emit('change', this);
   }

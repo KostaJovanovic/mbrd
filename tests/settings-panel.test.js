@@ -342,9 +342,9 @@ test('the palette source dial has one stop past its highest count', async () => 
 test('the palette menu carries Dynamic, and it is the only way to ask for it', async () => {
   // One control, so no checkbox can overrule the palette the menu names.
   const options = byId('opt-palette').options();
-  assert.equal(options[0].label, 'Dynamic', 'first, above the four named palettes');
+  assert.equal(options[0].label, 'Dynamic', 'first, above the named palettes');
   assert.deepEqual(options.map(o => o.label),
-    ['Dynamic', 'Papyrus', 'Absinthe', 'Tea rose', 'Orca']);
+    ['Dynamic', 'Neutral', 'Papyrus', 'Absinthe', 'Tea rose', 'Orca']);
   assert.equal(SECTIONS.flatMap(s => s.controls).some(c => c.id === 'opt-auto-palette'),
     false, 'the checkbox it replaced is gone, not merely hidden');
 
@@ -362,7 +362,7 @@ test('the palette menu carries Dynamic, and it is the only way to ask for it', a
   // Each named palette needs a block in tokens.css, or its row has no chips
   // (paletteSwatches, ui/palettes.ts). Dynamic has none, and Papyrus is `:root`.
   for (const { value, label } of options) {
-    if (!value || value === owned) continue;
+    if (value === 'papyrus' || value === owned) continue;
     assert.match(tokens, new RegExp(`\\[data-palette=["']?${value}["']?\\]`),
       `${label} is offered by the panel but tokens.css declares no block for it`);
   }

@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v927';
+const VERSION = 'mbrd-v928';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -83,7 +83,6 @@ const SHELL = [
   './assets/img/splash-dark.webp',
   // Textures: without these the board loses its paper grain offline.
   './assets/img/paper-grain.webp',
-  './assets/img/cork-board.webp',
   // Committed bitmaps, not fetched at runtime.
   './assets/img/credit-valjdakosta.webp',
   './assets/img/credit-omarzunic.webp',

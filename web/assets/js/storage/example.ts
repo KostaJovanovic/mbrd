@@ -17,7 +17,7 @@ export function exampleBoard() {
     title: 'Example board',
     items: [
       { id: 'ex-fence', type: 'fence', x: 0, y: 176 - DOWN, w: 1344, h: 352, rot: 0, name: 'Start here',
-        asset: null, meta: { tint: 1 } },
+        asset: null, meta: {} },
       note('ex-welcome', -480, 160, '# Welcome to mbrd\nA board is a wall to pin things to. This one is an ordinary board of '
         + 'your own: change it, move it about, or delete it when you are done.', 1),
       note('ex-drop', -160, 160, '# Drop anything\nPictures, video, music, PDFs, 3D models, archives and documents. '

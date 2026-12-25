@@ -57,7 +57,7 @@
   width: var(--icon-button); height: var(--icon-button);
   /* Browser padding would push the 16px glyph off centre. */
   padding: 0;
-  border: var(--hairline) solid var(--rule-2);
+  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--paper-card) 82%, transparent);
   color: var(--ink-2);
@@ -70,7 +70,7 @@
 .viewer-step[hidden],
 #viewer[data-edit] .viewer-step { display: none; }
 .viewer-step:hover,
-.viewer-step:focus-visible { opacity: 1; background: var(--paper-2); color: var(--accent-deep); }
+.viewer-step:focus-visible { opacity: 1; background: var(--paper-2); color: var(--ink); }
 .viewer-step svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 #viewer[data-media] .viewer-step {
   background: rgb(14 13 12 / 0.55);
@@ -249,7 +249,7 @@
 .viewer-md li { margin: 0.25em 0; }
 .viewer-md li > ul, .viewer-md li > ol { margin: 0.25em 0 0; }
 .viewer-md li.md-task { list-style: none; margin-left: -1.4em; }
-.viewer-md li.md-task input { margin-right: 0.5em; accent-color: var(--accent-text); }
+.viewer-md li.md-task input { margin-right: 0.5em; accent-color: var(--control-text); }
 .viewer-md blockquote {
   margin: 0 0 1em;
   padding: 0.1em 0 0.1em 1em;
@@ -372,7 +372,6 @@
    numbered heads, italic theorems, a square at a proof's end.
    --------------------------------------------------------- */
 
-.tex-doc { font-family: var(--font-serif); }
 .tex-doc .tex-title { margin: 0 0 2em; text-align: center; }
 .tex-doc .tex-title h1 { margin: 0 0 0.4em; padding: 0; border: 0; }
 .tex-doc :is(.tex-author, .tex-date) { margin: 0 0 0.3em; color: var(--ink-2); }
@@ -410,7 +409,7 @@
 .tex-doc .tex-sc { font-variant: small-caps; }
 .tex-doc .tex-alert { color: var(--accent-deep); }
 .tex-doc .tex-fbox { padding: 0.05em 0.3em; border: var(--hairline) solid var(--ink-2); }
-.tex-doc :is(.tex-note, .tex-tikz summary) { color: var(--ink-3); font-style: italic; font-size: 0.92em; }
+.tex-doc :is(.tex-note, .tex-tikz summary) { color: var(--ink-3); font-size: 0.92em; }
 .tex-doc .tex-tikz pre { font-size: 0.85em; }
 .tex-doc .tex-ref:not(.is-found) { color: var(--ink-3); }
 .tex-doc .tex-fnref { font-size: 0.75em; }
@@ -511,7 +510,7 @@
   margin: 0.8em 0;
   border-radius: var(--leaf);
 }
-.doc-missing { color: var(--ink-3); font-style: italic; }
+.doc-missing { color: var(--ink-3); }
 
 /* Slides and sheets: named parts with a rule above the name. */
 .doc-slide, .doc-sheet { margin: 0 0 28px; }
@@ -563,7 +562,7 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .viewer-more:hover { background: var(--paper-3); color: var(--accent-deep); }
+  .viewer-more:hover { background: var(--paper-3); }
 }
 .viewer-more:disabled { color: var(--ink-3); cursor: default; }
 
