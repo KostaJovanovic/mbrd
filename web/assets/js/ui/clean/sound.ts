@@ -98,7 +98,7 @@ const RECIPES = {
 type Cue = keyof typeof RECIPES;
 
 /** The level of everything here, under the music. */
-const LEVEL = 0.6;
+const LEVEL = 0.3;
 /** The recipes are written low, to leave the limiter room for several at once. */
 const OUTPUT_GAIN = 4;
 /** Added to a source's life, so its fade is never cut. */

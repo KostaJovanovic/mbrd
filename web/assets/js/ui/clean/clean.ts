@@ -1391,9 +1391,9 @@ function dragPan(e: PointerEvent) {
  *  narrow filters lose power, hence the gains. */
 const SOUND: Record<ToolId, { filterType: BiquadFilterType, filterFrequency: number, filterQ: number, gain: number }> = {
   // The jet's centre is swept by the tank (apply()).
-  washer: { filterType: 'bandpass', filterFrequency: 1200, filterQ: 0.5, gain: 0.3 },
-  duster: { filterType: 'bandpass', filterFrequency: 1900, filterQ: 0.85, gain: 0.08 },
-  glove: { filterType: 'lowpass', filterFrequency: 620, filterQ: 0.9, gain: 0.16 },
+  washer: { filterType: 'bandpass', filterFrequency: 1200, filterQ: 0.5, gain: 0.05 },
+  duster: { filterType: 'bandpass', filterFrequency: 1900, filterQ: 0.85, gain: 0.05 },
+  glove: { filterType: 'lowpass', filterFrequency: 620, filterQ: 0.9, gain: 0.11 },
 };
 
 /** The jet's bandpass sweep, empty tank to full; higher turns to sibilance. */
