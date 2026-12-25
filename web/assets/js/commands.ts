@@ -45,6 +45,10 @@ import { getAsset, assetURL } from './storage/assets.ts';
 import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
 import { openShortcuts } from './ui/shortcuts.ts';
 import { collageOf, openCollage } from './ui/collage-box.ts';
+import { addCutouts, openCutouts, setCutHost } from './ui/cutout-box.ts';
+import { adoptCutouts, cardSource, cutEdited, makeWallpaper, putCutouts } from './ui/wallpaper.ts';
+import { openWallpaperPicker } from './ui/wallpaper-picker.ts';
+import { filesFrom } from './import/drop.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
@@ -288,6 +292,27 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
   const freeCentre = () => cascadeFree(
     vp.centreWorld(),
     board.items.filter(i => i.type !== 'ghost').map(i => ({ x: i.x, y: i.y })));
+
+  // Opened over the wallpaper editor, the box puts what is chosen in the wallpaper there.
+  const inEditor = () => document.documentElement.classList.contains('is-wallpaper-edit');
+  setCutHost({
+    letters: ids => { void openCollage(freeCentre, null, ids); },
+    wallpaper: {
+      label: () => (inEditor() ? 'Add to wallpaper' : 'Make a wallpaper'),
+      use: async ids => {
+        if (inEditor()) { await putCutouts(ids); return; }
+        await makeWallpaper(ids);
+        // Where it is seen whole, and can be edited or taken away.
+        for (const box of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) box.close();
+        openWallpaperPicker();
+      },
+    },
+    edited: cutEdited,
+    adopt: adoptCutouts,
+    dropped: async data => (await filesFrom(data)).files,
+  });
+  /** The picture cards chosen, as pictures to cut out. */
+  const cutSources = () => [...selection].flatMap(id => { const item = byId(id); return item?.type === 'image' ? cardSource(item) ?? [] : []; });
 
   const cmds = {
     ...fileCommands(),
@@ -639,6 +664,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     // A card made there, opened there again.
     canEditCollage: (id: string) => !!collageOf(id),
     editCollage: (id: string) => { void openCollage(freeCentre, id); },
+    // The picture cards chosen, into the box of one's own cut-outs.
+    canCutOut: () => cutSources().length > 0,
+    addToCutouts: async () => {
+      const made = await addCutouts(cutSources());
+      if (made.length) toast(made.length === 1 ? 'Added to your cut-outs' : `${made.length} added to your cut-outs`, '', { label: 'Show', run: () => { void openCutouts(); } });
+    },
     // Open the note composer dialog (falls back to on-board editor without <dialog>).
     editNote: (id: string) => editNoteInComposer(id),
     // Edit a font card's specimen text inline on the board.

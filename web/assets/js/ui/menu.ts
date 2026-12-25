@@ -135,6 +135,8 @@ export interface MenuCommands {
   canEditPicture: (id: string) => boolean;
   canEditCollage: (id: string) => boolean;
   editCollage: (id: string) => void;
+  canCutOut: () => boolean;
+  addToCutouts: () => void;
   canFlipUpAxis: (id: string) => boolean;
   canRotateModel: (id: string) => boolean;
   canExtractSwatches: (id: string) => boolean;
@@ -932,6 +934,9 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       sub: editable_picture ? pictureEdits : undefined }),
     short({ label: covered ? 'Change picture' : 'Set a picture', icon: 'i-picture',
       hidden: !coverable, action: () => cmds!.setCover(id) }),
+    // Every picture chosen, for wallpapers and Collage letters (ui/cutout-box.ts).
+    { label: 'Add to cut-outs', icon: 'i-plus', hidden: track || !cmds!.canCutOut(),
+      action: () => cmds!.addToCutouts() },
     { label: 'Remove picture', icon: 'i-picture-off', hidden: !covered,
       action: () => cmds!.clearCover(id) },
     // A RAW card draws its camera's preview. This develops the sensor itself.

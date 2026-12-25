@@ -157,7 +157,7 @@ export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: 
 
 export const DEFAULT_WALLPAPER: Readonly<Wallpaper> = Object.freeze({ show: true, middle: false, harsh: false, tone: false, piece: null, customs: [] });
 /** The most pictures one of a board's own wallpapers holds. Each is a layer on both sides of the window. */
-export const MAX_CUSTOM_PARTS = 20;
+export const MAX_CUSTOM_PARTS = 60;
 
 import { uid, isHash, isRecord, baseName, META_HASH_KEYS } from './util.ts';
 import { MIN_SIZE, MAX_SIZE } from './geometry.ts';

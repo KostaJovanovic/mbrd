@@ -12,8 +12,10 @@ import { oklch, type OKLCh } from '../color.ts';
 import { toast } from '../notify.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
-import { editCut } from './cut-editor.ts';
-import { cutOut, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
+import { cutoutPicture, cutoutsNow } from '../storage/cutouts.ts';
+import { editCut, type Edited } from './cut-editor.ts';
+import { addCutouts } from './cutout-box.ts';
+import { keepCut, keepEdit, type Source } from './wallpaper-cut.ts';
 import { customLayout, customNumber, edgeShare, entrance, familyOf, FAMILY_ACCENT, kindOf, kindOfPart, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, refit, slideShare, TONES, type Family, type Kind } from './wallpaper-pieces.ts';
 import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
@@ -946,133 +948,102 @@ function toneFilter(id: string, share: number): SVGFilterElement {
 // The board's own wallpapers
 // ---------------------------------------------------------------------------
 
-/**
- * Ask for pictures and cut the subject out of each. They go into the board's
- * own wallpaper on screen, or with none on screen into a new one, and on into
- * another once it is full. One with no subject to cut is left out and said so.
- */
-export async function addWallpaperPictures() {
-  if (notUsersBoard()) return;
-  const same = onThisBoard();
-  await addCutOuts((await pickPictures()).map(fromFile), same);
+/** A cut-out out of the box (storage/cutouts.ts) as a part of a wallpaper: its bytes go with the board, and its photo's. */
+export async function boxPart(id: string): Promise<WallpaperPart> {
+  const row = cutoutsNow().list.find(c => c.id === id), blob = await cutoutPicture(id);
+  if (!row || !blob) throw new Error(`cut-out ${id} is gone`);
+  const from = row.photo, photo = from && await cutoutPicture(from.id);
+  return {
+    asset: await addFile(derivedFile(blob, 'wallpaper')), ...(row.flip && { flip: true as const }),
+    ...(from && photo && { photo: { asset: await addFile(derivedFile(photo, 'photo')), x: from.x, y: from.y } }),
+  };
 }
 
-const fromFile = (file: File): Source => ({ name: file.name, blob: file });
-
-/** The same with files dropped or pasted, `spot` being where on the sheet when it matters. */
-export async function addWallpaperFiles(files: readonly File[], spot?: Point) {
-  if (notUsersBoard()) return;
-  await addCutOuts(files.map(fromFile), onThisBoard(), spot);
-}
-
-/** The same with a picture card on the board, cropped and turned as it is there. */
-export async function addWallpaperCard(item: Item, spot?: Point) {
+/** A card's picture to cut out, cropped and turned as it is there. */
+export function cardSource(item: Item): Source | null {
   const asset = getAsset(item.asset?.hash);
-  if (notUsersBoard() || !asset) return;
-  await addCutOuts([{ name: item.name || 'that picture', blob: asset.blob, item }], onThisBoard(), spot);
+  return asset ? { name: item.name || 'that picture', blob: asset.blob, item } : null;
 }
 
-/** The board's own pictures, each once: the Collage letters pop-up (ui/collage-box.ts) makes letters of them too. */
-export const ownPictures = () => [...new Set(board.wallpaper.customs.flatMap(c => c.parts.filter(p => !p.stock).map(p => p.asset)))].filter(hash => !!getAsset(hash));
+/** Put in the box what this board's own wallpapers have and it has not: they were made before there was a box, or on another device. */
+export async function adoptCutouts() {
+  if (notUsersBoard()) return;
+  const { list, gone } = cutoutsNow(), known = new Set([...list.map(c => c.id), ...gone]);
+  // From the last, since each goes in at the front.
+  for (const { asset, flip, stock, photo } of board.wallpaper.customs.flatMap(c => c.parts).reverse()) {
+    const blob = getAsset(asset)?.blob, whole = getAsset(photo?.asset)?.blob;
+    if (stock || !blob || known.has(asset)) continue;
+    known.add(asset);
+    await keepCut({ blob, flip: !!flip, ...(photo && whole && { photo: { blob: whole, x: photo.x, y: photo.y } }) });
+  }
+}
+
+/** Pictures cut out into the box and put in the wallpaper being edited, `spot` being where on the sheet when it matters. */
+export async function addToWallpaper(asked: readonly Source[], spot?: Point) {
+  if (notUsersBoard()) return;
+  const same = onThisBoard(), ids = await addCutouts(asked);
+  if (editing() && await same()) await putCutouts(ids, spot);
+}
+
+/** A new piece's size while editing: the side of a square of its area, in the sheet's units. */
+export const NEW_SIDE = 260;
+
+/** Cut-outs put on top of the wallpaper being edited, the rest staying as they are on screen. */
+export async function putCutouts(ids: readonly string[], spot: Point = { x: 170, y: 450 }) {
+  const same = onThisBoard();
+  const parts = await Promise.all(ids.map(async (id, i): Promise<WallpaperPart> => {
+    const part = await boxPart(id), img = await createImageBitmap(getAsset(part.asset)!.blob), shape = img.width / img.height;
+    img.close();
+    // A little off each other, and round again before they are out of the window.
+    const w = NEW_SIDE * Math.sqrt(shape), step = 40 * (i % 8);
+    return { ...part, at: [spot.x - w / 2 + step, spot.y - w / shape / 2 + step, w, 0] };
+  }));
+  if (await same()) addPieces(parts);
+}
+
+/** Pieces put on top of the wallpaper being edited. */
+export function addPieces(parts: readonly WallpaperPart[]) {
+  const { customs, piece } = board.wallpaper, n = customNumber(piece), there = ownWallpaperOnScreen()?.parts ?? customs.find(c => c.n === n)?.parts;
+  if (!there || !parts.length) return;
+  const all = [...[...parts].reverse(), ...there];
+  if (all.length > MAX_CUSTOM_PARTS) { toast(`A wallpaper holds ${MAX_CUSTOM_PARTS} pictures`, 'error'); return; }
+  setWallpaper({ ...board.wallpaper, customs: customs.map(c => (c.n === n ? { n, parts: all } : c)) },
+    parts.length > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
+}
+
+/** A new wallpaper of cut-outs from the box, and that one on screen. */
+export async function makeWallpaper(ids: readonly string[]) {
+  if (notUsersBoard()) return;
+  const same = onThisBoard(), parts = await Promise.all(ids.slice(0, MAX_CUSTOM_PARTS).map(boxPart));
+  if (!(await same())) return;
+  const { customs } = board.wallpaper, n = Math.max(0, ...customs.map(c => c.n)) + 1, key = tierSwitch(document.documentElement.dataset.whimsy);
+  setWallpaper({ ...board.wallpaper, customs: [...customs, { n, parts }], piece: `custom-${n}`, ...(key && { [key]: true }) }, 'Make a wallpaper');
+  if (ids.length > parts.length) toast(`A wallpaper holds ${MAX_CUSTOM_PARTS} pictures, so it has the first ${MAX_CUSTOM_PARTS}`);
+}
 
 /** The photo one of the board's own pictures was cut from, as its parts say. */
 const photoOf = (hash: string) => board.wallpaper.customs.flatMap(c => c.parts).find(p => p.asset === hash && p.photo)?.photo;
 
-/** A picture there already, or one of the app's, put on top of the wallpaper being edited. */
-export function addPiece(part: WallpaperPart) {
-  const photo = photoOf(part.asset);
-  addToCustoms([{ ...part, ...(photo && { photo }) }], false);
-}
-
-/** Put the brush on one of the board's own pictures (ui/cut-editor.ts), wherever on the board it is used. True once it is changed. */
-export async function editPicture(hash: string): Promise<boolean> {
+/** Put the brush on one of the board's own pictures (ui/cut-editor.ts): it is changed wherever on the board it is used, and in the box. */
+export async function editPicture(hash: string) {
   const cut = getAsset(hash), from = photoOf(hash), photo = getAsset(from?.asset);
-  if (notUsersBoard() || !cut) return false;
+  if (notUsersBoard() || !cut) return;
   const same = onThisBoard();
   const made = await editCut(cut.blob, from && photo ? { ...from, blob: photo.blob } : null);
-  if (!made) return false;
-  const asset = await addFile(derivedFile(made.blob, 'wallpaper'));
-  if (!(await same())) return false;
-  const { was, now } = made;
+  if (!made) return;
+  await keepEdit(hash, made);
+  if (await same()) await cutEdited(hash, made);
+}
+
+/** A cut-out put right, wherever on this board it is used. */
+export async function cutEdited(hash: string, { blob, was, now }: Edited) {
+  if (notUsersBoard() || !board.wallpaper.customs.some(c => c.parts.some(p => p.asset === hash))) return;
+  const same = onThisBoard(), from = photoOf(hash), asset = await addFile(derivedFile(blob, 'wallpaper'));
+  if (!(await same())) return;
   // One cut before photos were kept has itself, as it was, for one from now on.
-  const kept = { asset: from && photo ? from.asset : hash, x: now.x, y: now.y };
+  const kept = from && getAsset(from.asset) ? { asset: from.asset, x: now.x, y: now.y } : { asset: hash, x: now.x - was.x, y: now.y - was.y };
   setWallpaper({ ...board.wallpaper, customs: board.wallpaper.customs.map(c => ({ n: c.n, parts: c.parts.map(p => (
     p.asset === hash ? { ...p, asset, photo: kept, ...(p.at && { at: refit(p.at, !!p.flip, was, now) }) } : p)) })) }, 'Edit a cut-out');
-  return true;
-}
-
-/** Take one of the board's own pictures out of every wallpaper it is in, and so out of the letters. */
-export function removePicture(hash: string) {
-  const { customs, piece } = board.wallpaper;
-  const left = customs.map(c => ({ n: c.n, parts: c.parts.filter(p => p.asset !== hash) })).filter(c => c.parts.length);
-  const n = customNumber(piece);
-  setWallpaper({ ...board.wallpaper, customs: left, piece: n && !left.some(c => c.n === n) ? null : piece }, 'Delete a cut-out');
-}
-
-/** Pictures added from that pop-up, asked for when none are given: kept as a wallpaper
- *  of their own, the one on screen left as it is. True once there are new ones. */
-export async function addPicturesAside(files?: readonly File[]): Promise<boolean> {
-  if (notUsersBoard()) return false;
-  const same = onThisBoard();
-  return addCutOuts((files ?? await pickPictures()).map(fromFile), same, undefined, true);
-}
-
-/** The last picture added aside: the wallpaper that ends in it takes the next. */
-let lastAside = '';
-
-/** A new picture's size while editing: the side of a square of its area, in the sheet's units. */
-const NEW_SIDE = 260;
-
-/** True when at least one was cut out and kept. */
-async function addCutOuts(asked: readonly Source[], same: () => Promise<boolean>, spot: Point = { x: 170, y: 450 }, aside = false) {
-  const cut: WallpaperPart[] = [];
-  const failed = await cutOut(asked, async made => {
-    const { photo } = made;
-    const part: WallpaperPart = {
-      asset: await addFile(derivedFile(made.blob, 'wallpaper')), ...(made.flip && { flip: true as const }),
-      ...(photo && { photo: { asset: await addFile(derivedFile(photo.blob, 'photo')), x: photo.x, y: photo.y } }),
-    };
-    if (editing() && !aside) {
-      const w = NEW_SIDE * Math.sqrt(made.shape), step = 40 * cut.length;
-      part.at = [spot.x - w / 2 + step, spot.y - w / made.shape / 2 + step, w, 0];
-    }
-    cut.push(part);
-  });
-  if (!(await same())) return false;
-  if (cut.length) addToCustoms(cut, aside);
-  sayUncut(failed);
-  return cut.length > 0;
-}
-
-function addToCustoms(cut: readonly WallpaperPart[], aside: boolean) {
-  const customs = board.wallpaper.customs.map(c => ({ n: c.n, parts: [...c.parts] }));
-  const onScreen = customNumber(board.wallpaper.piece);
-  let open = customs.find(c => (aside ? c.n !== onScreen && c.parts[c.parts.length - 1]?.asset === lastAside && !c.parts.some(p => p.at) : c.n === onScreen));
-  const stage = editing() && !aside ? ownWallpaperOnScreen() : null;
-  if (open && stage) {
-    // On top of the rest, and the rest stay as they are on screen.
-    const parts = [...[...cut].reverse(), ...stage.parts];
-    if (parts.length > MAX_CUSTOM_PARTS) { toast(`A wallpaper holds ${MAX_CUSTOM_PARTS} pictures`, 'error'); return; }
-    open.parts = parts;
-    cut = [];
-  }
-  const adding = cut.length || 1;
-  for (const part of cut) {
-    if (!open || open.parts.length >= MAX_CUSTOM_PARTS) {
-      open = { n: Math.max(0, ...customs.map(c => c.n)) + 1, parts: [] };
-      customs.push(open);
-    }
-    open.parts.push(part);
-  }
-  if (!open) return;
-  if (aside) {
-    lastAside = open.parts[open.parts.length - 1].asset;
-    setWallpaper({ ...board.wallpaper, customs }, adding > 1 ? 'Add your own cut-outs' : 'Add your own cut-out');
-    return;
-  }
-  const key = tierSwitch(document.documentElement.dataset.whimsy);
-  setWallpaper({ ...board.wallpaper, customs, piece: `custom-${open.n}`, ...(key && { [key]: true }) },
-    adding > 1 ? 'Add wallpaper pictures' : 'Add a wallpaper picture');
 }
 
 /** Take away one of the board's own wallpapers, the one on screen when none is named; that one gives way to the palette's pick. */

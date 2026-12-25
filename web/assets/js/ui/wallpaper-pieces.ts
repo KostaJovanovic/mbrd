@@ -67,8 +67,9 @@ const PLACES: readonly (readonly [number, number, number, number])[][] = [
 export function customLayout(shapes: readonly number[], given: readonly WallpaperPart[] = []): { parts: PhotoPart[], phone: readonly [PhoneEnd, PhoneEnd] } {
   const places = PLACES[Math.min(shapes.length, PLACES.length) - 1] ?? [];
   const parts = shapes.map((_, i): PhotoPart => {
-    // Past the eighth they share the places again, smaller and further in, behind the ones there.
-    const [x, y, w, h] = places[i] ?? places[i % 8].map((v, k) => (k > 1 ? v * 0.7 : Math.max(v, 0) + 60 * Math.floor(i / 8)));
+    // Past the eighth they share the places again, smaller and further in, behind the ones there. Three times
+    // in is as far as the sheet goes, so past that they lie a little lower instead.
+    const [x, y, w, h] = places[i] ?? places[i % 8].map((v, k) => (k > 1 ? v * 0.7 : Math.max(v, 0) + 60 * (Math.floor(i / 8) % 3) + (k && 45 * Math.floor(i / 24))));
     // A long thin one may outgrow its place by half, no more, or it would cross the whole side.
     const shape = shapes[i] || 1;
     const by = given[i]?.at;

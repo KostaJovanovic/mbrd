@@ -1,5 +1,5 @@
-// A picture's subject alone, for a board's own wallpaper (ui/wallpaper.ts) and
-// the page at /collage (ui/collage-page.ts), so nothing here knows of a board: cut
+// A picture's subject alone, for the box of one's own cut-outs (ui/cutout-box.ts),
+// which the page at /collage has too, so nothing here knows of a board: cut
 // out, trimmed, and a GIF frame by frame into a WebP that moves. Says which way
 // round it should lie, since a subject that runs off its photo ends in a
 // straight cut, which belongs on the window's edge.
@@ -11,10 +11,11 @@ import { gifPictures, readGif, type Gif } from '../import/gif.ts';
 import { busy, toast } from '../notify.ts';
 import { animatedWebp, type WebpFrame } from '../optimize/webp-animation.ts';
 import type { Crop, Turn } from '../canvas/display.ts';
+import { addCutout, replaceCutout } from '../storage/cutouts.ts';
 import { ask } from './dialog.ts';
 
-/** The long edge a picture is kept at. An edge piece never needs more; a GIF's frames add up. */
-const KEEP_EDGE = 1600, GIF_EDGE = 720;
+/** The long edge a picture is kept at. An edge piece never needs more; a GIF's frames add up. The small copy is for a tile or a letter. */
+const KEEP_EDGE = 1600, GIF_EDGE = 720, SMALL_EDGE = 256;
 /** Alpha below this is background, when a cut-out is trimmed to its subject. */
 const CROP_ALPHA = 16;
 
@@ -79,6 +80,21 @@ export async function cutOut(asked: readonly Source[], keep: (made: Cut) => void
   }
   return failed;
 }
+
+/** A cut-out's copy for the grid and the letters. A moving one's is its first frame. */
+async function smallOf(blob: Blob): Promise<Blob> {
+  const img = await createImageBitmap(blob), k = Math.min(1, SMALL_EDGE / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), face = surface(w, h);
+  face?.ctx.drawImage(img, 0, 0, w, h);
+  img.close();
+  return (face && await surfaceToPicture(face, 0.9, { jpeg: false })) ?? blob;
+}
+
+/** Put a cut-out in the box (storage/cutouts.ts), in a group when one is named. Answers its id. */
+export const keepCut = async (cut: Pick<Cut, 'blob' | 'flip' | 'photo'>, group?: string) => addCutout({ ...cut, small: await smallOf(cut.blob) }, group);
+
+/** The same for one put right with the brush, in the old one's place. */
+export const keepEdit = async (id: string, { blob, now }: { blob: Blob, now: Box }) => replaceCutout(id, { blob, small: await smallOf(blob), x: now.x, y: now.y });
 
 /** Say which pictures had nothing to cut out, if any. */
 export function sayUncut(failed: readonly string[]) {

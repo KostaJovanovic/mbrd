@@ -101,15 +101,16 @@ test('pieces grow with the text, and the biggest there can be still pack', () =>
 });
 
 test('a recipe comes back as it was written, and a broken one comes back usable', () => {
-  const recipe = { word: 'Ko 2', seed: 77, kind: 'stones', paper: 'none', scraps: false, size: 48, weight: 720, held: { K: [5, 0, 'autumn'] } };
+  const recipe = { word: 'Ko 2', seed: 77, kind: 'stones', paper: 'none', scraps: false, size: 48, weight: 720, held: { K: [5, 0, 'autumn'], o: [5, 1, 'group-g1-ab'] }, picks: ['a'.repeat(64)] };
   assert.deepEqual(readRecipe(JSON.parse(JSON.stringify(recipe))), recipe);
+  for (const kind of ['picked', 'group-g1-ab']) assert.equal(readRecipe({ ...recipe, kind }).kind, kind);
   for (const none of [null, undefined, 'mbrd', [], {}, { word: 4 }]) assert.equal(readRecipe(none), null);
   assert.deepEqual(readRecipe({
     word: ` a😀  b${'c'.repeat(200)}`, seed: 1e300, kind: 'constructor', paper: '__proto__', size: -4, weight: 'x',
-    held: { a: [NaN, -3, 'flowers'], b: [1, 2, 'toString'], z: [1, 2, 'flowers'], c: 'no' },
+    held: { a: [NaN, -3, 'flowers'], b: [1, 2, 'toString'], z: [1, 2, 'flowers'], c: 'no' }, picks: ['no', 4],
   }), {
     word: `a b${'c'.repeat(75)}`, seed: 1e6, kind: 'mixed', paper: 'mixed', scraps: true, size: 24, weight: 480,
-    held: { a: [0, 0, 'flowers'] },
+    held: { a: [0, 0, 'flowers'] }, picks: [],
   });
 });
 

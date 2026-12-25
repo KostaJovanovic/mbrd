@@ -3,8 +3,9 @@
 // edges show the whole of the one chosen. The choice is the board's
 // (ui/wallpaper.ts); the small pictures are fetched as they are scrolled to. On a
 // phone it is a sheet with one row, and the corners it covers are lifted over it.
-// While it is open a press on a picture card adds that picture, files dropped or
-// pasted go in the wallpaper and not on the board, and Edit swaps the small
+// While it is open a press on a picture card cuts that picture out, and files
+// dropped or pasted, into the box of cut-outs (ui/cutout-box.ts) that wallpapers
+// are made from; while one is edited, into that one too. Edit swaps the small
 // pictures for the editor's tools (ui/wallpaper-editor.ts).
 
 import { board, bus, byId, undoAction } from '../state.ts';
@@ -13,7 +14,8 @@ import { travelMs, type Viewport } from '../canvas/viewport.ts';
 import { itemIdFromEvent } from '../canvas/items.ts';
 import { close as closeSidebar } from './sidebar.ts';
 import { closeWallpaperEditor, initWallpaperEditor, openWallpaperEditor, wallpaperSpot } from './wallpaper-editor.ts';
-import { addWallpaperCard, addWallpaperFiles, addWallpaperPictures, chosenWallpaper, removeCustomWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { addToWallpaper, cardSource, chosenWallpaper, removeCustomWallpaper, setChosenWallpaper, phoneShaped, wallpaperFamily } from './wallpaper.ts';
+import { fromFiles, openCutouts } from './cutout-box.ts';
 import { ask } from './dialog.ts';
 import { openAnchored } from './menu.ts';
 import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
@@ -49,7 +51,7 @@ export function initWallpaperPicker(viewport: Viewport) {
   });
   // Capture, so an open chooser has the arrows before the board, which moves by them.
   addEventListener('keydown', onArrow, true);
-  panel?.querySelector('.wp-add')?.addEventListener('click', () => { void addWallpaperPictures(); });
+  panel?.querySelector('.wp-box')?.addEventListener('click', () => { void openCutouts(); });
   panel?.querySelector('.wp-close')?.addEventListener('click', () => closeWallpaperPicker());
   // The editor's own way back to the small pictures; it has no head.
   panel?.querySelector('.wp-done')?.addEventListener('click', () => closeWallpaperEditor());
@@ -82,7 +84,7 @@ const editable = () => !vp?.isMobile && !phoneShaped();
 /** One of the board's own taken away once that is sure, with the way back. */
 async function remove(name: string) {
   const called = `Custom ${customNumber(name)}`;
-  if (await ask({ title: `Remove ${called}?`, body: 'Cut-outs used in no other wallpaper go with it.', go: 'Remove' }) !== 'go') return;
+  if (await ask({ title: `Remove ${called}?`, body: 'Its cut-outs stay in Your cut-outs.', go: 'Remove' }) !== 'go') return;
   removeCustomWallpaper(name);
   toast(`${called} removed`, '', undoAction());
 }
@@ -104,7 +106,7 @@ function pictureUnder(e: MouseEvent) {
   return item?.type === 'image' && item.asset ? item : null;
 }
 
-/** A press on a picture card, let go where it began, puts that picture in the wallpaper. */
+/** A press on a picture card, let go where it began, cuts that picture out. */
 function onCardPress(e: PointerEvent) {
   const item = pictureUnder(e);
   if (!item) return;
@@ -114,7 +116,7 @@ function onCardPress(e: PointerEvent) {
   const end = (up: PointerEvent) => {
     if (up.pointerId !== e.pointerId) return;
     done.abort();
-    if (up.type === 'pointerup' && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 8) void addWallpaperCard(item);
+    if (up.type === 'pointerup' && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 8) void openCutouts([cardSource(item)].flatMap(card => card ?? []));
   };
   addEventListener('pointerup', end, { capture: true, signal: done.signal });
   addEventListener('pointercancel', end, { capture: true, signal: done.signal });
@@ -125,7 +127,8 @@ let dragEnds: ReturnType<typeof setTimeout> | undefined;
 /** Files held over the window or let go there, the panel ringed meanwhile. */
 function onDrag(e: DragEvent) {
   const data = e.dataTransfer;
-  if (!isOpen() || !data || !data.types.some(type => type === 'Files' || type === 'text/uri-list')) return;
+  // The box over the chooser takes its own.
+  if (!isOpen() || !data || (e.target instanceof Element && e.target.closest('dialog')) || !data.types.some(type => type === 'Files' || type === 'text/uri-list')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   clearTimeout(dragEnds);
@@ -144,8 +147,9 @@ function onDrag(e: DragEvent) {
 
 function take(files: readonly File[], spot?: Point) {
   const pictures = files.filter(file => file.type.startsWith('image/'));
-  if (pictures.length) void addWallpaperFiles(pictures, spot);
-  else toast('Only picture files can go in a wallpaper', 'error');
+  if (!pictures.length) toast('Only picture files can go in a wallpaper', 'error');
+  else if (panel?.classList.contains('is-editing')) void addToWallpaper(fromFiles(pictures), spot);
+  else void openCutouts(fromFiles(pictures));
 }
 
 function onPaste(e: ClipboardEvent) {

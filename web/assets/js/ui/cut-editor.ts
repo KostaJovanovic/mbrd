@@ -10,7 +10,6 @@ import { canvasReads, surfaceToPicture } from '../canvas/surface.ts';
 import type { Point } from '../geometry.ts';
 import { tickSlider } from './controls.ts';
 import { ask, openModal } from './dialog.ts';
-import { isMenuOpen, openAnchored } from './menu.ts';
 import { subject, trim, type Box, type Photo } from './wallpaper-cut.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 
@@ -22,16 +21,6 @@ type Stroke = { back: boolean, wide: number, pts: Point[] };
 
 /** Whether the brush's slider has its tick yet: the block is there for good, and opened again and again. */
 let ticks = false;
-
-/** The menu on the small picture of a cut-out of one's own. */
-export function cutMenu(tile: HTMLElement, edit: () => void, remove: () => void) {
-  // A finger's hold can say it twice, by the clock and by the system.
-  if (isMenuOpen()) return;
-  openAnchored(tile.getBoundingClientRect(), [
-    { label: 'Edit…', icon: 'i-pen', action: edit },
-    { label: 'Delete', icon: 'i-delete', danger: true, action: remove },
-  ], { label: 'Cut-out', owner: tile, focus: true });
-}
 
 /** Whether a picture is a WebP that moves, which has more than the one frame to put right. */
 async function moves(blob: Blob) {

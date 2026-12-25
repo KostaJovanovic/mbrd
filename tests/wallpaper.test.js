@@ -189,7 +189,7 @@ test('the wallpaper record keeps only what it may', () => {
   assert.deepEqual(normalizeWallpaper({ customs: junk }).customs, [{ n: 5, parts: [{ asset: hash }] }]);
   const bent = [{ asset: hash, at: [1e9, -1e9, 1e9, 999], flip: 1 }, { asset: hash, at: [1, 2, 0, 4] }, { asset: hash, at: [1, NaN, 3, 4] }, { asset: hash, at: 'x' }];
   assert.deepEqual(normalizeWallpaper({ customs: [{ n: 1, parts: bent }] }).customs[0].parts, [{ asset: hash, at: [2000, -2000, 3000, 180] }, { asset: hash }, { asset: hash }, { asset: hash }]);
-  assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(40).fill(hash) }] }).customs[0].parts.length, MAX_CUSTOM_PARTS);
+  assert.equal(normalizeWallpaper({ customs: [{ n: 1, parts: Array(MAX_CUSTOM_PARTS + 20).fill(hash) }] }).customs[0].parts.length, MAX_CUSTOM_PARTS);
 });
 
 test('the one picture an older board had is its first own wallpaper, and still on', () => {
@@ -272,7 +272,7 @@ test('a phone\'s corners stay inside their share of the screen, either way up an
 });
 
 test('a board\'s own pictures each get a place, however many and whatever their shape', () => {
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, MAX_CUSTOM_PARTS]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 20, MAX_CUSTOM_PARTS]) {
     for (const shape of [0.2, 0.7, 1, 1.6, 5]) {
       const { parts, phone } = customLayout(Array(n).fill(shape));
       const what = `${n} of shape ${shape}`;

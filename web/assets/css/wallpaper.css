@@ -329,7 +329,7 @@
 #wallpaper-editor.is-moving .we-handle { display: none; }
 
 #wallpaper-picker :is(.wp-tray, .wp-kinds, .wp-history) { display: none; }
-#wallpaper-picker.is-editing :is(.wp-head, .wp-grid, .wp-foot .wp-add, .wp-foot .wp-edit, .wp-foot .wp-remove) { display: none; }
+#wallpaper-picker.is-editing :is(.wp-head, .wp-grid, .wp-foot .wp-box, .wp-foot .wp-edit, .wp-foot .wp-remove) { display: none; }
 #wallpaper-picker.is-editing :is(.wp-tray, .wp-kinds, .wp-history, .wp-foot .wp-done) { display: flex; }
 #wallpaper-picker.is-editing { width: min(560px, 100vw - 32px); }
 #wallpaper-picker .wp-tray {

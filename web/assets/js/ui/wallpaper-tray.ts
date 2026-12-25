@@ -1,28 +1,24 @@
 // The wallpaper editor's tray (ui/wallpaper-editor.ts): the app's own cut-outs
-// by kind, and the board's own pictures, in one row at the foot of the window.
-// A press puts one where it was drawn to go; dragged out, it lands where it is
-// let go. Each small picture is the piece itself, fetched as it is scrolled to.
-// The board's own have a menu, to be edited or deleted.
+// by kind, and one's own (ui/cutout-box.ts) by group, in one row at the foot of
+// the window. A press puts one where it was drawn to go; dragged out, it lands
+// where it is let go. Each small picture is fetched as it is scrolled to.
 
 import { icon } from '../util.ts';
-import { assetURL } from '../storage/assets.ts';
 import type { WallpaperPart } from '../board-model.ts';
-import { cutMenu } from './cut-editor.ts';
-import { ownPictures, stockPart, wallpaperFamily } from './wallpaper.ts';
+import { cutoutsNow } from '../storage/cutouts.ts';
+import { readyCutouts, smallCutouts } from './cutout-box.ts';
+import { boxPart, NEW_SIDE, stockPart, wallpaperFamily } from './wallpaper.ts';
 import { photoURL, piecesFrom, TRAY, trayOf } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
 
-const YOURS = 'Yours';
-/** A picture of one's own, put in: the side of a square of its area, in the sheet's units. */
-const OWN_SIDE = 260;
+/** The tab with all of one's own, and before the id of a group the tab with those. */
+const YOURS = 'own', GROUP = 'own ';
 /** How far a tile is pulled before it is in the hand, in px. */
 const PULL = 6;
 
 /** What the editor does with a piece: `at` is where on the window it was let go. */
 type Hooks = {
   add: () => void,
-  edit: (asset: string) => void,
-  remove: (asset: string) => void,
   scale: () => number,
   put: (part: Promise<WallpaperPart>, w: number, shape: number, at?: { x: number, y: number }) => void,
 };
@@ -40,13 +36,13 @@ export function initTray(panel: HTMLElement, wired: Hooks) {
   hooks = wired;
   row = panel.querySelector('.wp-tray');
   tabs = panel.querySelector('.wp-kinds');
-  tabs?.append(...[...TRAY, YOURS].map(name => {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.textContent = name;
-    tab.addEventListener('click', () => { kind = name; fillTray(); row?.scrollTo({ left: 0 }); });
-    return tab;
-  }));
+  tabs?.addEventListener('click', e => {
+    const tab = tileOf(e);
+    if (!tab) return;
+    kind = tab.dataset.kind ?? '';
+    fillTray();
+    row?.scrollTo({ left: 0 });
+  });
   row?.addEventListener('pointerdown', onPress);
   row?.addEventListener('click', e => {
     const tile = tileOf(e);
@@ -56,8 +52,6 @@ export function initTray(panel: HTMLElement, wired: Hooks) {
   row?.addEventListener('contextmenu', e => {
     e.preventDefault();
     letGo?.();
-    const tile = tileOf(e), asset = tile?.dataset.asset;
-    if (tile && asset) cutMenu(tile, () => wired.edit(asset), () => wired.remove(asset));
   });
   // A wheel goes along the row, there being nothing above or below it.
   row?.addEventListener('wheel', e => {
@@ -67,13 +61,48 @@ export function initTray(panel: HTMLElement, wired: Hooks) {
   }, { passive: false });
 }
 
-/** The tiles of the kind chosen. Asked for again when the board's own pictures change. */
+/** The kinds there are, each with its name. */
+function drawTabs() {
+  const { groups } = cutoutsNow(), all = [...TRAY.map(name => [name, name]), [YOURS, 'Yours'], ...groups.map(g => [GROUP + g.id, g.name])];
+  if (!all.some(([id]) => id === kind)) kind = YOURS;
+  tabs?.replaceChildren(...all.map(([id, name]) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.textContent = name;
+    tab.dataset.kind = id;
+    tab.setAttribute('aria-pressed', String(id === kind));
+    return tab;
+  }));
+}
+
+/** One's own of the kind chosen. */
+async function ownTiles() {
+  const group = kind.slice(GROUP.length), ids = cutoutsNow().list.filter(c => !group || c.group === group).map(c => c.id), small = await smallCutouts(ids);
+  return [plus(), ...ids.map(id => tile(small.get(id) ?? '', 'Your cut-out', { own: id }))];
+}
+
+/** Counts the fillings, so a slow one does not undo a newer. */
+let filling = 0;
+
+/** The tiles of the kind chosen. Asked for again when the box of one's own changes. */
 export function fillTray() {
-  if (!row) return;
-  for (const tab of tabs?.children ?? []) tab.setAttribute('aria-pressed', String(tab.textContent === kind));
-  const tiles = kind === YOURS ? [plus(), ...ownPictures().map(hash => tile(assetURL(hash) ?? '', 'Your picture', { asset: hash }))]
+  drawTabs();
+  fill().catch((err: unknown) => { console.error(err); });
+}
+
+/** The same as the editor opens, with the box read first. */
+export async function openTray() {
+  fillTray();
+  await readyCutouts();
+  fillTray();
+}
+
+async function fill() {
+  const mine = ++filling;
+  const tiles = kind.startsWith(YOURS) ? await ownTiles()
     : piecesFrom(wallpaperFamily()).filter(photo => trayOf(photo) === kind)
       .flatMap(photo => PHOTOS[photo][2].map((_, i) => tile(photoURL(photo, i), PHOTOS[photo][0], { photo, i: String(i) })));
+  if (!row || mine !== filling) return;
   row.replaceChildren(...tiles);
   seen?.disconnect();
   const watch = seen = new IntersectionObserver(entries => {
@@ -86,8 +115,8 @@ export function fillTray() {
   for (const img of row.querySelectorAll('img')) watch.observe(img);
 }
 
-/** The board's own changed: only their row shows it. */
-export const refillTray = () => { if (kind === YOURS) fillTray(); };
+/** The box may have changed: only one's own show it. */
+export const refillTray = () => { if (kind.startsWith(YOURS)) fillTray(); else drawTabs(); };
 
 /** Whether a piece was in the hand; it is let go. */
 export function emptyHand(): boolean {
@@ -126,13 +155,14 @@ function sizeOf(tile: HTMLElement): { w: number, shape: number } | null {
   const img = tile.querySelector('img');
   if (!img?.naturalWidth) return null;
   const { photo, i } = tile.dataset, shape = img.naturalWidth / img.naturalHeight;
-  return { shape, w: photo ? PHOTOS[photo][2][Number(i)][2] : OWN_SIDE * Math.sqrt(shape) };
+  return { shape, w: photo ? PHOTOS[photo][2][Number(i)][2] : NEW_SIDE * Math.sqrt(shape) };
 }
 
 function put(tile: HTMLElement, at?: { x: number, y: number }) {
   if (tile.classList.contains('wp-plus')) { hooks?.add(); return; }
-  const size = sizeOf(tile), { photo, i, asset = '' } = tile.dataset;
-  if (size) hooks?.put(photo ? stockPart(photo, Number(i)) : Promise.resolve({ asset }), size.w, size.shape, at);
+  const size = sizeOf(tile), { photo, i, own = '' } = tile.dataset;
+  // One's own the way round it is seen here, and not as it would lie by itself.
+  if (size) hooks?.put(photo ? stockPart(photo, Number(i)) : boxPart(own).then(({ flip: _, ...part }) => part), size.w, size.shape, at);
 }
 
 function onPress(e: PointerEvent) {

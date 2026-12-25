@@ -102,6 +102,16 @@ export function openModal(
   });
 }
 
+/** The waiting strip and the toasts, in a box while it is up: outside it they are under
+ *  the backdrop, Cancel and Undo out of reach. Answers what puts them back. */
+export function holdStatus(dlg: HTMLDialogElement): () => void {
+  // Both are in index.html, and in the copy at /collage.
+  const seat = document.createComment(''), status = [document.getElementById('busy')!, document.getElementById('toast')!];
+  status[0].before(seat);
+  dlg.append(...status);
+  return () => seat.replaceWith(...status);
+}
+
 async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | string | null> {
   // All six child elements live inside #ask in index.html.
   const title = document.getElementById('ask-title')!;

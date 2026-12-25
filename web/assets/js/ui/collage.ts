@@ -6,15 +6,16 @@
 // nothing here may know of a board. Nothing is fetched before wireCollage(), and
 // the decoded sheets are about 50 MB. Works in the packing's cells throughout.
 
-import { clamp, el, hasOwn, isRecord, makeEl, reducedMotion, shuffle } from '../util.ts';
+import { clamp, el, hasOwn, isHash, isRecord, makeEl, reducedMotion, shuffle } from '../util.ts';
 import { cue } from '../cuelume/engine.ts';
 import { runCommand, toast } from '../notify.ts';
 import { readPrefJSON, writePref } from '../prefs.ts';
 import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { platform } from '../platform/platform.ts';
 import { tickSlider } from './controls.ts';
-import { cutMenu } from './cut-editor.ts';
-import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
+import { cutoutSmalls, cutoutsNow } from '../storage/cutouts.ts';
+import { addCutouts, fromFiles, openCutouts, readyCutouts, takePictures } from './cutout-box.ts';
+import { menuButton, openAnchored } from './menu.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
@@ -24,27 +25,18 @@ import {
 import type { Answer, Ask } from './collage-worker.ts';
 
 type Sheet = keyof typeof PIECE_SHEETS;
-const MIXED = 'mixed', NONE = 'none', OWN = 'own';
+/** One's own cut-outs (storage/cutouts.ts): all, the ones in Recipe's `picks`, and before the id of a group the ones in that. */
+const MIXED = 'mixed', NONE = 'none', OWN = 'own', PICKED = 'picked', GROUP = 'group-';
 
 /** What the pop-up and the page each do their own way. */
 export type CollageHost = {
-  /** The pictures of one's own, each under a name nothing else has. */
-  own(): readonly string[];
-  picture(name: string): Blob;
-  /** Take in more, asked for when none are given. True once there are new ones. */
-  add(files?: readonly File[]): Promise<boolean>;
-  /** Put the brush on one. True once it is changed, under another name. */
-  edit(name: string): Promise<boolean>;
-  /** Take one away. Answers what brings it back. */
-  remove(name: string): (() => void) | undefined;
-  dropped(data: DataTransfer): Promise<readonly File[]>;
   /** The last button's work, on the picture as it is being written, and what makes it again. */
   finish(file: Promise<File>, recipe: Recipe): Promise<void>;
 };
-let host: CollageHost;
 
 /** What a letter is made of: the sheets, and how much likelier a flower head, or a picture of one's own, is than what goes round it. */
-const KINDS: Record<string, { label: string, sheets: readonly (Sheet | typeof OWN)[], bloom: number }> = {
+type Kind = { label: string, sheets: readonly (Sheet | typeof OWN)[], bloom: number };
+const KINDS: Record<string, Kind> = {
   flowers: { label: 'Flowers', sheets: ['flowers'], bloom: 1.5 },
   autumn: { label: 'Autumn', sheets: ['autumn'], bloom: 1 },
   stones: { label: 'Stones', sheets: ['stones'], bloom: 1 },
@@ -89,15 +81,18 @@ type Origin = readonly [seed: number, i: number, kind: string];
 /**
  * All that makes a collage, kept for the next time (KEPT) and on a card on the board. `size` is the biggest
  * pieces' long side in cells in a short word, `weight` the font's. `held` is by letter: the packings a held
- * Shuffle stopped at, whose arrangement stays while the seed says which pictures lie in it.
+ * Shuffle stopped at, whose arrangement stays while the seed says which pictures lie in it. `picks` are the
+ * ids of the cut-outs chosen by hand, which the kind PICKED is made of.
  */
 export type Recipe = {
   word: string, seed: number, kind: string, paper: string, scraps: boolean, size: number, weight: number,
-  held: Readonly<Record<string, Origin>>,
+  held: Readonly<Record<string, Origin>>, picks: readonly string[],
 };
-const KEPT = 'mbrd.collage';
+const KEPT = 'mbrd.collage', MAX_PICKS = 200;
 /** The choices as they are now. */
-const chosen: Recipe = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480, held: {} };
+const chosen: Recipe = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480, held: {}, picks: [] };
+/** What makes the letters of these cut-outs and nothing else. */
+export const ofPicks = (ids: readonly string[]): Partial<Recipe> => ({ kind: PICKED, picks: ids.slice(0, MAX_PICKS), held: {} });
 
 /** The words of a text, tidied. */
 const wordsOf = (typed: string) => lettersOf(typed).trim().replace(/ +/g, ' ');
@@ -107,15 +102,18 @@ export function readRecipe(raw: unknown): Recipe | null {
   if (!isRecord(raw) || typeof raw.word !== 'string') return null;
   const whole = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), lo, hi) : or);
   const known = (v: unknown, list: Record<string, unknown>) => (typeof v === 'string' && hasOwn(list, v) ? v : null);
+  // A group is only known by its id here, and may be gone: kindNow() finds that out.
+  const kindOf = (v: unknown) => known(v, KINDS) ?? (typeof v === 'string' && (v === PICKED || /^group-[\w-]{1,40}$/.test(v)) ? v : null);
   const word = wordsOf(raw.word) || 'mbrd', from = isRecord(raw.held) ? raw.held : {};
   const held = [...new Set(word)].flatMap(char => {
-    const [seed, i, kind] = Array.isArray(from[char]) ? from[char] : [], is = known(kind, KINDS);
+    const [seed, i, kind] = Array.isArray(from[char]) ? from[char] : [], is = kindOf(kind);
     return is ? [[char, [whole(seed, 0, 1e6, 0), whole(i, 0, 80, 0), is]] as const] : [];
   });
   return {
-    word, seed: whole(raw.seed, 0, 1e6, 0), kind: known(raw.kind, KINDS) ?? MIXED,
+    word, seed: whole(raw.seed, 0, 1e6, 0), kind: kindOf(raw.kind) ?? MIXED,
     paper: raw.paper === NONE ? NONE : known(raw.paper, PAPERS) ?? MIXED, scraps: raw.scraps !== false,
     size: whole(raw.size, 24, 56, 40), weight: whole(raw.weight, 120, 900, 480), held: Object.fromEntries(held),
+    picks: (Array.isArray(raw.picks) ? raw.picks : []).filter(isHash).slice(0, MAX_PICKS),
   };
 }
 
@@ -149,15 +147,17 @@ async function takeStock(): Promise<Stock> {
 }
 
 async function takeOwn() {
-  const names = host.own();
-  await Promise.all(names.filter(name => !ownRead.has(name)).map(async name => {
-    ownRead.set(name, await readOwn(name).catch(() => null));
+  const names = cutoutsNow().list.map(c => c.id), fresh = names.filter(name => !ownRead.has(name));
+  const blobs = await cutoutSmalls(fresh);
+  await Promise.all(fresh.map(async (name, i) => {
+    const blob = blobs[i];
+    ownRead.set(name, blob && await readOwn(name, blob).catch(() => null));
   }));
   own = names.flatMap(name => ownRead.get(name) ?? []);
 }
 
-async function readOwn(name: string): Promise<Cut | null> {
-  const img = await createImageBitmap(host.picture(name));
+async function readOwn(name: string, blob: Blob): Promise<Cut | null> {
+  const img = await createImageBitmap(blob);
   const k = Math.min(1, OWN_PX / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), face = surface(w, h);
   if (face) {
@@ -192,9 +192,20 @@ function read(from: Cut['from'], img: CanvasImageSource, boxes: readonly PieceBo
   });
 }
 
+/** A kind there always is, or one of one's own. */
+const kindFor = (kind: string): Kind => (hasOwn(KINDS, kind) ? KINDS[kind] : KINDS[OWN]);
+
+/** The ids of the cut-outs of one's own a kind may take. */
+function idsFor(kind: string): Set<string> {
+  const { list } = cutoutsNow(), group = kind.startsWith(GROUP) ? kind.slice(GROUP.length) : null;
+  return new Set(list.filter(c => (kind === PICKED ? chosen.picks.includes(c.id) : !group || c.group === group)).map(c => c.id));
+}
+/** The same as they were read. */
+const ownFor = (kind: string) => { const ids = idsFor(kind); return own.filter(cut => ids.has(cut.kind)); };
+
 /** Everything a letter of one kind may be made of. */
-const piecesFor = (kind: string): Cut[] => KINDS[kind].sheets.flatMap(sheet =>
-  (sheet === OWN ? own : cuts![sheet]).map(cut => (cut.box[5] ? { ...cut, like: KINDS[kind].bloom } : cut)));
+const piecesFor = (kind: string): Cut[] => kindFor(kind).sheets.flatMap(sheet =>
+  (sheet === OWN ? ownFor(kind) : cuts![sheet]).map(cut => (cut.box[5] ? { ...cut, like: kindFor(kind).bloom } : cut)));
 
 /** The white sheet in one colour, as a pattern the size it has in a letter HIGH high. */
 function paperIn(ctx: CanvasRenderingContext2D, from: Stock, tint: string, rnd: () => number) {
@@ -392,8 +403,8 @@ async function supplies() {
   return from;
 }
 
-/** What it is made of. With no pictures of one's own there are no letters of them either. */
-const kindNow = () => (chosen.kind === OWN && !host.own().length ? MIXED : chosen.kind);
+/** What it is made of. With no pictures of one's own, or none left of those chosen, there are no letters of them either. */
+const kindNow = () => (kindFor(chosen.kind) === KINDS[OWN] && !idsFor(chosen.kind).size ? MIXED : chosen.kind);
 
 /** The letters there are to make: a space is none. */
 const lettersNow = () => [...chosen.word].filter(char => char !== ' ');
@@ -475,7 +486,7 @@ const dressed = (had: { laid: Laid[], pieces: Cut[] }, i: number, pieces: Cut[])
 /** A letter packed as `by` says, or null when nobody waited for it. */
 async function packing(char: string, by: Origin) {
   const [seed, i, kind] = by, { weight } = chosen, big = bigNow(), pieces = piecesFor(kind), place = slot(char);
-  const set = [kind, ...(KINDS[kind].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
+  const set = [kind, ...(kindFor(kind).sheets.includes(OWN) ? ownFor(kind).map(cut => cut.kind) : [])].join();
   const key = [seed, char, i, big, weight, set].join();
   let making = packed.get(key);
   if (!making) {
@@ -585,17 +596,17 @@ async function whirl(mount: HTMLElement) {
 // The box
 // ---------------------------------------------------------------------------
 
-/** A dropdown as the panel draws one (buildPicker, ui/panel.ts), with `more` under its options. Answers what redraws its face. */
+/** A dropdown as the panel draws one (buildPicker, ui/panel.ts). Answers what redraws its face. */
 function wirePicker(btn: HTMLButtonElement, options: () => readonly (readonly [value: string, label: string])[],
-  now: () => string, set: (value: string) => void, more: MenuEntry[] = []) {
+  now: () => string, set: (value: string) => void) {
   const face = () => {
     const name = makeEl('span', 'field-picker-name');
     name.textContent = options().find(([value]) => value === now())?.[1] ?? '';
     btn.replaceChildren(name);
   };
-  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), [...options().map(([value, label]) => ({
+  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), options().map(([value, label]) => ({
     label, check: value === now(), action: () => { set(value); face(); },
-  })), ...more], { owner: btn, focus: true }));
+  })), { owner: btn, focus: true }));
   face();
   return face;
 }
@@ -646,8 +657,7 @@ export async function clearCollage(): Promise<void> {
 }
 
 /** Wire the #collage block, once. Answers what makes the word as it is chosen now, or as a recipe says. */
-export function wireCollage(its: CollageHost): (recipe?: Recipe | null) => void {
-  host = its;
+export function wireCollage(host: CollageHost): (recipe?: Partial<Recipe> | null) => void {
   Object.assign(chosen, readRecipe(readPrefJSON(KEPT)));
   // SAFETY: each is what index.html's #collage block, which /collage has a copy of, says it is.
   const dlg = el('collage') as HTMLDialogElement, button = (id: string) => el(id) as HTMLButtonElement;
@@ -710,73 +720,26 @@ export function wireCollage(its: CollageHost): (recipe?: Recipe | null) => void 
     fitView();
     redo();
   });
-  const madeOf = wirePicker(button('collage-kind'), () => [[MIXED, 'Mixed'], ...Object.entries(KINDS)
-    .filter(([id]) => id !== OWN || host.own().length).map(([id, k]) => [id, k.label] as const)],
-  kindNow, value => { chosen.kind = value; chosen.held = {}; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
-  const tiles = el('collage-own')!;
-  const drawOwn = () => {
-    const names = host.own();
-    tiles.hidden = !names.length;
-    tiles.replaceChildren(...names.map((name, i) => {
-      const tile = makeEl('button'), img = makeEl('img'), url = URL.createObjectURL(host.picture(name));
-      tile.type = 'button';
-      tile.setAttribute('aria-label', `Edit cut-out ${i + 1}`);
-      img.alt = '';
-      img.draggable = false;
-      for (const end of ['load', 'error']) img.addEventListener(end, () => URL.revokeObjectURL(url));
-      img.src = url;
-      tile.append(img);
-      const edit = () => runCommand(host.edit(name).then(changed => { if (changed) ownChanged(); }), 'Editing the cut-out');
-      const menu = () => cutMenu(tile, edit, () => {
-        const back = host.remove(name);
-        ownChanged();
-        toast('Cut-out deleted', '', back && { label: 'Undo', run: () => { back(); ownChanged(); } });
-      });
-      // Held as well as right-clicked: an iPhone's hold is no contextmenu.
-      wireHold(tile, edit, menu, () => {});
-      tile.addEventListener('contextmenu', menu);
-      return tile;
-    }));
+  /** What it can be made of: one's own only when there are any, and by group. */
+  const kinds = () => {
+    const { groups } = cutoutsNow(), picks = idsFor(PICKED).size;
+    return [[MIXED, 'Mixed'], ...Object.entries(KINDS).flatMap(([id, k]) => (id !== OWN ? [[id, k.label]] : [
+      ...(idsFor(OWN).size ? [[OWN, k.label]] : []),
+      ...groups.filter(g => idsFor(GROUP + g.id).size).map(g => [GROUP + g.id, g.name]),
+      ...(kindNow() === PICKED ? [[PICKED, picks === 1 ? '1 cut-out' : `${picks} cut-outs`]] : []),
+    ]))].map(([id, label]) => [id, label] as const);
   };
-  const ownChanged = () => {
+  const madeOf = wirePicker(button('collage-kind'), kinds, kindNow, value => { chosen.kind = value; chosen.held = {}; redo(); });
+  const again = () => {
     madeOf();
-    drawOwn();
     if (dlg.open) redo();
   };
-  const add = async (files?: readonly File[]) => {
-    if (!(await host.add(files))) return;
-    chosen.kind = OWN;
-    chosen.held = {};
-    ownChanged();
-  };
-  const take = (files: readonly File[]) => {
-    const pictures = files.filter(f => f.type.startsWith('image/'));
-    if (pictures.length) void add(pictures);
-    else toast('Only picture files can go in a collage', 'error');
-  };
-  // Dropped and pasted as on the wallpaper chooser (ui/wallpaper-picker.ts), and kept from the board behind.
-  let dragEnds = 0;
-  const ring = (on: boolean) => {
-    clearTimeout(dragEnds);
-    well.classList.toggle('is-drop', on);
-    // Said again every few hundred ms while it is over the window; no leave can be counted on.
-    if (on) dragEnds = setTimeout(ring, 600, false);
-  };
-  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop'] as const) dlg.addEventListener(type, e => {
-    const data = e.dataTransfer;
-    if (!data?.types.some(t => t === 'Files' || t === 'text/uri-list')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    data.dropEffect = 'copy';
-    ring(type !== 'drop');
-    if (type === 'drop') void host.dropped(data).then(take);
-  });
-  dlg.addEventListener('paste', e => {
-    const files = [...e.clipboardData?.files ?? []];
-    if (!files.length) return;
-    e.preventDefault();
-    e.stopPropagation();
-    take(files);
+  button('collage-cutouts').addEventListener('click', () => { void openCutouts().then(again); });
+  takePictures(dlg, well, files => {
+    void addCutouts(fromFiles(files)).then(ids => {
+      if (ids.length) Object.assign(chosen, ofPicks(ids));
+      again();
+    });
   });
   const onPaper = wirePicker(button('collage-paper'), () => [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
     () => chosen.paper, value => { chosen.paper = value; redo(); });
@@ -818,6 +781,6 @@ export function wireCollage(its: CollageHost): (recipe?: Recipe | null) => void 
       fill();
       onPaper();
     }
-    ownChanged();
+    void readyCutouts().then(again);
   };
 }

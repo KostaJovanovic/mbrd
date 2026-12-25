@@ -1670,6 +1670,14 @@ snapshot, `assets` for Blobs by hash, `library` for the packed boards on the
 shelf, and `matte` for the cut-out cache), and it is **crash recovery only**. The
 durable artefact is always the `.mbrd` the user saved.
 
+One thing in it is not recovery and is in no file: `storage/cutouts.ts`, the box
+of one's own cut-outs, which every board on this device shares. It is in `kv`
+because `assets` is swept on each autosave down to what the board on screen
+names. A wallpaper made from the box (`ui/cutout-box.ts`) copies its pictures
+into the board, so a `.mbrd` still holds all it shows; and a board that comes
+with cut-outs of its own puts them in the box when that is opened
+(`adoptCutouts()`), except those that were deleted from it.
+
 `storage/matte-cache.ts` is the one derived thing in the app that outlives the
 session, and the reason is cost rather than importance. `canvas/display.ts` makes
 a display copy of every picture and holds it for the session; that is right for a

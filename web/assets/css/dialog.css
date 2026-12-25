@@ -6,7 +6,7 @@
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cut-editor {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,7 +19,7 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cut-editor::backdrop {
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop {
   /* Ink-tinted so the scrim dims into the palette instead of going grey. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
@@ -878,35 +878,77 @@ dialog:focus { outline: none; }
 .collage-rows { display: grid; align-items: start; gap: 2px 12px; margin: 8px -10px 12px; }
 @media (min-width: 640px) { .collage-rows { grid-template-columns: 1fr 1fr; } }
 #collage button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
-/* One's own cut-outs, in the wallpaper tray's own tiles (wallpaper.css). */
-#collage-own {
+
+/* ── Your cut-outs ─────────────────────────────────────────────────────────
+   The groups over a grid of tiles, and what to do with those chosen in the
+   foot. The grid has a height of its own, so the box holds still. */
+#cutouts {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+}
+.cutouts-bar { display: flex; gap: 12px; margin: 0 0 8px -10px; }
+.cutouts-bar button { flex: none; width: auto; color: var(--ink-2); white-space: nowrap; }
+.cutouts-bar button[hidden] { display: none; }
+#cutouts-groups {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
   overflow: auto hidden;
+  scrollbar-width: none;
+}
+#cutouts-groups button[aria-pressed="true"] { color: var(--ink); }
+/* It has a menu, which opens under it. */
+#cutouts-groups button[aria-pressed="true"] > .ico { rotate: 90deg; }
+#cutouts-all { margin-left: auto; }
+#cutouts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-rows: 104px;
+  gap: 8px;
+  height: clamp(220px, 100dvh - 280px, 440px);
+  margin-bottom: 12px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-#collage-own[hidden] { display: none; }
-#collage-own button {
-  flex: none;
+#cutouts-grid button {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 68px;
-  padding: 4px;
+  padding: 10px;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+  color: var(--ink);
   cursor: pointer;
-  touch-action: pan-x pan-y;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-#collage-own img { width: 56px; height: 60px; object-fit: contain; pointer-events: none; }
-@media (hover: hover) { #collage-own button:hover { background: var(--paper-2); } }
-#collage-own button:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
+#cutouts-grid img { width: 100%; height: 84px; min-width: 0; object-fit: contain; pointer-events: none; }
+/* Over the picture, which would cover a border's inside edge. */
+#cutouts-grid button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+#cutouts-grid .cutouts-add { gap: 4px; align-content: center; background: none; font-size: var(--t-small); }
+#cutouts-grid .cutouts-add::after { box-shadow: inset 0 0 0 var(--hairline) var(--rule-2); }
+@media (hover: hover) {
+  #cutouts-grid button:hover { background: var(--paper-3); }
+  #cutouts-grid .cutouts-add:hover { background: var(--paper-2); }
+}
+#cutouts-grid button[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--accent); }
+#cutouts-grid button:focus-visible { outline: none; }
+#cutouts-grid button:focus-visible::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
+/* Pictures held over the window: they go in here. */
+#cutouts-grid.is-drop { border-radius: var(--leaf); box-shadow: 0 0 0 2px var(--accent); }
+#cutouts > .ask-row { align-items: center; }
+#cutouts > .ask-row button { flex: none; }
+#cutouts > .ask-row button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
+#cutouts-count { flex: 1 1 auto; color: var(--ink-2); font-size: var(--t-small); }
+/* No room for all of it on one line: the answers share two, under the count. */
+@media (max-width: 640px) {
+  #cutouts-count { flex-basis: 100%; min-height: 1.4em; }
+  #cutouts > .ask-row button { flex: 1 1 28%; }
+}
 
 /* ── The brush over a cut-out ──────────────────────────────────────────────
    Collage letters' box, with the cut-out in the well and its photo faint
