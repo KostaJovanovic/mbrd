@@ -1,6 +1,10 @@
 # Zoomed-out cards as pictures of themselves
 
-**Status: open.** Nothing built yet. This is a brief for a new Claude session, to be done
+**Status: built, not yet tried on a phone.** The maintainer compared every card type both ways
+and chose to change **text files only** (txt, Markdown, code, tables): they show the real card,
+smaller, at every zoom, with no pictures made. Every other type keeps its label. Commit 4cc69ebc on
+`text-zoom`. Still open: film it on the S22+, and cards still lose their shadow at the 40% line,
+which belongs to the other brief. The rest of this file is the brief as it was. This is a brief for a new Claude session, to be done
 before `research/quality-levels-and-phone-zoom-2026-12-25.md`, by a different session.
 
 ## What the maintainer wants
