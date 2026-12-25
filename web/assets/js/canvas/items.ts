@@ -32,6 +32,7 @@ import { flyOut, cancelExit } from './exit-anim.ts';
 import { releaseStills } from './stills.ts';
 import { releaseTransports } from './transport.ts';
 import { releaseModels } from './model.ts';
+import { hidePlaceholders, placePlaceholders, showPlaceholders } from './placeholders.ts';
 import * as spatial from './spatial.ts';
 
 // Three pure questions about what a card says, moved down to item-dom.ts but
@@ -497,9 +498,10 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   vp.onChange(() => {
     if (!vp!.moving) { paintRings(); gripsNear(); }
     else for (const ring of rings.values()) oweMarks(ring);
-    if (!cullProfile.on) { syncView(); resnap(); return; }
+    if (!cullProfile.on) { syncView(); placePlaceholders(vp!); resnap(); return; }
     const t = performance.now();
     syncView();
+    placePlaceholders(vp!);
     resnap();
     cullProfile.ms += performance.now() - t;
     cullProfile.runs++;
@@ -1209,6 +1211,15 @@ function touches(item: Item, r: Bounds) {
          item.y + half >= r.y0 && item.y - half <= r.y1;
 }
 
+/** The cards in `r` with no node yet, for showPlaceholders(). */
+function unbuilt(r: Bounds) {
+  const rolled = rolledFences();
+  return [...spatial.queryRect(r)].flatMap(id => {
+    const item = nodes.has(id) ? null : byId(id);
+    return item && item.type !== 'title' && touches(item, r) && !rolledAway(item, rolled) ? [item] : [];
+  });
+}
+
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
   if (!worldEl) return;
@@ -1283,6 +1294,7 @@ export function sync(restack = true, viewPath = false) {
       // A pinch out builds nothing until it pauses: the maintainer's call, a
       // smooth zoom over a filled edge. A wheel's notches still fill in as they
       // go. With no covered rect the settling frame comes back for these.
+      // Until then a rectangle stands where each one goes.
       if (viewPath && vp!.pinchingOut) { syncedRect = null; continue; }
       if (built >= buildBudget() || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
       built++;
@@ -1298,6 +1310,8 @@ export function sync(restack = true, viewPath = false) {
     const shadow = shadows.get(id);
     if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
   }
+  if (!syncedRect) showPlaceholders(vp!, unbuilt);
+  else if (!owed) hidePlaceholders();
   // The title card, kept mounted whatever the pan so its style always has a node
   // to land on. Desktop only: on Mobile it is left out of onScreen, so the
   // detach pass below unmounts it (the masthead is Mobile's title instead).
