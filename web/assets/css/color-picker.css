@@ -146,8 +146,3 @@
   font-variant-numeric: tabular-nums;
 }
 #pick-hex:focus { outline: none; border-color: var(--accent-text); }
-
-/* Fallback for WebKit below 16.2, which lacks color-mix(). */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #pick::backdrop { background: rgb(var(--ink-c) / 34%); }
-}

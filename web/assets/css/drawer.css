@@ -418,8 +418,3 @@
   0%   { transform: scale(1); filter: blur(0); }
   100% { transform: scale(0.9); filter: blur(6px); opacity: 0; }
 }
-
-/* Fallback without color-mix() -- see tokens.css section 7. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #saved, #undid { background: rgb(var(--paper-card-c) / 82%); }
-}

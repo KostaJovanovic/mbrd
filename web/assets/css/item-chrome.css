@@ -561,9 +561,3 @@
    stop lit and fades the rest. The shadow and ring twins fade with their
    card, or the faded cards stand on full-strength slabs. */
 :root.is-stop-peek :is(.item, .item-shadow, .item-ring):not(.is-spot) { opacity: 0.25; }
-
-/* Fallback without color-mix() (WebKit < 16.2). */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  [data-debug-grips] .grip::before { background: rgb(var(--select-c) / 28%); }
-  [data-debug-grips] .grip-edge::before { background: rgb(var(--select-c) / 14%); }
-}

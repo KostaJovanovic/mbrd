@@ -5,8 +5,8 @@
 // section 3c and darkSheet() in ui/pigments.ts. No document reach at import.
 
 /**
- * Only where color-mix() exists: section 3c leans on it, and section 7, the
- * palette without it, has no dark twin. The pre-paint script asks the same.
+ * Only where color-mix() exists: section 3c leans on it. The pre-paint script
+ * asks the same.
  */
 export const canDark = () =>
   typeof CSS !== 'undefined' && !!CSS.supports?.('color', 'color-mix(in srgb, red, blue)');

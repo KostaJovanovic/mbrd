@@ -300,38 +300,3 @@ button.ghost-go {
   );
   box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 18%, transparent);
 }
-
-/* color-mix() fallback for WebKit < 16.2 — see tokens.css section 7. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  @media (hover: hover) {
-    .ghost-go:hover { background: var(--lc-accent-88-ink, var(--accent)); }
-  }
-
-  :root[data-whimsy="0"] .ghost-card:not([data-hint="whimsy"]) {
-    background:
-      repeating-linear-gradient(180deg,
-        transparent 0 21px,
-        rgb(111 134 168 / 17%) 21px 22px),
-      linear-gradient(90deg,
-        transparent 0 26px,
-        rgb(180 84 74 / 42%) 26px 27px,
-        transparent 27px),
-      var(--paper-card);
-  }
-
-  :root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) .item-body {
-    filter:
-      drop-shadow(0 1px 1px rgb(var(--ink-c) / 12%))
-      drop-shadow(0 7px 10px rgb(var(--ink-c) / 20%));
-  }
-
-  :root[data-whimsy="0"] .ghost-tape {
-    background:
-      repeating-linear-gradient(90deg,
-        rgb(168 129 74 / 7%) 0 2px, transparent 2px 6px),
-      linear-gradient(180deg,
-        rgb(232 207 156 / 78%),
-        rgb(220 192 138 / 72%));
-    box-shadow: 0 1px 2px rgb(var(--ink-c) / 18%);
-  }
-}

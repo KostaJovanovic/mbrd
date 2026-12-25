@@ -29,7 +29,6 @@ import {
   syncPaletteMode, syncPaletteSources, wirePaletteSources,
   wireWhimsy, wirePalette, inputs,
 } from './appearance-controls.ts';
-import { legacyBlends } from './legacy-color.ts';
 import { refitEmbedMarks } from '../canvas/renderers.ts';
 import type { ControlSpec, Look } from './appearance-controls.ts';
 
@@ -636,8 +635,6 @@ function apply(look: Look) {
   paintScheme();
   paintThemeColour();
   markDisplayFace();
-  // Polyfill colour mixes for WebKit < 16.2.
-  legacyBlends(root);
   // The embed watermark's viewBox is measured from the display face in JS, so a
   // pure CSS var change does not refit it - the mark would keep the old face's
   // box and mis-fill. Cheap: a no-op unless a player card is mounted.

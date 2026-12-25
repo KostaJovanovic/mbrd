@@ -837,8 +837,3 @@
   pointer-events: none;
   resize: none;
 }
-
-/* color-mix() fallback for WebKit < 16.2 — see tokens.css section 7. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  .ed-page ::highlight(ed-find) { background-color: rgb(var(--accent-c) / 30%); }
-}

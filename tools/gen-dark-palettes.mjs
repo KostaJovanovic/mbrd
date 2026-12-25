@@ -7,8 +7,7 @@ import { readFileSync } from 'node:fs';
 import { darkSheet } from '../web/assets/js/ui/pigments.ts';
 import { mixHex } from '../web/assets/js/color.ts';
 
-const all = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
-const css = all.slice(0, all.indexOf('@supports not (color: color-mix(in srgb, red, blue))'))
+const css = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '');
 
 const ORDER = [
