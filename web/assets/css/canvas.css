@@ -250,6 +250,17 @@
 /* As #viewport, which they are not in (mobile.css). */
 :root[data-board-mode="mobile"] :is(#grid-ink, #grid-hold) { visibility: hidden; }
 
+/* Where the cards a pinch out has not built yet are: canvas/placeholders.ts. */
+#card-places {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+#card-places[hidden] { display: none; }
+
 /* Paper outline in screen space (canvas/paper.ts) — a border inside the
    transform would scale with zoom and stop reading as a drawn edge. */
 #paper {

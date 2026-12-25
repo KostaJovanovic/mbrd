@@ -181,6 +181,9 @@
 .item[data-fit="contain"] .item-body img,
 .item[data-fit="contain"] .item-body video { object-fit: contain; }
 
+/* Built over its blurred stand-in, its picture not ready: arrive() in items.ts. */
+.item.is-arriving { visibility: hidden; }
+
 /* Letterbox of a contain-fitted picture: a blurred copy where the dial allows
    blur (renderers.ts picWell). --mat and --chin keep a print's mat paper; the
    haze overhangs so the blur has no pale rim. */
@@ -255,6 +258,9 @@
   border-radius: max(0px, calc(var(--own-radius) - var(--card-rule-gap)));
   pointer-events: none;
 }
+/* A text card keeps this line below 40%, so from there out it thins with the
+   card (2.5 is 1 / 40%) rather than closing on the edge as one thick band. */
+.item[data-type="text"] .card::after { border-width: min(var(--board-hairline), calc(var(--hairline) * 2.5)); }
 .card-icon {
   font-family: var(--font-display);
   /* World-space type, deliberately off the chrome scale. */

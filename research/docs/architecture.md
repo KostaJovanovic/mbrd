@@ -781,7 +781,11 @@ same answer at a different size:
 
 **The index rung splits on one question: is there anything to look at?**
 
-- **Nothing to look at** (text, link, model, embed, generic, audio without cover
+- **A text file**: the same card, only smaller, with no label. The maintainer
+  compared both for every type on 2026-12-25 and kept the label for all but this
+  one. Its inner line thins with the card below 40% (`items.css`), and its name
+  stops being readable, which was accepted.
+- **Nothing to look at** (link, model, embed, generic, audio without cover
   art): the card becomes a *specimen label*: the extension in accent caps at the
   head, a hairline under it, the name set large beneath in up to three lines. That
   is the card's own anatomy (kicker, rule, name) at the card's scale rather than

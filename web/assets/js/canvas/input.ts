@@ -364,9 +364,10 @@ export type WheelSample = {
 };
 
 /** What one wheel event asks for. `undo` is the pan a burst made before it
- *  turned out to be a hi-res wheel; the caller gives it back in the same frame. */
+ *  turned out to be a hi-res wheel; the caller gives it back in the same frame.
+ *  `pinch` is a zoom by two fingers on a touchpad. */
 export type WheelAction = {
-  kind: WheelKind, dx: number, dy: number, factor: number, undo?: Delta,
+  kind: WheelKind, dx: number, dy: number, factor: number, undo?: Delta, pinch?: boolean,
 };
 
 /** The device this burst of wheel events is being read as, and when it last spoke. */
@@ -508,7 +509,7 @@ export function readWheel(
   const zoom = (rate: number, reverse = false, d = dy) =>
     Math.exp(-clamp(d, -WHEEL_MAX_STEP, WHEEL_MAX_STEP) * (reverse ? -rate : rate));
 
-  if (e.ctrlKey && !ctrlHeld) return { kind: 'zoom', dx, dy, factor: zoom(PINCH_ZOOM_RATE) };
+  if (e.ctrlKey && !ctrlHeld) return { kind: 'zoom', dx, dy, factor: zoom(PINCH_ZOOM_RATE), pinch: true };
 
   const at = e.timeStamp || 0;
   const fresh = at - wheelAt > WHEEL_STREAM_MS;
@@ -2334,7 +2335,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // A hi-res wheel that panned for a moment before it was recognised - see
     // detent(). Undone in the same frame as the zoom, so it is never painted.
     if (w.undo) vp.panByScreen(w.undo.dx, w.undo.dy);
-    vp.zoomAt(e.clientX, e.clientY, w.factor);
+    vp.zoomAt(e.clientX, e.clientY, w.factor, w.pinch);
   }, { passive: false });
 
   // ---- double click -----------------------------------------------------

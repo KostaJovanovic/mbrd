@@ -1347,7 +1347,7 @@
      controls, number at the foot. */
   #corner { flex-direction: column; }
   #scale-bar { order: 1; flex-direction: column-reverse; padding: 2px 2px 0; }
-  #scale-bar-stick::before { bottom: auto; top: 0; }
+  #scale-bar-stick { --line-at: top; }
 
   /* No cursor to report. */
   #hud { display: none; }

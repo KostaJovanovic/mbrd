@@ -6,7 +6,7 @@ import { el, rafThrottle } from '../util.ts';
 import { toUnits, scaleStep, formatMm } from '../measure.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
-const MAX_BAR_PX = 116;
+const MAX_BAR_PX = 116;   // the width of #scale-bar-stick in chrome.css
 
 let vp: Viewport | null = null;
 let node: HTMLElement | null = null;
@@ -43,6 +43,7 @@ function draw(): void {
   const key = step.mm + '|' + Math.round(step.px);
   if (key === last) return;
   last = key;
-  stick!.style.width = Math.round(step.px) + 'px';
+  // Never its width, which re-sorts every card's layer: see #scale-bar-stick (chrome.css).
+  stick!.style.setProperty('--stick', Math.round(step.px) + 'px');
   label!.textContent = formatMm(step.mm, board.settings.units);
 }

@@ -47,7 +47,6 @@ let el: HTMLCanvasElement | null = null, sheetEl: HTMLElement | null = null;
 // that CSS background.
 let url: string | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
-let pattern: CanvasPattern | null = null;
 let img: HTMLImageElement | null = null;
 // The tile shrunk to the size it was last drawn at below 100% - see draw().
 let small: HTMLCanvasElement | null = null, smallFor = 0;
@@ -105,7 +104,7 @@ export function paintGrain(vp: Viewport): void {
   // Faded out: give the memory back, the WebView is short of it down here.
   if (fade === 0) { release(); return; }
 
-  if (mobile || !pattern) {
+  if (mobile || !img) {
     if (!mobile && el) fit(el);
     lay(surface, vp, tile, mobile);
     return;
@@ -147,7 +146,7 @@ function lay(surface: HTMLElement, vp: Viewport, tile: number, mobile: boolean) 
 
 /** Draw the tile into the canvas for the view as it is, and take any transform off. */
 function draw(vp: Viewport, tile: number) {
-  if (!el || !ctx || !pattern || !img) return;
+  if (!el || !ctx || !img) return;
   const w = winW + 2 * MARGIN, h = winH + 2 * MARGIN;
   if (el.width !== w || el.height !== h) {
     el.width = w;
@@ -159,21 +158,20 @@ function draw(vp: Viewport, tile: number) {
   // Whole pixels: a phase between two leaves every fleck resampled soft.
   const px = Math.round(wrap(o.x + MARGIN, tile)), py = Math.round(wrap(o.y + MARGIN, tile));
   ctx.clearRect(0, 0, w, h);
-  const stamp = k < 1 && shrunk(tile);
-  if (stamp) {
-    // Shrunk once and stamped, far cheaper than resampling the whole canvas.
-    // Each stamp ends where the next begins: no gap or overlap.
-    const at = (from: number, i: number) => from + Math.round(i * tile);
-    for (let j = -1; at(py, j) < h; j++) for (let i = -1; at(px, i) < w; i++) {
-      const x = at(px, i), y = at(py, j), sw = at(px, i + 1) - x, sh = at(py, j + 1) - y;
-      ctx.drawImage(stamp, 0, 0, sw, sh, x, y, sw, sh);
-    }
-  } else {
-    pattern.setTransform(new DOMMatrix([k, 0, 0, k, px, py]));
-    // Set every time: resizing a canvas resets its context.
-    ctx.imageSmoothingQuality = 'medium';
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, w, h);
+  // Set every time: resizing a canvas resets its context.
+  ctx.imageSmoothingQuality = 'medium';
+  const stamp = k < 1 ? shrunk(tile) : null;
+  // Stamped, never filled with a createPattern(): Chromium takes a canvas that
+  // was off the graphics chip and keeps it in tiles at the screen's density, 35
+  // MB on a Galaxy S22+ and all of it again at each drawing. Below 100% the tile
+  // is shrunk once first: 11ms against 30-40 on a Galaxy S10. Each stamp ends
+  // where the next begins, so a tile that is not a whole number of pixels leaves
+  // no gap and no overlap.
+  const at = (from: number, i: number) => from + Math.round(i * tile);
+  for (let j = -1; at(py, j) < h; j++) for (let i = -1; at(px, i) < w; i++) {
+    const x = at(px, i), y = at(py, j), sw = at(px, i + 1) - x, sh = at(py, j + 1) - y;
+    if (stamp) ctx.drawImage(stamp, 0, 0, sw, sh, x, y, sw, sh);
+    else ctx.drawImage(img, x, y, sw, sh);
   }
   drop();
   base = { z: vp.zoom, x: o.x, y: o.y, tile };
@@ -251,7 +249,8 @@ export function initGrain(vp: Viewport): void {
   if (el) {
     // The margin follow() moves within, written here so its one number is MARGIN.
     el.style.left = el.style.top = `${-MARGIN}px`;
-    // Its own layer for good: a canvas costs no tiles for it.
+    // Its own layer for good: a canvas on the graphics chip (see draw()) costs
+    // no tiles for it.
     el.style.willChange = 'transform';
     // For good too: moved without it, it brings back the sort the board skips.
     hold(el);
@@ -263,7 +262,6 @@ export function initGrain(vp: Viewport): void {
       tile.decode().then(() => {
         if (!el || !ctx) return;
         img = tile;
-        pattern = ctx.createPattern(tile, 'repeat');
         // The canvas draws it now; the CSS copy underneath would double it.
         el.style.backgroundImage = 'none';
         lastEl = null;

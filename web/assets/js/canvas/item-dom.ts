@@ -75,6 +75,7 @@ const NO_HEAD = new Set([
   'style-tile', // already nothing but headings
   'card',       // the cleaning simulator's card prints its own line
   'drawing',    // a mark, not a file
+  'text',       // its own page, only smaller; no label (the maintainer's call, 2026-12-25)
 ]);
 
 export const wantsHead = (item: ItemFragment): boolean => !NO_HEAD.has(item.type ?? '');
@@ -86,7 +87,7 @@ export const wantsHead = (item: ItemFragment): boolean => !NO_HEAD.has(item.type
  * draws no kind; the stylesheet decides whether to print it.
  */
 const KIND_WORD: Record<string, string> = {
-  link: 'link', audio: 'audio', text: 'text', model: 'model',
+  link: 'link', audio: 'audio', model: 'model',
 };
 
 /** meta.ext as a string, or '' - a hand-edited .mbrd can hold any value, and a

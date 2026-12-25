@@ -32,6 +32,7 @@ import { flyOut, cancelExit } from './exit-anim.ts';
 import { releaseStills } from './stills.ts';
 import { releaseTransports } from './transport.ts';
 import { releaseModels } from './model.ts';
+import { cutTinySoon, hidePlaceholders, placeholdersUp, placePlaceholders, showPlaceholders } from './placeholders.ts';
 import * as spatial from './spatial.ts';
 
 // Re-exported: renderers.ts, ui/ and tests ask this module for them.
@@ -328,6 +329,8 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   };
   bus.on('settings', key => { if (key === 'appearance') refreshTiles(); });
   bus.on('fonts', refreshTiles);
+  bus.on('items', cutTinySoon);
+  bus.on('item', cutTinySoon);
   // A layout switch moves every card with 'layout' alone, so the index must be
   // rebuilt before the next cull.
   bus.on('layout', () => { reindex(); sync(); });
@@ -359,9 +362,10 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   vp.onChange(() => {
     if (!vp!.moving) { refreshRings(); gripsNear(); }
     else for (const ring of rings.values()) oweMarks(ring);
-    if (!cullProfile.on) { syncView(); resnap(); return; }
+    if (!cullProfile.on) { syncView(); placePlaceholders(vp!); resnap(); return; }
     const t = performance.now();
     syncView();
+    placePlaceholders(vp!);
     resnap();
     cullProfile.ms += performance.now() - t;
     cullProfile.runs++;
@@ -737,6 +741,52 @@ function touches(item: Item, r: Bounds) {
          item.y + half >= r.y0 && item.y - half <= r.y1;
 }
 
+/** The cards in `r` with no node yet, the lowest first, for showPlaceholders(). */
+function unbuilt(r: Bounds) {
+  const rolled = rolledFences();
+  return [...spatial.queryRect(r)].flatMap(id => {
+    const item = nodes.has(id) && !arriving.has(id) ? null : byId(id);
+    return item && item.type !== 'title' && touches(item, r) && !rolledAway(item, rolled) ? [item] : [];
+  }).sort((a, b) => (stackIndex.get(a.id) ?? 0) - (stackIndex.get(b.id) ?? 0));
+}
+
+/** Cards built over their stand-in and not shown yet, by id: see arrive(). */
+const arriving = new Map<string, HTMLElement>();
+
+/**
+ * Keep a card just built hidden until its picture can be drawn, so the blurred
+ * copy under it stays until then: a photo went white between the two. A second
+ * at most, for a picture that is missing or still being cut out.
+ */
+function arrive(id: string, el: HTMLElement) {
+  const pics = [...el.querySelectorAll<HTMLImageElement>('.item-body img')];
+  const far = worldEl?.classList.contains('is-thumbs');
+  const pic = pics.find(p => p.src && p.classList.contains('still') === far) ?? pics[0];
+  if (!pic) return;
+  arriving.set(id, el);
+  el.classList.add('is-arriving');
+  const show = () => {
+    if (arriving.get(id) !== el) return;
+    arriving.delete(id);
+    // Drawn with its card and not a frame after: see swap() in hires.ts.
+    pic.decoding = 'sync';
+    // decode() answers up to 50ms before the load event that marks a thumbnail,
+    // and until marked the card shows its big picture, not drawn yet.
+    if (pic.dataset.thumb === '' && pic.complete && pic.naturalWidth) pic.classList.add('is-ready');
+    el.classList.remove('is-arriving');
+    // The last one, and every card is built: the drawing under them can go.
+    if (!arriving.size && syncedRect && !catchUp) hidePlaceholders();
+  };
+  // decode() fails when a sharper copy takes the first one's place, which has
+  // loaded by then or fires these.
+  pic.decode().then(show, () => {
+    if (pic.src && pic.complete) { show(); return; }
+    pic.addEventListener('load', show, { once: true });
+    pic.addEventListener('error', show, { once: true });
+  });
+  setTimeout(show, 1000);
+}
+
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
   if (!worldEl) return;
@@ -779,15 +829,25 @@ export function sync(restack = true, viewPath = false) {
     const el = nodes.get(id);
     // Only a new node is rationed; re-attaching a detached one is one append.
     if (!el) {
+      // A pinch out builds nothing until it pauses: the maintainer's call, a
+      // smooth zoom over a filled edge. A wheel's notches still fill in as they
+      // go. With no covered rect the settling frame comes back for these.
+      // Until then a stand-in is where each one goes (placeholders.ts).
+      if (viewPath && vp!.pinchingOut) { syncedRect = null; continue; }
       if (built >= quality.build || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
       built++;
     }
     const node = el || build(item);
-    // A node built without a restack takes its rank from the last one.
-    if (!el) node.style.zIndex = String(stackIndex.get(id) ?? 0);
+    if (!el) {
+      // A node built without a restack takes its rank from the last one.
+      node.style.zIndex = String(stackIndex.get(id) ?? 0);
+      if (placeholdersUp()) arrive(id, node);
+    }
     if (!node.isConnected) worldEl.append(node);
     hangTwin(id);
   }
+  if (!syncedRect) showPlaceholders(vp!, unbuilt);
+  else if (!owed && !arriving.size) hidePlaceholders();
   // The title card stays mounted whatever the pan, so ui/mobile-header.ts can
   // always style it. Desktop only: Mobile's title is the masthead.
   if (board.layoutMode !== 'mobile') {
@@ -1455,6 +1515,7 @@ export function resetItems() {
   for (const el of nodes.values()) discard(el);
   nodes.clear();
   for (const twin of shadows.values()) twin.remove();
+  arriving.clear();
   shadows.clear();
   rings.clear();
   ringLayerEl?.replaceChildren();

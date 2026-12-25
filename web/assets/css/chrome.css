@@ -1181,24 +1181,19 @@
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--paper-card) 78%, transparent);
 }
-/* Ticks at both ends, as borders: the module writes only the width. */
+/* A line with a tick at both ends, as three pictures in one box. The module
+   writes --stick, its length; the box stays as wide as the longest (MAX_BAR_PX
+   in scalebar.ts), or its changing size makes Chromium re-layer the whole page
+   on every frame of a zoom. The clear stop lies past the end, there so none of
+   them counts as opaque. */
 #scale-bar-stick {
+  --stroke: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
+  width: 116px;
   height: 7px;
-  border: solid var(--ink-2);
-  border-width: 0 var(--hairline);
-  position: relative;
-}
-#scale-bar-stick::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--hairline);
-  /* A gradient with a clear stop past the end, so it does not count as opaque:
-     an opaque part changing size in a zoom makes Chromium re-layer the whole
-     page every frame. */
-  background: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
+  background:
+    var(--stroke) right var(--line-at, bottom) / var(--stick, 0px) var(--hairline) no-repeat,
+    var(--stroke) right calc(var(--stick, 0px) - var(--hairline)) top / var(--hairline) 100% no-repeat,
+    var(--stroke) right top / var(--hairline) 100% no-repeat;
 }
 
 #hud {

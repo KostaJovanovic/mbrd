@@ -279,11 +279,14 @@ export class Viewport {
   _repin: number;                   // rAF id of a re-pin in flight - see _pin()
   _peak: number;                    // highest zoom since the last raster - see _pin()
   _begun: boolean;                  // this gesture has its pin - see _pin()
+  _holder: Animation | null;        // the animation that holds the raster past 100% - see _hold()
   _large: number;                   // how many times over #world is laid out: 1, or LAID_OUT
   _shadowsHidden: boolean;          // #item-shadows taken off for a far gesture - see _shadowsOut()
   _iz: number;                     // what --iz was last written as
   _dpr: number;                     // what --dpr was last written as - see _setDpr()
   moving: boolean;                  // is the view mid-gesture? - see _moving()
+  pinchingOut: boolean;             // are two fingers zooming out? New cards wait for the pause - see sync() in items.ts
+  _pinchTop: number;                // the furthest in this pinch has been - see _pinching()
   holding: boolean;                 // is this paint the box resizing under a board held still? - see the ResizeObserver
   // How far an open panel covers the left edge, client px; injected by
   // ui/sidebar.ts.
@@ -319,11 +322,14 @@ export class Viewport {
     this._repin = 0;
     this._peak = 0;
     this._begun = false;
+    this._holder = null;
     this._large = 1;
     this._shadowsHidden = false;
     this._iz = 0;
     this._dpr = 0;
     this.moving = false;
+    this.pinchingOut = false;
+    this._pinchTop = 0;
     this.holding = false;
     this._cover = () => 0;
 
@@ -595,12 +601,14 @@ export class Viewport {
     this.apply();
   }
 
-  /** Zoom by `factor`, keeping the world point under (clientX, clientY) fixed. */
-  zoomAt(clientX: number, clientY: number, factor: number) {
+  /** Zoom by `factor`, keeping the world point under (clientX, clientY) fixed.
+   *  `pinch` is two fingers on a touchpad, not a wheel - see _pinching(). */
+  zoomAt(clientX: number, clientY: number, factor: number, pinch = false) {
     if (this.zoomLocked || this.isMobile) return;
     this.stopAnim();
     const z = clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM);
     if (z === this.zoom) return;
+    if (pinch) this._pinching(z);
     this._zoomAbout(clientX, clientY, z);
   }
 
@@ -626,7 +634,15 @@ export class Viewport {
     // Moving from the first frame: taken for still, a late one flips the rungs
     // (_paint()) and every card's text flickers.
     if (!this.moving) this._moving();
+    this._pinching(z);
     this._zoomAbout(clientX, clientY, z);
+  }
+
+  /** A pinch is going to zoom `z`. Below the furthest in it has been, it is a
+   *  zoom out, however the fingers jitter. Any other move ends that: stopAnim(). */
+  _pinching(z: number) {
+    this._pinchTop = Math.max(this._pinchTop, this.zoom);
+    this.pinchingOut = z < this._pinchTop;
   }
 
   /** Bring a zoom past a limit (pinchTo()) back to it. */
@@ -663,6 +679,7 @@ export class Viewport {
   /** Halt any running view animation, leaving the view where it got to. */
   stopAnim() {
     this._zoomTo = null;
+    this.pinchingOut = false;
     if (this._anim == null) return;
     cancelAnimationFrame(this._anim);
     this._anim = null;
@@ -811,6 +828,8 @@ export class Viewport {
   _settle() {
     this._still = 0;
     this.moving = false;
+    this.pinchingOut = false;
+    this._pinchTop = 0;
     this.world.classList.remove('is-viewing');
     this._seat();
     this._unpin();
@@ -845,6 +864,7 @@ export class Viewport {
     if (!this._begun) {
       this._peak = Math.max(this._pinned, z);
       this._begun = true;
+      this._hold();
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
       this.world.style.willChange = this._hint();
@@ -852,19 +872,42 @@ export class Viewport {
       return;
     }
     this._peak = Math.max(this._peak, z);
-    // Under the hint that holds nothing, the raster follows the view by itself.
     const hint = this._hint();
     if (!this._repin && this.world.style.willChange !== hint) this.world.style.willChange = hint;
-    if (hint === 'opacity') { this._pinned = this._peak = z; return; }
+    this._hold();
     const out = z <= this._peak / PIN_OUT;
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
     if (this._repin || (!out && z < this._pinned * pinIn)) return;
     this._reraster();
   }
 
-  /** A large #world past 100% is not pinned: it would be held at LAID_OUT times
-   *  life. */
-  _hint() { return this._large > 1 && this.zoom >= this._large / 4 ? 'opacity' : 'transform'; }
+  /**
+   * What keeps #world a layer. Not `transform` for a large one past 100%, which
+   * would store it at LAID_OUT times life (see there): _hold() holds it there.
+   * Over from a little under 100%, not at it: a hair below, Chromium's rounding
+   * already counts a quarter of its size as no less than a quarter.
+   */
+  _hint() { return this._large > 1 && this.zoom > this._large / 4.2 ? 'opacity' : 'transform'; }
+
+  /**
+   * Hold the raster where `will-change: transform` cannot, for the length of a
+   * gesture: Chromium also keeps a layer's raster while something above it is
+   * animating, and this animation moves #viewport by nothing. Without it the
+   * board was drawn again at every frame past 100%, several screens of it at a
+   * time, and a Galaxy S22+ ran out of tile memory on the way out: pieces of
+   * cards gone at 590%, all of them at 418% and 66%.
+   *
+   * `transform` and not `translate`: Chromium never works out the scale under an
+   * animated `translate`, and stores the layer at its own size instead. Paused at
+   * rest, or the phone would draw 120 frames a second of a board standing still.
+   */
+  _hold() {
+    const on = this._begun && !this._repin && this._hint() === 'opacity';
+    if (on === (this._holder?.playState === 'running')) return;
+    if (!on) { this._holder?.pause(); return; }
+    this._holder ??= this.el.animate({ transform: ['translateX(0px)', 'translateX(0.0001px)'] }, { duration: 1e9 });
+    this._holder.play();
+  }
 
   /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
   _reraster() {
@@ -876,8 +919,10 @@ export class Viewport {
         this._repin = 0;
         this._pinned = this._peak = this.zoom;
         this.world.style.willChange = this._hint();
+        this._hold();
       });
     });
+    this._hold();
   }
 
   /** Re-raster sharp and drop the layer, except on touch, where it is kept so the
@@ -885,6 +930,7 @@ export class Viewport {
    *  whole pixels. */
   _unpin() {
     this._begun = false;
+    this._hold();
     if (onTouch() && !this.isMobile && this._pinned) {
       if (this._peak !== this.zoom || this._pinned !== this.zoom) this._reraster();
       this._place();
