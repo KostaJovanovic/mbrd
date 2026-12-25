@@ -392,11 +392,13 @@ export function ownWallpaperOnScreen(): { n: number, parts: (WallpaperPart & { a
   });
   if (imgs.some(list => list.length < own.length)) return null;
   const shapes = imgs[0].map(shapeOf);
+  return { n: customNumber(board.wallpaper.piece), shapes, imgs, scale: fit.scale, top: fit.top, parts: placed(own, shapes) };
+}
+
+/** Each part with a place of its own: the one it was given, or else where it is laid out. */
+export function placed(own: readonly WallpaperPart[], shapes: readonly number[]): (WallpaperPart & { at: [number, number, number, number] })[] {
   const { parts } = customLayout(shapes, own);
-  return {
-    n: customNumber(board.wallpaper.piece), shapes, imgs, scale: fit.scale, top: fit.top,
-    parts: own.map((p, i) => ({ ...p, at: p.at ?? [parts[i][0], parts[i][1], parts[i][2], 0] })),
-  };
+  return own.map((p, i) => ({ ...p, at: p.at ?? [parts[i][0], parts[i][1], parts[i][2], 0] }));
 }
 
 /** The parts put as an edit in hand has them, the board not told yet; with none given, back as the board has them. */

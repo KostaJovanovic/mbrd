@@ -173,16 +173,15 @@ const mbrd = Buffer.from(await zip.arrayBuffer());
 
 // --- Drive the browser -------------------------------------------------------
 
-// One browser and one empty profile per shot. The layout a device boots in is
-// remembered per profile, so a phone shot taken after the desktop one would
-// open the canvas, not the Feed.
+// One browser and one empty profile per shot. The app opens on the canvas
+// unless the address asks for the Feed, on a phone too.
 async function shoot({ w, h, scale, mobile, out }) {
   const browser = await chromium.launch({ channel: 'msedge', executablePath: process.env.EDGE });
   try {
     const page = await browser.newPage({
       viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile,
     });
-    await page.goto(URL_);
+    await page.goto(URL_ + (mobile ? '#feed' : ''));
     await page.waitForFunction(() => !!window.mbrd?.cmds, null, { timeout: 20_000 });
     await page.waitForTimeout(1500);
     // A lone .mbrd dropped on an empty board opens as that board.

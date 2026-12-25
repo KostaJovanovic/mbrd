@@ -589,14 +589,15 @@ function bandFacets(surface: Surface, ring: Ring, scale: number[]): Facet[] {
   ]);
 }
 
-/** A surface as `nu` by `nv` cells of two facets each; `uvAt` places the corners. */
+/** A surface as `nu` by `nv` cells of two facets each; `uvAt` places the corners.
+ *  Neither may pass FULL_TURN, which is all that bounds it. */
 function quads(surface: Surface, nu: number, nv: number, uvAt: (i: number, j: number) => number[]): Facet[] {
   const out: Facet[] = [];
   const node = (i: number, j: number) => {
     const [u, v] = uvAt(i, j);
     return { p: surface.at(u, v), n: surface.normalAt(u, v) };
   };
-  for (let i = 0; i < nu && out.length < MAX_PER_FACE; i++) {
+  for (let i = 0; i < nu; i++) {
     for (let j = 0; j < nv; j++) {
       const a = node(i, j), b = node(i + 1, j), c = node(i + 1, j + 1), d = node(i, j + 1);
       out.push({ p: [a.p, b.p, c.p], n: [a.n, b.n, c.n] });
@@ -941,11 +942,16 @@ export function gridFacets(
 ): Facet[] {
   if (!(u1 > u0) || !(v1 > v0)) return [];
   const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
-  const du = length(sub(surface.at(u1, vm), surface.at(u0, vm)));
-  const dv = length(sub(surface.at(um, v1), surface.at(um, v0)));
   const step = Math.max(scaleHint * SAG * 8, 1e-9);
-  const across = Math.max(1, Math.min(FULL_TURN, Math.ceil(du / step)));
-  const down = Math.max(1, Math.min(FULL_TURN, Math.ceil(dv / step)));
+  // Measured along the surface, not end to end: a full turn ends where it began.
+  const cells = (at: (t: number) => Vec) => {
+    let along = 0;
+    for (let k = 0; k < 8; k++) along += length(sub(at((k + 1) / 8), at(k / 8)));
+    const bent = along > length(sub(at(1), at(0))) * 1.001;
+    return Math.max(bent ? 8 : 1, Math.min(FULL_TURN, Math.ceil(along / step)));
+  };
+  const across = cells(t => surface.at(u0 + (u1 - u0) * t, vm));
+  const down = cells(t => surface.at(um, v0 + (v1 - v0) * t));
 
   return quads(surface, across, down, (i, j) => [u0 + (u1 - u0) * i / across, v0 + (v1 - v0) * j / down]);
 }

@@ -168,8 +168,10 @@ export async function firstFrame(file: File, say: (msg: string) => void = () => 
   const partial = file.size > WHOLE_FILE_MAX;
   const source = partial ? file.slice(0, HEAD_BYTES) : file;
   // JPEG first, a tenth the size. A core may lack mjpeg; png is always there.
+  // The default Huffman tables: working out better ones at this quality writes
+  // past the core's memory, and the png after it fails as well.
   const attempts = [
-    { out: 'frame.jpg', type: 'image/jpeg', codec: 'mjpeg', extra: ['-q:v', '3'] },
+    { out: 'frame.jpg', type: 'image/jpeg', codec: 'mjpeg', extra: ['-huffman', 'default', '-q:v', '3'] },
     { out: 'frame.png', type: 'image/png', codec: 'png', extra: [] },
   ];
 

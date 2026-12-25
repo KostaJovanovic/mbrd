@@ -239,6 +239,17 @@ test('the editor moves, sizes, turns, flips, copies, reorders and removes, each 
   await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(6);
   await app.keyboard.press('Delete');
   expect(await customs(app)).toEqual([[1, 2]]);
+  // Before the copy is on screen it is still the copy that goes, and only that.
+  await expect(app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo')).toHaveCount(4);
+  await frame(app, 0).focus();
+  const alone = await parts(app);
+  await app.evaluate(() => {
+    const press = (key, ctrlKey = false) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
+    press('d', true); press('d', true); press('Delete');
+  });
+  expect(await customs(app)).toEqual([[1, 3]]);
+  await app.keyboard.press('Control+z'); await app.keyboard.press('Control+z'); await app.keyboard.press('Control+z');
+  expect(await parts(app)).toEqual(alone);
 
   // Undo from the keys and the panel, eleven steps back to where the app had put them.
   await app.keyboard.press('Control+z');

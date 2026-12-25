@@ -12,6 +12,9 @@ import {
 import { inflateRaw, inflateZlib, readZip } from '../web/assets/js/mesh/zip.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
 import { scanXML, parseXML, find, findAll } from '../web/assets/js/mesh/xml.ts';
+import {
+  cross, cylinderSurface, frame, gridFacets, length, planeSurface, sphereSurface, sub, torusSurface,
+} from '../web/assets/js/mesh/brep.ts';
 import { le16 as u16 } from './helpers.js';
 import {
   chunk, f32, stepFile, igesFile, fbxNode, fbxBytes, fbxLong, fbxArray,
@@ -1157,6 +1160,21 @@ test('an IGES polyline is read by the kind its own record gives, pairs or triple
     near(m.bounds.max[0], 10, `form ${curve.form}, along`);
     near(m.bounds.max[1], 0, `form ${curve.form}, flat`);
     near(m.bounds.max[2], 5, `form ${curve.form}, swept`);
+  }
+});
+
+test('an untrimmed surface is drawn whole, closed or flat, whatever the size of the model', () => {
+  const f = frame([0, 0, 0], [0, 0, 1], null), turn = Math.PI * 2;
+  const area = facets => facets.reduce((sum, { p: [a, b, c] }) => sum + length(cross(sub(b, a), sub(c, a))) / 2, 0);
+  for (const [name, surface, range, whole] of [
+    ['cylinder', cylinderSurface(f, 5), [0, turn, -10, 10], turn * 5 * 20],
+    ['sphere', sphereSurface(f, 5), [0, turn, -turn / 4, turn / 4], 2 * turn * 25],
+    ['torus', torusSurface(f, 10, 3), [0, turn, 0, turn], turn * 10 * turn * 3],
+    ['plane', planeSurface(f), [-10, 10, -10, 10], 400],
+  ]) for (const hint of [0.5, 20, 200]) {
+    const share = area(gridFacets(surface, ...range, hint)) / whole;
+    assert.ok(share > 0.85 && share < 1.001, `${name} in a model of ${hint}: ${share} of it`);
+    if (hint < 200) assert.ok(share > 0.99, `${name} in a model of ${hint}: ${share} of it`);
   }
 });
 

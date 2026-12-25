@@ -15,7 +15,7 @@ import { runCommand, toast } from '../notify.ts';
 import { isMenuOpen, openAnchored, type MenuEntry } from './menu.ts';
 import {
   addPieces, addToWallpaper, cardSource, chosenWallpaper, editPicture, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
-  phoneShaped, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
+  phoneShaped, placed, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
 } from './wallpaper.ts';
 import { openCutouts } from './cutout-box.ts';
 import { growAbout, reach } from './wallpaper-pieces.ts';
@@ -79,7 +79,11 @@ export function initWallpaperEditor(chooser: HTMLElement) {
     if (which === 'undo') undo(); else if (which === 'redo') redo();
   });
   // An undo, a picture added, or a tool.
-  bus.on('settings', (key: unknown) => { if (key === 'wallpaper' && layer) requestAnimationFrame(() => { redraw(); refillTray(); }); });
+  bus.on('settings', (key: unknown) => {
+    if (key !== 'wallpaper' || !layer) return;
+    catchUp();
+    requestAnimationFrame(() => { redraw(); refillTray(); });
+  });
   addEventListener('resize', () => { if (layer) requestAnimationFrame(redraw); }, { passive: true });
   // Capture: ahead of the board, whose keys would act on cards nobody can see.
   addEventListener('keydown', onKey, true);
@@ -173,6 +177,20 @@ export function wallpaperSpot(clientX: number, clientY: number): Point | undefin
 // ---------------------------------------------------------------------------
 // What is chosen
 // ---------------------------------------------------------------------------
+
+/** The board's parts taken over at once. A copy is on screen only once its picture has loaded (redraw()), and a key
+ *  pressed before that would save the list from before it. Not for a picture new to the editor, whose shape is not known yet. */
+function catchUp() {
+  if (!stage || stopDrag) return;
+  const { n, parts, shapes, imgs } = stage;
+  const own = board.wallpaper.customs.find(c => c.n === n)?.parts ?? [];
+  const from = own.map(p => parts.findIndex(q => q.asset === p.asset));
+  if (!from.length || from.includes(-1)) return;
+  if (own.length > parts.length) chosen = 0;
+  chosen = Math.min(chosen, own.length - 1);
+  const now = from.map(i => shapes[i]);
+  stage = { ...stage, shapes: now, imgs: imgs.map(list => from.map(i => list[i])), parts: placed(own, now) };
+}
 
 /** The parts as the board has them. */
 function redraw() {

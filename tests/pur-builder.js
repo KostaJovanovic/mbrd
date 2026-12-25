@@ -28,7 +28,8 @@ export function pur({ pictures, images, texts = [] }) {
   const starts = [];
   for (const p of pictures) {
     starts.push([out.length, out.length + p.length]);
-    out.push(...p);
+    // One at a time: a real picture is more arguments than a call can take.
+    for (const b of p) out.push(b);
   }
   // Every image item after the first on a picture is four bytes naming that first one.
   const firstOn = new Map();
