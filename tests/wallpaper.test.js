@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, entrance, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, kindOf, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, slideShare, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -138,6 +138,24 @@ test('the editor\'s tray has a kind for every built-in picture, and none is empt
   const kinds = Object.keys(PHOTOS).map(trayOf);
   for (const kind of TRAY) assert.ok(kinds.filter(k => k === kind).length > 1, kind);
   assert.deepEqual(['grey-2', 'orange-2', 'pink-3', 'brown-1'].map(trayOf), ['Stones', 'Feathers', 'Flowers', 'Leaves']);
+});
+
+test('a picture comes in as the kind of thing it is', () => {
+  const kinds = { stem: ['orange-1', 'green-1', 'blue-5', 'black-5', 'purple-6', 'brown-4'], stone: ['green-5', 'red-2', 'yellow-2', 'brown-3'], drift: ['orange-7', 'pink-1', 'yellow-3', 'orange-2'], own: ['custom-1', 'toString'] };
+  for (const [kind, names] of Object.entries(kinds)) for (const name of names) assert.equal(kindOf(name), kind, name);
+  const tulips = PHOTOS['black-5'][2], wisteria = PHOTOS['purple-6'][2];
+  assert.equal(entrance('stem', tulips[3], 3, 0).from, '0, 30%', 'one that stands on the foot comes up from it');
+  assert.equal(entrance('stem', wisteria[0], 0, 0).from, '0, -30%', 'one that hangs from the top comes down');
+  assert.equal(entrance('stem', PHOTOS['blue-5'][2][0], 0, 0).from, '-45%, 0');
+});
+
+test('zooming in takes the same share off every part, but one photo cut up goes as one', () => {
+  // Reaching 300 and 100 px in, with room for 150: half of each is left.
+  const slide = 150 - 300;
+  assert.equal(300 + slide * slideShare(true, 300, 300), 150);
+  assert.equal(100 + slide * slideShare(true, 100, 300), 50);
+  assert.equal(slideShare(false, 100, 300), 1);
+  assert.equal(slideShare(true, -20, 300), 0, 'one already past the edge stays there');
 });
 
 test('the wallpaper record keeps only what it may', () => {

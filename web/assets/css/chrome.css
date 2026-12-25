@@ -1112,6 +1112,16 @@
   pointer-events: none;
   transition: opacity calc(var(--dur-base) * 6) var(--ease);
 }
+/* The sidebar too, hidden and not closed: it comes back open, where it was.
+   Never on a phone: there it is the screen being read, and the tap that woke
+   it would also press the row it landed on. */
+@media not all and (pointer: coarse) {
+  :root.is-idle #sidebar {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity calc(var(--dur-base) * 6) var(--ease);
+  }
+}
 
 /* ---------------------------------------------------------------------------
    Touring - the board being shown rather than worked on. ui/tour.ts puts the

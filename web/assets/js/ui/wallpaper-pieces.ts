@@ -135,6 +135,34 @@ export function trayOf(photo: string): typeof TRAY[number] {
     : /fern|palm|monstera|haworthia|echeveria|leaves|ginkgo|pine|grasses|eucalyptus|berries/i.test(name) ? 'Leaves' : 'Flowers';
 }
 
+/** How a picture's things come in: a stem swings from where it grows, a stone is heavy, a feather or a loose leaf drifts.
+ *  A board's own picture can be anything, so it only slides. */
+export type Kind = 'stem' | 'stone' | 'drift' | 'own';
+export function kindOf(photo: string): Kind {
+  if (!pieceByName(photo)) return 'own';
+  const [name, , parts] = PHOTOS[photo];
+  // Scattered over the paper: one turns about its own middle, not about an edge.
+  const loose = parts.some(([, , , , x, y, , turns]) => turns && x > 0 && y > 0 && y < 1000);
+  if (trayOf(photo) === 'Stones' || (loose && /cone/i.test(name))) return 'stone';
+  return loose || /feather|maple|ginkgo|oak/i.test(name) ? 'drift' : 'stem';
+}
+
+/** Where a part starts from: how far it is moved, as translate() takes it, how many degrees it is turned, and how much
+ *  longer than the rest it takes. `r` is 0 to 1, and `i` its number. Not known where it lies (a phone's corner), it comes from the side. */
+export function entrance(kind: Kind, at: PhotoPart | null, i: number, r: number): { from: string, turn: number, slow: number } {
+  if (kind === 'stone') return { from: '-70%, 0', turn: -(8 + r * 6), slow: 1.2 };
+  if (kind === 'drift') return { from: '-70%, -12%', turn: (i % 2 ? 1 : -1) * (25 + r * 20), slow: 1.3 };
+  if (kind === 'own') return { from: '-70%, 0', turn: -(5 + r * 6), slow: 1 };
+  const [, , , , x, y, , turns] = at ?? [0, 0, 0, 0, 0, 0, 0, 1];
+  // One that stands on the foot or hangs from the top comes from there. A photo cut off at the edge would show its cut side turned far.
+  const from = x > 0 && y >= 1000 ? '0, 30%' : x > 0 && y <= 0 ? '0, -30%' : '-45%, 0';
+  return { from, turn: -(20 + r * 8) * (turns ? 1 : 0.6), slow: 1.15 };
+}
+
+/** The share of the zoom's slide a part makes: its own reach against the farthest's, so all of them keep the same share of
+ *  themselves in sight. The parts of one photo cut up go together, or it would come apart. */
+export const slideShare = (loose: boolean, right: number, far: number) => (loose && far > 0 ? Math.min(1, Math.max(0, right / far)) : 1);
+
 /** `custom-2` as its number, or 0 for any other name. */
 export const customNumber = (name: string | null) => Number(/^custom-(\d{1,3})$/.exec(name ?? '')?.[1] ?? 0);
 

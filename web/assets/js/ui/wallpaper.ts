@@ -14,7 +14,7 @@ import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
 import { editCut } from './cut-editor.ts';
 import { cutOut, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
-import { customLayout, customNumber, edgeShare, familyOf, FAMILY_ACCENT, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, refit, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, entrance, familyOf, FAMILY_ACCENT, kindOf, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, refit, slideShare, TONES, type Family } from './wallpaper-pieces.ts';
 import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
@@ -23,8 +23,8 @@ import type { Point } from '../geometry.ts';
 import { BASE_ZOOM, carried, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** How long a side takes to leave; matches .wp-side.is-leaving in wallpaper.css. */
-const LEAVE_MS = 520;
+/** How long a part takes to leave (.wp-side.is-leaving, wallpaper.css), and the last one's wait after the first, in seconds. */
+const LEAVE = 0.5, LEAVE_SPREAD = 0.35;
 /** The ids of the filters that tone a board's own picture and tint the photos (see paintTones()). */
 const TONE_FILTER = 'wp-tone', TINT_FILTER = 'wp-tint';
 /** How much of the board's tones the photos take on: enough to belong, their own colours still theirs. */
@@ -241,8 +241,9 @@ function followFade() {
  *  the sheet (null on a phone, where `corner` says which end it is part of and
  *  where it lies in that). */
 type Corner = { end: PhoneEnd, which: 'foot' | 'top', part: PhonePart };
-type Want = { url: string, at: PhotoPart | null, className: string, corner?: Corner };
-type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner, own?: WallpaperPart };
+type Want = { url: string, at: PhotoPart | null, className: string, corner?: Corner, whole?: boolean };
+/** `whole`: cut out of one photo with the others, so the zoom moves them as one. */
+type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner, own?: WallpaperPart, whole?: boolean };
 /** Where a part lies, and for one of the board's own how it is turned about its middle, and whether it is turned over. */
 type Laid = { at: PhotoPart, turn: number, flip: boolean };
 
@@ -253,9 +254,10 @@ let fetching: { key: string, parts: Promise<Part[] | null> } | null = null;
  *  nothing moves before all of it can be drawn. */
 function load(key: string, wants: Want[]) {
   if (fetching?.key === key) return fetching.parts;
-  const parts = wants.map(({ url, at, className, corner }) => ({
+  const parts = wants.map(({ url, at, className, corner, whole }) => ({
     at,
     corner,
+    whole,
     imgs: [0, 1].map(() => {
       const img = document.createElement('img');
       img.className = className;
@@ -271,11 +273,11 @@ function load(key: string, wants: Want[]) {
   return done;
 }
 
-const photo = (name: string) => load(name, PHOTOS[name][2].map((at, i) => ({ url: photoURL(name, i), at, className: 'wp-photo' })));
+const photo = (name: string) => load(name, PHOTOS[name][2].map((at, i) => ({ url: photoURL(name, i), at, className: 'wp-photo', whole: !at[7] })));
 
 /** What a phone shows of a picture, and so all that it fetches: the foot's parts, then the top's. */
 const phonePhoto = (key: string, name: string) => load(key, PHONE[name].flatMap((end, n) => end[4].map((part): Want => (
-  { url: photoURL(name, part[0]), at: null, className: 'wp-photo', corner: { end, which: n ? 'top' : 'foot', part } }))));
+  { url: photoURL(name, part[0]), at: null, className: 'wp-photo', corner: { end, which: n ? 'top' : 'foot', part }, whole: !PHOTOS[name][2][part[0]][7] }))));
 
 /** A board's own wallpaper, laid out once its pictures' shapes are known. The big one is drawn last, so it lies on top. */
 async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onPhone: boolean): Promise<Part[] | null> {
@@ -361,6 +363,7 @@ function relay(group: string, own: readonly WallpaperPart[]): boolean {
   byHand = own.some(p => p.at);
   if (byHand) rests = laid.map(() => 0);
   shifts.length = laid.length;
+  wholes = [];
   shown = `${group}:${own.map(p => p.asset).join()}`;
   ownAs = as;
   placeParts();
@@ -492,7 +495,7 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   ownShown = '';
   for (const side of sides) {
     side.classList.add('is-leaving', 'is-out');
-    setTimeout(() => side.remove(), LEAVE_MS + 200);
+    setTimeout(() => side.remove(), (LEAVE + LEAVE_SPREAD) * 1000 + 200);
   }
   sides = [];
   if (!parts?.length) return;
@@ -501,29 +504,35 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   const rand = seeded(seed + key);
   // Eight parts land in about the time of four.
   const step = Math.min(0.32, 1.1 / Math.max(parts.length - 1, 1));
+  const wait = Math.min(0.05, LEAVE_SPREAD / Math.max(parts.length - 1, 1));
+  const kind = kindOf(key.split('@')[0]);
   const motion = parts.map(({ at, corner }, i) => {
     // A photo cut off at the window's edge has nothing past it, so it rests straight.
     const swing = !corner && at?.[7] ? 3.5 : 0;
     const rest = (rand() * 2 - 1) * swing;
+    const { from, turn, slow } = entrance(kind, corner ? null : at, i, rand());
     return {
       rest,
-      from: rest - (5 + rand() * 6),
+      from,
+      turn: rest + turn,
+      slow,
       dur: 1.1 + (at?.[6] ?? i) * step + rand() * 0.2,
-      leave: i * 0.05,
+      leave: i * wait,
     };
   });
   const keys = keysOf([...parts].reverse().map(p => p.own ?? { asset: '' })).reverse();
   for (const [s, which] of ['wp-left', 'wp-right'].entries()) {
     const side = document.createElement('div');
-    side.className = `wp-side ${which} is-out${phoneShaped() ? ' wp-phone' : ''}`;
+    side.className = `wp-side ${which} is-${kind} is-out${phoneShaped() ? ' wp-phone' : ''}`;
     parts.forEach((part, i) => {
       const m = motion[i];
       const item = document.createElement('div');
       if (part.own) item.dataset.key = keys[i];
       item.className = part.corner?.which === 'top' ? 'wp-piece is-top' : 'wp-piece';
       item.style.setProperty('--wp-rest', `${m.rest.toFixed(2)}deg`);
-      item.style.setProperty('--wp-from', `${m.from.toFixed(2)}deg`);
-      item.style.setProperty('--wp-dur', `${m.dur.toFixed(2)}s`);
+      item.style.setProperty('--wp-in', m.from);
+      item.style.setProperty('--wp-from', `${m.turn.toFixed(2)}deg`);
+      item.style.setProperty('--wp-dur', `${(m.dur * m.slow).toFixed(2)}s`);
       item.style.setProperty('--wp-turn-in', `${(i * step).toFixed(2)}s`);
       item.style.setProperty('--wp-leave', `${m.leave.toFixed(2)}s`);
       item.append(part.imgs[s]);
@@ -537,6 +546,7 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   }
   laid = parts.map(p => p.at && layOwn(p.at, p.own));
   corners = parts.map(p => p.corner ?? null);
+  wholes = parts.map(p => !!p.whole);
   byHand = parts.some(p => p.own?.at);
   rests = motion.map(m => m.rest);
   paces = motion.map(m => m.dur * PACE);
@@ -563,6 +573,8 @@ let boxes: ReturnType<typeof reach>[] = [];
 const piecesIn = (side: HTMLElement) => [...side.querySelectorAll<HTMLElement>('.wp-piece')];
 /** The same for a phone's. */
 let corners: (Corner | null)[] = [];
+/** Whether each goes with the others as the board is zoomed (Part's `whole`). */
+let wholes: boolean[] = [];
 
 /**
  * Each part put where its picture has it, and its pivot with it. The sheet they
@@ -650,7 +662,7 @@ function measure() {
 
 /**
  * The parts slid along so the art takes as much of the window as the zoom
- * gives it (edgeShare()): out past the edge as the board is zoomed in, back
+ * gives it (edgeShare()), each by its own reach (slideShare()): out past the edge as the board is zoomed in, back
  * in as it is zoomed out, but never further in than where the piece is drawn
  * to sit, so zoomed out each piece reaches as far as its own drawing does.
  * At Full they glide there as they came in, all starting at once and landing
@@ -661,7 +673,7 @@ function placeSides(snap = false) {
   if (!view || !sides.length) return;
   let to = 0;
   if (!still()) {
-    const far = extent === null ? fit.w : extent * fit.scale;
+    far = extent === null ? fit.w : extent * fit.scale;
     const zoom = view.zoom / BASE_ZOOM;
     // One laid out by hand reaches as far in as it was put, the board zoomed out.
     // The viewport's width for the reason in pullAlong().
@@ -673,7 +685,7 @@ function placeSides(snap = false) {
     cancelAnimationFrame(gliding);
     gliding = 0;
     target = to;
-    shifts.fill(to);
+    shifts = Array.from(shifts, (_, i) => aim(i));
     pulls = [];
     strain = { x: 0, y: 0 };
     paintShifts();
@@ -715,8 +727,10 @@ function pullAlong(vp: Viewport) {
 let shifts: number[] = [];
 /** How each part follows the zoom: its time constant, in seconds. */
 let paces: number[] = [];
-/** The shift the zoom asks for. */
+/** The shift the zoom asks for of the part that reaches farthest in, that reach in px, and so each one's own. */
 let target = 0;
+let far = 0;
+const aim = (i: number) => target * slideShare(!wholes[i], boxes[i]?.right ?? far, far);
 let gliding = 0;
 let lastFrame = 0;
 /** The share of its entrance's length that is a part's time constant: 0.09s to 0.2s behind the zoom, felt but not waited for. */
@@ -738,10 +752,10 @@ function glide(now: number) {
   lastFrame = now;
   let resting = true;
   shifts.forEach((shift, i) => {
-    const next = shift + (target - shift) * (1 - Math.exp(-dt / (paces[i] ?? 0.1)));
+    const to = aim(i), next = shift + (to - shift) * (1 - Math.exp(-dt / (paces[i] ?? 0.1)));
     // The last pixel lands at once: an exponential's tail creeps on for seconds unseen.
-    shifts[i] = Math.abs(target - next) < 0.75 ? target : next;
-    if (shifts[i] !== target) resting = false;
+    shifts[i] = Math.abs(to - next) < 0.75 ? to : next;
+    if (shifts[i] !== to) resting = false;
   });
   if (spring(dt)) resting = false;
   paintShifts();

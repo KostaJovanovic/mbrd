@@ -583,9 +583,10 @@ the rule.
 because an infinite canvas can lose a thing that is saved and intact, four
 screens away at last week's zoom.
 
-`ui/idle.ts` fades the corner controls after fifteen seconds of nothing and brings
-them back on any sign of life; waking too eagerly costs nothing, being invisible
-when somebody reaches for a control costs everything.
+`ui/idle.ts` fades the corner controls and the sidebar (never the sidebar on a
+phone) after fifteen seconds of nothing and brings them back on any sign of life;
+waking too eagerly costs nothing, being invisible when somebody reaches for a
+control costs everything.
 
 `canvas/mobile-frame.ts` positions the Mobile sheet and masthead in screen space
 itself, because doing it the old way (custom properties written onto `#viewport`
