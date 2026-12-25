@@ -1,7 +1,7 @@
 # Quality levels, and a phone zoom that does not flicker
 
-**Status: open.** Step 1, the baseline, is done, and so are the questions; nothing is fixed
-yet. The work is on the branch `quality-levels`, which starts from `text-zoom` (v0.921) with
+**Status: open.** Step 1, the baseline, is done, and so are the questions. Step 2, the flicker,
+is written and filmed, and waits for the maintainer to try it. The work is on the branch `quality-levels`, which starts from `text-zoom` (v0.921) with
 `look-experiment` merged in, not from `look-experiment` as "Finishing" says.
 
 You are taking over from a session that worked on phone speed for two days. The
@@ -112,6 +112,36 @@ S22+, both builds in the same shell and at Full, the 161-card board, three films
 - `look.py` flags fast pans that are fine, so its count alone means nothing. Look at the frames.
 - The films and scripts are in `research/phone-harness/` in the main checkout, which git ignores.
   `base.ps1 <build> <label>` takes the whole set, `tree.ps1` builds any worktree into mbrd TEST.
+
+## Step 2, the flicker, 2026-12-25
+
+Films on the S22+, same board. **Not fixed until the maintainer has tried it on the phone.**
+
+| | v0.921 | after |
+|---|---|---|
+| Full, memory warnings per film | 9 to 53 | 0 in all nine, and 0 with 60 connection lines |
+| Medium, memory warnings | not filmed | 0 in five of eight, 1 to 2 in the rest, no holes seen in the frames |
+| Low, memory warnings | not filmed | 0, 0 |
+| White flashes at rest, six films (`flash.py`) | 53, before the last three causes | 2 on Full, 1 on Medium, each a speck |
+
+The causes, each found before it was changed:
+
+- **Past 100% nothing held the drawing**, so the whole board was drawn again at every frame.
+  An animation that moves nothing now holds it for the length of the gesture (`_hold()`,
+  `canvas/viewport.ts`), from just under 100%, where Chromium's rounding stored it at 4x.
+- **The paper texture took 35 MB** of the memory the cards need, because of `createPattern()`
+  (`canvas/grain.ts`). It is stamped now, at most 4 of 255 steps apart on the PC.
+- **A card built after a pinch covered its blurred copy before its photo was ready**, white for
+  up to 0.4 s (`arrive()`, `canvas/items.ts`).
+- **A photo went white for 25 ms** when its original was swapped back for the copy
+  (`swap()`, `canvas/hires.ts`).
+
+Left as it was, for the maintainer to judge: zooming in again without a pause, cards stay soft
+with a thick grey edge until the fingers stop. v0.921 did the same; v0.799 sharpened on the way.
+Swapping mid-gesture was a measured hitch (`canvas/stills.ts`).
+
+Films made while the PC was busy have strokes of up to 5 s. Check the stroke times in the
+`.json` before trusting a film, and film with nothing else running.
 
 ## What is known
 

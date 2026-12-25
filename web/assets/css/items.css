@@ -208,6 +208,9 @@
 .item[data-fit="contain"] .item-body img,
 .item[data-fit="contain"] .item-body video { object-fit: contain; }
 
+/* Built over its blurred stand-in, its picture not ready: arrive() in items.ts. */
+.item.is-arriving { visibility: hidden; }
+
 /* The letterbox round a picture fitted into grid cells: a blurred, dimmed copy
    of it where the dial allows blur (renderers.ts picWell), the card's paper
    where it does not. Sized to the photo window, so a Softish print's mat stays

@@ -596,6 +596,7 @@ export class Viewport {
   _repin: number;                   // rAF id of a re-pin in flight - see _pin()
   _peak: number;                    // highest zoom since the last raster - see _pin()
   _begun: boolean;                  // this gesture has its pin - see _pin()
+  _holder: Animation | null;        // the animation that holds the raster past 100% - see _hold()
   _large: number;                   // how many times over #world is laid out: 1, or LAID_OUT
   _shadowsHidden: boolean;          // #item-shadows taken off for a far gesture - see _shadowsOut()
   _iz: number;                     // what --iz was last written as
@@ -640,6 +641,7 @@ export class Viewport {
     this._repin = 0;
     this._peak = 0;
     this._begun = false;
+    this._holder = null;
     this._large = 1;
     this._shadowsHidden = false;
     this._iz = 0;
@@ -1428,6 +1430,7 @@ export class Viewport {
     if (!this._begun) {
       this._peak = Math.max(this._pinned, z);
       this._begun = true;
+      this._hold();
       if (this._pinned) return;       // kept from the last gesture - see _unpin()
       this._pinned = z;
       this.world.style.willChange = this._hint();
@@ -1435,10 +1438,9 @@ export class Viewport {
       return;
     }
     this._peak = Math.max(this._peak, z);
-    // Under the hint that holds nothing, the raster follows the view by itself.
     const hint = this._hint();
     if (!this._repin && this.world.style.willChange !== hint) this.world.style.willChange = hint;
-    if (hint === 'opacity') { this._pinned = this._peak = z; return; }
+    this._hold();
     const out = z <= this._peak / PIN_OUT;
     const pinIn = sharpensMidGesture() ? PIN_IN_FULL : PIN_IN;
     if (this._repin || (!out && z < this._pinned * pinIn)) return;
@@ -1446,11 +1448,32 @@ export class Viewport {
   }
 
   /**
-   * What keeps #world a layer. A large one past 100% is not held at its raster:
-   * held, it would be at LAID_OUT times life (see there), and that far in there
-   * are few cards to draw again.
+   * What keeps #world a layer. Not `transform` for a large one past 100%, which
+   * would store it at LAID_OUT times life (see there): _hold() holds it there.
+   * Over from a little under 100%, not at it: a hair below, Chromium's rounding
+   * already counts a quarter of its size as no less than a quarter.
    */
-  _hint() { return this._large > 1 && this.zoom >= this._large / 4 ? 'opacity' : 'transform'; }
+  _hint() { return this._large > 1 && this.zoom > this._large / 4.2 ? 'opacity' : 'transform'; }
+
+  /**
+   * Hold the raster where `will-change: transform` cannot, for the length of a
+   * gesture: Chromium also keeps a layer's raster while something above it is
+   * animating, and this animation moves #viewport by nothing. Without it the
+   * board was drawn again at every frame past 100%, several screens of it at a
+   * time, and a Galaxy S22+ ran out of tile memory on the way out: pieces of
+   * cards gone at 590%, all of them at 418% and 66%.
+   *
+   * `transform` and not `translate`: Chromium never works out the scale under an
+   * animated `translate`, and stores the layer at its own size instead. Paused at
+   * rest, or the phone would draw 120 frames a second of a board standing still.
+   */
+  _hold() {
+    const on = this._begun && !this._repin && this._hint() === 'opacity';
+    if (on === (this._holder?.playState === 'running')) return;
+    if (!on) { this._holder?.pause(); return; }
+    this._holder ??= this.el.animate({ transform: ['translateX(0px)', 'translateX(0.0001px)'] }, { duration: 1e9 });
+    this._holder.play();
+  }
 
   /** Raster the pinned layer again at the zoom it has reached - see _pin(). */
   _reraster() {
@@ -1463,8 +1486,10 @@ export class Viewport {
         this._repin = 0;
         this._pinned = this._peak = this.zoom;
         this.world.style.willChange = this._hint();
+        this._hold();
       });
     });
+    this._hold();
   }
 
   /**
@@ -1476,6 +1501,7 @@ export class Viewport {
    */
   _unpin() {
     this._begun = false;
+    this._hold();
     if (onTouch() && !this.isMobile && this._pinned) {
       if (this._peak !== this.zoom || this._pinned !== this.zoom) this._reraster();
       this._place();

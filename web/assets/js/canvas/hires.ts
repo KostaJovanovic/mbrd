@@ -147,7 +147,16 @@ async function giveBack(img: HiresImage) {
   if (img.dataset.hires !== 'back') return;
   img.dataset.hires = '';
   // Swapping back frees the original's bitmap: nothing else holds it.
-  if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
+  if (img._copyUrl && img.src !== img._copyUrl) swap(img, img._copyUrl);
+}
+
+/**
+ * `sync`, or Chromium may still draw the card first and its picture a frame or
+ * two later, decoded or not: a Galaxy S22+ showed white for 25ms (2026-12-25).
+ */
+function swap(img: HiresImage, url: string) {
+  img.decoding = 'sync';
+  img.src = url;
 }
 
 /**
@@ -178,5 +187,5 @@ async function land(img: HiresImage, orig: string) {
   if (!img.isConnected) { img.dataset.hires = ''; return; }
   img._copyUrl = img.src;       // the copy to return to when zoomed back out
   img.dataset.hires = 'on';
-  img.src = orig;
+  swap(img, orig);
 }

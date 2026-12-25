@@ -32,7 +32,7 @@ import { flyOut, cancelExit } from './exit-anim.ts';
 import { releaseStills } from './stills.ts';
 import { releaseTransports } from './transport.ts';
 import { releaseModels } from './model.ts';
-import { cutTinySoon, hidePlaceholders, placePlaceholders, showPlaceholders } from './placeholders.ts';
+import { cutTinySoon, hidePlaceholders, placeholdersUp, placePlaceholders, showPlaceholders } from './placeholders.ts';
 import * as spatial from './spatial.ts';
 
 // Three pure questions about what a card says, moved down to item-dom.ts but
@@ -1217,9 +1217,46 @@ function touches(item: Item, r: Bounds) {
 function unbuilt(r: Bounds) {
   const rolled = rolledFences();
   return [...spatial.queryRect(r)].flatMap(id => {
-    const item = nodes.has(id) ? null : byId(id);
+    const item = nodes.has(id) && !arriving.has(id) ? null : byId(id);
     return item && item.type !== 'title' && touches(item, r) && !rolledAway(item, rolled) ? [item] : [];
   }).sort((a, b) => (stackIndex.get(a.id) ?? 0) - (stackIndex.get(b.id) ?? 0));
+}
+
+/** Cards built over their stand-in and not shown yet, by id: see arrive(). */
+const arriving = new Map<string, HTMLElement>();
+
+/**
+ * Keep a card just built hidden until its picture can be drawn, so the blurred
+ * copy under it stays until then: a photo went white between the two. A second
+ * at most, for a picture that is missing or still being cut out.
+ */
+function arrive(id: string, el: HTMLElement) {
+  const pics = [...el.querySelectorAll<HTMLImageElement>('.item-body img')];
+  const far = worldEl?.classList.contains('is-thumbs');
+  const pic = pics.find(p => p.src && p.classList.contains('still') === far) ?? pics[0];
+  if (!pic) return;
+  arriving.set(id, el);
+  el.classList.add('is-arriving');
+  const show = () => {
+    if (arriving.get(id) !== el) return;
+    arriving.delete(id);
+    // Drawn with its card and not a frame after: see swap() in hires.ts.
+    pic.decoding = 'sync';
+    // decode() answers up to 50ms before the load event that marks a thumbnail,
+    // and until marked the card shows its big picture, not drawn yet.
+    if (pic.dataset.thumb === '' && pic.complete && pic.naturalWidth) pic.classList.add('is-ready');
+    el.classList.remove('is-arriving');
+    // The last one, and every card is built: the drawing under them can go.
+    if (!arriving.size && syncedRect && !catchUp) hidePlaceholders();
+  };
+  // decode() fails when a sharper copy takes the first one's place, which has
+  // loaded by then or fires these.
+  pic.decode().then(show, () => {
+    if (pic.src && pic.complete) { show(); return; }
+    pic.addEventListener('load', show, { once: true });
+    pic.addEventListener('error', show, { once: true });
+  });
+  setTimeout(show, 1000);
 }
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
@@ -1307,13 +1344,16 @@ export function sync(restack = true, viewPath = false) {
     // paintStack() below overwrites it a moment later with the fresh order.
     // String() for the reason place() gives: a zIndex is written as one either
     // way, and this is the way that says so.
-    if (!el) node.style.zIndex = String(stackIndex.get(id) ?? 0);
+    if (!el) {
+      node.style.zIndex = String(stackIndex.get(id) ?? 0);
+      if (placeholdersUp()) arrive(id, node);
+    }
     if (!node.isConnected) worldEl.append(node);
     const shadow = shadows.get(id);
     if (shadow && !shadow.isConnected) shadowLayerEl!.append(shadow);
   }
   if (!syncedRect) showPlaceholders(vp!, unbuilt);
-  else if (!owed) hidePlaceholders();
+  else if (!owed && !arriving.size) hidePlaceholders();
   // The title card, kept mounted whatever the pan so its style always has a node
   // to land on. Desktop only: on Mobile it is left out of onScreen, so the
   // detach pass below unmounts it (the masthead is Mobile's title instead).
@@ -2432,6 +2472,7 @@ export function setCleanPlay(ids: Set<string> | null) {
 export function resetItems() {
   for (const el of nodes.values()) discard(el);
   nodes.clear();
+  arriving.clear();
   shadows.clear();
   rings.clear();
   ringLayerEl?.replaceChildren();

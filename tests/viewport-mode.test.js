@@ -333,12 +333,46 @@ test('on a phone the board is laid out four times over and shown as large as eve
     assert.equal(vp._hint(), 'transform');
     vp.zoom = 1;
     assert.equal(vp._hint(), 'opacity', 'held past here it would be stored at four times life');
+    vp.zoom = 1 - 1e-9;
+    assert.equal(vp._hint(), 'opacity', 'and a hair under too, once Chromium has rounded it');
     vp.pan = { x: 8e6, y: 0 };
     vp._place();
     assert.equal(world.style.zoom, '', 'further out than the browser can lay out four times over');
   } finally {
     globalThis.matchMedia = media;
     if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator;
+  }
+});
+
+test('past 100% on a phone an animation holds the raster, and stops with the fingers', () => {
+  const frames = [], raf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = fn => frames.push(fn);
+  try {
+    const el = { ...element(800, 600), animate: () => ({ playState: 'idle', play() { this.playState = 'running'; }, pause() { this.playState = 'paused'; } }) };
+    const vp = new Viewport(el, { ...element(800, 600), style: style() });
+    const drawn = () => { while (frames.length) frames.shift()(); };
+    vp._large = 4;
+    vp.zoom = 3;
+    vp._pin();
+    assert.equal(vp._holder.playState, 'running');
+    vp.zoom = 1.9;
+    vp._pin();
+    assert.equal(vp._holder.playState, 'paused', 'let go to be drawn at the zoom it has reached');
+    drawn();
+    assert.equal(vp._holder.playState, 'running');
+    vp.zoom = 0.9;
+    vp._pin();
+    assert.equal(vp._holder.playState, 'paused', 'the hint holds it from here');
+    drawn();
+    vp.zoom = 2;
+    vp._pin();
+    drawn();
+    assert.equal(vp._holder.playState, 'running');
+    vp._unpin();
+    drawn();
+    assert.equal(vp._holder.playState, 'paused', 'or the phone draws a still board 120 times a second');
+  } finally {
+    globalThis.requestAnimationFrame = raf;
   }
 });
 

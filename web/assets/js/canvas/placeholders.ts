@@ -134,6 +134,9 @@ export function placePlaceholders(vp: Viewport) {
   canvas.style.scale = String(vp.zoom / s);
 }
 
+/** Whether a drawing is up, for a card built over it to wait for its picture. */
+export const placeholdersUp = () => !!cover;
+
 /** Every card is built, or none is waiting. */
 export function hidePlaceholders() {
   if (!cover || !canvas) return;
