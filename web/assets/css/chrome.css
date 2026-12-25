@@ -1650,26 +1650,20 @@
 }
 /* Serifed at both ends, the way a scale bar on a drawing is: the two tick marks
    are what make it a measurement between two points rather than a line of
-   unclear extent. Borders rather than pseudo-elements so the whole thing is one
-   element whose width is the only thing the module writes. */
+   unclear extent. The module writes --stick, its length, and the box stays as
+   wide as the longest (MAX_BAR_PX in scalebar.ts): a box that changes size, as
+   the stick does through a zoom, makes Chromium sort the whole page into layers
+   again on every frame, half of a zoom's frame with 160 cards in view. So it is
+   three pictures in one box: the line, the left end and the right one. The
+   clear stop lies past the end, there so none of them counts as opaque. */
 #scale-bar-stick {
+  --stroke: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
+  width: 116px;
   height: 7px;
-  border: solid var(--ink-2);
-  border-width: 0 var(--hairline);
-  position: relative;
-}
-#scale-bar-stick::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--hairline);
-  /* All of it the one colour: the clear stop lies past the end, there so the line
-     does not count as opaque. An opaque part that changes size, as this does
-     through a zoom, makes Chromium sort the whole page into layers again on
-     every frame: 12ms of 15 with 500 cards in view. */
-  background: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
+  background:
+    var(--stroke) right var(--line-at, bottom) / var(--stick, 0px) var(--hairline) no-repeat,
+    var(--stroke) right calc(var(--stick, 0px) - var(--hairline)) top / var(--hairline) 100% no-repeat,
+    var(--stroke) right top / var(--hairline) 100% no-repeat;
 }
 
 #hud {

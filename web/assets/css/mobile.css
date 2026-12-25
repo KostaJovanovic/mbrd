@@ -1748,7 +1748,7 @@
      reading, which is the order a scale bar has under a drawing. */
   #corner { flex-direction: column; }
   #scale-bar { order: 1; flex-direction: column-reverse; padding: 2px 2px 0; }
-  #scale-bar-stick::before { bottom: auto; top: 0; }
+  #scale-bar-stick { --line-at: top; }
 
   /* The coordinate readout is the first thing to go. It is a thing to glance
      at while working with a mouse, and there is no cursor to report. */
