@@ -158,7 +158,7 @@ async function bundle(entries: Entries, lift: boolean): Promise<Bytes | null> {
       || b[1].length - a[1].length)[0];
   if (!inner) return null;
   try {
-    return android(await readZip(inner[1], { entry: MAX_INFLATED, total: MAX_INFLATED, lift }));
+    return android(await open(new Blob([inner[1]]), WANTS.android, lift));
   } catch {
     // Inner APK failed — one missing picture, not a bad file.
     return null;
@@ -239,9 +239,14 @@ function coverPath(entries: Entries): string | null {
   for (const item of [declared, byId]) {
     const href = item?.getAttribute('href');
     // Decoded: manifest has URI-encoded name, archive has the plain name.
-    if (href) return resolveFrom(base, decodeURIComponent(href));
+    if (href) return resolveFrom(base, unescaped(href));
   }
   return null;
+}
+
+/** A URI-encoded name as plain text; one with a bare percent sign as it is. */
+function unescaped(href: string): string {
+  try { return decodeURIComponent(href); } catch { return href; }
 }
 
 // ---------------------------------------------------------------------------

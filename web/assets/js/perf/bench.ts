@@ -692,11 +692,13 @@ export function createBench(deps: BenchDeps) {
     setDiscardProbe(el => { discarded++; registry?.register(el, discarded); });
     const results: ScenarioResult[] = [];
     let cancelled = false;
+    const weigh = () => ({ dom: domSize(), heapMB: heapMB() });
+    let memBefore = weigh();
     try {
       if (standard && !built) built = await deps.buildBoard(opts.seed, opts.onBuild ?? (() => {}));
       if (standard && board.layoutMode === 'mobile') cmds.canvas();
       applySwitches(switches);
-      const memBefore = { dom: domSize(), heapMB: heapMB() };
+      memBefore = weigh();
       const list = planned(standard, opts.only);
       const total = list.length * repeat;
       let index = 0;
@@ -714,7 +716,7 @@ export function createBench(deps: BenchDeps) {
     } catch (err) {
       if (!(err instanceof Cancelled)) throw err;
       cancelled = true;
-      return finish({ dom: domSize(), heapMB: heapMB() });
+      return finish(memBefore);
     } finally {
       setDiscardProbe(null);
       cullProfile.on = deps.perf.active;

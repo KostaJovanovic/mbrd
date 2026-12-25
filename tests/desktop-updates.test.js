@@ -59,6 +59,16 @@ test('a check that finds nothing newer clears a failure from before', () => {
   assert.ok(current[1].indexOf('publish(null)') < current[1].indexOf('say('), 'cleared before the passing answer');
 });
 
+test('a release with no file for this system is not a failed check', () => {
+  // The usual release is Windows and Android only, and a Linux copy was told to
+  // check its connection.
+  const none = /if \(!asset\) \{([\s\S]*?)\n {6}\}/.exec(body('check'));
+  assert.ok(none, 'no branch for a missing file in check()');
+  assert.doesNotMatch(none[1], /throw/);
+  assert.match(none[1], /if \(offered\) publish\(null\);/);
+  assert.match(none[1], /if \(asked\) say\(\{ state: 'absent'/);
+});
+
 test('every state the updater can say has a word on the button', () => {
   const union = /export type UpdateState =([^;]+);/.exec(bridge);
   assert.ok(union, 'no UpdateState in desktop/chrome/bridge.ts');

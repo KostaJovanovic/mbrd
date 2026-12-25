@@ -7,6 +7,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { jpegExif } from '../web/assets/js/image-header.ts';
+import { resetConsent, setRiskPrompt } from '../web/assets/js/consent.ts';
+import { importFiles, MAX_FILES } from '../web/assets/js/import/drop.ts';
 import { quickPhotos } from '../web/assets/js/import/fill.ts';
 import {
   clearAssets, forgetAssets, getAsset, heldPreview, holdFile, holding, putAsset, realIds, settleFile,
@@ -72,6 +74,21 @@ test('a drop of many photographs can land unread, a few cannot', async () => {
   assert.deepEqual([...quick.keys()].map(f => f.name), many.map(f => f.name));
   assert.deepEqual([quick.get(many[0]).w, quick.get(many[0]).h], [400, 600], 'the way up it is seen');
   assert.equal((await quickPhotos(many.slice(0, 6))).size, 0);
+});
+
+test('a drop over the count is asked about once, though its photographs land apart from the rest', async () => {
+  const asked = [];
+  setRiskPrompt(async opts => { asked.push(opts.body); return 'go'; });
+  globalThis.createImageBitmap = () => Promise.reject(new Error('no pictures here'));
+  try {
+    const photos = Array.from({ length: MAX_FILES + 1 }, (_, i) => file(`${i}.jpg`, jpeg()));
+    await importFiles([...photos, file('a.txt', 'words', 'text/plain')], { x: 0, y: 0 });
+  } finally {
+    setRiskPrompt(null);
+    resetConsent();
+  }
+  assert.equal(asked.length, 1, asked.join('\n'));
+  assert.equal(board.items.length, MAX_FILES + 2);
 });
 
 const held = name => { const f = file(name, new Uint8Array([1, 2, 3])); return { f, id: holdFile(f) }; };

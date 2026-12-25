@@ -765,6 +765,16 @@ test('a Collada up_axis is believed over the format default', () => {
   near(zUp.bounds.max[1], 0, 'z-up is stood up');
 });
 
+test('a Collada polygon with too few corners is stepped over, not the end of the list', () => {
+  const list = vcount => DAE('Y_UP').replace(/<triangles[\s\S]*<\/triangles>/, `<polylist count="4" material="sym">
+    <input semantic="VERTEX" source="#v" offset="0"/><vcount>${vcount}</vcount>
+    <p>0 1 2 0 1 0 1 2</p></polylist>`);
+  assert.equal(parseMesh('dae', buf(list('3 2 3')), 'y').count, 6);
+  assert.equal(parseMesh('dae', buf(list('3 0 2 3')), 'y').count, 6);
+  // Fewer counts than corners ends the list rather than looping on nothing.
+  assert.equal(parseMesh('dae', buf(list('3 0')), 'y').count, 3);
+});
+
 test('a document that is not Collada says so', () => {
   assert.throws(() => parseMesh('dae', buf('<html><body>no</body></html>')), MeshError);
 });
@@ -1246,6 +1256,32 @@ test('an IGES arc runs from its start to its end, not round the whole circle', (
   const pts = points(m);
   assert.ok(pts.every(p => p[1] > 5 - 1e-3), 'a point below the chord: the arc went the whole way round');
   near(Math.max(...pts.map(p => p[1])), 9, 'the top of the half disc', 0.1);
+});
+
+test('an IGES colour pointer is written negative, and is followed', () => {
+  const patch = { type: 128, colour: -3, params: [1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 10, 0, 0, 1, 0, 1] };
+  const m = parseMesh('iges', buf(igesFile([patch, { type: 314, params: [100, 50, 0] }])), 'y');
+  assert.deepEqual([...m.colors.slice(0, 3)], [1, 0.5, 0], 'not green, colour number three');
+});
+
+test('an IGES polyline is read by the kind its own record gives, pairs or triples', () => {
+  // A tabulated cylinder: the polyline (0,0) (10,0) swept to z = 5.
+  const swept = curve => parseMesh('iges', buf(igesFile([
+    { type: 106, ...curve },
+    { type: 122, params: [1, 0, 0, 5] },
+    { type: 110, params: [0, 0, 0, 10, 0, 5] },  // only to say how big the model is
+  ])), 'y');
+  for (const curve of [
+    { form: 11, params: [1, 2, 0, 0, 0, 10, 0] },
+    { form: 12, params: [2, 2, 0, 0, 0, 10, 0, 0] },
+    { form: 13, params: [3, 2, 0, 0, 0, 9, 9, 9, 10, 0, 0, 9, 9, 9] },
+  ]) {
+    const m = swept(curve);
+    near(m.bounds.max[0], 10, `form ${curve.form}, along`);
+    near(m.bounds.max[1], 0, `form ${curve.form}, flat`);
+    near(m.bounds.max[2], 5, `form ${curve.form}, swept`);
+  }
 });
 
 test('an IGES file with no directory is not an IGES file', () => {

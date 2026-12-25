@@ -865,10 +865,12 @@ function facesUnder(db: Db, root: Entity, budget: { left: number }) {
   const out: number[] = [];
   const seen = new Set<number>();
   const stack: Val[] = [...root.args];
+  // One at a time: a spread is one argument each, and a long list overflows.
+  const add = (list: readonly Val[]) => { for (const v of list) stack.push(v); };
   while (stack.length) {
     if (--budget.left < 0) break;
     const v = stack.pop()!;
-    if (isList(v)) { stack.push(...v); continue; }
+    if (isList(v)) { add(v); continue; }
     if (!isRef(v) || seen.has(v.ref)) continue;
     seen.add(v.ref);
     const e = db.get(v.ref);
@@ -877,8 +879,8 @@ function facesUnder(db: Db, root: Entity, budget: { left: number }) {
     // Geometry is a dead end and most of the file - not descending into a
     // surface or a point is what keeps this walk to the topology.
     if (e.type === 'CARTESIAN_POINT' || e.type === 'DIRECTION') continue;
-    stack.push(...e.args);
-    for (const p of e.parts || []) stack.push(...p.args);
+    add(e.args);
+    for (const p of e.parts || []) add(p.args);
   }
   return out;
 }

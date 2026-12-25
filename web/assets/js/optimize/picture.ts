@@ -5,6 +5,7 @@
 import { surface, surfaceToBlob, surfaceToPicture, isJpeg, type Surface } from '../canvas/surface.ts';
 import { getAsset, addFile, derivedFile } from '../storage/assets.ts';
 import { imageDimensions, jpegExif, HEADER_BYTES } from '../image-header.ts';
+import { readGif } from '../import/gif.ts';
 
 /** Max long edge — 1200px is where a card stops being pixel-limited. */
 export const MAX_SIDE = 1200;
@@ -112,7 +113,7 @@ export async function shrinkPicture(
   { maxSide = MAX_SIDE, quality = QUALITY, type = 'image/webp' }: ShrinkOptions = {},
 ): Promise<ShrunkPicture | null> {
   if (!blob || !/^image\//i.test(blob.type) || SKIP.test(blob.type)) return null;
-  // Animated WebP: canvas would freeze it, so check by bytes, not type.
+  // Animated WebP or PNG: canvas would freeze it, so check by bytes, not type.
   if (await isAnimated(blob)) return null;
 
   let got: Decoded;
@@ -337,24 +338,33 @@ function looksCutOut(ctx: Surface['ctx'], w: number, h: number): boolean {
  * Whether these bytes hold more than one frame.
  *
  * Read from the file rather than from its MIME type, because the type is
- * `image/gif` and `image/webp` either way and the difference is the whole
- * question: flattening an animation to its first frame is not a smaller file,
- * it is a different picture.
+ * `image/gif`, `image/png` and `image/webp` either way and the difference is the
+ * whole question: flattening an animation to its first frame is not a smaller
+ * file, it is a different picture.
  *
- * GIF: any block whose graphic control extension is followed by a second image
- * descriptor. Cheaper and just as decisive - a GIF with more than one
- * `0x21 0xF9` extension block is animated, and a still one has at most one.
- *
+ * GIF: its frames, counted. PNG: an 'acTL' chunk before the picture itself.
  * WebP: the RIFF chunk list carries 'ANIM' when it is animated. The header is
  * enough; there is no need to walk the frames.
  */
-async function isAnimated(blob: Blob): Promise<boolean> {
+export async function isAnimated(blob: Blob): Promise<boolean> {
   const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
   const tag = String.fromCharCode(...head.subarray(0, 4));
   if (tag === 'GIF8') {
-    let seen = 0;
-    for (let i = 0; i < head.length - 1; i++) {
-      if (head[i] === 0x21 && head[i + 1] === 0xf9 && ++seen > 1) return true;
+    try {
+      return readGif(new Uint8Array(await blob.arrayBuffer())).frames.length > 1;
+    } catch {
+      return false;
+    }
+  }
+  if (tag === '\x89PNG') {
+    // Chunk by chunk, since a colour profile can stand in front of it. Bounded:
+    // a real file has a handful before its picture.
+    for (let at = 8, i = 0; at + 8 <= blob.size && i < 256; i++) {
+      const chunk = new DataView(await blob.slice(at, at + 8).arrayBuffer());
+      const name = chunk.getUint32(4);
+      if (name === 0x6163544c) return true;                    // acTL
+      if (name === 0x49444154) return false;                   // IDAT
+      at += 12 + chunk.getUint32(0);
     }
     return false;
   }

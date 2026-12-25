@@ -3,6 +3,7 @@
 // hard a phone works is a fact about the phone, not about someone else's board.
 // Pure, no DOM. canvas/* reads `quality`; ui/quality.ts writes it.
 
+import { reportCaught } from './errors.ts';
 import { readPrefJSON, writePref } from './prefs.ts';
 import { hasOwn, isRecord } from './util.ts';
 
@@ -113,7 +114,8 @@ function resolve() {
 
 function announce() {
   for (const fn of listeners) {
-    try { fn(quality); } catch { /* a listener that throws is not the dial's problem */ }
+    // One that throws does not stop the rest hearing of the change.
+    try { fn(quality); } catch (err) { reportCaught(err, 'a quality change'); }
   }
 }
 

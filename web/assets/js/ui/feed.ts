@@ -102,6 +102,8 @@ type Tile = {
    * that puts the frame in, and only then (see canvas/embed.ts on the promise).
    */
   embed: EmbedSpec | null;
+  /** What the tile was built from (drawnOf()), to know when it has to be again. */
+  drawn: string;
 };
 
 /** A tile's placed box, in the grid's own coordinates. */
@@ -456,10 +458,15 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   bus.on('item', id => {
     const t = tiles.get(id);
     // Its photograph has been read, so the tile has copies of its own to show.
-    if (t && 'unread' in t.el.dataset && heldPreview(t.item.asset?.hash) === null) {
-      delete t.el.dataset.unread;
-      t.el.querySelector(':scope > img')?.remove();
-      fillImage(t);
+    const read = !!t && 'unread' in t.el.dataset && heldPreview(t.item.asset?.hash) === null;
+    // Or what it shows has changed: an edit, a new name. Either way it is built
+    // again. Not a clip on screen: that would stop it.
+    if (t && (read || (!t.video && t.drawn !== drawnOf(t.item)))) {
+      dropTile(t);
+      tiles.delete(id);
+      cullWindow();
+      scheduleLayout();
+      return;
     }
     if (t) writeTileFit(t);
     // A note's sheet, which its menu can now change after the fact.
@@ -680,6 +687,16 @@ function pictureURL(item: Item) {
   return hash ? assetURL(hash) : null;
 }
 
+/**
+ * Everything about an item a tile is drawn from, as one string to compare. Left
+ * out is what the wall does not show or takes up in place: the fit, a note's
+ * paper, and the small copies a photo gets some time after it lands.
+ */
+function drawnOf(item: Item): string {
+  const { fit: _fit, tags: _tags, locked: _locked, tint: _tint, thumb: _thumb, display: _display, ...meta } = item.meta;
+  return JSON.stringify([item.type, item.name, item.asset?.hash, meta]);
+}
+
 function buildTile(item: Item): Tile {
   const kind = kindOf(item);
   // A fence's band is not a tile: no press, no menu and no sticker lands on
@@ -695,6 +712,7 @@ function buildTile(item: Item): Tile {
     // built. Everything else keeps the defaults, laid out by its shape.
     span: 1, measured: 0,
     embed: linkEmbed(item),
+    drawn: drawnOf(item),
   };
   fillTile(t);
   wireOpen(t);

@@ -565,9 +565,11 @@ export async function applyCover(id: string, file: File) {
 export async function importFiles(
   incoming: Incoming[],
   centre: Point,
-  { avoidOverlap = false, truncated = false, replace = null, whole = null }:
+  { avoidOverlap = false, truncated = false, replace = null, whole = null, counted = false }:
     {
       avoidOverlap?: boolean, truncated?: boolean, replace?: Replace | null,
+      /** Part of a drop whose size was asked about already. */
+      counted?: boolean,
       /** The whole of a `truncated` drop, walked again with no cap. */
       whole?: (() => Promise<Incoming[]>) | null,
     } = {},
@@ -621,7 +623,7 @@ export async function importFiles(
   // The user can override and take all of them, and for a cut walk that means
   // walking again: the files past the cap were never read. Asked before fonts
   // and large files are sorted out, so the walked-again list goes through both.
-  let trimmed = truncated || files.length > MAX_FILES;
+  let trimmed = !counted && (truncated || files.length > MAX_FILES);
   if (trimmed) {
     const wanted = files.length;
     const keepAll = await allow(
@@ -659,9 +661,9 @@ export async function importFiles(
   // Whatever has to be read first would hold them all up, so it lands after.
   if (quick.size && quick.size < files.length && !replace) {
     const isQuick = (f: Incoming) => isFile(f) && quick.has(f);
-    const first = await importFiles(files.filter(isQuick), centre, { avoidOverlap });
+    const first = await importFiles(files.filter(isQuick), centre, { avoidOverlap, counted: true });
     if (!(await same())) return first;
-    return [...first, ...await importFiles(files.filter(f => !isQuick(f)), centre, { avoidOverlap })];
+    return [...first, ...await importFiles(files.filter(f => !isQuick(f)), centre, { avoidOverlap, counted: true })];
   }
 
   // One warning for the whole drop if anything is over warnBytes.

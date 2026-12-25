@@ -781,7 +781,9 @@ function removeCards(list: BoardEntry[]) {
   if (next && root?.contains(document.activeElement)) rove(next, true);
   else if (next) rove(next);
   const q = removal(going[0]);
-  toast(going.length === 1 ? q.done : q.many.replace('{n}', String(going.length)), '', {
+  // Some to the bin and some only off the list: neither's words fit them all.
+  const many = going.every(b => removal(b).many === q.many) ? q.many : 'Removed {n} boards';
+  toast(going.length === 1 ? q.done : many.replace('{n}', String(going.length)), '', {
     label: 'Undo',
     run: () => { for (const b of going) pending.delete(b.id); void render(); },
     gone: () => { void commit(going); },

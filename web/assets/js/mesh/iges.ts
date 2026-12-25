@@ -50,7 +50,6 @@ type Entity = {
   /** Directory sequence number — the target of all pointers. */
   id: number;
   type: number;
-  form: number;
   /** Parameter values, leading type number already stripped. */
   data: (number | string)[];
   /** Pointer to entity 124 transform, or 0. */
@@ -109,7 +108,6 @@ function read(text: string): Map<number, Entity> {
     if (data.length && Number(data[0]) === type) data.shift();
     db.set(id, {
       id, type,
-      form: Number(field(two, 9)) || 0,
       data,
       transform: Number(field(one, 7)) || 0,
       colour: Number(field(two, 3)) || 0,
@@ -453,14 +451,13 @@ function rawCurve(db: Db, e: Entity, scaleHint: number, depth: number): CurveInf
       return { curve: circleCurve(f, r), domain: [a0, a1] };
     }
     case COPIOUS_DATA: {
-      // Form 1 is (x,y) pairs at a common z, forms 2 and 3 are triples. Form 11
-      // upward are the same data as a polyline rather than as scattered points,
-      // which is the same thing to a reader that joins them up.
-      const form = e.form % 10;
-      const stride = form === 1 ? 2 : 3;
+      // The first parameter says how the points are written, whatever the form:
+      // 1 is (x,y) pairs at a common z, 2 triples, 3 triples with a vector each.
+      const kind = numAt(e, 0);
+      const stride = kind === 1 ? 2 : kind === 3 ? 6 : 3;
       const count = numAt(e, 1);
-      const base = form === 1 ? 3 : 2;
-      const z = form === 1 ? numAt(e, 2) : 0;
+      const base = kind === 1 ? 3 : 2;
+      const z = kind === 1 ? numAt(e, 2) : 0;
       if (!Number.isSafeInteger(count) || count < 2 || count > 1_000_000) return null;
       // Held against the record before a point is made: a short one would be
       // read as zeros, a million of them.
@@ -707,23 +704,15 @@ const unapply = (x: Matrix, p: Vec): Vec => {
 };
 
 /**
- * The colour of an entity: a pointer to a 314 definition, or one of the eight
- * the format numbers outright.
- *
- * The numbered ones are stored as a negative colour field, which is the
- * format's way of distinguishing a small pointer from a small constant.
+ * The colour of an entity: one of the eight the format numbers outright, or a
+ * pointer to a 314 definition, which is written negative to tell the two apart.
  */
 function colourOf(db: Db, e: Entity): number[] | null {
-  if (!e.colour) return null;
-  if (e.colour > 0) {
-    const def = db.get(e.colour);
-    if (def && def.type === COLOUR) {
-      // Percentages, not fractions.
-      return [clamp01(numAt(def, 0) / 100), clamp01(numAt(def, 1) / 100), clamp01(numAt(def, 2) / 100)];
-    }
-    return STANDARD[e.colour] || null;
-  }
-  return STANDARD[-e.colour] || null;
+  if (STANDARD[e.colour]) return STANDARD[e.colour];
+  const def = db.get(Math.abs(e.colour));
+  if (def?.type !== COLOUR) return null;
+  // Percentages, not fractions.
+  return [clamp01(numAt(def, 0) / 100), clamp01(numAt(def, 1) / 100), clamp01(numAt(def, 2) / 100)];
 }
 
 /** The format's own numbered colours, in its own order. */

@@ -130,16 +130,22 @@ function strokesBox(strokes: readonly Stroke[]) {
 // Simplifying
 // ---------------------------------------------------------------------------
 
+/** How many points simplify() weighs against each other at once. */
+const RUN = 1024;
+
 /**
  * Ramer-Douglas-Peucker, with a stack rather than recursion so a long stroke
  * cannot run the call stack out. Keeps the ends and every point further than
- * `tolerance` from the chord it would otherwise be folded into.
+ * `tolerance` from the chord it would otherwise be folded into. Done a RUN at a
+ * time: the cost grows with the square of a run, and a long scribble taken
+ * whole held the page for seconds.
  */
 export function simplify(pts: readonly Pt[], tolerance = SIMPLIFY): Pt[] {
   if (pts.length < 3) return pts.slice();
   const keep = new Uint8Array(pts.length);
-  keep[0] = keep[pts.length - 1] = 1;
-  const stack: [number, number][] = [[0, pts.length - 1]];
+  const stack: [number, number][] = [];
+  for (let a = 0; a < pts.length - 1; a += RUN) stack.push([a, Math.min(a + RUN, pts.length - 1)]);
+  for (const [a, b] of stack) keep[a] = keep[b] = 1;
   while (stack.length) {
     const [a, b] = stack.pop()!;
     let far = -1, worst = tolerance;
@@ -154,15 +160,39 @@ export function simplify(pts: readonly Pt[], tolerance = SIMPLIFY): Pt[] {
   return pts.filter((_, i) => keep[i]);
 }
 
-/** Simplified at the quarter unit, and harder until it fits MAX_POINTS. */
+/** Simplified at the quarter unit, and thinned if that is still past MAX_POINTS. */
 export function settle(pts: readonly Pt[]): Pt[] {
-  let tol = SIMPLIFY;
-  let out = simplify(pts, tol);
-  while (out.length > MAX_POINTS && tol < 1e6) {
-    tol *= 2;
-    out = simplify(pts, tol);
+  const out = simplify(pts);
+  return out.length > MAX_POINTS ? thin(out, MAX_POINTS) : out;
+}
+
+/**
+ * `count` of the points, both ends among them. The rest are split into even
+ * runs, and each gives the point that stands out most: the one making the
+ * largest triangle with the point kept before it and the middle of the run
+ * after. So a scribble stays a scribble. A harder tolerance does not do that:
+ * past the height of the swings it folds all of them into one straight line.
+ */
+function thin(pts: readonly Pt[], count: number): Pt[] {
+  const end = pts.length - 1;
+  const start = (run: number) => Math.min(end, 1 + Math.floor(run * (end - 1) / (count - 2)));
+  const out = [pts[0]];
+  for (let run = 0; run < count - 2; run++) {
+    const a = out[out.length - 1];
+    const from = start(run), to = start(run + 1), after = Math.max(to + 1, start(run + 2));
+    let mx = 0, my = 0;
+    for (let i = to; i < after; i++) { mx += pts[i].x; my += pts[i].y; }
+    mx = mx / (after - to) - a.x;
+    my = my / (after - to) - a.y;
+    let best = from, most = -1;
+    for (let i = from; i < to; i++) {
+      const size = Math.abs((pts[i].x - a.x) * my - (pts[i].y - a.y) * mx);
+      if (size > most) { most = size; best = i; }
+    }
+    out.push(pts[best]);
   }
-  return out.length > MAX_POINTS ? out.slice(0, MAX_POINTS) : out;
+  out.push(pts[end]);
+  return out;
 }
 
 // ---------------------------------------------------------------------------

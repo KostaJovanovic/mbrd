@@ -284,6 +284,9 @@ function wordParagraph(p: Element, entries: Entries, rels: Rels, urls: string[],
   return block;
 }
 
+/** How Word writes that a run does not have a mark. "none" is an underline's. */
+const WORD_OFF = new Set(['0', 'false', 'off', 'none']);
+
 /** One run: its text, its emphasis, and any picture drawn inside it. */
 function wordRun(r: Element, entries: Entries, rels: Rels, urls: string[],
   mayDrawImage: () => boolean) {
@@ -292,7 +295,7 @@ function wordRun(r: Element, entries: Entries, rels: Rels, urls: string[],
   // One childOf per flag, not two: same scan, done once rather than twice.
   const on = (what: string) => {
     const flag = props && childOf(props, what);
-    return !!(flag && (flag.getAttribute('w:val') ?? '') !== '0');
+    return !!flag && !WORD_OFF.has(flag.getAttribute('w:val') ?? '');
   };
 
   for (const child of r.children) {
@@ -730,7 +733,8 @@ export function parseDelimited(text: string, sep: string) {
       quoted = false;
       continue;
     }
-    if (ch === '"') { quoted = true; continue; }
+    // Only at the start of a field: the one in `5" pipe` is an inch mark.
+    if (ch === '"' && !field) { quoted = true; continue; }
     if (ch === sep) { row.push(field); field = ''; continue; }
     if (ch === '\n') {
       row.push(field.replace(/\r$/, ''));

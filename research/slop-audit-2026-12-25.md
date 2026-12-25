@@ -1,8 +1,17 @@
 # Slop, tests and waiting time, 25 December 2026
 
-**Status: partly done, 2026-12-25.** Built: B179, B147, B148, D18 and D60 (which
-also ends D54 and A124). "Delete the earlier versions" in the inventory had B179's hole as
-well and is fixed with it. The maintainer picks the rest.
+**Status: every bug is done, 2026-12-25; the clean-up is not started.** "Delete the
+earlier versions" in the inventory had B179's hole as well and is fixed with it. D60
+is built, which also ends D54 and A124. Three things differ from the findings below:
+
+- C25 no longer happens. Its test, which was marked as expected to fail, passes in
+  Edge and Firefox and is an ordinary test now.
+- A40 is fixed for drawings only. An archive or a folder is drawn as a plain card in
+  an exported picture, so its shadow there is right.
+- One more bug was found on the way and fixed: on the phone, allowing storage access
+  later moved the boards to Documents and left their earlier versions behind.
+
+The maintainer picks what of the clean-up is done.
 
 Four agents read every hand-written source and test file in full, about 215,000
 lines, at commit `66c40232`. Then each one tried to prove another's findings

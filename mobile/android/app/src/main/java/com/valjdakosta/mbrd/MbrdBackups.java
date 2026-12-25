@@ -65,6 +65,26 @@ final class MbrdBackups {
         moveIfThere(folderFor(dir, from), folder);
     }
 
+    /** As move(), into a boards folder on another file system, where no rename
+     *  reaches: the copies are copied, each with its time, then deleted. */
+    static void carry(File from, File fromDir, File to, File toDir, long now) throws IOException {
+        File old = folderFor(fromDir, from);
+        if (!old.isDirectory()) return;
+        File folder = folderFor(toDir, to);
+        File staging = new File(toDir, folder.getName() + "-tmp");
+        MbrdRoot.deleteTree(staging);
+        if (!staging.mkdirs()) throw new IOException("could not make " + staging.getName());
+        for (File copy : sorted(old)) {
+            File landed = new File(staging, copy.getName());
+            MbrdRoot.copyFile(copy, landed);
+            //noinspection ResultOfMethodCallIgnored
+            landed.setLastModified(copy.lastModified());
+        }
+        moveIfThere(folder, new File(toDir, folder.getName() + "-" + now));
+        moveIfThere(staging, folder);
+        MbrdRoot.deleteTree(old);
+    }
+
     private static void moveIfThere(File from, File to) throws IOException {
         if (from.isDirectory() && !from.renameTo(to)) throw new IOException("could not rename " + from.getName());
     }

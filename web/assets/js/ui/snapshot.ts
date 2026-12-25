@@ -478,12 +478,13 @@ const turnOf = (it: Item, look: Look) =>
 /**
  * Whether a card casts a shadow. Not a sticker or a fence - a mark pressed
  * onto the board and a line drawn round part of it, neither a thing lying on
- * top. Nor a cut-out, which has no card to cast one (and without this check
- * grew a border and shadow back on export - a bug seen only by whoever prints
- * one). Nor a sticky at low opacity, which the board draws with no shadow twin
- * (noTwin() in canvas/items.ts).
+ * top. Nor a pen drawing or a cut-out, which have no card to cast one (and
+ * without this check grew a border and shadow back on export - a bug seen only
+ * by whoever prints one). Nor a sticky at low opacity, which the board draws
+ * with no shadow twin (noTwin() in canvas/items.ts). An archive and a folder do,
+ * though they have no twin there: here they are drawn as plain cards.
  */
-const casts = (it: Item) => it.type !== 'sticker' && it.type !== 'fence'
+const casts = (it: Item) => it.type !== 'sticker' && it.type !== 'fence' && it.type !== 'drawing'
   && it.meta?.bare !== true && !(it.type === 'note' && itemFaded(it));
 
 /**

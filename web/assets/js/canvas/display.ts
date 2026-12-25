@@ -5,7 +5,7 @@
 import { getAsset, assetURL } from '../storage/assets.ts';
 import { loadMatte, saveMatte, forgetMatte } from '../storage/matte-cache.ts';
 import { quality } from '../quality.ts';
-import { DISPLAY_SIDE } from '../optimize/picture.ts';
+import { DISPLAY_SIDE, isAnimated } from '../optimize/picture.ts';
 import { blobDimensions } from '../image-header.ts';
 import { serial } from '../util.ts';
 import { cutout, matteModel, MODEL_NAME, ORT_VERSION } from './matte.ts';
@@ -130,6 +130,8 @@ async function start(
   if (!derived(crop, rot, matte)) {
     const a = getAsset(hash);
     if (!a) return null;
+    // A copy is one frame, so a picture that moves is shown as its own file.
+    if (a.blob && await isAnimated(a.blob)) return publish(hash, crop, rot, matte, null, mine);
     const dims = a.blob ? await blobDimensions(a.blob) : null;
     if (dims && copyScale(Math.max(dims.w, dims.h)) === 1) return publish(hash, crop, rot, matte, null, mine);
     if (dims && baked && getAsset(baked)) return publish(hash, crop, rot, matte, baked, mine);

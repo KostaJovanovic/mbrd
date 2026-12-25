@@ -264,9 +264,10 @@ export function openDarkroom(id: string) {
   // Clear both: any run in flight belongs to the last picture. Without the
   // key reset, a second opening shows the previous cut-out until something
   // moves; without the counter bump, a slow run from that picture could land
-  // on this one.
+  // on this one. That run no longer takes its busy mark off, so it goes here.
   cutoutKey = '';
   cutoutRun++;
+  dlg?.classList.remove('dk-busy');
   // The *original*, not the display copy - the copy already has the crop/turn/
   // cutout applied, so editing against it would compose each new rectangle on
   // top of the last with no way back to the full frame. Original still means
@@ -482,8 +483,9 @@ function paintCutout() {
     cv.hidden = true;
     cutoutKey = '';
     // Bumped on the way out too, so a run in flight when the button is switched
-    // off cannot un-hide the canvas when it lands.
+    // off cannot un-hide the canvas when it lands - nor take the busy mark off.
     cutoutRun++;
+    dlg?.classList.remove('dk-busy');
     return;
   }
   // Everything the cut depends on. Grade is deliberately excluded: it's a
@@ -757,11 +759,7 @@ function refitCard(id: string) {
   const w = Math.max(1, Math.round(h * aspect));
   if (w === it.w && h === it.h) return;
   const before = snapshotGeom([id]);
-  applyGeom([{
-    id,
-    x: it.x + (it.w - w) / 2,
-    y: it.y + (it.h - h) / 2,
-    w, h, rot: it.rot, z: it.z,
-  }]);
+  // x and y are the centre, so they stay.
+  applyGeom([{ id, x: it.x, y: it.y, w, h, rot: it.rot, z: it.z }]);
   commitGeom('Crop', before);
 }

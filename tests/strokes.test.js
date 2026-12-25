@@ -102,9 +102,14 @@ test('simplify folds a straight run to its ends and keeps a corner', () => {
 
 test('settle brings a long scribble under the point ceiling', () => {
   const zig = Array.from({ length: MAX_POINTS * 3 }, (_, i) => ({ x: i, y: (i % 2) * 30, p: 0.5 }));
+  const from = performance.now();
   const out = settle(zig);
+  assert.ok(performance.now() - from < 1000, 'the page was held while the stroke landed');
   assert.ok(out.length <= MAX_POINTS);
-  assert.ok(out.length >= 2);
+  assert.deepEqual([out[0], out.at(-1)], [zig[0], zig.at(-1)]);
+  // It came back as two points once: a straight line, for good.
+  const turns = out.filter((q, i) => i && Math.abs(q.y - out[i - 1].y) === 30).length;
+  assert.ok(turns > MAX_POINTS * 0.9, `still a scribble: ${turns} swings`);
 });
 
 test('the burst rule needs both the time and the reach', () => {

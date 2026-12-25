@@ -111,6 +111,29 @@ test('a substituted encode still has to earn its place', async (t) => {
   assert.equal(shrunk, null, 'a re-encode that saves nothing must still be refused');
 });
 
+test('a picture that moves is left alone, whatever its type says', async (t) => {
+  const api = stubEncoder();
+  t.after(api.restore);
+  const chunk = (name, size) => {
+    const b = new Uint8Array(12 + size);
+    new DataView(b.buffer).setUint32(0, size);
+    b.set(new TextEncoder().encode(name), 4);
+    return b;
+  };
+  const png = (...chunks) => new Blob([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10), chunk('IHDR', 13), ...chunks], { type: 'image/png' });
+  const profile = chunk('iCCP', 6000), picture = chunk('IDAT', 30000);
+  assert.ok(await shrinkPicture(png(profile, picture)), 'a still one is shrunk');
+  assert.equal(await shrinkPicture(png(profile, chunk('acTL', 8), picture)), null);
+  assert.equal(await makeThumb(png(profile, chunk('acTL', 8), picture), 4000), null);
+
+  // A first frame past the first 4 KB used to hide the second.
+  const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2,
+    ...Array.from({ length: 30 }, () => [255, ...new Array(255).fill(1)]).flat(), 0];
+  const gif = frames => new Blob([Uint8Array.from([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...Array(frames).fill(frame).flat(), 0x3b])], { type: 'image/gif' });
+  assert.ok(await makeThumb(gif(1), 4000), 'a still one has a thumbnail');
+  assert.equal(await makeThumb(gif(2), 4000), null);
+});
+
 // ── makeThumb ─────────────────────────────────────────────────────────────
 
 test('a thumbnail is still cut where the engine will not write WebP', async (t) => {

@@ -187,6 +187,7 @@ const WORDS: Record<UpdateState, (offer: UpdateOffer) => string> = {
   failed: () => 'Retry update',
   checking: () => 'Checking for updates',
   current: () => 'Up to date',
+  absent: () => 'No update for this system yet',
   dev: () => 'No updates in a dev copy',
 };
 

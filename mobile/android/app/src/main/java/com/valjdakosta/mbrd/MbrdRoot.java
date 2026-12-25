@@ -130,6 +130,13 @@ final class MbrdRoot {
             return;
         }
         for (String path : moved.keySet()) {
+            // Its earlier versions too. A failure leaves those behind, and never the board.
+            try {
+                MbrdBackups.carry(new File(path), new File(privateBoards, MbrdBackups.DIR),
+                    new File(moved.get(path)), new File(boards, MbrdBackups.DIR), System.currentTimeMillis());
+            } catch (IOException | RuntimeException e) {
+                Logger.warn(TAG, "could not move the backups of " + path + ": " + e.getMessage());
+            }
             //noinspection ResultOfMethodCallIgnored
             new File(path).delete();
             Logger.info(TAG, "moved " + path + " to " + moved.get(path));
@@ -189,7 +196,7 @@ final class MbrdRoot {
         }
     }
 
-    private static void copyFile(File from, File to) throws IOException {
+    static void copyFile(File from, File to) throws IOException {
         try (InputStream in = new FileInputStream(from); FileOutputStream out = new FileOutputStream(to)) {
             byte[] buf = new byte[1 << 16];
             int n;

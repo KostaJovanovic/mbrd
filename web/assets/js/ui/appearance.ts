@@ -9,6 +9,7 @@ import {
 import { whimsyControlsSnap, AXIS_TOKENS } from '../layout-settings.ts';
 import { DEFAULT_PALETTE_SOURCES } from '../board-schema.ts';
 import { cssMs, readToken, reducedMotion, toHex } from '../util.ts';
+import { reportCaught } from '../errors.ts';
 import { readPrefJSON, writePref } from '../prefs.ts';
 import { paletteFromAccent, neutralPalette, darkSheet, PALETTE_TOKENS } from './pigments.ts';
 import { markScheme, isDarkShown, setDarkHandler } from './scheme.ts';
@@ -469,7 +470,7 @@ function goDynamic() {
   delete current.auto;
   persist();
   syncControls();
-  recolourFromBoard().catch(() => {});
+  recolourFromBoard().catch(err => reportCaught(err, 'taking colours from the board'));
 }
 
 // Switch to a named palette. Drops all pigment tokens (including hand-picked).

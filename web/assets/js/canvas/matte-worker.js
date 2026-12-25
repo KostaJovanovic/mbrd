@@ -53,10 +53,9 @@ const SIDE = 320;
 /**
  * The session, built once on the first job.
  *
- * A settled-once promise rather than a retry: building it means a 4.4 MB fetch,
- * a parse and a wasm compile, and a second job must wait for the first attempt
- * rather than start a second one. It resolves to null on failure instead of
- * rejecting, so a caller reads one shape of answer either way.
+ * A promise, because building it means a 4.4 MB fetch, a parse and a wasm
+ * compile, and a second job must wait for the first attempt rather than start
+ * a second one. A failed attempt is forgotten, so the next job tries again.
  */
 let session = null;
 
@@ -76,6 +75,7 @@ function load() {
         graphOptimizationLevel: 'all',
       });
     })();
+    session.catch(() => { session = null; });
   }
   return session;
 }

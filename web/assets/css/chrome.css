@@ -1050,12 +1050,9 @@
    under a finger is the one saying it will do something. */
 #tour button:active:not(:disabled) { background: var(--paper-3); }
 /* Greyed at the ends. Clamped rather than wrapped - see stepTour() - so the
-   first and last stops each have one dead button, and it has to look dead.
-
-   --ink-3 and nothing else: it is already ink at 38%, and the `opacity: 0.45`
-   that used to sit on top of it made these two roughly twice as faint as the
-   zoom cluster's dead buttons, which had it right all along. */
-#tour button:disabled { color: var(--ink-3); cursor: default; }
+   first and last stops each have one dead button, and it has to look dead:
+   half as strong as the grey a live one rests in, as the zoom cluster's are. */
+#tour button:disabled { color: color-mix(in srgb, var(--ink-3) 55%, transparent); cursor: default; }
 #tour button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
 #tour button svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* The one thing the close does not share, and it is space rather than shape:

@@ -150,15 +150,18 @@ export function beginStroke(at: { x: number, y: number }, pressure: number, onCa
   }
 }
 
-/** The pointer moved with the stroke down. */
-export function extendStroke(at: { x: number, y: number }, pressure: number) {
+/** The pointer moved with the stroke down, through these points since the last
+ *  frame. Drawn once for all of them: the whole stroke is outlined each time. */
+export function extendStroke(passed: readonly Pt[]) {
   if (!live) return;
-  const last = live.pts[live.pts.length - 1];
-  // Under a tenth of a unit is the same point once stored.
-  if (Math.abs(at.x - last.x) < 0.1 && Math.abs(at.y - last.y) < 0.1) return;
-  live.pts.push({ x: at.x, y: at.y, p: pressure });
-  if (live.tool === 'eraser') erase(last, at);
-  else drawLive();
+  for (const at of passed) {
+    const last = live.pts[live.pts.length - 1];
+    // Under a tenth of a unit is the same point once stored.
+    if (Math.abs(at.x - last.x) < 0.1 && Math.abs(at.y - last.y) < 0.1) continue;
+    live.pts.push(at);
+    if (live.tool === 'eraser') erase(last, at);
+  }
+  drawLive();
 }
 
 /** The stroke drawn in the window: the world points to screen ones, outlined

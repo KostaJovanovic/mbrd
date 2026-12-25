@@ -8,7 +8,7 @@
 import { app, shell } from 'electron';
 import { access, mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { writeAtomic } from './atomic.mts';
+import { STALE_TMP_MS, writeAtomic } from './atomic.mts';
 import { moveBackups } from './backups.mts';
 import { isFolderBoard, nthName, plainName } from './board-names.mts';
 import { backupFolder, checked, trustFolder, vouch } from './files.ts';
@@ -69,10 +69,6 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   queue = run.catch(() => {});
   return run;
 }
-
-/** A write's temp file older than this was left by a process that died
- *  mid-write: no live write takes an hour. */
-const STALE_TMP_MS = 60 * 60 * 1000;
 
 /** The folder and the boards in it, made if it is missing. Hidden files and
  *  the temp files of a write (`.mbrd-tmp`) are not boards; a stale temp file

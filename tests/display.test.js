@@ -22,8 +22,9 @@ import { fakeIndexedDB } from './helpers.js';
 // this lands in time despite the imports above having already run.
 globalThis.indexedDB = fakeIndexedDB();
 
-/** A blob-alike: display.ts only reads .type, and putAsset only reads .size. */
-const imageBlob = (type = 'image/png') => ({ type, size: 1024 });
+/** A blob-alike with nothing in it to read: display.ts looks at .type and for a
+ *  moving picture's header, and putAsset only reads .size. */
+const imageBlob = (type = 'image/png') => ({ type, size: 1024, slice: () => new Blob() });
 
 /**
  * Install the four browser APIs display.ts reaches for, with the decode held

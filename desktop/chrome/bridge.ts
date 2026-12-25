@@ -13,10 +13,11 @@ export interface WinState {
  *  installs it. `downloading` counts `progress` from 0 to 1. `installing`:
  *  the app is closing into the new version. `manual`: this copy cannot
  *  replace itself (macOS, a portable copy), and a press opens the download
- *  page. `failed`: a press tries again. `checking`, `current` and `dev`
+ *  page. `failed`: a press tries again. `checking`, `current`, `absent`
+ *  (a newer version is out, with no file for this system yet) and `dev`
  *  answer Help > Check for updates, and pass. */
 export type UpdateState =
-  'available' | 'downloading' | 'installing' | 'manual' | 'failed' | 'checking' | 'current' | 'dev';
+  'available' | 'downloading' | 'installing' | 'manual' | 'failed' | 'checking' | 'current' | 'absent' | 'dev';
 
 export interface UpdateOffer {
   state: UpdateState;

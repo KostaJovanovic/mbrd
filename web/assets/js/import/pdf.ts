@@ -9,6 +9,7 @@
 // headers). Apache-2.0, pinned build.
 import { noPreview, canvasBlocked } from '../notify.ts';
 import { canvasReads } from '../canvas/surface.ts';
+import { lazyModule } from '../util.ts';
 
 // Exported for tests/vendor.test.js to verify against the shipped build.
 export const PDF_VERSION = '4.7.76';
@@ -54,19 +55,12 @@ type PdfJs = {
   }): { promise: Promise<PdfDocument> },
 };
 
-let libPromise: Promise<PdfJs> | null = null;
-
 /** Load pdf.js once. Not in SHELL (1.7 MB) — cached by the SW on first use. */
-function loadPdfjs(): Promise<PdfJs> {
-  if (!libPromise) {
-    libPromise = import(/* @vite-ignore */ pdfURL('pdf.min.mjs')).then(mod => {
-      const pdfjs = mod.default && mod.default.getDocument ? mod.default : mod;
-      pdfjs.GlobalWorkerOptions.workerSrc = pdfURL('pdf.worker.min.mjs');
-      return pdfjs;
-    });
-  }
-  return libPromise;
-}
+const loadPdfjs = lazyModule<PdfJs>(() => pdfURL('pdf.min.mjs'), mod => {
+  const pdfjs = mod.default && mod.default.getDocument ? mod.default : mod;
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfURL('pdf.worker.min.mjs');
+  return pdfjs;
+});
 
 async function toBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> {
   return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, quality));

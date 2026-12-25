@@ -252,9 +252,7 @@ test('two selected cards connect, and the join survives undo and redo', async ({
   expect(await joined()).toBe(true);
 });
 
-// Known bug from the 2026-10-08 survey (canvas/input.ts): a middle press during
-// a left drag pans over the move and never commits it. Unskip once fixed.
-test.fixme('a middle press mid-drag still commits the move', async ({ app }) => {
+test('a middle press mid-drag still commits the move', async ({ app }) => {
   const id = await sticker(app, 0, -150);
   const at = await toClient(app, 0, -150);
   await app.mouse.move(at.x, at.y);
