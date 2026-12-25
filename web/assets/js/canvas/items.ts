@@ -32,7 +32,7 @@ import { flyOut, cancelExit } from './exit-anim.ts';
 import { releaseStills } from './stills.ts';
 import { releaseTransports } from './transport.ts';
 import { releaseModels } from './model.ts';
-import { hidePlaceholders, placePlaceholders, showPlaceholders } from './placeholders.ts';
+import { cutTinySoon, hidePlaceholders, placePlaceholders, showPlaceholders } from './placeholders.ts';
 import * as spatial from './spatial.ts';
 
 // Three pure questions about what a card says, moved down to item-dom.ts but
@@ -446,6 +446,8 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   };
   bus.on('settings', key => { if (key === 'appearance') refreshTiles(); });
   bus.on('fonts', refreshTiles);
+  bus.on('items', cutTinySoon);
+  bus.on('item', cutTinySoon);
   // A layout-mode switch rewrites every item's geometry through writeLayout()
   // and announces it with 'layout' alone - no 'geom' per id, no 'items'. The old
   // whole-board scan read board.items fresh and never noticed; the index has to
@@ -1211,13 +1213,13 @@ function touches(item: Item, r: Bounds) {
          item.y + half >= r.y0 && item.y - half <= r.y1;
 }
 
-/** The cards in `r` with no node yet, for showPlaceholders(). */
+/** The cards in `r` with no node yet, the lowest first, for showPlaceholders(). */
 function unbuilt(r: Bounds) {
   const rolled = rolledFences();
   return [...spatial.queryRect(r)].flatMap(id => {
     const item = nodes.has(id) ? null : byId(id);
     return item && item.type !== 'title' && touches(item, r) && !rolledAway(item, rolled) ? [item] : [];
-  });
+  }).sort((a, b) => (stackIndex.get(a.id) ?? 0) - (stackIndex.get(b.id) ?? 0));
 }
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
@@ -1294,7 +1296,7 @@ export function sync(restack = true, viewPath = false) {
       // A pinch out builds nothing until it pauses: the maintainer's call, a
       // smooth zoom over a filled edge. A wheel's notches still fill in as they
       // go. With no covered rect the settling frame comes back for these.
-      // Until then a rectangle stands where each one goes.
+      // Until then a stand-in is where each one goes (placeholders.ts).
       if (viewPath && vp!.pinchingOut) { syncedRect = null; continue; }
       if (built >= buildBudget() || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
       built++;
