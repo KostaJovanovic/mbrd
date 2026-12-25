@@ -1158,19 +1158,3 @@ button.inv-line:focus-visible {
   border-radius: calc(var(--leaf) - 4px);
   object-fit: contain;
 }
-
-/* Fallback without color-mix() (WebKit < 16.2). Scrims matter most here:
-   without them the backdrop is transparent and the dialog has no dimming. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #ask::backdrop,
-  #credits::backdrop,
-  #inventory::backdrop,
-  #shortcuts::backdrop,
-  #compose::backdrop,
-  #link-props::backdrop,
-  #export-opts::backdrop,
-  #collage::backdrop,
-  #cut-editor::backdrop,
-  #darkroom::backdrop { background: rgb(var(--ink-c) / 42%); }
-  #darkroom-frame { box-shadow: 0 0 0 100vmax rgb(var(--ink-c) / 55%); }
-}

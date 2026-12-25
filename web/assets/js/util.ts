@@ -508,6 +508,13 @@ export function wallpaperHashes(raw: unknown): string[] {
   return presentHashes([raw.asset, ...customs.flatMap(c => (isRecord(c) && Array.isArray(c.parts) ? c.parts.flatMap(p => (isRecord(p) ? [p.asset, isRecord(p.photo) ? p.photo.asset : null] : [p])) : []))]);
 }
 
+/** The files a board names on no card: its fonts and its wallpaper. Read out of
+ *  files too, so nothing about its shape is trusted. */
+export function cardlessHashes(doc: { settings?: unknown, wallpaper?: unknown }): string[] {
+  const fonts = isRecord(doc.settings) && Array.isArray(doc.settings.fonts) ? doc.settings.fonts : [];
+  return [...presentHashes(fonts.map(f => (isRecord(f) ? f.hash : null))), ...wallpaperHashes(doc.wallpaper)];
+}
+
 /** The optimiser originals an item still names (ORIGINAL_HASH_KEYS). */
 export const originalHashes = (item: HashBearer): string[] =>
   presentHashes(ORIGINAL_HASH_KEYS.map(key => item?.meta?.[key]));

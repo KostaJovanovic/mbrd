@@ -286,13 +286,3 @@ button, input, select, textarea { font: inherit; color: inherit; }
   /* States shown by fill. */
   [aria-pressed="true"], .is-on, .is-selected { outline: 2px solid Highlight; }
 }
-
-/* color-mix() fallback for WebKit < 16.2. Entire shorthand restated. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  body {
-    background-image:
-      radial-gradient(58% 44% at 18% 12%, rgb(var(--accent-c) / calc(3% * var(--wash))), transparent 70%),
-      radial-gradient(52% 40% at 84% 78%, rgb(var(--leafy-c) / calc(4% * var(--wash))), transparent 72%),
-      radial-gradient(120% 100% at 50% 50%, transparent 55%, rgb(var(--ink-c) / calc(5% * var(--vignette))));
-  }
-}

@@ -17,7 +17,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  addItems, board, removeItems, setBoardMode, discardOriginals,
+  addItems, board, removeItems, setBoardMode, discardOriginals, loadBoard, setSetting,
 } from '../web/assets/js/state.ts';
 import { putAsset, clearAssets } from '../web/assets/js/storage/assets.ts';
 import { boardInventory } from '../web/assets/js/ui/inventory.ts';
@@ -271,6 +271,24 @@ test('the picture an Optimize replaced is held for undo, not called rubbish', ()
   assert.deepEqual(inv.freeable, ['b'.repeat(64)]);
   // Listed under the Timeline's heading, where the Delete button is.
   assert.deepEqual(inv.kept.timeline.map(g => g.head.name), ['original.jpg']);
+});
+
+test('what the board or a board inside it still uses is never offered for deletion', () => {
+  const [FONT, WALL, INNER, OLD] = ['a', 'b', 'c', 'd'].map(c => c.repeat(64));
+  loadBoard({
+    title: 'T', items: [{ id: 'k', type: 'board', w: 100, h: 100, meta: { board: 'inner' } }],
+    boards: { inner: { title: 'Inner', items: [{ id: 'p', ...photo({ asset: { hash: INNER } }) }] } },
+  });
+  [FONT, WALL, INNER, OLD].forEach(h => asset(h, 100));
+  setSetting('fonts', [{ hash: FONT, family: 'Kitchen Sans' }]);
+  setSetting('wallpaper', { customs: [{ n: 1, parts: [{ asset: WALL }] }] });
+  const cards = addItems([FONT, WALL, INNER, OLD].map(hash => photo({ asset: { hash } })));
+  removeItems(cards.map(c => c.id));
+  board.trash = [];
+
+  const inv = boardInventory();
+  assert.deepEqual(inv.freeable, [OLD], 'only the picture nothing but the history names');
+  assert.equal(inv.held.field.count, 2, 'the font and the wallpaper are the board\'s own');
 });
 
 test('forgetting the originals gives back the hashes and leaves the board alone', () => {

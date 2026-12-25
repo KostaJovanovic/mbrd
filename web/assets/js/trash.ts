@@ -15,7 +15,7 @@ import type { Item, TrashEntry } from './board-model.ts';
 import { stuckTo, isSticky, stuckPlacement } from './sticky.ts';
 import { refenceArrivals } from './fences.ts';
 import { fitBoardMode } from './layout.ts';
-import { heldHashes, isRecord, extOf } from './util.ts';
+import { cardlessHashes, heldHashes, isRecord, extOf } from './util.ts';
 // emptyTrash() rewrites the ledger's copies via this.
 import { rewriteRecorded } from './timeline.ts';
 import { clippedItems } from './clipboard.ts';
@@ -441,9 +441,12 @@ export function emptyTrash() {
   for (const entry of keeping) for (const hash of allHashes(entry.item)) kept.add(hash);
   // A cut card waits here to be pasted, and would paste with no bytes.
   for (const it of clippedItems()) for (const hash of allHashes(it)) kept.add(hash);
+  // A font or a wallpaper lives on without the card it came with.
+  for (const hash of cardlessHashes(board)) kept.add(hash);
   // Every other board in the file: the store is one for the whole tree, so a
   // picture this bin let go of may still be on a card a level up or down.
   for (const doc of otherLevels()) {
+    for (const hash of cardlessHashes(doc)) kept.add(hash);
     for (const it of Array.isArray(doc.items) ? doc.items : []) for (const hash of allHashes(it)) kept.add(hash);
     for (const t of Array.isArray(doc.trash) ? doc.trash : []) {
       for (const hash of allHashes(isRecord(t) ? t.item : null)) kept.add(hash);

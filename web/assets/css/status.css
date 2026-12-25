@@ -223,8 +223,3 @@
   /* The strip fades where it rests instead of dropping in from above it. */
   #busy { translate: -50% 0; }
 }
-
-/* Fallback for WebKit below 16.2, which lacks color-mix(). */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #drop-overlay { background: rgb(var(--accent-warm-c) / 14%); }
-}

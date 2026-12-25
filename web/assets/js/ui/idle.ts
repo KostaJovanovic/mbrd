@@ -1,5 +1,5 @@
-// Fades corner chrome after 15 s of inactivity. Any pointer, key, wheel, or
-// viewport change wakes it. Sidebar is not affected — it is a deliberate open.
+// Fades corner chrome after 15 s of inactivity, and the sidebar with it except
+// on a phone (chrome.css). Any pointer, key, wheel, or viewport change wakes it.
 
 import type { Viewport } from '../canvas/viewport.ts';
 

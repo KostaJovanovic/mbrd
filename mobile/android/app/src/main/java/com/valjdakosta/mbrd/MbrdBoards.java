@@ -111,10 +111,20 @@ public class MbrdBoards extends Plugin {
                 // same file here, and is still a rename, as on the desktop.
                 if (to.getName().equals(from.getName())) to = from;
                 else if (!from.renameTo(to)) throw new IOException("could not rename " + from.getName());
+                else moveBackups(from, to, dir);
             }
             call.resolve(ref(to));
         } catch (IOException e) {
             call.reject(e.getMessage());
+        }
+    }
+
+    /** The renamed board's earlier versions. A failure never fails the rename, which is done. */
+    private static void moveBackups(File from, File to, File dir) {
+        try {
+            MbrdBackups.move(from, to, new File(dir, MbrdBackups.DIR), System.currentTimeMillis());
+        } catch (IOException | RuntimeException e) {
+            Logger.warn(TAG, "could not move the backups of " + from.getName() + ": " + e.getMessage());
         }
     }
 

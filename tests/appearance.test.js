@@ -14,18 +14,7 @@ import {
 } from '../web/assets/js/layout-settings.ts';
 import { ROOT, WEB, read } from './helpers.js';
 
-/**
- * tokens.css down to the point where it stops describing the look.
- *
- * Section 7 is the WebKit<16.2 fallback inside `@supports not`: derived
- * tokens, not part of the look API. Cut here or the parity tests below would
- * count it as fourteen new pigments per palette.
- */
-const lookTokens = () => {
-  const css = read(join(WEB, 'assets', 'css', 'tokens.css'));
-  const at = css.indexOf('@supports not (color: color-mix(in srgb, red, blue))');
-  return at < 0 ? css : css.slice(0, at);
-};
+const lookTokens = () => read(join(WEB, 'assets', 'css', 'tokens.css'));
 
 // ---------------------------------------------------------------------------
 // The two attacks

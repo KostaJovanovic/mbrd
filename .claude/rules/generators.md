@@ -12,7 +12,7 @@ Moved out of the root `CLAUDE.md`, which points here.
 Generators, run when their source changes:
 `node tools/gen-formats.mjs` (→ `import/formats.ts`), `tools/gen-stickers.mjs`
 (→ `stickers.svg`), `research/wallpaper-photos/ship.py [name...]` (→ the side
-pictures in `web/assets/img/wallpaper/` and `ui/wallpaper-photos.ts`, then `phone_ship.mjs` beside it → `ui/wallpaper-phone.ts`; that
+pictures in `web/assets/img/wallpaper/` and `ui/wallpaper-photos.ts`, split into the things that move alone by `splits.json` there, then `phone_ship.mjs` beside it → `ui/wallpaper-phone.ts`; that
 folder is gitignored and only on the maintainer's disk), `node tools/gen-patch-page.mjs` (→ `web/patch.html`),
 `node tools/gen-app-icons.mjs` (`tools/app-icons/` → `web/assets/img/icon-*.png`,
 `web/assets/img/app-icons/` and `desktop/icons/`, then `npm run icons` in

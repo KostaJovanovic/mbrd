@@ -67,6 +67,27 @@ test('a card is never pointed at bytes this machine does not hold', () => {
   assert.equal(clip.asset.hash, CLIP);
 });
 
+test('a board inside the board leaves its bin, history and originals behind too', () => {
+  const inner = id => item({ id, type: 'board', meta: { board: id } });
+  const given = {
+    ...board(),
+    items: [...board().items, inner('b1')],
+    trash: [{ item: inner('binned'), at: 1 }],
+    boards: { b1: { ...board(), items: [...board().items, inner('b2')] }, b2: board(), binned: board() },
+  };
+  const before = JSON.stringify(given);
+  const copy = viewingCopy(given, all);
+  assert.deepEqual(Object.keys(copy.boards), ['b1', 'b2'], 'a board whose card was in the bin goes with it');
+  for (const doc of Object.values(copy.boards)) {
+    assert.deepEqual(doc.trash, []);
+    assert.equal('timeline' in doc, false);
+  }
+  const hashes = boardAssetHashes(copy);
+  assert.ok(hashes.has(DISPLAY));
+  for (const h of [ORIGINAL, CLIP, H('f')]) assert.equal(hashes.has(h), false);
+  assert.equal(JSON.stringify(given), before);
+});
+
 test('the board handed in is left as it was', () => {
   const given = board();
   const before = JSON.stringify(given);

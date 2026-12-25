@@ -4,7 +4,8 @@
 // (research/boards-in-boards-2026-10-07.md). Below board-schema.ts, which
 // writes the whole tree out wherever in it the board on screen is.
 
-import { isRecord, itemHashes, uid } from './util.ts';
+import { cardlessHashes, isRecord, itemHashes, uid } from './util.ts';
+import { timelineHashes } from './timeline.ts';
 
 /** One board's document, as serializeBoard() writes it and a file holds it. */
 export type BoardDoc = Record<string, unknown>;
@@ -156,7 +157,8 @@ export function subtreeOf(items: readonly unknown[]): Docs {
   return out;
 }
 
-/** Every content hash the cards of these documents name, bin included. */
+/** Every content hash these documents name: their cards', bin included, their
+ *  fonts', their wallpaper's and their history's. */
 export function docsHashes(docs: Docs): string[] {
   const out: string[] = [];
   for (const doc of Object.values(docs)) {
@@ -167,6 +169,8 @@ export function docsHashes(docs: Docs): string[] {
       const hash = isRecord(raw.asset) && typeof raw.asset.hash === 'string' ? raw.asset.hash : undefined;
       out.push(...itemHashes({ asset: { hash }, meta: isRecord(raw.meta) ? raw.meta : null }));
     }
+    // Null when it has none: left out, it would be asked about the board on screen.
+    out.push(...cardlessHashes(doc), ...timelineHashes(doc.timeline ?? null));
   }
   return out;
 }

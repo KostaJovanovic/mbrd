@@ -10,8 +10,9 @@ export type Surface = {
 };
 
 /** A `w` x `h` drawing surface with a 2D context, or null. Tries OffscreenCanvas
- * first, then <canvas>. Smoothing set to 'high' — default 'low' aliases edges. */
-export function surface(w: number, h: number, opts: { alpha?: boolean } = {}): Surface | null {
+ * first, then <canvas>. Smoothing set to 'high' — default 'low' aliases edges.
+ * `read` for one drawn only to have its pixels read, which Chromium then keeps off the GPU. */
+export function surface(w: number, h: number, opts: { alpha?: boolean, read?: boolean } = {}): Surface | null {
   // Falls through to <canvas> when OffscreenCanvas gives no 2D context.
   return withContext(offscreen(w, h), opts) || withContext(element(w, h), opts);
 }
@@ -24,7 +25,7 @@ export function surface(w: number, h: number, opts: { alpha?: boolean } = {}): S
  */
 function withContext(
   canvas: OffscreenCanvas | HTMLCanvasElement | null,
-  opts: { alpha?: boolean },
+  opts: { alpha?: boolean, read?: boolean },
 ): Surface | null {
   if (!canvas) return null;
   // Wrapped in try — some engines throw on unknown args.
@@ -32,7 +33,7 @@ function withContext(
   try {
     // SAFETY: tsc cannot narrow getContext() across the union. '2d' gives CanvasRenderingContext2D
     // on an element and OffscreenCanvasRenderingContext2D on an OffscreenCanvas - the two arms of Surface['ctx'].
-    ctx = canvas.getContext('2d', { alpha: opts.alpha !== false }) as Surface['ctx'] | null;
+    ctx = canvas.getContext('2d', { alpha: opts.alpha !== false, willReadFrequently: !!opts.read }) as Surface['ctx'] | null;
   } catch { /* the next canvas, or null */ }
   if (!ctx) return null;
   ctx.imageSmoothingEnabled = true;

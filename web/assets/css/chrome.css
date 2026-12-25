@@ -1112,6 +1112,16 @@
   pointer-events: none;
   transition: opacity calc(var(--dur-base) * 6) var(--ease);
 }
+/* The sidebar too, hidden and not closed: it comes back open, where it was.
+   Never on a phone: there it is the screen being read, and the tap that woke
+   it would also press the row it landed on. */
+@media not all and (pointer: coarse) {
+  :root.is-idle #sidebar {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity calc(var(--dur-base) * 6) var(--ease);
+  }
+}
 
 /* ---------------------------------------------------------------------------
    Touring - the board being shown rather than worked on. ui/tour.ts puts the
@@ -1686,11 +1696,3 @@
 #hud span + span { border-left: 1px solid var(--rule); }
 #hud-xy { color: var(--accent-deep); }
 #hud[hidden] { display: none; }
-
-/* Without color-mix(), for WebKit below 16.2 - section 7 of tokens.css carries
-   the argument and declares the channel-form tokens. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  :is(#zoom-ctl, #history-ctl) > button:disabled { opacity: 0.55; }
-  #nowplaying .np-line-base { stroke: rgb(var(--ink-c) / 22%); }
-  #scale-bar-label { background: rgb(var(--paper-card-c) / 78%); }
-}

@@ -425,15 +425,6 @@
 .library-foot button { width: auto; }
 .library-foot-note { padding: 0 10px; font-size: var(--t-small); color: var(--ink-3); }
 
-/* Without color-mix(), for WebKit below 16.2 - section 7 of tokens.css carries
-   the argument and declares the channel-form tokens. Above the phone section,
-   so its opaque backdrop still wins there. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #library { background: rgb(var(--ink-c) / 34%); }
-  .library-cloud { background: rgb(var(--paper-c) / 82%); }
-  .library-check { background: rgb(var(--ink-c) / 30%); }
-}
-
 /* =========================================================
    A phone: a screen of the app, not a box floating over it
    ========================================================= */

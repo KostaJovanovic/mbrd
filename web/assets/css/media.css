@@ -315,12 +315,3 @@
   border-top: none;
 }
 #world.zoom-far .media-dead { display: none; }
-
-/* Fallback without color-mix() -- see tokens.css section 7. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  .card-cover { box-shadow: 0 0 0 var(--board-hairline) rgb(var(--ink-c) / 10%); }
-  .wave-base i { background: rgb(var(--ink-c) / 38%); }
-  #world.zoom-far .card-audio.has-cover .play {
-    background: rgb(var(--paper-card-c) / 84%);
-  }
-}

@@ -777,12 +777,3 @@
 /* Caption plate off — "no card" means no card. :not(.is-editing) because F2
    renames by putting the caret in this very label. */
 .item[data-bare]:not(.is-editing) .item-bar { display: none; }
-
-/* Fallback without color-mix() (WebKit < 16.2). */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  .swatch-well,
-  .style-tile-shot,
-  .style-tile-chip {
-    box-shadow: 0 0 0 var(--board-hairline) rgb(var(--ink-c) / 10%);
-  }
-}

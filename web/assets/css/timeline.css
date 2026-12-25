@@ -348,15 +348,3 @@
   #timeline-strip .tl-where { display: none; }
   #timeline-strip { gap: 4px; }
 }
-
-/* Fallback without color-mix() -- see tokens.css section 7. */
-@supports not (color: color-mix(in srgb, red, blue)) {
-  #timeline-strip .tl-step:hover .tl-dot { background: rgb(var(--ink-c) / 8%); }
-  #timeline-strip .tl-step.is-ruled .tl-dot {
-    box-shadow: 0 0 0 var(--hairline) rgb(var(--accent-c) / 55%);
-  }
-  #timeline-strip .tl-step.is-at .tl-dot,
-  #timeline-strip .tl-step.is-at:hover .tl-dot { background: rgb(var(--ink-c) / 12%); }
-  #timeline-strip .tl-scroll { background: rgb(var(--ink-c) / 7%); }
-  #timeline-strip .tl-thumb { background: rgb(var(--ink-c) / 30%); }
-}

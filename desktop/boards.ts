@@ -9,8 +9,9 @@ import { app, shell } from 'electron';
 import { access, mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { writeAtomic } from './atomic.mts';
+import { moveBackups } from './backups.mts';
 import { isFolderBoard, nthName, plainName } from './board-names.mts';
-import { checked, trustFolder, vouch } from './files.ts';
+import { backupFolder, checked, trustFolder, vouch } from './files.ts';
 import type { Ref } from './files.ts';
 import { log } from './log.ts';
 
@@ -132,6 +133,11 @@ export function rename(path: unknown, suggested: unknown): Promise<Ref | null> {
     await move(from, to);
     vouch(to);
     log('info', 'board renamed', { from, to });
+    try {
+      await moveBackups(from, to, backupFolder());
+    } catch (err) {
+      log('warn', 'could not move the backups of a renamed board', { from, to, err: String(err) });
+    }
     return refOf(to);
   });
 }

@@ -10,9 +10,7 @@ import {
 } from '../web/assets/js/ui/pigments.ts';
 import { mixHex } from '../web/assets/js/color.ts';
 
-const all = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
-// Stop before the @supports-not legacy block to avoid reading palettes twice.
-const css = all.slice(0, all.indexOf('@supports not (color: color-mix(in srgb, red, blue))'));
+const css = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
 
 // Papyrus (base :root) gets the bare selector with no palette attribute.
 const looks = [[null, css.slice(css.indexOf(':root {'), css.indexOf('/* ====', css.indexOf(':root {')))]];
