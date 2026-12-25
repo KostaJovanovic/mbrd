@@ -99,7 +99,8 @@ export function showPlaceholders(vp: Viewport, unbuilt: (r: Bounds) => Item[]) {
     canvas = document.createElement('canvas');
     canvas.id = 'card-places';
     canvas.setAttribute('aria-hidden', 'true');
-    (vp.plane ?? vp.world).before(canvas);
+    // Over #web-plane, or a fence's face there hides the cards inside it.
+    vp.world.before(canvas);
   }
   // Assigning a size clears it as well.
   canvas.width = Math.ceil(vp.width);
@@ -109,13 +110,15 @@ export function showPlaceholders(vp: Viewport, unbuilt: (r: Bounds) => Item[]) {
   const hw = vp.cx / vp.zoom * REACH, hh = vp.cy / vp.zoom * REACH;
   cover = { x0: vp.pan.x - hw, y0: vp.pan.y - hh, x1: vp.pan.x + hw, y1: vp.pan.y + hh };
   s = vp.zoom / REACH;
-  const flat = ctx.strokeStyle = readToken('--rule');
+  // Thin ink and not a grey of its own, which a fence can be the very colour of.
+  const flat = ctx.strokeStyle = readToken('--ink');
   ctx.lineWidth = 1 / s;
   for (const item of unbuilt(cover)) {
     const a = -(item.rot || 0) * Math.PI / 180, cos = Math.cos(a) * s, sin = Math.sin(a) * s;
     // World y points up and a canvas's down.
     ctx.setTransform(cos, sin, -sin, cos, (item.x - cover.x0) * s, (cover.y1 - item.y) * s);
     const pic = tiny.get(tinyKey(item));
+    ctx.globalAlpha = pic ? 1 : 0.12;
     if (pic) { drawPhoto(ctx, pic, item); continue; }
     ctx.fillStyle = flat;
     // A fence is an area with cards in it, so only its edge.
