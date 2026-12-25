@@ -174,87 +174,29 @@ body {
   /* Optical centring — box-centred reads low. */
   transform: translateY(-4%);
 }
-/* Sized in vw (clamped) because it owns the whole screen at this point. */
+/* The word in Collage letters: a window on six pictures of it, one under the other,
+   ten a second. Written by tools/gen-splash.mjs. Moved by transform, which runs
+   while the main thread boots. One lap ends on the first, where animations are off. */
 .splash-word {
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: clamp(46px, 13vw, 92px);
-  line-height: 0.95;
-  letter-spacing: calc(0.02em * var(--ls-scale));
-  color: var(--ink);
-  /* Hidden until the display face loads. */
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
+  width: min(340px, 74vw);
+  aspect-ratio: 680 / 199;
+  overflow: hidden;
 }
-#splash.is-lettered .splash-word { opacity: 1; }
+.splash-word i {
+  display: block;
+  height: 600%;
+  background: url("../img/splash-light.webp") 0 0 / 100% 100%;
+  animation: splash-word 0.6s steps(6) infinite;
+}
+:root[data-scheme="dark"] .splash-word i { background-image: url("../img/splash-dark.webp"); }
+@keyframes splash-word { to { transform: translateY(-100%); } }
+@media (prefers-reduced-motion: reduce) { .splash-word i { animation: none; } }
 .splash-sub {
   font-family: var(--font-body);
   font-size: var(--t-small);
   font-style: var(--display-italic);
   letter-spacing: calc(0.04em * var(--ls-scale));
   color: var(--ink-3);
-}
-/* Boot loader: three cards + two threads. Whimsy tokens shape the animation. */
-.splash-thread {
-  display: flex;
-  align-items: center;
-  margin-top: 14px;
-  width: min(248px, 62vw);
-}
-.splash-card {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--item-shadow);
-  animation: splash-card 2.8s var(--ease-back) infinite both;
-}
-/* Per-card tilt; middle card is the accent. */
-.splash-thread .splash-card:nth-child(1) { --splash-tilt: calc(var(--tilt-max) * -1); }
-.splash-thread .splash-card:nth-child(3) {
-  --splash-tilt: var(--tilt-max);
-  background: var(--accent);
-  border-color: var(--accent-text);
-}
-.splash-thread .splash-card:nth-child(5) { --splash-tilt: calc(var(--tilt-max) * -0.55); }
-.splash-line {
-  flex: 1;
-  height: 2px;
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-  /* --ease not --ease-back — no overshoot on threads. */
-  transform-origin: left center;
-  animation: splash-line 2.8s var(--ease) infinite both;
-}
-/* Staggered delays. */
-.splash-thread > :nth-child(1) { animation-delay: 0s; }
-.splash-thread > :nth-child(2) { animation-delay: 0.16s; }
-.splash-thread > :nth-child(3) { animation-delay: 0.34s; }
-.splash-thread > :nth-child(4) { animation-delay: 0.5s; }
-.splash-thread > :nth-child(5) { animation-delay: 0.68s; }
-/* Drop in, hold, shrink out. */
-@keyframes splash-card {
-  0%   { opacity: 0; transform: scale(0.2) rotate(0deg); }
-  16%  { opacity: 1; transform: scale(1) rotate(var(--splash-tilt, 0deg)); }
-  64%  { opacity: 1; transform: scale(1) rotate(var(--splash-tilt, 0deg)); }
-  80%  { opacity: 0; transform: scale(0.72) rotate(0deg); }
-  100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-}
-@keyframes splash-line {
-  0%   { opacity: 0; transform: scaleX(0); }
-  8%   { opacity: 1; transform: scaleX(0); }
-  26%  { opacity: 1; transform: scaleX(1); }
-  64%  { opacity: 1; transform: scaleX(1); }
-  80%  { opacity: 0; transform: scaleX(1); }
-  100% { opacity: 0; transform: scaleX(0); }
-}
-/* Reduced motion: hold the last frame, not no-animation (reads as stalled). */
-@media (prefers-reduced-motion: reduce) {
-  .splash-card,
-  .splash-line { animation: none; }
-  .splash-card { transform: rotate(var(--splash-tilt, 0deg)); }
 }
 
 /* Grain pseudo on the mobile frame. */

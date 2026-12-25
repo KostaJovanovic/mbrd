@@ -24,8 +24,7 @@ test('the name on its own is marked', () => {
 });
 
 test('the full stop is part of the mark when it is there', () => {
-  // The sidebar and the splash both read "mbrd." - the stop belongs to
-  // the mark, not the sentence.
+  // The sidebar reads "mbrd." - the stop belongs to the mark, not the sentence.
   assert.deepEqual(marks('mbrd.'), ['mbrd.']);
   assert.deepEqual(marks('This is mbrd.'), ['mbrd.']);
 });

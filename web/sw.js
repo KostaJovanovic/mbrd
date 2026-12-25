@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v923';
+const VERSION = 'mbrd-v924';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -78,6 +78,9 @@ const SHELL = [
   './assets/img/icon-512.png',
   './assets/img/icon-maskable-192.png',
   './assets/img/icon-maskable-512.png',
+  // The word on the boot cover (base.css), which is up before anything else.
+  './assets/img/splash-light.webp',
+  './assets/img/splash-dark.webp',
   // Textures: without these the board loses its paper grain offline.
   './assets/img/paper-grain.webp',
   './assets/img/cork-board.webp',

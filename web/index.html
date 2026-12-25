@@ -228,34 +228,16 @@
 </noscript>
 <div id="splash" aria-hidden="true">
   <div class="splash-inner">
-    <div class="splash-word">mbrd.</div>
+    <!-- "mbrd" in Collage letters, that keep changing. CSS only: the main thread is busy. -->
+    <div class="splash-word"><i></i></div>
     <div class="splash-sub">Plan it, see it. Sorted.</div>
-    <!-- Splash animation: cards + threads, CSS-only (main thread is busy).
-         Five elements, staggered by nth-child. -->
-    <div class="splash-thread">
-      <i class="splash-card"></i><i class="splash-line"></i><i class="splash-card"></i><i class="splash-line"></i><i class="splash-card"></i>
-    </div>
   </div>
 </div>
 <script>
-  /* Two failsafes (must run even if main.js never parses):
-     1. Hold wordmark until its display font loads (fonts.load, not fonts.ready —
-        layout has not requested the font yet). Reads the computed font off the
-        element so the whimsy level picks the right face.
-     2. Rescue timer (6s): uncovers if main.js never boots. */
+  /* Rescue timer (6s): uncovers if main.js never boots or never parses. */
   (function () {
     var s = document.getElementById('splash');
     if (!s) return;
-    var letter = function () { s.classList.add('is-lettered'); };
-    try {
-      var word = s.querySelector('.splash-word');
-      if (document.fonts && document.fonts.load && word) {
-        var css = getComputedStyle(word);
-        document.fonts.load(css.fontWeight + ' 1em ' + css.fontFamily, 'mbrd.')
-          .then(letter, letter);
-        setTimeout(letter, 1200);
-      } else letter();
-    } catch (e) { letter(); }
     /* #load hash holds the cover for inspection (see dismissSplash in main.js). */
     addEventListener('load', function () {
       if (location.hash.indexOf('load') !== -1) return;
