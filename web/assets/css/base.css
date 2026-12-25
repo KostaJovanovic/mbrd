@@ -194,7 +194,6 @@ body {
 .splash-sub {
   font-family: var(--font-body);
   font-size: var(--t-small);
-  font-style: var(--display-italic);
   letter-spacing: calc(0.04em * var(--ls-scale));
   color: var(--ink-3);
 }
