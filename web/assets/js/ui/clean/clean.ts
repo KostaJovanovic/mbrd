@@ -429,6 +429,11 @@ export function initClean(viewport: Viewport) {
   // Every release (liftPointer()). Added once here: per session they would pile up.
   addEventListener('pointerup', liftPointer, true);
   addEventListener('pointercancel', liftPointer, true);
+  // The tool follows the hand over every button too, since the page cursor is
+  // hidden. The glass moves it itself (bindPointer()).
+  addEventListener('pointermove', e => {
+    if (on && held && e.target !== catcher) moveCursor(e.clientX, e.clientY);
+  }, true);
   // No right-click menu: stopped here, ahead of canvas/input.ts's on #viewport.
   addEventListener('contextmenu', e => {
     if (!on) return;
@@ -3135,12 +3140,8 @@ function wireBar() {
   topBar?.addEventListener('click', onBarClick);
   if (!bar) return;
   bar.addEventListener('click', onBarClick);
-  // The tool follows the hand onto the bar and zoom cluster (the page cursor is
-  // hidden). pointerdown also tells lift() early whether this is a finger.
-  for (const node of [bar, el('corner')]) {
-    node?.addEventListener('pointerdown', byTouch);
-    node?.addEventListener('pointermove', e => { if (on && held) moveCursor(e.clientX, e.clientY); });
-  }
+  // Tells lift() early whether this is a finger.
+  for (const node of [bar, el('corner')]) node?.addEventListener('pointerdown', byTouch);
 }
 
 function showBar(want: boolean) {
