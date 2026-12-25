@@ -292,6 +292,9 @@
   border-radius: max(0px, calc(var(--own-radius) - var(--card-rule-gap)));
   pointer-events: none;
 }
+/* A text card keeps this line below 40%, so from there out it thins with the
+   card (2.5 is 1 / 40%) rather than closing on the edge as one thick band. */
+.item[data-type="text"] .card::after { border-width: min(var(--board-hairline), calc(var(--hairline) * 2.5)); }
 .card-icon {
   font-family: var(--font-display);
   /* World-space type — zooms with the board. Not on the chrome scale.

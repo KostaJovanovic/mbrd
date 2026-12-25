@@ -38,7 +38,7 @@ test('a whitespace-only name falls back rather than announcing blank', () => {
 // ---------------------------------------------------------------------------
 
 test('a card with nothing to look at says what it is', () => {
-  for (const type of ['note', 'text', 'link', 'model', 'embed', 'generic', 'audio']) {
+  for (const type of ['note', 'link', 'model', 'embed', 'generic', 'audio']) {
     assert.equal(wantsHead({ type, meta: {} }), true, `${type} should carry one`);
   }
 });
@@ -49,6 +49,10 @@ test('a card that is a picture is left to be one', () => {
   for (const type of ['image', 'video', 'swatch']) {
     assert.equal(wantsHead({ type, meta: {} }), false, `${type} should not`);
   }
+});
+
+test('a text card stays its own page when zoomed out', () => {
+  assert.equal(wantsHead({ type: 'text', meta: { ext: 'md' } }), false);
 });
 
 test('album art is the stylesheet\'s business, not this list\'s', () => {
@@ -95,7 +99,6 @@ test('an ext that is not a string is ignored, not thrown on', () => {
 
 test('the type word is the fallback for the things that were never files', () => {
   assert.equal(farKind({ type: 'link', name: 'Anthropic', meta: {} }), 'link');
-  assert.equal(farKind({ type: 'text', name: 'pasted', meta: {} }), 'text');
   assert.equal(farKind({ type: 'generic', name: 'no extension here', meta: {} }), 'file');
   assert.equal(farKind({ type: 'generic' }), 'file');
 });

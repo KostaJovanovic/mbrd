@@ -88,10 +88,10 @@
      index    40 - 10%  what it is, and what it is called
      swatch   < 10%     picture, tint or paper — no text at all
 
-   Nothing to look at (text, link, model, ...) — a specimen label: kicker,
-   rule, name. A picture — edge to edge, no caption. A note — its tint and
-   its opening line. Where the name sits tells you whether there is anything
-   to look at.
+   Nothing to look at (link, model, ...) — a specimen label: kicker,
+   rule, name. A picture — edge to edge, no caption. A text file — its own
+   page, only smaller. A note — its tint and its opening line. Where the name
+   sits tells you whether there is anything to look at.
 
    One element (.far-head) draws all of it. Size is in screen units (--iz),
    capped against the card so a small card does not wear type taller than
@@ -194,8 +194,9 @@
 
 /* The inner bookplate rule retires once two hairlines would be too close to
    read as two lines. Not the fence — fences.css puts the cork on this same
-   ::after, and this rule outranks the cork by an id. */
-#world.zoom-far .card:not(.fence-card)::after { content: none; }
+   ::after, and this rule outranks the cork by an id. Not a text card either,
+   which is the same card at every zoom: its line thins instead (items.css). */
+#world.zoom-far .item:not([data-type="text"]) .card:not(.fence-card)::after { content: none; }
 /* The card's edge moves to .item while the body is down. ::after rather than
    box-shadow so it paints over children. Ghosts, fences and title cards are
    excluded — each draws its own edge already. So are archives and folders,
