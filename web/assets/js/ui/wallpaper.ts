@@ -10,6 +10,7 @@
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
 import { toast } from '../notify.ts';
+import { readPref, writePref } from '../prefs.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
 import { cutoutPicture, cutoutsNow } from '../storage/cutouts.ts';
@@ -94,10 +95,21 @@ export function matchWallpaper(on: boolean) {
   else if (!on) pigment?.match(null);
 }
 
+/** The Debug fold's slider: how solid the pieces are, in percent. Kept on the device, never in a board. */
+const OPACITY_KEY = 'mbrd.wallpaper-opacity';
+/** 70 is what wallpaper.css draws them at with nothing set. */
+export const wallpaperOpacity = () => Number(readPref(OPACITY_KEY, '70'));
+const showOpacity = () => host?.style.setProperty('--wp-opacity', String(wallpaperOpacity() / 100));
+export function setWallpaperOpacity(percent: number) {
+  writePref(OPACITY_KEY, percent);
+  showOpacity();
+}
+
 export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   pigment = hooks ?? null;
   host = document.getElementById('wallpaper');
   if (!host) return;
+  showOpacity();
   view = viewport;
   view.onChange(vp => {
     placeSides();

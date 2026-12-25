@@ -23,7 +23,7 @@ import {
 } from '../quality.ts';
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
-import { chosenWallpaper, wallpaperMatched, matchWallpaper } from './wallpaper.ts';
+import { chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperOpacity } from './wallpaper.ts';
 import { customNumber, pieceByName, tierSwitch } from './wallpaper-pieces.ts';
 import { DEFAULT_WHIMSY, WHIMSY } from './look.ts';
 import {
@@ -755,6 +755,10 @@ export const SECTIONS: Section[] = [
       { id: 'opt-neutral-shadows', type: 'check', label: 'Black and white shadows', advanced: true,
         get: () => neutralShadows(),
         set: v => setNeutralShadows(v) },
+      { id: 'opt-wallpaper-opacity', type: 'range', label: 'Wallpaper opacity', advanced: true,
+        min: 0, max: 100, step: 5, unit: '%',
+        get: () => wallpaperOpacity(),
+        set: v => setWallpaperOpacity(v) },
       // Readouts as buttons: the panel repaints on nothing that would keep live
       // numbers current. Each answers in a toast and the console.
       { type: 'buttons', advanced: true, buttons: [
