@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's paper, behind the word on the start screen. -->
+    <color name="splash_paper">#FAF8F3</color>
+</resources>

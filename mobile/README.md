@@ -55,7 +55,7 @@ APK. Nobody has tried this on a phone yet.
 | `capacitor.config.json` | App id `com.valjdakosta.mbrd`, `server.hostname: "app"` over https, `minWebViewVersion: 110`, `resolveServiceWorkerRequests: false`, SystemBars `insetsHandling: "disable"` |
 | `tools/stage-web.mjs` | `web/` to `www/`, with the desktop's exclusions. Writes `mbrd-files.txt`, `mbrd-csp.json` and the bridge bundle `mbrd-bridge.js` into the Android assets |
 | `tools/stamp-version.mjs` | `versionName` is `VERSION` and `versionCode` is `COMMIT_COUNT`, both from `web/assets/js/version.js` |
-| `tools/make-icons.mjs` | `npm run icons`: the launcher icons and the splash screens. The output is tracked |
+| `tools/make-icons.mjs` | `npm run icons`: the launcher icons. The output is tracked. The start screen's word is the root's `tools/gen-splash.mjs` |
 | `bridge/mbrd-bridge.ts` | `window.mbrdDesktop` for the phone, in `desktop/preload.ts`'s shape |
 | `bridge/store.ts`, `files.ts` | The store and the files halves, over `MbrdStore` and `MbrdFiles` |
 | `bridge/lifecycle.ts` | What the desktop's main process sends the page: opened files, the pause, Back, the bar colour |

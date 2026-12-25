@@ -1,11 +1,11 @@
-// Make the Android launcher icons and splash screens from tools/app-icons/. The
-// default goes into mobile/assets/logo.png (an input, committed), then
-// @capacitor/assets writes the mipmaps and splashes into android/app/src/main/res/,
-// and the adaptive layers of the default and of every icon Settings offers are drawn
-// after it. Run from mobile/: npm run icons. Rerun when the art changes.
+// Make the Android launcher icons from tools/app-icons/. The default goes into
+// mobile/assets/logo.png (an input, committed), then @capacitor/assets writes the
+// mipmaps into android/app/src/main/res/, and the adaptive layers of the default
+// and of every icon Settings offers are drawn after it. The start screen is
+// tools/gen-splash.mjs's. Run from mobile/: npm run icons. Rerun when the art changes.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -14,7 +14,7 @@ import { APP_ICONS, cards, DEFAULT_APP_ICON, ground, plant, safe, svg, tile } fr
 const MOBILE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(MOBILE, 'assets');
 // manifest.json's background_color, the paper the site is printed on. The dark
-// variants use it too: the app has no dark launcher or splash of its own.
+// variants use it too: the app has no dark launcher of its own.
 const PAPER = '#faf8f3';
 const SIZE = 1024;
 
@@ -22,7 +22,6 @@ const SIZE = 1024;
 const draw = (art, size = SIZE) => sharp(art, { unlimited: true }).resize(size, size);
 
 mkdirSync(OUT, { recursive: true });
-// With its own corners, which the splash shows on the paper.
 await draw(tile(DEFAULT_APP_ICON, await plant(sharp, DEFAULT_APP_ICON)))
   .png()
   .toFile(join(OUT, 'logo.png'));
@@ -33,8 +32,6 @@ execFileSync(process.execPath, [
   cli, 'generate', '--android',
   '--iconBackgroundColor', PAPER,
   '--iconBackgroundColorDark', PAPER,
-  '--splashBackgroundColor', PAPER,
-  '--splashBackgroundColorDark', PAPER,
 ], { cwd: MOBILE, stdio: 'inherit' });
 
 // Redraw the adaptive icon over capacitor-assets': it paints the flattened logo
@@ -45,6 +42,9 @@ const BOX = '-128 -128 768 768';
 const REACH = 235;
 const RES = join(MOBILE, 'android', 'app', 'src', 'main', 'res');
 const DENSITIES = { ldpi: 0.75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+
+// capacitor-assets writes 26 splash pictures as well, and cannot be told not to.
+for (const dir of readdirSync(RES)) if (dir.startsWith('drawable')) rmSync(join(RES, dir, 'splash.png'), { force: true });
 
 /** Android uses only the alpha of this layer and tints it to the wallpaper: faint
  *  cards, and the plant as solid as each part of it is light, so petals still show. */

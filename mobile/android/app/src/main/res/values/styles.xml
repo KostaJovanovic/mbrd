@@ -10,6 +10,9 @@
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <!-- The first of the pictures the page's own boot cover then runs through
+             (tools/gen-splash.mjs). In the dark when the phone is. -->
+        <item name="windowSplashScreenBackground">@color/splash_paper</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_word</item>
     </style>
 </resources>

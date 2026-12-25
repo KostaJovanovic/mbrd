@@ -25,7 +25,8 @@ for which cut-outs may ship), `node tools/gen-og.mjs`
 tools/gen-screenshots.mjs` (a demo board it packs itself → the two
 `screenshot-*.png` that `manifest.json` and the JSON-LD name), `node
 tools/gen-splash.mjs` (the `/collage` page's own letters → `splash-light.webp`
-and `splash-dark.webp`, the word on the boot cover). Those last five
+and `splash-dark.webp`, the word on the boot cover, and `splash_word.webp` twice
+in `mobile/android/`, Android's start screen). Those last five
 are the only generators that need an install, and it is `desktop/`'s: they go
 through the sharp the shell already depends on. `gen-og.mjs` and
 `gen-screenshots.mjs` also need a local Edge or Chrome, and `gen-splash.mjs`
