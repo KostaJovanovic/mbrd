@@ -218,12 +218,8 @@ async function recover(uri: string, size: number, fail: () => number): Promise<{
   }
 }
 
-/**
- * Send bytes in chunks. 308 = chunk landed, keep going (the one success res.ok
- * misses). A dropped connection or a server fault does not end the upload: the
- * session is asked how far it got, and the bytes go on from there
- * (research/old/done-2026-09-15.md, R13).
- */
+/** Send in chunks; 308 means keep going. A dropped connection or server fault
+ *  asks the session how far it got and resumes. */
 async function sendChunks(
   uri: string, blob: Blob, onProgress: ShareProgress, from = 0,
 ): Promise<string> {
@@ -273,12 +269,8 @@ async function sendChunks(
   throw new Error('the upload ended without finishing');
 }
 
-/**
- * Finish the upload a session opened earlier, or null when it cannot be: Drive
- * let it go, or cannot be reached to ask. The caller hands in the same Blob the
- * session began with, never one of equal size: equal size is not equal bytes
- * (a board.json), and bytes spliced from two files are a broken file.
- */
+/** Finish an earlier session, or null. `blob` must be the very one it began
+ *  with: equal size is not equal bytes. */
 async function resume(uri: string, blob: Blob, onProgress: ShareProgress): Promise<string | null> {
   const state = await sessionProgress(uri, blob.size).catch(() => null);
   if (!state) return null;
@@ -301,12 +293,8 @@ async function publish(id: string): Promise<void> {
   }
 }
 
-/**
- * A share's session, by the very Blob it sends, so a second try with the same
- * pack goes on where the first stopped. Weak, so a pack nobody retries is not
- * held. `id` is set once the bytes are all up: a publish refused after that
- * retries the publish alone, not the upload.
- */
+/** A share's session by its Blob, so a retry resumes. `id` is set once all
+ *  bytes are up, so a refused publish retries alone. */
 const shares = new WeakMap<Blob, { uri: string | null, id: string | null }>();
 
 async function upload(blob: Blob, name: string, onProgress: ShareProgress): Promise<string> {
@@ -335,10 +323,7 @@ async function download(id: string): Promise<Blob> {
 }
 
 // ---------------------------------------------------------------------------
-// The store: folders and listings for syncing boards
-//
-// drive.file scope means files.list sees only files this app created — no
-// filtering needed, no Picker needed to find a board on another machine.
+// The store for syncing. drive.file means files.list sees only this app's files.
 // ---------------------------------------------------------------------------
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -347,16 +332,18 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const quoted = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
 /**
- * A whole listing, asking for the three fields anything here reads. Paged: a
- * board folder past 1000 files would otherwise lose board.json off page one.
+ * A whole listing, with the three fields most callers read. Paged: a board
+ * folder past 1000 files would otherwise lose board.json off page one.
  */
-async function query(q: string): Promise<CloudFile[]> {
-  const out: CloudFile[] = [];
+const query = (q: string) => listing<CloudFile>(q, 'id,name,modifiedTime');
+
+async function listing<T>(q: string, fields: string): Promise<T[]> {
+  const out: T[] = [];
   let page: string | undefined;
   do {
     const params = new URLSearchParams({
       q,
-      fields: 'nextPageToken, files(id,name,modifiedTime)',
+      fields: `nextPageToken, files(${fields})`,
       pageSize: '1000',
       spaces: 'drive',
     });
@@ -365,7 +352,7 @@ async function query(q: string): Promise<CloudFile[]> {
     if (!res.ok) throw await failure(res, 'Google Drive would not list your files');
     // SAFETY: Drive's documented files.list shape, trimmed by `fields`. Both keys are optional:
     // `files` defaults to [] and a missing token ends the loop.
-    const body = await res.json() as { files?: CloudFile[], nextPageToken?: string };
+    const body = await res.json() as { files?: T[], nextPageToken?: string };
     out.push(...(body.files ?? []));
     page = body.nextPageToken;
   } while (page);
@@ -400,13 +387,8 @@ async function folder(name: string, parent: string | null): Promise<string> {
 const list = (folderId: string) =>
   query(`${quoted(folderId)} in parents and trashed = false`);
 
-/**
- * The boards shared as links. upload() names no parent, so a share lands at
- * the top of My Drive, and a synced board lives inside the mbrd folder: the
- * top holds shares and that one folder. Read from Drive rather than from a
- * list kept here, so a link shared on another machine shows too, and nothing
- * can drift from what is really up there.
- */
+/** Shared links: upload() names no parent, so they sit at the top of My Drive
+ *  beside the mbrd folder. Read from Drive, so other machines' show too. */
 async function shared(): Promise<CloudFile[]> {
   const files = await query(`'root' in parents and trashed = false and mimeType != ${quoted(FOLDER_MIME)}`);
   // ISO 8601 on one clock sorts as text.
@@ -414,11 +396,8 @@ async function shared(): Promise<CloudFile[]> {
 }
 
 // ---------------------------------------------------------------------------
-// Taking it all back out
-//
-// Trashed (30-day recovery), not permanently deleted. drive.file scope means
-// "everything" is already exactly "files this app created". Parent walk skips
-// children whose parent is also being trashed (folder trash is recursive).
+// Purge: trashed (30-day recovery), not deleted. Children of a trashed folder
+// are skipped, since trashing it is recursive.
 // ---------------------------------------------------------------------------
 
 /** One file, with the one extra field the walk below needs. */
@@ -428,28 +407,7 @@ interface OwnedFile {
 }
 
 /** Everything this application created and has not already thrown away. */
-async function owned(): Promise<OwnedFile[]> {
-  const out: OwnedFile[] = [];
-  let page: string | undefined;
-  // Paged — unlike list() this reads the whole account, not one board folder.
-  do {
-    const params = new URLSearchParams({
-      q: 'trashed = false',
-      fields: 'nextPageToken, files(id,parents)',
-      pageSize: '1000',
-      spaces: 'drive',
-    });
-    if (page) params.set('pageToken', page);
-    const res = await fetch(`${API}/drive/v3/files?${params}`, { headers: { Authorization: auth() } });
-    if (!res.ok) throw await failure(res, 'Google Drive would not list your files');
-    // SAFETY: Drive's documented files.list shape, trimmed by `fields`. Both keys are optional:
-    // `files` defaults to [] and a missing token ends the loop.
-    const body = await res.json() as { files?: OwnedFile[], nextPageToken?: string };
-    out.push(...(body.files ?? []));
-    page = body.nextPageToken;
-  } while (page);
-  return out;
-}
+const owned = () => listing<OwnedFile>('trashed = false', 'id,parents');
 
 /** Move one file to the person's Drive trash. See the note above on why not delete. */
 async function trash(id: string): Promise<void> {
@@ -476,12 +434,8 @@ async function purge(onProgress: ShareProgress): Promise<number> {
   return roots.length;
 }
 
-/** Write a file into a folder. No per-byte progress — sync reports progress in files. */
-// Resumable sessions kept in memory so a failed push resumes without
-// re-uploading from byte zero. Map dies with the tab — persisting it would add
-// complexity for a reload-during-upload edge case. The Blob is kept to compare:
-// an asset's is the store's own object on every push, and a board.json is new
-// each time, so it never resumes bytes that were a different file.
+// Resumable sessions, in memory only. The Blob is compared so a new board.json
+// never resumes old bytes.
 const sessions = new Map<string, { uri: string, blob: Blob }>();
 
 const sessionKey = (folderId: string, name: string) => `${folderId}/${name}`;

@@ -1,182 +1,3 @@
-// web/assets/js/cuelume/recipes.ts
-var RECIPES = {
-  /** A soft two-note ascending bell, like a confirmation tink. */
-  chime: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1046.5, attack: 6e-3, decay: 0.22, peak: 0.09 },
-      { kind: "tone", waveform: "sine", frequency: 1568, offset: 0.09, attack: 6e-3, decay: 0.26, peak: 0.08 }
-    ],
-    shimmer: { delay: 0.12, feedback: 0.25, wet: 0.18, lowpass: 4e3 }
-  },
-  /** A quick ascending twinkle of four notes - bright and playful. */
-  sparkle: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1760, offset: 0, attack: 3e-3, decay: 0.09, peak: 0.045 },
-      { kind: "tone", waveform: "sine", frequency: 2217, offset: 0.045, attack: 3e-3, decay: 0.09, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 2637, offset: 0.09, attack: 3e-3, decay: 0.1, peak: 0.038 },
-      { kind: "tone", waveform: "sine", frequency: 3520, offset: 0.135, attack: 3e-3, decay: 0.12, peak: 0.032 }
-    ],
-    shimmer: { delay: 0.07, feedback: 0.35, wet: 0.22, lowpass: 6e3 }
-  },
-  /** A single note gliding smoothly downward, like a drop of water. */
-  droplet: {
-    masterGain: 0.55,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1200, glideTo: 550, glideTime: 0.14, attack: 4e-3, decay: 0.2, peak: 0.075 }
-    ],
-    shimmer: { delay: 0.09, feedback: 0.2, wet: 0.15, lowpass: 3e3 }
-  },
-  /** A warm, slow-swelling pad from two gently detuned sines. */
-  bloom: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 528, attack: 0.06, decay: 0.32, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 528, detune: 12, attack: 0.06, decay: 0.34, peak: 0.05 }
-    ],
-    shimmer: { delay: 0.15, feedback: 0.2, wet: 0.12, lowpass: 2500 }
-  },
-  /** A soft hush with a falling tone - the quietest thing in the palette. */
-  whisper: {
-    masterGain: 0.48,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1600, filterQ: 0.7, attack: 0.025, decay: 0.13, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 880, glideTo: 660, glideTime: 0.14, offset: 0.01, attack: 0.012, decay: 0.14, peak: 0.025 }
-    ]
-  },
-  /** A focused bandpass tick with a bright sine ping on top - crisp and instant. */
-  tick: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 5400, filterQ: 1.8, attack: 1e-3, decay: 0.018, peak: 0.14 },
-      { kind: "tone", waveform: "sine", frequency: 2600, attack: 1e-3, decay: 0.012, peak: 0.018 }
-    ]
-  },
-  /** A dull, muted knock - a key bottoming out. */
-  press: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 1700, filterQ: 1.4, attack: 1e-3, decay: 0.02, peak: 0.13 }
-    ]
-  },
-  /** A brighter, springier tick - a key returning. */
-  release: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 4600, filterQ: 1.8, attack: 1e-3, decay: 0.016, peak: 0.12 },
-      { kind: "tone", waveform: "sine", frequency: 3200, offset: 6e-3, attack: 1e-3, decay: 0.05, peak: 0.02 }
-    ]
-  },
-  /** A two-part click-clack, like a mechanical switch flipping between states. */
-  toggle: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 2200, filterQ: 1.6, attack: 1e-3, decay: 0.016, peak: 0.12 },
-      { kind: "noise", filterType: "bandpass", filterFrequency: 3800, filterQ: 1.6, offset: 0.024, attack: 1e-3, decay: 0.02, peak: 0.1 }
-    ]
-  },
-  /** A short, warm three-note ascending confirmation - "done", not a fanfare. */
-  success: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 880, attack: 4e-3, decay: 0.09, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 1108.73, offset: 0.06, attack: 4e-3, decay: 0.1, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 1318.51, offset: 0.12, attack: 4e-3, decay: 0.18, peak: 0.07 }
-    ],
-    shimmer: { delay: 0.1, feedback: 0.22, wet: 0.16, lowpass: 4500 }
-  },
-  /** A muted knock followed by two descending tones - a calm, recoverable refusal. */
-  error: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 850, filterQ: 1.1, attack: 1e-3, decay: 0.035, peak: 0.13 },
-      { kind: "tone", waveform: "triangle", frequency: 440, offset: 0.025, attack: 4e-3, decay: 0.09, peak: 0.045 },
-      { kind: "tone", waveform: "triangle", frequency: 349.23, offset: 0.1, attack: 4e-3, decay: 0.14, peak: 0.04 }
-    ]
-  },
-  /** A papery filtered flick with a tiny glass tick - pages and carousels. */
-  page: {
-    masterGain: 0.38,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1800, filterQ: 0.7, attack: 6e-3, decay: 0.08, peak: 0.11 },
-      { kind: "noise", filterType: "bandpass", filterFrequency: 4200, filterQ: 1.2, offset: 0.04, attack: 4e-3, decay: 0.065, peak: 0.08 },
-      { kind: "tone", waveform: "sine", frequency: 2400, offset: 0.075, attack: 2e-3, decay: 0.045, peak: 0.02 }
-    ]
-  },
-  /** A brief unresolved lift - work has started. */
-  loading: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1400, filterQ: 0.6, attack: 0.035, decay: 0.14, peak: 0.035 },
-      { kind: "tone", waveform: "sine", frequency: 420, glideTo: 630, glideTime: 0.18, attack: 0.025, decay: 0.18, peak: 0.05 }
-    ],
-    shimmer: { delay: 0.11, feedback: 0.18, wet: 0.12, lowpass: 2800 }
-  },
-  /** A quick lock-on sweep resolving to a clear tone - the system is ready. */
-  ready: {
-    masterGain: 0.48,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 3600, filterQ: 1.8, attack: 1e-3, decay: 0.02, peak: 0.11 },
-      { kind: "tone", waveform: "triangle", frequency: 330, glideTo: 660, glideTime: 0.12, offset: 0.012, attack: 4e-3, decay: 0.16, peak: 0.055 },
-      { kind: "tone", waveform: "sine", frequency: 990, offset: 0.13, attack: 4e-3, decay: 0.22, peak: 0.06 }
-    ],
-    shimmer: { delay: 0.1, feedback: 0.16, wet: 0.1, lowpass: 4200 }
-  },
-  /** A compact synthetic chirp - crisp feedback for a primary control. */
-  pulse: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 2600, filterQ: 2.4, attack: 1e-3, decay: 0.022, peak: 0.08 },
-      { kind: "tone", waveform: "triangle", frequency: 620, glideTo: 1240, glideTime: 0.07, attack: 2e-3, decay: 0.085, peak: 0.055 }
-    ]
-  },
-  /** A fast three-step locator signal - playful, secondary. */
-  scan: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 740, attack: 2e-3, decay: 0.055, peak: 0.05 },
-      { kind: "tone", waveform: "sine", frequency: 1110, offset: 0.045, attack: 2e-3, decay: 0.055, peak: 0.045 },
-      { kind: "tone", waveform: "sine", frequency: 1665, offset: 0.09, attack: 2e-3, decay: 0.07, peak: 0.04 }
-    ],
-    shimmer: { delay: 0.065, feedback: 0.16, wet: 0.1, lowpass: 4200 }
-  },
-  /** A rising harmonic portal with a soft tail - somewhere has been arrived at. */
-  arrival: {
-    masterGain: 0.44,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 900, filterQ: 0.8, attack: 0.05, decay: 0.24, peak: 0.035 },
-      { kind: "tone", waveform: "sine", frequency: 220, glideTo: 440, glideTime: 0.32, attack: 0.04, decay: 0.34, peak: 0.055 },
-      { kind: "tone", waveform: "sine", frequency: 659.25, offset: 0.12, attack: 0.045, decay: 0.32, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 987.77, offset: 0.19, attack: 0.045, decay: 0.34, peak: 0.032 }
-    ],
-    shimmer: { delay: 0.16, feedback: 0.28, wet: 0.18, lowpass: 3200 }
-  }
-};
-var SOUND_NAMES = (
-  // SAFETY: as above.
-  Object.keys(RECIPES)
-);
-var CUES = {
-  pick: { sound: "toggle" },
-  tap: { sound: "tick" },
-  say: { sound: "press" },
-  on: { sound: "pulse" },
-  off: { sound: "pulse", reverse: true },
-  rise: { sound: "chime" },
-  fall: { sound: "chime", reverse: true },
-  done: { sound: "success" },
-  fail: { sound: "error" },
-  note: { sound: "page" },
-  arrive: { sound: "arrival" },
-  sweep: { sound: "ready" }
-};
-var CUE_NAMES = (
-  // SAFETY: as above.
-  Object.keys(CUES)
-);
-var MAX_TRIM = 10 ** (10 / 20);
-
 // web/assets/js/notify.ts
 var NOWHERE = Object.freeze({
   label() {
@@ -364,8 +185,7 @@ function census(chunks, floor) {
     tone: { litSum, chrSum, toneWeight },
     voters,
     vivid: voters ? vividSum / voters : 0,
-    // No pixels at all is the reference picture rather than a black one: with
-    // nothing to say, the tables stand as measured.
+    // No pixels at all counts as the reference picture, not a black one.
     key: lit ? keySum / lit : REF_KEY
   };
 }
@@ -405,8 +225,7 @@ function peaksOf({ votes, mass, tone, voters }) {
   const standing = standings(mass, peaks);
   const sheet = { ...peaks[0], standing: standing[0] };
   const floor = sheet.w * MIN_SHARE;
-  const facing = (p) => 1 + FACING_BONUS * apart(p.h, sheet.h) / 180;
-  const rest = peaks.map((p, n) => ({ ...p, standing: standing[n] })).slice(1).filter((p) => p.w >= floor).sort((a, b) => b.standing * facing(b) - a.standing * facing(a) || b.w - a.w);
+  const rest = peaks.map((p, n) => ({ ...p, standing: standing[n] })).slice(1).filter((p) => p.w >= floor).sort((a, b) => b.standing * facing(b.h, sheet.h) - a.standing * facing(a.h, sheet.h) || b.w - a.w);
   const out = [sheet];
   for (const p of rest) {
     if (out.length >= MAX_HUES) break;
@@ -448,10 +267,10 @@ var LEAFY_SOLO_TURN = 85;
 var LEAFY = { L: 0.572, C: 0.111 };
 var ANALOGOUS = 60;
 var LEAFY_DROP = 0.07;
-var FACING_BONUS = 1;
+var facing = (h, sheet) => 1 + apart(h, sheet) / 180;
 function rolesFor(hues) {
   const [sheet, ...rest] = hues.map((p) => typeof p === "number" ? { h: p, standing: 0, tone: null } : p);
-  const score = (p) => p.standing * (1 + FACING_BONUS * apart(p.h, sheet.h) / 180);
+  const score = (p) => p.standing * facing(p.h, sheet.h);
   const order = [...rest].sort((a, b) => score(b) - score(a) || apart(b.h, sheet.h) - apart(a.h, sheet.h));
   const ranked = order.map((p) => p.h);
   const tone = {
@@ -463,14 +282,10 @@ function rolesFor(hues) {
     tone,
     sheet: sheet.h,
     accent: ranked.length ? ranked[0] : sheet.h,
-    // A third photographed hue if the board has one. With two, the wash sits
-    // *between* them rather than at its own turn - inventing a colour is no
-    // better a job for the ornament than it was for the button. Only a
-    // single-hue board turns.
+    // A third photographed hue if there is one, else between the two; only a
+    // one-hue board invents a turn.
     leafy: ranked.length > 1 ? ranked[1] : ranked.length ? midHue(sheet.h, ranked[0]) : (sheet.h + LEAFY_SOLO_TURN) % 360,
-    // --accent-warm has no photograph left by this point (the vote yields at
-    // most three hues, the other two spoken for), so it stays a relative of
-    // the sheet it washes.
+    // --accent-warm has no photographed hue left, so it is a relative of the sheet.
     warm: warmer(sheet.h)
   };
 }
@@ -496,7 +311,6 @@ var PASTEL_INK_C_SCALE = 2.8;
 var PASTEL_INK_C_MIN = 0.06;
 var PASTEL_INK_C_MAX = 0.095;
 var BOLD_C = 0.4;
-var BOLD_CUSP_PULL = 1;
 var CUSP_LO = 0.35;
 var CUSP_HI = 0.95;
 var CUSP_STEPS = 24;
@@ -532,7 +346,7 @@ function cuspL(h) {
   }
   return best;
 }
-var bolden = (t, h) => ({ L: t.L + (cuspL(h) - t.L) * BOLD_CUSP_PULL, C: BOLD_C });
+var bolden = (t, h) => ({ L: t.L + (cuspL(h) - t.L), C: BOLD_C });
 var boldSecond = () => ({ L: BOLD_SECOND_L, C: BOLD_C });
 var boldDeep = () => ({ L: BOLD_DEEP_L, C: BOLD_C });
 var toward = (h, target, limit) => {
@@ -648,11 +462,11 @@ function paletteFromAccent(picked, { tier = 1 } = {}) {
   if (C < NEUTRAL_C) return null;
   const vars = build(
     { sheet: h, accent: h, leafy: (h + LEAFY_SOLO_TURN) % 360, warm: warmer(h) },
-    // The axis applies to a hand-picked colour exactly as to an extracted one
-    // - sheet and other pigments dress for the tier - but the pick itself
-    // stands at every stop; dressing it pastel or bold would overrule it.
     { tier }
   );
+  return wearPick(vars, chosen);
+}
+function wearPick(vars, chosen) {
   vars["--accent"] = chosen;
   vars["--accent-text"] = chosen;
   const light = mixHex(vars["--paper"], "#ffffff", 0.55);
@@ -664,11 +478,7 @@ function neutralPalette(picked, { tier = 1 } = {}) {
   const chosen = picked.toLowerCase();
   const vars = build({ sheet: 0, accent: 0, leafy: 0, warm: 0 }, { tier });
   for (const [key, value] of Object.entries(vars)) vars[key] = hex(oklch(...parseHex(value)).L, 0, 0);
-  vars["--accent"] = chosen;
-  vars["--accent-text"] = chosen;
-  const light = mixHex(vars["--paper"], "#ffffff", 0.55);
-  vars["--accent-fg"] = contrast(chosen, light) >= contrast(chosen, vars["--ink"]) ? light : vars["--ink"];
-  return vars;
+  return wearPick(vars, chosen);
 }
 var DARK_PAPER = [0.245, 0.215, 0.175];
 var DARK_DEPTH = 0.6;
@@ -814,17 +624,14 @@ function sampler() {
     }
   } catch {
   }
-  if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SAMPLE;
   return canvas.getContext("2d", { willReadFrequently: true });
 }
 async function frameFor(url) {
-  if (typeof createImageBitmap === "function" && typeof fetch === "function") {
-    try {
-      return await createImageBitmap(await (await fetch(url)).blob());
-    } catch {
-    }
+  try {
+    return await createImageBitmap(await (await fetch(url)).blob());
+  } catch {
   }
   const img = new Image();
   img.src = url;

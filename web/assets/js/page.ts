@@ -28,13 +28,8 @@ export function isNotFoundPage(): boolean {
   return at !== homePath() && at !== homePath() + 'index.html';
 }
 
-/**
- * Whether this is the benchmark's boot: the home page at `#bench`, or at
- * `#bench:` followed by its options (perf/bench.ts, parseBenchHash()). The
- * home page only - a missing path is the 404 board whatever its fragment -
- * and anchored, for the reason initPerfHash() is: a heading anchor that merely
- * contains the word must not throw away the board somebody opened.
- */
+/** The home page at `#bench` or `#bench:options` (parseBenchHash()). Anchored: a
+ *  heading anchor containing the word must not replace the board. */
 export function isBenchPage(): boolean {
   return !isPatchPage() && !isNotFoundPage() && /^#bench(:[\w=,.-]*)?$/.test(location.hash);
 }
@@ -71,10 +66,5 @@ export const SHARE_PARAM = 's';
 /** Raw share reference from ?s=, or null. Unparsed — parsing requires the
  * cloud module, and main.ts should not load it just to check. */
 export function openingShare(): string | null {
-  try {
-    return new URLSearchParams(location.search).get(SHARE_PARAM);
-  } catch {
-    // Malformed query string — not a share link.
-    return null;
-  }
+  return new URLSearchParams(location.search).get(SHARE_PARAM);
 }

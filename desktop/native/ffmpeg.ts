@@ -165,8 +165,7 @@ function run(args: string[], input: ArrayBuffer): Promise<Buffer | null> {
   const exe = binary();
   if (!exe) return Promise.resolve(null);
 
-  // A function, so the queue decides when it starts. It used to be a promise
-  // made here, which spawned at once, and the queue ordered only the answers.
+  // A function, so the queue decides when it starts.
   const job = async (): Promise<Buffer | null> => {
     const path = join(app.getPath('temp'), `mbrd-ffmpeg-${randomUUID()}`);
     try {

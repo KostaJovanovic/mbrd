@@ -1,8 +1,6 @@
-// The pen's doing: drawing mode and its tool, ink and size; the stroke being
-// drawn, as one SVG path over the viewport; and where a finished stroke lands -
-// a drawing already there, or a new card - and drawings combined into one card
-// afterwards. canvas/input.ts owns the gesture and
-// calls in, so there is still one pointer pipeline. strokes.ts is the arithmetic.
+// The pen: drawing mode, the live stroke as one SVG path over the viewport, and
+// where it lands. canvas/input.ts owns the gesture, so there is one pointer
+// pipeline; strokes.ts is the arithmetic.
 
 import { addItems, board, byId, isLocked, removeItems, replaceItems, setDrawings } from '../state.ts';
 import type { Item } from '../board-model.ts';
@@ -14,11 +12,9 @@ import {
   isInk, MAX_STROKES, addStroke, frameScale, joinDrawings, joinsDrawing, newDrawing, outlinePts, readDrawing,
   toLocal, touches, unstep, type Burst, type Frame, type Ink, type PenTool, type Pt,
 } from './strokes.ts';
-import { currentTier } from './drawing.ts';
+import { currentTier, paintOutline } from './drawing.ts';
 
-/** The three sizes of each tool, in board units: a stroke is as wide on the
- *  board whatever the zoom it was drawn at, so it scales with the board like
- *  every card on it. At 100% a unit is a screen pixel. */
+/** Three sizes per tool in board units, whatever the zoom it is drawn at. */
 const SIZES:Record<PenTool, readonly [number, number, number]> = {
   pen: [2, 4, 8],
   highlighter: [12, 22, 36],
@@ -43,7 +39,6 @@ function loadState(): PenState {
 }
 
 let state: PenState | null = null;
-// A throwing watcher is reported, not fatal to the toolbar after it.
 const watchers = emitter<{ pen: PenState }>();
 
 export function penState(): PenState {
@@ -66,9 +61,8 @@ export function setPen(patch: Partial<PenState>) {
 
 const ENABLED = 'mbrd.drawing';
 
-/** Whether drawing is offered at all. Off until Enable drawing in the Debug
- *  fold turns it on, while the feature is still being finished; a board's
- *  drawings show either way. Kept on the device. */
+/** Whether drawing is offered: off until Enable drawing (Debug fold) turns it
+ *  on. A board's drawings show either way. */
 export const drawingEnabled = () => readPref(ENABLED) === '1';
 
 /** Offer drawing or stop offering it - putting the pen down if it is up. */
@@ -82,10 +76,6 @@ export function setDrawingEnabled(on: boolean) {
 export function onPen(fn: (s: PenState) => void): () => void {
   return watchers.on('pen', fn);
 }
-
-// ---------------------------------------------------------------------------
-// The stroke being drawn
-// ---------------------------------------------------------------------------
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -172,19 +162,7 @@ function drawLive() {
   // toScreen() answers in the viewport element's own pixels, which is where
   // the layer sits.
   const screen = live.pts.map(q => ({ ...v.toScreen(q.x, q.y), p: q.p }));
-  const o = outlinePts(screen, live.width * v.zoom, live.tool, currentTier());
-  const path = live.path;
-  path.setAttribute('d', o.d);
-  if (o.kind === 'line') {
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', String(o.width));
-    path.setAttribute('stroke-linecap', o.cap);
-    path.setAttribute('stroke-linejoin', o.join);
-  } else {
-    path.setAttribute('fill', 'currentColor');
-    path.removeAttribute('stroke');
-  }
+  paintOutline(live.path, outlinePts(screen, live.width * v.zoom, live.tool, currentTier()));
 }
 
 /** The pointer lifted: the stroke lands. */
@@ -261,10 +239,6 @@ export function dropStroke() {
   for (const el of document.querySelectorAll('.drawing-art .is-erasing')) el.classList.remove('is-erasing');
   live = null;
 }
-
-// ---------------------------------------------------------------------------
-// The eraser
-// ---------------------------------------------------------------------------
 
 /** Every stroke the eraser's path from `a` to `b` passes over, marked. Walked
  *  in steps of half the eraser so a quick swipe does not jump a stroke. */

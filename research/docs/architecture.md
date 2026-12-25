@@ -759,15 +759,10 @@ and both are memory ceilings rather than polish:
   animated GIF's *current* frame is painted into a static twin and the two are
   swapped, because a browser gives no way to pause an `<img>`.
 
-**One detail rung, and four names for it.** `farZoom`, `stillZoom` and
-`thumbZoom` in `canvas/viewport.ts` are the same number: 0.4 with a mouse, 0.55
-under a finger, since the same zoom factor is a smaller card on a phone. They
-were separate thresholds four hundredths apart that nobody could perceive as two,
-which made "zoomed out" mean something slightly different depending on which
-module asked. Separate names because separate modules import them for separate
-purposes; `tests/layout.test.js` asserts they agree, and a *missing* name in that
-list is a decision recorded there (`webZoom` was the fourth until connections
-stopped leaving at all). `#world.zoom-far` is the class the rung writes.
+**One detail rung.** `farZoom` and `thumbZoom` in `canvas/viewport.ts` are the
+same number: 0.4 with a mouse, 0.55 under a finger, since the same zoom factor is
+a smaller card on a phone. `tests/layout.test.js` asserts they agree.
+`#world.zoom-far` is the class the rung writes.
 
 **Below the rung a card stops drawing its body and draws what it is instead.**
 Captions, bars, shadows, video controls, model stages and embed frames all switch
@@ -887,16 +882,8 @@ Three modules divide the work:
   arriving under it), or a lattice that had to shed the card doing the blocking.
   Nothing else on a board the lattice can hold.
 
-  **Two margins, not one.** `CLEARANCE` is the room the search keeps off a card
-  and `PULL_CLEARANCE` is what the taut string is pulled against, and they were
-  the same number while they wanted opposite things: the search wants a generous
-  margin, which is the air between a line and a photograph, and `pull()` drops a
-  turn only when it can see through the blocks it tests, so fattening them for
-  the search's sake left every taut line carrying bends it did not need. Split,
-  each says what it means: find the corridor generously, pull the string
-  through it tightly. Raising the clearance (14 → 22, with 32 the ceiling before
-  two margins close the gap between neighbours a grid step apart) therefore buys
-  air without buying stiffness.
+  `CLEARANCE` is the room the search keeps off a card: 22, with 32 the ceiling
+  before two margins close the gap between neighbours a grid step apart.
 
   **Lines still cross freely and no longer lie on top of each other.** Only
   cards are obstacles: a crossing costs nothing and never will, since that is
@@ -928,15 +915,13 @@ Three modules divide the work:
   router reads nothing, so `canvas/web.ts` hands it down. At Harsh the obstacle
   lines are quantized outward to the board's own `baseStep()`, so a turn round a
   card lands where the cards are standing (Harsh snaps them there; see
-  `axisMoved()`); at the middle and at Softish the corridor A\* returns is
-  **string-pulled** (drop each turn whose neighbours can see each other through
-  the same blocks), which collapses to a single ruled line when nothing is in the
-  way and otherwise bends by however much the detour needs. Softish is the taut
-  shape with the *clearance raised*, and that is not a shortcut: the curve is
-  drawn by rounding the corners in `pathData()`, a fillet cuts inside the corner
-  it rounds, and a corner is exactly where the path is hugging a card. The room
-  the curve will take is bought before the search rather than out of the card
-  after it. The quantized attempt is a rung above the concession ladder, so the
+  `axisMoved()`); the middle draws the square route with rounded corners; at
+  Softish the line is one natural curve where that clears every card, and
+  otherwise the square route **string-pulled** (drop each turn whose neighbours
+  can see each other through the same blocks) and drawn as a spline. Softish
+  searches with the *clearance raised*: a curve cuts inside the corner it rounds,
+  and a corner is exactly where the path is hugging a card, so the room the curve
+  will take is bought before the search rather than out of the card after it. The quantized attempt is a rung above the concession ladder, so the
   first thing given up is the lattice and not the clearance.
 
   The open set is a binary heap. It was a linear scan for the smallest `f`,

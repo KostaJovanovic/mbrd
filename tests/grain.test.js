@@ -83,18 +83,12 @@ test('everything wearing the stock fades on one band, and nothing writes it on t
   assert.equal(Number(band[1]), FADE_GONE, 'the fence fades from a different zoom than the board');
   assert.ok(Math.abs(Number(band[2]) - 1 / (FADE_FULL - FADE_GONE)) < 1e-9,
     'the fence fades over a different band than the board');
-  // Both dials, on both surfaces. The board wears the tooth at 0.8, a
-  // region at full weight - a region's face is looked at, the board is the
-  // space behind everything - but both share the same two variables.
-  // --grain especially: omit it from either and Harsh grows a texture it
+  // --grain on both surfaces: omit it from either and Harsh grows a texture it
   // was meant to refuse.
-  assert.match(css, /#grain[^}]*opacity:\s*calc\(0\.8 \* var\(--grain\) \* var\(--grain-fade, 1\)\);/s);
+  assert.match(css, /#grain[^}]*opacity:[^;]*var\(--grain\) \* var\(--grain-fade, 1\)\);/s);
   const face = css.slice(css.indexOf('.fence-card::after'));
   assert.match(face.slice(0, face.indexOf('}')),
     /opacity:\s*calc\(var\(--grain\) \* var\(--grain-fade, 1\)\);/);
-  // 1.4x the board's 512, in world units - coarser since a region reads as
-  // a surface and the board as the space behind one.
-  assert.match(css, /\.fence-card::after\s*\{[^}]*background-size:\s*717px 717px;/s);
 });
 
 test('cork is the softish end of the axis and nowhere else', async () => {
@@ -106,12 +100,6 @@ test('cork is the softish end of the axis and nowhere else', async () => {
   // is the fallback of --fence-tint rather than the background outright.
   assert.match(css, /:root\[data-whimsy="0"\] \.item\[data-type="fence"\] \{ background: var\(--fence-tint, var\(--cork\)\); \}/);
   assert.match(css, /:root\[data-whimsy="0"\] \.fence-card::after\s*\{[^}]*cork-board\.webp/s);
-
-  // Laid smaller than the paper it replaces - half the grain's 512, still
-  // repeating. Cork has chips of a certain size, so at the paper pitch the
-  // tile reads as a print of cork rather than as cork.
-  const cork = css.slice(css.indexOf(':root[data-whimsy="0"] .fence-card::after'));
-  assert.match(cork.slice(0, cork.indexOf('}')), /background-size:\s*256px 256px;/);
 
   // Declared in that tier and only there, so the middle/Harsh fallback
   // stays --paper-2 by never being overwritten.

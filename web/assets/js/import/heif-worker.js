@@ -1,25 +1,10 @@
-// The worker the vendored HEIC decoder runs in.
-//
-// A classic worker, like import/tiff-worker.js and optimize/media-worker.js:
-// heic2any is a script that assigns itself to `self.heic2any`, which is what
-// importScripts is for and what a module worker cannot do.
-//
-// Two reasons it is a worker rather than a call on the page, and the second is
-// the load-bearing one. It is a second of straight-line JavaScript per
-// photograph, which on the main thread is a board that stops moving. And it is
-// libheif through Emscripten's embind, which builds its exported functions with
-// `new Function` - so the page's own script-src, which carries no
-// 'unsafe-eval', refuses it outright. web/_headers drops the policy for this
-// one file and tests/csp.test.js holds that list to the workers the app really
-// spawns.
-//
-// It speaks one message and holds no state at all:
+// The classic worker for the vendored heic2any. It is a worker because decoding
+// takes a second, and embind needs `new Function`, which the page CSP refuses:
+// web/_headers drops it for this file (tests/csp.test.js).
 //   { id, bytes }  ->  { id, blob } | { id, error }
 
-// heic2any was written for a page and checks for both of these before it will
-// run. `window` is this worker, and the only part of `document` it reaches for
-// is a canvas to put the decoded picture on - which off the main thread is an
-// OffscreenCanvas wearing an element canvas's toBlob().
+// heic2any expects a page: `window`, and a `document` that makes a canvas with
+// toBlob(), here an OffscreenCanvas.
 self.window = self;
 self.document = {
   createElement(tag) {

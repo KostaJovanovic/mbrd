@@ -5,11 +5,10 @@
 // by asset hash: the bytes behind a hash never change, so neither do they.
 
 import { board, byId, isContent, itemTags, select, rolledAway, unrollFor } from '../state.ts';
-import { cue } from '../cuelume/engine.ts';
 import { toast } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { travelMs } from '../canvas/viewport.ts';
-import { extOf, icon, markClosed } from '../util.ts';
+import { extOf, icon, makeEl as make, markClosed } from '../util.ts';
 import { describeExt, formatName } from '../import/formats.ts';
 import { kindName, kindTag } from '../canvas/item-dom.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -129,11 +128,8 @@ export function initSearch(viewport: Viewport, reveal: ((id: string) => boolean)
       node ? close() : open();
       return;
     }
-    // Ctrl+F too, on the board: the browser's find-in-page cannot see a card
-    // that is culled or named only by its file, and the desktop app has bound
-    // Ctrl+F to this from the start (desktop/menu.ts). Only where nothing else
-    // wants it - in a field, a dialog or the viewer the page's find is what is
-    // meant - and not in the app, where the menu's accelerator already opens it.
+        // Ctrl+F too: find-in-page can't see a culled card or a file name. Only where
+        // nothing else wants it, and not in the desktop app, whose menu opens it.
     if (e.key.toLowerCase() === 'f' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
         && !isDesktop() && boardHasKeys(e.target)) {
       e.preventDefault();
@@ -197,12 +193,12 @@ export function open(from: Element | null = null) {
     return;
   }
 
-  node = document.createElement('div');
+  node = make('div');
   node.id = 'search';
   node.setAttribute('role', 'dialog');
   node.setAttribute('aria-label', 'Find on this board');
 
-  field = document.createElement('input');
+  field = make('input');
   field.type = 'search';
   field.id = 'search-field';
   field.placeholder = 'Find a picture, a note, a link, a colour…';
@@ -213,7 +209,7 @@ export function open(from: Element | null = null) {
   field.setAttribute('aria-controls', 'search-hits');
   field.setAttribute('aria-autocomplete', 'list');
 
-  list = document.createElement('div');
+  list = make('div');
   list.id = 'search-hits';
   list.setAttribute('role', 'listbox');
 
@@ -238,9 +234,7 @@ export function close() {
   at = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
+// --- Matching ---
 
 function fields(item: Item): Fields {
   const meta = item.meta || {};
@@ -310,9 +304,7 @@ function run(query: string) {
   draw(q);
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-// ---------------------------------------------------------------------------
+// --- Drawing ---
 
 function draw(q: string) {
   list!.replaceChildren();
@@ -329,50 +321,45 @@ function draw(q: string) {
   }
 
   hits.forEach((h, i) => {
-    const row = document.createElement('button');
+    const row = make('button', 'search-hit');
     row.type = 'button';
-    row.className = 'search-hit';
     row.setAttribute('role', 'option');
     row.id = 'search-hit-' + i;
     row.setAttribute('aria-selected', String(i === at));
     row.classList.toggle('is-at', i === at);
 
-    const name = document.createElement('span');
-    name.className = 'search-name';
+    const name = make('span', 'search-name');
     name.textContent = h.f.name || '(unnamed)';
 
-    const kind = document.createElement('span');
-    kind.className = 'search-kind';
+    const kind = make('span', 'search-kind');
     kind.textContent = kindTag(h.item);
 
     row.append(icon(TYPE_ICON[h.item.type] ?? 'i-paper'), name, kind);
     // Only a match the name does not show has anything to say for itself.
     const why = context(h.f, q);
     if (why) {
-      const where = document.createElement('span');
-      where.className = 'search-where';
+      const where = make('span', 'search-where');
       where.textContent = why;
       row.append(where);
     }
-    row.addEventListener('click', () => { cue('pick'); commit(h); });
+    row.addEventListener('click', () => commit(h));
     list!.append(row);
   });
 
   // The rest of the matches, which the list stops short of: said, and taken
   // whole by one press. Outside the arrow walk - it is an action, not a hit.
   if (matched.length > 1) {
-    const all = document.createElement('button');
+    const all = make('button');
     all.type = 'button';
-    const words = document.createElement('span');
+    const words = make('span');
     words.textContent = matched.length > hits.length
       ? `Select all ${matched.length} matches (${matched.length - hits.length} more not shown)`
       : `Select all ${matched.length} matches`;
-    const keys = document.createElement('kbd');
+    const keys = make('kbd');
     keys.textContent = 'Shift+Enter';
     all.append(icon('i-select-all'), words, keys);
-    all.addEventListener('click', () => { cue('pick'); commitAll(); });
-    const row = document.createElement('div');
-    row.className = 'search-all btn-row';
+    all.addEventListener('click', () => commitAll());
+    const row = make('div', 'search-all btn-row');
     row.append(all);
     list!.append(row);
   }
@@ -397,8 +384,7 @@ function context(f: Fields, q: string) {
 }
 
 function note(text: string) {
-  const p = document.createElement('p');
-  p.className = 'search-note';
+  const p = make('p', 'search-note');
   p.textContent = text;
   return p;
 }
@@ -431,10 +417,8 @@ function commit(hit: Hit | undefined) {
 }
 
 /**
- * Every match selected, and the view fitted round them. A card folded away in
- * a rolled fence is left out, as Select all leaves it out: a selection is what
- * the next Delete takes, and it must not take what nobody can see. On the Feed
- * the selection is made and nothing flies - reveal there is for one card.
+ * Every match selected and fitted. A card folded in a rolled fence is left out:
+ * the next Delete must not take what nobody sees. On the Feed nothing flies.
  */
 function commitAll() {
   const ids = matched.map(h => h.item.id);

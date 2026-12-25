@@ -20,7 +20,6 @@ import type { Point, Subject, WinState } from './chrome/bridge.ts';
 import * as store from './store.ts';
 import * as files from './files.ts';
 import * as boards from './boards.ts';
-import { shelfPaths } from './trust.mts';
 import { boardsIn } from './argv.mts';
 // Each loads its heavy binary on first use, not at startup.
 import * as ffmpeg from './native/ffmpeg.ts';
@@ -141,10 +140,7 @@ function main(): void {
     // Never shown on Windows or Linux. It is what makes the accelerators live.
     Menu.setApplicationMenu(buildMenu(menuActions));
     // The boards picked in earlier runs, before the window asks whether they exist.
-    await files.loadTrust(
-      join(app.getPath('userData'), 'trusted-files.json'),
-      async () => shelfPaths(await store.get('kv', 'library-index')),
-    );
+    await files.loadTrust(join(app.getPath('userData'), 'trusted-files.json'));
     // Not awaited: leftover .trash- directories are harmless.
     void store.sweepTrash();
     // First launch's own argv (double-click when app was not running).

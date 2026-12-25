@@ -1,8 +1,6 @@
-// PureRef .pur files, read: the pictures and where they sat. Pure and
-// synchronous; a hand-written reader of a file the app did not write, so every
-// offset is checked before it is read. Layout after FyorDev/PureRef-format
-// (MIT), which reverse-engineered the 1.10 format PureRef 1.11 still writes.
-// A file whose layout cannot be read gives up its pictures as a grid instead.
+// Reads PureRef .pur: pictures and placement, else the pictures as a grid. Every
+// offset checked. Layout after FyorDev/PureRef-format (MIT), the 1.10 format
+// that 1.11 still writes.
 
 import { be32 } from '../bytes.ts';
 import { oversize, mb } from '../consent.ts';
@@ -87,15 +85,9 @@ type Matrix = [number, number, number, number];
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const at = (b: Uint8Array, p: number, sig: number[]) => p + sig.length <= b.length && sig.every((s, i) => b[p + i] === s);
-/**
- * What one scan of a file may spend walking pictures: a chunk or segment hop
- * costs one, a byte of JPEG scan data one. A picture that is really there is
- * walked once, so a real file spends about its length; a file made of
- * picture starts that each run to the end (FF D8 FF FE 00 06 00 00, repeated)
- * was quadratic, 1.6 s for 256 KB. Spent, every later walk finds nothing and
- * the scan keeps what it found. A time limit, not a ceiling: there is nothing
- * to lift, so it is no Oversize.
- */
+/** One scan's walking budget (a hop or a JPEG byte costs one): picture starts
+ *  that each run to the end are quadratic. Spent, the scan keeps what it found.
+ *  A time limit, so no Oversize. */
 type Steps = { left: number };
 const stepsFor =(b: Uint8Array): Steps => ({ left: 8 * b.length + 1e6 });
 
@@ -376,11 +368,8 @@ export function gridOf(pictures: PurPicture[]): PurPlaced[] {
   });
 }
 
-/**
- * A .pur, read. The layout when the file gives it up; the pictures alone, in a
- * grid, when it does not. Throws Oversize past PUR_LIMIT unless lifted, and an
- * Error when there is neither a layout nor a single picture to be had.
- */
+/** Layout, else a grid of pictures. Oversize past PUR_LIMIT unless lifted; an
+ *  Error when there is neither. */
 export function readPur(b: Uint8Array, { lift = false } = {}): PurRead {
   if (!lift && b.length > PUR_LIMIT) {
     throw oversize('pur-bytes', `This PureRef file is ${mb(b.length)}, past the ${mb(PUR_LIMIT)} read at once.`);

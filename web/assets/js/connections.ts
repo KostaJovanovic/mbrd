@@ -1,13 +1,9 @@
-// Connections between cards: writes, index, and toggle/batch operations.
-// Dangling pairs are tolerated at runtime — pruned only at file I/O edges
-// (board-schema.ts), so delete/undo needs no bookkeeping here.
-// Every write is one commit(), never one per pair — one Ctrl+Z undoes the set.
-// Nothing here imports state.ts (BASE layer).
+// Connections between cards. Dangling pairs are tolerated and pruned at file I/O
+// (board-schema.ts). One commit per batch, so one undo. Base layer.
 
 import { toast } from './notify.ts';
 import { bus } from './board-store.ts';
 import { commit } from './history.ts';
-import { cue } from './cuelume/engine.ts';
 import { board, pairKey, connMeta, MAX_CONNECTIONS } from './board-model.ts';
 import type { Connection, ConnMeta } from './board-model.ts';
 
@@ -59,8 +55,6 @@ export function toggleConnection(a: string, b: string) {
     : [...board.connections, [a, b]];
   commit(had ? 'Remove connection' : 'Connect',
     () => write(after), () => write(before));
-  // Draw and part are the same recipe with the glide inverted.
-  cue(had ? 'fall' : 'rise');
   return !had;
 }
 
@@ -82,8 +76,6 @@ export function addConnections(pairs: Iterable<[string, string]> | null | undefi
   const before = board.connections;
   const after = [...board.connections, ...fresh];
   commit(label, () => write(after), () => write(before), fresh.length);
-  // One cue for the batch, matching the single commit.
-  cue('rise');
   return fresh.length;
 }
 
@@ -92,15 +84,10 @@ export function clearConnections(label = 'Remove all connections') {
   const before = board.connections;
   if (!before.length) return 0;
   commit(label, () => write([]), () => write(before), before.length);
-  cue('fall');
   return before.length;
 }
 
-/**
- * Remove every line touching any of these cards, in one undoable step - the
- * way to untangle a card without marking each of its lines in turn. Returns
- * how many went.
- */
+/** Remove every line touching these cards in one step; returns the count. */
 export function removeConnectionsOf(ids: Iterable<string>, label = 'Remove connections') {
   const set = new Set(ids);
   const before = board.connections;
@@ -108,7 +95,6 @@ export function removeConnectionsOf(ids: Iterable<string>, label = 'Remove conne
   const gone = before.length - after.length;
   if (!gone) return 0;
   commit(label, () => write(after), () => write(before), gone);
-  cue('fall');
   return gone;
 }
 
@@ -119,10 +105,7 @@ const sameConnMeta = (a: ConnMeta | null | undefined, b: ConnMeta | null | undef
     && a.weight === b.weight && a.label === b.label;
 };
 
-/**
- * Edit a connection's style/direction/label. Patch is merged and re-validated
- * through connMeta(). Returns false if the pair was not found or nothing changed.
- */
+/** Merge a patch, validated by connMeta(); false when missing or unchanged. */
 export function updateConnection(a: string, b: string, patch: ConnMeta) {
   if (!a || !b) return false;
   const key = pairKey(a, b);

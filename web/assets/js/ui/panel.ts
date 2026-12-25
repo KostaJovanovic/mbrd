@@ -5,10 +5,8 @@
 // Layout mode decides what is on screen — ui/sidebar.ts owns the subscription.
 import { board } from '../state.ts';
 import { cssMs, icon, makeEl as make, readToken, reducedMotion } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
 import { isPatchPage } from '../page.ts';
 import { field, fieldStops } from './controls.ts';
-import { tickSlider } from './controls.ts';
 import { setMarked } from './wordmark.ts';
 import {
   ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
@@ -19,13 +17,8 @@ import type {
   PickerControl, RangeControl, Section, SlotControl, TextControl,
 } from './settings-schema.ts';
 
-/**
- * One built control: its spec, the heading it came from, what to hide, and
- * what to write into.
- *
- * `owner` exists for one question only - whether the control needs a board,
- * which a section may answer on behalf of everything under it.
- */
+/** One built control. `owner` says whether it needs a board, which a section may
+ *  answer for all under it. */
 type Built = {
   c: Control,
   owner: Section,
@@ -44,12 +37,8 @@ const tabs = new Map<string, { tab: HTMLButtonElement, panel: HTMLElement }>();
 
 let currentTab = TABS[0].id;
 
-/**
- * Which heading is being built, for the length of buildSection() and no
- * longer. None of the eight builders is handed the section directly - only
- * the control - so this is where the loop above them leaves the one fact
- * about the *heading* they'd otherwise all need threaded through.
- */
+// The heading being built, for the length of buildSection(): the builders get
+// only the control.
 let building: Section | null = null;
 
 const ctx = (): Ctx => ({
@@ -58,12 +47,8 @@ const ctx = (): Ctx => ({
 });
 
 /**
- * Build the whole panel into a sidebar shell.
- *
- * Called from main.ts *before* initAppearance() and initAudio(), since both
- * look up controls this makes. Every button carries `data-cmd` and is
- * answered by the delegated listener in ui/sidebar.ts, so nothing here needs
- * `cmds`.
+ * Build the panel into a sidebar shell, before initAppearance() and initAudio().
+ * Buttons carry `data-cmd`, answered in ui/sidebar.ts.
  */
 export function buildPanel(root = document.getElementById('sidebar')) {
   const strip = root?.querySelector<HTMLElement>('.side-tabs');
@@ -84,7 +69,7 @@ export function buildPanel(root = document.getElementById('sidebar')) {
     tab.textContent = t.label;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', `panel-${t.id}`);
-    tab.addEventListener('click', () => { cue('pick'); showTab(t.id); });
+    tab.addEventListener('click', () => showTab(t.id));
     strip.append(tab);
 
     const panel = make('div', 'side-panel');
@@ -111,11 +96,7 @@ export function buildPanel(root = document.getElementById('sidebar')) {
   paintPanel();
 }
 
-/**
- * The tab strip's keyboard, which is what makes it a tablist rather than
- * three buttons. Arrows move and select in one go - with three tabs and no
- * expensive panel to build, a separate Enter to commit buys nothing.
- */
+/** The tab strip's keyboard: arrows move and select. */
 function onTabKey(e: KeyboardEvent) {
   const order = TABS.map(t => t.id);
   const i = order.indexOf(currentTab);
@@ -143,16 +124,8 @@ function showTab(id: string) {
   }
 }
 
-/**
- * Show one control, on its tab with its fold open, and give it the keyboard:
- * the S box's row for a setting it cannot change in place (ui/palette.ts).
- * The sidebar's opening is the caller's - this only arranges what the open
- * panel shows.
- *
- * Straight to `open`, past openAndShut()'s animation: the panel is sliding in
- * as this runs, and a fold growing inside a moving sheet is two motions where
- * one says it.
- */
+/** Show a control with its tab and fold open, focused (the S box's row). Opens
+ *  without animation: the panel is already sliding in. */
 export function revealControl(el: HTMLElement) {
   const tab = el.closest('.side-panel')?.id.replace(/^panel-/, '');
   if (tab) showTab(tab);
@@ -162,9 +135,7 @@ export function revealControl(el: HTMLElement) {
   el.focus({ preventScroll: true });
 }
 
-// ---------------------------------------------------------------------------
-// Sections and controls
-// ---------------------------------------------------------------------------
+// --- Sections and controls ---
 
 function buildSection(spec: Section) {
   const el = make('section', spec.column ? 'side-sec side-col' : 'side-sec');
@@ -178,16 +149,14 @@ function buildSection(spec: Section) {
   // The fold is assembled first and appended last, so a section reads in the
   // schema's order without `advanced` needing to be a nesting level in the data.
   let fold: HTMLDetailsElement | null = null;
-  // The box the current run of `reveal` rows is going into, and null between
-  // runs - so two runs in one section get a box each rather than sharing one
-  // that would animate rows the second run never asked about.
+    // The box the current run of `reveal` rows goes into.
   let run: Reveal | null = null;
   // `belowFold` rows, held back until the fold is in, so they stay in view
   // under its summary whether it is open or shut.
   const below: HTMLElement[] = [];
   building = spec;
   for (const c of spec.controls) {
-    const node = buildControl(c, spec);
+    const node = buildControl(c);
     if (!node) continue;
     if (c.belowFold) { below.push(node); continue; }
     if (!c.reveal) run = null;
@@ -200,13 +169,7 @@ function buildSection(spec: Section) {
     }
     if (run) run.specs.push(c);
     const host = c.advanced ? foldBody(fold ??= buildFold(spec)) : (run?.box ?? el);
-    // A tip comes back as an empty box wanting the row it explains. Moving the
-    // last-built row into it is what puts the (?) at the end of that row
-    // instead of on a line of its own - see buildHint().
-    //
-    // Never the summary: a tip first in a fold has nothing above it but the
-    // fold's own label, and swallowing that would leave the section with no
-    // way to open.
+        // A tip takes the row before it, so the (?) ends that row. Never a summary.
     const prev = host.lastElementChild;
     if (c.type === 'hint' && c.tip && prev && prev.tagName !== 'SUMMARY') {
       node.prepend(prev);
@@ -225,33 +188,16 @@ function buildFold(spec: Section) {
   if (spec.foldId) details.id = spec.foldId;
   const summary = make('summary');
   summary.append(...lead(`fold:${spec.id}`), spec.fold || spec.foldLabel || 'Advanced', icon('i-chevron-right', 'row-chevron'));
-  // The rows go in a box of their own rather than straight into the <details>.
-  // It is what opening animates: the drawer is one grid row growing from
-  // nothing, and a row can only grow if there is exactly one thing in it. See
-  // .fold-body in sidebar.css.
+    // One box to animate: a grid row grows only with one child (.fold-body).
   details.append(summary, make('div', 'fold-body'));
   openAndShut(details, summary);
   return details;
 }
 
 /**
- * How a fold moves, read off the sheet rather than written here - so the
- * whimsy tier owns the pace, and quality.css's flattened durations are obeyed
- * by an animation its `!important` cannot reach.
- *
- * The tier moves the *speed*, and only the speed: 0.4s at Softish, 0.24s at
- * Middle, 0.15s at Harsh. No tier overshoots. `--ease-back` was the obvious
- * curve for opening and is the wrong one here - a drawer of settings that goes
- * past its height and comes back is a row of controls that arrives twice, and
- * the taller the fold the further it travels to say nothing. What a fold has
- * instead is `--ease`, which is the same curve the panel it lives in slides on.
- *
- * Shutting asks for `--ease-in` and gets the opposite, on purpose: the close
- * plays the same keyframes in reverse, and a reversed animation reverses its
- * easing with them. So the curve that would gather speed on the way out
- * arrives gently instead, which is what a fold settling shut wants. Measured
- * rather than reasoned, because it is easy to get backwards - the per-frame
- * step of a close runs 12px down to 5px.
+ * A fold's motion, read off the sheet, so whimsy sets the speed and quality.css's
+ * flattened durations apply. No overshoot: `--ease-back` makes rows arrive twice.
+ * Shutting asks `--ease-in`, which reversed keyframes turn into a gentle arrival.
  */
 function foldMotion(opening: boolean) {
   return {
@@ -261,18 +207,9 @@ function foldMotion(opening: boolean) {
 }
 
 /**
- * Open and shut a fold on a measured height, so what is under it travels with
- * it in both directions instead of jumping.
- *
- * Both halves are script's, not because opening needs it - `open` arrives and
- * the rows are there - but because closing does: the moment `open` comes off,
- * a <details> stops rendering its body and there is nothing left to animate.
- * So the attribute is this function's to write, at the start of an open and at
- * the end of a shut, and the press never reaches the UA's own toggle.
- *
- * `target` is what the fold is moving *towards*, which is not what `open`
- * says while a close is in flight - press it again there and the answer must
- * be "open", not "close it a second time".
+ * Open and shut a fold on a measured height. Script writes `open` at the start of
+ * opening and the end of shutting, since a <details> stops rendering its body the
+ * moment it loses it. `target` is where the fold is heading.
  */
 function openAndShut(details: HTMLDetailsElement, summary: HTMLElement) {
   let running: Animation | null = null;
@@ -280,18 +217,12 @@ function openAndShut(details: HTMLDetailsElement, summary: HTMLElement) {
 
   summary.addEventListener('click', e => {
     const body = foldBody(details);
-    // No body to measure - a shape this function does not know. Leave the
-    // press to the UA rather than half-animating it.
-    if (body === details) return;
     e.preventDefault();
 
     const opening = !(target ?? details.open);
     target = opening;
     details.classList.toggle('is-closing', !opening);
-    // A press mid-flight turns the movement round from where it has got to.
-    // Cancelling it snapped the box to its natural height and the new one then
-    // started from an end, so the fold jumped before it moved. `open` is still
-    // set during a close, so a close turned into an open needs nothing else.
+      // A press mid-flight reverses from where it is; cancelling would jump.
     if (running) { running.reverse(); return; }
     if (opening) details.open = true;
 
@@ -311,52 +242,23 @@ function openAndShut(details: HTMLDetailsElement, summary: HTMLElement) {
   });
 }
 
-/**
- * The movement itself: one box growing from nothing to its own height, or the
- * same keyframes in reverse.
- *
- * A fold makes it, and so does a run of rows marked `reveal` in the table -
- * one implementation for both, because a second would drift from this one in
- * pace, in curve, or in the argument written into the keyframes below.
- *
- * What the box *means* stays with the caller: a <details> owns its attribute, a
- * reveal run owns its `hidden`, and both call settleBox() when it lands.
- */
+/** One box growing to its own height, or back, for folds and `reveal` runs alike.
+ *  The caller owns what the box means. */
 function slideBox(body: HTMLElement, opening: boolean): Animation {
   // Read while the box is rendered, or it measures zero.
   const full = body.scrollHeight;
-  // The gap between the rows and whatever labels them travels with them. It is
-  // the body's margin (sidebar.css) rather than its neighbour's for exactly
-  // this reason: anything that exists only while the box is open is still
-  // there on the last frame of a close and gone the instant it shuts, which is
-  // a few pixels snapping after the movement has already finished.
+    // The gap is the body's margin so it travels too.
   const { marginTop, marginBottom } = getComputedStyle(body);
   const { duration, easing } = foldMotion(opening);
-  // Only while it moves. Left on, it would clip every focus ring in the box
-  // for the rest of the panel's life.
-  //
-  // Clipped at the growing edge only. A row hovered mid-slide lifts and grows
-  // past the box (--btn-lift, --btn-grow), and a plain `hidden` sheared it off
-  // at the top and both sides. `clip` with a margin lets it stand out that far
-  // without the overflow counting towards the panel's scroll height, and the
-  // clip-path takes the margin back off the bottom, which is where the reveal
-  // is. An engine without `clip` keeps `hidden`, the old look.
+    // Only while moving, or focus rings stay clipped. `clip` with a margin lets a
+    // hovered row lift past the edge; engines without it keep `hidden`.
   body.style.overflow = 'hidden';
   body.style.overflow = 'clip';
   body.style.setProperty('overflow-clip-margin', `${SLIDE_BLEED}px`);
   body.style.clipPath = `inset(-${SLIDE_BLEED}px -${SLIDE_BLEED}px 0 -${SLIDE_BLEED}px)`;
-  // And for the same length: the rows inside stop animating their own hover.
-  // See .is-sliding in sidebar.css - a row that arrives under a pointer that
-  // never moved is hovered on the frame it appears, and its own transition is
-  // what makes it look unfinished.
+    // Rows don't animate their own hover meanwhile (.is-sliding).
   body.classList.add('is-sliding');
-  // Height and the gap, and deliberately nothing else. A slide and a fade were
-  // in here too, and both are paid for by the rows: a 1px border on a box
-  // offset by a fraction of a pixel antialiases across two rows and washes
-  // out, and a border part way through a fade is a faint one - so a button that
-  // appeared under the pointer arrived hovered and apparently unoutlined for as
-  // long as the movement lasted. The clip does the reveal and the rows stay
-  // crisp from the first frame, which is what a drawer does anyway.
+    // Height and gap only: a slide or fade washes out the rows' 1px borders.
   return body.animate([
     { height: '0px', marginTop: '0px', marginBottom: '0px' },
     { height: `${full}px`, marginTop, marginBottom },
@@ -378,35 +280,20 @@ function settleBox(body: HTMLElement, anim: Animation) {
  *  its 1.04 grow on a full-width button, with room to spare. */
 const SLIDE_BLEED = 12;
 
-/** Where a fold's rows live. Falls back to the fold for a shape with no body. */
-function foldBody(details: HTMLDetailsElement): HTMLElement {
-  return details.querySelector<HTMLElement>('.fold-body') ?? details;
-}
+/** Where a fold's rows live; buildFold() always makes it. */
+const foldBody = (details: HTMLDetailsElement) => details.querySelector<HTMLElement>('.fold-body')!;
 
-// ---------------------------------------------------------------------------
-// Reveal runs
-// ---------------------------------------------------------------------------
+// --- Reveal runs ---
 
-/**
- * A run of consecutive `reveal` rows and the box they share.
- *
- * `shown` is what the box is holding now, and `null` until the first paint -
- * which is what keeps a panel built with the rows already up from playing an
- * opening animation nobody asked for.
- */
+/** A run of `reveal` rows and their box. `shown` is null until the first paint,
+ *  so a panel built open doesn't animate. */
 type Reveal = {
   box: HTMLElement, specs: Control[], shown: boolean | null, running: Animation | null,
 };
 const reveals: Reveal[] = [];
 
-/**
- * Open or shut one reveal box, on the same movement a fold makes.
- *
- * The box carries `hidden`, so the rows inside it keep their own `hidden`
- * untouched (see paintControl) - otherwise every row in a box about to open
- * would be hidden, the box would measure zero, and the animation would run
- * from nothing to nothing.
- */
+/** Open or shut a reveal box like a fold. The box carries `hidden`, or it would
+ *  measure zero. */
 function paintReveal(r: Reveal, shown: boolean) {
   if (r.shown === shown) return;
   const first = r.shown === null;
@@ -432,15 +319,8 @@ function paintReveal(r: Reveal, shown: boolean) {
 }
 
 /**
- * Keep the growing edge of an opening box on screen, one frame at a time - the
- * Paper rows open under the button that asked for them, which is often the
- * bottom of the panel. The scroll rides the box's own height, so it moves on
- * the fold's curve and finishes when the box does; a smooth scroll started at
- * the end was a second movement after the first had stopped.
- *
- * Never past the top of the section, so the button that opened the rows stays
- * on screen. The rect is read in a frame callback, after the animation has
- * been stepped for that frame, so the edge is where it is about to be drawn.
+ * Keep the opening box's growing edge on screen, a frame at a time, never past
+ * the section's top.
  */
 function followEdge(box: HTMLElement, live: () => boolean) {
   const scroller = box.closest<HTMLElement>('.side-body');
@@ -483,17 +363,11 @@ function paintLead(svg: SVGElement, live: LiveIcon) {
   else svg.style.setProperty('--state', String(state));
 }
 
-function buildControl(c: Control, _spec: Section) {
-  // SAFETY: BUILDERS is a mapped type over Control['type'], so the value
-  // under `c.type` is by construction the builder for that member -
-  // TypeScript can't carry that correlation through an index lookup, so the
-  // pair is asserted here once rather than at each of the eight. The
-  // `| undefined` is kept and the call is optional, so an unhandled type
-  // draws nothing rather than throwing.
+function buildControl(c: Control) {
+    // SAFETY: BUILDERS is mapped over Control['type']; TypeScript can't follow the
+    // index. An unhandled type draws nothing.
   const build = BUILDERS[c.type] as ((spec: Control) => HTMLElement) | undefined;
-  const node = build?.(c);
-  if (!node) return null;
-  return node;
+  return build?.(c);
 }
 
 const BUILDERS: { [K in Control['type']]: (c: Extract<Control, { type: K }>) => HTMLElement } = {
@@ -527,14 +401,7 @@ function buildCheck(c: CheckControl) {
   if (c.id) input.id = c.id;
   label.append(...lead(c.id), input, document.createTextNode(' ' + c.label));
   const set = c.set;
-  if (!c.external && set) {
-    // `pick`, not `on`/`off`: every control says `pick` when pressed, and
-    // whatever it changed speaks on top of that from setSetting() - saying
-    // `on` here too would be the same cue twice at a zero gap, not two
-    // events but one louder one. Quality overrides have no second voice, so
-    // they say only that they were pressed.
-    input.addEventListener('change', () => { cue('pick'); set(input.checked); });
-  }
+  if (!c.external && set) input.addEventListener('change', () => set(input.checked));
   register(c, label, input, null);
   return label;
 }
@@ -545,10 +412,7 @@ function buildRange(c: RangeControl) {
   const { label, head, out } = field(c.label, { out: !c.silent });
   head.prepend(...lead(c.id));
   if (c.fieldId) label.id = c.fieldId;
-  if (out) {
-    out.id = `${c.id}-out`;
-    if (c.outText) out.textContent = c.outText;
-  }
+  if (out) out.id = `${c.id}-out`;
 
   const input = make('input');
   input.type = 'range';
@@ -574,29 +438,14 @@ function buildRange(c: RangeControl) {
       writeOut(c, input, out);
       set(+input.value);
     });
-    // The tick is tickSlider()'s, not this builder's - written inline once,
-    // that silently missed every slider wired by its own module (Whimsy,
-    // palette count, masthead, volume, hint card).
-    //
-    // **After the setter, load-bearing for exactly one control.** Listeners
-    // fire in add order, and the Sounds dial's setter is the volume the tick
-    // is about to play at - ticking first meant every stop was heard at the
-    // level you'd just left. Every other dial is indifferent to the order.
-    tickSlider(input);
   }
   register(c, label, input, out);
   return label;
 }
 
 /**
- * A dropdown: a button and ui/menu.ts's anchored panel, not a <select> - see
- * PickerControl in ui/settings-schema.ts for why the panel has no native one.
- *
- * ui/menu.ts renders it, since CLAUDE.md reserves every menu to that module.
- * The value lives in `data-value` rather than a property, so a sync
- * (syncPaletteMode) and a paint read the same place, and a `pick`
- * CustomEvent carries the choice out - keeping this builder ignorant of what
- * a palette is.
+ * A dropdown: a button and ui/menu.ts's panel, not a <select> (see PickerControl).
+ * The value is `data-value`, and a `pick` event carries the choice out.
  */
 function buildPicker(c: PickerControl) {
   const { label, head } = field(c.label);
@@ -614,67 +463,31 @@ function buildPicker(c: PickerControl) {
     btn.dispatchEvent(new CustomEvent('pick', { detail: value }));
     c.set?.(value);
   };
-  // Rebuilt on every press rather than once: options() takes live context and
-  // the tick has to follow a value anything else may have changed.
-  // menuButton() is the toggle: a second press closes rather than reopening.
+    // Rebuilt on each press: options() reads live context. menuButton() toggles.
   menuButton(btn, () => {
     const now = btn.dataset.value ?? '';
     const entries = (c.options?.(ctx()) || []).map(o => ({
       label: o.label,
-      // Trailing edge: these are specimens of whole palettes, not icons for
-      // them, and the point is comparing them down a column.
-      // Only a picker with swatches gets the chip column: an empty array still
-      // draws an empty chip, which is the palette's fallback and nobody else's.
+            // Only a picker with swatches gets the chip column.
       swatchEnd: c.swatches ? c.swatches(o.value) : undefined,
       check: o.value === now,
       action: () => choose(o.value),
     }));
-    // focus: true, since this was opened by a press, not a hover flyout -
-    // openAnchored() defaults it off there so a drifting pointer can't steal
-    // the caret out of a text field.
+        // focus: true, since a press opened it.
     openAnchored(btn.getBoundingClientRect(), entries, { owner: btn, focus: true });
   });
-  // The other direction: ui/appearance-controls.ts writes `data-value` and
-  // fires this event rather than calling in, since a call would import this
-  // module's chain into a cycle tests/imports.test.js refuses.
+    // ui/appearance-controls.ts fires `repaint` rather than importing this module,
+    // which would cycle.
   btn.addEventListener('repaint', () => paintPicker(btn));
   paintPicker(btn);
-  if (c.cycle) {
-    // ‹ and ›: the previous and next option without opening the menu, wrapping
-    // at either end, for going through a long list one by one.
-    const row = make('span', 'field-picker-cycle');
-    const step = (by: number, name: string, ariaLabel: string) => {
-      const b = make('button', 'field-picker-step');
-      b.type = 'button';
-      b.setAttribute('aria-label', ariaLabel);
-      b.append(icon(name));
-      b.addEventListener('click', () => {
-        const options = c.options?.(ctx()) || [];
-        if (!options.length) return;
-        const at = options.findIndex(o => o.value === (btn.dataset.value ?? ''));
-        choose(options[(at + by + options.length) % options.length].value);
-      });
-      return b;
-    };
-    row.append(step(-1, 'i-chevron-left', `Previous ${c.label.toLowerCase()}`), btn, step(1, 'i-chevron-right', `Next ${c.label.toLowerCase()}`));
-    // A press on the label's words goes to its first button, which is now ‹:
-    // point it at the picker, as it was when the picker was alone in there.
-    if (c.id) label.setAttribute('for', c.id);
-    label.append(row);
-  } else {
-    label.append(btn);
-  }
+  label.append(btn);
   // `null` for the input slot: a picker's value is an attribute this module
   // writes itself, not the <input>/<select> painting writes into.
   register(c, label, null, null);
   return label;
 }
 
-/**
- * The schema entry behind a built picker, by id - paintPicker() is called
- * from outside with nothing but the element (syncPaletteMode()), so lookup
- * has to be by id rather than identity.
- */
+/** The schema entry of a built picker, by id. */
 function pickerOf(el: HTMLElement): PickerControl | null {
   const hit = built.find(b => b.c.type === 'picker' && b.c.id && b.c.id === el.id);
   // SAFETY: the find() tested `type === 'picker'`, the discriminant, so
@@ -682,11 +495,7 @@ function pickerOf(el: HTMLElement): PickerControl | null {
   return (hit?.c as PickerControl) ?? null;
 }
 
-/**
- * Write a picker's face from its stored value: the option's own label, and
- * its chips. Module-private, reached from outside through the `repaint`
- * event the builder listens for.
- */
+/** Write a picker's face from its stored value: label and chips. */
 function paintPicker(el: HTMLElement) {
   const c = pickerOf(el);
   if (!c) return;
@@ -709,13 +518,8 @@ function paintPicker(el: HTMLElement) {
   el.append(strip);
 }
 
-/**
- * A row of buttons. None wired here - every one carries `data-cmd` and is
- * answered by ui/sidebar.ts's delegated listener. The paper orientation pair
- * is the exception, carrying `data-orient` instead: it writes one setting to
- * one of two values rather than running an action, and ui/sidebar.ts wires it
- * directly.
- */
+/** A row of buttons, answered by `data-cmd` in ui/sidebar.ts, except the paper
+ *  pair (`data-orient`). */
 function buildButtons(c: ButtonsControl) {
   const row = make('div', 'btn-row');
   if (c.id) row.id = c.id;
@@ -761,17 +565,10 @@ function buildSlot(c: SlotControl) {
 function buildHint(c: HintControl) {
   const p = make('p', 'hint');
   if (c.id) p.id = c.id;
-  // `html` is a literal in settings-schema.ts, never file or board content -
-  // it exists so a hint can italicise one word.
-  if (c.html) p.innerHTML = c.html;
   if (!c.tip) { register(c, p, null, null); return p; }
 
-  // A tip is the same paragraph, closed, with a (?) to open it. The row it
-  // explains is moved in by buildSection - this only makes the box for it.
-  //
-  // A button and `hidden`, not <details>: the paragraph has to sit *under* the
-  // whole row while the marker sits at its end, which is two grid cells apart,
-  // and a <details> can only open where it stands.
+  /** A tip: a closed paragraph with a (?). Not <details>: the text goes under the
+   *  whole row while the marker sits at its end. */
   const row = make('div', 'tip-row');
   const btn = make('button', 'tip-btn');
   btn.type = 'button';
@@ -785,12 +582,9 @@ function buildHint(c: HintControl) {
     const open = p.hidden;
     p.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
-    cue('pick');
   });
   row.append(btn, p);
-  // The paragraph is registered as a node rather than as the wrap: paint()
-  // writes `hidden` on a wrap from `when`, which would reopen the tip on every
-  // repaint. What paint has to reach here is the text.
+    // Registered as a node, or paint()'s `when` would reopen it.
   register(c, btn, null, null, [p]);
   return row;
 }
@@ -801,30 +595,19 @@ function register(
   out: HTMLOutputElement | null,
   nodes: HTMLElement[] | null = null,
 ) {
-  // `building` is set for the whole of buildSection() and nothing registers
-  // outside one, so the fallback is a shape for the typechecker, not a case
-  // that happens.
+    // `building` is set throughout buildSection(); the fallback is for tsc.
   built.push({ c, owner: building ?? { tab: '', controls: [] }, wrap, input, out, nodes });
 }
 
 function writeOut(c: RangeControl, input: HTMLInputElement, out: HTMLOutputElement | null) {
-  if (!out) return;
-  out.textContent = typeof c.format === 'function'
-    ? c.format(+input.value)
-    : input.value + (c.unit || '');
+  if (out) out.textContent = input.value + (c.unit || '');
 }
 
-// ---------------------------------------------------------------------------
-// Painting
-// ---------------------------------------------------------------------------
+// --- Painting ---
 
 /**
- * Push state back into the controls: after an undo, a board load, a layout
- * switch, or any setting changed elsewhere.
- *
- * External controls are read *only* for visibility - their owning module
- * writes their value, and writing it here too would fight it (the pigment
- * input is animated mid-fade; assigning here would jump it under the pointer).
+ * Push state back into the controls. External controls are read only for
+ * visibility: their own module writes their value.
  */
 export function paintPanel() {
   if (!built.length) return;
@@ -833,10 +616,7 @@ export function paintPanel() {
   // Not in paintControl(), which leaves a slider in the hand and an external
   // row alone: the icon has to follow both.
   for (const { svg, live } of liveIcons) paintLead(svg, live);
-  // After the rows are painted, so a box about to open measures the text and
-  // values it is opening with rather than last turn's. A run is open when any
-  // row in it is - they share a `when` by construction, so that is all of them
-  // or none.
+    // After the rows are painted, so a box about to open measures current text.
   for (const r of reveals) paintReveal(r, r.specs.some(s => controlVisible(s, c)));
   for (const spec of SECTIONS) {
     const el = spec.id ? sections.get(spec.id) : null;
@@ -849,15 +629,7 @@ export function paintPanel() {
   }
 }
 
-/**
- * A fold whose every row is hidden comes down with them.
- *
- * The same rule sectionVisible() states for a heading, one level in - missed
- * until a fold got a conditional row, which rendered as an **empty Advanced
- * dropdown** whenever the condition was false (the Sync section's "Stop
- * syncing" row found it). Run after controls are painted, since it reads the
- * `hidden` they were just given.
- */
+/** A fold with every row hidden hides too. Run after the controls are painted. */
 function paintFold(section: HTMLElement) {
   for (const fold of section.children) {
     if (!(fold instanceof HTMLDetailsElement)) continue;
@@ -872,15 +644,9 @@ function paintFold(section: HTMLElement) {
 }
 
 function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx) {
-  // `ownVisibility` is a control whose owner decides when it's on screen for
-  // a reason this table doesn't know - see the palette source count. `reveal`
-  // is the same thing said by the table: the box the row sits in carries the
-  // `hidden`, because a row that hid itself would leave that box measuring
-  // zero on the frame it is about to grow from. See paintReveal().
+    // `ownVisibility` rows are shown by their owner; `reveal` rows by their box.
   if (!spec.ownVisibility && !spec.reveal) wrap.hidden = !controlVisible(spec, c);
-  // Whether it may be touched (always yes, writing nothing, off the
-  // changelog). `disabled` on the control itself, not `pointer-events` on
-  // the row, so a screen reader gets the reason too.
+    // `disabled`, not `pointer-events`, so a screen reader is told.
   const live = controlEnabled(spec, owner, c);
   wrap.classList.toggle('is-inert', !live);
   if (input) input.disabled = !live;

@@ -1,8 +1,6 @@
-// Extract the icon from a Windows PE (.exe/.dll). Walks the resource tree:
-// RT_GROUP_ICON picks the best member, RT_ICON holds its bytes, wrapAsIco()
-// reassembles them. PNG members preferred over DIB; lowest-numbered group (not
-// tree-first) matches Explorer. All offsets are RVAs — section base subtracted.
-// No RT_VERSION, no .NET, no NE: picture only.
+// The icon of a Windows PE: RT_GROUP_ICON and RT_ICON reassembled by
+// wrapAsIco(). PNG members over DIB; the lowest-numbered group, as Explorer.
+// Offsets are RVAs.
 
 import { wrapAsIco, isPng, isDrawablePng } from './winimage.ts';
 import { le16, le32 } from '../bytes.ts';
@@ -27,14 +25,8 @@ const MAX_ENTRIES = 4096;
 const MAX_GROUPS = 64;
 const MAX_MEMBERS = 64;
 
-/**
- * Directory entries one exeIcon() run may read, across the whole tree. The
- * offsets are the file's own, so N entries that all point back at their own
- * directory make the two-level walk under each member read N x N entries -
- * N³ in all, a quarter of an hour at N = 4096. An honest tree reads each
- * entry about once: MAX_ENTRIES icons, each over a one-entry language level,
- * is under a tenth of this.
- */
+/** Directory entries one exeIcon() may read in all: self-pointing entries would
+ *  otherwise cost N cubed. An honest tree needs under a tenth. */
 const MAX_WORK = 1 << 17;
 
 /** What is left of MAX_WORK for this run. */
@@ -197,13 +189,7 @@ function readDirectory(b: Bytes, at: number, walk: Walk): Entry[] | null {
 function firstLeaf(b: Bytes, at: number, depth: number, walk: Walk): Leaf | null {
   if (depth < 0) return null;
   const entries = readDirectory(b, at, walk);
-  if (!entries) {
-    // Leaf: IMAGE_RESOURCE_DATA_ENTRY (RVA + size).
-    if (at + 8 > b.length) return null;
-    const rva = le32(b, at);
-    const size = le32(b, at + 4);
-    return rva && size ? { rva, size } : null;
-  }
+  if (!entries) return leafAt(b, at);
   for (const entry of entries) {
     const found = entry.isDir
       ? firstLeaf(b, entry.off, depth - 1, walk)

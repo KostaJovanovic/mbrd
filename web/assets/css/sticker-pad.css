@@ -8,35 +8,15 @@
 /* ---------------------------------------------------------
    The sticker pad (ui/sticker-window.ts)
    --------------------------------------------------------- */
+/* A sliding sheet (sidebar.css). */
 .sticker-window {
-  position: fixed;
   z-index: var(--z-overlay);
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
   width: min(320px, calc(100vw - 32px));
   max-height: min(68vh, 560px);
-  display: flex;
-  flex-direction: column;
-  background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  /* --leaf, the sidebar's corner: the same floating sheet. */
-  border-radius: var(--leaf);
-  box-shadow: var(--shadow-2);
   overflow: hidden;
-  /* #sidebar's entrance, mirrored: out past the right edge, in on --ease-back.
-     The 22px clears the shadow, so nothing of the sheet shows while it waits. */
   transform: translateX(calc(100% + 22px));
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--dur-base) var(--ease-back),
-              opacity var(--dur-fast) var(--ease),
-              visibility 0s linear var(--dur-base);
-}
-.sticker-window.is-open {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
 }
 
 .sticker-window-body {

@@ -70,9 +70,8 @@ export function inlineFace(face: Face, inline: ReadonlyMap<string, string>): str
 }
 
 /**
- * The rules a capture adds after the cascade. The card is drawn at the origin,
- * upright and still - the export turns it and draws its shadow itself - and
- * the ground and the page around it are not part of it.
+ * Rules added after the cascade: the card is drawn at the origin, upright and
+ * still (the export turns it and draws its shadow itself), without the page.
  */
 export const CAPTURE_CSS = `
 body{margin:0;padding:0;background:none !important;overflow:visible}

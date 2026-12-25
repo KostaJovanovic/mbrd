@@ -13,37 +13,35 @@
 # with the code, so a breaking change fails in `npm test`.
 #
 # ---------------------------------------------------------------------------
-# script-src 'self' + nine hashes
+# script-src 'self' + eight hashes
 # ---------------------------------------------------------------------------
 #
 # No 'unsafe-inline'. Hashes present means browsers ignore the keyword anyway.
 #
-# Nine hashes cover every inline script the app ships:
+# Eight hashes cover every inline script the app ships:
 #   - index.html pre-paint restore (must run before first paint; cannot be a module)
 #   - index.html boot-cover rescue (failsafe when main.js never parses)
 #   - index.html JSON-LD (hash arguably unnecessary per spec, but implementations vary)
 #   - patch.html two JSON-LD blocks (breadcrumb + article; must not carry
 #     anything that changes per release — taken out at v0.195)
-#   - lab.html inline module
-#   - lab-sound.html inline module (cannot be a file: tests/imports.test.js
+#   - lab.html inline module (cannot be a file: tests/imports.test.js
 #     holds the exception list closed)
 #   - lab-grime.html inline module, for the same reason
 #   - collage.html inline module, for the same reason
 #
-# patch.html shares the pre-paint and boot-rescue scripts byte-for-byte from
-# index.html (gen-patch-page.mjs copies them), so those need no extra hashes.
+# patch.html shares the pre-paint script byte-for-byte from index.html
+# (gen-patch-page.mjs copies it), so it needs no extra hash.
 # 404.html is a byte copy of index.html (save.bat). tests/csp.test.js
 # recomputes all hashes; tests/notfound.test.js checks 404.html.
 #
 # No 'unsafe-eval' or 'wasm-unsafe-eval': nothing in the app calls eval.
-# Both wasm payloads (ffmpeg, pdf.js JPEG 2000) run in exempted workers below.
+# The wasm payloads run in the exempted workers below.
 #
 # ---------------------------------------------------------------------------
-# style-src 'self' + four hashes — no 'unsafe-inline'
+# style-src 'self' + three hashes — no 'unsafe-inline'
 # ---------------------------------------------------------------------------
 #
-# One hash per inline <style> block: index.html, lab.html, lab-sound.html,
-# lab-grime.html.
+# One hash per inline <style> block: index.html, lab.html, lab-grime.html.
 # Benches carry their look inline so tests/sw.test.js need not list a debug
 # sheet in SHELL. Browsers ignore 'unsafe-inline' when any hash is present.
 #
@@ -127,7 +125,7 @@
 # requests, require-trusted-types-for, report-to (no server).
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ezxsSLY+cJkZdRSpDLjjLCSQJMpGcw872cLtVw+eIug=' 'sha256-JBAvL3ghkxxNE3YI4HFPYZd2J8/8eip/qqO1sCNM2b0=' 'sha256-Y54bV0qSvT/SjayyqBLRVo5YNx4RDDohESjalwLrmiU=' 'sha256-uvCBZcY4f9DxNUECjcV7ObPLKTkLMGe7JYQlf/0hOIw=' 'sha256-Q8ZzrQgcVPkApKR0qNf6mroKHffRQsjhyVVZIRu0QtU=' 'sha256-8ZGO4EWxaESz6+qYFa7Px/8iyW9D2UaZh/+P4/mg99Q=' 'sha256-W6Ek3VdZ0h8I8y6AJQrxOK0kORl/bq7s85k8oOrakjs=' 'sha256-IG54HeDka03/9FoRHhWuYF2mbxRiOnw/1Xh3JskiqxU=' 'sha256-bTPn4blCX+0p7n7e64A2hsGqKh7xcj+i5fnJQwcFsv8='; style-src 'self' 'sha256-/Ky4tEy9rHoRMFnFuG73oUt7DZzJBqKlsnrdgKJT5sg=' 'sha256-oxU/eyeo5k8NDEY1uy+DN3ens/uVYDQxaaH6GEwI5Ls=' 'sha256-AL9WaAEqAR1J/jBnSEHAmJZsBz/eGk5SgKE4e+Z9lIY=' 'sha256-fQyjIBkxE+5GQx3gm0OneTjrMXurZYGhl1rcgGmSKHA='; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://open.spotify.com https://i.scdn.co https://www.youtube.com; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ezxsSLY+cJkZdRSpDLjjLCSQJMpGcw872cLtVw+eIug=' 'sha256-JBAvL3ghkxxNE3YI4HFPYZd2J8/8eip/qqO1sCNM2b0=' 'sha256-Y54bV0qSvT/SjayyqBLRVo5YNx4RDDohESjalwLrmiU=' 'sha256-uvCBZcY4f9DxNUECjcV7ObPLKTkLMGe7JYQlf/0hOIw=' 'sha256-Q8ZzrQgcVPkApKR0qNf6mroKHffRQsjhyVVZIRu0QtU=' 'sha256-8ZGO4EWxaESz6+qYFa7Px/8iyW9D2UaZh/+P4/mg99Q=' 'sha256-IG54HeDka03/9FoRHhWuYF2mbxRiOnw/1Xh3JskiqxU=' 'sha256-bTPn4blCX+0p7n7e64A2hsGqKh7xcj+i5fnJQwcFsv8='; style-src 'self' 'sha256-/Ky4tEy9rHoRMFnFuG73oUt7DZzJBqKlsnrdgKJT5sg=' 'sha256-oxU/eyeo5k8NDEY1uy+DN3ens/uVYDQxaaH6GEwI5Ls=' 'sha256-WVROcydyLYqhMuH6jxOZogS+8Tq5U/eJNJHyjrGY+OM='; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://open.spotify.com https://i.scdn.co https://www.youtube.com; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 
 # Worker exemptions — removed rather than replaced, because _headers rules are
 # cumulative and two CSP values are intersected, not overridden. Each worker

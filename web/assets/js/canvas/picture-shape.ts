@@ -1,8 +1,6 @@
-// Photo and video cards keep their picture's shape. Off the grid a card *is*
-// its picture's proportion - a Softish photo is a print, whose window is - and
-// on the grid it is the nearest whole cells, with the picture inside it.
-// A reshape keeps each card's centre and area and is no history step of its
-// own: it is derived from the picture, the tier and the grid.
+// Photo and video cards keep their picture's shape (a Softish print's window
+// does), or the nearest whole cells on the grid. A reshape keeps centre and area
+// and is no history step: it is derived.
 
 import {
   board, bus, byId, applyGeom, baseStep, markDirty, isLocked, isRider, stuckTo,
@@ -42,14 +40,9 @@ const settled = (it: Item, w: number, h: number) =>
 type Row = { id: string, x: number, y: number, w: number, h: number };
 
 /**
- * Bring `items` to their pictures' shapes. Off the grid every card is checked,
- * which is idempotent and so safe to run on any excuse. On the grid a card is
- * only refitted when `grid` says a thing changed that the lattice has to be
- * asked about again (a tier switch), because a lattice box of a lattice box is
- * not always the same box, and a pass that ran on every event would walk.
- *
- * Not on the Feed, whose tiles are drawn at their pictures' shape anyway, and
- * never an anchored card, which keeps its size as it does under Reset size.
+ * Bring `items` to their pictures' shapes. On the grid a card is refitted only
+ * when `grid` is set (a tier switch): a lattice box of a lattice box can differ,
+ * so every-event passes would walk. Skips the Feed and anchored cards.
  */
 function conformPictures(items: Item[], grid = false) {
   // One pass at a time: two overlapping would each write boxes read before the

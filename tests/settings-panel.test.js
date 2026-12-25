@@ -11,11 +11,10 @@ import { readFile } from 'node:fs/promises';
 
 import { appCss } from './helpers.js';
 import {
-  ICONS, LIVE_ICONS, TABS, SECTIONS, sectionsFor, controlVisible, controlEnabled, sectionVisible,
+  ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
 } from '../web/assets/js/ui/settings-schema.ts';
 import { board } from '../web/assets/js/state.ts';
-import { PAPERS } from '../web/assets/js/measure.ts';
-import { createCommands } from '../web/assets/js/commands.ts';
+import { stubCommands } from './stub-commands.js';
 
 const DESKTOP = { mobile: false };
 const MOBILE = { mobile: true };
@@ -28,12 +27,6 @@ test('every section belongs to a tab that exists', () => {
   for (const s of SECTIONS) {
     assert.ok(tabs.has(s.tab), `section ${s.id} is filed under an unknown tab ${s.tab}`);
   }
-});
-
-test('the panel opens on Board, and Board is first', () => {
-  // ui/panel.ts shows TABS[0]; the order here is the order on screen.
-  assert.equal(TABS[0].id, 'board');
-  assert.deepEqual(TABS.map(t => t.id), ['board', 'look', 'system']);
 });
 
 test('no id is used twice', () => {
@@ -57,9 +50,7 @@ test('every button names a command that exists', () => {
   // commands/. Building the object costs nothing (it's a factory
   // precisely so it touches no browser global at import time), and
   // `key in cmds` is what the panel actually does.
-  const cmds = createCommands(
-    { toWorld: () => ({ x: 0, y: 0 }), centreWorld: () => ({ x: 0, y: 0 }), left: 0, top: 0, cx: 0, cy: 0, fit() {}, recenter() {} },
-    { resetAppearance() {}, setWhimsy() {} });
+  const cmds = stubCommands();
   const camel = s => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   let checked = 0;
   for (const [, c] of allControls()) {
@@ -156,10 +147,6 @@ test('Mobile is shown the arrangement it has and nothing it has not', () => {
     assert.equal(controlVisible(byId(id), DESKTOP), true, `${id} should be present on Desktop`);
   }
   board.settings.paperShow = was;
-  // No grid-width control the other way round: the Feed packs its
-  // columns from the sheet width (ui/feed.ts), so the manual row was
-  // retired. Its absence from the schema is the assertion now.
-  assert.equal(byId('mobile-columns'), undefined, 'the manual Grid width row is retired');
 });
 
 test('the settings that are not about a layout are in both', () => {
@@ -191,7 +178,7 @@ test('no tab can show a heading with nothing under it', () => {
     }
     // Every tab still has something in it, in both layouts.
     for (const t of TABS) {
-      assert.ok(sectionsFor(t.id, ctx).length, `tab ${t.id} is empty when mobile=${ctx.mobile}`);
+      assert.ok(SECTIONS.some(s => s.tab === t.id && sectionVisible(s, ctx)), `tab ${t.id} is empty when mobile=${ctx.mobile}`);
     }
   }
 });
@@ -250,25 +237,6 @@ test('Clear everything is the last row of the tab, under the Debug fold', () => 
 // section.
 
 const paperSection = () => SECTIONS.find(s => s.id === 'real-size');
-
-test('the Paper section leads with the sheet, and Units sits with the readouts', () => {
-  assert.deepEqual(
-    paperSection().controls.map(c => c.id ?? c.buttons?.[0]?.cmd ?? c.type),
-    [
-      'paper-show', 'opt-paper', 'paper-orient', 'opt-paper-resize', 'paper-hint',
-      'opt-units', 'reset-scale', 'scale-hint',
-    ],
-  );
-});
-
-test('the size list no longer offers None', () => {
-  // "None" was how a board said it had no sheet. An empty value left in this
-  // list would put `paper` in a state PAPERS has no entry for, which now reads
-  // as a sheet that is up and cannot be drawn.
-  const opts = byId('opt-paper').options(DESKTOP);
-  assert.deepEqual(opts.map(o => o.value), PAPERS.map(p => p.id));
-  for (const o of opts) assert.ok(o.value, 'an option with an empty value is back');
-});
 
 const rowName = c => c.id ?? c.buttons?.[0]?.cmd ?? c.type;
 
@@ -391,36 +359,6 @@ test('a row that depends on another sits right under it', () => {
   const look = SECTIONS.find(s => s.id === 'appearance').controls;
   const at = id => look.findIndex(c => c.id === id);
   assert.equal(at('opt-wallpaper-match'), at('opt-wallpaper-tone') + 1, 'with the wallpaper rows');
-});
-
-test('the demoted controls are below a fold, not gone', () => {
-  // Panel width and the two grid sliders: set once or never, crowding the
-  // two dials that do the work. They live in ui/appearance.ts's own CONTROLS
-  // list and are checked there; here we only hold the host they're built into.
-  const host = byId('appearance-advanced-vars');
-  assert.equal(host.type, 'slot');
-  assert.equal(host.advanced, true);
-});
-
-test('the Look tab opens on two dials, the theme and the wallpaper, and the faces are one fold in', () => {
-  // The two that move every token at once stand alone with light-or-dark,
-  // the one other colour question anybody comes here to ask, and the
-  // wallpaper's switch, which every tier has (ui/wallpaper.ts); the type menus,
-  // the faces added to the board and the tip that says how to add one
-  // are together one fold down. The three must not come apart: the tip
-  // is the only place the drop is named, and the list of added faces is
-  // the only way to take one back off.
-  const look = SECTIONS.find(s => s.id === 'appearance');
-  for (const ctx of [DESKTOP, MOBILE]) {
-    const above = look.controls.filter(c => !c.advanced && controlVisible(c, ctx));
-    // Pictures used is taken down by ui/appearance-controls.ts unless the
-    // palette is Dynamic, which this table cannot see.
-    assert.deepEqual(above.map(c => c.id ?? c.type), ['opt-whimsy', ...(ctx.mobile ? [] : ['opt-tilt']),
-      'opt-palette', 'opt-palette-sources', 'opt-dark', 'opt-wallpaper', 'buttons']);
-    const folded = look.controls.filter(c => c.advanced && controlVisible(c, ctx));
-    assert.deepEqual(folded.slice(0, 3).map(c => c.id),
-      ['appearance-type', 'type-hint', 'appearance-fonts']);
-  }
 });
 
 test('the typeface tip is a (?) on the row it explains, in both layouts', () => {

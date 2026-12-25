@@ -197,12 +197,8 @@ final class MbrdWebViewClient extends BridgeWebViewClient {
 
     private static String reason(int code) {
         switch (code) {
-            case 200:
-                return "OK";
             case 400:
                 return "Bad Request";
-            case 403:
-                return "Forbidden";
             case 404:
                 return "Not Found";
             default:

@@ -1,7 +1,5 @@
-// Pure geometry: point-in-item, bounding boxes, rotation-aware hit testing.
-// Convention: centre (x,y), size (w,h), rotation `rot` in degrees (CCW, +y up).
-// Structural types (Box, Point, Bounds) — no board-model import, stays at
-// graph bottom. Consolidated from four inconsistent copies across the codebase.
+// Pure geometry: hit testing, boxes and views. Centre (x,y), size (w,h), `rot`
+// in degrees (CCW, +y up). Structural types only: bottom of the graph.
 
 /** A point in whatever space the caller is working in. */
 export type Point = { x: number, y: number };
@@ -62,13 +60,8 @@ export function latticeBox(box: Box, step: number) {
   };
 }
 
-/**
- * A picture's box on the lattice: of the cell counts a cell either way of
- * where the box already is, the one nearest the picture's proportion, with a
- * lesser pull towards the area it had. Snapping each side alone takes a 2:1
- * photo 157 high to three cells and five across, 1.69 - one cell more across is
- * 2.03, and that is the box this finds. No smaller than the card floor.
- */
+/** A picture on the lattice: among cell counts near its box, the best match of
+ *  proportion, lightly of area (snapping sides alone turns 2:1 into 1.69). */
 export function latticePicture(box: Box, ratio: number, step: number) {
   if (!(ratio > 0 && Number.isFinite(ratio))) return latticeBox(box, step);
   const gap = 2 * cellInset(step);
@@ -91,13 +84,8 @@ export function latticePicture(box: Box, ratio: number, step: number) {
   };
 }
 
-/**
- * A box brought to a proportion (`ratio`, w/h) at the same area, so a card that
- * changes shape - a tier switch adding a print's chin, a crop - keeps its weight
- * on the board and a round trip comes back where it started. Both sides are
- * scaled together into [MIN_SIZE, MAX_SIZE], because clamping one side alone
- * would change the proportion this exists to hold.
- */
+/** A box at `ratio` (w/h) and the same area, so round trips return. Scaled
+ *  together into [MIN_SIZE, MAX_SIZE] to hold the proportion. */
 export function pictureBox(box: Size, ratio: number) {
   if (!(ratio > 0 && Number.isFinite(ratio))) return { w: box.w, h: box.h };
   const area = box.w * box.h;
@@ -114,12 +102,8 @@ export function pictureBox(box: Size, ratio: number) {
 export const PRINT_MAT = 0.04;
 export const PRINT_CHIN = 0.13;
 
-/**
- * The proportion a print card needs for its photo window to be `ratio`. The
- * window is the card less a mat each side and above, and the chin below, all
- * measured off the shorter side - which is the width for a window up to about
- * 1.11 wide and the height past it, where the two cases meet.
- */
+/** The card ratio whose photo window is `ratio`, mats and chin measured off the
+ *  shorter side (the two cases meet near 1.11). */
 export function printRatio(ratio: number) {
   const tall = (1 - 2 * PRINT_MAT) / (1 - PRINT_MAT - PRINT_CHIN);
   return ratio <= tall
@@ -327,11 +311,8 @@ export function overlapFraction(a: Box, b: Box) {
   return frac > 1 ? 1 : frac;
 }
 
-/**
- * Max screen-pixel displacement between two views over `rect`. Exact — the
- * mapping is affine, so corners bound the whole frame. Used by the grid to
- * skip repaints when a view change moved nothing by even one device pixel.
- */
+/** Most screen pixels anything moved between two views (affine: corners bound
+ *  it). The grid skips repaints under one device pixel. */
 export function viewShift(prev: View, next: View, rect: Bounds) {
   let worst = 0;
   for (const wx of [rect.x0, rect.x1]) {
@@ -342,17 +323,6 @@ export function viewShift(prev: View, next: View, rect: Bounds) {
     }
   }
   return worst;
-}
-
-/** The two ends of an item's top edge, in world coordinates (+y is up). */
-export function topEdge(it: Box): Point[] {
-  const rad = (it.rot || 0) * RAD;
-  const c = Math.cos(rad), s = Math.sin(rad);
-  const hw = it.w / 2, hh = it.h / 2;
-  return [
-    { x: it.x - c * hw - s * hh, y: it.y - s * hw + c * hh },
-    { x: it.x + c * hw - s * hh, y: it.y + s * hw + c * hh },
-  ];
 }
 
 /** Align items to a shared edge or centre. Rotation-aware. Returns targets for applyGeom. */
@@ -375,14 +345,8 @@ export function alignTargets(items: (Box & { id: string })[], edge: string): Tar
 }
 
 /**
- * Every item but `ref` given `ref`'s width (`axis` 'w') or height ('h') - Align
- * & distribute's Same width and Same height. Those `keepRatio` answers for
- * keep their proportion, so a row of photographs comes out one height and no
- * picture is squashed; the rest change in that one dimension.
- *
- * Each card keeps its top-left corner, which is where a row is read from: a
- * row brought to one height keeps its top line and grows downward. World y
- * points up, so the top edge is y + h/2. Sizes are held to MIN_SIZE..MAX_SIZE.
+ * Same width / Same height as `ref`. `keepRatio` items scale whole. Each keeps
+ * its top-left (world y is up: top is y + h/2); sizes held to MIN/MAX_SIZE.
  */
 export function matchSizeTargets(
   items: (Box & { id: string })[], refId: string, axis: 'w' | 'h',

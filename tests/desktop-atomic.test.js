@@ -57,7 +57,7 @@ test('two writes to one store key at once each have a temp file of their own', a
   // Both on `<key>.tmp`, the bytes of the two mixed in one file, and the
   // rename kept the mix. store.ts needs Electron, so its name is read as text.
   const store = readFileSync(join(DESKTOP, 'store.ts'), 'utf8');
-  assert.match(store, /writeAtomic\(file, data, `\$\{file\}\.\$\{randomUUID\(\)\}\.tmp`\)/);
+  assert.match(store, /writeAtomic\(file, encode\(value\), `\$\{file\}\.\$\{randomUUID\(\)\}\.tmp`\)/);
   const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
   try {
     const target = join(dir, 'key');

@@ -18,9 +18,8 @@ export function initIdle(vp: Viewport | null): void {
     addEventListener(type, poke, opts);
   }
   // Animated moves (fit, travel, fling) count as activity. The board held still
-  // while its box grows does not: that is the band the Timeline gives up when
-  // this goes idle (canvas.css), and counting it woke the page the moment it
-  // slept, every fifteen seconds, with the board jumping each time.
+  // while its box grows does not: that is the band the Timeline gives up when this
+  // goes idle (canvas.css), and counting it would wake the page as it slept.
   vp?.onChange?.(v => { if (!v.holding) poke(); });
   // Returning from a background tab resets the timer, not instant-fades.
   addEventListener('visibilitychange', () => {
@@ -32,7 +31,7 @@ export function initIdle(vp: Viewport | null): void {
 
 /** Something happened. */
 function poke(): void {
-  last = now();
+  last = performance.now();
   if (idle) {
     idle = false;
     root!.classList.remove('is-idle');
@@ -42,7 +41,7 @@ function poke(): void {
 }
 
 function check(): void {
-  const left = IDLE_MS - (now() - last);
+  const left = IDLE_MS - (performance.now() - last);
   // Skip rearm if within one frame of the deadline.
   if (left > 16) {
     timer = setTimeout(check, left);
@@ -52,5 +51,3 @@ function check(): void {
   idle = true;
   root!.classList.add('is-idle');
 }
-
-const now = () => (typeof performance === 'object' ? performance.now() : Date.now());

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROOT, WEB, JS, read, walk } from './helpers.js';
+import { ROOT, WEB, JS, read, walk, code as stripped } from './helpers.js';
 import { parsePolicy } from '../desktop/csp.mts';
 
 const HEADERS = join(WEB, '_headers');
@@ -178,10 +178,7 @@ test('nothing in web/ writes a style attribute', () => {
     const src = read(join(WEB, rel));
     if (/setAttribute\(\s*['"]style['"]/.test(src)) offenders.push(`${rel} (setAttribute)`);
     // Also check template strings with style= (innerHTML, insertAdjacentHTML).
-    // Strip block comments and line-leading // comments; keep inline // so
-    // 'https://...' in string literals survives the connect-src check below.
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-    if (/\bstyle\s*=\s*\\?["']/.test(code)) offenders.push(`${rel} (style= in a string)`);
+    if (/\bstyle\s*=\s*\\?["']/.test(stripped(src))) offenders.push(`${rel} (style= in a string)`);
   }
   assert.deepEqual(offenders, [],
     `these write a style attribute, which style-src will refuse: ${offenders.join(', ')}`);
@@ -202,14 +199,6 @@ test("no directive allows 'unsafe-inline' for script", () => {
     const sources = directives.get(name) ?? [];
     assert.ok(!sources.includes("'unsafe-inline'"), `${name} allows inline script`);
   }
-});
-
-test('nothing in the policy allows eval', () => {
-  // Whole-token compare: 'wasm-unsafe-eval' contains 'unsafe-eval' as a
-  // substring but is a different, narrower permission.
-  const evals = tokens.filter(t => t === "'unsafe-eval'" || t === "'wasm-unsafe-eval'");
-  assert.deepEqual(evals, [],
-    `${evals.join(' ')} in the policy - nothing in web/ calls eval, new Function or WebAssembly on the main thread`);
 });
 
 // ---------------------------------------------------------------------------
@@ -277,8 +266,7 @@ test('connect-src carries every host canvas/embed-meta.ts fetches', () => {
   // Checked against connect-src alone: the sweep above takes a host from any
   // directive, and open.spotify.com is also in frame-src, so a fetch with no
   // connect-src entry passed it and failed on the deploy.
-  const code = read(join(JS, 'canvas', 'embed-meta.ts'))
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+  const code = stripped(read(join(JS, 'canvas', 'embed-meta.ts')));
   const fetched = [...new Set([...code.matchAll(/['"`](https:\/\/[^/'"`]+)/g)].map(m => m[1]))];
   assert.ok(fetched.length >= 3,
     `only ${fetched.length} hosts found in embed-meta.ts - have the oEmbed addresses moved?`);

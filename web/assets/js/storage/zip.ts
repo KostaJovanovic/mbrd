@@ -1,89 +1,38 @@
-// Minimal ZIP reader/writer — .mbrd is a ZIP. Hand-rolled because the browser
-// already ships DEFLATE via CompressionStream. STORE for compressed media,
-// DEFLATE for JSON. No ZIP64/encryption/multi-disk.
-//
-// Two throw kinds: Oversize (consent.ts) for ceilings the user can lift, and
-// plain Error for corruption (bad offsets, duplicate names, inflate mismatch).
-// The 4 GB writer limit is also corruption-class — the format cannot express it.
+// Minimal ZIP reader/writer for .mbrd: STORE for compressed media, DEFLATE via
+// CompressionStream for the rest; no ZIP64, encryption or multi-disk. Oversize
+// (consent.ts) is a ceiling the user can lift; a plain Error is corruption,
+// the writer's 4 GB limit included.
 
 import { oversize, mb } from '../consent.ts';
-
-/**
- * Bytes over a plain ArrayBuffer, which is what everything here holds.
- *
- * The parameter is not decoration: a Uint8Array may sit over a SharedArrayBuffer
- * as well, and one of those cannot be put in a Blob. Naming the buffer keeps the
- * archive's own pieces assignable to a BlobPart all the way to the writer, and
- * refuses a shared view at the door instead of at the last line.
- */
-type Bytes = Uint8Array<ArrayBuffer>;
+import { crc32 } from '../bytes.ts';
+import type { Bytes } from '../bytes.ts';
 
 /** One file going into an archive. `data` may be bytes or, better, a Blob. */
 export type ZipEntry = { name: string, data: Bytes | ArrayBuffer | Blob, compress?: boolean };
 
-/**
- * Blob, in an environment that has one at all. The typeof is what the writer
- * has always done inline; as a predicate it also narrows what it is asked
- * about, which is what lets `size` and `length` be read off the same value.
- */
-const isBlob = (v: unknown): v is Blob => typeof Blob !== 'undefined' && v instanceof Blob;
+const isBlob = (v: unknown): v is Blob => v instanceof Blob;
 
 const LOCAL_SIG = 0x04034b50;
 const CD_SIG = 0x02014b50;
 const EOCD_SIG = 0x06054b50;
 const MAX = 0xffffffff;
 
-// --- CRC32 -----------------------------------------------------------------
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[i] = c >>> 0;
-  }
-  return t;
-})();
-
-const CRC_INIT = 0xffffffff;
-const crcChunk = (c: number, bytes: Uint8Array) => {
-  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return c >>> 0;
-};
-const crcEnd = (c: number) => (c ^ 0xffffffff) >>> 0;
-
-export function crc32(bytes: Uint8Array) {
-  return crcEnd(crcChunk(CRC_INIT, bytes));
-}
-
-/**
- * The same digest over a Blob, read a chunk at a time and never held whole.
- *
- * A ZIP entry's CRC has to be known before its local header is written, which
- * is the one thing that stopped a photograph going into the archive as a Blob
- * rather than as bytes. Streaming it is the difference between a peak of every
- * asset resident at once and a peak of one chunk.
- *
- * Kept per Blob, which cannot change: a board's pictures are the same Blobs
- * save after save, and a 400 MB board otherwise read all of them through a
- * JavaScript loop at every whole write.
- */
+/** crc32() over a Blob in chunks, cached per Blob since it cannot change. */
 const blobCrcs = new WeakMap<Blob, number>();
 async function crc32Blob(blob: Blob) {
   const known = blobCrcs.get(blob);
   if (known !== undefined) return known;
   const reader = blob.stream().getReader();
-  let c = CRC_INIT;
+  let crc = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      c = crcChunk(c, value);
+      crc = crc32(value, crc);
     }
   } finally {
     await reader.cancel().catch(() => {});
   }
-  const crc = crcEnd(c);
   blobCrcs.set(blob, crc);
   return crc;
 }
@@ -99,40 +48,15 @@ function supportsRaw() {
   return rawSupport;
 }
 
-async function deflateRaw(bytes: Bytes): Promise<Bytes> {
-  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-/**
- * Deflate a Blob into a Blob, without either end being resident.
- *
- * The output is asked for as a Blob rather than an ArrayBuffer for the same
- * reason the input is one: the browser keeps a Blob wherever it likes,
- * including on disk, where a Uint8Array is unavoidably heap.
- */
-async function deflateRawBlob(blob: Blob) {
+/** Blob to Blob, so neither end is on the heap: the browser may keep a Blob on disk. */
+async function deflateRaw(blob: Blob) {
   const stream = blob.stream().pipeThrough(new CompressionStream('deflate-raw'));
   return new Response(stream).blob();
 }
 
 /**
- * Inflate, counting output as it arrives and stopping the moment it exceeds
- * `cap` bytes.
- *
- * The counting is the whole point, and it is why this does not simply hand the
- * stream to `new Response(...).arrayBuffer()` the way deflateRaw does. Every
- * limit in the reader below is judged from the size the *central directory
- * declares*, and an archive is under no obligation to tell the truth: an entry
- * can claim to inflate to one byte, sail through the entry, total and ratio
- * checks, and then expand to gigabytes - with the cost already paid by the time
- * anything downstream could notice the declared size was a lie. Collecting the
- * whole stream first would mean the check happens after the damage.
- *
- * So the declared size becomes a budget rather than a claim. A correct entry
- * inflates to exactly `usize` and never trips this; a lying one is cancelled
- * mid-stream, at which point the browser stops pulling and the partial output
- * is dropped.
+ * Inflate, counting output and cancelling past `cap`. The reader's limits are
+ * judged from declared sizes, which can lie, so the declared size is the budget.
  */
 async function inflateRaw(bytes: Bytes, cap: number, name: string): Promise<Bytes> {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
@@ -166,12 +90,8 @@ const dec = new TextDecoder();
 /** UTF-8 that refuses a byte that is not UTF-8, rather than writing U+FFFD. */
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
 
-/**
- * The IBM PC code page, bytes 0x80 to 0xFF in order. Windows Explorer writes
- * entry names in it with bit 11 of the flags clear, so a rezipped board with
- * an accented name read as UTF-8 came out as U+FFFD, and two such names
- * collapsed into one "appears twice" refusal.
- */
+/** CP437, bytes 0x80-0xFF: Windows Explorer writes names in it with bit 11
+ *  clear. */
 const CP437_HIGH =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»' +
   '░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀' +
@@ -192,8 +112,7 @@ function entryName(raw: Uint8Array, flags: number): string {
   }
 }
 
-function dosDateTime(date: Date) {
-  const d = date instanceof Date ? date : new Date();
+function dosDateTime(d: Date) {
   const y = Math.max(1980, d.getFullYear());
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
@@ -202,23 +121,9 @@ function dosDateTime(date: Date) {
 }
 
 /**
- * Build a ZIP from `[{ name, data, compress?: boolean }]`. Returns a Blob.
- * Entry order is preserved.
- *
- * `data` may be a Uint8Array, an ArrayBuffer, or a **Blob**, and the third is
- * the one that matters. Everything an export writes that is large is an asset,
- * and an asset is already a Blob in the store - the browser's, kept wherever
- * the browser likes, quite possibly on disk. Turning it into a Uint8Array to
- * hand it over here pulled the whole board onto the heap, twice over: once as
- * the entry's `data` and again as the payload held in `parts` until the final
- * Blob was assembled. A four-gigabyte board could not be written by a tab that
- * had to hold four gigabytes to write it.
- *
- * Passed as a Blob it is never resident. The CRC is streamed, the deflate (when
- * it is worth doing) goes Blob to Blob through the platform's own compressor,
- * and `parts` holds a *reference* - `new Blob([...])` composes its members
- * rather than copying them. Peak memory becomes a chunk and a header instead of
- * the archive.
+ * A ZIP Blob of the entries, in order. Pass large data as a Blob: it is never
+ * resident (streamed CRC, Blob-to-Blob deflate, composed parts), so memory is a
+ * chunk and a header, not the archive.
  */
 export async function writeZip(entries: ZipEntry[], opts: ZipOptions = {}) {
   return (await build(entries, opts, null, () => false)).body;
@@ -231,17 +136,10 @@ export async function writeZipLayout(entries: ZipEntry[], opts: ZipOptions = {})
 }
 
 /**
- * The tail that turns a file this module wrote into one holding `entries`:
- * only the entries that are new or changed, then a whole new central directory
- * and its record. The file stays one ZIP. Its old directory and every entry
- * nothing points at any more stay behind as dead bytes, which `waste` counts,
- * so the caller can write the file whole again when there is too much of it.
- *
- * An entry the file already holds under the same name is pointed at rather
- * than written again when `keep(name)` says its name decides its bytes (a
- * content-addressed asset) or when its checksum and length match. Readers take
- * the last directory, and a tail cut short leaves the one before it standing -
- * see findEOCD().
+ * The tail that makes a file this module wrote hold `entries`: the new or
+ * changed ones, then a new directory. An entry already there is reused when
+ * `keep(name)` or checksum and length match. Dead bytes are counted in `waste`.
+ * A tail cut short leaves the previous directory standing (findEOCD()).
  */
 export async function appendZip(
   entries: ZipEntry[], prior: ZipLayout, keep: (name: string) => boolean, opts: ZipOptions = {},
@@ -261,12 +159,8 @@ type ZipRecord = {
 /** A file this module wrote, as the next append needs it: its length, and where each entry sits. */
 export type ZipLayout = { size: number, records: Map<string, ZipRecord> };
 
-/**
- * How much of a file its directory does not point at: what appends left
- * behind. Counted as build() counts `waste`, every header as this module
- * writes one, so a file from another writer with extra fields reads a little
- * deader than it is - which errs towards compacting it.
- */
+/** Bytes the directory does not point at, counted as build() counts `waste`;
+ *  another writer's extra fields err towards compacting. */
 export function deadBytes(layout: ZipLayout): number {
   let live = 22;
   for (const [name, rec] of layout.records) {
@@ -277,13 +171,9 @@ export function deadBytes(layout: ZipLayout): number {
 }
 
 /**
- * A file's layout from its last bytes alone: the end record and the central
- * directory, never the entries in front of them, so a 400 MB board is read for
- * a few hundred KB. `tail` is the file's last tail.length bytes, `size` its
- * length. Answers the layout; or, when `tail` starts inside the directory, how
- * many bytes from the end it takes; or null for a file this cannot read that
- * way - a save cut short, a directory that does not add up - which is then
- * written whole, as it always was.
+ * A file's layout from its last bytes (`tail`; `size` is its length). Returns
+ * it, or how many bytes from the end are needed, or null (cut short, or does
+ * not add up), and the file is then written whole.
  */
 export function layoutFromTail(tail: Uint8Array, size: number): ZipLayout | number | null {
   if (tail.length < 22 || tail.length > size) return null;
@@ -316,11 +206,8 @@ export function layoutFromTail(tail: Uint8Array, size: number): ZipLayout | numb
   return { size, records };
 }
 
-/**
- * The writer. With no `prior` it writes a whole archive. With one it writes
- * the tail appendZip() describes, every offset counted from the start of the
- * file the tail goes onto.
- */
+/** A whole archive, or with `prior` appendZip()'s tail, offsets counted from
+ *  the start of the file. */
 async function build(
   entries: ZipEntry[],
   { date = new Date(), mime = 'application/zip' }: ZipOptions,
@@ -395,10 +282,9 @@ async function writeLocal(
   let payload: Bytes | Blob = raw;
   let payloadLen = rawLen;
   if (compress && supportsRaw() && rawLen > 256) {
-    const deflated = isBlob(raw) ? await deflateRawBlob(raw) : await deflateRaw(raw);
-    const deflatedLen = isBlob(deflated) ? deflated.size : deflated.length;
+    const deflated = await deflateRaw(isBlob(raw) ? raw : new Blob([raw]));
     // Only take the compressed form when it actually helps.
-    if (deflatedLen < rawLen) { method = 8; payload = deflated; payloadLen = deflatedLen; }
+    if (deflated.size < rawLen) { method = 8; payload = deflated; payloadLen = deflated.size; }
   }
 
   if (rawLen > MAX || payloadLen > MAX) {
@@ -444,20 +330,11 @@ function centralRecord(name: Bytes, rec: ZipRecord): Bytes {
 }
 
 // --- Reading ---------------------------------------------------------------
-//
-// Treats the archive as hostile input. Every offset/length is bounds-checked
-// where used. Limits are generous (video boards are large) but stop the
-// pathological case (decompression bombs, absurd entry counts).
+// The archive is hostile input: every offset and length is bounds-checked
+// where used.
 
-/**
- * What this reader will accept. Sized for a moodboard that might hold a few
- * hundred photos and some video, with a lot of headroom, rather than for the
- * format's own ceilings.
- */
-// Exported so tests/zip.test.js can build a fixture that sits one byte over a
-// ceiling rather than typing the number twice - a hostile-archive test written
-// against a copy of the limit stops testing the limit the moment it moves.
-export const LIMITS = {
+/** What this reader accepts: a few hundred photos and some video, with
+ *  headroom. Exported for tests/zip.test.js. */export const LIMITS = {
   /** The archive itself. Beyond this the browser is in trouble regardless. */
   archive: 768 * 1024 ** 2,
   /** Entries. A 500-file board (import/drop.ts caps there) plus its notes and
@@ -465,31 +342,12 @@ export const LIMITS = {
   entries: 20000,
   /** One entry, uncompressed. Comfortably past any single video worth pinning. */
   entry: 512 * 1024 ** 2,
-  /**
-   * Everything uncompressed, added up - the number that actually bounds how
-   * much memory an open can cost, since every entry is held at once.
-   *
-   * Costed rather than picked. Opening holds, at the same time: the archive
-   * bytes, every inflated entry, and then a copy of each asset as its own Blob
-   * (mbrd.ts slices out of the archive buffer deliberately, so the whole ZIP is
-   * not pinned by a handful of subarrays). So peak is roughly archive + 2x
-   * total, and the pair below puts that near 2.3 GB in the worst case - which
-   * is already optimistic for a phone and not comfortable on a desktop tab.
-   *
-   * These were 2 GB each, which costed out at something over 6 GB and could
-   * not have been honoured by any browser that reached them: the ceiling was
-   * high enough that the failure it produced was an out-of-memory crash rather
-   * than the message it exists to give.
-   */
+  /** All entries uncompressed. An open holds the archive, every inflated entry
+   *  and a Blob copy of each asset (roughly archive + 2x total), so worst case
+   *  is near 2.3 GB. */
   total: 768 * 1024 ** 2,
-  /**
-   * Expansion ratio a single entry may claim. DEFLATE tops out near 1032:1 on a
-   * run of one byte; real content in a .mbrd is JSON at perhaps 10:1 and media
-   * at ~1:1. 200 leaves honest files far below it while putting a floor under
-   * the interesting attack, and it is only applied once an entry is big enough
-   * for the ratio to mean anything - a 40-byte file that deflates to 12 has a
-   * ratio of 3.3 and is not evidence of anything.
-   */
+  /** Expansion one entry may claim (DEFLATE tops out near 1032:1; our JSON is
+   *  about 10:1). Applied only to entries big enough for it to mean anything. */
   ratio: 200,
   ratioFloor: 1 << 20,
 };
@@ -503,10 +361,7 @@ const tooMany = (count: number) => oversize(
   `This archive declares ${count.toLocaleString()} entries, past the ${LIMITS.entries.toLocaleString()} one is normally opened with.`,
 );
 
-/**
- * Whether one entry may be read, from what the directory declares. Shared by
- * both readers, so a ceiling moved in one moves in the other.
- */
+/** Whether one entry may be read, from the directory's numbers. Both readers. */
 function admit(
   name: string, method: number, csize: number, usize: number, totalOut: number,
   { lift, entryCap, totalCap }: { lift: boolean, entryCap: number, totalCap: number },
@@ -551,12 +406,15 @@ function within(end: number, size: number, what: string) {
   }
 }
 
-/**
- * The central-directory record at `p`, every read bounds-checked against
- * `end` first. The three readers (readZip(), readZipBlob(), layoutFromTail())
- * all go through here, which is what keeps their checks the same checks.
- * Throws a plain Error for anything malformed, never an Oversize.
- */
+/** The directory has to end inside the file, before the record that describes
+ *  it. What catches four bytes of compressed data that spell an end record. */
+function checkDirectory(end: number, size: number, eocd: number) {
+  within(end, size, 'the central directory');
+  if (end > eocd) throw new Error('Corrupt archive: the central directory overruns its own record');
+}
+
+/** The directory record at `p`, bounds-checked against `end`, for every
+ *  reader. A plain Error for anything malformed, never Oversize. */
 function cdRecord(view: DataView, bytes: Uint8Array, p: number, end: number) {
   within(p + 46, end, 'a central-directory entry');
   if (view.getUint32(p, true) !== CD_SIG) throw new Error('Corrupt central directory');
@@ -589,14 +447,8 @@ function lastEOCD(view: DataView, from: number, to: number) {
   return -1;
 }
 
-/**
- * An entry's bytes as written: inflated when deflated, then checksummed. The
- * length check stays after the inflate, whose cap can only catch an entry that
- * expands past what it promised, not one that stops early because the archive
- * is damaged. The checksum is the one check that reads the content, and what
- * turns "the archive parses" into "the archive is intact" - a .mbrd carries
- * the user's photographs, and a silently corrupted one is worse than a refused one.
- */
+/** Inflate, then check length (the cap cannot catch a short entry) and CRC: a
+ *  silently corrupted photograph is worse than a refused one. */
 async function entryBytes(raw: Bytes, method: number, usize: number, crc: number, name: string): Promise<Bytes> {
   let data = raw;
   if (method !== 0) {
@@ -612,17 +464,12 @@ async function entryBytes(raw: Bytes, method: number, usize: number, crc: number
   return data;
 }
 
-/**
- * Read a ZIP Blob/ArrayBuffer into `Map<name, Uint8Array>`.
- * Reads the central directory (not a linear scan), so entries written by any
- * conforming zipper - including Explorer's "Send to > Compressed folder" - work.
- */
+/** A ZIP into `Map<name, bytes>`, from the central directory, so any
+ *  conforming zipper's output works (Explorer's included). */
 export async function readZip(
   source: Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>,
-  // Per-read overrides for inflate ceilings. `lift`: all Oversize ceilings
-  // bypassed (caller asked the user). `only`: name filter applied before
-  // inflate — skipped entries do not count toward total, but admitted ones
-  // are checked as before. Corruption checks (plain Error) are never lifted.
+  // `lift` skips the Oversize ceilings (the user said yes), never corruption
+  // checks. `only` filters names before inflating; skipped ones count nothing.
   limits: { entry?: number, total?: number, lift?: boolean, only?: (name: string) => boolean } = {},
 ) {
   const lift = !!limits.lift;
@@ -636,10 +483,7 @@ export async function readZip(
   } else if (source instanceof ArrayBuffer) {
     bytes = new Uint8Array(source);
   } else {
-    // Reject on the Blob's own cheap `.size` before allocating it. arrayBuffer()
-    // pulls the whole file into memory first, so an archive already provably too
-    // large could exhaust the tab before the length check below - the one it was
-    // meant to be stopped by - ever ran. See AUD-04.
+    // Checked on `.size`, before arrayBuffer() reads the whole file.
     if (!lift && typeof source.size === 'number' && source.size > LIMITS.archive) {
       throw oversize('archive-bytes', tooBig(source.size));
     }
@@ -661,12 +505,7 @@ export async function readZip(
   let p = view.getUint32(eocd + 16, true);
 
   if (!lift && count > LIMITS.entries) throw tooMany(count);
-  // The directory has to lie inside the file and stop before the record that
-  // describes it. A backwards scan for the EOCD signature can land on four
-  // bytes that merely look like one from inside compressed data, and this is
-  // what catches that: the offsets it then reports will not survive here.
-  within(p + cdSize, size, 'the central directory');
-  if (p + cdSize > eocd) throw new Error('Corrupt archive: the central directory overruns its own record');
+  checkDirectory(p + cdSize, size, eocd);
 
   const out = new Map<string, Bytes>();
   let totalOut = 0;
@@ -676,15 +515,9 @@ export async function readZip(
     p = next;
 
     if (name.endsWith('/')) continue;      // directory entry: nothing to store
-    // Before the duplicate check on purpose: a name the caller does not want is a
-    // name this read has no opinion about, including about whether it appears
-    // twice. The archive's own consistency is still checked for everything the
-    // filter admits.
+    // Before the duplicate check: unwanted names are not judged.
     if (only && !only(name)) continue;
-    // Two entries under one name is not something a zipper produces, and it
-    // makes the archive mean two different things depending on which the
-    // reader keeps - which for board.json or manifest.json is the whole file.
-    // Rejected outright rather than resolved by a rule nobody else shares.
+    // Two entries under one name would mean two different files: refused.
     if (out.has(name)) throw new Error(`Corrupt archive: "${name}" appears twice`);
 
     // The local header's own name/extra lengths are authoritative for the data
@@ -708,23 +541,46 @@ export async function readZip(
   return out;
 }
 
+/** A ZIP Blob's end record, and a reader over its bytes: all a ZIP needs read
+ *  before its directory. Null with no end record within a comment's reach. */
+async function blobEnd(blob: Blob) {
+  const size = blob.size;
+  if (size < 22) throw new Error('Not a ZIP archive (too short to hold a directory)');
+  const read = async (from: number, to: number): Promise<Bytes> =>
+    new Uint8Array(await blob.slice(from, to).arrayBuffer());
+  const tailFrom = Math.max(0, size - 0xffff - 22);
+  const tail = await read(tailFrom, size);
+  const tv = new DataView(tail.buffer);
+  const eocd = lastEOCD(tv, tail.length - 22, 0);
+  if (eocd < 0) return null;
+  return {
+    size, read, at: tailFrom + eocd,
+    count: tv.getUint16(eocd + 10, true),
+    cdSize: tv.getUint32(eocd + 12, true),
+    cdStart: tv.getUint32(eocd + 16, true),
+  };
+}
+
+/** Where an entry's data starts: the local header's own lengths place it, and
+ *  they can differ from the directory's. */
+async function dataStart(
+  { read, size }: NonNullable<Awaited<ReturnType<typeof blobEnd>>>,
+  { name, csize, localOff }: ReturnType<typeof cdRecord>,
+) {
+  const local = await read(localOff, localOff + 30);
+  const lv = new DataView(local.buffer);
+  if (lv.getUint32(0, true) !== LOCAL_SIG) throw new Error(`Corrupt entry "${name}"`);
+  const start = localOff + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
+  within(start + csize, size, `the data for "${name}"`);
+  return start;
+}
+
 /**
- * readZip() for an archive the app owns as a Blob - a board the shell handed
- * over - without ever holding it as bytes. Only the end, the directory, each
- * local header and the entries `keep()` does not want are read. A stored entry
- * `keep()` names a type for comes back as a slice of the archive, which the
- * browser composes rather than copies: a 400 MB board used to cost the file,
- * a copy of it and a copy of every picture in it, and now costs the file.
- *
- * Every check readZip() makes is made here, in the same words, but one: a kept
- * slice is not checksummed, so the caller must prove its bytes. unpackBoard()
- * does, against the SHA-256 in the name, which is the stronger test, and a
- * checksum first read every picture twice. The one thing this cannot do cheaply is find an
- * end record past a comment's reach, which only a save cut short leaves; that
- * archive goes to readZip(), whose search crosses the whole file.
- *
- * Not for a File from a picker or a drop: a slice of a file on disk stops
- * reading when the file changes, and the picture on its card with it.
+ * readZip() for an app-owned Blob, never held as bytes: a stored entry `keep()`
+ * names a type for comes back as an uncopied slice. Those are not checksummed,
+ * so the caller must prove them (unpackBoard() uses the name's SHA-256). A cut
+ * save's far end record goes to readZip(). Not for a picked or dropped File:
+ * its slices stop reading when the file changes.
  */
 export async function readZipBlob(
   blob: Blob,
@@ -732,22 +588,11 @@ export async function readZipBlob(
 ): Promise<{ files: Map<string, Bytes>, blobs: Map<string, Blob> }> {
   const size = blob.size;
   if (!lift && size > LIMITS.archive) throw oversize('archive-bytes', tooBig(size));
-  if (size < 22) throw new Error('Not a ZIP archive (too short to hold a directory)');
-  const read = async (from: number, to: number): Promise<Bytes> =>
-    new Uint8Array(await blob.slice(from, to).arrayBuffer());
-
-  const tailFrom = Math.max(0, size - 0xffff - 22);
-  const tail = await read(tailFrom, size);
-  const tv = new DataView(tail.buffer);
-  const eocd = lastEOCD(tv, tail.length - 22, 0);
-  if (eocd < 0) return { files: await readZip(blob, { lift }), blobs: new Map() };
-
-  const count = tv.getUint16(eocd + 10, true);
-  const cdSize = tv.getUint32(eocd + 12, true);
-  const cdStart = tv.getUint32(eocd + 16, true);
+  const zip = await blobEnd(blob);
+  if (!zip) return { files: await readZip(blob, { lift }), blobs: new Map() };
+  const { read, count, cdSize, cdStart } = zip;
   if (!lift && count > LIMITS.entries) throw tooMany(count);
-  within(cdStart + cdSize, size, 'the central directory');
-  if (cdStart + cdSize > tailFrom + eocd) throw new Error('Corrupt archive: the central directory overruns its own record');
+  checkDirectory(cdStart + cdSize, size, zip.at);
 
   const cd = await read(cdStart, cdStart + cdSize);
   const view = new DataView(cd.buffer);
@@ -772,14 +617,9 @@ export async function readZipBlob(
 
   // Several at once: each read is a round trip to the browser's own process,
   // and one after another they were seconds of a board opening on a phone.
-  const readEntry = async ({ name, method, crc, csize, usize, localOff }: ReturnType<typeof cdRecord>) => {
-    // The local header's own lengths place the data, as in readZip().
-    const local = await read(localOff, localOff + 30);
-    const lv = new DataView(local.buffer);
-    if (lv.getUint32(0, true) !== LOCAL_SIG) throw new Error(`Corrupt entry "${name}"`);
-    const start = localOff + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
-    within(start + csize, size, `the data for "${name}"`);
-
+  const readEntry = async (entry: ReturnType<typeof cdRecord>) => {
+    const { name, method, crc, csize, usize } = entry;
+    const start = await dataStart(zip, entry);
     const type = method === 0 ? keep(name) : null;
     return type !== null
       ? blob.slice(start, start + csize, type)
@@ -811,29 +651,13 @@ export async function lanes<T, R>(list: readonly T[], n: number, job: (it: T) =>
 /** The most directory readZipEntry() reads: the entry ceiling at a generous 800 bytes a record. */
 const ENTRY_CD_MAX = LIMITS.entries * 800;
 
-/**
- * One small entry out of a ZIP Blob, reading only its end, its directory and
- * that entry, for a question that must be answered before the whole archive is
- * opened. Null when the entry is absent or past `cap` bytes either way, or when
- * the end record is past a comment's reach (readZipBlob()'s one blind spot).
- * Throws a plain Error for anything malformed, with the checks the readers make.
- */
+/** One small entry, without opening the archive. Null when absent, past `cap`,
+ *  or the end record is out of a comment's reach. Plain Error if malformed. */
 export async function readZipEntry(blob: Blob, name: string, cap: number): Promise<Bytes | null> {
-  const size = blob.size;
-  if (size < 22) throw new Error('Not a ZIP archive (too short to hold a directory)');
-  const read = async (from: number, to: number): Promise<Bytes> =>
-    new Uint8Array(await blob.slice(from, to).arrayBuffer());
-
-  const tailFrom = Math.max(0, size - 0xffff - 22);
-  const tail = await read(tailFrom, size);
-  const tv = new DataView(tail.buffer);
-  const eocd = lastEOCD(tv, tail.length - 22, 0);
-  if (eocd < 0) return null;
-  const count = tv.getUint16(eocd + 10, true);
-  const cdSize = tv.getUint32(eocd + 12, true);
-  const cdStart = tv.getUint32(eocd + 16, true);
-  within(cdStart + cdSize, size, 'the central directory');
-  if (cdStart + cdSize > tailFrom + eocd) throw new Error('Corrupt archive: the central directory overruns its own record');
+  const zip = await blobEnd(blob);
+  if (!zip) return null;
+  const { size, read, count, cdSize, cdStart } = zip;
+  checkDirectory(cdStart + cdSize, size, zip.at);
   if (count > LIMITS.entries || cdSize > ENTRY_CD_MAX) return null;
 
   const cd = await read(cdStart, cdStart + cdSize);
@@ -851,27 +675,16 @@ export async function readZipEntry(blob: Blob, name: string, cap: number): Promi
   const { method, crc, csize, usize, localOff } = found;
   if (csize > cap || usize > cap) return null;
   within(localOff + 30, size, `the header for "${name}"`);
-  const local = await read(localOff, localOff + 30);
-  const lv = new DataView(local.buffer);
-  if (lv.getUint32(0, true) !== LOCAL_SIG) throw new Error(`Corrupt entry "${name}"`);
-  const start = localOff + 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
-  within(start + csize, size, `the data for "${name}"`);
+  const start = await dataStart(zip, found);
   admit(name, method, csize, usize, 0, { lift: false, entryCap: cap, totalCap: cap });
   return entryBytes(await read(start, start + csize), method, usize, crc, name);
 }
 
 /**
- * Scan backwards for the EOCD signature (the record can carry a trailing
- * comment). The first match from the end wins, and the caller then validates
- * what it points at - four bytes inside compressed data can spell EOCD by
- * chance, and only the offsets it claims can tell the difference.
- *
- * With no record where one belongs, the rest of the file is searched, for the
- * one case that produces that: a save appended to a board (appendZip()) that
- * died part way leaves its tail with no record after it, and the last whole
- * save's record further back than a comment could push it. Only a record whose
- * directory lies before it and starts with the directory signature is taken
- * there, since that search crosses every picture in the file.
+ * The end record, searched backwards; the caller validates its offsets, since
+ * compressed data can spell the signature. An append that died leaves the last
+ * good record further back than a comment reaches, so the whole file is
+ * searched then, taking only a record whose directory signature checks out.
  */
 function findEOCD(view: DataView, size: number) {
   const min = Math.max(0, size - 0xffff - 22);

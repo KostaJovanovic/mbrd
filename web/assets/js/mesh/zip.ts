@@ -5,11 +5,9 @@
 // plain Errors, never Oversize.
 
 import { oversize, mb } from '../consent.ts';
-import { CAPS, MeshError } from './shared.ts';
+import { CAPS, MAX_BUFFER_BYTES, MeshError } from './shared.ts';
 
-// ---------------------------------------------------------------------------
-// Huffman
-// ---------------------------------------------------------------------------
+// --- Huffman ---
 
 /** Canonical Huffman table. Decoded by walking lengths (no lookup table —
  *  simpler, fast enough for a few MB read once). */
@@ -66,9 +64,7 @@ const DIST_EXTRA = [
 /** The order the code-length alphabet's own lengths arrive in. RFC 1951 3.2.7. */
 const CLEN_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-// ---------------------------------------------------------------------------
-// The stream
-// ---------------------------------------------------------------------------
+// --- The stream ---
 
 class Bits {
   src: Uint8Array;
@@ -110,24 +106,14 @@ class Bits {
   }
 }
 
-/** How far a model's compressed payload may expand.
- *
- *  The point of a decompression bomb is that the number on the outside says
- *  nothing about the number on the inside, so this is the only number in the
- *  file's path that the file did not write. It is a ceiling and not a refusal -
- *  a genuinely enormous 3MF is offered like any other oversized model. */
-export const MAX_INFLATE = 512 * 1024 ** 2;
-
 /** The most that is allocated before a single byte has been decoded. `hint` is
  *  the container's claim about the result, and a claim costs the file four
  *  bytes - so it sizes the first buffer only up to here, and past that the
  *  doubling below earns it. */
 const FIRST_ALLOC = 4 * 1024 ** 2;
 
-/** A growable output the copies can read back out of. Doubling rather than
- *  exact, because a length/distance pair may reach 258 bytes back into what has
- *  already been written and the buffer must not move under it mid-copy - it may,
- *  but only between symbols, which is what this shape guarantees. */
+// A growable output that copies read back out of. It may only move between
+// symbols: a length/distance pair reads back into what is already written.
 class Out {
   buf: Uint8Array;
   len = 0;
@@ -161,17 +147,13 @@ class Out {
 }
 
 const tooMuch = (n: number) =>
-  `This file expands to at least ${mb(n)} once decompressed, past the ${mb(MAX_INFLATE)} a model is `
+  `This file expands to at least ${mb(n)} once decompressed, past the ${mb(MAX_BUFFER_BYTES)} a model is `
   + 'normally opened with.';
-
-/** The ceiling in force for one inflate: whichever of the two is tighter, or no
- *  ceiling at all once somebody has lifted it. */
-const inflateCap = () => (CAPS.buf === Infinity ? Infinity : Math.min(CAPS.buf, MAX_INFLATE));
 
 /** Raw DEFLATE (RFC 1951). `hint` sizes the first allocation only — never
  * trusted as a limit; CAPS.buf checked as the output grows. `most` is what the
  * container declared the output to be: past it is a MeshError, never Oversize. */
-export function inflateRaw(src: Uint8Array, hint = 0, cap = inflateCap(), most = Infinity): Uint8Array {
+export function inflateRaw(src: Uint8Array, hint = 0, cap = CAPS.buf, most = Infinity): Uint8Array {
   const d = new Bits(src);
   const out = new Out(hint, cap, most);
   const lengths = new Uint8Array(288 + 32);
@@ -262,12 +244,10 @@ export function inflateZlib(src: Uint8Array, hint = 0, most = Infinity): Uint8Ar
   if ((cmf & 0x0f) !== 8 || ((cmf << 8) | flg) % 31 !== 0 || (flg & 0x20)) {
     throw new MeshError('This is not a zlib stream');
   }
-  return inflateRaw(src.subarray(2), hint, inflateCap(), most);
+  return inflateRaw(src.subarray(2), hint, CAPS.buf, most);
 }
 
-// ---------------------------------------------------------------------------
-// The ZIP directory
-// ---------------------------------------------------------------------------
+// --- The ZIP directory ---
 
 const EOCD = 0x06054b50;
 const CEN = 0x02014b50;
@@ -311,7 +291,7 @@ export function readZip(bytes: Uint8Array): Map<string, ZipFile> {
   const out = new Map<string, ZipFile>();
   // The inflate ceiling is for the archive, not for each entry in it: two
   // thousand parts each just under it are a terabyte. Shared by every read().
-  const budget = { left: inflateCap() };
+  const budget = { left: CAPS.buf };
   const locals = new Set<number>();
   let at = cdOff;
   for (let i = 0; i < count; i++) {
@@ -349,10 +329,8 @@ export function readZip(bytes: Uint8Array): Map<string, ZipFile> {
     }
     at += 46 + nameLen + extraLen + commentLen;
 
-    // Captured by value, so the closure holds three numbers rather than the
-    // directory cursor. A duplicate name is a plain Error and not "last wins":
-    // two entries under one name is the oldest trick in the archive book and
-    // CLAUDE.md names it among the things that are corruption rather than size.
+    // Captured by value, not the directory cursor. A duplicate name is corruption
+    // (a plain Error), not "last wins".
     if (out.has(name)) throw new MeshError('This archive has two entries under one name');
     // So is two names over one set of bytes: it is how one small deflate
     // stream is made to be inflated once per name.
@@ -381,15 +359,14 @@ function entryBytes(
   // DEFLATE cannot expand past about 1032 to 1, so a claim beyond that is the
   // file lying, and asking whether to allow it would be asking about nothing.
   if (method === 8 && size > comp * 1032 + 1024) throw new MeshError('This archive entry claims more than its data can hold');
-  if (size > inflateCap()) throw oversize('inflated-bytes', tooMuch(size));
+  if (size > CAPS.buf) throw oversize('inflated-bytes', tooMuch(size));
   const raw = bytes.subarray(start, start + comp);
   if (method === 0) return raw;
   if (method !== 8) throw new MeshError('This archive entry uses a compression this cannot read');
-  // What is left of the archive's allowance: held against the size the
-  // directory claims first, then against the bytes that actually come out,
-  // since the claim is the file's own word.
-  if (size > budget.left) throw oversize('inflated-bytes', tooMuch(inflateCap() - budget.left + size));
-  const done = inflateRaw(raw, size, Math.min(inflateCap(), budget.left), size);
+  // Against the archive's remaining allowance: the claimed size first, then the
+  // bytes that actually come out.
+  if (size > budget.left) throw oversize('inflated-bytes', tooMuch(CAPS.buf - budget.left + size));
+  const done = inflateRaw(raw, size, Math.min(CAPS.buf, budget.left), size);
   budget.left -= done.length;
   return done;
 }

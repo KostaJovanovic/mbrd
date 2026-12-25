@@ -44,12 +44,6 @@ test('a link written before the short spelling still opens', () => {
   assert.deepEqual(parseShareRef('g.x1'), { provider: 'gdrive', id: 'x1' });
 });
 
-test('a reference answers with the long provider id, whichever spelling it carried', () => {
-  // Nothing downstream learns of the short spelling: it looks the provider up
-  // in PROVIDERS by this value, and a `g` there would read as an unopenable link.
-  assert.equal(parseShareRef('g.x1')?.provider, 'gdrive');
-});
-
 test('an id keeps every character a provider may put in one', () => {
   // Drive ids carry letters, digits, hyphens and underscores; one mangled
   // character is a link that resolves to nothing.

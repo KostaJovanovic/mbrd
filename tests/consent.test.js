@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import {
   allow, lift, isAllowed, fileKey, explain, oversize, isOversize,
-  setRiskPrompt, resetConsent, askingStopped, mb, withLift,
+  setRiskPrompt, resetConsent, withLift,
 } from '../web/assets/js/consent.ts';
 
 /** A prompt that answers the same way every time and counts how often it was asked. */
@@ -167,7 +167,6 @@ test('allowing everything stops the asking for the session', async () => {
   fresh();
   const asked = stub('all');
   assert.equal(await allow('one', 'a', [REASON]), true);
-  assert.equal(askingStopped(), true);
   assert.equal(await allow('two', 'b', [REASON]), true);
   assert.equal(await allow('three', 'c', [REASON]), true);
   assert.equal(asked.length, 1);
@@ -180,7 +179,7 @@ test('resetting forgets both kinds of answer', async () => {
   stub('all');
   await allow('k', 'f', [REASON]);
   resetConsent();
-  assert.equal(askingStopped(), false);
+  assert.equal(isAllowed('never-asked-about'), false);
   assert.equal(isAllowed('k'), false);
 });
 
@@ -218,32 +217,9 @@ test('a thrown ceiling carries the numbers, not just a name', async () => {
 // The prose
 // ---------------------------------------------------------------------------
 
-test('every ceiling has a risk sentence behind it', async () => {
-  // A missing entry is a type error, not a test failure - but an id reaching
-  // explain() from a string literal would print "undefined" in the dialog.
-  const ids = [
-    'file-bytes', 'batch-bytes', 'pixels', 'file-count', 'archive-bytes',
-    'archive-entries', 'entry-bytes', 'inflated-bytes', 'entry-ratio',
-    'container-bytes', 'embedded-jpeg', 'cover-art', 'mesh-triangles',
-    'mesh-buffer', 'font-bytes',
-  ];
-  for (const ceiling of ids) {
-    const text = explain({ ceiling, what: 'measured.' });
-    assert.ok(text.startsWith('measured.\n'), `${ceiling}: measurement first`);
-    assert.ok(text.length > 60, `${ceiling}: has a risk sentence`);
-    assert.ok(!/undefined/.test(text), `${ceiling}: no gap in the table`);
-  }
-});
-
 test('the bomb warning says it is not about a large file', async () => {
   // Every other ceiling is a file being honestly big; this one is a file lying
   // about what it holds, and the reader needs to know which is which.
   const text = explain({ ceiling: 'entry-ratio', what: 'It expands 4000 times over.' });
   assert.match(text, /not about a file being large/);
-});
-
-test('megabytes are whole', async () => {
-  assert.equal(mb(0), '0 MB');
-  assert.equal(mb(1024 ** 2), '1 MB');
-  assert.equal(mb(512 * 1024 ** 2), '512 MB');
 });

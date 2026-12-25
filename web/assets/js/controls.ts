@@ -1,22 +1,10 @@
-// What the pointing device means: whether a plain wheel notch zooms or scrolls,
-// and which way round a zoom goes. Per device, in localStorage — which mouse is
-// on the desk is not a property of a moodboard, so none of this travels in a
-// .mbrd. canvas/input.ts reads it on every wheel event; ui/settings-schema.ts
-// writes it. Imports prefs.ts and nothing else.
+// Wheel behaviour: zoom or scroll, and zoom direction. Per device in
+// localStorage, never in a .mbrd. Imports prefs.ts only.
 
 import { readPref, writePref } from './prefs.ts';
 
-/**
- * What a plain wheel notch does.
- *
- * 'zoom' is the app's own default and what a board has always done: a notch
- * over an infinite canvas is a zoom, the way it is in every drawing tool.
- * 'scroll' is the other convention - the one a browser, a document and a map
- * all use - where a notch moves the board and Control is what zooms.
- * 'zoom-all' is the way out when the wheel is taken for a touchpad, which
- * Chromium on Linux makes impossible to rule out (a hi-res wheel and a pad
- * send the same numbers): every plain scroll zooms, a two-finger swipe too.
- */
+/** A plain wheel notch: 'zoom' (default); 'scroll' (Ctrl zooms); 'zoom-all',
+ *  for Chromium on Linux where a hi-res wheel looks like a touchpad. */
 type WheelMode ='zoom' | 'scroll' | 'zoom-all';
 
 const MODES: readonly WheelMode[] = ['zoom', 'scroll', 'zoom-all'];
@@ -48,14 +36,7 @@ export function setZoomReversed(on: boolean): void {
   writePref(REVERSE_PREF, !!on);
 }
 
-/**
- * Read fresh on every wheel event rather than cached in a module variable.
- *
- * A localStorage read is a few microseconds and a wheel is at most a few
- * hundred events a second; a cache would be a second copy of the answer that
- * the panel then has to remember to invalidate, which is the shape of bug
- * where a setting works until the second time you change it.
- */
+/** Read on every wheel event; a cache would need invalidating. */
 export function wheelPrefs(): WheelPrefs {
   return { mode: wheelMode(), reverse: zoomReversed() };
 }

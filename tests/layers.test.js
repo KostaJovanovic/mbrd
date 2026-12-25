@@ -219,10 +219,6 @@ const BASE = new Set([
   'image-header.ts',
   // The byte readers every hand-written parser shares, importing nothing.
   'bytes.ts',
-  // The interface's own sounds: read from four tiers, so must sit under all
-  // of them. recipes.ts imports nothing; the engine touches `document` only
-  // inside a function. ui/sound-lab.ts, the bench, stays in ui/.
-  'cuelume/recipes.ts', 'cuelume/engine.ts',
   // Colour as arithmetic, out of ui/pigments.ts: imports nothing, knows
   // nothing app-specific, and is read from three ui/ modules that would
   // otherwise each copy the hex parse by hand.

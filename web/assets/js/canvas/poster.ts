@@ -19,28 +19,12 @@ const POSTER_MS = 9000;
  */
 const FRAME_MS = 150;
 
-/**
- * How much two sampled pixels may differ before a frame counts as having
- * something in it, and how many pixels are looked at.
- *
- * This replaces a test on the *encoded size* - under 2 KB was "blank" - which
- * threw away real pictures: a 320-wide frame of ordinary colour encodes to 800
- * bytes. It also judged at one seek point, so a clip opening on a fade, a slate
- * or a title card was written off rather than looked at further in.
- *
- * A flat frame is one where every sample is the same colour. Anything else is a
- * picture, however dark or however small it compresses to.
- */
+/** A frame is flat when every one of FLAT_SAMPLES pixels is within FLAT_SPREAD.
+ *  Judge pixels, not encoded size: a real picture can encode very small. */
 const FLAT_SPREAD = 10;
 const FLAT_SAMPLES = 240;
 
-/**
- * A grabbed frame: the WebP itself, and the clip's *own* pixel size.
- *
- * The dimensions are the video's, not the blob's - the blob is capped at
- * POSTER_SIDE, while a caller sizing a card wants the aspect the clip really
- * has.
- */
+/** A grabbed frame. `w`/`h` are the video's, not the capped blob's. */
 export type VideoFrameShot = { blob: Blob; w: number; h: number };
 
 /**

@@ -3,9 +3,7 @@
 // sample boundary → project to (u,v) → unwrap seams → ear-clip → subdivide sag.
 // Not a kernel: no booleans, no healing, no exact intersection.
 
-// ---------------------------------------------------------------------------
-// Vectors
-// ---------------------------------------------------------------------------
+// --- Vectors ---
 
 export type Vec = number[];
 
@@ -50,9 +48,7 @@ const world = (f: Frame, x: number, y: number, z: number): Vec => [
   f.o[2] + f.x[2] * x + f.y[2] * y + f.z[2] * z,
 ];
 
-// ---------------------------------------------------------------------------
-// Curves
-// ---------------------------------------------------------------------------
+// --- Curves ---
 
 // A curve with sampling and inverse. Both formats give edges as curve + endpoints,
 // so param(p) (the inverse) is required for trimming.
@@ -130,9 +126,7 @@ export function polylineCurve(points: Vec[]): Curve {
   };
 }
 
-// ---------------------------------------------------------------------------
-// B-splines
-// ---------------------------------------------------------------------------
+// --- B-splines ---
 
 export type Spline = {
   degree: number;
@@ -141,19 +135,16 @@ export type Spline = {
   weights: number[] | null;
 };
 
-/** The highest B-spline degree a file may declare. CAD kernels stop at 25; an
- *  evaluation costs the degree squared, and a knot vector is sized by it, so a
- *  degree past this is a corrupt record and never a large model. */
+// The highest B-spline degree a file may declare. CAD kernels stop at 25, and
+// evaluation costs the degree squared, so past this the record is corrupt.
 const MAX_DEGREE =32;
 
 /** Whether a declared degree can be evaluated. The readers throw MeshError on
  *  false, never Oversize: no file needs more. */
 export const saneDegree = (d: number) => Number.isSafeInteger(d) && d >= 0 && d <= MAX_DEGREE;
 
-/** The most points one composite curve is sampled into. Every segment is
- *  already capped at 256, so a curve of a few hundred segments is untouched;
- *  past that each segment gets a smaller share instead of the total growing
- *  with the segment count. */
+// The most points one composite curve is sampled into. Past it each segment
+// gets a smaller share instead of the total growing.
 const MAX_CURVE_POINTS =16_384;
 
 /** Samples per segment for a composite of `count` segments. */
@@ -242,9 +233,7 @@ export function splineCurve(s: Spline): Curve {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Surfaces
-// ---------------------------------------------------------------------------
+// --- Surfaces ---
 
 // A surface: at(u,v)→3D, uv(p)→params (null if search fails), normalAt.
 export type Surface = {
@@ -471,9 +460,7 @@ export function splineSurface(s: SplineSurface): Surface {
   return { at, uv, normalAt, periodU: 0, periodV: 0, flat: false };
 }
 
-// ---------------------------------------------------------------------------
-// Faces
-// ---------------------------------------------------------------------------
+// --- Faces ---
 
 export type Loop = { points: Vec[]; outer: boolean };
 
@@ -494,9 +481,8 @@ const DEGENERATE = 1e-9;
  *  MAX_PER_FACE triangles, so a longer boundary never drew whole anyway. */
 const MAX_LOOP_POINTS =4_096;
 
-/** Loops with more points than a face can use, sampled evenly down to the
- *  limit. Outer loops are placed first so a face never loses its outline to
- *  its holes; a hole that no longer fits is left out. */
+// Sample loops evenly down to the limit. Outer loops come first so a face keeps
+// its outline; a hole that no longer fits is left out.
 export function thin(loops: Loop[]): Loop[] {
   let total = 0;
   for (const l of loops) total += l.points.length;
@@ -555,7 +541,8 @@ export function faceFacets(surface: Surface, given: Loop[], scaleHint: number): 
   const tolerance = Math.max(1e-9, scaleHint * SAG);
   for (const [a, b, c] of tris) {
     if (out.length >= MAX_PER_FACE) break;
-    emit(surface, polygon, scale, a, b, c, tolerance, surface.flat ? 0 : MAX_SPLIT, out);
+    const { uv, xyz } = polygon;
+    emitPoints(surface, scale, [uv[a], uv[b], uv[c]], [xyz[a], xyz[b], xyz[c]], tolerance, surface.flat ? 0 : MAX_SPLIT, out);
   }
   return out;
 }
@@ -571,9 +558,15 @@ function metric(surface: Surface, ring: Ring): number[] {
   return [du > 1e-9 ? du : 1, dv > 1e-9 ? dv : 1];
 }
 
-const extent = (uv: number[][], axis: number) => {
+/** The lowest and highest of one parameter round a ring. */
+const range = (uv: number[][], axis: number) => {
   let lo = Infinity, hi = -Infinity;
   for (const p of uv) { if (p[axis] < lo) lo = p[axis]; if (p[axis] > hi) hi = p[axis]; }
+  return [lo, hi];
+};
+
+const extent = (uv: number[][], axis: number) => {
+  const [lo, hi] = range(uv, axis);
   return hi - lo;
 };
 
@@ -581,25 +574,31 @@ const boxArea = (uv: number[][]) => Math.max(1e-30, extent(uv, 0) * extent(uv, 1
 
 // Grid for a seam-only face (no boundary to triangulate).
 function bandFacets(surface: Surface, ring: Ring, scale: number[]): Facet[] {
-  const period = surface.periodU ? surface.periodU * scale[0] : surface.periodV ? 0 : 0;
+  const period = surface.periodU * scale[0];
   if (!period) return [];
   const u0 = centre(ring.uv, 0) - period / 2;
-  let vLo = Infinity, vHi = -Infinity;
-  for (const p of ring.uv) { if (p[1] < vLo) vLo = p[1]; if (p[1] > vHi) vHi = p[1]; }
+  const [vLo, vHi] = range(ring.uv, 1);
   if (!(vHi > vLo)) return [];
 
   // Match across/round steps so short cylinders do not over-subdivide.
   const round = FULL_TURN;
   const across = Math.max(2, Math.min(FULL_TURN, Math.round(round * (vHi - vLo) / period)));
+  return quads(surface, round, across, (i, j) => [
+    (u0 + period * i / round) / scale[0],
+    (vLo + (vHi - vLo) * j / across) / scale[1],
+  ]);
+}
+
+/** A surface as `nu` by `nv` cells of two facets each; `uvAt` places the corners. */
+function quads(surface: Surface, nu: number, nv: number, uvAt: (i: number, j: number) => number[]): Facet[] {
   const out: Facet[] = [];
-  const point = (i: number, j: number) => {
-    const u = (u0 + period * i / round) / scale[0];
-    const v = (vLo + (vHi - vLo) * j / across) / scale[1];
+  const node = (i: number, j: number) => {
+    const [u, v] = uvAt(i, j);
     return { p: surface.at(u, v), n: surface.normalAt(u, v) };
   };
-  for (let i = 0; i < round && out.length < MAX_PER_FACE; i++) {
-    for (let j = 0; j < across; j++) {
-      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1);
+  for (let i = 0; i < nu && out.length < MAX_PER_FACE; i++) {
+    for (let j = 0; j < nv; j++) {
+      const a = node(i, j), b = node(i + 1, j), c = node(i + 1, j + 1), d = node(i, j + 1);
       out.push({ p: [a.p, b.p, c.p], n: [a.n, b.n, c.n] });
       out.push({ p: [a.p, c.p, d.p], n: [a.n, c.n, d.n] });
     }
@@ -648,14 +647,11 @@ function align(outer: Ring, holes: Ring[], surface: Surface) {
 }
 
 const centre = (uv: number[][], axis: number) => {
-  let lo = Infinity, hi = -Infinity;
-  for (const p of uv) { if (p[axis] < lo) lo = p[axis]; if (p[axis] > hi) hi = p[axis]; }
+  const [lo, hi] = range(uv, axis);
   return (lo + hi) / 2;
 };
 
-// ---------------------------------------------------------------------------
-// Triangulating
-// ---------------------------------------------------------------------------
+// --- Triangulating ---
 
 type Polygon = { uv: number[][]; xyz: Vec[] };
 
@@ -718,10 +714,8 @@ function earClip(uv: number[][]): number[][] {
   const index = Array.from({ length: n }, (_, i) => i);
   if (!ccw(uv)) index.reverse();
 
-  // Turn and cost per corner, kept in step with `index`. A clip changes only
-  // the two corners either side of it, so recomputing every corner on every
-  // clip made a long loop cost its length squared in hypot calls - seconds for
-  // a few thousand points.
+  // Turn and cost per corner, kept in step with `index`: a clip only changes its
+  // two neighbours, and recomputing all of them is quadratic.
   const turn: number[] = [];
   const cost: number[] = [];
   const corner = (i: number) => {
@@ -738,9 +732,8 @@ function earClip(uv: number[][]): number[][] {
     const m = index.length;
     const ear = (i: number) => [index[(i + m - 1) % m], index[i], index[(i + 1) % m]];
 
-    // Prefer the most compact (squarest) ear — avoids strip-spanning slivers.
-    // The cheapest is tried first and is almost always free; the sorted walk
-    // is the rare case, and is stable, so both take the same ear.
+    // Prefer the squarest ear, to avoid slivers. The sorted walk is stable, so it
+    // picks the same ear as the fast path.
     let best = -1;
     for (let i = 0; i < m; i++) if (turn[i] > 0 && (best < 0 || cost[i] < cost[best])) best = i;
     if (best < 0) break;
@@ -804,9 +797,7 @@ function blocked(uv: number[][], index: number[], turn: number[], a: number, b: 
 
 const samePoint = (p: number[], q: number[]) => p[0] === q[0] && p[1] === q[1];
 
-// ---------------------------------------------------------------------------
-// Delaunay edge-flipping (interior edges only)
-// ---------------------------------------------------------------------------
+// --- Delaunay edge-flipping (interior edges only) ---
 
 function boundaryEdges(n: number) {
   const out = new Set<number>();
@@ -896,19 +887,7 @@ function inTriangle(p: number[], a: number[], b: number[], c: number[]) {
   return !(neg && pos);
 }
 
-// ---------------------------------------------------------------------------
-// Emitting, with the bulge put back
-// ---------------------------------------------------------------------------
-
-function emit(
-  surface: Surface, poly: Polygon, scale: number[],
-  a: number, b: number, c: number,
-  tolerance: number, depth: number, out: Facet[],
-) {
-  const uvA = poly.uv[a], uvB = poly.uv[b], uvC = poly.uv[c];
-  const pA = poly.xyz[a], pB = poly.xyz[b], pC = poly.xyz[c];
-  emitPoints(surface, scale, [uvA, uvB, uvC], [pA, pB, pC], tolerance, depth, out);
-}
+// --- Emitting, with the bulge put back ---
 
 // Undo the isometric scaling before evaluating the surface.
 const unscale = (uv: number[], scale: number[]) => [uv[0] / scale[0], uv[1] / scale[1]];
@@ -953,18 +932,8 @@ function emitPoints(
   out.push({ p: [xyz[0], xyz[1], xyz[2]], n: [n[0], n[1], n[2]] });
 }
 
-/**
- * A whole surface, over a rectangle of its own parameters, as a grid.
- *
- * For a surface with no trimming at all - which is most of what an IGES surface
- * model contains, and what a NURBS patch nobody cut a hole in looks like in
- * either format. There is no boundary to triangulate and none is needed: the
- * parameter rectangle *is* the face.
- *
- * The step count is chosen so the cells come out square on the surface rather
- * than square in the parameters, for the reason faceFacets() gives at the point
- * where it scales them.
- */
+// An untrimmed surface as a grid over its parameter rectangle. Cells are square
+// on the surface, not in the parameters (see faceFacets()).
 export function gridFacets(
   surface: Surface,
   u0: number, u1: number, v0: number, v1: number,
@@ -978,31 +947,11 @@ export function gridFacets(
   const across = Math.max(1, Math.min(FULL_TURN, Math.ceil(du / step)));
   const down = Math.max(1, Math.min(FULL_TURN, Math.ceil(dv / step)));
 
-  const out: Facet[] = [];
-  const node = (i: number, j: number) => {
-    const u = u0 + (u1 - u0) * i / across;
-    const v = v0 + (v1 - v0) * j / down;
-    return { p: surface.at(u, v), n: surface.normalAt(u, v) };
-  };
-  for (let i = 0; i < across && out.length < MAX_PER_FACE; i++) {
-    for (let j = 0; j < down; j++) {
-      const a = node(i, j), b = node(i + 1, j), c = node(i + 1, j + 1), d = node(i, j + 1);
-      out.push({ p: [a.p, b.p, c.p], n: [a.n, b.n, c.n] });
-      out.push({ p: [a.p, c.p, d.p], n: [a.n, c.n, d.n] });
-    }
-  }
-  return out;
+  return quads(surface, across, down, (i, j) => [u0 + (u1 - u0) * i / across, v0 + (v1 - v0) * j / down]);
 }
 
-/**
- * The fallback: triangulate the boundary in its own best-fit plane.
- *
- * Used when a face's surface could not be projected - an exotic type this reader
- * has no formula for, or a spline search that did not converge. The result is
- * the face's outline filled in flat, which for a gently curved patch is close
- * and for a strongly curved one is visibly wrong but present. A hole in a solid
- * reads as a broken model; a slightly flat panel does not.
- */
+// Fallback when a surface cannot be projected: fill the outline flat in its
+// best-fit plane, since a hole in a solid reads as a broken model.
 export function flatFacets(given: Loop[]): Facet[] {
   const loops = thin(given);
   const outer = loops.find(l => l.outer) || loops[0];
@@ -1013,8 +962,7 @@ export function flatFacets(given: Loop[]): Facet[] {
   let outerRing: Ring | null = null;
   for (const loop of loops) {
     const ring = project(surface, loop);
-    // A plane can place any point at all, so this only fails on a loop with
-    // fewer than three of them - which is a bound that carried no geometry.
+    // Fails only on a loop of fewer than three points.
     if (!ring) return [];
     rings.push(ring);
     if (loop === outer) outerRing = ring;
@@ -1031,9 +979,7 @@ export function flatFacets(given: Loop[]): Facet[] {
   return out;
 }
 
-/** Newell's method: the plane a ring of points lies most nearly in, which is
- *  stable for a nearly-degenerate polygon in a way that three-point cross
- *  products are not. */
+// Newell's method: stable on nearly degenerate polygons, unlike cross products.
 export function fitPlane(points: Vec[]): Frame {
   const n: Vec = [0, 0, 0];
   const o: Vec = [0, 0, 0];

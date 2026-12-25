@@ -51,7 +51,7 @@ export type Sticker = {
 };
 
 export const STICKERS: Sticker[] = [
-  // ---- marks ----
+  // --- marks ---
   { id: 's-star', name: 'Star', tint: 2, cat: 'marks', keys: 'favourite best top' },
   { id: 's-star-four', name: 'Four-point star', tint: 2, cat: 'marks', keys: 'favourite sparkle shine' },
   { id: 's-sparkle', name: 'Sparkle', tint: 2, cat: 'marks', keys: 'shine new magic' },
@@ -64,21 +64,21 @@ export const STICKERS: Sticker[] = [
   { id: 's-dot', name: 'Dot', tint: 7, cat: 'marks', keys: 'bullet point circle' },
   { id: 's-eye', name: 'Eye', tint: 3, cat: 'marks', keys: 'look see watch notice' },
 
-  // ---- punctuation ----
+  // --- punctuation ---
   { id: 's-exclamation', name: 'Exclamation', tint: 1, cat: 'punctuation', keys: 'important bang' },
   { id: 's-warning', name: 'Warning', tint: 1, cat: 'punctuation', keys: 'careful danger alert' },
   { id: 's-question', name: 'Question', tint: 3, cat: 'punctuation', keys: 'unsure ask why' },
   { id: 's-question-circle', name: 'Query', tint: 4, cat: 'punctuation', keys: 'unsure ask help what' },
   { id: 's-ellipsis', name: 'Ellipsis', tint: 7, cat: 'punctuation', keys: 'dots more pause' },
 
-  // ---- arrows ----
+  // --- arrows ---
   { id: 's-arrow', name: 'Arrow', tint: 7, cat: 'arrows', keys: 'point right this way' },
   { id: 's-arrow-curved', name: 'Curved arrow', tint: 3, cat: 'arrows', keys: 'point bend' },
   { id: 's-arrow-corner', name: 'Corner arrow', tint: 3, cat: 'arrows', keys: 'point turn elbow' },
   { id: 's-arrow-double', name: 'Double arrow', tint: 3, cat: 'arrows', keys: 'both ways swap' },
   { id: 's-arrow-circular', name: 'Circular arrow', tint: 5, cat: 'arrows', keys: 'again repeat loop redo' },
 
-  // ---- flags and pins ----
+  // --- flags and pins ---
   { id: 's-pin', name: 'Pin', tint: 1, cat: 'flags', keys: 'place location here' },
   { id: 's-pushpin', name: 'Pushpin', tint: 1, cat: 'flags', keys: 'tack fix stick' },
   { id: 's-flag', name: 'Flag', tint: 1, cat: 'flags', keys: 'mark claim' },
@@ -86,7 +86,7 @@ export const STICKERS: Sticker[] = [
   { id: 's-bookmark', name: 'Bookmark', tint: 4, cat: 'flags', keys: 'save later read' },
   { id: 's-tag', name: 'Tag', tint: 2, cat: 'flags', keys: 'label price name' },
 
-  // ---- faces and hands ----
+  // --- faces and hands ---
   { id: 's-smile', name: 'Smile', tint: 2, cat: 'faces', keys: 'happy good yes' },
   { id: 's-frown', name: 'Frown', tint: 3, cat: 'faces', keys: 'sad bad no' },
   { id: 's-wink', name: 'Wink', tint: 2, cat: 'faces', keys: 'joke sly' },
@@ -94,12 +94,12 @@ export const STICKERS: Sticker[] = [
   { id: 's-thumb-up', name: 'Thumbs up', tint: 5, cat: 'faces', keys: 'yes good approve' },
   { id: 's-thumb-down', name: 'Thumbs down', tint: 1, cat: 'faces', keys: 'no bad reject' },
 
-  // ---- talk ----
+  // --- talk ---
   { id: 's-speech', name: 'Speech bubble', tint: 7, cat: 'talk', keys: 'say quote comment' },
   { id: 's-thought', name: 'Thought bubble', tint: 6, cat: 'talk', keys: 'think idea wonder' },
   { id: 's-banner', name: 'Banner', tint: 1, cat: 'talk', keys: 'title ribbon headline' },
 
-  // ---- weather and bits ----
+  // --- weather and bits ---
   { id: 's-lightning', name: 'Lightning', tint: 2, cat: 'bits', keys: 'bolt fast power' },
   { id: 's-flame', name: 'Flame', tint: 1, cat: 'bits', keys: 'fire hot burn' },
   { id: 's-cloud', name: 'Cloud', tint: 8, cat: 'bits', keys: 'weather sky soft' },

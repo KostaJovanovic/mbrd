@@ -1,15 +1,12 @@
-// Command surface: the single set of user-facing actions. Sidebar buttons,
-// keyboard, context menu, glass controls, and console all drive one object.
-// Factory (not module-level) because it closes over Viewport built at boot.
-// Split into commands/{file,connections,fences,view,item-meta,boards}.ts and spread
-// back in. What stays here: board additions, selection-wide actions, title card,
-// arrangements.
+// The one set of user-facing actions, driven by buttons, keys, menus and the
+// console. A factory because it closes over the Viewport built at boot; most
+// groups live in commands/*.ts and are spread back in.
 
 import { toast, runCommand } from './notify.ts';
 import { copyText, heldSideways } from './util.ts';
 import {
   board, selection, selectAll, removeItems, setSetting, undo, redo, byId,
-  raiseSelection, lowerSelection, selectionHasStackOverlap,
+  raiseSelection, lowerSelection,
   duplicateItems, select,
   isMultiSelect, setMultiSelect,
   copyItems, pasteItems, clipboardSize, canCopyItems,
@@ -26,8 +23,6 @@ import {
 import { kindName } from './canvas/item-dom.ts';
 import { alignTargets, distributeTargets, matchSizeTargets, separateOverlaps, itemBounds } from './geometry.ts';
 import { isPicture } from './canvas/picture-shape.ts';
-// Needed here for zoomToSelection and slid(); the rest of the camera is in
-// commands/view.ts.
 import { travelMs } from './canvas/viewport.ts';
 import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile, importFiles } from './import/drop.ts';
 import { LATEX_STARTER } from './ui/latex-doc.ts';
@@ -68,7 +63,7 @@ import { editTitleCard } from './ui/board-title.ts';
 import { armClear, fitFence, nudgeBoard, rearrange } from './ui/board-actions.ts';
 import { fileCommands } from './commands/file.ts';
 import { connectionCommands } from './commands/connections.ts';
-import { fenceCommands, sharedFence } from './commands/fences.ts';
+import { fenceCommands } from './commands/fences.ts';
 import { viewCommands, canvasOnly } from './commands/view.ts';
 import { itemMetaCommands } from './commands/item-meta.ts';
 import { boardCommands } from './commands/boards.ts';
@@ -77,24 +72,12 @@ import type { BenchOptions, BenchResult } from './perf/bench.ts';
 import type { Item, ItemMeta } from './board-model.ts';
 import type { Point } from './arrange/arrangements.ts';
 
-// Re-exported so tests/fences.test.js keeps its import.
-export { sharedFence };
-// linkTyped now lives beside linkURL in renderers.ts; re-exported so
-// tests/toolbar.test.js and any other caller keep importing it from here.
-export { linkTyped };
-
-/** One matcher of each for the session, at module scope so a half-typed code or
- *  a half-drummed run of taps survives whatever rebuilds the command table.
- *  See cleanFeed and cleanTap below. */
+/** At module scope so a half-typed code survives a rebuilt command table. */
 const konami = konamiMatcher();
 const taps = tapMatcher();
 
-/**
- * Everything open, closed, as the cleaning game comes up: its intro is played
- * to an empty screen and the game to a bare board. Closed rather than hidden,
- * unlike a tour. The panel stack goes first, or closing the top one would open
- * the one under it again. Answers true so it can end the chain that opened it.
- */
+/** Close everything as the cleaning game comes up. The panel stack goes first,
+ *  or closing the top one opens the one under it. True, to end a chain. */
 function clearStage(): true {
   resetPanels();
   closeMenu();
@@ -155,12 +138,9 @@ const layoutCards = () => board.items.filter(i =>
   selection.has(i.id) && !isFurniture(i) && !isFence(i) && !isRider(i));
 
 /**
- * Move `ids` to `targets` as one undo step, with what rides them. A note
- * stuck to a moved card keeps its spot on the card - by its fraction of the
- * card, so Same size moves it as a resize would - in passes, a note on a note
- * after its host. A card that leaves a fence the layout did not include grows
- * that fence to keep it, as Nudge grows one; a locked fence does not grow, and
- * the card leaves it as before.
+ * Move `ids` to `targets` as one undo step. A stuck note keeps its fraction of
+ * its host. A card leaving an unlocked fence the layout did not include grows
+ * the fence to keep it.
  */
 function moveWithRiders(ids: string[], targets: Parameters<typeof applyGeom>[0], label: string) {
   // Read before anything moves: stuckTo() and fenceOf() measure live geometry.
@@ -229,11 +209,8 @@ function distributeIds(ids: string[], axis: 'x' | 'y') {
 }
 
 /**
- * Run a change that moves cards and slide the ones on screen from where they
- * stood, as Rearrange does, so a change and its reverse travel the same path
- * instead of teleporting. Here rather than in history.ts, which may not reach
- * canvas/. Only at the command entries: the registered ops above are also what
- * a Timeline replay runs, and that animates the view instead.
+ * Run a change and slide the cards from where they stood. Only at the command
+ * entries: the registered ops are also what a Timeline replay runs.
  */
 function slid<T>(ids: readonly string[], change: () => T): T {
   const seen = seenPlaces(ids);
@@ -260,19 +237,16 @@ function registerLayoutOps() {
 }
 
 /**
- * Select every card on the board that passes `keep`, as the Select fold's
- * rows do: content only, and nothing a rolled fence has folded away - or the
- * next Delete would take what nobody can see. Says how many.
+ * Select the content cards passing `keep`, never one a rolled fence hides, or
+ * the next Delete would take what nobody can see. Says how many, as `word`s.
  */
-function selectWhere(keep: (it: Item) => boolean) {
+function selectWhere(keep: (it: Item) => boolean, word = 'item') {
   const rolled = rolledFences();
   select(board.items.filter(i => isContent(i) && !rolledAway(i, rolled) && keep(i)).map(i => i.id));
-  toast(selection.size ? `Selected ${selection.size} item${selection.size === 1 ? '' : 's'}` : 'Nothing to select');
+  toast(selection.size ? `Selected ${selection.size} ${word}${selection.size === 1 ? '' : 's'}` : 'Nothing to select');
 }
 
-/** Said as the multi-select mode comes on, by either door. The standing mark is
- *  synced off the bus in main.ts so every exit clears it. The Feed has no drag,
- *  so the second sentence is the canvas's alone. */
+/** Said as multi-select comes on; the standing mark is synced in main.ts. */
 function multiSelectHint() {
   toast(board.layoutMode === 'mobile' ? 'Tap cards to add them.'
     : 'Tap cards to add them. Drag a selected one to move them all.');
@@ -288,6 +262,10 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
   const freeCentre = () => cascadeFree(
     vp.centreWorld(),
     board.items.filter(i => i.type !== 'ghost').map(i => ({ x: i.x, y: i.y })));
+  const flyTo = (wanted: ReadonlySet<string>) => {
+    const items = board.items.filter(i => wanted.has(i.id));
+    if (items.length) vp.fit(items, 120, travelMs());
+  };
 
   const cmds = {
     ...fileCommands(),
@@ -396,29 +374,17 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
 
     clearData: () => armClear(),
 
-    // The easter egg behind the konami code (ui/clean/). Six entries and no
-    // markup anywhere references them, which is the whole of "hidden" here -
-    // an entry in this object carries no metadata to hide it with. Routed
-    // through cmds rather than listeners of their own so the one keydown in
-    // canvas/input.ts stays the only one in the app, and so the sidebar's tap
-    // is a command like every other thing a press in the sidebar does.
-    // Both matchers are held here rather than in input.ts because canvas/ may
-    // not import ui/. Each answers true only on the press that both completes
-    // the run and opens something - on an empty board there is nothing to
-    // clean, so the keys fall through and mean what they always did.
-    // The tour guards stay here as well as in startClean(): the matcher is fed
-    // either way, so a code typed across the end of a tour is not half-eaten.
-    //
-    // Typed again with the mode already up, the same code lets the robot vacuum
-    // loose instead - the second secret inside the first. That is why this is
-    // also fed while the mode owns the keyboard (canvas/input.ts).
+    // The konami easter egg (ui/clean/); canvas/ may not import ui/. True only on
+    // the press that completes the code and opens something. The matcher is fed
+    // during a tour too, so a code is not half eaten. Typed again with the mode
+    // up, it lets the robot vacuum loose.
     cleanFeed: (key: string) => {
       if (!konami(key)) return false;
       if (cleanActive()) return releaseRobot();
       return !tourActive() && !tourEditing() && startClean() && clearStage();
     },
-    // Seven taps on the wordmark, the way in on a phone. The sidebar is closed
-    // first: it is the whole screen at that width and the board is behind it.
+    // Seven taps on the wordmark, the way in on a phone. The sidebar, the whole
+    // screen there, closes first.
     cleanTap: () => {
       if (!taps(performance.now())) return false;
       if (cleanActive()) return releaseRobot();
@@ -533,34 +499,17 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     bench: (opts?: BenchOptions) => (bench ? bench.run(opts) : Promise.resolve(null)),
 
     selectAll,
-    /**
-     * The card menu's Select fold: three sets the board already knows how to
-     * name, each replacing the selection. Out of sight is out of reach, as for
-     * Select all - a card a rolled fence has folded away is never swept up, or
-     * the next Delete would take what nobody can see.
-     *
-     * All of a kind: kindName(), so "all the PDFs" rather than all the
-     * `generic` cards a PDF happens to be stored as.
-     */
+    // kindName(), so "all the PDFs", not all the `generic` cards.
     selectLike: (id: string) => {
       const it = byId(id);
       if (!it) return;
       const kind = kindName(it);
-      const rolled = rolledFences();
-      select(board.items
-        .filter(i => isContent(i) && !rolledAway(i, rolled) && kindName(i) === kind)
-        .map(i => i.id));
-      toast(`Selected ${selection.size} ${kind}${selection.size === 1 ? '' : 's'}`);
+      selectWhere(i => kindName(i) === kind, kind);
     },
     /** Every kind in the selection, as All like this does for one. */
     selectLikeThese: () => {
       const kinds = new Set(board.items.filter(i => selection.has(i.id)).map(kindName));
-      if (!kinds.size) return;
-      const rolled = rolledFences();
-      select(board.items
-        .filter(i => isContent(i) && !rolledAway(i, rolled) && kinds.has(kindName(i)))
-        .map(i => i.id));
-      toast(`Selected ${selection.size} item${selection.size === 1 ? '' : 's'}`);
+      if (kinds.size) selectWhere(i => kinds.has(kindName(i)));
     },
     /** Every card carrying all of this card's tags. */
     canSelectSameTags: (id: string) => itemTags(byId(id)).length > 0,
@@ -648,7 +597,6 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       if (id && tourEditing()) return;
       openContextMenu(x, y, id, count, opts);
     },
-    selectionHasStackOverlap,
     raise: raiseSelection,
     lower: lowerSelection,
     duplicate: () => {
@@ -669,15 +617,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     },
     canPaste: () => clipboardSize() > 0,
     canCopy: () => canCopyItems(selection),
-    zoomToSelection: () => {
-      const items = board.items.filter(i => selection.has(i.id));
-      if (items.length) vp.fit(items, 120, travelMs());
-    },
-    zoomToItems: (ids: string[]) => {
-      const wanted = new Set(ids);
-      const items = board.items.filter(i => wanted.has(i.id));
-      if (items.length) vp.fit(items, 120, travelMs());
-    },
+    zoomToSelection: () => flyTo(selection),
+    zoomToItems: (ids: readonly string[]) => flyTo(new Set(ids)),
     // null guard for the Feed (no point); composeNote takes back empty notes.
     addNoteAt: (at: Point | null) => {
       if (!at) return;

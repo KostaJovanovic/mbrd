@@ -672,7 +672,6 @@ test('a hue with nothing measured behind it still gets the tables', () => {
 });
 
 test('the sheet and the ink share the first hue', () => {
-  const hueOf = c => oklch(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))).h;
   for (const h of [20, 140, 260]) {
     const v = paletteFor([h, (h + 90) % 360]);
     for (const key of ['--paper', '--paper-3', '--ink', '--rule']) {
@@ -798,11 +797,6 @@ test('a pick that is not a colour is refused rather than guessed at', () => {
   assert.equal(paletteFromAccent('#abc'), null);
   assert.equal(paletteFromAccent(''), null);
   assert.equal(paletteFromAccent(null), null);
-});
-
-test('everything a pick produces survives the token filter', () => {
-  const vars = paletteFromAccent('#c2410c');
-  assert.deepEqual(Object.keys(safeVars(vars)).sort(), Object.keys(vars).sort());
 });
 
 test('"Every photo" reads past the default count, up to its own cap', async () => {

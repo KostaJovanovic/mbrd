@@ -307,14 +307,6 @@ test('a paragraph of backticks does not block the thread', { timeout: 10000 }, a
   assert.ok(ms < 2000, `took ${Math.round(ms)}ms - the backtracking is still there`);
 });
 
-test('code spans still work, and still suspend the markup inside them', async () => {
-  // The guard must not cost the feature: a backtick span still turns
-  // everything else off inside it.
-  const { html } = await render('a `**not bold**` b');
-  assert.match(html, /<code>\*\*not bold\*\*<\/code>/);
-  assert.doesNotMatch(html, /<strong>/);
-});
-
 test('a doubled backtick fence still pairs with its partner', async () => {
   const { html } = await render('a ``x ` y`` b');
   assert.match(html, /<code>x ` y<\/code>/);

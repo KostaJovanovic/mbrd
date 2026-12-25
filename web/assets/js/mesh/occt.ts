@@ -40,8 +40,7 @@ let worker: Worker | null = null;
 let unavailable = false;
 let next = 1;
 const waiting = new Map<number, (reply: Reply) => void>();
-/** Every request awaits the one before it. It survives a rejection, or one
- *  oversize file would stop every CAD card after it from ever being read. */
+// One request at a time. The queue survives a rejection.
 const inTurn = serial();
 
 function spawn(): Worker | null {
@@ -55,15 +54,13 @@ function spawn(): Worker | null {
       waiting.delete(ev.data.id);
       settle(ev.data);
     };
-    // A dead worker takes its instance with it: tell everything outstanding so
-    // it falls back rather than hangs. Next request spawns fresh - usually a
-    // heap exhausted by one huge file, not a kernel that's broken for good.
+    // A dead worker fails everything outstanding so it falls back. The next request
+    // spawns a fresh one: usually one huge file exhausted the heap.
     made.onerror = () => stop(made);
     worker = made;
     return made;
   } catch {
-    // No Worker constructor - unsupported browser - but the fallback is free
-    // and this is the one place that would otherwise throw on first paint.
+    // No Worker constructor (unsupported browser): use the fallback reader.
     unavailable = true;
     return null;
   }
@@ -78,21 +75,17 @@ function stop(w: Worker) {
   waiting.clear();
 }
 
-/** How long one file may hold the kernel. A large assembly takes tens of
- *  seconds; a call that has not returned by this will not, and every CAD file
- *  after it is queued behind it with no fallback until it does. */
+// How long one file may hold the kernel. Large assemblies take tens of seconds,
+// and every CAD file behind a hung one has no fallback until this passes.
 export const KERNEL_TIMEOUT = 120_000;
 
-/** One file through the kernel. `null` means "read it the old way" - wrong
- *  kind, no worker, missing vendor dir, or OpenCASCADE refused it. Never
- *  throws MeshError: this module can't claim a file is unreadable. */
+// One file through the kernel. `null` means "use the old reader": wrong kind,
+// no worker, no vendor dir, or OpenCASCADE refused. Never throws MeshError.
 export function kernelMesh(
   kind: string | null,
   bytes: ArrayBuffer,
-  // Passed rather than read off CAPS: a lifted ceiling is global for one
-  // parse's duration (mesh/shared.ts), and this parse is awaited across a
-  // message port while others may queue behind it - reading the global here
-  // would let one file's yes raise everyone else's ceiling.
+  // Passed rather than read off CAPS: a lifted ceiling is global for one parse,
+  // and this one is awaited while others may queue behind it.
   maxTriangles: number,
 ): Promise<Mesh | null> {
   if (!usesKernel(kind)) return Promise.resolve(null);
@@ -106,9 +99,8 @@ function attempt(kind: string, bytes: ArrayBuffer, maxTriangles: number): Promis
   return new Promise<Reply>(resolve => {
     const timer = setTimeout(() => { if (waiting.has(id)) stop(w); }, KERNEL_TIMEOUT);
     waiting.set(id, reply => { clearTimeout(timer); resolve(reply); });
-    // Copied not transferred: caller still needs the bytes for the fallback
-    // reader and for a lifted-ceiling retry. The mesh coming back is the
-    // bigger payload, so that's the direction worth transferring.
+    // Copied, not transferred: the caller still needs the bytes for the fallback
+    // reader and a lifted-ceiling retry.
     w.postMessage({ id, kind, bytes, maxTriangles }, []);
   }).then(reply => {
     if (reply.oversize) throw oversize('mesh-triangles', tooBig(reply.oversize));

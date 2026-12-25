@@ -81,15 +81,6 @@ button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); 
   pointer-events: none;
 }
 .dealt { padding-bottom: 18px; border-bottom: 1px dashed #b9b2a4; }
-.is-compare .tune-only,
-body:not(.is-compare) .compare-only { display: none; }
-#modes { margin: 12px 0 8px; }
-.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; align-items: start; }
-.look .look-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.look h3 { font-size: 14px; color: var(--ink); margin: 0; }
-.look h4 { font-size: 11px; font-weight: 400; color: var(--faint); margin: 14px 0 6px; }
-.look .blurb { margin: 2px 0 0; color: var(--faint); }
-.look .strip { gap: 10px; }
 </style>
 </head>
 <body>
@@ -97,19 +88,6 @@ body:not(.is-compare) .compare-only { display: none; }
 <aside>
   <h1>grime lab</h1>
   <p class="lede">Every caked grime, painted by the game's own code. Drag on a card to wash it.</p>
-
-  <div id="modes" class="bar">
-    <button type="button" data-mode="compare">compare looks</button>
-    <button type="button" data-mode="tune">tune</button>
-  </div>
-
-  <div class="bar compare-only">
-    <button id="reseed-compare" type="button">new seeds</button>
-    <button id="unwash-compare" type="button">unwash</button>
-  </div>
-  <p class="lede compare-only">Four looks on the same cards, side by side. "tune this" opens one on the sliders.</p>
-
-  <div class="tune-only">
   <p class="lede">Double-click a slider's name to reset it. Settings survive a reload.</p>
 
   <h2>show</h2>
@@ -135,17 +113,12 @@ body:not(.is-compare) .compare-only { display: none; }
     <button id="reset" type="button">reset all</button>
   </div>
 
-  <h2>start from</h2>
-  <div id="presets" class="bar"></div>
-  <p class="lede">Each sets every knob from the defaults. Cover (how see-through) is in "all", and per grime.</p>
-
   <h2>knobs</h2>
   <div id="knobs"></div>
 
   <h2>what moved</h2>
   <div id="out"></div>
   <div class="bar"><button id="copy" type="button">copy</button></div>
-  </div>
 </aside>
 
 <main id="board"></main>

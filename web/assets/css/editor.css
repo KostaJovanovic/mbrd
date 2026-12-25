@@ -527,8 +527,6 @@
     right: max(0px, calc(env(safe-area-inset-right) - 4px));
     width: 52px;
     height: var(--ed-title-h);
-    align-items: center;
-    padding: 0;
     border-left: 0;
     background: none;
   }
@@ -541,7 +539,6 @@
     border-top: 0;
     border-bottom: var(--hairline) solid var(--rule);
   }
-  .ed-counts { gap: 12px; }
   /* The band under the top bar, edge to edge, carrying the pair's shadow. */
   .ed-bar { padding-top: 0; }
   .ed-ribbon { height: auto; }
@@ -551,7 +548,6 @@
      (ui/editor/view.ts puts in the break). A screenplay breaks before its
      session, and plain text, with less, keeps to one row. */
   .ed-panel {
-    display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
     height: var(--ed-ribbon-h);
@@ -567,7 +563,6 @@
     background: var(--rule);
   }
   .ed-panel .ed-group {
-    display: flex;
     flex: 1 1 auto;
     flex-direction: row;
     min-width: 0;
@@ -819,8 +814,6 @@
    only while a sticky grows, and there it should be seen as it is. */
 #viewer[data-edit]::backdrop {
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 /* The field that holds typing while a sticky becomes its document (ui/viewer.ts

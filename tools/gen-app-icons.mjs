@@ -33,9 +33,8 @@ const draw = svg => sharp(svg, { unlimited: true }).resize(1024, 1024).png().toB
 const png = (art, size) => sharp(art).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 const rgba = (art, size) => sharp(art).resize(size, size).ensureAlpha().raw().toBuffer();
 
-// Microsoft allows PNG compression for the 256 px image only. Every frame was a
-// PNG, and the Windows taskbar, window and shortcuts showed a blank placeholder
-// where they read the small ones, so those are 32-bit bitmaps now.
+// Microsoft allows PNG compression for the 256 px image only: Windows shows a
+// blank placeholder for a smaller PNG, so those are 32-bit bitmaps.
 const icoOf = async (art, small = art) => ico(await Promise.all(
   ICO_SIZES.map(s => (s >= 256 ? png(art, s) : rgba(s > 32 ? art : small, s).then(px => dib(px, s))))), ICO_SIZES);
 

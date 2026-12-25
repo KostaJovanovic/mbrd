@@ -1,15 +1,9 @@
-// The bin: delete, restore, and empty. Three exit routes: ordinary items are
-// binned (oldest-first, up to TRASH_LIMIT), the title card is hidden (not
-// binned), and ghosts are dismissed (not binned). emptyTrash() is the only
-// action that destroys bytes — it tombstones items and rewrites the ledger.
-// Connections are not touched — a pair naming a deleted item just stops drawing.
-// Keepsakes (isKeepsake(): the cleaning card) are exempt from the cap and from
-// emptying, which is the whole of the drawer's Special view being permanent.
-// BASE layer — does not import state.ts.
+// The bin: delete, restore, empty. Items are binned up to TRASH_LIMIT, the
+// title card hidden, ghosts dismissed. Only emptyTrash() destroys bytes.
+// Keepsakes are kept. Base layer: never imports state.ts.
 
 import { bus, selection } from './board-store.ts';
 import { commit, dropStacks } from './history.ts';
-import { cue } from './cuelume/engine.ts';
 import { board, byId, topZ, makeItem, TRASH_LIMIT } from './board-model.ts';
 import type { Item, TrashEntry } from './board-model.ts';
 import { stuckTo, isSticky, stuckPlacement } from './sticky.ts';
@@ -19,29 +13,14 @@ import { cardlessHashes, heldHashes, isRecord, extOf } from './util.ts';
 // emptyTrash() rewrites the ledger's copies via this.
 import { rewriteRecorded } from './timeline.ts';
 import { clippedItems } from './clipboard.ts';
-import { otherLevels } from './board-tree.ts';
+import { docItems, otherLevels } from './board-tree.ts';
 
-/**
- * **The two things the drawer keeps for good.** A cleaning card (type `card`,
- * the one the simulator leaves behind - canvas/spotless.ts) records a board
- * somebody cleaned once and cannot be made again; the title card is not binned
- * at all, only hidden. Both are shown in the drawer's Special view.
- *
- * Kept means two exemptions, both here: a keepsake never counts against
- * TRASH_LIMIT and is never evicted by it, and emptyTrash() leaves it where it
- * is. Everything else about it is an ordinary bin entry - it is restored by the
- * same drag, and undo sees the same steps.
- */
+/** A cleaning card (canvas/spotless.ts) cannot be made again: it is not counted
+ *  against TRASH_LIMIT, evicted or emptied. */
 export const isKeepsake = (item: Item) => item.type === 'card';
 
-/**
- * Drop the oldest ordinary entries past the cap and answer them, for undo.
- *
- * Replaces `board.trash.splice(TRASH_LIMIT)`: keepsakes are skipped in the
- * count as well as in the eviction, so a drawer holding ten cleaning cards
- * still holds a full TRASH_LIMIT of ordinary things beside them. Order is
- * otherwise untouched - a keepsake stays where it was thrown away.
- */
+/** Drop the oldest ordinary entries past the cap, returned for undo; keepsakes
+ *  are not counted. */
 function evictOverLimit(): TrashEntry[] {
   const out: TrashEntry[] = [];
   let ordinary = 0;
@@ -54,22 +33,15 @@ function evictOverLimit(): TrashEntry[] {
   return out;
 }
 
-/**
- * After a delete: what to say about the cap. An eviction is said as one; a
- * delete that took nothing out but left the bin exactly full is the warning
- * before the first one, since the next delete is where somebody loses a card.
- * Outside the commit closures, so undo and redo never re-announce.
- */
+/** Say an eviction, or warn at exactly full. Outside the commit, so undo does
+ *  not re-announce. */
 function announceLimit(evicted: TrashEntry[]) {
   if (evicted.length) bus.emit('trash:evicted', evicted.length);
   else if (board.trash.filter(t => !isKeepsake(t.item)).length === TRASH_LIMIT) bus.emit('trash:full');
 }
 
-/**
- * Collect transitive riders for a delete. Returns added ids and a host map
- * (noteId -> hostId). The host map is stamped as meta.stuckOf on binned copies
- * so restoreItems() can rebuild the pile — geometry is unmeasurable in the bin.
- */
+/** Riders, transitively, with note -> host; stamped as meta.stuckOf so
+ *  restoreItems() can rebuild the pile. */
 function riderCascade(ids: Iterable<string>) {
   const going = new Set(ids);
   // Multi-pass: a note on a note joins only after its host. Dependency order
@@ -142,11 +114,7 @@ export function clipHomeId(item: Item): string | null {
   return clipHome(item)?.id ?? null;
 }
 
-/**
- * The host this rider was stuck to when binned (meta.stuckOf). Stamped at
- * delete time because stickiness is unmeasurable in the bin. Null if not a
- * rider or host already restored/emptied.
- */
+/** The binned rider's host (meta.stuckOf), or null. */
 function stuckOfId(item: Item): string | null {
   const of = item.meta?.stuckOf;
   return typeof of === 'string' ? of : null;
@@ -179,11 +147,8 @@ function ridersInBin(chosen: TrashEntry[]) {
   return out;
 }
 
-/**
- * Bin the video, keep the still frame. The card is replaced (new id retires the
- * canvas node); the clip keeps the original id in the bin. `hash`/`facts` are
- * the caller's because this layer cannot read the asset registry.
- */
+/** Bin the video, keep the still: the card gets a new id, the clip keeps the old
+ *  one in the bin. The caller passes hash and facts. */
 export function freezeClip(
   id: string, hash: string, facts: Record<string, unknown> = {},
 ): Item | null {
@@ -214,9 +179,7 @@ export function freezeClip(
             board.trash.push(...evicted);
             bus.emit('items', { added: [clip.id], removed: [picture.id] });
             bus.emit('selection'); bus.emit('trash'); });
-  // Outside the closure: undo/redo re-run closures with their own cues.
   announceLimit(evicted);
-  cue('fall');
   return picture;
 }
 
@@ -269,17 +232,14 @@ export function removeItems(ids: Iterable<string>, label = 'Delete'): TrashEntry
             bus.emit('trash'); },
     // Weight: removed count. Evicted not included (not yet filled).
     removed.length);
-  // Outside the closure: undo/redo re-run closures and must not re-announce.
   announceLimit(evicted);
-  cue('fall');
   return binned;
 }
 
 /**
- * Restore items from the bin. `at` is the drop point (null = original position),
- * or a point for each id, worked out by a caller that placed them clear of the
- * board. Frozen clips go back onto their card via clipHome(). Riders are
- * restored with their hosts via stuckPlacement(). All stacked on top (old z is stale).
+ * Restore from the bin, on top. `at`: null (old place), a drop point, or a point
+ * per id. Frozen clips go back on their card (clipHome()), riders with their
+ * hosts (stuckPlacement()).
  */
 export function restoreItems(
   ids: Iterable<string>,
@@ -361,18 +321,14 @@ export function restoreItems(
               removed: [...back, ...swapped.map(r => r.item.id)],
             });
             bus.emit('selection'); bus.emit('trash'); });
-  // Cue outside the closure — undo/redo have their own cues.
-  cue('rise');
   return all;
 }
 
 // ---------------------------------------------------------------------------
-// Emptying — the only action that destroys bytes
+// Emptying, the only action that destroys bytes: items, ledger copies too,
+// become tombstones so history never points at dead URLs. Items with no file
+// content come back whole.
 // ---------------------------------------------------------------------------
-//
-// Purges assets and replaces items (including ledger copies) with tombstones
-// so history never points at dead blob URLs. Items with no file content (notes,
-// swatches, stickers) come back whole.
 
 /**
  * Injected purge function (hash set -> hash->bytes-freed map). Unwired = no-op.
@@ -396,11 +352,8 @@ function allHashes(raw: unknown): string[] {
   return heldHashes(raw as { asset?: { hash?: string } | null, meta?: Record<string, unknown> | null });
 }
 
-/**
- * Replace an item with a tombstone: geometry and name stay, everything else
- * (including all of meta) is replaced by {type, ext, bytes}. Takes a loose
- * record so ledger copies use the same function.
- */
+/** Keep geometry and name; the rest, meta included, becomes {type, ext,
+ *  bytes}. Loose record, for ledger copies too. */
 function tombstoneRecord(item: Record<string, unknown>, bytes: number) {
   const meta = isRecord(item.meta) ? item.meta : {};
   const name = typeof item.name === 'string' ? item.name : '';
@@ -447,10 +400,7 @@ export function emptyTrash() {
   // picture this bin let go of may still be on a card a level up or down.
   for (const doc of otherLevels()) {
     for (const hash of cardlessHashes(doc)) kept.add(hash);
-    for (const it of Array.isArray(doc.items) ? doc.items : []) for (const hash of allHashes(it)) kept.add(hash);
-    for (const t of Array.isArray(doc.trash) ? doc.trash : []) {
-      for (const hash of allHashes(isRecord(t) ? t.item : null)) kept.add(hash);
-    }
+    for (const it of docItems(doc)) for (const hash of allHashes(it)) kept.add(hash);
   }
   const doomed = new Set<string>();
   for (const entry of going) {

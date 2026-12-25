@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { carvedPicture, isCarved } from '../web/assets/js/import/carved.ts';
+import { be32, le32 } from './helpers.js';
 
 const PNG_SIG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -21,8 +22,6 @@ function png(size = 1024, fill = 0x41) {
   return b;
 }
 
-const be32 = (v) => [(v >>> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
-const le32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
 const ascii = (s) => [...s].map(c => c.charCodeAt(0));
 
 /**

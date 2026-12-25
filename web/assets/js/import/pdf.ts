@@ -1,12 +1,8 @@
-// Render a PDF's first page to a raster via pdf.js. The raster becomes the
-// card's picture while the original PDF stays embedded. pdf.js is carried in
-// web/assets/vendor/pdfjs (not fetched from a CDN — CSP blocks cross-origin
-// scripts), loaded on demand, and any failure degrades to "no picture".
+// A PDF's first page as the card's picture, via vendored pdf.js loaded on
+// demand. Any failure means no picture; the PDF stays embedded.
 
-// Library + worker from the same versioned vendor directory. Carried locally
-// because CSP's script-src 'self' blocks CDN scripts — a jsdelivr URL silently
-// broke every PDF on the deployed site while working fine on serve.py (no
-// headers). Apache-2.0, pinned build.
+// Library and worker from one vendored directory (Apache-2.0, pinned): CSP
+// blocks a CDN on the deploy, which serve.py would not show.
 import { noPreview, canvasBlocked } from '../notify.ts';
 import { canvasReads } from '../canvas/surface.ts';
 import { lazyModule } from '../util.ts';
@@ -24,11 +20,8 @@ const pdfURL = (file: string) => new URL(PDF_DIR + file, document.baseURI).href;
 const TARGET = 1600;
 
 // ---------------------------------------------------------------------------
-// As much of pdf.js as this module speaks
+// Types for the parts of pdf.js used here.
 // ---------------------------------------------------------------------------
-//
-// Minimal type surface for the pdf.js calls this module uses — no package to
-// import declarations from.
 
 /** A page's geometry at some scale. Handed straight back to render(). */
 type PdfViewport = { width: number, height: number };
@@ -62,6 +55,19 @@ const loadPdfjs = lazyModule<PdfJs>(() => pdfURL('pdf.min.mjs'), mod => {
   return pdfjs;
 });
 
+/** One page on a canvas of its own size at `scale`; null where the browser
+ *  gives no 2D context. */
+async function drawPage(page: PdfPage, scale: number): Promise<HTMLCanvasElement | null> {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(viewport.width));
+  canvas.height = Math.max(1, Math.ceil(viewport.height));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  return canvas;
+}
+
 async function toBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> {
   return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, quality));
 }
@@ -81,13 +87,8 @@ export async function openPdf(file: Blob) {
       const base = page.getViewport({ scale: 1 });
       // Scale to requested width, capped at 3× (no floor — see firstPageRaster).
       const scale = Math.min(width / Math.max(base.width, 1), 3);
-      const viewport = page.getViewport({ scale });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.ceil(viewport.width));
-      canvas.height = Math.max(1, Math.ceil(viewport.height));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('This browser would not give us a canvas');
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      const canvas = await drawPage(page, scale);
+      if (!canvas) throw new Error('This browser would not give us a canvas');
       return canvas;
     },
   };
@@ -108,20 +109,12 @@ export async function firstPageRaster(file: Blob) {
     // No floor — a huge MediaBox or UserUnit must scale down freely. The 3×
     // ceiling is for stamp-sized pages that would otherwise be illegible.
     const scale = Math.min(TARGET / Math.max(base.width, base.height, 1), 3);
-    const viewport = page.getViewport({ scale });
-    const w = Math.max(1, Math.ceil(viewport.width));
-    const h = Math.max(1, Math.ceil(viewport.height));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
+    const canvas = await drawPage(page, scale);
+    if (!canvas) {
       console.warn('[mbrd] pdf: no 2D context for the page raster');
       noPreview('PDF', 'this browser would not give a canvas to draw the page on');
       return null;
     }
-    await page.render({ canvasContext: ctx, viewport }).promise;
 
     const blob = await toBlob(canvas, 'image/webp', 0.9) || await toBlob(canvas, 'image/png');
     // Firefox fingerprinting protection (default on Android) silently blocks
@@ -133,7 +126,7 @@ export async function firstPageRaster(file: Blob) {
       else noPreview('PDF', 'the page drew and this browser would not encode it');
       return null;
     }
-    return { blob, w, h };
+    return { blob, w: canvas.width, h: canvas.height };
   } catch (err) {
     // Surfaced on-screen (noPreview) — a CSP refusal once hid behind this catch
     // for months, indistinguishable from a grey card. Console alone is invisible

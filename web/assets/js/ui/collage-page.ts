@@ -4,7 +4,6 @@
 // tools/gen-shell.mjs from index.html; the bundle is web/assets/collage.js.
 
 import { el } from '../util.ts';
-import { initCuelume } from '../cuelume/engine.ts';
 import { canvasBlocked, toast } from '../notify.ts';
 import { canvasReads } from '../canvas/surface.ts';
 import { onTouch } from '../canvas/viewport.ts';
@@ -17,7 +16,6 @@ import { cutOut, pickPictures, sayUncut, type Photo } from './wallpaper-cut.ts';
 /** Called from the page, not at import (tests/imports.test.js). */
 export function initCollagePage(): void {
   initOverlays();
-  initCuelume();
   initMenu(null, null);
   if (!canvasReads()) { canvasBlocked(); return; }
   let kept: { name: string, blob: Blob, photo?: Photo }[] = [], named = 0;

@@ -33,7 +33,7 @@ export const TOKENS = new Set([
   '--sticker-1', '--sticker-2', '--sticker-3', '--sticker-4', '--sticker-5',
   '--sticker-6', '--sticker-7', '--sticker-8', '--sticker-body',
   '--stock', '--t-body',
-  '--t-display', '--t-small', '--t-tiny', '--t-title', '--tilt-drag',
+  '--t-small', '--t-tiny', '--t-title', '--tilt-drag',
   '--tilt-max', '--vignette', '--wash', '--web-line', '--web-weight',
   // No --z-*: stacking ladder lives in base.css and must not be settable by a board.
 ]);
@@ -66,8 +66,8 @@ export function safeVars(vars: unknown): Record<string, string> {
     if (!SAFE_VALUE.test(value)) continue;
     const fns = [...value.matchAll(/([a-z][a-z0-9-]*)\s*\(/gi)].map(m => m[1].toLowerCase());
     if (fns.some(fn => !SAFE_FN.has(fn))) continue;
-    // "Same as display" left the body font list (research/old/done-2026-09-15.md,
-    // R6). A look that still carries it reads as the default body font.
+        // "Same as display" left the body font list; an old look carrying it reads as
+        // the default.
     if (key === '--font-body' && value.replace(/\s/g, '') === 'var(--font-display)') continue;
     out[key] = RETIRED_STACKS[value] ?? value;
   }

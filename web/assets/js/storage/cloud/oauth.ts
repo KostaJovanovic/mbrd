@@ -1,9 +1,6 @@
-// Generic OAuth implicit-grant flow for cloud providers.
-// Opens a popup, polls until it lands on our redirect page, reads the
-// fragment. No SDK (would require script-src host), no server (PKCE code
-// exchange needs one). Token in sessionStorage — survives reload, dies
-// with the tab. Implicit grant chosen deliberately: PKCE requires a
-// server-side exchange, and this app runs no server.
+// OAuth implicit grant for cloud providers: popup, poll for our redirect page,
+// read the fragment. No SDK (CSP) and no PKCE, which needs a server we do not
+// run.
 
 /** A token and the moment it stops being one. */
 export interface TokenGrant {
@@ -24,11 +21,8 @@ export function usable(grant: TokenGrant | null): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// sessionStorage cache — survives reload, dies with the tab
-//
-// sessionStorage, not localStorage: the token expires in ~1 hour anyway,
-// so localStorage only adds a dead credential on disk. Not in prefs.ts
-// because a token is not a preference.
+// Token cache in sessionStorage: it expires in about an hour, so localStorage
+// would only leave a dead credential on disk.
 // ---------------------------------------------------------------------------
 
 /** One key per provider, so two accounts cannot overwrite each other. */
@@ -75,11 +69,7 @@ export function redirectUri(): string {
   return new URL(REDIRECT_PATH, document.baseURI).href;
 }
 
-/**
- * Whether the popup at `href` has come back to the redirect page at `home`.
- * The deploy answers `/oauth.html` with a 307 to `/oauth` and the fragment
- * rides along, so both spellings of the path count. Same origin only.
- */
+/** Same origin, and /oauth.html or /oauth (the deploy 307s, fragment kept). */
 export function isRedirectPage(href: string, home: string): boolean {
   let at: URL;
   let want: URL;
@@ -106,11 +96,8 @@ const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
 /** How often the opener looks to see whether the popup has come home. */
 const POLL_MS = 250;
 
-/**
- * Open `authUrl` in a popup, poll until it returns to our redirect page,
- * and return the parsed fragment/query parameters. Throws user-facing
- * messages on block, close, refusal, or timeout.
- */
+/** The redirect's parameters. Throws user-facing messages on block, close,
+ *  refusal or timeout. */
 export async function fragmentViaPopup(authUrl: string, windowName: string): Promise<URLSearchParams> {
   const home = redirectUri();
   // No `noopener` — with it, window.open returns null and the popup cannot be read.

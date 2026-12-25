@@ -1,176 +1,82 @@
-# Continuous integration - the leg this repository spent its whole life
-# without, and the one thing a laptop cannot be.
+# Continuous integration, in two jobs side by side: the tests with nothing
+# installed, and everything that needs the dev tooling. CLAUDE.md and
+# CONTRIBUTING.md describe the legs, so an edit here is an edit to both.
 #
-# Until this file existed nothing ran on push. The suite ran where the author
-# ran it, which is a Windows machine with a case-insensitive filesystem, and
-# that gap is not theoretical: it is the trap CLAUDE.md and CONTRIBUTING.md
-# both spell out by name. Both now describe what runs here and in what order
-# (CLAUDE.md's Commands section, CONTRIBUTING.md's), so the three agree - and
-# an edit to the legs below is an edit to those two as well.
-#
-# What this does NOT do, said plainly rather than left to be discovered: the
-# production host runs `npx wrangler deploy` from the repo root on every push
-# to main (Cloudflare's own git connection, see wrangler.jsonc). That deploy is
-# triggered by the push, not by this workflow, so a push that breaks the app
-# still deploys the broken app - the two run alongside each other and neither
-# waits. A deploy job gated on this one was tried and dropped on 2026-10-07 by
-# the maintainer's choice: this is a smoke alarm and not a lock.
-#
-# The whole job is one lane on purpose. There is no matrix, no cache, no
-# artefact, no second runner and nothing handed from one job to the next. The
-# app has no runtime dependency and the browser loads the bundle under web/
-# directly, so there is nothing a fan-out would make faster here - only more
-# machinery to keep true.
+# It gates nothing: Cloudflare's git connection deploys every push to main
+# (wrangler.jsonc) without waiting, by the maintainer's choice.
 
 name: CI
 
-# `on` is the GitHub Actions key, not a boolean. YAML 1.1 parsers read a bare
-# `on` as true; Actions' own parser does not, and every example in its docs is
-# written bare, so it stays bare here.
 on:
   push:
     branches: [main]
   pull_request:
 
-# Read-only is all any step below needs - nothing here comments, tags, or
-# publishes. Naming it also pins the token down if the default for the
-# repository is ever widened.
 permissions:
   contents: read
 
 jobs:
+  # ubuntu-latest in both: the deployed host has a case-sensitive file system and
+  # the maintainer's machine does not, so only here does a miscased import fail.
   test:
-    # ubuntu-latest is load-bearing, and is the single best reason this file
-    # exists. From CLAUDE.md: "Import paths are case-sensitive on the deployed
-    # host and not on this machine. Windows resolves './Foo.js' for foo.js
-    # happily; the Pages demo, served off a Linux filesystem, 404s. There is no
-    # CI leg to catch it either." A Linux runner IS that leg. Every import this
-    # suite reaches resolves here against a case-sensitive filesystem, exactly
-    # as it will on the host, so a miscased path fails in a pull request rather
-    # than in somebody's browser. Do not move this job to windows-latest for
-    # convenience: that would delete the reason for the file while leaving the
-    # file.
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
-      # Pinned at 22 rather than lts/* or latest, because 22 is the floor
-      # package.json declares and the floor is what wants testing - the test
-      # script hands `node --test` a glob and relies on Node expanding it,
-      # which is a 21+ behaviour. Running only on a newer Node would let a
-      # 24-only API in and say nothing.
+      # 22, the floor package.json declares: a newer Node would let a newer API in.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      # This step is deliberately BEFORE `npm ci`, and the ordering is the
-      # point of it.
-      #
-      # package.json's own description says `npm test` needs no install, and
-      # CLAUDE.md and CONTRIBUTING.md both repeat it. That is a claim about the
-      # project, not a convenience: the suite runs on Node's built-in runner
-      # over pure modules, and it is what lets a stranger clone the repository
-      # and get a green bar with nothing fetched. A claim like that decays
-      # silently, because on any machine that has already run `npm install`
-      # once nobody can tell. Running the suite on a runner with an empty
-      # node_modules is the only honest way to keep asking the question.
-      #
-      # So: if this step ever needs the install below to pass, the claim has
-      # broken and this is what says so. The fix is to take the dependency back
-      # out of the test path, not to move this step downwards.
-      #
-      # No `cache: npm` on setup-node above for the same reason - it would put
-      # a fetch of some kind ahead of this line, and the dev tooling is far too
-      # small to be worth muddying the demonstration for.
+      # Never add an install to this job. `npm test` needing none is a claim the
+      # docs make, and an empty node_modules is the only thing that checks it.
       - name: Test with nothing installed
         run: npm test
 
-      # Everything from here needs the optional dev tooling. It is dev only;
-      # nothing it pulls in ever ships, and `web/` never sees it.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install dev tooling
         run: npm ci
 
-      # oxlint, correctness only. No formatter, and adding one would be a
-      # regression - see the header of .oxlintrc.json.
       - name: Lint
         run: npm run lint
 
-      # tsc --noEmit under strict, over every .ts under web/assets/js - which is
-      # what tsconfig.json's `include` says and is not the whole repository.
-      # Nothing is compiled here and no TypeScript ships: esbuild builds the
-      # bundle, tsc only checks.
-      #
-      # Outside it: tools/ (the generators are .mjs, and the vendored anti-slop
-      # plugin is TypeScript the lint config ignores too), and the six .js
-      # files left under web/assets/js - the four classic workers, which need
-      # importScripts, the module worker canvas/matte-worker.js, and
-      # version.js, which save.bat stamps. The parse leg
-      # below reads all of them, so nothing here is unread, only untyped.
-      #
-      # No module carries // @ts-nocheck: the migration counted to zero and
-      # tests/ts-debt.test.js, which runs in the step above, is now a plain
-      # guard that fails if a pragma comes back. So a green run here means the
-      # app's TypeScript is clean under strict with nothing excused.
-      #
-      # This step is also the one that has to answer the same here as on a
-      # contributor's machine, which is what tsconfig's `types: []` is for - see
-      # its header. Without it a stray @types/node above the checkout joins the
-      # compilation, and a browser-only app fails on setTimeout's return type
-      # locally while CI, which installs cleanly, stays green.
       - name: Typecheck
         run: npm run typecheck
 
-      # The Android bridge, under mobile/tsconfig.json. It imports only
-      # relative paths (the web's Bridge type, desktop/format.mts), so the
-      # root's tsc checks it and mobile/ needs no install of its own here -
-      # the Capacitor, sharp and asset tooling that install would fetch is for
-      # building the APK, not for these types. Its lint is in the Lint step.
+      # It imports only relative paths, so the root's tsc does and mobile/ needs
+      # no install of its own.
       - name: Typecheck the Android bridge
         run: npx tsc -p mobile/tsconfig.json
 
-      # The bundle has to build, and nothing else in this job would notice if it
-      # stopped. `npm test` runs the modules through Node, which strips types and
-      # resolves the same specifiers - but the browser gets the esbuild output,
-      # and the two disagree exactly when an import is unresolvable or a dynamic
-      # import names something that moved. A deploy ships this artifact.
+      # Catches an import only the bundler cannot resolve.
       - name: Build
         run: npm run build
 
-      # The syntax checks. CLAUDE.md and CONTRIBUTING.md both ask for these on
-      # every change and nothing has ever run them, which is the worst kind of
-      # instruction: one that is followed when it is remembered. The failure
-      # mode is specific - `npm test` only parses the modules it imports, so a
-      # syntax error in a module no test touches (most of ui/, canvas/ and the
-      # tools) sails past a green suite and reaches a browser before it reaches
-      # a failure. This is the cheapest possible catch for it.
-      #
-      # Two pathspecs, because git's `**` does not do what it looks like it
-      # does here: 'web/**/*.js' wants at least one directory between web/ and
-      # the file, so on its own it silently skips web/sw.js - the service
-      # worker, which is about the last file in the tree you want unparsed.
-      # 'web/*.js' picks it up. git ls-files lists each match once, so the
-      # overlap costs nothing.
-      #
-      # git ls-files rather than find, so the check follows what is actually
-      # committed: no node_modules, no stray scratch file, nothing ignored.
-      # xargs -n1 keeps going after a failure and reports every broken file in
-      # one run, and exits 123 - non-zero - so the step still fails.
+      # `npm test` parses only the modules it imports. Both 'web/...' patterns are
+      # needed: git's ** wants a folder between, so the first misses web/sw.js.
       - name: Parse every committed module
         run: git ls-files 'web/**/*.js' 'web/*.js' 'tools/*.mjs' 'mobile/tools/*.mjs' | xargs -r -n1 node --check
 
-      # python3, not python. Locally these are run as `python tools/serve.py`
-      # on Windows; on the runner python3 is the name that is guaranteed to be
-      # there.
       - name: Parse the Python tools
         run: python3 -m py_compile tools/serve.py tools/qr.py
 
-      # The one leg with a browser in it: boot web/ headless, open the example
-      # board, fail on any console error or uncaught exception. Everything above
-      # reads the code; this is the only step that runs it as a page. Playwright
-      # is installed here with --no-save, so package.json keeps its four
-      # devDependencies and npm test above still needs none of them. Pinned to
-      # the version desktop/ already uses, which is what runs it locally.
+      # The version desktop/ uses. The key names it: another version wants another
+      # browser. Installing again is quick when the browser is there, and brings
+      # the system libraries, which the cache does not hold.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
+
+      # --no-save keeps it out of package.json's four devDependencies.
       - name: Install a headless browser
         run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
 

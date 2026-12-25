@@ -1,8 +1,7 @@
-// Background video poster backfill: grabs first frames for clips that have
-// none, one at a time, in idle windows. Stops on hidden tabs (rVFC does not
-// fire), refused clips (H.265 without ffmpeg), or nothing left. Also audits
-// existing covers for blank frames left by older builds. Thumbnail is cut
-// alongside the poster so both zoom levels are covered.
+// Background poster backfill: cuts a first frame for clips that have none, one
+// at a time, in idle windows. Stops on hidden tabs (rVFC does not fire), on
+// refused clips (H.265 without ffmpeg), or when nothing is left. Also re-cuts
+// blank covers, and cuts the thumbnail with each poster.
 
 import { board, bus, byId, setItemPoster, setItemThumb } from '../state.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
@@ -47,8 +46,7 @@ async function pass(): Promise<void> {
       again = await auditOne();
     } catch { /* a cover that will not decode is not this module's business */ }
     finally { busy = false; }
-    // After busy clears: arm() refuses while busy, which stopped the chain
-    // after one cover.
+    // After busy clears: arm() refuses while busy.
     if (again) arm(GAP_MS);
     return;
   }

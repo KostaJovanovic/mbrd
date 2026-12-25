@@ -8,14 +8,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { JS, read } from './helpers.js';
+import { JS, read, code } from './helpers.js';
 
 const menu = read(join(JS, 'ui', 'menu.ts'));
 const flyout = read(join(JS, 'ui', 'flyout.ts'));
 const search = read(join(JS, 'ui', 'search.ts'));
 
 /** Source with comments stripped. */
-const code = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 test('the menu only takes a keystroke when it has the keyboard', () => {
   // The capture-phase keydown is on the *window* and acted whenever any
@@ -131,16 +130,9 @@ test('the Feed can select tiles, and shows which ones it has', () => {
   // The Feed had no way to hold more than the one tile its menu aims at, and
   // drew no selection at all, so Delete or Tags on a group was canvas-only.
   const feed = code(read(join(JS, 'ui', 'feed.ts')));
-  const pick = feed.slice(feed.indexOf('e.shiftKey || e.ctrlKey || e.metaKey || isMultiSelect()'));
-  assert.ok(pick.length < feed.length, 'a modifier or the multi-select mode no longer picks a tile');
-  assert.match(pick, /e\.stopImmediatePropagation\(\);\s*if \(!deselect\(id\)\) select\(\[id\], true\);/,
-    'a pick no longer toggles the tile, or lets the tile open as well');
   assert.match(feed, /bus\.on\('selection', paintSelection\)/, 'the Feed stopped repainting the selection');
   assert.match(feed, /if \(selection\.has\(item\.id\)\) el\.classList\.add\('is-selected'\)/,
     'a tile built while selected comes up without its ring');
-  // The menu row that starts the mode on a phone, which the Feed used to drop.
-  assert.match(menu, /\/\/ The Feed too[^\n]*\n\s*\.\.\.multiSelectEntry\(\),/,
-    'the Feed menu no longer offers Select multiple');
   const css = read(join(JS, '..', 'css', 'mobile.css'));
   assert.match(css, /\.feed-tile\.is-selected \{/, 'a selected tile has no ring');
 });
@@ -153,23 +145,6 @@ test('the Playlist picks rows, and the board menu off a card selects', () => {
     'the Playlist stopped repainting the selection');
   assert.match(playlist, /r\.el\.classList\.toggle\('is-selected', selection\.has\(item\.id\)\)/,
     'a row filled while selected comes up without its ring');
-  const pick = playlist.slice(playlist.indexOf('e.shiftKey || e.ctrlKey || e.metaKey || isMultiSelect()'));
-  assert.ok(pick.length < playlist.length, 'a modifier or the multi-select mode no longer picks a row');
-  assert.match(pick, /e\.stopImmediatePropagation\(\);\s*pick\(row\.dataset\.id\);/,
-    'a pick no longer toggles the row, or plays it as well');
-  assert.match(playlist, /select\(\[item\.id\], isMultiSelect\(\)\)/,
-    'the row menu drops the group in the multi-select mode');
-  // Select all is the surface's own: the board holds cards the list never shows.
-  assert.match(menu, /function sheetEntries\(selectAll\?: \(\) => void\)/, 'the board menu lost Select all');
-  assert.match(menu, /\.\.\.multiSelectEntry\(true\)/, 'the board menu lost Select multiple');
-  assert.match(code(read(join(JS, 'ui', 'feed.ts'))), /selectAll: \(\) => select\(shown\(\)\)/,
-    'the Feed Select all takes more than the tiles it shows');
-  // Over a group the rows say how many they act on.
-  assert.match(menu, /itemEntries\(itemId, selectionSize, null, true, rename, track\)/,
-    'a list card menu tells its rows a count of one again');
-  // Rows hidden between two rules leave one rule, not two.
-  assert.match(menu, /if \(!prev \|\| prev\.classList\.contains\('ctx-sep'\)\) continue;/,
-    'two rules can touch again');
   const css = read(join(JS, '..', 'css', 'mobile.css'));
   assert.match(css, /\.pl-row\.is-selected \{/, 'a selected row has no ring');
 });

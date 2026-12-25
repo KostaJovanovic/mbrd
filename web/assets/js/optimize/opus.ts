@@ -3,18 +3,14 @@
 // handles all input formats. Video still uses ffmpeg (media.ts) because
 // demuxing MP4 is a much larger problem than muxing Ogg.
 
+import { toBase64 } from '../bytes.ts';
 import { audioTags, type TagPair } from '../import/artwork.ts';
 
 /** One encoded frame, and the encoder's own idea of how long it is (in µs). */
 type Packet = { bytes: Uint8Array, duration: number | null };
 
 /** What toOpus() hands back when the swap is worth making. */
-export type OpusResult = {
-  blob: Blob,
-  from: number,
-  to: number,
-  seconds: number,
-};
+export type OpusResult = { blob: Blob };
 
 /** What may be asked of a re-encode; every field has a default. */
 export type OpusOptions = {
@@ -46,22 +42,12 @@ export const OPUS_KBPS = 96;
  */
 const WORTH_IT = 0.1;
 
-/**
- * The largest file this will try.
- *
- * Not a policy about big files, an arithmetic one: decoding is to 32-bit float
- * at 48 kHz, so an hour of stereo is a gigabyte of PCM resident at once. Past
- * this the honest answer is to leave the file alone rather than take the tab
- * down with it.
- */
+// The largest file tried. Decoding is 32-bit float at 48 kHz, about a gigabyte
+// per hour of stereo.
 const MAX_INPUT = 300 * 1024 * 1024;
 
-/**
- * The longest sound this will decode, in seconds. MAX_INPUT counts compressed
- * bytes, and those say little about length: at 6 kbps, 10 MB is nearly four
- * hours, and its decode asks for about 5 GB. An hour of stereo at 48 kHz in
- * float is 1.4 GB, which is where this stops.
- */
+// The longest sound decoded, in seconds: compressed size says little about
+// length. An hour of stereo at 48 kHz in float is 1.4 GB.
 const MAX_SECONDS = 60 * 60;
 
 /** How long the length probe may take before it is taken as "cannot say". */
@@ -73,19 +59,8 @@ export const opusAvailable = () =>
   typeof AudioData === 'function' &&
   typeof OfflineAudioContext === 'function';
 
-/**
- * A smaller version of this sound, or null to leave it alone.
- *
- * `cover` is an optional File to embed as the front cover - the board extracts
- * album art on import anyway (import/artwork.ts), and this puts a copy back
- * into the file so that what leaves the board is still a tagged track and not
- * an anonymous stream.
- *
- * Null for every ordinary refusal, the same as shrinkPicture(): a format this
- * browser cannot decode, a file already smaller than the re-encode, a stream
- * with no audio in it. None of those is a failure and all of them mean "keep
- * what you have".
- */
+// A smaller version of this sound, or null to keep what there is (undecodable,
+// no audio, or not smaller). `cover` is embedded as the front cover.
 export async function toOpus(
   blob: Blob | null | undefined,
   { kbps = OPUS_KBPS, cover = null, coverW = 0, coverH = 0, tags = null }: OpusOptions = {},
@@ -102,18 +77,14 @@ export async function toOpus(
 
   let buf;
   try {
-    // decodeAudioData resamples to the context's own rate, so asking an
-    // Opus-rate context to do the decoding is the resample - no second buffer,
-    // and no hand-written interpolation to get wrong.
+    // Decoding in a 48 kHz context is the resample.
     buf = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
   } catch {
     return null;
   }
   if (!buf?.length || !buf.numberOfChannels) return null;
 
-  // Mapping family 0 - the only one worth writing a header for - covers mono
-  // and stereo. Anything wider is a film mix that has no business on a board,
-  // and taking its front pair is better than refusing it.
+  // Mapping family 0 covers mono and stereo; wider mixes keep the front pair.
   const channels = Math.min(2, buf.numberOfChannels);
   const config = { codec: 'opus', sampleRate: RATE, numberOfChannels: channels, bitrate: kbps * 1000 };
   const ok = await AudioEncoder.isConfigSupported(config).catch(() => null);
@@ -132,15 +103,11 @@ export async function toOpus(
 
   const out = new Blob([ogg], { type: 'audio/ogg' });
   if (out.size >= blob.size * (1 - WORTH_IT)) return null;
-  return { blob: out, from: blob.size, to: out.size, seconds: buf.length / RATE };
+  return { blob: out };
 }
 
-/**
- * How long this sound is, by the browser's own demuxer, which reads the header
- * and not the whole file. Null when it cannot say - no document, a format the
- * element will not open, a stream with no stated length - and then the decode
- * goes ahead as it did before this check existed.
- */
+// Length from the browser's demuxer, which reads only the header. Null when it
+// cannot say, and the decode goes ahead.
 async function probeSeconds(blob: Blob): Promise<number | null> {
   if (typeof document === 'undefined') return null;
   const el = document.createElement('audio');
@@ -164,18 +131,10 @@ async function probeSeconds(blob: Blob): Promise<number | null> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Encoding
-// ---------------------------------------------------------------------------
+// --- Encoding ---
 
-/**
- * Every packet the encoder produces, with the head it describes itself by.
- *
- * The loop waits on the encoder rather than handing it the whole track at once:
- * a five minute song is fifteen thousand frames, and queueing all of them puts
- * the entire decoded track in the encoder's own queue on top of the copy this
- * function is already holding.
- */
+// Every encoded packet, with the head describing them. The loop waits on the
+// encoder, or the whole decoded track is queued a second time.
 async function encode(buf: AudioBuffer, channels: number, config: AudioEncoderConfig) {
   const packets: Packet[] = [];
   let head: Uint8Array | null = null;
@@ -183,9 +142,8 @@ async function encode(buf: AudioBuffer, channels: number, config: AudioEncoderCo
 
   const encoder = new AudioEncoder({
     output: (chunk, meta) => {
-      // Chrome describes the stream once, on the first chunk, and what it hands
-      // over is exactly the 19-byte OpusHead an Ogg stream opens with - so the
-      // pre-skip and the output gain are the encoder's own rather than guessed.
+      // Chrome describes the stream on the first chunk, with the exact OpusHead: the
+      // encoder's own pre-skip and gain.
       const desc = meta?.decoderConfig?.description;
       if (!head && desc) head = new Uint8Array(ArrayBuffer.isView(desc) ? desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength) : desc);
       const bytes = new Uint8Array(chunk.byteLength);
@@ -231,15 +189,10 @@ async function encode(buf: AudioBuffer, channels: number, config: AudioEncoderCo
   return { packets, head };
 }
 
-// ---------------------------------------------------------------------------
-// Ogg
-// ---------------------------------------------------------------------------
+// --- Ogg ---
 
-/**
- * Ogg's CRC: the ordinary CCITT polynomial, but with none of the reflection or
- * the final inversion that every other CRC32 in the world applies - which is
- * why the platform's checksums cannot be borrowed for it.
- */
+// Ogg's CRC: the CCITT polynomial with no reflection or final inversion, so the
+// usual CRC32 cannot be used.
 const CRC = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -250,42 +203,20 @@ const CRC = (() => {
   return table;
 })();
 
-// Everything from here down is exported for one reason: it is pure, and it is
-// the half of this module a test can reach. toOpus() needs AudioEncoder,
-// AudioData and OfflineAudioContext, none of which exist outside a browser, so
-// the container writer below - the segment table, the CRC, the granule
-// arithmetic, the two headers - had no coverage at all while being a
-// hand-written binary format with three separate ways to be off by one.
-//
-// The same argument canvas/input.ts makes for hoisting its pure rules to module
-// scope: a rule nothing can call is a rule nothing checks. See tests/opus.test.js.
+// From here down is pure and exported for tests (tests/opus.test.js).
 export function crc32(b: Uint8Array): number {
   let c = 0;
   for (let i = 0; i < b.length; i++) c = ((c << 8) ^ CRC[((c >>> 24) ^ b[i]) & 0xff]) >>> 0;
   return c >>> 0;
 }
 
-/**
- * The serial number every page in the stream carries.
- *
- * Ogg uses it to tell interleaved streams apart, and a file with one stream in
- * it has nothing to tell apart - so it is a constant rather than a random
- * number, which makes the output a pure function of the input. That matters
- * here: optimize.ts addresses files by the hash of their bytes, and an
- * encoder that produced a different file every run would defeat it.
- */
+// A constant serial number (one stream needs no distinguishing), so output is a
+// pure function of input: optimize.ts addresses files by the hash of their bytes.
 const SERIAL = 0x6d627264;                      // 'mbrd'
 
-/**
- * The whole file: an identification page, the comment header, then the audio.
- *
- * Granule position is the count of 48 kHz samples decodable by the end of the
- * page, pre-skip included, and belongs to the last packet that *finished* on
- * that page. The last page's is clamped to the real length of the source, which
- * is how the encoder's trailing padding gets trimmed - without it a player
- * reports a track a few milliseconds longer than it is and gates open on
- * silence at the end.
- */
+// The whole file: identification page, comment header, audio. Granule is the
+// count of 48 kHz samples decodable by the end of a page, pre-skip included. The
+// last is clamped to the source's length, trimming encoder padding.
 function writeOgg({ packets, head, channels, samples, comments, picture }: {
   packets: Packet[],
   head: Uint8Array | null,
@@ -303,17 +234,14 @@ function writeOgg({ packets, head, channels, samples, comments, picture }: {
   // granule of zero.
   ogg.packet(id, 0);
   ogg.page();
-  // The comment header is the one packet here that routinely does not fit on a
-  // page: an album cover is a couple of hundred kilobytes and a page holds
-  // 65,025. pager() spills it across as many as it needs.
+  // The comment header often exceeds a page (cover art); pager() spills it over.
   ogg.packet(opusTags(comments, picture), 0);
   ogg.page();
 
   const end = preSkip + samples;
   let done = 0;
   for (let i = 0; i < packets.length; i++) {
-    // The encoder's own duration, in case it ever packs something other than
-    // 20 ms - falling back to the frame size rather than trusting a zero.
+    // The encoder's duration, or the frame size if it gives zero.
     done += Math.round((packets[i].duration || 0) * RATE / 1e6) || FRAME;
     ogg.packet(packets[i].bytes, Math.min(preSkip + done, end));
     if ((i + 1) % PER_PAGE === 0 && i + 1 < packets.length) ogg.page();
@@ -325,19 +253,9 @@ function writeOgg({ packets, head, channels, samples, comments, picture }: {
 /** A granule of -1: this page finished no packet, so it dates nothing. */
 const NO_GRANULE = -1;
 
-/**
- * The page writer.
- *
- * Ogg's segment table is the whole of the format's cleverness and the whole of
- * what there is to get wrong. A packet is written as a run of 255s and a final
- * value below 255 that says it ended - so a packet whose length is an exact
- * multiple of 255 needs a trailing zero, or the next packet is read as more of
- * this one. A table holds at most 255 entries, so a packet longer than 65,025
- * bytes cannot fit on one page and continues onto the next, which flags itself
- * as a continuation and carries a granule of -1 because nothing completed on
- * it. All three of those are the album-art case, and all three are why this is
- * a small machine rather than a loop.
- */
+// The page writer. A packet is a run of 255s ended by a value below 255, so a
+// multiple of 255 needs a trailing zero. A table holds 255 entries, so a longer
+// packet continues on a flagged page, with granule -1 if nothing completed.
 export function pager() {
   const pages: Uint8Array[] = [];
   let laces: number[] = [];
@@ -355,8 +273,7 @@ export function pager() {
     buf[0] = 0x4f; buf[1] = 0x67; buf[2] = 0x67; buf[3] = 0x53;   // 'OggS'
     buf[4] = 0;                                                   // stream version
     buf[5] = flags;
-    // A 64-bit granule, written as two 32-bit halves: an hour of audio is well
-    // inside the low word, but the field is eight bytes and must all be there.
+    // A 64-bit granule, written as two halves.
     if (gran === NO_GRANULE) { dv.setUint32(6, 0xffffffff, true); dv.setUint32(10, 0xffffffff, true); }
     else { dv.setUint32(6, gran >>> 0, true); dv.setUint32(10, Math.floor(gran / 2 ** 32), true); }
     dv.setUint32(14, SERIAL, true);
@@ -416,13 +333,7 @@ export function usableHead(head: Uint8Array | null, channels: number): Uint8Arra
   return head;
 }
 
-/**
- * A header written from scratch, for a browser that describes nothing.
- *
- * 312 samples is libopus's own lookahead at 48 kHz. Getting it wrong offsets
- * the track by six milliseconds, which is inaudible - but getting it right
- * costs nothing.
- */
+// A header written from scratch. 312 samples is libopus's lookahead at 48 kHz.
 export function opusHead(channels: number) {
   const b = new Uint8Array(19);
   b.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64], 0);     // 'OpusHead'
@@ -435,13 +346,8 @@ export function opusHead(channels: number) {
   return b;
 }
 
-/**
- * The comment header: a vendor string, then `KEY=value` strings.
- *
- * Cover art rides in here too, as METADATA_BLOCK_PICTURE - a whole FLAC picture
- * block, base64'd, which is the roundabout but entirely standard way an Opus
- * stream carries a picture, and what every player that shows one reads.
- */
+// The comment header: a vendor string, then `KEY=value` strings. Cover art goes
+// as METADATA_BLOCK_PICTURE, a base64 FLAC picture block.
 export function opusTags(comments: TagPair[] | null, picture: string | null) {
   const enc = new TextEncoder();
   const vendor = enc.encode('mbrd');
@@ -463,14 +369,9 @@ export function opusTags(comments: TagPair[] | null, picture: string | null) {
   return b;
 }
 
-/**
- * A picture as a base64 FLAC METADATA_BLOCK_PICTURE.
- *
- * Big-endian throughout, unlike the comment block it will be stored in, because
- * it is a FLAC structure being carried by an Ogg one. The dimensions are read
- * from the picture rather than declared, because a wrong pair of numbers here
- * is worse than none - some players lay out from them without looking.
- */
+// A picture as a base64 FLAC METADATA_BLOCK_PICTURE. Big-endian, unlike the
+// comment block around it. Dimensions are read from the picture, because some
+// players lay out from them.
 async function pictureBlock(file: Blob, width = 0, height = 0): Promise<string | null> {
   let data;
   try {
@@ -505,22 +406,5 @@ async function pictureBlock(file: Blob, width = 0, height = 0): Promise<string |
   dv.setUint32(at, 0); at += 4;                       // indexed colours: none
   dv.setUint32(at, data.length); at += 4;
   b.set(data, at);
-  return base64(b);
-}
-
-/**
- * base64 of a byte array, in chunks.
- *
- * `String.fromCharCode(...bytes)` on a 200 KB cover is 200,000 arguments in one
- * call, which overflows the stack on every engine. The chunk size is a multiple
- * of three so no chunk boundary lands mid-triplet and produces padding in the
- * middle of the string.
- */
-export function base64(bytes: Uint8Array): string {
-  const CHUNK = 12288;
-  let s = '';
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    s += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(s);
+  return toBase64(b);
 }

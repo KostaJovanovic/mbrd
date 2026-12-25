@@ -13,15 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FAR, distance, isFarOut, boxInView } from '../web/assets/js/canvas/farlands.ts';
-
-test('the edge is the last magnitude a 32-bit float resolves to single units', () => {
-  // Not a round number and not a taste - see the note on FAR. "Tidied" to
-  // 8,000,000 the card stops meaning anything: below it nothing has gone
-  // wrong yet, above it the marker suffers the drift it marks.
-  assert.equal(FAR, 2 ** 23);
-  assert.equal(FAR, 8388608);
-});
+import { FAR, isFarOut, boxInView } from '../web/assets/js/canvas/farlands.ts';
 
 test('an ordinary board never reaches it', () => {
   // A board in use lives within a few thousand units of the origin - the
@@ -59,12 +51,6 @@ test('every direction is treated the same', () => {
   }
 });
 
-test('distance is the plain one', () => {
-  assert.equal(distance(3, 4), 5);
-  assert.equal(distance(0, 0), 0);
-  assert.equal(distance(-3, -4), 5);
-});
-
 // ---------------------------------------------------------------------------
 // Leaving the card behind
 // ---------------------------------------------------------------------------
@@ -76,15 +62,6 @@ test('distance is the plain one', () => {
 /** A view of `w` x `h` world units centred on a pan point - visibleRect()'s shape. */
 const view = (px, py, w = 1600, h = 900) =>
   ({ x0: px - w / 2, y0: py - h / 2, x1: px + w / 2, y1: py + h / 2 });
-
-test('a card is on screen at the moment it is placed, wherever that is', () => {
-  // True by construction, since it's placed at the pan centre - worth
-  // pinning because a rule firing on the placing frame would never let the
-  // card be seen at all.
-  for (const [x, y] of [[FAR, 0], [0, FAR], [-6e6, 6e6], [6e6, -6e6]]) {
-    assert.equal(boxInView({ x, y }, view(x, y)), true, `placed at ${x},${y}`);
-  }
-});
 
 test('panning away cornerways eventually leaves it behind', () => {
   const at = { x: 6e6, y: 6e6 };

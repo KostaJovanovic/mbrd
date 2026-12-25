@@ -110,11 +110,8 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
   };
 }
 
-/**
- * Every top-level board.json key this build reads or writes, whatever it does
- * with it. `versions` is withdrawn, and listed so an old file's copy is dropped
- * rather than carried for ever.
- */
+/** Every board.json key this build knows. `versions` is withdrawn and listed so
+ *  an old file's copy is dropped. */
 const KNOWN_KEYS = new Set([
   'title', 'view', 'mobileHeader', 'titleHidden', 'mediaFit', 'paletteSources', 'wallpaper',
   'settings', 'arrangement', 'items', 'layouts', 'trash', 'connections',
@@ -124,14 +121,8 @@ const KNOWN_KEYS = new Set([
   'boards', 'thumb',
 ]);
 
-/**
- * The keys this build does not know, kept to be written back by
- * serializeBoard(): a field a newer build added survives a save from this one.
- * Only builds from here on do this - an older one still drops what it does not
- * know. The values are untrusted and nothing reads them. `__proto__` is
- * skipped, since JSON.parse makes it an own key and assigning it would set the
- * bag's prototype instead.
- */
+/** Unknown keys, written back by serializeBoard() so a newer build's field
+ *  survives. `__proto__` is skipped: assigning it sets the prototype. */
 function unknownKeys(src: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(src)) {
@@ -206,24 +197,10 @@ function cleanSettings(settings: Record<string, unknown>): Record<string, unknow
 }
 
 /**
- * A Look as it comes out of a file, with the three optional keys written only
- * when the file said something about them.
- *
- * Absence is the point and is why this is four statements rather than one
- * literal: `auto` and `derived` are provenance, and a look that has never said
- * either must not grow a `false` here - withProvenance() in the look model
- * reads the absence. `whimsy` is the same distinction for a different reason:
- * the key missing means "inherit", where a zero means "off".
- *
- * The one assertion at the end marks a gap rather than papering over one, and
- * it is the same gap the old `as Look` marked. `palette` is held to a string
- * and `auto`/`derived` to one value each, but `whimsy` and every value inside
- * `vars` are carried from the file exactly as they arrived, where Look declares
- * them a number and strings. What actually holds them is downstream - ui/look.ts
- * admits a token value only if it matches its alphabet, which is where a value
- * out of somebody's file meets the CSSOM. FiledLook is that difference written
- * down, so the assertion is between two named types instead of being spelled
- * `any`.
+ * A Look out of a file. Optional keys only when present: an absent `auto` or
+ * `derived` is read by withProvenance(), an absent `whimsy` means inherit (0 is
+ * off). `whimsy` and `vars` are carried unchecked; ui/look.ts admits each token
+ * value before it reaches the CSSOM.
  */
 type FiledLook = {
   whimsy?: unknown,
@@ -281,11 +258,8 @@ function normalizeSettings(raw: unknown, mode: LayoutMode): BoardSettings {
     units: settings.units === 'imperial' ? 'imperial' : 'metric',
     belowTitle: settings.belowTitle === 'on' || settings.belowTitle === 'off'
       ? settings.belowTitle : 'auto',
-    // A size, always - `paperShow` is what says whether it is drawn. Every
-    // file written before that split says "no sheet" by leaving `paper` empty,
-    // and has no flag to read, so the flag is recovered from the id and the id
-    // falls back to the default. A board that had A4 up opens with A4 up; one
-    // that had none opens with none, still remembering A4.
+    // Always a size; `paperShow` says whether it is drawn. Older files say "no
+    // sheet" with an empty `paper` and no flag, recovered here.
     paper: paperId || DEFAULT_SETTINGS.paper,
     paperShow: settings.paperShow == null ? paperId !== '' : !!settings.paperShow,
     paperLandscape: !!settings.paperLandscape,
@@ -293,18 +267,8 @@ function normalizeSettings(raw: unknown, mode: LayoutMode): BoardSettings {
   };
 }
 
-/**
- * The faces a board carries, reduced to the ones it may.
- *
- * `{ hash, family }` and nothing else - the hash names bytes in the asset store
- * and the family becomes a CSS family name, so a bad one of either is a bad
- * declaration or a dangling reference. Filtered entry by entry rather than
- * rejected wholesale, which is how everything else in this function behaves: a
- * board carrying four faces and one broken record should open with four.
- *
- * Capped, because this list is walked by the packer and registered against the
- * document, and neither wants a thousand entries out of a hand-written file.
- */
+/** The board's faces, filtered entry by entry and capped: the hash names asset
+ *  bytes, the family becomes a CSS name. */
 export function normalizeFonts(raw: unknown): FontSpec[] {
   if (!Array.isArray(raw)) return [];
   const out: FontSpec[] = [];
@@ -315,12 +279,8 @@ export function normalizeFonts(raw: unknown): FontSpec[] {
     seen.add(f.hash);
     const font: FontSpec = { hash: f.hash, family: f.family };
     const axes = normalizeFontAxes(f.axes);
-    // One or the other, never both. `variable` says only "this file has an
-    // fvar", which is all a bracketless .woff2 can be asked - its axes are
-    // behind Brotli. It exists so ui/fonts.ts can still declare a weight range
-    // wide enough to reach the axis instead of defaulting to a flat 400; with
-    // real axes present that range comes from them and this would be a second
-    // source for the same fact.
+    // One or the other: `variable` is only for a .woff2 whose axes are behind
+    // Brotli, so ui/fonts.ts still declares a wide weight range.
     if (axes.length) font.axes = axes;
     else if (f.variable === true) font.variable = true;
     out.push(font);
@@ -353,16 +313,8 @@ export function normalizeMediaFit(value: unknown) {
   return value === 'cover' ? 'cover' : 'contain';
 }
 
-/**
- * How many pictures the palette reads: [1, 24], or 0 for every one of them.
- *
- * Zero is past the top of the dial rather than below its bottom - the slider's
- * last stop reads "Every photo" - and it is stored as 0 because a number cannot
- * say "all" and the alternative was a second key saying it instead. 24 is the
- * highest *count* the sampler defaults to (MAX_SOURCES); asking for all of them
- * lifts that, which is the whole of what this option does.
- */
-/** How many pictures a Dynamic palette reads, on a board nobody has told otherwise. */
+/** How many pictures a Dynamic palette reads by default. The setting is 1-24,
+ *  or 0 for every photo (the slider's last stop). */
 export const DEFAULT_PALETTE_SOURCES = 12;
 
 export function normalizePaletteSources(value: unknown) {
@@ -372,14 +324,9 @@ export function normalizePaletteSources(value: unknown) {
 }
 
 /**
- * The wallpaper record, held to the values ui/wallpaper.ts reads. Absent is
- * the default - on at Softish, off at Middle and Harsh, the built-in pieces -
- * and so is anything that is not a record. `show` is off only for a literal
- * false, `middle` and `harsh` on only for a literal true. The piece only for
- * something shaped like a piece's name: whether it names one this version has is
- * ui/wallpaper.ts's to ask, below this layer, and a name from a newer version is
- * kept rather than dropped on the next save. `asset`, the one picture a board
- * could have before `customs`, becomes its first.
+ * The wallpaper record for ui/wallpaper.ts; absent means the default (on at
+ * Softish only, built-in pieces). A piece name from a newer version is kept.
+ * The old single `asset` becomes the first of `customs`.
  */
 export function normalizeWallpaper(raw: unknown): Wallpaper {
   const w: Record<string, unknown> = isRecord(raw) ? raw : {};
@@ -440,18 +387,12 @@ export function normalizeMobileHeader(raw: unknown): MobileHeader {
     // the empty string fails isFamily and falls to the same empty string.
     font: isFamily(header.font) ? header.font : '',
     size: clamp(Number(header.size) || DEFAULT_MOBILE_HEADER.size, 7, 24),
-    // Half height to five times it. The top of that range already fills the
-    // band and spills past what its overflow will show, which is a thing
-    // somebody may well want on a title page; the floor is a floor because a
-    // scaleY heading for 0 erases the name rather than styling it.
+    // Half to five times; near 0 a scaleY erases the name.
     stretch: clamp(Number(header.stretch) || DEFAULT_MOBILE_HEADER.stretch, 50, 500),
     // 100 is `normal` - the face's own line height. See the default above.
     leading: clamp(Number(header.leading) || DEFAULT_MOBILE_HEADER.leading, 60, 250),
     weight: clamp(Math.round(Number(header.weight) || DEFAULT_MOBILE_HEADER.weight), 1, 1000),
-    // Signed, so `|| 0` cannot swallow a real value - only 0 itself falls back
-    // to 0, which is where it belongs. Half the band either way is enough to sit
-    // the name against the top or bottom edge; further only pushes it out under
-    // the band's own overflow clip.
+    // Signed. Half the band either way reaches the edge; further is clipped.
     offset: clamp(Number.isFinite(Number(header.offset)) ? Number(header.offset) : 0, -50, 50),
     italic: !!header.italic,
     // Absent means on, the default: every board written before this setting
@@ -461,27 +402,19 @@ export function normalizeMobileHeader(raw: unknown): MobileHeader {
   };
 }
 
-/** Matches MAX_FONTS in ui/fonts.ts - the two are one limit in two layers. */
-const MAX_FONTS = 8;
-/**
- * Matches MAX_AXES in ui/fonts.ts. 32, up from 16: the parametric families are
- * the reason - Roboto Flex ships thirteen axes and Amstelvar more than twenty,
- * and a limit that truncated them was cutting off exactly the fonts a variable
- * axis panel exists for. Still a bound rather than none, since this is what a
- * hand-made .mbrd is held to on the way in.
- */
-const MAX_FONT_AXES = 32;
+/** Fonts per board, on the way in and in the menu. */
+export const MAX_FONTS = 8;
+/** Axes per variable font: Roboto Flex has thirteen, Amstelvar over twenty. */
+export const MAX_FONT_AXES = 32;
 
 // ---------------------------------------------------------------------------
 // Writing a board
 // ---------------------------------------------------------------------------
 
 /**
- * The whole file's board: the top board, with every board inside it under
- * `boards` by id, from wherever in the tree the board on screen is. What every
- * save, autosave and sync writes. The packer (storage/mbrd.ts) takes `boards`
- * out to `boards/<id>/`; board.json itself never carries the key. Only the
- * children a board card still reaches are written - see reachable().
+ * The whole file's board, children under `boards` by id (only those still
+ * reachable()), from wherever the screen is in the tree. The packer moves them
+ * to `boards/<id>/`; board.json never carries the key.
  */
 export function serializeBoard(): ReturnType<typeof serializeLevel> & { boards?: Record<string, BoardDoc> } {
   const live = serializeLevel();
@@ -497,29 +430,14 @@ export function serializeBoard(): ReturnType<typeof serializeLevel> & { boards?:
 export function serializeLevel() {
   captureLayout();
   captureLayoutSettings();
-  // Ghost cards never reach a file. They are onboarding hints the app puts on a
-  // blank board, not anything of the user's, and a .mbrd carrying three of them
-  // would hand them to whoever opened it - on a board that is by then no longer
-  // empty, so nothing would ever take them away again. Stripping here rather
-  // than at each of the three sinks below is what keeps the format from having
-  // to know the type exists at all.
+  // Ghost hints never reach a file: nothing would ever clear them there.
   const ghost = new Set(board.items.filter(i => i.type === 'ghost').map(i => i.id));
   const real = ghost.size ? board.items.filter(i => !ghost.has(i.id)) : board.items;
   const shed = (list: Geometry[]) => (ghost.size ? list.filter(g => !ghost.has(g.id)) : list);
   const desktop = shed(completeLayout('desktop'));
   const mobile = shed(completeLayout('mobile'));
-  // Every id this file will carry: the real items and the bin's - what
-  // connections are pruned against, see the note beside them below - and the
-  // same union narrowed to what a line may reach (isJoinEnd), for connections
-  // alone. Built in one pass over real ∪ bin rather than as several intermediate
-  // arrays spread into each Set.
-  //
-  // Two separate sets rather than a narrowing of one, because the tour may
-  // legitimately stop on a sticker: three relations, two id unions, and
-  // collapsing them would quietly delete somebody's tour stop to fix a
-  // connection bug. Ghosts are already out of `real` - they never reach a file
-  // at all - so what joinFiled removes on top is stickers, which the draw path
-  // has always refused and the tap path used to allow.
+  // Ids in this file (items and bin). joinFiled narrows to what a line may
+  // reach (isJoinEnd); two sets, since a tour may stop on a sticker.
   const filed = new Set<string>();
   const joinFiled = new Set<string>();
   const claim = (item: Item) => {
@@ -538,37 +456,16 @@ export function serializeLevel() {
     // from a stale field, so the file records where the note actually sits; a
     // load seeds the memo back from it. Null is a real answer and is kept.
     if (isSticky(item)) meta.stuckTo = stuckTo(item)?.id ?? null;
-    // And the durable membership record, on any type rather than on one - a
-    // fence nested in a bigger fence carries it too. It does the same small job
-    // the stick record does, keeping a pixel of drift across a save from losing
-    // a grouping somebody plainly made, and one larger one that has no
-    // equivalent: a board opened straight into Mobile cannot measure membership
-    // at all, since it is measured on Desktop geometry and there is none of that
-    // on screen. For that board this key *is* the membership. See seedFences().
-    //
-    // Written only when there is one, unlike stuckTo, which keeps its null. A
-    // note is one item in a hundred and a fence record would otherwise land on
-    // every card on the board; `"fence": null` five hundred times is noise in a
-    // format whose second promise is that you can read it. Absent means loose,
-    // which is also what a fresh measurement says, so the two agree. Deleted
-    // rather than left when it goes, or a card dragged out of a fence would keep
-    // the stale key it arrived with.
+    // Fence membership, on any type. A board opened straight into Mobile cannot
+    // measure it, so this key is the membership (seedFences()). Written only
+    // when present, and deleted when gone.
     const fence = fenceOf(item)?.id;
     if (fence) meta.fence = fence;
     else delete meta.fence;
     return { ...item, ...(geometry || null), meta };
   };
-  // The two lists a step describes, hoisted out of the literal below because
-  // the timeline's fingerprint is taken over exactly these bytes - see
-  // docFingerprint(). Taken over what the *file* carries rather than over the
-  // live board, because a board written out and read back is not the same
-  // object: coordinates round, absent keys take defaults, both layouts are
-  // recomputed. Hashing the live board would make every reopened board declare
-  // itself stale.
-  //
-  // Note that the ghosts are already shed from `real` at this point, and that
-  // is right: what the fingerprint has to describe is the board a reader will
-  // actually get, since that is the board the steps will be replayed against.
+  // The timeline's fingerprint (docFingerprint()) is over exactly what the file
+  // carries: the live board would differ after a round trip and read as stale.
   const filedItems = real.map(item => serializeItem(itemIn(item, desktopById.get(item.id))));
   const filedTrash = board.trash.map(t => ({ at: t.at, item: serializeItem(t.item) }));
   const timeline = serializeTimeline(docFingerprint({ items: filedItems, trash: filedTrash }));
@@ -605,15 +502,8 @@ export function serializeLevel() {
     // file you might not open again for a month, and a bin that emptied itself
     // at exactly that moment would be a trapdoor rather than a safety net.
     trash: filedTrash,
-    // Pruned against what this file actually holds, which is the *shed* item
-    // list plus the bin. Two things fall out of that and both are meant to:
-    // a connection to a hint card cannot reach a file, because ghosts are
-    // stripped a few lines up and a pair naming one would dangle in every
-    // reader; and a connection to a binned card is kept, because restoring
-    // that card has to bring its lines back with it.
-    //
-    // This is the only place dangling pairs are collected. While the app is
-    // running they are simply not drawn - see the note over toggleConnection().
+    // Pruned to what the file holds, bin included so a restored card gets its
+    // lines back. The only place dangling pairs are collected.
     connections: normalizeConnections(board.connections, joinFiled),
     // The Playlist's order, pruned to the same union the connections are. An
     // empty one is written as [] rather than dropped, so a board that had its
@@ -624,21 +514,9 @@ export function serializeLevel() {
     // back carrying the old one from a file that simply omitted the key.
     tour: normalizeTour(board.tour, filed),
   };
-  // The step ledger, when there is one. Written in a statement of its own
-  // because it has to be *omitted* rather than written as null on a board nobody
-  // has changed yet, so a freshly opened and immediately saved file looks
-  // exactly as it did before this feature existed - which is the difference
-  // between a format that grew a key and one that grew a key that is usually
-  // empty.
-  //
-  // Not pruned against `filed`: a step names cards this board no longer has,
-  // and that is the whole of what it is for. What it *does* need is the asset
-  // walk in packBoard() to know about it - see timelineHashes().
-  //
-  // The key is declared here and written below rather than spread in
-  // conditionally, so that readers of a filed board - storage.ts asks for
-  // `doc.timeline` twice - still see one type with an optional key rather than
-  // a union of two shapes.
+  // The step ledger, omitted (not null) when empty. Not pruned against `filed`:
+  // steps name cards the board no longer has (their assets: timelineHashes()).
+  // Assigned below, so the type keeps one optional key.
   const doc: typeof base & {
     timeline?: typeof timeline, hadMusic?: true, ownLook?: true, wallpaper?: Wallpaper,
   } = base;

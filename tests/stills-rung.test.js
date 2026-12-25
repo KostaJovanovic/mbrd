@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { initStills } from '../web/assets/js/canvas/stills.ts';
-import { stillZoom } from '../web/assets/js/canvas/viewport.ts';
+import { farZoom } from '../web/assets/js/canvas/viewport.ts';
 
 function world() {
   const classes = new Set();
@@ -33,7 +33,7 @@ function view(zoom) {
 }
 
 test('a zoom-out takes the thumbnails as it crosses the rung, and a zoom-in waits to give them back', () => {
-  const far = stillZoom() / 2, near = stillZoom() * 2;
+  const far = farZoom() / 2, near = farZoom() * 2;
   const w = world(), vp = view(near);
   initStills(w, vp);
   assert.equal(w.classes.has('is-stilled'), false, 'close in, the display copies');

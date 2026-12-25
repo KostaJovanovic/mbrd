@@ -7,10 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { WEB, JS, read } from './helpers.js';
+import { WEB, JS, read, code } from './helpers.js';
 import { clock, trackLength } from '../web/assets/js/media/transport.ts';
 
-const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 const src = rel => code(read(join(JS, rel)));
 const sheet = name => read(join(WEB, 'assets', 'css', name)).replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -112,33 +111,6 @@ test('a discarded audio card stops listening to the selection', () => {
     'releaseTransports() is gone');
   assert.match(src('canvas/items.ts'), /releaseTransports\(el\);/,
     'discard() stopped unsubscribing transports');
-});
-
-test('the still sweep is not guarded on a count that misses a swap', () => {
-  // `world.childElementCount === mounted` is the wrong question asked
-  // cheaply: a pan across a large board mounts and discards in the same
-  // pass, so the count is often unchanged while the set isn't - a GIF
-  // arriving in one of those passes kept animating with is-stilled on.
-  const s = src('canvas/stills.ts');
-  assert.ok(!/childElementCount === mounted/.test(s),
-    'the sweep is back to guarding on the mounted count');
-  assert.match(s, /sweep = requestAnimationFrame/,
-    'the sweep is no longer coalesced to a frame');
-});
-
-test('a deleted current track advances rather than restarting the queue', () => {
-  // indexOf answers -1 for a gone track, and writing that into queuePos
-  // made the next `ended` read `-1 >= length - 1` as false, stepping to 0
-  // and playing the *first* track.
-  const s = src('canvas/playlist-queue.ts');
-  assert.match(s, /if \(idx >= 0\) \{/,
-    'rebuildOrder() writes indexOf() into queuePos again');
-  // A track whose bytes have gone is skipped rather than stalling the
-  // queue silently with no repaint.
-  assert.match(s, /function startCurrent\(skips = 0\)/,
-    'startCurrent() no longer counts what it has skipped');
-  assert.match(s, /startCurrent\(skips \+ 1\);/,
-    'a missing asset stalls the queue again');
 });
 
 test('the marker and font menus restyle what was selected when they opened', () => {

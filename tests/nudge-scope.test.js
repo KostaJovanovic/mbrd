@@ -5,15 +5,11 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { byId, addItems, select, setBoardMode } from '../web/assets/js/state.ts';
-import { createCommands } from '../web/assets/js/commands.ts';
+import { stubCommands as commands } from './stub-commands.js';
 import { fresh, photo, fence } from './state-fixtures.js';
 
 // A new fence opens its name editor on the next frame; there is no frame here.
 globalThis.requestAnimationFrame ??= () => 0;
-
-const commands = () => createCommands(
-  { toWorld: () => ({ x: 0, y: 0 }), centreWorld: () => ({ x: 0, y: 0 }), left: 0, top: 0, cx: 0, cy: 0 },
-  { resetAppearance() {}, setWhimsy() {} });
 
 beforeEach(() => {
   setBoardMode('desktop');

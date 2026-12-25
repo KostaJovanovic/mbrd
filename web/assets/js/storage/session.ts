@@ -1,11 +1,9 @@
-// IndexedDB working cache, background autosave, and boot restore. Split from
-// storage.ts on the question "who owns the file handle" — not this module.
-// The seam is `d` (deps from storage.ts); nothing here imports it back.
-// On the web this is crash recovery and the durable artefact is an exported
-// .mbrd. In the apps the board's own file is the save, and the store keeps no copy.
+// IndexedDB working cache, autosave and boot restore. storage.ts owns the file
+// handle and passes `d`; nothing here imports it back. On the web this is crash
+// recovery; in the apps the board's file is the save and no copy is kept.
 
 import { heldHashes, itemHashes, isRecord, uid } from '../util.ts';
-// The one walk over a board's references, the cloud sync's too.
+import { docItems } from '../board-tree.ts';
 import { boardHashes } from './mbrd.ts';
 import type { PackedBoard } from './mbrd.ts';
 import { toast, busy } from '../notify.ts';
@@ -85,11 +83,14 @@ type BoardLike = {
   items?: unknown, trash?: unknown, settings?: unknown, timeline?: unknown, boards?: unknown, wallpaper?: unknown,
 };
 
-/** The list at a key, or none. What `data.items || []` said before it had a type. */
-const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
 /** A string, or nothing. The narrowing the records below need at each key. */
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** A stored picture's record as writeSnapshot() wrote it, or null for none. */
+function storedPicture(rec: unknown): Omit<StoredAsset, 'hash'> | null {
+  if (!isRecord(rec) || !(rec.blob instanceof Blob)) return null;
+  return { blob: rec.blob, ext: str(rec.ext), mime: str(rec.mime), name: str(rec.name) };
+}
 
 // ---------------------------------------------------------------------------
 // IndexedDB working cache
@@ -112,15 +113,10 @@ let failures = 0;
 const RETRY_MS = [2000, 8000, 30000];
 
 // ---------------------------------------------------------------------------
-// One tab writes
+// One tab writes: tabs share one slot and each snapshot deletes pictures its
+// board does not name. A Web Lock picks the writer; the others say their changes
+// are not kept, and take over when it closes.
 // ---------------------------------------------------------------------------
-//
-// Every tab of this site shares one session slot, and each snapshot deletes the
-// stored pictures its own board does not name - so two tabs on two boards would
-// delete each other's pictures and take turns overwriting the slot. A Web Lock
-// held for the life of the tab makes one of them the writer. Any other tab
-// keeps its board on screen, says that its changes are not kept, asks before it
-// closes on them, and takes over the moment the writer closes.
 
 const LOCK = 'mbrd-session';
 const OTHER_TAB = 'mbrd is open in another tab, and that is the tab this browser keeps - changes here are not saved until it closes';
@@ -185,19 +181,10 @@ bus.on('history', () => { touched = true; });
 bus.on('board:load', () => { touched = true; });
 
 /**
- * The browser refused a write, and the cache is off for the rest of the board.
- *
- * Its own flag rather than `!cacheOk`, because three deliberate doors turn the
- * cache off too - suspendCache() for the not-found board, /patch and the bench,
- * and the wipe in clearAllData() - and none of those is a board in danger. This
- * is the one that is: every edit from here on lives only in the tab.
- *
- * While it holds, the HUD keeps a standing mark ('save:refused' on the bus) and
- * the tab asks before it closes on unsaved edits. The guard comes and goes with
- * the flag because a page with a beforeunload listener is kept out of the
- * back-forward cache, and the ordinary board has no reason to pay for that -
- * the autosave and the pagehide flush already cover it, which stops being true
- * only here.
+ * The browser refused a write (distinct from the deliberate `!cacheOk` of the
+ * not-found board, /patch, the bench and a wipe): the HUD keeps a mark and the
+ * tab asks before closing. The beforeunload guard only lasts while this holds,
+ * since it keeps the page out of the back-forward cache.
  */
 let refused = false;
 
@@ -275,20 +262,14 @@ function requestAutosave() {
   }
 }
 
-/** Every hash a snapshot needs, from the serialised board (not the in-memory
- *  store, which also holds undo-only bytes that do not survive a reload). The
- *  optimiser's originals too (heldHashes()): the sweep would otherwise delete
- *  the bytes an undo entry needs to put back. The walk is storage/mbrd.ts's,
- *  the one the cloud sync uploads from, so the two cannot drift. */
+/** What a snapshot needs, from the serialised board, optimiser originals
+ *  included (an undo puts them back). The same walk cloud sync uploads from. */
 const referencedHashes = (data: BoardLike) => boardHashes(data, heldHashes);
 
 // ---------------------------------------------------------------------------
-// Save coordinator (single-flight)
+// Save coordinator: one writer at a time, looping while `saveGen` moved during
+// the write, so no stale snapshot or sweep.
 // ---------------------------------------------------------------------------
-//
-// One writer at a time: `saveGen` counts changes, a run captures the current
-// gen and loops if newer edits landed mid-write. Prevents stale snapshots and
-// stale sweeps (AUD-02).
 let saveGen = 0;         // bumped by every change worth a snapshot
 let committedGen = -1;   // saveGen of the last durable write (-1: nothing yet)
 let saving: Promise<boolean> | null = null;   // in-flight run, or null
@@ -329,10 +310,9 @@ export async function drainSave() {
   if (saving) { try { await saving; } catch { /* not our result */ } }
 }
 
-/** Write working state to IndexedDB and sweep unreferenced assets.
- *  Order: (1) write new assets, (2) write snapshot, (3) delete unreferenced.
- *  A failure at any step leaves the previous snapshot intact. Survives torn
- *  batches (idb.ts file backend has no multi-store transactions). */
+/** New assets, then the snapshot, then delete the unreferenced, so a failure at
+ *  any step leaves the previous snapshot whole (no multi-store transactions in
+ *  idb.ts's file backend). */
 async function writeSnapshot() {
   // Suspended at boot as well (main.ts), but that latch has doors that lift it
   // and this one has none: the benchmark's board is never the session.
@@ -434,12 +414,8 @@ async function writeSnapshot() {
   }
 }
 
-/**
- * The apps: the board's own file is the save. The store keeps which file that
- * is and where the view was - a pan is not an edit, so the file does not hear
- * of it - and no copy of the board. The pictures a copy from before kept are
- * deleted once the file holds the board.
- */
+/** The apps: the store keeps the file and the view (a pan is no edit), and
+ *  drops any pictures an older copy kept once the file holds the board. */
 async function writeToFile() {
   if (!(await d!.saveFile!())) {
     lastFailure = 'The board could not be written to its file';
@@ -468,13 +444,8 @@ async function restoreFile(file: string, view: unknown) {
   return true;
 }
 
-/**
- * "Show them", for a toast about files that are gone: the cards that name
- * one, selected and framed - they are marked (canvas/item-dom.ts) but may be
- * anywhere on the board. Each takes the file back through Replace file… or by
- * dropping it in again (import/drop.ts heals it). None when no card names a
- * missing file, which is a lost cover or font with nothing to point at.
- */
+/** "Show them" for missing files: select and frame the cards naming one. None
+ *  for a lost cover or font. */
 function showMissing(): ToastAction | undefined {
   const ids = board.items
     .filter(it => itemHashes(it).some(h => !getAsset(h)))
@@ -487,12 +458,11 @@ function showMissing(): ToastAction | undefined {
 function describeMissing(data: BoardLike, hashes: string[]) {
   const wanted = new Set(hashes);
   const names: string[] = [];
-  for (const it of [...listOf(data.items), ...listOf(data.trash).map(t => (isRecord(t) ? t.item : null))]) {
-    const item = isRecord(it) ? it : null;
-    const hash = isRecord(item?.asset) ? str(item.asset.hash) : undefined;
+  for (const item of docItems(data)) {
+    const hash = isRecord(item.asset) ? str(item.asset.hash) : undefined;
     if (!hash || !wanted.has(hash)) continue;
     wanted.delete(hash);
-    names.push(str(item?.name) || str(item?.type) || 'item');
+    names.push(str(item.name) || str(item.type) || 'item');
   }
   // Missing hash may be a cover, original, or font — no item to name.
   if (!names.length) {
@@ -530,11 +500,9 @@ export async function restoreSession() {
         const slice = list.slice(i, i + CHUNK);
         const recs = await idbGetMany('assets', slice);
         recs.forEach((rec, k) => {
-          // Blob + three strings, as written by writeSnapshot.
-          const blob = isRecord(rec) && rec.blob instanceof Blob ? rec.blob : null;
-          if (blob && isRecord(rec)) {
-            putAsset(slice[k], blob, { ext: str(rec.ext), mime: str(rec.mime), name: str(rec.name) });
-          } else lost++;
+          const pic = storedPicture(rec);
+          if (pic) putAsset(slice[k], pic.blob, pic);
+          else lost++;
         });
       }
     } finally {
@@ -572,12 +540,8 @@ let unreadable = false;
  *  not the same as finding no board in it. */
 export const restoreFailed = () => unreadable;
 
-/**
- * The store would not be read, so a board may be in it still. The blank one on
- * screen gets an id of its own, or shelving it would replace the row of the
- * board that did not open, and on the web nothing is written to the slot: a
- * reload may well read it. The apps' board is a file, which nothing here holds.
- */
+/** The store could not be read, so a board may still be in it: the blank one
+ *  gets its own id and nothing is written to the web slot. */
 async function holdUnreadable() {
   unreadable = true;
   await d?.adoptBoardId?.(uid('brd'));
@@ -588,12 +552,8 @@ async function holdUnreadable() {
   setRefused(true);
 }
 
-/**
- * This tab has just been given the slot, and what is in it is the other tab's
- * last write, newer than what this one read at its start. With nothing done
- * here since, that board is put on screen. With work here, it goes on the
- * shelf first, and this one, now a board of its own, is saved into the slot.
- */
+/** Took over the slot, which holds the other tab's last write. Untouched here:
+ *  show it. Edited here: shelve it, and save this one as a board of its own. */
 async function takeSlot() {
   if (!touched) { await restoreSession(); return; }
   const session = await idbGet('kv', SESSION_KEY);
@@ -608,14 +568,13 @@ async function storedAssets(stored: BoardLike) {
   const hashes = [...referencedHashes(stored)];
   const recs = await idbGetMany('assets', hashes);
   return hashes.flatMap((hash, i) => {
-    const rec = recs[i];
-    if (!isRecord(rec) || !(rec.blob instanceof Blob)) return [];
-    return [{ hash, blob: rec.blob, ext: str(rec.ext), mime: str(rec.mime), name: str(rec.name) }];
+    const pic = storedPicture(recs[i]);
+    return pic ? [{ hash, ...pic }] : [];
   });
 }
 
-/** Wipe working-cache stores. Throws on failure (AUD-03: used to swallow
- *  errors and report success while data remained). */
+/** Wipe working-cache stores. Throws on failure, so success is never claimed
+ *  while data remains. */
 export async function clearSession() {
   await idbClear('kv');
   await idbClear('assets');
@@ -623,10 +582,8 @@ export async function clearSession() {
   await clearMatteCache();
 }
 
-/** Empty the board slot for New: the session record and the assets. Not the
- *  whole `kv` store, which also holds the list of boards (library.ts). New
- *  wiped it with clearSession(), so the list lost every row, and the next
- *  shelving swept every packed board the list had held. */
+/** The session record and the assets only: `kv` also holds the board list
+ *  (library.ts). */
 export async function clearBoardSlot() {
   // Another tab's board is in the slot, and its pictures.
   if (!(await claimSlot())) return;
@@ -728,10 +685,8 @@ export function initSessionStorage() {
 /** Why the last write into this browser failed, or '' if it did not. */
 export const lastSaveFailure = () => lastFailure;
 
-/** Is the user's work safe? Synchronous, never starts a write — called by
- *  errors.ts at crash time. Falls towards 'unknown' rather than false
- *  reassurance. Dirty flag distinguishes real edits from panning (which bumps
- *  saveGen but is not an edit). */
+/** Is the work safe? Synchronous, for errors.ts at crash time; 'unknown' rather
+ *  than false comfort. The dirty flag ignores pans, which bump saveGen. */
 export function boardSafety(): BoardSafety {
   // Suspended = not-found address, no work at risk.
   if (suspended) {

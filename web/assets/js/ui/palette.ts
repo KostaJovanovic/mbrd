@@ -1,11 +1,7 @@
-// The S box: every command in the app, searched by name where the pointer is,
-// as Fusion's S key does. Built fresh on each open from the places the app
-// already lists what it can do - the right-click menus (so the selection's own
-// rows lead, and a row its menu would hide is absent), the toolbar with its
-// flyouts, the sidebar's schema and what is built into its slots, the buttons
-// on screen, and APP below for the few commands only a key or the desktop's
-// menu bar reached. Drawn by ui/menu.ts, ranked by ui/palette-match.ts. No
-// document reach at import.
+// The S box: every command in the app, searched by name where the pointer is.
+// Built fresh on each open from the menus, toolbar, flyouts, settings schema and
+// on-screen buttons, plus APP below for the rest. Drawn by ui/menu.ts, ranked by
+// ui/palette-match.ts. No document reach at import.
 
 import { board, selection } from '../state.ts';
 import { runCommand } from '../notify.ts';
@@ -14,7 +10,8 @@ import { contextEntries, openSearchMenu } from './menu.ts';
 import type { MenuEntry, MenuCommands } from './menu.ts';
 import { FLYOUTS } from './flyout.ts';
 import type { FlyoutCommands } from './flyout.ts';
-import { MORE_TOOLS } from './toolbar.ts';
+import { MORE_TOOLS, iconOf, pressedOf, toolShows } from './toolbar.ts';
+import { camel } from '../util.ts';
 import { SECTIONS, TABS, sectionVisible, controlVisible } from './settings-schema.ts';
 import type { ButtonSpec, Control, Ctx, PickerControl, RangeControl } from './settings-schema.ts';
 import { open as openSidebar } from './sidebar.ts';
@@ -35,11 +32,8 @@ let cmds: PaletteCommands | null = null;
 /** Called once by main.ts. Before it the S key opens nothing. */
 export function initPalette(commands: PaletteCommands) { cmds = commands; }
 
-/**
- * How near each source is to what is in hand. The selection's rows outrank an
- * equal match on the board's, the board's the tools', and the settings come
- * last: they are the most rows and the least often the answer.
- */
+/** How near each source is to what is in hand: the selection outranks the board,
+ *  the board the tools, and settings come last. */
 const W = { selection: 3, here: 2, screen: 1.5, tools: 1.5, app: 1.2, settings: 1 };
 
 /** Rows drawn at once. The box is for finding one thing, so it shows the best few. */
@@ -49,7 +43,7 @@ const SHOWN = 10;
 export function openPalette(clientX: number, clientY: number) {
   if (!cmds) return;
   const rows = dedupe(gather(clientX, clientY));
-  const before = recent();
+  const before = used;
   openSearchMenu(clientX, clientY, query => {
     const found = rank(rows, query, before, SHOWN).map(shown);
     const at = board.layoutMode === 'mobile' ? null : parsePoint(query);
@@ -75,26 +69,17 @@ function shown(row: Row): MenuEntry {
   };
 }
 
-// ---------------------------------------------------------------------------
-// What was used last
-// ---------------------------------------------------------------------------
+// --- What was used last ---
 
-/**
- * This session's, held in memory and never stored: a reload starts the list
- * empty. What was used an hour ago in another sitting is not what is in hand.
- */
+/** This session's only, never stored. */
 const RECENT_MAX = 8;
 let used: string[] = [];
-
-const recent = () => used;
 
 function remember(key: string) {
   used = [key, ...used.filter(k => k !== key)].slice(0, RECENT_MAX);
 }
 
-// ---------------------------------------------------------------------------
-// Where the rows come from
-// ---------------------------------------------------------------------------
+// --- Where the rows come from ---
 
 function gather(x: number, y: number): Row[] {
   const mobile = board.layoutMode === 'mobile';
@@ -127,9 +112,6 @@ function cmdRow(label: string, cmd: string, path: string[], weight: number,
   return [row({ label, ...extra, action: () => runCommand(fn(), label) }, path, weight)];
 }
 
-/** data-cmd="reset-scale" -> cmds.resetScale, the panel's and the toolbar's mapping. */
-const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-
 /**
  * A button's name and key, out of its aria-label or title: "Find something
  * Ctrl+K" is the name, two spaces, then the key. A parenthesis after the name
@@ -141,24 +123,13 @@ function named(btn: HTMLElement): { name: string, accel: string } {
   return { name: name.replace(/\s*\(.*$/, '').trim(), accel: rest && !rest.startsWith('(') ? rest : '' };
 }
 
-const iconOf = (btn: Element) => btn.querySelector('use')?.getAttribute('href')?.split('#')[1];
-
-function pressedOf(btn: Element): boolean | undefined {
-  const pressed = btn.getAttribute('aria-pressed');
-  return pressed === null ? undefined : pressed === 'true';
-}
-
-/**
- * The toolbar's tools this layout shows, read off the bar as its right-click
- * menu reads them, each pressing its own button; a tool's flyout under its
- * name; and the More menu's tools, which the bar may be showing already.
- */
+/** The toolbar's tools this layout shows, each flyout under its tool's name, and
+ *  the More menu's tools. */
 function toolRows(): Row[] {
   const out: Row[] = [];
   for (const btn of document.querySelectorAll<HTMLButtonElement>('#toolbar-tools [data-cmd]')) {
     const cmd = btn.dataset.cmd!;
-    if (cmd === 'more-tools' || btn.hidden || btn.disabled) continue;
-    if (!btn.hasAttribute('data-more') && getComputedStyle(btn).display === 'none') continue;
+    if (!toolShows(btn)) continue;
     const short = btn.querySelector('span')?.textContent?.trim() ?? '';
     const { name, accel } = named(btn);
     const label = name || short;
@@ -250,9 +221,7 @@ function appRows(): Row[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// The sidebar, from its schema
-// ---------------------------------------------------------------------------
+// --- The sidebar, from its schema ---
 
 /** Every control the panel would show in this layout, as rows, under Settings and its heading. */
 function settingRows(ctx: Ctx): Row[] {
@@ -289,10 +258,8 @@ function controlRows(c: Control, path: string[], ctx: Ctx): Row[] {
 }
 
 /**
- * A dial whose stops have names is a choice among them, one row each, the way
- * Whimsy reads Softish, Middle and Harsh; any other is a slider row. An
- * `external` one belongs to the module that listens to its input, which is
- * moved as a hand would move it.
+ * A dial with named stops is one row per stop; any other is a slider row. An
+ * `external` one is moved as a hand would, since its own module listens.
  */
 function rangeRows(c: RangeControl, el: HTMLElement | null, path: string[]): Row[] {
   const input = el instanceof HTMLInputElement ? el : null;
@@ -355,11 +322,8 @@ function buttonRows(b: ButtonSpec, path: string[], ctx: Ctx): Row[] {
   return node ? [row({ label, check, action: () => node.click() }, path, W.settings)] : [];
 }
 
-/**
- * What another module built into a slot - the faces, the pigment tokens, the
- * dropped fonts - read off the panel: a slider moves where it is, anything
- * else is shown in the panel with the keyboard on it, and a loose button is pressed.
- */
+/** What a module built into a slot, read off the panel: sliders move in place,
+ *  other fields are revealed, loose buttons pressed. */
 function slotRows(slot: HTMLElement, path: string[]): Row[] {
   if (!onPanel(slot)) return [];
   const out: Row[] = [];

@@ -1,10 +1,7 @@
-// Export from the board's own cards (research/export-from-dom-2026-09-21.md):
-// each card built detached, settled in a hidden mount, frozen - every picture,
-// canvas and sprite made a data: URL - dressed in the app's cascade, and drawn
-// through a data: SVG foreignObject. Chromium only (Chrome, Edge, both shells):
-// Safari and Firefox taint the canvas, canCapture() finds that once a session,
-// and ui/snapshot.ts then draws every card with its painters, as it does the
-// shelf thumbnail everywhere.
+// Export from the board's own cards: each built detached, settled in a hidden
+// mount, frozen (pictures, canvases and sprites made data: URLs) and drawn
+// through an SVG foreignObject. Chromium only: Safari and Firefox taint the
+// canvas, so ui/snapshot.ts uses its painters there.
 
 import { buildItem } from '../canvas/item-dom.ts';
 import { board, bus } from '../state.ts';
@@ -17,7 +14,7 @@ import type { Item, ItemType } from '../board-model.ts';
 
 /** Kinds the painters keep: a model is a WebGL frame no capture can read. */
 const PAINTED: ReadonlySet<ItemType> = new Set<ItemType>(['model', 'ghost', 'gone']);
-const capturable =(it: Item) => !PAINTED.has(it.type);
+const capturable = (it: Item) => !PAINTED.has(it.type);
 
 /** How long a card is given to finish drawing itself before it is taken as it is. */
 const SETTLE_MS = 2500;
@@ -30,6 +27,16 @@ const decode = async (url: string) => {
   await img.decode();
   return img;
 };
+
+/** `pic` on a canvas, shrunk so neither edge passes `max`. Never enlarged. */
+function drawnAt(pic: HTMLImageElement, max: number) {
+  const k = Math.min(1, max / Math.max(pic.naturalWidth, pic.naturalHeight, 1));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(pic.naturalWidth * k));
+  c.height = Math.max(1, Math.round(pic.naturalHeight * k));
+  c.getContext('2d')?.drawImage(pic, 0, 0, c.width, c.height);
+  return c;
+}
 
 const frame = () => new Promise<void>(ok => requestAnimationFrame(() => ok()));
 const sleep = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms));
@@ -44,10 +51,8 @@ const asData = (blob: Blob) => new Promise<string>((ok, no) => {
 let probe: Promise<boolean> | null = null;
 
 /**
- * Whether this engine leaves a canvas readable after drawing a foreignObject
- * SVG from a data: URL. One four-pixel draw, once a session. False on Safari
- * and Firefox (a SecurityError, or nothing drawn), and the export uses the
- * painters there - the one branch, in renderBoardCanvas().
+ * Whether a canvas stays readable after drawing a data: foreignObject SVG. One
+ * four-pixel draw, once a session; false on Safari and Firefox.
  */
 export function canCapture(): Promise<boolean> {
   probe ??= (async () => {
@@ -207,14 +212,8 @@ async function pictureAt(img: HTMLImageElement, live: HTMLImageElement | undefin
   if (!src || src.startsWith('data:')) return src || '';
   const box = live ?? img;
   const want = Math.min(MAX_PICTURE, Math.ceil(Math.max(box.offsetWidth, box.offsetHeight, 1) * perUnit));
-  const pic = await decode(src);
-  const k = Math.min(1, want / Math.max(pic.naturalWidth, pic.naturalHeight, 1));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(pic.naturalWidth * k));
-  c.height = Math.max(1, Math.round(pic.naturalHeight * k));
-  c.getContext('2d')?.drawImage(pic, 0, 0, c.width, c.height);
   // WebP keeps a cut-out's transparency at a fraction of a PNG's size.
-  return c.toDataURL('image/webp', 0.92);
+  return drawnAt(await decode(src), want).toDataURL('image/webp', 0.92);
 }
 
 /**
@@ -231,13 +230,7 @@ async function inlineStyleURLs(el: HTMLElement) {
       if (m[2].startsWith('data:')) continue;
       let data = 'none';
       try {
-        const pic = await decode(m[2]);
-        const k = Math.min(1, 256 / Math.max(pic.naturalWidth, pic.naturalHeight, 1));
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(pic.naturalWidth * k));
-        c.height = Math.max(1, Math.round(pic.naturalHeight * k));
-        c.getContext('2d')?.drawImage(pic, 0, 0, c.width, c.height);
-        data = `url("${c.toDataURL('image/webp', 0.8)}")`;
+        data = `url("${drawnAt(await decode(m[2]), 256).toDataURL('image/webp', 0.8)}")`;
       } catch { /* left as none */ }
       out = out.split(m[0]).join(data);
     }

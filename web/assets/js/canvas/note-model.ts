@@ -6,12 +6,8 @@
 import { NOTE_MAX } from '../state.ts';
 import { isRecord } from '../util.ts';
 
-// ---------------------------------------------------------------------------
-// Formatted blocks: heading / subheading / paragraph, with alignment, font,
-// size, vertical placement. meta.rich is the truth; meta.text is the Markdown
-// plaintext fallback for search and older readers.
-// ---------------------------------------------------------------------------
-
+// meta.rich is the truth; meta.text is the Markdown fallback for search and
+// older readers.
 export type NoteTag = 'h1' | 'h2' | 'p';
 export type NoteAlign = 'left' | 'center' | 'right';
 export type NoteValign = 'top' | 'middle' | 'bottom';
@@ -31,10 +27,8 @@ export type NoteStyle = {
 type NoteRun =NoteStyle & { text: string };
 
 /**
- * One line. `runs`, when present, is the truth and the other fields are
- * derived from it on normalisation: `text` their words, `tag` h1 when every
- * run is a title, `wash` when every run shares one. Absent on a line written
- * before runs existed, which reads its runs off `tag` and `wash` (blockRuns).
+ * One line. `runs`, when present, is the truth and the other fields are derived
+ * from it. A line written before runs reads them off `tag`/`wash` (blockRuns).
  */
 export type NoteBlock = {
   tag: NoteTag;
@@ -67,18 +61,14 @@ export function noteTint(raw: unknown): number {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= NOTE_TINTS ? n : 0;
 }
 
-// SAFETY: a widening to readonly string[], only so includes() takes a string.
-const isTag = (v: unknown): v is NoteTag =>
-  typeof v === 'string' && (NOTE_TAGS as readonly string[]).includes(v);
-// SAFETY: a widening to readonly string[], only so includes() takes a string.
-const isAlign = (v: unknown): v is NoteAlign =>
-  typeof v === 'string' && (NOTE_ALIGNS as readonly string[]).includes(v);
-// SAFETY: a widening to readonly string[], only so includes() takes a string.
-const isValign = (v: unknown): v is NoteValign =>
-  typeof v === 'string' && (NOTE_VALIGNS as readonly string[]).includes(v);
-// SAFETY: a widening to readonly string[], only so includes() takes a string.
-const isWash = (v: unknown): v is NoteWash =>
-  typeof v === 'string' && (NOTE_WASHES as readonly string[]).includes(v);
+/** A test for one of the names in a list. */
+const oneOf = <T extends string>(list: readonly T[]) => (v: unknown): v is T =>
+  // SAFETY: a widening to readonly string[], only so includes() takes a string.
+  typeof v === 'string' && (list as readonly string[]).includes(v);
+const isTag = oneOf(NOTE_TAGS);
+const isAlign = oneOf(NOTE_ALIGNS);
+const isValign = oneOf(NOTE_VALIGNS);
+const isWash = oneOf(NOTE_WASHES);
 
 // Allowlisted font families — value goes straight to font-family in the DOM.
 export const NOTE_FONTS = {
@@ -94,7 +84,6 @@ const isFont = (v: unknown): v is NoteFont =>
 
 export const NOTE_SIZE_MIN = 0.7;
 export const NOTE_SIZE_MAX = 1.8;
-export const NOTE_SIZE_STEP = 0.1;
 
 const clampSize = (n: unknown) =>
   Math.min(NOTE_SIZE_MAX, Math.max(NOTE_SIZE_MIN, Number.isFinite(Number(n)) ? Number(n) : 1));
@@ -244,11 +233,8 @@ export function flattenNoteRich(rich: NoteRichInput): string {
     .join('\n');
 }
 
-// ---------------------------------------------------------------------------
-// Lines of runs: what the editor edits. A position is a character offset
-// into the note with lines joined by one newline, so the same number means
-// the same place before and after a restyle.
-// ---------------------------------------------------------------------------
+// Lines of runs, what the editor edits. A position is a character offset with
+// lines joined by one newline, so a restyle does not move it.
 
 export type NoteLines = NoteRun[][];
 
@@ -261,12 +247,8 @@ export const linesLength = (lines: NoteLines) =>
 /** The note's lines of runs. */
 export const richLines = (rich: NoteRich): NoteLines => rich.blocks.map(b => blockRuns(b, rich));
 
-/**
- * Lines of runs back into the stored model, every line at `align`. The sheet
- * face and size are the first run's - what an older reader, which knows only
- * those, gets closest with. Vertical placement is always top: a note is sized
- * to its words, so there is never room to place them in.
- */
+/** Lines of runs back into the stored model. The sheet face and size are the
+ *  first run's, the closest an older reader can get. */
 export function linesRich(lines: NoteLines, align: NoteAlign): NoteRich {
   const first = lines[0]?.[0];
   return normalizeNoteRich({
@@ -408,14 +390,9 @@ export function noteWords(meta: unknown): string {
 }
 
 /**
- * The language a note's Cyrillic is in, when the letters say so, or ''.
- *
- * It matters for the italic: Serbian and Macedonian draw б г д п т differently
- * from Russian, and the bundled Cyrillic faces carry both, switched by `lang`.
- * A letter only one alphabet has decides it; failing that, a Cyrillic note
- * with none of the letters Serbian lacks, written by somebody whose browser is
- * set to Serbian, is taken as Serbian. Anything else is left unmarked, which
- * draws the common forms.
+ * The language of a note's Cyrillic when the letters (or a Serbian browser with
+ * no non-Serbian letters) say so, else ''. It picks the italic forms of б г д п т,
+ * which the bundled faces switch by `lang`.
  */
 export function cyrillicLang(text: string, locale = ''): string {
   if (/[ЃЌЅѓќѕ]/.test(text)) return 'mk';
@@ -437,8 +414,6 @@ export function markLang(node: HTMLElement, text: string): void {
 export function applyNoteStyle(wrap: HTMLElement, rich: NoteRich): void {
   markLang(wrap, rich.blocks.map(b => b.text).join('\n'));
   wrap.style.fontFamily = NOTE_FONTS[rich.font];
-  // setProperty takes a string; the number was being converted by the binding
-  // layer on the way in, and String() is that same conversion said out loud.
   wrap.style.setProperty('--note-scale', String(rich.size));
   wrap.dataset.font = rich.font;
   wrap.dataset.valign = rich.valign;
@@ -452,15 +427,8 @@ export function applyNoteStyle(wrap: HTMLElement, rich: NoteRich): void {
 export const NOTE_BLANK = '​';
 
 /**
- * One run as a span. Its look is carried as data attributes, which the editor
- * reads back, and applied by cards.css - except the face, which is written
- * inline from the allowlist the way applyNoteStyle() writes the sheet's.
- *
- * The marker is data-wash rather than a class: cards.css turns it into a
- * --note-wash colour, which the toolbar's own chip reads through the same rule.
- * The property was `--wash`, which tokens.css has owned since long before as
- * the whimsy ornament multiplier. See the block in cards.css for what that
- * collision cost.
+ * One run as a span. Its look is in data attributes the editor reads back and
+ * cards.css applies (--note-wash, never --wash, which is a tokens.css name).
  */
 function buildNoteRun(run: NoteRun): HTMLSpanElement {
   const span = document.createElement('span');

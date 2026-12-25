@@ -5,7 +5,8 @@
 // cameras, lights, textures, GeometricTranslation pivots.
 
 import {
-  CAPS, MAX_ELEMENTS, MAX_TRIANGLES, MeshError, MeshBuild, type Mesh, clamp01, tooBig,
+  CAPS, MAX_ELEMENTS, MAX_TRIANGLES, MeshError, MeshBuild, type Mesh, type Place, SAME_PLACE, applyPlace, clamp01,
+  composePlace, tooBig, turnBy,
 } from './shared.ts';
 import { inflateZlib } from './zip.ts';
 import { latin1 } from '../bytes.ts';
@@ -30,9 +31,7 @@ const isBinary = (u8: Uint8Array) => {
   return true;
 };
 
-// ---------------------------------------------------------------------------
-// The record tree
-// ---------------------------------------------------------------------------
+// --- The record tree ---
 
 // Decoded lazily — most arrays (weights, UVs) are never read.
 type Packed = { kind: 'array'; type: string; length: number; encoding: number; data: Uint8Array };
@@ -90,8 +89,7 @@ function binary(u8: Uint8Array): Mesh {
   };
 
   const node = (at: number, depth: number): { node: Node; next: number } | null => {
-    // Records nest a handful deep in any exporter's file. This recurses once a
-    // level, so past this it is a stack overflow rather than a model.
+    // This recurses once a level, so without a cap deep nesting overflows the stack.
     if (depth > MAX_DEPTH) throw new MeshError('This FBX nests its records too deeply');
     if (at + nullRec > u8.length) return null;
     const end = word(at);
@@ -135,14 +133,12 @@ function binary(u8: Uint8Array): Mesh {
   return assemble(roots);
 }
 
-/** How many times the per-array ceiling one parse may unpack in total. A model
- *  at the triangle ceiling with normals and colours, each indexed, needs about
- *  six. */
+// How many times the per-array ceiling one parse may unpack in total. A model
+// at the triangle ceiling with indexed normals and colours needs about six.
 const PARSE_ELEMENTS = 8;
 
-/** Elements still allowed to be unpacked in this parse. The per-array check
- *  let a hundred geometries of six million each through, one at a time, until
- *  the tab ran out of memory. */
+// Elements still allowed to be unpacked in this parse: a per-array check alone
+// lets many arrays add up until the tab runs out of memory.
 type Budget = { left: number };
 
 /** Deflate never packs tighter than this, so an array claiming more is broken. */
@@ -160,8 +156,7 @@ function unpack(p: Prop | undefined, budget: Budget): number[] | null {
   if (p.length > CAPS.elem) throw oversize('mesh-triangles', tooBig(p.length));
   if (p.length > budget.left) throw oversize('mesh-triangles', tooManyInTotal());
   budget.left -= p.length;
-  // Held to its declared length while it inflates: nine elements that unpack
-  // to 500 MB are a broken file, not a big one.
+  // Held to its declared length while it inflates.
   const bytes = p.encoding === 1 ? inflateZlib(p.data, p.length * width, p.length * width) : p.data;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (p.length * width > bytes.length) throw new MeshError('This FBX has an array shorter than it declares');
@@ -177,9 +172,7 @@ function unpack(p: Prop | undefined, budget: Budget): number[] | null {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// The scene
-// ---------------------------------------------------------------------------
+// --- The scene ---
 
 type Geom = {
   verts: number[];
@@ -192,12 +185,9 @@ type Geom = {
   colourMapping: string;
 };
 
-type Xform = { m: number[]; t: number[] };
-const UNIT: Xform = { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
-
 function assemble(roots: Node[]): Mesh {
   const geoms = new Map<number, Geom>();
-  const models = new Map<number, Xform>();
+  const models = new Map<number, Place>();
   // child id -> parent id
   const parent = new Map<number, number>();
   let up: 'y' | 'z' | null = null;
@@ -232,12 +222,12 @@ function assemble(roots: Node[]): Mesh {
 const idOf = (node: Node) => Number(node.props[0]);
 
 // Walk the parent chain to compose the full world transform.
-function chain(id: number, parent: Map<number, number>, models: Map<number, Xform>): Xform {
-  let out = UNIT;
+function chain(id: number, parent: Map<number, number>, models: Map<number, Place>): Place {
+  let out = SAME_PLACE;
   let at = parent.get(id);
   for (let step = 0; at !== undefined && step < MAX_CHAIN; step++) {
     const m = models.get(at);
-    if (m) out = compose(m, out);
+    if (m) out = composePlace(m, out);
     const next = parent.get(at);
     if (next === at) break;
     at = next;
@@ -281,7 +271,7 @@ function readGeometry(node: Node, budget: Budget): Geom | null {
 }
 
 // Extract Lcl Translation/Rotation/Scaling from Properties70.
-function readModel(node: Node): Xform {
+function readModel(node: Node): Place {
   const t = [0, 0, 0];
   const r = [0, 0, 0];
   const s = [1, 1, 1];
@@ -334,33 +324,10 @@ function euler(r: number[], s: number[]) {
   return m;
 }
 
-function compose(outer: Xform, inner: Xform): Xform {
-  const m = new Array(9);
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      m[row * 3 + col] =
-        outer.m[row * 3] * inner.m[col] +
-        outer.m[row * 3 + 1] * inner.m[3 + col] +
-        outer.m[row * 3 + 2] * inner.m[6 + col];
-    }
-  }
-  return { m, t: apply(outer, inner.t) };
-}
-
-function apply(x: Xform, p: number[]) {
-  return [
-    x.m[0] * p[0] + x.m[1] * p[1] + x.m[2] * p[2] + x.t[0],
-    x.m[3] * p[0] + x.m[4] * p[1] + x.m[5] * p[2] + x.t[1],
-    x.m[6] * p[0] + x.m[7] * p[1] + x.m[8] * p[2] + x.t[2],
-  ];
-}
-
-// ---------------------------------------------------------------------------
-// The polygons
-// ---------------------------------------------------------------------------
+// --- The polygons ---
 
 // Walk the ~index polygon list, fan into triangles, apply the world transform.
-function addGeometry(build: MeshBuild, geom: Geom, x: Xform) {
+function addGeometry(build: MeshBuild, geom: Geom, x: Place) {
   const { verts, polys } = geom;
   const vertN = (verts.length / 3) | 0;
   const corners: number[] = [];
@@ -369,12 +336,8 @@ function addGeometry(build: MeshBuild, geom: Geom, x: Xform) {
   const normalAt = layer(geom.normals, geom.normalsIndexed, geom.normalMapping, 3);
   const colourAt = layer(geom.colours, geom.coloursIndexed, geom.colourMapping, 4);
 
-  const point = (v: number) => apply(x, [verts[v * 3], verts[v * 3 + 1], verts[v * 3 + 2]]);
-  const spin = (n: number[] | null) => (n ? [
-    x.m[0] * n[0] + x.m[1] * n[1] + x.m[2] * n[2],
-    x.m[3] * n[0] + x.m[4] * n[1] + x.m[5] * n[2],
-    x.m[6] * n[0] + x.m[7] * n[1] + x.m[8] * n[2],
-  ] : null);
+  const point = (v: number) => applyPlace(x, [verts[v * 3], verts[v * 3 + 1], verts[v * 3 + 2]]);
+  const spin = (n: number[] | null) => (n ? turnBy(x, n) : null);
 
   for (let i = 0; i < polys.length; i++) {
     const raw = polys[i];
@@ -393,13 +356,7 @@ function addGeometry(build: MeshBuild, geom: Geom, x: Xform) {
       const n = tri.map(c => spin(normalAt(at[c], corners[c])));
       if (n[0] || n[1] || n[2]) build.normals(n[0] || [], n[1] || [], n[2] || []);
       if (rgb && build.coloured) {
-        // tri() wrote the first corner's colour into all three — patch the others.
-        for (let c = 1; c < 3; c++) {
-          const other = colourAt(at[tri[c]], corners[tri[c]]);
-          if (!other) continue;
-          const o = build.c.length - 9 + c * 3;
-          build.c[o] = other[0]; build.c[o + 1] = other[1]; build.c[o + 2] = other[2];
-        }
+        build.cornerColours(colourAt(at[tri[1]], corners[tri[1]]), colourAt(at[tri[2]], corners[tri[2]]));
       }
     }
     corners.length = 0;
@@ -431,16 +388,13 @@ function layer(data: number[] | null, index: number[] | null, mapping: string, w
   };
 }
 
-// ---------------------------------------------------------------------------
-// ASCII
-// ---------------------------------------------------------------------------
+// --- ASCII ---
 
 // ASCII FBX — regex-extracted arrays, no connection graph.
 // Multi-object scenes land at the origin (binary path handles transforms).
 function ascii(text: string): Mesh {
-  // The opening matched by regex, the body found by indexOf. One regex for
-  // both ran `[^}]*` to the end of the file for every opening with no `}`
-  // after it, which is quadratic - forty thousand openings took half a minute.
+  // Opening matched by regex, body found by indexOf: one regex for both is
+  // quadratic on openings with no `}` after them.
   const grab = (re: RegExp) => {
     const out: string[] = [];
     while (re.exec(text)) {
@@ -464,7 +418,7 @@ function ascii(text: string): Mesh {
       verts, polys,
       normals: null, normalsIndexed: null, normalMapping: '',
       colours: null, coloursIndexed: null, colourMapping: '',
-    }, UNIT);
+    }, SAME_PLACE);
   }
   if (!build.count) throw new MeshError('This FBX has no geometry in it');
   const mesh = build.done();

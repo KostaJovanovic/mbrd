@@ -6,12 +6,12 @@
 // and that rule come from board-names.mts.
 
 import { app, shell } from 'electron';
-import { access, mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { STALE_TMP_MS, writeAtomic } from './atomic.mts';
 import { moveBackups } from './backups.mts';
 import { isFolderBoard, nthName, plainName } from './board-names.mts';
-import { backupFolder, checked, trustFolder, vouch } from './files.ts';
+import { backupFolder, checked, there, trustFolder, vouch } from './files.ts';
 import type { Ref } from './files.ts';
 import { log } from './log.ts';
 
@@ -42,15 +42,6 @@ const same = (a: string, b: string) => fold(a) === fold(b);
 const inFolder = (path: string) => same(dirname(path), root);
 
 const refOf = (path: string): Ref => ({ name: basename(path), path });
-
-async function there(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** The first free path for `name`. `self` is the file being renamed, and its
  *  own name does not count as taken. */

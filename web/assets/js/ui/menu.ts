@@ -1,17 +1,10 @@
-// Right-click menu and the renderer every other menu uses (via openAnchored).
-// One menu at a time, built fresh on each open. World point captured at open
-// so actions know "where". Entries carry an icon from icons.svg. One resting
-// home per action — repeats only where they reach something the home cannot.
-// A card opens a short menu first (shortEntries); More options turns the page
-// to the full one, and Shift+right-click goes straight there.
+// The right-click menu, and the renderer every other menu uses (openAnchored).
+// One menu at a time, built fresh on each open. One home per action: a row is
+// repeated only where it reaches something the home cannot. A card opens a
+// short menu first (shortEntries); Shift+right-click goes straight to the full one.
 
-// Imported directly — renaming is the drawn name, so the affordance stays here.
 import { canRenameItem, editItemName } from '../canvas/items.ts';
-import { cue } from '../cuelume/engine.ts';
 import { icon, markClosed } from '../util.ts';
-// Re-exported for the modules that already take it from here.
-export { icon };
-import { tickSlider } from './controls.ts';
 import { STICKER_TINT_NAMES } from '../stickers/catalogue.ts';
 import type { ConnMeta, ConnColor, ConnWeight } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
@@ -90,8 +83,6 @@ type SearchSpec = { run: (query: string) => MenuEntry[], placeholder: string };
 /** Commands this menu needs. Declared here (not imported from commands.ts)
  * because flyout.ts imports this module — the arrow can only go one way. */
 export interface MenuCommands {
-  // Only the commands the menu actually calls — the rest stay in commands.ts.
-  //
   // The canvas menu
   addNoteAt: (at: Point | null) => void;
   // Boards inside the board (commands/boards.ts)
@@ -201,7 +192,6 @@ export interface MenuCommands {
   canLock: () => boolean;
   lockableCount: () => number;
   lockedCount: () => number;
-  selectionHasStackOverlap: () => boolean;
   itemFit: (id: string) => string;
   stickerTintOf: (id: string) => number;
   openViewer: (id: string) => void;
@@ -224,8 +214,6 @@ export interface MenuCommands {
   demosaic: (id: string) => void;
   rotateModel: (id: string) => void;
   setStickerTint: (id: string, tint: number) => void;
-  raise: () => void;
-  lower: () => void;
   unstick: () => void;
   lockSelection: (on: boolean) => void;
   resetSize: () => void;
@@ -260,9 +248,8 @@ let cmds: MenuCommands | null = null;
  *  since a menu over a dialog is inside it. */
 export const isMenuOpen = () => !!node;
 
-/** Panels animating out. They are logically closed (no keyboard, no hit-test,
- * not in insideMenu()) — only the DOM removal is deferred for the exit
- * animation. A set because root and child can leave together. */
+/** Panels animating out: already closed, only their removal waits. A set
+ * because root and child can leave together. */
 const leaving = new Set<HTMLElement>();
 
 /** Fallback timeout for exit animation. Fires only when animationend never
@@ -375,10 +362,8 @@ export function initMenu(viewport: Viewport | null, commands: MenuCommands | nul
   addEventListener('blur', close);
   addEventListener('keydown', e => {
     if (!node) return;
-    // Escape closes regardless of focus - the menu alone. Prevented too, or the
-    // browser turns the same press into a cancel for a <dialog> under the menu
-    // (the viewer, the editor) and closes that as well. Nothing below sees it
-    // anyway: propagation stops here.
+    // Escape closes the menu alone, whatever has focus. Prevented too, or the
+    // browser also cancels a <dialog> under the menu.
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); markClosed(e); close(); return; }
     // Navigation keys only when the menu owns the keyboard — otherwise typing
     // in a field behind a hover flyout would be swallowed by typeAhead().
@@ -455,19 +440,14 @@ function releasePress(e: PointerEvent) {
   press = null;
   // A plain click leaves the menu up, which is what keeps clicking working.
   if (!node || (!p.moved && performance.now() - p.at < HOLD_MS)) return;
-  // click() rather than the action: a fold drills in and a row closes the
-  // menu exactly as a press on it would. The browser sends its own click to
-  // the element the press started on and this row share an ancestor of,
-  // never to the row.
+  // The browser's own click goes to a common ancestor, never to this row.
   rowAt(e.clientX, e.clientY)?.click();
 }
 
 /**
- * Wire a button that opens a menu. A mouse opens it on the press, so the same
- * press can drag down the list and release on a row. A finger and the
- * keyboard open it on the click, so a finger can still scroll the panel past
- * the button. A second press closes it rather than reopening - the capture
- * listener above has shut the menu before either handler runs.
+ * Wire a button that opens a menu. A mouse opens it on the press, so one press
+ * can drag down the list; a finger and the keyboard on the click, so a finger
+ * can still scroll past. A second press closes it.
  */
 export function menuButton(btn: HTMLButtonElement, open: () => void) {
   let byMouse = false;
@@ -561,12 +541,9 @@ export function openAnchored(rect: MenuAnchor, entries: MenuEntry[],
   render(entries, rect.left, rect.bottom, { anchor: rect, label, focus, instant });
 }
 
-/** Open the context menu. `mobile` = Feed (drops spatial rows, no canvas menu).
- * `touch` = finger opened this (shown to multiSelectEntry). `lead` = rows of
- * the surface's own over the card's (the Playlist's order and hiding),
- * `rename` = its own in-place rename, where the card is not on screen,
- * `track` = a Playlist row, which has no use for Open, Copy or Tags, and
- * `selectAll` = the surface's Select all, over the cards it shows. */
+/** Open the context menu. `mobile`: the Feed, no spatial rows. `touch`: a
+ * finger opened it. `lead`: the surface's own rows on top. `rename`: its own
+ * in-place rename. `track`: a Playlist row. `selectAll`: the surface's own. */
 export function openContextMenu(clientX: number, clientY: number, itemId: string | null,
   selectionSize: number,
   { mobile = false, touch = false, lead = [], rename, track = false, selectAll }:
@@ -598,7 +575,7 @@ export function openContextMenu(clientX: number, clientY: number, itemId: string
   const entries = conn ? connectionEntries(conn)
     : !itemId ? canvasEntries(at)
     // Title card gets its own short menu when it is the sole selection.
-    : selectionSize <= 1 && cmds!.isTitleCard(itemId) ? titleEntries(itemId, at)
+    : selectionSize <= 1 && cmds!.isTitleCard(itemId) ? titleEntries()
     : byShift ? itemEntries(itemId, selectionSize, at)
     : shortEntries(itemEntries(itemId, selectionSize, at), itemId, selectionSize, at);
   render(entries, clientX, clientY);
@@ -665,10 +642,8 @@ function shortEntries(full: MenuEntry[], id: string, count: number, at: Point | 
 }
 
 /**
- * The rows a right-click at this point would offer, for the S box
- * (ui/palette.ts): the selection's own menu, and the board's - with a line's,
- * the one under the point or else the one marked - where the pointer is.
- * Built by the menus' own builders, so a row they would hide is hidden here.
+ * The rows a right-click here would offer, for the S box (ui/palette.ts): the
+ * selection's, then the board's with a line's (under the point, else `line`).
  */
 export function contextEntries(clientX: number, clientY: number, itemId: string | null, count: number,
   { mobile = false, line = null }: { mobile?: boolean, line?: { a: string, b: string } | null } = {},
@@ -682,18 +657,14 @@ export function contextEntries(clientX: number, clientY: number, itemId: string 
   const at: Point = vp!.toWorld(clientX, clientY);
   const conn = cmds!.connectionUnder(at) ?? line;
   const selection = !itemId ? []
-    : count <= 1 && cmds!.isTitleCard(itemId) ? titleEntries(itemId, at)
+    : count <= 1 && cmds!.isTitleCard(itemId) ? titleEntries()
     : itemEntries(itemId, count, at);
   return { selection, here: [...(conn ? connectionEntries(conn) : []), ...canvasEntries(at)] };
 }
 
 /**
- * A menu with a field over it: typing narrows the rows, Enter runs the lit
- * one, and the arrows walk from the field into the rows and back. The S box's
- * (ui/palette.ts), which asks `search` for the rows on every keystroke. Drawn by
- * fillPanel() like every other menu, so a tick, a chip, a slider or a key reads
- * the same here as anywhere. Rows with a `sub` are not for this menu: it has
- * no page to drill into, so the caller lays folds out flat.
+ * A menu with a field over it (the S box): `search` answers the rows on every
+ * keystroke. No rows with a `sub`: there is no page to drill into.
  */
 export function openSearchMenu(clientX: number, clientY: number, search: (query: string) => MenuEntry[],
   { label = 'Search', placeholder = 'Search' }: { label?: string, placeholder?: string } = {}) {
@@ -757,7 +728,7 @@ function searchKey(e: KeyboardEvent) {
     return;
   }
   if (inField) {
-    // A press, not the action: a row's click is what closes the menu and cues.
+    // A press, not the action: a row's click is what closes the menu.
     if (e.key === 'Enter') { e.preventDefault(); node?.querySelector<HTMLElement>('.ctx-item.is-hot')?.click(); }
     return;
   }
@@ -769,7 +740,7 @@ function searchKey(e: KeyboardEvent) {
 
 /** Title card menu — edit style, reset position, anchor, delete. No copy/stack.
  * Anchor is only reachable here (the card starts anchored, so drags pan). */
-function titleEntries(_id: string, _at: Point): MenuEntry[] {
+function titleEntries(): MenuEntry[] {
   // Guard on canLock() — both counts are zero when unselected.
   const lockable = cmds!.canLock();
   const anchored = lockable && cmds!.lockedCount() === cmds!.lockableCount();
@@ -840,9 +811,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
   const writable = viewable && cmds!.canEditDocument(id);
   // Single-item, not on Feed — "the current frame" is per-clip.
   const freezable = !many && !mobile && cmds!.canKeepFrame(id);
-  // ── Picture edits fold ──
-  // How the picture sits/looks: crop, fill/fit, palette, keep-frame. Item-level
-  // edits (rename, cover, upright, rotate) stay in the main column.
+  // How the picture sits and looks. Edits to the card itself stay in the main column.
   const pictureEdits: MenuEntry[] = [
     // Ellipsis — opens a surface, decides nothing on its own.
     { label: 'Edit picture…', icon: 'i-crop', hidden: !croppable,
@@ -855,16 +824,13 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // Last — the only row here that adds something new to the board.
     { label: 'Extract palette', icon: 'i-swatch', hidden: !swatchable,
       action: () => cmds!.extractSwatches(id) },
-    // Irreversible (unlike the rest of this fold) — at the bottom, away from
-    // the fit pair. Phrased as "keep" not "delete" to avoid reading as destructive.
+    // Irreversible, unlike the rest of this fold, so last.
     { label: 'Keep this frame', icon: 'i-still', hidden: !freezable,
       action: () => cmds!.keepFrame(id) },
   ];
   // Hide the fold row if every entry inside it is hidden.
   const editable_picture = pictureEdits.some(e => !e.hidden);
-  // A link card leads its menu with Properties: the one box where its name and
-  // address are edited or the address copied. Single-item only - a group has no
-  // one address. Above everything else because the address is why the card exists.
+  // A link card leads with Properties: its address is why the card exists.
   const linkURL = !many ? cmds!.linkURLOf(id) : null;
   const linkTop: MenuEntry[] = linkURL ? [
     short({ label: 'Properties', icon: 'i-link', action: () => cmds!.linkProps(id) }),
@@ -881,18 +847,11 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // Hidden on non-stickies so it costs other types no row.
     short({ label: many ? 'Unstick these' : 'Unstick', icon: 'i-lock-open',
       hidden: !unstickable, action: () => cmds!.unstick() }),
-    // Duplicated from canvas menu — a hold on a card is how touch starts collecting.
-    // The Feed too, now that it draws the selection (ui/feed.ts).
+    // Also in the canvas menu: a hold on a card is how touch starts collecting.
     ...multiSelectEntry(),
-    // Sets the board can already name, from the card that names them. Single-
-    // card: "like this" needs one this. Only the kind row on the Feed, which
-    // has no fences to look inside and no lines drawn.
-    // With several picked, the one row that reads a selection: every kind in it.
     { label: 'Select', icon: 'i-select-all', hidden: track,
       sub: !track ? selectEntries(id, mobile, many) : undefined },
-    // No accel on notes — double-click belongs to Edit text there.
-    // A link opens its site (or, for YouTube, the viewer's player) - see
-    // openLink. Every other viewable item opens in the viewer.
+    // No accel on notes: double-click belongs to Edit text there.
     { label: 'Open', icon: 'i-expand', accel: editable ? '' : 'dbl-click',
       hidden: !viewable && !linkURL,
       action: () => linkURL ? cmds!.openLink(id) : cmds!.openViewer(id) },
@@ -905,15 +864,13 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // Open reads a document; this writes in it.
     short({ label: 'Edit', icon: 'i-edit-text', hidden: !writable,
       action: () => cmds!.editDocument(id) }),
-    // Copy/Paste instead of Duplicate — paste lands where the cursor is, on any
-    // board. Ctrl+D still duplicates. i-duplicate icon on Copy deliberately.
-    // Hidden when nothing picked may be copied - the cleaned board's card.
+    // Copy/Paste, not Duplicate: paste lands at the cursor, on any board.
+    // Hidden when nothing picked may be copied (the cleaned board's card).
     { label: many ? `Copy ${count} items` : 'Copy', icon: 'i-duplicate', accel: 'Ctrl C',
       hidden: track || !cmds!.canCopy(), action: () => cmds!.copy() },
     // Hidden (not greyed) on empty clipboard.
     { label: 'Paste', icon: 'i-paste', accel: 'Ctrl V', hidden: !cmds!.canPaste(),
       action: () => cmds!.paste(at) },
-    // Shift+F, not dbl-click: double-click stopped zooming (canvas/input.ts).
     { label: 'Zoom to it', icon: 'i-zoom-to', accel: 'Shift F',
       action: () => cmds!.zoomToSelection(), hidden: mobile || many },
     { label: 'Zoom to them', icon: 'i-zoom-to', accel: 'Shift F',
@@ -921,8 +878,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // ── What the card is ──
     { sep: true, hidden: !coverable && !covered && !editable_picture && !demosaicable
       && !flippable && !turnable && !tintable && !noteTintable && !fenceItem && !taggable },
-    // Picture before Set a picture in the short menu, which takes rows in this order.
-    // Picture edits fold — "Picture" not "Edit" because adjacent rows rename/delete the item.
+    // Before Set a picture: the short menu takes rows in this order.
     short({ label: 'Picture', icon: 'i-crop', hidden: !editable_picture,
       sub: editable_picture ? pictureEdits : undefined }),
     short({ label: covered ? 'Change picture' : 'Set a picture', icon: 'i-picture',
@@ -932,8 +888,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // A RAW card draws its camera's preview. This develops the sensor itself.
     short({ label: 'Demosaic', icon: 'i-demosaic', hidden: !demosaicable,
       action: () => cmds!.demosaic(id) }),
-    // Outside the fold — "No card" is about the item, not the picture.
-    // Also avoids a confusing double-tick alongside the Fill/Fit radio pair.
+    // Outside the fold: it is about the card, and would read as a third fit tick.
     short({ label: 'No card', icon: 'i-cut-out', check: bare, hidden: !bareable,
       action: () => cmds!.setItemBare(id, !bare) }),
     // A sticky's answer in the same place: the paper stays, see-through.
@@ -959,10 +914,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       sub: taggable ? tagEntries() : undefined },
     // ── How it sits on the board ──
     { sep: true, hidden: mobile && !lockable && !many },
-    // No front/back rows: ] and [ still do it, and a drag already brings a card up.
-    // Mirrored pair — Anchor until all locked, then Unanchor. Two rows (not
-    // conditional icon) so tests/icons.test.js can grep for every icon literal.
-    // "Anchor" not "Lock" — only geometry is fixed; stored key stays isLocked().
+    // Two rows, not a conditional icon: tests/icons.test.js finds icon literals.
     short({ label: many ? 'Anchor these' : 'Anchor', icon: 'i-anchor', accel: 'L',
       hidden: !lockable || allLocked, action: () => cmds!.lockSelection(true) }),
     short({ label: many ? 'Unanchor these' : 'Unanchor', icon: 'i-anchor-off', accel: 'L',
@@ -991,13 +943,9 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // Group only — pushed apart where they stand, the rest of the board kept.
     { label: `Nudge these ${count}`, icon: 'i-nudge', hidden: mobile || !many,
       action: () => cmds!.nudgeSelection() },
-    // Group only — eight alignment options stay in a fold to keep the menu short.
-    // Canvas only: the Feed's column has no edges to line up.
     short({ label: 'Align & distribute', icon: 'i-align-center', hidden: mobile || !many,
       sub: alignDistributeEntries(id) }),
-    // Group only. Also reachable via rubber-band prompt — this covers shift-click
-    // selections where there is no band. The Feed has no fences. Short only for a
-    // group: fencing one card is rare.
+    // In the short menu for a group only: fencing one card is rare.
     short({ label: many ? `Fence these ${count}` : 'Fence it', icon: 'i-fence', accel: 'Ctrl G',
       hidden: mobile || (!many && cmds!.isFenceItem(id)),
       action: () => cmds!.fenceSelection() }, many),
@@ -1021,18 +969,12 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     // on it reads as something done to the tile.
     { label: 'Reload board', icon: 'i-reload', hidden: mobile, action: () => cmds!.reload() },
     // ── The file, rename & delete ──
-    // Rename at the foot — the last thing you do to a card you are keeping.
-    // F2 accelerator for anyone who prefers the keyboard.
     { sep: true },
-    // The card's own file, given back - with Rename and Delete, the things done
-    // to the card as a whole. Single-item: a group is the board's export.
     { label: 'Save the file', icon: 'i-download', hidden: many || !cmds!.canSaveItemFile(id),
       action: () => cmds!.saveItemFile(id) },
     { label: 'Send the file', icon: 'i-share', hidden: many || !cmds!.canSendItemFile(id),
       action: () => cmds!.sendItemFile(id) },
-    // The card stays - its place, width, tags and lines - and holds another file.
-    // On a card whose file is gone the same picker is the way to find it: the
-    // file it lost heals the card (import/drop.ts), and any other replaces it.
+    // On a card whose file is gone the same picker finds it again (import/drop.ts).
     short({ label: cmds!.itemFileMissing(id) ? 'Find the file…' : 'Replace file…', icon: 'i-swap',
       hidden: many || !cmds!.canReplaceItemFile(id), action: () => cmds!.replaceItemFile(id) },
     missing, 'lead'),
@@ -1045,10 +987,8 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
   ];
 }
 
-/** Align/distribute fold — six edges + two axes, one undo step each. */
-/** Touch multi-select toggle. Only shown when a finger opened this menu (mouse
- * has Shift). Stays visible once the mode is on, regardless of pointer type.
- * `always` shows it to a mouse as well (sheetEntries). */
+/** Touch multi-select toggle: for a finger (a mouse has Shift), or while the
+ * mode is on. `always` shows it to a mouse too (sheetEntries). */
 function multiSelectEntry(always = false): MenuEntry[] {
   const on = cmds!.multiSelect();
   if (!byTouch && !on && !always) return [];
@@ -1141,9 +1081,7 @@ function connectionEntries(conn: { a: string, b: string }): MenuEntry[] {
   ];
 }
 
-/** Sticker tint palette — names from the catalogue, indices reach items.css. */
-/** Tag fold — all board tags (not just this item's), ticked where the selection
- * carries them. Counts shown; boardTags() sorts by usage. */
+/** Tag fold: every tag on the board, ticked where the selection carries it. */
 function tagEntries(): MenuEntry[] {
   const tags = cmds!.boardTags();
   const rows: MenuEntry[] = tags.map(({ tag, count }) => ({
@@ -1189,37 +1127,33 @@ function filterEntries(): MenuEntry[] {
   return rows;
 }
 
-/** Fence colour — None for the plain well, then the four note sheets under the
- *  names the Note flyout gives them (noteEntries() in ui/flyout.ts). */
-const SHEET_NAMES = ['Warm', 'Accent', 'Green', 'Pale'];
+/** The names of the note sheets, shared with the Note flyout. */
+export const SHEET_NAMES = ['Warm', 'Accent', 'Green', 'Pale'];
 
-function fenceTintEntries(id: string): MenuEntry[] {
-  const now = cmds!.fenceTintOf(id);
-  const NAMES = SHEET_NAMES;
-  return [
-    // The icon is for rows drawn without a chip; the chip takes its column.
-    { label: 'None', icon: 'i-swatch', swatch: 'var(--paper-2)', check: now === 0,
-      action: () => cmds!.setFenceTint(id, 0) },
-    ...NAMES.map((label, i) => ({
-      label,
-      icon: 'i-swatch',
-      swatch: `var(--note-${i + 1})`,
-      check: now === i + 1,
-      action: () => cmds!.setFenceTint(id, i + 1),
-    })),
-  ];
-}
-
-/** A note's sheet - the four the fence row offers, without its None. */
-function noteTintEntries(id: string): MenuEntry[] {
-  const now = cmds!.noteTintOf(id);
+/** A row per sheet, the current one ticked. */
+function sheetRows(now: number, pick: (tint: number) => void): MenuEntry[] {
   return SHEET_NAMES.map((label, i) => ({
     label,
     icon: 'i-swatch',
     swatch: `var(--note-${i + 1})`,
     check: now === i + 1,
-    action: () => cmds!.setNoteTint(id, i + 1),
+    action: () => pick(i + 1),
   }));
+}
+
+/** Fence colour: None for the plain well, then the sheets. */
+function fenceTintEntries(id: string): MenuEntry[] {
+  const now = cmds!.fenceTintOf(id);
+  return [
+    // The icon is for rows drawn without a chip; the chip takes its column.
+    { label: 'None', icon: 'i-swatch', swatch: 'var(--paper-2)', check: now === 0,
+      action: () => cmds!.setFenceTint(id, 0) },
+    ...sheetRows(now, tint => cmds!.setFenceTint(id, tint)),
+  ];
+}
+
+function noteTintEntries(id: string): MenuEntry[] {
+  return sheetRows(cmds!.noteTintOf(id), tint => cmds!.setNoteTint(id, tint));
 }
 
 function stickerTintEntries(id: string): MenuEntry[] {
@@ -1306,7 +1240,7 @@ function canvasEntries(at: Point): MenuEntry[] {
       action: () => cmds!.selectAll() },
     { label: 'Invert selection', icon: 'i-select-all', hidden: !cmds!.hasSelection(),
       action: () => cmds!.invertSelection() },
-    // Touch multi-select — see multiSelectEntry.
+    // The Feed too: touch multi-select, see multiSelectEntry.
     ...multiSelectEntry(),
     // Filter count in the label so the state is visible without opening the fold.
     { label: cmds!.hasTagFilter() ? `Filter by tag (${cmds!.tagFilter().length})` : 'Filter by tag',
@@ -1338,13 +1272,8 @@ function canvasEntries(at: Point): MenuEntry[] {
 }
 
 /**
- * The Feed's and the Playlist's menu off any card: the rows of canvasEntries()
- * a list can show. The tag filter and Rearrange act on what only the canvas
- * draws (a dimmed card, a position), so they stay there. Select all is the
- * surface's own, because the board holds cards the list does not show (the
- * title, the stickers, every card but the tracks) and a group it cannot see
- * is a group a Delete takes by surprise. The pick mode is offered to a mouse
- * too: off a card there is no Shift-click to reach for instead.
+ * The Feed's and Playlist's menu off any card. Select all is the surface's own:
+ * the board holds cards the list does not show, and a Delete would take them.
  */
 function sheetEntries(selectAll?: () => void): MenuEntry[] {
   return [
@@ -1520,14 +1449,10 @@ function rowButton(entry: MenuEntry, entries: MenuEntry[], panel: HTMLElement, i
       // always drills in, since the child may not be visible.
       const byKey = e.detail === 0;
       if (entry.sub && child && childRow === btn && !byKey) return;
-      // Sound only when something actually happens.
-      cue('pick');
       swap(entry.sub ? subMenu(entry.sub, entries) : entry.to!);
     });
-    // Hover also opens the child — click is kept for touch/keyboard. From
-    // nothing open it waits a beat, so a pointer running down the menu does
-    // not pop every fold it crosses; from another fold it swaps at once, with
-    // no entrance, since one panel replacing another has nowhere to arrive from.
+    // Hover opens the child after a beat, so running down the menu does not pop
+    // every fold; from another open fold it swaps at once.
     if (entry.sub) {
       btn.addEventListener('pointerenter', e => {
         if (e.pointerType !== 'mouse') return;
@@ -1550,8 +1475,6 @@ function rowButton(entry: MenuEntry, entries: MenuEntry[], panel: HTMLElement, i
     });
     btn.addEventListener('click', () => {
       close();
-      // Cue before the action so both sounds play (press + result).
-      cue('pick');
       // This branch is all action rows — sep/slider/fold/back handled above.
       entry.action!();
     });
@@ -1563,9 +1486,7 @@ function rowButton(entry: MenuEntry, entries: MenuEntry[], panel: HTMLElement, i
 // The child panel
 // ---------------------------------------------------------------------------
 
-/** Hover submenu beside its row. Same rows via fillPanel(), same CSS rules.
- * Drill-down (swap) stays for touch/keyboard. Close is deferred by
- * CHILD_GRACE_MS so the pointer can cross the gap between panels. */
+/** Hover submenu beside its row; touch and keyboard drill down instead (swap). */
 let child: HTMLElement | null = null;
 /** The panel a live child was opened from - see the pointerenter above. */
 let childFrom: HTMLElement | null = null;
@@ -1612,10 +1533,9 @@ function onRowLeave(e: PointerEvent) {
 }
 
 /**
- * Whether a point lies between where the pointer left the row and the near
- * edge of the child - the pointer on its way there, as macOS reads it. The
- * child is top-aligned with its row, so reaching its lower rows means crossing
- * the siblings below the fold, and each used to close it on contact.
+ * Whether a point lies between where the pointer left the row and the near edge
+ * of the child. Reaching the child's lower rows crosses the rows below the fold,
+ * which must not close it.
  */
 function aimingAtChild(x: number, y: number): boolean {
   if (!child || !leftAt) return false;
@@ -1754,7 +1674,6 @@ function rangeRow(entry: MenuEntry) {
   read.textContent = slider.value + unit;
   row.append(read);
 
-  tickSlider(slider);
   slider.addEventListener('input', () => {
     read.textContent = slider.value + unit;
     set(Number(slider.value));

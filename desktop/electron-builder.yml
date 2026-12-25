@@ -14,46 +14,17 @@ directories:
   output: out
   buildResources: icons
 
-# The two halves of the app, and nothing else.
-#
-# `dist/**` is the shell's two bundles. `../web/**` is the app itself, served
-# over app:// by the protocol handler - which is why the source .ts files come
-# with it: they are what the deployed site serves beside the bundle, and the
-# same handler serves the same tree here.
-#
-# The exclusions are the things web/ carries that a desktop build has no use
-# for. The two benches are debug harnesses (see CLAUDE.md); sw.js is the web's
-# updater and is never registered here; the source map is 2.9 MB that is not
-# even committed. `_headers` is NOT excluded and must not be: the protocol
-# handler reads it for the CSP, which is the whole reason there is one policy
-# rather than two.
-#
-# `icons/` joins them because main.ts reads one at runtime for the window's own
-# icon - the taskbar button and the Alt-Tab card, which are not the executable's
-# icon and are not set by anything below. The .ico files are the default and
-# every other icon Settings offers (app-icon.ts). Not the .icns: it is the macOS
-# bundle's, electron-builder places it there itself, and inside the asar it
-# would never be opened.
+# The shell's bundles, and the icons main.ts reads at run time for the window
+# (app-icon.ts). Not the .icns, which electron-builder places itself.
 files:
   - dist/**
   - icons/*.ico
   - icons/icon.png
 
-# Beside the app rather than inside the asar, and every one of these is read by
-# something that is not Node.
-#
-# `web/` is served over app:// by the protocol handler, which resolves it
-# relative to app.getAppPath() - and in a packaged build that is
-# `resources/app.asar`, so `resources/web` is what `../web` finds. It was
-# `extraFiles` first, which puts it beside the executable one level further up,
-# and the app booted to a 404 on its own index.html. ffmpeg is executed and
-# onnxruntime reads the model by path; a file inside an asar is neither.
-#
-# `_headers` is in the copy and must stay: the protocol handler reads it for the
-# CSP, which is the whole reason there is one policy rather than two. The
-# exclusions are the things web/ carries that a desktop build has no use for -
-# the two benches are debug harnesses (CLAUDE.md), sw.js is the web's updater
-# and is never registered here, and the source map is not even committed.
+# Beside the app and not inside the asar: ffmpeg is run and onnxruntime reads its
+# model by path, and the protocol handler finds web/ as `../web` from app.asar
+# (extraFiles would put it one level higher). `_headers` must be in the copy: the
+# handler reads the CSP from it. Left out: the benches, sw.js and the source map.
 extraResources:
   - from: ../web
     to: web

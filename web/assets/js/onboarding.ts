@@ -50,20 +50,9 @@ const NOTFOUND: readonly GhostSpec[] = Object.freeze([
 ]);
 
 /**
- * Where the strips of tape holding a hint down are stuck, at Softish.
- *
- * One or two per card, each straddling a different edge at an angle. Rolled
- * once, here, and carried in the item - *not* decided when the card is drawn.
- * canvas/items.ts throws a culled card's node away and rebuilds it from nothing
- * when it comes back on screen, so a placement chosen at render time would put
- * the tape somewhere new every time the board panned past it. Random for each
- * board, and then fixed for that board's life.
- *
- * `pos` is a percentage along the chosen edge, kept well inside the corners so
- * a strip never hangs off one. `rot` is the angle it was pressed down at,
- * relative to that edge. Lengths are world px, the unit the card is sized in.
- *
- * `rand` is injectable so a test can pin the roll.
+ * The tape holding a hint down at Softish: one or two strips on different edges.
+ * Rolled once and kept on the item, since a culled card's node is rebuilt. `pos`
+ * is a percentage along the edge; lengths are world px. `rand` for tests.
  */
 const TAPE_EDGES = ['top', 'right', 'bottom', 'left'];
 
@@ -127,12 +116,7 @@ export function markBenchBoard() {
   benchBoard = true;
 }
 
-/**
- * Whether the board on screen belongs to nobody, and so must not be written
- * anywhere the user's board lives: the not-found board and the benchmark's.
- * The writers ask this rather than either latch, so a third kind of board that
- * is not the user's is one line here.
- */
+/** The board is not the user's (not-found or bench): writers ask this first. */
 export const notUsersBoard = () => notFoundBoard || benchBoard;
 
 // Seed ghost cards if the board is empty. Returns seeded ids ([] if none).
@@ -142,16 +126,8 @@ export function ensureGhostCards({ notFound = false } = {}) {
   const GHOSTS = notFound ? NOTFOUND : HINT_GHOSTS;
   const seeded = GHOSTS.map(g => g.id);
   const step = baseStep();
-  // Mobile is a column, and the layout above is a Desktop arrangement: four
-  // cards spread across nine hundred world units, on a board 512 wide. Seeding
-  // straight into it put two of them off the side of the frame entirely. So the
-  // same fork addItems() makes for an import - pack them into the feed when
-  // Mobile is the live layout, lay them on the lattice when Desktop is.
-  //
-  // It has to happen here rather than being left to the mode switch, because a
-  // phone never makes that switch: it opens in Mobile, and completeLayout() only
-  // fills in a profile that is *not* the live one. The hints are the one thing
-  // on the board that can be born into a layout nobody switched to.
+  // Packed into the column on Mobile: the positions above are for Desktop, and a
+  // phone never switches mode, so completeLayout() would not place them.
   if (board.layoutMode === 'mobile') {
     // Sized against the column rather than carried over from Desktop: the dial
     // takes the whole width, the hints half of it, and both are two rows tall.
@@ -171,18 +147,8 @@ export function ensureGhostCards({ notFound = false } = {}) {
     return seeded;
   }
   for (const g of GHOSTS) {
-    // Laid on the lattice on the way in, exactly as an imported item is by
-    // onLattice(). The positions above are written for an unsnapped board, and a
-    // snapped one is a different board: its cards sit flush in cells, and four
-    // that arrived at their own coordinates would be the only things on it that
-    // did not. This is the hydration path rather than the import path, so it
-    // does no commit and keeps no presnap memo - a hint is never unsnapped back
-    // to anything, because it is never saved and never survives content
-    // arriving.
-    //
-    // The step is the board's own, not 64: gridStep is a setting, and hardcoding
-    // geometry that happens to be whole cells at the default would come apart
-    // the moment somebody moved it.
+    // On the lattice, at the board's own step. No presnap memo: hints are never
+    // saved.
     const box = board.settings.snap ? latticeBox(g, step) : g;
     board.items.push(makeItem({
       id: g.id, type: 'ghost', x: box.x, y: box.y, w: box.w, h: box.h,
@@ -196,13 +162,7 @@ export function ensureGhostCards({ notFound = false } = {}) {
   return seeded;
 }
 
-/**
- * Take the ghost cards off the board for good.
- *
- * No commit on purpose - see the note above. Returns the ids it removed so the
- * caller can animate them out; an empty array means there was nothing to do,
- * which is the common case once a board is in use.
- */
+/** Remove the ghosts, without a commit; returns their ids to animate out. */
 export function dismissGhosts() {
   ghostsDismissed = true;
   const gone = board.items.filter(i => i.type === 'ghost').map(i => i.id);
@@ -225,28 +185,9 @@ export function resetGhostLatch(content = false) {
 }
 
 /**
- * Mint the hint cards again for the layout that is now live.
- *
- * The one thing on the board that cannot carry two layout profiles. Every other
- * item is completed into the profile it is missing from (completeLayout), but a
- * hint is seeded straight into whichever layout happened to be live when the
- * board turned out to be empty - sized against the Mobile column or laid on the
- * Desktop lattice by ensureGhostCards()'s own fork - and it was never in
- * board.layouts at all, because it is never saved. So a switch carried the
- * column's sizes and places onto the canvas: four cards at strip width, stacked
- * one under the other in the middle of an infinite board.
- *
- * Re-minting rather than teaching them to travel, because they are the cheapest
- * items in the app: no content, no history, no file, dismissed the moment
- * anything real arrives. Throwing them away and asking for them again is less
- * code than a migration and cannot drift from the seeding rule, since it *is*
- * the seeding rule.
- *
- * The latch is untouched, which is the whole reason this is not dismiss +
- * ensure: dismissGhosts() means "the user has seen these and is done with
- * them", and a layout switch is not that. Returns the ids now on the board, or
- * an empty array on a board that had none - the common case, and one press of
- * this costs one scan of the item list.
+ * Mint the hints again for the live layout: they are in no layout profile, so a
+ * switch would carry strip-width cards onto the canvas. Leaves the dismissed
+ * latch alone. Returns the ids now on the board.
  */
 export function reseedGhostCards() {
   if (!hasGhosts()) return [];

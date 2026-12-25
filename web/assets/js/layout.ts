@@ -1,8 +1,6 @@
-// Layout profiles (Desktop/Mobile), the Mobile column pack, geometry
-// writes (snapshotGeom/applyGeom/commitGeom), and the board-wide snap
-// sweep. One module because placeMobileItems and completeLayout are
-// mutually recursive. Re-exported through state.ts.
-
+// Desktop and Mobile layout profiles, the Mobile column pack, geometry writes
+// (snapshotGeom/applyGeom/commitGeom) and the board-wide snap sweep. One module
+// because placeMobileItems and completeLayout are mutually recursive.
 
 import {
   itemBounds, latticeBox, cellInset, MIN_SIZE, MAX_SIZE,
@@ -95,11 +93,8 @@ function claimBlocked(
   }
 }
 
-/**
- * Row-major first-fit packing. Obstacles set the first free row (imports
- * append below). Blockers hold only their own cells and the pack flows
- * around them (anchored cards survive a Rearrange).
- */
+/** Row-major first-fit. Obstacles set the first free row; blockers hold only
+ *  their cells (anchored cards survive a Rearrange). */
 export function packMobileGrid(
   items: Item[], obstacles: Item[], step: number, columns: number, spacing = 0,
   blockers: Item[] = [],
@@ -174,11 +169,8 @@ function bandBox(fence: Item, step: number, columns: number, spacing: number): I
   };
 }
 
-/**
- * Pack items in fence-separated runs. Each run lands below everything already
- * placed. No fences → single pack, unchanged from the pre-fence layout.
- * Result restored to caller order (placeMobileItems pairs by index).
- */
+/** One pack per fence run, each below the last. Returns in the caller's order
+ *  (placeMobileItems pairs by index). */
 function packRuns(
   items: Item[], obstacles: Item[], step: number, columns: number, spacing: number,
   blockers: Item[] = [],
@@ -204,11 +196,8 @@ function packRuns(
   return items.map(item => found.get(item.id)).filter((item): item is Item => !!item);
 }
 
-/**
- * Fit and pack items into the Mobile column. Snapped and unsnapped geometry
- * are packed separately; the presnap memo records the unsnapped position.
- * Obstacles set the first available row (imports append below existing content).
- */
+/** Fit and pack into the Mobile column, snapped and unsnapped separately; the
+ *  presnap memo keeps the unsnapped place. */
 export function placeMobileItems(
   items: Item[],
   obstacles: Item[] = board.items,
@@ -234,15 +223,13 @@ export function placeMobileItems(
     return fitMobile({ ...source, meta, rot: 0 }, true, step, columns, spacing);
   };
   const rawItems = items.map(clean);
-  const rawObstacles = obstacles.map((item: Item) => {
+  const unsnapped = (item: Item) => {
     const pre = usableMemo(item.meta?.presnap);
     return fitMobile(pre ? { ...item, ...pre } : item, false, step, columns, spacing);
-  });
+  };
+  const rawObstacles = obstacles.map(unsnapped);
   // Blockers are measured at their final position — unsnapped pass uses presnap.
-  const rawBlockers = blockers.map((item: Item) => {
-    const pre = usableMemo(item.meta?.presnap);
-    return fitMobile(pre ? { ...item, ...pre } : item, false, step, columns, spacing);
-  });
+  const rawBlockers = blockers.map(unsnapped);
   const raw = packRuns(rawItems, rawObstacles, step, columns, spacing, rawBlockers);
   if (!snap) return raw;
 
@@ -319,21 +306,8 @@ export function baseStep() {
 
 const GEOM_KEYS = ['x', 'y', 'w', 'h', 'rot', 'z'] as const;
 
-/**
- * The middle of all three geometry writers: fit the patched item to the live
- * board mode, then copy the keys that were asked for back onto it.
- *
- * Three loops in this file wrote geometry - writeLayout(), applyGeom() and
- * writeSnapState() - and all three had these two lines in the middle of them.
- * They differ in three ways that are all real and none of which is this: where
- * the patches come from, which keys they carry, and what each does about
- * presnap. So what is shared is the fit and the copy, and the loops keep their
- * own shapes rather than being folded into one function with three flags.
- *
- * fitBoardMode() is the load-bearing half. A patch is applied to a *copy* first
- * and the copy is what gets fitted, so an out-of-range value never lands on the
- * item even briefly - and on Mobile the fit is what holds a card to the column.
- */
+/** Fit a patched copy to the live board mode, then copy `keys` back, so an
+ *  out-of-range value never lands on the item. */
 function fitOnto(it: Item, patch: Partial<Pick<Item, GeomKey>>, keys: readonly GeomKey[]): void {
   // SAFETY: fitBoardMode() returns its input on Desktop and a spread of it with new numbers
   // on Mobile. Neither adds or removes a key, so the copy of an Item made here stays an Item.
@@ -341,21 +315,11 @@ function fitOnto(it: Item, patch: Partial<Pick<Item, GeomKey>>, keys: readonly G
   for (const key of keys) it[key] = next[key];
 }
 
-/**
- * The keys either list may name. Both are numbers, which is what lets one
- * assignment above serve both: widened to `keyof Item` the copy would be an
- * assignment between two unrelated union types and the checker would refuse it,
- * correctly - `it.meta = next.meta` is not a geometry write.
- */
+/** The keys either list may name, all numbers, so one assignment serves. */
 type GeomKey = 'x' | 'y' | 'w' | 'h' | 'rot' | 'z';
 
-/**
- * The presnap memo, written or forgotten. The other line all three shared.
- *
- * Copied rather than referenced: the memo comes off a snapshot that the history
- * stack is still holding, and an item pointing into it would let a later nudge
- * edit the undo entry that undoes it.
- */
+/** Write or forget the presnap memo. Copied: it comes off a snapshot the
+ *  history still holds. */
 function writePresnap(it: Item, presnap: Presnap | null | undefined): void {
   if (presnap) it.meta = { ...it.meta, presnap: { ...presnap } };
   else forgetPresnap(it);
@@ -369,22 +333,22 @@ export function mobileBoardWidth(
   return mobileColumnCount(columns) * step;
 }
 
-/**
- * The Mobile board's width read from the Mobile layout's own settings, whatever
- * layout is on screen.
- *
- * mobileBoardWidth() above answers for the *active* layout - its grid step and
- * its column count - which while Desktop shows is the Desktop grid and the
- * Desktop mobileColumns default (6, not the Mobile 8). The Desktop title card
- * needs the true Mobile figure: the masthead caps its font at 96px against this
- * width, so a card measuring 6x64=384 skipped the cap the 8x64=512 masthead
- * hits, ran its text larger, and wrapped sooner than the masthead. Read-only -
- * it does not touch the Mobile board. Same profile read repackMobileBoard makes.
- */
+/** The Mobile width from the Mobile profile's own settings, whatever is on
+ *  screen: the Desktop title card must cap its font as the masthead does. */
 export function mobileBoardWorldWidth() {
-  const profile = board.layoutSettings.mobile || defaultLayoutSettings('mobile');
-  const step = profile.gridStep > 0 ? profile.gridStep : DEFAULT_SETTINGS.gridStep;
-  return mobileColumnCount(profile.mobileColumns) * step;
+  const profile = profileOf('mobile');
+  return mobileColumnCount(profile.mobileColumns) * profile.step;
+}
+
+/** One layout's own step and gap, whichever layout is on screen. */
+function profileOf(mode: LayoutMode) {
+  const profile = board.layoutSettings[mode] || defaultLayoutSettings(mode);
+  return {
+    mobileColumns: profile.mobileColumns,
+    snap: profile.snap,
+    step: profile.gridStep > 0 ? profile.gridStep : DEFAULT_SETTINGS.gridStep,
+    spacing: Math.max(0, profile.spacing || 0),
+  };
 }
 
 /** The highest world-space edge of the Mobile board. */
@@ -392,13 +356,8 @@ export function mobileBoardTop(step = baseStep()) {
   return MOBILE_TOP_ROWS * step;
 }
 
-/**
- * The content-sized lower edge of the Mobile board.
- *
- * A new or sparse board is still twenty-five rows tall. Once an item reaches
- * below that minimum, the board grows just far enough to keep fifteen clear
- * rows beneath its lowest rendered edge.
- */
+/** The Mobile board's lower edge: at least 25 rows, and 15 clear rows below the
+ *  lowest item. */
 export function mobileBoardBottom(items = board.items) {
   const step = baseStep();
   const minimum = mobileBoardTop() - MOBILE_MIN_ROWS * step;
@@ -406,11 +365,7 @@ export function mobileBoardBottom(items = board.items) {
   return bounds ? Math.min(minimum, bounds.y0 - MOBILE_BOTTOM_ROWS * step) : minimum;
 }
 
-/**
- * What geometryOf() will read: an Item, or one of the Geometry records this
- * file passes back through it (see completeLayout, which fits a saved record
- * and then re-reads it). `meta` is optional because a Geometry carries none.
- */
+/** An Item or a Geometry record, which carries no `meta`. */
 type GeomSource = Geometry & { meta?: ItemMeta };
 
 export const geometryOf = (it: GeomSource): Geometry => {
@@ -461,12 +416,7 @@ export function layoutMap(layout: Geometry[] | null | undefined): Map<string, Ge
   return new Map((layout || []).map(geometry => [geometry.id, geometry]));
 }
 
-/**
- * What the column will fit: an item, or the Geometry record that stands for
- * one. completeLayout() fits a saved record rather than the live card, which is
- * why this is not simply Item - and the return is the same type as the argument,
- * because every branch of it hands back a copy of what it was given.
- */
+/** An item or its Geometry record: completeLayout() fits saved records. */
 type Fittable = { type?: string, x: number, y: number, w: number, h: number };
 
 /** Keep an item inside the selected-width Mobile strip. */
@@ -477,12 +427,8 @@ export function fitMobile<T extends Fittable>(
   columns = mobileColumnCount(),
   spacing = 0,
 ) {
-  // Every item but one. The Desktop title card is not on the Mobile board at
-  // all - canvas/items.ts never mounts it there, the masthead is Mobile's title
-  // - and completeLayout() parks it clear of the top edge so that nothing else
-  // can run into a box that is not on the screen. That parking is above the top
-  // edge, which is exactly what the clamp below undoes: it would drag the card
-  // back down to flush with the first row, which is where the trouble was.
+  // Not the title card: completeLayout() parks it above the top edge, and the
+  // clamp below would drag it back.
   if (it.type === 'title') return { ...it };
   const width = mobileBoardWidth(step, columns);
   // The seam the packer will actually leave, gap included - otherwise a card
@@ -510,67 +456,26 @@ export const fitBoardMode = <T extends Fittable>(it: T, scaleHeight = false) =>
     ? fitMobile(it, scaleHeight, baseStep(), mobileColumnCount(), board.settings.spacing)
     : it;
 
-/**
- * Complete one profile for every live item.
- *
- * New items have no geometry in the inactive profile yet. Desktop inherits the
- * place where the item was added; Mobile appends it below the existing feed so
- * switching modes never drops a new card on top of an old one.
- */
+/** Give every live item geometry in one profile. New ones are placed so
+ *  switching never drops a card on another. */
 export function completeLayout(mode: LayoutMode): Geometry[] {
   const map = layoutMap(board.layouts[mode]);
   if (mode === 'mobile') {
-    const profile = board.layoutSettings.mobile || defaultLayoutSettings('mobile');
-    const step = profile.gridStep > 0 ? profile.gridStep : DEFAULT_SETTINGS.gridStep;
-    const columns = mobileColumnCount(profile.mobileColumns);
     // The inactive profile's own gap, not the live board's. This runs while
     // Desktop is on screen, where board.settings.spacing is Desktop's 12.
-    const spacing = Math.max(0, profile.spacing || 0);
+    const { step, spacing, snap, mobileColumns } = profileOf('mobile');
+    const columns = mobileColumnCount(mobileColumns);
     const known = [];
     const missing = [];
-    // A fenced board is packed whole rather than appended to, and this is the one
-    // behaviour fences take away.
-    //
-    // Ordinarily an item that already has Mobile geometry keeps it and only new
-    // arrivals are packed, which is what lets a card dragged around the column
-    // stay where it was put. A run cannot be built that way: a fence drawn on
-    // Desktop arrives here as the single missing item while every card it holds
-    // still has a place somewhere up the column, so it would land alone at the
-    // bottom as a band with nothing under it, and the grouping would be invisible
-    // on exactly the layout it was supposed to become visible on.
-    //
-    // So on a board with fences the column is a function of the fences, rebuilt
-    // from the current Desktop membership every time this runs. The cost is real
-    // and worth naming: on such a board, positions you arranged by hand on the
-    // phone do not survive a trip to Desktop and back. A board with no fences is
-    // untouched by this, which is every board saved until now.
+    // A fenced board is packed whole every time, from Desktop membership:
+    // appending would leave a new fence alone at the bottom. The cost is that
+    // hand-arranged Mobile positions do not survive a trip to Desktop.
     const fenced = board.items.some(isFence);
-    // A note stuck to something on the board rides it into the column rather than
-    // being packed as a card of its own, so a pinned sticky stays pinned when the
-    // board reflows for Mobile. It is neither packed nor an obstacle; its place is
-    // derived from the host once the host has one. A note whose host is gone falls
-    // through to being packed like anything else.
+    // A stuck note rides its host: not packed, not an obstacle.
     const riders = [];
     for (const it of board.items) {
-      // The Desktop title card is not on this board: canvas/items.ts leaves it
-      // out of the Mobile mount pass, and the masthead above the column is
-      // Mobile's title instead. So it is parked clear of the top edge rather
-      // than left wherever Desktop had it.
-      //
-      // Keeping its Desktop place was the bug. TITLE_DEFAULT_POS is y 244, and
-      // the Mobile board's top edge is 384 with the first row just under it -
-      // so an unrendered 256x171 box sat across the middle columns of the first
-      // three rows. Nothing drew it and everything else could feel it: a card
-      // dragged up there met an obstacle that was not on the screen, and a note
-      // dropped on it became stuck to it - pinned to a card that cannot be seen,
-      // selected or moved on this layout. Above the top edge it is out of every
-      // one of those answers, and it costs nothing, because the one thing this
-      // geometry is never used for on Mobile is drawing it.
-      //
-      // The stick half of that is now also fixed at the stick end - sticky.ts
-      // refuses furniture as a host on either layout - so this parking is doing
-      // the obstacle job it was written for and no longer the only thing
-      // standing between a note and an invisible card.
+      // Mobile never mounts the title card (the masthead is the title), so it is
+      // parked above the top edge: left in place, its unseen box is an obstacle.
       if (it.type === 'title') {
         map.set(it.id, geometryOf({
           ...it, x: 0, y: mobileBoardTop(step) + step + it.h / 2, rot: 0,
@@ -599,7 +504,7 @@ export function completeLayout(mode: LayoutMode): Geometry[] {
     }
     const packed = placeMobileItems(missing, known, {
       step,
-      snap: profile.snap,
+      snap,
       columns,
       spacing,
     });
@@ -613,7 +518,7 @@ export function completeLayout(mode: LayoutMode): Geometry[] {
     if (stranded.size) {
       const rest = riders.filter(r => stranded.has(r.id));
       const extra = placeMobileItems(rest, [...known, ...packed], {
-        step, snap: profile.snap, columns, spacing,
+        step, snap, columns, spacing,
       });
       for (const item of extra) map.set(item.id, geometryOf(item));
     }
@@ -625,28 +530,15 @@ export function completeLayout(mode: LayoutMode): Geometry[] {
     return out;
   }
 
-  // Desktop, and it has the same shape as the Mobile branch above for the same
-  // reason: an item with no geometry in this profile has to be *placed*, not
-  // copied off the live board.
-  //
-  // `geometryOf(it)` was the whole of this, and it is where the two layouts
-  // leaked into each other. This runs from setBoardMode() the instant the switch
-  // happens, and at that instant the live item is still whatever the layout being
-  // left made of it - fitted to the strip by fitMobile() and packed into the
-  // column. So a board built on the phone arrived on Desktop as the same two
-  // columns, one under the other, and the hint cards arrived at column width.
-  // Neither had ever had a Desktop place, and copying the Mobile one was the
-  // app answering a question it had no answer to.
+  // Desktop: an item with no geometry here is placed, not copied off the live
+  // board, which still holds the Mobile column fit.
   const known = [];
   const missing = [];
   const riders = [];
   for (const it of board.items) {
     const saved = map.get(it.id);
     if (saved) { known.push({ ...it, ...saved }); continue; }
-    // Furniture places itself and must not be packed. The title card is a
-    // singleton with a default spot of its own (ensureTitleCard), and a fence is
-    // a rectangle drawn round its members rather than a card in a wall - putting
-    // either in a masonry would be laying out the frame along with the pictures.
+    // Furniture places itself: the title card and fences are not packed.
     if (it.type === 'title' || isFence(it)) {
       map.set(it.id, geometryOf(it));
       known.push(it);
@@ -659,28 +551,11 @@ export function completeLayout(mode: LayoutMode): Geometry[] {
   }
 
   if (missing.length) {
-    const profile = board.layoutSettings.desktop || defaultLayoutSettings('desktop');
-    const spacing = Math.max(0, profile.spacing || 0);
-    const step = profile.gridStep > 0 ? profile.gridStep : DEFAULT_SETTINGS.gridStep;
-    // In the order the Feed meets them, not in board.items order. The two are
-    // different the moment the Mobile arrangement is anything but 'placed', and
-    // the sequence somebody scrolled through on the phone is the sequence they
-    // expect to read across on the desktop.
+    const { step, spacing, snap } = profileOf('desktop');
+    // In the Feed's order, the sequence scrolled through on the phone.
     const ordered = mobileOrder(missing, { name: board.arrangements.mobile });
-    // Masonry, and it is the same rule the Feed itself packs by: shortest column
-    // first, leftmost on a tie. That used to be a claim about two loops written
-    // from each other - and by the time it was written here they had come apart,
-    // over spanning and over how level two columns have to be to count as level.
-    // It is one call now (packColumns in arrange/columns.ts) with the two
-    // differences as arguments, so fed the Feed's order this reproduces the
-    // Feed's wall as a rectangular block, which is the one arrangement that can
-    // honestly be called "the same board".
-    //
-    // Below whatever is already placed rather than on top of it, and `obstacles`
-    // is the belt to that braces: arrange() pushes only the newcomers that would
-    // still have landed on something, and leaves every saved position untouched.
-    // So one file dropped on the phone and carried across appends one card; a
-    // board that has never been here lays out whole.
+    // The Feed's masonry (packColumns in arrange/columns.ts), below what is
+    // placed; saved positions are never touched.
     const bounds = known.length ? itemBounds(known) : null;
     const center = bounds
       ? { x: (bounds.x0 + bounds.x1) / 2, y: bounds.y0 - spacing - step }
@@ -689,7 +564,7 @@ export function completeLayout(mode: LayoutMode): Geometry[] {
       name: 'masonry',
       center,
       spacing,
-      cellStep: profile.snap ? step : 0,
+      cellStep: snap ? step : 0,
       obstacles: known,
     });
     ordered.forEach((it, i) => {
@@ -746,12 +621,7 @@ export function activateLayoutSettings(mode: LayoutMode) {
     // profile keeps whichever sheet the board would put up if it went back.
     board.layoutSettings.mobile.paperShow = false;
     board.layoutSettings.mobile.paperResize = false;
-    // Spacing used to be pinned to zero here alongside the paper keys, and it
-    // was the wrong list to be on. Paper is Desktop-only because a fixed-width
-    // strip has no page to fit anything onto; a gap between cards is something
-    // a column can perfectly well have. Zero stays the *default* a Mobile
-    // profile is born with (see defaultLayoutSettings) - so no saved board
-    // moves - and the slider is now free to move it.
+    // Spacing is not pinned: a column can have gaps (zero is only the default).
   }
   const fonts = (board.layoutSettings.desktop.fonts || [])
     .map(font => ({ ...font }));
@@ -760,12 +630,9 @@ export function activateLayoutSettings(mode: LayoutMode) {
   const profile = board.layoutSettings[mode] || defaultLayoutSettings(mode);
   board.layoutSettings[mode] = cloneSettings(profile);
   board.settings = settingsFor(profile, board.sharedAppearance);
-  // Read through the mode's own catalogue: Desktop's layouts are shapes and
-  // Mobile's are orders, and a board carrying `spiral` for Mobile - as
-  // every board saved before this did, since 'spiral' was the fallback for both
-  // - is asking for a shape a column cannot make. mobileArrangement() answers
-  // with the order nearest to it. Nothing is written back; the stored id is
-  // still whatever it was until the user picks something.
+  // Older boards carry a shape such as `spiral` for Mobile, which a column
+  // cannot make: mobileArrangement() answers with the nearest order. The stored
+  // id is not rewritten.
   const stored = board.arrangements[mode];
   board.arrangement = mode === 'mobile'
     ? mobileArrangement(stored)
@@ -793,19 +660,12 @@ const isLayoutMode = (v: unknown): v is LayoutMode =>
   BOARD_MODES.some(mode => mode === v);
 
 /**
- * Switch which geometry profile is live.
- *
- * Content and the board-wide color identity never move. Geometry, arrangement,
- * and every other setting are exchanged as one profile. The undo stack goes,
- * because its closures hold one layout's places and settings and would write
- * them into the other. The Timeline stays: it keeps the two layouts apart
- * (timeline.ts), and undo falls through to it.
+ * Switch the live profile: geometry, arrangement and settings, not content or
+ * colours. The undo stack goes, since its closures would write one layout's
+ * places into the other; the Timeline keeps the two apart.
  */
 export function setBoardMode(mode: string | null) {
-  // The membership test is what makes the argument a LayoutMode, and it is
-  // written as a predicate so the assignments below need no second opinion:
-  // this is the door a stored preference and a `data-cmd` come through, and
-  // neither has been held to anything before it arrives.
+  // Unchecked input: a stored preference or a `data-cmd`.
   if (!isLayoutMode(mode) || mode === board.layoutMode) return false;
   captureLayout();
   captureLayoutSettings();
@@ -828,33 +688,12 @@ setSettle(() => {
 });
 
 /**
- * Everything that travels when these ids do: the ids themselves, whatever is
- * stuck to them, and whatever they fence.
- *
- * To a fixed point, and it has to be. A note stuck to a card inside a fence
- * travels with the fence, and neither relation can see that on its own - asking
- * one after the other in either order stops a step short of it. So both are
- * asked until the set stops growing. Two passes settle every real board, and the
- * loop is bounded by the item count because each pass either adds somebody or
- * ends it.
- *
- * Both halves already leave out anything they are handed, which is what keeps a
- * marquee from moving a card once as a selection and again as a follower.
- *
- * Here rather than in canvas/input.ts, where it was written and where the drag
- * that needed it lives, because it turned out not to be a fact about gestures:
- * it is the set a geometry write acts on, which is this module's subject, and
- * canvas/items.ts needs the same set to lift a region and its cards together on
- * hover. A copy in the renderer would have been the two relations meeting in a
- * third place, and one of the two was already stale by then.
+ * The ids plus everything stuck to them or fenced by them, to a fixed point: a
+ * note on a card inside a fence travels with the fence.
  */
 export function travelling(ids: Iterable<string>) {
   const out = [...ids];
-  // A Set beside the array. `out.includes(id)` inside a loop that grows `out`
-  // makes the fixed-point walk quadratic in the set it accumulates, which on a
-  // fence holding several hundred cards is the drag doing that arithmetic on
-  // every commit. The array is still what comes back, because order is what the
-  // callers use it for.
+  // A Set beside the array: the array keeps the order, the Set keeps it linear.
   const have = new Set(out);
   for (let grew = true; grew;) {
     grew = false;
@@ -880,12 +719,8 @@ export function snapshotGeom(ids: Iterable<string>): GeomSnap[] {
     for (const k of GEOM_KEYS) g[k] = it[k];
     const presnap = usableMemo(it.meta?.presnap);
     g.presnap = presnap ? { ...presnap } : null;
-    // Not geometry, and here anyway. "Unstuck on purpose" is the one durable
-    // piece of stickiness state (see sticky.ts) and the two things that change
-    // it - the arrow keys, and a drop that finds a host - are both gestures that
-    // move something. So it belongs to the same undo entry as the movement that
-    // set it, and riding in the pair is how it gets there without a second
-    // history entry sitting beside every nudge.
+    // Not geometry: `loose` (sticky.ts) changes only with a move, so it rides in
+    // that move's undo entry.
     g.loose = !!it.meta?.loose;
     return g;
   }).filter((g): g is GeomSnap => !!g);
@@ -905,17 +740,12 @@ export function applyGeom(snap: GeomPatch[]) {
     if ('loose' in g) writeLoose(it, !!g.loose);
     ids.push(g.id);
   }
-  // Unguarded, unlike the other two. This is the live path - a drag frame - and
-  // its callers rely on the frame being announced even when every id in the
-  // patch has since been deleted, so the view stops drawing what is no longer
-  // there.
+  // Unguarded: a drag frame is announced even if every id has been deleted.
   bus.emit('geom', ids);
 }
 
-/**
- * Close a live drag/resize into one undo entry. `before` is the snapshot taken
- * when the gesture started; the current geometry becomes the redo state.
- */
+/** Close a drag or resize into one undo entry; `before` is the snapshot from its
+ *  start. */
 export function commitGeom(
   label: string,
   before: GeomSnap[],
@@ -923,29 +753,15 @@ export function commitGeom(
   options: { preservePresnap?: boolean, fold?: Command | null } = {},
 ): Command | null {
   let after = snapshotGeom(before.map(b => b.id));
-  // Paired by id, never by index.
-  //
-  // snapshotGeom() drops an id whose item is gone, so `after` is a *subset* of
-  // `before` - and every comparison below indexed the two arrays in step.
-  // Marquee-drag five cards, delete one mid-gesture, release: `after` has four
-  // entries and `before` five, so from the deleted card onwards each `after[i]`
-  // was compared against a different item's `before[i]`. The change test, the
-  // presnap invalidation and the fence-resize detection all read unrelated
-  // items, and the undo entry recorded a mismatched pair.
+  // Paired by id, never by index: snapshotGeom() drops a card deleted
+  // mid-gesture, so `after` can be a subset.
   const wasById = new Map(before.map(b => [b.id, b]));
   // Non-null at every call: `after` was built from `before`'s own ids.
   const was = (a: GeomSnap) => wasById.get(a.id)!;
-  // ...and the undo half narrowed to what survived, so the entry's two sides
-  // name the same items. applyGeom() skips an id the board no longer has, so
-  // the wide version was harmless rather than wrong - but a pair that does not
-  // describe one set of cards is a pair the next reader has to check.
+  // The undo half narrowed to the survivors, so both name the same items.
   const kept = after.map(was);
-  // The loose flag counts as a change even where nothing moved. A drag that
-  // ends a pixel from where it began has still dropped a loose note onto a
-  // card, and on a snapped board it can end *exactly* where it began - so
-  // testing geometry alone would clear the flag and then decline to record it,
-  // which is the one shape of bug this pair exists to rule out: a real change
-  // with no entry to reverse it.
+  // `loose` counts as a change: on a snapped board a drop onto a card can end
+  // exactly where it began, and still needs an undo entry.
   const changed = after.some(a =>
     a.loose !== was(a).loose || GEOM_KEYS.some(k => a[k] !== was(a)[k]));
   if (!changed) {
@@ -959,49 +775,17 @@ export function commitGeom(
   if (board.settings.snap && !options.preservePresnap) {
     for (const a of after) {
       const b = was(a);
-      // Sized by hand on the lattice: whole cells are this card's size now, and
-      // the memory of the size it had before goes with the rest of the memo.
-      //
-      // A *move* is not that, and used to be treated as though it were. Nothing
-      // touched the sides, so throwing the whole memo away over a drag lost a
-      // size nobody had changed - which on a Fit board is the mats snapping
-      // rounds a picture card into, made permanent by carrying it three cells to
-      // the left. The memo follows the card instead: its remembered size, about
-      // the centre the card now has, so leaving the grid still gives the picture
-      // its own proportion back.
-      //
-      // Rotation is deliberately out of both tests, as it was out of SNAP_KEYS:
-      // turning a card does not change its snapped box. Nor does Bring to front,
-      // which rewrites z and nothing else and was throwing away the memory of
-      // every card it raised.
+      // Resizing forgets the memo. A move carries it to the new centre, keeping
+      // the remembered size (below). Rotation and z change no snapped box.
       if (a.w !== b.w || a.h !== b.h) forgetPresnap(byId(a.id));
       else if (a.x !== b.x || a.y !== b.y) carryPresnap(byId(a.id), a.x, a.y);
     }
     after = snapshotGeom(after.map(a => a.id));
   }
-  // What the gesture actually had hold of, as opposed to what came along for
-  // the ride. Only these ask again where they are stuck; see restick(). Left
-  // out entirely by callers that move things without anybody touching them -
-  // Bring to front, the embed's fit - which change no note's position relative
-  // to anything and so change no answer.
-  //
-  // It rides *inside* the committed pair rather than running once here, because
-  // moving is moving whether a hand or the history did it. Undo puts a note back
-  // where it was without anybody touching it, so nothing in the gesture path
-  // runs - and the answer measured after the drop would then stand over a note
-  // no longer anywhere near the thing it names. The memo outliving the geometry
-  // that justified it is the one thing the memo must never do. commit() runs
-  // the redo half immediately, so the gesture's own restick is that first call.
-  //
-  // Fences ask the same question and one more. A fence that changed *size* is
-  // the one gesture that re-parents without anybody touching the cards: its
-  // edges are what membership means, so dragging a corner out over three more
-  // cards is how you say "and these too". Everything inside the rectangle as it
-  // was or as it now is has to ask again - see refenceAround(), which is handed
-  // both boxes so the pair is symmetric and undo needs no separate case.
-  //
-  // Desktop only, because membership is measured there and nowhere else, and a
-  // fence on Mobile is a band the packer owns rather than a region anybody drew.
+  // What the gesture held: only these re-ask where they are stuck (restick()).
+  // Inside the committed pair, so undo re-asks too; the sticking memo must not
+  // outlive the geometry. A resized fence re-parents cards nobody touched
+  // (refenceAround(), old and new box). Desktop only: a Mobile fence is a band.
   const resized: Box[] = [];
   if (driven && board.layoutMode !== 'mobile') {
     // A Set rather than driven.includes() inside the loop over `after`: the same
@@ -1018,36 +802,18 @@ export function commitGeom(
     applyGeom(snap);
     if (!driven) return;
     restick(driven);
-    // These have just been let go, so their ten seconds start now - see the
-    // settling block in sticky.ts. Beside restick() and handed the same set for
-    // the same reason: a note towed across the board by the photograph under it
-    // was not put down, and its grace period is not its to have again.
-    //
-    // Inside the committed pair, like restick(), so an undo that puts an item
-    // back on a card gives it the same window a hand would have. Stepping back
-    // is a thing you did to it.
+    // Only what was put down starts settling (sticky.ts); undo too.
     startSettling(driven);
     // And a new fence moved into place waits another ten seconds to anchor.
     nudgeFresh(driven);
     refence(driven);
     refenceAround(resized);
   };
-  // Weighted: this pair retains two snapshots of everything it moved, and a
-  // whole-board drag or arrange is where the history's memory actually goes.
-  //
-  // The fifth argument is the one place in the app that needs it. By the time a
-  // gesture is closed the cards are already where they end up - they have been
-  // moving under the pointer - so `move(after)` re-applies values the board
-  // already holds, and the step ledger, which measures a change by looking at
-  // the board on either side of the redo call, would see nothing at all and
-  // record an empty step. This puts the geometry back for the instant it takes
-  // to look. applyGeom() rather than move(): the pre-image is wanted for
-  // measuring, not for living in, so restick() and the settling window stay out
-  // of it and run once, forward, where they belong.
-  //
-  // `fold` is the entry this one continues, when the caller says it does - a
-  // held arrow key, whose presses are one act. commitFolded() keeps the first
-  // entry's undo and folds only when the ledger merged the two into one step.
+  // Weighted: a whole-board drag is where history's memory goes. The fifth
+  // argument puts the geometry back while the ledger takes its pre-image, since
+  // the cards already sit at `after` and it would record an empty step; with
+  // applyGeom(), so restick() and settling run once, forward. `fold` is the
+  // entry this continues (a held arrow key).
   const redo = () => move(after), undo = () => move(kept);
   if (options.fold) {
     return commitFolded(options.fold, label, redo, undo, kept.length * 2, () => applyGeom(kept));
@@ -1056,14 +822,8 @@ export function commitGeom(
 }
 
 /**
- * Set or clear "unstuck on purpose" on one item.
- *
- * Guarded on no-change, because it runs from applyGeom - which a drag calls
- * every frame - and the restick() below must not fire sixty times a second.
- * That restick is the point of routing this through a function at all: the
- * memo in sticky.ts still holds whatever the item was stuck to before it was
- * unstuck, and the flag is read *in front of* the memo rather than instead of
- * it, so clearing the flag has to send the question back to the measurement.
+ * Set or clear `loose`, with a restick(): sticky.ts reads the flag in front of
+ * its memo. No-op when unchanged, since a drag calls this every frame.
  */
 function writeLoose(it: Item, loose: boolean) {
   if (loose === !!it.meta?.loose) return;
@@ -1078,16 +838,8 @@ function forgetPresnap(it: Item | null | undefined) {
   it.meta = rest;
 }
 
-/**
- * Move a presnap memo to where the card now is, keeping the size it remembers.
- *
- * The half of the memo a drag invalidates and the half it does not. Where a card
- * sat before the board went onto the lattice stops meaning anything the moment
- * somebody carries it somewhere else - put it back there on unsnap and it
- * teleports - but how big it was is untouched by a move, and is exactly what a
- * Fit picture needs back when the grid is switched off. Written through
- * usableMemo() like every other read of it: a memo arrives from a .mbrd.
- */
+/** Carry a presnap memo to the card's new place, keeping its size, so unsnap
+ *  restores proportion without teleporting. */
 function carryPresnap(it: Item | null | undefined, x: number, y: number) {
   if (!it) return;
   const pre = usableMemo(it.meta?.presnap);
@@ -1100,10 +852,7 @@ export function usableMemo(pre: unknown): Presnap | null {
   // One key at a time and each one checked, because a memo arrives from a
   // .mbrd like everything else - see the note over unsnapAll().
   if (!isRecord(pre)) return null;
-  // SNAP_KEYS' four, read one at a time rather than through the list: the
-  // typeof is what Number.isFinite() was already saying about a value out of a
-  // file - it answers false for anything that is not a number - and saying it
-  // this way is what lets the four come back out as the numbers they are.
+  // SNAP_KEYS' four, one at a time so typeof narrows them.
   const { x, y, w, h } = pre;
   if (typeof x !== 'number' || typeof y !== 'number'
     || typeof w !== 'number' || typeof h !== 'number') return null;
@@ -1118,32 +867,11 @@ export function usableMemo(pre: unknown): Presnap | null {
 // does not leave the checkbox ticked while the board is off the lattice.
 // ---------------------------------------------------------------------------
 
-/**
- * Turning snapping on lays every item on the lattice at once, rather than only
- * governing the next thing you drag - so the board *looks* snapped the moment
- * the setting is on, which is the only way a grid reads as a grid.
- *
- * Turning it off puts everything back. That needs the old geometry kept
- * somewhere, and it goes in `meta.presnap` on the item: per item, so an item
- * touched during a snapped session can drop its own memo without affecting the
- * rest, and serialised with the board, so the promise survives a save and a
- * reload rather than lasting only as long as the tab.
- *
- * Two consequences worth being explicit about:
- *
- * - **The step is the base step, not the one on screen.** `gridStep()` picks a
- *   spacing from the current zoom so the lattice never becomes a fill, which is
- *   right for something drawn and wrong for something stored: snapping at 20%
- *   zoom would otherwise commit a board to a coarser geometry than snapping at
- *   100%, and the same click would do two different things depending on how far
- *   out you happened to be.
- * - **Edges land on the lattice, not centres**, and the arithmetic is latticeBox() in
- *   geometry.ts, shared with the gestures in canvas/input.ts so that laying the
- *   board out and then dragging one item across it agree about where things go.
- *   What makes a snapped board look snapped is items sitting flush in cells; an
- *   item whose size is an odd number of cells therefore ends up with its centre
- *   on a half-step, which is correct and is not a rounding error.
- */
+// Snapping on puts every item on the lattice at once; off puts it back from
+// `meta.presnap`, which is saved with the board. The step is the base step, not
+// the zoomed gridStep(), and edges land on the lattice, not centres
+// (latticeBox(), shared with canvas/input.ts).
+
 /**
  * Where a card's own shape puts it on the lattice, or null for the plain
  * latticeBox(). Injected by canvas/picture-shape.ts, which knows a picture's
@@ -1156,21 +884,8 @@ export function setLatticeShape(fn: LatticeShape) { latticeShape = fn; }
 export function snapAll(snapTo?: boolean) {
   const step = baseStep();
   const before: SnapState[] = [], after: SnapState[] = [];
-  // A rider is not on the board, it is on its host. Its place is a fraction of
-  // the card underneath it, and putting that fraction on the lattice would
-  // slide a sticky off the photograph it was pressed onto, in a sweep the
-  // person asked of the *board*. The host lands on the grid and the rider comes
-  // along - which is the second half, below, and used to be a claim this
-  // function made in a comment and did not carry out.
-  //
-  // isRider(), not isPinned(). Pinning is stuck *and set*, and the ten seconds
-  // between a drop and its pin are ten seconds in which a sticker was still
-  // stuck to a card and was swept onto the lattice anyway - reach for the
-  // whimsy slider straight after pressing a star onto a photograph and the star
-  // jumped to a grid line. Worse, it stayed there: by the time the slider came
-  // back the sticker *was* pinned, so unsnapAll() skipped it and the memo it
-  // was carrying was never spent. The settling window is about what a *press*
-  // takes hold of; it has nothing to say about a board-wide sweep.
+  // A rider is on its host, not the lattice, and follows it below. isRider(),
+  // not isPinned(): a sticker still settling must not be swept off its card.
   const riders: Item[] = [], placed = new Map<string, SnapBox>();
   const push = (it: Item, box: SnapBox, pre: unknown, memo: unknown) => {
     before.push({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, pre });
@@ -1189,11 +904,8 @@ export function snapAll(snapTo?: boolean) {
   for (const note of riders) {
     const box = stranded.has(note.id) ? null : placed.get(note.id);
     if (!box) continue;               // host vanished, or a cycle: leave it be
-    // No memo, in either column. A rider has no life before the lattice to
-    // remember - it did not land on one - and unsnapAll() puts it back by
-    // asking its host again, not by spending a memory. One carried in from an
-    // older file is left exactly as it was rather than cleared here, so that a
-    // rider which *did* sit loose before somebody stuck it keeps its way back.
+    // No new memo: unsnapAll() places a rider from its host. One already there
+    // is kept, for a rider that sat loose before it was stuck.
     const pre = note.meta?.presnap || null;
     push(note, box, pre, pre);
   }
@@ -1204,18 +916,9 @@ export function snapAll(snapTo?: boolean) {
 type SnapBox = { x: number, y: number, w: number, h: number };
 
 /**
- * Add every rider to `placed`, at the fraction of its host it already holds.
- *
- * Both sweeps do this and neither may do it differently, which is the whole
- * reason it is a function: snapping and unsnapping have to agree about where a
- * sticker sits on its card, or a board that went onto the lattice and came back
- * would return its cards exactly and its stickers approximately.
- *
- * Called before anything is written, and that is load-bearing. `hostSrc` inside
- * attachRiders() is read off the live board, so the fraction is measured against
- * the host where it still is; `hostDst` is the box the sweep has decided on.
- * Returns the riders it could not place - a host that is not moving, a deleted
- * one, a cycle - for the caller to leave alone.
+ * Put each rider in `placed` at the fraction of its host it holds; shared so
+ * snap and unsnap agree. Call before anything is written: the fraction is read
+ * off the live host. Returns the riders it could not place.
  */
 const rideHosts = (riders: Item[], placed: Map<string, SnapBox>) =>
   attachRiders(riders, placed, (note, hostSrc, hostDst) => {
@@ -1223,13 +926,8 @@ const rideHosts = (riders: Item[], placed: Map<string, SnapBox>) =>
     return { x: at.x, y: at.y, w: note.w, h: note.h };
   });
 
-/**
- * Re-assert the geometry rules that can drift from their rendered result.
- *
- * A reload is not an edit by itself. Snapping only records history and dirties
- * the board when it actually repairs a box; the final event also makes every
- * renderer re-read positions when nothing in the data needed changing.
- */
+/** Re-assert snapping after a load. Records and dirties only when a box was
+ *  repaired; always makes renderers re-read. */
 export function recheckBoardGeometry() {
   if (board.settings.snap) snapAll();
   const ids = board.items.map(item => item.id);
@@ -1242,13 +940,8 @@ export type SnapMove = { redo: () => void, undo: () => void };
 /** Set while snapMove() runs a sweep: the sweep hands its command over instead of committing it. */
 let handOver: ((move: SnapMove) => void) | null = null;
 
-/**
- * Turn snapping on or off now, the flag and the sweep together, and hand the
- * command back uncommitted - for a caller that makes it part of a command of
- * its own. The whimsy slider is that caller: Harsh means snapped, and a change
- * of whimsy that recorded the sweep as a step of its own put two steps on the
- * Timeline for every crossing into or out of Harsh, and kept them from folding.
- */
+/** Snap on or off now, uncommitted, so the whimsy slider can fold it into its
+ *  own single step (Harsh means snapped). */
 export function snapMove(on: boolean): SnapMove {
   let move: SnapMove = { redo() {}, undo() {} };
   handOver = m => { move = m; };
@@ -1264,12 +957,7 @@ export function snapMove(on: boolean): SnapMove {
 /** Put back what snapAll() remembered, for everything still carrying a memo. */
 export function unsnapAll(snapTo?: boolean) {
   const before: SnapState[] = [], after: SnapState[] = [];
-  // The mirror of snapAll(): riders are held back and placed on their hosts
-  // once the hosts are back where they were, rather than restored from a memo
-  // they are not given one of. A sticker pressed onto a card *while* the board
-  // was on the lattice has no memo at all, and skipping it - which is what
-  // isPinned() used to do here - left it hanging in mid-air while the card
-  // walked back to where it had been.
+  // As snapAll(): riders follow their hosts. One stuck while snapped has no memo.
   const riders: Item[] = [], placed = new Map<string, SnapBox>();
   for (const it of board.items) {
     if (isRider(it)) { riders.push(it); continue; }
@@ -1290,33 +978,18 @@ export function unsnapAll(snapTo?: boolean) {
     if (!box) continue;
     before.push({ id: note.id, x: note.x, y: note.y, w: note.w, h: note.h,
                  pre: note.meta?.presnap || null });
-    // Cleared on the way out, like everything else this sweep touches. A memo
-    // on a rider is either an older version's mistake - the settling-window bug
-    // snapAll() names - or a memory of life before it was stuck, and neither
-    // survives the board leaving the lattice.
+    // A rider's memo does not survive leaving the lattice.
     after.push({ id: note.id, x: box.x, y: box.y, w: box.w, h: box.h, pre: null });
   }
   applySnapState(before, after, 'Leave the grid', snapTo);
 }
 
-/**
- * One item as the two board-wide snap sweeps carry it: the box, and the memo
- * that goes with it. `pre` is whatever was on the item - the sweep moves it
- * from one place to another rather than reading it, and usableMemo() is what
- * decides whether it means anything.
- */
+/** One item in a snap sweep: box and presnap memo, carried unread. */
 type SnapState = {
   id: string, x: number, y: number, w: number, h: number, pre: unknown,
 };
 
-/**
- * Write the snap flag itself - the setting half of the same act.
- *
- * The layoutSettings mirror is written with it and not left to setSetting()'s
- * tail: the two are one value kept in two places, and an undo that restored the
- * flag while leaving the mirror behind would put the lie back at the next
- * layout switch instead of at the next drag.
- */
+/** The flag and its layoutSettings mirror together, so undo restores both. */
 function writeSnapSetting(v: boolean) {
   board.settings.snap = v;
   board.layoutSettings[board.layoutMode] = layoutSettingsOf(board.settings);
@@ -1325,20 +998,9 @@ function writeSnapSetting(v: boolean) {
 }
 
 /**
- * The geometry, and - when a person actually turned the setting - the setting
- * with it, as one command.
- *
- * `snapTo` is the flag the user asked for, or undefined for
- * recheckBoardGeometry(), which re-asserts a rule that is already on rather than
- * toggling one. Folding the flag in is the whole point: it used to be written by
- * setSetting() *outside* this command, so one Ctrl+Z took the board off the
- * lattice and left the checkbox ticked - the only place in the app where undo
- * produced a state nobody could have produced by hand.
- *
- * Nothing moved is not nothing happened: an empty board, or one already flush on
- * the lattice, still has a setting to write. It goes in without history, the way
- * every other setting does - there is no geometry to take back, so there is
- * nothing for an undo entry to be about.
+ * The geometry and, when `snapTo` is given, the flag, as one command: undo must
+ * not leave the box ticked on an unsnapped board. With nothing moved the flag
+ * is still written, without history.
  */
 function applySnapState(
   before: SnapState[], after: SnapState[], label: string, snapTo: boolean | undefined,

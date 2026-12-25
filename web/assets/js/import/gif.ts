@@ -1,7 +1,6 @@
-// A GIF taken apart into whole frames, for cutting each one out
-// (ui/wallpaper-cut.ts). By hand because ImageDecoder is missing in Safari and
-// at a plain-http address. Bounds-checked: a file cut short gives the frames it
-// has, and one that is not a GIF, or too big for a canvas, throws.
+// GIF to whole frames for ui/wallpaper-cut.ts, by hand since ImageDecoder is
+// missing in Safari and over plain http. A cut-short file gives the frames it
+// has; not a GIF, or too big for a canvas, throws.
 
 export type GifFrame = {
   x: number, y: number, w: number, h: number,

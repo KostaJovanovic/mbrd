@@ -6,7 +6,8 @@
 
 /* Shared sheet dressing. The two selectors tie on specificity, so width
    overrides below rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cut-editor {
+#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cut-editor,
+#darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
   border: var(--hairline) solid var(--rule-2);
@@ -19,8 +20,10 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
-#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cut-editor::backdrop {
-  /* Ink-tinted so the scrim dims into the palette instead of going grey. */
+#shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cut-editor::backdrop,
+#darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
+  /* Ink-tinted so the scrim dims into the palette instead of going grey. A tint
+     only, no blur: a blur is redone on every frame of a crop drag. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
 /* text-wrap: pretty avoids orphans in short question text. */
@@ -35,42 +38,24 @@
 #ask-body { white-space: pre-line; }
 /* Input field for questions that want a value. Full width because there is
    only ever one, and a short box beside a long sentence reads as an afterthought. */
-#ask-field {
-  display: block;
-  width: 100%;
-  min-height: calc(35px * var(--density));
-  margin: 0 0 14px;
+/* The one text field of the dialogs and the colour picker: a fill and no line,
+   the line comes with the focus. */
+#ask-field, .lp-input, #pick-hex {
   padding: 0 10px;
-  /* A fill and no line, the panel's way of showing a shape; the line comes with
-     the focus. */
   border: var(--hairline) solid transparent;
   border-radius: var(--ctl-radius);
   background: var(--paper-2);
   color: var(--ink);
   font: inherit;
 }
-#ask-field:focus { outline: none; border-color: var(--accent-text); }
+#ask-field:focus, .lp-input:focus, #pick-hex:focus { outline: none; border-color: var(--accent-text); }
+#ask-field, .lp-input {
+  display: block;
+  width: 100%;
+  min-height: calc(35px * var(--density));
+}
+#ask-field { margin: 0 0 14px; }
 #ask-field[hidden] { display: none; }
-/* Colour picker variant. Undressed to match .swatch-well in items.css.
-   Two vendor spellings of the same two parts. */
-#ask-field[type="color"] {
-  min-height: calc(52px * var(--density));
-  padding: 4px;
-  cursor: pointer;
-  -webkit-appearance: none;
-     -moz-appearance: none;
-          appearance: none;
-}
-#ask-field[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-#ask-field[type="color"]::-webkit-color-swatch {
-  border: 0;
-  border-radius: max(0px, calc(var(--leaf) - 3px));
-}
-#ask-field[type="color"]::-moz-color-swatch {
-  border: 0;
-  border-radius: max(0px, calc(var(--leaf) - 3px));
-}
-
 
 /* ── Link properties ───────────────────────────────────────────────────────
    Two labelled fields (name, address) stacked, the address paired with a Copy
@@ -83,18 +68,6 @@
 }
 /* The name field carries the gap down to the next label. */
 .lp-label + .lp-input { margin-bottom: 14px; }
-.lp-input {
-  display: block;
-  width: 100%;
-  min-height: calc(35px * var(--density));
-  padding: 0 10px;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--ctl-radius);
-  background: var(--paper-2);
-  color: var(--ink);
-  font: inherit;
-}
-.lp-input:focus { outline: none; border-color: var(--accent-text); }
 /* The address field: a textarea that grows with its content and soft-wraps a
    long URL, up to four lines and then scrolls. line-height is fixed so the
    four-line cap is exact; ui/link-props.ts sets the live height on input, and
@@ -622,19 +595,6 @@ dialog:focus { outline: none; }
   width: min(1080px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
-  padding: 16px 18px 18px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--shadow-2);
-  color: var(--ink);
-  margin: auto;
-  animation: ask-in var(--dur-base) var(--ease-back);
-}
-/* Tint only, as every sheet: a blur was redone on every frame of a crop drag,
-   about 7ms of a 26ms frame on a Galaxy S22+. */
-#darkroom::backdrop {
-  background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
 
 /* Stage centres the plate; the plate IS the picture. Nothing may size the

@@ -1,8 +1,6 @@
-// Per-person preferences via localStorage (vs board.settings, which travels in
-// the .mbrd). Every access is wrapped: localStorage throws in private windows
-// and some managed browsers, and an uncaught throw during boot would blank the
-// app. Reads return the fallback; writes return false. Keys stay with their
-// owning modules — this file stores and retrieves, it does not interpret.
+// Per-person preferences in localStorage (board.settings travels in the .mbrd).
+// Every access is wrapped: private windows throw, and that would blank the boot.
+// Keys belong to their modules.
 
 /** Read a preference, returning fallback if absent or storage refused. */
 export function readPref(key: string, fallback: string | null = null): string | null {
@@ -14,10 +12,7 @@ export function readPref(key: string, fallback: string | null = null): string | 
   }
 }
 
-/**
- * Suppress all writes until reload. Used by /patch so browsing the changelog
- * cannot overwrite the visitor's real preferences. Reads are untouched.
- */
+/** No writes until reload; /patch must not overwrite real preferences. */
 let frozen = false;
 
 export function freezePrefs() { frozen = true; }
@@ -51,10 +46,8 @@ export function readPrefJSON<T = unknown>(key: string, fallback: T | null = null
 /** Shared prefix for all app keys. Named here because clearPrefs() sweeps by it. */
 const PREF_PREFIX = 'mbrd.';
 
-/**
- * Remove all app preferences. Swept by prefix, not a list — no registration needed.
- * Collected first: removing while walking by index skips every other key.
- */
+/** Remove all app preferences by prefix. Collected first: removing while
+ *  walking by index skips keys. */
 export function clearPrefs(): boolean {
   try {
     const doomed: string[] = [];

@@ -8,15 +8,12 @@ import {
   byId, addItems, select, setBoardMode, undo, board, fenceOf,
 } from '../web/assets/js/state.ts';
 import { timelineSteps, replayTo, timelineAt, fingerprint } from '../web/assets/js/timeline.ts';
-import { createCommands } from '../web/assets/js/commands.ts';
+import { stubCommands } from './stub-commands.js';
 import { fresh, photo, fence } from './state-fixtures.js';
 
 globalThis.requestAnimationFrame ??= () => 0;
 
-const commands = () => createCommands(
-  { toWorld: () => ({ x: 0, y: 0 }), centreWorld: () => ({ x: 0, y: 0 }), left: 0, top: 0, cx: 0, cy: 0,
-    fit() {}, visibleRect: () => ({ x0: -9000, y0: -9000, x1: 9000, y1: 9000 }) },
-  { resetAppearance() {}, setWhimsy() {} });
+const commands = () => stubCommands({ visibleRect: () => ({ x0: -9000, y0: -9000, x1: 9000, y1: 9000 }) });
 
 beforeEach(() => {
   setBoardMode('desktop');

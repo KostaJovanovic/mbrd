@@ -2,8 +2,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  isDoubleTap, needsSelectionBeforeMove, repeatsLongPressContextMenu,
-  resizeHandleAction, shortcutsSuppressed,
+  isDoubleTap, repeatsLongPressContextMenu,
+  resizeHandleAction,
   liftWithButtonsHeld, readWheel, resetWheelKind, WHEEL_NOTCH, WHEEL_STREAM_MS,
   carryFloor, carryHold, carryPlace, drewRectangle, marqueeHit,
   GESTURE_MOVES, gestureTransition, pressIntent,
@@ -42,21 +42,6 @@ test('double taps match within the touch timing and distance windows', () => {
 test('double taps reject missing or backwards samples', () => {
   assert.equal(isDoubleTap(null, { x: 0, y: 0, at: 1 }), false);
   assert.equal(isDoubleTap({ x: 0, y: 0, at: 2 }, { x: 0, y: 0, at: 1 }), false);
-});
-
-test('an item must already be selected before a drag may move it', () => {
-  const selected = new Set(['picked']);
-  assert.equal(needsSelectionBeforeMove(selected, 'picked'), false);
-  assert.equal(needsSelectionBeforeMove(selected, 'resting'), true);
-});
-
-test('canvas shortcuts stand down when handled or an overlay owns the keyboard', () => {
-  // Nothing in the way: the shortcut runs.
-  assert.equal(shortcutsSuppressed(false, false), false);
-  // Already handled - e.g. the context menu's capture listener took the arrow key.
-  assert.equal(shortcutsSuppressed(true, false), true);
-  // A modal dialog or the open menu owns the keyboard.
-  assert.equal(shortcutsSuppressed(false, true), true);
 });
 
 test('a mouse lift ends the press only when no button is left down', () => {
@@ -201,15 +186,6 @@ test('the table covers every mode and names no others', () => {
   }
 });
 
-test('a press decides between the five things a press can be', () => {
-  // The five branches of onDown(), and nothing else may follow an idle pointer.
-  assert.equal(gestureTransition('idle', 'pan'), 'pan');
-  assert.equal(gestureTransition('idle', 'marquee'), 'marquee');
-  assert.equal(gestureTransition('idle', 'move'), 'move');
-  assert.equal(gestureTransition('idle', 'press'), 'press');
-  assert.equal(gestureTransition('idle', 'pinch'), 'pinch');
-});
-
 test('a pen stroke starts on the press and ends only in idle', () => {
   // Drawing mode claims the press outright, as the connector tool does: there
   // is no slop to wait out, and a second finger drops it like any other.
@@ -272,12 +248,6 @@ test('every gesture can end, and only by ending', () => {
   assert.equal(gestureTransition('resize', 'move'), null);
 });
 
-test('a gesture cannot be released twice', () => {
-  // finishGesture()/abortGesture() both return early with nothing standing,
-  // so the machine is never asked this. If it is, they've drifted apart.
-  assert.equal(gestureTransition('idle', 'idle'), null);
-});
-
 test('the machine answers rubbish without throwing', () => {
   // A wedged pointer is worse than a wrong answer, so nothing here may throw
   // - including on inherited property names, which a bare lookup would turn
@@ -310,6 +280,13 @@ test('a pointer invalidated during capture release is already released', () => {
   };
 
   assert.equal(releasePointerSafely(stale, 7), false);
+
+  // Anything that is not the race is still thrown.
+  const broken = {
+    hasPointerCapture: () => true,
+    releasePointerCapture: () => { throw new Error('broken release implementation'); },
+  };
+  assert.throws(() => releasePointerSafely(broken, 7), /broken release implementation/);
 });
 
 test('taking capture survives a pointer that has already gone', () => {
@@ -760,17 +737,6 @@ test('lines and pages are turned into pixels before anything reads them', () => 
   assert.equal(wheel({ deltaY: 3, deltaMode: 1 }).dy, 48);
   assert.equal(readWheel(
     { deltaX: 0, deltaY: 1, deltaMode: 2, ctrlKey: false, timeStamp: 50_000 }, 900).dy, 900);
-});
-
-test('safe pointer release does not hide ordinary programming errors', () => {
-  const broken = {
-    hasPointerCapture: () => true,
-    releasePointerCapture: () => {
-      throw new Error('broken release implementation');
-    },
-  };
-
-  assert.throws(() => releasePointerSafely(broken, 7), /broken release implementation/);
 });
 
 // ---------------------------------------------------------------------------

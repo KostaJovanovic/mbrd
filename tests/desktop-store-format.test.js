@@ -77,13 +77,6 @@ test('a string full of newlines does not end the envelope early', () => {
   assert.deepEqual(read(out.blob), [5]);
 });
 
-test('a Uint8Array is left alone, because only a literal is walked', () => {
-  // A typed array rebuilt field by field comes back as `{0:1,1:2}` - the
-  // prototype check keeps that a fact rather than an assumption.
-  const out = back({ view: new Uint8Array([1, 2]) });
-  assert.ok(!('__bytes' in (out.view ?? {})), 'not mistaken for a placement');
-});
-
 test('the format needs no Buffer - plain Uint8Array in and out', () => {
   // The Android bridge bundles format.mts into a WebView page, where Node's
   // Buffer does not exist. A Buffer is a Uint8Array too, so the check is on the

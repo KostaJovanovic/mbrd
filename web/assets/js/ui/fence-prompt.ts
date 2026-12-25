@@ -1,13 +1,8 @@
 // "Fence these N?" prompt after a rubber-band selection. Appears beside the
-// cursor and withdraws on distance or any view change — declining costs nothing.
-// Built fresh on each open, torn down on close.
+// cursor and withdraws on distance or any view change: declining costs nothing.
+// No preview box: it reads as a fence already there.
 
-// No preview of the would-be fence: the band just drawn already shows the
-// region, and a second box over it read as a fence that was already there.
-
-// Uses menu.ts's icon builder — the offer wears .ctx-item.
-import { icon } from './menu.ts';
-import { markClosed } from '../util.ts';
+import { icon, markClosed } from '../util.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
 /** Max distance from popup edges before dismissal, in CSS px (~2.5cm). Measured

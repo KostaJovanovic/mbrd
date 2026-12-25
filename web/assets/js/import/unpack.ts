@@ -1,9 +1,6 @@
-// Unzip and Open. An archive card or a folder card gives way to what it holds:
-// on the canvas in a spiral round where it sat, on the Feed in its place in the
-// column, as one undo step with the card's leaving (replaceItem() in state.ts).
-// What is inside is imported like any drop, so a picture out of a ZIP lands as
-// the same card a picture dropped on its own would, and an archive inside the
-// archive lands as another archive card.
+// Unzip and Open: an archive or folder card gives way to its contents, imported
+// like any drop, around where it sat or in its Feed place, as one undo step
+// (replaceItem() in state.ts).
 
 import { byId } from '../state.ts';
 import { toast, busy } from '../notify.ts';
@@ -51,10 +48,7 @@ export async function unpackItem(id: string) {
   }
 }
 
-/**
- * What one level of the card holds: each file there as a File, and each
- * folder as a folder card. Null when a ceiling was declined.
- */
+/** One level: files, and folders as folder cards; null when a ceiling was declined. */
 async function contents(item: Item): Promise<Incoming[] | null> {
   const meta = item.meta || {};
   if (item.type === 'folder' && Array.isArray(meta.files)) return diskContents(meta.files);
@@ -76,11 +70,8 @@ async function contents(item: Item): Promise<Incoming[] | null> {
   });
 }
 
-/**
- * The archive's own filename, which is what says how to read it. The card's
- * name is editable, so the name it arrived under comes first, and the stored
- * extension is put back on a name that has lost it.
- */
+/** The name that says how to read it: the arrival name first (the card's is
+ *  editable), with the stored extension restored. */
 function archiveName(item: Item, stored: string) {
   const base = str(item.meta?.origName) || stored || item.name;
   const ext = str(item.meta?.ext);

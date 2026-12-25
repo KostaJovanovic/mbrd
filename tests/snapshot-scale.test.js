@@ -115,17 +115,6 @@ test('an export may enlarge, but never past either ceiling', () => {
   assert.ok(Math.ceil(3000 * s) ** 2 <= IOS_CEILING, 'and the area cap still holds where it applies');
 });
 
-test('the defaults are the ones asked for', () => {
-  // Written down because each is a decision rather than a leftover: 300 ppi,
-  // JPEG 97 (4:4:4 - ui/jpeg.ts), no texture, no lattice, the web kept.
-  assert.deepEqual(
-    { ppi: EXPORT_DEFAULTS.ppi, quality: EXPORT_DEFAULTS.quality,
-      grain: EXPORT_DEFAULTS.grain, grid: EXPORT_DEFAULTS.grid,
-      web: EXPORT_DEFAULTS.web, sheet: EXPORT_DEFAULTS.sheet, tilt: EXPORT_DEFAULTS.tilt,
-      shadows: EXPORT_DEFAULTS.shadows },
-    { ppi: 300, quality: 0.97, grain: false, grid: false, web: true, sheet: true, tilt: true, shadows: true });
-});
-
 test('a shadow stack is read whatever colour syntax the engine computes', () => {
   // Chromium's computed --item-shadow, verbatim. The export read rgba() only,
   // so this - every shadow on every board - came back as none.

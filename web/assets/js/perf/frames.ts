@@ -3,58 +3,32 @@
 // no DOM, no clock - so the view profiler and the benchmark read gaps one way,
 // and npm test can pin that way without a browser.
 
+import { crc32 } from '../bytes.ts';
+
 /** The value at fraction `p` of a sorted list, or 0 for an empty one. */
 export function pct(sorted: readonly number[], p: number): number {
   return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0;
 }
 
-/**
- * How far a gap is off the display's own beat, in frames.
- *
- * A gap is never a free quantity: the compositor hands over on a refresh or
- * it does not, so every interval is a whole number of them and the whole
- * distribution lands on multiples of one. Anything that is *not* near a
- * multiple did not come from a missed refresh, which is why it is counted
- * separately below.
- */
+// How far a gap may be off a whole number of the display's beats, in frames.
+// Missed refreshes give multiples; anything else is counted separately.
 const OFF_BEAT = 0.25;
 /** Below this a gap is a normal frame and no question is being asked of it. */
 const A_FRAME = 1.15;
 
 type FrameStats = {
-  sorted: number[], median: number, janks: number,
+  sorted: number[], median: number,
   base: number, twos: number, overs: number, off: number,
 };
 
-/**
- * The reading of a run of frame gaps, in ms.
- *
- * The median is the wrong number to measure jank against on a phone, and
- * reading a run against it is what nearly cost a day. These panels change
- * refresh rate on their own: 120Hz under the finger, 60 when the system
- * decides otherwise. A run that spends part of itself at 60 has a median
- * pulled towards 16.7ms, so genuinely dropped frames stop looking dropped -
- * and, worse the other way, a clean stretch at 60Hz scores as jank against
- * a 120Hz median while nothing was missed at all.
- *
- * So the beat is taken from the fast end of the run instead: the 5th
- * percentile is the interval the panel manages when it is trying, robust
- * against the one or two impossibly short gaps a timer can produce. The tail
- * is expressed in that beat. Two beats is deliberately kept apart from three:
- * a two-beat gap is exactly what a drop to 60Hz looks like on a 120Hz panel
- * and cannot be told from one missed refresh by any arithmetic on this data,
- * so it is reported and not accused. Three or more is past anything a
- * refresh-rate change explains, and is the honest count of frames lost.
- *
- * `off` is the gaps that are not a whole number of beats at all. A panel that
- * stepped to some third rate - 90Hz is 1.33 beats of 120 - lands there rather
- * than in the two counts, which is the point: it is the one shape in the data
- * that says the beat itself moved. Overlaps `twos`/`overs` by design.
- */
+// The reading of a run of frame gaps, in ms. The beat is the 5th percentile, not
+// the median: panels change refresh rate on their own, which drags a median.
+// Two-beat gaps are kept apart from three or more, since a drop from 120 to 60 Hz
+// looks like one missed refresh. `off` is gaps that are not whole beats (a third
+// refresh rate); it overlaps `twos` and `overs` by design.
 export function frameStats(gaps: readonly number[], beat = 0): FrameStats {
   const sorted = [...gaps].sort((a, b) => a - b);
   const median = pct(sorted, 0.5) || 0;
-  const janks = median ? gaps.filter(g => g > median * 1.5).length : 0;
   // `beat`, when given, is one measured elsewhere: see summariseGaps().
   const base = beat || pct(sorted, 0.05) || median;
   const twos = base ? gaps.filter(g => g >= base * 1.5 && g < base * 2.5).length : 0;
@@ -63,7 +37,7 @@ export function frameStats(gaps: readonly number[], beat = 0): FrameStats {
     const f = g / base;
     return f > A_FRAME && Math.abs(f - Math.round(f)) > OFF_BEAT;
   }).length : 0;
-  return { sorted, median, janks, base, twos, overs, off };
+  return { sorted, median, base, twos, overs, off };
 }
 
 /** A number rounded to `places` decimals, as a number - what a JSON file wants. */
@@ -83,14 +57,9 @@ export type GapSummary = {
   p50: number, p95: number, p99: number, worst: number,
 };
 
-/**
- * The summary of a run of gaps, counted in its own beat - or in `beat` when
- * one is given, which is for a stretch that never once reached the display's
- * rate. Its own 5th percentile is then a slow frame, and every drop counted
- * against it vanishes: a timeline scrub at 60 ms a frame scored no 3-beat gaps
- * at all against a 60 ms "beat". The benchmark hands such a scenario the beat
- * the rest of the run saw (perf/bench.ts, rebeat()).
- */
+// The summary of a run of gaps, counted in its own beat, or in `beat` for a
+// stretch that never reached the display's rate, where its own would hide every
+// drop (perf/bench.ts, rebeat()).
 export function summariseGaps(gaps: readonly number[], beat = 0): GapSummary {
   const { sorted, median, base, twos, overs, off } = frameStats(gaps, beat);
   const share = (k: number) => (gaps.length ? round(100 * k / gaps.length) : 0);
@@ -108,16 +77,9 @@ export function summariseGaps(gaps: readonly number[], beat = 0): GapSummary {
   };
 }
 
-/**
- * Frame timestamps as the file carries them: the first, then every gap, in
- * whole tenths of a millisecond.
- *
- * A timestamp series is almost all the same small number, so storing the gaps
- * rather than the times is what keeps a two-minute run in the tens of
- * kilobytes. Tenths because a rAF timestamp is coarsened to 0.1ms or worse in
- * every engine, so a finer unit would store noise. Rounded per timestamp rather
- * than per gap, so the error does not accumulate along the series.
- */
+// Frame timestamps as the file carries them: the first, then every gap, in tenths
+// of a millisecond (rAF is no finer). Rounded per timestamp, so error does not
+// accumulate.
 export function encodeSeries(times: readonly number[]): { t0: number, d: number[] } {
   if (!times.length) return { t0: 0, d: [] };
   const tenths = times.map(t => Math.round(t * 10));
@@ -141,14 +103,8 @@ export function gapsOf(times: readonly number[]): number[] {
   return out;
 }
 
-/**
- * The gaps worth scoring: those that end after the warm-up.
- *
- * An adaptive panel idles at 24Hz and takes a frame or two to come back up
- * once something moves - every Feed run on the S22+ opened with a 3- or 5-beat
- * gap - so the first stretch of a scenario is a measurement of the panel
- * waking, not of the app.
- */
+// The gaps worth scoring, those ending after the warm-up: an adaptive panel idles
+// at 24 Hz and takes a few frames to come back up.
 export function scoredGaps(times: readonly number[], warmupMs: number): number[] {
   if (!times.length) return [];
   const from = times[0] + warmupMs;
@@ -157,11 +113,8 @@ export function scoredGaps(times: readonly number[], warmupMs: number): number[]
   return out;
 }
 
-/**
- * The spread of one figure across repeats of a scenario: min, max and the
- * range as a share of the mean. What the compare tool measures a change
- * against, rather than a noise level anybody assumed.
- */
+// The spread of one figure across repeats: min, max and range as a share of the
+// mean.
 export function spread(values: readonly number[]) {
   if (!values.length) return { min: 0, max: 0, rangePct: 0 };
   const min = Math.min(...values), max = Math.max(...values);
@@ -169,32 +122,15 @@ export function spread(values: readonly number[]) {
   return { min, max, rangePct: mean ? round(100 * (max - min) / mean) : 0 };
 }
 
-/** mulberry32: the whole standard board comes out of one of these and its seed. */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** The whole standard board comes out of one of these and its seed. */
+export { mulberry32 } from '../util.ts';
+export { crc32 };
 
-// ---------------------------------------------------------------------------
-// One base picture, many assets
-// ---------------------------------------------------------------------------
+// --- One base picture, many assets ---
 
-/**
- * A JPEG with a comment segment carrying `text` put in straight after its
- * start-of-image marker.
- *
- * This is how eight encodes become a hundred distinct photographs: a COM
- * segment changes the bytes, so the hash, the asset, the blob URL and the
- * browser's decode are all the card's own, and no decoder draws a pixel of it.
- * Refuses anything that does not open with SOI rather than writing a file that
- * is no longer a JPEG.
- */
+// A JPEG with a comment segment holding `text` after its start marker: different
+// bytes, hash and decode, with identical pixels. Refuses anything not starting
+// with SOI.
 export function jpegWithComment(jpeg: Uint8Array, text: string): Uint8Array {
   if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error('not a JPEG');
   const body = new TextEncoder().encode(text);
@@ -208,29 +144,10 @@ export function jpegWithComment(jpeg: Uint8Array, text: string): Uint8Array {
   return out;
 }
 
-let crcTable: Uint32Array | null = null;
-/** CRC-32 as PNG chunks carry it. */
-export function crc32(bytes: Uint8Array): number {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      crcTable[n] = c >>> 0;
-    }
-  }
-  let c = 0xffffffff;
-  for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/**
- * A PNG with a tEXt chunk carrying `text` put in after IHDR - the screenshot
- * twin of jpegWithComment(). The chunk is ancillary, so a decoder skips it;
- * its CRC is real, so a strict one does not refuse the file.
- */
+// The PNG twin of jpegWithComment(): an ancillary tEXt chunk after IHDR, with a
+// real CRC.
 export function pngWithText(png: Uint8Array, text: string): Uint8Array {
   if (png.length < 33 || PNG_SIG.some((b, i) => png[i] !== b)) throw new Error('not a PNG');
   // IHDR is always first and always 13 bytes: 8 signature + 4 length + 4 type + 13 + 4 CRC.

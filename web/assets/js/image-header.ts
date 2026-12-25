@@ -1,7 +1,5 @@
-// A raster picture's pixel dimensions, read from its header without decoding.
-// Base layer and self-contained: import/budget.ts asks before a decode is
-// allowed, canvas/display.ts before deciding whether a copy is worth making.
-// Unrecognised or truncated headers answer null - the decoder is the backstop.
+// Picture dimensions from the header, without decoding (base layer). Unknown or
+// truncated answers null; the decoder is the backstop.
 
 const u16be = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
 const u16le = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
@@ -111,13 +109,8 @@ export function imageDimensions(b: Uint8Array): Dimensions | null {
   return null;
 }
 
-/**
- * What a JPEG's EXIF block says: which way up it is (1 upright, to 8), the byte
- * that says so (0 for none), and where the camera's own small copy of it sits.
- * Null for anything that is not a JPEG or whose EXIF does not read as one; no
- * EXIF at all is upright, no copy. Every offset is the file's own claim, so each
- * is held to the block it is in.
- */
+/** A JPEG's orientation (1-8), the byte holding it (0 none) and its embedded
+ *  small copy; null if not readable as JPEG EXIF. Offsets are held to the block. */
 export type JpegExif = { turn: number, turnAt: number, preview: { at: number, len: number } | null };
 
 export function jpegExif(b: Uint8Array): JpegExif | null {

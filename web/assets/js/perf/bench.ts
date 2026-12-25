@@ -33,9 +33,7 @@ const LONG_FRAME_MS = 50;
 const IDLE_QUIET_MS = 1000;
 const IDLE_MAX_MS = 15000;
 
-// ---------------------------------------------------------------------------
-// Options and the file
-// ---------------------------------------------------------------------------
+// --- Options and the file ---
 
 /** The switches a run may throw, each recorded in the file and in its name. */
 type BenchSwitches = {
@@ -158,9 +156,7 @@ export type BenchResult = {
   cancelled: boolean,
 };
 
-// ---------------------------------------------------------------------------
-// What the engine is handed
-// ---------------------------------------------------------------------------
+// --- What the engine is handed ---
 
 /** The commands a scenario drives, as `cmds` has them. Whatever they answer is not read. */
 type BenchCommands = {
@@ -190,9 +186,7 @@ type BenchDeps = {
     Promise<{ seed: number, generationMs: number, cards: number, assetBytes: number }>,
 };
 
-// ---------------------------------------------------------------------------
-// Scenarios
-// ---------------------------------------------------------------------------
+// --- Scenarios ---
 
 type Fit = { pan: { x: number, y: number }, zoom: number, w: number, h: number };
 
@@ -222,10 +216,7 @@ type Scenario = {
   run(ctx: Ctx): Promise<{ settleMs?: number } | void>,
 };
 
-/**
- * Close the viewer the way its own button does, so its teardown runs (the
- * close function is the viewer's own and not exported). Only when it is open.
- */
+// Close the viewer with its own button, so its teardown runs.
 function closeViewer() {
   const dlg = document.getElementById('viewer');
   if (dlg instanceof HTMLDialogElement && dlg.open) document.getElementById('viewer-close')?.click();
@@ -413,9 +404,7 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Reading the page
-// ---------------------------------------------------------------------------
+// --- Reading the page ---
 
 /** The long-animation-frame entry, as far as it is read here. Chromium 123+. */
 type LoafEntry = {
@@ -433,11 +422,8 @@ const numberAt = (obj: unknown, key: string) => {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 };
 
-/**
- * Read a long-animation-frame entry into the fields used here. By name rather
- * than by cast: lib.dom does not carry the type yet, and an engine midway
- * through shipping it may lack a field, which reads as 0 and is skipped below.
- */
+// Read a long-animation-frame entry by name: lib.dom lacks the type, and a
+// missing field reads as 0.
 function readLoaf(e: PerformanceEntry): LoafEntry {
   const scripts = isRecord(e) ? e.scripts : undefined;
   return {
@@ -547,16 +533,10 @@ export function summaryLine(r: BenchResult): string {
   return [head, ...parts].join(' | ');
 }
 
-/**
- * The options a `#bench:` address carries, for the device that has no console:
- * `#bench:quality=light,grid=off,repeat=3,only=zoom-sweep.pan-fit`. Anything
- * not understood is left out rather than guessed at, and named in `unknown` so
- * the overlay can say so - a switch that silently did nothing is a run that
- * has to be taken again.
- *
- * `#bench:board` is the board alone: built and left on screen with nothing run,
- * for trying a gesture by hand on the board the numbers come from (`open`).
- */
+// The options a `#bench:` address carries, for a device with no console, e.g.
+// `#bench:quality=light,grid=off,repeat=3,only=zoom-sweep.pan-fit`. Unknown words
+// are reported in `unknown`, not guessed at. `#bench:board` only builds the board
+// (`open`).
 export function parseBenchHash(hash: string): { options: BenchOptions, seed: number | null, unknown: string[], open: boolean } {
   const options: BenchOptions = {};
   const switches: BenchSwitches = {};
@@ -582,19 +562,13 @@ export function parseBenchHash(hash: string): { options: BenchOptions, seed: num
   return { options, seed, unknown, open };
 }
 
-// ---------------------------------------------------------------------------
-// The engine
-// ---------------------------------------------------------------------------
+// --- The engine ---
 
 /** A scenario whose own beat is this much slower than the run's never reached the display's rate. */
 const SLOW_BEAT = 1.4;
 
-/**
- * Count the tail of every scenario that never reached the display's rate in
- * the beat the rest of the run saw, rather than in its own. See summariseGaps()
- * in perf/frames.ts: a scenario where every frame is slow has a slow frame for
- * a beat, and its dropped frames stop counting. Marked `beatFrom: 'run'`.
- */
+// Count scenarios that never reached the display's rate in the run's beat instead
+// of their own (see summariseGaps()). Marked `beatFrom: 'run'`.
 export function rebeat(results: ScenarioResult[], beat: number) {
   if (!beat) return;
   for (const s of results) {
@@ -683,9 +657,8 @@ export function createBench(deps: BenchDeps) {
     const sincePrevious = sincePreviousRun();
     const view = { pan: { ...vp.pan }, zoom: vp.zoom };
     const sidebarWas = sidebarIsOpen();
-    // The leak check: every card discard() throws away, and how many of those
-    // the collector has since taken. A count that stays at zero while the
-    // other climbs is the 2026-09-23 leak.
+    // The leak check: cards discard() threw away, and how many the collector has
+    // since taken.
     let discarded = 0, finalised = 0;
     const registry = typeof FinalizationRegistry === 'function'
       ? new FinalizationRegistry<number>(() => { finalised++; }) : null;
@@ -799,11 +772,8 @@ export function createBench(deps: BenchDeps) {
     requestAnimationFrame(now => (signal?.aborted ? reject(new Cancelled()) : resolve(now)));
   });
 
-  /**
-   * Wait for a page with nothing left to do: every mounted picture decoded, and
-   * a second of frames with no long one among them. Gives up after fifteen
-   * seconds and runs anyway - a board that never settles is itself the result.
-   */
+  // Wait for every mounted picture to decode and a second without a long frame.
+  // After fifteen seconds it runs anyway.
   async function waitIdle(signal?: AbortSignal) {
     const imgs = [...vp.world.getElementsByTagName('img')];
     await Promise.race([

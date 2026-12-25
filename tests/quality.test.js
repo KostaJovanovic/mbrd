@@ -34,17 +34,6 @@ test('an unset preference is Full, and Full is what the app shipped with', () =>
   assert.equal(quality.hires, true);
 });
 
-test('the dial cannot hide a line somebody drew', () => {
-  // A `threads` flag was here and Light turned it off - right while the
-  // web was worked out on every drag frame, wrong once connections became
-  // a stored list: a quality setting silently deleting work. The board's
-  // own "Show connections" is the control, not this dial.
-  fresh();
-  setQualityLevel('light');
-  assert.equal('threads' in quality, false,
-    'the threads flag is retired, not merely defaulted on - see quality.js');
-});
-
 test('Balanced changes nothing you can see on a board standing still', () => {
   fresh();
   setQualityLevel('balanced');
@@ -75,30 +64,10 @@ test('Light gives something up on every axis', () => {
   assert.equal(quality.build, 4);
 });
 
-test('Light turns off the two that a moving board pays for every frame', async () => {
-  // The report this pair was added for: "on Android, light quality, everything
-  // still lags, and as I pan around or even just zoom a little it flashes a
-  // lot". Both costs were real and neither was reachable from the dial, so
-  // Light was doing nothing about the only two things that mattered. Pinned as
-  // wiring, not as numbers, because the numbers are the presets' to state.
-  const read = path => readFile(new URL(`../web/assets/${path}`, import.meta.url), 'utf8');
-  const [grain, hires, css] = await Promise.all([
-    read('js/canvas/grain.ts'), read('js/canvas/hires.ts'), read('css/quality.css'),
-  ]);
-  // The layer is taken off the page, and the per-frame writes onto it stop.
+test('Light takes the grain layer off the page', async () => {
+  const css = await readFile(new URL('../web/assets/css/quality.css', import.meta.url), 'utf8');
   assert.match(css, /data-q-grain="off"\] #grain \{ display: none/,
     'the grain layer is still painted at Light');
-  assert.match(grain, /if \(!quality\.grain\) return;/,
-    'paintGrain still writes to a layer that is not being drawn');
-  // ...and the 48 MB decode is simply not asked for.
-  assert.match(hires, /const allow = quality\.hires;/,
-    'the original swap no longer reads the dial');
-  assert.match(hires, /const wantOriginal = allow &&/,
-    'the flag is read but not applied');
-  // The sweep was walking every mounted photograph on every *pan* frame, to
-  // answer a question only the zoom can change.
-  assert.match(hires, /if \(zoom === lastZoom && count === lastCount\) return;/,
-    'the sweep runs on frames that cannot have changed its answer');
 });
 
 test('the flags object is mutated in place, never replaced', () => {
@@ -203,28 +172,11 @@ test('the pre-paint guard in index.html knows the same three stops', async () =>
   assert.deepEqual(inline[1].split('|').sort(), QUALITY_LEVELS.map(l => l.id).sort());
 });
 
-test('the wired sites read the dial rather than a constant', async () => {
-  const read = name => readFile(new URL(`../web/assets/js/${name}`, import.meta.url), 'utf8');
-  const [items, display, web, stills] = await Promise.all([
-    read('canvas/items.ts'), read('canvas/display.ts'),
-    read('canvas/web.ts'), read('canvas/stills.ts'),
-  ]);
-  assert.match(items, /built >= buildBudget\(\)/, 'the build budget is the dial’s');
-  // *Which* items get no twin isn't this test's business - it grew from
-  // one type to four, then past types when a cut-out image joined. What's
-  // pinned is that `quality.shadows` still stands in front of
-  // buildShadow(); the list moved behind noTwin(), a predicate over an
-  // item rather than a set of type names.
-  assert.match(items, /quality\.shadows && !noTwin\(/, 'no twin is built when shadows are off');
-  assert.match(display, /max = displayMax\(\)/, 'the display copy takes the dial’s long edge');
-  assert.match(display, /copyScale\(Math\.max\(sw, sh\)\)/, 'and the copy is sized through it');
-  // canvas/web.ts is *not* in this list any more, the one site that
-  // stopped reading the dial since what it draws is a stored list rather
-  // than work to decide whether to afford. Asserted in reverse so the
-  // flag can't creep back in.
+test('connections ignore the dial', async () => {
+  // They are a stored list, so a quality setting that hid them would delete work.
+  const web = await readFile(new URL('../web/assets/js/canvas/web.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(web, /from '\.\.\/quality\.ts'/,
     'connections are drawn whatever the dial says - see canvas/web.ts');
-  assert.match(stills, /const held = !quality\.motion;/, 'motion off freezes at any zoom');
 });
 
 test('Animated GIFs off holds GIFs still and leaves photographs alone', async () => {

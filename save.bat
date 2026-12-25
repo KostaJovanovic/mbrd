@@ -43,7 +43,6 @@ rem the prompt's own default, v<version>. QUICK is a flag on the one save
 rem routine rather than a second copy of it, because two copies of a routine
 rem this long disagree the first time only one of them is fixed.
 
-set FORCE_MODE=0
 set COMMIT_ONLY=0
 set RELEASE_MODE=0
 set "QUICK=0"
@@ -65,19 +64,9 @@ rem it commits where you are and then pushes something else, and reports success
 rem for having done it. Resolved once, here, and used everywhere.
 call :resolvebranch
 
-rem set "VAR=value" and not set VAR=value, and this is not a style choice.
-rem
-rem Inside parentheses, `set FORCE_MODE=1 & set ACTION=save` assigns everything
-rem up to the `&` - including the space in front of it. FORCE_MODE becomes "1 ",
-rem every `if "%FORCE_MODE%"=="1"` below compares unequal, and the flag silently
-rem does nothing. All four of these lines had it, and so did the menu: `save.bat
-rem commit` set COMMIT_ONLY and then asked to push anyway, because the answer to
-rem "is this commit-only" was a string that only looked like 1. The quoted form
-rem ends the value at the closing quote and is immune to it.
-if /i "%ACTION%"=="--force"   (set "FORCE_MODE=1" & set "ACTION=save")
+rem Always set "VAR=value": inside parentheses, `set X=1 & set Y=2` puts the
+rem space before the & into X, and every `if "%X%"=="1"` then compares unequal.
 if /i "%ACTION%"=="commit"    (set "COMMIT_ONLY=1" & set "ACTION=save")
-if /i "%ACTION%"=="--commit"  (set "COMMIT_ONLY=1" & set "ACTION=save")
-if /i "%ACTION%"=="--no-push" (set "COMMIT_ONLY=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick"        (set "QUICK=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick-commit" (set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
 rem A crown is a quick-commit that also makes this commit the next X.0.
@@ -378,8 +367,6 @@ if "%REMOTE%"=="" (
   if "%QUICK%"=="1" set "SAVE_ERROR=1"
   goto end
 )
-
-if "%FORCE_MODE%"=="1" goto forcepush
 
 if "%BRANCH%"=="" goto nobranch
 rem `quick` was the answer to this question.

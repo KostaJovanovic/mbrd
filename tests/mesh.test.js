@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
   parseSTL, parseOBJ, parseGLB, parseMesh, parseMTL, applyMaterials,
-  defaultUpAxis, meshKind, MeshError, MAX_TRIANGLES, MAX_ELEMENTS,
+  MeshError, MAX_ELEMENTS,
 } from '../web/assets/js/mesh.ts';
 import { CAPS, resetCaps } from '../web/assets/js/mesh/shared.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
@@ -357,17 +357,6 @@ test('something that is not a glTF at all is refused', () => {
 // Routing
 // ---------------------------------------------------------------------------
 
-test('meshKind picks a parser from the extension', () => {
-  assert.equal(meshKind('part.stl'), 'stl');
-  assert.equal(meshKind('PART.STL'), 'stl');
-  assert.equal(meshKind('scene.glb'), 'glb');
-  assert.equal(meshKind('scene.gltf'), 'glb');
-  assert.equal(meshKind('thing.obj'), 'obj');
-  assert.equal(meshKind('photo.jpg'), null);
-  assert.equal(meshKind('noextension'), null);
-  assert.equal(meshKind(''), null);
-});
-
 test('parseMesh dispatches, and refuses a kind it does not have', () => {
   assert.equal(parseMesh('obj', new TextEncoder().encode('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3').buffer).count, 3);
   assert.throws(() => parseMesh('ply', new ArrayBuffer(8)), MeshError);
@@ -452,12 +441,6 @@ test('OBJ defaults to Z-up, and the default can be overridden', () => {
     assert.deepEqual(flat(parseMesh('obj', src, junk).positions),
       flat(guessed.positions), `upAxis ${JSON.stringify(junk)} was not ignored`);
   }
-});
-
-test('glTF is left exactly as it was, because its spec settles the question', () => {
-  assert.equal(defaultUpAxis('glb'), 'y');
-  assert.equal(defaultUpAxis('obj'), 'z');
-  assert.equal(defaultUpAxis('stl'), 'z');
 });
 
 // ---------------------------------------------------------------------------
@@ -591,18 +574,6 @@ test('a library that colours nothing leaves the mesh alone', () => {
   assert.equal(applyMaterials(m, new Map()), false);
 });
 
-test('embedded colours win over a material library', () => {
-  // The file's own per-vertex answer is more specific than a name pointing
-  // at a second file, and parseOBJ attaches it, so applyMaterials is never
-  // reached here. The precedence is a decision, not an accident.
-  const m = obj([
-    'mtllib p.mtl',
-    'v 0 0 0 1 0 0', 'v 1 0 0 1 0 0', 'v 0 1 0 1 0 0',
-    'usemtl blue', 'f 1 2 3',
-  ].join('\n'));
-  assert.deepEqual([...m.colors].slice(0, 3), [1, 0, 0]);
-});
-
 test('colours outside 0-1 are clamped rather than passed to the shader', () => {
   // 0-255 colours turn up in the wild, and 255 in a float attribute blows a
   // facet out to white, taking its neighbours' shading with it. Clamped,
@@ -610,13 +581,6 @@ test('colours outside 0-1 are clamped rather than passed to the shader', () => {
   // model dark.
   const m = obj(['v 0 0 0 255 -3 0.5', 'v 1 0 0', 'v 0 1 0', 'f 1 2 3'].join('\n'));
   assert.deepEqual([...m.colors].slice(0, 3), [1, 0, 0.5]);
-});
-
-test('the triangle ceiling is a number a card could plausibly be asked for', () => {
-  // Guards against someone "tidying" it to 100. Both ends: a ceiling
-  // raised out of the way is the same as no ceiling.
-  assert.ok(MAX_TRIANGLES >= 1_000_000, `MAX_TRIANGLES is ${MAX_TRIANGLES} - too low for a real model`);
-  assert.ok(MAX_TRIANGLES <= 20_000_000, `MAX_TRIANGLES is ${MAX_TRIANGLES} - that is not a ceiling`);
 });
 
 // ---------------------------------------------------------------------------

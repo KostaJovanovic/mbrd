@@ -1,7 +1,5 @@
-// Byte readers for the hand-written binary parsers under import/ and mesh/:
-// a range of a file, integers at an offset in either order, and short Latin-1
-// runs. Each parser bounds-checks before it reads; only ascii() checks again,
-// because a tag compared against a string reads the same whether it ran short.
+// Byte readers for the binary parsers. Callers bounds-check; only ascii() checks
+// too, since a short tag would compare the same.
 
 /** Backed by an ArrayBuffer, which a Blob part has to be. */
 export type Bytes = Uint8Array<ArrayBuffer>;
@@ -31,3 +29,31 @@ export const ascii = (b: Uint8Array, i: number, n = 4) =>
   i + n <= b.length ? String.fromCharCode(...b.subarray(i, i + n)) : '';
 
 export const latin1 = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
+
+export function toBase64(b: Uint8Array): string {
+  let s = '';
+  // In runs: a spread argument list has a length limit.
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Throws, as atob() does, for text that is not base64. */
+export function fromBase64(text: string): Bytes {
+  const s = atob(text);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, i) => {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+/** CRC-32 as ZIP and PNG carry it. `before` is the answer for the bytes ahead of these. */
+export function crc32(b: Uint8Array, before = 0): number {
+  let c = before ^ 0xffffffff;
+  for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}

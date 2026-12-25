@@ -1,7 +1,5 @@
-// The viewing copy a share link can send instead of the whole board: each
-// photograph as its ~1024 px display copy, each clip as its poster frame, and
-// no bin and no history. Pure over a serialised board. The packer then carries
-// only the bytes the copy still names, which is where the saving comes from.
+// The viewing copy a share link can send: display copies, poster frames, no bin
+// or history. Pure; the packer carries only what the copy still names.
 
 import type { Item } from '../board-model.ts';
 import { reachable } from '../board-tree.ts';
@@ -13,20 +11,10 @@ import type { PackedBoard } from './mbrd.ts';
 const hashIn = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /**
- * The board as a recipient would view it (research/old/done-2026-09-15.md,
- * R13). `held` says whether this machine has the bytes for a hash: a card is
- * only pointed at a smaller picture that will actually be in the file.
- *
- * - A photograph with a baked display copy (`meta.display`) shows that copy.
- *   Its crop, turn and cut-out still apply: `crop` is fractions of the source,
- *   so it is the same region of a smaller picture.
- * - A clip with a poster (`meta.cover`) becomes a picture of that poster. A
- *   clip is most of the weight of most heavy boards, and a frame of it is what
- *   a viewer sees before they press play anyway.
- * - The bin and the history go: both hold originals the copy leaves out.
- * - The boards inside it get the same, and one whose card was in a bin goes.
- *
- * Everything else rides as it is. Nothing given is changed.
+ * The board as a recipient views it; `held` keeps a card off a smaller picture
+ * that is not here. Photos use meta.display (crop is fractional, so it still
+ * applies), clips their meta.cover; bin and history go, inner boards too. The
+ * input is not changed.
  */
 export function viewingCopy<T extends PackedBoard>(data: T, held: (hash: string) => boolean): T {
   const copy: T = { ...data, items: data.items.map(item => lighter(item, held)), trash: [] };

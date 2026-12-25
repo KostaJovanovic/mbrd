@@ -1,8 +1,5 @@
-// The example board: what Help > Take the Tour and the board list's Example
-// board open. Plain board.json data, no assets, so it costs no download and
-// loadBoard() normalises it like any file. It becomes an ordinary board of the
-// user's own the moment it opens - newBoard() files it, and nothing marks it.
-// Its tour is the app's tour: each stop is one thing a first visit wants to know.
+// The example board (Help > Take the Tour): plain board.json data with no
+// assets. It opens as the user's own; its stops are the app's tour.
 
 /** Everything sits this far below the origin, clear of the title card above it. */
 const DOWN = 320;

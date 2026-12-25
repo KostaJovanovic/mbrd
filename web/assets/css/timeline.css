@@ -310,7 +310,6 @@
   background: color-mix(in srgb, var(--ink) 12%, var(--paper-card));
   color: var(--ink);
   box-shadow: none;
-  transform: none;
 }
 
 /* Ruled (editable) step wears a ring. Most steps are sealed, so the

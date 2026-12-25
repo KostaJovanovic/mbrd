@@ -4,7 +4,7 @@
 // cursor and touch-action are each place's own stylesheet's.
 
 import { travelMs } from '../canvas/viewport.ts';
-import { capturePointerSafely } from '../util.ts';
+import { capturePointerSafely, readToken } from '../util.ts';
 
 /** How far in a picture goes. Past this a photograph is pixels, not detail. */
 const ZOOM_MAX = 8;
@@ -17,48 +17,26 @@ const GLIDE_TAU = 0.34;
 const GLIDE_MIN = 120;
 const GLIDE_STOP = 8;
 
-/**
- * How far something follows a finger that has gone `over` past where it can
- * go: diminishing, never stopping dead and never keeping up. The board's own
- * curve (canvas/viewport.ts), copied rather than exported, since it is two lines.
- */
+/** How far something follows a finger that has gone `over` past its limit:
+ *  diminishing. The board's curve (canvas/viewport.ts), copied: it is two lines. */
 const RUBBER_K = 0.55;
 export const give = (over: number, dim: number) => (over * dim * RUBBER_K) / (dim + RUBBER_K * Math.abs(over));
 
 /** The app's own curve, read off the tokens. */
-export const cssEase = () => getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
+export const cssEase = () => readToken('--ease') || 'ease-out';
 
 /**
- * Wheel, pinch and drag over an open picture. Fitting to the window handles
- * "too small to see" only partly - a 6000px scan fitted to a laptop is
- * still a tenth its own detail.
- *
- * **One transform on the picture itself**, no wrapper - `translate(...)
- * scale(...)` on the element's own style, cheapest for the compositor and
- * survives the picture being swapped underneath (crop's display copy
- * replaces `src`, not the node).
- *
- * **The zoom goes to the pointer, not the middle** - keeps the point under
- * the cursor fixed; zooming to centre is what makes other viewers feel like
- * they're fighting you. **The pan is bounded, not free**: half the scaled
- * picture past the window edge plus a margin, so a fling can't lose it
- * off-screen. A finger may pull past that bound against a rubber band, and
- * the picture settles back when let go. Returns its own detach, since one of
- * the listeners isn't on the picture and would outlive it, and the way back to
- * fitted. `frame` is what the picture is seen through, the window when left out.
- * With `brush`, one finger and the left button are for drawing on it
- * (ui/cut-editor.ts): the other buttons pan, and so do two fingers as they pinch.
+ * Wheel, pinch and drag over an open picture. One transform on the picture
+ * itself, so it survives the src being swapped. Zoom goes to the pointer; the pan
+ * is bounded, with a rubber band. Returns a detach (one listener is not on the
+ * picture) and a reset to fitted. `frame` is what it is seen through, else the
+ * window. With `brush`, one finger and the left button draw on it
+ * (ui/cut-editor.ts): other buttons and two fingers pan.
  */
 export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void } {
   let scale = 1, tx = 0, ty = 0;
-  // Whatever the view already wrote (the mirror, see the viewer's image view),
-  // read once and kept underneath - so this knows nothing about flips and
-  // any future base transform composes the same way.
-  //
-  // Last in the list, so it applies *first* (CSS transform lists apply
-  // right to left): turn in the picture's own space, then pan/zoom in the
-  // window's - the only order where a drag on a mirrored photo still
-  // follows the hand.
+    // The view's own transform (the mirror), kept underneath and listed last so it
+    // applies first: a drag on a mirrored photo then follows the hand.
   const base = img.style.transform;
 
   const paint = () => {

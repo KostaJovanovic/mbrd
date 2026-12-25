@@ -431,26 +431,8 @@
    The now-playing bar (ui/nowplaying.ts)
    --------------------------------------------------------- */
 
-/* ── The gap along the foot, which two bars share ──────────────────────────
-
-   The bottom edge has furniture at both ends - the bin's row on the left, the
-   zoom cluster on the right - and the space between them is where anything
-   else along that edge has to fit. The player wants it, and so did the
-   Timeline before it docked under the whole edge. So the arithmetic is named
-   here, once, at the root, rather than computed twice.
-
-   That is not tidiness. The terms below are measurements of *other rules* - the
-   bin's row is a chrome button, a gap and the undo bar, the zoom cluster is a
-   bar whose width has to be stated because it cannot be derived - so a second
-   copy would go stale the day a button is added to either cluster, and it would
-   go stale in only one of the two bars. One of them would then sit on the
-   furniture and the other would not, which reads as a bug in whichever one you
-   happened to be looking at.
-
-   Two insets rather than a centre and a width, and that is the whole of how a
-   bar stays out of the way: left and right say what it must not sit on top of.
-   Narrow the window and the bar shrinks instead of sliding under the furniture;
-   open the sidebar and only one number changes. */
+/* The player's gap along the foot. --foot-left and --foot-right say what it must
+   not sit on: the bin's row on the left, the zoom cluster on the right. */
 :root {
   /* The docked Timeline's height, 0 while it is closed. ui/timeline-view.ts
      writes it; #viewport and everything anchored to the bottom edge add it. */
@@ -681,42 +663,28 @@
    stays on the window's centre line while that leaves it room, then slides
    right, then loses width - it never slides under the sidebar.
 
-   Both foot bars, because both are in the gap and a panel covers both ends of
-   it equally. The general sibling combinator only looks forward, which is why
-   #sidebar and #header-panel precede the pair in index.html and why the strip
-   sits between #toolbar and #nowplaying rather than anywhere else.
+   The general sibling combinator only looks forward, which is why #sidebar and
+   #header-panel precede #nowplaying in index.html.
 
    Below 1080px the bar used to step up over the zoom cluster once a panel
    left it too little room. A bar that jumps a row when a window is resized
    reads as broken, so it stays on the foot and narrows like at any other
    width, and sheds what it can spare as it does (the container rules after
    the bar's parts, below). */
-#sidebar.is-open ~ :is(#nowplaying, #timeline-strip) {
+#sidebar.is-open ~ #nowplaying {
   --foot-left: calc(max(var(--panel-inset), env(safe-area-inset-left))
                     + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
 /* The masthead panel is the same object from the other side. */
-#header-panel.is-open ~ :is(#nowplaying, #timeline-strip) {
+#header-panel.is-open ~ #nowplaying {
   --foot-right: calc(max(var(--panel-inset), env(safe-area-inset-right))
                      + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
 
-/* At phone width the foot is a flush line of its own - bin, handle and history
-   - and both bars stand off it full width rather than sharing it. So the corner
-   stack is no longer in the way and the gap is the screen edge and nothing
-   else.
-
-   Here rather than in mobile.css, where it was written and where it applied to
-   #nowplaying alone. The pair is defined once, in this file, and every rule
-   that changes it changes it for both bars: that is the whole of the invariant
-   in CLAUDE.md, and a player that had taken a 12px inset while the strip kept
-   the 214px one is exactly the drift it names. It costs nothing today only
-   because timeline.css hides the strip below 720px - raise that breakpoint and
-   the strip lands on the bin row with nothing to catch it. mobile.css keeps the
-   half that is about the player alone: how high it stands and how wide it may
-   be. */
+/* At phone width the bin row is a line of its own and the player stands above
+   it, so the gap is the screen edge. */
 @media (max-width: 700px) {
-  :is(#nowplaying, #timeline-strip) {
+  #nowplaying {
     --foot-left: max(12px, env(safe-area-inset-left));
     --foot-right: max(12px, env(safe-area-inset-right));
   }
@@ -748,14 +716,16 @@
   font-variant-numeric: tabular-nums;
 }
 #nowplaying .np-time.np-total { text-align: right; }
-#nowplaying .np-line {
+/* The wavy seek line: .np-line in this bar, .pw-line in the player window and
+   the viewer. */
+#nowplaying .np-line, .pw-line {
   position: relative;
   flex: 1 1 auto;
   height: 14px;          /* the target; the ink is the 2px stroke centred in it */
   cursor: pointer;
   touch-action: none;
 }
-#nowplaying .np-line-svg {
+#nowplaying .np-line-svg, .pw-line-svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -765,57 +735,44 @@
   stroke-linecap: round;
 }
 /* Caught: the line thickens under the finger (media/transport.ts bindScrub),
-   the iOS sign that the scrubber has it, since on a phone the thumb covers the
-   playhead. A scale, so it stays on the compositor. */
-#nowplaying .np-line.is-scrubbing .np-line-svg { scale: 1 2; }
+   which covers the playhead on a phone. A scale stays on the compositor. */
+#nowplaying .np-line.is-scrubbing .np-line-svg, .pw-line.is-scrubbing .pw-line-svg { scale: 1 2; }
 @media (prefers-reduced-motion: no-preference) {
-  #nowplaying .np-line-svg { transition: scale var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease); }
+  #nowplaying .np-line-svg, .pw-line-svg { transition: scale var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease); }
 }
 #nowplaying .np-line-base { stroke: color-mix(in srgb, var(--ink) 22%, transparent); }
-/* The base (unplayed) line is clipped to the part *past* the playhead, so the
-   grey does not sit under the played wave - the two meet at --np-progress and the
-   line reads as wave-then-plain rather than wave-over-grey. The base svg is the
-   direct child; the fill's svg is inside .np-line-fill. */
-#nowplaying .np-line > .np-line-svg {
-  clip-path: inset(0 0 0 calc(var(--np-progress, 0) * 100%));
-}
-/* The played portion, revealed left-to-right to --np-progress - the same clip the
-   card's waveform fill uses. */
-#nowplaying .np-line-fill {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 calc((1 - var(--np-progress, 0)) * 100%) 0 0);
-}
-#nowplaying .np-line-fill-line,
-#nowplaying .np-line-fill-wave { stroke: var(--accent-text); }
-/* Straight at the middle and hard ends of the whimsy axis; a Material-You wave at
-   the soft end, the tier that already rounds and softens everything else. */
-/* view-box, so the scroll below translates in the wave's own user units (which
-   sizeWave has made one-to-one with pixels) rather than in the path's bounding box. */
-#nowplaying .np-line-fill-wave { display: none; transform-box: view-box; }
-:root[data-whimsy="0"] #nowplaying .np-line-fill > .np-line-svg:not(.np-line-wave-svg) { opacity: 0; }
-:root[data-whimsy="0"] #nowplaying .np-line-fill-wave {
+.pw-line-base { stroke: color-mix(in srgb, var(--ink) 20%, transparent); }
+/* The unplayed line shows only past the playhead and the played one only before
+   it. The base svg is the direct child; the fill's are inside *-line-fill. */
+#nowplaying .np-line > .np-line-svg { clip-path: inset(0 0 0 calc(var(--np-progress, 0) * 100%)); }
+.pw-line > .pw-line-svg { clip-path: inset(0 0 0 calc(var(--pw-progress, 0) * 100%)); }
+#nowplaying .np-line-fill, .pw-line-fill { position: absolute; inset: 0; }
+#nowplaying .np-line-fill { clip-path: inset(0 calc((1 - var(--np-progress, 0)) * 100%) 0 0); }
+.pw-line-fill { clip-path: inset(0 calc((1 - var(--pw-progress, 0)) * 100%) 0 0); }
+#nowplaying .np-line-fill-line, .pw-line-fill-line,
+#nowplaying .np-line-fill-wave, .pw-line-fill-wave { stroke: var(--accent-text); }
+/* A wave at the soft end of the whimsy axis, straight elsewhere. view-box, so the
+   scroll moves in the wave's own user units, which are pixels. */
+#nowplaying .np-line-fill-wave, .pw-line-fill-wave { display: none; transform-box: view-box; }
+:root[data-whimsy="0"] #nowplaying .np-line-fill > .np-line-svg:not(.np-line-wave-svg),
+:root[data-whimsy="0"] .pw-line-fill > .pw-line-svg:not(.pw-line-wave-svg) { opacity: 0; }
+:root[data-whimsy="0"] #nowplaying .np-line-fill-wave,
+:root[data-whimsy="0"] .pw-line-fill-wave {
   display: block;
-  /* Slowly leftward by exactly one period. WAVE_HALF is 7px and one whole period is
-     2 * WAVE_HALF = 14 user units; sizeWave() makes a user unit a pixel and lays the
-     path two periods past the edge, so translating by one period and looping is
-     seamless - the wave repeats, so the reset is invisible. Keep this 14 in step with
-     WAVE_HALF in ui/nowplaying.ts. Slow: a period every few seconds. */
+  /* One period, so the loop has no seam: 14 is 2 * WAVE_HALF (ui/nowplaying.ts). */
   animation: seek-wave 3s linear infinite;
 }
 @keyframes seek-wave { to { transform: translateX(-14px); } }
-#nowplaying.is-paused .np-line-fill-wave { animation-play-state: paused; }
-/* Paused, at the soft end: the scroll stops and the wave becomes a plain straight
-   line. Both fills stay drawn and cross-fade on opacity (--dur-fast, the
-   transition on .np-line-svg above), so the wave settles into the line and
-   swells back out of it on play. Not by scaling the wave to nothing: a
-   scaled-to-zero group left no line at all on some engines, so the played part
-   of the scrubber vanished on pause. The straight fill is the played portion at
-   full ink; the grey base carries the rest. */
-:root[data-whimsy="0"] #nowplaying.is-paused .np-line-wave-svg { opacity: 0; }
-:root[data-whimsy="0"] #nowplaying.is-paused .np-line-fill > .np-line-svg:not(.np-line-wave-svg) { opacity: 1; }
+/* Paused: the scroll stops and the wave cross-fades into the straight line.
+   Scaling the wave to nothing instead left no line at all on some engines. */
+#nowplaying.is-paused .np-line-fill-wave, .pw-player.is-paused .pw-line-fill-wave { animation-play-state: paused; }
+:root[data-whimsy="0"] #nowplaying.is-paused .np-line-wave-svg,
+:root[data-whimsy="0"] .pw-player.is-paused .pw-line-wave-svg { opacity: 0; }
+:root[data-whimsy="0"] #nowplaying.is-paused .np-line-fill > .np-line-svg:not(.np-line-wave-svg),
+:root[data-whimsy="0"] .pw-player.is-paused .pw-line-fill > .pw-line-svg:not(.pw-line-wave-svg) { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-whimsy="0"] #nowplaying .np-line-fill-wave { animation: none; }
+  :root[data-whimsy="0"] #nowplaying .np-line-fill-wave,
+  :root[data-whimsy="0"] .pw-line-fill-wave { animation: none; }
 }
 /* The volume, and the icon is the label. A word here would be the only text in
    the bar competing with the track's own name, and a speaker is the one glyph
@@ -901,29 +858,48 @@
    read would take pointer-events with it and leave the tour with no visible way
    on or out. The board's own furniture still goes; this stays, because it is the
    thing the board is currently being read through. */
-#tour {
-  --tour-gap: 12px;
-
+/* The bar at the foot, the tour's and the tour editor's. */
+#tour, #tour-editor {
   position: fixed;
   z-index: var(--z-chrome-over);
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
   left: max(16px, env(safe-area-inset-left));
   right: max(16px, env(safe-area-inset-right));
-  /* A fixed width, so the controls row stays put as names change length. */
-  width: min(440px, 100vw - 32px);
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 8px 6px;
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
   -webkit-user-select: none;
   user-select: none;
+  /* It rises from under the edge. The script unhides it a frame before it adds
+     .is-up, or it would jump instead. */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(100% + 24px)) scale(0.98);
+  transition: opacity var(--dur-fast) var(--ease),
+              transform var(--dur-fast) var(--ease);
 }
-#tour[hidden] { display: none; }
+#tour.is-up, #tour-editor.is-up {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity var(--dur-base) var(--ease),
+              transform var(--dur-base) var(--ease-back);
+}
+#tour[hidden], #tour-editor[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #tour, #tour-editor { transform: none; }
+}
+#tour {
+  --tour-gap: 12px;
+  /* A fixed width, so the controls row stays put as names change length. */
+  width: min(440px, 100vw - 32px);
+  gap: 2px;
+  padding: 8px 8px 6px;
+}
 /* Above the player rather than over it. The sum is each term named: the bar's
    own height at this padding, plus the gap the player keeps from the edge. */
 #nowplaying:not([hidden]) ~ #tour {
@@ -938,29 +914,6 @@
 #header-panel.is-open ~ #tour {
   right: calc(max(var(--panel-inset), env(safe-area-inset-right))
               + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
-}
-
-/* The entrance, in the player's own idiom: up from under the edge, and back
-   under it on the way out. ui/tour.ts unhides a frame before it adds .is-up,
-   because an element going straight from display:none to its final state is a
-   jump rather than a transition. */
-#tour {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(calc(100% + 24px)) scale(0.98);
-  transition: opacity var(--dur-fast) var(--ease),
-              transform var(--dur-fast) var(--ease);
-}
-#tour.is-up {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-  transition: opacity var(--dur-base) var(--ease),
-              transform var(--dur-base) var(--ease-back);
-}
-/* Reduced motion: a fade where it rests rather than a rise from under the edge. */
-@media (prefers-reduced-motion: reduce) {
-  #tour { transform: none; }
 }
 
 /* Two rows. The top one is what this stop is and what is said about it, the
@@ -1174,19 +1127,12 @@
   transition: opacity var(--dur-base) var(--ease);
 }
 
-/* Done selecting: top centre, at the top row's one height, in #clean-top's ✕
-   idiom - paper, hairline and leaf, with the whimsy dial's lift and press. */
-#pick-done {
-  position: fixed;
-  z-index: calc(var(--z-overlay) + 2);
-  top: max(14px, env(safe-area-inset-top));
-  left: 50%;
-  translate: -50% 0;
-  display: none;
+/* Done selecting (#pick-done) and the game's ✕ (.clean-x): one button, at the
+   top row's height, with the whimsy dial's lift and press. */
+#pick-done, #clean-top .clean-x {
   align-items: center;
   gap: 6px;
   min-height: var(--chrome-button-h);
-  padding: 0 14px;
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--leaf);
   background: var(--paper);
@@ -1200,27 +1146,37 @@
     transform var(--dur-base) var(--ease-back),
     color var(--dur-fast) var(--ease);
 }
-:root.is-picking #pick-done { display: inline-flex; }
 @media (hover: hover) {
-  #pick-done:hover {
+  #pick-done:hover, #clean-top .clean-x:hover {
     background: var(--paper-2);
     border-color: var(--accent-text);
     color: var(--accent-deep);
     transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
   }
 }
-#pick-done:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-#pick-done:active {
+#pick-done:focus-visible, #clean-top .clean-x:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
+/* A faster curve on press: the hover's spring is too slow for a click. */
+#pick-done:active, #clean-top .clean-x:active {
   transform: scale(var(--btn-press));
   background: var(--paper-3);
   transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-#pick-done .ico {
+#pick-done .ico, #clean-top .clean-x .ico {
   width: 16px;
   height: 16px;
   fill: none;
   stroke: currentColor;
 }
+#pick-done {
+  position: fixed;
+  z-index: calc(var(--z-overlay) + 2);
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: none;
+  padding: 0 14px;
+}
+:root.is-picking #pick-done { display: inline-flex; }
 
 /* And the three rules that move the tour bar out of something's way, undone -
    because the thing being got out of the way of is now invisible. Each is the
@@ -1265,47 +1221,11 @@
    Wider than #tour's 420px: that bar holds a name and a counter, and this one
    holds every stop in the tour. */
 #tour-editor {
-  position: fixed;
-  z-index: var(--z-chrome-over);
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
   width: min(760px, 100vw - 32px);
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  /* No padding here and no gap: the rows carry their own, so the hairline
-     between them runs the whole width of the bar rather than stopping short of
-     both ends like an underline under a word. */
+  /* No padding and no gap: the rows carry their own, so the hairline between
+     them runs the whole width of the bar. */
   padding: 0;
   overflow: hidden;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--shadow-1);
-  -webkit-user-select: none;
-  user-select: none;
-}
-#tour-editor[hidden] { display: none; }
-
-/* The entrance, in the tour bar's own idiom: up from under the edge, and back
-   under it on the way out. paint() unhides a frame before it adds .is-up. */
-#tour-editor {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(calc(100% + 24px)) scale(0.98);
-  transition: opacity var(--dur-fast) var(--ease),
-              transform var(--dur-fast) var(--ease);
-}
-#tour-editor.is-up {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-  transition: opacity var(--dur-base) var(--ease),
-              transform var(--dur-base) var(--ease-back);
-}
-@media (prefers-reduced-motion: reduce) {
-  #tour-editor { transform: none; }
 }
 
 /* The three rows. Heights and not paddings, so what is in them cannot make them

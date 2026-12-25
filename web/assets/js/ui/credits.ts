@@ -49,10 +49,9 @@ export function openCredits(): void {
 const moving = new WeakMap<HTMLDetailsElement, { opening: boolean, runs: Animation[] }>();
 
 /**
- * Open or close a <details> in motion: its height from wherever it is on
- * screen to where it is going, and what it holds fading and settling in with
- * it. A press mid-way turns it round from the height it has reached, so the
- * fold never jumps. Under reduced motion only the fade is kept.
+ * Open or close a <details> in motion, from wherever it is on screen: a press
+ * mid-way turns it round from the height it has reached. Under reduced motion
+ * only the fade is kept.
  */
 function swing(fold: HTMLDetailsElement, open: boolean) {
   const was = moving.get(fold);

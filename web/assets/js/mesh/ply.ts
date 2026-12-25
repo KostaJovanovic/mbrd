@@ -45,13 +45,10 @@ const FACE_LIST = new Set(['vertex_indices', 'vertex_index']);
 export function parsePLY(bytes: ArrayBuffer): Mesh {
   const u8 = new Uint8Array(bytes);
   const head = readHeader(u8);
-  if (head.format === 'ascii') return asciiBody(u8, head);
-  return binaryBody(u8, head);
+  return readBody(head.format === 'ascii' ? asciiReader(u8, head) : binaryReader(u8, head), head);
 }
 
-// ---------------------------------------------------------------------------
-// The header
-// ---------------------------------------------------------------------------
+// --- The header ---
 
 type Header = {
   format: 'ascii' | 'le' | 'be';
@@ -64,13 +61,9 @@ type Header = {
 /** Parse the header. Decoded as latin1 — the binary body may contain arbitrary
  * bytes that would break a UTF-8 decoder. */
 function readHeader(u8: Uint8Array): Header {
-  const limit = Math.min(u8.length, 1 << 20);
-  let end = -1;
-  for (let i = 0; i + 10 <= limit; i++) {
-    if (u8[i] !== 0x65) continue;                       // 'e'
-    if (matches(u8, i, 'end_header')) { end = i + 10; break; }
-  }
-  if (end < 0) throw new MeshError('This PLY has no header in it');
+  const found = latin1(u8.subarray(0, 1 << 20)).indexOf('end_header');
+  if (found < 0) throw new MeshError('This PLY has no header in it');
+  const end = found + 10;
   // Past the newline that follows, in either convention.
   let start = end;
   if (u8[start] === 0x0d) start++;
@@ -123,14 +116,7 @@ function readHeader(u8: Uint8Array): Header {
   return { format, elements, start };
 }
 
-const matches = (u8: Uint8Array, at: number, word: string) => {
-  for (let k = 0; k < word.length; k++) if (u8[at + k] !== word.charCodeAt(k)) return false;
-  return true;
-};
-
-// ---------------------------------------------------------------------------
-// What the reader is looking for
-// ---------------------------------------------------------------------------
+// --- What the reader is looking for ---
 
 /** Where the interesting properties sit within one vertex, by index into the
  *  element's property list. -1 for absent. */
@@ -153,98 +139,46 @@ function faceListIndex(el: Element) {
   return named >= 0 ? named : el.props.findIndex(p => p.list);
 }
 
-// ---------------------------------------------------------------------------
-// ASCII
-// ---------------------------------------------------------------------------
+// --- The body, as either format reads it ---
 
-function asciiBody(u8: Uint8Array, head: Header): Mesh {
-  // Token-based, not line-based — some files wrap face indices across lines.
+type Body = {
+  /** The next number, which the header says is of `type`. */
+  read(type: ScalarType): number;
+  /** Step over `n` numbers of `type`. */
+  skip(type: ScalarType, n: number): void;
+  /** Refuse an element the body cannot hold, before anything is allocated. */
+  holds(el: Element): void;
+  /** Step over a whole element in one go, where the format allows it. */
+  jump(el: Element): boolean;
+};
+
+/** Bytes per row of an element with no list in it, else 0. */
+const fixedWidth = (el: Element) => (el.props.every(p => !p.list)
+  ? el.props.reduce((sum, p) => sum + WIDTH[p.type], 0)
+  : 0);
+
+const tooShort = () => new MeshError('This PLY declares more data than it contains');
+
+// Token-based, not line-based — some files wrap face indices across lines.
+function asciiReader(u8: Uint8Array, head: Header): Body {
   const tokens = latin1(u8.subarray(head.start)).split(/\s+/);
   let at = 0;
-  const next = () => {
+  const read = () => {
     while (at < tokens.length && !tokens[at]) at++;
     if (at >= tokens.length) throw new MeshError('This PLY ends before its header says it should');
     return +tokens[at++];
   };
-
-  let verts: number[] | null = null;
-  let cols: number[] | null = null;
-  const tris: number[] = [];
-
-  for (const el of head.elements) {
-    if (el.name === 'vertex') {
-      const plan = vertexPlan(el);
-      if (plan.x < 0 || plan.y < 0 || plan.z < 0) {
-        throw new MeshError('This PLY has vertices with no coordinates');
-      }
-      // Every vertex is at least one number a property: a count the text
-      // cannot hold is corruption, and is said so before the ceiling asks.
-      if (el.count * el.props.length > tokens.length - at) {
-        throw new MeshError('This PLY declares more data than it contains');
-      }
-      if (el.count > CAPS.elem) throw oversize('mesh-triangles', tooBig(el.count));
-      verts = new Array(el.count * 3);
-      const coloured = plan.r >= 0 && plan.g >= 0 && plan.b >= 0;
-      if (coloured) cols = new Array(el.count * 3);
-      const row: number[] = new Array(el.props.length);
-      for (let v = 0; v < el.count; v++) {
-        for (let p = 0; p < el.props.length; p++) {
-          const prop = el.props[p];
-          if (prop.list) {
-            // A list property on a vertex is unusual and legal; it still has to
-            // be consumed or every number after it is off by its length.
-            const n = next();
-            if (!(n >= 0 && n < 1e6)) throw new MeshError('This PLY has a malformed list in it');
-            for (let k = 0; k < n; k++) next();
-            row[p] = 0;
-          } else row[p] = next();
-        }
-        verts[v * 3] = row[plan.x];
-        verts[v * 3 + 1] = row[plan.y];
-        verts[v * 3 + 2] = row[plan.z];
-        if (cols) {
-          cols[v * 3] = clamp01(row[plan.r] * plan.scale);
-          cols[v * 3 + 1] = clamp01(row[plan.g] * plan.scale);
-          cols[v * 3 + 2] = clamp01(row[plan.b] * plan.scale);
-        }
-      }
-    } else if (el.name === 'face') {
-      const listAt = faceListIndex(el);
-      if (listAt < 0) throw new MeshError('This PLY has faces with no vertex list');
-      const corners: number[] = [];
-      for (let f = 0; f < el.count; f++) {
-        for (let p = 0; p < el.props.length; p++) {
-          const prop = el.props[p];
-          if (!prop.list) { next(); continue; }
-          const n = next();
-          if (!(n >= 0 && n <= 1024)) throw new MeshError('This PLY has a face with an implausible number of corners');
-          corners.length = 0;
-          for (let k = 0; k < n; k++) corners.push(next());
-          if (p === listAt && n >= 3) fanInto(tris, corners);
-        }
-      }
-    } else {
-      // An element this reader has no use for. Consumed exactly, because the
-      // ones after it are positional.
-      for (let n = 0; n < el.count; n++) {
-        for (const prop of el.props) {
-          if (!prop.list) { next(); continue; }
-          const k = next();
-          if (!(k >= 0 && k < 1e6)) throw new MeshError('This PLY has a malformed list in it');
-          for (let j = 0; j < k; j++) next();
-        }
-      }
-    }
-  }
-
-  return assemble(verts, tris, cols);
+  return {
+    read,
+    skip(_type, n) { for (let k = 0; k < n; k++) read(); },
+    // Every vertex is at least one number a property: a count the text cannot
+    // hold is corruption, and is said so before the ceiling asks.
+    holds(el) { if (el.name === 'vertex' && el.count * el.props.length > tokens.length - at) throw tooShort(); },
+    jump: () => false,
+  };
 }
 
-// ---------------------------------------------------------------------------
-// Binary
-// ---------------------------------------------------------------------------
-
-function binaryBody(u8: Uint8Array, head: Header): Mesh {
+function binaryReader(u8: Uint8Array, head: Header): Body {
   const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const le = head.format === 'le';
   let at = head.start;
@@ -265,22 +199,32 @@ function binaryBody(u8: Uint8Array, head: Header): Mesh {
       default: return view.getFloat64(o, le);
     }
   };
+  const skip = (type: ScalarType, n: number) => {
+    at += n * WIDTH[type];
+    if (at > u8.length) throw new MeshError('This PLY ends before its header says it should');
+  };
+  return {
+    read,
+    skip,
+    // The declared count against the bytes actually there, before any allocation.
+    holds(el) { if (head.start + el.count * fixedWidth(el) > u8.length) throw tooShort(); },
+    jump(el) {
+      const w = fixedWidth(el);
+      at += el.count * w;      // stepped over in one jump
+      return w > 0;
+    },
+  };
+}
 
+// --- The walk ---
+
+function readBody(body: Body, head: Header): Mesh {
   let verts: number[] | null = null;
   let cols: number[] | null = null;
   const tris: number[] = [];
 
   for (const el of head.elements) {
-    const fixedWidth = el.props.every(p => !p.list)
-      ? el.props.reduce((sum, p) => sum + WIDTH[p.type], 0)
-      : 0;
-    // The declared count against the bytes that are actually there, before a
-    // single allocation. A header claiming forty million vertices in a 900-byte
-    // file is not a large model, it is a file lying about its size.
-    if (fixedWidth && head.start + el.count * fixedWidth > u8.length) {
-      throw new MeshError('This PLY declares more data than it contains');
-    }
-
+    body.holds(el);
     if (el.name === 'vertex') {
       const plan = vertexPlan(el);
       if (plan.x < 0 || plan.y < 0 || plan.z < 0) {
@@ -295,12 +239,13 @@ function binaryBody(u8: Uint8Array, head: Header): Mesh {
         for (let p = 0; p < el.props.length; p++) {
           const prop = el.props[p];
           if (prop.list) {
-            const n = read(prop.count);
+            // A list property on a vertex is unusual and legal; it still has to
+            // be consumed or every number after it is off by its length.
+            const n = body.read(prop.count);
             if (!(n >= 0 && n < 1e6)) throw new MeshError('This PLY has a malformed list in it');
-            at += n * WIDTH[prop.type];
-            if (at > u8.length) throw new MeshError('This PLY ends before its header says it should');
+            body.skip(prop.type, n);
             row[p] = 0;
-          } else row[p] = read(prop.type);
+          } else row[p] = body.read(prop.type);
         }
         verts[v * 3] = row[plan.x];
         verts[v * 3 + 1] = row[plan.y];
@@ -318,29 +263,25 @@ function binaryBody(u8: Uint8Array, head: Header): Mesh {
       for (let f = 0; f < el.count; f++) {
         for (let p = 0; p < el.props.length; p++) {
           const prop = el.props[p];
-          if (!prop.list) { read(prop.type); continue; }
-          const n = read(prop.count);
+          if (!prop.list) { body.read(prop.type); continue; }
+          const n = body.read(prop.count);
           if (!(n >= 0 && n <= 1024)) throw new MeshError('This PLY has a face with an implausible number of corners');
           if (p === listAt && n >= 3) {
             corners.length = 0;
-            for (let k = 0; k < n; k++) corners.push(read(prop.type));
+            for (let k = 0; k < n; k++) corners.push(body.read(prop.type));
             fanInto(tris, corners);
-          } else {
-            at += n * WIDTH[prop.type];
-            if (at > u8.length) throw new MeshError('This PLY ends before its header says it should');
-          }
+          } else body.skip(prop.type, n);
         }
       }
-    } else if (fixedWidth) {
-      at += el.count * fixedWidth;      // stepped over in one jump
-    } else {
+    } else if (!body.jump(el)) {
+      // An element this reader has no use for. Consumed exactly, because the
+      // ones after it are positional.
       for (let n = 0; n < el.count; n++) {
         for (const prop of el.props) {
-          if (!prop.list) { read(prop.type); continue; }
-          const k = read(prop.count);
+          if (!prop.list) { body.read(prop.type); continue; }
+          const k = body.read(prop.count);
           if (!(k >= 0 && k < 1e6)) throw new MeshError('This PLY has a malformed list in it');
-          at += k * WIDTH[prop.type];
-          if (at > u8.length) throw new MeshError('This PLY ends before its header says it should');
+          body.skip(prop.type, k);
         }
       }
     }
@@ -352,8 +293,7 @@ function binaryBody(u8: Uint8Array, head: Header): Mesh {
 function assemble(verts: number[] | null, tris: number[], cols: number[] | null) {
   if (!verts || !verts.length) throw new MeshError('This PLY has no vertices in it');
   if (!tris.length) {
-    // The honest failure. A PLY with vertices and no faces is a point cloud,
-    // which is a real thing to have and not a thing a card can draw.
+    // Vertices with no faces is a point cloud, which a card cannot draw.
     throw new MeshError('This PLY is a point cloud - it has vertices but no faces');
   }
   return fromIndexed(verts, tris, cols);

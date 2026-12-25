@@ -21,16 +21,10 @@ const MAX_PASSES = 400;
 /** Penetration below this is touching, not overlapping - float noise from the halving. */
 const EPS = 1e-6;
 
-/**
- * Push overlapping pairs apart along the axis they overlap least on, which is
- * the shortest move that separates them and the one that keeps their order on
- * the other axis - unless that move lands a box on a third one and the other
- * axis lands it clear of everything. Without that, a crowded row only ever parted
- * sideways: each push shoved the next card along and the row grew wider and
- * wider while the room above and below it stayed empty. Two free boxes split
- * the move; a fixed one makes the other take all of it. Repeated until a pass
- * finds nothing, since clearing one pair can push a box into the next.
- */
+// Push overlapping pairs apart along the axis of least overlap, which keeps their
+// order on the other, unless only the other axis lands them clear (or crowded
+// rows just grow wider). A fixed box makes its partner take the whole move.
+// Repeated until a pass finds nothing.
 export function nudgeApart(boxes: NudgeBox[], opts: NudgeOpts = {}): Point[] {
   const gap = Math.max(opts.gap ?? 0, 0);
   const step = Math.max(opts.step ?? 0, 0);
@@ -39,12 +33,9 @@ export function nudgeApart(boxes: NudgeBox[], opts: NudgeOpts = {}): Point[] {
   const hh = boxes.map(b => (b.h + gap) / 2);
   const n = boxes.length;
   if (n < 2) return pos;
-  // Boxes on one centre have no direction between them, and a pile pushed
-  // apart pair by pair with made-up directions undoes itself. So a pile is
-  // fanned out first, a hair apart along a golden-angle spiral, and from then
-  // on every push has a real direction to follow. Fixed boxes keep their spot.
-  // On a lattice the fan is taken back off at the end: every other move is a
-  // whole step, so what is left over is the fan and nothing else.
+  // Boxes on one centre have no direction to be pushed in, so a pile is first
+  // fanned a hair apart on a golden-angle spiral. On a lattice the fan is taken
+  // back off at the end.
   const fan = pos.map(() => ({ x: 0, y: 0 }));
   const seen = new Map<string, number>();
   pos.forEach((p, i) => {
@@ -58,9 +49,8 @@ export function nudgeApart(boxes: NudgeBox[], opts: NudgeOpts = {}): Point[] {
     p.x += fan[i].x;
     p.y += fan[i].y;
   });
-  // Where the whole set sits. On a lattice a move cannot be split in two, so
-  // one box of the pair takes it, and the one on the outside is the one that
-  // goes: the set grows outward from its middle rather than drifting one way.
+  // The set's centre. On a lattice a move cannot be split, so the outer box of a
+  // pair takes it and the set grows outward.
   let cx = 0, cy = 0;
   for (const p of pos) { cx += p.x / n; cy += p.y / n; }
   const quantum = (v: number) => (step > 0 ? Math.ceil(v / step - EPS) * step : v);
@@ -78,10 +68,8 @@ export function nudgeApart(boxes: NudgeBox[], opts: NudgeOpts = {}): Point[] {
 
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     let moved = false;
-    // Sweep on the left edge so a pass is n log n plus the pairs that touch,
-    // not every pair on the board. Positions change under the sweep; a pair it
-    // misses because of that is found on the next pass, and the loop only ends
-    // on a pass that finds nothing.
+    // Sweep on the left edge, not every pair. A pair missed because positions moved
+    // is found on the next pass.
     order.sort((a, b) => (pos[a].x - hw[a]) - (pos[b].x - hw[b]));
     for (let s = 0; s < n; s++) {
       const i = order[s];
@@ -138,14 +126,9 @@ export function nudgeApart(boxes: NudgeBox[], opts: NudgeOpts = {}): Point[] {
 /** Most spots tried for one box before it is set past the edge of everything. */
 const MAX_TRIES = 400;
 
-/**
- * The pairwise pushes clear a crowded board quickly and a deep pile slowly:
- * pushed apart one pair at a time, a stack of sixty undoes as much as it does.
- * So whatever still overlaps after them is taken out and set back one box at
- * a time, nearest the middle first, each at the free spot nearest where the
- * pushes had got it to. Free spots are found by stepping off the side of
- * whatever is in the way, which is where the nearest one always is.
- */
+// Pairwise pushes clear a deep pile slowly, so whatever still overlaps is set
+// back one box at a time, nearest the middle first, at the free spot nearest
+// where it had got to.
 function settle(
   boxes: NudgeBox[], pos: Point[], hw: number[], hh: number[],
   step: number, cx: number, cy: number,

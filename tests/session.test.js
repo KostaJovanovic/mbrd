@@ -9,52 +9,11 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { hash } from './helpers.js';
+import { hash, memoryStore } from './helpers.js';
+import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 
-const soon = fn => Promise.resolve().then(fn);
-
-/** One map per store, unlike the shared one in idb.test.js - the sweep
- *  touches `assets` and the snapshot lives in `kv`, so a test unable to
- *  tell them apart couldn't see the bug. */
-const stores = { kv: new Map(), assets: new Map() };
-
-globalThis.indexedDB = {
-  open() {
-    const req = {};
-    soon(() => {
-      req.result = {
-        objectStoreNames: { contains: () => true },
-        createObjectStore() {}, close() {},
-        transaction(name) {
-          const data = stores[Array.isArray(name) ? name[0] : name];
-          const t = { pending: 0 };
-          makeRequest.tx = t;
-          t.objectStore = () => ({
-            put(v, k) { data.set(k, v); return makeRequest(v); },
-            get(k) { return makeRequest(data.get(k)); },
-            delete(k) { data.delete(k); return makeRequest(undefined); },
-            clear() { data.clear(); return makeRequest(undefined); },
-            getAllKeys() { return makeRequest([...data.keys()]); },
-          });
-          return t;
-        },
-      };
-      req.onsuccess && req.onsuccess();
-    });
-    function makeRequest(result) {
-      const t = makeRequest.tx;
-      t.pending++;
-      const r = {};
-      soon(() => {
-        r.result = result;
-        r.onsuccess && r.onsuccess();
-        soon(() => { if (--t.pending <= 0) t.oncomplete && t.oncomplete(); });
-      });
-      return r;
-    }
-    return req;
-  },
-};
+const store = memoryStore();
+setStoreBackend(store);
 
 // The engine directly, wired by hand. initSession() hands it the four
 // things it borrows from the file half; initSessionStorage() is the half
@@ -98,8 +57,7 @@ const ORIGINAL = hash('original');
 const blob = () => ({ size: 4, type: 'image/jpeg' });
 
 beforeEach(() => {
-  stores.kv.clear();
-  stores.assets.clear();
+  store.stores.clear();
   clearAssets();
   resetSessionLatches();
   setBoardMode('desktop');
@@ -122,13 +80,13 @@ test('a binned optimised item keeps its original bytes through the sweep', async
   }]);
 
   assert.equal(await autosave(), true, 'the live board saves complete');
-  assert.ok(stores.assets.has(ORIGINAL), 'and the original is on disk');
+  assert.ok(store.stores.get('assets').has(ORIGINAL), 'and the original is on disk');
 
   removeItems([it.id]);
   assert.equal(board.trash.length, 1, 'the card is in the bin, not gone');
 
   assert.equal(await autosave(), true, 'the save after the delete still completes');
-  assert.ok(stores.assets.has(ORIGINAL),
+  assert.ok(store.stores.get('assets').has(ORIGINAL),
     'the bin was walked for meta.was, so the original survived the sweep');
 });
 

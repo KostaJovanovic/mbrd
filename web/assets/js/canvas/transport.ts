@@ -9,7 +9,7 @@ import {
   PAUSE_ICON, PLAY_ICON, bindScrub, clock, reportPlayError, trackLength,
 } from '../media/transport.ts';
 import { nowPlaying } from './audio.ts';
-import type { Track } from './playlist-queue.ts';
+import type { Item } from '../board-model.ts';
 import { playTrack } from './playlist-queue.ts';
 import type { Measurable } from './waveform.ts';
 import { peaks, resample } from './waveform.ts';
@@ -19,8 +19,7 @@ const BAR_PITCH = 5;
 const MIN_BARS = 10;
 
 /** Structural type: enough to measure (waveform), start (playlist-queue), and identify. */
-export type TransportItem = Measurable & Track;
-
+export type TransportItem = Measurable & Item;
 
 /**
  * Build the play button, waveform bars, and clock for one audio item.
@@ -119,10 +118,8 @@ export function buildTransport(
     frame = sound.paused ? 0 : requestAnimationFrame(follow);
   };
 
-  // Drawn once both the readings and a real width are in, whichever is last. The
-  // width is the observer's own: asking the element is a layout per strip, 205ms
-  // for eight of them coming into view together on a Galaxy S10. Once drawn,
-  // resizes are handled by deselect.
+  // Drawn once readings and a width are both in. The width is the observer's:
+  // reading the element is a layout per strip. Later resizes redraw on deselect.
   let width = 0;
   peaks(item).then(v => { values = v; drawBars(width); });
   const watch = new ResizeObserver(([entry]) => {
@@ -142,13 +139,14 @@ export function buildTransport(
   });
   const on = (type: string, fn: () => void) => sound.addEventListener(type, fn);
 
-  on('play', () => {
+  const showPlaying = () => {
     transport.classList.add('is-playing');
     setSeekable(true);
     play.innerHTML = PAUSE_ICON;
     play.setAttribute('aria-label', 'Pause');
     if (!frame) frame = requestAnimationFrame(follow);
-  });
+  };
+  on('play', showPlaying);
   on('pause', () => {
     transport.classList.remove('is-playing');
     setSeekable(false);
@@ -165,13 +163,7 @@ export function buildTransport(
   on('ended', () => { sound.currentTime = 0; paint(); });
 
   // Catch up if sound is already playing (missed the 'play' event).
-  if (!sound.paused) {
-    transport.classList.add('is-playing');
-    setSeekable(true);
-    play.innerHTML = PAUSE_ICON;
-    play.setAttribute('aria-label', 'Pause');
-    frame = requestAnimationFrame(follow);
-  }
+  if (!sound.paused) showPlaying();
   paint();
 
   bindScrub(wave, clientX => {

@@ -9,14 +9,14 @@ import {
   select, selection, setAudioOrder, trackTitle,
 } from '../state.ts';
 import {
-  animMs, clamp, div, actAsButton, makeEditable, markClosed, readToken, reducedMotion, selectContents, str,
+  animMs, capturePointerSafely, clamp, div, actAsButton, icon, makeEditable, markClosed, readToken,
+  reducedMotion, selectContents, str,
 } from '../util.ts';
 import {
   bindScrub, clock, seekInnerHTML, sizeSeekWave, reportPlayError, trackLength,
   PAUSE_ICON, PLAY_ICON,
 } from '../media/transport.ts';
 import { mobileOrder, applyAudioOrder } from '../arrange/arrangements.ts';
-import { cue } from '../cuelume/engine.ts';
 import { assetURL, getAsset, addFile, urlOf } from '../storage/assets.ts';
 import { nowPlaying, onNowPlaying } from '../canvas/audio.ts';
 import { edgeSpeed, EDGE_MAX } from '../canvas/edge-pan.ts';
@@ -33,7 +33,6 @@ import type { MenuEntry } from './menu.ts';
 // Set before mode switch so entering Mobile lands on the requested lens.
 import { setLens } from './board-view.ts';
 import type { Item } from '../board-model.ts';
-import type { Viewport } from '../canvas/viewport.ts';
 
 /** A song, the kind of card the Playlist plays. */
 const isTrack = (it: Item) => it.type === 'audio';
@@ -60,9 +59,8 @@ type ActionGroup = {
 
 type View = {
   listEl: HTMLElement;
-  reorderable: boolean;
-  // What a drag held at its edge scrolls; null where the list does not scroll.
-  scroller: HTMLElement | null;
+  // What a drag held at its edge scrolls.
+  scroller: HTMLElement;
   group: ActionGroup | null;
   // Desktop window's transport; lens uses the now-playing bar instead.
   player: Player | null;
@@ -81,7 +79,7 @@ type Player = {
   destroy: () => void;
 };
 
-// Positions are in list coordinates, measured once at pickup: `rows` are the
+// List coordinates, measured once at pickup: `rows` are the
 // listed rows then, `from` the held one's place and `to` where it would land.
 type Drag = {
   view: View;
@@ -120,8 +118,6 @@ const REPEAT_ICON =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6V5.2A1.7 1.7 0 0 1 6.2 3.5H12"/><path d="m10.3 1.8 1.9 1.7-1.9 1.7"/><path d="M11.5 10v.8a1.7 1.7 0 0 1-1.7 1.7H4"/><path d="m5.7 14.2-1.9-1.7 1.9-1.7"/></svg>';
 const REPEAT_ONE_ICON =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6V5.2A1.7 1.7 0 0 1 6.2 3.5H12"/><path d="m10.3 1.8 1.9 1.7-1.9 1.7"/><path d="M11.5 10v.8a1.7 1.7 0 0 1-1.7 1.7H4"/><path d="m5.7 14.2-1.9-1.7 1.9-1.7"/><text x="8" y="10.2" font-size="6" fill="currentColor" stroke="none" text-anchor="middle">1</text></svg>';
-const CLOSE_ICON =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const GRID_ICON =
   '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>';
 // Nudged +1 right for optical balance in a round button.
@@ -143,23 +139,19 @@ let wiredEl: HTMLMediaElement | null = null;
 let playbackAbort: AbortController | null = null;
 const tagged = new Set<string>();
 let drag: Drag | null = null;
-// A finger held on a row opens its menu, as a right click does. The Feed's
-// numbers, for the reason it gives: the same question of how still a thumb is.
+// A finger held on a row opens its menu. The Feed's numbers.
 const HOLD_MS = 500;
 const HOLD_SLOP = 10;
 let hold: { x: number, y: number, timer: number } | null = null;
 // Set when a hold opened the menu, so the tap that ends it does not also play.
 let heldOpen = false;
 
-export function initPlaylist(_viewport: Viewport | null, _commands: PlaylistCommands | null,
-  _headerStyle: unknown) {
+export function initPlaylist(_commands: PlaylistCommands | null) {
   cmds = _commands;
   const host = document.getElementById('mobile-playlist');
-  if (host) mobileView = createView(host, { reorderable: true, variant: 'lens' });
+  if (host) mobileView = createView(host, 'lens');
 
-  // The player and the sticker pad stand on the same corner. Opening one puts
-  // the other away and remembers it; closing brings it back. Nothing is
-  // written down, so a reload starts with both shut.
+  // Shares its corner with the sticker pad - see panel-stack.ts.
   registerPanel('playlist', openPlayerWindow, closePlayerWindow);
 
   bus.on('board:load', () => {
@@ -168,9 +160,7 @@ export function initPlaylist(_viewport: Viewport | null, _commands: PlaylistComm
     // the Playlist button shows, and no window opens for music already there.
     if (!board.hadMusic && board.items.some(isTrack)) { board.hadMusic = true; bus.emit('board'); }
   });
-  // The first song on a board opens the player, once. Only on the canvas: on
-  // the Feed a window would cover the column somebody is scrolling, and a song
-  // imported there has set the flag, so none opens later either.
+  // The first song on a board opens the player, once, and only on the canvas.
   bus.on('items', delta => {
     if (board.hadMusic || !delta?.added?.length) return;
     const added = new Set(delta.added);
@@ -346,8 +336,7 @@ function makeActions() {
 }
 
 // Lens variant: album hero + reorderable list. Window variant: transport + plain list.
-function createView(container: HTMLElement,
-  { reorderable, variant }: { reorderable: boolean, variant: 'lens' | 'window' }): View {
+function createView(container: HTMLElement, variant: 'lens' | 'window'): View {
   container.replaceChildren();
   wireSheet(container);
   const rows = new Map<string, Row>();
@@ -403,7 +392,7 @@ function createView(container: HTMLElement,
   if (lens) container.appendChild(surface);
 
   const view: View = {
-    listEl, reorderable, group, player,
+    listEl, group, player,
     // The lens scrolls as a whole; the window scrolls its body, which is this.
     scroller: container,
     fill(audio) {
@@ -562,16 +551,14 @@ function fillRow(r: Row, view: View) {
 
   r.el.append(art, main, time);
 
-  if (view.reorderable) {
-    const grip = document.createElement('button');
-    grip.type = 'button';
-    grip.className = 'pl-grip';
-    grip.setAttribute('aria-label', 'Drag to reorder');
-    grip.innerHTML = GRIP_ICON;
-    grip.addEventListener('click', e => e.stopPropagation());
-    grip.addEventListener('pointerdown', e => beginDrag(e, view, r, grip));
-    r.el.appendChild(grip);
-  }
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'pl-grip';
+  grip.setAttribute('aria-label', 'Drag to reorder');
+  grip.innerHTML = GRIP_ICON;
+  grip.addEventListener('click', e => e.stopPropagation());
+  grip.addEventListener('pointerdown', e => beginDrag(e, view, r, grip));
+  r.el.appendChild(grip);
 
   ensureTrackMeta(item);
 }
@@ -584,10 +571,9 @@ function trackName(item: Item) {
 // Drag to reorder
 // ---------------------------------------------------------------------------
 
-// The held row lifts and follows the pointer on `translate`, and the rows it
-// passes slide aside to open its gap. The DOM is left alone until release: the
-// old drag moved the row live, which released the grip's pointer capture after
-// the first swap, so the drag stopped following and never ended.
+// The held row follows the pointer on `translate` and the rows it passes slide
+// aside. The DOM is left alone until release: moving the row releases the grip's
+// pointer capture.
 function beginDrag(e: PointerEvent, view: View, r: Row, grip: HTMLElement) {
   if (drag || e.button !== 0 || isHidden(r.item)) return;
   const list = view.listEl;
@@ -596,11 +582,9 @@ function beginDrag(e: PointerEvent, view: View, r: Row, grip: HTMLElement) {
   if (from < 0) return;
   e.preventDefault();
   cancelHold();
-  // Grabbed mid-settle, the row stays where it is drawn: its live offset goes
-  // into the grab, so cancelling the settle below moves nothing under the finger.
+  // Grabbed mid-settle, the live offset goes into the grab, so nothing jumps.
   const drawn = Number.parseFloat(getComputedStyle(r.el).translate.split(' ')[1] ?? '') || 0;
-  // Measured at rest: a row still sliding from the last drop would be read
-  // where it is drawn instead of where it stands.
+  // Measured at rest, not where a sliding row is drawn.
   for (const row of rows) {
     for (const run of row.getAnimations()) run.cancel();
     row.style.translate = '';
@@ -616,7 +600,7 @@ function beginDrag(e: PointerEvent, view: View, r: Row, grip: HTMLElement) {
   r.el.style.translate = drawn ? `0 ${drawn}px` : '';
   list.classList.add('is-sorting');
   r.el.classList.add('is-dragging');
-  grip.setPointerCapture?.(e.pointerId);
+  capturePointerSafely(grip, e.pointerId);
   // On the window: a row rebuilt under the pointer takes its grip, and with it
   // the capture, out of the document.
   addEventListener('pointermove', onDragMove);
@@ -624,7 +608,6 @@ function beginDrag(e: PointerEvent, view: View, r: Row, grip: HTMLElement) {
   addEventListener('pointercancel', endDrag);
   addEventListener('keydown', onDragKey, true);
   drag.frame = requestAnimationFrame(dragFrame);
-  cue('pick');
 }
 
 // Escape puts the row back; the settle flies it home from the live offset.
@@ -643,26 +626,22 @@ function endDrag(e: PointerEvent) {
   if (drag && e.pointerId === drag.pointerId) finishDrag(e.type === 'pointerup');
 }
 
-// Per frame rather than per move, so a list scrolled under a still pointer - by
-// the edge below, or a wheel - carries the held row with it.
+// Per frame, so a list scrolled under a still pointer carries the held row.
 function dragFrame(now: number) {
   if (!drag) return;
   const sc = drag.view.scroller;
-  // Timed by the frame's own interval, so the list scrolls as fast at 120 Hz
-  // as at 60, and on the board's curve (canvas/edge-pan.ts).
+  // Timed by the frame's interval, so 120 Hz scrolls no faster than 60.
   const dt = drag.at ? Math.min(now - drag.at, 50) / 1000 : 0;
   drag.at = now;
-  if (sc) {
-    const box = sc.getBoundingClientRect();
-    // Deep enough to reach past the header and the now-playing bar over the lens.
-    const band = box.height * 0.18;
-    const want = drag.spill + edgeSpeed(drag.lastY, box.top, box.bottom, band, EDGE_MAX) * dt;
-    // Whole pixels, the rest carried: a fraction added to scrollTop can be
-    // rounded away, and a slow edge would never move.
-    const whole = Math.trunc(want);
-    drag.spill = want - whole;
-    if (whole) sc.scrollTop += whole;
-  }
+  const box = sc.getBoundingClientRect();
+  // Deep enough to reach past the header and the now-playing bar over the lens.
+  const band = box.height * 0.18;
+  const want = drag.spill + edgeSpeed(drag.lastY, box.top, box.bottom, band, EDGE_MAX) * dt;
+  // Whole pixels, the rest carried: a fraction added to scrollTop can be
+  // rounded away, and a slow edge would never move.
+  const whole = Math.trunc(want);
+  drag.spill = want - whole;
+  if (whole) sc.scrollTop += whole;
   placeHeld();
   drag.frame = requestAnimationFrame(dragFrame);
 }
@@ -720,10 +699,7 @@ function finishDrag(commit: boolean) {
     else order[order.length - 2].after(rowEl);
   }
   settle(rowEl, was - rowEl.getBoundingClientRect().top, lift);
-  if (to !== from) {
-    cue('tap');
-    setListedOrder(order.map(row => row.dataset.id ?? ''));
-  }
+  if (to !== from) setListedOrder(order.map(row => row.dataset.id ?? ''));
 }
 
 // ---------------------------------------------------------------------------
@@ -796,10 +772,8 @@ function pick(id: string) {
 }
 
 /**
- * The list's own menu, for a press off every row: a right click, or a finger
- * held there. The move, the release and the tap after a hold are the rows'
- * too, so all of them are caught here once and not on each row. And picking,
- * as the Feed picks its tiles (ui/feed.ts).
+ * Presses caught once on the container: the menu off every row, the end of a
+ * hold (rows' too), and picking tracks as the Feed picks tiles.
  */
 function wireSheet(container: HTMLElement) {
   const onRow = (e: Event) => e.target instanceof Element && !!e.target.closest('.pl-row');
@@ -837,9 +811,8 @@ function wireSheet(container: HTMLElement) {
     e.stopImmediatePropagation();
     pick(row.dataset.id);
   }, true);
-  // A press between the rows puts the selection down, as on the Feed. Only on
-  // the lens, which is the board: the window floats over the canvas, whose
-  // selection is the canvas's to put down. The pick mode keeps its group.
+  // A press between the rows drops the selection, on the lens only: the window
+  // floats over the canvas, whose selection is not its to drop.
   container.addEventListener('click', e => {
     if (e.defaultPrevented || isMultiSelect() || board.layoutMode !== 'mobile') return;
     const at = e.target instanceof Element ? e.target : null;
@@ -853,11 +826,7 @@ function cancelHold() {
   hold = null;
 }
 
-/**
- * The Playlist's own rows - playing, order, hiding - over the card's menu, the
- * one the Feed opens. The card's rows act on the selection, so the track is
- * selected first, exactly as the Feed does for a tile.
- */
+/** Playing, order and hiding over the card's menu, whose rows act on the selection: select first. */
 function openRowMenu(x: number, y: number, r: Row, touch = false) {
   if (drag) return;
   const item = r.item;
@@ -923,9 +892,8 @@ function showHidden(items: Item[]) {
 }
 
 /**
- * Rename, in the row. The card's own rename edits the card where it stands on
- * the canvas, which is not on screen behind a list. A track with a title tag
- * shows the tag, so the tag is what changes and the file keeps its name.
+ * Rename, in the row. A track with a title tag shows the tag, so the tag changes
+ * and the file keeps its name.
  */
 function renameRow(r: Row) {
   const title = r.el.querySelector<HTMLElement>('.pl-title');
@@ -977,11 +945,7 @@ function moveTrack(item: Item, to: number) {
   setListedOrder(ids);
 }
 
-/**
- * Off the undo stack, like the order it changes (see setAudioOrder): it is how
- * the list reads, not what is on the board. Written into the track's meta, as
- * its tags are, so it travels with the card.
- */
+/** Off the undo stack, like the order (setAudioOrder). In the track's meta, so it travels with the card. */
 function setHidden(item: Item, on: boolean) {
   if (on) item.meta.playlistHidden = true;
   else delete item.meta.playlistHidden;
@@ -1100,16 +1064,13 @@ function rebuildRow(id: string) {
   for (const view of [mobileView, windowView]) {
     if (!view) continue;
     const list = view.listEl;
-    const el = list.querySelector<HTMLElement>(`.pl-row[data-id="${cssEscape(id)}"]`);
+    const el = list.querySelector<HTMLElement>(`.pl-row[data-id="${CSS.escape(id)}"]`);
     if (!el) continue;
     fillRow({ el, item: board.items.find(i => i.id === id)! }, view);
   }
   updateMetaAll();
   markPlaying();
 }
-
-const cssEscape = (s: string) =>
-  (typeof window.CSS?.escape === 'function' ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
 // ---------------------------------------------------------------------------
 // The Desktop panel
@@ -1138,7 +1099,7 @@ function openPlayerWindow() {
   close.type = 'button';
   close.className = 'sheet-btn sheet-close';
   close.setAttribute('aria-label', 'Close player');
-  close.innerHTML = CLOSE_ICON;
+  close.append(icon('i-close'));
   close.addEventListener('click', closePlayerWindow);
   head.append(title, toggle, close);
   windowContent = div('player-window-content');
@@ -1157,7 +1118,7 @@ function renderWindowBody() {
   windowContent!.replaceChildren();
 
   const body = div('player-window-body');
-  windowView = createView(body, { reorderable: true, variant: 'window' });
+  windowView = createView(body, 'window');
   windowContent!.append(windowView.player!.el, body);
 
   markTransport();
@@ -1181,9 +1142,8 @@ function closePlayerWindow() {
   panelHidden('playlist');
 }
 
-// Tells chrome.css the window's transport drives what is sounding, so the
-// now-playing bar can step down. Not merely that the window is open: a video
-// card played beside it is nothing the window can pause, and needs the bar.
+// chrome.css steps the now-playing bar down only while the window drives the
+// sound: a video card played beside it still needs the bar.
 function markTransport() {
   const np = nowPlaying();
   document.documentElement.classList.toggle('playlist-transport',
@@ -1218,7 +1178,7 @@ function makePlayer(): Player {
   const wavePathEl = line.querySelector('.pw-line-fill-wave');
   const sizeWave = () => sizeSeekWave(line, waveSvg, wavePathEl);
   sizeWave();
-  if (typeof ResizeObserver === 'function') new ResizeObserver(sizeWave).observe(line);
+  new ResizeObserver(sizeWave).observe(line);
   const total = document.createElement('span');
   total.className = 'pw-time'; total.textContent = '0:00';
   seek.append(elapsed, line, total);

@@ -1,7 +1,5 @@
-// OOXML container reader shared by import/slide.ts and ui/documents.ts.
-// Bytes in, XML trees + relationship maps out. No DOM, no URLs, no page access.
-// Never throws on a wrong document — missing/broken parts return null or empty,
-// leaving error policy to callers.
+// OOXML reader for import/slide.ts and ui/documents.ts: XML trees and
+// relationship maps, no DOM. Missing or broken parts give null or empty.
 
 /** Archive entries: name → bytes. Typed over ArrayBuffer (not ArrayBufferLike)
  * so bytes go into Blob without copying. */
@@ -46,6 +44,15 @@ export function relationships(entries: Entries, path: string): Rels {
     if (id && target) map.set(id, target);
   }
   return map;
+}
+
+/** The bytes of the picture a drawing element embeds, through its relationship
+ *  id, or null. `base` is the folder of the part the element is in. */
+export function embeddedBytes(node: Element, entries: Entries, rels: Rels, base: string) {
+  const blip = byLocal(node, 'blip')[0];
+  const id = blip?.getAttribute('r:embed') || blip?.getAttribute('embed');
+  const target = id && rels.get(id);
+  return (target && entries.get(resolveFrom(base, target))) || null;
 }
 
 /** Numeric suffix from slide7.xml etc., for correct ordering (string sort

@@ -3,7 +3,7 @@
 // a given item. Boundary: markup here, node map/viewport/placement there.
 // Content is canvas/renderers.ts; this builds the shell around it.
 
-import { extOf, icon, shuffle } from '../util.ts';
+import { extOf, icon, shuffle, svgEl } from '../util.ts';
 import { formatName } from '../import/formats.ts';
 import { adjustFilter, baseStep, flipTransform, isFence, isLocked, itemBare, itemFaded } from '../state.ts';
 import { buildContent, fitMode } from './renderers.ts';
@@ -17,14 +17,11 @@ import { shownName } from '../board-model.ts';
  * (site name, player offer or link chip), so it takes no far-zoom headline, as
  * a picture card does not. A bad URL falls back to the plain headline.
  */
-function isEmbedLink(item: ItemLike): boolean {
+function isEmbedLink(item: Item): boolean {
   if (item.type !== 'link') return false;
   try { new URL(String(item.meta?.url)); } catch { return false; }
   return true;
 }
-
-/** An item you can draw: board-model.ts's Item under a name the signatures read by. */
-export type ItemLike = Item;
 
 /**
  * Anything an item might be, for the three pure questions below. Wider than
@@ -127,19 +124,10 @@ export function kindTag(item: ItemFragment): string {
   return type && type !== 'generic' ? type : farKind(item);
 }
 
-// ---------------------------------------------------------------------------
-// The lean
-// ---------------------------------------------------------------------------
-
 /**
- * A resting tilt in [-1, 1], dealt fresh as each card is built. A third of the
- * board hangs straight and the rest lean left and right equally; dealt from a
- * bag rather than rolled, so a small board hits those proportions exactly.
- *
- * Kept on the node and by id in items.ts, not on the item: a lean lasts until
- * a reload or another board (resetTilt()). It stays out of
- * item.rot because rot is saved geometry that fit, resize and marquee read;
- * this is presentation, and the browser hit-tests the rotated box anyway.
+ * A resting tilt in [-1, 1]: a third of the cards hang straight, the rest lean
+ * left and right equally, dealt from a bag so a small board keeps the split.
+ * Presentation only, never item.rot, which is saved geometry.
  */
 const tiltBag: number[] = [];
 /** Below this a tilted item reads as a straight one that missed, not a lean. */
@@ -168,29 +156,21 @@ const TILT_MAX_HEIGHT_CELLS = 6;
 /** Whether an item takes a lean at all - see restingTilt() for the two that do
  *  not, and a drawing, which stays level so a sketch annotating the card beside
  *  it does not drift off it (research/pen-2026-10-07.md). */
-const leans = (item: ItemLike) => !isFence(item) && item.type !== 'sticker' && item.type !== 'drawing';
+const leans = (item: Item) => !isFence(item) && item.type !== 'sticker' && item.type !== 'drawing';
 
 /** Too large to lean: the lean turns about the centre, so a long side's far
  *  corners swing far enough to read as askew rather than pinned by hand. */
-const tooLarge = (item: ItemLike) => {
+const tooLarge = (item: Item) => {
   const step = baseStep();
   return item.w > TILT_MAX_WIDTH_CELLS * step || item.h > TILT_MAX_HEIGHT_CELLS * step;
 };
 
 /**
- * How far off square this card rests, as a fraction of what the whimsy axis
- * allows (--item-tilt against --tilt-max). A string, written straight into a
- * custom property; the straight cases are exactly `'0'`.
- *
- * A fence hangs straight: a region is a drawn line, and turning a large box
- * about its centre would make it disagree with the cards inside it. It takes no
- * slot from the bag either, which would bend the one-in-three split. A sticker
- * hangs straight here because its lean is already in item.rot (addSticker), and
- * two leans would compound.
- *
- * `had` is the lean this card was dealt before the cull took it (items.ts).
+ * The --item-tilt for a card, `'0'` exactly when straight; `had` is the lean it
+ * was dealt before the cull took it. A sticker's lean is already in item.rot.
+ * Straight cards take no slot from the bag.
  */
-export function restingTilt(item: ItemLike, had?: string): string {
+export function restingTilt(item: Item, had?: string): string {
   if (!leans(item)) return '0';
   // Before the bag, so a large card takes no slot; retilt() deals one if it shrinks.
   if (tooLarge(item)) return '0';
@@ -199,20 +179,16 @@ export function restingTilt(item: ItemLike, had?: string): string {
 
 /** A sticker's angle at a size: flat while too large to lean, its own angle
  *  (item.rot) inside the limits. Every other item's rot passes through. */
-export function leanAtSize(item: ItemLike, rot: number): number {
+export function leanAtSize(item: Item, rot: number): number {
   return item.type === 'sticker' && tooLarge(item) ? 0 : rot;
 }
 
 /**
- * A built card's lean after its size changed: straight while too large,
- * leaning again once back inside the limits.
- *
- * The lean given up is parked in data-lean, so a resize that wavers over the
- * line returns the card to its own angle rather than a new one. A card built
- * too large parks an empty one and draws from the bag when it first fits.
- * Returns null when nothing changed, else the lean now on the card for its twin.
+ * A card's lean after its size changed. The lean given up is parked in
+ * data-lean, so a resize wavering over the line gets the same angle back.
+ * Returns null when nothing changed, else the lean for the shadow twin.
  */
-export function retilt(el: HTMLElement, item: ItemLike): string | null {
+export function retilt(el: HTMLElement, item: Item): string | null {
   if (!leans(item)) return null;
   const parked = el.dataset.lean;
   const large = tooLarge(item);
@@ -227,16 +203,12 @@ export function retilt(el: HTMLElement, item: ItemLike): string | null {
   return tilt;
 }
 
-// ---------------------------------------------------------------------------
-// The card
-// ---------------------------------------------------------------------------
-
 /**
  * The card-level flags the stylesheets key off: the effective object-fit
  * (fitMode), cut-out and faded. Attributes, so a rebuild can rewrite them on a
  * card that already exists.
  */
-export function writeFit(el: HTMLElement, item: ItemLike): void {
+export function writeFit(el: HTMLElement, item: Item): void {
   el.dataset.fit = fitMode(item);
   // Through itemBare() rather than the meta key: canvas/web.ts asks the same
   // question, and two spellings of it would let the line and the card disagree.
@@ -254,7 +226,7 @@ export function writeFit(el: HTMLElement, item: ItemLike): void {
  * custom property holding a whole `filter` value, because `brightness(var(--x))`
  * with `--x` unset drops the entire declaration.
  */
-export function writeAdjust(el: HTMLElement, item: ItemLike): void {
+export function writeAdjust(el: HTMLElement, item: Item): void {
   const locked = isLocked(item);
   if (locked) el.dataset.locked = '';
   else delete el.dataset.locked;
@@ -290,7 +262,7 @@ export function writeAdjust(el: HTMLElement, item: ItemLike): void {
  * because a culled card is rebuilt from nothing when it comes back on screen.
  * Registering, placing and selecting are items.ts's build().
  */
-export function buildItem(item: ItemLike, tilt: string, picked: boolean): HTMLDivElement {
+export function buildItem(item: Item, tilt: string, picked: boolean): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'item';
   el.dataset.id = item.id;
@@ -310,10 +282,7 @@ export function buildItem(item: ItemLike, tilt: string, picked: boolean): HTMLDi
   el.setAttribute('role', 'group');
   el.setAttribute('aria-roledescription', 'board item');
   el.setAttribute('aria-label', itemAccessibleName(item));
-  // noteTint() accepts the number addNote() writes and the string older
-  // builds may have saved; neither form is wrong in a .mbrd.
-  const tint = noteTint(item.meta.tint);
-  if (tint) el.dataset.tint = String(tint);
+  writeNoteTint(el, item);
   writeMissing(el, item);
   if (isFence(item)) writeFenceLook(el, item);
   if (picked) el.dataset.pick = '';
@@ -339,7 +308,7 @@ export function buildItem(item: ItemLike, tilt: string, picked: boolean): HTMLDi
  * every real item, so a high card's shadow never paints across a lower card.
  * Handed back unplaced; placeBox() in items.ts puts it where the item is.
  */
-export function buildShadow(item: ItemLike, tilt: string): HTMLDivElement {
+export function buildShadow(item: Item, tilt: string): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'item-shadow';
   el.dataset.id = item.id;
@@ -371,15 +340,10 @@ export function addMarks(ring: HTMLElement): void {
 }
 
 /**
- * The eight resize handles: four corners, and four edges for one axis (the
- * single letters, .grip-edge in items.css). They exist only while the card is
- * selected: kept for a card's life they were the largest part of its DOM, and
- * every zoom frame paid a style recalculation for them.
- *
- * data-grips says the card takes grips, which is what its ring's corner marks
- * go by: '1' with the handles here, '0' with them owed. `now` false leaves them
- * owed, for a large selection, until the pointer comes near (gripsNear() in
- * canvas/items.ts): Select all on 500 cards built 4,000 invisible elements.
+ * The eight resize handles, built only while selected: kept for a card's life
+ * they cost every zoom frame a style recalculation. data-grips is '1' with them
+ * here, '0' owed (`now` false, a large selection: gripsNear() in items.ts builds
+ * them when the pointer comes near).
  */
 const GRIPS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
@@ -418,20 +382,11 @@ export function buildTitleControls(el: HTMLElement): void {
   pen.className = 'item-pen';
   pen.setAttribute('aria-label', 'Edit title style');
   pen.title = 'Edit title style';
-  const NS = 'http://www.w3.org/2000/svg';
-  const nib = document.createElementNS(NS, 'svg');
-  nib.setAttribute('viewBox', '0 0 16 16');
-  nib.setAttribute('fill', 'none');
-  nib.setAttribute('stroke', 'currentColor');
-  nib.setAttribute('stroke-width', '1.4');
-  nib.setAttribute('stroke-linecap', 'round');
-  nib.setAttribute('stroke-linejoin', 'round');
-  nib.setAttribute('aria-hidden', 'true');
-  for (const d of ['M11.5 2.5l2 2L6 12l-3 1 1-3z', 'M10 4l2 2']) {
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    nib.append(p);
-  }
+  const nib = svgEl('svg', {
+    viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  });
+  for (const d of ['M11.5 2.5l2 2L6 12l-3 1 1-3z', 'M10 4l2 2']) nib.append(svgEl('path', { d }));
   pen.append(nib);
   el.append(pen);
 }
@@ -441,8 +396,8 @@ export function buildTitleControls(el: HTMLElement): void {
  * lost it, say. Injected by main.ts, since the asset registry is storage's and
  * canvas/ does not reach into it; unwired, nothing is missing.
  */
-let fileMissing: (item: ItemLike) => boolean = () => false;
-export function setMissingCheck(fn: ((item: ItemLike) => boolean) | null) {
+let fileMissing: (item: Item) => boolean = () => false;
+export function setMissingCheck(fn: ((item: Item) => boolean) | null) {
   fileMissing = fn ?? (() => false);
 }
 
@@ -451,12 +406,12 @@ export function setMissingCheck(fn: ((item: ItemLike) => boolean) | null) {
  * cards.css draws the mark. At build and at every rebuild, which is when a
  * file arriving with the same hash (import/drop.ts) takes the mark away.
  */
-export function writeMissing(el: HTMLElement, item: ItemLike): void {
+export function writeMissing(el: HTMLElement, item: Item): void {
   el.toggleAttribute('data-missing', fileMissing(item));
 }
 
 /** A note's sheet, rewritten by rebuild() once the note's menu changes it. */
-export function writeNoteTint(el: HTMLElement, item: ItemLike): void {
+export function writeNoteTint(el: HTMLElement, item: Item): void {
   const tint = noteTint(item.meta.tint);
   if (tint) el.dataset.tint = String(tint);
   else delete el.dataset.tint;
@@ -467,10 +422,8 @@ export function writeNoteTint(el: HTMLElement, item: ItemLike): void {
  * Written at build and again by rebuild() in canvas/items.ts, since both change
  * from the fence's menu as an 'item' event and a rebuild keeps the element.
  */
-export function writeFenceLook(el: HTMLElement, item: ItemLike): void {
-  const tint = noteTint(item.meta.tint);
-  if (tint) el.dataset.tint = String(tint);
-  else delete el.dataset.tint;
+export function writeFenceLook(el: HTMLElement, item: Item): void {
+  writeNoteTint(el, item);
   el.classList.toggle('is-rolled', item.meta.rolled === true);
 }
 
@@ -479,7 +432,7 @@ export function writeFenceLook(el: HTMLElement, item: ItemLike): void {
  * the two share an edge. Built for every type; CSS decides which show a
  * caption, and shows the handle only while selected.
  */
-function bottomBar(item: ItemLike): HTMLDivElement {
+function bottomBar(item: Item): HTMLDivElement {
   const bar = document.createElement('div');
   bar.className = 'item-bar';
   // A fence's interior lets the pointer through, so its bar is its only hit
@@ -491,7 +444,7 @@ function bottomBar(item: ItemLike): HTMLDivElement {
 
 /** The caption, always present and [hidden] when empty, so a rename fills it
  *  without rebuilding the bar. */
-function nameplate(item: ItemLike): HTMLDivElement {
+function nameplate(item: Item): HTMLDivElement {
   const label = document.createElement('div');
   label.className = 'item-label';
   fillCaption(label, item);
@@ -504,7 +457,7 @@ function nameplate(item: ItemLike): HTMLDivElement {
  * name…" said nothing about whether it was the .psd or the .png. The fade is
  * drawn only on a stem that overflows (`is-long`, set by fitCaption()).
  */
-export function fillCaption(label: HTMLElement, item: ItemLike) {
+export function fillCaption(label: HTMLElement, item: Item) {
   const name = shownName(item);
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 && /^\.[\p{L}\p{N}]{1,8}$/u.test(name.slice(dot)) ? name.slice(dot) : '';
@@ -534,7 +487,7 @@ export function fitCaption(card: HTMLElement) {
  * is a name and hidden without one, as nameplate() is; the stylesheet's
  * `:has(> .far-head:not([hidden]))` decides whether the body is worth drawing.
  */
-function farHead(item: ItemLike): HTMLDivElement {
+function farHead(item: Item): HTMLDivElement {
   const head = document.createElement('div');
   head.className = 'far-head';
   // The same string the accessible name carries; announcing it again would

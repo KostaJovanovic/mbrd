@@ -23,6 +23,10 @@ import {
 import { inflateRaw, inflateZlib, readZip } from '../web/assets/js/mesh/zip.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
 import { scanXML, parseXML, find, findAll } from '../web/assets/js/mesh/xml.ts';
+import { le16 as u16 } from './helpers.js';
+import {
+  chunk, f32, stepFile, igesFile, fbxNode, fbxBytes, fbxLong, fbxArray,
+} from './mesh-builder.js';
 
 const enc = new TextEncoder();
 const buf = s => enc.encode(s).buffer;
@@ -244,16 +248,16 @@ test('the scanner reports tags in document order and decodes entities', () => {
   scanXML(
     `<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "y">]><a n="1 &amp; 2"><b/><!-- c --><d>t&#65;xt</d></a>`,
     {
-      open: (name, attrs, self) => seen.push(['open', name, attrs.n || '', self]),
+      open: (name, attrs) => seen.push(['open', name, attrs.n || '']),
       close: name => seen.push(['close', name]),
       text: value => seen.push(['text', value]),
     },
   );
   assert.deepEqual(seen, [
-    ['open', 'a', '1 & 2', false],
-    ['open', 'b', '', true],
+    ['open', 'a', '1 & 2'],
+    ['open', 'b', ''],
     ['close', 'b'],
-    ['open', 'd', '', false],
+    ['open', 'd', ''],
     ['text', 'tAxt'],
     ['close', 'd'],
     ['close', 'a'],
@@ -542,39 +546,6 @@ test('an AMF naming a vertex it does not carry is refused', () => {
 // FBX
 // ---------------------------------------------------------------------------
 
-/** Binary FBX is a tree of records: three offsets, a name, properties, then
- *  children and a null record. The first field is the *absolute* end offset,
- *  so a node can't be written until its final position is known - hence
- *  building the tree as objects and serialising in one pass. */
-const fbxNode = (name, props, kids = []) => ({ name, props, kids });
-
-function fbxBytes(node, start) {
-  const nameBytes = enc.encode(node.name);
-  const propBytes = node.props.reduce((n, p) => n + p.length, 0);
-  let at = start + 13 + nameBytes.length + propBytes;
-  const kids = [];
-  for (const kid of node.kids) {
-    const bytes = fbxBytes(kid, at);
-    kids.push(bytes);
-    at += bytes.length;
-  }
-  // A record with children ends with a null record; one without doesn't.
-  const end = at + (node.kids.length ? 13 : 0);
-
-  const out = new Uint8Array(end - start);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, end, true);
-  view.setUint32(4, node.props.length, true);
-  view.setUint32(8, propBytes, true);
-  out[12] = nameBytes.length;
-  out.set(nameBytes, 13);
-  let cursor = 13 + nameBytes.length;
-  for (const p of node.props) { out.set(p, cursor); cursor += p.length; }
-  for (const k of kids) { out.set(k, cursor); cursor += k.length; }
-  return out;
-}
-
-const fbxLong = v => { const b = new Uint8Array(9); b[0] = 0x4c; new DataView(b.buffer).setBigInt64(1, BigInt(v), true); return b; };
 const fbxString = s => {
   const t = enc.encode(s);
   const b = new Uint8Array(5 + t.length);
@@ -585,23 +556,6 @@ const fbxString = s => {
 };
 const fbxDouble = v => { const b = new Uint8Array(9); b[0] = 0x44; new DataView(b.buffer).setFloat64(1, v, true); return b; };
 
-/** A typed array property, zlib-deflated when `packed` - what a real FBX
- *  does for anything but the smallest arrays. */
-function fbxArray(code, values, packed) {
-  const width = code === 'd' ? 8 : 4;
-  const plain = new Uint8Array(values.length * width);
-  const pv = new DataView(plain.buffer);
-  values.forEach((v, i) => (code === 'd' ? pv.setFloat64(i * width, v, true) : pv.setInt32(i * width, v, true)));
-  const payload = packed ? new Uint8Array(deflateSync(Buffer.from(plain))) : plain;
-  const b = new Uint8Array(13 + payload.length);
-  b[0] = code.charCodeAt(0);
-  const bv = new DataView(b.buffer);
-  bv.setUint32(1, values.length, true);
-  bv.setUint32(5, packed ? 1 : 0, true);
-  bv.setUint32(9, payload.length, true);
-  b.set(payload, 13);
-  return b;
-}
 
 function fbxFile({ packed = true, translation = null, up = null } = {}) {
   const verts = [0, 0, 0, 2, 0, 0, 0, 3, 0];
@@ -783,21 +737,6 @@ test('a document that is not Collada says so', () => {
 // 3DS
 // ---------------------------------------------------------------------------
 
-/** A 3DS chunk: a two-byte id, a four-byte length counting the header, then
- *  the body. */
-function chunk(id, ...parts) {
-  const body = parts.flatMap(p => (typeof p === 'string' ? [...enc.encode(p), 0] : p));
-  const out = new Uint8Array(6 + body.length);
-  const view = new DataView(out.buffer);
-  view.setUint16(0, id, true);
-  view.setUint32(2, out.length, true);
-  out.set(body, 6);
-  return [...out];
-}
-
-const u16 = n => [n & 0xff, (n >> 8) & 0xff];
-const f32 = n => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, n, true); return [...b]; };
-
 function tdsFile() {
   const verts = [[0, 0, 0], [2, 0, 0], [0, 3, 0]];
   const vertexChunk = chunk(0x4110, u16(verts.length), verts.flatMap(v => v.flatMap(f32)));
@@ -839,16 +778,6 @@ test('a file that is not a 3DS is not read as one', () => {
 // ---------------------------------------------------------------------------
 // STEP
 // ---------------------------------------------------------------------------
-
-/** A tiny STEP writer, so the fixtures below read like the geometry they are. */
-function stepFile(write) {
-  const lines = [];
-  let n = 0;
-  const put = record => { lines.push(`#${++n}=${record};`); return n; };
-  write(put);
-  return `ISO-10303-21;\nHEADER;\nFILE_NAME('t','',(''),(''),'','','');\nENDSEC;\n`
-    + `DATA;\n${lines.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
-}
 
 const CUBE = [
   [0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0],
@@ -1173,40 +1102,6 @@ test('a STEP comment between two tokens does not glue them together', () => {
 
 /** Eighty-column card images: a directory of fixed eight-character fields
  *  and a free-format parameter section that points back at it. */
-function igesFile(entities) {
-  const pad = (v, n = 8) => String(v).padStart(n);
-  const start = 'a test file'.padEnd(72) + 'S' + pad(1, 7);
-  const global = "1H,,1H;,4Htest,4Htest,,,32,38,6,308,15,4Htest,1.,2,2HMM,;".padEnd(72) + 'G' + pad(1, 7);
-
-  const directory = [];
-  const parameters = [];
-  let deSeq = 1;
-  let peSeq = 1;
-
-  for (const e of entities) {
-    const body = `${e.type},${e.params.join(',')};`;
-    // Sixty-four columns a card, so a long parameter list spans several.
-    const cards = body.match(/.{1,64}/g) || [''];
-    const first = peSeq;
-    for (const card of cards) {
-      parameters.push(card.padEnd(64) + ' ' + pad(deSeq, 7) + 'P' + pad(peSeq, 7));
-      peSeq++;
-    }
-    directory.push(
-      [pad(e.type), pad(first), pad(0), pad(0), pad(0), pad(0), pad(e.transform || 0), pad(0), pad(0)]
-        .join('') + 'D' + pad(deSeq, 7),
-      [pad(e.type), pad(0), pad(e.colour || 0), pad(cards.length), pad(e.form || 0), pad(0), pad(0), ''.padEnd(8), pad(0)]
-        .join('') + 'D' + pad(deSeq + 1, 7),
-    );
-    e.pointer = deSeq;
-    deSeq += 2;
-  }
-
-  const terminate = ('S' + pad(1, 7) + 'G' + pad(1, 7) + 'D' + pad(directory.length, 7)
-    + 'P' + pad(parameters.length, 7)).padEnd(72) + 'T' + pad(1, 7);
-  return [start, global, ...directory, ...parameters, terminate].join('\n') + '\n';
-}
-
 /** A flat bilinear NURBS patch: degree one both directions over four
  *  corners - a square, exactly what its control net says. */
 function igesPatch() {
@@ -1297,23 +1192,3 @@ test('an IGES file with no drawable surface says so', () => {
 // The ceiling, across the family
 // ---------------------------------------------------------------------------
 
-test('a model past the triangle ceiling is a question, not a refusal', async () => {
-  // The retry contract in consent.ts, exercised through a new reader. OFF
-  // is the cheapest to write a large one in.
-  const { setRiskPrompt } = await import('../web/assets/js/consent.ts');
-  const verts = [];
-  const faces = [];
-  const n = 40;
-  for (let i = 0; i < n; i++) verts.push(`${i} 0 0`);
-  for (let i = 0; i + 2 < n; i++) faces.push(`3 ${i} ${i + 1} ${i + 2}`);
-  const text = `OFF ${n} ${faces.length} 0\n${verts.join('\n')}\n${faces.join('\n')}\n`;
-
-  // Nothing is refused at the default ceiling; this is the control.
-  assert.ok(parseMesh('off', buf(text)).count > 0);
-
-  // A genuinely oversized declaration throws something the caller can ask
-  // about, not a plain error.
-  setRiskPrompt(null);
-  const huge = `OFF 9000000 1 0\n0 0 0\n3 0 0 0\n`;
-  assert.throws(() => parseMesh('off', buf(huge)), err => err instanceof Error);
-});

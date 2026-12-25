@@ -1,8 +1,6 @@
-// Extract an embedded JPEG preview from files the browser cannot decode (HEIC,
-// camera RAW, JPEG XL). Most carry a full-size JPEG the camera wrote for its
-// LCD. TIFF/RAW: IFD walk for JPEGInterchangeFormat or JPEG strip. X3F: own
-// directory. Fallback: bounded SOI/EOI marker scan. All offsets validated;
-// malformed files return null (grey card, same as before).
+// The embedded JPEG preview of files the browser cannot decode (HEIC, RAW, JPEG
+// XL): TIFF IFD walk, X3F directory, else a bounded marker scan. All offsets
+// checked; a malformed file returns null.
 
 import { ascii, bytes, le32 } from '../bytes.ts';
 import { oversize, isOversize, mb } from '../consent.ts';
@@ -20,10 +18,8 @@ const jpegTooBig = (len: number) =>
   `The preview picture stored inside this file claims to be ${mb(len)}, past the ${mb(MAX_JPEG)} `
   + 'one is taken at. That size is the container\'s own claim rather than anything measured here.';
 
-/** Formats one browser decodes but others do not. Safari draws HEIC natively,
- * so on iOS the preview was never extracted and boards arrived on desktop as grey
- * cards. Safari 27 stops converting HEIC→JPEG on input, making this the common
- * case. Closed set — only formats with real cross-browser divergence. */
+/** Formats only some browsers decode (Safari draws HEIC), so the preview is
+ *  extracted even where the file displays. */
 export const NOT_PORTABLE = new Set(['heic', 'heif', 'hif', 'jxl']);
 
 /** Min edge for a portability preview (original decodable here, not elsewhere).
@@ -65,11 +61,9 @@ export async function embeddedPreview(file: Blob, lift = false): Promise<File | 
 const isJpeg = (b: Uint8Array) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 // ---------------------------------------------------------------------------
-// TIFF / RAW
+// TIFF / RAW: walk the IFDs (next and SubIFDs) for a JPEGInterchangeFormat pair
+// or a JPEG strip.
 // ---------------------------------------------------------------------------
-//
-// IFD chain walk. Preview found via JPEGInterchangeFormat/Length pair or a
-// JPEG-compressed strip. SubIFDs and next-IFD links both followed.
 
 const II = 0x4949, MM = 0x4d4d;
 
@@ -153,9 +147,12 @@ async function fromTiff(file: Blob, lift = false): Promise<Blob | null> {
     }
   }
 
-  // Largest first; verify JPEG magic at each offset.
-  found.sort((a, b) => b.len - a.len);
-  // Track largest blocked candidate — only thrown if no smaller one succeeds.
+  return firstJpeg(file, found.sort((a, b) => b.len - a.len), lift);
+}
+
+/** The first candidate, in the order given, that lies inside the file and opens
+ *  as a JPEG. An oversize one is asked about only when no other answers. */
+async function firstJpeg(file: Blob, found: Candidate[], lift: boolean): Promise<Blob | null> {
   let blocked = 0;
   for (const { off, len } of found) {
     if (len < MIN_JPEG || off + len > file.size) continue;
@@ -169,12 +166,9 @@ async function fromTiff(file: Blob, lift = false): Promise<Blob | null> {
 }
 
 // ---------------------------------------------------------------------------
-// X3F  -  Sigma/Polaroid, the one RAW that is not a TIFF
+// X3F (Sigma), not a TIFF: the last 4 bytes point to a directory; image format
+// 18 is JPEG. Never marker-scanned, Foveon data is full of stray SOI/EOI.
 // ---------------------------------------------------------------------------
-//
-// FOVb header, data, directory at EOF (last 4 bytes point to it). Image sections
-// with format 18 = JPEG. Marker scan is wrong here (Foveon sensor data is full
-// of stray SOI/EOI pairs), so X3F is handled exclusively by its own directory.
 
 const isX3f = (h: Uint8Array) => h[0] === 0x46 && h[1] === 0x4f && h[2] === 0x56 && h[3] === 0x62;
 
@@ -210,28 +204,12 @@ async function fromX3f(file: Blob, lift = false): Promise<Blob | null> {
     // JPEG starts after the 28-byte section header.
     found.push({ off: off + 28, len: len - 28, px });
   }
-  found.sort((a, b) => b.px - a.px);
-  let blocked = 0;
-  for (const { off, len } of found) {
-    if (len < MIN_JPEG) continue;
-    if (!lift && len > MAX_JPEG) { blocked = Math.max(blocked, len); continue; }
-    const lead = await bytes(file, off, 3);
-    if (!isJpeg(lead)) continue;
-    return file.slice(off, off + len, 'image/jpeg');
-  }
-  if (blocked) throw oversize('embedded-jpeg', jpegTooBig(blocked));
-  return null;
+  return firstJpeg(file, found.sort((a, b) => b.px - a.px), lift);
 }
 
-/** X3F is little-endian throughout, unlike the TIFF walk above which reads
- *  whichever order the file declares. */
-
 // ---------------------------------------------------------------------------
-// Marker scan  -  the fallback
+// Marker scan, the fallback (HEIC especially): SOI/EOI in a bounded front window.
 // ---------------------------------------------------------------------------
-//
-// For unparsed containers (HEIC especially): find SOI (FF D8) / EOI (FF D9)
-// bookends in a bounded window near the front of the file.
 
 async function scanForJpeg(file: Blob): Promise<Blob | null> {
   const buf = await bytes(file, 0, Math.min(file.size, SCAN_CAP));

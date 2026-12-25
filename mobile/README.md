@@ -217,15 +217,14 @@ update feed. Four FFmpeg steps wait for group N and skip until
 `MbrdUpdate.java` is the updater. It runs only when `BuildConfig.UPDATE_FEED`
 holds a URL, and only the workflow sets one (`-PmbrdUpdateFeed`): the GitHub API
 address of the latest release here. Copies built before the move read
-`KostaJovanovic/mbrd-release`, which the workflow mirrors to while
-`RELEASES_TOKEN` is set. The release holds no update
-file. At start-up, at most once every six hours, the updater reads that answer,
+`KostaJovanovic/mbrd-release`, which gets no new releases. The release holds no
+update file. At start-up, at most once a day, the updater reads that answer,
 and the panel's "Check for updates" reads it at once. A newer tag than the
-installed `versionName` asks first. **Update** downloads the asset named
-`mbrd-android-<version>.apk` into the cache with a progress bar, checks it
-against the SHA-256 digest GitHub gives for the asset, checks the package name
-and that the `versionCode` is higher, and writes it into a `PackageInstaller`
-session. On Android 12 and later the session sets `USER_ACTION_NOT_REQUIRED`:
+installed `versionName` downloads in the background (not under Data Saver on a
+metered network), and the sidebar shows an Update row; there is no dialog. The
+asset is `mbrd-android-<version>.apk`: the updater checks it against the SHA-256
+digest GitHub gives, checks the package name and that the `versionCode` is
+higher, and writes it into a `PackageInstaller` session. On Android 12 and later the session sets `USER_ACTION_NOT_REQUIRED`:
 the update installs with no confirm screen, and the app closes. When Android
 still wants a yes, `MbrdUpdate.InstallStatus` (a receiver that is not exported)
 opens the confirm screen. Sessions need `REQUEST_INSTALL_PACKAGES`. Android
@@ -265,7 +264,7 @@ signed with another key, so a new key strands every installed copy.
    base64 -w0 mbrd-release.jks > mbrd-release.b64
    ```
 
-3. Set the secrets on `KostaJovanovic/mbrd`, the private source repository,
+3. Set the secrets on `KostaJovanovic/mbrd`, the source repository,
    where the workflow runs. The second command asks for the password.
 
    On Windows, in PowerShell:

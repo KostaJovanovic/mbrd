@@ -144,12 +144,7 @@ export async function loadMatte(hash: string, variant: string): Promise<Blob | n
 export async function saveMatte(hash: string, variant: string, blob: Blob): Promise<void> {
   const key = hash + variant;
   const entry: Entry = { k: key, h: hash, n: blob.size };
-  let list: Entry[];
-  try {
-    list = await ensureIndex();
-  } catch {
-    return;
-  }
+  const list = await ensureIndex();
   const at = list.findIndex(e => e.k === key);
   if (at >= 0) list.splice(at, 1);
   list.push(entry);
@@ -172,12 +167,7 @@ export async function saveMatte(hash: string, variant: string, blob: Blob): Prom
 export async function forgetMatte(hashes: Iterable<string>): Promise<void> {
   const doomed = new Set(hashes);
   if (!doomed.size) return;
-  let list: Entry[];
-  try {
-    list = await ensureIndex();
-  } catch {
-    return;
-  }
+  const list = await ensureIndex();
   const gone: string[] = [];
   for (let i = list.length - 1; i >= 0; i--) {
     if (!doomed.has(list[i].h)) continue;

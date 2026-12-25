@@ -1,8 +1,6 @@
-// Extract a cover/icon from app packages (APK, IPA, APPX) and books (EPUB, CBZ,
-// 3MF). Unlike import/document.ts (thumbnail at a known path), these containers
-// require ranking candidates by name/density/size. Android icons are found by
-// convention (res/mipmap-*) rather than parsing resources.arsc. iOS PNGs with
-// CgBI optimisation are rejected — browsers cannot decode them.
+// A cover or icon from app packages and books, ranking candidates (import/
+// document.ts is for a thumbnail at a known path). Android icons by res/mipmap-*
+// convention; CgBI iOS PNGs are refused, no browser decodes them.
 
 import { readZip } from '../storage/zip.ts';
 import { isDrawablePng } from './winimage.ts';

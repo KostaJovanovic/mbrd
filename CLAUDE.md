@@ -136,6 +136,11 @@ that is and where the view was, never a copy of the board.
 Android keeps the same folder through `MbrdBoards.java`: `MbrdRoot`'s, which
 is `Documents/mbrd` with the storage grant, and its bin is `.trash/` inside it.
 
+**While editing, run the test files the change touches; the whole suite once,
+before a commit.** Run anything over a minute (phone runs, filming, picture
+generation, comparisons) in the background, one step per command, and do other
+work meanwhile. A speed comparison is the exception: it needs the PC to itself.
+
 The lint is oxlint plus one vendored plugin, `tools/oxlint/anti-slop`, which is
 why `@oxlint/plugins` is a dependency. Its rules are the single departure from
 correctness-only and a narrow one: each fires on a way of writing TypeScript
@@ -154,8 +159,8 @@ from 22.18, which is why `engines` says 22.18 and `erasableSyntaxOnly` is on:
 an `enum`, `namespace` or parameter property would make the whole suite
 unrunnable without a loader. tsc refuses them first.
 
-**`npm test` alone is not the bar.** CI runs six legs in this order: `npm test`
-*before* `npm ci` (the only thing keeping the zero-install claim honest), then
+**`npm test` alone is not the bar.** CI runs two jobs side by side: `npm test`
+with no `npm ci` (the only thing keeping the zero-install claim honest), and
 lint, typecheck, build, a parse of every committed module and both Python
 tools, and `node tools/smoke.mjs` (headless boot, example board, no console
 error; Playwright from `desktop/` locally). **The deploy does not wait for
@@ -176,7 +181,7 @@ under `web/assets/js`: the four classic workers, which need `importScripts`
 (`import/tiff-worker.js`, `import/heif-worker.js`, `mesh/occt-worker.js`,
 `optimize/media-worker.js`), the module worker `canvas/matte-worker.js`, and
 `version.js`, which `save.bat` stamps. Every one of those is *parsed* by the
-fifth leg, and the five workers by `tests/imports.test.js` too. Nothing is
+parse leg, and the five workers by `tests/imports.test.js` too. Nothing is
 typechecked twice and nothing is silently excused, but "green typecheck" means
 the app's TypeScript, not the repository.
 
@@ -300,10 +305,8 @@ code does not follow this everywhere yet: the decisions and the work left are in
   module, is how the sheets address the furniture. A rename fails *silently*:
   the selector stays valid CSS and matches nothing. `tests/element-ids.test.js`
   checks both directions, the job `tests/icons.test.js` does for icon names.
-- **A sound** → a recipe in `RECIPES` and a mapping from what happened to what
-  is heard in `CUES`, both `cuelume/recipes.ts`. The recipes are vendored from
-  Cuelume number for number; the cues are this app's. A press that logs nothing
-  under `mbrd.sound.log()` never reached the engine.
+- **A sound** → nowhere. The interface makes none, by the maintainer's decision.
+  Only the hidden cleaning game does (`ui/clean/sound.ts`).
 - **A cloud provider** → a module under `storage/cloud/` exporting a
   `ShareProvider`, its id in `PROVIDER_IDS` (`cloud/provider.ts`) and its object
   in `PROVIDERS` (`cloud/cloud.ts`), its identifiers in `cloud/config.ts`, **its
@@ -440,9 +443,8 @@ when touching it is in `.claude/rules/patch-page.md`. Two rules hold everywhere:
 
 ## The lab pages are benches, not pages of the site
 
-`web/lab.html`, `web/lab-sound.html` and `web/lab-grime.html` each build with
-`npm run dev:lab`, `dev:sound` and `dev:grime`. What sets them apart is in
-`.claude/rules/labs.md`.
+`web/lab.html` and `web/lab-grime.html` build with `npm run dev:lab` and
+`dev:grime`. What sets them apart is in `.claude/rules/labs.md`.
 
 ## Reporting work
 
@@ -462,9 +464,6 @@ the top level, and carried-out work in `old/`. See
 [`research/README.md`](research/README.md). **Nothing in `old/` is
 authoritative**: if it disagrees with the code, the code is right.
 
-`window.mbrd` is a deliberate console handle, and `main.ts` names all nine
-keys: `board`, `bus`, `vp`, `cmds`, `selection`, `perf`, `debugGrips`, `joins`,
-`sound`. `mbrd.joins()` prints every connection's routing verdict.
-`mbrd.sound.log()` starts a transcript of every interface cue and what became of
-it; **its value is the lines that are not there**, since a press that logs
-nothing never reached the engine.
+`window.mbrd` is a deliberate console handle, and `main.ts` names all eight
+keys: `board`, `bus`, `vp`, `cmds`, `selection`, `perf`, `debugGrips`, `joins`.
+`mbrd.joins()` prints every connection's routing verdict.

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 
 import { memoryStore } from './helpers.js';
 import {
-  platform, setPlatform, isDesktop, fileNameOf, refForHandle,
+  platform, setPlatform, isDesktop, fileNameOf,
 } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { exportBoard, openFile } from '../web/assets/js/storage/storage.ts';
@@ -267,21 +267,6 @@ test('an export is a save: the board goes clean', async () => {
   assert.equal(isDirty(), true);
   await exportBoard();
   assert.equal(isDirty(), false);
-});
-
-test('a ref made from a handle is the document, so Save writes back to it', async () => {
-  // The launchQueue path. Its handle used to become `fileHandle` directly;
-  // dropping the ref would let "Open with mbrd" open the file and then
-  // fail to save over it.
-  const handle = { name: 'Handed_over.mbrd' };
-  const ref = refForHandle(handle);
-  assert.equal(ref.name, 'Handed_over.mbrd');
-
-  const shell = fakeShell();
-  setPlatform(shell);
-  loadBoard({ title: 'Handed over', items: [] });
-  await exportBoard({ pickNew: true });
-  assert.ok(shell.calls.written[0].blob, 'the export path is unchanged by the wrapper existing');
 });
 
 test('openFile takes the document it was opened as', async () => {

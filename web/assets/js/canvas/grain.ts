@@ -1,10 +1,6 @@
-// Paper-grain texture layer, anchored to the board origin and scaled with zoom.
-// The window layer, #grain, is a canvas this file draws the tile into at one
-// pixel per CSS pixel; the Mobile sheet's grain stays a CSS background it
-// positions. Travels on pan + scales on zoom, every frame, so flecks belong to
-// the paper, not the glass: carried by the compositor while the board moves,
-// drawn afresh only when an edge would show - see follow().
-// Fades out below 30% zoom to avoid resampling cost and moire.
+// Paper grain, anchored to the board: #grain is a canvas at one pixel per CSS
+// pixel, carried by the compositor and redrawn only when an edge would show;
+// the Mobile sheet's grain is a CSS background. Fades out below 30% zoom.
 
 import { carried as hold, deviceRatio } from './viewport.ts';
 import type { Viewport } from './viewport.ts';
@@ -25,15 +21,8 @@ export const fadeFor = (zoom: number): number =>
     : zoom <= FADE_GONE ? 0
       : (zoom - FADE_GONE) / (FADE_FULL - FADE_GONE);
 
-// How far the canvas reaches past each edge of the window, in CSS px: the room
-// follow() has to slide and shrink it before an edge would show. Half the tile
-// at 100%, so a pan at 100% or below never draws: the texture repeats every
-// tile, and follow() moves it less whole tiles. Affordable because the canvas
-// is one pixel per CSS pixel - a phone's is about 5 MB, where the CSS layer
-// this replaced, at the screen's own density with a 96px margin, was 22 MB.
-// That layer repainted every 96px of a pan at 100%, and every repaint threw
-// its tiles away. Nothing Phone (4a), Balanced, fresh installs: pan-100 29% of
-// frames missed with that layer to 18% with this canvas, fling 9% to 6%.
+// How far the canvas reaches past each window edge, CSS px: half the tile, so a
+// pan at 100% or below never redraws.
 const MARGIN = 256;
 
 // Cache: last surface and last written values. Reset on layout change.
@@ -54,9 +43,8 @@ let winW = 0, winH = 0;
 // The two grain surfaces, resolved once. Absent in test harnesses.
 let el: HTMLCanvasElement | null = null, sheetEl: HTMLElement | null = null;
 
-// The tile, read off #grain's CSS so the stylesheet stays the one place its
-// address is written. Until it has decoded, #grain shows the CSS background
-// and is positioned as the sheet is; once it has, the canvas takes over.
+// The tile's address is read off #grain's CSS. Until it decodes, #grain shows
+// that CSS background.
 let url: string | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
 let pattern: CanvasPattern | null = null;
@@ -88,9 +76,7 @@ export function resetGrain(): void {
 
 // Position and size the grain layer to match the current viewport.
 export function paintGrain(vp: Viewport): void {
-  // The dial says no texture, and quality.css has already taken the layer off
-  // the page. Returning here is what stops the *writes* - three style
-  // properties per frame on a surface that is not being painted.
+  // No texture at this quality: no style writes on a layer nothing paints.
   if (!quality.grain) return;
   const tile = TILE * vp.zoom;
   if (!(tile > 0)) return;
@@ -108,19 +94,15 @@ export function paintGrain(vp: Viewport): void {
   }
   if (!hasGrain()) return;
 
-  // Fade written on the surface, like its tile and position. It used to go on
-  // :root so fences could inherit it too, and a custom property on the root
-  // restyles the whole page: every frame of a zoom through the band did, 50 to
-  // 90ms a time on a Galaxy S10. Fences work the same fade out from --iz in
-  // fences.css, which lands when the view settles.
+  // On the surface, never :root: a root custom property restyles the whole page
+  // on every zoom frame. fences.css derives the same fade from --iz.
   const fade = fadeFor(vp.zoom);
   const f = fade.toFixed(3);
   if (f !== lastFade) {
     lastFade = f;
     surface.style.setProperty('--grain-fade', f);
   }
-  // Faded out: nothing to draw, and the canvas gives its memory back, since
-  // below 30% is where the WebView runs short of tile memory for the cards.
+  // Faded out: give the memory back, the WebView is short of it down here.
   if (fade === 0) { release(); return; }
 
   if (mobile || !pattern) {
@@ -128,8 +110,7 @@ export function paintGrain(vp: Viewport): void {
     lay(surface, vp, tile, mobile);
     return;
   }
-  // Every frame, at every quality: the flecks are the paper's, and paper that
-  // stays behind while the board slides over it reads as a smear on the glass.
+  // Every frame, at every quality: grain that lags the board reads as a smear.
   if (vp.moving && base && follow(vp)) return;
   draw(vp, tile);
 }
@@ -149,7 +130,7 @@ function lay(surface: HTMLElement, vp: Viewport, tile: number, mobile: boolean) 
   // window; add the margin on the window layer, whose box starts outside it.
   const o = vp.toScreen(0, 0);
   let ox = o.x, oy = o.y;
-  if (mobile && vp.mobileScreenRect) {
+  if (mobile) {
     const box = sheetBox(vp.mobileScreenRect(), vp.width, vp.height);
     ox -= box.x;
     oy -= box.y;
@@ -180,9 +161,8 @@ function draw(vp: Viewport, tile: number) {
   ctx.clearRect(0, 0, w, h);
   const stamp = k < 1 && shrunk(tile);
   if (stamp) {
-    // Shrunk once and stamped, not resampled across the whole canvas: 11ms
-    // against 30-40 on a Galaxy S10. Each stamp ends where the next begins, so
-    // a tile that is not a whole number of pixels leaves no gap and no overlap.
+    // Shrunk once and stamped, far cheaper than resampling the whole canvas.
+    // Each stamp ends where the next begins: no gap or overlap.
     const at = (from: number, i: number) => from + Math.round(i * tile);
     for (let j = -1; at(py, j) < h; j++) for (let i = -1; at(px, i) < w; i++) {
       const x = at(px, i), y = at(py, j), sw = at(px, i + 1) - x, sh = at(py, j + 1) - y;
@@ -214,13 +194,8 @@ function shrunk(tile: number): HTMLCanvasElement | null {
   return small;
 }
 
-/**
- * Carry the canvas from where it was last drawn to where the board is now, as
- * a compositor transform: scaled by the zoom since, about the origin it was
- * drawn at, and moved by the pan since - less whole tiles, since a pan by one
- * tile shows the same texture. False when that would bring an edge of the
- * canvas on screen, and the caller draws afresh instead.
- */
+/** Move and scale the drawn canvas to the current view, less whole tiles of pan.
+ *  False when an edge would come on screen. */
 function follow(vp: Viewport): boolean {
   if (!base || !el) return false;
   const s = vp.zoom / base.z;
@@ -251,11 +226,7 @@ function drop() {
   el.style.translate = el.style.scale = '';
 }
 
-/**
- * The box: the window plus the margin. A canvas is a replaced element, so
- * base.css's inset does not stretch it, and its own 300x150 would crop the
- * CSS copy that shows before the tile decodes.
- */
+/** Sized by hand: base.css's inset does not stretch a canvas. */
 function fit(c: HTMLCanvasElement) {
   c.style.width = `${winW + 2 * MARGIN}px`;
   c.style.height = `${winH + 2 * MARGIN}px`;
@@ -268,9 +239,7 @@ function release() {
   if (el && el.width) { el.width = 0; el.height = 0; }
 }
 
-// Resolve surfaces, start the tile decoding, and paint once. Does not
-// subscribe to the view - main.ts calls paintGrain() from inside its measured
-// listener.
+// Does not subscribe to the view: main.ts calls paintGrain().
 export function initGrain(vp: Viewport): void {
   const g = document.getElementById('grain');
   el = g instanceof HTMLCanvasElement ? g : null;
@@ -282,8 +251,7 @@ export function initGrain(vp: Viewport): void {
   if (el) {
     // The margin follow() moves within, written here so its one number is MARGIN.
     el.style.left = el.style.top = `${-MARGIN}px`;
-    // Its own layer for good: a canvas has nothing to re-raster, so the hint
-    // costs no tiles, and the layer tree stays put between gestures.
+    // Its own layer for good: a canvas costs no tiles for it.
     el.style.willChange = 'transform';
     // For good too: moved without it, it brings back the sort the board skips.
     hold(el);

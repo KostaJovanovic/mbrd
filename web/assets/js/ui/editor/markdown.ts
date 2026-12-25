@@ -1,9 +1,6 @@
-// Markdown to the editor's document and back. Round trip is the contract:
-// every block remembers the lines it was read from, and a block no edit has
-// replaced is written back as exactly those lines - so a file opened and closed
-// untouched keeps its bytes, and an edit rewrites only the blocks it touched.
-// Block rules follow ui/markdown.ts and inline reading is its inlineTokens(),
-// so the editor and the card never read one file two ways. DOM-free.
+// Markdown to the editor's document and back. Contract: an unedited block is
+// written back exactly as its source lines. Block rules and inlineTokens() come
+// from ui/markdown.ts, so editor and card read a file the same way. DOM-free.
 
 import {
   inlineTokens, ATX, RULE, FENCE, QUOTE, BULLET, SETEXT, TABLE_RULE, TASK, opensBlock, commentEnd, mathEnd,
@@ -275,6 +272,8 @@ const needsBlank = (prev: Block, next: Block) =>
 
 function blockLines(b: Exclude<Block, ListItem>): string[] {
   switch (b.kind) {
+    // A screenplay's line pasted into Markdown is only its words; fountain.ts writes screenplays.
+    case 'sp':
     case 'p': return serializeRuns(b.runs).split('\n').map((l, n) => escapeLineStart(l, !n));
     case 'h': {
       // A trailing # would be read as the heading's closing sequence.
@@ -293,8 +292,6 @@ function blockLines(b: Exclude<Block, ListItem>): string[] {
     }
     case 'rule': return ['---'];
     case 'raw': return b.text.split('\n');
-    // A screenplay's line pasted into Markdown is only its words; fountain.ts writes screenplays.
-    case 'sp': return serializeRuns(b.runs).split('\n').map((l, n) => escapeLineStart(l, !n));
   }
 }
 
@@ -508,10 +505,6 @@ function escapeText(s: string, prev: string | undefined, next: string | undefine
   }
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Both kinds
-// ---------------------------------------------------------------------------
 
 /** A file's text as a document, read the way its extension says. */
 export const parseDoc = (text: string, plain: boolean) => (plain ? parsePlain(text) : parseMarkdown(text));

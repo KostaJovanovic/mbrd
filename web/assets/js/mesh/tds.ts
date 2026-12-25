@@ -41,9 +41,8 @@ export function parse3DS(bytes: ArrayBuffer): Mesh {
   let object: Object3D | null = null;
   let material = '';
 
-  // One walk, driven by the chunk tree. Chunks this reader has no use for are
-  // stepped over by their own declared length, which is the property that makes
-  // the format readable without knowing every id in it.
+  // One walk of the chunk tree. Unknown chunks are stepped over by their declared
+  // length.
   const walk = (from: number, to: number, depth: number) => {
     if (depth > 32) throw new MeshError('This 3DS nests its chunks too deeply');
     let at = from;
@@ -102,8 +101,7 @@ export function parse3DS(bytes: ArrayBuffer): Mesh {
               view.getUint16(o + 4, true),
             );
           }
-          // The face-material groups are subchunks of the face list itself,
-          // which is the one place this format nests something interesting.
+          // The face-material groups are subchunks of the face list itself.
           walk(body + 2 + n * 8, end, depth + 1);
           break;
         }
@@ -127,7 +125,7 @@ export function parse3DS(bytes: ArrayBuffer): Mesh {
           material = readName(view, body, end);
           break;
         case MATERIAL_DIFFUSE: {
-          const rgb = colour(view, body, end, depth + 1);
+          const rgb = colour(view, body, end);
           if (rgb && material) materials.set(material, rgb);
           break;
         }
@@ -145,17 +143,13 @@ export function parse3DS(bytes: ArrayBuffer): Mesh {
   return build.done();
 }
 
-// ---------------------------------------------------------------------------
-// Pieces
-// ---------------------------------------------------------------------------
+// --- Pieces ---
 
 function addObject(build: MeshBuild, obj: Object3D, materials: Map<string, number[]>) {
   const vertN = (obj.verts.length / 3) | 0;
   const faceN = (obj.faces.length / 3) | 0;
 
-  // Face index -> its material's colour, from the groups. Built once rather than
-  // searched per face: a scene with forty materials and forty thousand faces
-  // would otherwise be a linear scan per triangle.
+  // Face index -> material colour, built once so faces do not each scan the groups.
   const perFace: (number[] | null)[] = new Array(faceN).fill(null);
   for (const group of obj.groups) {
     const rgb = materials.get(group.material);
@@ -177,12 +171,9 @@ function addObject(build: MeshBuild, obj: Object3D, materials: Map<string, numbe
   }
 }
 
-/** A colour subchunk, in whichever of the four forms the writer used. The gamma
- *  variants are the same numbers corrected for display, and a moodboard card
- *  wants the corrected one where both are present - which is why the walk takes
- *  the last it finds rather than the first. */
-function colour(view: DataView, from: number, to: number, depth: number): number[] | null {
-  if (depth > 32) return null;
+// A colour subchunk, in any of its four forms. Where both are present the
+// gamma-corrected one wins, so the walk takes the last it finds.
+function colour(view: DataView, from: number, to: number): number[] | null {
   let out: number[] | null = null;
   let at = from;
   while (at + HEADER <= to) {

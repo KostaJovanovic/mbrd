@@ -9,14 +9,6 @@
    ~300px so that 1% of saturation is at least 1px of travel. */
 #pick {
   max-width: min(340px, calc(100vw - 32px));
-  padding: 16px 18px 18px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--shadow-2);
-  color: var(--ink);
-  margin: auto;
-  animation: ask-in var(--dur-base) var(--ease-back);
   /* A <dialog> is `overflow: auto` in every UA sheet, and nothing in here is
      ever wider than the sheet - so a horizontal bar can only ever be a few
      pixels of something poking out, and it costs both bottom corners: the
@@ -29,7 +21,6 @@
 }
 /* Only when open: unconditional display would override <dialog>'s display:none. */
 #pick[open] { display: grid; gap: 12px; }
-#pick::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
 /* The sheet's own gap is under it. */
 #pick .sheet-title { margin: 0; }
 
@@ -137,12 +128,5 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: calc(38px * var(--density));
-  padding: 0 10px;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--ctl-radius);
-  background: var(--paper-2);
-  color: var(--ink);
-  font: inherit;
   font-variant-numeric: tabular-nums;
 }
-#pick-hex:focus { outline: none; border-color: var(--accent-text); }

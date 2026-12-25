@@ -1,10 +1,7 @@
-// Attaching a cloud account: the one implementation, reachable from two places
-// (the Sync section's Connect button and the board switcher's own) so the two
-// never disagree about what a sign-in warns you of.
-//
-// **The dialog is not ceremony, it is what makes the popup open at all.**
-// Every browser blocks a window not opened from a live user gesture, and a
-// press on this dialog's own button is the freshest gesture there is.
+// Attaching a cloud account, for both the Sync section's Connect button and the
+// board switcher's. **The dialog is what makes the popup open at all**: browsers
+// block a window not opened from a live user gesture, and a press on this
+// dialog's button is the freshest one there is.
 
 import { toast } from '../notify.ts';
 import { ask } from './dialog.ts';

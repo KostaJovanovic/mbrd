@@ -4,7 +4,6 @@
 // Not a menu - it stays while you draw, which a menu by design does not.
 
 import { bus } from '../state.ts';
-import { cue } from '../cuelume/engine.ts';
 import { drawingEnabled, onPen, penState, setPen, type PenState } from '../canvas/pen.ts';
 import { isInk } from '../canvas/strokes.ts';
 
@@ -24,8 +23,6 @@ export function initPenBar(): void {
     else if (penSize === '0') setPen({ size: 0 });
     else if (penSize === '1') setPen({ size: 1 });
     else if (penSize === '2') setPen({ size: 2 });
-    else return;
-    cue('pick');
   });
 
   const show = (s: PenState) => {

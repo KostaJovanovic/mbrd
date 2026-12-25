@@ -713,7 +713,6 @@ test('a hand-edited note file wins over board.json', async () => {
   const files = await readZip(blob);
   const noteName = [...files.keys()].find(n => n.startsWith('notes/'));
 
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const edited = await writeZip([...files].map(([name, data]) => ({
     name,
     data: name === noteName ? enc.encode('# edited by hand\n\nwith a body\n') : data,
@@ -745,7 +744,6 @@ test('a hand-edited note file wins over meta.rich as well', async () => {
   const files = await readZip(blob);
   const noteName = [...files.keys()].find(n => n.startsWith('notes/'));
 
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const edited = await writeZip([...files].map(([name, data]) => ({
     name,
     data: name === noteName ? enc.encode('# edited by hand\n\nwith a body\n') : data,
@@ -762,23 +760,6 @@ test('a hand-edited note file wins over meta.rich as well', async () => {
   assert.equal(meta.rich.font, 'serif');
   assert.equal(meta.rich.size, 1.4);
   assert.equal(meta.rich.valign, 'middle');
-});
-
-test('a note whose first line is already a heading is not marked twice', async () => {
-  // meta.text has been Markdown-flavoured since meta.rich arrived, so an
-  // unconditional '# ' would land on top of the block's own marker.
-  clearAssets();
-  const board = boardOf([item({
-    id: 'i1', type: 'note',
-    meta: {
-      text: '# buy the smaller one',
-      rich: { blocks: [{ tag: 'h1', align: 'left', text: 'buy the smaller one' }] },
-    },
-  })]);
-  const files = await readZip((await packBoard(board)).blob);
-  const noteName = [...files.keys()].find(n => n.startsWith('notes/'));
-  const md = new TextDecoder().decode(files.get(noteName));
-  assert.equal(md.split('\n')[0], '# buy the smaller one');
 });
 
 // ---------------------------------------------------------------------------
@@ -841,7 +822,6 @@ test('an unreadable waveform file is ignored, not fatal', async () => {
   const board = boardOf([audioCard('i1', id, { peaks: peaks(256) })]);
   const files = await readZip((await packBoard(board)).blob);
 
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const broken = await writeZip([...files].map(([name, data]) => ({
     name,
     data: name === `waveforms/${id}.json` ? enc.encode('{"res": 256, "peaks": [1, 2,') : data,
@@ -858,7 +838,6 @@ test('an unreadable waveform file is ignored, not fatal', async () => {
 // ---------------------------------------------------------------------------
 
 test('a ZIP with no board.json is refused', async () => {
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const notABoard = await writeZip([{ name: 'hello.txt', data: enc.encode('hi'), compress: false }]);
   await assert.rejects(() => unpackBoard(notABoard), /board\.json/);
 });
@@ -875,7 +854,6 @@ for (const [what, text] of [
   ['a number', '42'],
 ]) {
   test(`a board.json holding ${what} is refused with something to read`, async () => {
-    const { writeZip } = await import('../web/assets/js/storage/zip.ts');
     const blob = await writeZip([
       { name: 'board.json', data: enc.encode(text), compress: false },
     ], { mime: MIME });
@@ -887,7 +865,6 @@ for (const [what, text] of [
 }
 
 test('a board.json that is not JSON at all is refused the same way', async () => {
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const blob = await writeZip([
     { name: 'board.json', data: enc.encode('{"items": [1,'), compress: false },
   ], { mime: MIME });
@@ -907,7 +884,6 @@ test('a board.json that is not JSON at all is refused the same way', async () =>
 
 /** A .mbrd built by hand, so the entry names can be anything. */
 async function archiveOf(entries) {
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   return writeZip(entries.map(e => ({ compress: false, ...e })));
 }
 
@@ -966,7 +942,6 @@ test('a note whose id could not be a filename still keeps its text', async () =>
 });
 
 test('a board written by another format is refused', async () => {
-  const { writeZip } = await import('../web/assets/js/storage/zip.ts');
   const foreign = await writeZip([
     { name: 'manifest.json', data: enc.encode('{"format":"sketch","version":1}'), compress: false },
     { name: 'board.json', data: enc.encode('{"items":[]}'), compress: false },

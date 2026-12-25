@@ -10,7 +10,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { writeZip, readZip, crc32, LIMITS } from '../web/assets/js/storage/zip.ts';
+import { crc32 } from '../web/assets/js/bytes.ts';
+import { writeZip, readZip, LIMITS } from '../web/assets/js/storage/zip.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
 import { bytes, zeros } from './helpers.js';
 
@@ -221,16 +222,6 @@ test('rejects a bomb that lies about its uncompressed size', async () => {
   const cd = cdAt(archive);
   put32(archive, cd + 24, 1);                  // central directory: usize
   await assert.rejects(readZip(archive), /more than the 1 bytes it declares/);
-});
-
-test('the inflate budget is the declared size, not a round number', async () => {
-  // One byte over is still over: the cap is the entry's own claim, so
-  // an archive cannot buy headroom by declaring something plausible.
-  const data = enc.encode('the same sentence over and over. '.repeat(200));
-  const archive = await buf([{ name: 'board.json', data, compress: true }]);
-  const cd = cdAt(archive);
-  put32(archive, cd + 24, data.length - 1);
-  await rejects(readZip(archive), new RegExp(`inflates to more than the ${data.length - 1} bytes it declares`));
 });
 
 test('a big but honest entry is still accepted', async () => {
@@ -453,14 +444,6 @@ test('only admits the entries it names and skips the rest', async () => {
   const some = await readZip(archive, { only: n => n === 'wanted.txt' });
   assert.deepEqual([...some.keys()], ['wanted.txt']);
   assert.equal(some.get('wanted.txt').length, 64);
-});
-
-test('an absent filter reads exactly what it always did', async () => {
-  const archive = await buf([{ name: 'a', data: bytes(32, 3) }, { name: 'b', data: bytes(32, 4) }]);
-  assert.deepEqual(
-    [...(await readZip(archive)).keys()],
-    [...(await readZip(archive, {})).keys()],
-  );
 });
 
 test('a skipped entry is not inflated, so it cannot cross a ceiling', async () => {

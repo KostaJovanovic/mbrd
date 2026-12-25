@@ -3,8 +3,8 @@
 // so tests/strokes.test.js runs it under node --test. The tier changes how a
 // stroke is drawn, never what is stored (research/pen-2026-10-07.md).
 
-import { isRecord } from '../util.ts';
-import { MIN_SIZE } from '../geometry.ts';
+import { isRecord, mulberry32 } from '../util.ts';
+import { MIN_SIZE, distToSegment } from '../geometry.ts';
 
 /** What made a stroke. The eraser is a tool too, but it never leaves one. */
 type StrokeTool ='pen' | 'highlighter';
@@ -133,13 +133,8 @@ function strokesBox(strokes: readonly Stroke[]) {
 /** How many points simplify() weighs against each other at once. */
 const RUN = 1024;
 
-/**
- * Ramer-Douglas-Peucker, with a stack rather than recursion so a long stroke
- * cannot run the call stack out. Keeps the ends and every point further than
- * `tolerance` from the chord it would otherwise be folded into. Done a RUN at a
- * time: the cost grows with the square of a run, and a long scribble taken
- * whole held the page for seconds.
- */
+/** Ramer-Douglas-Peucker with a stack, not recursion, a RUN at a time: the cost
+ *  grows with the square of a run. */
 export function simplify(pts: readonly Pt[], tolerance = SIMPLIFY): Pt[] {
   if (pts.length < 3) return pts.slice();
   const keep = new Uint8Array(pts.length);
@@ -150,7 +145,7 @@ export function simplify(pts: readonly Pt[], tolerance = SIMPLIFY): Pt[] {
     const [a, b] = stack.pop()!;
     let far = -1, worst = tolerance;
     for (let i = a + 1; i < b; i++) {
-      const d = segDist(pts[i], pts[a], pts[b]);
+      const d = distToSegment(pts[i].x, pts[i].y, pts[a], pts[b]);
       if (d > worst) { worst = d; far = i; }
     }
     if (far < 0) continue;
@@ -166,13 +161,8 @@ export function settle(pts: readonly Pt[]): Pt[] {
   return out.length > MAX_POINTS ? thin(out, MAX_POINTS) : out;
 }
 
-/**
- * `count` of the points, both ends among them. The rest are split into even
- * runs, and each gives the point that stands out most: the one making the
- * largest triangle with the point kept before it and the middle of the run
- * after. So a scribble stays a scribble. A harder tolerance does not do that:
- * past the height of the swings it folds all of them into one straight line.
- */
+/** `count` points, ends included, each the one standing out most in its run, so
+ *  a scribble stays one. A harder tolerance would flatten it to a line. */
 function thin(pts: readonly Pt[], count: number): Pt[] {
   const end = pts.length - 1;
   const start = (run: number) => Math.min(end, 1 + Math.floor(run * (end - 1) / (count - 2)));
@@ -295,12 +285,8 @@ export function joinDrawings(parts: readonly { frame: Frame, drawing: Drawing }[
   };
 }
 
-/**
- * One stroke drawn in world units, added to a drawing that already exists.
- * The space grows to take it - every stroke already there shifts by the same
- * amount - and the card's box grows round the same sketch, so nothing on the
- * card moves on screen. Rotation and scale are kept.
- */
+/** One stroke added to an existing drawing. The space and the box grow round
+ *  it, so nothing already drawn moves on screen. */
 export function addStroke(f: Frame, d: Drawing, world: readonly Pt[], width: number, tool: StrokeTool, ink: Ink) {
   const k = scaleOf(f);
   const w = width / k;
@@ -331,10 +317,6 @@ function shiftStroke(s: Stroke, dx: number, dy: number): Stroke {
   return { ...s, pts: encodePts(decodePts(s.pts).map(q => ({ x: q.x + dx, y: q.y + dy, p: q.p }))) };
 }
 
-// ---------------------------------------------------------------------------
-// The burst rule
-// ---------------------------------------------------------------------------
-
 /** The drawing a burst is adding to: its id, its world box and when the last
  *  stroke on it ended. */
 export type Burst = { id: string, at: number, box: { x0: number, y0: number, x1: number, y1: number } };
@@ -354,17 +336,13 @@ export function joinsDrawing(last: Burst | null, at: { x: number, y: number }, n
   return at.x >= b.x0 - reach && at.x <= b.x1 + reach && at.y >= b.y0 - reach && at.y <= b.y1 + reach;
 }
 
-// ---------------------------------------------------------------------------
-// The eraser
-// ---------------------------------------------------------------------------
-
 /** Whether an eraser circle at `p` (radius `r`, the stroke's space) touches a stroke. */
 export function touches(s: Stroke, p: { x: number, y: number }, r: number): boolean {
   const pts = decodePts(s.pts);
   const reach = s.width / 2 + r;
   if (pts.length === 1) return Math.hypot(pts[0].x - p.x, pts[0].y - p.y) <= reach;
   for (let i = 1; i < pts.length; i++) {
-    if (segDist(p, pts[i - 1], pts[i]) <= reach) return true;
+    if (distToSegment(p.x, p.y, pts[i - 1], pts[i]) <= reach) return true;
   }
   return false;
 }
@@ -478,27 +456,14 @@ function densify(pts: readonly Pt[], step: number): Pt[] {
   return out;
 }
 
-/**
- * The pointer's staircase taken out of a line drawn as straight segments.
- * A mouse reports whole pixels, so a slow diagonal arrives as a run of one-
- * pixel steps, which the simplifier keeps (each is further than its tolerance
- * from the chord) and a stroked polyline then draws as a stair - plainly at
- * Harsh, and on a highlighter, whose width shows every corner. Done at draw
- * time, so drawings made before are mended too: resampled along the line,
- * averaged three times with its neighbours, simplified again. The ends lean
- * on their one neighbour, or the last step of the stair stays as a hook.
- */
+/** A mouse reports whole pixels, so a slow diagonal is a stair: smooth it at
+ *  draw time, which mends old drawings too. */
 function steady(pts: readonly Pt[], width: number): Pt[] {
   return smoothed(pts, Math.max(0.75, width * 0.35), 0.05);
 }
 
-/**
- * The same staircase, taken out as a stroke is stored, at the size of the
- * pixel it was drawn with. Zoomed out, one screen pixel is many board units,
- * so the mouse's steps are as large on the board as the zoom is far, and
- * steady() - which works at the stroke's width - leaves them in.
- * `pixel` is a screen pixel in board units at the press.
- */
+/** The same at store time, at the size of the screen pixel it was drawn with
+ *  (`pixel`, in board units): zoomed out, steady() leaves those steps in. */
 export function unstep(pts: readonly Pt[], pixel: number): Pt[] {
   return smoothed(pts, Math.max(0.75, pixel * 1.4), Math.max(0.05, pixel * 0.05));
 }
@@ -561,7 +526,7 @@ function smooth(ps: readonly { x: number, y: number }[]): string {
  *  frequency: each offset leans on the one before. */
 function wobble(pts: readonly Pt[], amp: number, seed: number): Pt[] {
   if (pts.length < 3 || amp <= 0) return pts.slice();
-  const rnd = mulberry(seed);
+  const rnd = mulberry32(seed);
   let off = 0;
   return pts.map((q, i) => {
     if (i === 0 || i === pts.length - 1) return q;
@@ -578,24 +543,6 @@ function seedOf(pts: readonly Pt[]): number {
     h = Math.imul(h ^ Math.round(pts[i].x * 10), 2654435761) ^ Math.round(pts[i].y * 10);
   }
   return h >>> 0;
-}
-
-function mulberry(a: number) {
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// ---------------------------------------------------------------------------
-
-function segDist(p: { x: number, y: number }, a: { x: number, y: number }, b: { x: number, y: number }): number {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const len = dx * dx + dy * dy;
-  const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 function clamp01(v: number) { return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; }

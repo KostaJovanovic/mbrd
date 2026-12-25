@@ -1,15 +1,13 @@
-// A HEIF still (.heic/.heif) turned into a picture, for the engines that will
-// not decode one. Two decoders, and the second is not a luxury: the container
-// is read here by hand and its HEVC handed to WebCodecs, which is fast and is
-// the machine's own decoder - but `VideoDecoder` does not exist outside a
-// secure context, so that path is absent over plain http. Vendored libheif
-// (heif-worker.js) answers everywhere and is what runs when it is. Null only
-// when both decline; the caller has the embedded-preview path behind this.
+// A HEIF still (.heic/.heif) as a picture: the container is read by hand and
+// its HEVC given to WebCodecs, or, where VideoDecoder is missing (plain http),
+// to vendored libheif (heif-worker.js). Null when both decline.
 
 import { surface, surfaceToPhoto } from '../canvas/surface.ts';
 import type { Surface } from '../canvas/surface.ts';
 import { cameFrom } from '../util.ts';
 import { HEIC_EXTS } from './formats.ts';
+import { workerJobs } from './worker-jobs.ts';
+import { ascii, be16, be32 } from '../bytes.ts';
 
 // Ceilings - "the file is lying" backstops, not refusals. Past any of them the
 // read gives up and returns null, exactly as it does for a truncated box. None
@@ -66,20 +64,8 @@ export type Plan = {
   mirror: 'none' | 'x' | 'y',
 };
 
-/**
- * Decode a HEIF still to a JPEG this browser can draw, or null.
- *
- * WebCodecs first: it is the machine's own HEVC decoder, a fifth of a second
- * for a twelve-megapixel grid, and it costs no download. libheif second, which
- * is a megabyte and a bit and five times slower, and is the only one of the two
- * that exists on a plain-http origin. Second means second - a board of HEICs on
- * https never fetches it.
- *
- * Null covers every "not for us" as well as every failure: a file that is not
- * HEIF, a container neither decoder can make sense of, a machine with no HEVC
- * at all. The caller treats all of them the same way, which is why none of them
- * throws.
- */
+/** A JPEG of the still, or null for anything not decodable. WebCodecs first;
+ *  libheif (a megabyte, slower) only when that fails. Never throws. */
 export async function heifPicture(file: File): Promise<File | null> {
   if (file.size < 16 || file.size > MAX_BYTES) return null;
   try {
@@ -126,23 +112,14 @@ export const WORKER_URL = './assets/js/import/heif-worker.js';
  *  an honest decode: a phone's grid is a second, a 100-megapixel still is more. */
 const DECODE_MS = 120_000;
 
-type Reply = { id: number, blob?: Blob, error?: string };
+const run = workerJobs(WORKER_URL, DECODE_MS);
 
-let worker: Worker | null = null;
-let nextId = 1;
-/** Decodes in flight, by id. One worker, many files, answered out of order. */
-const waiting = new Map<number, (msg: Reply) => void>();
-
-/**
- * The slow path, and the only one on a plain-http origin. Spawned on the first
- * HEIC that needs it, so a board with none never fetches the megabyte - and on
- * https it is never reached at all, because WebCodecs answered first.
- */
+/** The slow path, started on the first HEIC that needs it. */
 async function viaLibheif(file: File): Promise<Blob | null> {
   if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') return null;
   try {
     const bytes = await file.arrayBuffer();
-    const reply = await run(bytes);
+    const reply = await run({ bytes });
     return reply.blob?.size ? reply.blob : null;
   } catch (err) {
     console.warn('[mbrd] heif: libheif could not decode', file.name, err);
@@ -150,56 +127,8 @@ async function viaLibheif(file: File): Promise<Blob | null> {
   }
 }
 
-function run(bytes: ArrayBuffer): Promise<Reply> {
-  const w = ensureWorker();
-  const id = nextId++;
-  return new Promise<Reply>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      waiting.delete(id);
-      reject(new Error('the decoder did not answer'));
-      // The worker is stuck, not slow, and every later job queues behind it:
-      // end it, and let the next file spawn a fresh one.
-      stop(w);
-    }, DECODE_MS);
-    waiting.set(id, msg => {
-      clearTimeout(timer);
-      if (msg.error) reject(new Error(msg.error));
-      else resolve(msg);
-    });
-    // Transferred rather than copied - the page has no further use for them.
-    w.postMessage({ id, bytes }, [bytes]);
-  });
-}
-
-function ensureWorker(): Worker {
-  if (worker) return worker;
-  // Not cached on failure: the next file spawns a fresh one, which is what
-  // makes a worker killed for memory a slow import rather than a dead feature.
-  const w = new Worker(WORKER_URL);
-  w.onmessage = (e: MessageEvent<Reply>) => {
-    const done = waiting.get(e.data?.id);
-    if (!done) return;                 // a decode that timed out and gave up
-    waiting.delete(e.data.id);
-    done(e.data);
-  };
-  w.onerror = () => stop(w);
-  worker = w;
-  return w;
-}
-
-/** End a worker that died or hung, and fail every job that was waiting on it. */
-function stop(w: Worker) {
-  for (const [id, done] of waiting) { waiting.delete(id); done({ id, error: 'the decoder stopped' }); }
-  if (worker === w) worker = null;
-  w.terminate();
-}
-
-/**
- * A photograph whose own bytes are a HEIF still: the card the optimiser has to
- * decode before it can shrink anything. By the extension it arrived with, since
- * the registry forgets names - the same shape, and for the same reason, as
- * isRaw() in optimize/demosaic.ts.
- */
+/** A card whose own bytes are a HEIF still, by the extension it arrived with
+ *  (as isRaw() in optimize/demosaic.ts). */
 export function isHeic(it: {
   type?: string, name?: string, asset?: { hash?: string } | null, meta?: Record<string, unknown> | null,
 } | null | undefined): boolean {
@@ -207,11 +136,7 @@ export function isHeic(it: {
   return HEIC_EXTS.has(cameFrom(it));
 }
 
-/**
- * Whether these opening bytes are a HEIF still. Cheap enough to ask before
- * reading the whole file, and the one part of this module a test can reach
- * without a decoder.
- */
+/** Whether the opening bytes are a HEIF still. */
 export function isHeif(head: Uint8Array): boolean {
   if (head.length < 12 || str(head, 4, 4) !== 'ftyp') return false;
   const size = Math.min(u32(head, 0), head.length);
@@ -225,23 +150,15 @@ export function isHeif(head: Uint8Array): boolean {
 // Reading the container
 // ---------------------------------------------------------------------------
 
+/** One byte, 0 past the end, as be16() and be32() answer too. */
 const u8 = (b: Uint8Array, i: number) => (i < b.length ? b[i] : 0);
-const u16 = (b: Uint8Array, i: number) => (u8(b, i) << 8) | u8(b, i + 1);
-const u32 = (b: Uint8Array, i: number) =>
-  u8(b, i) * 0x1000000 + ((u8(b, i + 1) << 16) | (u8(b, i + 2) << 8) | u8(b, i + 3));
-
-const str = (b: Uint8Array, i: number, n: number) =>
-  i + n <= b.length ? String.fromCharCode(...b.subarray(i, i + n)) : '';
+const u16 = be16, u32 = be32, str = ascii;
 
 /** A box and the slice of the file it covers. `body` skips the header only. */
 type Box = { type: string, start: number, end: number, body: number };
 
-/**
- * The boxes between two offsets. Every size is validated against the window it
- * was found in before it is believed, and a size that does not fit ends the
- * walk rather than being clamped - a container that overruns its parent is not
- * a container this reads half of.
- */
+/** Boxes between two offsets. A size that overruns its parent ends the walk,
+ *  never clamped. */
 function* boxes(b: Uint8Array, from: number, to: number): Generator<Box> {
   let o = from;
   for (let n = 0; o + 8 <= to && n < MAX_BOXES; n++) {
@@ -267,14 +184,8 @@ function child(b: Uint8Array, box: Box, type: string, full = false): Box | null 
   return null;
 }
 
-/**
- * Everything needed to decode, or null. Reads the meta box once and asks four
- * questions of it: which item is the picture, where its bytes are, how it is
- * configured, and - when it is a grid - which tiles make it up.
- *
- * Exported for tests: this is the half of the module that runs with no decoder
- * and no canvas, and the half a malformed file reaches first.
- */
+/** From the meta box: the picture item, its bytes, configuration and grid
+ *  tiles, or null. Exported for tests. */
 export function readPlan(b: Uint8Array): Plan | null {
   if (!isHeif(b.subarray(0, 64))) return null;
 
@@ -403,14 +314,8 @@ function transform(
   };
 }
 
-/**
- * An item's stored bytes, gathered across its extents, or null.
- *
- * Every extent is turned into an absolute range and checked against the pool it
- * names before a single byte is copied - an item pointing into an idat box that
- * is not there, or past the end of either pool, is an item this has none of.
- * `room` is what is left of the caller's own total, checked before the copy.
- */
+/** An item's bytes across its extents, or null. Each range is checked against
+ *  its pool, and `room` (the caller's remaining total) before copying. */
 function payload(b: Uint8Array, it: Item, idat: Box | null, room = MAX_ITEM_BYTES): Uint8Array | null {
   if (!it.extents.length) return null;
   const ranges: { at: number, len: number }[] = [];
@@ -551,16 +456,8 @@ function readIref(b: Uint8Array, box: Box, refs: Map<number, number[]>) {
 // Decoding
 // ---------------------------------------------------------------------------
 
-/**
- * The RFC 6381 name of what this hvcC configures. WebCodecs is handed the
- * record itself as `description`, so the string only has to agree with it -
- * but Chrome checks that it does, which is why it is built rather than
- * guessed. The one surprising line is the compatibility word, which prints
- * bit-reversed.
- *
- * Exported for tests: get this wrong and every HEIC is refused by a decoder
- * that could have drawn it, with nothing anywhere to say why.
- */
+/** The RFC 6381 codec string for this hvcC; Chrome checks it against the
+ *  record. The compatibility word prints bit-reversed. Exported for tests. */
 export function codecName(hvcC: Uint8Array): string {
   const space = (u8(hvcC, 1) >> 6) & 3;
   const tier = (u8(hvcC, 1) >> 5) & 1;
@@ -582,14 +479,9 @@ export function codecName(hvcC: Uint8Array): string {
 }
 
 /**
- * Every tile decoded and composed, written as a picture.
- *
- * One decoder for the whole grid: the cells share a configuration and each is
- * an IDR of its own, so they go in as one sequence. Each frame is drawn and
- * closed inside the callback rather than collected, because a decoder backed by
- * hardware owns a small pool of frames and stops producing while they are held
- * - forty-eight tiles queued and kept stalls at eighteen and never finishes.
- * The cell is taken from the timestamp, so a decoder that reorders is fine.
+ * Decode and compose every tile with one decoder. Each frame is drawn and closed
+ * at once: a hardware decoder stalls while its frames are held. The cell comes
+ * from the timestamp, so reordering is fine.
  */
 async function draw(plan: Plan): Promise<Blob | null> {
   const config: VideoDecoderConfig = {
@@ -654,23 +546,11 @@ async function draw(plan: Plan): Promise<Blob | null> {
 /** The canvas every tile is drawn on, and the arithmetic that places them. */
 type Sheet = { face: Surface, scale: number, cell: { w: number, h: number } };
 
-/**
- * The canvas the tiles are drawn on, sized and turned once the first frame has
- * said how big a cell really is. The transform is left applied - draw()
- * restores it before encoding.
- */
+/** The canvas, sized and turned from the first frame. draw() restores the
+ *  transform before encoding. */
 function layout(plan: Plan, frame: VideoFrame): Sheet | null {
-  // The container's ispe first, and the frame only where the file did not say.
-  //
-  // Not belt and braces - `displayWidth` is wrong in Chrome and in Edge for
-  // exactly these frames. A 512x512 cell decoded out of a grid comes back
-  // reporting 1280x720, a default from somewhere in the video pipeline, while
-  // `codedWidth` is the truthful 512. Trusting it drew every cell of a moon
-  // shot at 1280x720 on a 1280x720 lattice: the top left of the picture held
-  // the top left cell stretched over six, and the four cells the moon was in
-  // were laid past the right edge of the canvas and thrown away. The photograph
-  // came out a black rectangle, in Edge and in Chrome, byte for byte, and was
-  // perfect in Firefox and in the desktop app. See tests/heif.test.js.
+  // The container's ispe first: Chrome and Edge report displayWidth 1280x720 for
+  // a 512x512 grid cell. See tests/heif.test.js.
   const w0 = plan.cellW || frame.codedWidth || frame.displayWidth;
   const h0 = plan.cellH || frame.codedHeight || frame.displayHeight;
   if (!(w0 > 0 && h0 > 0)) return null;

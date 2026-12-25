@@ -94,7 +94,6 @@ import { markShade } from './ui/shade.ts';
 import { initFonts } from './ui/fonts.ts';
 import { initMobileHeaderEditor, isPanelOpen as isHeaderPanelOpen, closePanel as closeHeaderPanel, styleFeedMasthead } from './ui/mobile-header.ts';
 import { initAudio } from './canvas/audio.ts';
-import { cue, initCuelume, setCueLog, cueLog, dumpCueLog, soundLevel, setSoundLevel } from './cuelume/engine.ts';
 import { initFeed, revealInFeed } from './ui/feed.ts';
 import { initViewer, openViewer, flushEditor, holdTyping, setRevealInFeed } from './ui/viewer.ts';
 import { initDarkroom } from './ui/darkroom.ts';
@@ -119,9 +118,7 @@ import { initWebUpdate } from './ui/web-update.ts';
 
 initOverlays();
 
-// Every external link, board-wide, confirms before it leaves mbrd. A capture
-// listener on the document, so it covers link cards, the Feed, rendered markdown
-// and the credits without any of them wiring it up. Cheap and page-agnostic.
+// Every external link confirms before it leaves mbrd.
 initLeaveGuard();
 
 // The only read of window.mbrdDesktop. Before anything touches the store —
@@ -164,13 +161,12 @@ addEventListener('error', () => dismissSplash());
 const vp = new Viewport(el('viewport')!, el('world')!, el('origin-mark')!, el('web-plane'));
 
 // Viewport-only modules, before anything calls into them.
-// appearance is injected into createCommands() to keep commands.ts DOM-free.
+// appearance is injected into createCommands() to keep commands.ts DOM-free;
+// the benchmark's screen is built from cmds, so cmds reaches it late.
 initBoardView(vp);
 initBoardActions(vp);
 // The frame profiler, for the benchmark and mbrd.perf.
 const viewPerf = createViewPerf(vp);
-// The Look tab's Reset takes the picture count back with the look.
-// The benchmark's screen is built from cmds, so cmds reaches it late.
 const cmds = createCommands(vp, {
   resetAppearance: resetLook, setWhimsy,
   bench: { open: () => benchView.open(), board: () => benchView.board(), run: opts => benchView.run(opts) },
@@ -205,10 +201,6 @@ bridge?.onCommand(name => {
   }
   void started.then(() => run(), () => run());
 });
-
-// ---------------------------------------------------------------------------
-// Wiring
-// ---------------------------------------------------------------------------
 
 initAssets();
 // Injected: storage sits above state. Fallback for renameItem() when a name is cleared.
@@ -291,9 +283,6 @@ if (!isPatch) setEmbedEnrich(enrichEmbed);
 armQuality();
 // The Debug fold's plain shadows, if this device asked for them.
 markShade();
-// Interface sounds (Web Audio blips, not content playback). Before buildPanel()
-// so the Sounds dial reads the stored level. Skipped on /patch.
-if (!isPatch) initCuelume();
 // Panel DOM, before modules that reach into it by id.
 buildPanel();
 // Before initAppearance so type menus have the board's fonts already.
@@ -312,24 +301,14 @@ initWallpaperPicker(vp);
 // Board-edge warning mark.
 initFarLands(vp);
 initAudio();
-// Reseed hints on layout change (layout.ts may not import state.ts) and
-// repaint grain (Desktop/Mobile use different surfaces).
+// Reseed hints on layout change (layout.ts may not import state.ts).
 bus.on('layout', () => { reseedGhostCards(); syncBoardMode(true); paintGrain(vp); });
 syncBoardMode();
 initSidebar(cmds, vp);
-// What the phone's updater says. An offer shows as the sidebar's first row,
-// wired after buildPanel(), which built the row. A passing answer to Check for
-// updates is the page's own toast, never a pop-up of the system's
-// (research/old/done-2026-09-15.md, R7). The desktop never calls it.
-// An offer also toasts once, because the row on its own is not an answer: it
-// is the top of the Board tab, Check for updates is a button on the System
-// tab, and on a phone the press closes the panel - so the whole reply to
-// "check for updates" landed somewhere nobody was looking. The toast carries
-// the row's own press as its button, so the update can be taken from where the
-// news arrives. A download's progress ticks repeat the same state and version,
-// and only the first of them says anything. Any other repeat is an answer to
-// Check for updates - an update found and downloaded at start, asked for again
-// - and must be said again, or the press looks like it did nothing.
+// What the phone's updater says (the desktop never calls it): a sidebar row
+// (after buildPanel(), which built it) and a toast, since the row is out of sight
+// on a phone. Only a download's progress ticks are not repeated; any other
+// repeat answers Check for updates and must be said.
 let saidOffer = '';
 platform.updates.onOffer(offer => {
   // Asked for by a board from a newer mbrd: installed now, rather than offered.
@@ -355,16 +334,12 @@ initItems(el('world')!, vp);
 // Photo cards follow their pictures' shapes, and a print's at Softish.
 initPictureShapes();
 initWeb(el('web-plane')!, vp);
-// The konami-code easter egg (ui/clean/). Nothing happens until the code is
-// typed; this only hands it the camera and wires its bar.
+// The konami-code easter egg (ui/clean/).
 initClean(vp);
 // Sweeps hint cards on first real content. After initItems so nodes are mounted.
 // cmds passed because canvas/ may not import ui/ (whimsy dial on the hint card).
 initGhosts(cmds);
 initStills(el('world')!, vp);
-// Swaps a plain photo card to its full original when zoomed past the ~1024px
-// display copy, and back to the copy when zoomed out. The high-zoom opposite of
-// initStills; both hang off vp.onChange.
 initHires(el('world')!, vp);
 // After initItems + initStills: quality changes remount every card.
 watchQuality();
@@ -374,8 +349,8 @@ initPaper(vp);
 // Mobile sheet and masthead, painted off the same viewport event.
 initMobileFrame(vp);
 // Feed (masonry wall) and Playlist (audio player), each with own bus wiring.
-initFeed(vp, cmds, styleFeedMasthead);
-initPlaylist(vp, cmds, styleFeedMasthead);
+initFeed(cmds, styleFeedMasthead);
+initPlaylist(cmds);
 // Full-size viewer. Reads board + assets directly; no viewport needed.
 initViewer(cmds);
 // Crop + adjustment dials. Same as viewer: opened by id, writes through state.ts.
@@ -446,16 +421,10 @@ setImportRevealer({
     return items.every(i => i.x + i.w / 2 < r.x0 || i.x - i.w / 2 > r.x1
       || i.y + i.h / 2 < r.y0 || i.y - i.h / 2 > r.y1);
   },
-  show: ids => {
-    const items = board.items.filter(i => ids.includes(i.id));
-    if (items.length) vp.fit(items, 120, travelMs());
-  },
+  show: ids => cmds.zoomToItems(ids),
 });
 // A merge's receipt flies to the merged block the same way.
-setShowItems(ids => {
-  const items = board.items.filter(i => ids.includes(i.id));
-  if (items.length) vp.fit(items, 120, travelMs());
-});
+setShowItems(ids => cmds.zoomToItems(ids));
 // A board from a newer mbrd offers Check for updates, which updates at once
 // and reopens the board after the restart (reopenAfterUpdate() at start).
 setUpdateNow(() => { void cmds.updateNow(); });
@@ -468,10 +437,6 @@ setRiskPrompt(async opts => {
 // Board thumbnail — injected because import paths sit below ui/.
 setBoardThumb(() => boardThumb(360, CARD_ASPECT));
 initStorage();
-
-// ---------------------------------------------------------------------------
-// The view-change frame
-// ---------------------------------------------------------------------------
 
 // View is saved with the board but changes every pan frame. Written immediately,
 // announced on a trailing 400ms timer so autosave fires without per-frame snapshots.
@@ -496,10 +461,6 @@ vp.onChange(() => {
   afterGrid();
   viewPerf.sample(t1 - t0, performance.now() - t1);
 });
-
-// ---------------------------------------------------------------------------
-// Subscriptions that cross subsystems
-// ---------------------------------------------------------------------------
 
 bus.on('settings', key => {
   // Appearance changes invalidate the grid's resolved colour caches.
@@ -600,29 +561,17 @@ declare global {
   }
 }
 
-// Console handle: board, bus, vp, cmds, selection, perf, debugGrips, joins, sound.
-// sound.log() transcripts every cue — its value is the lines that are missing.
+// Console handle: board, bus, vp, cmds, selection, perf, debugGrips, joins.
 const handle = {
   board, bus, vp, cmds, selection, perf: viewPerf,
   debugGrips: cmds.debugGrips,
   joins: joinDump,
-  sound: {
-    log: setCueLog,
-    dump: dumpCueLog,
-    entries: cueLog,
-    level: soundLevel,
-    setLevel: setSoundLevel,
-  },
 };
 window.mbrd = handle;
 
 // URL-armed profiler (#perf) and grip overlay (#grips) — only way in on mobile.
 initPerfHash(viewPerf);
 if (location.hash.includes('grips')) cmds.debugGrips();
-
-// ---------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------
 
 // Flush in-flight note edits + autosave on page close. Latched until start()
 // finishes restoreSession() — without that, a close during the IDB read would
@@ -738,14 +687,10 @@ const started = (async function start() {
       ...ghosts,
     ];
     if (seeded.length) bus.emit('items', { added: seeded, removed: [] });
-    // First blank session never calls loadBoard(), so cue 'arrive' manually.
-    // Not on not-found — a wrong address is not an arrival.
-    if (!notFound) cue('arrive');
     // After seeding — mounting cards emits 'items' and would re-enter.
     if (notFound) bus.on('items', onFirstContent);
   }
-  // No jump to the newest step here: the stored board is the board that was on
-  // screen, marker included, so replaying forward would re-apply undone steps.
+  // No jump to the newest step here: replaying would re-apply undone steps.
   // Restore the URL-requested lens (e.g. #timeline). After session, before
   // openingView() — mobile reframes the view and an earlier read would be lost.
   const face = notTheirs ? null : openingFace();
@@ -790,15 +735,10 @@ function initCloudSync() {
       void boardSyncState().then(() => paintPanel()).catch(() => {});
     });
   }
-  /**
-   * Offline is a wait, not a failure. A push that cannot reach the network
-   * latched "Cloud sync stopped" in red, and nothing came back for it when the
-   * connection did. So: say it once, quietly, and push again on `online`. Only
-   * when the browser reports itself offline - a conflict, or a failure while
-   * online, still latches.
-   */
+  // Offline is a wait, not a failure: say it once and push again on `online`.
+  // A conflict, or a failure while online, still latches.
   let waiting = false;
-  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const offline = () => navigator.onLine === false;
   const waitForLine = () => {
     if (waiting) return;
     waiting = true;
@@ -954,12 +894,10 @@ platform.lifecycle.onOpenFiles(files => {
   })();
 });
 
-// The phone's Back - the Android shell's, or a phone browser's through webBack()
-// in platform.ts: close the top layer as Escape would, and answer whether
-// anything closed. A menu is above everything, a modal dialog above the rest.
-// A synthetic key does not close a <dialog>, so its cancel event is sent here,
-// as the browser sends it for Escape. The other layers answer the Escape itself
-// and mark it (markClosed in util.ts).
+// The phone's Back (Android, or webBack() in platform.ts): close the top layer
+// as Escape would, and answer whether anything closed. A synthetic key does not
+// close a <dialog>, so its cancel event is sent here; the other layers answer
+// the Escape and mark it (markClosed in util.ts).
 platform.lifecycle.onBack(() => {
   const dialogs = document.querySelectorAll('dialog[open]');
   const top = dialogs[dialogs.length - 1];

@@ -14,10 +14,10 @@ import type { BoardEntry } from '../storage/storage.ts';
 import { platform, fileNameOf, isDesktop } from '../platform/platform.ts';
 import { fileTitle, BOARD_TITLE_MAX } from '../state.ts';
 import { toast } from '../notify.ts';
-import { formatBytes, markClosed, whenLabel } from '../util.ts';
+import { formatBytes, icon, makeEl as make, markClosed, whenLabel } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { ask } from './dialog.ts';
-import { icon, isMenuOpen, menuButton, openAnchored } from './menu.ts';
+import { isMenuOpen, menuButton, openAnchored } from './menu.ts';
 import type { MenuAnchor } from './menu.ts';
 import { connectCloud } from './cloud-connect.ts';
 import type { RemoteBoard } from '../storage/cloud/sync.ts';
@@ -25,13 +25,8 @@ import type { RemoteBoard } from '../storage/cloud/sync.ts';
 let root: HTMLDivElement | null = null;
 let opener: HTMLElement | null = null;
 
-/**
- * A token identifying the render this belongs to. The panel can be re-rendered
- * or closed while the disk or Drive is being asked, and an answer that came back
- * for a grid nobody is looking at must not touch it. Compared rather than
- * aborted: there is no fetch to cancel without threading an AbortController
- * through the provider interface for one caller.
- */
+/** Which render is current: a late disk or Drive answer for an older grid is
+ *  dropped, not aborted. */
 let renderToken = 0;
 
 /** The parts of the panel that change without a render. */
@@ -66,8 +61,6 @@ const asList = () => readPref(VIEW_KEY) === 'list';
 const SEARCH_FROM = 9;
 
 const titleOf = (b: BoardEntry) => (b.current ? fileTitle() : b.title) || 'Untitled board';
-
-export const libraryOpen = () => !!root;
 
 /** The Boards command: open the list, or close it when it is up. */
 export function toggleLibrary() {
@@ -180,17 +173,12 @@ async function guard(fn: () => Promise<void>) {
 }
 
 export async function openLibrary() {
-  if (typeof document === 'undefined') return;
   closeLibrary();
-  // Read before the panel exists, so it is the button that opened the list and
-  // not something inside it.
-  //
-  // SAFETY: the same claim ui/menu.ts makes about the same read - what holds
-  // the keyboard on this page is a button, a field or the board, all of them
-  // HTMLElements, and focus() is the only thing ever asked of what comes back.
+    // Read before the panel exists, so it is the button that opened the list.
+    // SAFETY: what holds focus here is an HTMLElement, and only focus() is asked.
   opener = document.activeElement as HTMLElement | null;
 
-  root = document.createElement('div');
+  root = make('div');
   root.id = 'library';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
@@ -233,12 +221,9 @@ async function render(arriving = false) {
 
   root.replaceChildren();
   entries.clear();
-  const panel = document.createElement('div');
-  panel.className = 'library-panel' + (asList() ? ' is-list' : '');
-  const grid = document.createElement('div');
-  grid.className = 'library-grid';
-  const empty = document.createElement('p');
-  empty.className = 'library-empty';
+  const panel = make('div', 'library-panel' + (asList() ? ' is-list' : ''));
+  const grid = make('div', 'library-grid');
+  const empty = make('p', 'library-empty');
   grid.append(columns(), empty);
   for (const b of boards) { entries.set(b.id, b); grid.append(card(b)); }
 
@@ -257,9 +242,7 @@ async function render(arriving = false) {
   rove(at, arriving || !!focused);
   if (arriving && !at) panel.querySelector<HTMLElement>('.library-make')?.focus({ preventScroll: true });
 
-  // The board on screen, drawn as it is now rather than as it was when last left.
-  // Once the list is on screen: drawing a large board blocks the page, and it
-  // used to hold back the frame the list appears in.
+    // After the list is on screen: drawing a large board blocks the page.
   requestAnimationFrame(() => setTimeout(() => {
     void refreshBoardThumb().then(url => {
       const thumb = grid.querySelector<HTMLElement>('.library-card.is-current .library-thumb');
@@ -274,12 +257,10 @@ async function render(arriving = false) {
 
 /** The head: close, title, search, sort, and New board with its other ways in. */
 function head(count: number) {
-  const bar = document.createElement('div');
-  bar.className = 'library-head';
+  const bar = make('div', 'library-head');
 
-  const shut = document.createElement('button');
+  const shut = make('button', 'library-close sheet-btn sheet-close');
   shut.type = 'button';
-  shut.className = 'library-close sheet-btn sheet-close';
   shut.setAttribute('aria-label', 'Close the board list');
   shut.title = 'Close the board list';
   // A cross on the centred panel, a back arrow where the list is a screen of
@@ -287,15 +268,13 @@ function head(count: number) {
   shut.append(icon('i-close'), icon('i-chevron-left'));
   shut.addEventListener('click', closeLibrary);
 
-  const title = document.createElement('h2');
-  title.className = 'sheet-title';
+  const title = make('h2', 'sheet-title');
   title.textContent = 'Your boards';
   bar.append(shut, title);
 
   if (count >= SEARCH_FROM || query) {
-    const search = document.createElement('input');
+    const search = make('input', 'library-search');
     search.type = 'search';
-    search.className = 'library-search';
     search.placeholder = 'Search boards';
     search.setAttribute('aria-label', 'Search your boards');
     search.value = query;
@@ -303,9 +282,8 @@ function head(count: number) {
     bar.append(search);
   }
 
-  const sort = document.createElement('button');
+  const sort = make('button', 'library-sort');
   sort.type = 'button';
-  sort.className = 'library-sort';
   const paint = () => {
     sort.textContent = byName() ? 'A–Z' : 'Recent';
     sort.title = byName() ? 'Sorted by name. Sort by most recent' : 'Sorted by most recent. Sort by name';
@@ -314,23 +292,21 @@ function head(count: number) {
   paint();
   sort.addEventListener('click', () => sortBy(byName() ? 'recent' : 'name'));
 
-  const make = document.createElement('button');
-  make.type = 'button';
-  make.className = 'library-make';
-  make.setAttribute('aria-label', 'New board');
-  make.title = 'A new board. This one stays on the list.';
+  const fresh = make('button', 'library-make');
+  fresh.type = 'button';
+  fresh.setAttribute('aria-label', 'New board');
+  fresh.title = 'A new board. This one stays on the list.';
   // The words go on a phone, where the head has no room for them (library.css).
-  const words = document.createElement('span');
+  const words = make('span');
   words.textContent = 'New board';
-  make.append(icon('i-plus'), words);
-  make.addEventListener('click', () => guard(async () => {
+  fresh.append(icon('i-plus'), words);
+  fresh.addEventListener('click', () => guard(async () => {
     if (await newBoard()) closeLibrary();
   }));
 
-  // The switch last, beside the close: everything right of it has a whole-pixel
-  // width, so it starts on a whole pixel and its icons stay sharp and centred.
-  // Placed after the words, it inherited their fractional widths.
-  bar.append(sort, make, views());
+    // The switch last: everything right of it has a whole-pixel width, so its icons
+    // stay sharp.
+  bar.append(sort, fresh, views());
   return bar;
 }
 
@@ -341,14 +317,12 @@ function sortBy(how: 'name' | 'recent') {
 
 /** Tiles or list: a class on the panel, so switching is not a redraw. */
 function views() {
-  const group = document.createElement('div');
-  group.className = 'library-views';
+  const group = make('div', 'library-views');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'View');
   const buttons = ([['grid', 'i-view-tiles', 'Tiles'], ['list', 'i-view-rows', 'List']] as const).map(([view, glyph, label]) => {
-    const b = document.createElement('button');
+    const b = make('button', 'library-view');
     b.type = 'button';
-    b.className = 'library-view';
     b.title = label;
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-pressed', String(asList() === (view === 'list')));
@@ -368,12 +342,10 @@ function views() {
 
 /** The list view's column heads, which sort as an explorer's do. Hidden in tiles. */
 function columns() {
-  const row = document.createElement('div');
-  row.className = 'library-cols';
+  const row = make('div', 'library-cols');
   const head = (label: string, how: 'name' | 'recent', on: boolean, arrow: string) => {
-    const b = document.createElement('button');
+    const b = make('button', 'library-col' + (on ? ' is-on' : ''));
     b.type = 'button';
-    b.className = 'library-col' + (on ? ' is-on' : '');
     b.textContent = on ? `${label} ${arrow}` : label;
     b.title = `Sort by ${label.toLowerCase()}`;
     b.addEventListener('click', () => { if (!on) sortBy(how); });
@@ -385,23 +357,18 @@ function columns() {
 
 /** The head while picking several: how many, and what to do with them. */
 function selectBar() {
-  const bar = document.createElement('div');
-  bar.className = 'library-selectbar';
-  const stop = document.createElement('button');
+  const bar = make('div', 'library-selectbar');
+  const stop = make('button', 'library-close sheet-btn sheet-close');
   stop.type = 'button';
-  stop.className = 'library-close sheet-btn sheet-close';
   stop.setAttribute('aria-label', 'Stop selecting');
   stop.title = 'Stop selecting';
   stop.append(icon('i-close'));
   stop.addEventListener('click', endSelect);
-  const count = document.createElement('span');
-  count.className = 'library-count';
+  const count = make('span', 'library-count');
   count.setAttribute('aria-live', 'polite');
-  const spacer = document.createElement('div');
-  spacer.className = 'library-spacer';
-  const remove = document.createElement('button');
+  const spacer = make('div', 'library-spacer');
+  const remove = make('button', 'library-make library-remove');
   remove.type = 'button';
-  remove.className = 'library-make library-remove';
   remove.append(icon('i-delete'), document.createTextNode('Delete'));
   remove.addEventListener('click', () => removeCards(pickedEntries()));
   bar.append(stop, count, spacer, remove);
@@ -470,11 +437,7 @@ function filter() {
   if (!stop || stop.hidden) rove(shownCards()[0]);
 }
 
-// ---------------------------------------------------------------------------
-// The other shelf: boards in Drive merged by id (the same ensureBoardId()
-// mint). Best-effort: unsigned / offline / no credentials leaves the local
-// shelf exactly as drawn.
-// ---------------------------------------------------------------------------
+// --- The other shelf: boards in Drive, merged by id. Best-effort. ---
 
 /** The provider, if this build has one and somebody is signed in to it. */
 async function connectedProvider() {
@@ -512,38 +475,28 @@ async function addCloudBoards(grid: HTMLElement) {
 
 /** The corner glyph that says "this one is in Drive too". */
 function cloudMark() {
-  const mark = document.createElement('span');
-  mark.className = 'library-cloud';
+  const mark = make('span', 'library-cloud');
   mark.title = 'Also kept in Google Drive';
   mark.append(icon('i-cloud'));
   return mark;
 }
 
-/**
- * A board that is in Drive and not on this machine. No picture and no title:
- * both live inside the packed board, and reading them would mean downloading
- * every board in the account to draw a list of them.
- */
+/** A board only in Drive: no picture or title, which live inside the packed
+ *  board. */
 function cloudCard(b: RemoteBoard) {
-  const el = document.createElement('div');
-  el.className = 'library-card is-cloud';
+  const el = make('div', 'library-card is-cloud');
   el.dataset.board = b.boardId;
 
-  const open = document.createElement('button');
+  const open = make('button', 'library-open');
   open.type = 'button';
-  open.className = 'library-open';
   open.tabIndex = -1;
-  const thumb = document.createElement('div');
-  thumb.className = 'library-thumb';
+  const thumb = make('div', 'library-thumb');
   thumb.append(icon('i-cloud'));
-  const name = document.createElement('div');
-  name.className = 'library-name';
+  const name = make('div', 'library-name');
   name.textContent = 'From Google Drive';
-  const label = document.createElement('div');
-  label.className = 'library-label';
+  const label = make('div', 'library-label');
   label.append(name);
-  const when = document.createElement('div');
-  when.className = 'library-when';
+  const when = make('div', 'library-when');
   when.textContent = whenLabel(Date.parse(b.modifiedTime) || 0);
   open.append(thumb, label, when);
   open.addEventListener('click', () => guard(async () => {
@@ -553,18 +506,13 @@ function cloudCard(b: RemoteBoard) {
   return el;
 }
 
-/**
- * The foot: the boards folder where a shell keeps one, and the one place the
- * list mentions the cloud unprompted - only while there is something to
- * offer. Built now and filled in after, because whether somebody is signed in
- * needs the provider module. An empty foot renders as nothing (library.css).
- */
+/** The foot: the boards folder where a shell keeps one, and the one unprompted
+ *  mention of the cloud. Filled in late; an empty foot renders as nothing. */
 function foot() {
-  const bar = document.createElement('div');
-  bar.className = 'library-foot btn-row';
+  const bar = make('div', 'library-foot btn-row');
   const home = boardFolder();
   if (home) {
-    const open = document.createElement('button');
+    const open = make('button');
     open.type = 'button';
     open.append(icon('i-folder'), document.createTextNode('Open folder'));
     open.title = home;
@@ -578,10 +526,9 @@ function foot() {
     if (await connectedProvider()) return;
     if (mine !== renderToken || !bar.isConnected) return;
 
-    const note = document.createElement('span');
-    note.className = 'library-foot-note';
+    const note = make('span', 'library-foot-note');
     note.textContent = 'Boards from your other machines';
-    const go = document.createElement('button');
+    const go = make('button');
     go.type = 'button';
     go.append(icon('i-cloud'), document.createTextNode('Connect Google Drive'));
     // The press is the user gesture the sign-in popup needs, so the panel
@@ -608,7 +555,7 @@ function removal(b: BoardEntry) {
 
 /** Put a board's picture in its card, over whatever was there. */
 function showThumb(at: HTMLElement, url: string) {
-  const img = document.createElement('img');
+  const img = make('img');
   img.alt = '';
   img.src = url;
   at.replaceChildren(img);
@@ -616,21 +563,18 @@ function showThumb(at: HTMLElement, url: string) {
 }
 
 function card(b: BoardEntry) {
-  const el = document.createElement('div');
-  el.className = 'library-card' + (b.current ? ' is-current' : '');
+  const el = make('div', 'library-card' + (b.current ? ' is-current' : ''));
   // How the cloud listing finds its match: a row's id is the board's folder name in Drive.
   el.dataset.board = b.id;
 
-  const open = document.createElement('button');
+  const open = make('button', 'library-open');
   open.type = 'button';
-  open.className = 'library-open';
   open.tabIndex = -1;
   // Not disabled: Firefox sends no events from a disabled button, and the
   // card's menu (delete, duplicate, versions) would be out of reach.
   if (b.current) open.setAttribute('aria-current', 'true');
 
-  const thumb = document.createElement('div');
-  thumb.className = 'library-thumb';
+  const thumb = make('div', 'library-thumb');
   // Until there is a picture, a quiet mark rather than an empty grey box.
   thumb.append(icon('i-board'));
   if (b.thumb) showThumb(thumb, b.thumb);
@@ -640,15 +584,12 @@ function card(b: BoardEntry) {
       if (url && thumb.isConnected) showThumb(thumb, url);
     }, () => {});
   }
-  const name = document.createElement('div');
-  name.className = 'library-name';
+  const name = make('div', 'library-name');
   name.textContent = titleOf(b);
   // The name and, on the desktop, the file: one cell of the list view.
-  const label = document.createElement('div');
-  label.className = 'library-label';
+  const label = make('div', 'library-label');
   label.append(name);
-  const when = document.createElement('div');
-  when.className = 'library-when';
+  const when = make('div', 'library-when');
   when.textContent = b.current ? 'On screen now' : whenLabel(b.at);
   open.append(thumb, label, when);
   open.addEventListener('click', e => {
@@ -661,25 +602,22 @@ function card(b: BoardEntry) {
     void openBoard(b, el);
   });
 
-  const more = document.createElement('button');
+  const more = make('button', 'library-more');
   more.type = 'button';
-  more.className = 'library-more';
   more.tabIndex = -1;
   more.setAttribute('aria-label', `More for ${titleOf(b)}`);
   more.title = 'Rename, duplicate, delete…';
   more.append(icon('i-more'));
   menuButton(more, () => cardMenu(b, el, more.getBoundingClientRect(), more));
 
-  const check = document.createElement('span');
-  check.className = 'library-check';
+  const check = make('span', 'library-check');
   check.setAttribute('aria-hidden', 'true');
   check.append(icon('i-check'));
   el.append(open, more, check);
 
   // A row that is a file says which file, under the title. Desktop only.
   if (b.path) {
-    const file = document.createElement('div');
-    file.className = 'library-file';
+    const file = make('div', 'library-file');
     file.textContent = fileNameOf(b.path);
     file.title = b.path;
     label.append(file);
@@ -691,9 +629,8 @@ function card(b: BoardEntry) {
       when.textContent = 'Moved or deleted';
       // Not removed: the row is the record that this board exists somewhere,
       // and Locate is the only thing that can repair it.
-      const find = document.createElement('button');
+      const find = make('button', 'library-locate');
       find.type = 'button';
-      find.className = 'library-locate';
       find.textContent = 'Locate';
       find.addEventListener('click', () => guard(async () => {
         if (await relocateLibraryBoard(b.id)) await render();
@@ -763,9 +700,7 @@ async function rename(b: BoardEntry) {
 
 /**
  * Take boards off the list at once, with Undo. The real delete waits for the
- * toast to go (gone()), so Undo is only ever a redraw and needs no restore on
- * any platform. A page closed in those seconds keeps the board, which is the
- * safe way to fail.
+ * toast to go, so a page closed meanwhile keeps the board.
  */
 function removeCards(list: BoardEntry[]) {
   const going = list.filter(b => !b.current && !pending.has(b.id));
@@ -813,11 +748,8 @@ async function commit(list: BoardEntry[]) {
   if (failed) void render();
 }
 
-/**
- * The board on screen cannot be deleted from under itself, so it is left
- * first: for the most recent other board, or a new one when it is the only
- * board there is. Then it goes like any other, with Undo.
- */
+/** The board on screen is left first (for another, or a new one), then deleted
+ *  like any other. */
 async function deleteCurrent(b: BoardEntry) {
   const other = (await listBoards()).find(o => !o.current && !pending.has(o.id));
   const left = other ? await switchBoard(other.id) : await newBoard();
@@ -826,11 +758,8 @@ async function deleteCurrent(b: BoardEntry) {
   await render();
 }
 
-/**
- * The earlier versions of one board, as a menu where the card's menu was: the
- * rolling copies a shell keeps in .autosave/, or the browser's snapshots. A
- * pick opens that version as a board of its own beside this one.
- */
+/** A board's earlier versions, as a menu where the card's menu was; a pick opens
+ *  a board of its own. */
 async function showVersions(b: BoardEntry, at: MenuAnchor) {
   const list = await boardVersions(b);
   if (!root) return;

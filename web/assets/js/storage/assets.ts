@@ -1,7 +1,6 @@
-// In-memory asset registry: content hash -> blob + lazy object URL.
-// Items reference assets by hash only; all actual data lookups go through here,
-// giving free content-based dedup. A file may also be taken in before it is read
-// (holdFile), under a stand-in id that never leaves this session (realIds).
+// The asset registry: content hash -> blob and lazy object URL, so equal files
+// are stored once. holdFile() takes a file before it is read, under a stand-in
+// id that never leaves the session (realIds).
 
 import { sha256 } from '../crypto.ts';
 import { extOf } from '../util.ts';
@@ -64,14 +63,10 @@ export function putAsset(id: string, blob: Blob, meta: AssetMeta = {}): Asset {
 }
 
 // ---------------------------------------------------------------------------
-// Held: a file on the board before it has been read
+// Held files: a card can land before its file is read (import/fill.ts), under a
+// hash-shaped stand-in no digest starts with. It answers all session (undo and
+// copies name it); realIds() keeps it out of anything written.
 // ---------------------------------------------------------------------------
-//
-// A folder of photographs is minutes of disk and decoding, and a card needs its
-// file's id to exist. So a card may land with a stand-in (import/fill.ts) that
-// has the shape of a hash and a start no digest will ever have. The stand-in
-// keeps answering for the rest of the session, because an undo step or a copied
-// card may still name it, but realIds() keeps it out of everything written down.
 
 const HELD = '0'.repeat(24);
 const HELD_ID = new RegExp(HELD + '[0-9a-f]{40}', 'g');
@@ -121,12 +116,8 @@ export const holding = () => held.size > 0;
 export const settled = (): Promise<void> =>
   (held.size ? new Promise(done => { onSettled.push(done); }) : Promise.resolve());
 
-/**
- * A serialised board with every stand-in replaced by the content id, waiting for
- * the files that are still being read. Everything that leaves the session - the
- * autosave, a .mbrd, the cloud - goes through here first: a .mbrd naming a
- * stand-in would be refused as damaged by the next open.
- */
+/** Stand-ins replaced by content ids, awaiting files still being read. All that
+ *  leaves the session goes through here, or the next open calls it damaged. */
 export async function realIds<T>(data: T): Promise<T> {
   if (!held.size && !known.size) return data;
   const text = JSON.stringify(data);

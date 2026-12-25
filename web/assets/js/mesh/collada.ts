@@ -74,16 +74,12 @@ function index(root: XmlNode) {
 
 const ref = (url: string | undefined) => (url || '').replace(/^#/, '');
 
-// ---------------------------------------------------------------------------
-// Sources
-// ---------------------------------------------------------------------------
+// --- Sources ---
 
 type Source = { data: number[]; stride: number };
 
-/** Each element's text as numbers, parsed once for the whole parse. A source
- *  or a `<p>` read again for every instance of its geometry made two thousand
- *  instances of one half-million-number array forty seconds of parsing the
- *  same text. Keyed by node, so it dies with the tree. */
+// Each element's text as numbers, parsed once per parse: instances would
+// otherwise re-read the same huge arrays. Keyed by node, so it dies with the tree.
 const parsed = new WeakMap<XmlNode, number[]>();
 
 function numbersOf(node: XmlNode) {
@@ -113,11 +109,8 @@ function inputSource(input: XmlNode, byId: Map<string, XmlNode>, fallbackStride:
   return source(target, fallbackStride);
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
+// --- Geometry ---
 
-/** Supported primitive types. */
 const PRIMITIVES = ['triangles', 'polylist', 'polygons'];
 
 function addGeometry(
@@ -190,12 +183,8 @@ function addGeometry(
             build.normals(ns[0], ns[1], ns[2]);
           }
           if (colour && colourOffset >= 0 && build.coloured) {
-            for (let c = 1; c < 3; c++) {
-              const other = rgbAt(colour, p[tri[c] * stride + colourOffset]);
-              if (!other) continue;
-              const o = build.c.length - 9 + c * 3;
-              build.c[o] = other[0]; build.c[o + 1] = other[1]; build.c[o + 2] = other[2];
-            }
+            const [b, c] = [tri[1], tri[2]].map(i => rgbAt(colour, p[i * stride + colourOffset]));
+            build.cornerColours(b, c);
           }
         }
         at += n;
@@ -219,9 +208,7 @@ function rgbAt(src: Source, index: number) {
   return [clamp01(src.data[o]), clamp01(src.data[o + 1]), clamp01(src.data[o + 2])];
 }
 
-// ---------------------------------------------------------------------------
-// Materials
-// ---------------------------------------------------------------------------
+// --- Materials ---
 
 /** Material id → diffuse [r,g,b]. Textures yield no colour (board ink fallback looks better than black). */
 function readMaterials(root: XmlNode, byId: Map<string, XmlNode>) {
@@ -255,9 +242,7 @@ function bound(instance: XmlNode, materials: Map<string, number[]>) {
   return out.size ? out : null;
 }
 
-// ---------------------------------------------------------------------------
-// Transforms
-// ---------------------------------------------------------------------------
+// --- Transforms ---
 //
 // Row-major, column-vector (M * p). Transforms compose in document order (outermost-first).
 

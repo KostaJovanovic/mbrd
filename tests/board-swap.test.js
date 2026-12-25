@@ -8,6 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore, item } from './helpers.js';
+import { fakeDesktop, tailOf, at, nameOf } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend, idbSet } from '../web/assets/js/storage/idb.ts';
 import { putLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
@@ -18,56 +19,8 @@ import {
 } from '../web/assets/js/storage/storage.ts';
 import { loadBoard, board, markDirty, addItems, bus } from '../web/assets/js/state.ts';
 
-const HOME = '/home/k/Documents/mbrd';
-const at = name => HOME + '/' + name;
-const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
 const disk = new Map();
-
-function freePath(name, self = '') {
-  for (let n = 1; ; n++) {
-    const path = at(n === 1 ? name : name.replace(/\.mbrd$/, `_(${n}).mbrd`));
-    if (path === self || !disk.has(path)) return path;
-  }
-}
-
-const shell = {
-  files: {
-    folder: {
-      list: async () => ({ folder: HOME, files: [...disk.keys()].map(p => ({ name: nameOf(p), path: p, at: 1 })) }),
-      create: async (suggested, blob) => {
-        const path = freePath(suggested);
-        disk.set(path, blob);
-        return { name: nameOf(path), path };
-      },
-      rename: async (ref, suggested) => {
-        const path = freePath(suggested, ref.path);
-        if (path !== ref.path) { disk.set(path, disk.get(ref.path)); disk.delete(ref.path); }
-        return { name: nameOf(path), path };
-      },
-      trash: async () => {},
-      reveal: async () => {},
-    },
-    canPick: () => true,
-    pickOpen: async () => { throw Object.assign(new Error('no'), { name: 'AbortError' }); },
-    pickSave: async suggested => ({ name: suggested, path: at(suggested) }),
-    write: async (ref, blob) => { disk.set(ref.path, blob); },
-    tail: async (ref, length) => {
-      const file = disk.get(ref.path);
-      return { size: file.size, bytes: new Uint8Array(await file.slice(Math.max(0, file.size - length)).arrayBuffer()) };
-    },
-    pickImport: async () => [],
-    read: async ref => new File([disk.get(ref.path)], ref.name),
-    exists: async ref => disk.has(ref.path),
-  },
-  lifecycle: { onCloseRequested() {}, onOpenFiles() {}, onBack() {} },
-  native: {
-    canTranscode: () => false,
-    firstFrame: async () => null, transcode: async () => null, matte: async () => null, decode: async () => null,
-  },
-  updates: { check: async () => {} },
-  setDocument() {},
-  relaunch() {},
-};
+const shell = fakeDesktop(disk, { files: { tail: tailOf(disk) } });
 
 async function packed(title, notes = []) {
   const items = notes.map((text, i) => item({ id: `n${i}`, type: 'note', meta: { text } }));

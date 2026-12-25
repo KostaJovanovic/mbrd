@@ -1,8 +1,6 @@
-// Now-playing bar along the foot — pins a transport to the glass so
-// whatever is making noise can always be stopped. Not a second player:
-// builds its strip over the card's own <audio>/<video> via bindScrub(),
-// so card and bar stay in step with no sync code. Publishes the same track
-// to navigator.mediaSession, for media keys and the lock screen.
+// Now-playing bar along the foot, so whatever is making noise can always be
+// stopped. Not a second player: it drives the card's own <audio>/<video>, and
+// publishes the track to navigator.mediaSession.
 
 import {
   nowPlaying, onNowPlaying, clearNowPlaying,
@@ -10,22 +8,20 @@ import {
 } from '../canvas/audio.ts';
 import { onQueue, queueNext, queuePrev, queueState, setAdvanceGate } from '../canvas/playlist-queue.ts';
 import { assetURL } from '../storage/assets.ts';
-import { bindScrub, clock, trackLength, PAUSE_ICON, PLAY_ICON } from '../media/transport.ts';
+import {
+  bindScrub, clock, trackLength, seekInnerHTML, sizeSeekWave, reportPlayError, PAUSE_ICON, PLAY_ICON,
+} from '../media/transport.ts';
 import { board, setBoardMode } from '../state.ts';
 import { onNarrowScreen } from '../canvas/viewport.ts';
-import { tickSlider } from './controls.ts';
 import { setLens, currentLens } from './board-view.ts';
 import { togglePlayerWindow, isPlayerWindowOpen } from './playlist.ts';
 import { openAnchored } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
-import { baseName, clamp, markClosed } from '../util.ts';
-import { seekInnerHTML, sizeSeekWave, reportPlayError } from '../media/transport.ts';
+import { baseName, clamp, markClosed, str } from '../util.ts';
 import type { NowPlaying } from '../canvas/audio.ts';
 import type { Item } from '../board-model.ts';
 
-// The bar and everything in it, taken once in initNowPlaying(). Read with `!`
-// rather than guarded again, since every path that reads one is reached from
-// that function or from an event bound inside it.
+// Taken once in initNowPlaying(); read with `!` on paths reached only after it.
 let bar: HTMLElement | null = null;
 let caption: HTMLElement | null = null;
 let controls: HTMLElement | null = null;
@@ -61,24 +57,10 @@ let shown: Item | null = null;      // the item it was built for
 let boundEl: HTMLMediaElement | null = null;   // and the element it is driving
 let abort: AbortController | null = null;      // its listeners on the <audio>
 
-/**
- * The exit, in flight: the function that calls it off, or 0.
- *
- * [hidden] is display:none, so hiding immediately would leave no box for a
- * fade to happen in - the class comes off first, CSS plays, then the element
- * goes. Held here so a track starting mid-fade can call the whole thing off
- * rather than let it finish and hide the bar it just filled.
- */
+/** The exit in flight: the function that calls it off, or 0. */
 let leaving: (() => void) | 0 = 0;
 
-/**
- * Long enough for any tier's exit (--dur-fast even at the slow end).
- *
- * A backstop, not the timing - transitionend normally ends the exit, but is
- * not guaranteed (e.g. a bar already display:none for another reason), and a
- * bar stuck at opacity 0 with pointer-events on would be invisible buttons
- * over the board.
- */
+/** Backstop for a transitionend that never comes, which would leave invisible buttons over the board. */
 const EXIT_CAP = 600;
 
 export function initNowPlaying() {
@@ -89,24 +71,15 @@ export function initNowPlaying() {
   seekWrap = bar.querySelector('.np-seek');
   // #np-volume is the range input in the bar's markup.
   volume = bar.querySelector<HTMLInputElement>('#np-volume');
-  // Handed to tickSlider() like every range in the app; it runs 0-100 in ones
-  // and the helper will decline it (a hundred ticks in one drag is a buzz).
-  tickSlider(volume);
   closeBtn = bar.querySelector('.np-close');
 
-  // The same iPhone Safari case the sidebar's slider makes: writes to media
-  // volume are ignored there, so the slider is removed rather than lie.
+  // iPhone Safari ignores volume writes, so no slider.
   if (volumeLocked()) {
     volume?.closest('.np-volume')?.remove();
     volume = null;
   } else if (volume) {
-    // Held as a const so narrowing survives inside the closures below - the
-    // module binding `volume` is reassigned on the other branch.
     const slider = volume;
-    // Both halves go through the curve in canvas/audio.ts (position is not
-    // amplitude); the two mappers are exact inverses so the thumb never
-    // walks under a drag. The value announced to a screen reader is the
-    // position, since that's what's on screen and being moved.
+    // Announced to a screen reader as the position, not the amplitude.
     const paint = () => {
       const pct = Math.round(volumeToSlider(getVolume()) * 100);
       if (slider.value !== String(pct)) slider.value = String(pct);
@@ -119,20 +92,9 @@ export function initNowPlaying() {
 
   closeBtn?.addEventListener('click', close);
 
-  // Two clusters, split by what each acts on. The lead (left, both rows) is
-  // Play/pause and Next: the one control anyone comes here to press, sized
-  // and placed to say so. The cluster (right) is playlist/volume/close - the
-  // three things that are not this track.
-  //
-  // Previous is deliberately absent: Next says "carry on without me", which
-  // is what a bar over a board is for; a Previous button would make the bar
-  // a place to steer from, and steering wants the list in front of you.
-
-  // The way in to the full player: the Playlist lens on a narrow screen, the
-  // floating window where there is room for one.
+  // No Previous button, on purpose: steering wants the list in front of you.
   listBtn = ctlBtn('np-qbtn np-list', 'Open the playlist', LIST_ICON, openPlaylist);
-  // Before the volume, already in the markup along with close - so built and
-  // written halves interleave in one order.
+  // Before the volume, which is already in the markup.
   controls!.insertBefore(listBtn, controls!.querySelector('.np-volume') || closeBtn);
 
   playBtn = ctlBtn('np-play', 'Play', PLAY_ICON, togglePlay);
@@ -140,26 +102,14 @@ export function initNowPlaying() {
   const lead = document.createElement('div');
   lead.className = 'np-lead';
   lead.append(playBtn, nextBtn);
-  // First child of the bar, which chrome.css's grid puts down the left of
-  // both rows - prepended because everything that varies with what is
-  // playing is built here, and Next varies the most (see paintNext()).
+  // First child: chrome.css's grid puts it down the left of both rows.
   bar.prepend(lead);
-  // Whether Next belongs on the bar is a question about the queue, re-asked
-  // whenever the queue moves, on a track change, and when the playlist opens
-  // or shuts from this bar.
   onQueue(paintNext);
   paintNext();
 
-  // A track that ends hands over to the next only while the playlist is up -
-  // see playlistOpen(). By injection, not import: canvas/audio.ts sits below
-  // ui/ and may not reach back up (tests/layers.test.js enforces this).
+  // Injected: canvas/audio.ts may not import from ui/.
   setAdvanceGate(playlistOpen);
 
-  // The seek line under both rows: a muted base, an accent fill clipped to
-  // the played fraction (--np-progress), times at its ends. The line itself
-  // is seekInnerHTML's, shared with the playlist window and video card so all
-  // three scrubbers are one shape - see media/transport.ts. Only the two time
-  // labels are the bar's own.
   seekWrap!.innerHTML =
     '<span class="np-time np-elapsed">0:00</span>'
     + '<div class="np-line" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0">'
@@ -172,8 +122,6 @@ export function initNowPlaying() {
   waveSvg = seekWrap!.querySelector('.np-line-wave-svg');
   wavePathEl = seekWrap!.querySelector('.np-line-fill-wave');
   sizeWave();
-  // The bar's width follows the window and the two time labels, both of
-  // which can change without a track change, so re-lay on resize too.
   if (typeof ResizeObserver === 'function') new ResizeObserver(sizeWave).observe(lineEl!);
   bindScrub(lineEl!, (clientX: number) => seekTo?.(clientX));
 
@@ -204,10 +152,8 @@ const session = (): MediaSession | null =>
   (typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : null);
 
 /**
- * The keyboard's media keys, a headset's button and the lock screen, driving
- * whatever the bar drives. Handlers read `boundEl` when pressed rather than
- * closing over one element, since the element changes under a track (see
- * show()). Set once; with nothing playing they find nothing and do nothing.
+ * Media keys, headset button and lock screen. Handlers read `boundEl` when
+ * pressed: the element changes under a track (see show()).
  */
 function wireMediaSession() {
   const ms = session();
@@ -238,12 +184,11 @@ function publishTrack(item: Item | null) {
     ms.playbackState = 'none';
     return;
   }
-  const text = (v: unknown) => (typeof v === 'string' ? v : '');
   const cover = typeof item.meta?.cover === 'string' ? assetURL(item.meta.cover) : null;
   ms.metadata = new MediaMetadata({
     title: name(item),
-    artist: text(item.meta?.artist),
-    album: text(item.meta?.album),
+    artist: str(item.meta?.artist),
+    album: str(item.meta?.album),
     artwork: cover ? [{ src: cover }] : [],
   });
 }
@@ -262,25 +207,14 @@ function publishState(sound: HTMLMediaElement, dur: number) {
   } catch { /* a position past a guessed duration: the next event corrects it */ }
 }
 
-/**
- * Put a track in the bar, or take the bar away.
- *
- * Re-bound per track rather than repointed: swapping the element underneath
- * a live follow loop would leave the last track's listeners on the new one.
- */
+/** Put a track in the bar, or take the bar away. Re-bound per element, so no listener is left on the last. */
 function show(current: NowPlaying | null) {
   if (!bar) return;
   if (!current) { hide(); return; }
-  // The element, not just the item: one track can play through two different
-  // elements over its life (a shared <audio> while its card is culled, the
-  // card's own once it mounts). Without this test, pressing that card's play
-  // button kept every listener and `seekTo` on the element exclusivity had
-  // just paused - the bar showed 0:00 and Play while sound played elsewhere,
-  // and scrubbing seeked something silent.
+  // The element too: one track plays through a shared <audio> while its card is
+  // culled and through the card's own once it mounts.
   if (current.item === shown && current.el === boundEl) return;
 
-  // Whatever was leaving is not going any more - the box it was leaving is
-  // about to hold a different track.
   cancelExit();
   teardown();
   shown = current.item;
@@ -303,13 +237,8 @@ function show(current: NowPlaying | null) {
 function sizeWave() { sizeSeekWave(lineEl!, waveSvg, wavePathEl); }
 
 /**
- * Drive the bar off one element: the play button, the seek line and the
- * times.
- *
- * A frame loop moves the fill while playing (timeupdate is only 4/sec,
- * nowhere near enough for a line that should glide); the events cover a
- * seek, a stall, or currentTime written elsewhere. Listeners are on an
- * AbortController so teardown() drops them in one call.
+ * Drive the bar off one element. A frame loop moves the fill while playing
+ * (timeupdate is only 4 a second); events cover a seek or a stall.
  */
 function bind(sound: HTMLMediaElement) {
   abort = new AbortController();
@@ -386,15 +315,8 @@ function onSeekKey(e: KeyboardEvent) {
 }
 
 /**
- * Whether the bar carries a Next button - whether what's playing is running
- * through a list.
- *
- * Three conditions: the queue has to be what's sounding (a video card
- * isn't), there has to be more than one track to move to, and the track was
- * either started *as* a list or the list is on screen - the same pair
- * advanceQueue() in canvas/playlist-queue.ts asks to decide whether to
- * advance. Agreement is the point: a Next button on a track that will stop
- * dead would promise a queue that isn't there.
+ * Next shows only where the queue would advance by itself, the same test as
+ * advanceQueue() in canvas/playlist-queue.ts.
  */
 function paintNext() {
   if (!nextBtn) return;
@@ -403,21 +325,14 @@ function paintNext() {
 }
 
 /**
- * Open the full player: the Playlist lens on a narrow screen, the floating
- * window where there is room for one - and on a Mobile board that isn't
- * narrow, the lens too, since a window would float over a surface that
- * already has the list. Same reading cmds.playlist takes.
- *
- * The toggle differs on the lens: this button steps back to Feed rather than
- * doing nothing, since it's this bar's button and a way back out is what
- * it's for.
+ * The full player: the lens on a Mobile board or a narrow screen, else the
+ * window. Unlike cmds.playlist, a second press on the lens goes back to Feed.
  */
 function openPlaylist() {
   if (board.layoutMode === 'mobile') {
     setLens(currentLens() === 'playlist' ? 'feed' : 'playlist');
   } else if (onNarrowScreen()) {
-    // Off the canvas and into the lens. setLens first, so the mode switch
-    // lands on the lens asked for rather than whichever was last up.
+    // setLens first, so the mode switch lands on that lens.
     setLens('playlist');
     setBoardMode('mobile');
   } else {
@@ -427,18 +342,8 @@ function openPlaylist() {
 }
 
 /**
- * Whether that full player is up right now - the other half of
- * openPlaylist(), spanning the same two cases (a lens on Mobile, a window on
- * Desktop) since "is it open" is a different module's question in each.
- *
- * Read by the queue's hand-over rule: a track that ends only starts the next
- * one while this is true, since with the list visible the next track is one
- * you can see coming and stop, and with it shut the bar is a remote for one
- * clip.
- *
- * Read at the moment a track ends, not when one starts, so closing the
- * playlist mid-track stops the queue at the end of it and opening it
- * mid-track lets it carry on.
+ * Whether that full player is up. A track that ends starts the next only while
+ * it is, asked at the moment it ends.
  */
 const playlistOpen = () => (board.layoutMode === 'mobile'
   ? currentLens() === 'playlist'
@@ -489,13 +394,7 @@ function togglePlay() {
   else sound.pause();
 }
 
-/**
- * Build one round icon button.
- *
- * `className` is the whole list rather than a suffix on `np-qbtn`, since the
- * play button is the lead, not one of the quiet ones, with its own size and
- * colour that a shared class would then have to out-specify.
- */
+/** One round icon button. */
 function ctlBtn(className: string, label: string, icon: string, onClick: () => void) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -507,15 +406,7 @@ function ctlBtn(className: string, label: string, icon: string, onClick: () => v
   return b;
 }
 
-/**
- * Out of display:none and into place, in that order and not in one go.
- *
- * A transition needs two computed styles to run between, and a display:none
- * element has no first one - setting both in the same frame gives the
- * browser nothing to animate from. Reading offsetWidth forces the
- * intermediate style to resolve; the one place in this file a layout flush
- * is the point rather than the cost.
- */
+/** Reading offsetWidth between the two forces a style, or there is nothing to transition from. */
 function raise() {
   bar!.hidden = false;
   void bar!.offsetWidth;
@@ -523,24 +414,15 @@ function raise() {
 }
 
 /**
- * Stop what is playing and put the bar away. Both, because either alone is
- * half an answer to a close button on a player.
- *
- * Goes through canvas/audio.ts rather than calling hide() directly: the
- * record of what is playing has to be cleared too, or the next press of that
- * card's play button announces a track already on record and the bar never
- * comes back. Clearing it comes back round as show(null).
+ * Stop and put the bar away. Through clearNowPlaying(), not hide(): a track left
+ * on record would never bring the bar back.
  */
 function close() {
   nowPlaying()?.el?.pause();
   clearNowPlaying();
 }
 
-/**
- * Play the exit, then clear up behind it. The transport stays in the bar for
- * the length of the fade - emptying it first would read as two events
- * (going blank, then leaving) instead of one.
- */
+/** Play the exit, then clear up, so the bar does not go blank before it leaves. */
 function hide() {
   // Nothing playing: the lock screen lets go of the last track too.
   publishTrack(null);
@@ -563,11 +445,7 @@ function hide() {
   };
 }
 
-/**
- * Call off an exit in flight. The listener half matters most: left attached,
- * the next thing it hears is the *entry* fade finishing, which would hide
- * the bar the instant it finished arriving.
- */
+/** Call off an exit. Its listener left on would hide the bar as the entry fade ends. */
 function cancelExit() {
   if (leaving) leaving();
 }
@@ -583,20 +461,11 @@ function teardown() {
   if (elapsedEl) elapsedEl.textContent = '0:00';
   if (totalEl) totalEl.textContent = '0:00';
   if (playBtn) { playBtn.innerHTML = PLAY_ICON; playBtn.setAttribute('aria-label', 'Play'); }
-  // Nothing is playing, so there is nothing to be next after - paintNext()
-  // brings it back on the next track's show().
   if (nextBtn) nextBtn.hidden = true;
 }
 
-/**
- * What to call it. baseName() drops the extension, the same reading the
- * trash list takes, since the card beside it does not say the extension
- * either.
- */
+/** What to call it: the title tag, else the name without its extension. */
 function name(item: Item): string {
-  // Metadata off a file, so held to being text - `meta` promises nothing
-  // about what is under a key.
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const title = str(item.meta?.trackTitle)
     || (item.name ? baseName(item.name) || item.name : (item.type === 'video' ? 'Video' : 'Audio'));
   const artist = str(item.meta?.artist);

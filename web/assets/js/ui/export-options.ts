@@ -1,12 +1,6 @@
-// The export box: asked by Save image and Save PDF before either draws. How
-// much detail (dots per inch of board), how hard the JPEG squeezes, how much
-// clear board around the edge, whether only the selection, and the marks that
-// can be left out, with the export drawn small beside them. Held for the session only - every load
-// starts again from EXPORT_DEFAULTS.
-//
-// Its own <dialog> (#export-opts in index.html), for the reason link-props.ts
-// has one: ask() holds one field. Reaches document only inside
-// askExportOptions(), so nothing here runs at import.
+// The export box, asked by Save image and Save PDF, held for the session only.
+// Its own <dialog> (#export-opts) because ask() holds one field. Reaches
+// document only inside askExportOptions().
 
 import { board, byId, isFence, selection, travelling } from '../state.ts';
 import { readToken } from '../util.ts';
@@ -36,12 +30,8 @@ const MARGIN_MAX = 200;
 const PREVIEW_EDGE = 400;
 const SETTLE_MS = 180;
 
-/**
- * The session's working copies, one per button. Save writes its own; Cancel
- * leaves it. Kept apart because the two are asked for different ends - a
- * picture to send is often wanted lighter than a PDF to print - and a change
- * made for one should not turn up unasked in the other.
- */
+/** The session's working copies, one per button: a picture to send and a PDF to
+ *  print want different settings. */
 const kept: Record<ExportKind, ExportOpts> = {
   image: { ...EXPORT_DEFAULTS },
   pdf: { ...EXPORT_DEFAULTS },
@@ -117,9 +107,8 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     ? 'Only this fence' : 'Only the selection';
   only.checked = !!picked.length && wantOnly[kind];
 
-  // A mark the board is not wearing has nothing to leave out, so its box is
-  // absent rather than offered and ignored - the sidebar's rule for controls
-  // that do not apply. snapshot.ts ands each option with the same setting.
+    // A mark the board isn't wearing has no box. snapshot.ts ands each option with
+    // the same setting.
   const s = board.settings;
   const applies: Record<Mark, boolean> = {
     web: !!s.web && board.connections.length > 0,
@@ -157,11 +146,8 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     only: only.checked && picked.length ? picked : null,
   });
 
-  // The preview is the export drawn small. Only what changes the picture
-  // redraws it - margin and the checkboxes - since ppi and quality change
-  // the file's resolution, which a preview this size cannot show. A redraw
-  // loads every picture on the board, so typing is let settle first, and a
-  // render that finishes after a newer one started is thrown away.
+    // Only margin and checkboxes redraw the preview. A redraw loads every picture,
+    // so typing settles first and a stale render is thrown away.
   let drawn = '';
   let generation = 0;
   let timer = 0;
@@ -182,10 +168,8 @@ export async function askExportOptions(kind: ExportKind): Promise<ExportOpts | n
     }, drawn && mount.childElementCount ? SETTLE_MS : 0);
   };
 
-  // The readout answers the question the ppi field raises - how big is that? -
-  // and says so when a ceiling took the detail down, so the number typed is
-  // never quietly not what came out. The caption under the preview answers
-  // the other one: how big on paper.
+    // Says when a ceiling took the detail down, so the typed number is never
+    // quietly not what came out.
   const paint = () => {
     const o = read();
     qualityOut.textContent = `${Math.round(o.quality * 100)}%`;

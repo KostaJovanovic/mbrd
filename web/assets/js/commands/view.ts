@@ -1,9 +1,6 @@
-// View commands: camera, lenses (Canvas/Feed/Playlist), debug overlays,
-// zoom lock, scale/appearance/quality resets, the way out to the patch notes,
-// the way to the apps and the update check. The only
-// command run that takes the Viewport — fit, recenter, and zoom lock are
-// the app's entire camera relationship. resetAppearance is injected
-// because ui/appearance.ts touches globals at import time.
+// View commands: camera, lenses, debug overlays, resets, updates. The only
+// command run that takes the Viewport. resetAppearance is injected because
+// ui/appearance.ts touches globals at import time.
 
 import { toast } from '../notify.ts';
 import { goHome, homePath } from '../page.ts';
@@ -19,12 +16,8 @@ import { drawingEnabled, setDrawingEnabled } from '../canvas/pen.ts';
 import { BASE_ZOOM, onNarrowScreen, travelMs } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
-/**
- * Where every app is downloaded from: the latest release of KostaJovanovic/mbrd.
- * Not a file in it, since each file's name carries its version and a fixed link
- * dies on the next release. The desktop's updater opens the same page
- * (desktop/updates.ts).
- */
+/** Every app's download page, never one file, whose name carries its version.
+ *  desktop/updates.ts opens the same page. */
 export const RELEASES = 'https://github.com/KostaJovanovic/mbrd/releases/latest';
 /** Where Report a problem sends somebody, with the details on their clipboard. */
 export const ISSUES = 'https://github.com/KostaJovanovic/mbrd/issues/new';
@@ -45,34 +38,24 @@ import { ask } from '../ui/dialog.ts';
 import { parsePoint } from '../ui/palette-match.ts';
 import { reloadBoard, restartApp, scaleFromItem } from '../ui/board-actions.ts';
 
-/** Alias so commands.ts can extend with its own surface without re-importing viewport. */
 export type CommandViewport = Viewport;
 
-/** What main.ts hands in through createCommands, of which this run wants one. */
 export interface ViewDeps {
   resetAppearance: () => void;
 }
 
-/** Back to the canvas, as the Canvas command does it. */
 function toCanvas() {
   if (goHome('canvas')) return;
   if (selectBoardMode('desktop')) toast('Back to the canvas');
 }
 
-/**
- * A command the Feed cannot do, refused with the way to where it can: the
- * message carries a Switch to canvas button rather than leaving somebody to
- * find the switch themselves.
- */
+/** Refuse a command the Feed cannot do, with a Switch to canvas button. */
 export function canvasOnly(message: string) {
   toast(message, '', { label: 'Switch to canvas', run: toCanvas });
 }
 
-/**
- * Check for updates. The desktop answers on its title bar. The phone answers
- * on the page, a moment later, so the press itself is said at once there, and
- * a check that fails is said too. On the web the service worker is asked.
- */
+// The desktop answers on its title bar; the phone on the page, late, so the
+// press is acknowledged at once there.
 async function checkUpdates() {
   if (!isDesktop()) return checkWebUpdate();
   const updates = platform.updates;
@@ -87,10 +70,7 @@ async function checkUpdates() {
 
 export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps) {
   return {
-    /**
-     * Tag filter — which tags the board is showing. Lives in this run (view),
-     * not item-meta (writes). Not undoable, not saved, gone when the board closes.
-     */
+    // Tag filter: not undoable, not saved.
     tagFilter: () => [...tagFilter],
     hasTagFilter: () => tagFilter.size > 0,
     isTagFiltered: (tag: string) => tagFilter.has(tag),
@@ -101,7 +81,6 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     },
     clearTagFilter: () => setTagFilter([]),
     filterCounts: () => {
-      // Single-pass count instead of building two arrays.
       let shown = 0, all = 0;
       for (const i of board.items) {
         if (!isContent(i)) continue;
@@ -110,16 +89,14 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       }
       return { shown, all };
     },
-    /** Select everything passing the filter, so the user can act on the narrowed set. */
     selectFiltered: () => {
       if (!tagFilter.size) return;
       const ids = board.items.filter(i => isContent(i) && !isFiltered(i)).map(i => i.id);
       if (!ids.length) { toast('Nothing on the board carries those tags'); return; }
       select(ids);
     },
-    /** Back to freeform canvas. Idempotent — Feed and Playlist are toggles, this is not. */
     canvas: toCanvas,
-    /** Feed lens toggle. Already-up → back to canvas. setLens before mode switch so entry lands right. */
+    // setLens before the mode switch, so entry lands right.
     feed: () => {
       if (goHome('feed')) return;
       if (board.layoutMode === 'mobile') {
@@ -130,11 +107,8 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       setLens('feed');
       selectBoardMode('mobile');
     },
-    /**
-     * Playlist: lens on narrow screens, floating window on wide ones. Not a
-     * toggle-out like Feed — closing a player that hides the track you were
-     * choosing is wrong; Canvas is the named way back.
-     */
+    // A lens on narrow screens, a floating window on wide ones. On a narrow
+    // screen it does not toggle out: Canvas is the way back.
     playlist: () => {
       if (goHome('playlist')) return;
       if (onNarrowScreen()) {
@@ -149,13 +123,9 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       }
       togglePlayerWindow();
     },
-    /**
-     * Tour: board as a sequence of stops. Lives here (view), not item-meta
-     * (writes). tourStep/tourStop return whether they consumed the press,
-     * so input.ts can fall through to nudge/escape.
-     */
+    // tourStep, tourStop and tourEditStop answer whether they took the press, so
+    // input.ts can fall through to nudge or Escape.
     tourStart: () => startTour(),
-    // Tour editor: a mode, not a camera move. tourEditStop returns consumed-press for Escape.
     tourEdit: () => toggleTourEdit(),
     tourEditStop: () => stopTourEdit(),
     tourEditing: () => tourEditing(),
@@ -165,17 +135,11 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     tourGo: (i: number) => goToStop(i),
     inTour: () => tourActive(),
     tourLength: () => tourLength(),
-    // Current stop index for menu greying and editor highlighting. -1 when idle.
-    tourAt: () => tourAt(),
-    // Space: play/pause. Returns false when nothing loaded, so Space falls back to pan.
+    tourAt: () => tourAt(), // -1 when idle
+    // False when nothing is loaded, so Space falls back to pan.
     playPause: () => togglePlayback(),
-    // The sheet up or down, with its size left where it was. A command rather
-    // than a listener on the button, so the row in the panel is the ordinary
-    // `data-cmd` kind and this can be put in a menu later without moving.
     togglePaper: () => setSetting('paperShow', !board.settings.paperShow),
     scaleFromItem,
-    // Resets scale and sheet size together — the sheet is drawn at whatever A4
-    // works out to under the current scale.
     resetScale: () => {
       if (board.settings.scale === DEFAULT_SCALE) return;
       setSetting('scale', DEFAULT_SCALE);
@@ -187,8 +151,7 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
         board.layoutMode !== 'mobile' || i.type !== 'title'),
       80, travelMs()),
     recenter: () => vp.recenter(travelMs()),
-    // The camera to a board point, as the readout names it: given, or asked
-    // for with where the view is now filled in. Canvas only - the Feed has one axis.
+    // To a board point as the readout names it, asked for when not given.
     moveTo: async (x?: number, y?: number) => {
       if (vp.isMobile) { canvasOnly('Moving to a point is a canvas thing'); return; }
       let at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)
@@ -207,9 +170,7 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       }
       vp.centreOn(at, travelMs());
     },
-    // 100% without moving the view: the 1 key, and the same call a click on the
-    // zoom readout makes (ui/hud.ts). Nothing under a lock, as the readout is
-    // dead there, and nothing on Mobile, whose zoom is the column width.
+    // 100% without moving. Mobile zoom is the column width.
     zoomActual: () => {
       if (vp.zoomLocked || vp.isMobile) return;
       vp.viewTo(vp.pan, BASE_ZOOM, travelMs());
@@ -228,7 +189,6 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       toast(on ? 'Drawing on - the Draw button is in the toolbar, or press D' : 'Drawing off');
       return on;
     },
-    // Lock/unlock the current magnification.
     lockZoom: () => {
       if (vp.isMobile) {
         toast(`Mobile zoom follows the ${board.settings.mobileColumns}-column width`);
@@ -239,36 +199,26 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       toast(vp.zoomLocked ? `Zoom locked at ${zoomText()}` : 'Zoom unlocked');
     },
     resetAppearance,
-    // Reset all quality overrides back to the dial.
     resetQuality: () => {
       clearQualityOverrides();
       toast('Quality back to the dial');
     },
     reload: reloadBoard,
     restart: () => restartApp(),
-    // Credits sheet.
     credits: () => openCredits(),
-    // Board inventory report.
     inventory: () => openInventory(),
-    // The chooser of side pictures, and the board's own (ui/wallpaper.ts).
     wallpaperChoose: () => openWallpaperPicker(),
     wallpaperChooseStop: () => closeWallpaperPicker(),
     wallpaperAdd: () => addWallpaperPictures(),
     wallpaperRemove: () => removeCustomWallpaper(),
-    // Toggle the timeline. Which face (strip or sheet) is decided by ui/timeline-view.ts.
     timeline: () => toggleTimeline(),
-    // Navigate to patch notes. Same tab — board is flushed on pagehide/visibilitychange
-    // (the desktop shell asks for the flush first), and in-place navigation avoids
-    // the theme flash a new tab would show.
+    // Same tab: the board is flushed on pagehide, and a new tab flashes the theme.
     patchNotes: () => { location.href = homePath() + 'patch'; },
-    // The latest release on GitHub, in a new tab, so the board stays open. No
-    // leaving question (ui/leaving.ts): this button says where it goes.
+    // No leaving question (ui/leaving.ts): the button says where it goes.
     getApp: () => { window.open(RELEASES, '_blank', 'noopener,noreferrer'); },
     checkUpdates,
-    // Check, and take what is found with no press between: download, install,
-    // restart. For a board a newer mbrd saved, which reopens after the restart
-    // (reopenAfterUpdate() in storage.ts). The desktop does all of it itself;
-    // the phone installs the offer its check brings (takeOfferInstall()).
+    // Check, download, install and restart with no press between, for a board a
+    // newer mbrd saved (reopenAfterUpdate() in storage.ts).
     updateNow: async () => {
       if (!isDesktop()) return updateWebNow();
       if (!platform.updates.answersOnPage) return platform.updates.install();

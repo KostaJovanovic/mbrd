@@ -1,14 +1,12 @@
-// One's own cut-outs put right by hand: a brush rubs out what the model left of
-// the background, or brings back what it took, from the photo kept beside the
-// cut-out. For the wallpaper editor and both places of Collage letters, so
-// nothing here knows of a board: it takes pictures and answers one. The layer
-// drawn on is the cut-out itself, and the photo lies faint under it.
+// Cut-outs put right by hand: a brush rubs out leftover background or brings
+// back what the model took. Used by the wallpaper editor and Collage letters, so
+// it knows nothing of boards: it takes pictures and answers one. The layer drawn
+// on is the cut-out, with the photo faint under it.
 
 import { el, makeEl } from '../util.ts';
 import { canvasBlocked, toast } from '../notify.ts';
 import { canvasReads, surfaceToPicture } from '../canvas/surface.ts';
 import type { Point } from '../geometry.ts';
-import { tickSlider } from './controls.ts';
 import { ask, openModal } from './dialog.ts';
 import { isMenuOpen, openAnchored } from './menu.ts';
 import { subject, trim, type Box, type Photo } from './wallpaper-cut.ts';
@@ -19,9 +17,6 @@ export type Edited = { blob: Blob, was: Box, now: Box };
 
 /** One go of the brush: whether it brings back, how wide it is and where it went, in the photo's px. */
 type Stroke = { back: boolean, wide: number, pts: Point[] };
-
-/** Whether the brush's slider has its tick yet: the block is there for good, and opened again and again. */
-let ticks = false;
 
 /** The menu on the small picture of a cut-out of one's own. */
 export function cutMenu(tile: HTMLElement, edit: () => void, remove: () => void) {
@@ -55,7 +50,6 @@ export async function editCut(cut: Blob, photo: Photo | null): Promise<Edited | 
   const stage = el('cut-stage')!, note = el('cut-note')!;
   if (!canvasReads()) { canvasBlocked(); return null; }
   if (await moves(cut)) { toast('A moving cut-out can only be deleted'); return null; }
-  if (!ticks) { tickSlider(size); ticks = true; }
 
   const [start, whole] = await Promise.all([createImageBitmap(cut), createImageBitmap(photo?.blob ?? cut)]);
   const was: Box = { x: photo?.x ?? 0, y: photo?.y ?? 0, w: start.width, h: start.height };

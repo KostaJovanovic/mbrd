@@ -404,7 +404,6 @@
 }
 .is-list .library-check { top: 50%; left: 20px; translate: 0 -50%; }
 .is-list .library-cloud { top: auto; left: 40px; bottom: 4px; width: 18px; height: 18px; }
-.is-list .library-cloud svg { width: 12px; height: 12px; }
 /* Locate takes the Modified cell, whose "Moved or deleted" it answers. */
 .is-list .library-locate { left: auto; right: 56px; bottom: auto; top: 50%; translate: 0 -50%; }
 .is-list .library-card.is-missing .library-when { visibility: hidden; }

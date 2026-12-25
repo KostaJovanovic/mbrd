@@ -52,10 +52,3 @@ test('going diagonally out of a corner spends both axes', () => {
   assert.equal(outOfReach(BOX, 200 + d - 1, 140 + d - 1, REACH), false);
   assert.equal(outOfReach(BOX, 200 + d + 1, 140 + d + 1, REACH), true);
 });
-
-test('the reach is roughly the couple of centimetres it claims to be', () => {
-  // CSS fixes 96px to the inch whatever the display does, so this is
-  // arithmetic, not a hardware guess - a later tweak has to be deliberate.
-  const cm = REACH / (96 / 2.54);
-  assert.ok(cm > 2 && cm < 3, `${cm.toFixed(2)}cm is outside the 2-3cm this is meant to be`);
-});

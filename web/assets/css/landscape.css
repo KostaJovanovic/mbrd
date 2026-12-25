@@ -148,7 +148,7 @@
   .toast-act::before { content: ''; position: absolute; inset: -14px -10px; }
 
   /* The player in one row: play, the name, the line, the rest. */
-  :is(#nowplaying, #timeline-strip) {
+  #nowplaying {
     --foot-left: var(--side-foot-l);
     --foot-right: var(--side-foot-r);
   }

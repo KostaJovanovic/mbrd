@@ -1,6 +1,5 @@
-// Display copies: shrink photos to card size so full-res originals stay out of
-// the GPU. Generation is serialized (one decode at a time). Matted copies are
-// persisted to IndexedDB so the neural net does not re-run on every load.
+// Display copies: shrink photos to card size, keeping originals off the GPU.
+// One decode at a time. Cut-outs persist in IndexedDB so the model runs once.
 
 import { getAsset, assetURL } from '../storage/assets.ts';
 import { loadMatte, saveMatte, forgetMatte } from '../storage/matte-cache.ts';
@@ -14,28 +13,14 @@ import { surface, surfaceToPicture, isJpeg } from './surface.ts';
 // Driven by the quality dial. Changing it invalidates the cache (resetItems → clearDisplay).
 const displayMax = () => quality.sharpness;
 
-/**
- * Whether the baked copy a board carries (meta.display, DISPLAY_SIDE long) is
- * sharp enough for the dial. At Soft it is exactly the size asked for. Above
- * it the baked copy was the reason Picture sharpness seemed to do nothing: a
- * plain photo showed it whatever the dial said, so a runtime copy at the
- * dial's edge is made instead.
- */
+/** Whether the board's baked copy (meta.display) is as sharp as the dial asks. */
 export const bakedServes = () => displayMax() <= DISPLAY_SIDE;
 
 /** The long edge of the copy a plain photo shows, for canvas/hires.ts. */
 export const copyEdge = () => Math.max(DISPLAY_SIDE, displayMax());
 
-/**
- * How far a copy has to shrink its source to be worth making.
- *
- * A copy is a decode, a resize and a WebP encode, redone at every start (only
- * cut-outs are kept), and it loses a little to the encode. Pictures optimised
- * to MAX_SIDE (1200) under Balanced's 1152 were the case that found this: a
- * copy of every photograph on the board to take 4% off its width, the queue
- * busy for the first minute of every session, and each card re-rastered as its
- * copy landed. Under a tenth smaller, the source is shown as it is.
- */
+/** A copy under a tenth smaller than its source is not worth a decode and an
+ *  encode at every start. */
 const WORTH = 0.9;
 
 /** The scale a copy of a picture `long` px on its long edge is drawn at; 1 for none. */
@@ -89,13 +74,9 @@ export function displayURLReady(
 }
 
 /**
- * Idempotent: repeated calls share one job. Null if the asset is gone.
- *
- * `baked` is the board's own DISPLAY_SIDE copy of a plain picture
- * (meta.display). Above Soft a copy the dial asks for is made fresh every
- * session, so where one would be made at all, the baked copy is shown in its
- * place: a little softer than the dial's edge until the swap to the original
- * (canvas/hires.ts), and no decode, resize and encode per photo per start.
+ * Repeated calls share one job. Null if the asset is gone. `baked` (the board's
+ * meta.display) is shown instead of making a copy, sparing a decode per photo
+ * per start.
  */
 export function ensureDisplay(
   hash: string, crop: Crop = null, rot: Turn = null, matte: Matte = false, baked = '',

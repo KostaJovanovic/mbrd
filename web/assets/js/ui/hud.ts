@@ -5,22 +5,12 @@
 // are injected by initHud() to avoid an import cycle with commands.ts.
 
 import { el } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
 import { formatLength, formatSize } from '../measure.ts';
 import { board, bus, selection, byId, historyState, isContent } from '../state.ts';
 import { MIN_ZOOM, MAX_ZOOM, BASE_ZOOM, zoomMs, travelMs } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
-/** The three Viewport fields this module reads, beside its methods. Now
- *  restates what Viewport itself declares; could be removed. */
-type HudViewport = Viewport & {
-  pan: { x: number, y: number },
-  zoom: number,
-  zoomLocked: boolean,
-};
-
-/** The command surface, as this module sees it: names it presses, nothing
- *  else - same bargain as ui/toolbar.ts. */
+/** The command names this module presses. */
 export interface HudCommands {
   fit: () => void;
   recenter: () => void;
@@ -34,11 +24,9 @@ const ZOOM_STEP = 1.3;
 /** The autosave mark's dwell. Restarted rather than stacked - see below. */
 const SAVED_MS = 1500;
 
-// el() below is read with `!`: these ids are static markup in index.html, so
-// an absent one is a broken build, not a state to handle. Same reasoning for
-// the `e.target as Element` casts in the delegated handlers below - the
-// click target is always an Element, closest() just checks an ancestor.
-let vp: HudViewport | null = null;
+// el() is read with `!`: these ids are static markup. Likewise `e.target as
+// Element` below: a click target is always an Element.
+let vp: Viewport | null = null;
 /** The readout last written, so a pan does not rewrite it sixty times a second. */
 let zoomShown = '';
 /** The same for the coordinate pair, which fires at the pointer's rate. */
@@ -48,14 +36,13 @@ let undidTimer = 0;
 
 /** Wire the glass controls and subscribe the readouts. Called once from
  *  main.ts, after the viewport exists and the panel is built. */
-export function initHud(viewport: HudViewport, cmds: HudCommands) {
+export function initHud(viewport: Viewport, cmds: HudCommands) {
   vp = viewport;
 
   el('zoom-ctl')!.addEventListener('click', e => {
     // SAFETY: see the note above `vp` - click target is always an Element.
     const btn = (e.target as Element).closest<HTMLElement>('[data-zoom]');
     if (!btn) return;
-    cue('pick');
     switch (btn.dataset.zoom) {
       case 'in':    vp!.zoomBy(ZOOM_STEP, zoomMs()); break;
       case 'out':   vp!.zoomBy(1 / ZOOM_STEP, zoomMs()); break;
@@ -67,28 +54,17 @@ export function initHud(viewport: HudViewport, cmds: HudCommands) {
     }
   });
 
-  // The phone's add bar used to be wired here with its own data-add switch.
-  // It moved to ui/toolbar.ts as ordinary data-cmd buttons; the one-off is gone.
 
-  // Undo/redo live here, not ui/drawer.ts: they share the corner with the bin
-  // but not its subject. Routed through cmds, not state's undo() directly, so
-  // keyboard, context menu and these buttons all press the same button.
+    // Undo/redo go through cmds, so keyboard, menu and buttons press the same one.
   el('history-ctl')!.addEventListener('click', e => {
     // SAFETY: as at the zoom controls above.
     const btn = (e.target as Element).closest<HTMLElement>('[data-history]');
     if (!btn) return;
-    // Press sound here; history.ts plays `fall`/`rise` for the result - the
-    // same two-sound shape every other button on the glass has.
-    cue('pick');
     if (btn.dataset.history === 'undo') cmds.undo(); else cmds.redo();
   });
 
-  /**
-   * The autosave, acknowledged with a quiet mark, not a toast - saves happen
-   * about once a second, and a toast per save would talk over the work just
-   * to say nothing is wrong. Timer restarts rather than stacks, so a run of
-   * edits holds the mark up instead of flickering once per save.
-   */
+    /** The autosave, as a quiet mark: saves happen about once a second. The timer
+     *  restarts, so a run of edits holds it up. */
   bus.on('autosaved', () => {
     // An undo saves a moment later; its own mark is the one worth reading.
     if (el('undid')?.classList.contains('is-on')) return;
@@ -98,14 +74,11 @@ export function initHud(viewport: HudViewport, cmds: HudCommands) {
     savedTimer = setTimeout(() => mark.classList.remove('is-on'), SAVED_MS);
   });
 
-  /**
-   * The other half of that mark: the browser has stopped keeping the board, and
-   * says so for as long as it lasts. The Saved mark is aria-hidden because a
-   * reassurance is not worth interrupting anybody for; this is the opposite, so
-   * it is a real button with a status role around it, and it stays until the
-   * latch is reset (storage/session.ts, `refused`). Built here rather than in
-   * index.html because it exists only in this one state.
-   */
+    /**
+     * The browser has stopped keeping the board. A real button with a status role,
+     * unlike the aria-hidden Saved mark, up until the latch resets
+     * (storage/session.ts, `refused`). Built here since it exists only then.
+     */
   bus.on('save:refused', on => {
     let mark = el('not-saved');
     if (on && !mark) {
@@ -115,7 +88,7 @@ export function initHud(viewport: HudViewport, cmds: HudCommands) {
       btn.setAttribute('role', 'status');
       btn.title = 'This browser stopped storing the board. Export it to a file to keep it';
       btn.textContent = 'Not saved: Export';
-      btn.addEventListener('click', () => { cue('pick'); cmds.export(); });
+      btn.addEventListener('click', () => cmds.export());
       el('drawer-dock')!.append(btn);
       mark = btn;
     }
@@ -124,12 +97,10 @@ export function initHud(viewport: HudViewport, cmds: HudCommands) {
     el('saved')!.classList.toggle('is-off', on);
   });
 
-  /**
-   * What an undo or redo just did, in the Saved mark's spot and on its timer -
-   * the change itself may be off screen, and then Ctrl+Z is a key that seems to
-   * do nothing. Not a toast: holding Ctrl+Z would stack one per step. Unlike
-   * the Saved mark this one is announced, politely, since it is the only sign.
-   */
+    /**
+     * What an undo or redo just did, in the Saved mark's spot: the change may be
+     * off screen. Not a toast (holding Ctrl+Z would stack them), and announced.
+     */
   bus.on('history:moved', ({ undo, label }) => {
     let mark = el('undid');
     if (!mark) {
@@ -212,12 +183,8 @@ export function paintZoom(force = false) {
   // Locked, the two ends stop being the reason a button is dead - the lock is.
   const maxed = locked || vp!.zoom >= MAX_ZOOM - 1e-6;
   const mined = locked || vp!.zoom <= MIN_ZOOM + 1e-9;
-  // Runs on every view change, but a pan can't move the zoom, so most calls
-  // during a drag match the key already on screen - skip the write.
-  //
-  // Buttons are in the key, not just the readout, because the readout is
-  // rounded and they aren't: near the floor it reads "2.0%" well before
-  // arriving, so text alone would leave a button enabled past its limit.
+    // A pan can't move the zoom, so skip the write when the key is unchanged. The
+    // buttons are in the key: the rounded readout reads "2.0%" before the floor.
   const key = text + (maxed ? '+' : '') + (mined ? '-' : '') +
     (vp!.zoomLocked ? 'L' : '') + (fixed ? 'M' : '');
   if (key === zoomShown && !force) return;
@@ -263,23 +230,11 @@ export function paintTilt() {
   document.documentElement.toggleAttribute('data-no-tilt', board.settings.tilt === false);
 }
 
-/**
- * Both readings, always: board units first (what a nudge moves, what the
- * grid counts) then the real measurement (what you'd hold a tape to). The
- * physical reading briefly replaced raw units when scale shipped, but hiding
- * the board's own coordinates made the app lie about what it is.
- */
+/** Board units first (what a nudge moves), then the real measurement. */
 const px = (n: number) => Math.round(n);
 
-/**
- * The right-hand half of the readout: how many things, or - when exactly one is
- * selected - how big that one is.
- *
- * One, not many: the size of a single item is a fact about a thing you are
- * looking at, and the combined size of nine is a fact about a bounding box
- * nobody drew. The count comes back the moment the selection is anything else,
- * so the slot never goes empty.
- */
+/** The right-hand readout: how many things, or the size when exactly one is
+ *  selected. */
 export function paintCount() {
   // The single-selection readout first, so its early return does not pay for the
   // whole-board count below - which it never uses.
@@ -291,13 +246,7 @@ export function paintCount() {
       return;
     }
   }
-  // Furniture is not things, and neither is a fence. A blank board that
-  // announced "3 things" would be counting its own scaffolding, and the number
-  // is meant to answer "how much have I put here" - which on a new board is
-  // none. The hints were excluded here from the start and the Desktop title card
-  // was not, so every count on Desktop read one high and a brand-new board
-  // opened saying "1 thing"; isContent() is hasContent()'s own rule, asked from
-  // one place so a fourth type cannot drift apart from it again.
+    // Content only: furniture and fences aren't things. isContent() is the one rule.
   const n = board.items.reduce((t, i) => t + (isContent(i) ? 1 : 0), 0);
   writeCount(n === 0 ? 'nothing yet' : n + (n === 1 ? ' thing' : ' things'));
 }

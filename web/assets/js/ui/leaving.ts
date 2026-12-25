@@ -1,12 +1,7 @@
-// A confirmation before any external link leaves the board. Every http(s) link
-// on the platform - a link card, a Feed tile, a rendered markdown link, a credit
-// in the About sheet - passes through here first, so a click never navigates
-// away from mbrd without a say. Same-origin links (in-page routing, #anchors)
-// pass straight through: this is about leaving, not moving inside the board.
-//
-// Two doors. Anchors are caught board-wide by a capture-phase listener, so no
-// call site needs changing. Anything that opens a link in script instead of a
-// real <a> (the Feed tile's window.open) calls openExternal() directly.
+// A confirmation before any external http(s) link leaves the board; same-origin
+// links pass straight through. Anchors are caught board-wide by a capture-phase
+// listener; anything that opens a link in script (the Feed tile's window.open)
+// calls openExternal() itself.
 
 import { ask } from './dialog.ts';
 
@@ -47,10 +42,9 @@ function externalHref(target: EventTarget | null): string | null {
 
 /**
  * Intercept every click on an external link, board-wide. Capture phase, so it
- * runs before the anchor's own handler and before the browser navigates: it
- * cancels the default and routes through openExternal instead. Middle-click
- * (auxclick) too, which would otherwise open a background tab past the prompt.
- * Added once, from main.ts.
+ * runs before the anchor's own handler and before the browser navigates.
+ * Middle-click (auxclick) too, which would open a background tab past the
+ * prompt. Added once, from main.ts.
  */
 export function initLeaveGuard(): void {
   const guard = (e: MouseEvent) => {

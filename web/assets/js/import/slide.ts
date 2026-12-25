@@ -1,16 +1,13 @@
-// Composite a deck's first slide into the card picture. Most exporters (Slides,
-// Keynote, LibreOffice) omit docProps/thumbnail.jpeg, so this reads the slide
-// XML and draws pictures + text + background fill at card size. Not a full
-// DrawingML renderer — autoshapes render text only, charts/tables/SmartArt
-// skipped. Coordinates in EMU (12700/pt); font sizes in hundredths of a point.
-// Placeholders without geometry are resolved from the slide layout.
+// A deck's first slide as the card picture, since most exporters omit a
+// thumbnail: pictures, text and background; no charts, tables or SmartArt.
+// EMU (12700/pt), font sizes in hundredths of a point.
 
-import { readZip } from '../storage/zip.ts';
 import { surface, surfaceToPicture, type Surface } from '../canvas/surface.ts';
-import { MAX_CONTAINER, MAX_INFLATED } from './document.ts';
-import { oversize, isOversize, mb } from '../consent.ts';
+import { openContainer } from './document.ts';
+import { wrap } from './page-one.ts';
+import { isOversize } from '../consent.ts';
 import {
-  byLocal, childOf, relationships, resolveFrom, slideNo, xmlPart,
+  byLocal, childOf, embeddedBytes, relationships, resolveFrom, slideNo, xmlPart,
   type Entries, type Rels,
 } from './ooxml.ts';
 
@@ -53,14 +50,7 @@ export async function slideOneRaster(
   lift = false,
 ): Promise<{ blob: Blob, w: number, h: number } | null> {
   try {
-    // Oversize = liftable ceiling, not a refusal.
-    if (!lift && file.size > MAX_CONTAINER) {
-      throw oversize(
-        'container-bytes',
-        `This deck is ${mb(file.size)}, past the ${mb(MAX_CONTAINER)} one is opened at to draw its first slide.`,
-      );
-    }
-    const entries = await readZip(file, { entry: MAX_INFLATED, total: MAX_INFLATED, lift });
+    const entries = await openContainer(file, 'deck', 'draw its first slide', lift);
 
     const path = firstSlide(entries);
     if (!path) return null;
@@ -161,7 +151,7 @@ function walk(
     }
     if (child.localName === 'pic') {
       const at = frameOf(child) || placeholderFrame(child, placeholders);
-      const bytes = at && pictureBytes(child, entries, rels);
+      const bytes = at && embeddedBytes(child, entries, rels, 'ppt/slides/');
       if (at && bytes) out.push({ kind: 'image', at: map(at), bytes });
       continue;
     }
@@ -251,15 +241,6 @@ function layoutFrames(layout: Document): Map<string, Frame> {
     if (type && !out.has('type:' + type)) out.set('type:' + type, at);
   }
   return out;
-}
-
-/** The bytes behind a `p:pic`, through its relationship id. */
-function pictureBytes(pic: Element, entries: Entries, rels: Rels) {
-  const blip = byLocal(pic, 'blip')[0];
-  const id = blip?.getAttribute('r:embed') || blip?.getAttribute('embed');
-  const target = id && rels.get(id);
-  if (!target) return null;
-  return entries.get(resolveFrom('ppt/slides/', target)) || null;
 }
 
 /** Paragraphs from a text body. First run's properties stand for the whole
@@ -364,7 +345,7 @@ function drawText(
     ctx.fillStyle = line.colour || '#1a1a1a';
     // Only the rows the box has room for are wrapped, as in page-one.ts.
     const room = Math.floor((y + h - cursor) / (size * 1.2)) + 1;
-    for (const piece of wrap(ctx, line.text, w, room)) {
+    for (const piece of wrap(line.text.split(/\s+/), w, t => ctx.measureText(t).width, room)) {
       if (cursor > y + h) break;
       const at = line.align === 'ctr' ? x + (w - ctx.measureText(piece).width) / 2
         : line.align === 'r' ? x + w - ctx.measureText(piece).width
@@ -374,25 +355,5 @@ function drawText(
     }
   }
   ctx.restore();
-}
-
-/** A line broken to fit `w`, on spaces, into at most `rows` lines. A word
- * longer than the box is left long. */
-function wrap(ctx: Surface['ctx'], text: string, w: number, rows = Infinity): string[] {
-  const out: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/)) {
-    if (!word) continue;
-    const next = line ? line + ' ' + word : word;
-    if (line && ctx.measureText(next).width > w) {
-      out.push(line);
-      if (out.length >= rows) return out;
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) out.push(line);
-  return out;
 }
 

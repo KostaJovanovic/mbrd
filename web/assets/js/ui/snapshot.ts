@@ -1,19 +1,17 @@
-// Board snapshot — composites every item onto a canvas, exports JPEG or
-// one-page hand-written PDF. On Chromium an export draws each card from its
-// own DOM (ui/capture.ts); on Safari and Firefox, where foreignObject taints
-// the canvas, and for every thumbnail, each card has a painter here instead.
-// detail 'full' for exports, 'thumb' for the library card — one parameter so
-// the two renderers can't disagree. What a full export contains and how big it
-// comes out is ExportOpts, below, which ui/export-options.ts fills from the box.
+// Board snapshot: composites every item onto a canvas, exports JPEG, SVG or a
+// hand-written one-page PDF. On Chromium an export draws cards from their DOM
+// (ui/capture.ts); elsewhere, and for thumbnails, a painter per type. `detail`
+// is 'full' or 'thumb', one parameter so the two can't disagree. ExportOpts below
+// is filled by ui/export-options.ts.
 
-import { readToken } from '../util.ts';
+import { extOf, formatBytes, isRecord, readToken, str } from '../util.ts';
 import {
   board, adjustFilter, itemCrop, itemFaded, itemFlip, itemRotate, itemMatte, childOf, childFace,
 } from '../state.ts';
 import { itemBounds, PRINT_MAT, PRINT_CHIN } from '../geometry.ts';
 import { assetURL, getAsset } from '../storage/assets.ts';
 import { paperMm, toUnits, clampScale, MM_PER_INCH } from '../measure.ts';
-import { connMeta, pairKey } from '../board-model.ts';
+import { connMeta } from '../board-model.ts';
 import { CLEARANCE, routeConnection, pathData } from '../web-route.ts';
 import type { RouteOpts } from '../web-route.ts';
 // The lattice's policy, shared with the live grid: mark spacing, major
@@ -35,7 +33,7 @@ import { tiltOf } from '../canvas/items.ts';
 import { readDrawing, outline, INK_VAR } from '../canvas/strokes.ts';
 import { currentTier } from '../canvas/drawing.ts';
 import { describeExt } from '../import/formats.ts';
-import { extOf, formatBytes, isRecord } from '../util.ts';
+import { pixelHash } from '../style-tile.ts';
 import { STICKER_SPRITE, STICKER_VIEWBOX } from '../stickers/catalogue.ts';
 import type { Item, ItemType } from '../board-model.ts';
 import { encodeJpeg } from './jpeg.ts';
@@ -56,17 +54,9 @@ const MARGIN = 48;
 const MAX_EDGE = 8000;
 
 /**
- * What one export is, as the box that offers it settles it.
- *
- * All nine are the person's to change and none is remembered past the
- * session - ui/export-options.ts holds the working copy. Kept here beside
- * the renderer that obeys them so a new option cannot exist in the box and
- * not in the picture.
- *
- * `ppi` is the whole of the resolution question: the board knows how many
- * world units make a millimetre (settings.scale), so a dots-per-inch figure
- * fixes the pixel size of everything on it. A sheet of A4 at 300 comes out
- * 2480 x 3508 - the size a printer expects - however the board is scaled.
+ * One export, as the box settles it (held for the session in
+ * ui/export-options.ts). `ppi` is the whole resolution question, since
+ * settings.scale says how many world units make a millimetre.
  */
 export interface ExportOpts {
   /** Dots per inch of real board. The export's only size control. */
@@ -87,27 +77,14 @@ export interface ExportOpts {
   tilt: boolean;
   /** Draw the cards' shadows, as the board's underlay does. */
   shadows: boolean;
-  /**
-   * Draw only these items, framed on them - a selection, or a fence and what
-   * is in it. Absent or null is the whole board. Filtered in planRender(), the
-   * one place every export and the box's own readout ask, so a later renderer
-   * inherits it rather than restating it.
-   */
+    /** Draw only these items, framed on them; null is the whole board. Filtered in
+     *  planRender(). */
   only?: readonly string[] | null;
 }
 
 /**
- * What an export is before anybody touches it.
- *
- * 300 ppi is what a print wants. The texture is off because it is the board's
- * surface rather than anything on it, and a sheet handed to somebody else is
- * about what is on the board; the lattice is off because it is a working aid
- * rather than content.
- *
- * Quality 97 on libjpeg's scale, always 4:4:4 - which is why the encoding is
- * ui/jpeg.ts and not canvas.toBlob(): the engine picks a canvas's chroma
- * sampling, and Blink picks 4:2:0 at every quality, 0.97 included. Full colour
- * resolution is what keeps a card's coloured text and ruled edges clean.
+ * 300 ppi is what print wants. Texture and lattice off: a sheet handed over is
+ * about what is on the board. Quality 97, 4:4:4 (ui/jpeg.ts).
  */
 export const EXPORT_DEFAULTS: ExportOpts = {
   ppi: 300,
@@ -128,18 +105,8 @@ export const ppiOf = (pxPerUnit: number, scale: unknown) =>
   pxPerUnit * clampScale(scale) * MM_PER_INCH;
 
 /**
- * The most pixels a canvas may hold, whatever shape they are in.
- *
- * iOS Safari refuses any canvas past 16,777,216 pixels the worst way: no
- * throw, no warning, just transparent output from then on. MAX_EDGE alone
- * permits 64 megapixels, so both exports came back blank on iOS for a large
- * enough board. Applied only where true - see drawsPastArea(), which asks
- * the canvas rather than the user agent (a UA test would be wrong for
- * Chrome on iOS, WebKit underneath).
- *
- * Sixteen million, not 16,777,216 exactly: both sides round *up* after the
- * scale is applied, so a budget at the exact limit lands a few thousand
- * pixels over it - and over by any amount is the same blank picture.
+ * Most pixels a canvas may hold. iOS Safari past 16,777,216 draws nothing, with
+ * no error. A round 16M, since both sides round up after scaling.
  */
 const MAX_AREA = 16_000_000;
 
@@ -147,17 +114,9 @@ const MAX_AREA = 16_000_000;
 let bigCanvas: boolean | null = null;
 
 /**
- * Whether this engine will draw a canvas larger than MAX_AREA.
- *
- * Asked of the canvas, not the user agent, and **lazily** - the probe costs
- * one oversized allocation, only reached when an export would exceed the
- * cap. The answer is kept for the session so multiple large exports pay once.
- *
- * The test is the failure mode itself: WebKit doesn't throw and doesn't
- * return a null context for an oversized canvas - it hands back one that
- * draws *nothing*. So: paint one white pixel and read it back. Opaque means
- * real; transparent (or a throw) means the cap applies. Collapsed to 0x0
- * afterwards rather than left to the collector - releasing ~60MB in one assignment.
+ * Whether this engine draws a canvas larger than MAX_AREA. Probed lazily, once:
+ * WebKit hands back a context that draws nothing, so paint a pixel and read it,
+ * then collapse to 0x0 to free the memory.
  */
 function drawsPastArea(): boolean {
   if (bigCanvas !== null) return bigCanvas;
@@ -181,20 +140,9 @@ function drawsPastArea(): boolean {
 }
 
 /**
- * How far a board of this size has to shrink to become a canvas.
- *
- * Two ceilings, tighter wins: the edge cap is about a picture nobody wants,
- * the area cap is about a canvas the engine won't draw at all (MAX_AREA).
- * `areaCap` is Infinity for every engine but WebKit. Passed in rather than
- * read here, keeping the probe the caller's to run and this pure arithmetic.
- * Exported for testing without a board, a document or forty painters.
- *
- * `want` is what the caller asked for and the only thing this can return
- * that is not a ceiling: the ppi the export box names, as pixels per world
- * unit. It defaults to 1, which is the thumbnail's question and was once the
- * only one - a board was drawn at its own size and shrunk if it was too big
- * to hold. Both ceilings still bind, so asking for 600 ppi of a wall-sized
- * board gets whatever fits rather than a blank canvas.
+ * The scale a board of this size needs to become a canvas, under the edge cap and
+ * `areaCap` (Infinity except on WebKit). `want` is the requested pixels per world
+ * unit; both caps still bind. Pure, exported for the test.
  */
 export function exportScale(
   worldW: number,
@@ -208,13 +156,7 @@ export function exportScale(
   return Math.min(want, byEdge, byArea);
 }
 
-/**
- * The area budget for this export, and the one place the probe is reached.
- *
- * Order is the economy of it: work out what the *edge* cap alone would
- * produce, and only ask the engine if that's past the ceiling. Nearly every
- * export costs nothing; the ones asking for 64 megapixels pay one allocation, once.
- */
+/** The area budget: probed only if the edge cap alone would pass MAX_AREA. */
 function areaBudget(worldW: number, worldH: number, maxEdge: number, want = 1): number {
   const byEdge = Math.min(want, maxEdge / Math.max(worldW, worldH));
   const wanted = worldW * byEdge * worldH * byEdge;
@@ -248,33 +190,12 @@ function roundRect(
   ctx.closePath();
 }
 
-/**
- * The pixel source an item draws from, or null - the same one the card uses.
- *
- * The three meta keys are content hashes, held to that shape by makeItem() in
- * board-model.ts before landing on an item - the narrowing here is what the
- * open `meta` costs at the reading end.
- */
-const hashAt = (meta: Item['meta'], key: string): string | null =>
-  typeof meta?.[key] === 'string' ? meta[key] : null;
-const pixelHash = (it: Item): string | null =>
-  it.type === 'image' ? (hashAt(it.meta, 'preview') || it.asset?.hash || null)
-  : (hashAt(it.meta, 'cover') || hashAt(it.meta, 'shot') || null);
-
-const metaStr = (v: unknown): string => (typeof v === 'string' ? v : '');
-
 // ---------------------------------------------------------------------------
 // The look, resolved once per render
 // ---------------------------------------------------------------------------
 
-/**
- * The tokens and flags one render draws against, read once at the top of it.
- *
- * readToken() is a getComputedStyle - a style flush - and a board can carry
- * hundreds of cards, so reading `--ink` inside the per-item painters would
- * flush per card. One read per token per render, and every colour on the
- * output is here.
- */
+/** Tokens and flags read once per render: readToken() is a style flush, and a
+ *  board has hundreds of cards. */
 type Look = {
   detail: Detail;
   ink: string;
@@ -308,10 +229,6 @@ type Look = {
   grain: number;
 };
 
-/** A font stack out of a token, with a stack the canvas will certainly resolve. */
-const fontOf = (name: string, fallback: string) =>
-  readToken(name) || fallback;
-
 /** One layer of a CSS box-shadow, lengths in world units. */
 type ShadowLayer ={ color: string, x: number, y: number, blur: number, spread: number };
 
@@ -324,14 +241,9 @@ type Shadows = {
 };
 
 /**
- * A computed box-shadow as its layers. Exported for the test.
- *
- * Layers are split on the commas outside parentheses, since a colour function
- * has commas of its own in some engines. The colour is whatever the engine
- * computed - `rgb()`, `color(srgb ...)`, a keyword - and is handed to the
- * canvas as it came; this used to accept `rgba()` alone, and Chromium writes a
- * `color-mix()` token back as `color(srgb ...)`, so every export came out
- * with no shadows at all. Inset layers are dropped: nothing here casts inward.
+ * A computed box-shadow as layers, exported for the test. Split on commas outside
+ * parentheses; the colour is passed through as the engine wrote it
+ * (`color(srgb ...)` on Chromium). Inset layers are dropped.
  */
 export function parseShadows(value: string): ShadowLayer[] {
   if (!value || value === 'none') return [];
@@ -356,48 +268,39 @@ export function parseShadows(value: string): ShadowLayer[] {
   });
 }
 
-/**
- * The shadows the underlay draws, resolved through the browser rather than
- * parsed as tokens.
- *
- * `--item-shadow` and `--note-shadow` are `color-mix()` stacks, and
- * getPropertyValue hands a custom property back unresolved - so each is set
- * as a real `box-shadow` on a real element and the *computed* value read
- * back. The radii the same way, through `border-radius`. These are the tokens
- * `.item-shadow` wears in canvas.css; the export used to read `--shadow-1`, a
- * different and much fainter shadow. Null at the whimsy tiers where both are
- * `none`.
- */
-function readShadows(): Shadows | null {
+/** What `read` finds out from a hidden element: the browser resolves the tokens. */
+function measured<T>(read: (probe: HTMLElement) => T): T {
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:100px;height:100px';
   document.body.appendChild(probe);
-  const read = (shadow: string, radius: string) => {
-    probe.style.boxShadow = `var(${shadow})`;
-    probe.style.borderRadius = `var(${radius})`;
-    const cs = getComputedStyle(probe);
-    return { layers: parseShadows(cs.boxShadow), radius: parseFloat(cs.borderTopLeftRadius) || 0 };
-  };
-  const card = read('--item-shadow', '--radius');
-  const note = read('--note-shadow', '--note-radius');
+  const found = read(probe);
   probe.remove();
-  if (!card.layers.length && !note.layers.length) return null;
-  return { card: card.layers, note: note.layers, radius: card.radius, noteRadius: note.radius };
+  return found;
+}
+
+/** The underlay's shadows (`.item-shadow` in canvas.css), or null. Computed
+ *  values, since the `color-mix()` stacks come back unresolved otherwise. */
+function readShadows(): Shadows | null {
+  return measured(probe => {
+    const read = (shadow: string, radius: string) => {
+      probe.style.boxShadow = `var(${shadow})`;
+      probe.style.borderRadius = `var(${radius})`;
+      const cs = getComputedStyle(probe);
+      return { layers: parseShadows(cs.boxShadow), radius: parseFloat(cs.borderTopLeftRadius) || 0 };
+    };
+    const card = read('--item-shadow', '--radius');
+    const note = read('--note-shadow', '--note-radius');
+    if (!card.layers.length && !note.layers.length) return null;
+    return { card: card.layers, note: note.layers, radius: card.radius, noteRadius: note.radius };
+  });
 }
 
 /** A length token resolved to world units, the way readShadows() resolves it. */
-function readLength(value: string, prop: 'borderRadius' | 'fontSize' = 'borderRadius'): number {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:100px;height:100px';
+const readLength = (value: string, prop: 'borderRadius' | 'fontSize' = 'borderRadius') => measured(probe => {
   probe.style[prop] = value;
-  document.body.appendChild(probe);
   const cs = getComputedStyle(probe);
-  const r = parseFloat(prop === 'fontSize' ? cs.fontSize : cs.borderTopLeftRadius) || 0;
-  probe.remove();
-  return r;
-}
-
-const readRadius = () => readLength('var(--radius)');
+  return parseFloat(prop === 'fontSize' ? cs.fontSize : cs.borderTopLeftRadius) || 0;
+});
 
 /**
  * Whether the board leans its cards at all right now - the question the
@@ -409,13 +312,8 @@ export const boardTilts = () => maxLean() > 0;
 export const boardShadows = () => readShadows() !== null;
 
 /**
- * How far a card leans, in degrees, at this look.
- *
- * The same two-part answer canvas/web.ts uses: `--item-tilt` (a per-card
- * fraction dealt from a bag, living only on the node) times `--tilt-max`,
- * zeroed outright by Harsh, a snapped board or Tilt cards off rather than by
- * zeroing the token - reading only the token would lean every card on a board
- * that draws none.
+ * A card's lean in degrees: `--item-tilt` (dealt per card, on the node) times
+ * `--tilt-max`, zero at Harsh, on a snapped board or with Tilt cards off.
  */
 function maxLean(): number {
   if (document.documentElement.dataset.whimsy === '2' || board.settings.snap
@@ -423,12 +321,8 @@ function maxLean(): number {
   return Math.abs(parseFloat(readToken('--tilt-max'))) || 0;
 }
 
-/**
- * Six of these read an option as well as the board's own setting, and the
- * `&&` is the rule: the box can leave a mark out, never put one in that the
- * board is not wearing. A thumbnail asks none of them - it is the board's
- * portrait rather than anybody's export, so it keeps the settings alone.
- */
+/** An option can leave a mark out, never add one the board isn't wearing. A
+ *  thumbnail uses the settings alone. */
 function readLook(detail: Detail, opts: ExportOpts): Look {
   const full = detail === 'full';
   const grain = parseFloat(readToken('--grain'));
@@ -442,15 +336,15 @@ function readLook(detail: Detail, opts: ExportOpts): Look {
     border: readToken('--item-border') || readToken('--rule') || '#d8d3c6',
     paper2: readToken('--paper-2') || '#e9e5db',
     rule: readToken('--rule-2') || '#d8d3c6',
-    display: fontOf('--font-display', 'system-ui, sans-serif'),
-    body: fontOf('--font-body', 'system-ui, sans-serif'),
-    mono: fontOf('--font-mono', 'ui-monospace, Consolas, monospace'),
+    display: readToken('--font-display') || 'system-ui, sans-serif',
+    body: readToken('--font-body') || 'system-ui, sans-serif',
+    mono: readToken('--font-mono') || 'ui-monospace, Consolas, monospace',
     // cards.css's --note-t-title, which is declared on the note itself.
     noteTitle: readLength('calc(var(--t-title) * 0.76)', 'fontSize') || 17,
     noteRadius: readLength('var(--note-radius)'),
     lean: full && opts.tilt ? maxLean() : 0,
     shadows: full && opts.shadows ? readShadows() : null,
-    radius: readRadius(),
+    radius: readLength('var(--radius)'),
     grid: full && opts.grid && board.settings.grid ? {
       minor: readToken('--grid-minor') || 'rgba(0,0,0,0.08)',
       major: readToken('--grid-major') || 'rgba(0,0,0,0.14)',
@@ -475,34 +369,16 @@ function readLook(detail: Detail, opts: ExportOpts): Look {
 const turnOf = (it: Item, look: Look) =>
   -(it.rot || 0) + (it.type === 'fence' ? 0 : tiltOf(it.id) * look.lean);
 
-/**
- * Whether a card casts a shadow. Not a sticker or a fence - a mark pressed
- * onto the board and a line drawn round part of it, neither a thing lying on
- * top. Nor a pen drawing or a cut-out, which have no card to cast one (and
- * without this check grew a border and shadow back on export - a bug seen only
- * by whoever prints one). Nor a sticky at low opacity, which the board draws
- * with no shadow twin (noTwin() in canvas/items.ts). An archive and a folder do,
- * though they have no twin there: here they are drawn as plain cards.
- */
+/** Whether a card casts a shadow: not stickers, fences, drawings, cut-outs or a
+ *  faded sticky (noTwin() in canvas/items.ts). Archives and folders do. */
 const casts = (it: Item) => it.type !== 'sticker' && it.type !== 'fence' && it.type !== 'drawing'
   && it.meta?.bare !== true && !(it.type === 'note' && itemFaded(it));
 
 /**
- * Every card's shadow, before any card - the board's own underlay.
- *
- * On the board the shadows are twins in #item-shadows, one layer below every
- * card, so no shadow ever falls across the face of a card behind; hanging the
- * shadow on each card as it was drawn got that wrong, and also cast a shadow
- * from every text line and plate inside the card. So this is its own pass,
- * and each twin is what canvas.css makes it: a rounded box the card's size,
- * turned as the card is, wearing every layer of the shadow stack.
- *
- * A canvas shadow belongs to whatever shape is filled, so the shape is filled
- * far off the canvas and its shadow thrown back onto it - the usual way to get
- * a shadow without its shape, and the only way to honour a *spread*, which
- * the negative-spread layers of --item-shadow lean on. The throw is worked out
- * through the current transform because shadow offsets ignore it, where a
- * twin's box-shadow turns with the twin.
+ * Every shadow before any card, as the board's underlay, so none falls across a
+ * card behind. Each is a box of the card's size, filled far off canvas with its
+ * shadow thrown back, the only way to honour a negative spread. The throw goes
+ * through the transform because shadow offsets ignore it.
  */
 function paintShadows(
   ctx: CanvasRenderingContext2D, look: Look, items: Item[], project: Project, scale: number,
@@ -550,12 +426,8 @@ const STAGE_PAD = 2;
 const STAGE_OVER = 2;
 const STAGE_MAX = 16_000_000;
 
-/**
- * Size the stage - the canvas a turned card is painted upright on, one per
- * render so a preview still drawing cannot paint into an export's - for a
- * w x h card, which clears it, and hand back a context whose origin is the
- * card's centre, as a painter expects. Null if the engine will not give one.
- */
+/** Size the stage (one per render) for a w x h card, which clears it, and return
+ *  a context with the origin at the card's centre, or null. */
 function setStage(stage: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
   // Whole pixels either side of the centre, so the centre is where the
   // painter and drawImage() both think it is.
@@ -570,16 +442,9 @@ function setStage(stage: HTMLCanvasElement, w: number, h: number): CanvasRenderi
 // Stickers
 // ---------------------------------------------------------------------------
 
-/**
- * The sprite's paths, by shape id, read once and kept.
- *
- * A sticker is a vector outline that only exists in the sprite. Rasterising
- * via an <img> pointed at the SVG would taint the canvas or need the whole
- * file inlined per sticker, so the paths are fetched once as text and handed
- * to Path2D. A failure is silence, not an error: a missing sticker on a
- * thumbnail is worth less than a snapshot refusing to be taken.
- */
-/** One filled path out of the sprite: its data, and how the sprite paints it. */
+// The sprite's sticker paths by shape id, fetched once as text for Path2D: an
+// <img> of the SVG would taint the canvas. A failure draws nothing. One part is
+// a path's data and how the sprite paints it.
 type ShapePart = { d: string, ink: boolean, evenodd: boolean };
 
 let shapePaths: Map<string, ShapePart[]> | null = null;
@@ -603,13 +468,8 @@ async function stickerPaths() {
   return shapePaths;
 }
 
-/**
- * One sticker, drawn the way items.css draws it: a paper body with the inked
- * outline over it.
- *
- * Fills only, no stroke - Phosphor draws even its outline weights as filled
- * paths, so it's just two `fill()` calls in the sprite's own order.
- */
+/** A sticker as items.css draws it: paper body, inked outline over it. Both are
+ *  filled paths. */
 async function drawSticker(ctx: CanvasRenderingContext2D, it: Item, w: number, h: number) {
   const shape = it.meta?.shape;
   // A shape that is not a string is not in the sprite either: same silent way
@@ -634,11 +494,7 @@ async function drawSticker(ctx: CanvasRenderingContext2D, it: Item, w: number, h
 // The items, one painter per kind
 // ---------------------------------------------------------------------------
 
-/**
- * What every painter is handed: the context, the item, its drawn size, and the
- * look. Origin is already the card's centre and rotation already applied, so
- * each painter is only about the card itself.
- */
+// What a painter gets: origin at the card's centre, rotation applied.
 type Paint = {
   ctx: CanvasRenderingContext2D;
   it: Item;
@@ -651,13 +507,8 @@ type Paint = {
 
 type Painter = (p: Paint) => void | Promise<void>;
 
-/**
- * The painters, by item type - keyed the way RENDERERS is in
- * canvas/renderers.ts, so a new kind is one entry rather than an if-chain branch.
- *
- * `paintMedia` is the fallback rather than an entry: it's not a kind, it's
- * "has pixels, or has a name", covering everything not one of the four shapes above.
- */
+/** Painters by item type, as RENDERERS in canvas/renderers.ts; paintMedia is the
+ *  fallback for anything with pixels or a name. */
 const PAINTERS: Partial<Record<ItemType, Painter>> = {
   sticker: p => drawSticker(p.ctx, p.it, p.w, p.h),
   drawing: paintDrawing,
@@ -670,11 +521,7 @@ const PAINTERS: Partial<Record<ItemType, Painter>> = {
   text: paintText,
 };
 
-/**
- * A board inside this one, as renderers.ts board() draws it: the child's
- * picture in a window on the card, its name along the foot. With no picture
- * yet, the named card every file without one gets.
- */
+/** A board inside this one, as renderers.ts board(). */
 async function paintBoardCard(p: Paint) {
   const { ctx, it, w, h, look, scale } = p;
   const img = await loadImage(childFace(childOf(it))?.thumb ?? null);
@@ -703,11 +550,8 @@ async function paintBoardCard(p: Paint) {
   ctx.restore();
 }
 
-/**
- * A drawing: the same outlines its card draws (canvas/drawing.ts), through
- * Path2D, highlighters first and multiplied - screened on a dark board, as
- * cards.css does it. No card under them, as there is none on the board.
- */
+/** A drawing's outlines (canvas/drawing.ts), highlighters first and multiplied
+ *  (screened on dark), as cards.css. */
 function paintDrawing({ ctx, it, w, h }: Paint) {
   const { strokes, space } = readDrawing(it.meta);
   const k = Math.min(w / space[0], h / space[1]);
@@ -740,10 +584,7 @@ function paintDrawing({ ctx, it, w, h }: Paint) {
   ctx.restore();
 }
 
-/**
- * A card's own face, as items.css draws one: --paper-card, a hairline of
- * --item-border inside the edge, and the tier's corner - square at Harsh.
- */
+/** A card's face as items.css draws it. */
 function cardFace(ctx: CanvasRenderingContext2D, w: number, h: number, look: Look, scale: number) {
   const r = Math.min(look.radius * scale, w / 2, h / 2);
   ctx.fillStyle = look.card;
@@ -762,11 +603,8 @@ function clipFace(ctx: CanvasRenderingContext2D, w: number, h: number, look: Loo
   ctx.clip();
 }
 
-/**
- * The height of the card an item draws, in the units `h` is in. Only the title
- * differs: a 3:2 card centred in an item box that snapping can make taller
- * (canvas.css .title-card), so its shadow and paper are that card, not the box.
- */
+/** The card's height, which differs only for the title: a 3:2 card centred in a
+ *  taller item box (.title-card). */
 const cardHeight = (it: Item, w: number, h: number) =>
   it.type === 'title' ? Math.min(h, w * 2 / 3) : h;
 
@@ -785,15 +623,8 @@ type TitleSet = {
   offset: number;
 };
 
-/**
- * The name's lines as the card on screen broke them, read out of the layout.
- *
- * The live name wraps with `text-wrap: balance`, which a canvas has no way to
- * reproduce by measuring - its answer is the browser's. So the characters are
- * walked with a Range and a new line starts wherever the next one drops by
- * more than half a line; that holds on a leaning card, whose lines slope by
- * far less than that across the card.
- */
+/** The name's lines as the screen broke them (`text-wrap: balance` can't be
+ *  measured on a canvas): a Range walks the characters. */
 function liveLines(node: HTMLElement): string[] | null {
   const text = node.firstChild;
   if (!(text instanceof Text) || !text.data) return null;
@@ -817,14 +648,8 @@ function liveLines(node: HTMLElement): string[] | null {
   return lines.slice(0, 4);
 }
 
-/**
- * Everything about the name's setting that the style panel decides, read off
- * the mounted card's computed style - ui/mobile-header.ts writes the face,
- * weight, axes and dials inline, and resolving them any other way would be a
- * second copy of that module. Null when the card is not mounted (culled, or a
- * Feed board, which has no title card), and the painter falls back to the
- * stylesheet's defaults.
- */
+/** The name's setting, read off the mounted card (ui/mobile-header.ts writes it
+ *  inline), or null when not mounted. */
 function readTitleSet(it: Item): TitleSet | null {
   const node = document.querySelector<HTMLElement>(`.item[data-id="${CSS.escape(it.id)}"] .title-name`);
   const card = node?.parentElement;
@@ -849,27 +674,17 @@ function readTitleSet(it: Item): TitleSet | null {
   };
 }
 
-/**
- * The title card: the board's name on a 3:2 card of paper.
- *
- * It fell through to paintMedia() before, which looks for a picture and then
- * for the item's `name` - a title item has neither, its words being
- * board.title - so every export carried an empty box where the name was.
- * Drawn to canvas.css: centred 3:2 card, --paper-card with a hairline, the
- * name centred in it with the masthead's padding (0.2em over, 0.45em under),
- * nudged by the offset and stretched by the height dial about 50% 52%.
- */
+/** The title card as canvas.css draws it: the board's name (board.title, not the
+ *  item's) on a centred 3:2 card. */
 function paintTitle({ ctx, it, w, h, look, scale }: Paint) {
   const ch = cardHeight(it, w, h);
-  const r = Math.min(look.radius * scale, w / 2, ch / 2);
   ctx.save();
   cardFace(ctx, w, ch, look, scale);
   // In a thumbnail too, unlike other text: the name is the one line that
   // still reads at a board card's size, and the card is blank without it.
   if (!board.title) { ctx.restore(); return; }
 
-  roundRect(ctx, -w / 2, -ch / 2, w, ch, r);
-  ctx.clip();
+  clipFace(ctx, w, ch, look, scale);
   const set = readTitleSet(it);
   const size = (set?.size ?? 0.13) * w;
   ctx.font = set ? set.font.replace('{SIZE}', String(size)) : `700 ${size}px ${look.display}`;
@@ -900,11 +715,7 @@ function paintTitle({ ctx, it, w, h, look, scale }: Paint) {
 
 const painterFor = (it: Item): Painter => PAINTERS[it.type] || paintMedia;
 
-/**
- * One card. An export on an engine that can (canCapture() in ui/capture.ts:
- * Chromium) draws the card from its own DOM; a thumbnail, Safari, Firefox, a
- * sticker, a model or a card whose capture failed gets its painter.
- */
+/** One card: captured from its DOM where possible, else its painter. */
 async function drawCard(p: Paint) {
   if (p.look.detail === 'full' && await drawCaptured(p.ctx, p.it, p.w, p.h)) return;
   await painterFor(p.it)(p);
@@ -936,11 +747,7 @@ const hostOf = (url: unknown) => {
   try { return bareHost(new URL(String(url))); } catch { return ''; }
 };
 
-/**
- * A link: its picture when it has one; otherwise the card as cards.css draws
- * it - the site's name set large and faint across the face, and a pill at
- * the foot with a globe and the domain.
- */
+/** A link: its picture, else the card cards.css draws. */
 async function paintLink(p: Paint) {
   if (pixelHash(p.it)) { await paintMedia(p); return; }
   const { ctx, it, w, h, look, scale } = p;
@@ -987,11 +794,7 @@ async function paintLink(p: Paint) {
   ctx.restore();
 }
 
-/**
- * A text file: its name, and then the file's own words in the mono face, as
- * far down the card as they go. A Markdown or CSV file is rendered on the
- * board; here it is its source, which says the same and asks no second engine.
- */
+/** A text file: name, then its source in the mono face. */
 async function paintText(p: Paint) {
   const { ctx, it, w, h, look, scale } = p;
   ctx.save();
@@ -1024,17 +827,8 @@ async function paintText(p: Paint) {
   ctx.restore();
 }
 
-/**
- * A region: a rounded rectangle with a *stroke* and its name along the foot.
- *
- * Its own painter because a fence has no face - falling through to the
- * named-card branch drew it as a small grey card, so labelled areas exported
- * as grey boxes lying under the work.
- *
- * Stroked, not filled: a region is a line drawn *round* things, and a fill
- * would wash over every card inside it. Name goes on the bottom bar, matching
- * bottomBar() in canvas/item-dom.ts.
- */
+/** A fence: a stroked rounded rectangle with its name on the bottom bar. Stroked,
+ *  so it doesn't wash over the cards inside. */
 function paintFence({ ctx, it, w, h, look, scale }: Paint) {
   const r = Math.min(24 * scale, Math.min(w, h) / 2);
   ctx.save();
@@ -1060,17 +854,9 @@ function paintFence({ ctx, it, w, h, look, scale }: Paint) {
 }
 
 /**
- * A note: its paper, and its text as plain text.
- *
- * **The rich model is flattened rather than laid out.** A note's `meta.rich`
- * is blocks with their own tags, font, size, alignment - drawing that on a
- * canvas would be a second text engine, disagreeing with the note on screen
- * at the first styled note somebody made. noteWords() is the board's own
- * answer to "what does this note say".
- *
- * Not flattenNoteRich() (writes the storage form with `#`/`##`, so a heading
- * came out as "# Kitchen"), and not `it.name` either (the note's first line
- * only, so a six-line note exported as its heading and nothing else).
+ * A note: paper and plain text, via noteWords(). The rich model is not laid out;
+ * that would be a second text engine. Not flattenNoteRich() (writes `#`) or
+ * it.name (first line only).
  */
 function paintNote({ ctx, it, w, h, look, scale }: Paint) {
   ctx.fillStyle = readToken(`--note-${(Number(it.meta?.tint) || 1)}`) || '#fff7d6';
@@ -1082,10 +868,7 @@ function paintNote({ ctx, it, w, h, look, scale }: Paint) {
   ctx.globalAlpha = alpha;
   if (look.detail !== 'full') return;
 
-  // The lines as the note sets them (cards.css .note-rich): its face, a title
-  // size and a body size scaled by each line's own step, title lines in ink
-  // and the rest in ink-2, 8px between lines, placed top, middle or bottom.
-  // One style a line - its first run's - rather than a second text engine.
+    // Lines as cards.css .note-rich sets them, one style a line (its first run's).
   const rich = normalizeNoteRich(isRecord(it.meta?.rich) ? it.meta.rich : null, it.meta?.text ?? noteWords(it.meta));
   const lines = richLines(rich).map(runs => ({
     text: runs.map(r => r.text).join(''),
@@ -1138,18 +921,9 @@ function paintNote({ ctx, it, w, h, look, scale }: Paint) {
 }
 
 /**
- * Everything else: a picture if the card has one, a card face with its name
- * and kind if not.
- *
- * The picture half honours six things a plain draw would miss:
- *   meta.crop     source rectangle, through itemCrop()
- *   meta.flip     which way round it's hung, through itemFlip()
- *   meta.rotate   the quarter turn, through itemRotate()
- *   meta.matte    background removal, through prepare() below
- *   meta.adjust   the grade, through adjustFilter() - the *same string* the
- *                 card puts on --item-filter
- *   object-fit    through fitMode(); every Fit photograph was exporting
- *                 cropped to fill.
+ * Everything else: the picture, else a card with name and kind. The picture
+ * honours meta.crop, flip, rotate, matte, adjust (adjustFilter(), the card's own
+ * string) and fitMode().
  */
 async function paintMedia({ ctx, it, w, h, look, scale }: Paint) {
   const hash = pixelHash(it);
@@ -1249,16 +1023,13 @@ async function paintMedia({ ctx, it, w, h, look, scale }: Paint) {
 function describeCard(it: Item): string {
   const asset = it.asset && getAsset(it.asset.hash);
   // meta.ext first, filename second - the order the real card reads them in.
-  const ext = (metaStr(it.meta?.ext) || extOf(it.name) || '').replace(/^\./, '');
+  const ext = (str(it.meta?.ext) || extOf(it.name) || '').replace(/^\./, '');
   const known = describeExt(ext);
-  const what = ext ? ext.toUpperCase() : (known ? known.label : metaStr(it.meta?.mime));
+  const what = ext ? ext.toUpperCase() : (known ? known.label : str(it.meta?.mime));
   return [asset && formatBytes(asset.size), what].filter(Boolean).join(' · ');
 }
 
-/**
- * A print's name, written on its chin as the board writes it there: centred,
- * no plate (quality.css, the .item-label rule at Softish).
- */
+/** A print's name centred on its chin (quality.css, .item-label). */
 function printCaption(
   ctx: CanvasRenderingContext2D, it: Item, w: number, h: number, chin: number,
   look: Look, scale: number,
@@ -1282,38 +1053,14 @@ type Ready = {
   src: CanvasImageSource, iw: number, ih: number, cropped: boolean,
 };
 
-/**
- * The long edge a cut-out picture is masked at, for the export - not the
- * display copy's ceiling, since this is the one path where the point is
- * resolution the screen never had.
- *
- * Bounds the *canvas the mask composites onto*, not the model's own work
- * (which always reads a 320x320 square, SIDE in canvas/matte.ts) - so this
- * costs one scaled draw, not more inference. Stretching a 320px mask further
- * makes the softness bigger, not better.
- */
+/** Long edge a cut-out is masked at for export. Bounds the composite canvas; the
+ *  model reads 320x320 (canvas/matte.ts). */
 const MATTE_EXPORT_MAX = 2048;
 
 /**
- * The picture as it should be drawn, with the background taken out if it is.
- *
- * The common case is the file and its crop, unchanged (`cropped: false`
- * means drawFitted still applies the rectangle). A matted card can't work
- * that way - the removal is pixels, made here on a surface of its own.
- *
- * **The model runs on the cropped region, not the whole file** - a saliency
- * model answers "what is this a picture of" about whatever it's shown, and
- * the full frame is routinely a different subject from a tight crop.
- * Cropping first makes the export and the card the same picture.
- *
- * The turn is not applied here: paintMedia() rotates the context, so the
- * mask travels with the pixels it was computed from - unlike
- * canvas/display.ts, which turns before cutting because it bakes a bitmap
- * rather than driving a transform.
- *
- * Falls back to the untouched picture on any declined step - the background
- * still on it is a worse picture than the card, but a missing card is worse
- * than both.
+ * The picture as drawn, background removed if it is. A matted card is cropped
+ * first (the model answers about what it is shown); the turn is left to the
+ * context. Any declined step falls back to the plain picture.
  */
 async function prepare(it: Item, img: HTMLImageElement): Promise<Ready | null> {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -1336,16 +1083,8 @@ async function prepare(it: Item, img: HTMLImageElement): Promise<Ready | null> {
 }
 
 /**
- * Draw a prepared picture into the w x h box centred on the origin, through
- * the item's crop and its object-fit.
- *
- * The crop is a rectangle in *source* fractions (itemCrop), selecting the
- * region before the fit decides how it meets the card - the same order
- * canvas/display.ts uses when it bakes the crop into the display copy.
- *
- * `cropped` on the picture says the rectangle was already taken - a matted
- * card arrives as a canvas that *is* the crop, and applying it again would
- * cut a crop out of a crop.
+ * A prepared picture into the w x h box, crop first then object-fit, as
+ * canvas/display.ts bakes it. `cropped` means the crop is already taken.
  */
 function drawFitted(
   ctx: CanvasRenderingContext2D, img: Ready, it: Item, w: number, h: number,
@@ -1371,12 +1110,7 @@ function drawFitted(
   ctx.drawImage(src, sx0 + (sw0 - sw) / 2, sy0 + (sh0 - sh) / 2, sw, sh, -w / 2, -h / 2, w, h);
 }
 
-/**
- * Lay out a few wrapped lines.
- *
- * Centred on the origin by default (what a card face wants); `at` gives a
- * top-left corner and a line budget (what a note wants).
- */
+/** Wrapped lines, centred by default; `at` gives a top-left and a line budget. */
 function wrapText(
   ctx: CanvasRenderingContext2D, text: string, maxWidth: number, lineHeight: number,
   at?: { x: number, y: number, lines: number },
@@ -1410,16 +1144,8 @@ function wrapText(
 /** World point -> canvas point, for a given render's frame. */
 type Project = (x: number, y: number) => { x: number, y: number };
 
-/**
- * The lattice.
- *
- * paintGrid() itself can't be reused - it paints against a live viewport as
- * a tiled background, none of which exists here. What *is* reused is the
- * pure half: boardGridStep(), MAJOR/MAJOR_WEIGHT, harshGrid() - imported so
- * the export can't disagree with the screen about what the grid *is*, even
- * though the drawing is restated. Marks, not ruled lines - a full-bleed line
- * grid beats against the pixel grid into moire. Crosses at Harsh, dots elsewhere.
- */
+/** The lattice: paintGrid() needs a live viewport, so only its pure half is
+ *  shared. Marks, not lines, which moire: crosses at Harsh, else dots. */
 function paintGrid(
   ctx: CanvasRenderingContext2D, look: Look, project: Project,
   world: { x0: number, y0: number, x1: number, y1: number }, scale: number,
@@ -1460,12 +1186,7 @@ function paintGrid(
   ctx.restore();
 }
 
-/**
- * The paper sheet, as the outline it is on the board - centred on the world
- * origin and never anywhere else (see canvas/paper.ts). Its size is the only
- * place `settings.scale` enters this file, through the same two functions the
- * live sheet uses.
- */
+/** The paper sheet's outline, centred on the origin (canvas/paper.ts). */
 function paintPaper(
   ctx: CanvasRenderingContext2D, look: Look, project: Project, scale: number,
 ) {
@@ -1488,17 +1209,8 @@ function paintPaper(
 }
 
 /**
- * The connections, under the items - where they are on the board.
- *
- * Cheap because the router is pure: routeConnection() takes boxes, gives
- * back points; pathData() turns points into an SVG `d`; a `d` becomes a
- * Path2D a canvas can stroke. Export lines are routed by the same code as
- * the screen, not drawn as straight segments between centres.
- *
- * The router works in the layer's own y-down coordinates (see centres() in
- * canvas/web.ts), so boxes go in with `-y` and points come back needing the
- * flip undone. Arrowheads and labels are drawn plainly - not worth a second
- * implementation of the SVG marker/halo.
+ * The connections, routed by the screen's own router. It works y-down, so boxes
+ * go in with `-y` and points are flipped back. Arrowheads and labels are plain.
  */
 function paintWeb(
   ctx: CanvasRenderingContext2D, look: Look, items: Item[],
@@ -1529,7 +1241,6 @@ function paintWeb(
   const radius = level === '2' ? 0 : level === '0' ? 0 : 16;
   const curved = level === '0';
 
-  const seen = new Set<string>();
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -1537,9 +1248,6 @@ function paintWeb(
     const [aId, bId] = conn;
     const a = boxes.get(aId), b = boxes.get(bId);
     if (!a || !b) continue;
-    const key = pairKey(aId, bId);
-    if (seen.has(key)) continue;
-    seen.add(key);
     const meta = connMeta(conn[2]);
     const obstacles = all.filter(o => o.id !== aId && o.id !== bId);
     const routed = routeConnection(a, b, obstacles, opts);
@@ -1624,21 +1332,10 @@ function arrowHead(
 }
 
 /**
- * The paper's texture - the board's own tile, laid the way the board lays it.
- *
- * It used to be a speckle invented here, random flecks over everything,
- * which looked like static and nothing like the embossed stock on screen.
- * So this restates base.css's `#grain` rule rather than imitating its look:
- * the same image, TILE world units square and anchored at the world origin
- * (canvas/grain.ts), multiplied in at 0.8 x --grain. And it is drawn where
- * the layer sits - on the ground, under the lattice and every card, since
- * #grain comes before #viewport in index.html and neither has a z-index.
- *
- * The image's address is the one canvas/grain.ts read off the live layer's
- * computed style, so the stylesheet stays the one place it is written and the
- * bundle's location never enters into it. Asked of grain.ts rather than read
- * here again, because once its canvas draws the tile the layer's own
- * background is off.
+ * The paper's texture: base.css's `#grain` rule restated, TILE world units square
+ * at the world origin, multiplied at 0.8 x --grain, under lattice and cards. The
+ * image address comes from canvas/grain.ts, which may have turned the layer's
+ * background off.
  */
 const GRAIN_TILE = 512;   // world units - canvas/grain.ts's TILE, base.css's 512px
 const GRAIN_ALPHA = 0.8;  // base.css: opacity calc(0.8 * var(--grain) ...)
@@ -1682,13 +1379,8 @@ type Plan = {
   ppi: number;
 };
 
-/**
- * How big this board comes out at these options, and at what resolution.
- *
- * Pulled out of the render so the export box can show the answer beside the
- * controls without drawing anything, and so the two can never disagree about
- * it. Null when the board is empty, which is what both callers do nothing on.
- */
+/** The size and resolution these options give, without drawing; null on an empty
+ *  board. */
 function planRender(detail: Detail, opts: ExportOpts, maxEdge: number, aspect = 0): Plan | null {
   const only = opts.only ? new Set(opts.only) : null;
   // The lines follow: paintWeb() draws a connection only between two of these.
@@ -1726,11 +1418,7 @@ function toAspect<B extends { x0: number, y0: number, x1: number, y1: number }>(
   return { ...b, x0: b.x0 - dx, x1: b.x1 + dx, y0: b.y0 - dy, y1: b.y1 + dy };
 }
 
-/**
- * The picture these options would produce, for the box that offers them -
- * pixels, dots per inch, and whether a ceiling took the resolution down.
- * Null on an empty board.
- */
+/** For the export box: pixels, dpi and whether a ceiling lowered it. */
 export function exportSize(opts: ExportOpts) {
   const plan = planRender('full', opts, MAX_EDGE);
   if (!plan) return null;
@@ -1746,17 +1434,9 @@ export function exportSize(opts: ExportOpts) {
 }
 
 /**
- * The whole board on a canvas, or null if there is nothing on it.
- *
- * World y points up and a canvas lays y down, so every item's top is
- * measured from the board's top edge. Drawn in z order, turned by its own
- * rotation *and* the lean it's resting at, so a scrapbook board comes out as one.
- *
- * `--item-tilt` is dealt from a bag when a card is first built, and no file
- * stores it. Read back through tiltOf(), which answers 0 for a card with none.
- * Consequence: **a card that has not been on screen yet comes out straight**,
- * until an optional durable `meta.tilt` is added deliberately rather than as an
- * export side effect.
+ * The board on a canvas, or null when empty. World y is up, canvas y down. A card
+ * never yet on screen has no `--item-tilt` (tiltOf() gives 0) and comes out
+ * straight.
  */
 async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, cards = true, aspect = 0) {
   const plan = planRender(detail, opts, maxEdge, aspect);
@@ -1769,10 +1449,7 @@ async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // The board's own faces, before a single fillText. ui/fonts.ts has already
-  // added them to document.fonts for on-screen cards, so this only waits for
-  // that - without it, the first export after a board load falls back to the
-  // system stack, the one difference from the screen nobody would think to check.
+    // Wait for the board's own faces, or the first export uses the fallback.
   if (detail === 'full' && document.fonts?.ready) {
     try { await document.fonts.ready; } catch { /* no font manager: the stack falls back */ }
   }
@@ -1806,17 +1483,9 @@ async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX
     ctx.save();
     ctx.translate(at.x, at.y);
     if (turn) ctx.rotate(turn * Math.PI / 180);
-    // A turned card is painted upright on the stage and set down turned, as
-    // one picture. Painted straight onto the turned canvas, each of its layers
-    // - the photograph, the plate across its foot - clipped and smoothed the
-    // same slanted edge separately, and the paper showed through between them
-    // as a pale fringe. A sticker is one fill and a fence one stroke, with no
-    // layers to part, so both still draw directly.
-    //
-    // Staged at twice the size and brought down as it is turned: at 1:1 the
-    // turn is a second resampling on top of the painter's own, and a
-    // photograph's lettering went visibly soft. Halving while turning is a
-    // downsample, which keeps it. Not past STAGE_MAX, where it stays 1:1.
+      // A turned card is painted upright on the stage and set down as one picture, or
+      // its layers leave pale fringes. Staged at 2x so turning is a downsample, not
+      // past STAGE_MAX.
     const stageIt = turn && it.type !== 'sticker' && it.type !== 'fence' && w >= 1 && h >= 1;
     const k = stageIt && w * h * STAGE_OVER * STAGE_OVER <= STAGE_MAX ? STAGE_OVER : 1;
     const sctx = stageIt ? setStage(stage, w * k, h * k) : null;
@@ -1836,11 +1505,7 @@ async function renderBoardCanvas(detail: Detail, opts: ExportOpts, maxEdge = MAX
   return { canvas, w: W, h: H, ppi: plan.ppi };
 }
 
-/**
- * The board as 4:4:4 JPEG bytes, or null. Through ui/jpeg.ts rather than
- * toBlob() for the sampling - see EXPORT_DEFAULTS - with the ppi written into
- * the file so it opens at the size it was drawn for.
- */
+/** The board as 4:4:4 JPEG bytes (ui/jpeg.ts), with the ppi written in. */
 async function boardJpeg(opts: ExportOpts) {
   const shot = await renderBoardCanvas('full', opts);
   const ctx = shot?.canvas.getContext('2d');
@@ -1850,25 +1515,13 @@ async function boardJpeg(opts: ExportOpts) {
   return { bytes, w: shot.w, h: shot.h, ppi: shot.ppi };
 }
 
-/**
- * The export as the box previews it: the same 'full' render under the same
- * options, held to `maxEdge` so it is quick to redraw on every change. Only
- * the resolution differs from the file - margin, marks, texture and the
- * page's proportions are the real ones. Null on an empty board.
- */
+/** The export box's preview: the same render held to `maxEdge`. */
 export async function boardPreview(opts: ExportOpts, maxEdge: number) {
   const shot = await renderBoardCanvas('full', opts, maxEdge);
   return shot?.canvas ?? null;
 }
 
-/**
- * The board as a JPEG blob, or null.
- *
- * JPEG rather than PNG since the export grew a resolution: an A4 board at
- * 300 ppi is nine megapixels of photographs, and as a PNG that is tens of
- * megabytes for a picture with no transparency in it - the paper is filled
- * first, edge to edge.
- */
+/** The board as a JPEG blob, or null: as PNG an A4 at 300 ppi is tens of MB. */
 export async function boardImage(opts: ExportOpts) {
   const jpeg = await boardJpeg(opts);
   return jpeg ? new Blob([jpeg.bytes], { type: 'image/jpeg' }) : null;
@@ -1879,25 +1532,12 @@ export async function boardImage(opts: ExportOpts) {
 export const CARD_ASPECT = 4 / 3;
 
 /**
- * A small thumbnail of the board as a data URL, or null - for the library
- * switcher's cards. Rendered the same way, then shrunk hard, so a shelf of
- * them is a page of data URLs rather than a page of full-size boards.
- *
- * 'thumb' matters more than it used to: since the shelf started holding the
- * outgoing board, this runs on **every open and every new** - every stage
- * it skips (lattice, sheet, web, stock, shadows, text but the title's) is invisible at 360px
- * and paid for on a gesture somebody is waiting on.
+ * A small thumbnail data URL for the board list, or null. Runs on every open and
+ * new, so 'thumb' skips what is invisible at 360px.
  */
 export async function boardThumb(max = 360, aspect = 0) {
-  // `aspect` 0 is the board's own shape; the shelf's picture passes CARD_ASPECT.
-  // Rendered near the size it will end up, not at MAX_EDGE and shrunk. Used
-  // to draw the whole board at 8000px - 256MB, four times iOS Safari's
-  // canvas ceiling - so the thumbnail came back blank on exactly the
-  // platform canvas/display.ts exists to protect, for a picture ending up
-  // 360px wide. Four times the target leaves room for a smooth downscale,
-  // costing ~2MB instead of 256. `aspect` (width over height) is the shape of
-  // the window a board card shows it in (commands/boards.ts); 0 is the
-  // board's own shape.
+    // Rendered near its final size: at MAX_EDGE it passes iOS's canvas ceiling.
+    // `aspect` is the board card's window shape; 0 is the board's own.
   const shot = await renderBoardCanvas('thumb', EXPORT_DEFAULTS, max * 4, true, aspect);
   if (!shot) return null;
   const scale = Math.min(1, max / Math.max(shot.w, shot.h));
@@ -1909,13 +1549,8 @@ export async function boardThumb(max = 360, aspect = 0) {
   const ctx = c.getContext('2d');
   if (!ctx) return null;
   ctx.drawImage(shot.canvas, 0, 0, tw, th);
-  // WebP, then JPEG. toDataURL carries its own type in the returned string,
-  // the only way to catch the engine silently substituting PNG (no Safari
-  // writes WebP from a canvas). Matters more than a wrong extension:
-  // storage/library.ts keeps this string in the shelf's index, read in full
-  // every switcher draw - a 360px PNG is hundreds of KB of base64 where
-  // WebP is fifteen, so Safari turned a fast read into a multi-megabyte one.
-  // A board thumbnail is opaque (paper filled first), so JPEG needs no alpha question.
+    // WebP, then JPEG: toDataURL silently gives PNG where it can't write WebP, and
+    // the shelf index holds this string.
   try {
     const webp = c.toDataURL('image/webp', 0.7);
     if (webp.startsWith('data:image/webp')) return webp;
@@ -1924,13 +1559,8 @@ export async function boardThumb(max = 360, aspect = 0) {
 }
 
 /**
- * The board as an SVG file, or null: the ground as one picture at the
- * options' resolution, and every card over it as its own markup
- * (captureCards() in ui/capture.ts) - words stay words, sharp at any zoom and
- * selectable in a browser. A card that cannot be captured, or every card on
- * an engine that cannot capture, is its painter's picture instead. The
- * markup is HTML inside foreignObject, which browsers draw and most drawing
- * programs do not; the export box says so.
+ * The board as SVG, or null: ground as one picture, each card as markup
+ * (ui/capture.ts) or else its painter's picture.
  */
 export async function boardSvg(opts: ExportOpts) {
   const plan = planRender('full', opts, MAX_EDGE);
@@ -1975,21 +1605,10 @@ export async function boardPdf(opts: ExportOpts) {
 const PT_PER_INCH = 72;
 
 /**
- * A single-page PDF wrapping one JPEG, written by hand.
- *
- * Five objects (catalog, pages, page, image, one-line content stream) plus a
- * cross-reference table. The JPEG rides in verbatim under /DCTDecode, which
- * is why the canvas is encoded as JPEG here and not PNG - a PDF speaks JPEG
- * directly, where PNG would need decoding and re-deflating.
- *
- * The page is the board's real size: `ppi` is the resolution the picture was
- * drawn at, so w/ppi inches across. Before the export had a resolution the
- * page was the pixel count in points, which printed a sheet of A4 drawn at
- * 300 ppi as a poster four times too wide. Exported for the test.
+ * A one-page PDF around one JPEG (/DCTDecode, verbatim), written by hand. The
+ * page is w/ppi inches. Exported for the test. The buffer type is named because a
+ * BlobPart may not be over a SharedArrayBuffer.
  */
-// The buffer is named in the array types below because a Blob part has to be
-// one that is not shared: a Uint8Array over a SharedArrayBuffer is not a
-// BlobPart, and `Uint8Array` alone leaves which one it is open.
 export function buildPdf(jpeg: Uint8Array<ArrayBuffer>, w: number, h: number, ppi: number) {
   // Two decimals of a point is a few thousandths of a millimetre - past it
   // the numbers are noise that some readers print in full.
@@ -2042,13 +1661,3 @@ export function buildPdf(jpeg: Uint8Array<ArrayBuffer>, w: number, h: number, pp
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-// ---------------------------------------------------------------------------
-// The style tile is not here any more
-// ---------------------------------------------------------------------------
-//
-// It was a 1500x1000 canvas painted box by box, saved as a PNG and wrapped
-// in buildPdf(). Now it's a card on the board - see the style-tile renderer
-// in canvas/renderers.ts. A card is DOM, so its swatches can hold
-// `var(--accent)` and follow the palette live, which no painted tile could.
-// The board export still answers *show me the board*; the card answers
-// *what does this board look like*. Both questions survived; only one is a file.

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { linkTyped } from '../web/assets/js/commands.ts';
+import { linkTyped } from '../web/assets/js/canvas/links.ts';
 import { connectStep } from '../web/assets/js/ui/toolbar.ts';
 
 // ---------------------------------------------------------------------------
@@ -86,33 +86,12 @@ test('a card no line can reach is refused, and costs nothing', () => {
     { pick: null, connect: null, refused: true, disarm: false });
 });
 
-test('refusing is not the same as pressing empty canvas', () => {
-  // Both leave no pair behind; the difference is the pick. Empty canvas is
-  // a decision ("not that one"); a sticker is a slip of the hand.
-  assert.equal(connectStep('a', null).pick, null);
-  assert.equal(connectStep('a', 'sticker', false).pick, 'a');
-});
-
 test('an unjoinable end is refused before the same-card case', () => {
   // Order matters where the two overlap: tapping the picked card again
   // means "change my mind", but a sticker can never have been picked, so
   // there is no mind to change.
   assert.deepEqual(connectStep('s', 's', false),
     { pick: 's', connect: null, refused: true, disarm: false });
-});
-
-test('a finished pair is the only press that puts the tool down', () => {
-  // The reverse of the rule it shipped with: a tester drew one line, kept
-  // clicking, and could not tell why the board stopped selecting. Only the
-  // press that completes the pair ends the mode - empty canvas is "not that
-  // one", a refusal is a slip, neither is "I'm finished".
-  assert.equal(connectStep('a', 'b').disarm, true);
-  for (const [from, id, joinable] of
-    [[null, 'a', true], ['a', 'a', true], ['a', null, true],
-      [null, null, true], ['a', 'sticker', false], [null, 'sticker', false]]) {
-    assert.equal(connectStep(from, id, joinable).disarm, false,
-      `only a completed pair disarms - ${JSON.stringify([from, id])} must not`);
-  }
 });
 
 test('Shift on the completing press keeps the tool armed', () => {

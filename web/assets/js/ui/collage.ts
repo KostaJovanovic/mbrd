@@ -7,11 +7,9 @@
 // the decoded sheets are about 50 MB. Works in the packing's cells throughout.
 
 import { el, makeEl, reducedMotion, shuffle } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
 import { runCommand, toast } from '../notify.ts';
 import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { platform } from '../platform/platform.ts';
-import { tickSlider } from './controls.ts';
 import { cutMenu } from './cut-editor.ts';
 import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
 import { attachZoomPan } from './zoom-pan.ts';
@@ -735,16 +733,13 @@ export function wireCollage(its: CollageHost): () => void {
     () => chosen.paper, value => { chosen.paper = value; redo(); });
   scraps.addEventListener('change', () => { chosen.scraps = scraps.checked; redo(); });
   size.addEventListener('input', () => { chosen.size = +size.value; redo(); });
-  tickSlider(size);
   weight.addEventListener('input', () => {
     chosen.weight = +weight.value;
     // Shapes are kept by letter alone, and cut again in no time: not one set for every weight.
     glyphs.clear();
     redo();
   });
-  tickSlider(weight);
   wireHold(button('collage-shuffle'), () => {
-    cue('pick');
     chosen.seed = coming;
     coming = newSeed();
     // No seed comes back, and a sentence's letters are 2 MB.

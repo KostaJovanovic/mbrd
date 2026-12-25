@@ -1,11 +1,6 @@
-// Sharpen a zoomed-in photo: past the point where Full's display copy would
-// upscale, swap in the full original; swap the copy back when zoomed out again,
-// so the big bitmap is only ever live for a card that fills the screen. The
-// opposite end of stills.ts - that freezes GIFs when they are small, this
-// sharpens photos when they are large - and per card, since a big card crosses
-// the threshold before a small one does. The original is the asset's own shared
-// URL (assetURL), so a swap creates no blob URL and there is nothing to revoke.
-// It is decoded off screen first and the copy stays up until it has been.
+// Sharpen a zoomed-in photo: swap in the original past the point where the
+// display copy would upscale, and swap back on zoom out. Per card. The copy
+// stays up until the other is decoded. Uses assetURL, so nothing to revoke.
 
 import { byId } from '../state.ts';
 import { assetURL } from '../storage/assets.ts';
@@ -21,25 +16,15 @@ type ZoomSource = Pick<Viewport, 'zoom' | 'moving' | 'onChange'>;
 // zoom jitter, and so the original is asked for a touch before it is needed.
 const TRIGGER = 1.15;
 
-/**
- * The long edge the swap is measured against: Full's copy, at every stop.
- * Measured against the copy actually shown, a lower stop - whose copy is
- * smaller - reached for the original *sooner*, so Light decoded a camera's
- * full frame for a card Full was still drawing from its copy. A lower stop
- * keeps its softer copy up to where Full would swap, which is the trade it
- * asked for.
- */
+/** The long edge the swap is measured against: Full's copy at every stop, or a
+ *  lower stop's smaller copy would reach for the original sooner than Full. */
 export const swapEdge = () => Math.max(copyEdge(), qualityPreset('full').sharpness);
 
 /** The main <img> of a plain photo card, with the copy URL to return to. */
 type HiresImage = HTMLImageElement & { _copyUrl?: string };
 
-/**
- * Put a display copy that finished late on its card. A card the sweep already
- * swapped to its original keeps the original, and the copy becomes what it
- * returns to - else the copy replaced the original, and a zoom-out went back
- * to the thumbnail the sweep had recorded instead.
- */
+/** Put a late display copy on its card. A card already on its original keeps
+ *  it, and the copy becomes what it returns to. */
 export function landCopy(img: HiresImage, url: string): void {
   if (img.dataset.hires === 'on' || img.dataset.hires === 'back') img._copyUrl = url;
   else img.src = url;
@@ -47,45 +32,22 @@ export function landCopy(img: HiresImage, url: string): void {
 
 let worldEl: HTMLElement | null = null;
 
-/**
- * The zoom and mounted-card count the last sweep answered for.
- *
- * Whether a card wants its original is a function of the card's own size, the
- * zoom and the screen - and of nothing else. A *pan* changes none of them, so
- * for every frame of one this walked every mounted photograph, ran a closest()
- * and a byId() per image, and arrived at the answer it already had. The count
- * is what catches the one thing a pan does change: a card the cull has just
- * mounted, which has no `data-hires` yet and may be past the threshold already.
- *
- * A miss costs a frame's delay in a swap nobody has asked for yet, and the next
- * zoom corrects it; the sweep this skips is per-frame work on the device least
- * able to afford it.
- */
+/** The zoom and mounted-card count the last sweep answered for, so a pan does
+ *  not walk every photo. The count catches cards the cull has just mounted. */
 let lastZoom = -1;
 let lastCount = -1;
 
 export function initHires(world: HTMLElement, vp: ZoomSource): void {
   worldEl = world;
-  // Held while the board moves, and answered on the settling frame, which the
-  // viewport emits as a change of its own: the cards sharpen when the fingers
-  // lift, as the thumbnails land (stills.ts). Swapping mid-gesture changed a
-  // source on a frame of the zoom, each one a decode, a repaint and a pass over
-  // the layers. On a Nothing Phone (4a) at Balanced, 2026-10-17, the zoom sweep
-  // swapped 192 sources in 430 frames. Full off a touch screen keeps swapping as
-  // it goes, the stop that sharpens mid-gesture (sharpensMidGesture()).
+  // Held until the view settles: a source swap mid-gesture is a decode and a
+  // repaint on a zoom frame. Except where sharpensMidGesture() says.
   const update = () => { if (!vp.moving || sharpensMidGesture()) sweep(vp.zoom); };
   vp.onChange(update);
   update();
 }
 
-/**
- * Ask again on the next view frame whatever the guard above thinks.
- *
- * The quality dial's, and the twin of refreshStills(): moving it rebuilds every
- * card (resetItems), so the mounted count can land back where it was with every
- * `<img>` freshly on its display copy. Without this a dial moved at high zoom
- * would leave the sweep believing it had already answered for that zoom.
- */
+/** Sweep again on the next view frame: the quality dial rebuilds every card and
+ *  can leave the zoom and count as they were. */
 export function refreshHires(): void {
   lastZoom = -1;
   lastCount = -1;
@@ -97,16 +59,9 @@ function sweep(zoom: number): void {
   if (zoom === lastZoom && count === lastCount) return;
   lastZoom = zoom;
   lastCount = count;
-  // Light gives the swap up altogether - see the note on PRESETS in quality.ts.
-  // Written as a term of `wantOriginal` rather than an early return, so a card
-  // left holding an original when the dial moves is handed its copy back by the
-  // branch that already exists for zooming out.
+  // A term of wantOriginal, not an early return, so a card left on its original
+  // when the dial turns swapping off is handed its copy back.
   const allow = quality.hires;
-  // deviceRatio(), which clamps at 3 - the same ceiling the grid's backing
-  // store uses, and for the same reason. The question is how many device pixels
-  // this card covers and a 3x screen genuinely has them, but a phone claiming 4
-  // was reaching for a 48 MB camera frame on a card a third of the way across a
-  // 400px-wide screen. Past three, more pixels is not more picture.
   const dpr = deviceRatio();
   // Only plain photo cards are tagged (canvas/renderers.ts) - an edited card's
   // copy is the crop/turn/cut-out, with no untouched original to sharpen up to.
@@ -115,8 +70,7 @@ function sweep(zoom: number): void {
     if (!hash) continue;
     const item = byId(img.closest<HTMLElement>('.item')?.dataset.id || '');
     if (!item) continue;
-    // The card's drawn long edge in device pixels. Past the copy's own long edge
-    // (times the margin) the copy is upscaling and the original earns its memory.
+    // Device pixels.
     const longEdge = Math.max(item.w, item.h) * zoom * dpr;
     const wantOriginal = allow && longEdge > swapEdge() * TRIGGER;
     const state = img.dataset.hires;
@@ -150,19 +104,8 @@ async function giveBack(img: HiresImage) {
   if (img._copyUrl && img.src !== img._copyUrl) img.src = img._copyUrl;
 }
 
-/**
- * Put the original on the card once it is decoded, never before.
- *
- * Setting `src` straight to a 48 MB camera frame left the card blank from that
- * frame until the decode finished, which on a phone is long enough to see:
- * the flash that the note on PRESETS in quality.ts names. Decoded through a
- * detached image instead, the same URL is then an available image and the
- * swap paints on the next frame, with the copy on screen until it does.
- *
- * A zoom out in the meantime clears the mark and this stands down. One that
- * will not decode is marked 'no' and not asked again for this card, or every
- * zoom frame would start the same failing load.
- */
+/** Put the original on only once decoded, or the card is blank meanwhile. One
+ *  that will not decode is marked 'no', or every zoom frame would retry it. */
 async function land(img: HiresImage, orig: string) {
   const probe = new Image();
   probe.decoding = 'async';

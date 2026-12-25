@@ -13,13 +13,13 @@ import assert from 'node:assert/strict';
 
 import {
   loadBoard, serializeBoard, addItems, removeItems, byId, select, board,
-  fenceOf, fenceMembers, fenceFollowers, refence, isContent,
+  fenceOf, fenceFollowers, refence, isContent,
   stuckTo, travelling, snapshotGeom, applyGeom, commitGeom, undo,
   setBoardMode, raiseSelection, hasContent, ensureGhostCards, hasGhosts,
   mobileBoardWidth, baseStep, visualStackOrder,
 } from '../web/assets/js/state.ts';
 import { mobileRuns, fenceBox, nextFenceName } from '../web/assets/js/fences.ts';
-import { sharedFence } from '../web/assets/js/commands.ts';
+import { sharedFence } from '../web/assets/js/commands/fences.ts';
 import { itemBounds } from '../web/assets/js/geometry.ts';
 import { fresh, note, photo, fence } from './state-fixtures.js';
 
@@ -86,7 +86,7 @@ test('furniture is never in a fence', () => {
   const ghost = board.items.find(i => i.type === 'ghost');
   assert.ok(ghost, 'the hints are on the board');
   assert.equal(fenceOf(ghost), null);
-  assert.equal(fenceMembers(f.id).length, 0);
+  assert.equal(board.items.filter(i => fenceOf(i)?.id === f.id).length, 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -275,17 +275,6 @@ test('resizing a photo does not re-parent what is lying on it', () => {
 // ---------------------------------------------------------------------------
 // Z-order
 // ---------------------------------------------------------------------------
-
-test('raising a fence carries its cards and stays behind them', () => {
-  const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600, z: 1 })]);
-  const [pic] = addItems([photo({ x: 0, y: 0, z: 2 })]);
-  const [other] = addItems([photo({ x: 4000, y: 0, z: 9 })]);
-
-  select([f.id]);
-  raiseSelection();
-  assert.ok(byId(f.id).z > byId(other.id).z, 'the fence came forward');
-  assert.ok(byId(pic.id).z > byId(f.id).z, 'and its card is still in front of it');
-});
 
 // ---------------------------------------------------------------------------
 // Delete
@@ -714,6 +703,7 @@ test('raising a fence carries its cards and stays under them', () => {
   select([f.id]);
   raiseSelection();
 
+  assert.ok(byId(f.id).z > byId(other.id).z, 'the fence came forward');
   const order = visualStackOrder();
   assert.ok(order.indexOf(f.id) < order.indexOf(pic.id), 'still behind its own card');
   assert.ok(order.indexOf(other.id) < order.indexOf(pic.id),

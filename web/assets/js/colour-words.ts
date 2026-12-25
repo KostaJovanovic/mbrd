@@ -1,9 +1,6 @@
-// Colour words for Find: "red", "dark green", "pastel", "#3a6ea5", and the
-// name a swatch shows when colourblind mode is on. Pure - a query in, a test on
-// a #rrggbb out - so it is tested with no browser, and below canvas/ and ui/. Read in
-// OKLCh, whose L is perceptual, so "light" and "dark" mean what an eye says.
-// A query with any word that is not a colour word is not a colour query: "red
-// car" stays a text search for a card called that.
+// Colour words for Find ("dark green", "#3a6ea5") and swatch names for
+// colourblind mode, read in OKLCh. One non-colour word ("red car") makes the
+// query a text search. Pure.
 
 import { oklch, parseHex, type OKLCh } from './color.ts';
 import { hasOwn } from './util.ts';
@@ -63,11 +60,7 @@ function oklabDistance(a: OKLCh, b: OKLCh): number {
   return Math.hypot(a.L - b.L, a.C * Math.cos(ra) - b.C * Math.cos(rb), a.C * Math.sin(ra) - b.C * Math.sin(rb));
 }
 
-/**
- * A query read as colour words, as a test one colour passes or fails, or null
- * when the query is not made only of colour words. Every word must hold: "dark
- * blue" is a colour that is dark and blue.
- */
+/** A test that every word must pass, or null if any word is not a colour. */
 export function colourQuery(query: string): ((hex: string) => boolean) | null {
   const words = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
   if (!words.length) return null;

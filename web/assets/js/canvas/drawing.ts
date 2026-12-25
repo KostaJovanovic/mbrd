@@ -5,9 +5,8 @@
 
 import type { Item } from '../board-model.ts';
 import { byId } from '../state.ts';
-import { readDrawing, outline, type Stroke, type Tier } from './strokes.ts';
-
-const NS = 'http://www.w3.org/2000/svg';
+import { svgEl } from '../util.ts';
+import { readDrawing, outline, type Outline, type Stroke, type Tier } from './strokes.ts';
 
 /** The tier as <html data-whimsy> says it, Middle when it says nothing. */
 export function currentTier(): Tier {
@@ -19,10 +18,15 @@ export function currentTier(): Tier {
 function strokePath(s: Stroke, tier: Tier): SVGPathElement | null {
   const o = outline(s, tier);
   if (!o.d) return null;
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', o.d);
-  path.setAttribute('class', s.tool === 'highlighter' ? 'stroke-hl' : 'stroke-pen');
+  const path = svgEl('path', { class: s.tool === 'highlighter' ? 'stroke-hl' : 'stroke-pen' });
   path.dataset.ink = s.ink;
+  paintOutline(path, o);
+  return path;
+}
+
+/** An outline onto a path, which may still carry the one drawn before it. */
+export function paintOutline(path: SVGPathElement, o: Outline) {
+  path.setAttribute('d', o.d);
   if (o.kind === 'line') {
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', 'currentColor');
@@ -31,8 +35,8 @@ function strokePath(s: Stroke, tier: Tier): SVGPathElement | null {
     path.setAttribute('stroke-linejoin', o.join);
   } else {
     path.setAttribute('fill', 'currentColor');
+    path.removeAttribute('stroke');
   }
-  return path;
 }
 
 /** The whole face. `index` on each path is its place in meta.strokes, which
@@ -40,11 +44,10 @@ function strokePath(s: Stroke, tier: Tier): SVGPathElement | null {
 export function drawingArt(item: Pick<Item, 'meta'>): SVGSVGElement {
   watchTier();
   const { strokes, space } = readDrawing(item.meta);
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'drawing-art');
-  svg.setAttribute('viewBox', `0 0 ${space[0]} ${space[1]}`);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('aria-hidden', 'true');
+  const svg = svgEl('svg', {
+    class: 'drawing-art', viewBox: `0 0 ${space[0]} ${space[1]}`,
+    preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true',
+  });
   fill(svg, strokes, currentTier());
   return svg;
 }

@@ -3,10 +3,9 @@
 // disarms (Shift to stay armed). cmds is injected because commands.ts imports
 // this module — the arrow may only go one way.
 
-import { SIDEWAYS, animMs, el, heldSideways, readToken, reducedMotion } from '../util.ts';
+import { SIDEWAYS, animMs, camel, el, heldSideways, readToken, reducedMotion } from '../util.ts';
 import { board, bus, isJoinEnd, toggleConnection } from '../state.ts';
 import { toast, runCommand } from '../notify.ts';
-import { cue } from '../cuelume/engine.ts';
 import { setConnectPick } from '../canvas/items.ts';
 // Draft line from the picked card — same state as the ring.
 import { setDraftFrom } from '../canvas/web.ts';
@@ -14,9 +13,6 @@ import { openAnchored } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { openFlyout } from './flyout.ts';
 import { drawingEnabled, onPen } from '../canvas/pen.ts';
-
-/** data-cmd="add-files" -> cmds.addFiles. The panel's own mapping. */
-const camel = (s: string): string => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /** Command lookup by name — same shape sidebar.ts uses. */
 export interface ToolbarCommands {
@@ -61,7 +57,6 @@ export function initToolbar(cmds: ToolbarCommands): void {
     if (!btn) return;
     const fn = cmds[camel(btn.dataset.cmd!)];
     if (!fn) return;
-    cue('pick');
     runCommand(fn(), btn.getAttribute('aria-label') || (btn.textContent || '').trim() || 'That');
     // more-tools opens a menu hanging off the bar — closing the drawer would orphan it.
     if (btn.dataset.cmd === 'more-tools') return;
@@ -69,9 +64,7 @@ export function initToolbar(cmds: ToolbarCommands): void {
     setOpen(false);
   });
 
-  // Right-click: a tool with a flyout opens it, at once and without the
-  // hover; anywhere else on the bar, every tool as a row, the ones folded
-  // behind More included.
+    // Right-click: a tool's flyout, or every tool as a row anywhere else.
   bar!.addEventListener('contextmenu', e => {
     e.preventDefault();
     // SAFETY: as the click listener above.
@@ -111,39 +104,39 @@ export function initToolbar(cmds: ToolbarCommands): void {
 }
 
 /**
- * The tools as menu rows, read off the bar so a new button is a new row with
- * no edit here. A row presses its button, so it goes through the one dispatch
- * above. More is left out, since its tools are rows already, and so is a tool
- * this layout hides (data-desktop on a phone).
+ * The tools as menu rows, read off the bar. A row presses its button, so it goes
+ * through the one dispatch. More is left out (its tools are rows), as is a tool
+ * this layout hides.
  */
 function toolEntries(): MenuEntry[] {
   const entries: MenuEntry[] = [];
   for (const btn of tools?.querySelectorAll<HTMLButtonElement>('[data-cmd]') ?? []) {
-    if (btn.dataset.cmd === 'more-tools' || btn.hidden || btn.disabled) continue;
-    if (!btn.hasAttribute('data-more') && getComputedStyle(btn).display === 'none') continue;
+    if (!toolShows(btn)) continue;
     const label = btn.querySelector('span')?.textContent?.trim();
     if (!label) continue;
-    const icon = btn.querySelector('use')?.getAttribute('href')?.split('#')[1];
-    const pressed = btn.getAttribute('aria-pressed');
-    entries.push({
-      label,
-      icon,
-      check: pressed === null ? undefined : pressed === 'true',
-      action: () => btn.click(),
-    });
+    entries.push({ label, icon: iconOf(btn), check: pressedOf(btn), action: () => btn.click() });
   }
   return entries;
+}
+
+/** Whether a bar button is a tool this layout offers as a row. */
+export const toolShows = (btn: HTMLButtonElement) =>
+  btn.dataset.cmd !== 'more-tools' && !btn.hidden && !btn.disabled
+  && (btn.hasAttribute('data-more') || getComputedStyle(btn).display !== 'none');
+
+export const iconOf = (btn: Element) => btn.querySelector('use')?.getAttribute('href')?.split('#')[1];
+
+export function pressedOf(btn: Element): boolean | undefined {
+  const pressed = btn.getAttribute('aria-pressed');
+  return pressed === null ? undefined : pressed === 'true';
 }
 
 let relayTimer = 0;
 let resizeTimer = 0;
 
 /**
- * The bar's slide (chrome.css) is for a panel coming in at its side. A window
- * being dragged moves the room many times a second, and every move restarted
- * the slide from wherever the last one had got to, so the bar trailed the
- * window and stepped after it. While the window is changing size the bar
- * follows it exactly, and the slide comes back once it has been still a moment.
+ * The bar's slide is for a panel coming in at its side. While the window is being
+ * resized the bar follows exactly, or the slide restarts each move and trails.
  */
 function holdStill(): void {
   if (!bar) return;
@@ -161,17 +154,12 @@ function relay(): void {
   relayTimer = setTimeout(() => bar?.classList.remove('is-relaid'), 1000);
 }
 
-// ---------------------------------------------------------------------------
-// Fitting the room
-// ---------------------------------------------------------------------------
+// --- Fitting the room ---
 
 /**
- * How much of the bar fits the room it is centred in, above phone width
- * (research/old/done-2026-09-15.md, R11): every tool with its word, then
- * icons only, then Colour, Link and Stickers behind More. A measure rather
- * than a breakpoint: the room moves with the window and with a panel at
- * either side, and a width written against today's tools is wrong the next
- * time one is added. The room is the bar's max-width (chrome.css).
+ * How much of the bar fits its room (its max-width), above phone width: words,
+ * then icons, then Colour, Link and Stickers behind More. Measured, not a
+ * breakpoint: the room moves with panels.
  */
 const FITS = ['full', 'icons', 'more'];
 /** The phone's layouts, which the sheets fit: the Add handle at the foot
@@ -181,7 +169,7 @@ const PHONE = `(max-width: 700px), ${SIDEWAYS}`;
 let fitFrame = 0;
 
 function scheduleFit(): void {
-  if (fitFrame || typeof requestAnimationFrame !== 'function') return;
+  if (fitFrame) return;
   fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitBar(); });
 }
 
@@ -194,16 +182,11 @@ function fitBar(): void {
     return;
   }
   const was = bar.dataset.fit;
-  // Where the bar and its tools are drawn now, a morph still running included -
-  // read before the measure below moves anything. Nothing to morph from on the
-  // first fit or coming up from the phone. A window being dragged morphs too:
-  // the step flips once as the edge crosses it, and every frame after that
-  // picks the morph up from the frame on screen (below), so it settles while
-  // the bar follows the window rather than trailing after it.
+    // Where the bar is drawn now, a running morph included, read before the
+    // measure moves anything. Nothing to morph from on the first fit.
   const from = was ? drawn(bar, tools) : null;
-  // At rest, the row's width rather than the bar's: a panel that has just
-  // opened has already narrowed max-width, so the bar reads clamped before any
-  // frame was drawn that way. Mid-morph, the bar's own width is the frame.
+    // At rest, the row's width: a panel just opened has already narrowed
+    // max-width, so the bar reads clamped. Mid-morph, the bar's width is the frame.
   if (from && !moving) from.width = tools.getBoundingClientRect().width;
   // Stopped before the measure, which has to read the layout, not a morph's frame.
   settleFit();
@@ -233,9 +216,7 @@ function settleFit(): void {
 
 /**
  * Read off the drawn boxes, so a morph mid-flight reads as the frame on screen.
- * Centres are taken from the middle of the row rather than from the window: the
- * bar is centred on a `left` a panel may be sliding, and the row is centred in
- * the bar throughout a morph, so the middle is the one point that holds still.
+ * Centres are from the middle of the row: the bar's `left` may be sliding.
  */
 function drawn(b: HTMLElement, row: HTMLElement): Drawn {
   const box = row.getBoundingClientRect();
@@ -252,24 +233,11 @@ function drawn(b: HTMLElement, row: HTMLElement): Drawn {
 }
 
 /**
- * The step between two fits, drawn rather than cut. The bar's width runs from
- * what was drawn to what fits, on the tier's own --dur-base and --ease - the
- * pair its `left` slides on (chrome.css), so a panel opening moves and narrows
- * the bar as one motion: long and soft at Softish, brisk at the middle, and at
- * Harsh a plain ease over a sixth of a second. Each tool glides from where it
- * was; a word coming back, or More, fades in behind the movement rather than
- * landing on it. A word going leaves at once - it has no box left to fade.
- *
- * Width rather than a transform, because the pill cannot take one: scaleX
- * would drag its corners, seams and ring (#zoom-ctl scales glyphs, not
- * buttons, for the same reason), and the bar already lays out on every frame
- * of its `left` slide. max-width and justify-content ride in the same
- * keyframes, so they are the morph's for exactly as long as it runs: the wider
- * end is drawn whole, and the row stays centred in a bar narrower or wider
- * than it.
- *
- * Reduced motion keeps the fades and drops the movement. Animations off on the
- * quality dial plays nothing.
+ * The step between two fits: the bar's width runs on the tier's --dur-base and
+ * --ease (the pair its `left` slides on), tools glide, a returning word fades in.
+ * Width, not scaleX, which would drag the pill's corners and ring. max-width and
+ * justify-content ride in the keyframes. Reduced motion keeps only the fades;
+ * animations off plays nothing.
  */
 function morph(b: HTMLElement, row: HTMLElement, from: Drawn): void {
   const ms = animMs();
@@ -310,9 +278,7 @@ export function setOpen(open: boolean): void {
  *  the tool put back down. Escape is the way out of a mode; it has to be. */
 export const closeToolbar = () => { setOpen(false); setArmed(false); };
 
-// ---------------------------------------------------------------------------
-// The connector tool
-// ---------------------------------------------------------------------------
+// --- The connector tool ---
 
 /** Whether a press on a card means "connect this" rather than "select this". */
 let armed = false;
@@ -355,8 +321,6 @@ export function setArmed(on: boolean, from: string | null = null): void {
   // Board-wide cursor via class on <html>, like data-snap and data-whimsy.
   document.documentElement.classList.toggle('is-connecting', armed);
 }
-
-export const connectArmed = () => armed;
 
 function setPick(id: string | null): void {
   pick = id || null;

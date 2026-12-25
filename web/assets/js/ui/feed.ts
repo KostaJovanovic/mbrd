@@ -4,7 +4,7 @@
 // Injected deps (viewport, commands, masthead) — no document reach at import.
 
 import {
-  board, bus, isDefaultTitle, byId, itemAdjust, itemCrop, itemRotate, itemMatte,
+  board, bus, isDefaultTitle, byId, adjustFilter, itemCrop, itemRotate, itemMatte,
   flipTransform, stuckTo, isRider, noteDisplay,
   select, selection, deselect, clearSelection, isMultiSelect, trackTitle, isFence, mobileRuns,
   timelinePlaying, childOf, enterBoard,
@@ -46,13 +46,8 @@ import { renderMarkdown } from './markdown.ts';
 import { shownHash, type Item } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import { baseMs, fastMs, reducedMotion } from '../canvas/viewport.ts';
-import type { Viewport } from '../canvas/viewport.ts';
 
-/**
- * `meta` is open by design (see board-model.ts), so everything read out of it
- * here is narrowed rather than trusted, by str() (util.ts) and urlOf()
- * (storage/assets.ts). A key of the wrong type is treated as missing.
- */
+/** `meta` is open (board-model.ts), so what is read from it here is narrowed. */
 const bakedHash = (item: Item): string => (typeof item.meta?.display === 'string' ? item.meta.display : '');
 
 /** Which shape a tile is drawn as, and which filler builds it - see kindOf(). */
@@ -60,47 +55,14 @@ type TileKind =
   | 'image' | 'video' | 'audio' | 'note' | 'link' | 'swatch' | 'text' | 'hint' | 'file' | 'card'
   | 'fence';
 
-/**
- * One tile on the wall. `video` is the whole of this module's release
- * discipline: the mounted <video> for a playing clip, null for a poster. See
- * mountVideo() and cullWindow().
- */
+/** One tile. `video` is the release discipline: the mounted <video> of a playing
+ *  clip, null for a poster. */
 type Tile = {
   el: HTMLElement;
   item: Item;
-  ratio: number;
   kind: TileKind;
   video: HTMLVideoElement | null;
-  /**
-   * How much of the wall's width this tile takes, as a fraction in (0, 1].
-   * One for everything except a hint.
-   *
-   * A fraction, not a column count - the column count isn't known when a
-   * tile is built (it comes from the window width in layout()), and a
-   * fraction is what was actually meant: the dial took the whole board, each
-   * sentence took half. onboarding.ts writes it into `meta.span`; fillHint()
-   * reads it. Carries forward the old mobile board's per-column sizing that
-   * a naive "pack every tile into one column" would otherwise lose.
-   */
-  span: number;
-  /**
-   * A height in pixels this tile insists on, measured from its own content
-   * rather than computed from `ratio`.
-   *
-   * Only hints have one. Every other tile is a picture/poster/plate, for
-   * which a shape is the right thing to lay out by - they crop or letterbox,
-   * with no last line that can fall off the bottom. A hint does, so it's
-   * measured after building and the packer given the answer - why layout()
-   * runs the masonry twice.
-   */
-  measured: number;
-  /**
-   * The player a link tile can become, or null for a link that is only a link
-   * and every non-link tile. Set once at build (linkEmbed) so spanFor, the
-   * embed sizing pass and fillLink all read the same answer without re-parsing
-   * the URL. Nothing loads from it until a tap - mountEmbed is the only thing
-   * that puts the frame in, and only then (see canvas/embed.ts on the promise).
-   */
+  /** The player a link tile can become. Nothing loads from it until a tap. */
   embed: EmbedSpec | null;
   /** What the tile was built from (drawnOf()), to know when it has to be again. */
   drawn: string;
@@ -109,31 +71,21 @@ type Tile = {
 /** A tile's placed box, in the grid's own coordinates. */
 type Box = { x: number; y: number; w: number; h: number };
 
-/**
- * One item's place on the wall, computed for *every* item whether or not a tile
- * is mounted for it - the scrollbar and the window both need the whole layout,
- * which is the point of windowing: a size for all, a DOM node for a screenful.
- * A Slot carries the sizing inputs (kind, ratio, span, embed, and a measured
- * height for hints) and the box packSlots() writes back into it.
- */
+/** One item's place, computed for every item: the scrollbar needs them all. */
 type Slot = {
   item: Item;
   kind: TileKind;
   embed: EmbedSpec | null;
   ratio: number;
+  /** The fraction of the wall's width a hint takes; one for every other kind. */
   span: number;
+  /** A height in pixels that wins over `ratio`; 0 for a tile laid out by shape. */
   measured: number;
+  /** Written by packSlots(). */
   box: Box;
 };
 
-/** What spanFor() and packSlots() read - satisfied by both Tile and Slot. */
-type Sizable = Pick<Slot, 'kind' | 'span' | 'embed'>;
-
-/**
- * What the Feed asks of the command surface, and nothing else. Named here
- * rather than borrowed from commands.ts, same reason FlyoutCommands states
- * in ui/flyout.ts - why `cmds` is handed in by initFeed(), not imported.
- */
+/** What the Feed asks of the command surface; handed in by initFeed(). */
 export interface FeedCommands {
   addStickerAt: (shape: string, at: Point) => void;
   contextMenu: (x: number, y: number, id: string | null, count: number,
@@ -143,29 +95,12 @@ export interface FeedCommands {
 }
 
 /**
- * The types the Feed does not draw as tiles: furniture and stickers.
- *
- * Hint cards used to be on this list and shouldn't have been - they're the
- * whole of what a fresh board offers, and hiding them left the board that
- * most needs them showing "Nothing to show yet" instead of what to do about
- * it. Drawn as tiles now, through the same buildContent() the canvas uses.
- *
- * A sticker is here for a different reason: a *pinned* one is drawn on its
- * host's tile at the fraction of the host it holds on the canvas, so the
- * board you made is the board you see - it just gets no tile of its own,
- * since a wall panel holding one star helps nobody. A *loose* sticker has no
- * host tile and is not drawn at all - the one place this view knowingly
- * isn't the board (see research/old/stickers-2026-08-12.md); not drawing it
- * is the safer read than a lone floating panel.
+ * Not drawn as tiles. A pinned sticker is drawn on its host's tile at the same
+ * fraction of it; a loose one is not drawn at all.
  */
 const HIDDEN = new Set(['title', 'fence', 'sticker']);
 
-/**
- * The one hint the Feed leaves out: "A surface for thinking", whose rows are
- * the canvas's gestures - pan, zoom, shift-drag - and none of which a
- * scrolling wall answers to. Resolved through hintKey(), as the renderer
- * does, so a hint with no key, which draws as this one, goes with it.
- */
+/** The canvas-gesture hint, which a scrolling wall answers to none of. */
 const canvasOnly = (it: Item) => it.type === 'ghost'
   && hintKey(typeof it.meta?.hint === 'string' ? it.meta.hint : undefined) === 'drop';
 
@@ -210,8 +145,6 @@ const slides = new WeakMap<HTMLElement, Animation>();
 let mastheadRaf = 0;
 let layoutRaf = 0;
 let cullRaf = 0;
-let resizeObs: ResizeObserver | null = null;
-let mastheadObs: IntersectionObserver | null = null;
 
 // The hold that opens a tile's menu on touch. See the listeners in initFeed().
 const HOLD_MS = 500;
@@ -251,7 +184,7 @@ const TILE_TARGET = 210;   // the width a column aims for; more screen, more col
 const MAX_COLS = 5;
 const GAP = 10;
 
-export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | null,
+export function initFeed(_commands: FeedCommands | null,
   headerStyle: ((title: HTMLElement | null, box: Element | null) => void) | null) {
   styleHeader = typeof headerStyle === 'function' ? headerStyle : null;
   cmds = _commands;
@@ -264,8 +197,7 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   mastheadEl = div('feed-masthead');
   titleEl = document.createElement('h2');
   titleEl.className = 'feed-title';
-  // A press on the name opens the masthead editor, as the pen button does
-  // (research/old/done-2026-09-15.md, R16).
+    // A press on the name opens the masthead editor, as the pen button does.
   actAsButton(titleEl, openHeaderPanel);
   titleEl.setAttribute('aria-controls', 'header-panel');
   mastheadEl.appendChild(titleEl);
@@ -286,10 +218,8 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
 
   paintMasthead();
 
-  // Tap-to-place. Capture, on the scroller not each tile: tiles rebuild on
-  // every board change, so a per-tile listener would rewire forty times for
-  // a gesture that fires once. Capture so an armed tap can't also open a
-  // link or start a track.
+    // Tap-to-place. On the scroller, since tiles are rebuilt; capture, so an armed
+    // tap can't also open a link or start a track.
   root.addEventListener('pointerdown', e => {
     if (!armedSticker() || e.button !== 0) return;
     e.preventDefault();
@@ -305,22 +235,12 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
     if (at) cmds?.addStickerAt(shape, at);
   }, true);
 
-  /**
-   * The tile's menu, aimed at the tile.
-   *
-   * The retarget is the whole of it, and it was missing: every selection-wide
-   * row this menu draws (Delete item, Copy, Tags, a tour stop, Anchor) acts on
-   * the *canvas* selection, which nothing in the Feed had set - select a card
-   * on the canvas, switch to Feed, long-press a different tile, tap Delete
-   * item, and the card selected on the canvas died while the one under your
-   * thumb stayed.
-   *
-   * Same call openMenuAt() makes in canvas/input.ts, same rule every file
-   * manager follows: opening outside the selection retargets it, opening
-   * inside leaves the group. Not a second selection model - the Feed shows
-   * the board's items; the board's selection is what "this one" means. In the
-   * multi-select mode the tile joins the group instead, as on the canvas.
-   */
+    /**
+     * The tile's menu. It retargets first: its selection-wide rows act on the
+     * board's selection, so opening outside it must select this tile, as
+     * openMenuAt() does in canvas/input.ts (or Delete hits another card). In
+     * multi-select mode the tile joins the group.
+     */
   function openTileMenu(x: number, y: number, id: string) {
     // Its rows edit, and the board is read-only while the Timeline plays.
     if (timelinePlaying()) return;
@@ -336,19 +256,8 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
     cmds?.contextMenu(x, y, null, selection.size, { mobile: true, selectAll: () => select(shown()) });
   }
 
-  // The right-click slot, which the Feed did not own.
-  //
-  // The canvas's one contextmenu listener is bound to #viewport
-  // (canvas/input.ts). #mobile-feed is a fixed scroller at z-index 2 that
-  // covers it entirely, so a press here never reached it and the browser's
-  // own menu opened instead - on the surface that on a phone *is* the board.
-  // Same for the long-press timer, which lives in #viewport's pointer
-  // pipeline and never sees a tile.
-  //
-  // Its own pair of listeners, not an extension of that pipeline: input.ts is
-  // one pipeline with exactly one active gesture and must not be split
-  // (CLAUDE.md). This is a hold timer beside the sticker drag's own slop
-  // check, the same shape of decision in the same file.
+    // The Feed covers #viewport, so neither its contextmenu listener nor its long
+    // press reaches a tile. Its own pair here: input.ts must not be split.
   root.addEventListener('contextmenu', e => {
     const id = tileIdAt(e.target);
     e.preventDefault();
@@ -366,11 +275,8 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
     // contextmenu on a barrel press; arming a timer for either would open the
     // menu twice or open it on a drag that was going to scroll.
     if (e.pointerType !== 'touch') return;
-    // Spend the suppression here, not only in the click that was supposed to
-    // consume it - a long press doesn't always synthesize one (iOS fires
-    // none at all), so a flag cleared only by a click could outlive its press
-    // and swallow the *next* tap. The click this eats belongs to the press
-    // that opened the menu, so clearing it on the following press is bounded.
+        // Spent here too: iOS fires no click after a long press, and the flag would
+        // swallow the next tap.
     heldOpen = false;
     cancelHold();
     holdFrom = { x: e.clientX, y: e.clientY, id: tileIdAt(e.target) };
@@ -404,12 +310,8 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
     e.preventDefault();
     e.stopPropagation();
   }, true);
-  // Picking a tile rather than opening it: a click with Shift, Ctrl or Cmd
-  // held, or any tap while the multi-select mode is on ("Select multiple" in a
-  // tile's menu). The tile joins or leaves the board's selection - the one the
-  // tile menu and Delete act on - and nothing else the tap would do happens.
-  // Capture, and stopImmediatePropagation, so neither the tile nor the Unzip
-  // button below sees the press.
+    // Picking, not opening: a modifier click, or any tap in multi-select mode.
+    // Capture and stopImmediatePropagation, so the tile and Unzip don't see it.
   root.addEventListener('click', e => {
     if (e.defaultPrevented) return;
     if (!(e.shiftKey || e.ctrlKey || e.metaKey || isMultiSelect())) return;
@@ -480,46 +382,29 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
   });
   onNowPlaying(markPlaying);
 
-  if (typeof ResizeObserver === 'function') {
-    resizeObs = new ResizeObserver(scheduleLayout);
-    resizeObs.observe(root);
-  }
+  new ResizeObserver(scheduleLayout).observe(root);
 
-  // Is the title page on screen? The pen top-right edits *that page* and
-  // nothing else, so it has no business riding a wall of photographs a
-  // thousand pixels below. Used to be gated on the world-space board being at
-  // its top stop; the Feed replaced that board and the gate went with it.
-  //
-  // An observer rather than a line in scroll, the same latch ui/mobile-header.ts
-  // uses: the answer changes exactly twice in a scroll, so asking every frame
-  // just to re-arrive at the same state is a cost every view listener here
-  // avoids.
-  //
-  // Announced, not acted on - the button belongs to ui/mobile-header.ts, which
-  // this module does not import, the same bargain initFeed() makes with the
-  // viewport and command set.
-  if (typeof IntersectionObserver === 'function') {
-    mastheadObs = new IntersectionObserver(
-      entries => {
-        const last = entries[entries.length - 1];
-        if (last) bus.emit('feed:masthead', last.isIntersecting);
-      },
-      { root },
-    );
-    mastheadObs.observe(mastheadEl);
+  // Whether the title page is on screen, for the pen button that edits it
+  // (ui/mobile-header.ts).
+  new IntersectionObserver(
+    entries => {
+      const last = entries[entries.length - 1];
+      if (last) bus.emit('feed:masthead', last.isIntersecting);
+    },
+    { root },
+  ).observe(mastheadEl);
 
-    // The near-viewport gate for display-copy generation. Rooted on the
-    // scroller, with a margin so the copy is in flight before the tile arrives.
-    copyObs = new IntersectionObserver(entries => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const job = copyJobs.get(e.target);
-        copyJobs.delete(e.target);
-        copyObs!.unobserve(e.target);
-        job?.();
-      }
-    }, { root, rootMargin: '600px 0px' });
-  }
+  // The near-viewport gate for display-copy generation, with a margin so the
+  // copy is in flight before the tile arrives.
+  copyObs = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const job = copyJobs.get(e.target);
+      copyJobs.delete(e.target);
+      copyObs!.unobserve(e.target);
+      job?.();
+    }
+  }, { root, rootMargin: '600px 0px' });
   addEventListener('resize', paintMasthead);
   // Scroll moves the window, so it re-culls (rAF-throttled) - mounting the tiles
   // that entered and dropping the ones that left. This is also what releases a
@@ -535,13 +420,10 @@ export function initFeed(_viewport: Viewport | null, _commands: FeedCommands | n
 // ---------------------------------------------------------------------------
 
 /**
- * Everything the Feed shows, in the board's arrangement order, cut into runs:
- * each fence's cards together under its name, between runs of loose cards
- * (research/old/done-2026-09-15.md, R14). The runs are fences.ts's, the
- * same the Mobile layout packs, so one rule says where a fence goes. A fence
- * ranks where its earliest card does, which is why the fences join the order
- * last: their own place in it would otherwise win. A fence with no card to
- * show has no run. Fencing is the canvas's: nothing here writes membership.
+ * Everything the Feed shows in arrangement order, cut into runs: each fence's
+ * cards under its name, between runs of loose cards, by fences.ts's rules (as the
+ * Mobile layout packs). A fence ranks where its earliest card does, so fences
+ * join the order last. Nothing here writes membership.
  */
 function feedRuns(ridden: Set<string>): { band: Item | null, items: Item[] }[] {
   const shown = mobileOrder(
@@ -552,12 +434,7 @@ function feedRuns(ridden: Set<string>): { band: Item | null, items: Item[] }[] {
   return mobileRuns([...shown, ...fences]).filter(run => run.items.length);
 }
 
-/**
- * The board changed. Off Mobile this tears down and the CSS shows the canvas;
- * on Mobile it re-lays-out, which is where tiles are built and dropped now -
- * layout() sizes every item and cullWindow() mounts only the screenful near the
- * viewport, so a board of hundreds is a wall of a dozen live nodes.
- */
+/** The board changed: off Mobile tear down, else re-lay-out. */
 function render() {
   // The `!` inside follows from the `root` test: initFeed() builds all six
   // nodes together or none, so a live root means a live wall.
@@ -575,17 +452,10 @@ function kindOf(item: Item): TileKind {
   if (item.type === 'note') return 'note';
   if (item.type === 'link') return 'link';
   if (item.type === 'swatch') return 'swatch';
-  // A text file shows its words here, as on the canvas - used to fall
-  // through to the file card below and show a filename over the literal
-  // word "text", on the one item type whose whole value is its contents.
-  // classify() routes some fifty extensions to this - most notes, code and
-  // prose anybody drops on a board.
+    // A text file shows its words, as on the canvas.
   if (item.type === 'text') return 'text';
   if (item.type === 'ghost') return 'hint';
-  // The canvas card itself, drawn by the canvas's renderer (fillCard()). These
-  // used to fall to a picture or to the name-and-kind file card, so a style
-  // tile lost its palette and its faces, a font its specimen, and a model or a
-  // plain file the card it wears on the board.
+    // Drawn by the canvas's renderer (fillCard()).
   if (CARD_TYPES.has(item.type)) return 'card';
   return pictureURL(item) ? 'image' : 'file';
 }
@@ -593,11 +463,7 @@ function kindOf(item: Item): TileKind {
 /** The types the Feed draws with the canvas's own renderer. See kindOf(). */
 const CARD_TYPES = new Set(['style-tile', 'font', 'model', 'generic', 'gone', 'archive', 'folder', 'card']);
 
-/**
- * The player a link becomes, or null. The same door the canvas card uses
- * (embedFor over the validated URL), so a link is a YouTube or Spotify player
- * on both surfaces or on neither - one place decides what is embeddable.
- */
+/** The player a link becomes, or null: embedFor, the canvas card's own test. */
 function linkEmbed(item: Item): EmbedSpec | null {
   if (item.type !== 'link') return null;
   return embedFor(linkURL(item.meta?.url));
@@ -613,31 +479,21 @@ function ratioOf(item: Item) {
   // The card's own proportion, so the scaled card fills the tile. Clamped
   // wider than the rest: a card is drawn whole, not cover-cropped.
   if (kind === 'card') return clamp(item.w / Math.max(1, item.h), 0.4, 2.5);
-  // A hint keeps the shape it was seeded at - ensureGhostCards() sizes these
-  // against the column on Mobile (the dial takes the full width, the three
-  // hints half), so the item's own box is already the right proportion and
-  // the clamp below would only fight it.
+    // A hint keeps its seeded shape: ensureGhostCards() sizes it for the column.
   if (kind === 'hint') return clamp(item.w / Math.max(1, item.h), 0.5, 3);
   // Taller than wide, because a page of words is a page. The canvas card is
   // 300x360 and this is the same proportion; anything squarer shows four lines
   // and a lot of paper.
   if (kind === 'text') return 0.75;
   const r = item.w > 0 && item.h > 0 ? item.w / item.h : 1;
-  // A picture takes its own shape once a load has shown it, as its card does
-  // on the board (canvas/picture-shape.ts): the Feed has no grid to fit it to.
-  // Clamped far wider than the rest: a panorama at 4:1 is still a strip a
-  // finger can press.
+    // A picture takes its own shape once loaded; clamped wide so a panorama stays
+    // pressable.
   if (kind === 'image' || kind === 'video') return clamp(seenRatio.get(item.id) || r, 0.25, 4);
   return clamp(r, 0.5, 2);
 }
 
-/**
- * The shape of each item's picture, by id, read off the picture as it loads
- * (research/old/done-2026-09-15.md, R9). The item's own box is only a
- * guess at it: a card resized on the board keeps its new shape, and a Fit
- * tile drawn at that shape letterboxes. Kept for the board, so a tile that
- * comes back into the window is laid out right the first time.
- */
+/** Each picture's shape by id, read as it loads: the item's box is only a guess
+ *  (a Fit tile drawn at it letterboxes). Kept for the board. */
 const seenRatio = new Map<string, number>();
 
 /** Note the shape a tile's picture loaded at. */
@@ -653,26 +509,16 @@ function relayoutIfReshaped(id: string) {
   if (s && Math.abs(ratioOf(s.item) - s.ratio) > 0.005) scheduleLayout();
 }
 
-/**
- * The derived stand-in alone, for a tile whose first choice would not load.
- *
- * Deliberately not pictureURL(): that starts with the preview, which is the
- * thing that has just failed, so it would hand back the source that just
- * refused. These are all pictures made by some other path, so whatever
- * stopped the first is unlikely to have touched them.
- */
+/** The stand-in for a tile whose picture failed. Not pictureURL(), which starts
+ *  with the preview that just failed. */
 function spareURL(item: Item) {
   const m = item.meta || {};
   const hash = str(m.thumb) || str(m.cover) || str(m.poster) || str(m.shot);
   return hash ? assetURL(hash) : null;
 }
 
-/**
- * The small preview for the blur-up stage: the 100px thumb first, then an
- * embedded preview, cover, poster or shot - but never the full-size asset. That
- * asset is the original a phone cannot afford to decode for a tile, which is the
- * whole reason a photo shows a soft thumb first and the card-sized copy after.
- */
+/** The small preview for the blur-up: never the full asset, which a phone can't
+ *  afford to decode for a tile. */
 function lowResURL(item: Item) {
   const m = item.meta || {};
   const hash = str(m.thumb) || str(m.preview) || str(m.cover) || str(m.poster) || str(m.shot);
@@ -687,11 +533,7 @@ function pictureURL(item: Item) {
   return hash ? assetURL(hash) : null;
 }
 
-/**
- * Everything about an item a tile is drawn from, as one string to compare. Left
- * out is what the wall does not show or takes up in place: the fit, a note's
- * paper, and the small copies a photo gets some time after it lands.
- */
+/** What a tile is drawn from, as one string to compare. */
 function drawnOf(item: Item): string {
   const { fit: _fit, tags: _tags, locked: _locked, tint: _tint, thumb: _thumb, display: _display, ...meta } = item.meta;
   return JSON.stringify([item.type, item.name, item.asset?.hash, meta]);
@@ -706,13 +548,7 @@ function buildTile(item: Item): Tile {
   el.dataset.id = item.id;
   if (selection.has(item.id)) el.classList.add('is-selected');
   const t: Tile = {
-    el, item, ratio: ratioOf(item), kind, video: null,
-    // Both are hints' business, both settled by fillHint() inside fillTile():
-    // span from the item's own seeded fraction, height from measuring what it
-    // built. Everything else keeps the defaults, laid out by its shape.
-    span: 1, measured: 0,
-    embed: linkEmbed(item),
-    drawn: drawnOf(item),
+    el, item, kind, video: null, embed: linkEmbed(item), drawn: drawnOf(item),
   };
   fillTile(t);
   wireOpen(t);
@@ -720,17 +556,8 @@ function buildTile(item: Item): Tile {
 }
 
 /**
- * A tap opens the item, for the kinds that have nothing else to do with one.
- *
- * The Feed already had four tap meanings, left alone: a link goes to its
- * address, audio hands off to the Playlist, video mounts and plays, and
- * everything else did nothing. This is for that last group - a picture,
- * text file, note, named file - where the only reasonable tap is "let me see
- * that properly", which had nowhere to go before the viewer existed.
- *
- * Video is deliberately excluded even though viewable: on the wall a tap
- * plays it in place, the better answer for a clip being scrolled past. The
- * viewer is where the right-click menu sends it.
+ * A tap opens the item, for kinds with no other use for one: links, audio and
+ * video have their own. Video plays in place; the viewer is in its menu.
  */
 function wireOpen(t: Tile) {
   // A board card opens the board inside it, as a double-click does on the canvas.
@@ -766,12 +593,8 @@ function fillBand(t: Tile) {
   t.el.appendChild(name);
 }
 
-/**
- * A card drawn by the canvas's renderer (buildContent()), at the size it has
- * on the board, then scaled to the tile: the same card, not a second drawing
- * of it that could drift. One observer for the wall writes the scale as each
- * tile's width settles. dropTile() unobserves.
- */
+/** A canvas card at its board size, scaled to the tile. One observer writes the
+ *  scale; dropTile() unobserves. */
 let cardObs: ResizeObserver | null = null;
 
 function fillCard(t: Tile) {
@@ -793,34 +616,14 @@ function fillCard(t: Tile) {
   cardObs.observe(t.el);
 }
 
-/**
- * A hint card, drawn by the canvas's own renderer (buildContent()), not a
- * second hint card for this surface - one place knows what a hint says and
- * how the whimsy dial is laid on it (canvas/renderers.ts, RENDERERS.ghost).
- *
- * One thing the canvas provides that this surface has to provide itself:
- * wiring the dial after mounting, the same as canvas/items.ts does.
- */
+  // The canvas's renderer; the dial is wired after mounting, as canvas/items.ts does.
 function fillHint(t: Tile) {
-  // .ghost-mount is what the dial's own rules hang off - every one of them
-  // used to be scoped to `.item[data-type="ghost"]`, which exists on the
-  // canvas and nowhere else, so on the Feed the whimsy card arrived with none
-  // of its layout (no sized row, no stop names, no track). See the block
-  // above .ghost-dial in ghosts.css.
+  // The dial's rules in ghosts.css hang off .ghost-mount.
   const host = div('feed-hint ghost-mount');
   host.append(buildContent(t.item));
   t.el.appendChild(host);
   const dial = host.querySelector<HTMLInputElement>('input[type="range"]');
   if (dial) bindDial(dial);
-  // The fraction of the board this hint was seeded at - 1 for the dial, a
-  // half for each of the three sentences - carried through as a column count
-  // by layout(). Absent on a board written before this existed, where one
-  // column is exactly what it already got.
-  const span = Number(t.item.meta?.span);
-  t.span = Number.isFinite(span) && span > 0 ? Math.min(1, span) : 1;
-  // Re-measured on the next layout() (the whimsy dial moving rewrites the
-  // card), so a rebuilt hint stops insisting on its previous wording's height.
-  t.measured = 0;
 }
 
 function fillImage(t: Tile) {
@@ -829,11 +632,8 @@ function fillImage(t: Tile) {
   img.decoding = 'async';
   img.draggable = false;
   img.alt = t.item.name || '';
-  // The card-sized display copy is the sharp layer, never the full original: a
-  // multi-megapixel file decoded for a ~210px tile was the whole of the Feed's
-  // scroll lag on a phone (see canvas/display.ts). shownHash() picks the pixels
-  // - the asset for a photo, meta.preview for a PDF/RAW/HEIC whose asset is not
-  // a picture at all.
+    // The sharp layer is the card-sized copy, never the original: decoding it was
+    // the Feed's scroll lag (canvas/display.ts). shownHash() picks the pixels.
   const shown = shownHash(t.item);
   // The three edits baked into the copy, the same route the card and viewer
   // take - an uncropped tile here would be the only view most phone users ever
@@ -843,11 +643,8 @@ function fillImage(t: Tile) {
   const matte = itemMatte(t.item);
   const edited = !!(crop || rot || matte) && !!shown;
 
-  // The baked display copy carried in the .mbrd (meta.display, ~1024px). For an
-  // unedited photo it is the sharp layer with no decode and no generation at all;
-  // it is not used for an edited tile, since the baked copy is the *uncropped*
-  // picture and this tile shows the crop/turn/cut-out.
-  // Nor above Soft on the sharpness dial, where it is softer than asked for.
+    // The baked copy (meta.display) needs no decode. Not for an edited tile (it is
+    // uncropped), nor above Soft on the sharpness dial.
   const baked = edited || !bakedServes() ? null : urlOf(t.item.meta?.display);
   // A runtime copy already in memory (a revisit, an edited re-mount, or a second
   // tile of the same asset) answers synchronously and wins - it is the exact
@@ -881,10 +678,8 @@ function fillImage(t: Tile) {
     else settle();
   });
 
-  // Nothing baked and nothing cached (an old board, or an edited tile): generate
-  // the copy as the tile approaches the screen, so opening a big board does not
-  // queue a hundred main-thread decodes at once.
-  // Not for one still being read, whose tile is drawn again when it has been.
+    // Nothing baked or cached: generate as the tile nears the screen, not all at
+    // once on open. Not one still being read, which is redrawn when done.
   if (!sharp && shown && heldPreview(shown) === null) wantCopy(t, img, shown, crop, rot, matte);
 
   applyGrade(img, t.item);
@@ -892,10 +687,8 @@ function fillImage(t: Tile) {
   t.el.appendChild(img);
 }
 
-// The display copy is generated lazily, one tile at a time, as it nears the
-// viewport. One observer for the whole wall; a WeakMap holds each tile's job so
-// the callback stays a lookup. The margin is generous, so the copy is usually
-// ready by the time the tile is actually on screen. dropTile() unobserves.
+/** Display copies are generated as a tile nears the viewport. One observer;
+ *  dropTile() unobserves. */
 let copyObs: IntersectionObserver | null = null;
 const copyJobs = new WeakMap<Element, () => void>();
 
@@ -908,10 +701,8 @@ function wantCopy(t: Tile, img: HTMLImageElement,
     if (url && (img.isConnected || !img.src)) img.src = url;
   };
   const run = edited || !bakedServes()
-    // An edited tile shows the crop/turn/cut-out, which is not the baked plain
-    // copy, and a sharper dial wants more than it - so both use the runtime
-    // display cache, and nothing is baked. A plain tile hands over its baked
-    // copy, shown in place of a sharper one remade every session.
+      // Edited tiles and sharper dials use the runtime display cache; a plain tile
+      // hands over its baked copy.
     ? () => ensureDisplay(shown, crop, rot, matte, edited ? '' : bakedHash(t.item))
       .then(show).catch(() => {})
     // A plain tile on a board with nothing baked (an old board). One decode both
@@ -928,32 +719,15 @@ function wantCopy(t: Tile, img: HTMLImageElement,
   copyObs.observe(t.el);
 }
 
-/**
- * The object-fit for a photo or video tile, as the data-fit attribute the CSS
- * keys off - fitMode() (canvas/renderers.ts), which on the Feed is fill: the
- * tile is its picture's shape, and fill hides the rounding. Nothing but image
- * and video tiles carries the attribute.
- */
+/** `data-fit` for a photo or video tile, from fitMode(). */
 function writeTileFit(t: Tile) {
   if (t.kind === 'image' || t.kind === 'video') t.el.dataset.fit = fitMode(t.item);
 }
 
-/**
- * The three picture adjustments, and the mirror, onto one element of a tile.
- *
- * The canvas puts them on .item-body through two custom properties, which
- * cannot be reused here: a tile is not a card and has no such element. Same
- * numbers, same order, written straight onto the node that shows the picture.
- */
+/** Grade and mirror, on the picture node: a tile has no .item-body. */
 function applyGrade(el: HTMLElement, item: Item) {
-  const adjust = itemAdjust(item);
-  if (adjust) {
-    el.style.filter =
-      `brightness(${adjust.brightness}) contrast(${adjust.contrast}) saturate(${adjust.saturation})`;
-  }
-  // And which way round it is hung, for the reason the crop above is
-  // honoured - this tile is the picture on a phone. The string is
-  // board-model.ts's (flipTransform()), shared with the card and export.
+  const filter = adjustFilter(item);
+  if (filter) el.style.filter = filter;
   const flip = flipTransform(item);
   if (flip) el.style.transform = flip;
 }
@@ -1045,11 +819,7 @@ function fillAudio(t: Tile) {
     cap.appendChild(sub);
   }
   t.el.append(art, badge, cap);
-  // A tap plays the track in place - Feed doesn't leave.
-  //
-  // 'board', like a card: the Feed is the board pressed flat, so pressing a
-  // track means play *this*, not "start a sequence". See playTrack() and
-  // the note on `fromList`.
+      // Plays in place. 'board': this track, not a sequence (playTrack()).
   actAsButton(t.el, () => playTrack(item, 'board'));
 }
 
@@ -1058,12 +828,8 @@ function fillAudio(t: Tile) {
 const WAVE_PATTERN = [38, 62, 90, 54, 78, 100, 46, 70, 58, 84, 42, 66];
 function waveBars() {
   const w = div('feed-bars');
-  // Built rather than written as markup - the policy in web/_headers, not
-  // safety: the twelve literals above were never foreign. But a `style=`
-  // attribute *parsed from markup* is what style-src governs, and this one
-  // line was the whole reason 'unsafe-inline' had to be in the policy for
-  // the entire site. Assigning .style through the CSSOM isn't parsed from
-  // markup and isn't covered by it, so the same bars cost nothing.
+    // Set through the CSSOM: a `style=` parsed from markup needs 'unsafe-inline' in
+    // web/_headers.
   for (const h of WAVE_PATTERN) {
     const bar = document.createElement('i');
     bar.style.height = `${h}%`;
@@ -1074,27 +840,13 @@ function waveBars() {
 
 function fillNote(t: Tile) {
   const body = div('feed-note');
-  const text = noteText(t.item);
-  body.textContent = text;
-  // The sheet the note is actually on, through the same validator the card
-  // uses. This used to read `meta.color`, which nothing writes (notes carry
-  // `meta.tint`, an integer 1..4), so a yellow note opened white on the Feed
-  // while tinted on the canvas - and because normalizeMeta() passes unknown
-  // keys through, a hand-edited `meta.color: "url(https://attacker/beacon.png)"`
-  // went straight into the CSSOM and made the request.
-  const tint = noteTint(t.item.meta?.tint);
-  if (tint) body.style.background = `var(--note-${tint})`;
+  body.textContent = noteText(t.item);
+  paintNoteSheet(body, t.item);
   t.el.appendChild(body);
 }
 
-/**
- * The note's words, from the rich model if it has one, else the flat text.
- *
- * The read itself is canvas/note-model.ts's, owner of the bargain between
- * `meta.rich` and `meta.text` (three surfaces were making it independently).
- * What this adds: the name as a last resort, and a trim, since a leading
- * blank line makes a fixed-box tile look empty.
- */
+/** The note's words (canvas/note-model.ts), else its name, trimmed: a leading
+ *  blank line makes a fixed tile look empty. */
 function noteText(item: Item) {
   return (noteWords(item.meta) || item.name || '').trim();
 }
@@ -1106,10 +858,7 @@ function fillLink(t: Tile) {
   const u = linkURL(t.item.meta?.url);
   const host = u ? bareHost(u) : '';
 
-  // A YouTube or Spotify link is a player waiting to be asked for. The offer,
-  // not the frame: nothing is requested from anyone until the tile is tapped,
-  // the same promise the canvas card makes - so the tap is the press, and it
-  // mounts the frame in place rather than leaving for the site.
+    // An embed is only offered: nothing is requested until the tile is tapped.
   if (t.embed) {
     const spec = t.embed;
     const card = div('feed-embed');
@@ -1143,12 +892,8 @@ function fillLink(t: Tile) {
   }
 }
 
-/**
- * Swap a tapped embed offer for its player, in place. The height was already
- * the player's (sizeEmbedSlots), so nothing on the wall moves; only the offer's
- * chrome gives way to the frame. Guarded against a second tap, which on a
- * mounted tile would otherwise tear the running player out and rebuild it.
- */
+/** Swap an offer for its player in place, once: a second tap would rebuild a
+ *  running player. */
 function mountEmbed(t: Tile, spec: EmbedSpec) {
   if (t.el.querySelector('.embed-frame')) return;
   const frame = frameFor(spec);
@@ -1161,14 +906,8 @@ function mountEmbed(t: Tile, spec: EmbedSpec) {
 
 function fillSwatch(t: Tile) {
   const block = div('feed-swatch');
-  // Through swatchHex(), the only thing that decides what a swatch is.
-  //
-  // This used to read `meta.color`, a key no swatch carries (they store
-  // `meta.hex`), falling through to `item.name` straight into the CSSOM -
-  // every swatch was coloured by its own *name* (renaming one dropped it to
-  // #888), and a .mbrd carrying a `name` like `url(https://attacker/x.png)`
-  // put that value into a background, exactly what swatchHex()'s
-  // /^#[0-9a-f]{6}$/ exists to prevent.
+    // swatchHex() only: it holds a value from the file to /^#[0-9a-f]{6}$/ before
+    // it reaches a style, where a url() would make a request.
   const color = swatchHex(t.item.meta?.hex);
   block.style.background = color;
   const label = div('feed-swatch-label');
@@ -1176,28 +915,11 @@ function fillSwatch(t: Tile) {
   t.el.append(block, label);
 }
 
-/**
- * How much of a text file a tile shows.
- *
- * Well under the canvas card's 20 000 - a tile is a few hundred pixels of a
- * scrolling wall and draws perhaps forty lines. Reading a hundred kilobytes
- * to lay out forty is work paid on every text file the board holds, right
- * when the feed is trying to draw everything at once. The rest is one tap
- * away, in the viewer.
- */
+// How much of a text file a tile shows; the rest is in the viewer.
 const TILE_TEXT = 2000;
 
-/**
- * A text file, showing its words.
- *
- * The read is asynchronous, the tile built synchronously - the card goes up
- * with its name, the body arrives when it arrives, the same bargain
- * fillImage() makes with a lazily-decoded picture.
- *
- * <pre> and textContent, never innerHTML: much of what classify() routes here
- * is markup, and rendering an HTML file's own tags would execute a file the
- * app did not write.
- */
+/** A text file's words, filled in when read. <pre> and textContent, never
+ *  innerHTML: much of this is markup from files the app did not write. */
 function fillText(t: Tile) {
   const md = MARKDOWN.has(str(t.item.meta?.ext));
   const card = div('feed-text');
@@ -1238,36 +960,24 @@ function fillFile(t: Tile) {
 // The masonry
 // ---------------------------------------------------------------------------
 
+/** One column's width on a wall this wide. */
+const colWidth = (width: number) => (width - (cols - 1) * GAP) / cols;
+const spanWidth = (span: number, colW: number) => span * colW + (span - 1) * GAP;
+
 /**
- * Shortest-column packing over every slot. Each lands in whichever column is
- * shortest so far, leftmost on a tie, and the box it gets is written back onto
- * the slot. Returns the tallest column's height (the wall's height).
- *
- * The packing itself is arrange/columns.ts's - the same call
- * arrange/arrangements.ts's masonry() makes, not the same rule written out
- * again. They were two loops written from each other that had come apart in
- * three places; two are arguments now (`span`, `tolerance`), and the third -
- * one column width here, a width per column on the board - stays in each
- * surface, why packColumns() answers in columns and tops rather than x and y.
- *
- * Over slots rather than tiles, because the wall's shape is known for every
- * item whether or not a tile is mounted for it - that split is the windowing.
- * `top` is where the run starts on the wall - see packRuns(). Pure but for
- * reading `cols`.
+ * Shortest-column packing over every slot, each box written back onto its slot.
+ * `top` is where the run starts on the wall. Returns the run's height.
  */
 function packSlots(list: Slot[], width: number, top = 0): number {
-  const colW = (width - (cols - 1) * GAP) / cols;
-  // Every slot's span and height, knowable up front - packColumns() only needs
-  // the heights. A measured height wins over the shape (hints and embeds have
-  // one); otherwise the ratio decides.
+  const colW = colWidth(width);
   const sized = list.map(s => {
     const span = spanFor(s, colW);
-    const w = span * colW + (span - 1) * GAP;
+    const w = spanWidth(span, colW);
     return { span, w, h: s.measured > 0 ? s.measured : w / s.ratio };
   });
 
-  // Half a pixel of tolerance: two columns apart in the eighth decimal place
-  // look level to anybody. Without it a full-width tile wanders off x = 0.
+  // Half a pixel of tolerance: without it a rounding error in the eighth
+  // decimal place moves a full-width tile off x = 0.
   const { spots, height } = packColumns(sized, { cols, gap: GAP, tolerance: 0.5 });
 
   list.forEach((s, i) => {
@@ -1279,13 +989,8 @@ function packSlots(list: Slot[], width: number, top = 0): number {
   return height;
 }
 
-/**
- * Pack each run on its own, each one starting below the whole of the one
- * before. Packed as one wall, a loose card after a fence's run drops into the
- * shortest column, beside the fence's cards and above its last ones, and the
- * fence stops reading as one group. The Mobile layout levels its runs the same
- * way (packRuns() in layout.ts). Returns the wall's height.
- */
+/** Pack each run below the whole of the one before, or a loose card would sit
+ *  beside a fence's cards (packRuns() in layout.ts does the same). */
 function packRuns(runs: Slot[][], width: number): number {
   let top = 0;
   for (const run of runs) top += packSlots(run, width, top) + GAP;
@@ -1295,20 +1000,9 @@ function packRuns(runs: Slot[][], width: number): number {
 /** How tall a fence's band stands on the wall, in pixels. */
 const BAND_H = 34;
 
-/**
- * How many columns a tile takes.
- *
- * **One, unless it is a hint**, and that guard is the whole function - every
- * other tile (photograph, clip, track, note, file card) is one column wide;
- * spanning is a thing hints do because they are sentences rather than pictures.
- *
- * Said as a `kind` test rather than read off `Tile.span`, which the first
- * version did and got wrong: `span` defaults to 1 for every tile, 1 means
- * "the whole width" for a hint, and together that silently made every track
- * and photograph full width. The type is asked first, `span` consulted only
- * for the type it describes.
- */
-function spanFor(t: Sizable, colW: number): number {
+/** Columns a tile takes. Kind before `span`: a span of 1 is full width only for a
+ *  hint. */
+function spanFor(t: Slot, colW: number): number {
   // A fence's band heads its run across the whole wall.
   if (t.kind === 'fence') return cols;
   // A player spans as many columns as its frame's floor needs - a one-column
@@ -1327,92 +1021,42 @@ function spanFor(t: Sizable, colW: number): number {
   return clamp(Math.max(want, need), 1, cols);
 }
 
-/**
- * The narrowest a hint may be drawn, in pixels.
- *
- * A floor, not the intended width - a hint asks for the fraction of the board
- * it was seeded at, and this only stops that fraction becoming absurd. Set
- * deliberately low so a half-width hint on a two-column phone stays
- * half-width, matching the old mobile board's pairing of the three hints.
- * Above that it binds only on a wide wall, where a half of five columns would
- * round down to a strip too narrow for a sentence.
- *
- * Height is not this function's problem - every hint is measured before
- * packing (measureHintSlots), so a narrow hint is a tall one, not a clipped one.
- */
+// The narrowest a hint is drawn, in pixels: a floor under its seeded fraction of
+// the board, low enough that a half-width hint stays half on a phone.
 const HINT_MIN_W = 170;
 
-/** A hint's seeded fraction of the wall, read straight off the item so a slot
- *  can be sized without a tile. Mirrors fillHint(); one for every other kind. */
+/** A hint's fraction of the wall, as onboarding.ts seeded it; one for every other kind. */
 function hintSpan(item: Item): number {
   if (kindOf(item) !== 'hint') return 1;
   const span = Number(item.meta?.span);
   return Number.isFinite(span) && span > 0 ? Math.min(1, span) : 1;
 }
 
-/**
- * Give every hint slot the height its own words need, before the wall is packed.
- *
- * The Feed lays out by *shape*: a tile is a fraction of a column wide, its
- * height falls out of an aspect ratio. Right for a picture, which crops;
- * wrong for a hint, whose last line either fits or doesn't - on a narrow wall
- * it didn't, cutting off the three sentences and the whimsy dial with no sign
- * they'd been cut.
- *
- * So each hint's tile is mounted, laid out once at the width it is about to get,
- * height released, and asked how tall it came out. The answer goes on the slot;
- * packSlots() uses it instead of the ratio.
- *
- * **This forces a layout flush**, which the rest of this module is careful
- * never to do per tile. A hint is the one kind mounted before the window scan,
- * which is affordable because hints exist only on an otherwise-empty board, at
- * most four of them, gone the moment they stop being the whole board. A wall of
- * two hundred photographs measures nothing.
- */
+/** Give each hint the height its words need. A layout flush per hint, four at
+ *  most. */
 function measureHintSlots(list: Slot[], width: number) {
-  const colW = (width - (cols - 1) * GAP) / cols;
+  const colW = colWidth(width);
   for (const s of list) {
     if (s.kind !== 'hint') continue;
     const t = ensureTile(s);
-    // Same width the packer is about to give it, from the same function.
-    const span = spanFor(s, colW);
-    const w = span * colW + (span - 1) * GAP;
-    // Width first, height auto: reads back the height this card needs at its new
-    // width, not its previous layout's. scrollHeight, not getBoundingClientRect;
-    // floored so a card whose fonts have not landed cannot collapse to nothing.
-    t.el.style.width = `${w}px`;
+    // Floored below, so a card whose fonts have not landed cannot collapse.
+    t.el.style.width = `${spanWidth(spanFor(s, colW), colW)}px`;
     t.el.style.height = 'auto';
     s.measured = Math.max(72, Math.ceil(t.el.scrollHeight));
     t.el.style.height = `${s.measured}px`;
   }
 }
 
-/**
- * Give every embed slot the exact height its player needs, before packing.
- *
- * Like measureHintSlots, but computed rather than measured: a player's height
- * is a known function of its frame width (canvas/embed.ts, playerHeight), so
- * this needs no tile and forces no layout flush. The same height whether the
- * tile still shows the offer or already holds the frame - so mounting the player
- * on a tap grows nothing and the wall does not jump under the thumb.
- */
+/** Give each embed its player's height, so mounting doesn't move the wall. */
 function sizeEmbedSlots(list: Slot[], width: number) {
-  const colW = (width - (cols - 1) * GAP) / cols;
+  const colW = colWidth(width);
   for (const s of list) {
     if (!s.embed) continue;
-    // The Feed mounts the bare frame full-bleed, so the tile width is the frame
-    // width - no card padding to subtract, unlike the canvas.
-    const span = spanFor(s, colW);
-    const w = span * colW + (span - 1) * GAP;
-    s.measured = Math.max(72, Math.round(s.embed.playerHeight(w)));
+    s.measured = Math.max(72, Math.round(s.embed.playerHeight(spanWidth(spanFor(s, colW), colW))));
   }
 }
 
-/**
- * The mounted tile for a slot, built and appended if absent - or rebuilt when
- * the item's kind has changed under it. The one door that puts a tile in the
- * DOM; cullWindow() and measureHintSlots() are its two callers.
- */
+/** The mounted tile for a slot, built if absent or rebuilt if its kind changed. */
 function ensureTile(s: Slot): Tile {
   let t = tiles.get(s.item.id);
   if (t && t.kind !== s.kind) { dropTile(t); tiles.delete(s.item.id); t = undefined; }
@@ -1425,37 +1069,17 @@ function ensureTile(s: Slot): Tile {
   } else {
     // Keep the tile pointed at the live item; a reused tile predates this pass.
     t.item = s.item;
-    t.ratio = s.ratio;
   }
   return t;
 }
 
-// ---------------------------------------------------------------------------
-// Stickers on the wall
-//
-// The one mechanism in the Feed with no equivalent on the canvas. Elsewhere in
-// the app a screen point becomes a world point through vp.toWorld(), a pan and
-// a zoom; the Feed is a different arrangement of the same items with no
-// transform between the two. So the way back is through the *item*: which
-// tile the tap landed on, where in that tile, then the same place in the
-// item's own box.
-// ---------------------------------------------------------------------------
+// --- Stickers on the wall ---
+// The Feed has no screen-to-world transform, so a tap goes back through the item:
+// which tile, where in it, then the same place in the item's box.
 
 /**
- * A tap on the wall, as a world point on the item it landed on - or null if it
- * landed on no tile at all.
- *
- * The tap becomes a fraction of the tile it hit, then a point in the item's
- * current-layout box - the arithmetic stuckPlacement() already does for a
- * rider crossing between layouts. Item coordinates are centres and world y
- * points up, hence the halves and the minus.
- *
- * The fraction is *approximate*: a tile's aspect is clamped to 1:2..2:1
- * (ratioOf) so no one picture can own a column, so a very tall photograph is
- * drawn shorter here than on the board, and a star pressed near its bottom
- * lands a little higher up the photograph than the thumb did. The
- * alternative - refusing to place on clamped tiles at all - is a worse
- * answer to a smaller problem.
+ * A tap as a world point on the item it landed on, or null. Item coordinates are
+ * centres with y up. Approximate on a tile whose shape is clamped (ratioOf()).
  */
 function feedPointToWorld(clientX: number, clientY: number): Point | null {
   const el = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('.feed-tile');
@@ -1468,18 +1092,8 @@ function feedPointToWorld(clientX: number, clientY: number): Point | null {
   return { x: item.x + (fx - 0.5) * item.w, y: item.y - (fy - 0.5) * item.h };
 }
 
-/**
- * Draw every pinned sticker on its host's tile.
- *
- * Positioned as a percentage of the tile, not pixels, which is what lets this
- * run once per render and survive every relayout underneath: columns are
- * re-measured on every resize, but the sticker's *fraction* of its host does
- * not change when the tile does.
- *
- * A sticker on a note on a photograph is drawn on the note's tile - the note
- * is what it's stuck to, the same walk stuckTo() gives everywhere, taken one
- * step rather than to the root.
- */
+/** Draw pinned stickers on their host's tile, as percentages, so relayouts don't
+ *  move them. */
 function paintStickers() {
   if (!gridEl) return;
   for (const el of gridEl.querySelectorAll('.feed-sticker')) el.remove();
@@ -1510,23 +1124,12 @@ function stickerOverlay(it: Item, host: Item) {
   return svg;
 }
 
-// ---------------------------------------------------------------------------
-// Notes stuck on a card
-//
-// On the canvas a stuck note sits on its host. On the wall it had a tile of its
-// own, somewhere else in the order, which cut it from the card it is about. So
-// it takes no slot: it rides the host's tile, counted by a small sticky in the
-// tile's top-right corner, and a press on that lays the notes open over the
-// tile. Top right, clear of the pick circle top left and the play badge in the
-// middle.
-// ---------------------------------------------------------------------------
+// --- Notes stuck on a card ---
+// A stuck note takes no slot: it rides its host's tile, counted by a small sticky
+// top right, which opens the notes over the tile.
 
-/**
- * The tile a stuck note rides: its host, or for a note on a note, the first
- * host up the chain that has a tile. Null when the chain ends at something the
- * wall does not draw (see HIDDEN) or goes round, and then the note keeps a tile
- * of its own rather than vanishing.
- */
+/** The tile a stuck note rides: the first host up the chain that has one, else
+ *  null and the note keeps a tile. */
 function riderHost(note: Item): Item | null {
   const seen = new Set([note.id]);
   let host = stuckTo(note);
@@ -1552,11 +1155,7 @@ function ridersByHost() {
   return out;
 }
 
-/**
- * Put the notes button, and the notes when open, on every mounted tile. Only a
- * tile whose notes changed is redrawn, so a scroll that mounts one tile leaves
- * an open one where its reader left it.
- */
+/** Only a tile whose notes changed is redrawn, so an open one stays open. */
 function paintRiders() {
   for (const [id, t] of tiles) {
     const notes = riders.get(id) || [];
@@ -1584,16 +1183,13 @@ function toggleNotes(id: string) {
   t.el.querySelector('.feed-notes-btn')?.setAttribute('aria-expanded', String(open));
 }
 
-/** The note's own sheet colour, as fillNote() reads it. */
+/** Through noteTint(), never a raw meta value, which could be a `url(...)`. */
 function paintNoteSheet(el: HTMLElement, note: Item) {
   const tint = noteTint(note.meta?.tint);
   if (tint) el.style.background = `var(--note-${tint})`;
 }
 
-/**
- * Keep a press inside the notes off the tile under them. The tile is itself a
- * button (wireOpen()), and without this a press here would open the card too.
- */
+/** Keep a press inside the notes off the tile under them. */
 function ownPresses(el: HTMLElement) {
   el.addEventListener('click', e => e.stopPropagation());
   el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
@@ -1633,18 +1229,11 @@ function notesLayer(id: string, notes: Item[]) {
 }
 
 function scheduleLayout() {
-  if (layoutRaf || typeof requestAnimationFrame !== 'function') return;
+  if (layoutRaf) return;
   layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; layout(); });
 }
 
-/**
- * Recompute the column count and the whole wall's shape, then mount the window.
- *
- * This sizes every item into a slot - a size for all, which is what keeps the
- * scrollbar honest - and then cullWindow() puts a DOM tile only under the
- * screenful near the viewport. The empty plate rides here because this is where
- * the item count is read; a frame's delay showing it is invisible.
- */
+/** Size every item into a slot, then mount the window. */
 function layout() {
   if (!gridEl || board.layoutMode !== 'mobile') return;
   const width = gridEl.clientWidth;
@@ -1685,11 +1274,7 @@ function layout() {
   if (was.size) slideTiles(was);
 }
 
-/**
- * A reflow seen moving: each tile that was already mounted slides from its old
- * box to its new one, on the individual `translate`, which composes with the
- * placement `transform` and stays on the compositor. A size change still jumps.
- */
+/** Mounted tiles slide from old box to new on `translate`; size jumps. */
 function slideTiles(was: Map<string, Box>) {
   let ms = -1;
   let easing = '';
@@ -1702,7 +1287,7 @@ function slideTiles(was: Map<string, Box>) {
     let dy = from.y - to.y;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
     if (ms < 0) {
-      ms = reducedMotion() || typeof t.el.animate !== 'function' ? 0 : baseMs();
+      ms = reducedMotion() ? 0 : baseMs();
       easing = readToken('--ease') || 'ease';
     }
     if (!(ms > 0)) return;
@@ -1728,21 +1313,17 @@ function slideTiles(was: Map<string, Box>) {
 const WINDOW_SCREENS = 1;
 
 function scheduleCull() {
-  if (cullRaf || typeof requestAnimationFrame !== 'function') { cullWindow(); return; }
+  if (cullRaf) { cullWindow(); return; }
   cullRaf = requestAnimationFrame(() => { cullRaf = 0; cullWindow(); });
 }
 
+/** The grid's top in the scroller's own content coordinates. */
+const gridTopIn = (scroller: HTMLElement, grid: HTMLElement) =>
+  grid.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+
 /**
- * Mount the tiles whose slot falls inside the window, drop the rest. This is the
- * heart of the windowing: a board of hundreds keeps a wall of a dozen live
- * nodes, the same trade canvas/items.ts makes with its cull.
- *
- * The now-playing clip is the one exemption, exactly as on the canvas: removing
- * a <video> from the document pauses it, so the tile that is sounding is kept
- * mounted wherever it has scrolled to.
- *
- * Stickers ride here too - a pinned sticker's host tile only exists while in the
- * window, so paintStickers() is re-run on every cull rather than once per layout.
+ * Mount the tiles in the window, drop the rest. A playing video's tile stays
+ * (removing it pauses it), and paintStickers() runs on every cull.
  */
 function cullWindow(reposition = false) {
   if (!root || !gridEl) return;
@@ -1751,9 +1332,8 @@ function cullWindow(reposition = false) {
   const margin = view * WINDOW_SCREENS;
   const viewTop = scrollTop - margin;
   const viewBottom = scrollTop + view + margin;
-  // gridEl's top in the scroller's own content coordinates - one rect read,
-  // hoisted out of the loop so the whole pass forces at most one layout flush.
-  const gridTop = gridEl.getBoundingClientRect().top - root.getBoundingClientRect().top + scrollTop;
+  // Out of the loop, so the whole pass forces at most one layout flush.
+  const gridTop = gridTopIn(root, gridEl);
 
   const npEl = nowPlaying()?.el || null;
   const wanted = new Set<string>();
@@ -1800,12 +1380,8 @@ const FOUND_MS = 1600;
 let foundId: string | null = null;
 let foundTimer = 0;
 
-/**
- * Scroll the wall to an item's tile and light it - what Find does on the Feed
- * in place of the canvas's flight (research/old/done-2026-09-15.md, R26).
- * False when the wall is not on screen or the item has no tile on it, so the
- * caller can fly the canvas instead.
- */
+/** Scroll to an item's tile and light it (Find on the Feed). False: fly the
+ *  canvas instead. */
 export function revealInFeed(id: string): boolean {
   if (!root || !gridEl || !root.getClientRects().length) return false;
   // A stuck note has no tile: its host's tile is shown, with the notes laid open.
@@ -1819,8 +1395,7 @@ export function revealInFeed(id: string): boolean {
     if (tiles.has(id)) toggleNotes(id);
     else notesOpen.add(id);
   }
-  const gridTop = gridEl.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-  const top = gridTop + s.box.y - (root.clientHeight - s.box.h) / 2;
+  const top = gridTopIn(root, gridEl) + s.box.y - (root.clientHeight - s.box.h) / 2;
   root.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? 'auto' : 'smooth' });
   if (foundId) tiles.get(foundId)?.el.classList.remove('is-found');
   foundId = id;
@@ -1878,15 +1453,10 @@ function dropTile(t: Tile, leave = false) {
   if (!leave || !exitTile(t.el)) t.el.remove();
 }
 
-/**
- * A deleted tile on screen fades and shrinks out rather than vanishing, as the
- * canvas plays an exit for the same delete. False when there is nothing to see:
- * off screen, or motion flattened by the Quality dial. Reduced motion keeps
- * the fade and drops the shrink.
- */
+/** A deleted tile fades and shrinks out. False when off screen or motion is off. */
 function exitTile(el: HTMLElement): boolean {
   const ms = fastMs();
-  if (!root || !(ms > 0) || typeof el.animate !== 'function') return false;
+  if (!root || !(ms > 0)) return false;
   const box = el.getBoundingClientRect();
   const view = root.getBoundingClientRect();
   if (box.bottom < view.top || box.top > view.bottom) return false;

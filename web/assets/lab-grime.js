@@ -1,22 +1,22 @@
 // web/assets/js/ui/clean/mess.ts
 var MESS = {
-  lime: { tool: "washer", family: "field", label: "limescale" },
-  dirt: { tool: "washer", family: "field", label: "windblown dirt" },
-  rust: { tool: "washer", family: "field", label: "rust" },
-  tar: { tool: "washer", family: "field", label: "tar" },
-  coffee: { tool: "washer", family: "field", label: "a coffee ring" },
-  ink: { tool: "washer", family: "field", label: "ink" },
-  film: { tool: "washer", family: "field", label: "a film of dust" },
-  leaves: { tool: "glove", family: "debris", bulk: 1, label: "leaves" },
-  crumbs: { tool: "glove", family: "debris", bulk: 1, label: "crumbs" },
-  gum: { tool: "glove", family: "debris", bulk: 1, label: "gum" },
-  paper: { tool: "glove", family: "debris", bulk: 2, label: "crumpled paper" },
-  cap: { tool: "glove", family: "debris", bulk: 1, label: "a bottle cap" },
-  dust: { tool: "glove", family: "debris", bulk: 1, label: "a ball of dust" },
-  tape: { tool: "glove", family: "debris", bulk: 1, label: "masking tape" },
-  sticky: { tool: "glove", family: "debris", bulk: 1, label: "a sticky note" },
-  cobweb: { tool: "duster", family: "web", label: "cobweb" },
-  track: { tool: "washer", family: "track", label: "muddy prints" }
+  lime: { tool: "washer", family: "field" },
+  dirt: { tool: "washer", family: "field" },
+  rust: { tool: "washer", family: "field" },
+  tar: { tool: "washer", family: "field" },
+  coffee: { tool: "washer", family: "field" },
+  ink: { tool: "washer", family: "field" },
+  film: { tool: "washer", family: "field" },
+  leaves: { tool: "glove", family: "debris", bulk: 1 },
+  crumbs: { tool: "glove", family: "debris", bulk: 1 },
+  gum: { tool: "glove", family: "debris", bulk: 1 },
+  paper: { tool: "glove", family: "debris", bulk: 2 },
+  cap: { tool: "glove", family: "debris", bulk: 1 },
+  dust: { tool: "glove", family: "debris", bulk: 1 },
+  tape: { tool: "glove", family: "debris", bulk: 1 },
+  sticky: { tool: "glove", family: "debris", bulk: 1 },
+  cobweb: { tool: "duster", family: "web" },
+  track: { tool: "washer", family: "track" }
 };
 var GRIMES = ["lime", "lime", "dirt", "dirt", "rust", "rust", "tar", "film"];
 var rand = (rng2, lo, hi) => lo + rng2() * (hi - lo);
@@ -25,185 +25,6 @@ for (const kind of Object.keys(MESS)) {
   const { family, tool } = MESS[kind];
   if (!FAMILY_TOOLS[family].includes(tool)) FAMILY_TOOLS[family].push(tool);
 }
-
-// web/assets/js/cuelume/recipes.ts
-var RECIPES = {
-  /** A soft two-note ascending bell, like a confirmation tink. */
-  chime: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1046.5, attack: 6e-3, decay: 0.22, peak: 0.09 },
-      { kind: "tone", waveform: "sine", frequency: 1568, offset: 0.09, attack: 6e-3, decay: 0.26, peak: 0.08 }
-    ],
-    shimmer: { delay: 0.12, feedback: 0.25, wet: 0.18, lowpass: 4e3 }
-  },
-  /** A quick ascending twinkle of four notes - bright and playful. */
-  sparkle: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1760, offset: 0, attack: 3e-3, decay: 0.09, peak: 0.045 },
-      { kind: "tone", waveform: "sine", frequency: 2217, offset: 0.045, attack: 3e-3, decay: 0.09, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 2637, offset: 0.09, attack: 3e-3, decay: 0.1, peak: 0.038 },
-      { kind: "tone", waveform: "sine", frequency: 3520, offset: 0.135, attack: 3e-3, decay: 0.12, peak: 0.032 }
-    ],
-    shimmer: { delay: 0.07, feedback: 0.35, wet: 0.22, lowpass: 6e3 }
-  },
-  /** A single note gliding smoothly downward, like a drop of water. */
-  droplet: {
-    masterGain: 0.55,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 1200, glideTo: 550, glideTime: 0.14, attack: 4e-3, decay: 0.2, peak: 0.075 }
-    ],
-    shimmer: { delay: 0.09, feedback: 0.2, wet: 0.15, lowpass: 3e3 }
-  },
-  /** A warm, slow-swelling pad from two gently detuned sines. */
-  bloom: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 528, attack: 0.06, decay: 0.32, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 528, detune: 12, attack: 0.06, decay: 0.34, peak: 0.05 }
-    ],
-    shimmer: { delay: 0.15, feedback: 0.2, wet: 0.12, lowpass: 2500 }
-  },
-  /** A soft hush with a falling tone - the quietest thing in the palette. */
-  whisper: {
-    masterGain: 0.48,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1600, filterQ: 0.7, attack: 0.025, decay: 0.13, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 880, glideTo: 660, glideTime: 0.14, offset: 0.01, attack: 0.012, decay: 0.14, peak: 0.025 }
-    ]
-  },
-  /** A focused bandpass tick with a bright sine ping on top - crisp and instant. */
-  tick: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 5400, filterQ: 1.8, attack: 1e-3, decay: 0.018, peak: 0.14 },
-      { kind: "tone", waveform: "sine", frequency: 2600, attack: 1e-3, decay: 0.012, peak: 0.018 }
-    ]
-  },
-  /** A dull, muted knock - a key bottoming out. */
-  press: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 1700, filterQ: 1.4, attack: 1e-3, decay: 0.02, peak: 0.13 }
-    ]
-  },
-  /** A brighter, springier tick - a key returning. */
-  release: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 4600, filterQ: 1.8, attack: 1e-3, decay: 0.016, peak: 0.12 },
-      { kind: "tone", waveform: "sine", frequency: 3200, offset: 6e-3, attack: 1e-3, decay: 0.05, peak: 0.02 }
-    ]
-  },
-  /** A two-part click-clack, like a mechanical switch flipping between states. */
-  toggle: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 2200, filterQ: 1.6, attack: 1e-3, decay: 0.016, peak: 0.12 },
-      { kind: "noise", filterType: "bandpass", filterFrequency: 3800, filterQ: 1.6, offset: 0.024, attack: 1e-3, decay: 0.02, peak: 0.1 }
-    ]
-  },
-  /** A short, warm three-note ascending confirmation - "done", not a fanfare. */
-  success: {
-    masterGain: 0.5,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 880, attack: 4e-3, decay: 0.09, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 1108.73, offset: 0.06, attack: 4e-3, decay: 0.1, peak: 0.06 },
-      { kind: "tone", waveform: "sine", frequency: 1318.51, offset: 0.12, attack: 4e-3, decay: 0.18, peak: 0.07 }
-    ],
-    shimmer: { delay: 0.1, feedback: 0.22, wet: 0.16, lowpass: 4500 }
-  },
-  /** A muted knock followed by two descending tones - a calm, recoverable refusal. */
-  error: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 850, filterQ: 1.1, attack: 1e-3, decay: 0.035, peak: 0.13 },
-      { kind: "tone", waveform: "triangle", frequency: 440, offset: 0.025, attack: 4e-3, decay: 0.09, peak: 0.045 },
-      { kind: "tone", waveform: "triangle", frequency: 349.23, offset: 0.1, attack: 4e-3, decay: 0.14, peak: 0.04 }
-    ]
-  },
-  /** A papery filtered flick with a tiny glass tick - pages and carousels. */
-  page: {
-    masterGain: 0.38,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1800, filterQ: 0.7, attack: 6e-3, decay: 0.08, peak: 0.11 },
-      { kind: "noise", filterType: "bandpass", filterFrequency: 4200, filterQ: 1.2, offset: 0.04, attack: 4e-3, decay: 0.065, peak: 0.08 },
-      { kind: "tone", waveform: "sine", frequency: 2400, offset: 0.075, attack: 2e-3, decay: 0.045, peak: 0.02 }
-    ]
-  },
-  /** A brief unresolved lift - work has started. */
-  loading: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 1400, filterQ: 0.6, attack: 0.035, decay: 0.14, peak: 0.035 },
-      { kind: "tone", waveform: "sine", frequency: 420, glideTo: 630, glideTime: 0.18, attack: 0.025, decay: 0.18, peak: 0.05 }
-    ],
-    shimmer: { delay: 0.11, feedback: 0.18, wet: 0.12, lowpass: 2800 }
-  },
-  /** A quick lock-on sweep resolving to a clear tone - the system is ready. */
-  ready: {
-    masterGain: 0.48,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 3600, filterQ: 1.8, attack: 1e-3, decay: 0.02, peak: 0.11 },
-      { kind: "tone", waveform: "triangle", frequency: 330, glideTo: 660, glideTime: 0.12, offset: 0.012, attack: 4e-3, decay: 0.16, peak: 0.055 },
-      { kind: "tone", waveform: "sine", frequency: 990, offset: 0.13, attack: 4e-3, decay: 0.22, peak: 0.06 }
-    ],
-    shimmer: { delay: 0.1, feedback: 0.16, wet: 0.1, lowpass: 4200 }
-  },
-  /** A compact synthetic chirp - crisp feedback for a primary control. */
-  pulse: {
-    masterGain: 0.42,
-    layers: [
-      { kind: "noise", filterType: "bandpass", filterFrequency: 2600, filterQ: 2.4, attack: 1e-3, decay: 0.022, peak: 0.08 },
-      { kind: "tone", waveform: "triangle", frequency: 620, glideTo: 1240, glideTime: 0.07, attack: 2e-3, decay: 0.085, peak: 0.055 }
-    ]
-  },
-  /** A fast three-step locator signal - playful, secondary. */
-  scan: {
-    masterGain: 0.4,
-    layers: [
-      { kind: "tone", waveform: "sine", frequency: 740, attack: 2e-3, decay: 0.055, peak: 0.05 },
-      { kind: "tone", waveform: "sine", frequency: 1110, offset: 0.045, attack: 2e-3, decay: 0.055, peak: 0.045 },
-      { kind: "tone", waveform: "sine", frequency: 1665, offset: 0.09, attack: 2e-3, decay: 0.07, peak: 0.04 }
-    ],
-    shimmer: { delay: 0.065, feedback: 0.16, wet: 0.1, lowpass: 4200 }
-  },
-  /** A rising harmonic portal with a soft tail - somewhere has been arrived at. */
-  arrival: {
-    masterGain: 0.44,
-    layers: [
-      { kind: "noise", filterType: "lowpass", filterFrequency: 900, filterQ: 0.8, attack: 0.05, decay: 0.24, peak: 0.035 },
-      { kind: "tone", waveform: "sine", frequency: 220, glideTo: 440, glideTime: 0.32, attack: 0.04, decay: 0.34, peak: 0.055 },
-      { kind: "tone", waveform: "sine", frequency: 659.25, offset: 0.12, attack: 0.045, decay: 0.32, peak: 0.04 },
-      { kind: "tone", waveform: "sine", frequency: 987.77, offset: 0.19, attack: 0.045, decay: 0.34, peak: 0.032 }
-    ],
-    shimmer: { delay: 0.16, feedback: 0.28, wet: 0.18, lowpass: 3200 }
-  }
-};
-var SOUND_NAMES = (
-  // SAFETY: as above.
-  Object.keys(RECIPES)
-);
-var CUES = {
-  pick: { sound: "toggle" },
-  tap: { sound: "tick" },
-  say: { sound: "press" },
-  on: { sound: "pulse" },
-  off: { sound: "pulse", reverse: true },
-  rise: { sound: "chime" },
-  fall: { sound: "chime", reverse: true },
-  done: { sound: "success" },
-  fail: { sound: "error" },
-  note: { sound: "page" },
-  arrive: { sound: "arrival" },
-  sweep: { sound: "ready" }
-};
-var CUE_NAMES = (
-  // SAFETY: as above.
-  Object.keys(CUES)
-);
-var MAX_TRIM = 10 ** (10 / 20);
 
 // web/assets/js/notify.ts
 var NOWHERE = Object.freeze({
@@ -326,45 +147,29 @@ var common = (relief, gloss = 0, shine = 1) => ({
   sat: 1,
   warmth: 0,
   cover: 0.8,
-  bands: 0,
   patch: 0,
-  edge: 0,
-  poster: 0
+  edge: 0
 });
 var LOOK = {
-  /** Degrees round the screen (0 is right, -90 up) and up off the card, and
-   *  how dark a face turned fully away from it gets. */
+  /** Degrees round (0 right, -90 up) and above the card; shadow brightness. */
   light: { azimuth: -127.5, elevation: 40.9, ambient: 0.3 },
-  /** How far one card's crust may stray from the next of its kind: its scale
-   *  in octaves either way, its tone and cover as a share, its warmth. Rolled
-   *  from the card's seed, so a card keeps its look across a repaint. */
+  /** How far one card may stray from another of its kind, rolled from its seed;
+   *  scale is in octaves. */
   vary: { scale: 0.7, tone: 0.12, warmth: 0.3, cover: 0.1, patch: 0.25 },
-  /** How many tide marks the drying left, how much of it has built up into
-   *  crust, how much cover the thin film between keeps, how much iron has
-   *  yellowed it, and the share of places a dried drop left a spot. */
+  /** Tide marks, built-up crust, film cover, iron yellowing, share of spots. */
   lime: { ...common(0.012), patch: 0.3, edge: 0.35, cover: 0.85, rings: 5, crust: 0.45, film: 0.45, stain: 0.35, spots: 0.35 },
-  /** How strongly it piled into drifts, how streaked along the wind, how
-   *  close the ripples lie, how gritty the soil, and how much cover the
-   *  scoured places keep. */
+  /** Drifts, wind streaks, ripple spacing, grit, cover in scoured places. */
   dirt: { ...common(0.014), patch: 0.2, cover: 0.9, drift: 0.7, scour: 0.6, ripples: 16, grit: 0.4, thin: 0.35 },
-  /** Flake frequency, where old gives way to orange (lower is more orange),
-   *  how many pits, how much of it has blistered into lifting scale, how
-   *  strongly it runs down in streaks, and how far across the card it has
-   *  spread from where it started (1 is about to reach the far side). Always
-   *  opaque - see `rust`. */
+  /** Flake frequency, age (lower is more orange), pits, scale, runs, and
+   *  `spread` across the card (1 nearly reaches the far side). */
   rust: { ...common(0.03), patch: 0.3, edge: 0.25, flakes: 12, age: 0.4, pits: 0.12, scaly: 0.7, runs: 0.6, spread: 0.76 },
-  /** How deep the sag wrinkles are, and the share of cells with a blister. */
+  /** Wrinkle depth, share of cells with a blister. */
   tar: { ...common(0.02, 0.8, 60), patch: 0.15, wrinkles: 0.2, blisters: 0.2 },
-  /** A spill is a few overlapping rounds - a cup set down three times - not
-   *  one: how many, how big against the card, how much of the darkness is
-   *  the tide line rather than the body, and how much cover the body keeps
-   *  (1 is as solid as the ring; a stain is in the paper and thin). */
+  /** Overlapping rounds, their size, darkness in the tide line, body cover. */
   coffee: { ...common(4e-3, 0.1, 12), blots: 4, size: 0.26, tide: 0.9, body: 0.35, drops: 3 },
-  /** Blots, their size, how far the edge frays along the fibres, the
-   *  droplets thrown clear, and how much darker it dried at its rim. */
+  /** Blots, size, edge fray, droplets, darker rim. */
   ink: { ...common(6e-3, 0.25, 26), blots: 5, size: 0.2, fray: 0.15, drops: 6, rim: 0.6 },
-  /** How much the finger wipes thin it, the grain's frequency, how many wipes
-   *  cross it and how narrow they are (higher is finer). */
+  /** Wipe strength, grain frequency, wipe count, narrowness (higher is finer). */
   film: { ...common(8e-3), edge: 0.3, patch: 0.3, cover: 0.75, wipe: 0.75, grain: 70, streaks: 4, fine: 0.7 }
 };
 var GRIME_KINDS = ["lime", "dirt", "rust", "tar", "coffee", "ink", "film"];
@@ -479,8 +284,8 @@ var dirt = (seed, x, y, rich) => {
   const drift = gfbm(x * 1.6 + 3, y * 1.6, seed + 73, 2);
   const banks = 0.5 + (drift - 0.5) * 1.6 * L.drift;
   const thick = clamp01(banks + (streak - 0.5) * 1.4 * L.scour);
-  const bend = (gnoise(across * 2.5, along * 1.5, seed + 74) - 0.5) * 1.4;
-  const f = along * L.ripples * (0.85 + 0.3 * drift) + bend;
+  const bend2 = (gnoise(across * 2.5, along * 1.5, seed + 74) - 0.5) * 1.4;
+  const f = along * L.ripples * (0.85 + 0.3 * drift) + bend2;
   const p = f - Math.floor(f);
   const where = smooth(0.4, 0.7, gnoise(x * 2.1 + 5, y * 2.1, seed + 77));
   const ripple = (p < 0.78 ? p / 0.78 : (1 - p) / 0.22) * smooth(0.3, 0.65, thick) * where;
@@ -661,8 +466,6 @@ function crustRows(c, w, h, rich) {
   const tone = k.tone * (1 + LOOK.vary.tone * roll(2));
   const warmth = k.warmth + LOOK.vary.warmth * roll(3);
   const cover = m.bloom ? 1 : clamp01(k.cover * (1 + LOOK.vary.cover * roll(4)));
-  const bands = Math.round(k.bands);
-  const poster = Math.round(k.poster);
   const patch = clamp01(k.patch + LOOK.vary.patch * roll(5));
   const px = new Uint8ClampedArray(w * h * 4);
   const n = w * h;
@@ -723,8 +526,7 @@ function crustRows(c, w, h, rich) {
       const nx = -dx * inv;
       const ny = -dy * inv;
       const nz = inv;
-      let lit = Math.max(0, nx * lx + ny * ly + nz * lz) / lz;
-      if (bands >= 2) lit = Math.round(lit * (bands - 1)) / (bands - 1);
+      const lit = Math.max(0, nx * lx + ny * ly + nz * lz) / lz;
       const shade = ambient + (1 - ambient) * lit;
       let r = col[i * 3] * shade;
       let g = col[i * 3 + 1] * shade;
@@ -736,14 +538,6 @@ function crustRows(c, w, h, rich) {
         r += (196 - r) * sky + (250 - r) * s;
         g += (182 - g) * sky + (246 - g) * s;
         b += (160 - b) * sky + (236 - b) * s;
-      }
-      if (poster >= 2) {
-        const lum = r * 0.299 + g * 0.587 + b * 0.114;
-        const q = Math.round(lum / 255 * (poster - 1)) / (poster - 1) * 255;
-        const f = lum > 1 ? q / lum : 1;
-        r *= f;
-        g *= f;
-        b *= f;
       }
       px[o] = r;
       px[o + 1] = g;
@@ -842,8 +636,6 @@ var RANGE = {
   wipe: [0, 1, 0.01],
   grain: [10, 160, 1],
   cover: [0.2, 1, 0.01],
-  bands: [0, 8, 1],
-  poster: [0, 8, 1],
   patch: [0, 1, 0.01],
   edge: [0, 1, 0.01],
   rings: [1, 14, 0.5],
@@ -876,56 +668,16 @@ var ALL = {
   cover: [0.2, 1, 0.01],
   patch: [0, 1, 0.01],
   edge: [0, 1, 0.01],
-  bands: [0, 8, 1],
-  poster: [0, 8, 1],
   sat: [0, 2, 0.01],
   tone: [0.4, 1.6, 0.01]
 };
 var STORE = "mbrd.lab.grime";
 var DEFAULTS = JSON.parse(JSON.stringify(LOOK));
 var DEFAULT_DEAL = [...GRIMES];
-var VARIED = { scale: 0.7, tone: 0.12, warmth: 0.3, cover: 0.1, patch: 0.25 };
-var DEAL_REDESIGN = ["lime", "lime", "dirt", "dirt", "rust", "rust", "tar", "film"];
-var PRESETS = {
-  today: { look: {}, deal: DEFAULT_DEAL },
-  illustrated: {
-    look: {
-      light: { ambient: 0.55 },
-      vary: { ...VARIED, scale: 0.6, cover: 0.08, patch: 0.2 },
-      lime: { patch: 0.2, edge: 0.3, bands: 3, poster: 5, relief: 8e-3, sat: 1.25, cover: 0.9 },
-      dirt: { bands: 3, poster: 5, relief: 0.01, sat: 1.25, cover: 0.92 },
-      rust: { patch: 0.2, edge: 0.2, bands: 3, poster: 5, relief: 0.014, sat: 1.2, scale: 1.5 },
-      tar: { bands: 3, poster: 5, relief: 0.02, cover: 0.92, scale: 1.5, gloss: 1, shine: 30 },
-      coffee: { body: 0.35, tide: 0.95, bands: 3, poster: 5, sat: 1.25, cover: 0.92, drops: 3 },
-      ink: { fray: 0.1, bands: 3, poster: 5, cover: 0.95, drops: 6, rim: 0.6 },
-      film: { fine: 0.8, streaks: 4, edge: 0.3, patch: 0.3, cover: 0.8, bands: 3, poster: 5 }
-    },
-    deal: DEAL_REDESIGN
-  },
-  heavy: {
-    look: {
-      light: { ambient: 0.16, elevation: 32 },
-      vary: { ...VARIED, cover: 0.08 },
-      lime: { patch: 0.35, edge: 0.5, relief: 0.024, cover: 0.9, crust: 0.6 },
-      dirt: { relief: 0.026, cover: 0.93, drift: 0.9, grit: 0.6 },
-      rust: { patch: 0.3, edge: 0.4, pits: 0.18, scaly: 0.85, spread: 0.82, relief: 0.04, sat: 0.9 },
-      tar: { patch: 0.15, relief: 0.038, cover: 0.92 },
-      coffee: { body: 0.4, tide: 0.9, relief: 8e-3, drops: 3 },
-      ink: { fray: 0.15, relief: 0.011, drops: 6, rim: 0.6 },
-      film: { fine: 0.7, streaks: 4, edge: 0.45, patch: 0.35, cover: 0.8, relief: 9e-3 }
-    },
-    deal: DEAL_REDESIGN
-  }
-};
 var table = () => LOOK;
 var cards = [];
 var queue = /* @__PURE__ */ new Set();
-var view = { mode: "compare", perRow: 6, shape: "mixed", rich: true, show: new Set(GRIME_KINDS) };
-var LOOK_BLURB = {
-  today: "What the game draws now - the varied look: natural materials, every card its own.",
-  illustrated: "Flat painted patches and stepped shading, like a poster.",
-  heavy: "Deep relief under a low light: gritty rust, wet glossy tar."
-};
+var view = { perRow: 6, shape: "mixed", rich: true, show: new Set(GRIME_KINDS) };
 var DEALT = 12;
 var seedBase = 1;
 var frame = 0;
@@ -1001,32 +753,15 @@ function drain() {
   const until = performance.now() + 14;
   for (const c of queue) {
     queue.delete(c);
-    if (!c.dealt && !c.look && !view.show.has(c.kind)) continue;
+    if (!c.dealt && !view.show.has(c.kind)) continue;
     const ctx = c.crust.getContext("2d");
     if (!ctx) continue;
     ctx.clearRect(0, 0, c.w, c.h);
-    under(c.look, () => paintField(ctx, { kind: c.kind, seed: c.seed }, c.w, c.h, view.rich));
+    paintField(ctx, { kind: c.kind, seed: c.seed }, c.w, c.h, view.rich);
     c.washed = false;
     if (performance.now() > until) break;
   }
   if (queue.size) frame = requestAnimationFrame(drain);
-}
-function under(name, fn) {
-  const preset = name ? PRESETS[name] : null;
-  if (!preset) {
-    fn();
-    return;
-  }
-  const look = table();
-  const kept = JSON.parse(JSON.stringify(look));
-  for (const [section, knobs] of Object.entries(DEFAULTS))
-    for (const [key, was] of Object.entries(knobs)) look[section][key] = preset.look[section]?.[key] ?? was;
-  try {
-    fn();
-  } finally {
-    for (const [section, knobs] of Object.entries(kept))
-      for (const [key, value] of Object.entries(knobs)) look[section][key] = value;
-  }
 }
 function wash(card, e) {
   const box = card.crust.getBoundingClientRect();
@@ -1037,8 +772,8 @@ function wash(card, e) {
   eraseAt(ctx, x, y, 22, 22, 0.35, Math.random);
   card.washed = true;
 }
-function makeCard(kind, seed, w, h, face, dealt, look = null) {
-  const card = { kind, seed, w, h, face, crust: el("canvas", "crust"), washed: false, dealt, look };
+function makeCard(kind, seed, w, h, face, dealt) {
+  const card = { kind, seed, w, h, face, crust: el("canvas", "crust"), washed: false, dealt };
   const host = el("div", "card");
   host.dataset.seed = String(seed);
   host.title = `${kind}, seed ${seed} - drag to wash`;
@@ -1057,7 +792,7 @@ function makeCard(kind, seed, w, h, face, dealt, look = null) {
     if (card.crust.hasPointerCapture(e.pointerId)) wash(card, e);
   });
   host.append(canvas, card.crust);
-  if (dealt || look) host.append(el("span", "tag", kind));
+  if (dealt) host.append(el("span", "tag", kind));
   cards.push(card);
   return host;
 }
@@ -1079,65 +814,12 @@ function buildDealt(board) {
   row.append(strip);
   board.append(row);
 }
-var COMPARE_DEALT = 6;
-function buildCompare(board) {
-  const grid = el("div", "compare");
-  const shapes = SHAPES.mixed;
-  const small = (n) => Math.round(n * 0.62);
-  for (const [name, preset] of Object.entries(PRESETS)) {
-    const col = el("section", "look");
-    const head = el("div", "look-head");
-    const tune = el("button", "", "tune this");
-    tune.type = "button";
-    tune.title = "Open this look on the sliders";
-    tune.addEventListener("click", () => {
-      setMode("tune");
-      applyPreset(name);
-    });
-    head.append(el("h3", "", name), tune);
-    col.append(head, el("p", "blurb", LOOK_BLURB[name] ?? ""));
-    col.append(el("h4", "", "a board of pictures"));
-    const dealt = el("div", "strip");
-    const r = rng(seedBase * 31 + 5);
-    for (let i = 0; i < COMPARE_DEALT; i++) {
-      const pick = preset.deal[Math.floor(r() * preset.deal.length)];
-      const grime = GRIME_KINDS.find((g) => g === pick);
-      if (!grime) continue;
-      const [w, h] = shapes[i % shapes.length];
-      const seed = seedBase * 104723 + i * 2654435761 >>> 0;
-      dealt.append(makeCard(grime, seed, small(w), small(h), i % 2 ? 3 : 0, false, name));
-    }
-    col.append(dealt, el("h4", "", "every grime"));
-    const every = el("div", "strip");
-    GRIME_KINDS.forEach((kind, k) => {
-      const [w, h] = shapes[k % shapes.length];
-      const seed = seedBase * 7919 + k * 104729 >>> 0;
-      every.append(makeCard(kind, seed, small(w), small(h), k % 4, false, name));
-    });
-    col.append(every);
-    grid.append(col);
-  }
-  board.append(grid);
-}
-function setMode(mode) {
-  view.mode = mode;
-  document.body.classList.toggle("is-compare", mode === "compare");
-  for (const b of document.querySelectorAll("#modes button")) {
-    toggle(b, b.dataset.mode === mode);
-  }
-  buildBoard();
-}
 function buildBoard() {
   const board = document.getElementById("board");
   if (!board) return;
   board.replaceChildren();
   cards.length = 0;
   queue.clear();
-  if (view.mode === "compare") {
-    buildCompare(board);
-    repaint(() => true);
-    return;
-  }
   buildDealt(board);
   const shapes = SHAPES[view.shape] ?? SHAPES.mixed;
   for (const kind of GRIME_KINDS) {
@@ -1313,14 +995,10 @@ function printOut() {
   }
   out.textContent = lines.length ? lines.join("\n") : "nothing moved yet";
 }
-function applyPreset(name) {
-  const preset = PRESETS[name];
-  if (!preset) return;
+function resetAll() {
   const look = table();
-  for (const [section, knobs] of Object.entries(DEFAULTS))
-    for (const [key, was] of Object.entries(knobs)) look[section][key] = preset.look[section]?.[key] ?? was;
-  const deal = preset.deal.flatMap((k) => GRIME_KINDS.filter((g) => g === k));
-  GRIMES.splice(0, GRIMES.length, ...deal);
+  for (const [section, knobs] of Object.entries(DEFAULTS)) Object.assign(look[section], knobs);
+  GRIMES.splice(0, GRIMES.length, ...DEFAULT_DEAL);
   save();
   buildSliders();
   printOut();
@@ -1353,30 +1031,12 @@ function buildControls() {
     }
   }
   const on = (id, type, fn) => document.getElementById(id)?.addEventListener(type, fn);
-  const presets = document.getElementById("presets");
-  if (presets) {
-    presets.replaceChildren();
-    for (const name of Object.keys(PRESETS)) {
-      const b = el("button", "", name);
-      b.type = "button";
-      b.addEventListener("click", () => applyPreset(name));
-      presets.append(b);
-    }
-  }
-  for (const b of document.querySelectorAll("#modes button")) {
-    b.addEventListener("click", () => setMode(b.dataset.mode === "tune" ? "tune" : "compare"));
-  }
   on("reseed", "click", () => {
     seedBase++;
     buildBoard();
   });
-  on("reseed-compare", "click", () => {
-    seedBase++;
-    buildBoard();
-  });
-  on("unwash-compare", "click", () => repaint((c) => c.washed));
   on("unwash", "click", () => repaint((c) => c.washed));
-  on("reset", "click", () => applyPreset("today"));
+  on("reset", "click", resetAll);
   on("copy", "click", () => {
     const text = document.getElementById("out")?.textContent ?? "";
     navigator.clipboard?.writeText(text).catch(() => {
@@ -1400,7 +1060,7 @@ function initGrimeLab() {
   buildControls();
   buildSliders();
   printOut();
-  setMode("compare");
+  buildBoard();
 }
 export {
   initGrimeLab

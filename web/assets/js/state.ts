@@ -1,68 +1,47 @@
-// Central board state + selection + command-based undo/redo. Everything
-// that mutates the board goes through here and emits an event (items,
-// geom, item, selection, settings, layout, board, trash, connections),
-// so renderer/HUD/sidebar stay in sync without knowing each other.
+// The board, the selection and command-based undo/redo. Every change to the
+// board goes through here and emits an event, so renderer, HUD and sidebar stay
+// in sync without knowing each other.
 
 import { isHash, isRecord, itemHashes, META_HASH_KEYS, ORIGINAL_HASH_KEYS, uid } from './util.ts';
 import { toast } from './notify.ts';
-import { cue } from './cuelume/engine.ts';
 import { latticeBox, itemBounds } from './geometry.ts';
 import { splitAppearance, mergeAppearance } from './layout-settings.ts';
 import {
   normalizeBoard, normalizeFonts, normalizeMediaFit, normalizeMobileHeader, normalizeWallpaper, sameWallpaper,
-  normalizePaletteSources, serializeBoard, serializeLevel,
+  normalizePaletteSources, serializeLevel,
 } from './board-schema.ts';
 
-export { serializeBoard };
+export { serializeBoard } from './board-schema.ts';
 
-import {
+import { resetGhostLatch } from './onboarding.ts';
+
+export {
   GHOST_IDS, NOTFOUND_IDS, tapeFor, hasContent, hasGhosts, isNotFoundBoard,
   leaveNotFoundBoard, ensureGhostCards, dismissGhosts, resetGhostLatch,
   reseedGhostCards, isBenchBoard, markBenchBoard, notUsersBoard,
 } from './onboarding.ts';
 
-export {
-  GHOST_IDS, NOTFOUND_IDS, tapeFor, hasContent, hasGhosts, isNotFoundBoard,
-  leaveNotFoundBoard, ensureGhostCards, dismissGhosts, resetGhostLatch,
-  reseedGhostCards, isBenchBoard, markBenchBoard, notUsersBoard,
-};
-
 import {
-  clipboardBounds, clipboardHasOurs, clipboardOnBoardLoad, clipboardSize,
-  copyItems as copyExactly, itemCount, itemsIn, linksAmong, pasteCopies, relink, clippedBoards,
-  clippedItems, setClipboardCarry, takeItems,
+  clipboardOnBoardLoad, copyItems as copyExactly, itemCount, itemsIn, linksAmong, pasteCopies, relink,
+  clippedBoards, clippedItems, takeItems,
 } from './clipboard.ts';
 
-export { clipboardBounds, clipboardHasOurs, clipboardSize, setClipboardCarry };
+export { clipboardBounds, clipboardHasOurs, clipboardSize, setClipboardCarry } from './clipboard.ts';
 
-/**
- * Copy these and everything that travels with them - the notes stuck on, a
- * fence's contents - with the lines between them. The same set a drag carries,
- * so Ctrl+C on a photo takes its notes the way picking it up would.
- */
+/** Copy, with what a drag would carry and the lines between. */
 export const copyItems = (ids: Iterable<string>) => copyExactly(travelling(ids));
 
 /** Whether any of these may be copied, cut or duplicated - see copyable(). */
 export const canCopyItems = (ids: Iterable<string>) => itemsIn(ids).length > 0;
 
-import {
-  removeItems, restoreItems, emptyTrash, setAssetPurge, freezeClip, clipHomeId,
-  stuckHostId, isKeepsake,
-} from './trash.ts';
+import { removeItems } from './trash.ts';
 
 export {
   removeItems, restoreItems, emptyTrash, setAssetPurge, freezeClip, clipHomeId,
   stuckHostId, isKeepsake,
-};
-import {
-  bus, selection, isDirty, markDirty, resetDirty,
-  select, clearSelection, deselect, tagFilter, setTagFilter,
-  isMultiSelect, setMultiSelect, resetMultiSelect,
-} from './board-store.ts';
-import {
-  commit, commitFolded, undo, redo, historyState, historyDepth, historyWeight,
-  clearHistory, dropStacks, lastCommand, takeBack, undoAction,
-} from './history.ts';
+} from './trash.ts';
+import { bus, selection, markDirty, resetDirty, select, setTagFilter, resetMultiSelect } from './board-store.ts';
+import { commit, commitFolded, undo, clearHistory, dropStacks, undoAction } from './history.ts';
 import type { Command } from './history.ts';
 import {
   setChildren, childDoc, childCount, putChild, pushLevel, popLevel, boardPath, atTop, topDoc,
@@ -70,63 +49,32 @@ import {
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
 export { boardPath, atTop, levelSwap };
-import {
-  adoptTimeline, timelineSteps, timelineAt, timelineStale, timelineHashes, goTo,
-  nameStep, declareOp, registerOp, editStep, rebuildFrom, stepEditable,
-  timelineBytes, trimmable, trimTimeline, TRIM_BYTES, TRIM_DAYS, deleteStep, deleteAhead,
-  deleteStepUndoably, stepCards,
-  replayTo, serializeTimeline, describeStep, timelinePlaying, setTimelinePlaying,
-  rewriteRecorded, docFingerprint,
-} from './timeline.ts';
+import { adoptTimeline, rewriteRecorded, docFingerprint } from './timeline.ts';
 
 export {
   timelinePlaying, setTimelinePlaying,
-  timelineSteps, timelineAt, timelineStale, timelineHashes, replayTo, goTo,
-  nameStep, declareOp, registerOp, editStep, rebuildFrom, stepEditable,
+  timelineSteps, timelineAt, timelineStale, timelineHashes, goTo,
+  nameStep, declareOp, registerOp, editStep, stepEditable,
   timelineBytes, trimmable, trimTimeline, TRIM_BYTES, TRIM_DAYS, deleteStep, deleteAhead,
   deleteStepUndoably, stepCards, serializeTimeline, describeStep,
-};
+} from './timeline.ts';
 
-export { bus, selection, isDirty, markDirty, select, clearSelection, deselect };
-export { tagFilter, setTagFilter };
-export { isMultiSelect, setMultiSelect };
-export { commit, undo, redo, historyState, historyDepth, historyWeight, lastCommand, takeBack, undoAction };
+export { bus, selection, markDirty, select, setTagFilter, commit, undo, undoAction };
+export { isDirty, clearSelection, deselect, tagFilter, isMultiSelect, setMultiSelect } from './board-store.ts';
+export { redo, historyState, historyDepth, historyWeight, lastCommand, takeBack } from './history.ts';
 export type { Command };
 
-/**
- * Forget the whole history: the board as it stands becomes the start of a new
- * one. The undo stack goes with it, since every entry on it undoes a step that
- * is gone. Dirty, so the next save writes the board without the old ledger.
- */
+/** Forget the history, undo included. Dirty, so the next save drops the ledger. */
 export function deleteTimeline() {
   clearHistory();
   markDirty();
 }
 
 /**
- * Let go of the bytes of every earlier version, and leave the history that
- * named them standing.
- *
- * The ledger held the file as it used to be; it gets the file as the card has
- * it now. Stepping back to before an Optimize still shows that moment - the
- * same cards, in the same places, named and arranged as they were - drawn with
- * today's pictures. The alternative was deleting the timeline outright, which
- * is a steep price for space.
- *
- * Per card and per field, because the card is the only thing that knows what
- * replaced what: a recorded `asset.hash` becomes that card's `asset.hash`, a
- * recorded `meta.display` its display copy, and a field the card no longer has
- * at all - the .dng an Optimize threw away - is dropped rather than left
- * pointing somewhere wrong. A card gone from the board *and* the drawer has
- * nothing to answer with, and needs none: emptyTrash() is the only thing that
- * destroys a card's bytes, and it leaves a tombstone holding no files at all.
- *
- * Call `discardOriginals()` first, so the live cards have stopped naming what
- * is going; the recorded copies are stripped of `was`/`wasCover` here.
- *
- * The undo stack goes with it - its closures describe a board where those
- * bytes still existed, which is what dropStacks() is for. The timeline does
- * not go, and that is the whole point.
+ * Drop the bytes of earlier versions and keep the history: each recorded hash
+ * becomes what the card holds now, and a field the card no longer has goes.
+ * Call discardOriginals() first. The undo stack goes (dropStacks()), since its
+ * closures assume those bytes.
  */
 export function replaceOldVersions(doomed: Set<string>): number {
   if (!doomed.size) return 0;
@@ -138,11 +86,7 @@ export function replaceOldVersions(doomed: Set<string>): number {
   return count;
 }
 
-/**
- * The meta keys that name a file, for the walk above. `was` and `wasCover` are
- * in it because they name the very thing being let go: a recorded copy that
- * kept them would point the sweep at bytes that no longer exist.
- */
+/** The meta keys that name a file, `was` and `wasCover` included. */
 const RECORDED_HASH_KEYS = [...META_HASH_KEYS, ...ORIGINAL_HASH_KEYS];
 
 /** One recorded item, with today's files in place of the doomed ones. Null
@@ -199,90 +143,64 @@ function remapRecorded(
 }
 
 import {
-  NOTE_MAX, NOTE_SHEET_MAX, DEFAULT_MOBILE_HEADER, DEFAULT_SETTINGS, BOARD_MODES, BOARD_TITLE_MAX,
-  MOBILE_COLUMNS, MOBILE_COLUMN_OPTIONS, MOBILE_TOP_ROWS, MOBILE_MIN_ROWS,
-  MOBILE_BOTTOM_ROWS, MOBILE_APPEARANCE_VARS, cleanBoardTitleDraft, cleanBoardTitle,
-  defaultBoardTitle, isDefaultTitle, mobileColumnCount, board, TITLE_ID, byId,
-  topZ, makeItem, isFurniture, isContent, isJoinEnd, trackTitle, noteNameOf,
-} from './board-model.ts';
-import {
-  cloneSettings, layoutSettingsOf, dropIdIndex,
-  MAX_CONNECTIONS, pairKey, normalizeAudioOrder, CONN_DIRECTIONS, CONN_STYLES,
-} from './board-model.ts';
-import {
-  isLocked, isFiltered, itemCrop, itemAdjust, adjustFilter, itemFlip, flipTransform,
-  itemRotate, itemMatte, itemBare, itemFaded,
-  itemTags, boardTags, cleanTag,
-  TAGS_PER_ITEM, TAG_MAX, MIN_CROP,
+  NOTE_MAX, cleanBoardTitle, mobileColumnCount, board, TITLE_ID, byId, topZ, makeItem, isContent,
+  noteNameOf, cloneSettings, layoutSettingsOf, dropIdIndex, MAX_CONNECTIONS, pairKey, normalizeAudioOrder,
+  itemCrop, itemAdjust, itemFlip, itemRotate, itemMatte, itemTags, cleanTag, TAGS_PER_ITEM,
 } from './board-model.ts';
 import type { Connection, Item, ItemMeta, MobileHeader, TrashEntry } from './board-model.ts';
 import type { MergePlan } from './merge.ts';
 
-export { MAX_CONNECTIONS, pairKey, CONN_DIRECTIONS, CONN_STYLES };
-export { isLocked, isFiltered, itemCrop, itemAdjust, adjustFilter, itemFlip, flipTransform };
-export { itemRotate, itemMatte, itemBare, itemFaded };
-export { itemTags, boardTags, cleanTag };
-export { TAGS_PER_ITEM, TAG_MAX, MIN_CROP };
-
-import {
-  areConnected, connectedTo, toggleConnection, addConnections, clearConnections,
-  removeConnectionsOf, updateConnection, connectionMeta,
-} from './connections.ts';
+export {
+  NOTE_MAX, cleanBoardTitle, mobileColumnCount, board, TITLE_ID, byId, topZ, makeItem, isContent,
+  MAX_CONNECTIONS, pairKey, itemCrop, itemAdjust, itemFlip, itemRotate, itemMatte, itemTags, cleanTag,
+  TAGS_PER_ITEM,
+};
+export {
+  NOTE_SHEET_MAX, DEFAULT_MOBILE_HEADER, DEFAULT_SETTINGS, BOARD_MODES, BOARD_TITLE_MAX, MOBILE_COLUMNS,
+  MOBILE_TOP_ROWS, MOBILE_MIN_ROWS, MOBILE_BOTTOM_ROWS, MOBILE_APPEARANCE_VARS, cleanBoardTitleDraft,
+  defaultBoardTitle, isDefaultTitle, isFurniture, isJoinEnd, trackTitle, CONN_DIRECTIONS, CONN_STYLES,
+  isLocked, isFiltered, adjustFilter, flipTransform, itemBare, itemFaded, boardTags, TAG_MAX, MIN_CROP,
+} from './board-model.ts';
 
 export {
   areConnected, connectedTo, toggleConnection, addConnections, clearConnections,
   removeConnectionsOf, updateConnection, connectionMeta,
-};
+} from './connections.ts';
 
-import {
-  STICK_MIN, stuckTo, wouldStick, restick, seedSticks,
-  stuckPlacement, isRider, stuckFollowers, isPinned, dragRoot, hostUnder, isSticky,
-  startSettling, isSettling, settlesIn, SETTLE_MS, startFresh,
-} from './sticky.ts';
+import { stuckTo, wouldStick, restick, seedSticks, isRider, hostUnder, isSticky } from './sticky.ts';
 
-import {
-  isFence, fenceOf, fenceAt, fenceMembers, fenceFollowers, refence, refenceAround,
-  refenceArrivals, seedFences, fenceBox, nextFenceName, mobileRuns,
-  isRolled, rolledFences, rolledAway,
-} from './fences.ts';
+import { isFence, fenceOf, refenceArrivals, seedFences, rolledFences, rolledAway } from './fences.ts';
 
 import { stickerTint } from './stickers/catalogue.ts';
 
 import {
-  activateLayoutSettings, applyGeom, baseStep, commitGeom, completeLayout, fitBoardMode, mobileBoardWidth, placeMobileItems, recheckBoardGeometry, repackMobileBoard, snapAll, snapMove, snapshotGeom, travelling, unsnapAll, writeLayout,
+  activateLayoutSettings, applyGeom, baseStep, commitGeom, completeLayout, fitBoardMode, placeMobileItems, repackMobileBoard, snapAll, snapshotGeom, travelling, unsnapAll, writeLayout,
   type SnapMove,
 } from './layout.ts';
 
-export { recheckBoardGeometry, snapMove };
 export type { SnapMove };
 
 export { raiseSelection, lowerSelection, stackOrder, visualStackOrder, stackLayerIds, selectionHasStackOverlap } from './stacking.ts';
 
 export {
   setBoardMode, mobileBoardTop, mobileBoardBottom, mobileBoardWorldWidth, setLatticeShape,
+  mobileBoardWidth, recheckBoardGeometry, snapMove,
 } from './layout.ts';
 
-export { baseStep, snapshotGeom, applyGeom, commitGeom, placeMobileItems, mobileBoardWidth, travelling };
+export { baseStep, snapshotGeom, applyGeom, commitGeom, placeMobileItems, travelling };
 export type { GeomPatch } from './layout.ts';
 
+export { stuckTo, wouldStick, restick, isRider, isSticky };
 export {
-  STICK_MIN, stuckTo, wouldStick, restick,
-  stuckPlacement, isRider, stuckFollowers, isPinned, dragRoot, isSticky,
+  STICK_MIN, stuckPlacement, stuckFollowers, isPinned, dragRoot,
   startSettling, isSettling, settlesIn, SETTLE_MS, startFresh,
-};
+} from './sticky.ts';
 
+export { isFence, fenceOf, rolledFences, rolledAway };
 export {
-  isFence, fenceOf, fenceAt, fenceMembers, fenceFollowers, refence, refenceAround,
-  fenceBox, nextFenceName, mobileRuns, isRolled, rolledFences, rolledAway,
-};
-
-export {
-  NOTE_MAX, NOTE_SHEET_MAX, DEFAULT_MOBILE_HEADER, DEFAULT_SETTINGS, BOARD_MODES, BOARD_TITLE_MAX,
-  MOBILE_COLUMNS, MOBILE_COLUMN_OPTIONS, MOBILE_TOP_ROWS, MOBILE_MIN_ROWS,
-  MOBILE_BOTTOM_ROWS, MOBILE_APPEARANCE_VARS, cleanBoardTitleDraft, cleanBoardTitle,
-  defaultBoardTitle, isDefaultTitle, mobileColumnCount, board, TITLE_ID, byId,
-  topZ, makeItem, isFurniture, isContent, isJoinEnd, trackTitle,
-};
+  fenceAt, fenceFollowers, refence, refenceAround,
+  fenceBox, nextFenceName, mobileRuns, isRolled,
+} from './fences.ts';
 
 
 
@@ -354,13 +272,8 @@ export function addItems(
   return added;
 }
 
-/**
- * One card out and what it held in, as one undo step: Unzip and Open
- * (import/unpack.ts). The card leaves the board rather than going to the bin,
- * since what it held is on the board in its place, and undo puts it back where
- * it was in the stack. Positions come from the caller - a spiral round the card
- * on the canvas, the card's own place in the column on the Feed.
- */
+/** One card out and what it held in, as one undo step (import/unpack.ts). It
+ *  skips the bin. The caller places the new cards. */
 export function replaceItem(id: string, items: Record<string, unknown>[], label: string) {
   const index = board.items.findIndex(i => i.id === id);
   if (index < 0) return [];
@@ -386,11 +299,8 @@ export function replaceItem(id: string, items: Record<string, unknown>[], label:
   return added;
 }
 
-/**
- * Snap a new item to the lattice if the board is snapped. Saves a presnap memo
- * so unsnapAll() can restore original geometry. Sticky items that would attach
- * to a host skip the snap — they belong at their stick point, not the grid.
- */
+/** Snap a new item on a snapped board, with a presnap memo for unsnapAll(). A
+ *  sticky that would attach stays at its stick point. */
 function onLattice(it: Item): Item {
   if (!board.settings.snap) return it;
   // A drawing lands where it was drawn: snapped, the sketch would jump from
@@ -437,12 +347,7 @@ export function ensureTitleCard() {
 /** Whether the Desktop title card is currently thrown away (bin shows its button). */
 export const isTitleHidden = () => !!board.titleHidden;
 
-/**
- * The title card as it would come back, for anything that has to *draw* it while
- * it is hidden - the drawer's Special shelf, which shows the card itself rather
- * than a stand-in for it. Not on the board, not added to it, and not the item
- * restoreTitleCard() makes: a fresh copy each call, to be rendered and dropped.
- */
+/** A throwaway title card, to draw it in the drawer while it is hidden. */
 export const titleCardShape = (): Item => makeTitleItem();
 
 /** Reset the title card to top-centre. Undoable, no-op if already there. */
@@ -473,10 +378,7 @@ export function restoreTitleCard(at: { x: number, y: number } | null = null) {
             bus.emit('selection'); bus.emit('trash'); });
 }
 
-/**
- * Copy items, offset a little so the copy is visibly on top of the original.
- * What travels with them comes too, and the lines between them - see copyItems().
- */
+/** Offset copies, with what travels with them (see copyItems()). */
 export function duplicateItems(ids: Iterable<string>, offset = { x: 28, y: -28 }) {
   const src = itemsIn(travelling(ids));
   if (!src.length) return [];
@@ -487,11 +389,9 @@ export function duplicateItems(ids: Iterable<string>, offset = { x: 28, y: -28 }
 }
 
 /**
- * A board card copied is a board copied: each card among these gets a copy of
- * the board inside it, every level down, under new ids - two cards opening
- * one board would be one board edited from two places. `from` is where the
- * documents come from when they are not this file's: a clipboard, a dropped
- * file. Done before the step commits, so a redo puts back the same copy.
+ * Give each copied board card its own copy of the board inside, under new ids.
+ * `from` holds documents that are not this file's. Before the step commits, so
+ * a redo puts back the same copy.
  */
 function carryChildren<T extends { type: string, meta: ItemMeta }>(items: T[], from: Docs | null = null): T[] {
   for (const it of items) {
@@ -503,11 +403,8 @@ function carryChildren<T extends { type: string, meta: ItemMeta }>(items: T[], f
   return items;
 }
 
-/**
- * Alt+drag's copy: duplicateItems() with no offset, so each copy sits exactly
- * on its original, answering which copy is which original's. itemsIn() and
- * addItems() both keep the stacking order, which is what pairs them.
- */
+/** Alt+drag's copy: no offset. Returns original to copy, paired by the stacking
+ *  order itemsIn() and addItems() keep. */
 export function duplicateInPlace(ids: Iterable<string>): Map<string, string> {
   const list = [...ids];
   const src = itemsIn(travelling(list));
@@ -522,10 +419,8 @@ export function duplicateInPlace(ids: Iterable<string>): Map<string, string> {
 // ---------------------------------------------------------------------------
 
 /**
- * The bin entries the last cut made, and the clipboard contents that cut put
- * there. While the clipboard still holds them, a paste is the cut landing, so
- * the paste takes those entries out of the bin: a moved card is not a deleted
- * one. Matched by entry, not by id, so a later delete of the same card stays.
+ * The last cut: pasting it takes its entries out of the bin, since a moved card
+ * is not a deleted one. Matched by entry, so a later delete stays.
  */
 let lastCut: { clip: readonly unknown[], entries: TrashEntry[] } | null = null;
 
@@ -561,41 +456,17 @@ export function pasteItems(at: { x: number, y: number } | null = null) {
 }
 
 
-/**
- * A note's name is its first line, capped and without its heading mark - the
- * copy Search reads (ui/search.ts). Taken at creation (import/drop.ts) and
- * re-taken on every edit, or Find keeps showing the title the note had when it
- * was made. noteNameOf() in board-model.ts, shared by both.
- */
-const noteName = noteNameOf;
-
-/*
- * There is no plain-text `setItemText(id, text)` door, and there must not be.
- * It wrote `meta.text` and re-derived the name without touching `meta.rich`,
- * so on a formatted note the structured and flat halves disagreed - the desync
- * storage/mbrd.ts repairs on the way in. Every note edit goes through
- * setNoteContent(), which writes both halves in one commit; the two tests that
- * covered the old door now drive setNoteContent() with no `rich`.
- */
+/** `meta` with one key set, in its old place, or taken out for `undefined`. */
+function withMeta(meta: ItemMeta | undefined, key: string, value: unknown): ItemMeta {
+  if (value !== undefined) return { ...meta, [key]: value };
+  const { [key]: _drop, ...rest } = meta || {};
+  return rest;
+}
 
 /**
- * Recolour a swatch: its `meta.hex` and the name it wears, as one step.
- *
- * The two are one fact. A swatch has no name of its own to lose - it is a
- * colour and the number for it - so the number *is* the name, which makes it
- * findable in the palette (ui/search.ts reads names) and puts something
- * readable on the system clipboard when one is copied (summarise(), above,
- * falls back to the name for every type but note and link). One commit for the
- * same reason applySnapState() uses one: one act by the user is one Ctrl+Z,
- * and a state where the two disagree is one nobody could produce by hand.
- *
- * The value arrives from an `<input type="color">`, which can only hand over
- * `#rrggbb` - but it also arrives from a .mbrd, so it goes through the same
- * gate the renderer reads it back through. That gate is canvas/renderers.ts,
- * which sits *above* this file, so the check is repeated in miniature rather
- * than imported: six hex digits or nothing happens. A bad value is dropped,
- * not stored and corrected on the way out - the board should not hold a colour
- * it will not show.
+ * A swatch's `meta.hex` and its name, which is the number, as one step (search
+ * and the clipboard read names). Six hex digits or nothing: the same gate as
+ * canvas/renderers.ts, which is above this file.
  */
 export function setSwatchHex(id: string, hex: unknown) {
   const it = byId(id);
@@ -608,12 +479,8 @@ export function setSwatchHex(id: string, hex: unknown) {
   const write = (value: unknown, name: string) => {
     const item = byId(id);
     if (!item) return;
-    // Undefined is a real previous value - a swatch out of a hand-written file
-    // may carry no hex - and setting the key to `undefined` rather than
-    // removing it would leave the board holding a field it does not have. Same
-    // shape setItemCover() uses to take a picture away.
-    if (value === undefined) { const { hex: _drop, ...rest } = item.meta || {}; item.meta = rest; }
-    else item.meta = { ...item.meta, hex: value };
+    // Undefined is a real previous value: a hand-written file may carry no hex.
+    item.meta = withMeta(item.meta, 'hex', value);
     item.name = name;
     bus.emit('item', id);
   };
@@ -622,11 +489,7 @@ export function setSwatchHex(id: string, hex: unknown) {
     () => write(prevHex, prevName));
 }
 
-/**
- * Whether two note block models say the same thing, field by field like the
- * other same*() helpers here. JSON.stringify on both depended on key order,
- * and serialised the whole model twice on every editor commit to ask.
- */
+/** Field by field, not JSON.stringify: key order, and it runs on every commit. */
 function sameRich(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!isRecord(a) || !isRecord(b)) return false;
@@ -653,15 +516,8 @@ function sameRuns(a: unknown, b: unknown): boolean {
   });
 }
 
-/**
- * Commit a note's formatted content - the structured `meta.rich` and the
- * plaintext `meta.text` it flattens to - as one undoable step, so a single
- * Ctrl+Z takes back the whole edit rather than the two halves separately. A
- * no-op when neither half moved, so closing an editor you only looked at
- * spends no history slot. `rich` is trusted to be normalised by the caller
- * (canvas/notes.ts), and `text` is capped here at NOTE_MAX - this is the only
- * door that writes a note's words, so the cap has nowhere else to be.
- */
+/** The only writer of a note's words: `meta.rich` and its flattened `meta.text`
+ *  as one step, capped at NOTE_MAX. `rich` arrives normalised. */
 export function setNoteContent(id: string, rich: unknown, text: unknown) {
   const it = byId(id);
   if (!it || it.type !== 'note') return;
@@ -687,18 +543,15 @@ export function setNoteContent(id: string, rich: unknown, text: unknown) {
   const wasText = typeof prevText === 'string' ? prevText : '';
   const wasName = typeof prevName === 'string' ? prevName : '';
   commit('Edit note',
-    () => write(next, rich, noteName(next)),
+    () => write(next, rich, noteNameOf(next)),
     () => write(wasText, prevRich, wasName));
 }
 
 /**
- * Point a text item at new bytes - the text editor's save (ui/editor/). Same
- * id, so the card rebuilds in place rather than being replaced. The old bytes
- * stay reachable through the timeline, which keeps every hash a past step
- * refers to; not meta.was, which is the optimizer's "original" and would be
- * offered for deletion. `session` is what the previous save of this editing
- * session returned: while it is still the top of the undo stack this save
- * folds into it, so one opening of the editor is one step.
+ * The text editor's save: same id, new bytes. The timeline keeps the old ones;
+ * meta.was is the optimizer's and would offer them for deletion. `session` is
+ * what the last save returned: while still on top of the undo stack, this save
+ * folds into it.
  */
 export function setItemText(id: string, hash: unknown, session: Command | null = null): Command | null {
   const it = byId(id);
@@ -714,11 +567,8 @@ export function setItemText(id: string, hash: unknown, session: Command | null =
   return commitFolded(session, 'Edit document', () => write(now), () => write(was));
 }
 
-/**
- * Replace an item with a new one (fresh id) when its type changes. New id
- * forces the renderer to rebuild the node. Position/z carry over unless
- * `next` overrules them. Selection follows the swap.
- */
+/** A type change: a fresh id, so the renderer rebuilds the node. Position and z
+ *  carry over unless `next` says otherwise; selection follows. */
 export function retypeItem(
   id: string, next: Record<string, unknown>, label = 'Change item',
 ) {
@@ -738,11 +588,8 @@ export function retypeItem(
   return item;
 }
 
-/**
- * Point every relation that names `from` at `to`: the connections, the tour,
- * the playlist and a sticky stuck to it. A retype is the same card under a
- * fresh id, and the save prunes a relation whose id is gone.
- */
+/** Move connections, tour, playlist and stuck notes to the new id: the save
+ *  prunes a relation whose id is gone. */
 function carryRelations(from: string, to: string) {
   const swap = (id: string) => (id === from ? to : id);
   board.connections = board.connections.map(c => {
@@ -761,11 +608,8 @@ function carryRelations(from: string, to: string) {
   bus.emit('tour', board.tour);
 }
 
-/**
- * Rename an item. Empty name falls back to meta.origName, then the asset
- * registry, then the current name — so clearing restores the original filename.
- * `blank` keeps an empty name empty instead: the text editor's untitled document.
- */
+/** An empty name restores meta.origName, the asset's name or the current one;
+ *  `blank` keeps it empty (an untitled document). */
 export function renameItem(id: string, name: unknown, { blank = false } = {}) {
   const it = byId(id);
   if (!it) return;
@@ -780,12 +624,8 @@ export function renameItem(id: string, name: unknown, { blank = false } = {}) {
     () => { byId(id)!.name = prev; bus.emit('item', id); });
 }
 
-/**
- * One undoable write to one key of one item's `meta`. Validates both the new
- * and old value with the same rule (so the no-op check is honest even on hand-
- * written files). Null removes the key. `same` defaults to Object.is; callers
- * with object values pass a structural comparator.
- */
+/** One undoable write to one `meta` key; null removes it. Old and new both pass
+ *  `valid`, so the no-op check holds on hand-written files. */
 function patchMeta<T>(
   id: string,
   key: string,
@@ -802,8 +642,7 @@ function patchMeta<T>(
   const write = (value: unknown) => {
     const item = byId(id);
     if (!item) return;
-    if (value == null) { const { [key]: _drop, ...rest } = item.meta || {}; item.meta = rest; }
-    else item.meta = { ...item.meta, [key]: value };
+    item.meta = withMeta(item.meta, key, value ?? undefined);
     bus.emit('item', id);
   };
   commit(typeof label === 'function' ? label(next) : label,
@@ -821,13 +660,8 @@ export function setItemCover(id: string, hash: unknown) {
     value => (isHash(value) ? value : null));
 }
 
-/** Change where a link card points. Undoable - the address is a choice, unlike
- *  a fetched title. Validated as a non-empty string here; the caller (commands.ts
- *  editLink) has already run it through linkTyped/linkURL, so what arrives is a
- *  parsed href. The card re-renders off the new URL: watermark, mark and chip.
- *  The fetched title and cover were the old address's, and setEmbedMeta() only
- *  fills a card that lacks a title, so they go in the same step and come back
- *  with its undo. */
+/** `url` arrives parsed (commands.ts editLink). The fetched title and cover go
+ *  in the same step: setEmbedMeta() only fills a card without a title. */
 export function setLinkURL(id: string, url: unknown) {
   const it = byId(id);
   if (!it) return;
@@ -865,13 +699,9 @@ export function setItemThumb(id: string, hash: unknown) {
 }
 
 /**
- * Note a baked ~1024px display copy on a photo (meta.display) - the backfill for
- * boards written before it existed (optimize/picture.ts bakeDisplayFor, the Feed,
- * the canvas card). Silent by design: no event and *no dirty flag*, so opening an
- * old board and scrolling it never looks edited. A save that happens for any other
- * reason bakes what is here; until then it lives in memory and is regenerated
- * near-viewport next session. Rides the asset walk (itemHashes) so a save carries
- * it everywhere - unlike setItemThumb, which is a change the user is told about.
+ * Record a photo's display copy (meta.display), for boards saved without one.
+ * No event and no dirty flag, so scrolling an old board never edits it; the
+ * next save carries it (itemHashes()).
  */
 export function noteDisplay(id: string, hash: unknown) {
   const it = byId(id);
@@ -893,11 +723,9 @@ function fillCard(it: { type?: unknown, asset?: unknown, meta?: unknown }): bool
 }
 
 /**
- * A file that landed unread (holdFile() in storage/assets.ts) has been read:
- * its content id and its copies go on every card that holds it. Not undoable and
- * not a step, since the card is still the same file. `hash` null is a file
- * that would not be read, whose card keeps its name and holds nothing. A
- * `picture` no browser draws is a named card, as an import makes it.
+ * A held file (holdFile()) has been read: put its hash and copies on its cards.
+ * Not a step. A null `hash` would not read and its card holds nothing; a
+ * `picture` no browser draws becomes a named card.
  */
 export function fillHeld(id: string, hash: string | null, meta: Record<string, unknown>, picture = true) {
   filled.set(id, { hash, meta, picture });
@@ -917,10 +745,9 @@ function fillCards() {
 bus.on('items', fillCards);
 
 /**
- * The end of a drop that landed unread: the copies nobody sees - the history,
- * the other boards of the file, the clipboard - are given the real ids as well.
- * A stand-in left in one of them would be written into the file, or keep
- * emptyTrash() from seeing that a picture is still wanted.
+ * Give history, child boards and clipboard the real ids too: a stand-in left
+ * there would be written to the file, or hide from emptyTrash() that a picture
+ * is wanted.
  */
 export function fillRecorded() {
   rewriteRecorded(rec => { const next = { ...rec }; return fillCard(next) ? next : null; });
@@ -948,14 +775,8 @@ function fillDeep(node: unknown): boolean {
   return hit;
 }
 
-/**
- * Store a fetched embed's song title and album-art hash on a link card. Not
- * undoable: it is fetched fact, not a choice the user made, the same footing as
- * a thumbnail (setItemThumb above). meta.art rides the asset walk (itemHashes,
- * util.ts) so cloud sync keeps the cover; meta.title is plain text. Written by
- * canvas/embed-meta.ts, the one place in the app that reaches the network to
- * decorate a card - guarded so it only ever runs for a card that lacks a title.
- */
+/** A fetched embed title and cover (canvas/embed-meta.ts). Not undoable: fetched,
+ *  not chosen. */
 export function setEmbedMeta(id: string, patch: { title?: unknown; art?: unknown }) {
   const it = byId(id);
   if (!it) return;
@@ -987,10 +808,9 @@ export function setItemPoster(id: string, hash: unknown, dangling = false) {
 }
 
 /**
- * Batch-swap items to optimised copies. One undo for the whole board.
- * Each swap: hash replaces, null removes, absent = leave alone.
- * Originals go to meta.was/wasCover so the autosave sweep keeps them for undo.
- * meta.opt records what was optimised — prevents re-encoding on a second run.
+ * One swap to an optimised copy: a hash replaces, null removes, absent leaves
+ * alone. Originals go to meta.was/wasCover so the sweep keeps them for undo;
+ * meta.opt stops a second run re-encoding.
  */
 export type AssetSwap = {
   id: string,
@@ -999,11 +819,8 @@ export type AssetSwap = {
   // The new asset is a plain picture that draws itself - a RAW, developed and
   // shrunk. Its stand-ins go with the old bytes, and ext/mime follow the new.
   plain?: { ext: string, mime: string },
-  // Forget meta.source: the .heic or the camera RAW a card's picture was
-  // decoded from at import. The one original this does not move to meta.was,
-  // because there is nothing to come back for - the card has drawn the
-  // decoded picture since the day it arrived. Undo restores the reference like
-  // any other field, so the bytes leave on the first save after that.
+  // Forget meta.source (the .heic or RAW decoded at import). Not kept in
+  // meta.was: the card never drew it.
   dropSource?: boolean,
 };
 
@@ -1091,20 +908,9 @@ export function swapAssets(swaps: AssetSwap[] | null | undefined, label = 'Optim
 }
 
 /**
- * Let go of the files the optimiser replaced: the bytes meta.was and
- * meta.wasCover keep so that undoing an Optimize can put the old picture back.
- *
- * Undoable in the sense that matters - the *board* is unchanged either way, so
- * this is not on the history at all. What it changes is what the next autosave
- * sweep is allowed to collect: those two keys are not in itemHashes(), which
- * drives the packer, but referencedHashes() (storage/session.ts) keeps them on
- * purpose, so they outlive the undo that wanted them unless something says
- * otherwise. This is that something. It is a one-way door and the caller says
- * so before opening it.
- *
- * The drawer as well as the board, because a binned card carries its memo too
- * and can be restored. Returns the hashes let go, for the caller that frees
- * them - see replaceOldVersions(), which is the other half of the same act.
+ * Let go of what meta.was and meta.wasCover keep, on the board and in the bin,
+ * so the next sweep can collect it. One way, off the history; the caller warns
+ * first. Returns the hashes for replaceOldVersions().
  */
 export function discardOriginals(): string[] {
   const gone: string[] = [];
@@ -1126,35 +932,9 @@ export const originalsHeld = () =>
   board.items.filter(it => isHash(it.meta?.was) || isHash(it.meta?.wasCover)).length;
 
 /**
- * Which way up a model file is read.
- *
- * 'z' or 'y'. Anything else clears the override and hands the decision back to
- * the format's own default, which is what a board that has never been told
- * carries - see defaultUpAxis() in mesh.ts.
- *
- * Its own setter rather than a general "write anything into meta", for the same
- * reason setItemCover has one: `meta` is the open field precisely because
- * nothing polices it, and the two things in there that this app itself reads
- * are better off with a door each than with a hole.
- *
- * Undoable, because it is a visible change to an item and every other visible
- * change to an item is.
- *
- * **The photograph goes with it.** A model card is a WebP of itself nearly all
- * the time (canvas/model.ts), and standing the model up is the one edit that
- * turns that picture into a picture of something else - the part is lying on its
- * side in it, and nothing about writing `upAxis` makes the card notice. Dropping
- * the reference sends the card back to live geometry, which re-reads the mesh
- * under the new axis and photographs it again on the way past; that is the same
- * route a palette change takes, and it is why nothing here has to know how a
- * still is made.
- *
- * Written by hand rather than through patchMeta() for that second key alone, and
- * in **one** commit with the axis: a history entry that put the old reading back
- * and left the new photograph would show a model standing up in a picture of it
- * lying down. The bytes stay in the registry either way - undo has to be able to
- * put the picture back, and the autosave sweep is what eventually collects
- * anything no item points at, exactly as for setItemCover() above.
+ * 'z' or 'y'; anything else returns to the format's default (defaultUpAxis() in
+ * mesh.ts). The still is dropped in the same commit, so the card re-reads the
+ * mesh and photographs it under the new axis.
  */
 export function setItemUpAxis(id: string, axis: unknown) {
   const it = byId(id);
@@ -1163,10 +943,7 @@ export function setItemUpAxis(id: string, axis: unknown) {
   const next = pick(axis);
   const prev = pick(it.meta?.upAxis);
   if (Object.is(next, prev)) return;
-  // shotInk travels with the shot in both directions: it is only ever read
-  // beside one, so leaving it behind would be a note about a photograph that no
-  // longer exists, and dropping it on the way back would make a still that has
-  // gone stale look current.
+  // shotInk travels with the shot both ways, or a stale still looks current.
   const shot = it.meta?.shot;
   const shotInk = it.meta?.shotInk;
   const write = (up: unknown, keep: unknown, ink: unknown) => {
@@ -1184,50 +961,37 @@ export function setItemUpAxis(id: string, axis: unknown) {
     () => write(prev, shot, shotInk));
 }
 
-/**
- * Per-item fit override (cover/contain): how the picture meets its grid cells.
- * Undoable. Changes no box - see fitMode() in canvas/renderers.ts.
- */
+/** cover or contain; changes no box (fitMode() in canvas/renderers.ts). */
 export function setItemFit(id: string, fit: unknown) {
   const it = byId(id);
   if (!it || (it.type !== 'image' && it.type !== 'video')) return;
   patchMeta(id, 'fit', fit, 'Fit media', oneOf('cover', 'contain'));
 }
 
-/**
- * Toggle the card (paper/shadow) off an item — for cut-outs and models.
- * Only image, note, model. The box stays for hit-testing and selection.
- */
+/** A meta flag, stored only when true. The labels name the undo step. */
+function setFlag(id: string, key: string, on: unknown, set: string, cleared: string) {
+  patchMeta(id, key, on ? true : null,
+    (next: unknown) => (next ? set : cleared),
+    v => (v === true ? true : null));
+}
+
+/** Take the card paint off, for cut-outs and models. The box stays. */
 export function setItemBare(id: string, bare: unknown) {
   const it = byId(id);
   if (!it || (it.type !== 'image' && it.type !== 'note' && it.type !== 'model')) return;
-  // Only stored when true — false is the default and not worth a byte per card.
-  patchMeta(id, 'bare', bare ? true : null,
-    (next: unknown) => (next ? 'Take the card off' : 'Put the card back'),
-    v => (v === true ? true : null));
+  setFlag(id, 'bare', bare, 'Take the card off', 'Put the card back');
 }
 
-/**
- * Draw a sticky's paper at 60%, its words solid. Notes only - the row that took "No card"'s
- * place on them. Stored only when true, like `bare`.
- */
+/** Draw a sticky's paper at 60%, its words solid. Notes only. */
 export function setItemFaded(id: string, faded: unknown) {
   if (byId(id)?.type !== 'note') return;
-  patchMeta(id, 'faded', faded ? true : null,
-    (next: unknown) => (next ? 'Low opacity' : 'Full opacity'),
-    v => (v === true ? true : null));
+  setFlag(id, 'faded', faded, 'Low opacity', 'Full opacity');
 }
 
-/**
- * A text document that is ASCII art, which the viewer shows unwrapped - set in
- * the editor. Any item with a file may carry it; only text reads it. Stored
- * only when true, like `bare`.
- */
+/** A text document that is ASCII art, which the viewer shows unwrapped. */
 export function setItemAscii(id: string, ascii: unknown) {
   if (!byId(id)?.asset?.hash) return;
-  patchMeta(id, 'ascii', ascii ? true : null,
-    (next: unknown) => (next ? 'ASCII art' : 'Not ASCII art'),
-    v => (v === true ? true : null));
+  setFlag(id, 'ascii', ascii, 'ASCII art', 'Not ASCII art');
 }
 
 /** Sticker colour override. Clamped to the palette that exists. */
@@ -1238,31 +1002,27 @@ export function setStickerTint(id: string, tint: unknown) {
     value => stickerTint(value, it.meta?.shape));
 }
 
-/** A fence's colour: a note sheet 1-4, or 0 to take it off. The same range
- *  noteTint() reads (canvas/note-model.ts), written out because state.ts sits
- *  under the canvas. */
+/** A note sheet, 1-4: the range noteTint() reads (canvas/note-model.ts), which
+ *  is above this file. */
+const sheet = (value: unknown) =>
+  (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4 ? value : null);
+
+/** A fence's colour: a sheet, or anything else to take it off. */
 export function setFenceTint(id: string, tint: unknown) {
   if (!isFence(byId(id))) return;
-  patchMeta(id, 'tint', tint, 'Fence colour',
-    value => (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4
-      ? value : null));
+  patchMeta(id, 'tint', tint, 'Fence colour', sheet);
 }
 
-/** A note's sheet, 1-4, after it was written - the same range setFenceTint()
- *  takes, less the 0: a note always sits on one sheet or another. */
+/** A note's sheet, after it was written. */
 export function setNoteTint(id: string, tint: unknown) {
   if (byId(id)?.type !== 'note') return;
-  patchMeta(id, 'tint', tint, 'Note colour',
-    value => (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4
-      ? value : null));
+  patchMeta(id, 'tint', tint, 'Note colour', sheet);
 }
 
-/** Roll a fence up to its name bar, or down again. Stored only when rolled. */
+/** Roll a fence up to its name bar, or down again. */
 export function setFenceRolled(id: string, rolled: boolean) {
   if (!isFence(byId(id))) return;
-  patchMeta(id, 'rolled', rolled ? true : null,
-    (next: unknown) => (next ? 'Roll up fence' : 'Roll down fence'),
-    v => (v === true ? true : null));
+  setFlag(id, 'rolled', rolled, 'Roll up fence', 'Roll down fence');
 }
 
 /** Roll down every fence that hides this item. Find's way to a folded card. */
@@ -1275,10 +1035,7 @@ export function unrollFor(id: string) {
   }
 }
 
-/**
- * Anchor/unanchor items (fix geometry). One undo for the whole set.
- * Excludes ghosts (app-owned) and riders (placed from their host).
- */
+/** Anchor or unanchor, as one step. Not ghosts, not riders. */
 export function setItemsLocked(ids: Iterable<string>, locked: boolean) {
   const affected = [...new Set(ids)].filter(id => {
     const it = byId(id);
@@ -1289,8 +1046,7 @@ export function setItemsLocked(ids: Iterable<string>, locked: boolean) {
     for (const id of affected) {
       const it = byId(id);
       if (!it) continue;
-      if (on) it.meta = { ...it.meta, locked: true };
-      else { const { locked: _drop, ...rest } = it.meta || {}; it.meta = rest; }
+      it.meta = withMeta(it.meta, 'locked', on ? true : undefined);
       bus.emit('item', id);
     }
   };
@@ -1303,12 +1059,7 @@ export function setItemsLocked(ids: Iterable<string>, locked: boolean) {
 /** A drawing's box and meta, which setDrawings() writes together. */
 type DrawingState = { x: number, y: number, w: number, h: number, meta: ItemMeta };
 
-/**
- * Drawings' strokes and the boxes they grew into, as one undo step: a stroke
- * added by the pen, or strokes the eraser took off several drawings in one pass
- * (canvas/pen.ts). The box comes with the strokes because a stroke past the
- * edge grows the card.
- */
+/** Strokes and the boxes they grew into, as one step (canvas/pen.ts). */
 export function setDrawings(changes: { id: string, next: DrawingState }[], label: string) {
   const live = changes.filter(c => byId(c.id)?.type === 'drawing');
   if (!live.length) return;
@@ -1330,13 +1081,13 @@ export function setDrawings(changes: { id: string, next: DrawingState }[], label
   commit(label, () => write(live), () => write(prev));
 }
 
-/**
- * Several cards out and one in their place, as one undo step: Combine
- * drawings (canvas/pen.ts), which makes the card. Not through the bin - what
- * they were is in the new one. It takes the highest of their places in the
- * stack, every line that met one of them meets it, and a tour stop on one of
- * them is a stop on it.
- */
+/** Cards taken off the board, back at their places in the stack. Ascending. */
+function putBack(places: readonly { it: Item, at: number }[]) {
+  for (const { it, at } of places) board.items.splice(Math.min(at, board.items.length), 0, it);
+}
+
+/** Several cards out and one in (Combine drawings), as one step, not via the
+ *  bin. It takes their highest place, their lines and their tour stops. */
 export function replaceItems(ids: readonly string[], partial: Record<string, unknown>, label: string): Item | null {
   const src = ids.map(id => byId(id)).filter((it): it is Item => !!it);
   if (!src.length) return null;
@@ -1367,7 +1118,7 @@ export function replaceItems(ids: readonly string[], partial: Record<string, unk
   };
   const undo = () => {
     board.items = board.items.filter(i => i.id !== made.id);
-    for (const { it, at } of places) board.items.splice(Math.min(at, board.items.length), 0, it);
+    putBack(places);
     board.connections = was.connections;
     board.tour = was.tour;
     selection.delete(made.id);
@@ -1380,10 +1131,7 @@ export function replaceItems(ids: readonly string[], partial: Record<string, unk
   return made;
 }
 
-/**
- * A new fence anchoring itself (the fresh-fence clock in sticky.ts). Not an
- * undo step: nobody did it, so Ctrl+Z must not be spent taking it back.
- */
+/** A new fence anchoring itself (sticky.ts). Not an undo step: nobody did it. */
 export function anchorQuietly(id: string) {
   const it = byId(id);
   if (!it || it.meta.locked) return;
@@ -1398,14 +1146,12 @@ export function setItemCrop(id: string, crop: unknown) {
   // Images only — video has no decoded bitmap to crop outside playback.
   if (!it || it.type !== 'image') return;
   patchMeta(id, 'crop', crop, next => (next ? 'Crop' : 'Undo crop'),
-    value => itemCrop({ meta: { crop: value } }), sameRect);
+    value => itemCrop({ meta: { crop: value } }), sameKeys(['x', 'y', 'w', 'h']));
 }
 
-/** Two crop rectangles, or two absences, are the same crop. */
-const sameRect = (a: unknown, b: unknown) => {
-  if (!isRecord(a) || !isRecord(b)) return a === b;
-  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
-};
+/** Equal field by field, or both the same absence. */
+const sameKeys = (keys: readonly string[]) => (a: unknown, b: unknown) =>
+  (!isRecord(a) || !isRecord(b) ? a === b : keys.every(k => a[k] === b[k]));
 
 /** Brightness/contrast/saturation. Partial: each dial writes its own key. */
 export function setItemAdjust(id: string, adjust: unknown) {
@@ -1417,59 +1163,19 @@ export function setItemAdjust(id: string, adjust: unknown) {
     ...patch,
   };
   patchMeta(id, 'adjust', merged, next => (next ? 'Adjust picture' : 'Reset picture'),
-    value => itemAdjust({ meta: { adjust: value } }), sameAdjust);
+    value => itemAdjust({ meta: { adjust: value } }), sameKeys(['brightness', 'contrast', 'saturation']));
 }
 
-/** Two adjustment sets, or two absences, are the same adjustment. */
-const sameAdjust = (a: unknown, b: unknown) => {
-  if (!isRecord(a) || !isRecord(b)) return a === b;
-  return a.brightness === b.brightness && a.contrast === b.contrast
-    && a.saturation === b.saturation;
-};
-
-/**
- * Which way round one picture is hung: mirrored left to right, top to bottom,
- * both, or neither.
- *
- * Pictures only, the same guard setItemCrop() carries and not the wider one the
- * grade carries - but for the opposite reason. A mirror is a transform and the
- * compositor would turn a video frame as happily as a still; what stops it is
- * that there is nowhere to ask from. The darkroom is the only surface that
- * writes this and canEditPicture() will not open it on a clip, so a guard that
- * allowed video would be a door onto a room with no handle. Widen both together
- * or neither.
- *
- * Whole, not partial, where setItemAdjust() above merges: the two toggles read
- * the live value and hand back both axes, because unlike three sliders in three
- * places they are two buttons in one row looking at one picture.
- */
+/** Mirroring, both axes at once. Pictures only: canEditPicture() will not open
+ *  the darkroom on a clip, so widen both together. */
 export function setItemFlip(id: string, flip: unknown) {
   const it = byId(id);
   if (!it || it.type !== 'image') return;
   patchMeta(id, 'flip', flip, next => (next ? 'Mirror picture' : 'Unmirror picture'),
-    value => itemFlip({ meta: { flip: value } }), sameFlip);
+    value => itemFlip({ meta: { flip: value } }), sameKeys(['x', 'y']));
 }
 
-/** Two mirrors, or two absences, are the same mirror. */
-const sameFlip = (a: unknown, b: unknown) => {
-  if (!isRecord(a) || !isRecord(b)) return a === b;
-  return a.x === b.x && a.y === b.y;
-};
-
-/**
- * Which quarter turn one picture is hung at: 90, 180, 270, or null for none.
- *
- * Pictures only, on exactly the terms setItemFlip() above gives - the darkroom
- * is the only door and canEditPicture() will not open it on a clip, so a wider
- * guard here would be a door onto a room with no handle. Widen both together or
- * neither.
- *
- * The validator is itemRotate(), which rounds to the nearest quarter and folds
- * a full turn back to nothing, so what reaches the file is what every reader
- * gets back out of it. Same comparator as any other scalar - Object.is, which is
- * patchMeta()'s default - because two turns are the same turn when the numbers
- * are, and both sides have already been through the validator.
- */
+/** 90, 180, 270 or null (itemRotate()). Pictures only, as setItemFlip(). */
 export function setItemRotate(id: string, rotate: unknown) {
   const it = byId(id);
   if (!it || it.type !== 'image') return;
@@ -1477,22 +1183,8 @@ export function setItemRotate(id: string, rotate: unknown) {
     value => itemRotate({ meta: { rotate: value } }));
 }
 
-/**
- * Whether one picture is shown with its background taken out.
- *
- * Pictures only, for the reason the turn above is. itemMatte() is the validator
- * and answers a boolean, so anything truthy stores as the flag and anything else
- * removes the key - which is why the call below normalises to `true` or `null`
- * rather than passing a caller's value through. `false` would be a key that says
- * the default.
- *
- * **This one costs real work on every consumer, unlike the other four**, and it
- * is worth knowing where: the cut is a neural network over the pixels
- * (canvas/matte.ts), so it happens where the display copy is made and again at
- * export, and on the main thread both times. Writing it is still one meta key
- * and one undo entry, which is what keeps it the same kind of thing as the crop
- * from here.
- */
+/** Background taken out: `true` or no key. Costly downstream: canvas/matte.ts
+ *  runs a neural net for the display copy and again at export. */
 export function setItemMatte(id: string, matte: unknown) {
   const it = byId(id);
   if (!it || it.type !== 'image') return;
@@ -1502,18 +1194,10 @@ export function setItemMatte(id: string, matte: unknown) {
 }
 
 /**
- * Put a developed RAW on its card, with the thumbnail and display copy cut
- * from it. One undo entry, and Undo puts back exactly what was there.
- *
- * Where it goes depends on which shape the card is in, which is what
- * `asItsFile` says. A RAW imported since the importer started developing them
- * already holds a picture at asset.hash and the sensor at meta.source, so the
- * full develop *replaces the file* and meta.source is untouched - the sensor
- * stays until the optimiser throws it away. On a board written before that,
- * the RAW is still the file and the developed picture goes where the camera's
- * own preview was.
- *
- * `demosaiced` is what stops the menu offering it twice, in both shapes.
+ * Put a developed RAW on its card as one step. `asItsFile`: the card holds a
+ * picture with the sensor at meta.source, so the develop replaces the file.
+ * Otherwise (older boards) the RAW is the file and this replaces the preview.
+ * `demosaiced` stops the menu offering it twice.
  */
 export function setItemDemosaiced(id: string, picture: {
   picture: unknown, thumb?: unknown, display?: unknown, mime?: unknown, asItsFile?: boolean,
@@ -1560,34 +1244,15 @@ const sameAxes = (a: Record<string, number>, b: Record<string, number>) => {
   return ka.every(tag => a[tag] === b[tag]);
 };
 
-/**
- * Two Mobile headers are the same header.
- *
- * Field by field, not by serialisation, and the axes map by tag and value:
- * normalizeMobileHeader() builds `axes` by Object.entries iteration, so two
- * equal maps written by different palettes or read from different files can
- * carry their tags in different orders. Compared as JSON that reads as a change,
- * and the change would re-emit and re-dirty for nothing - the false negative
- * ui/look.ts documents, here on the door the masthead sliders write through.
- */
+/** Field by field: `axes` can hold equal tags in another order, which JSON
+ *  would read as a change. */
 const sameHeader = (a: MobileHeader, b: MobileHeader) =>
   a.font === b.font && a.size === b.size && a.stretch === b.stretch
   && a.leading === b.leading && a.weight === b.weight && a.offset === b.offset
   && a.italic === b.italic && a.wrap === b.wrap && sameAxes(a.axes, b.axes);
 
-/**
- * The tags on a set of items, added or removed across the whole selection.
- *
- * One entry for the set, like setItemsLocked() above: "tag these nine kitchen"
- * is one act. Adding is a union and removing is a difference, so tagging a
- * selection where three items already carry the tag adds it to the other six
- * and leaves those three alone rather than toggling them off - a toggle over a
- * mixed selection has no answer anybody means.
- *
- * The undo direction restores each item's own previous list rather than
- * reversing the operation, because the two are not the same where an item
- * already had the tag.
- */
+/** Add or remove a tag across the selection, as one step. Undo restores each
+ *  item's own list, since some may have had the tag already. */
 export function setItemsTagged(ids: Iterable<string>, tag: unknown, on: boolean) {
   const clean = cleanTag(tag);
   if (!clean) return;
@@ -1605,17 +1270,11 @@ export function setItemsTagged(ids: Iterable<string>, tag: unknown, on: boolean)
     for (const [id, was] of before) {
       const it = byId(id);
       if (!it) continue;
-      // A union, not an append. `was` is the tag list as it stood when the
-      // command was built, and on an Untag that list already contains the tag -
-      // so `[...was, clean]` on the redo direction of an undo wrote it twice.
-      // itemTags() dedupes on read, which is why nothing looked wrong; the
-      // duplicate still consumed a slot against TAGS_PER_ITEM and still landed
-      // in the file.
+      // A union: an append can write the tag twice, taking a TAGS_PER_ITEM slot.
       const tags = next
         ? [...new Set([...was, clean])].sort()
         : was.filter(t => t !== clean);
-      if (tags.length) it.meta = { ...it.meta, tags };
-      else { const { tags: _drop, ...rest } = it.meta || {}; it.meta = rest; }
+      it.meta = withMeta(it.meta, 'tags', tags.length ? tags : undefined);
       bus.emit('item', id);
     }
   };
@@ -1624,32 +1283,14 @@ export function setItemsTagged(ids: Iterable<string>, tag: unknown, on: boolean)
 }
 
 // ---------------------------------------------------------------------------
-// Unsticking
-//
-// The two mutations that own meta.loose - see the header of sticky.ts for what
-// the flag means and why it is the one piece of stickiness that is stored.
-// They are a pair and they are asymmetric on purpose: one is a menu entry, the
-// other is a consequence of a gesture, and only the first is worth a history
-// entry of its own.
+// Unsticking: the two writers of meta.loose (see sticky.ts). Only the menu one
+// is a history entry of its own.
 // ---------------------------------------------------------------------------
 
-/**
- * "Unstick" - the only way off a host that is not dropping the item somewhere
- * else. Sets the flag on everything given that is actually pinned.
- *
- * Its own history entry, unlike the clearing half below, because it is the
- * whole of what the person did: they opened a menu and asked for this, and
- * nothing else happened that it could ride along inside.
- *
- * The undo direction just removes the flag and lets the measurement speak
- * again. It cannot get a different answer than it had: nothing moved, so
- * whatever the item was lying on it is still lying on.
- */
+/** "Unstick": flag everything given that is riding a host, as one step. */
 export function unstickItems(ids: Iterable<string>) {
-  // isRider, not isPinned: an item dropped three seconds ago is stuck and has
-  // not set yet, and unsticking it then is the whole point of being able to -
-  // it is how you keep it from ever pinning. See cmds.canUnstick, which asks
-  // the same question, and the settling block in sticky.ts.
+  // isRider, not isPinned: a note still settling can be unstuck too
+  // (cmds.canUnstick asks the same).
   const affected = [...new Set(ids)].filter(id => {
     const it = byId(id);
     return !!it && isRider(it);
@@ -1659,8 +1300,7 @@ export function unstickItems(ids: Iterable<string>) {
     for (const id of affected) {
       const it = byId(id);
       if (!it) continue;
-      if (loose) it.meta = { ...it.meta, loose: true };
-      else { const { loose: _drop, ...rest } = it.meta || {}; it.meta = rest; }
+      it.meta = withMeta(it.meta, 'loose', loose ? true : undefined);
     }
     // The memo still holds the host each of these was stuck to, and the flag is
     // read in front of it rather than instead of it - so putting the flag back
@@ -1676,27 +1316,12 @@ export function unstickItems(ids: Iterable<string>) {
 }
 
 /**
- * The way back: a drop that found a host un-looses what it dropped.
+ * A pointer drop onto a host un-looses what it dropped (canvas/input.ts).
  *
- * Called with the ids a *pointer* gesture drove, from canvas/input.ts, and only
- * when the gesture actually moved something. Not from commitGeom(), and that is
- * the distinction the whole design rests on:
- *
- * - It must not run on undo or redo. commitGeom() re-asks restick() inside the
- *   committed pair, deliberately, because a note put back by the history has
- *   moved and its memo must not outlive the geometry that justified it. This is
- *   the opposite kind of thing - a decision, not a measurement - so replaying it
- *   would mean undo could never restore "loose" at all. It runs once, in front
- *   of the commit, and the before/after snapshot pair carries it in both
- *   directions from there (see snapshotGeom, which records the flag).
- * - It must not run on the arrow keys. Those *set* the flag, and the item they
- *   set it on is almost always still over its old host - so a resettle on the
- *   same gesture would take it straight back off again. The asymmetry is the
- *   design: the keyboard positions a loose item and leaves it loose, however
- *   long that takes, and only a pointer drop puts it back on a card.
- *
- * No commit of its own, and no 'geom' either: the caller commits a moment later
- * and announces the whole gesture at once.
+ * Not from commitGeom(): it must run once, before the commit, or undo could
+ * never restore "loose" (snapshotGeom records the flag). Not for the arrow
+ * keys, which set the flag while still over the old host. No commit and no
+ * 'geom': the caller does both.
  */
 export function resettle(ids: Iterable<string>) {
   const cleared: string[] = [];
@@ -1713,20 +1338,8 @@ export function resettle(ids: Iterable<string>) {
   return cleared;
 }
 
-/**
- * The still a model card shows instead of running WebGL, and the angle it was
- * taken from.
- *
- * Deliberately *not* undoable, which is the one decision here worth arguing.
- * Everything else that writes to `meta` is a thing somebody did; this is the
- * app putting the kettle on. Taking a fresh photograph of a model you just
- * turned is not an edit to step back through, and if it were, Ctrl+Z would walk
- * you backwards through a stack of pictures of the same object rather than
- * through the work you were doing.
- *
- * It still marks the board dirty, because the bytes it points at have to be
- * saved or the next open has a card pointing at nothing.
- */
+/** A model card's still and its angle. Not undoable (nobody made an edit), but
+ *  dirty, since the bytes must be saved. */
 export function setModelShot(
   id: string,
   { hash, ink, view }: { hash?: unknown, ink?: unknown, view?: unknown } = {},
@@ -1735,10 +1348,8 @@ export function setModelShot(
   if (!it || it.type !== 'model') return;
   const meta = { ...it.meta };
   if (isHash(hash)) meta.shot = hash; else delete meta.shot;
-  // What the model was shaded in when the picture was taken. A model with no
-  // colours of its own is drawn in the board's ink, so a change of palette
-  // leaves every still a shade out of date - and this is what lets the card
-  // notice. Absent means the model brought its own colours and never goes stale.
+  // The board ink an uncoloured model was shaded in, so a palette change is
+  // noticed. Absent: the model brought its own colours.
   if (typeof ink === 'string' && ink) meta.shotInk = ink; else delete meta.shotInk;
   if (isRecord(view)) {
     const kept: Record<string, number> = {
@@ -1760,10 +1371,7 @@ export function setModelShot(
 // Selection
 // ---------------------------------------------------------------------------
 
-// select(), clearSelection() and deselect() moved down to board-store.ts, which
-// owns the Set they write to - see the note beside them there. This one stayed:
-// it needs the item list, and board-model.ts sits *above* board-store.ts in the
-// graph, so the module holding the selection cannot ask what is on the board.
+// Here and not beside select() in board-store.ts: it needs the item list.
 export function selectAll() {
   // Not what a rolled-up fence has folded away: Delete after Ctrl+A must not
   // take cards nobody can see.
@@ -1775,6 +1383,16 @@ export function selectAll() {
 // Settings + whole-board replacement
 // ---------------------------------------------------------------------------
 
+/** A value the board holds itself, one for both layouts. */
+function putOnBoard<K extends 'mobileHeader' | 'mediaFit' | 'paletteSources' | 'wallpaper'>(
+  key: K, next: (typeof board)[K], same: (a: (typeof board)[K], b: (typeof board)[K]) => boolean = Object.is,
+) {
+  if (same(board[key], next)) return;
+  board[key] = next;
+  markDirty();
+  bus.emit('settings', key);
+}
+
 export function setSetting(key: string, value: unknown) {
   // Paper is Desktop-only, and this is where that is actually enforced: the
   // fixup in activateLayoutSettings() runs once, at the moment of the switch,
@@ -1785,53 +1403,12 @@ export function setSetting(key: string, value: unknown) {
     if (board.layoutMode !== 'mobile') return;
     value = mobileColumnCount(value);
   }
-  if (key === 'mobileHeader') {
-    // Board-level and editable from either layout: the Mobile masthead and the
-    // Desktop title card share this one style.
-    // Into its own binding rather than back over the parameter: what the board
-    // takes is the normalised header, and normalizeMobileHeader() is what says
-    // so - the value that arrived is still whatever a panel or a file handed in.
-    const header = normalizeMobileHeader(value);
-    if (sameHeader(board.mobileHeader, header)) return;
-    board.mobileHeader = header;
-    markDirty();
-    bus.emit('settings', key);
-    return;
-  }
-  if (key === 'mediaFit') {
-    // Board-level, like mobileHeader: one value for both layouts, so it lives on
-    // the board rather than in the per-layout settings the rest of this writes.
-    const next = normalizeMediaFit(value);
-    if (board.mediaFit === next) return;
-    board.mediaFit = next;
-    markDirty();
-    bus.emit('settings', key);
-    return;
-  }
-  if (key === 'paletteSources') {
-    // Board-level too, and read by ui/appearance.ts's palette extraction.
-    const next = normalizePaletteSources(value);
-    if (board.paletteSources === next) return;
-    board.paletteSources = next;
-    markDirty();
-    bus.emit('settings', key);
-    return;
-  }
-  if (key === 'wallpaper') {
-    // Board-level, like mediaFit, and written whole: the three tiers'
-    // switches, the board's own, their tone and the one picked by hand are one
-    // record (ui/wallpaper.ts).
-    const next = normalizeWallpaper(value);
-    const was = board.wallpaper;
-    if (sameWallpaper(was, next)) return;
-    board.wallpaper = next;
-    markDirty();
-    bus.emit('settings', key);
-    // A switch turned, whichever tier's: the others stay as they were.
-    const on = was.show !== next.show ? next.show : was.middle !== next.middle ? next.middle : was.harsh !== next.harsh ? next.harsh : null;
-    if (on !== null) cue(on ? 'on' : 'off');
-    return;
-  }
+  // The Feed's masthead and the Canvas title card share this one style.
+  if (key === 'mobileHeader') return putOnBoard(key, normalizeMobileHeader(value), sameHeader);
+  if (key === 'mediaFit') return putOnBoard(key, normalizeMediaFit(value));
+  if (key === 'paletteSources') return putOnBoard(key, normalizePaletteSources(value));
+  // Written whole: switches, tone and the hand pick are one record (ui/wallpaper.ts).
+  if (key === 'wallpaper') return putOnBoard(key, normalizeWallpaper(value), sameWallpaper);
   if (key === 'fonts') {
     const fonts = normalizeFonts(value);
     board.settings.fonts = fonts;
@@ -1848,20 +1425,11 @@ export function setSetting(key: string, value: unknown) {
     setAppearance(value);
     return;
   }
-  // The key arrives as a bare string - from a `data-cmd`, from the panel's
-  // schema, from the console - and setting a name BoardSettings does not have
-  // is a write nobody can read back. The bag is the same object either way; see
-  // the note over cmds.getSetting in commands.ts.
+  // The key arrives as a bare string (see cmds.getSetting in commands.ts).
   const settings: Record<string, unknown> = board.settings;
   if (settings[key] === value) return;
-  // Snapping is not only a rule for the next drag - it moves the board. Done
-  // here rather than at the checkbox because the whimsy axis flips this setting
-  // too (Harsh means snapped), and both routes have to behave the same.
-  //
-  // The whole key is handed over, write included: the flag belongs inside the
-  // command the geometry pushes, so that one Ctrl+Z takes back both halves of
-  // what one click did. writeSnapSetting() does everything this function's tail
-  // would have done, which is why this returns rather than falling through.
+  // Snapping moves the board, here because the whimsy axis flips it too. The
+  // flag is written inside the geometry's command, so one undo takes both.
   if (key === 'snap') {
     // The flag the two sweeps write back is the boolean the checkbox meant,
     // which is what `value ?` was already asking of whatever arrived.
@@ -1870,35 +1438,27 @@ export function setSetting(key: string, value: unknown) {
     return;
   }
   settings[key] = value;
-  // The gap is baked into where the packer put things, so on Mobile it is not a
-  // rule for the next import - it moves the column that is already there. On
-  // Desktop it is exactly a rule for the next import, and nothing moves until
-  // Rearrange is pressed. Same setting, and the difference is the layout's.
+  // On Mobile the gap is baked into the packed column, so it moves now; on
+  // Desktop only at the next Rearrange or import.
   if (key === 'mobileColumns' ||
       (key === 'spacing' && board.layoutMode === 'mobile')) repackMobileBoard();
   board.layoutSettings[board.layoutMode] = layoutSettingsOf(board.settings);
   markDirty();
   bus.emit('settings', key);
-  // Every boolean board setting is a switch, and this is the one door all of
-  // them come through - the grid, the axes, the readout, the twenty in the
-  // panel. One line here rather than a cue at each checkbox, for the same
-  // reason this function exists at all. `off` is `on`'s recipe with the glide
-  // inverted, so the two are audibly a pair rather than two similar noises.
-  //
-  // Below the early return above, so a setting written to the value it already
-  // held stays silent: pressing a toggle that was already on is not a toggle.
-  if (typeof value === 'boolean') cue(value ? 'on' : 'off');
 }
 
-/** Replace the shared color/whimsy half and the active layout's local look. */
-export function setAppearance(appearance: unknown) {
-  // The same test splitAppearance() makes of its own argument, said at the
-  // door: a look that is not an object is no look, and both ends agree on it.
-  const { shared, local } = splitAppearance(isRecord(appearance) ? appearance : {});
+/** Split a look into the board's shared half and the active layout's own. */
+function putLook(look: unknown) {
+  const { shared, local } = splitAppearance(isRecord(look) ? look : {});
   // Through the live settings, as in setSetting's fonts branch above.
   board.sharedAppearance = cloneSettings({ ...board.settings, appearance: shared }).appearance;
   board.settings.appearance = mergeAppearance(board.sharedAppearance, local);
   board.layoutSettings[board.layoutMode] = layoutSettingsOf(board.settings);
+}
+
+/** Replace the shared color/whimsy half and the active layout's local look. */
+export function setAppearance(appearance: unknown) {
+  putLook(appearance);
   markDirty();
   bus.emit('settings', 'appearance');
 }
@@ -1911,16 +1471,8 @@ export function setArrangement(name: string) {
   bus.emit('settings', 'arrangement');
 }
 
-/**
- * The order the Playlist plays the board's audio in, set by dragging a track to
- * a new place. A list of ids, held to the board's live items and saved with it.
- *
- * Off the undo stack, like setArrangement above: reordering a playlist is a
- * preference about how it reads, not an edit to the board's content, and a Ctrl+Z
- * that walked back through drag positions would step over the work between them.
- * Its own 'audioOrder' event so the Playlist repaints without every 'items'
- * listener waking for something only it cares about.
- */
+/** The Playlist's order. Saved, off the undo stack like setArrangement, with its
+ *  own event so only the Playlist repaints. */
 export function setAudioOrder(ids: unknown) {
   board.audioOrder = normalizeAudioOrder(ids, filedIds());
   markDirty();
@@ -1940,28 +1492,10 @@ export {
 };
 
 /**
- * Fold a planned merge onto the board, in one undoable step.
- *
- * `addItems()` would have covered the items and nothing else: the three
- * relation lists are written by setters that are deliberately *off* the undo
- * stack (see setAudioOrder and setTour above), so a merge built out of the
- * existing doors would undo the arrival and leave its connections, its playlist
- * order and its tour stops behind, pointing at cards that are no longer there.
- * They would then be pruned on the next save, quietly, and a redo would bring
- * the items back without them.
- *
- * So it is one commit whose two halves are symmetrical: push the items and
- * append the relations, or drop exactly those again. Appended rather than
- * merged, in the arriving file's own order - a merge is one board arriving
- * beside another, not two orders being interleaved, and there is no reading of
- * "these nine tracks belong between your fourth and fifth" that anybody means.
- *
- * `weight` is the item count, which is what the history evicts on - see
- * commit()'s fourth argument. A merge can be the largest single entry the stack
- * ever holds, so it has to declare what it is holding.
- *
- * Nothing here validates: planMerge() in merge.ts has already remapped every id
- * and dropped every relation that named something it is not bringing.
+ * Fold a planned merge onto the board, in one undoable step. One commit for the
+ * items and relations, since the relation setters are off the undo stack and
+ * would be left dangling by an undo. Relations are appended in the arriving
+ * order. `weight` (commit()) is the item count. No validation: planMerge() did it.
  */
 export function mergeBoard(plan: MergePlan, label = 'Merge board', boards: unknown = null) {
   const { connections, audioOrder, tour } = plan;
@@ -2058,21 +1592,9 @@ export function commitHeader(next: unknown, from: MobileHeader = board.mobileHea
 }
 
 /**
- * Replace the whole board (open / new). Clears selection and history.
- *
- * Two steps, and the split is the whole of it: normalise() builds a complete
- * replacement board out of the incoming data and cannot throw, then the
- * assignments below swap it in with nothing left that can fail between them.
- *
- * It used to assign field by field straight from `data`, which was fine right
- * up until one of those fields was not the shape it looked like. `board.json`
- * arrives parsed but unvalidated - it is JSON from a file this app did not
- * necessarily write - and `(data.items || []).map(...)` throws on anything that
- * is not an array. By then the title, the view, the settings and the
- * arrangement had already been replaced, so a board that failed to open left
- * the user looking at their own items under someone else's title, with no way
- * back: there is no undo across a load, by design. Half a board is the one
- * outcome an open must not have.
+ * Replace the whole board (open / new). normalise() builds the replacement and
+ * cannot throw, then it is swapped in with nothing that can fail: `data` is
+ * unvalidated, and a load has no undo, so half a board must not happen.
  */
 export function loadBoard(data: unknown) {
   // A file's tree comes with it, and the board it opens at is the top.
@@ -2126,10 +1648,7 @@ export const followsLook = () => !atTop() && !board.ownLook;
 
 /** The look, written without a step or a dirty mark: following is not an edit. */
 function wearLook(look: unknown) {
-  const { shared, local } = splitAppearance(isRecord(look) ? look : {});
-  board.sharedAppearance = cloneSettings({ ...board.settings, appearance: shared }).appearance;
-  board.settings.appearance = mergeAppearance(board.sharedAppearance, local);
-  board.layoutSettings[board.layoutMode] = layoutSettingsOf(board.settings);
+  putLook(look);
   bus.emit('settings', 'appearance');
   // 'board' is what ui/appearance.ts takes the look off the board on.
   bus.emit('board');
@@ -2153,11 +1672,7 @@ export function claimLook() {
   bus.emit('settings', 'ownLook');
 }
 
-/**
- * Come back out one level. `thumb` is the child's picture as it is left, for
- * the board card that opens it; without one the last picture stays. False at
- * the top.
- */
+/** Out one level; `thumb` updates the card's picture. False at the top. */
 export function leaveBoard(thumb: string | null = null): boolean {
   const here = boardPath().pop();
   if (!here) return false;
@@ -2246,11 +1761,9 @@ function besideContent(doc: BoardDoc, w: number) {
 }
 
 /**
- * Cards from the board on screen to another level of the file, as one step on
- * this one. The originals go - not to the bin, since nothing was deleted - and
- * copies under new ids land in `doc`, the group centred on what `at` answers
- * for its width. `card` is a board card put down in the same step, for "Put in
- * a new board". Lines among the group go with it; lines out of it end.
+ * Move cards to another level, as one step on this board: the originals go (not
+ * to the bin) and copies with new ids land in `doc`, centred by `at`. `card` is
+ * put down in the same step. Lines among the group go along.
  */
 function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, y: number },
   label: string, card: Item | null = null): number {
@@ -2265,11 +1778,8 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
   const places = src.map(it => ({ it, at: board.items.indexOf(it) })).sort((a, b) => a.at - b.at);
   const into = docList(doc, 'items');
   const lines = docList(doc, 'connections');
-  // The board they land on has a history that never saw them come, and its
-  // steps would replay a board without them: it starts afresh, from the board
-  // with them on it, the next time it is open. Not given back by an undo here,
-  // which is this board's; the cards are taken back out and the ledger stays
-  // fresh, which describes that board truly.
+  // The target's history never saw them arrive, so it starts afresh; undo here
+  // takes the cards back but does not restore that ledger.
   const write = () => {
     delete doc.timeline;
     board.items = board.items.filter(i => !gone.has(i.id));
@@ -2288,7 +1798,7 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
       for (let i = list.length - 1; i >= 0; i--) if (made.has(list[i])) list.splice(i, 1);
     }
     if (card) board.items = board.items.filter(i => i.id !== card.id);
-    for (const { it, at: index } of places) board.items.splice(Math.min(index, board.items.length), 0, it);
+    putBack(places);
     board.connections = [...board.connections, ...ended];
     bus.emit('items', { added: from, removed: card ? [card.id] : [] });
     bus.emit('selection');
@@ -2326,19 +1836,22 @@ export function moveUpLevel(ids: Iterable<string>): number {
   return sendAcross(movable(ids), doc, beside, 'Move up a level');
 }
 
-/**
- * "Put in a new board": the cards into a new board inside this one, and its
- * card where they were, as one step. Undone, the cards come back and the card
- * goes; the child is left in the tree and a save leaves it out (reachable()).
- */
-export function putInNewBoard(ids: Iterable<string>): Item | null {
-  const src = movable(ids);
-  const box = itemBounds(src);
-  if (!box || !canMakeChild() || !canMoveAcross()) return null;
+/** A new child board, already in the tree. */
+function emptyChild() {
   const id = uid('b');
   const title = 'Untitled board';
   const doc: BoardDoc = { title, items: [], trash: [] };
   putChild(id, doc);
+  return { id, title, doc };
+}
+
+/** The cards into a new child board, its card where they were, as one step. An
+ *  undo leaves the child in the tree; a save drops it (reachable()). */
+export function putInNewBoard(ids: Iterable<string>): Item | null {
+  const src = movable(ids);
+  const box = itemBounds(src);
+  if (!box || !canMakeChild() || !canMoveAcross()) return null;
+  const { id, title, doc } = emptyChild();
   const card = fitBoardMode(onLattice(makeItem({
     type: 'board', name: title, rot: 0, z: topZ() + 1, meta: { board: id },
     x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, ...BOARD_CARD,
@@ -2346,27 +1859,18 @@ export function putInNewBoard(ids: Iterable<string>): Item | null {
   return sendAcross(src, doc, () => ({ x: 0, y: 0 }), 'Put in a new board', card) ? card : null;
 }
 
-/**
- * "New board inside": an empty child, and the card that opens it centred on
- * `at`, as one undo step. The child is in the tree from here on; an undo takes
- * the card, and a save then leaves the child out (reachable()).
- */
+/** An empty child board and its card at `at`, as one step. */
 export function newChildBoard(at: { x: number, y: number }): Item | null {
   if (!canMakeChild()) return null;
-  const id = uid('b');
-  const title = 'Untitled board';
-  putChild(id, { title, items: [], trash: [] });
+  const { id, title } = emptyChild();
   const [card] = addItems([{
     type: 'board', name: title, x: at.x, y: at.y, ...BOARD_CARD, rot: 0, meta: { board: id },
   }], 'New board inside');
   return card ?? null;
 }
 
-/**
- * One level of the tree onto the screen: the whole of a load but the tree.
- * `level` is a move within the file rather than a file arriving: the dirty
- * flag, the clipboard and the hint latch are the file's, and stay as they are.
- */
+/** A load minus the tree. `level` is a move within one file: dirty flag,
+ *  clipboard and hint latch stay. */
 function loadLevel(data: unknown, level = false) {
   const layoutMode = board.layoutMode;
   const next = normalizeBoard(data);
@@ -2388,43 +1892,19 @@ function loadLevel(data: unknown, level = false) {
   board.hadMusic = next.hadMusic;
   board.ownLook = next.ownLook;
   board.extra = next.extra;
-  // A filter is about the tags of the board that set it, and the board leaving
-  // took those with it. Left standing, opening a second board would fade most
-  // of it out for a reason that is no longer on screen anywhere. Not saved
-  // either - see tagFilter in board-store.ts.
+  // The filter is about the leaving board's tags.
   setTagFilter([]);
   board.layoutMode = layoutMode;
-  // Nothing that arrives from outside is allowed to be a ghost. serializeBoard()
-  // never writes one, so a file carrying the type was hand-made or came from a
-  // future the app does not have; either way a hint the board did not mint is
-  // one nothing would ever clear, since a board holding it is not empty. Dropped
-  // here rather than trusted, which is the same treatment every other field in
-  // normalizeBoard() gets.
+  // A ghost from a file was never minted here and nothing would clear it.
   board.items = next.items.filter(i => i.type !== 'ghost');
-  // In the same breath as the assignment, and nothing may go between them.
-  // byId()'s index is otherwise dropped on the 'items' event at the foot of this
-  // function, which is right for every ordinary mutation and wrong for exactly
-  // this one: everything below - seedSticks(), completeLayout(), the Mobile
-  // carry - reads the board through byId(), and until the index is dropped it
-  // answers about the board that just left. See dropIdIndex() in board-model.ts.
+  // Nothing may go between the assignment and this: everything below reads
+  // byId(), whose index still answers about the old board (board-model.ts).
   dropIdIndex();
-  // The latch travels with the board, not the session: one that arrives with
-  // content has already been past this point, and one that arrives empty earns
-  // its hints. See ensureGhostCards(), which main.ts calls on 'board:load'.
-  //
-  // isContent(), not `type !== 'title'`: fences are furniture too, so a board of
-  // nothing but regions is a board with nothing in it and has not earned its
-  // hints away. This is the same question hasContent() asks, and it drifted from
-  // it when fences arrived.
-  // A child is never an empty board somebody has just arrived at: it was made
-  // inside one that already had them dismissed, so no hints in it either.
+  // A board arriving with content has had its hints (ensureGhostCards()), and
+  // so has a child. isContent(), as hasContent() asks: fences are furniture.
   resetGhostLatch(level || board.items.some(isContent));
-  // The Desktop title card is seeded by the app (main.ts, on 'board:load'), not
-  // here: keeping loadBoard() free of it lets state tests load and serialise a
-  // board of exactly the items they gave it. See ensureTitleCard().
-  // Before completeLayout(): the Mobile carry below asks stuckTo() where each
-  // note belongs, so the memo has to hold *this* board's answers, not the last
-  // board's. Seeding also drops the old board's ids, which two files can share.
+  // The title card is seeded by main.ts (ensureTitleCard()), so tests load
+  // exactly their items. Seed before completeLayout(), which asks stuckTo().
   seedSticks();
   // And the same for fences, for a stronger version of the same reason: a board
   // opened straight into Mobile cannot measure membership at all until somebody
@@ -2433,23 +1913,11 @@ function loadLevel(data: unknown, level = false) {
   activateLayoutSettings(layoutMode);
   writeLayout(completeLayout(layoutMode));
   selection.clear();
-  // The mode the selection was being built in goes with it. A board arriving
-  // under a mode that says "a tap adds to the group" would open with no group
-  // and that rule still standing, which is the one state it can never be
-  // explained from - nothing on screen is what turned it on. Quietly, like the
-  // clear above it: the 'selection' at the foot of this function is the one
-  // announcement a load makes about either.
+  // Multi-select goes with the selection; 'selection' below announces both.
   resetMultiSelect();
   clearHistory();
-  // After clearHistory(), which resets the ledger to this board as its starting
-  // point - so a file that carries a timeline replaces that reset, and one that
-  // does not is left with a fresh ledger over the board it just loaded. Both
-  // are right; the order is what makes them so.
-  //
-  // isRecord() rather than a cast: `data` is whatever was in the file, and
-  // adoptTimeline() checks its own fingerprint against the board that has by
-  // now been built - so a timeline that does not describe this board is marked
-  // stale here rather than believed.
+  // After clearHistory(), which resets the ledger. adoptTimeline() checks the
+  // file's timeline against the board just built.
   adoptTimeline(isRecord(data) ? data.timeline : null, data);
   // The clipboard crosses a board only with its bytes - see clipboardOnBoardLoad().
   // Not between levels, which share one assets/: every hash a copy names still
@@ -2463,18 +1931,10 @@ function loadLevel(data: unknown, level = false) {
   // must never be treated as a reason to reset the view.
   bus.emit('board:load');
   bus.emit('board');
-  // No delta on purpose: a load replaces everything, and there is no add/remove
-  // list that captures "the board you had is gone". A payloadless 'items' is the
-  // agreed signal for "membership changed, extent unknown - rescan the board",
-  // which every delta-aware listener already falls back to.
+  // No delta: listeners rescan the board.
   bus.emit('items');
   bus.emit('selection');
   bus.emit('trash');
   bus.emit('connections');
-  // Somewhere has been arrived at. Silent for the board that arrives at boot,
-  // and not by a check here: a page that has not been touched yet may not make
-  // a sound at all, which cuelume/engine.ts asks about before every cue. The
-  // restored session is exactly that page.
-  cue('arrive');
 }
 

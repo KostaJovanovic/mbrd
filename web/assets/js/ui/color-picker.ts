@@ -3,10 +3,7 @@
 // reachable and no region dead.
 
 import { capturePointerSafely, clamp } from '../util.ts';
-// Only the six-digit parse, which is arithmetic and shared. The space this
-// module works in is still HSV, for the reason the header gives.
 import { parseHex } from '../color.ts';
-import { tickSlider } from './controls.ts';
 import { openModal } from './dialog.ts';
 
 /** A colour as this module holds it: hue in degrees, the other two in 0..1. */
@@ -23,17 +20,10 @@ export type PickOptions = {
 /** The one open at a time, if any. Two modal dialogs is two focus traps. */
 let current: Promise<string | null> | null = null;
 
-// ---------------------------------------------------------------------------
-// The colour, as three numbers and as six digits
-// ---------------------------------------------------------------------------
+// --- The colour, as three numbers and as six digits ---
 
-/**
- * HSV to `#rrggbb`, lowercase.
- *
- * `h` in degrees, `s` and `v` in 0..1. The form is the one canvas/renderers.ts
- * demands of a swatch and the one `<input type="color">` will accept, so it is
- * produced here rather than anywhere the value passes through afterwards.
- */
+/** HSV to `#rrggbb`, lowercase, as swatches and `<input type="color">` take it.
+ *  `h` in degrees, `s` and `v` in 0..1. */
 function hsvToHex(h: number, s: number, v: number): string {
   const c = v * s;
   const hp = (((h % 360) + 360) % 360) / 60;
@@ -50,13 +40,8 @@ function hsvToHex(h: number, s: number, v: number): string {
     .join('');
 }
 
-/**
- * `#rrggbb` or `#rgb` to HSV, or null if it is not a colour.
- *
- * Null rather than a grey fallback: the caller is the hex box being typed
- * into, where half a hex is the normal state and snapping the handle to grey
- * on the way past `#f` would fight the typing.
- */
+/** `#rrggbb` or `#rgb` to HSV, or null: a half-typed hex is normal, and grey would
+ *  fight the typing. */
 function hexToHsv(raw: unknown): Hsv | null {
   const s = String(raw ?? '').trim().toLowerCase();
   const full = /^#[0-9a-f]{6}$/.test(s) ? s
@@ -75,18 +60,10 @@ function hexToHsv(raw: unknown): Hsv | null {
   return { h, s: max ? d / max : 0, v: max };
 }
 
-// ---------------------------------------------------------------------------
-// The dialog
-// ---------------------------------------------------------------------------
+// --- The dialog ---
 
-/**
- * Ask for a colour, and resolve to `#rrggbb` or to null.
- *
- * Null for every way out - Cancel, Escape, the backdrop - same reasoning as
- * ask(): an accident should not leave something on the board. Also null
- * rather than throwing when there's no document or no markup, so a caller in
- * a test gets "none" rather than an exception.
- */
+/** Ask for a colour: `#rrggbb`, or null for every way out, including no document
+ *  or markup. */
 export async function pickColor(opts: PickOptions = {}): Promise<string | null> {
   if (typeof document === 'undefined') return null;
   // SAFETY: #pick is the <dialog> in index.html. A cast, not instanceof: the showModal test
@@ -107,17 +84,11 @@ export async function pickColor(opts: PickOptions = {}): Promise<string | null> 
 }
 
 async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promise<string | null> {
-  // Every id here is inside the #pick dialog in index.html, and the two ranges
-  // are <input>s there - the markup is what makes the assertions below true,
-  // and a missing one is a broken build rather than a state to draw around.
+    // These ids are inside #pick in index.html; a missing one is a broken build.
   const title = document.getElementById('pick-title')!;
   const area = document.getElementById('pick-area')!;
   const dot = document.getElementById('pick-dot')!;
-  // SAFETY: both are <input> inside #pick in index.html, and the dialog they sit
-  // in has already been found and duck-typed above - a page carrying the picker
-  // carries the whole of it, since it is one block of markup. The five `!` on
-  // the lines around these say the same thing about the elements that need no
-  // tag.
+    // SAFETY: both ranges are <input> inside #pick, found and duck-typed above.
   const hue = document.getElementById('pick-hue') as HTMLInputElement;
   // SAFETY: as above.
   const hex = document.getElementById('pick-hex') as HTMLInputElement;
@@ -128,12 +99,8 @@ async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promis
   go.textContent = o.go;
   cancel.textContent = o.cancel;
 
-  // The three numbers are what this dialog holds, and the hex is a view of
-  // them. That way round on purpose: hue and saturation do not survive a round
-  // trip through a colour. Black is one point in sRGB and a whole face of the
-  // HSV solid, so a picker that re-read its state from the hex would lose the
-  // hue the moment you dragged to the bottom of the square, and dragging back
-  // up would come out red however you got there.
+    // The numbers are the state and the hex a view of them: black loses hue and
+    // saturation, so reading state back from the hex would lose the hue.
   let { h, s, v } = hexToHsv(o.value) ?? { h: 0, s: 0, v: 0.54 };
 
   const paint = () => {
@@ -159,13 +126,10 @@ async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promis
 
   // Escape and the backdrop leave this at null; only Go sets it.
   let answer: string | null = null;
-  // A drag that leaves the square still ends somewhere, and where it ends is
-  // usually the dialog itself - which is the backdrop test. Without this,
-  // choosing a colour near the edge of the square and releasing past it
-  // closes the dialog and throws the colour away.
+    // A drag released outside the square lands on the dialog, which reads as the
+    // backdrop and would throw the colour away.
   let dragged = false;
 
-  // Quiet: this box never made the 'pick' cue the others close on.
   const closed = openModal(el, (signal, shut) => {
     const close = (choice: string | null) => { answer = choice; shut(); };
 
@@ -194,10 +158,7 @@ async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promis
       setTimeout(() => { dragged = false; }, 0);
     };
 
-    // The square is one control holding two numbers, so the keyboard gets the
-    // two axes it looks like: across for saturation, up for brightness. A
-    // percent a press, ten with shift held - the same coarse/fine pair the
-    // arrow keys move an item on the board by.
+      // Two axes: across is saturation, up is brightness, 1% a press, 10% with shift.
     const onAreaKey = (e: KeyboardEvent) => {
       const step = (e.shiftKey ? 0.1 : 0.01);
       const moves: Record<string, [number, number] | undefined> = {
@@ -213,11 +174,7 @@ async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promis
 
     const onHue = () => { h = Number(hue.value); hex.value = paint().toUpperCase(); };
 
-    // Typed rather than pointed at, which is how a colour arrives when it came
-    // from somewhere else - a brand sheet, a screenshot, a message. Anything
-    // that is not yet a colour is left alone rather than corrected, so a half
-    // typed value is not fought; what is in the box is put back in step on the
-    // way out of it.
+      // Typed hex: anything not yet a colour is left alone, and put back on the way out.
     const onHexInput = () => {
       const got = hexToHsv(hex.value);
       if (!got) return;
@@ -240,18 +197,14 @@ async function openWith(el: HTMLDialogElement, o: Required<PickOptions>): Promis
     area.addEventListener('pointerup', onUp, { signal });
     area.addEventListener('pointercancel', onUp, { signal });
     area.addEventListener('keydown', onAreaKey, { signal });
-    // 360 stops, so tickSlider() declines it. See the note in ui/nowplaying.ts.
-    tickSlider(hue);
     hue.addEventListener('input', onHue, { signal });
     hex.addEventListener('input', onHexInput, { signal });
     hex.addEventListener('blur', onHexBlur, { signal });
     go.addEventListener('click', () => close(hsvToHex(h, s, v)), { signal });
     cancel.addEventListener('click', () => close(null), { signal });
     el.addEventListener('keydown', onKey, { signal });
-  }, { quiet: true, hold: () => dragged });
-  // Focus lands on the square, because that is the whole of what this dialog
-  // is for. Nothing here is destructive - ask() lands on Cancel for questions
-  // where the difference between two buttons is a board, and this is not one.
+  }, { hold: () => dragged });
+    // Focus lands on the square; nothing here is destructive.
   area.focus();
   await closed;
   return answer;

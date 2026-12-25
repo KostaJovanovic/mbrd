@@ -1,12 +1,7 @@
-// Note editor. Turns .note-rich into a contenteditable with a floating toolbar:
-// title or text, face and marker per run, alignment for the whole sheet. A
-// run's size is kept and drawn (older notes set one) but no longer offered.
-// A button pressed on a selection restyles it; pressed on a caret it sets the
-// look of what is typed next. Lines of runs live in meta.rich; meta.text is the
-// plaintext kept for search. The box grows to fit (never hides text). A note
-// whose content is just a URL becomes a link item on close — see linkify() —
-// and one written past NOTE_SHEET_MAX becomes a .md document — see setNoteOverflow() —
-// and a sticky again if written back down to fit in that editing (unfileNote()).
+// Note editor: a contenteditable over .note-rich with a toolbar, lines of runs
+// in meta.rich and the plaintext in meta.text. The box grows to fit, never hides
+// text. A bare URL becomes a link card (linkify()); past NOTE_SHEET_MAX the
+// note becomes a .md document (setNoteOverflow(), back again by unfileNote()).
 
 import {
   byId, bus, markDirty, setNoteContent, retypeItem, board, NOTE_SHEET_MAX,
@@ -14,7 +9,7 @@ import {
 } from '../state.ts';
 import { nodeFor, onViewChange, refreshRings, screenBoxOf, viewportClientRect } from './items.ts';
 import { onNarrowScreen, travelMs } from './viewport.ts';
-import { heldSideways, makeEditable, markClosed, readToken } from '../util.ts';
+import { heldSideways, icon, makeEditable, markClosed, readToken } from '../util.ts';
 import { rotatedExtents } from '../geometry.ts';
 import { linkDraft } from './renderers.ts';
 import { linkURL } from './links.ts';
@@ -26,10 +21,7 @@ import {
 import type { NoteAlign, NoteFont, NoteWash, NoteStyle, NoteLines, NoteRichInput } from './note-model.ts';
 import type { Item } from '../board-model.ts';
 
-/**
- * Injected menu opener — avoids importing ui/menu.ts (layering). main.ts wires
- * it; unwired, the control is inert.
- */
+/** Injected menu opener (layering); unwired, the control is inert. */
 export type NoteMenu = (
   /** The control the menu hangs off. Its box, and its identity for the toggle. */
   anchor: HTMLElement,
@@ -43,14 +35,10 @@ let openMenu: NoteMenu | null = null;
 export function setNoteMenu(fn: NoteMenu | null) { openMenu = fn; }
 
 /**
- * Injected: replace note `id` with a .md document holding `markdown`, as one
- * undoable step. Resolves false if it could not. Injected because making a
- * document means hashing a file, which is import/'s job (layering). Unwired, a
- * note over the limit is cut to what a stored note may hold instead.
- *
- * `open` is given when the note outgrew itself mid-sentence: the document then
- * opens in the editor, the caret at `caret` (a line and column of `markdown`),
- * growing out of the note's box on screen, `from`.
+ * Injected (layering: making a file is import/'s job): replace note `id` with a
+ * .md document holding `markdown`, one undo step, false if it could not.
+ * Unwired, a note over the limit is cut. `open` is given when the note outgrew
+ * itself mid-sentence: the document then opens in the editor at `caret`.
  */
 type NoteOpen = {
   caret: { line: number, col: number }, from: DOMRect | null, paper?: string,
@@ -61,21 +49,14 @@ type NoteOpen = {
 };
 
 /**
- * The composer a note outgrew itself in, left up with a still copy of the
- * sheet until the document is there to grow out of it. Closed at once, the
- * board showed for the frames the file takes to hash - the note small, at its
- * own place on the board - and the grow then started from somewhere else.
- * `host` is where typing is held meanwhile, since nothing outside a modal can
- * take focus; `go` takes the composer away, and only the first call counts.
+ * The composer left up with a still copy of the sheet until the document it
+ * outgrew into exists, or the board would show while the file hashes. `host`
+ * holds typing meanwhile (only a modal can take focus); only the first `go` counts.
  */
 type NoteStay = { host: HTMLElement, go: () => void };
 
-/**
- * How the composer comes up over what was on screen - a document going back
- * into its sticky. Called once: with where the sheet is and its colour, the
- * composer open and unseen until `show` brings it in; or with null, when there
- * is no composer to go into.
- */
+/** How the composer comes up when a document goes back into its sticky. Called
+ *  once: it stays unseen until `show`; null when there is no composer. */
 export type NoteEntrance = (into: { sheet: DOMRect, paper: string, show: () => Promise<void> } | null) => void;
 type NoteOverflow =(id: string, markdown: string, open?: NoteOpen) => Promise<boolean>;
 
@@ -83,13 +64,11 @@ let overflow: NoteOverflow | null = null;
 export function setNoteOverflow(fn: NoteOverflow | null) { overflow = fn; }
 
 /**
- * Height this note needs, in world px, for its text at `width`. Briefly
- * releases the flex child to natural height for measurement. No iteration —
- * margins are width-based, so the measured height is stable. `el` is the card
- * to measure, when the caller holds it - the composer's, which is out of the
- * world layer and not necessarily the one the board's map would name.
+ * Height this note needs, in world px, for its text at `width`. Margins are
+ * width-based, so one measurement is enough. `el` is passed by the composer,
+ * whose card is out of the world layer.
  */
-function noteHeight(id: string, width?: number | null, el: HTMLElement | undefined = nodeFor(id)): number {
+export function noteFloor(id: string, width?: number | null, el: HTMLElement | undefined = nodeFor(id)): number {
   const card = el?.querySelector<HTMLElement>('.card');
   const wrap = card?.querySelector<HTMLElement>('.note-rich');
   // If el is null, card is too — reached through it.
@@ -126,36 +105,20 @@ function noteHeight(id: string, width?: number | null, el: HTMLElement | undefin
   return need;
 }
 
-/**
- * Composer stand-in: when a note is open in the dialog at a different size,
- * growNote() calls this instead — keeps one growth path for all edits.
- */
+/** While a note is in the composer, growNote() calls this instead. */
 let standIn: { id: string; fit: () => void } | null = null;
 
-/**
- * Grow a note to fit its text. Never shrinks — a roomy note stays roomy. Not
- * undoable (part of the text arriving, not a separate edit). Composer notes
- * grow via standIn — their dialog size is not the board size.
- */
+/** Grow a note to fit its text. Never shrinks, and is not an undo step. */
 export function growNote(id: string) {
   if (standIn?.id === id) { standIn.fit(); return; }
   const it = byId(id);
   if (!it || it.type !== 'note') return;
-  const need = noteHeight(id, it.w);
+  const need = noteFloor(id, it.w);
   if (!need || need <= it.h) return;
   it.h = need;
   bus.emit('geom', [id]);
   markDirty();
 }
-
-/** The shortest a note may be dragged at `width` - the height its text needs. */
-export const noteFloor = (id: string, width?: number | null) => noteHeight(id, width);
-
-// ---------------------------------------------------------------------------
-// The DOM and the model. The editor reads the column back into lines of runs
-// after the browser has typed into it, and writes lines of runs into it after
-// anything the editor does itself - Enter, a join, a paste, a restyle.
-// ---------------------------------------------------------------------------
 
 /** A place in the DOM, as a selection names one. */
 type Point = [Node, number];
@@ -175,12 +138,9 @@ function spanStyle(span: HTMLElement, fallback: NoteStyle): NoteStyle {
 }
 
 /**
- * The column as lines of runs, and where each of `points` falls in it as a
- * model position. `canon` is false when the DOM is not the shape
- * buildNoteLine() makes - a stray text node, a <br>, a blank beside words, a
- * run the browser split - which is the editor's cue to write it back clean.
- * Empty runs are kept: one is either a line's only run or the pending look at
- * the caret, and tidyRuns() is what decides which.
+ * The column as lines of runs, and where each of `points` falls in it. `canon`
+ * is false when the browser has left the DOM in a shape buildNoteLine() does
+ * not make. Empty runs are kept; tidyRuns() decides which.
  */
 function scan(wrap: HTMLElement, points: Point[], fallback: NoteStyle) {
   const lines: NoteLines = [];
@@ -254,10 +214,8 @@ function scan(wrap: HTMLElement, points: Point[], fallback: NoteStyle) {
 }
 
 /**
- * The DOM place for model position `pos`, in a column buildNoteLine() just
- * wrote. At the seam between two runs it takes the end of the first, so typing
- * carries on in the look of the character before the caret; in an empty run it
- * takes the place after the blank, so typing lands inside the run.
+ * The DOM place for model position `pos`. At a seam between runs it takes the
+ * end of the first; in an empty run, after the blank, so typing lands inside.
  */
 function pointAt(wrap: HTMLElement, pos: number): Point {
   let p = Math.max(0, pos);
@@ -282,11 +240,8 @@ function pointAt(wrap: HTMLElement, pos: number): Point {
 /** Custom clipboard type: the runs of a copy, so a paste into another note keeps its look. */
 const NOTE_CLIP = 'application/x-mbrd-note';
 
-/**
- * What a paste puts in. The editor's own copy keeps its runs, each through the
- * model's allowlists - the clipboard is anybody's to write. Anything else is
- * plain text, set in `style`, the look at the caret.
- */
+/** What a paste puts in. Our own copy keeps its runs, through the model's
+ *  allowlists since anybody can write the clipboard; anything else is plain. */
 function pieceFrom(data: DataTransfer | null, style: NoteStyle): NoteLines | null {
   if (!data) return null;
   const own = data.getData(NOTE_CLIP);
@@ -319,10 +274,6 @@ function loneRun(lines: NoteLines, pos: number): NoteStyle | null {
   }
   return null;
 }
-
-// ---------------------------------------------------------------------------
-// The toolbar
-// ---------------------------------------------------------------------------
 
 /** Where the selection was and the look at it - read when a control is pressed. */
 type Grab = { start: number, end: number, style: NoteStyle };
@@ -358,29 +309,21 @@ function buildToolbar(api: NoteToolbarApi) {
     bar.append(g);
     return g;
   };
-  // Text, a CSS-drawn icon (`icon`, a class suffix) or a sprite icon (`sprite`,
-  // the whole href, written out where it is used so tests/icons.test.js sees it).
+  // Text, a CSS-drawn icon (`css`, a class suffix) or a sprite icon (`glyph`).
   const btn = (
     g: HTMLElement,
-    { text, icon, sprite, title, fn, key }: {
-      text?: string; icon?: string; sprite?: string; title: string; fn: () => void; key?: string;
+    { text, css, glyph, title, fn, key }: {
+      text?: string; css?: string; glyph?: SVGSVGElement; title: string; fn: () => void; key?: string;
     },
   ) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ntb-btn' + (icon || sprite ? ' ntb-icon' : '');
-    if (sprite) {
-      const NS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('class', 'ico');
-      svg.setAttribute('aria-hidden', 'true');
-      const use = document.createElementNS(NS, 'use');
-      use.setAttribute('href', sprite);
-      svg.append(use);
-      b.append(svg);
-    } else if (icon) {
+    b.className = 'ntb-btn' + (css || glyph ? ' ntb-icon' : '');
+    if (glyph) {
+      b.append(glyph);
+    } else if (css) {
       const span = document.createElement('span');
-      span.className = 'ntb-ico ntb-ico-' + icon;
+      span.className = 'ntb-ico ntb-ico-' + css;
       b.append(span);
     } else {
       b.textContent = text ?? '';
@@ -393,26 +336,20 @@ function buildToolbar(api: NoteToolbarApi) {
     return b;
   };
 
-  // Two kinds, and a title is a look like any other: it can be one word in a
-  // line. The big T and the small one say which is which without a letter
-  // code - H1 and a pilcrow were the editor's words, not the writer's.
   const gKind = group();
-  btn(gKind, { sprite: 'assets/icons.svg#i-note-title', title: 'Title (Ctrl+B)', fn: () => api.setTitle(true), key: 'kind:title' });
-  btn(gKind, { sprite: 'assets/icons.svg#i-note-text', title: 'Text', fn: () => api.setTitle(false), key: 'kind:text' });
+  btn(gKind, { glyph: icon('i-note-title'), title: 'Title (Ctrl+B)', fn: () => api.setTitle(true), key: 'kind:title' });
+  btn(gKind, { glyph: icon('i-note-text'), title: 'Text', fn: () => api.setTitle(false), key: 'kind:text' });
 
   const gAlign = group();
-  btn(gAlign, { icon: 'al-left', title: 'Align left', fn: () => api.setAlign('left'), key: 'align:left' });
-  btn(gAlign, { icon: 'al-center', title: 'Align centre', fn: () => api.setAlign('center'), key: 'align:center' });
-  btn(gAlign, { icon: 'al-right', title: 'Align right', fn: () => api.setAlign('right'), key: 'align:right' });
+  btn(gAlign, { css: 'al-left', title: 'Align left', fn: () => api.setAlign('left'), key: 'align:left' });
+  btn(gAlign, { css: 'al-center', title: 'Align centre', fn: () => api.setAlign('center'), key: 'align:center' });
+  btn(gAlign, { css: 'al-right', title: 'Align right', fn: () => api.setAlign('right'), key: 'align:right' });
 
-  // The marker. A highlighter pen with the colour it will draw with as a bar
-  // under it, the way word processors show it: the pen says what the button
-  // is, the bar says which colour is at the caret. Unmarked, the bar is an
-  // empty outline - the absence drawn, rather than a fifth colour meaning "none".
+  // The marker: the chip under the pen shows the colour at the caret.
   const gWash = group();
   let wash: NoteWash | null = null;
   const washBtn = btn(gWash, {
-    sprite: 'assets/icons.svg#i-note-marker', title: 'Highlight', fn: () => pickWash(),
+    glyph: icon('i-note-marker'), title: 'Highlight', fn: () => pickWash(),
   });
   washBtn.classList.add('ntb-marker');
   washBtn.setAttribute('aria-haspopup', 'menu');
@@ -420,37 +357,26 @@ function buildToolbar(api: NoteToolbarApi) {
   washChip.className = 'ntb-chip';
   washBtn.append(washChip);
   function pickWash() {
-    // Read here, before a menu that takes focus is anywhere near the caret -
-    // see setWash() in NoteToolbarApi for the whole of why.
+    // Before the menu takes focus and the selection shifts.
     const at = api.grab();
     openMenu?.(
       washBtn,
-      // The off row first, which is where a row that undoes the other four
-      // belongs, and the only one with no swatch: an empty icon column is the
-      // absence said again.
       [{ value: '', label: 'No mark' }, ...NOTE_WASHES.map(w => ({
         value: w,
-        // The name with a capital on it. The four are words rather than codes
-        // precisely so this needs no table - see NOTE_WASHES.
         label: w[0].toUpperCase() + w.slice(1),
-        // Built from the name, which is why the tokens are named after the
-        // washes. The interpolation is safe because `w` came out of the
-        // allowlist two lines up and cannot be anything else.
+        // The tokens are named after the washes.
         swatch: `var(--note-wash-${w})`,
       }))],
       wash || '',
-      // SAFETY: two assertions and the includes() between them is what makes
-      // both hold. The first widens NOTE_WASHES so a plain string can be looked
-      // for in it at all; the second is that lookup having answered yes, which
-      // is the only way a string becomes a NoteWash.
+      // SAFETY: the first assertion only widens NOTE_WASHES for includes(); the
+      // second holds because includes() said yes.
       key => api.setWash(
         (NOTE_WASHES as readonly string[]).includes(key) ? key as NoteWash : null, at),
     );
   }
 
-  // The face, as a button that opens the app's own menu rather than a <select>:
-  // a native dropdown takes focus, which nothing in this bar may do, and opens
-  // a window of its own that swallowed the pointerup ending a drag.
+  // The app's menu, not a <select>: a native dropdown takes focus and swallows
+  // the pointerup ending a drag.
   const gFont = group();
   const LABEL: Record<string, string> = { sheet: 'Sheet', sans: 'Sans', serif: 'Serif', mono: 'Mono' };
   let font = NOTE_FONT_KEYS[0];
@@ -484,8 +410,6 @@ function buildToolbar(api: NoteToolbarApi) {
     font = style.font;
     sel.textContent = 'Font: ' + (LABEL[style.font] || style.font);
     wash = style.wash ?? null;
-    // No accent fill when marked: the bar is the state, and a colour bar on the
-    // accent is one warm colour laid on another.
     // Chip colour via data-wash; absent attribute = empty outline in CSS.
     if (wash) washChip.dataset.wash = wash;
     else delete washChip.dataset.wash;
@@ -493,10 +417,6 @@ function buildToolbar(api: NoteToolbarApi) {
 
   return { el: bar, reflect };
 }
-
-// ---------------------------------------------------------------------------
-// The editor
-// ---------------------------------------------------------------------------
 
 /** The card and .note-rich column, or null if this id is not an editable note on screen. */
 function editableNote(id: string): { found: HTMLElement; rich: HTMLElement } | null {
@@ -525,10 +445,7 @@ export function editNote(
 ): NoteEdit {
   const parts = editableNote(id);
   if (!parts) return { finish: () => {}, caretToEnd: () => {}, caretTo: () => {} };
-  // Bound again now they are known present. finish() below is a hoisted
-  // declaration and the handlers close over both, and TypeScript will not carry
-  // a guard into a function it cannot order against - so the guard is spent here
-  // once, on two names that are elements from this line down.
+  // Bound again so TypeScript keeps the narrowing inside the hoisted finish().
   const node: HTMLElement = parts.found;
   const wrap: HTMLElement = parts.rich;
 
@@ -779,10 +696,9 @@ export function editNote(
       sel.start + 1);
   };
 
-  // Ordinary typing into a run is the browser's: it is the only path an IME
-  // and a phone keyboard take. Everything that changes the shape of the lines
-  // is done here on the model instead - a split, a join, a selection replaced
-  // or deleted - because the browser's version of each leaves markup behind.
+  // Plain typing is the browser's, the only path an IME and a phone keyboard
+  // take. Anything that changes the shape of the lines is done on the model,
+  // since the browser's version leaves markup behind.
   const onBeforeInput = (e: InputEvent) => {
     const t = e.inputType;
     // No bold/italic of the browser's own; a drag-drop into the sheet is not a paste.
@@ -814,9 +730,8 @@ export function editNote(
     const { li, off } = locate(lines, sel.start);
     const len = lines[li].reduce((n, r) => n + r.text.length, 0);
     const back = t.includes('Backward');
-    // The last character of a run: the browser would take the run with it and
-    // the next character typed would fall into the run before. Its look stays
-    // pending at the caret instead, as it does in any word processor.
+    // Deleting a run's last character: keep its look pending at the caret, or
+    // the browser drops the run.
     const gone = back ? sel.start - 1 : sel.start;
     const only = (t === 'deleteContentBackward' || t === 'deleteContentForward')
       && (back ? off > 0 : off < len) ? loneRun(lines, gone) : null;
@@ -911,11 +826,9 @@ export function editNote(
   // checked explicitly to avoid committing the edit when a menu row is picked.
   const inMenu = (n: Node | null) => !!n && !!document.getElementById('ctx-menu')?.contains(n);
 
-  // focusout: relatedTarget is where focus is going. Toolbar/surface/menu
-  // count as "inside" — only truly leaving finishes the edit.
+  // Toolbar, surface and menu count as inside; only truly leaving finishes.
   const onFocusOut = (e: FocusEvent) => {
-    // The window losing focus - another app, alt-tab - is not leaving the note:
-    // the browser hands focus back to the sheet when the window returns.
+    // Alt-tab is not leaving: focus comes back to the sheet.
     if (!document.hasFocus()) return;
     // SAFETY: a focus event out of this document goes to a Node or to nothing.
     const to = e.relatedTarget as Node | null;
@@ -935,11 +848,8 @@ export function editNote(
     finish();
   };
 
-  /**
-   * An empty run the caret has left is a look nobody typed in: gone, unless it
-   * is its line's only run. Skipped while the selection is outside the sheet -
-   * a menu has it, and the pending look is what that menu is about to change.
-   */
+  /** Drop an empty run the caret has left, unless it is its line's only one. Not
+   *  while a menu has the selection: it is about to change the pending look. */
   const onSelect = () => {
     if (composing) return;
     const s = getSelection();
@@ -955,22 +865,14 @@ export function editNote(
   const regrow = () => { if (!done) growNote(id); };
 
   let done = false;
+  /** Every listener added for this edit, taken off together by finish(). */
+  const off = new AbortController();
+  const until = { signal: off.signal };
   function finish(discard = false, open?: NoteOpen) {
     if (done) return;
     done = true;
     if (editing?.finish === finish) editing = null;
-    wrap.removeEventListener('beforeinput', onBeforeInput);
-    wrap.removeEventListener('input', onInput);
-    wrap.removeEventListener('compositionstart', onCompStart);
-    wrap.removeEventListener('compositionend', onCompEnd);
-    wrap.removeEventListener('keydown', onKey);
-    wrap.removeEventListener('paste', onPaste);
-    wrap.removeEventListener('copy', onCopy);
-    wrap.removeEventListener('cut', onCut);
-    wrap.removeEventListener('focusout', onFocusOut);
-    document.removeEventListener('pointerdown', onDocPointerDown, true);
-    document.removeEventListener('selectionchange', onSelect);
-    document.fonts?.removeEventListener('loadingdone', regrow);
+    off.abort();
     document.documentElement.classList.remove('note-edit-mobile');
     offView?.();
     removeEventListener('resize', onResize);
@@ -1001,17 +903,17 @@ export function editNote(
     onDone?.(text, false);
   }
 
-  wrap.addEventListener('beforeinput', onBeforeInput);
-  wrap.addEventListener('input', onInput);
-  wrap.addEventListener('compositionstart', onCompStart);
-  wrap.addEventListener('compositionend', onCompEnd);
-  wrap.addEventListener('keydown', onKey);
-  wrap.addEventListener('paste', onPaste);
-  wrap.addEventListener('copy', onCopy);
-  wrap.addEventListener('cut', onCut);
-  wrap.addEventListener('focusout', onFocusOut);
-  document.addEventListener('pointerdown', onDocPointerDown, true);
-  document.addEventListener('selectionchange', onSelect);
+  wrap.addEventListener('beforeinput', onBeforeInput, until);
+  wrap.addEventListener('input', onInput, until);
+  wrap.addEventListener('compositionstart', onCompStart, until);
+  wrap.addEventListener('compositionend', onCompEnd, until);
+  wrap.addEventListener('keydown', onKey, until);
+  wrap.addEventListener('paste', onPaste, until);
+  wrap.addEventListener('copy', onCopy, until);
+  wrap.addEventListener('cut', onCut, until);
+  wrap.addEventListener('focusout', onFocusOut, until);
+  document.addEventListener('pointerdown', onDocPointerDown, { capture: true, ...until });
+  document.addEventListener('selectionchange', onSelect, until);
   editing = { id, finish };
 
   // What the note said when opened. Only an edit converts: an old note already
@@ -1019,7 +921,6 @@ export function editNote(
   const opened = read().lines;
   const openedAs = linesMarkdown(opened);
   lastStyle = styleAt(opened, linesLength(opened));
-  /** Caret at the end of the last line, ready to keep writing. */
   /** The caret to `pos` (a model position), or the end; clamped to the note. */
   const caretTo = (pos = Infinity) => {
     wrap.focus();
@@ -1029,11 +930,9 @@ export function editNote(
   caretToEnd();
   refreshCount();
   reflectNow();
-  // Measured again a frame on, once the sheet is laid out where it is being
-  // written, and whenever a face finishes loading: a first reading taken
-  // before either left the sheet short, with a scrollbar on the words.
+  // Measured again once laid out and as fonts load, or the sheet comes up short.
   requestAnimationFrame(regrow);
-  document.fonts?.addEventListener('loadingdone', regrow);
+  document.fonts?.addEventListener('loadingdone', regrow, until);
   return { finish, caretToEnd, caretTo };
 }
 
@@ -1067,13 +966,10 @@ export function fitsNote(markdown: string): boolean {
 }
 
 /**
- * The document a sticky outgrew into, a sticky again, written down to fit, and
- * open for writing with the caret where the change was. The conversion is taken
- * back when nothing has been committed since (`turned`, the step that made the
- * document), so the undo history reads as if the note never left; otherwise
- * the document is swapped back as a step of its own. `note` is the sticky as
- * it was replaced, for its colour, size and face. `was` is the Markdown before
- * the change, which finds the caret. `into` is how the composer comes up.
+ * The document a sticky outgrew into, a sticky again and open for writing. The
+ * conversion (`turned`) is taken back if nothing was committed since, else it is
+ * swapped back as its own step. `note` is the sticky as replaced, `was` the
+ * Markdown before the change (it finds the caret), `into` how the composer comes up.
  */
 export function unfileNote(
   docId: string, note: Item, turned: ReturnType<typeof lastCommand>, markdown: string, was: string,
@@ -1143,10 +1039,8 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
     return;
   }
 
-  // The note laid out at its own board width and magnified, not re-laid at a
-  // dialog width: the words wrap in the composer exactly where they will wrap
-  // on the board, so what is written is what lands. Magnified up to EDIT_W,
-  // never shrunk below life size, and held inside the window.
+  // Laid out at its board width and magnified, so words wrap here exactly where
+  // they will on the board.
   const prevWidth = node.style.width;
   const prevHeight = node.style.height;
   const prevHalfW = node.style.getPropertyValue('--half-w');
@@ -1167,18 +1061,13 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
   node.style.width = boardW + 'px';
   // --half-w must match — margins are width-dependent (cards.css).
   node.style.setProperty('--half-w', (boardW / 2) + 'px');
-  // Min height = the width so short notes are a square sheet, not a strip.
-  // Measured after mount — a culled card in the world layer answers 0 — and
-  // after showModal() below, since a closed dialog is display:none and answers
-  // 0 too: this first fit is only the square. The mount takes the magnified
-  // box, since a transform does not move layout.
+  // At least square. A closed dialog measures 0, so fit() runs again after
+  // showModal(). The mount takes the magnified box: a transform moves no layout.
   const fit = () => {
-    const h = Math.max(boardW, noteHeight(id, null, node));
+    const h = Math.max(boardW, noteFloor(id, null, node));
     node.style.height = h + 'px';
-    // As tall as the note, until that would run it off the window: then as
-    // tall as there is room for, and the mount scrolls it. The mount and not
-    // the sheet, so the scrollbar is outside the column and the words wrap
-    // where they will on the board, and is not magnified with it.
+    // Past the window's room the mount scrolls, not the sheet, so the scrollbar
+    // neither narrows the column nor is magnified.
     const room = composerRoom(dlg, mount);
     const scrolls = room > 0 && h * zoom > room;
     mount.classList.toggle('is-scrolling', scrolls);
@@ -1189,9 +1078,8 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
   standIn = { id, fit };
   fit();
 
-  // The board's inline transform (sub-pixel snap / rotation) swapped for the
-  // magnification while in the dialog. Stashed and restored — placeBox() does
-  // not rerun on return.
+  // The board's inline transform is stashed and restored: placeBox() does not
+  // rerun on return.
   const worldTransform = node.style.transform;
   node.style.transform = `scale(${zoom})`;
   // Item chrome (the ring) is sized in --iz so it holds its size under the
@@ -1215,14 +1103,19 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
       go.removeEventListener('click', onGo);
       cancel.removeEventListener('click', onCancel);
       dlg.removeEventListener('cancel', onEscape);
-      // Going on into the editor, a still copy of the sheet as it is now stays
-      // in the mount (NoteStay) - taken before the styles below go back.
+      // Still copies, taken before the styles below go back: `still` stays up
+      // for a NoteStay, `flying` flies home over the card (not for a new note
+      // cancelled, which is taken away).
       const still = becameFile && opening ? stillOf(node) : null;
-      // Going back onto the board, saved or cancelled, the same copy flies
-      // home in the mount while the card itself is put straight back under it.
-      // Not a new note cancelled, which is taken away rather than put back.
       const goesBack = !becameFile && (text ? !!text.trim() : text === null && !added);
       const flying = goesBack && travelMs() > 0 ? stillOf(node) : null;
+      /** True when the copy is on its way home. With nowhere to fly, it closes now. */
+      const flewHome = () => {
+        if (!flying) return false;
+        if (flyHome(dlg, mount, flying, bar, id, close)) return true;
+        close();
+        return false;
+      };
       // Restore stashed styles before returning the card to the world layer.
       standIn = null;
       node.style.width = prevWidth;
@@ -1262,20 +1155,14 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
         growNote(id);
         // Back into its own box on the board, the way it came out; with
         // nowhere on screen to go, it lands from above where it is instead.
-        if (flying) {
-          if (flyHome(dlg, mount, flying, bar, id, close)) return;
-          close();
-        }
+        if (flewHome()) return;
         node.classList.add('is-landing');
         node.addEventListener('animationend', () => { node.classList.remove('is-landing'); refreshRings(); }, { once: true });
         // The ring takes the class too, so the card drops into it rather than through it.
         refreshRings();
         return;
       }
-      if (flying) {
-        if (flyHome(dlg, mount, flying, bar, id, close)) return;
-        close();
-      }
+      if (flewHome()) return;
       // Empty note: if we just created it (`added`), take it back; existing
       // empty notes are left alone — emptying is not deleting.
       if (!added) return;
@@ -1288,9 +1175,7 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
   // Refocus the sheet after showModal()'s own focus flush — otherwise the first
   // keystroke hits Cancel. rAF runs after the flush in the same frame.
   const sheet = node.querySelector<HTMLElement>('.note-rich')!;
-  // Unseen till what was on screen has turned into it. Before showModal(),
-  // which computes the backdrop: after, the dim is drawn at full and then
-  // fades out under its own transition, only to fade back in.
+  // Before showModal(), which computes the backdrop, or the dim flashes.
   if (into) dlg.classList.add('is-arriving');
   // Growing out of the card, the dim comes up with it rather than being there first.
   const grows = !!from && travelMs() > 0;
@@ -1327,11 +1212,7 @@ function openComposer(id: string, added: ReturnType<typeof lastCommand>, caret?:
   dlg.addEventListener('cancel', onEscape);
 }
 
-/**
- * The most of the window the composer's sheet may take: the window, less the
- * dialog's margin, its bar, its buttons and the gaps between. 0 while closed,
- * when nothing in it can be measured.
- */
+/** Height left for the composer's sheet after its bar and buttons; 0 while closed. */
 function composerRoom(dlg: HTMLDialogElement, mount: HTMLElement): number {
   if (!dlg.open) return 0;
   const win = globalThis.visualViewport?.height ?? innerHeight;
@@ -1387,11 +1268,9 @@ function fadeComposer(dlg: HTMLDialogElement, close: () => void): () => void {
 }
 
 /**
- * The composer brought in over an entrance that has landed (NoteEntrance).
- * The sheet at once, since it lands exactly on the card it replaces; only its
- * words, the bar, the buttons and the dim fade in. Faded as a whole, the dim
- * came up over the card while the sheet was still half there, and the note
- * went darker and then light again.
+ * The composer brought in over a landed entrance (NoteEntrance). The sheet
+ * shows at once and only its contents fade in: faded whole, the note flickers
+ * darker.
  */
 function showComposer(dlg: HTMLDialogElement): Promise<void> {
   // The backdrop follows by its transition (dialog.css).
@@ -1424,12 +1303,8 @@ function cardOnScreen(id: string): CardBox | null {
 
 const ease = () => readToken('--ease') || 'ease-out';
 
-/**
- * The composer growing out of the note: the mount flown from the card's box
- * on the board to its own, by `translate` and `scale` so it composes with the
- * tilt the soft tier puts on `transform`. The bar and buttons fade in behind
- * it and the dim comes up by its transition (dialog.css, is-leaving).
- */
+/** The composer growing out of the card, by `translate` and `scale` so it
+ *  composes with the soft tier's tilt on `transform`. */
 function growOut(dlg: HTMLDialogElement, mount: HTMLElement, from: CardBox) {
   // The dim's start committed, so taking the class away fades it in.
   void getComputedStyle(dlg, '::backdrop').opacity;
@@ -1453,13 +1328,8 @@ function growOut(dlg: HTMLDialogElement, mount: HTMLElement, from: CardBox) {
 /** A note flying home (flyHome), brought to its end at once. */
 let landing: (() => void) | null = null;
 
-/**
- * The composer going back into the card: `copy`, a still of the sheet, flies
- * from the mount to the card's box on the board, where the card itself has
- * already been put back, and gives way to it over the last stretch. The bar
- * and buttons go first and the dim with it. `close` shuts the dialog after.
- * False, having done nothing, when the card is not on screen to go to.
- */
+/** `copy`, a still of the sheet, flies back into the card and `close` shuts the
+ *  dialog after. False, having done nothing, when the card is not on screen. */
 function flyHome(dlg: HTMLDialogElement, mount: HTMLElement, copy: HTMLElement, bar: HTMLElement | null, id: string, close: () => void): boolean {
   const to = cardOnScreen(id);
   const ms = travelMs() * 0.6;
@@ -1526,11 +1396,8 @@ export function flushNoteEdit() {
   return true;
 }
 
-/**
- * Convert a note whose only content is a URL into a link item. Only runs on
- * finish() — never mid-typing. One edit, one undo entry; Ctrl+Z restores the
- * original note. Existing URL-only notes (from old saves) are left alone.
- */
+/** A note that is only a URL becomes a link card, one undo step. Only on
+ *  finish(), never mid-typing. */
 function linkify(id: string, text: string): boolean {
   const url = linkURL(text);
   if (!url) return false;

@@ -1,9 +1,7 @@
-// Baseline JPEG encoder, 4:4:4 only - the board export's, and here because a
-// canvas cannot be asked for it: toBlob() picks its own chroma sampling, and
-// Blink picks 4:2:0 at every quality, which halves the colour resolution of
-// every coloured letter and ruled edge on a card. No DOM and no state: pixels
-// in, bytes out, yielding between block rows so a big board keeps the page
-// breathing. The tables are the standard's own (ITU T.81 Annex K).
+// Baseline JPEG encoder, 4:4:4 only, for the board export: toBlob() picks its
+// own chroma sampling, and Blink picks 4:2:0 at every quality, halving the
+// colour resolution of letters and ruled edges. Pixels in, bytes out; tables are
+// ITU T.81 Annex K.
 
 /** Zigzag position -> natural (row-major) index within an 8x8 block. */
 const ZIGZAG = [
@@ -18,7 +16,7 @@ const ZIGZAG = [
 ];
 
 /** Annex K.1 quantisation tables, natural order, the quality-50 baseline. */
-const Q_LUMA = [
+export const Q_LUMA: readonly number[] = [
   16, 11, 10, 16, 24, 40, 51, 61,
   12, 12, 14, 19, 26, 58, 60, 55,
   14, 13, 16, 24, 40, 57, 69, 56,
@@ -112,7 +110,6 @@ export function qualityTable(base: readonly number[], quality: number): Uint8Arr
   const scale = q < 50 ? Math.floor(5000 / q) : 200 - q * 2;
   return Uint8Array.from(base, b => Math.min(255, Math.max(1, Math.floor((b * scale + 50) / 100))));
 }
-export const LUMA_BASE: readonly number[] = Q_LUMA;
 
 /** The divisor for each natural index: the table and the DCT's own scale in one. */
 function divisors(table: Uint8Array): Float32Array {
@@ -246,13 +243,9 @@ function marker(out: Out, m: number, body: number[]) {
 const SLICE_MS = 24;
 
 /**
- * RGBA pixels to a baseline 4:4:4 JPEG file.
- *
- * `quality` is 1..100 on libjpeg's scale; 0 is read as 1, its floor, which
- * is what the export box's slider means at its left end. `ppi`, when given, goes into the
- * JFIF header as the print density, so an image editor opens the picture at
- * the size it was drawn for rather than at 72 dpi. Alpha is ignored - the
- * export fills its paper edge to edge first.
+ * RGBA pixels to a baseline 4:4:4 JPEG file. `quality` is libjpeg's 1..100 (0 is
+ * read as 1). `ppi` goes into the JFIF header as the print density. Alpha is
+ * ignored: the export fills its paper first.
  */
 export async function encodeJpeg(
   px: { data: Uint8ClampedArray | Uint8Array, width: number, height: number },

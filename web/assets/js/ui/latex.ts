@@ -7,6 +7,7 @@
 // createTextNode alone, as ui/markdown.ts is: the file is foreign.
 
 import { linkURL } from '../canvas/links.ts';
+import { makeEl } from '../util.ts';
 import { typeset } from './math.ts';
 import type { Macros } from './math.ts';
 
@@ -82,9 +83,7 @@ export function renderLatex(src: unknown, opts: LatexOptions = {}): DocumentFrag
   return frag;
 }
 
-// ---------------------------------------------------------------------------
-// Before reading: verbatim out, comments off
-// ---------------------------------------------------------------------------
+// --- Before reading: verbatim out, comments off ---
 
 const VERBATIM = /\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment)\}([\s\S]*?)\\end\{\1\}/g;
 
@@ -138,9 +137,7 @@ function stripComments(src: string): string {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Reading pieces
-// ---------------------------------------------------------------------------
+// --- Reading pieces ---
 
 /** Spaces and newlines from `i`, as between a command and its arguments. */
 function skipSpace(s: string, i: number): number {
@@ -284,9 +281,7 @@ function splitAt(s: string, sep: '\\\\' | '&'): string[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// The preamble, and definitions anywhere
-// ---------------------------------------------------------------------------
+// --- The preamble, and definitions anywhere ---
 
 /** The theorem names nearly every class handout uses, defined before a preamble can say otherwise. */
 function defaultTheorems(st: State) {
@@ -400,9 +395,7 @@ function plainText(s: string): string {
   return s.replace(/\\[a-zA-Z@]+\*?/g, '').replace(/[{}$]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-// ---------------------------------------------------------------------------
-// Blocks
-// ---------------------------------------------------------------------------
+// --- Blocks ---
 
 const SECTIONS: Record<string, number> = {
   part: -1, chapter: 0, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 5,
@@ -562,11 +555,9 @@ function heading(name: string, s: string, next: number, st: State): [HTMLElement
     st.here = { num, kind: level === 0 ? 'Chapter' : 'Section' };
   }
   const tag = level <= 0 ? 'h1' : level === 1 ? 'h2' : level === 2 ? 'h3' : level === 3 ? 'h4' : 'h5';
-  const h = document.createElement(tag);
-  h.className = 'tex-h';
+  const h = makeEl(tag, 'tex-h');
   if (num) {
-    const n = document.createElement('span');
-    n.className = 'tex-num';
+    const n = makeEl('span', 'tex-num');
     n.textContent = num;
     h.append(n);
   }
@@ -581,8 +572,7 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
     case 'maketitle': case 'titlepage':
       return { nodes: [titleBlock(st)], next };
     case 'tableofcontents': {
-      const nav = document.createElement('nav');
-      nav.className = 'tex-toc';
+      const nav = makeEl('nav', 'tex-toc');
       st.tocSlots.push(nav);
       return { nodes: [nav], next };
     }
@@ -590,8 +580,7 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
       const o = readOptional(s, next);
       const g = readGroup(s, o ? o[1] : next);
       if (!g) return null;
-      const cap = document.createElement('figcaption');
-      cap.className = 'tex-caption';
+      const cap = makeEl('figcaption', 'tex-caption');
       if (st.float) {
         const b = document.createElement('strong');
         b.textContent = `${st.float.title}${st.float.num ? ' ' + st.float.num : ''}: `;
@@ -603,8 +592,7 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
     case 'frametitle': case 'framesubtitle': {
       const g = readGroup(s, next);
       if (!g) return null;
-      const h = document.createElement(name === 'frametitle' ? 'h3' : 'h4');
-      h.className = 'tex-frame-title';
+      const h = makeEl(name === 'frametitle' ? 'h3' : 'h4', 'tex-frame-title');
       h.append(inline(g[0], st));
       return { nodes: [h], next: g[1] };
     }
@@ -618,8 +606,7 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
       const g = readGroup(s, next);
       if (!g) return null;
       if (st.bib.length) return { nodes: [], next: g[1] };
-      const p = document.createElement('p');
-      p.className = 'tex-note';
+      const p = makeEl('p', 'tex-note');
       p.textContent = `References come from ${g[0].trim()}${g[0].trim().endsWith('.bib') ? '' : '.bib'}, which is a separate file.`;
       return { nodes: [p], next: g[1] };
     }
@@ -628,8 +615,7 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
       let g = readGroup(s, o ? o[1] : next);
       if (g && name === 'inputminted') g = readGroup(s, g[1]);
       if (!g) return null;
-      const p = document.createElement('p');
-      p.className = 'tex-note';
+      const p = makeEl('p', 'tex-note');
       p.textContent = `${g[0].trim()} is pulled in here from another file.`;
       return { nodes: [p], next: g[1] };
     }
@@ -639,32 +625,27 @@ function blockCommand(name: string, s: string, next: number, st: State): { nodes
 
 /** \maketitle: the title, the authors, the date. */
 function titleBlock(st: State): HTMLElement {
-  const head = document.createElement('header');
-  head.className = 'tex-title';
+  const head = makeEl('header', 'tex-title');
   if (st.title) {
     const h = document.createElement('h1');
     h.append(inline(st.title, st));
     head.append(h);
   }
   if (st.author) {
-    const p = document.createElement('p');
-    p.className = 'tex-author';
+    const p = makeEl('p', 'tex-author');
     p.append(inline(st.author.replace(/\\and\b/g, ' · '), st));
     head.append(p);
   }
   const date = st.date ?? '\\today';
   if (date.trim()) {
-    const p = document.createElement('p');
-    p.className = 'tex-date';
+    const p = makeEl('p', 'tex-date');
     p.append(inline(date, st));
     head.append(p);
   }
   return head;
 }
 
-// ---------------------------------------------------------------------------
-// Environments
-// ---------------------------------------------------------------------------
+// --- Environments ---
 
 const MATH_ENVS = new Set(['equation', 'align', 'gather', 'multline', 'flalign', 'alignat', 'eqnarray', 'displaymath', 'math', 'split']);
 const FLOATS: Record<string, string> = { figure: 'Figure', table: 'Table', algorithm: 'Algorithm', listing: 'Listing', wrapfigure: 'Figure', subfigure: 'Figure', wraptable: 'Table' };
@@ -699,17 +680,14 @@ function environment(env: string, raw: string, st: State): HTMLElement[] {
     }
     case 'proof': {
       const o = readOptional(raw, 0);
-      const box = document.createElement('div');
-      box.className = 'tex-proof';
-      const head = document.createElement('em');
-      head.className = 'tex-proof-head';
+      const box = makeEl('div', 'tex-proof');
+      const head = makeEl('em', 'tex-proof-head');
       head.append(o ? inline(o[0], st) : document.createTextNode('Proof'), document.createTextNode('. '));
       const kids = blocks(o ? raw.slice(o[1]) : raw, st);
       lead(kids, head);
       box.append(...kids);
       // The square at the end of the last line, as amsthm sets it, or on its own after a display.
-      const qed = document.createElement('span');
-      qed.className = 'tex-qed';
+      const qed = makeEl('span', 'tex-qed');
       qed.textContent = '∎';
       const last = kids[kids.length - 1];
       if (last?.tagName === 'P') last.append(qed);
@@ -722,8 +700,7 @@ function environment(env: string, raw: string, st: State): HTMLElement[] {
       return [q];
     }
     case 'center': case 'flushleft': case 'flushright': {
-      const d = document.createElement('div');
-      d.className = `tex-${base}`;
+      const d = makeEl('div', `tex-${base}`);
       d.append(...blocks(raw, st));
       return [d];
     }
@@ -735,14 +712,12 @@ function environment(env: string, raw: string, st: State): HTMLElement[] {
         const g = readGroup(body, 0);
         if (g) body = body.slice(g[1]);
       }
-      const d = document.createElement('div');
-      d.className = base === 'column' ? 'tex-column' : 'tex-box';
+      const d = makeEl('div', base === 'column' ? 'tex-column' : 'tex-box');
       d.append(...blocks(body, st));
       return [d];
     }
     case 'columns': {
-      const d = document.createElement('div');
-      d.className = 'tex-columns';
+      const d = makeEl('div', 'tex-columns');
       const o = readOptional(raw, 0);
       d.append(...blocks(o ? raw.slice(o[1]) : raw, st));
       return [d];
@@ -779,8 +754,7 @@ function environment(env: string, raw: string, st: State): HTMLElement[] {
     }
     case 'tikzpicture': case 'pgfpicture': case 'circuitikz': case 'forest': {
       // No TikZ here. The drawing's source, folded, so the page says one was there.
-      const d = document.createElement('details');
-      d.className = 'tex-tikz';
+      const d = makeEl('details', 'tex-tikz');
       const sum = document.createElement('summary');
       sum.textContent = 'A TikZ drawing, which this preview does not draw';
       const pre = document.createElement('pre');
@@ -797,11 +771,9 @@ function environment(env: string, raw: string, st: State): HTMLElement[] {
 
 /** A box with a title over blocks: an abstract, a beamer block, an exam's solution. */
 function boxed(cls: string, title: string, kids: HTMLElement[], st: State): HTMLElement {
-  const d = document.createElement('div');
-  d.className = cls;
+  const d = makeEl('div', cls);
   if (title) {
-    const t = document.createElement('div');
-    t.className = 'tex-box-title';
+    const t = makeEl('div', 'tex-box-title');
     t.append(inline(title, st));
     d.append(t);
   }
@@ -825,11 +797,9 @@ function theorem(thm: { title: string, counter: string, numbered: boolean }, sta
     num = String(n);
     st.here = { num, kind: thm.title };
   }
-  const box = document.createElement('div');
-  box.className = 'tex-thm';
+  const box = makeEl('div', 'tex-thm');
   box.dataset.kind = thm.title.toLowerCase();
-  const head = document.createElement('strong');
-  head.className = 'tex-thm-head';
+  const head = makeEl('strong', 'tex-thm-head');
   head.textContent = `${thm.title}${num ? ' ' + num : ''}`;
   const parts: Node[] = [head];
   if (o) {
@@ -853,8 +823,7 @@ function list(kind: string, raw: string, st: State): HTMLElement {
   const o = readOptional(raw, 0);
   const { parts } = splitTop(o ? raw.slice(o[1]) : raw, ['item']);
   if (kind === 'description') {
-    const dl = document.createElement('dl');
-    dl.className = 'tex-desc';
+    const dl = makeEl('dl', 'tex-desc');
     for (const part of parts) {
       const label = readOptional(part.body, 0);
       const dt = document.createElement('dt');
@@ -894,8 +863,7 @@ function readItems(parts: { body: string }[], ordered: boolean, level: number, e
     if (label) {
       // `\item[(i)]`: its own mark in place of the list's.
       li.className = 'tex-labelled';
-      const mark = document.createElement('span');
-      mark.className = 'tex-item-label';
+      const mark = makeEl('span', 'tex-item-label');
       mark.append(inline(label[0], st));
       lead(kids, mark);
     }
@@ -940,8 +908,7 @@ function floatBox(base: string, title: string, raw: string, st: State): HTMLElem
   const was = st.float;
   st.float = { kind: counter, title, num: String(n) };
   st.here = { num: String(n), kind: title };
-  const fig = document.createElement('figure');
-  fig.className = `tex-float tex-${counter}`;
+  const fig = makeEl('figure', `tex-float tex-${counter}`);
   try {
     fig.append(...blocks(body, st));
   } finally {
@@ -950,16 +917,11 @@ function floatBox(base: string, title: string, raw: string, st: State): HTMLElem
   return fig;
 }
 
-// ---------------------------------------------------------------------------
-// Math
-// ---------------------------------------------------------------------------
+// --- Math ---
 
-/**
- * A display formula. Numbered environments get their numbers here, from this
- * document's own count, as a `\tag` on each row - KaTeX's own numbering is a
- * CSS counter across the whole page, which would count the Markdown beside
- * it too. A `\label` comes out (KaTeX has none) and points at its row.
- */
+// A display formula. Numbered environments get numbers from this document's own
+// count, as a `\tag` per row: KaTeX's counter is page-wide. A `\label` comes out
+// (KaTeX has none) and points at its row.
 function displayMath(raw: string, env: string, st: State): HTMLElement {
   const base = env.replace(/\*$/, '');
   const numbered = !env.endsWith('*') && base !== 'displaymath' && base !== 'math' && base !== 'split';
@@ -996,29 +958,24 @@ function displayMath(raw: string, env: string, st: State): HTMLElement {
         : base === 'flalign' ? `\\begin{align*}${inner}\\end{align*}`
           : base === 'split' ? `\\begin{aligned}${inner}\\end{aligned}`
             : `\\begin{${base}*}${args}${inner}\\end{${base}*}`;
-  const el = document.createElement('div');
-  el.className = 'tex-math tex-display';
+  const el = makeEl('div', 'tex-math tex-display');
   el.textContent = raw.trim();
   typeset(el, tex, true, st.macros);
   return el;
 }
 
 function inlineMath(tex: string, st: State): HTMLElement {
-  const el = document.createElement('span');
-  el.className = 'tex-math';
+  const el = makeEl('span', 'tex-math');
   const clean = tex.replace(/\\label\s*\{[^}]*\}/g, '');
   el.textContent = clean;
   typeset(el, clean, false, st.macros);
   return el;
 }
 
-// ---------------------------------------------------------------------------
-// Code, pseudocode, tables, pictures
-// ---------------------------------------------------------------------------
+// --- Code, pseudocode, tables, pictures ---
 
 function codeBlock(v: { text: string, lang: string, caption: string } | undefined, st: State): HTMLElement {
-  const pre = document.createElement('pre');
-  pre.className = 'tex-code';
+  const pre = makeEl('pre', 'tex-code');
   const code = document.createElement('code');
   code.textContent = v?.text ?? '';
   if (v?.lang) code.dataset.lang = v.lang;
@@ -1026,10 +983,8 @@ function codeBlock(v: { text: string, lang: string, caption: string } | undefine
   if (!v?.caption) return pre;
   const n = (st.counters.get('listing') ?? 0) + 1;
   st.counters.set('listing', n);
-  const fig = document.createElement('figure');
-  fig.className = 'tex-float tex-listing';
-  const cap = document.createElement('figcaption');
-  cap.className = 'tex-caption';
+  const fig = makeEl('figure', 'tex-float tex-listing');
+  const cap = makeEl('figcaption', 'tex-caption');
   const b = document.createElement('strong');
   b.textContent = `Listing ${n}: `;
   cap.append(b, inline(v.caption, st));
@@ -1060,23 +1015,19 @@ function algorithmic(raw: string, st: State): HTMLElement {
     if (ALGO.has(m[1].toLowerCase()) && m[1] !== 'Return' && !names.includes(m[1])) names.push(m[1]);
   }
   const { parts } = splitTop(body, names);
-  const box = document.createElement('div');
-  box.className = 'tex-algo';
+  const box = makeEl('div', 'tex-algo');
   let depth = 0;
   let n = 0;
   const line =(indent: number, ...nodes: Node[]) => {
-    const row = document.createElement('div');
-    row.className = 'tex-algo-line';
+    const row = makeEl('div', 'tex-algo-line');
     n++;
     if (numberEvery) {
-      const num = document.createElement('span');
-      num.className = 'tex-algo-num';
+      const num = makeEl('span', 'tex-algo-num');
       num.textContent = n % numberEvery === 0 ? `${n}:` : '';
       row.append(num);
     }
     // The words in a box of their own, so the number column stays put while they indent.
-    const body = document.createElement('span');
-    body.className = 'tex-algo-body';
+    const body = makeEl('span', 'tex-algo-body');
     body.style.setProperty('--indent', String(Math.max(0, indent)));
     body.append(...nodes);
     row.append(body);
@@ -1113,8 +1064,7 @@ function algorithmic(raw: string, st: State): HTMLElement {
       case 'function': case 'procedure': {
         const [fn, r1] = arg();
         const g = readGroup(r1, 0);
-        const sc = document.createElement('span');
-        sc.className = 'tex-sc';
+        const sc = makeEl('span', 'tex-sc');
         sc.append(inline(fn, st));
         line(depth, kw(key), sp(), sc, document.createTextNode('('), words(g?.[0] ?? ''), document.createTextNode(')'), sp(), words(g ? r1.slice(g[1]) : r1));
         depth++;
@@ -1133,8 +1083,7 @@ function algorithmic(raw: string, st: State): HTMLElement {
 /** A tabular: columns aligned as its spec says, rules where \hline and its kin fall, \multicolumn spanning. */
 function tabular(spec: string, body: string, st: State): HTMLElement {
   const aligns = columns(spec);
-  const table = document.createElement('table');
-  table.className = 'tex-table';
+  const table = makeEl('table', 'tex-table');
   if (spec.includes('|')) table.classList.add('is-ruled');
   const tbody = document.createElement('tbody');
   let ruleAbove = false;
@@ -1225,13 +1174,11 @@ function columns(spec: string): string[] {
 function picture(name: string, options: string, st: State): HTMLElement {
   const url = st.opts.picture?.(name) ?? null;
   if (!url) {
-    const span = document.createElement('span');
-    span.className = 'md-image';
+    const span = makeEl('span', 'md-image');
     span.textContent = name;
     return span;
   }
-  const img = document.createElement('img');
-  img.className = 'tex-img';
+  const img = makeEl('img', 'tex-img');
   img.alt = name;
   img.src = url;
   // `width=0.5\textwidth` as half the page; a size in units is left to the page.
@@ -1240,29 +1187,24 @@ function picture(name: string, options: string, st: State): HTMLElement {
   return img;
 }
 
-// ---------------------------------------------------------------------------
-// Slides, exams, references
-// ---------------------------------------------------------------------------
+// --- Slides, exams, references ---
 
 /** A beamer frame: its title from `{…}` or \frametitle, and its insides, as one slide. */
 function frame(raw: string, st: State): HTMLElement {
   let body = raw;
   const o = readOptional(body, 0);
   if (o) body = body.slice(o[1]);
-  const sec = document.createElement('section');
-  sec.className = 'tex-frame';
+  const sec = makeEl('section', 'tex-frame');
   const title = /^\s*\{/.test(body) ? readGroup(body, 0) : null;
   if (title) {
     body = body.slice(title[1]);
-    const h = document.createElement('h3');
-    h.className = 'tex-frame-title';
+    const h = makeEl('h3', 'tex-frame-title');
     h.append(inline(title[0], st));
     sec.append(h);
     const sub = /^\s*\{/.test(body) ? readGroup(body, 0) : null;
     if (sub) {
       body = body.slice(sub[1]);
-      const h4 = document.createElement('h4');
-      h4.className = 'tex-frame-title';
+      const h4 = makeEl('h4', 'tex-frame-title');
       h4.append(inline(sub[0], st));
       sec.append(h4);
     }
@@ -1274,8 +1216,7 @@ function frame(raw: string, st: State): HTMLElement {
 /** The exam class's questions, parts and subparts, each with its points if it says. */
 function questions(raw: string, name: string, st: State): HTMLElement {
   const { parts } = splitTop(raw, [name, 'titledquestion']);
-  const ol = document.createElement('ol');
-  ol.className = `tex-questions tex-${name}s`;
+  const ol = makeEl('ol', `tex-questions tex-${name}s`);
   if (name === 'part') ol.type = 'a';
   if (name === 'subpart') ol.type = 'i';
   for (const part of parts) {
@@ -1295,8 +1236,7 @@ function questions(raw: string, name: string, st: State): HTMLElement {
     const pts = readOptional(body, 0);
     if (pts) {
       body = body.slice(pts[1]);
-      const p = document.createElement('span');
-      p.className = 'tex-points';
+      const p = makeEl('span', 'tex-points');
       p.textContent = `(${pts[0].trim()} ${Number(pts[0]) === 1 ? 'point' : 'points'})`;
       head.append(p, document.createTextNode(' '));
     }
@@ -1311,8 +1251,7 @@ function questions(raw: string, name: string, st: State): HTMLElement {
 /** Multiple choice: each \choice, and \CorrectChoice marked, as the exam class prints answers. */
 function choices(raw: string, st: State): HTMLElement {
   const { parts } = splitTop(raw, ['choice', 'CorrectChoice', 'correctchoice']);
-  const ul = document.createElement('ul');
-  ul.className = 'tex-choices';
+  const ul = makeEl('ul', 'tex-choices');
   for (const part of parts) {
     const li = document.createElement('li');
     if (part.name !== 'choice') li.className = 'is-correct';
@@ -1324,10 +1263,8 @@ function choices(raw: string, st: State): HTMLElement {
 
 /** thebibliography: numbered in the order written, which is the order \cite counts by. */
 function bibliography(raw: string, st: State): HTMLElement {
-  const sec = document.createElement('section');
-  sec.className = 'tex-bib';
-  const h = document.createElement('h2');
-  h.className = 'tex-h';
+  const sec = makeEl('section', 'tex-bib');
+  const h = makeEl('h2', 'tex-h');
   h.textContent = 'References';
   sec.append(h);
   const ol = document.createElement('ol');
@@ -1344,9 +1281,7 @@ function bibliography(raw: string, st: State): HTMLElement {
   return sec;
 }
 
-// ---------------------------------------------------------------------------
-// Inline
-// ---------------------------------------------------------------------------
+// --- Inline ---
 
 const SYMBOLS: Record<string, string> = {
   LaTeX: 'LaTeX', TeX: 'TeX', LaTeXe: 'LaTeX2ε', ldots: '…', dots: '…', textellipsis: '…', textbackslash: '\\',
@@ -1484,8 +1419,7 @@ function words(t: string): Node {
 function elementFor(kind: string | undefined): HTMLElement {
   if (!kind) return document.createElement('span');
   if (kind.startsWith('tex-')) {
-    const el = document.createElement('span');
-    el.className = kind;
+    const el = makeEl('span', kind);
     return el;
   }
   return document.createElement(kind);
@@ -1548,8 +1482,7 @@ function command(
       const note = document.createDocumentFragment();
       note.append(inline(g[0], st));
       st.notes.push(note);
-      const sup = document.createElement('sup');
-      sup.className = 'tex-fnref';
+      const sup = makeEl('sup', 'tex-fnref');
       sup.textContent = String(st.notes.length);
       put(sup);
       return g[1];
@@ -1569,8 +1502,7 @@ function command(
       const g = readGroup(s, (o2 ?? o1)?.[1] ?? j);
       if (!g) return null;
       if (name === 'nocite') return g[1];
-      const span = document.createElement('span');
-      span.className = 'tex-cite';
+      const span = makeEl('span', 'tex-cite');
       st.cites.push({ el: span, keys: g[0].split(',').map(k => k.trim()).filter(Boolean) });
       put(span);
       const note = (o2 ?? o1)?.[0];
@@ -1580,8 +1512,7 @@ function command(
     case 'ref': case 'eqref': case 'autoref': case 'cref': case 'Cref': case 'pageref': case 'nameref': case 'vref': {
       const g = readGroup(s, next);
       if (!g) return null;
-      const span = document.createElement('span');
-      span.className = 'tex-ref';
+      const span = makeEl('span', 'tex-ref');
       span.textContent = '??';
       st.refs.push({ el: span, key: g[0].split(',')[0].trim(), how: name });
       put(span);
@@ -1609,8 +1540,7 @@ function command(
     case 'Comment': case 'COMMENT': {
       const g = readGroup(s, next);
       if (!g) return null;
-      const span = document.createElement('span');
-      span.className = 'tex-algo-comment';
+      const span = makeEl('span', 'tex-algo-comment');
       span.append(document.createTextNode('▷ '), inline(g[0], st));
       put(span);
       return g[1];
@@ -1619,8 +1549,7 @@ function command(
       const fn = readGroup(s, next);
       const args = fn ? readGroup(s, fn[1]) : null;
       if (!fn) return null;
-      const sc = document.createElement('span');
-      sc.className = 'tex-sc';
+      const sc = makeEl('span', 'tex-sc');
       sc.append(inline(fn[0], st));
       put(sc);
       put(document.createTextNode('('));
@@ -1741,9 +1670,7 @@ function anchor(href: string, label: Node): Node {
   return a;
 }
 
-// ---------------------------------------------------------------------------
-// After the last line: what could only be known at the end
-// ---------------------------------------------------------------------------
+// --- After the last line: what could only be known at the end ---
 
 /** References, citations, the contents and the footnotes, filled in now every number is known. */
 function finish(frag: DocumentFragment, st: State) {
@@ -1765,13 +1692,11 @@ function finish(frag: DocumentFragment, st: State) {
     el.textContent = `[${shown.join(', ')}${el.dataset.note ? ', ' + el.dataset.note : ''}]`;
   }
   for (const nav of st.tocSlots) {
-    const h = document.createElement('h2');
-    h.className = 'tex-h';
+    const h = makeEl('h2', 'tex-h');
     h.textContent = 'Contents';
     const ol = document.createElement('ol');
     for (const entry of st.toc) {
-      const li = document.createElement('li');
-      li.className = 'tex-toc-entry';
+      const li = makeEl('li', 'tex-toc-entry');
       li.style.setProperty('--level', String(entry.level - (st.chapters ? 0 : 1)));
       li.textContent = `${entry.num ? entry.num + ' ' : ''}${entry.title}`;
       ol.append(li);
@@ -1779,8 +1704,7 @@ function finish(frag: DocumentFragment, st: State) {
     nav.append(h, ol);
   }
   if (st.notes.length) {
-    const sec = document.createElement('section');
-    sec.className = 'tex-footnotes';
+    const sec = makeEl('section', 'tex-footnotes');
     const ol = document.createElement('ol');
     for (const note of st.notes) {
       const li = document.createElement('li');

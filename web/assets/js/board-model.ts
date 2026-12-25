@@ -137,19 +137,13 @@ export type Board = {
 export type TrashEntry = { item: Item; at: number };
 
 /**
- * The wallpaper pieces at the window's edges, one switch per whimsy tier:
- * `show` is Softish's, on unless somebody turned it off, and `middle` and
- * `harsh` are the other two's, off unless somebody turned them on. `customs`
- * are the board's own, each a number and its pictures, already cut
- * out; `tone` draws them in the palette's tones rather than their own colours.
- * `piece` is the one picked by hand over the palette's pick, built in as
- * `pink-1` or the board's own as `custom-1`, or null for the palette's.
- * Board-level, like mediaFit: one answer for both layouts.
+ * The edge wallpaper, board-level. `show`/`middle`/`harsh` switch it per whimsy
+ * tier; `customs` are the board's own cut-out sets, `tone` draws them in the
+ * palette, `piece` (`pink-1`, `custom-1`) overrides the palette's pick.
  */
-/** One of a board's own pictures. `at` is where it was put by hand: x, y and width in units of the 600 by 1000
- *  sheet (ui/wallpaper-photos.ts), and degrees turned; without it customLayout() finds it a place. `stock` is one of
- *  the app's own cut-outs, tinted as those are and not counted among somebody's own. `photo` is what it was cut from,
- *  at the same scale, and the px from that one's corner to its own: what the brush brings back from (ui/cut-editor.ts). */
+/** One of a board's own pictures. `at`: hand placement, x, y, width on the
+ *  600x1000 sheet (ui/wallpaper-photos.ts) and degrees. `stock`: an app cut-out.
+ *  `photo`: the source and offset the brush restores from (ui/cut-editor.ts). */
 export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true, photo?: { asset: string, x: number, y: number } };
 export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
@@ -165,15 +159,9 @@ import { splitAppearance, mergeAppearance } from './layout-settings.ts';
 import type { Look } from './layout-settings.ts';
 import { bus, tagFilter } from './board-store.ts';
 
-/**
- * What a sticky may hold as it is written. Past it the editor turns the note
- * into a .md document on close (canvas/notes.ts) - a sticky is a few lines.
- */
+/** Past this the editor turns a note into an .md document (canvas/notes.ts). */
 export const NOTE_SHEET_MAX = 120;
-/**
- * What a stored note may hold. The old sheet limit, kept as the ceiling on
- * load so notes written before NOTE_SHEET_MAX existed come back whole.
- */
+/** The load ceiling, above NOTE_SHEET_MAX so older notes come back whole. */
 export const NOTE_MAX = 512;
 
 // `size` as % of strip width, `stretch` as vertical scale (100=normal),
@@ -210,10 +198,7 @@ export const DEFAULT_SETTINGS: BoardSettings = {
   belowTitle: 'auto',
   scale: DEFAULT_SCALE,
   units: 'metric',
-  // Down, at A4. The two used to be one key, with '' meaning no sheet - so a
-  // board that put its sheet away forgot which one it had, and the size, the
-  // orientation and the corner grips were all live over nothing. Splitting them
-  // is what lets those three grey out and keep their answers.
+  // Separate from `paper`, so a hidden sheet keeps its size and orientation.
   paperShow: false,
   paper: 'a4',
   paperLandscape: false,
@@ -423,8 +408,6 @@ export function normalizeConnections(raw: unknown, live?: Set<string> | null): C
   return out;
 }
 
-export const normalizeAudioOrder = normalizeIdList;
-
 // `caption` absent rather than empty when unset.
 export type TourStop = { cards: string[], caption?: string };
 
@@ -466,7 +449,8 @@ function normalizeTourStop(entry: unknown, live: Set<string> | null | undefined,
   return caption ? { cards, caption } : { cards };
 }
 
-function normalizeIdList(raw: unknown, live?: Set<string> | null): string[] {
+/** Ids, deduped, only those in `live` when it is given. */
+export function normalizeAudioOrder(raw: unknown, live?: Set<string> | null): string[] {
   if (!Array.isArray(raw)) return [];
   const out: string[] = [];
   const seen = new Set();
@@ -578,33 +562,23 @@ export function itemRotate(it: unknown): 90 | 180 | 270 | null {
   return q === 90 || q === 180 || q === 270 ? q : null;
 }
 
+const metaFlag = (key: string) => (it: unknown): boolean =>
+  isRecord(it) && isRecord(it.meta) && !!it.meta[key];
+
 // Baked into the display copy (no CSS equivalent).
-export function itemMatte(it: unknown): boolean {
-  if (!isRecord(it) || !isRecord(it.meta)) return false;
-  return !!it.meta.matte;
-}
+export const itemMatte = metaFlag('matte');
 
 // Card paint hidden, hit-test box stays. See items.css.
-export function itemBare(it: unknown): boolean {
-  if (!isRecord(it) || !isRecord(it.meta)) return false;
-  return !!it.meta.bare;
-}
+export const itemBare = metaFlag('bare');
 
 // A sticky with see-through paper and solid words. See cards.css.
-export function itemFaded(it: unknown): boolean {
-  if (!isRecord(it) || !isRecord(it.meta)) return false;
-  return !!it.meta.faded;
-}
+export const itemFaded = metaFlag('faded');
 
 /** A line of a note's meta.text without the `# ` or `## ` heading mark
  *  (canvas/note-model.ts). The mark is how the line is set, not what it says. */
 export const unmarkNoteLine = (line: string) => line.replace(/^#{1,2} /, '');
 
-/**
- * A note's name: its first line, capped, and unmarked, or it read "# Note A"
- * wherever a name is printed. Taken at creation (import/drop.ts) and on every
- * edit (state.ts), so Find follows the text.
- */
+/** A note's name: its first line, unmarked and capped, set on create and edit. */
 export const noteNameOf = (text: string) => unmarkNoteLine(text.split('\n')[0]).slice(0, 40) || 'Note';
 
 /** What a card is called on screen. A note named before its mark came off

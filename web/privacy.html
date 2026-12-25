@@ -1,40 +1,13 @@
 <!doctype html>
 <!--
-  The privacy page.
+  The privacy page. The network section lists every host the code reaches
+  (connect-src and frame-src in web/_headers, both shells' update checks and
+  Google's sign-in): a new host in the code is a new sentence here, in the same
+  commit.
 
-  Short on purpose. Almost every privacy policy is long because the product
-  collects things and the document exists to make that lawful; this one is
-  short because there is almost nothing to disclose, and padding it out with the
-  usual clauses about lawful bases and data processors would imply there were.
-
-  The "almost" is the network section, and it lists every host the code
-  reaches - the connect-src and frame-src of web/_headers, the desktop's and the
-  phone's update checks, and Google's sign-in - including the ones nobody
-  presses a button for. A page that undersold what leaves the machine would be
-  the one kind of privacy policy worth less than none. A new host in the code
-  is a new sentence here, in the same commit. The tally at the top says "no
-  server of ours", which is the claim that is true and does the work.
-
-  A plain document, not the app. It loads fonts.css and tokens.css so it
-  belongs to the site, and assets/css/patch.css for the rest - no bundle, no
-  service worker registration and no inline style. Its one inline script is
-  index.html's pre-paint look restore, copied byte for byte, so the page wears
-  the reader's whimsy level, palette and dark sheet the way /patch does and
-  needs no hash of its own: the same bytes are the same hash. Change one copy
-  and not the other and tests/csp.test.js fails on the one left behind.
-
-  It has the changelog's markup and stylesheet, which are the sidebar's parts:
-  the two documents on this site should not look like two different sites. The
-  changelog's is written by tools/gen-patch-page.mjs, so a class renamed there is
-  renamed here.
-
-  Precached in SHELL in web/sw.js along with its stylesheet, the way the
-  changelog is: a page about what happens to your files that cannot be read
-  offline is a poor advertisement for an app whose whole claim is that it needs
-  no network. It costs about three kilobytes.
-
-  It is in sitemap.xml, unlike lab.html, because it is a real page of the site
-  and one that ought to be findable without being in the app first.
+  Its one inline script is index.html's pre-paint look restore, byte for byte,
+  so it needs no CSP hash of its own (tests/csp.test.js). Its classes are the
+  changelog's, written by tools/gen-patch-page.mjs: rename them in both.
 -->
 <html lang="en">
 <head>

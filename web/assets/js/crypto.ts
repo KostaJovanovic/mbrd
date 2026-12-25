@@ -1,8 +1,5 @@
-// SHA-256 content ids for assets. Hand-written fallback for insecure contexts
-// (http:// on a phone over LAN) where crypto.subtle is absent. Both paths must
-// produce identical digests — tests/hash.test.js pins them against each other.
-// Nothing about assets lives here; isHash() stays in util.ts so callers need
-// not import a digest implementation to ask whether a string looks like one.
+// SHA-256 content ids, with a hand-written fallback where crypto.subtle is
+// absent (http over LAN). Both must agree (tests/hash.test.js).
 
 /** SHA-256 hex of a buffer — the content id for assets. Native when available, fallback below. */
 export async function sha256(buf: ArrayBuffer | ArrayBufferView): Promise<string> {

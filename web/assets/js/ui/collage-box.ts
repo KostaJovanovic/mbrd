@@ -4,7 +4,6 @@
 // is the same thing without a board (ui/collage-page.ts).
 
 import { el } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
 import { canvasBlocked } from '../notify.ts';
 import { canvasReads } from '../canvas/surface.ts';
 import { onTouch } from '../canvas/viewport.ts';
@@ -26,7 +25,7 @@ export async function openCollage(centre: () => Point): Promise<void> {
   if (!dlg || dlg.open) return;
   if (!canvasReads()) { canvasBlocked(); return; }
   if (!refresh) {
-    el('collage-close')!.addEventListener('click', () => { cue('pick'); dlg.close(); });
+    el('collage-close')!.addEventListener('click', () => dlg.close());
     refresh = wireCollage({
       own: ownPictures,
       picture: hash => getAsset(hash)!.blob,

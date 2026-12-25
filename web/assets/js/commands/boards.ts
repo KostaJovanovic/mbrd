@@ -1,8 +1,6 @@
-// Board commands: boards inside the board - make one, go into one, come back
-// out, send cards from one to another. The tree, the level change and the
-// moves are state.ts's (enterBoard, leaveBoard, moveIntoBoard, ...);
-// what is here is the gesture's half: the picture taken on the way out, the
-// refusals while a tour or the Timeline holds the board.
+// Boards inside the board: make, enter, leave, move cards between. state.ts
+// does the moves; here are the picture taken on the way out and the refusals
+// while a tour or the Timeline holds the board.
 
 import { toast } from '../notify.ts';
 import {
@@ -22,18 +20,14 @@ const picked = (id: string) => new Set(selection.has(id) ? selection : [id]);
 /** A tour shows the board and the Timeline replays it: neither steps levels. */
 const held = () => tourActive() || tourEditing() || timelinePlaying();
 
-/** Where a card goes with no pointer to put it at: the middle of the view. */
+/** The middle of the view. */
 type Centre = () => Point;
 
 /** A way out is under way: the picture is being taken. One press, one level. */
 let leaving = false;
 
-/**
- * The shape (width over height) of each board card's window, by the board it
- * opens, measured on the way in while the card is on screen. The picture taken
- * on the way out is drawn to it, so it fills the window with no bands. A board
- * not entered through its card this session gets its own shape, as before.
- */
+/** Each board card window's width over height, measured on the way in, so the
+ *  picture taken on the way out fills it with no bands. */
 const windowShape = new Map<string, number>();
 
 function measureWindow(cardId: string, child: string) {
@@ -47,14 +41,12 @@ export function boardCommands(centre: Centre) {
   return {
     isBoardCard: (id: string) => !!childOf(byId(id)),
     canNewBoard: () => canMakeChild(),
-    /** "New board inside", at the pointer or the middle of the view. */
     newBoard: (at: Point | null = null) => {
       if (held()) return;
       const card = newChildBoard(at ?? centre());
       if (card) select([card.id]);
       else toast('This board can hold no more boards inside it');
     },
-    /** Into the board a board card opens. */
     openBoard: (id: string) => {
       const child = childOf(byId(id));
       if (!child || held()) return;
@@ -62,8 +54,7 @@ export function boardCommands(centre: Centre) {
       measureWindow(id, child);
       if (!enterBoard(child)) toast('That board cannot be opened from here');
     },
-    /** The board cards a card could be moved into: every one on this board
-     *  but those being moved. */
+    // Where a card could be moved.
     boardCardsBesides: (id: string) => {
       const moving = picked(id);
       return board.items
@@ -76,7 +67,6 @@ export function boardCommands(centre: Centre) {
       if (card) select([card.id]);
     },
     moveIntoBoard: (id: string, cardId: string) => sendInto(picked(id), cardId),
-    /** A drag held over a board card and let go there. */
     dropIntoBoard: (ids: readonly string[], cardId: string) => sendInto(ids, cardId),
     moveUpLevel: (id: string) => {
       if (held()) return;
@@ -84,25 +74,19 @@ export function boardCommands(centre: Centre) {
       if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} up a level`, '', undoAction());
     },
     canLeaveBoard: () => !atTop(),
-    /** Back out one level, with the child's picture for its card. */
     leaveBoard: () => leaveTo(boardPath().length - 1),
-    /** Back out to `level`, 0 being the top: the trail's buttons. */
-    leaveTo,
+    leaveTo, // to a level, 0 being the top
   };
 }
 
-/** Cards into the board a board card on this one opens, said with an undo. */
 function sendInto(ids: Iterable<string>, cardId: string) {
   if (held()) return;
   const n = moveIntoBoard(ids, cardId);
   if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} into ${byId(cardId)?.name || 'the board'}`, '', undoAction());
 }
 
-/**
- * Out, one level at a time to `level`, each taking its own picture on the way
- * for the card that opens it. Then the history entries going in pushed, which
- * are behind the board on screen now (ui/board-path.ts).
- */
+/** One level at a time, each taking its card's picture; then the browser history
+ *  entries pushed on the way in are settled (ui/board-path.ts). */
 async function leaveTo(level: number) {
   if (atTop() || held() || leaving) return;
   leaving = true;

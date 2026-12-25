@@ -41,12 +41,8 @@
 # the same release again, with --clobber, whether it is still a draft or
 # already published.
 #
-# The releases live here, in KostaJovanovic/mbrd, which is public. They used to
-# go to a separate public KostaJovanovic/mbrd-release while this repo was
-# private. Copies installed before the move still ask that one, so while the
-# RELEASES_TOKEN secret is set, publish also mirrors the release there: one
-# mirrored release updates them to a build that asks here, and after that the
-# mirror, its secret and mbrd-release itself can go.
+# The releases live here, in KostaJovanovic/mbrd, which has to stay public for
+# the apps to read them.
 #
 # There is no update file in the release. The apps ask GitHub's API for the
 # latest release (desktop/updates.ts), and the answer gives every file's
@@ -54,10 +50,8 @@
 # their file by the part of the name before the version, so keep that part -
 # "mbrd-Windows", "mbrd-linux-x64" - exactly as it is.
 #
-# Secrets, set by the maintainer:
-#   RELEASES_TOKEN  optional, for the mirror only: a fine-grained token for
-#                   KostaJovanovic/mbrd-release, Contents read and write. The
-#                   release here is written with the job's own GITHUB_TOKEN.
+# Secrets, set by the maintainer (the release itself is written with the job's
+# own GITHUB_TOKEN):
 #   ANDROID_KEYSTORE_BASE64    the release keystore, base64
 #   ANDROID_KEYSTORE_PASSWORD  its password, also used for the key...
 #   ANDROID_KEY_PASSWORD       ...unless this optional one is set
@@ -521,7 +515,6 @@ jobs:
           Built from commit $GITHUB_SHA.
           EOF
           cat notes.md
-          cp notes.md "$RUNNER_TEMP/notes.md"
           # The whole publication, in one call: the five files are already in
           # the draft and the step above has counted them. --draft=false is
           # what makes them visible, and it is the first moment any installed
@@ -529,33 +522,3 @@ jobs:
           # out, which is what a second run on the same version reaches.
           gh release edit "$tag" -R "$repo" \
             --title "mbrd $LABEL" --notes-file notes.md --draft=false --latest
-
-      # For copies installed while the releases lived in KostaJovanovic/mbrd-release:
-      # they ask that repo, so the same files go there too, once the release
-      # here is out. Skipped without the secret, which is how it is retired.
-      # A failure here leaves the release here standing, and a re-run of this
-      # job alone tries again.
-      - name: Mirror to the old release repository
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          FROM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.version.outputs.version }}
-          LABEL: ${{ needs.version.outputs.label }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "No RELEASES_TOKEN, so nothing is mirrored."
-            exit 0
-          fi
-          tag="v$VERSION"
-          old=KostaJovanovic/mbrd-release
-          mkdir -p mirror
-          GH_TOKEN="$FROM_TOKEN" gh release download "$tag" -R ${{ github.repository }} -D mirror --pattern 'mbrd-*'
-          ls -l mirror
-          if gh release view "$tag" -R "$old" >/dev/null 2>&1; then
-            gh release upload "$tag" mirror/* -R "$old" --clobber
-            gh release edit "$tag" -R "$old" --draft=false --latest
-          else
-            gh release create "$tag" mirror/* -R "$old" --title "mbrd $LABEL" \
-              --notes-file "$RUNNER_TEMP/notes.md" --target main --latest
-          fi

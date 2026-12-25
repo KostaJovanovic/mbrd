@@ -6,9 +6,10 @@
 import { isOversize, oversize, mb } from './consent.ts';
 import { imageDimensions } from './image-header.ts';
 import { extOf } from './util.ts';
+import { fromBase64 } from './bytes.ts';
 import {
   CAPS, MeshError, MAX_BUFFER_BYTES, MAX_ELEMENTS, MAX_TRIANGLES,
-  clamp01, fillFacetGaps, finish, fixFacet, fixFacetArrays,
+  clamp01, fillFacetGaps, finish,
   grow, liftCaps, newBox, resetCaps, tooBig,
   type Mesh, type MeshBounds, type MeshSkin,
 } from './mesh/shared.ts';
@@ -32,9 +33,7 @@ const VIEWLESS_MAX = 100_000;
 const MAX_NODE_DEPTH = 4096;
 const MAX_NODE_VISITS = 1_000_000;
 
-// ---------------------------------------------------------------------------
-// glTF document shape — all fields optional (untrusted input).
-// ---------------------------------------------------------------------------
+// --- glTF document shape — all fields optional (untrusted input). ---
 
 type GLTFNode = {
   matrix?: number[];
@@ -211,9 +210,7 @@ function standUp(mesh: Mesh) {
   return mesh;
 }
 
-// ---------------------------------------------------------------------------
-// STL
-// ---------------------------------------------------------------------------
+// --- STL ---
 
 // Binary vs ASCII: check 84+50n length, not "solid" — exporters write "solid" in binary headers.
 export function parseSTL(bytes: ArrayBuffer): Mesh {
@@ -245,14 +242,14 @@ function binarySTL(view: DataView, n: number) {
       normals[i] = nx; normals[i + 1] = ny; normals[i + 2] = nz;
       grow(box, positions[i], positions[i + 1], positions[i + 2]);
     }
-    fixFacet(positions, normals, t * 9);
+    fillFacetGaps(positions, normals, t * 9);
   }
   return finish(positions, normals, box);
 }
 
 function asciiSTL(text: string) {
-  // Found by indexOf: one regex for a whole facet scanned to the end of the file
-  // for every "facet" with no "endfacet" after it, a minute for a broken megabyte.
+  // Found by indexOf: one regex per facet is quadratic on facets with no
+  // "endfacet".
   const facets: string[] = [];
   for (let at = text.indexOf('facet'); at >= 0;) {
     const end = text.indexOf('endfacet', at);
@@ -281,16 +278,14 @@ function asciiSTL(text: string) {
       normals[i] = n[0]; normals[i + 1] = n[1]; normals[i + 2] = n[2];
       grow(box, positions[i], positions[i + 1], positions[i + 2]);
     }
-    fixFacet(positions, normals, base);
+    fillFacetGaps(positions, normals, base);
     t++;
   }
   if (!t) throw new MeshError('This STL has no facets in it');
   return finish(positions.subarray(0, t * 9), normals.subarray(0, t * 9), box);
 }
 
-// ---------------------------------------------------------------------------
-// OBJ
-// ---------------------------------------------------------------------------
+// --- OBJ ---
 
 // OBJ: 1-based indices (may be negative), n-gon fan triangulation, optional normals.
 export function parseOBJ(bytes: string | ArrayBuffer): Mesh {
@@ -363,9 +358,7 @@ function emitCorner(
   grow(box, x, y, z);
 }
 
-// ---------------------------------------------------------------------------
-// .mtl
-// ---------------------------------------------------------------------------
+// --- .mtl ---
 
 // Parse .mtl for diffuse colour (Kd) only — textures need a separate file.
 export function parseMTL(bytes: string | ArrayBuffer) {
@@ -420,9 +413,7 @@ function resolve(i: number, have: number) {
   return i > 0 ? i - 1 : have + i;
 }
 
-// ---------------------------------------------------------------------------
-// glTF / GLB
-// ---------------------------------------------------------------------------
+// --- glTF / GLB ---
 
 const GLB_MAGIC = 0x46546c67;   // 'glTF', little-endian
 const CHUNK_JSON = 0x4e4f534a;  // 'JSON'
@@ -503,15 +494,12 @@ type Frame = {
   ci: number;
 };
 
-/** State for one parse, across every root. A node reached by two paths is
- *  drawn twice, which is what instancing means, so visits are counted rather
- *  than refused - and counted for the whole scene, since a scene may list one
- *  root any number of times. */
+// State for one parse, across every root. A node reached twice is instancing,
+// so visits are counted, not refused, over the whole scene.
 type Walk = {
   visits: number;
-  /** Accessors already read, by index. A shared child is visited once per
-   *  path, and reading its arrays again on each visit made a chain of shared
-   *  children with an empty index list cost hours while drawing nothing. */
+  // Accessors already read, by index, so a shared child is not re-read on every
+  // visit.
   accessors: Map<number, ReturnType<typeof readAccessor>>;
   /** Elements allocated by those reads, held against the parse ceiling. */
   elements: number;
@@ -611,7 +599,7 @@ function addPrimitive(
   }
   if (!nrm) {
     for (let base = outP.length - n * 3; base < outP.length; base += 9) {
-      fixFacetArrays(outP, outN, base);
+      fillFacetGaps(outP, outN, base);
     }
   }
   if (walk.uvs) addSkin(json, buffers, prim, idx, n, walk, walk.uvs);
@@ -737,9 +725,8 @@ const READERS: Record<number, {
 
 // Element-by-element copy — handles strides and unaligned offsets.
 function readAccessor(
-  json: GLTF, buffers: (Uint8Array | null)[], index: number | undefined, room = Infinity,
+  json: GLTF, buffers: (Uint8Array | null)[], index: number, room: number,
 ) {
-  if (index === undefined) return null;
   const acc = json.accessors?.[index];
   if (!acc) return null;
   const comps = acc.type ? COMPONENTS[acc.type] : undefined;
@@ -806,10 +793,7 @@ function dataURIBytes(uri: string) {
     );
   }
   if (!head.includes(';base64')) return new TextEncoder().encode(decodeURIComponent(body));
-  const bin = atob(body);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+  return fromBase64(body);
 }
 
 const isMatrix = (m: unknown): m is number[] =>

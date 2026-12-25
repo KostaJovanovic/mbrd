@@ -1,11 +1,9 @@
-// A dropped PureRef .pur, merged into the board as one undo step; the reading
-// is import/pureref.ts. Every picture is stored as a file of its own, placed,
-// sized, turned, cropped and mirrored as PureRef had it, and PureRef's text as
-// notes. A picture PureRef only linked to comes in as a note naming it.
+// Merges a dropped PureRef .pur as one undo step (reading: import/pureref.ts):
+// pictures placed as PureRef had them, text as notes, a linked picture as a note
+// naming it.
 
-import { board, mergeBoard, select, NOTE_MAX } from '../state.ts';
-import { normalizeBoard } from '../board-schema.ts';
-import { planMerge } from '../merge.ts';
+import { NOTE_MAX } from '../state.ts';
+import { mergeCards } from './canvas-file.ts';
 import { toast, busy } from '../notify.ts';
 import { addFile } from '../storage/assets.ts';
 import { onThisBoard } from '../storage/storage.ts';
@@ -51,12 +49,8 @@ export async function importPur(file: File): Promise<boolean> {
       }
     }
     if (!(await same())) return false;
-    const incoming = normalizeBoard({ items, connections: [] });
-    const taken = new Set([...board.items.map(i => i.id), ...board.trash.map(t => t.item.id)]);
-    const plan = planMerge(incoming, taken, board.items);
-    const n = mergeBoard(plan, 'Import ' + file.name);
+    const n = mergeCards({ items, connections: [] }, 'Import ' + file.name);
     if (!n) { toast('There was nothing in that PureRef file to bring in'); return false; }
-    select(plan.items.map(i => i.id));
     toast(`Brought in ${n} card${n === 1 ? '' : 's'} from ${file.name}`
       + (read.laidOut ? '' : '. Its layout could not be read, so its pictures are in a grid'));
     return true;

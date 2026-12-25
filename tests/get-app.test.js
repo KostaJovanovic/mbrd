@@ -2,12 +2,10 @@
 //
 // It opens the latest release of KostaJovanovic/mbrd. Every release file
 // carries its version, so a `releases/latest/download/<name>` link would 404
-// after the next release, and it fails only on the deployed site. The download
-// page that used to stand between the two is gone, and so is every road to it.
+// after the next release, and it fails only on the deployed site.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { WEB, read } from './helpers.js';
@@ -31,14 +29,5 @@ test('the desktop updater opens the same page', () => {
 test('the workflow publishes where the updaters read', () => {
   const flow = read(join(WEB, '..', '.github', 'workflows', 'release.yml'));
   assert.match(flow, /-PmbrdUpdateFeed=https:\/\/api\.github\.com\/repos\/\$\{\{ github\.repository \}\}\/releases\/latest/);
-  // The old repo is a mirror and nothing else: never where a build uploads.
-  assert.ok(!/gh release upload [^\n]*-R KostaJovanovic\/mbrd-release/.test(flow), 'a build still uploads to mbrd-release');
-});
-
-test('nothing leads to the download page any more', () => {
-  assert.ok(!existsSync(join(WEB, 'download.html')), 'web/download.html is back');
-  const sw = read(join(WEB, 'sw.js'));
-  assert.ok(!sw.includes('download.html') && !sw.includes('download.css'),
-    'web/sw.js still precaches or routes to the download page');
-  assert.ok(!read(join(WEB, 'sitemap.xml')).includes('/download<'), 'sitemap.xml still lists /download');
+  assert.ok(!flow.includes('mbrd-release'), 'a build goes to the old release repository');
 });

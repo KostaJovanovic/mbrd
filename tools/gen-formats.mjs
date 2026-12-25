@@ -92,7 +92,6 @@ const SETS = {
   PHOTO_EXTS: setOf('PHOTO_EXTS'),
   AUDIO_EXTS: setOf('AUDIO_EXTS'),
   VIDEO_EXTS: setOf('VIDEO_EXTS'),
-  CSV_EXTS: setOf('CSV_EXTS'),
   SVG_EXTS: setOf('SVG_EXTS'),
   DOC_EXTS: setOf('DOC_EXTS'),
   ARCHIVE_EXTS: setOf('ARCHIVE_EXTS'),

@@ -116,13 +116,8 @@
   height: 100%;
 }
 
-/* The crust is generated small and drawn up, so it is always being scaled.
-   Smooth is right for dirt; a crisp edge would read as a sticker rather than as
-   something settled on the card. It is also painted a frame or two after the
-   mode opens (see drainPaint), which the fade turns from a pop into the mess
-   arriving. */
+/* Painted a frame or two after the mode opens (see drainPaint), so it fades in. */
 .clean-grime {
-  image-rendering: auto;
   opacity: 0;
 }
 
@@ -387,13 +382,9 @@
 /* The trail across the floor. Absolutely placed in the dirt layer like a card
    box, but owned by no card - it sits after them in document order, because
    whoever walked through did it once everything else was already on the board,
-   and a print under a card is a print nobody can wash.
-
-   Smooth scaling for the same reason the crust has it: a print is generated at
-   three pixels to the world unit and drawn up. */
+   and a print under a card is a print nobody can wash. */
 .clean-track {
   position: absolute;
-  image-rendering: auto;
   pointer-events: none;
   opacity: 0.86;
 }
@@ -495,8 +486,7 @@
   to { opacity: 1; }
 }
 
-/* Nothing in hand: the ordinary grab, and grabbing while the board moves. */
-.clean-catch.can-pan { cursor: grab; }
+/* Grabbing while the board moves. */
 .clean-catch.is-panning { cursor: grabbing; }
 
 /* A tool is out: the drawing is the pointer, everywhere and all the time - over
@@ -1031,14 +1021,6 @@
 #clean-bar button:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
 #clean-bar button:active { background: var(--paper-3); color: var(--accent-deep); }
 
-/* A tool that is in the hand. The slot keeps its width - the row must not jump
-   when a tool leaves it - and shows where the tool went from: a dashed outline
-   of the space it was in, and nothing else. */
-#clean-bar button.is-out {
-  background: none;
-  cursor: default;
-}
-
 /* What is left in the slot is the tool's own outline pressed into the tray - the
    drawing itself, flattened to a faint grey - so the slot says which tool goes
    back there. A dashed box said only that something was missing. */
@@ -1049,7 +1031,9 @@
 
 #clean-bar button.is-out span { opacity: 0.45; }
 
+/* A tool that is in the hand: the slot keeps its width, so the row does not jump. */
 #clean-bar button.is-out {
+  cursor: default;
   background: var(--paper-2);
   box-shadow: inset 0 1px 3px color-mix(in srgb, var(--shade) 14%, transparent);
 }
@@ -1130,51 +1114,8 @@
 
 #clean-count .count-of { color: var(--ink-3); }
 
-#clean-top .clean-x {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--chrome-button-h);
-  padding: 0 12px;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper);
-  box-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 12%, transparent);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease),
-    transform var(--dur-base) var(--ease-back),
-    color var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  #clean-top .clean-x:hover {
-    background: var(--paper-2);
-    border-color: var(--accent-text);
-    color: var(--accent-deep);
-    transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
-  }
-}
-
-#clean-top .clean-x:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-
-#clean-top .clean-x:active {
-  transform: scale(var(--btn-press));
-  background: var(--paper-3);
-  /* Faster curve on press - the hover's spring is too slow for a click. */
-  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
-}
-
-/* The close glyph is one of the app's own icons and is drawn as they are. */
-#clean-top .clean-x .ico {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-}
+/* The rest of its look is #pick-done's (chrome.css). */
+#clean-top .clean-x { display: inline-flex; padding: 0 12px; }
 
 /* The bin, immediately left of the glove, and only there while the glove is in
    hand - a jet and a duster have nothing to throw away. Bigger than a button's

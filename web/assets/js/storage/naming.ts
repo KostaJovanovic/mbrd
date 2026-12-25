@@ -1,6 +1,5 @@
-// Board title <-> file name. Pure string work, split out of storage.ts.
-// Spaces → underscores for the file system; reading back is not just stripping
-// the extension because underscores may be intentional.
+// Board title <-> file name. Spaces become underscores, so reading back cannot
+// assume every underscore was a space. Pure.
 
 import { cleanBoardTitle } from '../state.ts';
 
@@ -13,8 +12,8 @@ export function titleFromFileName(name: string): string {
   return stripExt(name).replace(/_/g, ' ');
 }
 
-/** Builds before this version packed the underscored filename into board.json
- *  as the title (v0.51 fixed it). manifest.json's `app` field identifies these. */
+/** Builds before v0.51 packed the underscored file name as the title;
+ *  manifest.json's `app` identifies them. */
 const PACKED_TITLES_BEFORE: [number, number] = [0, 51];
 
 /** Title for an opened file. Stored title wins (underscores are intentional).

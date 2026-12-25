@@ -17,9 +17,7 @@ import { dirname, join } from 'node:path';
 import { log } from './log.ts';
 import type { UpdateOffer } from './chrome/bridge.ts';
 
-// The source repo, which is public and carries the releases. Copies built
-// before that asked KostaJovanovic/mbrd-release, which release.yml mirrors to
-// while they move over.
+// The source repo, which is public and carries the releases.
 const OWNER = 'KostaJovanovic';
 const REPO = 'mbrd';
 /** The latest release's page, which every build is downloaded from. */

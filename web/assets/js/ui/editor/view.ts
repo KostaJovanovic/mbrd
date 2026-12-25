@@ -1,10 +1,7 @@
-// The text editor on screen: the document model (model.ts) rendered into a
-// contenteditable page, a fixed bar of formatting above it, and a find bar.
-// Typing is done on the model and patched into the page; only an IME or a
-// phone keyboard mid-word types into the page itself, and that is read back
-// when the word ends. Vomit Mode's lock (vomit.ts) is asked of every change
-// however it arrived. Built from createElement and createTextNode alone - the
-// file is foreign - and nothing touches the document at import time.
+// The text editor on screen: model.ts in a contenteditable page with a ribbon
+// and find bar. Typing edits the model; IME and phone keyboards type into the
+// page and are read back. Built with createElement/createTextNode only (the file
+// is foreign); nothing touches the document at import time.
 
 import {
   insertText, deleteRange, splitBlock, joinBackward, joinForward, toggleMark, hasMark, setHeading,
@@ -20,7 +17,7 @@ import {
 } from './fountain.ts';
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
 import { ask } from '../dialog.ts';
-import { SIDEWAYS, copyText, makeEditable, markClosed, readToken } from '../../util.ts';
+import { SIDEWAYS, copyText, icon, makeEditable, markClosed, readToken } from '../../util.ts';
 import { baseMs, fastMs, reducedMotion } from '../../canvas/viewport.ts';
 import { toast } from '../../notify.ts';
 import { readPref, writePref } from '../../prefs.ts';
@@ -80,7 +77,7 @@ const UNDO_MAX = 500;
 const PAINT_MAX = 2000;
 /** A pause in typing this long redraws the preview: long enough to skip mid-word, short enough to feel live. */
 const PREVIEW_MS = 350;
-/** The page zooms the status bar steps through, Word's stops and a few more. */
+/** The status bar's zoom steps. */
 const ZOOMS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const ZOOM_PREF = 'mbrd.editorZoom';
 /** Ctrl+wheel travel, in pixels, that makes one zoom step: a mouse notch is 100. */
@@ -88,10 +85,6 @@ const ZOOM_WHEEL = 50;
 /** The stop nearest a remembered zoom, so a value from an older list still lands on one. */
 const nearestZoom = (z: number) =>
   ZOOMS.reduce((best, s) => (Math.abs(s - z) < Math.abs(best - z) ? s : best), 1);
-
-// ---------------------------------------------------------------------------
-// Building
-// ---------------------------------------------------------------------------
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -204,10 +197,6 @@ function patch(a: Node, b: Node): boolean {
   return true;
 }
 
-// ---------------------------------------------------------------------------
-// Reading back what the browser typed
-// ---------------------------------------------------------------------------
-
 /** The runs a block element holds now, its looks read off the elements around each word. */
 function scanRuns(el: HTMLElement): Run[] {
   const out: Run[] = [];
@@ -248,10 +237,6 @@ function readBlock(el: HTMLElement, was: Block | undefined): Block {
   return was;
 }
 
-// ---------------------------------------------------------------------------
-// The editor
-// ---------------------------------------------------------------------------
-
 export function mountEditor(opts: EditorOptions): Editor {
   const screen = !!opts.screen;
   let doc: Doc = screen ? parseFountain(opts.text) : withRoom(parseDoc(opts.text, opts.plain));
@@ -291,9 +276,7 @@ export function mountEditor(opts: EditorOptions): Editor {
   page.setAttribute('aria-label', opts.label);
   // The sheet is the paper: the document's name at its head, as a title, and the page under it.
   const sheet = h('div', 'ed-sheet');
-  // A textarea rather than an input: a long name wraps onto a second line, as
-  // a title does. It is still one line of text - Enter keeps it, a pasted
-  // break becomes a space - and it grows to fit what it holds (fitName).
+  // A textarea so a long name wraps; still one line of text.
   const nameField = h('textarea', 'ed-name');
   nameField.rows = 1;
   nameField.value = opts.name ?? '';
@@ -318,8 +301,8 @@ export function mountEditor(opts: EditorOptions): Editor {
     if (/[\r\n]/.test(nameField.value)) nameField.value = nameField.value.replace(/\s*[\r\n]+\s*/g, ' ');
     fitName();
   });
-  const nameSize = typeof ResizeObserver === 'function' ? new ResizeObserver(fitName) : null;
-  nameSize?.observe(sheet);
+  const nameSize = new ResizeObserver(fitName);
+  nameSize.observe(sheet);
   nameField.addEventListener('change', commitName);
   nameField.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
@@ -489,10 +472,6 @@ export function mountEditor(opts: EditorOptions): Editor {
       }
     });
   };
-
-  // -------------------------------------------------------------------------
-  // History inside the editor
-  // -------------------------------------------------------------------------
 
   type Snap = { doc: Doc, sel: [Pos, Pos] };
   const undos: Snap[] = [];
@@ -761,9 +740,8 @@ export function mountEditor(opts: EditorOptions): Editor {
       erase(t);
       return;
     }
-    // Everything else - a spelling suggestion taken, a keyboard's own
-    // replacement, a paste the paste handler missed - the browser does, and
-    // it is read back on `input`.
+    // Anything else (spelling suggestion, keyboard replacement) the browser
+    // does, and `input` reads it back.
     typedFrom = [a, z];
   };
 
@@ -897,7 +875,6 @@ export function mountEditor(opts: EditorOptions): Editor {
   // No control may take focus from the page, or the selection it acts on goes with it.
   bar.addEventListener('mousedown', e => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
 
-  const NS = 'http://www.w3.org/2000/svg';
   /** A segment of the bar: a glyph, a word, or a glyph with its word as the board's toolbar has them. */
   const button = (label: string, run: () => void, face: { text?: string, icon?: string, word?: string, cls?: string }) => {
     const b = h('button', 'ed-btn' + (face.cls ? ' ' + face.cls : ''));
@@ -905,13 +882,7 @@ export function mountEditor(opts: EditorOptions): Editor {
     b.title = label;
     b.setAttribute('aria-label', label);
     if (face.icon) {
-      const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('class', 'ico');
-      svg.setAttribute('aria-hidden', 'true');
-      const use = document.createElementNS(NS, 'use');
-      use.setAttribute('href', face.icon);
-      svg.append(use);
-      b.append(svg);
+      b.append(icon(face.icon));
       if (face.word) b.append(h('span', 'ed-btn-word', face.word));
     } else b.textContent = face.text ?? '';
     b.addEventListener('click', run);
@@ -927,7 +898,7 @@ export function mountEditor(opts: EditorOptions): Editor {
     g.append(body);
     return g;
   };
-  /** Small commands stacked one over another, as Word stacks Find and Replace. */
+  /** Small commands stacked one over another. */
   const stack = (...kids: HTMLElement[]) => {
     const s = h('div', 'ed-stack');
     s.append(...kids);
@@ -944,15 +915,15 @@ export function mountEditor(opts: EditorOptions): Editor {
     return t;
   };
 
-  const undoBtn = button('Undo (Ctrl+Z)', () => travel(undos, redos), { icon: 'assets/icons.svg#i-undo', word: 'Undo' });
-  const redoBtn = button('Redo (Ctrl+Y)', () => travel(redos, undos), { icon: 'assets/icons.svg#i-redo', word: 'Redo' });
+  const undoBtn = button('Undo (Ctrl+Z)', () => travel(undos, redos), { icon: 'i-undo', word: 'Undo' });
+  const redoBtn = button('Redo (Ctrl+Y)', () => travel(redos, undos), { icon: 'i-redo', word: 'Redo' });
   /** Undo and Redo greyed when there is nothing to take back, and for the whole of a Vomit Mode session. */
   const paintHistory = () => {
     undoBtn.disabled = !!vomit || !undos.length;
     redoBtn.disabled = !!vomit || !redos.length;
   };
 
-  // The Styles gallery: Word's row of samples, each one what a line becomes when it is pressed.
+  // The Styles gallery.
   const levels: Level[] = [1, 2, 3];
   /** Back to a paragraph from a heading. Lists and quotes have their own ways out. */
   const normal = () => {
@@ -983,24 +954,24 @@ export function mountEditor(opts: EditorOptions): Editor {
     ['hl', button('Highlight (Ctrl+Shift+H)', () => mark('hl'), { text: 'H', cls: 'ed-highlight' })],
   ];
   const lists: [ListKind, HTMLButtonElement][] = [
-    ['bullet', button('Bulleted list (Ctrl+Shift+8)', () => list('bullet'), { icon: 'assets/icons.svg#i-ed-bullets' })],
-    ['number', button('Numbered list (Ctrl+Shift+7)', () => list('number'), { icon: 'assets/icons.svg#i-ed-numbers' })],
-    ['task', button('Checklist (Ctrl+Shift+9)', () => list('task'), { icon: 'assets/icons.svg#i-ed-tasks' })],
+    ['bullet', button('Bulleted list (Ctrl+Shift+8)', () => list('bullet'), { icon: 'i-ed-bullets' })],
+    ['number', button('Numbered list (Ctrl+Shift+7)', () => list('number'), { icon: 'i-ed-numbers' })],
+    ['task', button('Checklist (Ctrl+Shift+9)', () => list('task'), { icon: 'i-ed-tasks' })],
   ];
-  const findBtn = button('Find (Ctrl+F)', () => openFind(), { icon: 'assets/icons.svg#i-find', word: 'Find' });
-  const replaceBtn = button('Replace (Ctrl+H)', () => { openFind(); if (!find.hidden) rep.focus(); }, { icon: 'assets/icons.svg#i-ed-replace', word: 'Replace' });
+  const findBtn = button('Find (Ctrl+F)', () => openFind(), { icon: 'i-find', word: 'Find' });
+  const replaceBtn = button('Replace (Ctrl+H)', () => { openFind(); if (!find.hidden) rep.focus(); }, { icon: 'i-ed-replace', word: 'Replace' });
 
   // Vomit Mode: one big button that opens the times, and a small one that says what it is.
-  const vomitBtn = button('Vomit Mode: write for a set time with no going back', () => {}, { icon: 'assets/icons.svg#i-ed-timer', word: 'Vomit Mode', cls: 'ed-big' });
+  const vomitBtn = button('Vomit Mode: write for a set time with no going back', () => {}, { icon: 'i-ed-timer', word: 'Vomit Mode', cls: 'ed-big' });
   vomitBtn.setAttribute('aria-haspopup', 'menu');
   menuButton(vomitBtn, () => openAnchored(vomitBtn.getBoundingClientRect(), timeMenu(), { label: 'Vomit Mode', owner: vomitBtn, focus: true }));
-  const infoBtn = button('What is Vomit Mode?', () => void explainVomit(), { icon: 'assets/icons.svg#i-info', cls: 'ed-info' });
+  const infoBtn = button('What is Vomit Mode?', () => void explainVomit(), { icon: 'i-info', cls: 'ed-info' });
   const toggleSuper = () => {
     superOn = !superOn;
     superBtn.setAttribute('aria-pressed', String(superOn));
     armSuper();
   };
-  const superBtn = button('Super: each word locks 10 seconds after its last keystroke', toggleSuper, { icon: 'assets/icons.svg#i-lock-shut', word: 'Super', cls: 'ed-big ed-super' });
+  const superBtn = button('Super: each word locks 10 seconds after its last keystroke', toggleSuper, { icon: 'i-lock-shut', word: 'Super', cls: 'ed-big ed-super' });
   superBtn.setAttribute('aria-pressed', 'false');
   const timer = h('span', 'ed-timer');
   timer.setAttribute('role', 'timer');
@@ -1013,7 +984,7 @@ export function mountEditor(opts: EditorOptions): Editor {
     t.dataset.el = el;
     return t;
   });
-  const elBtn = button('More elements, and dual dialogue', () => {}, { icon: 'assets/icons.svg#i-chevron-right', word: 'More', cls: 'ed-more' });
+  const elBtn = button('More elements, and dual dialogue', () => {}, { icon: 'i-chevron-right', word: 'More', cls: 'ed-more' });
   elBtn.setAttribute('aria-haspopup', 'menu');
   const elementMenu = (): MenuEntry[] => {
     const now = elementAt();
@@ -1028,7 +999,7 @@ export function mountEditor(opts: EditorOptions): Editor {
   };
   menuButton(elBtn, () => openAnchored(elBtn.getBoundingClientRect(), elementMenu(), { label: 'Element', owner: elBtn, focus: true }));
 
-  const outlineBtn = button('Outline', () => toggleOutline(), { icon: 'assets/icons.svg#i-ed-outline', word: 'Outline', cls: 'ed-big' });
+  const outlineBtn = button('Outline', () => toggleOutline(), { icon: 'i-ed-outline', word: 'Outline', cls: 'ed-big' });
   outlineBtn.setAttribute('aria-pressed', 'false');
   // Kept by the item rather than the file, so it is asked for rather than read out of the text.
   let ascii = !!opts.ascii;
@@ -1036,10 +1007,10 @@ export function mountEditor(opts: EditorOptions): Editor {
     ascii = !ascii;
     asciiBtn.setAttribute('aria-pressed', String(ascii));
     opts.onAscii?.(ascii);
-  }, { icon: 'assets/icons.svg#i-ed-ascii', word: 'ASCII art', cls: 'ed-big' });
+  }, { icon: 'i-ed-ascii', word: 'ASCII art', cls: 'ed-big' });
   asciiBtn.setAttribute('aria-pressed', String(ascii));
   const previewBtn = button(`Preview: the ${opts.previewLabel ?? 'document'} as it reads, beside its source`,
-    () => setPreview(preview.hidden), { icon: 'assets/icons.svg#i-ed-preview', word: 'Preview', cls: 'ed-big' });
+    () => setPreview(preview.hidden), { icon: 'i-ed-preview', word: 'Preview', cls: 'ed-big' });
   previewBtn.setAttribute('aria-pressed', 'false');
   /** The preview beside the source, or the source alone. On a phone the preview takes the screen. */
   const setPreview = (open: boolean) => {
@@ -1049,7 +1020,7 @@ export function mountEditor(opts: EditorOptions): Editor {
     if (open) paintPreview();
   };
   // Pieces of a document at the caret, from a menu: what a file of this kind is made of.
-  const insertBtn = button('Insert', () => {}, { icon: 'assets/icons.svg#i-ed-insert', word: 'Insert', cls: 'ed-big' });
+  const insertBtn = button('Insert', () => {}, { icon: 'i-ed-insert', word: 'Insert', cls: 'ed-big' });
   insertBtn.setAttribute('aria-haspopup', 'menu');
   /** A snippet at the selection, as one undo step, the caret left at its `|`. */
   const insertSnippet = (snippet: string) => {
@@ -1072,7 +1043,7 @@ export function mountEditor(opts: EditorOptions): Editor {
 
   // A narrow ribbon and a phone's toolbar both trade the gallery for one
   // Style button that names the line and opens its list.
-  const styleBtn = button(screen ? 'Element' : 'Style', () => {}, { icon: 'assets/icons.svg#i-chevron-right', word: screen ? 'Action' : 'Normal', cls: 'ed-more ed-style' });
+  const styleBtn = button(screen ? 'Element' : 'Style', () => {}, { icon: 'i-chevron-right', word: screen ? 'Action' : 'Normal', cls: 'ed-more ed-style' });
   styleBtn.setAttribute('aria-haspopup', 'menu');
   menuButton(styleBtn, () => openAnchored(styleBtn.getBoundingClientRect(), screen ? elementMenu() : styleMenu(), { label: screen ? 'Element' : 'Style', owner: styleBtn, focus: true }));
   const styleGroup = group(screen ? 'Script' : 'Styles', styleBtn);
@@ -1120,16 +1091,12 @@ export function mountEditor(opts: EditorOptions): Editor {
   ribbon.append(panel);
   bar.append(ribbon);
 
-  // A phone's toolbar is every command in two rows of glyphs, at the top,
-  // clear of the keyboard, and Replace is left to the find bar, which has its
-  // own. The rest of the ribbon's furniture steps back (editor.css).
+  // A phone shows two rows of glyphs at the top; these are desktop only
+  // (editor.css), Replace being in the find bar.
   for (const b of [replaceBtn, elBtn, ...elTiles, ...styleTiles.map(s => s[1])]) b.classList.add('ed-desk');
 
-  // Too narrow a window folds the ribbon a step at a time, never scrolls it:
-  // the gallery to its Style button, then Vomit Mode to one button and a small
-  // Super, then Find, Replace and the view to glyphs in pairs (editor.css).
-  // Measured, not set at widths, since the room a ribbon needs changes with
-  // the kind of document, the look and the text size.
+  // A narrow window folds the ribbon in steps, never scrolls it (editor.css).
+  // Measured, since the room needed varies with document, look and text size.
   const FOLDS = ['is-fold-1', 'is-fold-2', 'is-fold-3'];
   const phone = matchMedia(`(max-width: 700px), ${SIDEWAYS}`);
   const fold = () => {
@@ -1140,24 +1107,22 @@ export function mountEditor(opts: EditorOptions): Editor {
       root.classList.add(step);
     }
   };
-  const barSize = typeof ResizeObserver === 'function' ? new ResizeObserver(fold) : null;
-  barSize?.observe(bar);
+  const barSize = new ResizeObserver(fold);
+  barSize.observe(bar);
   // The ribbon's words are measured in the display face, which can arrive after the first fold.
   void document.fonts?.ready.then(fold);
 
-  // The status bar along the foot, as Word's: the counts at the left, a running session at the right.
+  // The status bar: counts left, running session right.
   const status = h('div', 'ed-status');
   const counts = h('div', 'ed-counts');
   counts.setAttribute('aria-live', 'polite');
   if (screen) counts.title = 'Pages are an estimate from the standard layout: Courier 12, about 55 lines a page.';
 
-  // Page zoom, at the right of the status bar as Word has it: the sheet and its
-  // writing together, the furniture left alone, and kept for the next document.
-  // Ctrl+wheel over the desk steps it as well. No keys: Ctrl+plus and Ctrl+minus
-  // are the window's zoom, in the desktop app's View menu and in the browser.
+  // Page zoom for the sheet only, remembered; also Ctrl+wheel. No keys: Ctrl+plus
+  // and minus are the window's own zoom.
   let zoom = nearestZoom(parseFloat(readPref(ZOOM_PREF) ?? '') || 1);
-  const zoomOutBtn = button('Zoom out', () => stepZoom(-1), { icon: 'assets/icons.svg#i-zoom-out' });
-  const zoomInBtn = button('Zoom in', () => stepZoom(1), { icon: 'assets/icons.svg#i-zoom-in' });
+  const zoomOutBtn = button('Zoom out', () => stepZoom(-1), { icon: 'i-zoom-out' });
+  const zoomInBtn = button('Zoom in', () => stepZoom(1), { icon: 'i-zoom-in' });
   const zoomLevel = button('Zoom: back to 100%', () => setZoom(1), { text: '' });
   zoomLevel.classList.add('ed-zoom-level');
   const zoomCtl = h('div', 'ed-zoom');
@@ -1265,7 +1230,7 @@ export function mountEditor(opts: EditorOptions): Editor {
 
   /** The outline's exit while it plays, so a second press can turn it round. */
   let outlineLeaving: Animation | null = null;
-  const still = () => reducedMotion() || typeof aside.animate !== 'function';
+  const still = reducedMotion;
 
   /**
    * The outline in or out. The sheet is centred in what the outline leaves, so
@@ -1468,11 +1433,11 @@ export function mountEditor(opts: EditorOptions): Editor {
   const tally = h('span', 'ed-find-n');
   tally.setAttribute('aria-live', 'polite');
   // Classed one by one: a phone lays the bar out as a grid of two rows (editor.css).
-  const prevBtn = button('Previous (Shift+Enter)', () => step(-1), { icon: 'assets/icons.svg#i-chevron-left', cls: 'ed-find-prev' });
-  const nextBtn = button('Next (Enter)', () => step(1), { icon: 'assets/icons.svg#i-chevron-right', cls: 'ed-find-next' });
+  const prevBtn = button('Previous (Shift+Enter)', () => step(-1), { icon: 'i-chevron-left', cls: 'ed-find-prev' });
+  const nextBtn = button('Next (Enter)', () => step(1), { icon: 'i-chevron-right', cls: 'ed-find-next' });
   const oneBtn = button('Replace this one', () => replaceOne(), { text: 'Replace', cls: 'ed-word ed-find-one' });
   const allBtn = button('Replace every one', () => replaceEvery(), { text: 'All', cls: 'ed-word ed-find-all' });
-  const shutBtn = button('Close find (Esc)', () => closeFind(), { icon: 'assets/icons.svg#i-close', cls: 'ed-find-shut' });
+  const shutBtn = button('Close find (Esc)', () => closeFind(), { icon: 'i-close', cls: 'ed-find-shut' });
   find.append(q, tally, prevBtn, nextBtn, rep, oneBtn, allBtn, shutBtn);
 
   let matches: Match[] = [];
@@ -1555,11 +1520,8 @@ export function mountEditor(opts: EditorOptions): Editor {
     tally.textContent = `${n.toLocaleString()} replaced`;
   };
 
-  /**
-   * The find bar stays instant, a keyboard surface; what must not move is the
-   * line being read. The room above the page changes, so the scroll changes by
-   * the same amount in the same task. At the very top there is no room to give.
-   */
+  /** Keep the line being read still while the find bar changes the room above:
+   *  scroll by the same amount in the same task. */
   function holdPage(change: () => void) {
     const was = sheet.getBoundingClientRect().top;
     change();
@@ -1674,9 +1636,7 @@ export function mountEditor(opts: EditorOptions): Editor {
       { label: 'Paste', icon: 'i-paste', accel: 'Ctrl V', action: pasteFromMenu },
       { label: 'Select all', icon: 'i-select-all', accel: 'Ctrl A', action: selectAll },
       { sep: true, hidden: !styled && !screen },
-      // A row carries its keys or its tick, never both: the two share the trailing edge.
-      // The marks keep their keys, since the ribbon already lights which are on;
-      // a style or a list is a choice of several, and the tick says which.
+      // A row has keys or a tick, not both (same trailing edge).
       { label: 'Bold', accel: 'Ctrl B', hidden: !styled, action: () => mark('b') },
       { label: 'Italic', accel: 'Ctrl I', hidden: !styled, action: () => mark('i') },
       { label: 'Strikethrough', accel: 'Ctrl Shift X', hidden: !styled, action: () => mark('s') },
@@ -1700,12 +1660,10 @@ export function mountEditor(opts: EditorOptions): Editor {
     ];
   };
 
-  // Anywhere in the editor - page, ribbon or desk. Shift keeps the browser's
-  // menu, spelling suggestions and all, and a finger keeps the phone's own
-  // selection handles; the find fields keep theirs.
+  // Shift, touch and text fields keep the browser's own menu.
   root.addEventListener('contextmenu', e => {
     if (e.shiftKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (typeof PointerEvent === 'function' && e instanceof PointerEvent && e.pointerType === 'touch') return;
+    if (e instanceof PointerEvent && e.pointerType === 'touch') return;
     e.preventDefault();
     e.stopPropagation();
     openAnchored({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }, contextEntries(), { label: 'Editor' });
@@ -1717,10 +1675,6 @@ export function mountEditor(opts: EditorOptions): Editor {
   root.append(grain, scroller, aside, preview, bar, find, status);
   // Open beside the source from the start where there is room for both; a phone opens on the source.
   if (opts.preview && !phone.matches) setPreview(true);
-
-  // -------------------------------------------------------------------------
-  // Start
-  // -------------------------------------------------------------------------
 
   render();
   paintCount();

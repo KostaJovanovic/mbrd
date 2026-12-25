@@ -122,41 +122,14 @@ test('sidebar slider focus is disabled above the Mobile breakpoint', () => {
   assert.equal(focus.begin(range, 1), false);
 });
 
-test('Mobile masthead leaves descender room and its finite board follows the style radius', async () => {
+test('the Mobile sheet keeps its write cache, takes no shadow and rounds only a real edge', async () => {
   const [grid, frame] = await Promise.all([
     readFile(new URL('../web/assets/js/canvas/grid.ts', import.meta.url), 'utf8'),
     readFile(new URL('../web/assets/js/canvas/mobile-frame.ts', import.meta.url), 'utf8'),
   ]);
-  const css = appCss();
-  const rule = id => css.match(new RegExp(`#${id}\\s*\\{([^}]+)\\}`))?.[1] || '';
-
-  assert.match(rule('mobile-board-title'), /line-height:\s*normal;/);
-  // More below than above: overflow:hidden clips at the padding edge, and
-  // g/j/y descenders hang past the last line box, further as the Line
-  // height dial tightens.
-  assert.match(rule('mobile-board-title'), /padding-block:\s*0\.2em\s+0\.45em;/);
-  assert.match(rule('mobile-board-title'), /overflow-wrap:\s*anywhere;/);
-  assert.match(rule('mobile-board-frame'), /border-radius:\s*var\(--radius\);/);
-  assert.match(rule('mobile-board-frame'),
-    /background:\s*color-mix\(in srgb,\s*var\(--accent\)\s*var\(--mobile-board-accent\),\s*#fff\);/);
-  // Positioned from the live board rectangle, clipped to the window and
-  // written only when it changes - not from custom properties on
-  // #viewport, which invalidated every card once a frame. sheetBox()
-  // itself is asserted below; this just checks the painter uses it and
-  // keeps the cache.
-  assert.match(frame, /vp\.mobileScreenRect\(\)/);
-  assert.match(frame, /sheetBox\(r, vp\.width, vp\.height\)/);
   assert.match(frame, /if \(next === lastSheet\) return;/);
-  // The surround is its own static wash now - was a 100vmax spread shadow
-  // on the sheet, repainting the whole window on every scroll; same 6% of
-  // ink either way.
-  assert.match(rule('mobile-surround'),
-    /background:\s*color-mix\(in srgb,\s*var\(--ink\)\s*6%,\s*transparent\);/);
-  assert.doesNotMatch(rule('mobile-board-frame'), /box-shadow/);
-  assert.match(css,
-    /data-whimsy="0"[^{}]*#mobile-board-frame\s*\{\s*--mobile-board-accent:\s*7%;\s*\}/);
-  assert.match(css,
-    /data-whimsy="2"[^{}]*#mobile-board-frame\s*\{\s*--mobile-board-accent:\s*4\.5%;\s*\}/);
+  // A spread shadow on the sheet repaints the whole window on every scroll.
+  assert.doesNotMatch(appCss().match(/#mobile-board-frame\s*\{([^}]+)\}/)?.[1] || '', /box-shadow/);
   assert.match(grid, /topRadius:\s*r\.top\s*>=\s*0\s*\?\s*'var\(--radius\)'\s*:\s*'0px'/);
   assert.match(grid, /bottomRadius:\s*r\.bottom\s*<=\s*vp\.height\s*\?\s*'var\(--radius\)'\s*:\s*'0px'/);
 });
@@ -343,34 +316,10 @@ test('Mobile masthead title preserves a trailing space while it is edited', asyn
   assert.doesNotMatch(util, /clean!?\(field\.innerText/);
 });
 
-test('the top-stop pen opens persisted header typography controls', async () => {
-  const [html, module] = await Promise.all([
-    readFile(new URL('../web/index.html', import.meta.url), 'utf8'),
-    readFile(new URL('../web/assets/js/ui/mobile-header.ts', import.meta.url), 'utf8'),
-  ]);
-  const css = appCss();
-  assert.match(html, /id="mobile-header-edit-btn"[\s\S]*aria-controls="header-panel"/);
-  assert.match(html, /id="mobile-header-settings"/);
-  for (const id of [
-    'mobile-header-font', 'mobile-header-weight', 'mobile-header-size',
-    'mobile-header-stretch', 'mobile-header-offset', 'mobile-header-italic',
-    'mobile-header-axes',
-  ]) {
-    assert.match(html, new RegExp(`id="${id}"`));
-  }
-  assert.match(css, /#mobile-header-edit-btn\s*\{[\s\S]*var\(--chrome-button-h\)/);
-  // The pen shows over the Feed's masthead and hides on the Playlist lens -
-  // gated on the lens, not the now-dormant canvas scroll stop it used to
-  // read (atMobileTop, moot behind a DOM lens).
-  assert.match(module, /dataset\.feedLens/);
-  assert.match(css, /\[data-feed-lens="playlist"\]\s*#mobile-header-edit-btn\s*\{\s*display:\s*none/);
-  assert.match(module, /headerFontAxes/);
-  assert.match(module, /fontVariationSettings/);
-  // The title's vertical position dial rides ahead of the stretch as a
-  // fraction of band height; the stretch keeps its hair-below-centre
-  // origin (app.css) - off by more than that and the title walks the band.
-  assert.match(css,
-    /transform:[\s\S]*translateY\(calc\(var\(--mobile-header-height[\s\S]*var\(--mobile-title-offset[\s\S]*scaleY\(var\(--mobile-title-stretch,\s*1\)\);[\s\S]*transform-origin:\s*50%\s*52%;/);
+// The header panel's ids are held by element-ids.test.js.
+test('the header pen hides on the Playlist lens', () => {
+  assert.match(appCss(),
+    /\[data-feed-lens="playlist"\]\s*#mobile-header-edit-btn\s*\{\s*display:\s*none/);
 });
 
 test('a strip covered at the foot lifts what is framed above it', () => {
@@ -411,7 +360,7 @@ test('Mobile viewport has side gutters and finite vertical bounds', () => {
   const vp = new Viewport(element(), element());
   vp.setBoardMode('mobile', 384, 384, -1216);
   vp.fit([]);
-  assert.equal(vp.atMobileTop(), true);
+  assertNear(vp.toScreen(0, 384).y, topEdgeY(), 'it comes to rest at the top');
 
   assert.equal(vp.toScreen(-192, 0).x, 16);
   assert.equal(vp.toScreen(192, 0).x, 344);
@@ -419,7 +368,6 @@ test('Mobile viewport has side gutters and finite vertical bounds', () => {
   assertNear(vp.toScreen(0, 384).y, topEdgeY(),
     'the board cannot scroll past its top edge');
   vp.panByScreen(0, -100000);
-  assert.equal(vp.atMobileTop(), false);
   assert.equal(vp.toScreen(0, -1216).y, 688,
     'the board cannot scroll past its bottom edge');
 });

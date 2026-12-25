@@ -57,12 +57,9 @@ export interface FilesPort {
   pickSave(suggested: string, spec: PickSpec): Promise<DocumentRef>;
   /** Write bytes. Atomic on desktop; streams or downloads on web. */
   write(ref: DocumentRef, blob: Blob): Promise<void>;
-  /**
-   * Desktop only: add `blob` to the end of the file, which must be `at` bytes
-   * long - a save's tail (appendZip() in storage/zip.ts). Throws, leaving the
-   * file as it was, when the file has changed length since. Absent on the
-   * web, where a board is always written whole.
-   */
+  // Desktop only: add a save's tail to the file, which must be `at` bytes long
+  // (appendZip() in storage/zip.ts). Throws, leaving the file as it was, if the
+  // length changed. The web always writes a board whole.
   append?(ref: DocumentRef, blob: Blob, at: number): Promise<void>;
   /**
    * A shell only: the file's length, and its last `length` bytes (all of it
@@ -163,13 +160,11 @@ export function setAutoUpdates(on: boolean): void {
   current.updates.setAuto(on);
 }
 
-/** What the phone's updater says (MbrdUpdate.java). The first four are an
- *  offer, which the sidebar's Update row shows: `available` (a press
- *  downloads it, then installs it), `ready` (downloaded and checked, so a
- *  press installs it), `downloading` (counting `progress` from 0 to 1) and
- *  `failed` (a press tries again). `said` is a passing answer to Check for
- *  updates, such as "mbrd is up to date", shown in the page's toast and not
- *  kept. `note` is the whole sentence. */
+// What the phone's updater says (MbrdUpdate.java). `available`, `ready`,
+// `downloading` (with `progress` 0 to 1) and `failed` are offers shown on the
+// sidebar's Update row, where a press downloads, installs or retries. `said` is
+// a passing answer to Check for updates, shown in a toast. `note` is the whole
+// sentence.
 export type UpdateOfferState = 'available' | 'ready' | 'downloading' | 'failed' | 'said';
 
 export interface UpdateOffer {
@@ -257,9 +252,7 @@ export interface Platform {
   setIcon(id: string): void;
 }
 
-// ---------------------------------------------------------------------------
-// The web defaults
-// ---------------------------------------------------------------------------
+// --- The web defaults ---
 
 /** File System Access API surface, undeclared in lib.dom. */
 interface FilePickerOptions {
@@ -276,7 +269,7 @@ declare global {
 }
 
 /** Dismissed-picker error. Callers test `err.name === 'AbortError'`. */
-function abort(what: string): Error {
+export function abort(what: string): Error {
   const err = new Error(what);
   err.name = 'AbortError';
   return err;
@@ -288,27 +281,16 @@ const hasWindow = () => typeof window !== 'undefined';
 // Handle kept beside the ref: refs cross the bridge and serialise; handles do not.
 const handles = new WeakMap<DocumentRef, FileSystemFileHandle>();
 
-function refFor(handle: FileSystemFileHandle): DocumentRef {
+/** A ref that Save can write through; launchQueue hands main.ts such a handle. */
+export function refForHandle(handle: FileSystemFileHandle): DocumentRef {
   const ref: DocumentRef = { name: handle.name };
   handles.set(ref, handle);
   return ref;
 }
 
-/** For launchQueue: wrap a handle the PWA was handed so Save can write through it. */
-export function refForHandle(handle: FileSystemFileHandle): DocumentRef {
-  return refFor(handle);
-}
-
-/**
- * Cleared the first time the platform hands back a handle it will not let us
- * write - see write(). A picker that cannot write is worse than no picker: it
- * creates the file before it refuses, so every export leaves another empty one
- * behind. After the first refusal the export is a download from the start.
- *
- * A reload asks again, which is the right amount of memory for this: the cost
- * of being wrong is exports that download rather than write through a handle,
- * and that is the path Safari and Firefox take on every save already.
- */
+// Cleared the first time a handle cannot be written (see write()): a picker that
+// cannot write leaves an empty file behind each time, so download instead. A
+// reload asks again.
 let pickerWrites = true;
 
 const canPick = () => pickerWrites && hasWindow() && typeof window.showSaveFilePicker === 'function';
@@ -322,9 +304,9 @@ const webFiles: FilesPort = {
     if (typeof window.showOpenFilePicker === 'function') {
       const [handle] = await window.showOpenFilePicker({ types: spec.types, multiple: false });
       if (!handle) throw abort('Nothing picked');
-      return { file: await handle.getFile(), ref: refFor(handle) };
+      return { file: await handle.getFile(), ref: refForHandle(handle) };
     }
-    const [file] = await viaInput(spec, false);
+    const [file] = await viaInput(spec);
     if (!file) throw abort('Nothing picked');
     // No handle: write() will fall back to download (Safari/Firefox).
     return { file, ref: { name: file.name } };
@@ -332,7 +314,7 @@ const webFiles: FilesPort = {
 
   async pickSave(suggested: string, spec: PickSpec) {
     if (!canPick()) throw abort('No file picker in this browser');
-    return refFor(await window.showSaveFilePicker!({ suggestedName: suggested, types: spec.types }));
+    return refForHandle(await window.showSaveFilePicker!({ suggestedName: suggested, types: spec.types }));
   },
 
   async write(ref: DocumentRef, blob: Blob) {
@@ -341,17 +323,10 @@ const webFiles: FilesPort = {
       download(blob, ref.name);
       return;
     }
-    // A picker that opens is not a promise that the file can be written.
-    // Samsung Internet on Android answers showSaveFilePicker, hands back a real
-    // handle, and creates the file - then refuses createWritable() with "not
-    // allowed by the user agent or the platform in the current context". What
-    // the export left behind was a zero-byte file in Downloads, an error toast
-    // and no board. The download below is the same answer this port already
-    // gives a browser with no picker at all, so the save lands either way.
-    //
-    // Only around createWritable(), which throws before anything is written. A
-    // failure part-way through the stream has already touched the file, and
-    // quietly writing a second copy beside a half-written one would hide it.
+    // A picker that opens is no promise of writing: Samsung Internet creates the file
+    // and then refuses createWritable(). Fall back to a download. Only around
+    // createWritable(), which throws before anything is written; a mid-stream failure
+    // has already touched the file.
     let writable;
     try {
       writable = await handle.createWritable();
@@ -384,14 +359,14 @@ function download(blob: Blob, name: string) {
 }
 
 /** Fallback picker via the hidden `<input>`. Resolves empty on dismiss. */
-function viaInput(spec: PickSpec, multiple: boolean) {
+function viaInput(spec: PickSpec) {
   return new Promise<File[]>(resolve => {
     // SAFETY: index.html carries <input id="file-input" type="file">, and
     // tests/element-ids.test.js holds that id in both directions.
     const input = document.getElementById('file-input') as HTMLInputElement;
     const prevAccept = input.accept;
     input.accept = spec.accept;
-    input.multiple = multiple;
+    input.multiple = false;
     // import/drop.ts stands down on a mode it does not own.
     input.dataset.mode = spec.mode;
 
@@ -434,24 +409,11 @@ const webLifecycle: LifecyclePort = {
   onBack: webBack,
 };
 
-/**
- * Back on a phone's browser, or the PWA installed from it, closes the menu or
- * dialog on top before it leaves the app - the Android shell's rule, which
- * before this left the page on the first press with a menu still open.
- *
- * Only where a Back button is the way out: a coarse pointer, or the installed
- * app. A desktop browser's Back is a navigation and is left alone.
- *
- * One history entry stands guard over the page, and popping it is the Back.
- * A Back that found nothing to close is passed on with history.back(), so it
- * still leaves. Re-armed on the next press or key: an entry pushed with no
- * user activation behind it is one Chrome's Back skips, so arming from inside
- * the Back itself would arm nothing.
- *
- * Not CloseWatcher, though it is the platform's own "Back closes this": it
- * answers the Escape key as well, and an Escape with nothing open would then
- * be passed on to history.back() and leave the app.
- */
+// Back on a phone browser or installed PWA closes the top menu or dialog first.
+// One history entry guards the page; a Back that closed nothing is passed on.
+// Re-armed on the next press or key, since Chrome's Back skips entries pushed
+// without user activation. Not CloseWatcher, which answers Escape too and would
+// then leave the app. Coarse pointer or installed app only.
 function webBack(fn: () => boolean) {
   if (!hasWindow() || typeof history === 'undefined' || typeof matchMedia !== 'function') return;
   if (!matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches) return;
@@ -463,9 +425,8 @@ function webBack(fn: () => boolean) {
   };
   addEventListener('pointerdown', onUse, true);
   addEventListener('keydown', onUse, true);
-  // Popped off the guard entry: the state under it is not ours. Landing *on*
-  // it (Forward, or Back from a #fragment) is a navigation, not the Back.
-  // SAFETY: history.state is any; only the one flag pushed above is read off it.
+  // The state under the guard is not ours. Landing on the guard is a navigation,
+  // not Back. SAFETY: history.state is any; only the flag pushed above is read.
   addEventListener('popstate', e => {
     if (!armed || (e.state as { mbrdBack?: boolean } | null)?.mbrdBack) return;
     armed = false;
@@ -499,12 +460,8 @@ const webAuth: AuthPort = {
 /** The page's own title, kept for a board nobody has made anything of yet. */
 let staticTitle: string | null = null;
 
-/**
- * The tab says which board it is, so two tabs or a long tab strip can be told
- * apart. An empty board with a generated name keeps the page's own title: it
- * is what a search engine and a first visit read, and "New board Oct 2" is
- * not a name anybody gave.
- */
+// The tab names its board, to tell tabs apart. An untouched board keeps the
+// page's title, which search engines and first visits read.
 function webSetDocument(state: DocumentState) {
   if (!hasWindow() || typeof document === 'undefined') return;
   staticTitle ??= document.title;
@@ -522,9 +479,7 @@ const web: Platform = {
   setIcon: () => {},
 };
 
-// ---------------------------------------------------------------------------
-// The door
-// ---------------------------------------------------------------------------
+// --- The door ---
 
 let current: Platform = web;
 let wired = false;

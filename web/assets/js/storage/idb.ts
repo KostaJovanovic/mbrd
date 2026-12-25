@@ -1,10 +1,6 @@
-// IndexedDB wrapper for the working-state cache (crash recovery, not durable storage).
-// Stores: kv (board snapshot), assets (blobs by hash), library (saved .mbrd), matte (cut-out cache).
-//
-// The eight exports are the only surface; setStoreBackend() swaps the implementation
-// (desktop uses files instead of IDB). Batch forms may tear on non-DB backends —
-// callers write assets-first so a torn batch never leaves a dangling reference.
-// clear() must be all-or-nothing on every backend. Keys are strings outside IDB.
+// IndexedDB stores (kv, assets, library, matte) behind the exports; desktop
+// swaps in files with setStoreBackend(). A batch may tear there, so callers write
+// assets first; clear() must be all-or-nothing.
 
 const DB_NAME = 'mbrd';
 // v2: library store, v3: matte store. Upgrades only create missing stores.
@@ -14,14 +10,8 @@ export type StoreName = 'kv' | 'assets' | 'library' | 'matte';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-/**
- * Which open() the cached promise belongs to.
- *
- * Every way a connection ends drops the cache so the next call reconnects, and
- * some of those arrive late - a `close` event for a handle that was replaced
- * two reconnects ago. Without the stamp, that late arrival throws away a
- * perfectly good current connection, and on a bad day the two take turns.
- */
+/** Which open() the cached promise belongs to, so a late `close` of a replaced
+ *  handle does not drop the current one. */
 let generation = 0;
 
 function open(): Promise<IDBDatabase> {
@@ -30,13 +20,8 @@ function open(): Promise<IDBDatabase> {
   const forget = () => { if (generation === mine) dbPromise = null; };
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    // `blocked` is not the end of an open request - it means "waiting on the
-    // other connections", and success can still follow once they close. So the
-    // promise below is settled at most once, and a connection that arrives
-    // after we have already given up is closed rather than kept: nobody is
-    // holding it, and an idle connection nobody owns is itself what blocks the
-    // next tab's upgrade. Reachable since DB_VERSION went to 2: a tab still
-    // holding a v1 connection blocks this open until it closes.
+    // Success can follow `blocked` (a v1 tab closing), so settle once, and close
+    // a late connection or it blocks the next upgrade.
     let settled = false;
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -47,11 +32,7 @@ function open(): Promise<IDBDatabase> {
       // is swept against - a board in here survives regardless of what the active
       // board's autosave deletes.
       if (!db.objectStoreNames.contains('library')) db.createObjectStore('library');
-      // The cut-out cache: one card-sized picture per matted variant, keyed by
-      // the display copy's own key. Derived bytes and nothing else - every entry
-      // in it can be rebuilt from the asset it came from, which is what makes
-      // dropping the whole store a safe answer to anything going wrong with it.
-      // See storage/matte-cache.ts.
+      // Derived cut-outs, safe to drop (storage/matte-cache.ts).
       if (!db.objectStoreNames.contains('matte')) db.createObjectStore('matte');
     };
     req.onsuccess = () => {
@@ -60,13 +41,8 @@ function open(): Promise<IDBDatabase> {
       // still holding the old one. Step aside and drop the cached handle so the
       // next operation reconnects, instead of deadlocking that upgrade forever.
       db.onversionchange = () => { db.close(); forget(); };
-      // The connection ending without this tab asking. Storage eviction and
-      // "Clear site data" from another tab both force-close every open handle,
-      // and nothing else here would notice: the promise stays cached and
-      // resolves forever to a dead connection, every db.transaction() throws
-      // InvalidStateError, and storage/session.ts latches cacheOk = false on the
-      // first of those - so nothing is saved again for the rest of the session
-      // on a browser where reconnecting would have worked immediately.
+      // Eviction or "Clear site data" force-closes handles: drop the cache, or
+      // session.ts stops saving for the rest of the session.
       db.onclose = forget;
       if (settled) { db.close(); return; }
       settled = true;
@@ -97,16 +73,7 @@ function open(): Promise<IDBDatabase> {
 // Resolve on transaction.oncomplete, not request.onsuccess — a put can
 // still abort after request success. Batch calls issue many requests in
 // one transaction (one commit instead of hundreds of sequential round trips).
-/**
- * The four members of a request this module touches, named structurally rather
- * than as `IDBRequest<unknown>`.
- *
- * IDBRequest is invariant in its result - its handlers carry a `this` of the
- * same type - so an IDBRequest<IDBValidKey> from put() is not an
- * IDBRequest<unknown>, and a union of the latter would reject every call below.
- * This says what the body actually needs, which every request satisfies
- * whatever it resolves to.
- */
+/** What is used of a request, structural because IDBRequest is invariant. */
 type PendingRequest = {
   result: unknown,
   error: DOMException | null,
@@ -117,21 +84,12 @@ type PendingRequest = {
 /** What `fn` may issue: one request, or a batch of them. */
 type Issued = PendingRequest | PendingRequest[];
 
-/**
- * The value a caller gets back, worked out from what `fn` issued: the request's
- * own result for one, an array of them for a batch. The two shapes are the two
- * branches of the body, restated so the callers below need no cast.
- */
+/** One request's result, or an array for a batch. */
 type ResultOf<F extends Issued> =
   F extends IDBRequest<infer R>[] ? R[] :
   F extends IDBRequest<infer R> ? R : unknown;
 
-/**
- * One transaction, on whatever connection is current.
- *
- * Split from tx() so the retry below can run the same thing twice without the
- * two spellings ever drifting.
- */
+/** One transaction on the current connection. */
 function once<F extends Issued>(
   store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => F,
 ): Promise<unknown> {
@@ -162,14 +120,7 @@ function once<F extends Issued>(
   }));
 }
 
-/**
- * Whether a failure is the connection being gone rather than the work being
- * wrong.
- *
- * db.transaction() on a closed handle throws InvalidStateError, and that is the
- * whole shape: nothing about the store, the key or the value is at fault, and
- * the same call on a fresh connection succeeds.
- */
+/** A closed handle: db.transaction() throws InvalidStateError. */
 function deadHandle(err: unknown): boolean {
   // SAFETY: the two tests on the same line are the check - a truthy object is
   // the only thing this reads a `name` off, and the property is declared
@@ -177,22 +128,8 @@ function deadHandle(err: unknown): boolean {
   return !!err && typeof err === 'object' && (err as { name?: string }).name === 'InvalidStateError';
 }
 
-/**
- * A transaction, with one reconnect if the connection died under it.
- *
- * Exactly one. A retry loop on a database that is genuinely gone is a page that
- * hangs instead of one that says so, and every caller here already treats a
- * rejection as an answer. What this buys is the case the loop would not help
- * with anyway: the handle was force-closed - storage eviction, "Clear site
- * data" in another tab - open() has already dropped it (see db.onclose), and
- * the second attempt opens a new one and does the work. Without it, the first
- * save after an eviction latched cacheOk = false and nothing was written again
- * for the rest of the session.
- *
- * Re-issuing `fn` is safe because there is nothing to re-issue *into*: the
- * first attempt threw before a transaction existed, so no request was accepted
- * and no half-write is being repeated.
- */
+/** One retry for a force-closed connection; no loop, so a gone database says
+ *  so. Safe to re-issue: the first try threw before any request. */
 function tx<F extends Issued>(
   store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => F,
 ): Promise<ResultOf<F>> {
@@ -206,20 +143,8 @@ function tx<F extends Issued>(
   }) as Promise<ResultOf<F>>;
 }
 
-/**
- * Where the working-state cache actually lives.
- *
- * Eight operations, which is the whole of what this file ever offered anybody.
- * The names drop the `idb` prefix because the second implementation of this is
- * not IndexedDB; the exports below keep it because forty call sites use it and
- * renaming them would be a diff about nothing.
- *
- * Note what is *not* here: no transaction, no connection, no upgrade. Those are
- * the default backend's private business, and a backend that has no such
- * concepts - a directory of files - implements this interface without pretending
- * to. The contract is only the one at the top of this file: keys are strings
- * outside IndexedDB, `clear()` is all-or-nothing, and the batch forms may tear.
- */
+/** Where the cache lives: the contract in the header, with no transactions, so
+ *  a directory of files can implement it. */
 export interface StoreBackend {
   get(store: StoreName, key: IDBValidKey): Promise<unknown>;
   set(store: StoreName, key: IDBValidKey, value: unknown): Promise<unknown>;
@@ -231,13 +156,7 @@ export interface StoreBackend {
   delMany(store: StoreName, keys: IDBValidKey[]): Promise<unknown>;
 }
 
-/**
- * The default: everything above this line.
- *
- * The batch forms are empty in, empty out, without opening a transaction to do
- * nothing - the autosave sweep reaches all three of them on a board where
- * nothing changed, which is most of the time.
- */
+/** The default. Empty batches open no transaction. */
 const idbBackend: StoreBackend = {
   get: (store, key) => tx(store, 'readonly', s => s.get(key)),
   set: (store, key, value) => tx(store, 'readwrite', s => s.put(value, key)),
@@ -256,27 +175,14 @@ const idbBackend: StoreBackend = {
 
 let backend: StoreBackend = idbBackend;
 
-/**
- * Put the cache somewhere else. main.ts calls this once on the desktop, with a
- * backend that writes files; `null` puts IndexedDB back, which is what a test
- * that drove a fake through here wants in its teardown.
- *
- * Wired *before* anything reads the store, and main.ts's own ordering comment
- * says so: restoreSession() runs later in boot, but a swap after a read would
- * mean the session came from one store and the writes go to another.
- */
+/** Swap the backend (main.ts, desktop), before anything reads the store; null
+ *  restores IndexedDB. */
 export function setStoreBackend(b: StoreBackend | null | undefined): void {
   backend = b ?? idbBackend;
 }
 
-/**
- * The value stored under `key`, or undefined if there is none.
- *
- * `unknown` rather than a shape: what comes out was written by some build of
- * this app, possibly an older one, and deciding whether it is recognisable is
- * the reader's job. Every caller already checks - Array.isArray, instanceof
- * Blob, a version field - and this is the type saying they must.
- */
+/** The value under `key`, or undefined. `unknown`: an older build may have
+ *  written it, so the caller checks. */
 export const idbGet = (store: StoreName, key: IDBValidKey): Promise<unknown> =>
   backend.get(store, key);
 export const idbSet = (store: StoreName, key: IDBValidKey, value: unknown) =>

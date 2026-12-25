@@ -3,11 +3,11 @@
 // menu.ts for placement and interaction. Touch excluded per event (pointerType),
 // not per device — (hover:hover) was wrong for tablet-mode laptops.
 
-import { openAnchored, close, setMenuCloseHook } from './menu.ts';
+import { openAnchored, close, setMenuCloseHook, SHEET_NAMES } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { el } from '../util.ts';
 import { ARRANGEMENTS } from '../arrange/arrangements.ts';
-import { NOTE_TINTS } from '../import/drop.ts';
+import { NOTE_TINTS } from '../canvas/note-model.ts';
 import { swatchHex } from '../canvas/renderers.ts';
 
 /** Hover dwell before opening. Prevents accidental opens while crossing the bar. */
@@ -84,9 +84,8 @@ export function initFlyouts(commands: FlyoutCommands) {
 
   // One window-level pointerover (bubbles, unlike pointerenter) — checks both bar and panel.
   addEventListener('pointerover', onOver);
-  // Pointer leaving the window entirely — no over fires, so close on leave.
-  // An out with nowhere to go is that leave: pointerleave does not bubble and
-  // never reaches window. Not touch, whose every lift is an out to nowhere.
+    // The pointer leaving the window fires no over, only an out to nowhere. Not
+    // touch, whose every lift is one.
   document.addEventListener('pointerout', e => {
     if (!e.relatedTarget && e.pointerType !== 'touch' && openFor) later();
   });
@@ -167,15 +166,9 @@ function open(btn: HTMLElement, focus: boolean, delay = 0, instant = false) {
   btn.setAttribute('aria-expanded', 'true');
 }
 
-// ---------------------------------------------------------------------------
-// The three lists
-// ---------------------------------------------------------------------------
+// --- The three lists ---
 
-/**
- * The Join tool's one-shot rows, beside the tool itself (a press still arms
- * it): the spanning tree over the selection or the board, and the two ways to
- * take lines away. Each row only when it has something to act on.
- */
+/** The Join tool's one-shot rows, each only when it has something to act on. */
 function joinEntries(cmds: FlyoutCommands): MenuEntry[] {
   const picked = cmds.joinableSelected();
   const lines = cmds.selectionLineCount();
@@ -210,10 +203,7 @@ export function arrangeEntries(cmds: FlyoutCommands) {
     { label: 'Nudge board', icon: 'i-nudge', action: () => cmds.nudgeBoard() },
     { label: 'Nudge selection', icon: 'i-nudge',
       hidden: !cmds.hasSelection(), action: () => cmds.nudgeSelection() },
-    // The gap the layouts pack at. Live, and it does not lay the board out on
-    // its own - Desktop's spacing is a rule the next Rearrange uses, which is
-    // what the panel's own hint says - so moving it and then picking a layout
-    // is the order this is meant to be used in.
+        // Live, but lays nothing out on its own: the next Rearrange uses it.
     { label: 'Spacing',
       range: {
         min: 0, max: 200, step: 4, unit: 'px',
@@ -224,36 +214,20 @@ export function arrangeEntries(cmds: FlyoutCommands) {
 }
 
 /**
- * The pad, as four sheets you can take one off.
- *
- * Named for the pigment each is mixed from rather than for the colour it comes
- * out as, and that is the same decision tokens.css made one layer down: a note
- * is `color-mix(--accent-warm 34%, --paper-card)`, so on a board that has taken
- * its palette from its photographs the first sheet is not yellow and calling it
- * Yellow would be this menu describing a board that is not on the screen. The
- * chip beside each row is the actual colour, drawn from the same token, so the
- * naming carries none of the weight.
+ * The pad. Named for the pigment each sheet is mixed from, not the colour it
+ * comes out as (a note is a color-mix of the pigment and the card paper, and a
+ * board may take its palette from its photographs). The chip shows the colour.
  */
 export function noteEntries(cmds: FlyoutCommands) {
-  const NAMES = ['Warm', 'Accent', 'Green', 'Pale'];
   return Array.from({ length: NOTE_TINTS }, (_, i) => ({
-    label: NAMES[i] || `Sheet ${i + 1}`,
+    label: SHEET_NAMES[i] || `Sheet ${i + 1}`,
     swatch: `var(--note-${i + 1})`,
     action: () => cmds.addNote(i + 1),
   }));
 }
 
-/**
- * The board's own pigments, as swatch cards - and the picker, still.
- *
- * The same five the connection palette offers (connectionColorEntries in
- * ui/menu.ts) and the same words for them, because they are the same five
- * colours and a board should not have two vocabularies for its own paint. What
- * makes this worth having over the picker is that these follow the board: on
- * one that has coloured itself from its pictures, these are that board's
- * colours, and dropping one next to the pictures it came from is a swatch that
- * means something.
- */
+/** The board's own pigments, as swatch cards, then the picker. They follow the
+ *  board's palette. */
 const PIGMENTS = [
   ['--accent', 'Accent'],
   ['--accent-warm', 'Warm'],
@@ -275,17 +249,9 @@ export function colourEntries(cmds: FlyoutCommands) {
 }
 
 /**
- * A custom property, as the `#rrggbb` a swatch card stores.
- *
- * Through a probe element rather than getPropertyValue, and that is the whole
- * reason this function exists: reading the property back gives its *specified*
- * text, so a token written as `color-mix(in srgb, ...)` - which several of
- * these are, on several of the themes - comes out as that string and is not a
- * colour anything can store. Painting it and reading `color` makes the engine
- * do the resolving, which is the same trick boardInk() uses in canvas/model.ts.
- *
- * swatchHex() has the last word, so anything that still fails to resolve lands
- * on SWATCH_DEFAULT rather than writing nonsense into a board file.
+ * A custom property as the `#rrggbb` a swatch card stores. Through a probe
+ * element: getPropertyValue gives the specified text (`color-mix(...)`), which
+ * can't be stored. swatchHex() catches anything that still fails.
  */
 function tokenHex(token: string) {
   const probe = document.createElement('span');
@@ -297,12 +263,8 @@ function tokenHex(token: string) {
   return computedHex(color);
 }
 
-/**
- * A computed `color` as `#rrggbb`. `rgb()` channels run 0-255, but a token
- * mixed `in srgb` computes to `color(srgb r g b)` with channels 0-1, which
- * read as 0-255 made the Harsh "Ink" swatch black. Any other space is left to
- * swatchHex(), which answers SWATCH_DEFAULT.
- */
+/** A computed `color` as `#rrggbb`. `rgb()` is 0-255 but `color(srgb ...)` is
+ *  0-1; other spaces are left to swatchHex(). */
 export function computedHex(color: string) {
   const srgb = /^color\(\s*srgb\s/i.test(color);
   if (!srgb && !/^rgba?\(/i.test(color)) return swatchHex(color);

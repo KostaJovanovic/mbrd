@@ -3,7 +3,7 @@
 // button. Phones and the apps go back through main.ts's onBack instead, which
 // already owns their Back. The level change itself is commands/boards.ts's.
 
-import { el, isRecord } from '../util.ts';
+import { el, isRecord, makeEl } from '../util.ts';
 import { bus, boardPath, boardTrail, levelSwap } from '../state.ts';
 import { isDesktop } from '../platform/platform.ts';
 
@@ -34,7 +34,7 @@ export function initBoardPath(leave: LeaveTo) {
     const button = e.target instanceof Element ? e.target.closest<HTMLElement>('button[data-level]') : null;
     if (button) void leaveTo(Number(button.dataset.level));
   });
-  tracking = !isDesktop() && typeof matchMedia === 'function'
+  tracking = !isDesktop()
     && !matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches;
   bus.on('board', paint);
   bus.on('board:load', () => {
@@ -81,14 +81,12 @@ function paint() {
   parts.push(up);
   trail.slice(0, -1).forEach((name, level) => {
     parts.push(button(level, name));
-    const sep = document.createElement('span');
-    sep.className = 'path-sep';
+    const sep = makeEl('span', 'path-sep');
     sep.setAttribute('aria-hidden', 'true');
     sep.textContent = '›';
     parts.push(sep);
   });
-  const here = document.createElement('span');
-  here.className = 'path-here';
+  const here = makeEl('span', 'path-here');
   here.setAttribute('aria-current', 'page');
   here.textContent = trail[trail.length - 1];
   parts.push(here);

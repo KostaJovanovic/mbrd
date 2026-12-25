@@ -1,15 +1,12 @@
-// Draw page one of a Word file as the card's picture. Word bakes a thumbnail in
-// only when "Save preview picture" is on, so most .docx files arrived as a grey
-// card. This reads word/document.xml and sets the first page's text and inline
-// pictures on a page of the document's own size. Not a layout engine: one face,
-// the built-in styles' default looks, tables as rows of text, no headers or floats.
+// Page one of a Word file as the card's picture, since most .docx carry no
+// thumbnail: text and inline pictures on the document's page size. Not a layout
+// engine: one face, default styles, tables as rows, no headers or floats.
 
-import { readZip } from '../storage/zip.ts';
 import { surface, surfaceToPicture } from '../canvas/surface.ts';
-import { MAX_CONTAINER, MAX_INFLATED } from './document.ts';
-import { oversize, isOversize, mb } from '../consent.ts';
+import { openContainer } from './document.ts';
+import { isOversize } from '../consent.ts';
 import {
-  byLocal, childOf, relationships, resolveFrom, xmlPart,
+  byLocal, childOf, embeddedBytes, relationships, xmlPart,
   type Entries, type Rels,
 } from './ooxml.ts';
 
@@ -68,14 +65,7 @@ export async function pageOneRaster(
   lift = false,
 ): Promise<{ blob: Blob, w: number, h: number } | null> {
   try {
-    // Oversize = liftable ceiling, not a refusal.
-    if (!lift && file.size > MAX_CONTAINER) {
-      throw oversize(
-        'container-bytes',
-        `This document is ${mb(file.size)}, past the ${mb(MAX_CONTAINER)} one is opened at to draw its first page.`,
-      );
-    }
-    const entries = await readZip(file, { entry: MAX_INFLATED, total: MAX_INFLATED, lift });
+    const entries = await openContainer(file, 'document', 'draw its first page', lift);
     const doc = xmlPart(entries, 'word/document.xml');
     const body = doc && byLocal(doc, 'body')[0];
     if (!doc || !body) return null;
@@ -122,11 +112,8 @@ function pageOf(doc: Document): Page {
   });
 }
 
-/**
- * The page, from whatever the file states, each number checked. A missing or
- * absurd one takes A4's. A margin stays under a third of its edge, so a
- * crafted file cannot squeeze the text to nothing.
- */
+/** The stated page, checked; A4 where missing or absurd. Margins stay under a
+ *  third, so a crafted file cannot squeeze the text away. */
 export function pageBox(stated: { [K in keyof Page]?: number | null }): Page {
   const pick = (key: keyof Page, lo: number) => {
     const v = stated[key];
@@ -223,10 +210,7 @@ function paragraph(p: Element, entries: Entries, rels: Rels, pictures: boolean):
       const cx = Number(extent?.getAttribute('cx')) || 0;
       const cy = Number(extent?.getAttribute('cy')) || 0;
       if (cx <= 0 || cy <= 0) continue;
-      const blip = byLocal(drawing, 'blip')[0];
-      const id = blip?.getAttribute('r:embed') || blip?.getAttribute('embed');
-      const target = id ? rels.get(id) : undefined;
-      const bytes = target ? entries.get(resolveFrom('word/', target)) || null : null;
+      const bytes = embeddedBytes(drawing, entries, rels, 'word/');
       out.push({ kind: 'image', w: cx / EMU_PER_TWIP, h: cy / EMU_PER_TWIP, align, bytes });
     }
   }
@@ -263,12 +247,8 @@ const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 // Setting it
 // ---------------------------------------------------------------------------
 
-/**
- * Set the blocks on page one, top to bottom, and stop at its foot. Pure: the
- * measure is handed in, so a test can set type without a canvas. A picture
- * wider than the text shrinks to it, and one that does not fit under the text
- * above it would start page two, so the page ends there.
- */
+/** Set blocks to the foot of page one; `measure` is injected for tests. A wide
+ *  picture shrinks; one that does not fit ends the page. */
 export function flow(blocks: Block[], page: Page, measure: Measure): Placed[] {
   const out: Placed[] = [];
   const left = page.left;
@@ -291,7 +271,9 @@ export function flow(blocks: Block[], page: Page, measure: Measure): Placed[] {
     // Only the rows the page has room for are wrapped: a paragraph of a
     // million words is forty lines of page, not a million measures.
     const room = Math.max(1, Math.floor((bottom - y) / line));
-    const rows = block.text ? wrap(block.text, inner, t => measure(t, block.size, block.bold), room) : [''];
+    const rows = block.text
+      ? wrap(block.text.split(' '), inner, t => measure(t, block.size, block.bold), room)
+      : [''];
     for (const row of rows) {
       if (y + line > bottom) return out;
       if (row) {
@@ -312,12 +294,12 @@ function offset(align: Align, left: number, width: number, w: number): number {
   return left;
 }
 
-/** A paragraph broken to fit `width`, on spaces, into at most `rows` lines.
- * A word longer than the line is left long. */
-function wrap(text: string, width: number, measure: (text: string) => number, rows = Infinity): string[] {
+/** Words broken into lines that fit `width`, at most `rows` of them. A word
+ * longer than the line is left long. Also used by import/slide.ts. */
+export function wrap(words: string[], width: number, measure: (text: string) => number, rows = Infinity): string[] {
   const out: string[] = [];
   let line = '';
-  for (const word of text.split(' ')) {
+  for (const word of words) {
     if (!word) continue;
     const next = line ? line + ' ' + word : word;
     if (line && measure(next) > width) {

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   toMm, toUnits, formatMm, formatLength, formatSize, scaleFrom, scaleStep,
   clampScale, DEFAULT_SCALE, MIN_SCALE, MAX_SCALE, MM_PER_INCH,
-  PAPERS, paperMm, PX_PER_INCH,
+  PAPERS, paperMm,
 } from '../web/assets/js/measure.ts';
 
 test('the default scale puts A4 at 1325 units down its long side', () => {
@@ -25,18 +25,6 @@ test('the default scale puts A4 at 1325 units down its long side', () => {
   const back = toMm(toUnits(a4.w, DEFAULT_SCALE), DEFAULT_SCALE);
   assert.equal(formatMm(back), '21 cm');
   assert.equal(formatMm(back, 'imperial'), '8.27 in');
-});
-
-test('the default scale is no longer life size, and nothing claims it is', () => {
-  // It was, and the claim is easy to leave behind in a comment or a readout.
-  // An inch of board is now about 113 CSS pixels at 1:1, not 96.
-  assert.notEqual(toUnits(MM_PER_INCH, DEFAULT_SCALE), PX_PER_INCH);
-  assert.ok(toUnits(MM_PER_INCH, DEFAULT_SCALE) > PX_PER_INCH,
-    'the default got smaller, not larger - check which way round 1325 went');
-});
-
-test('the default scale round-trips like any other', () => {
-  assert.ok(Math.abs(toUnits(toMm(640, DEFAULT_SCALE), DEFAULT_SCALE) - 640) < 1e-9);
 });
 
 test('units and millimetres round-trip at any scale', () => {

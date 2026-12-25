@@ -7,9 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { JS, read } from './helpers.js';
+import { JS, read, code } from './helpers.js';
 
-const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 const items = code(read(join(JS, 'canvas/items.ts')));
 const fn = name => {
   const at = items.indexOf(`function ${name}(`);

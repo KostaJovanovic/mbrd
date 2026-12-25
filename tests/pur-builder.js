@@ -2,6 +2,8 @@
 // out (1.10: header, pictures, items, folder, table). Shared by
 // tests/pureref.test.js and the browser suite's import spec.
 
+import { be32 } from './helpers.js';
+
 /** A PNG the walker accepts: signature, IHDR, IEND. Nothing decodes it. */
 export function png(w, h) {
   const out = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -12,7 +14,7 @@ export function png(w, h) {
   chunk('IEND', []);
   return out;
 }
-export const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+export const u32 = be32;
 export const u64 = n => [0, 0, 0, 0, ...u32(n)];
 const f64 = v => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return [...b]; };
 const utf16 = s => [...s].flatMap(c => [c.charCodeAt(0) >> 8, c.charCodeAt(0) & 255]);

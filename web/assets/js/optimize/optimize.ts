@@ -4,6 +4,8 @@
 // art. Video is left alone (ffmpeg is too heavy for a board you look at).
 
 import { board, byId, swapAssets, setItemThumb, setItemPoster, removeItems } from '../state.ts';
+import type { AssetSwap } from '../state.ts';
+import type { Asset } from '../storage/assets.ts';
 import { toast } from '../notify.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { formatBytes, itemHashes, extOf, serial } from '../util.ts';
@@ -25,13 +27,11 @@ type Job = {
   name: string,
   isCover: boolean,
   kind: MediaKind | null,
-  // A camera RAW, developed before it is shrunk - see encodeOne(). `developed`
-  // is the picture the Demosaic row already made, where it made one.
+  // A camera RAW, developed first (encodeOne()). `developed` is the picture the
+  // Demosaic row already made, if any.
   raw?: boolean,
   developed?: string,
-  // A HEIC, decoded before it is shrunk, for the same reason and by the same
-  // branch. No `developed` twin: a decode is a fifth of a second where a
-  // demosaic is seconds, so there is nothing worth carrying across.
+  // A HEIC, decoded first. No `developed` twin: a decode is cheap.
   heif?: boolean,
 };
 
@@ -42,16 +42,8 @@ type EmptyEntry = { id: string, asset: boolean, cover: boolean, name: string };
 export type Plan = {
   pictures: Job[],
   sounds: Job[],
-  /**
-   * Clips this shell can shrink, which on the web is always none.
-   *
-   * The header of optimize/media.ts argues why video was dropped there: a
-   * single-threaded wasm encoder pins a core for the length of the clip, which
-   * is not a trade worth making for a board you look at. A native ffmpeg has
-   * none of that problem, so on the desktop the clips come out of `skipped` and
-   * into a bucket that is actually encoded. It is the first user-visible thing
-   * the desktop does that the browser does not.
-   */
+  // Clips this shell can shrink. Always none on the web, where video is left
+  // alone (see optimize/media.ts); the desktop's native ffmpeg encodes them.
   clips: Job[],
   skipped: Job[],
   empty: EmptyEntry[],
@@ -60,11 +52,8 @@ export type Plan = {
   posters: number,
 };
 
-/**
- * What a run says about itself as it goes. `phase` names the two sweeps at the
- * end; the main encoding pass leaves it off - see optimize/ui.ts, which turns
- * each into a sentence.
- */
+// Progress of a run. `phase` names the two sweeps at the end; the main pass has
+// none (optimize/ui.ts).
 export type Progress = {
   done: number,
   total: number,
@@ -72,12 +61,8 @@ export type Progress = {
   phase?: 'thumbs' | 'posters',
 };
 
-/**
- * What a run says about itself afterwards. The four counts at the end are
- * filled in as the passes that produce them finish, which is why they are
- * optional rather than zeroed: describeSaving() reads "not said" and "none" the
- * same way, and nothing else reads them at all.
- */
+// What a run did. The last four counts are optional, filled as their passes
+// finish.
 export type Report = {
   done: number,
   changed: number,
@@ -91,14 +76,7 @@ export type Report = {
   posters?: number,
 };
 
-/**
- * As much of a card as this module reads.
- *
- * Structural and local on purpose: state.ts is still unchecked, so there is no
- * shared item type to import yet. When there is, this goes and the import takes
- * its place - what is written here is only the handful of fields the passes
- * below touch, not an opinion about what an item is.
- */
+// As much of a card as this module reads.
 type ItemMeta = {
   cover?: string,
   poster?: string,
@@ -122,56 +100,19 @@ type ItemView = {
   meta?: ItemMeta | null,
 };
 
-/**
- * The board's cards, seen as those few fields.
- *
- * board.items is still an unchecked module's bare `[]`, which types as never[] -
- * so the widening happens here, once and named, rather than at each of the four
- * passes that walk it. When board-model.ts is annotated this whole seam goes:
- * the accessor, ItemView and ItemMeta with it. A function rather than a binding
- * because loading a board replaces the array.
- */
+/** The board's cards, `meta` seen as typed keys. A function rather than a
+ *  binding because loading a board replaces the array. */
 const cards = (): ItemView[] => board.items;
 
-/**
- * An entry in the asset registry, as much of one as this module reads - see
- * storage/assets.ts, which is where the real shape lives.
- */
-type AssetEntry = { blob: Blob, size: number, name?: string, mime?: string };
-
-/** One instruction for swapAssets(): replace, drop (null), or leave alone. */
-type Swap = {
-  id: string,
-  asset: string | undefined,
-  cover: string | null | undefined,
-  plain?: { ext: string, mime: string },
-  dropSource?: boolean,
-};
-
-/**
- * What optimising this board would do, without doing any of it.
- *
- * Two things come back: what is on the board, bucketed by what would happen to
- * it, and the weight of each bucket. That is enough for a dialog to tell the
- * truth before anything is touched - and the sizes are exact, because every
- * asset is already in memory.
- */
+// What optimising this board would do, without doing it: the files bucketed by
+// what would happen to them, with each bucket's exact size.
 export function planOptimize(): Plan {
   const seen = new Set<string>();
   const plan: Plan = { pictures: [], sounds: [], clips: [], skipped: [], empty: [], done: 0, total: 0, posters: 0 };
 
   for (const item of cards()) {
-    // Files with no bytes in them, which is the one case here that is a removal
-    // rather than a re-encode. An empty file cannot be made smaller and can
-    // never draw anything: what it leaves is a card claiming to be a photograph
-    // with a permanent hole where the picture goes. They arrive from an import
-    // that let one through (a zero-byte file with a MIME type on it is a file
-    // as far as the picker is concerned) and from archives written around one.
-    //
-    // Per item and not per hash, unlike everything below. Every empty file in
-    // existence hashes to the same digest, so a board with five of them has one
-    // hash on five cards - and deduplicating by hash would clean exactly one of
-    // them and quietly leave the other four.
+    // Empty files are removed, not re-encoded: they can never draw. Counted per item,
+    // not per hash, because every empty file hashes to the same digest.
     const emptyAsset = !!item.asset?.hash && getAsset(item.asset.hash)?.size === 0;
     const emptyCover = !!item.meta?.cover && getAsset(item.meta.cover)?.size === 0;
     if (emptyAsset || emptyCover) {
@@ -181,50 +122,28 @@ export function planOptimize(): Plan {
       });
     }
 
-    // Clips with nothing to show yet. Counted rather than bucketed with the
-    // rest, because this is not a file to be rewritten - the clip is left
-    // exactly as it is and a still is cut *beside* it. It is here so the dialog
-    // knows a board of nothing but video still has work on it: without this,
-    // the one board that most needs the stills is the board the button says
-    // there is nothing to do on. See backfillPosters().
+    // Clips with no still yet, counted so a board of only video still has work
+    // (backfillPosters()). The clip itself is not rewritten.
     if (item.type === 'video' && item.asset?.hash && !(item.meta?.cover && getAsset(item.meta.cover))) {
       plan.posters++;
     }
   }
 
-  // Every card's own file first, then the covers. Jobs are keyed by hash and
-  // the first card to reach a hash decides its size ceiling, name and kind, so
-  // a picture that is one card's file and another card's cover must be met as
-  // the file - met as a cover it came back at the 600px cover ceiling.
+  // Every card's own file before the covers: the first card to reach a hash sets
+  // its size ceiling, and a file met as a cover would get the cover's.
   for (const onCover of [false, true]) for (const item of cards()) {
-    // What this item held the last time the optimiser looked at it. Matching
-    // bytes are done with - see swapAssets() in state.ts. Skipping them is not
-    // only about the wasted minute: re-encoding a WebP or an Opus stream from
-    // its own output is a second generation of loss bought for nothing.
+    // What the optimiser already looked at (swapAssets() in state.ts). Re-encoding
+    // its own output would be a second generation of loss.
     const marked = new Set(item.meta?.opt || []);
-    // A camera RAW is developed and then shrunk like any photograph, and the
-    // result replaces it. Its preview and display copy go with it, so they are
-    // not jobs of their own.
-    //
-    // Only where asset.hash is still the undecodable file, which is the shape
-    // boards written before the decoders carry. Since then a HEIC or a RAW
-    // imports with its *picture* at asset.hash and the original at
-    // meta.source (import/drop.ts), and that card is an ordinary photograph
-    // to everything here - it needs no decoder, and handing its WebP to
-    // demosaic() would be a failure dressed as a plan.
+    // A RAW is developed and shrunk, and the result replaces it, preview and display
+    // copy included. Only where asset.hash is still the undecodable file (older
+    // boards): newer imports keep the picture there and the original at meta.source.
     const stale = !item.meta?.source;
     const raw = stale && isRaw(item) && !!getAsset(item.asset?.hash);
-    // A HEIC is the same story with a different decoder, and it was the one
-    // photograph the optimiser counted and then quietly left alone: its bytes
-    // reach shrinkPicture(), createImageBitmap() refuses them, and null means
-    // "leave it alone". The largest file on a phone's board, promised in the
-    // dialog and never shrunk. See encodeOne().
+    // A HEIC likewise: createImageBitmap() refuses it, so encodeOne() decodes it.
     const heif = stale && !raw && isHeic(item) && !!getAsset(item.asset?.hash);
-    // Only the two references the swap in runOptimize() can rewrite. A job for
-    // a preview, display copy, shot, poster, art or folder entry was encoded,
-    // counted as saved, marked done in meta.opt, and then never applied. That
-    // also leaves out the thumbnail (derived, already minimal) and meta.source
-    // (never kept - the swap drops it).
+    // Only the two references runOptimize() can rewrite: asset.hash and meta.cover.
+    // A job for any other would be counted as saved and never applied.
     const hash = onCover ? item.meta?.cover : item.asset?.hash;
     if (!hash || seen.has(hash)) continue;
     const ownRaw = raw && !onCover;
@@ -233,15 +152,10 @@ export function planOptimize(): Plan {
     const asset = getAsset(hash);
     if (!asset) continue;
     seen.add(hash);
-    // Bucketed above, as a removal. Not counted here as well: an encoder
-    // would be handed nothing, and a dialog promising to shrink a file whose
-    // size is already zero is a promise it cannot keep.
+    // Already bucketed as a removal.
     if (!asset.size) continue;
-    // Not for a RAW or a HEIC: a build that could not develop or decode one
-    // marked it as looked at, and that answer was about the build rather than
-    // the file. For a HEIC it can be about the *origin* - WebCodecs is absent
-    // outside a secure context - so a board marked on one address must be
-    // offered again on another.
+    // Not for a RAW or HEIC: the mark may mean that build or origin could not decode
+    // it (WebCodecs needs a secure context), so offer it again.
     if (marked.has(hash) && !own) { plan.done++; continue; }
     plan.total += asset.size;
     const isCover = onCover;
@@ -260,33 +174,18 @@ export function planOptimize(): Plan {
     if (ownHeif) entry.heif = true;
     if (kind === 'image') plan.pictures.push(entry);
     else if (kind === 'audio') plan.sounds.push(entry);
-    // Video is bucketed with the skips on the web - counted so a dialog can
-    // say how many clips it is leaving alone, but never encoded. See the
-    // module note. On a shell with a native encoder it goes in a bucket that
-    // is encoded, and the dialog counts it among the work rather than among
-    // the exemptions.
+    // Video is counted as skipped on the web and encoded where a native encoder
+    // exists.
     else if (kind === 'video' && platform.native.canTranscode()) plan.clips.push(entry);
     else plan.skipped.push(entry);
   }
   return plan;
 }
 
-/**
- * Which of the three encoders a file belongs to, or null to leave it alone.
- *
- * Extension leads over MIME for the audio/video split, and that is the whole
- * point of this: an AAC track in an MP4 container is routinely handed over as
- * `audio/mp4`, `video/mp4`, or nothing at all, and the last two used to send it
- * to the ffmpeg-only video branch or to the skip pile - so a board of AAC music
- * "optimised" without touching a single sound. A `.m4a`/`.aac` extension says
- * "sound" plainly where the MIME is at best ambiguous, and the browser decodes
- * it to Opus with nothing downloaded (see opus.ts). MIME still has the first
- * word for pictures, where it is reliable and an extension often absent.
- *
- * A cover is always a picture: it rides on an audio card, so the parent item's
- * type describes the sound and not the art - hence `isCover` never falls through
- * to the type check.
- */
+// Which encoder a file belongs to, or null to leave it alone. For audio/video
+// the extension leads, because an .m4a is often handed over as video/mp4 or no
+// type. Pictures go by MIME. A cover is always a picture: the card's type
+// describes the sound, so `isCover` never falls through to it.
 function mediaKind({ mime, ext, type, isCover }: {
   mime: string,
   ext: string,
@@ -304,20 +203,8 @@ function mediaKind({ mime, ext, type, isCover }: {
   return null;
 }
 
-/**
- * Run `task` over `items`, at most `limit` at a time.
- *
- * Every pass below used to be a plain `for` loop with an `await` in it, which
- * meant one picture was decoded, encoded, hashed and stored before the next one
- * started - on a machine with eight cores doing nothing. The work is genuinely
- * independent: addFile() is content-addressed and already expects concurrent
- * callers (see its note about six imports at once), and setItemThumb() and
- * setItemPoster() each touch one item.
- *
- * Lanes rather than Promise.all over everything, and the limits below are low
- * on purpose - see LANES. The cost of this is memory, not correctness: the
- * whole point of a lane is that only that many pictures are decoded at once.
- */
+// Run `task` over `items`, at most `limit` at a time. The limit is what bounds
+// memory: only that many pictures are decoded at once.
 async function pool<T>(
   items: T[],
   limit: number,
@@ -331,49 +218,15 @@ async function pool<T>(
   );
 }
 
-/**
- * The ceilings a clip is shrunk to, on the one shell that shrinks clips.
- *
- * Here rather than in desktop/native/ffmpeg.ts for the reason every other
- * ceiling in this app is where it is: the number belongs beside the argument
- * for it, and the argument is this module's. 1600 is the long edge a board card
- * is ever drawn at with room to spare on a retina screen, and it is the same
- * shape of decision MAX_SIDE makes for a photograph. The bitrate is what H.264
- * needs to look untouched at that size for the kind of clip that ends up on a
- * board - a phone video, not a film.
- *
- * `scale='min(N,iw)'` on the far side means a clip already under the ceiling is
- * left at its own size rather than blown up to it, which is the rule the
- * picture path follows too.
- */
+// The long edge a clip is shrunk to (desktop only): a card with room to spare on
+// a retina screen. Smaller clips are not scaled up.
 const MAX_VIDEO_EDGE = 1600;
 const VIDEO_BITRATE = 2_500_000;
 
-/**
- * How many of each job run at once.
- *
- * Deliberately small, and bounded by what a *decode* costs rather than by what
- * the CPU could schedule. A 24-megapixel phone photograph is about 100 MB
- * decoded, so four at once is already most of what a phone will give up - and
- * this feature exists for phones. One less than the core count leaves the main
- * thread something to run the progress dialog on.
- *
- * Posters are lower again because a clip is the heaviest thing here: each one
- * spins up a real media pipeline and holds a decoded frame. The number that
- * matters is not throughput but how far one stalled clip can block the queue -
- * see POSTER_MS in canvas/poster.ts, where a clip that will not seek costs six
- * seconds whatever else is happening, so a board with four such clips is
- * twenty-four seconds of nothing at one lane and six at four.
- *
- * Three rather than the two this was, and the reason it can go up at all is
- * that a grab no longer buffers the whole file (preload, canvas/poster.ts).
- * Not higher: iOS rations simultaneous video decoders hard enough to lose the
- * tab, which is the ceiling the video renderer is built around, and this pass
- * runs on the phones that ceiling is about.
- *
- * Thumbnails are cheapest, because past this change they decode straight to a
- * hundred pixels rather than in full - see the width hint in backfillThumbs().
- */
+// How many of each job run at once, bounded by what a decode costs: a 24 Mpx
+// photograph is about 100 MB. Posters stay low because iOS rations video
+// decoders hard enough to lose the tab. A stalled clip costs POSTER_MS
+// (canvas/poster.ts). Thumbnails are cheap: they decode straight to 100px.
 const LANES = {
   get media() { return Math.max(1, Math.min(4, cores() - 1)); },
   get thumbs() { return Math.max(1, Math.min(6, cores() - 1)); },
@@ -383,50 +236,17 @@ const LANES = {
 /** Cores, where the runtime admits to having any. Node and old engines say 4. */
 const cores = () => globalThis.navigator?.hardwareConcurrency || 4;
 
-/**
- * Do it.
- *
- * `onProgress({ done, total, name })` is called as each file is finished, so a
- * dialog can say which one it is on - a board of forty photographs is several
- * seconds of work and a frozen window is indistinguishable from a broken one.
- *
- * The rewriting touches the board exactly once, at the end, in a single undoable
- * commit - see swapAssets(). Half an optimisation is not a state the board
- * should ever be observed in.
- *
- * Clearing out the empty files is the one thing that stands outside that, as its
- * own commit before any of this runs. It is a different act - taking away what
- * was never content, rather than rewriting what is - and the note over it says
- * why the two should not share a Ctrl+Z.
- */
+// Do it. `onProgress` is called as each file finishes. The board is rewritten
+// once, at the end, in one undoable commit (swapAssets()); removing empty files
+// is a separate commit before it.
 export async function runOptimize(
   { onProgress = () => {}, plan = planOptimize() }:
     { onProgress?: (p: Progress) => void, plan?: Plan } = {},
 ): Promise<Report> {
-  // The plan the dialog built is passed in and reused rather than rebuilt here.
-  // planOptimize() walks the whole board, so this was that walk done twice per
-  // run; it also means the run does exactly what the dialog promised, even if the
-  // board moved between the question and the answer - which is what the user
-  // agreed to. A caller with none (a test, boardWeight's neighbours) still gets
-  // a fresh plan from the default.
+  // The dialog's plan is reused, so the run does what was agreed to.
 
-  // The empty files, before anything else runs.
-  //
-  // A card whose own file has no bytes in it goes entirely - the card, not just
-  // the reference. There is nothing on it: no picture, no sound, no text, and
-  // no way for any of those to arrive later. What was left when this only
-  // cleared the reference was a card that had stopped claiming to be a file and
-  // still sat on the board taking up room, which is the hole without even the
-  // explanation for it.
-  //
-  // Its own commit rather than folded into the swap at the end, and that is a
-  // deliberate departure from the one-commit rule below. The two are different
-  // acts: one clears out what was never content, the other rewrites what is.
-  // Undoing an optimisation should not resurrect four broken cards, and one
-  // Ctrl+Z that did both would be a step nobody could describe.
-  //
-  // They go to the bin like any other delete, so this is recoverable past the
-  // undo as well - which is the whole reason it is allowed to be a delete.
+  // Empty files first. A card whose own file is empty is deleted, to the bin. Its
+  // own commit, so undoing an optimisation does not bring broken cards back.
   const doomed = plan.empty.filter(e => e.asset).map(e => e.id);
   if (doomed.length) {
     removeItems(doomed, doomed.length > 1
@@ -434,10 +254,8 @@ export async function runOptimize(
   }
 
   const jobs = [...plan.pictures, ...plan.sounds, ...plan.clips];
-  // hash -> the hash of the smaller file that replaces it. One entry per set of
-  // bytes, not per card, so nine tracks sharing one cover re-encode it once.
-  // Keyed by hash, and asked with a hash that a card may not have: `undefined`
-  // is admitted as a key so the lookups below need no guard, and it is never set.
+  // hash -> the hash of the smaller replacement. One per set of bytes, not per
+  // card. `undefined` is admitted as a key so lookups need no guard.
   const replacement = new Map<string | undefined, string>();
   const report: Report = { done: 0, changed: 0, before: 0, after: 0, failed: 0, skipped: 0 };
 
@@ -447,10 +265,7 @@ export async function runOptimize(
   // What each replacement is, for a RAW that becomes a plain picture.
   const typeOf = new Map<string, string>();
 
-  // Counted on completion rather than on start, because several are in flight:
-  // a bar driven by what has been *begun* would run to the end immediately and
-  // then sit there. `name` is the file that just finished for the same reason -
-  // there is no single current file any more.
+  // Counted on completion: a count of started jobs would fill the bar at once.
   let n = 0;
   await pool(jobs, LANES.media, async job => {
     const asset = getAsset(job.hash);
@@ -467,7 +282,7 @@ export async function runOptimize(
       if (hash === job.hash) { report.skipped++; return; }
       replacement.set(job.hash, hash);
       typeOf.set(hash, smaller.blob.type);
-      if ('width' in smaller && smaller.width) width.set(hash, smaller.width);
+      if (smaller.width) width.set(hash, smaller.width);
       report.changed++;
       report.before += asset.size;
       report.after += smaller.blob.size;
@@ -482,39 +297,26 @@ export async function runOptimize(
   });
   onProgress({ done: jobs.length, total: jobs.length, name: '' });
 
-  // Everything that was looked at goes to swapAssets(), not only what changed:
-  // an item it decided to leave alone has still been decided about, and saying
-  // so is what stops the next run deciding it all over again.
+  // swapAssets() gets everything looked at, not only what changed, so the next run
+  // does not decide it again.
   const looked = new Set(jobs.map(j => j.hash));
-  // Empty *covers*, which are the other half of the empty-file story and are
-  // not a delete: the card has a real file on it and only its picture is the
-  // hollow one, so it loses the picture and keeps everything else. `null` is the
-  // third thing a swap can say - drop this reference - beside a hash (replace
-  // it) and nothing at all (leave it alone). See swapAssets() in state.ts.
-  //
-  // Read off the live board rather than off the plan, because the cards whose
-  // own file was empty have already gone by now.
+  // Empty covers: the card keeps its file and loses the picture. `null` in a swap
+  // means drop the reference. Read off the live board, since emptied cards are
+  // already gone.
   const hollowCover = new Set(
     plan.empty.filter(e => e.cover).map(e => e.id).filter(id => byId(id)));
-  const swaps: Swap[] = [];
+  const swaps: AssetSwap[] = [];
   for (const item of cards()) {
     const asset = replacement.get(item.asset?.hash);
     const cover = hollowCover.has(item.id) ? null : replacement.get(item.meta?.cover);
-    // `!== undefined`, not truthiness: null is a real instruction here, and the
-    // falsy test this used to be would have skipped every cover being dropped.
-    // A developed RAW or a decoded HEIC is a plain photograph now - one every
-    // engine draws, with no stand-in needed behind it. Asked of the item as it
-    // still is, before swapAssets() rewrites its ext.
+    // `!== undefined`, because null is an instruction. A developed RAW or decoded
+    // HEIC is now a plain photograph. Read before swapAssets() rewrites the ext.
     const type = asset ? typeOf.get(asset) || '' : '';
     const plain = asset && (isRaw(item) || isHeic(item)) && type.startsWith('image/')
       ? { ext: type.slice('image/'.length), mime: type } : undefined;
-    // The one original the optimiser throws away rather than keeps. Every other
-    // swap puts the old bytes under meta.was, where Undo and then "discard the
-    // originals" decide their fate; a .heic or a .dng behind a picture the card
-    // already draws is weight with nothing to come back for, and dropping it is
-    // most of what optimising such a board saves. Undo still restores the
-    // reference - it is on the step's before side like everything else - so the
-    // bytes go on the first save after that, not before.
+    // The one original not kept under meta.was: a .heic or .dng behind a picture the
+    // card already draws. Undo restores the reference; the bytes go on the first
+    // save after that.
     const dropSource = typeof item.meta?.source === 'string' && !!item.meta.source;
     if (asset !== undefined || cover !== undefined || dropSource
       || itemHashes(item).some(h => looked.has(h))) {
@@ -526,36 +328,16 @@ export async function runOptimize(
   // Items whose picture is not the picture it was a moment ago. Their old
   // thumbnail is a thumbnail of bytes that no longer exist on this card.
   const restaged = new Set(swaps.filter(s => s.asset).map(s => s.id));
-  // Posters first, and the order is the whole of what makes a board of video
-  // come out of this with anything to draw.
-  //
-  // A thumbnail is cut from whatever picture the item has - thumbSource() -
-  // and a clip's picture is its poster. Run the other way round, every video
-  // that arrived here without one was skipped by the thumbnail pass for having
-  // no picture, *then* given a poster it was now too late to cut a thumbnail
-  // from. The board looked right at full zoom and had nothing at all zoomed
-  // out, and a second run of the optimiser was what finally fixed it - which is
-  // the tell, and was the bug.
+  // Posters first: a thumbnail is cut from the item's picture, and a clip's picture
+  // is its poster.
   report.posters = await backfillPosters(onProgress);
   report.thumbs = await backfillThumbs(restaged, width, onProgress);
   return report;
 }
 
-/**
- * The clips on this board with no usable still, asked properly.
- *
- * Two kinds, and only the first is cheap. A cover whose bytes are absent is a
- * hash lookup. A cover whose bytes are *there and empty* - a black rectangle,
- * written by a build that could not decode a frame and stored one anyway - is a
- * decode, and there is no way round it: that card looks finished to every test
- * that reads hashes, which is what let a whole board of them report "nothing
- * left to do".
- *
- * So the cheap question is asked first and the decode only happens for clips
- * that pass it. Exported because the dialog has to ask the same question before
- * it offers the run - see optimize/ui.ts, where a wrong answer is the difference
- * between a button that works and a toast saying the board is already done.
- */
+// Clips with no usable still: a missing cover (a hash lookup) or a blank one (a
+// decode, tried only if the lookup passes). Exported because the dialog asks the
+// same before offering the run.
 export async function clipsWantingStills(): Promise<ItemView[]> {
   const clips = cards().filter(it => it.type === 'video' && it.asset?.hash);
   if (!clips.length) return [];
@@ -568,48 +350,16 @@ export async function clipsWantingStills(): Promise<ItemView[]> {
   }
   return wanted;
 }
-/**
- * Give every video on the board a still of its own first frame, if it has none.
- *
- * The same repair backfillThumbs() is, for the same reason: import makes these
- * now, so a board built since they existed finds nothing here and pays one pass
- * over the item list. It is here for the board saved before that - where every
- * video card is a black rectangle on a phone, because the mobile path attaches
- * no source until the clip is tapped and so has no frame to paint.
- *
- * Not keyed to the optimiser's swaps the way thumbnails are. A poster is cut
- * from the clip's own first frame and the optimiser never rewrites a clip -
- * video is deliberately left alone, see the module note - so the bytes a poster
- * was cut from are the bytes the item still holds. There is nothing to restage.
- *
- * Only ever adds. setItemPoster() refuses an item that already carries a
- * picture, so a cover somebody chose by hand survives this untouched.
- *
- * ── The one place ffmpeg is reached for on a clip that plays ──
- *
- * The browser's own decoder answers first and answers for almost everything.
- * What is new is what happens when it does not: this falls through to
- * firstFrame() in optimize/media.ts, the thirty-megabyte path, where import
- * deliberately does not.
- *
- * The difference is that somebody asked. Import is a drop - it must not go to a
- * CDN for a file that landed on the board fine - and the idle backfill is a
- * trickle nobody requested, so neither may spend that. Optimize is a dialog with
- * a progress bar in front of somebody who pressed a button meaning "spend some
- * time making this board better", and a board of clips with no pictures is
- * precisely what they pressed it about. Without this, a clip the browser cannot
- * decode had *no* route to a poster at all after import, and the answer to "the
- * cards are blank" was that running the optimiser changed nothing - which is
- * the thing that was actually wrong.
- */
+// Give every video a still of its first frame if it has none. Only adds:
+// setItemPoster() refuses an item that already has a picture. This is the one
+// pass that may fall back to ffmpeg's 30 MB download (optimize/media.ts),
+// because the user asked for it; import and idle backfill never do.
 async function backfillPosters(onProgress: (p: Progress) => void): Promise<number> {
   const wanted = await clipsWantingStills();
   if (!wanted.length) return 0;
 
-  // Loaded here rather than at the top of the file, and from canvas/poster.ts
-  // rather than through the renderer that re-exports it: the renderer is the
-  // whole card-building module and none of it is wanted here, while poster.ts
-  // imports nothing at all and only reaches for `document` inside the call.
+  // Loaded here, and from canvas/poster.ts rather than the renderer, which would
+  // bring the whole card-building module.
   const { videoFrame } = await import('../canvas/poster.ts');
 
   let made = 0, n = 0;
@@ -618,25 +368,16 @@ async function backfillPosters(onProgress: (p: Progress) => void): Promise<numbe
     if (!asset) { onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'posters' }); return; }
     try {
       const shot = await videoFrame(asset.blob);
-      // ffmpeg is still only reached when the browser's own decoder came back
-      // with nothing - it is a 32 MB download, and the ternary below is what
-      // keeps it that way. Its result carries its own name and type; a frame
-      // cut here is named from the blob instead, because what canvas/poster.ts
-      // hands back is no longer always a WebP (see surfaceToPicture()).
-      const ff = shot ? null : await viaFfmpeg(asset.blob, asset.name || item.name || 'clip', asset.mime);
-      const named = shot ? derivedFile(shot.blob, 'poster')
-        : ff ? new File([ff.blob], ff.name, { type: ff.type })
-          : null;
-      if (!named) return;
-      const hash = await addFile(named);
-      // `true` for the reason the idle backfill passes it: the filter above took
-      // only clips whose cover has no bytes behind it, so what is being replaced
-      // is a reference to a picture rather than a picture. See setItemPoster().
+      // ffmpeg, a 32 MB download, only when the browser's own decoder came
+      // back with nothing.
+      const frame = shot?.blob ?? await viaFfmpeg(asset.blob, asset.name || item.name || 'clip', asset.mime);
+      if (!frame) return;
+      const hash = await addFile(derivedFile(frame, 'poster'));
+      // `true`: the filter above took only clips whose cover has no bytes behind it.
       setItemPoster(item.id, hash, true);
       made++;
     } catch (err) {
-      // One clip that will not give up a frame is not a failed pass. It stays
-      // the card it already was.
+      // One clip with no frame is not a failed pass.
       console.warn('[mbrd] no poster for', item.name || item.id, err);
     } finally {
       onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'posters' });
@@ -645,58 +386,22 @@ async function backfillPosters(onProgress: (p: Progress) => void): Promise<numbe
   return made;
 }
 
-/**
- * A frame out of a clip the browser would not open, through ffmpeg.
- *
- * Everything about the module it loads is expensive and conditional - thirty
- * megabytes off a CDN, a worker, wasm - so it is imported here, inside the one
- * call that has already established that nothing cheaper will do. See the note
- * on backfillPosters() for why this pass is allowed to spend it and the other
- * two are not, and the head of optimize/media.ts for what the spend is.
- *
- * A name with the real extension on it, because ffmpeg picks its demuxer off
- * one; an asset registered from an archive may have neither, and `clip` with no
- * extension is a fair answer that lets the container be sniffed instead.
- *
- * Null for everything: no core, no network, a frame it could not write. The
- * caller treats that as "no poster", which is the card it already had.
- */
-async function viaFfmpeg(
-  blob: Blob, name: string, mime: string,
-): Promise<{ blob: Blob, name: string, type: string } | null> {
+// A frame from a clip the browser would not open, through ffmpeg, imported only
+// here. The name keeps the real extension, which picks the demuxer. Null on any
+// failure.
+async function viaFfmpeg(blob: Blob, name: string, mime: string): Promise<Blob | null> {
   try {
     const { firstFrame } = await import('./media.ts');
-    // Said out loud, once: firstFrame() only calls this on the boot that fetches
-    // the core, and a thirty-megabyte download that happens silently in the
-    // middle of a progress bar is a download nobody consented to.
-    const out = await firstFrame(new File([blob], name, { type: mime }), msg => toast(msg));
-    if (!out) return null;
-    const png = out.type === 'image/png';
-    return { blob: out, name: png ? 'poster.png' : 'poster.jpg', type: out.type };
+    // Say so: a 30 MB download must not happen silently.
+    return await firstFrame(new File([blob], name, { type: mime }), msg => toast(msg));
   } catch {
     return null;
   }
 }
 
-/**
- * Which bytes an item's thumbnail should be cut from, or null for one that has
- * no picture at all.
- *
- * The rule used to be "images, from asset.hash", which was written when an image
- * was the only thing on a board that had a picture. Three things have a picture
- * now and the other two were quietly excluded:
- *
- *   - a clip carries a poster, which is a picture like any other by the time it
- *     is here. A board of video is the heaviest kind there is and was the one
- *     kind that never got the cheap copy.
- *   - a document (PDF, DOCX, ODT, Krita, PSD - see import/pdf.ts and
- *     import/document.ts) arrives as an image card whose asset is the original
- *     file and whose picture is meta.preview, so cutting from asset.hash would
- *     be cutting a thumbnail out of a zip.
- *
- * Preview first for exactly that reason: where one exists it *is* the picture
- * the card draws, and the original underneath it may not be decodable at all.
- */
+// Which bytes an item's thumbnail is cut from, or null if it has no picture: a
+// photograph, a clip's poster, or a document's preview (preview first, since the
+// asset underneath may not decode).
 function thumbSource(it: ItemView): string | null {
   if (it.meta?.preview && getAsset(it.meta.preview)) return it.meta.preview;
   if (it.type === 'image' && it.asset?.hash) return it.asset.hash;
@@ -710,32 +415,9 @@ function thumbSource(it: ItemView): string | null {
   return null;
 }
 
-/**
- * Give everything on the board with a picture a thumbnail, if it has not got one.
- *
- * Import makes these, so on a board built since they existed this finds
- * nothing and costs one pass over the item list. It is here for the two cases
- * that import cannot cover: a board saved before thumbnails existed, and a
- * picture whose bytes were just replaced by the optimiser above - the thumbnail
- * is keyed to the *item*, but its source is whatever the item now holds, and
- * re-encoding a photograph without re-cutting its thumbnail would leave the
- * zoomed-out view showing a copy of the old one.
- *
- * "Everything with a picture" rather than "every photograph": see thumbSource()
- * above. What changed is coverage and not aggression - a thumbnail that is
- * present and current is still left alone, because re-cutting four hundred of
- * them to produce four hundred identical files is a minute of somebody's time
- * spent on nothing.
- *
- * Runs after swapAssets(), deliberately: that is the commit that decides what
- * each item's bytes finally are, and cutting thumbnails from anything earlier
- * would be cutting them from bytes that are about to be replaced.
- *
- * Not undoable, and it does not need to be. A thumbnail is a derived copy that
- * nothing but the renderer reads; adding one changes what the board *shows* at
- * one zoom and nothing about what it *is*. The undo entry that matters - the
- * asset swap - is already closed above.
- */
+// Give everything with a picture a thumbnail if it lacks a current one: older
+// boards, and pictures just replaced. Runs after swapAssets(), which decides the
+// final bytes. Not undoable: a thumbnail is a derived copy.
 async function backfillThumbs(
   restaged: Set<string>,
   width: Map<string, number>,
@@ -743,12 +425,9 @@ async function backfillThumbs(
 ): Promise<number> {
   const wanted = cards().filter(it => {
     if (!thumbSource(it)) return false;
-    // Its picture was just rewritten, so whatever thumbnail it has is of the
-    // old bytes. Re-cut regardless of what it already holds.
+    // Its picture was rewritten, so its thumbnail is stale.
     if (restaged.has(it.id)) return true;
-    // Present and still pointing at real bytes. A hash whose asset went away -
-    // an item restored from a board whose archive was missing a file - counts
-    // as absent, or it would never be repaired.
+    // A thumb hash with no asset behind it counts as absent.
     return !(it.meta?.thumb && getAsset(it.meta.thumb));
   });
   if (!wanted.length) return 0;
@@ -759,22 +438,15 @@ async function backfillThumbs(
     const asset = getAsset(source);
     if (!asset) { onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'thumbs' }); return; }
     try {
-      // The width hint is the whole difference between a full decode and a
-      // hundred-pixel one, and makeThumb() has taken it since import/drop.ts
-      // started passing it - this caller simply never did, so every thumbnail
-      // on the board was cut by decoding the picture in full and turning it
-      // down. Known for anything the pass above just rewrote, which is exactly
-      // the set being re-cut; a repair of an untouched picture passes 0 and
-      // gets the old behaviour, because nothing here knows its size without
-      // decoding it to find out.
+      // The width lets makeThumb() decode small. Known for what was just rewritten; 0
+      // means a full decode.
       const small = await makeThumb(asset.blob, (source && width.get(source)) || 0);
       if (!small) return;
       const hash = await addFile(derivedFile(small.blob, 'thumb'));
       setItemThumb(item.id, hash);
       made++;
     } catch (err) {
-      // One picture that will not decode is not a failed pass. It keeps drawing
-      // full size at every zoom, which is exactly what it did before.
+      // An undecodable picture keeps drawing full size.
       console.warn('[mbrd] no thumbnail for', item.name || item.id, err);
     } finally {
       onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'thumbs' });
@@ -783,15 +455,9 @@ async function backfillThumbs(
   return made;
 }
 
-/**
- * One file, by kind.
- *
- * Pictures and sound are the browser's own job and are always available, so this
- * needs nothing loaded and nothing off the network. A file whose only encoder
- * would be ffmpeg - a video, or sound on a browser too old for WebCodecs Opus -
- * returns null and is left exactly as it was.
- */
-async function encodeOne(asset: AssetEntry, job: Job) {
+// One file, by kind. Null where the only encoder would be ffmpeg (video, or
+// sound without WebCodecs Opus): left as it was.
+async function encodeOne(asset: Asset, job: Job): Promise<{ blob: Blob, width?: number } | null> {
   // A camera RAW: developed, then shrunk like any photograph. The picture the
   // Demosaic row made is the same development, so it is used where it exists.
   if (job.raw) {
@@ -799,18 +465,14 @@ async function encodeOne(asset: AssetEntry, job: Job) {
     const picture = developed || (await inTurn(() => demosaic(asset.blob))).blob;
     return shrinkPicture(picture, { maxSide: MAX_SIDE, quality: QUALITY });
   }
-  // A HEIC: decoded, then shrunk like any photograph. Decoded again rather
-  // than taken from meta.preview, because that hash may be a stand-in from a
-  // third path - a small JPEG the camera baked in - and shrinking a postage
-  // stamp into a 1200px card is how an optimiser loses a photograph.
+  // Decoded again, not taken from meta.preview, which may be the camera's small
+  // embedded JPEG.
   if (job.heif) {
     const picture = await heifPicture(new File([asset.blob], job.name || 'photo.heic'));
     if (!picture) return null;
     return shrinkPicture(picture, { maxSide: MAX_SIDE, quality: QUALITY });
   }
-  // job.kind is the category planOptimize() resolved (see mediaKind), not a
-  // second read of asset.mime - so the AAC that reached the sound bucket by its
-  // extension is encoded as sound rather than being re-doubted here.
+  // job.kind, not asset.mime: see mediaKind().
   if (job.kind === 'image') {
     return shrinkPicture(asset.blob, {
       // A cover is drawn at a fraction of the card it sits on, so it gets the
@@ -819,46 +481,26 @@ async function encodeOne(asset: AssetEntry, job: Job) {
       quality: QUALITY,
     });
   }
-  // No WebCodecs Opus means no sound encoder at all now - a browser old enough
-  // that this is theoretical. Left alone rather than downloaded for.
   if (job.kind === 'audio' && opusAvailable()) return toOpus(asset.blob, await carried(asset));
   if (job.kind === 'video') {
-    // Only ever reached on a shell that said it could - planOptimize() puts a
-    // clip in this bucket on no other condition - so a null here is a clip
-    // ffmpeg could not read rather than a feature that is not offered. Null is
-    // "leave it alone", which is the same answer the whole board got before.
+    // Only reached on a shell that can transcode. Null means ffmpeg could not read
+    // the clip.
     const smaller = await platform.native.transcode(
       await asset.blob.arrayBuffer(), job.name, { maxEdge: MAX_VIDEO_EDGE, bitrate: VIDEO_BITRATE });
-    // The same rule the picture path takes: a "smaller" file that is not
-    // smaller is not an improvement, and swapping it would spend a second
-    // generation of loss on nothing.
+    // A result that is not smaller is not worth a generation of loss.
     return smaller && smaller.size < asset.size ? { blob: smaller } : null;
   }
   return null;
 }
 
-/**
- * One RAW developed at a time, whatever LANES.media allows. Each one is a wasm
- * heap the size of the sensor several times over (see SENSOR_PIXELS in
- * optimize/demosaic.ts), and four of those at once is what loses a phone's tab.
- */
+// One RAW at a time, whatever LANES.media allows: several wasm heaps that size
+// lose a phone's tab.
 const inTurn = serial();
 
-/**
- * What comes with a track: its tags, and its cover shrunk to a cover's size.
- *
- * The art is re-encoded rather than carried across whole, because a 3 MB
- * gatefold scan inside a 3 MB song is the greater half of what was meant to be
- * optimised away - and it is written as JPEG rather than WebP because this copy
- * is for whatever opens the file outside this app, and a WebP in a comment
- * header is a picture some players will not draw.
- */
-async function carried(asset: AssetEntry) {
-  // Overlapped rather than one after the other: both read the same blob and are
-  // independent, so the container walk for the tags and the walk for the art run
-  // together. (They remain two walks - folding them into one would mean merging
-  // three binary-parser pairs in import/artwork.ts, which is not worth the risk
-  // for a backgrounded pass.)
+// A track's tags, and its cover shrunk. JPEG rather than WebP, because some
+// players will not draw a WebP from a comment header.
+async function carried(asset: Asset) {
+  // Both read the same blob independently, so they run together.
   const [tags, art] = await Promise.all([
     audioTags(asset.blob).catch(() => []),
     coverArt(asset.blob).catch(() => null),
@@ -877,12 +519,9 @@ async function carried(asset: AssetEntry) {
   };
 }
 
-/**
- * The old name with the new extension - `holiday.png` becomes `holiday.webp`.
- * Every type an encoder here can hand back needs an entry: addFile() takes the
- * asset's ext from this name, and a `.bin` asset has no type after a reopen.
- * Safari writes JPEG or PNG where WebP was asked for, and the desktop writes MP4.
- */
+// The old name with the new extension. Every type an encoder here returns needs
+// an entry: addFile() takes the ext from this name, and `.bin` has no type after
+// a reopen.
 export function renameFor(name: string, mime: string) {
   const exts: Record<string, string> = {
     'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png',
@@ -895,18 +534,11 @@ export function renameFor(name: string, mime: string) {
 
 /** "3 files, 41.2 MB smaller" - the sentence the toast says afterwards. */
 export function describeSaving(report: Report) {
-  // The derived passes on their own still count as work done, and saying so
-  // matters on the one board where it is the only thing that happened: an old
-  // board of already-small pictures, where the honest report used to be
-  // "nothing was worth shrinking" while two hundred thumbnails had just been
-  // cut. Video stills are the same case - the optimiser never touches a clip's
-  // bytes, so on a board of video they are the *whole* of what it did.
+  // Derived passes count as work done: on some boards they are all of it.
   const derived = [
     report.thumbs && `${report.thumbs} thumbnail${report.thumbs === 1 ? '' : 's'} made`,
     report.posters && `${report.posters} video still${report.posters === 1 ? '' : 's'} taken`,
-    // A removal, not a saving, so it is named here rather than folded into the
-    // byte count: dropping a file of zero bytes frees zero bytes, and reporting
-    // it as space saved would be arithmetic nobody can check.
+    // Named, not folded into the byte count: an empty file frees nothing.
     report.emptied && `${report.emptied} empty file${report.emptied === 1 ? '' : 's'} removed`,
   ].filter(Boolean).join(', ');
   if (!report.changed) return derived || 'Nothing on this board was worth shrinking';

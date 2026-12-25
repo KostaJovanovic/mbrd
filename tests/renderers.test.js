@@ -11,8 +11,8 @@ import { readFileSync } from 'node:fs';
 
 import {
   classify, defaultSize, hasRenderer, measureSize, pictureRatio,
-  parseNoteText, normalizeNoteRich, flattenNoteRich,
 } from '../web/assets/js/canvas/renderers.ts';
+import { normalizeNoteRich } from '../web/assets/js/canvas/note-model.ts';
 import { putAsset } from '../web/assets/js/storage/assets.ts';
 
 const file = (name, type = '') => ({ name, type });
@@ -143,26 +143,6 @@ test('text files get a card taller than it is wide', () => {
 // The note formatting model
 // ---------------------------------------------------------------------------
 
-test('a legacy note reads its first line as a title', () => {
-  // No meta.rich, no markers: the first line was the title and stays
-  // one, so an old board doesn't lose its headings the day this shipped.
-  const blocks = parseNoteText('Shopping\nmilk\neggs');
-  assert.deepEqual(blocks.map(b => b.tag), ['h1', 'p', 'p']);
-  assert.equal(blocks[0].text, 'Shopping');
-});
-
-test('markdown markers set the kind and are stripped from the text', () => {
-  const blocks = parseNoteText('# Title\n## Heading\nbody');
-  assert.deepEqual(blocks.map(b => b.tag), ['h1', 'h2', 'p']);
-  assert.deepEqual(blocks.map(b => b.text), ['Title', 'Heading', 'body']);
-});
-
-test('rich flattens to the markdown it parses from', () => {
-  const text = '# Title\n## Heading\nbody';
-  const rich = normalizeNoteRich(undefined, text);
-  assert.equal(flattenNoteRich(rich), text, 'the plaintext round-trips');
-});
-
 // ---------------------------------------------------------------------------
 // The thumbnail is the untouched picture, and an edited card must not show it
 // ---------------------------------------------------------------------------
@@ -183,22 +163,14 @@ test('neither use of meta.thumb survives on an edited card', () => {
     'and so must the far-zoom twin, which is the same picture by the other door');
 });
 
-test('rich is authoritative when present, and is sanitised', () => {
+test('a note\'s own unknown font, size and valign from a file are repaired', () => {
   const rich = normalizeNoteRich({
     font: 'nope', size: 99, valign: 'sideways',
-    blocks: [{ tag: 'h9', align: 'justify', text: 'a' }, { tag: 'p', align: 'right', text: 'b' }],
-  }, 'ignored fallback');
-  assert.equal(rich.font, 'sheet', 'an unknown font falls back');
+    blocks: [{ tag: 'p', align: 'right', text: 'b' }],
+  });
+  assert.equal(rich.font, 'sheet');
   assert.ok(rich.size <= 1.8 && rich.size >= 0.7, 'size is clamped');
-  assert.equal(rich.valign, 'top', 'an unknown vertical align falls back');
-  assert.deepEqual(rich.blocks[0], { tag: 'p', align: 'left', text: 'a' }, 'bad tag/align repaired');
-  assert.deepEqual(rich.blocks[1], { tag: 'p', align: 'right', text: 'b' });
-});
-
-test('a note cannot hold more than NOTE_MAX characters', () => {
-  const long = 'x'.repeat(2000);
-  const rich = normalizeNoteRich({ blocks: [{ tag: 'p', align: 'left', text: long }] });
-  assert.ok(flattenNoteRich(rich).length <= 512, 'the flattened text fits the cap');
+  assert.equal(rich.valign, 'top');
 });
 
 test('an empty note is a single empty heading', () => {

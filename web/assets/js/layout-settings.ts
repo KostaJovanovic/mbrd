@@ -17,12 +17,8 @@ const paletteToken = new Set([...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]);
 export const PLAYFAIR_STACK = '"Playfair", "Piazzolla", Georgia, serif';
 export const FRAUNCES_STACK = '"Fraunces", "Piazzolla", Georgia, serif';
 
-/**
- * Tokens the whimsy axis owns — sliding the axis drops these back to the
- * stylesheet. Rule: the axis owns what only the axis declares (not palette
- * or typography tokens). tests/appearance.test.js holds this list against
- * tokens.css. Lives here (not ui/appearance.ts) so tests can import it.
- */
+/** Tokens only the whimsy axis declares; sliding it drops them to the
+ *  stylesheet. tests/appearance.test.js holds this against tokens.css. */
 export const AXIS_TOKENS = [
   '--body-italic', '--btn-grow', '--btn-lift', '--btn-press', '--card-rule-gap', '--cork',
   '--display-italic', '--display-weight', '--dur-base', '--dur-fast',
@@ -33,7 +29,7 @@ export const AXIS_TOKENS = [
   '--item-shadow', '--lift-drag', '--lift-hover', '--note-1', '--note-2',
   '--note-3', '--note-4', '--note-shadow', '--radius', '--radius-pill',
   '--sel-corner', '--sel-gap', '--sel-line', '--sel-reach', '--shadow-1',
-  '--shadow-2', '--stock', '--t-display', '--t-title', '--tilt-drag',
+  '--shadow-2', '--stock', '--t-title', '--tilt-drag',
   '--tilt-max', '--vignette', '--wash',
 ];
 

@@ -95,11 +95,6 @@ test('parts sort by their number and not by their name', () => {
   assert.deepEqual(sorted, [
     'ppt/slides/slide1.xml', 'ppt/slides/slide2.xml', 'ppt/slides/slide10.xml',
   ]);
-  // Sorted as strings, slide10 lands second and slide2 last - why this isn't
-  // a plain sort.
-  assert.deepEqual([...paths].sort(), [
-    'ppt/slides/slide1.xml', 'ppt/slides/slide10.xml', 'ppt/slides/slide2.xml',
-  ]);
 });
 
 // ---------------------------------------------------------------------------

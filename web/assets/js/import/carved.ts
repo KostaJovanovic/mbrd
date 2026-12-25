@@ -4,7 +4,7 @@
 import { surface, surfaceToBlob } from '../canvas/surface.ts';
 import { embeddedPreview } from './preview.ts';
 import { dibToBmp, isPng } from './winimage.ts';
-import { ascii, be32, bytes, le32 } from '../bytes.ts';
+import { ascii, be32, bytes, fromBase64, le32 } from '../bytes.ts';
 import type { Bytes } from '../bytes.ts';
 
 const HEAD = 4 * 1024 * 1024;
@@ -208,11 +208,8 @@ async function fromVcard(file: Blob): Promise<Bytes | null> {
   if (!base64) return null;
 
   try {
-    const raw = atob(base64.replace(/\s+/g, ''));
-    if (raw.length < MIN_IMAGE || raw.length > MAX_PICTURE) return null;
-    const out = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-    return out;
+    const out = fromBase64(base64.replace(/\s+/g, ''));
+    return out.length < MIN_IMAGE || out.length > MAX_PICTURE ? null : out;
   } catch {
     return null;
   }

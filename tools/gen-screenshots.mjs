@@ -6,32 +6,22 @@
 // nothing needs licensing. Needs the dev server up and desktop/node_modules.
 //
 //   node tools/gen-screenshots.mjs [http://127.0.0.1:6273/]
+// EDGE may name another Chromium to drive.
 
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeZip } from '../web/assets/js/storage/zip.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const IMG = join(HERE, '..', 'web', 'assets', 'img');
 const URL_ = process.argv[2] || 'http://127.0.0.1:6273/';
-const PORT = 9337;
 
 const require = createRequire(join(HERE, '..', 'desktop', 'package.json'));
 const sharp = require('sharp');
-
-const BROWSERS = [
-  process.env.EDGE,
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-].filter(Boolean);
-const browser = BROWSERS.find(p => existsSync(p));
-if (!browser) throw new Error('No Edge or Chrome found; set EDGE to its path.');
+const { chromium } = require('playwright');
 
 // --- The pictures ----------------------------------------------------------
 // Flat landscapes in the og card's manner: gradients and silhouettes.
@@ -175,114 +165,43 @@ const boardJson = {
 const now = new Date().toISOString();
 const manifest = { format: 'mbrd', version: 1, app: 'mbrd screenshots', created: now, modified: now, title: 'Cabin weekend', requires: [] };
 
-// --- A stored ZIP ------------------------------------------------------------
-
-const CRC = new Uint32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = b => { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
-
-function zip(files) {
-  const locals = [], centrals = [];
-  let offset = 0;
-  for (const [name, data] of files) {
-    const n = Buffer.from(name), crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(n.length, 26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(n.length, 28); central.writeUInt32LE(offset, 42);
-    locals.push(local, n, data);
-    centrals.push(central, n);
-    offset += 30 + n.length + data.length;
-  }
-  const dir = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, dir, end]);
-}
-
-const mbrd = zip([
+const zip = await writeZip([
   ['mimetype', Buffer.from('application/vnd.mbrd+zip')],
   ['manifest.json', Buffer.from(JSON.stringify(manifest))],
   ['board.json', Buffer.from(JSON.stringify(boardJson))],
   ...entries,
-]);
+].map(([name, data]) => ({ name, data, compress: false })));
+const mbrd = Buffer.from(await zip.arrayBuffer());
 
 // --- Drive the browser -------------------------------------------------------
-
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
-async function cdp(ws) {
-  let id = 0;
-  const pending = new Map();
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-  });
-  return (method, params = {}) => new Promise((ok, fail) => {
-    const n = ++id;
-    pending.set(n, m => (m.error ? fail(new Error(`${method}: ${m.error.message}`)) : ok(m.result)));
-    ws.send(JSON.stringify({ id: n, method, params }));
-  });
-}
 
 // One browser and one empty profile per shot. The layout a device boots in is
 // remembered per profile, so a phone shot taken after the desktop one would
 // open the canvas, not the Feed.
 async function shoot({ w, h, scale, mobile, out }) {
-  const work = await mkdtemp(join(tmpdir(), 'mbrd-shots-'));
-  const edge = spawn(browser, [
-    '--headless=new', '--no-first-run', '--hide-scrollbars', `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${join(work, 'profile')}`, 'about:blank',
-  ], { stdio: 'ignore' });
+  const browser = await chromium.launch({ channel: 'msedge', executablePath: process.env.EDGE });
   try {
-    let target;
-    for (let i = 0; i < 50 && !target; i++) {
-      await wait(200);
-      target = await fetch(`http://127.0.0.1:${PORT}/json/list`).then(r => r.json())
-        .then(list => list.find(t => t.type === 'page')).catch(() => null);
-    }
-    if (!target) throw new Error('Edge did not open a debugging port.');
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
-    const send = await cdp(ws);
-    const evaluate = async expr => {
-      const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
-      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || expr);
-      return r.result.value;
-    };
-    await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile });
-    if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    await send('Page.navigate', { url: URL_ });
-    for (let i = 0; i < 100 && !(await evaluate('!!(window.mbrd && window.mbrd.cmds)').catch(() => false)); i++) await wait(200);
-    await wait(1500);
+    const page = await browser.newPage({
+      viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile,
+    });
+    await page.goto(URL_);
+    await page.waitForFunction(() => !!window.mbrd?.cmds, null, { timeout: 20_000 });
+    await page.waitForTimeout(1500);
     // A lone .mbrd dropped on an empty board opens as that board.
-    await evaluate(`(async () => {
-      const bytes = Uint8Array.from(atob(${JSON.stringify(mbrd.toString('base64'))}), c => c.charCodeAt(0));
+    await page.evaluate(({ b64, x, y }) => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
       const dt = new DataTransfer();
       dt.items.add(new File([bytes], 'Cabin_weekend.mbrd', { type: 'application/vnd.mbrd+zip' }));
-      dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: ${w / 2}, clientY: ${h / 2}, bubbles: true, cancelable: true }));
-    })()`);
-    await wait(4000);
-    const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    const png = await sharp(Buffer.from(data, 'base64'))
+      dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }, { b64: mbrd.toString('base64'), x: w / 2, y: h / 2 });
+    await page.waitForTimeout(4000);
+    const png = await sharp(await page.screenshot())
       .png({ palette: true, colours: 256, dither: 1, effort: 10, compressionLevel: 9 })
       .toBuffer();
     await writeFile(join(IMG, out), png);
     console.log(`${out} (${Math.round(png.length / 1024)} KB)`);
-    ws.close();
   } finally {
-    edge.kill();
-    await wait(500);
-    await rm(work, { recursive: true, force: true }).catch(() => {});
+    await browser.close();
   }
 }
 

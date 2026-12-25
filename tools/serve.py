@@ -87,19 +87,9 @@ class BoardHandler(SimpleHTTPRequestHandler):
             return raw
         if os.path.isfile(full + '.html'):
             return '/' + rel + '.html'
-        # Everything left is an address the app does not have, and every one of
-        # them gets the app itself with a 404 status. That is the whole of the
-        # not-found design: there is no separate error page any more, the app is
-        # it, and main.js works out that it is not at home by looking at the URL
-        # (see notFound there). The status still has to be a 404 - it is what
-        # keeps a dead address out of a search index, and what the browser and
-        # every crawler actually read.
-        #
-        # No SPA-route branch above this. The app has no path routes: it lives
-        # at / and says everything else in the hash, so an extensionless path
-        # that is not a file is a miss like any other. It used to be handed
-        # index.html with a 200, which is a soft 404 - a page that says "not
-        # found" while swearing it is fine.
+        # Everything left is an address the app does not have: it gets the app,
+        # with a 404 status so no search index keeps it. main.ts reads the URL
+        # to know it is not at home. The app has no path routes.
         self._not_found = True
         return '/index.html'
 

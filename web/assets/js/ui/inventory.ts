@@ -8,28 +8,21 @@ import {
   board, byId, select, timelineHashes, timelinePlaying, timelineAt, timelineSteps,
   discardOriginals, replaceOldVersions,
 } from '../state.ts';
-import { cue } from '../cuelume/engine.ts';
 import { toast } from '../notify.ts';
 import { pauseTimeline } from './timeline-view.ts';
 import { allAssets, assetURL, getAsset, forgetAssets } from '../storage/assets.ts';
 import { boardHashes } from '../storage/mbrd.ts';
 import { otherLevels } from '../board-tree.ts';
 import { travelMs } from '../canvas/viewport.ts';
-import { icon } from './menu.ts';
 import { ask } from './dialog.ts';
-import { cardlessHashes, itemHashes, originalHashes, el, clamp, formatBytes } from '../util.ts';
+import { cardlessHashes, itemHashes, originalHashes, el, clamp, formatBytes, icon, makeEl as make } from '../util.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { Item } from '../board-model.ts';
 
 /**
- * What a stored file is to the card keeping it. The order below is the order
- * of the claim: a hash under two keys is named by the first one that wants it.
- *
- * `source` is the file that was dropped and `main` the picture the card shows,
- * and for a .heic or a camera RAW those are two different files - the card
- * carries the developed WebP at asset.hash and the original at meta.source
- * (see origName() in util.ts). For everything else there is no source and the
- * dropped file *is* main.
+ * What a stored file is to the card keeping it, in order of claim. `source` is
+ * the dropped file and `main` the picture shown; they differ for a .heic or RAW
+ * (see origName() in util.ts).
  */
 type FileRole ='source' | 'main' | 'display' | 'still' | 'other';
 
@@ -46,25 +39,11 @@ export type InventoryAsset = {
   role: FileRole;
   /** The one holder with the strongest claim on it - see the walk below. */
   held: Holder | null;
-  /** Nothing on the board or in the bin points at this one. `held === null`. */
-  orphan: boolean;
-  /**
-   * The live cards using this file, in board order.
-   *
-   * Live only - a binned card keeps the file off the orphan list but there is
-   * nowhere to fly to for it, and a history step is a moment, not a place.
-   */
+    /** Live cards using this file, in board order: only they can be flown to. */
   cards: string[];
 };
 
-/**
- * One row of the list: a file and every copy the same card keeps of it.
- *
- * A picture is three or four stored blobs - the original, the picture it was
- * developed into, a ~1024px display copy, a thumbnail - and reporting those as
- * four rows answers a question nobody asked. They add up here instead, and the
- * row opens to show where its weight went.
- */
+/** One row: a file and every copy the same card keeps of it, added up. */
 type InventoryFile = {
   /** The file the row is named after: the one dropped, when there is one. */
   head: InventoryAsset;
@@ -72,10 +51,7 @@ type InventoryFile = {
   files: InventoryAsset[];
   /** What the whole group weighs - the number on the row. */
   bytes: number;
-  /**
-   * Which holder's list the row belongs in. One value for the group, not one
-   * per file: a group is one card's files and a card is in one place.
-   */
+    /** Which holder's list the row is in, one per group. */
   held: Holder | null;
 };
 
@@ -87,34 +63,16 @@ export type Inventory = {
   /** Every stored blob, and what they add up to. */
   bytes: number;
   assets: number;
-  /**
-   * Every stored file, and its weight, under the one holder keeping it alive.
-   * With `orphans` these four add up to `assets` and to `bytes`, which is the
-   * point: the file count is always larger than the card count and this is
-   * where the difference goes.
-   */
+    /** Each stored file under the one holder keeping it; with `orphans` these add
+     *  up to `assets` and `bytes`. */
   held: Record<Holder, { count: number; bytes: number }>;
-  /**
-   * How many files a person would say the board has: one per group on the
-   * field, the copies folded in. What the headline counts.
-   */
+    /** Groups on the field: what the headline counts. */
   files: number;
   /** The heaviest group on the field first, capped - see TOP. */
   largest: InventoryFile[];
-  /**
-   * The same, for the two holders that are not the board itself. Kept apart
-   * rather than sorted into one list because they answer a different question:
-   * these are not the board's files, they are what undo would need to put
-   * back. After an Optimize they are most of the weight and none of the board.
-   */
+    /** Drawer and Timeline groups: what undo would need, not the board's files. */
   kept: Record<'drawer' | 'timeline', InventoryFile[]>;
-  /**
-   * Every hash the past alone is keeping - uncapped, unlike `kept.timeline`,
-   * because this is not a list to read but the list to free. Nothing on the
-   * field or in the drawer is in it: the holder walk gives each file to the
-   * strongest claim, so what is left here is wanted by the Timeline and by
-   * meta.was, and by nothing a card can still show.
-   */
+    /** Every hash only the past keeps, uncapped: the list to free. */
   freeable: string[];
   orphans: { count: number; bytes: number };
 };
@@ -126,17 +84,10 @@ const TOP = 10;
  *  board, and everything the other boards of the file name, history included. */
 const stillUsed = () => new Set([board, ...otherLevels()].flatMap(doc => [...boardHashes(doc)]));
 
-/**
- * The whole report, as arithmetic over what is already in memory.
- *
- * Pure and exported so it can be tested without a document - the sheet below
- * touches `document` inside its own call, but this does not touch it at all.
- */
+/** The whole report from what is in memory. Touches no document. */
 export function boardInventory(): Inventory {
-  // The reference union, same one packBoard() writes with: a card in the
-  // drawer still owns its bytes, since the whole point of the drawer is that
-  // it can come back. Kept as three sets rather than one so the report can
-  // name which holder is keeping each file alive.
+    // The same reference union packBoard() writes: a binned card still owns its
+    // bytes. Three sets, so the report can name the holder.
   const onField = new Set<string>();
   // Walked into a map, not a set - the jump needs to know *which* card, not
   // only that there is one. Same walk, one more line, no second pass.
@@ -152,19 +103,11 @@ export function boardInventory(): Inventory {
   for (const h of cardlessHashes(board)) onField.add(h);
   const inDrawer = new Set<string>();
   for (const t of board.trash) for (const h of itemHashes(t.item)) inDrawer.add(h);
-  // The third holder: asked of timeline.ts rather than walked here, so the
-  // two cannot disagree about what is rubbish. No argument, so it reads the
-  // live ledger - this is a report on the session, not on a file. It carries
-  // both sides of every step, so a picture deleted an hour ago is still
-  // stored and still not rubbish, which is usually the whole of the gap
-  // between the card count and the file count.
+    // Asked of timeline.ts, not walked here: both sides of every step, so a picture
+    // deleted an hour ago is still stored.
   const inTimeline = timelineHashes();
-  // The fourth reference and the one itemHashes() does not carry: the picture
-  // an Optimize replaced, pinned at meta.was so undoing it can put the old one
-  // back. The autosave sweep keeps those bytes (referencedHashes,
-  // storage/session.ts), so calling them rubbish here would be the report
-  // being wrong about the one thing it is for. They are the Timeline's kind of
-  // weight - what the past is holding - and counted with it.
+    // meta.was, the picture an Optimize replaced, which itemHashes() doesn't carry:
+    // the autosave sweep keeps it, so it counts as the Timeline's.
   for (const item of [...board.items, ...board.trash.map(t => t.item)]) {
     for (const hash of originalHashes(item)) inTimeline.add(hash);
   }
@@ -184,19 +127,14 @@ export function boardInventory(): Inventory {
   };
   const all: InventoryAsset[] = [];
   for (const [hash, asset] of allAssets()) {
-    // One file, one holder, strongest claim first. A picture on the field is
-    // also inside half the Timeline's steps, so counting it under both would
-    // make the three numbers add up to more than there are files. Attributing
-    // it to the field instead leaves `timeline` meaning what a reader wants it
-    // to mean: the files nothing on screen is using any more.
+        // One holder per file, strongest claim first, so the counts add up.
     const where: Holder | null = onField.has(hash) ? 'field'
       : inDrawer.has(hash) ? 'drawer'
       : inTimeline.has(hash) ? 'timeline'
       : null;
     if (where) { held[where].count++; held[where].bytes += asset.size; }
-    const orphan = !where;
     bytes += asset.size;
-    if (orphan) { orphanCount++; orphanBytes += asset.size; }
+    if (!where) { orphanCount++; orphanBytes += asset.size; }
     all.push({
       hash,
       name: asset.name || '',
@@ -206,7 +144,6 @@ export function boardInventory(): Inventory {
       // keeps this one and stands on its own row.
       role: 'other',
       held: where,
-      orphan,
       cards: users.get(hash) || [],
     });
   }
@@ -214,10 +151,7 @@ export function boardInventory(): Inventory {
   // of an unchanged board rather than at the whim of Map iteration order.
   all.sort((a, b) => b.bytes - a.bytes || (a.hash < b.hash ? -1 : 1));
 
-  // Split by holder rather than listed together. An Optimize leaves the
-  // Timeline holding every original it replaced, and those rows arriving in
-  // the middle of the board's own files is the report that made no sense: a
-  // 27 MB board with 470 KB on it.
+    // Split by holder, so an Optimize's originals don't sit among the board's files.
   const groups = groupFiles(all);
   const of = (holder: Holder) => groups.filter(g => g.held === holder).slice(0, TOP);
   const field = groups.filter(g => g.held === 'field');
@@ -240,14 +174,9 @@ export function boardInventory(): Inventory {
 }
 
 /**
- * Every stored file, gathered into one group per card.
- *
- * Each file lands in exactly one group - claimed by the first card that names
- * it, live cards before binned ones - so the group weights add up to `bytes`
- * rather than counting a picture twice because two cards share it. What is
- * left is the Timeline's: steps are moments rather than cards, and there is
- * nothing to hang those files off, so each stands on its own row under its own
- * heading.
+ * Every stored file in one group per card, claimed by the first that names it
+ * (live before binned), so weights add up to `bytes`. The Timeline's leftovers
+ * stand alone.
  */
 function groupFiles(all: InventoryAsset[]): InventoryFile[] {
   const byHash = new Map(all.map(a => [a.hash, a]));
@@ -284,9 +213,7 @@ function rolesOf(item: Item): Map<string, FileRole> {
   put(item.asset?.hash, 'main');
   put(meta?.display, 'display');
   for (const key of ['thumb', 'cover', 'shot', 'poster']) put(meta?.[key], 'still');
-  // The rest of what an item can own - preview, art, an archive, a folder's
-  // listed files. Asked of itemHashes() rather than listed again here, which
-  // is the one place that list is allowed to live.
+    // Whatever else an item owns: itemHashes() is the one place that lists it.
   for (const hash of itemHashes(item)) put(hash, 'other');
   return roles;
 }
@@ -300,17 +227,12 @@ function gather(files: InventoryAsset[]): InventoryFile {
     head,
     files: [head, ...rest],
     bytes: files.reduce((sum, f) => sum + f.bytes, 0),
-    // The head's holder speaks for the group: every file in it belongs to one
-    // card, and that card is in one place. A binned card's files are all the
-    // drawer's even where the Timeline also remembers them, because the walk
-    // above gives each file to the strongest claim first.
+        // The head's holder speaks for the group.
     held: head.held,
   };
 }
 
-// Bytes are formatted by util.ts's formatBytes, deliberately in binary units
-// to agree with the trash panel and the optimiser rather than a file
-// manager's decimal MB.
+// formatBytes is binary, to agree with the trash panel and the optimiser.
 
 /** The plural of a card kind, for the counts row. */
 function kindLabel(type: string, count: number): string {
@@ -328,27 +250,17 @@ function kindLabel(type: string, count: number): string {
 // makes - listeners a most sessions never need don't need to exist yet.
 let wired = false;
 
-/** The inventory sheet, or null on a page that does not carry one. */
-// SAFETY: #inventory is a <dialog> in index.html. The null is kept and every
-// caller either duck-types showModal() or reaches through `?.`, so a page
-// without the sheet gets a no-op rather than a throw.
+/** The inventory sheet, or null on a page without one. */
+// SAFETY: #inventory is a <dialog> in index.html; callers check or use `?.`.
 const sheetEl = () => el('inventory') as HTMLDialogElement | null;
 
-/**
- * The camera, handed in rather than imported - the same shape ui/search.ts
- * takes it in, since flying somewhere needs the one live Viewport main.ts
- * owns and there is no module-scope import of it.
- *
- * Null until wired, and every use below is optional-chained, so a report
- * opened before the wiring still reports and simply does not fly.
- */
+/** The camera, handed in by main.ts. Null until wired: then nothing flies. */
 let vp: Viewport | null = null;
 
 export function initInventory(viewport: Viewport): void { vp = viewport; }
 
 /** Open the inventory sheet. Idempotent; safe without a document. */
 export function openInventory(): void {
-  if (typeof document === 'undefined') return;
   const dlg = sheetEl();
   // The duck type is the runtime half of "this is a <dialog> in index.html" -
   // same shape as openCredits().
@@ -362,20 +274,12 @@ export function openInventory(): void {
     // Click outside to close: the sheet fills its own dialog, so a press
     // whose target is the dialog itself landed on the backdrop.
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-    el('inventory-close')?.addEventListener('click', () => { cue('pick'); dlg.close(); });
-    // Escape closes the dialog without any button pressed, and the peek is a
-    // fixed box that would otherwise hang over the board. `close` catches
-    // every way out at once.
+    el('inventory-close')?.addEventListener('click', () => dlg.close());
+        // `close` catches Escape too, or the peek would hang over the board.
     dlg.addEventListener('close', hidePeek);
-    // Wired by hand, not through the delegated data-cmd listener - that one is
-    // bound to the sidebar, and a <dialog> is in the top layer and outside it,
-    // so a data-cmd here would silently do nothing. Same dynamic import
-    // cmds.optimize uses, so the optimiser stays unloaded until asked for.
-    //
-    // Sheet closes first: the optimiser raises its own progress and result,
-    // which would land behind a modal still up.
+        // Wired by hand: a <dialog> is outside the sidebar's data-cmd listener. Closed
+        // first, or the optimiser's progress lands behind the modal.
     el('inventory-optimize')?.addEventListener('click', () => {
-      cue('pick');
       dlg.close();
       void import('../optimize/ui.ts').then(m => m.optimizeBoard());
     });
@@ -384,17 +288,13 @@ export function openInventory(): void {
 }
 
 /**
- * The sheet's contents, built through createElement - no innerHTML anywhere,
- * as a rule applied everywhere rather than remembered case by case. A file
- * name is the one string here a stranger wrote, off a `.mbrd`.
+ * The sheet's contents, through createElement only: a file name here comes off a
+ * stranger's `.mbrd`.
  */
 function report(inv: Inventory): HTMLElement[] {
   const out: HTMLElement[] = [];
 
-  // Cards first, files second. The file count leads nowhere as a headline:
-  // it is always the larger number and never the one asked about, because a
-  // picture keeps an original, a display copy and a thumbnail, and because
-  // the Timeline holds on to everything it would have to put back.
+    // Cards first: the file count is larger and never the question.
   out.push(line('inv-total', `${inv.items} ${inv.items === 1 ? 'card' : 'cards'}`));
 
   const kinds = inv.kinds.map(k => `${k.count} ${kindLabel(k.type, k.count)}`).join(', ');
@@ -405,29 +305,16 @@ function report(inv: Inventory): HTMLElement[] {
       `${inv.binned} more in the drawer, still ${inv.binned === 1 ? 'carrying its' : 'carrying their'} bytes`));
   }
 
-  // The headline weighs the board, not the store: what is on the field, in the
-  // files a person would say they put there, with each one's copies folded in.
-  // Everything else is history, and history goes on the line below.
+    // The headline weighs what is on the field; history goes on the line below.
   out.push(line('inv-files', `${formatBytes(inv.held.field.bytes)} on the field, in `
     + `${inv.files} ${inv.files === 1 ? 'file' : 'files'}`));
-  // The store, once, and only when it is a different number - each holder says
-  // its own weight on its own row below, and a line here listing them again
-  // was the same three figures twice over. What it is for: an Optimize can
-  // leave nine tenths of a board's bytes behind the board, and a headline that
-  // only added them up would look like the optimiser had done nothing.
+    // The whole store, only when different: an Optimize can leave most bytes behind.
   if (inv.bytes !== inv.held.field.bytes) {
     out.push(line('inv-where', `${formatBytes(inv.bytes)} stored in all`));
   }
 
   out.push(...section('The heaviest', inv.largest));
-  // Named for what they are rather than listed with the board's own files, and
-  // folded away: a reader looking for what a card costs must not have to tell a
-  // live picture from the copy of it undo is holding, and mostly does not want
-  // to see the second list at all.
-  //
-  // Neither heading says "Timeline" or "bin", and that is the point - they say
-  // what the files are and why they are still here. The machinery has names of
-  // its own and the reader of this sheet has not asked about them.
+    // Folded away, and headed by what the files are, not "Timeline" or "bin".
   out.push(...folded('Waiting in the drawer', inv.kept.drawer, inv.held.drawer));
   out.push(...folded('Kept in case you undo', inv.kept.timeline, inv.held.timeline,
     inv.freeable.length ? () => { void freeThePast(); } : undefined));
@@ -450,18 +337,12 @@ function section(title: string, groups: InventoryFile[]): HTMLElement[] {
 }
 
 function listOf(groups: InventoryFile[]): HTMLElement {
-  const list = document.createElement('ul');
-  list.className = 'inv-list';
+  const list = make('ul', 'inv-list');
   for (const group of groups) list.append(groupRow(group));
   return list;
 }
 
-/**
- * The same, closed: a twisty, the heading, what the holder weighs in all, and
- * - for the past, which is the one a reader may want rid of - a way to let it
- * go. Closed on arrival because these are not the board's files, and a reader
- * who has not asked about them is reading about the board.
- */
+/** A closed fold: twisty, heading, weight, and for the past a way to delete it. */
 function folded(title: string, groups: InventoryFile[],
   held: { count: number; bytes: number }, free?: () => void): HTMLElement[] {
   if (!groups.length) return [];
@@ -471,21 +352,18 @@ function folded(title: string, groups: InventoryFile[],
   // The heaviest are shown, the rest are counted - the cap is TOP per holder.
   const shown = groups.reduce((sum, g) => sum + g.files.length, 0);
   if (held.count > shown) {
-    const more = document.createElement('li');
-    more.className = 'inv-more';
+    const more = make('li', 'inv-more');
     more.textContent = `and ${held.count - shown} more`;
     list.append(more);
   }
 
-  const bar = document.createElement('div');
-  bar.className = 'inv-fold';
+  const bar = make('div', 'inv-fold');
   const what = `${held.count} ${held.count === 1 ? 'file' : 'files'}`;
   bar.append(twisty(list, `${title}: show the ${what}`), heading(title),
     size(formatBytes(held.bytes)));
   if (free) {
-    const btn = document.createElement('button');
+    const btn = make('button', 'inv-free');
     btn.type = 'button';
-    btn.className = 'inv-free';
     btn.textContent = 'Delete';
     btn.title = 'Delete every earlier version. The timeline keeps its steps and'
       + ' draws them with the pictures the cards have now.';
@@ -496,32 +374,18 @@ function folded(title: string, groups: InventoryFile[],
 }
 
 /**
- * Delete the bytes the past is holding, and keep the past.
- *
- * Three acts, in this order and not another. The live cards stop naming their
- * originals (`discardOriginals`), which is what lets the autosave sweep let go.
- * The ledger is rewritten to name today's files in place of the ones going
- * (`replaceOldVersions`), so every step still draws - a step from before an
- * Optimize shows the same board, with the optimised pictures on it. Only then
- * are the bytes freed, because until both of those have run something still
- * points at them.
- *
- * The sheet closes first (a second modal over a modal lands behind it) and
- * opens again on the numbers this leaves behind.
+ * Delete the bytes the past holds and keep the past, in this order: cards stop
+ * naming originals (`discardOriginals`), the ledger is rewritten to today's files
+ * (`replaceOldVersions`), then the bytes are freed. The sheet closes first and
+ * reopens on the new numbers.
  */
 async function freeThePast(): Promise<void> {
-  // A replay puts the board at an earlier moment, and rewriting the ledger
-  // under it would rewrite the moment being stood on. The strip's own rows go
-  // inert while it plays (paintPlay); this one is outside that lock, so it
-  // says so instead.
+    // Not during a replay: it would rewrite the moment being stood on.
   if (timelinePlaying()) {
     toast('The timeline cannot be changed while it plays', '', { label: 'Pause', run: pauseTimeline });
     return;
   }
-  // Scrubbed back, the board *is* the past: the cards on it hold the older
-  // pictures, so "what no card is using" names the newer ones and this would
-  // delete the optimised copies and keep the originals - coherent, and exactly
-  // backwards. The present is the only place the question means what it says.
+    // Nor scrubbed back: it would delete the new copies and keep the originals.
   if (timelineAt() < timelineSteps().length) {
     toast('The timeline is standing in the past. Bring it to the end first.');
     return;
@@ -538,9 +402,7 @@ async function freeThePast(): Promise<void> {
   });
   if (answer !== 'go') { openInventory(); return; }
 
-  // Read again rather than trusting the report the button was drawn from: a
-  // board can change while a dialog is up, and freeing a hash a card has since
-  // taken up would leave a card with a hole in it.
+    // Read again: the board can change while the dialog is up.
   const doomed = new Set(boardInventory().freeable);
   for (const hash of discardOriginals()) doomed.add(hash);
   // An original can also be a wallpaper, or the picture of another card.
@@ -556,34 +418,22 @@ async function freeThePast(): Promise<void> {
 }
 
 /**
- * One group, as a row: the file it is named after, weighing what the whole
- * group weighs, and - when there are copies - a twisty that opens them
- * indented underneath.
- *
- * Two controls rather than one, because expanding and flying to the card are
- * two different answers. The line keeps the jump and stays the whole width of
- * the row, so a row that leads somewhere is told apart from one that does not
- * at a glance, with a hit target that works with a thumb too.
+ * One group as a row: the head weighing the whole group, and a twisty for the
+ * copies. Expanding and flying to the card are separate controls.
  */
 function groupRow(group: InventoryFile): HTMLElement {
-  const row = document.createElement('li');
-  row.className = 'inv-row';
-  if (group.head.orphan) row.dataset.orphan = '';
+  const row = make('li', 'inv-row');
+  if (!group.head.held) row.dataset.orphan = '';
 
-  const head = document.createElement('div');
-  head.className = 'inv-group';
+  const head = make('div', 'inv-group');
   let kids: HTMLElement | null = null;
   if (group.files.length > 1) {
-    kids = document.createElement('ul');
-    kids.className = 'inv-kept';
+    kids = make('ul', 'inv-kept');
     kids.id = `inv-kept-${++seq}`;
     kids.hidden = true;
-    // Every file, the head included, so the indented weights add up to the
-    // number on the row. Leaving the original out left its 23 MB stated
-    // nowhere and the reader subtracting to find it.
+        // The head included, so the indented weights add up.
     for (const file of group.files) {
-      const kid = document.createElement('li');
-      kid.className = 'inv-kid';
+      const kid = make('li', 'inv-kid');
       kid.append(fileLine(file, file.bytes, peekOf([file]), ROLE_LABEL[file.role]));
       kids.append(kid);
     }
@@ -593,8 +443,7 @@ function groupRow(group: InventoryFile): HTMLElement {
   } else {
     // An empty slot where the twisty would be, so a row with no copies keeps
     // the same name column as the rows around it.
-    const slot = document.createElement('span');
-    slot.className = 'inv-slot';
+    const slot = make('span', 'inv-slot');
     head.append(slot);
   }
   head.append(fileLine(group.head, group.bytes, peekOf(group.files)));
@@ -609,9 +458,8 @@ let seq = 0;
 /** The disclosure beside a row or a heading. Closed on arrival: what it hides
  * is the answer to a question, and the question is asked by opening it. */
 function twisty(kids: HTMLElement, label: string): HTMLElement {
-  const btn = document.createElement('button');
+  const btn = make('button', 'inv-twisty');
   btn.type = 'button';
-  btn.className = 'inv-twisty';
   btn.setAttribute('aria-controls', kids.id);
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-label', label);
@@ -621,19 +469,12 @@ function twisty(kids: HTMLElement, label: string): HTMLElement {
     const open = btn.getAttribute('aria-expanded') === 'true';
     btn.setAttribute('aria-expanded', open ? 'false' : 'true');
     kids.hidden = open;
-    cue('pick');
   });
   return btn;
 }
 
-/**
- * What each file in an opened row is called: what it is for, in words, rather
- * than what it is called on disk. `display.webp` under a row already named
- * display.webp explains nothing, and the three copies a picture keeps have no
- * names a person chose. The filename is still there, in the row's title.
- *
- * Empty for `other` - a file no card explains is named after itself.
- */
+/** What each file in an opened row is for; the filename stays in the title.
+ *  Empty for `other`. */
 const ROLE_LABEL: Record<FileRole, string> = {
   source: 'The file as it arrived',
   main: 'What the card shows',
@@ -642,41 +483,33 @@ const ROLE_LABEL: Record<FileRole, string> = {
   other: '',
 };
 
-/**
- * One line: name, how many cards want it, weight, and (when a card wants it)
- * a way to go there. `bytes` is passed rather than read off the asset, since a
- * group's line carries the group's weight and a copy's carries its own.
- */
+/** One line: name, users, weight, and a way to the card. `bytes` is passed, since
+ *  a group's line carries the group's. */
 function fileLine(asset: InventoryAsset, bytes: number, shown: Peek | null,
   label = ''): HTMLElement {
   // Stored name, else extension, else the first of the hash - a pasted
   // picture has no filename and an empty row looks broken rather than nameless.
   const filename = asset.name || (asset.ext ? `.${asset.ext}` : asset.hash.slice(0, 8));
-  const name = document.createElement('span');
-  name.className = 'inv-name';
+  const name = make('span', 'inv-name');
   name.textContent = label || filename;
-  const size = document.createElement('span');
-  size.className = 'inv-size';
+  const size = make('span', 'inv-size');
   size.textContent = formatBytes(bytes);
 
   const to = asset.cards[0];
   if (!to) {
-    const still = document.createElement('div');
-    still.className = 'inv-line';
+    const still = make('div', 'inv-line');
     if (label) still.title = filename;
     still.append(name, size);
     return still;
   }
 
-  const go = document.createElement('button');
+  const go = make('button', 'inv-line');
   go.type = 'button';
-  go.className = 'inv-line';
   go.append(name);
   // Drawn only when it is news - "used by 1" on nine rows out of ten is noise
   // that buries the one row saying 3.
   if (asset.cards.length > 1) {
-    const used = document.createElement('span');
-    used.className = 'inv-used';
+    const used = make('span', 'inv-used');
     used.textContent = `used by ${asset.cards.length}`;
     go.append(used);
   }
@@ -687,29 +520,19 @@ function fileLine(asset: InventoryAsset, bytes: number, shown: Peek | null,
   // The filename leads when the row is showing a label instead - it is the one
   // thing the words above cannot say, and hover is where it belongs.
   go.title = label ? `${filename} - ${where}` : where;
-  go.addEventListener('click', () => { cue('pick'); jump(to); });
+  go.addEventListener('click', () => jump(to));
   if (shown) {
     go.addEventListener('pointerenter', () => showPeek(go, shown));
     go.addEventListener('pointerleave', hidePeek);
-    // And by keyboard, since the row is a button and Tab reaches it too.
-    // :focus-visible rather than focus, because showModal() hands the focus to
-    // the first control in the dialog and that is the first row - so a plain
-    // `focus` raised a peek the moment the sheet opened, beside a pointer that
-    // was nowhere near it.
+        // Keyboard too. :focus-visible, since showModal() focuses the first row.
     go.addEventListener('focus', () => { if (go.matches(':focus-visible')) showPeek(go, shown); });
     go.addEventListener('blur', hidePeek);
   }
   return go;
 }
 
-/**
- * Take the row: select the card and fly to it. The sheet closes first - it
- * is modal, so the flight would otherwise land behind it.
- *
- * byId() after the close rather than the item captured at build time, same
- * reason ui/search.ts gives: the board can change between open and press, and
- * a row naming nothing should do nothing rather than throw.
- */
+/** Select the card and fly to it, the sheet closed first. byId() again: the board
+ *  can change meanwhile. */
 function jump(id: string): void {
   hidePeek();
   sheetEl()?.close();
@@ -719,15 +542,8 @@ function jump(id: string): void {
   vp?.fit([item], 120, travelMs());
 }
 
-// ── The peek ──────────────────────────────────────────────────────────────
-//
-// One box, made on first hover and kept, so moving down a list of ten rows is
-// ten src assignments, not ten elements. It lives inside the <dialog> because
-// a modal's backdrop paints over anything appended to <body> instead.
-//
-// Its box is square and the picture is contained inside it, which lets the
-// placement below be arithmetic rather than a measurement only correct after
-// load.
+// The peek: one box, made on first hover and kept, inside the <dialog> (the
+// backdrop paints over <body>). Square, so placement needs no measurement.
 
 /** The peek's side, in px. Must agree with .inv-peek in dialog.css. */
 const PEEK = 168;
@@ -741,29 +557,14 @@ let peek: HTMLElement | null = null;
 let peekImg: HTMLImageElement | null = null;
 let peekClip: HTMLVideoElement | null = null;
 
-/**
- * The pictures a browser draws in an <img>, by MIME and by extension.
- *
- * A list rather than `image/*`: a .dng, a .heic and a .tiff are all image/*
- * and Windows hands Firefox that MIME for them, so the sheet offered a peek
- * and the <img> then decoded nothing - a white box beside the row. The
- * extension is the fallback for a file stored with no MIME at all.
- */
+// What a browser draws in an <img>, listed: a .dng or .heic is image/* but draws
+// nothing. The extension covers a missing MIME.
 const DRAWABLE = /^image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml|x-icon|vnd\.microsoft\.icon)$/;
 const DRAWABLE_EXT = /^(png|jpe?g|gif|webp|avif|bmp|svg|ico)$/i;
 
 /**
- * What a row shows in its peek, chosen across the whole group.
- *
- * This is what a group buys the reader beyond a shorter list: a camera RAW
- * cannot be drawn, but the display copy stored beside it can, so the row for a
- * .dng shows the picture instead of nothing. Preferred in that order - the
- * ~1024px display copy first, since it is what the card itself draws and it
- * decodes faster than a 23 MB original.
- *
- * A clip plays in the peek, muted, over whatever still the card kept. It used
- * to show only that still, and a clip the browser plays carries none - its
- * card decodes the frame live - so an ordinary mp4 peeked as nothing (R32).
+ * What a row peeks, chosen across the group: the display copy first (a RAW can't
+ * be drawn), and a clip plays muted over its still.
  */
 function peekOf(files: InventoryAsset[]): Peek | null {
   const ORDER: FileRole[] = ['display', 'still', 'main', 'source', 'other'];
@@ -783,16 +584,13 @@ function showPeek(row: HTMLElement, shown: Peek): void {
   if (!dlg || (!still && !clip)) return;
 
   if (!peek) {
-    peek = document.createElement('div');
-    peek.className = 'inv-peek';
-    peekImg = document.createElement('img');
+    peek = make('div', 'inv-peek');
+    peekImg = make('img');
     // Decorative: the row beside it already names the file.
     peekImg.alt = '';
-    // An original no browser draws - a .dng, a .tiff, a .heic - is still
-    // image/* to the row below, which offers a peek the <img> then decodes
-    // nothing from. An empty box reads as broken; take the box away instead.
+        // An undrawable original: take the empty box away.
     peekImg.addEventListener('error', () => { if (peekImg && !peekImg.hidden) hidePeek(); });
-    peekClip = document.createElement('video');
+    peekClip = make('video');
     // Muted, so it may play without a press. Inline, so a phone does not take
     // it full screen. Looped, since a peek is a glance and not a playback.
     peekClip.muted = true;
@@ -844,24 +642,13 @@ function stopClip(): void {
   peekClip.load();
 }
 
-function heading(text: string): HTMLElement {
-  const h = document.createElement('h3');
-  h.className = 'inv-head';
-  h.textContent = text;
-  return h;
+function worded(tag: 'h3' | 'p' | 'span', className: string, text: string): HTMLElement {
+  const node = make(tag, className);
+  node.textContent = text;
+  return node;
 }
 
-function line(className: string, text: string): HTMLElement {
-  const p = document.createElement('p');
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
+const heading = (text: string) => worded('h3', 'inv-head', text);
+const line = (className: string, text: string) => worded('p', className, text);
 /** A weight in the size column - the same face and figures as a row's. */
-function size(text: string): HTMLElement {
-  const span = document.createElement('span');
-  span.className = 'inv-size';
-  span.textContent = text;
-  return span;
-}
+const size = (text: string) => worded('span', 'inv-size', text);

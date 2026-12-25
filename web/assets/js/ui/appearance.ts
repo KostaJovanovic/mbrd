@@ -22,8 +22,8 @@ import {
 // Pure look arithmetic — in its own module so it stays testable without a browser.
 import {
   safeVars, cloneLook, sameLook, hasLook, autoOn, clampWhimsy, WHIMSY, DEFAULT_WHIMSY,
-  PLAYFAIR_STACK, FRAUNCES_STACK,
 } from './look.ts';
+import { BUILTIN_HEADER_FACES } from './fonts.ts';
 
 import {
   initAppearanceControls, buildControls, syncControls, syncControlVisibility,
@@ -33,8 +33,6 @@ import {
 import { refitEmbedMarks } from '../canvas/renderers.ts';
 import type { ControlSpec, Look } from './appearance-controls.ts';
 
-export { WHIMSY };
-
 const STORE_KEY = 'mbrd.appearance';
 /** The dark twin of the stored pigments, for the pre-paint script, which cannot work it out. */
 const DARK_KEY = 'mbrd.appearance.dark';
@@ -42,18 +40,9 @@ const DARK_KEY = 'mbrd.appearance.dark';
 const HARSH = 2;
 
 
-// Display faces. '' means "let whimsy decide". All stacks must be shipped or
-// system fonts (offline-first). Values travel in .mbrd — keep under 160 chars.
-const DISPLAY_FACES = [
-  { label: 'Default', value: '' },
-  { label: 'Playfair',             value: PLAYFAIR_STACK },
-  { label: 'Fraunces',             value: FRAUNCES_STACK },
-  { label: 'Iowan Old Style',      value: '"Iowan Old Style", Palatino, serif' },
-  { label: 'Palatino',             value: '"Palatino Linotype", "Book Antiqua", Palatino, serif' },
-  { label: 'Georgia',              value: 'Georgia, "Times New Roman", serif' },
-  { label: 'Times New Roman',      value: '"Times New Roman", Times, serif' },
-  { label: 'Geist (sans)',         value: '"Geist", system-ui, sans-serif' },
-];
+// Display faces, the masthead's own list by stack. '' means "let whimsy decide". All stacks must be
+// shipped or system fonts (offline-first). Values travel in .mbrd — keep under 160 chars.
+const DISPLAY_FACES = BUILTIN_HEADER_FACES.map(f => ({ label: f.label, value: f.stack }));
 
 const BODY_FACES = [
   { label: 'Default', value: '' },
@@ -129,10 +118,8 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
 
   // Re-derive palette when pictures change (add, delete, undo).
   bus.on('items', autoRecolour);
-  // A single item can gain a picture without an 'items' event: a link card
-  // storing its fetched album cover emits 'item' (state.ts setEmbedMeta). The
-  // source-set dedupe (sourceKey) makes this a no-op unless the picture set
-  // actually changed, so listening to every single-item change costs nothing.
+    // A card can gain a picture via 'item' only (a link card's cover). sourceKey
+    // makes it a no-op otherwise.
   bus.on('item', autoRecolour);
 
   // Source count changed — re-derive palette.
@@ -142,15 +129,12 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
     autoRecolour();
   });
 
-  // Font list changed — rebuild the menus, and refit the embed watermarks: an
-  // imported face can resolve the current display stack to new metrics, and
-  // fitMark re-measures once document.fonts.ready settles the new load.
+    // A dropped face changes the menus and can change the embed marks' metrics.
   bus.on('fonts', () => { buildControls(); refitEmbedMarks(); });
 
-  // A board arriving (`load`) with no look takes the last look used here.
-  // Otherwise the board's look wins, the default one included: that is what an
-  // undo or a Timeline trip back past a look change lands on. The exception is
-  // the fallback itself, while it is on screen and not yet written to the board.
+    // A board arriving with no look takes the last one used here; else the board's
+    // look wins, the default included (undo and Timeline land there). Except the
+    // fallback while on screen and not yet written.
   const syncFromBoard = (load = false) => {
     if (recording) return;
     const look = board.settings.appearance;
@@ -198,27 +182,15 @@ function setDark(on: boolean) {
 }
 
 /**
- * Light to dark or back, as a crossfade between two pictures of the page
- * rather than a fade of its colours. The colours are custom properties on
- * :root, so every frame of their fade restyles every element under it, and
- * dark against light moves every one of them at once: about 50ms a frame on a
- * full board in Chromium, which is the desktop app, so the fade stuttered
- * through at a frame rate anybody could see. Firefox does the same restyle in
- * a few. A view transition shows the page as it was, makes the change in one
- * restyle under .is-swapping, which holds the colours' own fade and every
- * element's transition at nothing (tokens.css), and blends the two pictures on
- * the compositor for --dur-palette. Without one, or with motion reduced, the
- * change runs as the palette's does.
- *
- * Chromium only, the desktop app and Edge with it. Firefox has view transitions
- * too, but blends the two pictures at about 50ms a frame, twice what its own
- * fade of the colours takes, so it keeps the fade. The user agent's `Chrome/`
- * is what says Chromium: Chrome, Edge and Electron all carry it and Firefox and
- * Safari do not. Not `userAgentData`, which only a secure context has, so the
- * dev server's plain http would read as not Chromium.
+ * Light to dark as a crossfade between two pictures of the page: a fade of the
+ * custom properties restyles every element each frame, about 50ms in Chromium.
+ * A view transition makes the change in one restyle under .is-swapping
+ * (tokens.css). Chromium only: Firefox blends the pictures slower than it fades.
+ * Told by `Chrome/` in the user agent, since `userAgentData` needs a secure
+ * context.
  */
 function swapScheme(change: () => void) {
-  if (typeof document !== 'object' || !document.startViewTransition || !navigator.userAgent.includes('Chrome/')
+  if (!document.startViewTransition || !navigator.userAgent.includes('Chrome/')
     || reducedMotion()) {
     change();
     return;
@@ -238,13 +210,9 @@ let swapping = 0;
 let recording = false;
 
 /**
- * One Timeline step for a look already on screen. commit() rewinds to `from`
- * for its snapshot and then redoes, and each half emits 'board', which
- * syncFromBoard() would paint: the page went back to the old look and forward
- * again inside one press. Each of those is a full style recalculation of the
- * page, about a tenth of a second apiece on a big board in Chromium, so a dark
- * flip cost three. The page already shows where the step ends, so it is left
- * alone while the board's record is written.
+ * One Timeline step for a look already on screen. commit() rewinds and redoes,
+ * each emitting 'board', and syncFromBoard() would repaint twice (about 0.1s each
+ * on a big board), so it is muted while the record is written.
  */
 function record(next: Look, from: Look, label?: string, moves?: SnapMove[]) {
   recording = true;
@@ -281,15 +249,8 @@ function previewWhimsy(level: number | string) {
   reshade();
   // The grid's shape follows at once.
   bus.emit('settings', 'appearance');
-  // And so does the snap, which is what a level *means* on Desktop: Harsh is a
-  // board on the lattice, and a slider that changes every other thing about the
-  // page as it passes and leaves the cards where they were until it is let go
-  // was showing two halves of one level at two different moments. The sweep is
-  // made here and committed at the release, inside the whimsy's own step: as a
-  // step of its own it put two on the Timeline for every crossing of Harsh.
-  //
-  // Only on the crossing into or out of Harsh, however many levels the slider
-  // passes through on the way.
+    // The snap is what Harsh means on Desktop, so it sweeps as the slider passes and
+    // commits inside the whimsy's own step. Only on crossing into or out of Harsh.
   const snap = n === HARSH;
   if (whimsyControlsSnap(board.layoutMode) && !!board.settings.snap !== snap) {
     whimsyMoves.push(snapMove(snap));
@@ -320,11 +281,7 @@ function reshade() {
     ? paletteFromAccent(current.vars['--accent'], { tier: current.whimsy })
     : null;
   if (!sheet) return;
-  for (const [key, value] of Object.entries(sheet)) {
-    current.vars[key] = value;
-    root.style.setProperty(key, value);
-    applied.add(key);
-  }
+  writeVars(sheet);
   paintScheme();
   paintThemeColour();
   persist({ chosen: false });
@@ -337,6 +294,15 @@ function axisMoved(level: number) {
   bus.emit('settings', 'appearance');
 }
 
+/** Write tokens into the look and inline on :root. */
+function writeVars(vars: Record<string, string>) {
+  for (const [key, value] of Object.entries(vars)) {
+    current.vars[key] = value;
+    root.style.setProperty(key, value);
+    applied.add(key);
+  }
+}
+
 /** Replace pigment tokens wholesale (for picture-derived palettes). */
 export function setPigments(vars: Record<string, string>) {
   // Named palette left standing underneath — fallback when Dynamic is turned off.
@@ -344,11 +310,7 @@ export function setPigments(vars: Record<string, string>) {
   // Before the writes, for the reason apply() gives: after them, its class was a
   // second restyle of the whole page.
   followFade();
-  for (const [key, value] of Object.entries(clean)) {
-    current.vars[key] = value;
-    root.style.setProperty(key, value);
-    applied.add(key);
-  }
+  writeVars(clean);
   // Mark as machine-derived only if something was actually written.
   if (Object.keys(clean).length) current.derived = true;
   paintScheme();
@@ -398,16 +360,12 @@ let reshapeFrame = 0;
 const SEEN = 'is-reshape-seen';
 
 /**
- * Ease the corners into a new tier: .is-reshaping lets border-radius, and
- * nothing else, travel with the colours (tokens.css, 1c). On while they
- * travel and no longer, since for that time it overrules every other transition.
- *
- * Cards ease only when on screen and at 40% or closer; the rest change at once.
- * Called before the tier is written: the measure below flushes layout, and a
- * flush after the write would lay the new corners out with no transition.
+ * Ease the corners into a new tier: .is-reshaping lets border-radius alone travel
+ * (tokens.css, 1c), on screen and at 40% or closer only. Call before the tier is
+ * written: the measure flushes layout.
  */
 function reshapeCorners() {
-  if (typeof window !== 'object' || reducedMotion()) return;
+  if (reducedMotion()) return;
   clearTimeout(reshapeTimer);
   for (const el of document.querySelectorAll(`.${SEEN}`)) el.classList.remove(SEEN);
   const world = document.getElementById('world');
@@ -420,21 +378,16 @@ function reshapeCorners() {
   }
   root.classList.add('is-reshaping');
   cancelAnimationFrame(reshapeFrame);
-  // The corners start with the tier write, but the rest of the tier change can
-  // hold the page for a tenth of a second, and the first frame draws the whole
-  // new tier, which can take longer again. The short run into Harsh was over
-  // before either had passed. Restarted on the first frame and the second, so
-  // all of it shows.
+    // The first frames of a new tier can take longer than the run itself, so it is
+    // restarted on the first and second frame.
   const restart = () => {
     const now = document.timeline.currentTime;
     for (const a of document.getAnimations()) {
       if (a instanceof CSSTransition && a.transitionProperty.endsWith('radius')) a.startTime = now;
     }
   };
-  // The longest run, the colours' own: into Harsh it is shorter, and the class
-  // staying on for the rest of it changes nothing anybody can see. Timed from
-  // now as well as from the restart: while the class is on it overrules every
-  // other transition, so a frame that never comes must not leave it on.
+    // Also timed from now: the class overrules every transition and a frame that
+    // never comes must not leave it on.
   const settle = () => {
     root.classList.remove('is-reshaping');
     for (const el of document.querySelectorAll(`.${SEEN}`)) el.classList.remove(SEEN);
@@ -484,15 +437,9 @@ function setPalette(name: string) {
 }
 
 /**
- * Whether the colours on screen were chosen here, by hand.
- *
- * Derived rather than stored: a pigment token in `vars` that the picture
- * extraction did not write is one somebody picked, and that is the whole of
- * the state. Nothing has to be cleared when a palette is chosen, because
- * setPalette() drops the tokens themselves - so the question stops being true
- * the moment its evidence goes, and no second flag can disagree with the
- * colours. It travels in the .mbrd for free too: a board saved on a chosen
- * pigment opens on one.
+ * Whether the colours were chosen by hand: a pigment token in `vars` the
+ * extraction did not write. Derived, so picking a palette (which drops the
+ * tokens) clears it.
  */
 function handPicked() {
   return !current.derived && PALETTE_TOKENS.some(key => key in current.vars);
@@ -513,11 +460,8 @@ function dropPigments() {
 }
 
 /**
- * The Look tab's Reset: whimsy, the faces and every override back to where a
- * board starts, and how many pictures a Dynamic palette reads - but not the
- * palette. The colours are the one choice here that is about this board, so
- * the named palette, the pigments and whether they come from the pictures all
- * stay. resetAppearance() is the whole reset a new board gets.
+ * The Look tab's Reset: everything but the palette, which is about this board.
+ * resetAppearance() is the whole reset a new board gets.
  */
 export function resetLook() {
   setSetting('paletteSources', DEFAULT_PALETTE_SOURCES);
@@ -539,25 +483,16 @@ export function resetLook() {
 let beforeMatch: Look | null = null;
 
 /**
- * The debug wallpaper switch's colours (ui/wallpaper.ts). A hex is written as
- * the Pigment row writes it, the whole sheet built from it; null puts back the
- * colours from before the first one - palette, pigments, Dynamic - or, with
- * nothing kept (a reload since), the named palette under them. The tier and
- * the faces are left as they are now.
+ * The debug wallpaper switch's colours: a hex builds the sheet as the Pigment row
+ * does; null puts back what was there before the first one.
  */
 export function matchPigment(hex: string | null) {
   if (hex) {
     beforeMatch ??= cloneLook(current);
-    // A colour with no hue builds no sheet in setVar() (paletteFromAccent()),
-    // which left white, grey and black boards in the old palette with only
-    // the buttons changed. Those get the sheet with the colour taken out.
+        // A colour with no hue builds no sheet in setVar(), so it gets a neutral one.
     const neutral = paletteFromAccent(hex, { tier: current.whimsy }) ? null
       : neutralPalette(hex, { tier: current.whimsy });
-    for (const [key, value] of Object.entries(neutral || {})) {
-      current.vars[key] = value;
-      root.style.setProperty(key, value);
-      applied.add(key);
-    }
+    writeVars(neutral || {});
     setVar('--accent', hex);
     syncControls();
     return;
@@ -602,9 +537,7 @@ export function resetAppearance() {
 // Track what is inline on :root so apply() can remove the previous look's leftovers.
 // Seeded from what the pre-paint guard in index.html already wrote.
 let applied = new Set<string>(
-  typeof document === 'object'
-    ? [...document.documentElement.style].filter(name => name.startsWith('--'))
-    : [],
+  [...document.documentElement.style].filter(name => name.startsWith('--')),
 );
 
 function apply(look: Look) {
@@ -612,11 +545,8 @@ function apply(look: Look) {
   // A new tier eases the corners into place. Not before one is written: the
   // first look arrives on a page nobody has seen change.
   if (root.dataset.whimsy !== undefined && root.dataset.whimsy !== tier) reshapeCorners();
-  // Before the writes, and after the corners' measure: .is-fading on :root
-  // restyles the whole page, as the writes below do, and paintThemeColour()
-  // reads a token back. Put on after them, it cost a second full
-  // recalculation in the next reader (a quarter of a dark flip in Chromium),
-  // and the first ran with every element's own transition live.
+    // After the corners' measure, before the writes: .is-fading restyles the whole
+    // page, and after them it cost a second recalculation.
   followFade();
   // Always written — level 0 has its own rules; absent would fall back to 1.
   root.dataset.whimsy = tier;
@@ -636,9 +566,7 @@ function apply(look: Look) {
   paintScheme();
   paintThemeColour();
   markDisplayFace();
-  // The embed watermark's viewBox is measured from the display face in JS, so a
-  // pure CSS var change does not refit it - the mark would keep the old face's
-  // box and mis-fill. Cheap: a no-op unless a player card is mounted.
+    // The embed mark's viewBox is measured from the display face in JS.
   refitEmbedMarks();
 }
 
@@ -682,11 +610,9 @@ function storeLook(soon: boolean) {
 let darkShown: Record<string, string> = {};
 
 /**
- * The look's pigments as the screen wears them: as they are, or in the dark
- * their twin from darkSheet(). The look itself stays light - it is what the
- * board saves, with `dark` beside them - so this runs after every write of a
- * pigment and on every flip. A pigment darkSheet() cannot read comes off, and
- * the stylesheet's dark palette (tokens.css, 3c) shows under it.
+ * The pigments as worn: themselves, or in the dark their twin from darkSheet().
+ * The look stays light (it is what is saved, with `dark`). Runs after every
+ * pigment write and flip.
  */
 function paintScheme() {
   const pigments: Record<string, string> = {};
@@ -717,32 +643,15 @@ function persist({ soon = false, chosen = true } = {}) {
 }
 
 function setVar(name: string, value: string) {
-  // An empty value is "stop overriding this", not "override it with nothing".
-  // Setting a token to '' would leave an inline declaration that resolves to
-  // the initial value and still beats the stylesheet, so the whimsy level
-  // would never get its type back and the Default entry would be a one-way
-  // door. Removal is the only thing that actually hands it back.
-  // Picking a colour by hand is a decision about the same thing the extraction
-  // decides, so it takes the switch off with it - otherwise the next imported
-  // picture would quietly paint over the colour that was just chosen, and the
-  // only clue would be a checkbox nobody was looking at. Scoped to the pigments
-  // on purpose: choosing a display face or a corner radius says nothing about
-  // colour, and used to switch the extraction off anyway.
-  //
-  // Cleared on the way out as well as the way in, since taking an override back
-  // off is still a decision about the look.
-  // The menu is repainted at the end of whichever path runs and not here: it
-  // reads handPicked(), which is a question about `vars`, and asking before
-  // the write would answer about the look one edit ago.
+    // Empty means remove: an inline '' would still beat the stylesheet. A hand-picked
+    // pigment turns extraction off, or the next picture would paint over it; faces
+    // and radii don't. The menu repaints at the end, after `vars` is written.
   const pigment = PALETTE_TOKENS.includes(name);
   if (pigment) {
     delete current.derived;
     current.auto = false;
   }
-  // The embed watermark's viewBox is measured from the display face in JS; a
-  // bare CSS var change here does not go through apply(), so refit it by hand.
-  // Guarded to the one token that matters — setVar runs on every input of a
-  // slider, and the marks read no pigment.
+    // apply() isn't run here, so the embed marks are refitted by hand.
   const refitFace = name === '--font-display';
   if (value === '') {
     delete current.vars[name];
@@ -755,40 +664,18 @@ function setVar(name: string, value: string) {
     if (pigment) followFade();
     return;
   }
-  // The pigment carries the whole sheet with it. Paper, its three shades, the
-  // ink, the rules and the two other pigments are all built from the hue that
-  // was just picked, so the board stays one palette instead of an accent and a
-  // sheet that were chosen at different times.
-  //
-  // Written straight rather than through setPigments(), which would mark the
-  // look `derived` - the machine's to overwrite. This is the opposite: it is
-  // the most deliberate colour decision the panel offers.
+    // The pigment builds the whole sheet. Written straight, not via setPigments(),
+    // which marks it `derived`.
   const sheet = name === '--accent'
     ? paletteFromAccent(value, { tier: current.whimsy }) : null;
-  // See the same loop in setPalette() for what the assertion that used to be
-  // here was standing in for, and why it is not needed.
-  for (const [key, hue] of Object.entries(sheet || {})) {
-    current.vars[key] = hue;
-    root.style.setProperty(key, hue);
-    applied.add(key);
-  }
-
-  current.vars[name] = value;
-  root.style.setProperty(name, value);
-  applied.add(name);
+  writeVars({ ...sheet, [name]: value });
   if (pigment) paintScheme();
-  // The paper moved, so the installed-PWA title bar did too. No syncControls()
-  // to go with it, deliberately: a slider calls this on every input, and the
-  // only control whose value changed is the one under the pointer. Nothing
-  // else in the panel reads a pigment.
+    // The paper moved, so the title bar does. No syncControls(): a slider calls this.
   if (sheet) paintThemeColour();
   if (pigment) syncPaletteMode();
   if (refitFace) refitEmbedMarks();
   persist({ soon: true });
-  // A pigment moves the whole sheet, so it fades as a palette change does:
-  // the other transitions held still (.is-fading), the canvas repainted every
-  // frame. Without it the buttons chased the sheet and the grid kept its old
-  // colour until something else redrew it.
+    // The whole sheet moved, so it fades like a palette change.
   if (pigment) followFade();
 }
 

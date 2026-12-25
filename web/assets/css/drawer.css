@@ -157,34 +157,16 @@
    does - which also hides it. It cannot be moved or resized. Cards dealt
    three to a shelf.
    ---------------------------------------------------------- */
+/* A sliding sheet (sidebar.css). */
 #drawer-window {
-  position: fixed;
   /* One rung under the panels so the sidebar wins on overlap. */
   z-index: calc(var(--z-overlay) - 1);
   left: max(16px, env(safe-area-inset-left));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
   width: min(400px, calc(100vw - 32px));
   max-height: min(68vh, 560px);
-  display: flex;
-  flex-direction: column;
-  background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  box-shadow: var(--shadow-2);
   overflow: hidden;
-  /* #sidebar's entrance, off the same edge. The 22px clears the shadow. */
   transform: translateX(calc(-100% - 22px));
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--dur-base) var(--ease-back),
-              opacity var(--dur-fast) var(--ease),
-              visibility 0s linear var(--dur-base);
-}
-#drawer-window.is-open {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
 }
 /* Card being dragged out -- window steps back but stays open so it can
    catch a cancel drop. */

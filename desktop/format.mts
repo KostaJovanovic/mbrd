@@ -1,41 +1,13 @@
-// How a stored value becomes a file, and back.
+// How a stored value becomes a file, and back. Pure, no filesystem and no
+// `app`, so the root tests run it; `.mts` so Node need not guess the module kind.
 //
-// Split out of store.ts so it can be tested without Electron. Everything here
-// is pure - bytes in, bytes out, no filesystem and no `app` - which is what
-// lets tests/desktop-store-format.test.js run it in the root suite with
-// nothing installed.
-//
-// The `.mts` extension is that last part. Node reads a bare `.ts` under a
-// package with no `"type"` field by guessing, and warns on every run of the
-// suite that it had to; `desktop/package.json` cannot say `"type": "module"`
-// because Electron loads `dist/main.js` as CommonJS. The extension says it per
-// file instead, which is the only one of the three that costs nothing.
-//
-// One file per key, always: a JSON envelope, a newline, then the raw bytes of
-// every Blob the value held, concatenated.
+// One file per key: a JSON envelope, a newline, then the bytes of every Blob the
+// value held. A Blob is `{}` after JSON.stringify, so the JSON keeps an offset.
 //
 //     {"v":1,"value":{"blob":{"__bytes":1,"at":0,"len":8241,"mime":"image/png"}}}\n
 //     <8241 bytes>
 //
-// **JSON on its own is not enough, and finding out why cost a run of the app.**
-// A Blob does not survive JSON.stringify - it becomes `{}` - so the obvious
-// implementation writes `{"blob":{},"ext":"png"}` and every picture on a
-// restored board comes back empty. Nothing throws. The renderer reports "N
-// items came back without their data", which reads like a corrupt store rather
-// than a bug in the writer.
-//
-// So the bytes are kept out of the JSON and the JSON keeps an offset. The
-// envelope can hold no raw newline - JSON escapes them inside strings - so the
-// first `\n` is unambiguously the end of it.
-//
-// Base64 was the other option and is worse in the one place it matters: a
-// twenty-megabyte clip becomes a twenty-seven-megabyte string that has to be
-// encoded on the way in and decoded on the way out, on the thread that is
-// trying to save a board.
-//
-// Plain Uint8Array in and out, and no Buffer, because the Android bridge
-// (mobile/bridge/) bundles this file into a WebView page, where Node's Buffer
-// does not exist. The desktop is unaffected: a Buffer is a Uint8Array.
+// Uint8Array and no Buffer: mobile/bridge bundles this into a WebView page.
 
 /**
  * What crosses the bridge in place of a Blob.

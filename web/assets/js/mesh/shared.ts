@@ -3,6 +3,7 @@
 // If any reader adds an `await`, CAPS must be threaded instead.
 
 import { oversize, mb } from '../consent.ts';
+import { unit, type Facet } from './brep.ts';
 
 // Indices are expanded — a card draws once at small size, no index buffer needed.
 export type MeshBounds = { min: number[]; max: number[] };
@@ -50,9 +51,7 @@ export const MAX_PICTURE_PIXELS = 64 * 1024 * 1024;
 
 export class MeshError extends Error {}
 
-// ---------------------------------------------------------------------------
-// The ceilings, for one parse
-// ---------------------------------------------------------------------------
+// --- The ceilings, for one parse ---
 export const CAPS = {
   tri: MAX_TRIANGLES,
   elem: MAX_ELEMENTS,
@@ -76,9 +75,7 @@ export function resetCaps() {
   CAPS.px = MAX_PICTURE_PIXELS;
 }
 
-// ---------------------------------------------------------------------------
-// Bounds
-// ---------------------------------------------------------------------------
+// --- Bounds ---
 
 export const newBox = (): MeshBounds =>
   ({ min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] });
@@ -92,38 +89,16 @@ export function grow(box: MeshBounds, x: number, y: number, z: number) {
   if (z > box.max[2]) box.max[2] = z;
 }
 
-// ---------------------------------------------------------------------------
-// Normals
-// ---------------------------------------------------------------------------
-
-// Fill missing normals from the triangle winding.
-export function fixFacet(positions: Float32Array, normals: Float32Array, base: number) {
-  if (normals[base] || normals[base + 1] || normals[base + 2]) return;
-  const n = faceNormal(
-    positions[base], positions[base + 1], positions[base + 2],
-    positions[base + 3], positions[base + 4], positions[base + 5],
-    positions[base + 6], positions[base + 7], positions[base + 8]);
-  for (let v = 0; v < 3; v++) {
-    normals[base + v * 3] = n[0];
-    normals[base + v * 3 + 1] = n[1];
-    normals[base + v * 3 + 2] = n[2];
-  }
+/** A box's diagonal, or 1 where it is empty or a single point. */
+export function diagonal({ min, max }: MeshBounds) {
+  const span = Number.isFinite(min[0]) ? Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) : 0;
+  return span > 0 ? span : 1;
 }
 
-// Same as fixFacet, for plain number[] arrays.
-export function fixFacetArrays(p: number[], nrm: number[], base: number) {
-  const n = faceNormal(p[base], p[base + 1], p[base + 2],
-                       p[base + 3], p[base + 4], p[base + 5],
-                       p[base + 6], p[base + 7], p[base + 8]);
-  for (let v = 0; v < 3; v++) {
-    nrm[base + v * 3] = n[0];
-    nrm[base + v * 3 + 1] = n[1];
-    nrm[base + v * 3 + 2] = n[2];
-  }
-}
+// --- Normals ---
 
 // Fill zero-normal corners with the face normal, leaving supplied normals intact.
-export function fillFacetGaps(p: number[], nrm: number[], base: number) {
+export function fillFacetGaps(p: number[] | Float32Array, nrm: number[] | Float32Array, base: number) {
   let n: number[] | null = null;
   for (let v = 0; v < 3; v++) {
     const o = base + v * 3;
@@ -150,9 +125,7 @@ export function faceNormal(
   return len ? [x / len, y / len, z / len] : [0, 0, 1];
 }
 
-// ---------------------------------------------------------------------------
-// Finishing
-// ---------------------------------------------------------------------------
+// --- Finishing ---
 
 export function finish(positions: Float32Array, normals: Float32Array, box: MeshBounds): Mesh {
   if (!Number.isFinite(box.min[0])) throw new MeshError('This model has no geometry in it');
@@ -208,7 +181,7 @@ export function fromIndexed(
       }
       grow(box, positions[o], positions[o + 1], positions[o + 2]);
     }
-    fixFacet(positions, normals, base);
+    fillFacetGaps(positions, normals, base);
   }
   const mesh = finish(positions, normals, box);
   if (colors) mesh.colors = colors;
@@ -245,7 +218,7 @@ export class MeshBuild {
     grow(this.box, ax, ay, az);
     grow(this.box, bx, by, bz);
     grow(this.box, cx, cy, cz);
-    fixFacetArrays(this.p, this.n, base);
+    fillFacetGaps(this.p, this.n, base);
     if (rgb) {
       // Backfill white up to here so the colour array stays aligned.
       if (!this.coloured) { for (let k = this.c.length; k < base; k++) this.c.push(1); }
@@ -268,6 +241,16 @@ export class MeshBuild {
     }
   }
 
+  // tri() gave all three corners the first one's colour: set the other two
+  // (call after tri(), only when `coloured`).
+  cornerColours(b: number[] | null, c: number[] | null) {
+    for (const [i, v] of [b, c].entries()) {
+      if (!v) continue;
+      const o = this.c.length - 6 + i * 3;
+      this.c[o] = v[0]; this.c[o + 1] = v[1]; this.c[o + 2] = v[2];
+    }
+  }
+
   get count() { return this.p.length / 9; }
 
   done(): Mesh {
@@ -278,9 +261,48 @@ export class MeshBuild {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Words
-// ---------------------------------------------------------------------------
+// --- Placements ---
+
+/** Where a thing lands: p -> m p + t, m a row-major 3x3. */
+export type Place = { m: number[]; t: number[] };
+export const SAME_PLACE: Place = { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+
+/** m n, without the offset: how a direction moves. */
+export const turnBy = (x: Place, n: number[]) => [
+  x.m[0] * n[0] + x.m[1] * n[1] + x.m[2] * n[2],
+  x.m[3] * n[0] + x.m[4] * n[1] + x.m[5] * n[2],
+  x.m[6] * n[0] + x.m[7] * n[1] + x.m[8] * n[2],
+];
+
+// Written out, not turnBy() then add: this runs per vertex.
+export const applyPlace = (x: Place, p: number[]) => [
+  x.m[0] * p[0] + x.m[1] * p[1] + x.m[2] * p[2] + x.t[0],
+  x.m[3] * p[0] + x.m[4] * p[1] + x.m[5] * p[2] + x.t[1],
+  x.m[6] * p[0] + x.m[7] * p[1] + x.m[8] * p[2] + x.t[2],
+];
+
+/** `inner` first, then `outer`. */
+export function composePlace(outer: Place, inner: Place): Place {
+  const m = new Array<number>(9);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      m[r * 3 + c] = outer.m[r * 3] * inner.m[c] + outer.m[r * 3 + 1] * inner.m[3 + c] + outer.m[r * 3 + 2] * inner.m[6 + c];
+    }
+  }
+  return { m, t: applyPlace(outer, inner.t) };
+}
+
+/** Add one face's facets to the build, placed. The ceiling is build.tri()'s. */
+export function addFacets(build: MeshBuild, facets: Facet[], rgb: number[] | null, place: Place | null) {
+  for (const facet of facets) {
+    const p = place ? facet.p.map(q => applyPlace(place, q)) : facet.p;
+    const n = place ? facet.n.map(q => unit(turnBy(place, q))) : facet.n;
+    build.tri(p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2], rgb);
+    build.normals(n[0], n[1], n[2]);
+  }
+}
+
+// --- Words ---
 
 export const tooBig = (n: number) =>
   `This model has ${n.toLocaleString()} triangles, past the ${MAX_TRIANGLES.toLocaleString()} a card `

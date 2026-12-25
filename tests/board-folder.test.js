@@ -8,6 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore } from './helpers.js';
+import { fakeDesktop, HOME, at, nameOf } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { putLibraryBoard, getLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
@@ -20,65 +21,14 @@ import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard,
 } from '../web/assets/js/state.ts';
 
-const HOME = '/home/k/Documents/mbrd';
-const at = name => HOME + '/' + name;
-const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
-
 /** path -> Blob. What the shell's disk holds. */
 const disk = new Map();
 const trashed = [];
 
-/** The first free path, as desktop/boards.ts finds it. */
-function freePath(name, self = '') {
-  for (let n = 1; ; n++) {
-    const path = at(n === 1 ? name : name.replace(/\.mbrd$/, `_(${n}).mbrd`));
-    if (path === self || !disk.has(path)) return path;
-  }
-}
-
-const shell = {
-  files: {
-    folder: {
-      list: async () => ({
-        folder: HOME,
-        files: [...disk.keys()].filter(p => p.startsWith(HOME + '/'))
-          .map(p => ({ name: nameOf(p), path: p, at: 1 })),
-      }),
-      create: async (suggested, blob) => {
-        const path = freePath(suggested);
-        disk.set(path, blob);
-        return { name: nameOf(path), path };
-      },
-      rename: async (ref, suggested) => {
-        if (!ref.path.startsWith(HOME + '/')) return null;
-        const path = freePath(suggested, ref.path);
-        if (path !== ref.path) {
-          disk.set(path, disk.get(ref.path));
-          disk.delete(ref.path);
-        }
-        return { name: nameOf(path), path };
-      },
-      trash: async ref => { trashed.push(ref.path); disk.delete(ref.path); },
-      reveal: async () => {},
-    },
-    canPick: () => true,
-    pickOpen: async () => { throw Object.assign(new Error('no'), { name: 'AbortError' }); },
-    pickSave: async suggested => ({ name: suggested, path: '/elsewhere/' + suggested }),
-    write: async (ref, blob) => { disk.set(ref.path, blob); },
-    pickImport: async () => [],
-    read: async ref => new File([disk.get(ref.path)], ref.name),
-    exists: async ref => disk.has(ref.path),
-  },
-  lifecycle: { onCloseRequested() {}, onOpenFiles() {}, onBack() {} },
-  native: {
-    canTranscode: () => false,
-    firstFrame: async () => null, transcode: async () => null,
-    matte: async () => null, decode: async () => null,
-  },
-  updates: { check: async () => {} },
-  setDocument() {},
-  relaunch() {},
-};
+const shell = fakeDesktop(disk, {
+  folder: { trash: async ref => { trashed.push(ref.path); disk.delete(ref.path); } },
+  files: { pickSave: async suggested => ({ name: suggested, path: '/elsewhere/' + suggested }) },
+});
 
 /** A packed board with this title, as the shelf or a file holds one. */
 async function packed(title) {

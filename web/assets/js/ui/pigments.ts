@@ -7,9 +7,8 @@ import { clamp } from '../util.ts';
 import { contrast, hex, maxChroma, mixHex, oklch, parseHex } from '../color.ts';
 import { PALETTE_TOKENS } from '../layout-settings.ts';
 export { PALETTE_TOKENS };
-// tests/pigments.test.js, web/lab.html and ui/appearance.ts read colour
-// through this module because this is where it used to live. Re-exported by
-// name, not `export *`, so a removed export breaks loudly here.
+// tests/pigments.test.js, web/lab.html and ui/appearance.ts read colour through
+// this module. By name, not `export *`, so a removed export breaks loudly here.
 export { contrast, hex, oklch };
 
 /**
@@ -77,110 +76,45 @@ const apart = (a: number, b: number) => { const d = Math.abs(a - b) % 360; retur
 /** 5-degree bins. Fine enough to tell teal from green, coarse enough to vote. */
 const BINS = 72;
 
-/**
- * Below this chroma a pixel has no hue worth counting. Photographs are
- * mostly near-neutral (skin, concrete, sky, shadow), and that near-neutral
- * hue is noise - letting it vote would extract every board to the same faint
- * beige. Exported for tools/gen-tier-palettes.mjs, which asks this of a
- * literal in tokens.css rather than of a vote.
- */
+/** Below this chroma a pixel's hue is noise: counted, every board extracts to
+ *  the same faint beige. Also read by tools/gen-tier-palettes.mjs. */
 export const NEUTRAL_C = 0.045;
 
-/**
- * The floor a board gets when nothing on it clears the one above.
- *
- * A board of chalk, sea glass and bleached linen has hue in every picture but
- * nothing vivid enough to vote, so without this it extracted nothing and left
- * the look alone - broken-looking on exactly the boards whose colour is most
- * deliberate. Tried second, not instead: at this floor an ordinary photo's
- * concrete and skin would drown its actual subject.
- *
- * Still above where a black-and-white photograph sits (JPEG noise lands under
- * 0.01), so "no colour worth taking" still holds for boards that really have none.
- */
+/** The second-try floor, for pale boards (chalk, sea glass) where nothing
+ *  clears NEUTRAL_C. Still above black-and-white JPEG noise (under 0.01). */
 const NEUTRAL_FAINT = 0.018;
 
 /** Near-black and near-white carry a hue the eye does not read as one. */
 const MIN_L = 0.12;
 const MAX_L = 0.95;
 
-/**
- * How much of a picture has to be coloured before its vote counts at all, and
- * how much before it counts in full. Fractions of the non-transparent pixels.
- *
- * One picture, one vote - and this is the sentence that rule was missing.
- * Measured on a real board: a dark-grey-interface screenshot had exactly one
- * olive pixel above the neutral floor and a whole vote to spend, same as a
- * spectrogram with 771 coloured pixels - and it won the accent, because the
- * accent goes to the hue furthest from the sheet and noise qualifies. The
- * palette on that board was chosen by a single pixel.
- *
- * A ramp, not a cliff: below 0.5% coloured a picture doesn't vote, above 2% it
- * votes in full, between the two its vote is worth what it looks worth. The
- * grey street with one red door still survives at ~4.8% coloured.
- */
+/** The coloured share of opaque pixels at which a picture starts to vote, and
+ *  at which it votes in full. Without it one stray pixel in a grey screenshot
+ *  spends a whole vote. */
 const COLOUR_MIN = 0.005;
 const COLOUR_FULL = 0.02;
 
-/**
- * How far apart two accepted hues have to be, in degrees. Below this they read
- * as one colour with variation, spending two of a palette's three slots saying
- * the same thing. 40 is roughly the presets' own closest gap (Absinthe: 44).
- */
+/** Degrees between two accepted hues; closer reads as one colour. About the
+ *  presets' own closest gap. */
 const MIN_SEP = 40;
 
-/**
- * A second or third hue has to be worth this much of the leader to count.
- *
- * 0.15, down from 0.22: under one-picture-one-vote a colour owning one photo
- * out of seven polls 0.14 and used to be thrown away, taking the board's only
- * real accent with it. A palette built from the pictures can't be that fussy
- * about which pictures - the alternative is a monochrome palette of the
- * majority hue. Still high enough that a smoothed histogram's shoulder (~0.05)
- * doesn't qualify.
- */
+/** A second or third hue needs this share of the leader's vote. Low, so one
+ *  photograph in seven can supply the accent; above a smoothed shoulder (~0.05). */
 const MIN_SHARE = 0.15;
 
 /** A hue can be one, two or three voices, never more. */
 const MAX_HUES = 3;
 
-/**
- * The hues a set of pixels is made of, strongest first.
- *
- * One picture, one vote: each chunk's histogram is normalised to 1 before
- * joining the board's, so the palette represents every photograph rather than
- * the loudest one. Pooling pixels instead let one vivid picture outvote ten
- * quiet ones.
- *
- * Chroma still weights pixels *within* a picture - the grey street with one
- * red door is a red picture, arriving as one red vote rather than however much
- * red the door contained.
- *
- * A picture with no colour sums to nothing and is skipped, diluting nobody.
- *
- * Smoothed before peaks are found: an unsmoothed histogram offers a single
- * real colour spread across neighbouring bins as separate peaks.
- */
+/** The hues a set of pictures is made of, strongest first. One picture, one
+ *  vote, chroma weighting the pixels within it, so a vivid picture cannot
+ *  outvote ten quiet ones. A picture with no colour is skipped. */
 export function huesOf(chunks: Chunk[]) {
   return peaksOf(readBoard(chunks)).map(p => p.h);
 }
 
-/**
- * How much of the board a hue actually is - the magnitude the vote above
- * deliberately destroys, kept beside it.
- *
- * Normalising each picture to one vote answers "which colours does this board
- * have" and is wrong for magnitude, since dividing by a picture's own total is
- * exactly what throws magnitude away. A wisp of pale sky is a fog photograph's
- * whole vote, indistinguishable from a wall of red.
- *
- * Measured example: eleven photos, blue polled 0.38 of the leader vs green's
- * 0.27 by vote, but by mass warm is 24.0%, green 22.7%, blue **1.7%** - the sky
- * behind a green photograph, not a colour of the board.
- *
- * So the census answers "membership" (MIN_SHARE, democratic) and "loudness"
- * (this, mass) with two different numbers. See rolesFor().
- */
+/** How much of the board's colour each peak is, by mass. The vote says which
+ *  hues are members and loses magnitude: a wisp of pale sky can be a whole
+ *  vote. rolesFor() ranks on this. */
 function standings(mass: Float64Array, peaks: BinPeak[]) {
   let total = 0;
   for (const v of mass) total += v;
@@ -194,35 +128,19 @@ function standings(mass: Float64Array, peaks: BinPeak[]) {
   });
 }
 
-/**
- * The census, at the strictest floor that finds any colour at all.
- *
- * Two passes, not one: the neutral floor does two different jobs - keeping an
- * ordinary photo's concrete out of the vote, and deciding whether a board has
- * colour at all. One number for both used to read a pastel board as B&W.
- */
+/** The census at the strictest floor that finds any colour at all. */
 function readBoard(chunks: Chunk[]): Census {
   const strict = census(chunks, NEUTRAL_C);
   return strict.voters ? strict : census(chunks, NEUTRAL_FAINT);
 }
 
-/**
- * One pass over the pixels: the vote, plus two things about a set of
- * photographs that are not a hue.
- *
- * `vivid` is mean chroma of the coloured part, averaged per picture - how much
- * colour these photos have, not which. `key` is mean lightness including
- * neutrals: a night scene is dark because of its greys.
- *
- * Both are per-picture means before averaging, same reason the vote is
- * normalised per picture - one huge photo is still one photo.
- */
+/** One pass over the pixels: the hue vote, plus `vivid` (mean chroma of the
+ *  coloured part) and `key` (mean lightness, neutrals included), each averaged
+ *  per picture. */
 function census(chunks: Chunk[], floor: number): Census {
   const votes = new Float64Array(BINS);
   const mass = new Float64Array(BINS);
-  // The third tally: what each hue actually *looks* like on this board, summed
-  // weighted by chroma (same weight as the vote) so it's the mean colour of the
-  // pixels that voted, not of every pixel that grazed the floor. See toneAt().
+  // Each hue's measured tone, weighted by chroma like the vote. See toneAt().
   const litSum = new Float64Array(BINS);
   const chrSum = new Float64Array(BINS);
   const toneWeight = new Float64Array(BINS);
@@ -245,16 +163,13 @@ function census(chunks: Chunk[], floor: number): Census {
     }
     if (opaque) { keySum += lSum / opaque; lit++; }
     if (!weight) continue;
-    // What this picture's vote is worth: a full one for a colour photograph,
-    // none for a grey frame with a stray pixel.
+    // What this picture's vote is worth.
     const trust = clamp((coloured / opaque - COLOUR_MIN) / (COLOUR_FULL - COLOUR_MIN), 0, 1);
     if (!trust) continue;
     for (let i = 0; i < BINS; i++) {
       votes[i] += trust * one[i] / weight;
       // Not divided by `weight` - deliberately, see standings().
       mass[i] += trust * one[i] / opaque;
-      // Trust-weighted like the other two, so one stray pixel in a grey
-      // screenshot can't be where the board's red comes from.
       litSum[i] += trust * oneL[i];
       chrSum[i] += trust * oneC[i];
       toneWeight[i] += trust * one[i];
@@ -268,17 +183,13 @@ function census(chunks: Chunk[], floor: number): Census {
     tone: { litSum, chrSum, toneWeight },
     voters,
     vivid: voters ? vividSum / voters : 0,
-    // No pixels at all is the reference picture rather than a black one: with
-    // nothing to say, the tables stand as measured.
+    // No pixels at all counts as the reference picture, not a black one.
     key: lit ? keySum / lit : REF_KEY,
   };
 }
 
-/**
- * The mean lightness and chroma of one hue, over the same five-bin window its
- * standing is summed on. Null when nothing voted there (a bare angle from a
- * test or picker), and the tables stand.
- */
+/** The mean lightness and chroma of one hue over its five-bin window, or null
+ *  where nothing voted. */
 function toneAt({ litSum, chrSum, toneWeight }: ToneTally, i: number): Tone | null {
   let l = 0, c = 0, w = 0;
   for (let k = -2; k <= 2; k++) {
@@ -288,13 +199,7 @@ function toneAt({ litSum, chrSum, toneWeight }: ToneTally, i: number): Tone | nu
   return w ? { L: l / w, C: c / w } : null;
 }
 
-/**
- * The peaks of a hue vote, strongest first, each with its standing.
- *
- * Returns `{ h, standing }` rather than a bare angle, so downstream doesn't
- * have to invent magnitude from tables - which is how a hue that is 1.7% of a
- * board used to render at the same chroma as one that is 24%.
- */
+/** The peaks of a hue vote, each with its standing and measured tone. */
 function peaksOf({ votes, mass, tone, voters }: Census): Peak[] {
   if (!voters) return [];
 
@@ -325,27 +230,18 @@ function peaksOf({ votes, mass, tone, voters }: Census): Peak[] {
   }
   peaks.sort((a, b) => b.w - a.w);
 
-  // The sheet is the hue most pictures hold - the vote's own question. Fixed,
-  // doesn't move below.
+  // The sheet is the hue most pictures hold.
   const standing = standings(mass, peaks);
   const sheet = { ...peaks[0], standing: standing[0] };
 
-  // Ordered by the same score rolesFor() uses for roles - the fix for a
-  // palette that used to flicker: membership (peak height) and role
-  // (standing) used to disagree, so a hue could be the obvious accent by 20x
-  // and still get pruned by a hue with a marginally taller vote. Measured: one
-  // photograph joining a 67-picture board moved the accent blue->magenta on a
-  // vote tie decided by sort order, and turning the whimsy dial rewrote every
-  // button. One ordering now decides both, so the accent-winner can't be cut
-  // first. MIN_SHARE still floors the vote, unchanged - see the sky note in
-  // rolesFor().
+  // Ordered by the score rolesFor() ranks on, so the likely accent is never
+  // pruned for a hue with a marginally taller vote.
   const floor = sheet.w * MIN_SHARE;
-  const facing = (p: { h: number }) => 1 + FACING_BONUS * apart(p.h, sheet.h) / 180;
   const rest = peaks
     .map((p, n) => ({ ...p, standing: standing[n] }))
     .slice(1)
     .filter(p => p.w >= floor)
-    .sort((a, b) => (b.standing * facing(b) - a.standing * facing(a)) || (b.w - a.w));
+    .sort((a, b) => (b.standing * facing(b.h, sheet.h) - a.standing * facing(a.h, sheet.h)) || (b.w - a.w));
 
   const out = [sheet];
   for (const p of rest) {
@@ -358,24 +254,11 @@ function peaksOf({ votes, mass, tone, voters }: Census): Peak[] {
 // ---------------------------------------------------------------------------
 // Turning hues into a palette
 // ---------------------------------------------------------------------------
-//
-// Every number below was measured off the four presets rather than chosen, so
-// an extracted palette sits where the chosen ones do on every axis.
-// tools/preset-oklch.mjs prints the measurement.
 
 /**
- * Lightness and chroma for each paper and ink token: the mean of the four
- * presets, to three places. Regenerate with tools/preset-oklch.mjs after
- * touching them.
- *
- * The sheet is a cast, not a dye: chroma dropped to 0.007 (from 0.017)
- * because a tinted sheet cast every photograph pinned to it - saturation
- * moved to the pigments, where it's looked at rather than through. Papers
- * went *up* in lightness at the same time (0.980 vs 0.965): taking chroma out
- * while leaving lightness alone would read as more tinted, not less, since a
- * darker sheet at equal chroma shows its hue more.
- *
- * Papyrus (sheet 44 degrees off its accent) is not what this imitates.
+ * Lightness and chroma for each paper and ink token, measured off the four
+ * presets (tools/preset-oklch.mjs). Sheet chroma is held low on purpose: a
+ * tinted sheet casts every photograph on it.
  */
 const SHEET = {
   '--paper':      { L: 0.980, C: 0.007 },
@@ -389,37 +272,16 @@ const SHEET = {
   '--rule-2':     { L: 0.776, C: 0.021 },
 };
 
-/**
- * The pigment trio. Means again; hue offsets measured too - --accent-deep
- * sits within a couple of degrees of the accent in all four presets, so it's
- * the same hue darker and nothing else.
- *
- * The accent mean (0.147, range 0.096-0.204) isn't a design choice - all four
- * presets ask for 0.185 and differ only in how much their hue can hold at
- * L 0.548. The mean is of four *clipped* answers, the honest reference for an
- * extractor clipped the same way.
- */
+/** The pigment trio, means again. --accent-deep is the accent's hue, darker.
+ *  The chroma is a mean of gamut-clipped values, as extraction is clipped. */
 const PIGMENT = {
   '--accent':      { L: 0.548, C: 0.147 },
   '--accent-warm': { L: 0.730, C: 0.158 },
   '--accent-deep': { L: 0.415, C: 0.114 },
 };
 
-/**
- * What a colour read off the photographs is allowed to be, once it has to be a
- * button rather than a pixel.
- *
- * The tables above are the reference, not the answer - taking only the *hue*
- * from pictures used to print every accent at exactly L 0.548, C 0.147, so
- * two unrelated boards became one design in two rotations. So the measurement
- * stands, inside bounds a token needs to clear:
- *
- * - **Lightness**: too dark and it's indistinguishable from black, too light
- *   and repair() has to darken it anyway. Wide enough to hold every preset
- *   (0.415-0.730) with room to spare.
- * - **Chroma**: floor only, keeping an almost-colourless hue from printing a
- *   grey button - no ceiling since the gamut already is one.
- */
+/** The bounds a measured colour is held to to be a button: lightness wide
+ *  enough for every preset, and a chroma floor so no button prints grey. */
 const WEARABLE_L = { min: 0.36, max: 0.78 };
 const WEARABLE_C_MIN = 0.055;
 
@@ -432,99 +294,46 @@ function wearable(tone: Tone | null | undefined): Tone | null {
   };
 }
 
-/**
- * --accent-deep, from whatever the accent turned out to be. The presets put
- * it a fixed distance below their accent - "the same hue darker" - so that
- * distance and chroma ratio apply to the measurement rather than a second
- * measurement being taken, which could let the two drift apart.
- */
+/** --accent-deep from the accent: the presets' lightness step and chroma ratio. */
 const DEEP_DROP = PIGMENT['--accent'].L - PIGMENT['--accent-deep'].L;
 const DEEP_TEMPER = PIGMENT['--accent-deep'].C / PIGMENT['--accent'].C;
 
 const deepen = (ink: Tone): Tone => ({ L: Math.max(0, ink.L - DEEP_DROP), C: ink.C * DEEP_TEMPER });
 
-/**
- * Where "warm" is, in OKLCh degrees, and how far a hue may be turned towards it.
- *
- * A fixed offset would be wrong in half the cases (+20 from red is warmer,
- * +20 from green isn't), so --accent-warm rotates *towards* amber by up to
- * WARM_TURN and stops - a hue already amber stays put. Three of four presets
- * keep --accent-warm within 24 degrees of their accent; Peacock spends it on a
- * second hue instead, as this does when a third hue is offered.
- */
+/** Amber in OKLCh degrees, and the most --accent-warm turns towards it. A fixed
+ *  offset would cool half the hues. */
 const WARM_ANCHOR = 75;
 const WARM_TURN = 20;
 
-/**
- * How far --leafy turns from the sheet when the pictures only had one hue.
- * The presets' second voice sits 44, 83, 93, 104 degrees away; 85 is the
- * middle and close to three of them.
- */
+/** How far --leafy turns from the sheet on a one-hue board: the middle of the
+ *  presets' own gaps. */
 const LEAFY_SOLO_TURN = 85;
 const LEAFY = { L: 0.572, C: 0.111 };
 
 // ---------------------------------------------------------------------------
 // The scheme: which hue does which job
 // ---------------------------------------------------------------------------
-//
-// The sheet takes the dominant hue and the accent stands away from it - the
-// one thing every account of interface colour agrees on, and the one thing
-// this used to skip: paper, ink and button all sat on the same hue, safe and
-// with nothing drawing the eye to the clickable thing.
-//
-// Half of why extracted boards used to look alike: only the hue came from the
-// photographs, and one hue rotated is one design. Different roles get
-// different hues now; the other half is WEARABLE_L above, reading lightness
-// and saturation off the pictures too.
 
-/**
- * Two voices closer than this can't be told apart by hue, so lightness does it
- * instead - standing advice for an analogous pair. Only --leafy moves: the
- * accent's lightness is load-bearing for the contrast floor below.
- */
+/** Hues closer than this are told apart by lightness instead. Only --leafy
+ *  moves: the accent's lightness carries its contrast floor. */
 const ANALOGOUS = 60;
 const LEAFY_DROP = 0.07;
 
 /**
- * Which hue does which job, from one to three of them.
- *
- * Every hue here came out of the photographs - the whole rule. It was
- * briefly not: the accent used to be *constructed*, split-complement 150
- * degrees off the sheet, on the advice that a clickable thing should
- * contrast with the page - sound advice, wrong result: a warm board got a
- * blue button none of its photos had.
- *
- * What survived and had to be walked back further: the accent taking
- * whichever remaining hue was furthest from the sheet, full stop. On a warm
- * outdoor board that hue is sky-blue - the least saturated, least present
- * colour in the frame, and almost every outdoor photo has some. That rule
- * reliably found sky and rendered it at a table chroma three times its own;
- * eleven low-saturation photographs got a cobalt button that 1.7% of their
- * colour asked for.
- *
- * Distance is now a thumb on the scale, not the scale. Hues rank by standing
- * (share of the board's actual colour), and a hue opposite the sheet counts
- * for up to twice its standing - enough to settle a near-tie, nowhere near
- * enough to hand the job to a wisp (measured: green 0.32 vs blue's 0.03).
- *
- * A board with one hue gets a palette in one hue - what three of four presets
- * do. Bare angles are still accepted; then there's no standing to rank by and
- * distance decides alone, which is what a hand-picked colour wants.
+ * A hue's weight towards being the accent: up to twice its standing when
+ * opposite the sheet. Enough to settle a near tie, not to hand the job to a
+ * wisp of sky. Every hue comes from the photographs; bare angles have no
+ * standing, so distance decides alone.
  */
-const FACING_BONUS = 1;
+const facing = (h: number, sheet: number) => 1 + apart(h, sheet) / 180;
 
 function rolesFor(hues: (number | Peak)[]): Roles {
-  // A bare angle arrives as a peak with nothing measured, so the two forms are
-  // one shape from here down.
   const [sheet, ...rest]: Peak[] =
     hues.map(p => (typeof p === 'number' ? { h: p, standing: 0, tone: null } : p));
-  const score = (p: Peak) => p.standing * (1 + FACING_BONUS * apart(p.h, sheet.h) / 180);
+  const score = (p: Peak) => p.standing * facing(p.h, sheet.h);
   const order = [...rest]
     .sort((a, b) => (score(b) - score(a)) || (apart(b.h, sheet.h) - apart(a.h, sheet.h)));
   const ranked = order.map(p => p.h);
-  // The colour each role was measured at, alongside the angle. Null wherever
-  // there's nothing to measure. Carried beside `ranked`, not inside it, since
-  // every caller of the four numeric fields wants a number.
   const tone = {
     sheet: sheet.tone || null,
     accent: order.length ? order[0].tone || null : sheet.tone || null,
@@ -534,16 +343,12 @@ function rolesFor(hues: (number | Peak)[]): Roles {
     tone,
     sheet: sheet.h,
     accent: ranked.length ? ranked[0] : sheet.h,
-    // A third photographed hue if the board has one. With two, the wash sits
-    // *between* them rather than at its own turn - inventing a colour is no
-    // better a job for the ornament than it was for the button. Only a
-    // single-hue board turns.
+    // A third photographed hue if there is one, else between the two; only a
+    // one-hue board invents a turn.
     leafy: ranked.length > 1 ? ranked[1]
       : ranked.length ? midHue(sheet.h, ranked[0])
         : (sheet.h + LEAFY_SOLO_TURN) % 360,
-    // --accent-warm has no photograph left by this point (the vote yields at
-    // most three hues, the other two spoken for), so it stays a relative of
-    // the sheet it washes.
+    // --accent-warm has no photographed hue left, so it is a relative of the sheet.
     warm: warmer(sheet.h),
   };
 }
@@ -551,210 +356,78 @@ function rolesFor(hues: (number | Peak)[]): Roles {
 // ---------------------------------------------------------------------------
 // The dials: what the photographs are, not just which hue they are
 // ---------------------------------------------------------------------------
-//
-// Using the tables unchanged meant a storm board and a pastel board came out
-// the same palette in two hues. These two dials move the other two axes too,
-// between stops the presets themselves span, so a bent palette is still family.
 
-/**
- * The reference photograph: the vividness and lightness at which the tables
- * stand exactly as measured. An ordinary well-lit photo sits near here, making
- * the presets the middle of the range rather than one end.
- */
+/** The vividness and lightness of an ordinary photo, where the tables stand as
+ *  measured. */
 const REF_VIVID = 0.065;
 const REF_KEY = 0.62;
 
-/**
- * How far chroma may be scaled by how vivid the pictures are.
- *
- * The ceiling moved *down* when the tables did, which looks backwards for a
- * louder palette - but the tables now start at the sRGB wall (the accent asks
- * for 0.185 and mostly doesn't get it), so 2x would ask for nothing the gamut
- * can give and every vivid board would clip to the same colour. 1.35 keeps the
- * range meaningful where a hue has room and costs nothing where it doesn't.
- *
- * The floor is where the real work happens: at 0.40 concrete-and-fog gets
- * 0.059 against a vivid board's 0.198. The dial no longer says how loud the
- * loudest board is (the screen fixes that) - it says how quiet the quietest gets.
- */
+/** How far chroma is scaled by vividness. The ceiling is low because the tables
+ *  already sit near the sRGB limit; the floor sets how quiet a grey board gets. */
 const VIVID_FLOOR = 0.40;
 const VIVID_CEIL = 1.35;
 
-/**
- * How far the sheet's lightness may follow the pictures' own.
- *
- * Asymmetric: room below 0.979 for a deeper sheet, almost none above before
- * paper stops being paper. Dark photos get most of this range, bright ones a
- * token amount. The upward stop (0.010) exists because the base sheet is
- * already bright enough that more would reach L 1.0, where hex() returns
- * #ffffff regardless of chroma.
- *
- * Widened with the chroma dial, same reason: with a near-neutral sheet, its
- * *lightness* is the only thing left telling one board's paper from another's.
- * Only paper and rules move; inks stay put, so every shift here widens
- * text/sheet contrast rather than narrowing it - repair() below is a floor,
- * not a substitute.
- */
+/** How far the sheet's lightness follows the pictures'. Barely upwards: near
+ *  L 1.0 hex() returns white whatever the chroma. Only papers and rules move. */
 const KEY_GAIN = 0.30;
 const KEY_DOWN = 0.085;
 const KEY_UP = 0.010;
 const PAPERS = ['--paper', '--paper-2', '--paper-3', '--paper-card', '--rule', '--rule-2'];
 
-/**
- * Where the sheet goes at the plain end of the whimsy axis, and how much tint
- * it keeps once there.
- *
- * Harsh is where the board stops being a scrapbook and starts being a drawing
- * (grid turns to crosses, things snap to a lattice), and a drawing is made on
- * white paper - so the sheet returns to near-white regardless of the photos,
- * keeping enough tint to stay this board's white rather than the browser's.
- *
- * Kept fraction went from a third to 0.55 when papers were de-tinted, to keep
- * the same absolute amount of colour arriving a different way (below ~0.003 an
- * 8-bit sheet is just #fdfdfd).
- */
+/** The sheet at the plain end: near-white whatever the photos, keeping enough
+ *  tint to differ from #fdfdfd. */
 const PLAIN_PAPER = 0.985;
 const PLAIN_TINT = 0.55;
 
 // ---------------------------------------------------------------------------
 // The ends of the axis, as what each does to a pigment
 // ---------------------------------------------------------------------------
-//
-// The axis used to touch only the sheet (Harsh whitened the paper, pigments
-// rode along), so all three tiers were one palette in three shapes. Now each
-// end dresses the pigments too: Softish pulls colour toward chalk, Harsh
-// pushes chroma to the gamut wall. The middle stays the tables exactly as
-// measured - the fixed reference the other two are relative to.
-//
-// Both are transforms on the measured tone, not replacement tables - per
-// WEARABLE_L's reasoning: deciding lightness/chroma for every board is what
-// made every board look alike.
+// Transforms on the measured tone, not replacement tables. The middle tier is
+// the tables as measured.
 
-/**
- * Softish: chalk. Lightness pulled mostly to a fixed pastel band, chroma
- * drained and capped - the cap is what makes it pastel; L 0.80 at full chroma
- * is fluorescent, not soft.
- *
- * The drain used to be harder (0.6x, capped at 0.10) - "too far gone": pastel
- * is a lightness statement, and this end was also spending it on saturation.
- * These three numbers deliberately sit on the saturated side of where the eye
- * lands, since a colour a shade too strong is easier to spot than everything
- * gone slightly grey.
- */
+/** Softish: chalk. Lightness pulled into a pastel band and chroma capped; L 0.80
+ *  at full chroma is fluorescent. */
 const PASTEL_L = 0.80;
 const PASTEL_PULL = 0.75;
 const PASTEL_C_SCALE = 0.75;
 const PASTEL_C_MIN = 0.065;
 const PASTEL_C_MAX = 0.13;
 
-/**
- * How the Softish sheet takes its dye: more of it, on slightly deeper paper.
- * The scrapbook end can afford a tinted sheet, unlike the de-tinted extraction
- * default. Exported for tools/gen-tier-palettes.mjs, which dresses the
- * *presets'* sheet literals by the same numbers so CSS and extraction can't
- * drift apart.
- */
+/** The Softish sheet: more dye on slightly deeper paper.
+ *  tools/gen-tier-palettes.mjs uses the same numbers on the presets. */
 export const PASTEL_DYE = 2.6;
 export const PASTEL_PAPER_DROP = 0.008;
 
-/**
- * And how the Softish *print* takes it - a different question.
- *
- * The ink used to be the tables' near-black with a light dye (L 0.268, C
- * 0.036) - black with a rumour of tint, the one token still fighting the
- * pastel. So the soft ink is a deep, genuinely chromatic version of the
- * sheet's hue (dark plum on rose, deep pine on mint). The lift buys the chroma
- * room to be seen - much below L 0.30 a dark colour reads as black. Only the
- * body ink lifts; secondary and faint keep their measured ladder.
- *
- * The cap is the pastel cap's bargain: past it, text stops being text. Yellow,
- * which the gamut has no dark vivid version of, clips to sepia - a fine
- * scrapbook answer.
- */
+/** The Softish ink: a deep, chromatic version of the sheet's hue. The body ink
+ *  lifts, since much below L 0.30 a dark colour reads as black; the cap keeps
+ *  text reading as text. */
 const PASTEL_INK_LIFT = 0.035;
 const PASTEL_INK_C_SCALE = 2.8;
 const PASTEL_INK_C_MIN = 0.06;
 const PASTEL_INK_C_MAX = 0.095;
 
-/**
- * Harsh: poster - quoting Marathon's five values: acid #C2FE0C, blurple
- * #5200FF, black, white, grey.
- *
- * The first attempt asked for chroma 0.40 at each pigment's own lightness and
- * let hex() clip - a no-op on the presets, since they're already at the wall
- * (all four ask for 0.185, differ only in how much their hue can hold).
- *
- * The lever is lightness instead: every hue has a cusp lightness where it
- * holds most chroma, different per hue (chartreuse cusps high, violet dark).
- * Taking a pigment to its own cusp turns green into acid rather than mud.
- *
- * BOLD_C is asked for at the cusp, deliberately past every hue's wall, so
- * hex() answers with the wall itself. The pull dials back from full commitment.
- */
+/** Harsh: poster. Each pigment goes to its hue's cusp lightness, where it holds
+ *  most chroma. BOLD_C is past every hue's limit, so hex() clips to the limit. */
 const BOLD_C = 0.40;
-const BOLD_CUSP_PULL = 1;
 const CUSP_LO = 0.35, CUSP_HI = 0.95, CUSP_STEPS = 24;
 
-/**
- * ...and why the cusp alone is still not the answer for the accent.
- *
- * Marathon pairs an acid with a blurple - opposite ends of lightness. Copying
- * that directly put a chartreuse accent at L 0.92 on near-white paper: no
- * edge on the button, unreadable links.
- *
- * So registers are relative to the ground, not each other: **the accent takes
- * the register opposite the sheet**. On near-white paper that's the dark
- * register - descend the cusp along the wall, as vivid as the hue allows,
- * until the button reads against its board. A hue that already cusps dark
- * barely moves.
- *
- * 3:1, not 4.5:1 - the bar for a component against its background; the
- * label's own contrast is repair()'s separate question. Inverts cleanly for a
- * dark sheet: the accent ascends, the second voice follows.
- */
+/** The accent descends from its cusp until it has 3:1 against the sheet (the
+ *  bar for a component): a chartreuse at its cusp is invisible on white. The
+ *  label's contrast is repair()'s question. */
 const BOLD_GROUND = 3;
 const BOLD_STEP = 0.02;
 
-/**
- * The second voice, worn in the register the accent left free - the ground's
- * own, since the accent took the opposite.
- *
- * This is where the light cusp went: roles that can hold it (wash, note tint,
- * chip, --highlight) but never text or a fill something must be read against.
- * Nothing here constructs a colour - the register decides how a hue is worn,
- * the hue is still whatever the board or preset actually had.
- */
+/** The second voice takes the light register: washes and tints, never text. */
 const BOLD_SECOND_L = 0.80;
 
-/**
- * ...and which hue gets to be loud - a separate question this end got wrong
- * for a while.
- *
- * Found on a real board: five cobalt posters, one green photo, Harsh tier -
- * interface came out entirely green. Nothing misfired (blue won the vote,
- * became the sheet, accent went to the counter-hue as intended), but at this
- * tier sheet and ink are erased to near-white/near-black, so the majority hue
- * disappears while the minority owns the screen.
- *
- * So at this tier the seats swap: **the vote's winner takes the accent**,
- * worn opposite the sheet like any accent here, and the displaced
- * counter-colour becomes the second voice in the light register. Every other
- * tier keeps rolesFor()'s answer. A hand-picked colour is untouched.
- *
- * The nudge is the one liberty taken with a hue anywhere in this file: the
- * second voice may turn up to COMPLEMENT_TURN degrees towards the accent's
- * complement, no further (measured board: chartreuse 127 -> 102, still acid,
- * tuned to the blue beside it). A single-hue winner is left alone entirely.
- */
+// At Harsh the sheet is near-white, so the majority hue would vanish: the vote's
+// winner takes the accent and the counter-colour becomes the second voice. That
+// voice may turn COMPLEMENT_TURN degrees towards the accent's complement.
 const BOLD_DEEP_L = 0.475;
 const COMPLEMENT_TURN = 25;
 
-/**
- * The bold sheet's inks and rules: near-black text, hard hairlines, fixed
- * rather than transformed - the poster's typography, same at every hue, so the
- * accent is the only loud thing. Papers are not here; they keep PLAIN_PAPER
- * above, already the white this end wants.
- */
+/** The bold sheet's inks and rules, fixed at every hue so only the accent is
+ *  loud. Papers follow PLAIN_PAPER. */
 const BOLD_SHEET: Record<string, Tone> = {
   '--ink':    { L: 0.135, C: 0.012 },
   '--ink-2':  { L: 0.310, C: 0.018 },
@@ -778,14 +451,7 @@ export const pastelInk = (t: Tone, token: string): Tone => ({
   C: clamp(t.C * PASTEL_INK_C_SCALE, PASTEL_INK_C_MIN, PASTEL_INK_C_MAX),
 });
 
-/**
- * Where this hue holds its most colour.
- *
- * Sampled, not solved - a closed form needs per-hue face-of-the-solid logic,
- * and this runs a handful of times per palette on a single-maximum curve, so a
- * coarse walk suffices. Range stops short of both ends: near-black or
- * near-white holds almost no chroma whatever the hue.
- */
+/** The lightness at which this hue holds most chroma, by a coarse walk. */
 export function cuspL(h: number): number {
   let best = CUSP_LO, most = -1;
   for (let i = 0; i <= CUSP_STEPS; i++) {
@@ -796,61 +462,31 @@ export function cuspL(h: number): number {
   return best;
 }
 
-/**
- * A pigment dressed for the plain end: taken to its hue's cusp and asked for
- * more chroma than sRGB holds there, so hex() answers with the wall.
- * Exported for tools/gen-tier-palettes.mjs.
- */
+/** A pigment dressed for the plain end. Exported for tools/gen-tier-palettes.mjs. */
 export const bolden = (t: Tone, h: number): Tone =>
-  ({ L: t.L + (cuspL(h) - t.L) * BOLD_CUSP_PULL, C: BOLD_C });
+  ({ L: t.L + (cuspL(h) - t.L), C: BOLD_C });
 
-/**
- * The plain end's two supporting registers, at the wall. The hue is the
- * caller's; neither touches it.
- *
- * `boldSecond` (light) is the only one an extraction uses - the winner takes
- * the accent and is already the deep voice. `boldDeep` is for the four
- * authored palettes, whose accent was chosen by a person and can't move - a
- * preset with a spare dominant hue wears it deep. Both exported for
- * tools/gen-tier-palettes.mjs.
- */
+/** The plain end's supporting registers. Extraction uses `boldSecond`;
+ *  `boldDeep` is for the authored palettes in tools/gen-tier-palettes.mjs. */
 export const boldSecond = (): Tone => ({ L: BOLD_SECOND_L, C: BOLD_C });
 export const boldDeep = (): Tone => ({ L: BOLD_DEEP_L, C: BOLD_C });
 
-/**
- * `h` turned towards `target` by at most `limit` degrees, the signed shortest
- * way round - so a hue at 350 turns forwards past 0 rather than the long way
- * down through the greens. warmer() and the plain end's complement nudge are
- * the same move at different anchors.
- */
+/** `h` turned towards `target` by at most `limit` degrees, the short way round. */
 const toward = (h: number, target: number, limit: number) => {
   const d = ((target - h + 540) % 360) - 180;
   return h + Math.sign(d) * Math.min(Math.abs(d), limit);
 };
 
-/**
- * A bold accent walked down the wall until it can be seen on its own sheet.
- *
- * Every step re-asks for BOLD_C, so hex() hands back the wall at *that*
- * lightness rather than the cusp's chroma carried down - as loud as the hue
- * allows the whole way. Stops at CUSP_LO to avoid a loop on a ground no colour
- * can clear. Exported for tools/gen-tier-palettes.mjs.
- */
+/** A bold accent walked down until it reads on `paper`, stopping at CUSP_LO.
+ *  Exported for tools/gen-tier-palettes.mjs. */
 export function toGround(t: Tone, h: number, paper: string): Tone {
   let L = t.L;
   while (L > CUSP_LO && contrast(hex(L, t.C, h), paper) < BOLD_GROUND) L -= BOLD_STEP;
   return { L: Math.max(L, CUSP_LO), C: t.C };
 }
 
-/**
- * Where the plain end's second voice sits: its own hue, nudged at most
- * COMPLEMENT_TURN degrees towards the accent's complement.
- *
- * Returns null when the two match - a one-hue board has no second voice to
- * find, and turning its only hue would invent one. Caller decides which hue is
- * asked about: extraction hands over the counter-colour, gen-tier-palettes.mjs
- * hands over each preset's paper (a preset's accent is authored, not won).
- */
+/** The plain end's second voice hue, or null when it matches the accent's: a
+ *  one-hue board has none. */
 export function counterTurn(h: number, accentH: number): number | null {
   if (apart(h, accentH) < MIN_SEP) return null;
   return (toward(h, accentH + 180, COMPLEMENT_TURN) + 360) % 360;
@@ -865,27 +501,14 @@ const asIs: Dress = t => t;
 const dressFor = (tier: number | undefined): Dress =>
   tier === 0 ? t => pastel(t) : tier === 2 ? bolden : asIs;
 
-/**
- * The tables, bent by what the photographs are. Null traits leaves them be.
- *
- * The square root keeps this a dial rather than a switch - a straight ratio
- * pins to one stop or the other for nearly every real board (measured: 3 of 4
- * pinned). Under a root the middle stays responsive and extremes arrive
- * slowly, the honest shape since 2x the chroma in a photo isn't 2x the colour
- * in a palette.
- *
- * Every field of `traits` is optional and independent - a hand-picked colour
- * brings no photographs but is still subject to the axis.
- */
+/** The tables, bent by what the photographs are. The square root keeps vividness
+ *  a dial: a straight ratio pins most boards to one stop. */
 function temper(traits: Traits) {
   const scale = traits?.vivid != null
     ? clamp(Math.sqrt(traits.vivid / REF_VIVID), VIVID_FLOOR, VIVID_CEIL) : 1;
   const key = traits?.key != null
     ? clamp((traits.key - REF_KEY) * KEY_GAIN, -KEY_DOWN, KEY_UP) : 0;
-  // The axis overrules the photographs about the paper: at the plain end the
-  // sheet is white because that's what that end *is*, not because the
-  // pictures were bright. Bold inks/rules are the axis's one reach past the
-  // paper - fixed in BOLD_SHEET above.
+  // At the plain end the sheet is white whatever the pictures were.
   const bold = traits?.tier === 2, soft = traits?.tier === 0;
   const shift = bold ? PLAIN_PAPER - SHEET['--paper'].L
     : key - (soft ? PASTEL_PAPER_DROP : 0);
@@ -894,8 +517,6 @@ function temper(traits: Traits) {
   const sheet: Record<string, Tone> = {}, pigment: Record<string, Tone> = {};
   for (const [key, { L, C }] of Object.entries(SHEET)) {
     const paper = PAPERS.includes(key);
-    // The soft inks are the one part of the sheet that's a colour of its own,
-    // not a dye - see PASTEL_INK_LIFT. Everything else is the table moved and scaled.
     sheet[key] = bold && BOLD_SHEET[key] ? { ...BOLD_SHEET[key] }
       : soft && !paper ? pastelInk({ L, C: C * scale }, key)
       : { L: paper ? clamp(L + shift, 0, 1) : L, C: C * (paper ? paperDye : inkDye) };
@@ -904,14 +525,8 @@ function temper(traits: Traits) {
   return { sheet, pigment, leafy: { L: LEAFY.L, C: LEAFY.C * scale } };
 }
 
-/**
- * What the repair pass will not let through.
- *
- * Floors, not targets - the presets clear these comfortably. Body ink is held
- * to AA for normal text against its sheet; the secondary ink to the
- * large-text ratio, since that's what it's used for; the accent has to carry
- * a button.
- */
+/** Contrast floors against the sheet for repair(): body ink, then secondary and
+ *  faint. The accent has to carry a button. */
 const FLOOR = {
   '--ink': 7,
   '--ink-2': 4.5,
@@ -919,19 +534,8 @@ const FLOOR = {
 };
 const ACCENT_FLOOR = 4.5;
 
-/**
- * A full set of pigment tokens from one to three hues.
- *
- * `hues` is either bare angles or peaksOf()'s `{ h, standing }`. Extraction
- * hands over the second so rolesFor() ranks on board share; anything that only
- * knows an angle gets the old distance rule, right when there's no board to weigh.
- *
- * `traits` is what the photographs were - see temper(). Absent, the tables
- * stand as measured.
- *
- * Exported separately from extractPalette() so the rule can be tested on hues
- * chosen to break it, without going through a histogram first.
- */
+/** A full set of pigment tokens from one to three hues, given as bare angles or
+ *  peaks. Without `traits` the tables stand as measured. */
 export function paletteFor(hues: (number | Peak)[], traits: Traits = null) {
   if (!hues.length) return null;
   return build(rolesFor(hues), traits);
@@ -939,35 +543,22 @@ export function paletteFor(hues: (number | Peak)[], traits: Traits = null) {
 
 function build(roles: Roles, traits: Traits): Vars {
   const { sheet, pigment, leafy } = temper(traits);
-  // The axis dresses every pigment after measurement and the dials have said
-  // their piece - a pastel is a pastel *of this board's colour*, and a bold
-  // accent clips to its own hue's wall rather than a table's.
   const dress = dressFor(traits?.tier);
   const vars: Vars = {};
 
   for (const [key, { L, C }] of Object.entries(sheet)) vars[key] = hex(L, C, roles.sheet);
 
-  // What the accent is made of: the photographs' own lightness/chroma at that
-  // hue where measured, the tables where not. Normalised here rather than at
-  // each hex() call, since the cusp search dresses by hue and needs the final
-  // printed angle.
+  // Hues are normalised here because the cusp search dresses by the printed angle.
   const bold = traits?.tier === 2;
-  // At the plain end the seats swap: the vote's winner takes the accent and
-  // the counter-colour rolesFor() picked becomes the second voice - see the
-  // COMPLEMENT_TURN block. Only for a multi-hue board; a one-hue board has no
-  // seats to swap.
+  // The Harsh seat swap (see COMPLEMENT_TURN), on a multi-hue board only.
   const swap = bold && apart(roles.sheet, roles.accent) >= MIN_SEP;
   const accentH = ((swap ? roles.sheet : roles.accent) + 360) % 360;
-  // The second voice, nudged towards the accent's complement - and where the
-  // seats swapped, the third real hue moves to the wash.
   const secondH = (swap ? counterTurn(roles.accent, accentH) : roles.leafy) ?? roles.leafy;
   const leafyH = (secondH + 360) % 360;
   const washH = ((swap ? roles.leafy : roles.warm) + 360) % 360;
 
-  // At the plain end the accent is two colours depending on fill vs text:
-  // --accent stays at the cusp, --accent-text walks down the wall until
-  // legible on the sheet above. Elsewhere the two are one colour and the
-  // stylesheet aliases the second.
+  // At the plain end --accent is the fill at the cusp and --accent-text walks
+  // down until legible.
   const accentTone = swap ? roles.tone?.sheet : roles.tone?.accent;
   const accentInk = dress(wearable(accentTone) || pigment['--accent'], accentH);
   if (bold) {
@@ -978,26 +569,17 @@ function build(roles: Roles, traits: Traits): Vars {
   const leafyInk = bold ? boldSecond() : dress(leafyBase, leafyH);
 
   for (const [key, { L, C }] of Object.entries(pigment)) {
-    // --accent-warm is the one pigment no photograph supplied (rolesFor() turns
-    // it out of the sheet's hue), so it keeps the table, bent by the vivid
-    // dial and dressed like everything else.
+    // No photograph supplied --accent-warm, so it keeps the table's tone.
     if (key === '--accent-warm') {
       const warm = bold ? boldSecond() : dress({ L, C }, washH);
       vars[key] = hex(warm.L, warm.C, washH);
       continue;
     }
-    // --accent-deep derives from the dressed accent rather than dressing
-    // itself, so it stays the accent's own darker twin at every tier.
     const ink = key === '--accent-deep' ? deepen(accentInk) : accentInk;
     vars[key] = hex(ink.L, ink.C, accentH);
   }
 
-  // Told apart by lightness when hue can't - see ANALOGOUS. Dropped rather
-  // than raised, since --leafy is a wash on a light sheet with room downwards.
-  //
-  // Not at the plain end, where both supporting voices already sit at a named
-  // lightness chosen against the accent's - dropping further would spend the
-  // register on a separation it already made.
+  // See ANALOGOUS. Not at the plain end, whose lightnesses are already apart.
   const crowded = !bold && apart(roles.accent, roles.leafy) < ANALOGOUS;
   vars['--leafy'] =
     hex(crowded ? leafyInk.L - LEAFY_DROP : leafyInk.L, leafyInk.C, leafyH);
@@ -1005,18 +587,9 @@ function build(roles: Roles, traits: Traits): Vars {
   return repair(vars, roles, sheet, accentInk, traits?.tier);
 }
 
-/**
- * Push lightness apart until the palette is legible, and say so if it can't be.
- *
- * Only L moves. Hue is the photographs' answer, not ours to change; chroma
- * keeps the palette tinted rather than saturated, and spending it here trades
- * legibility for grey. Lightness is the axis contrast is made of - the whole
- * reason this file works in OKLab.
- *
- * Works from the tempered tables it's handed, not from SHEET/PIGMENT directly
- * - a vivid board's ink already starts with more chroma, and re-deriving from
- * the means would quietly undo that. `accentInk` is the fallback target below.
- */
+/** Push lightness apart until the palette is legible. Only L moves: hue is the
+ *  photographs', and spending chroma trades legibility for grey. Works from the
+ *  tempered tables, not SHEET and PIGMENT. */
 function repair(vars: Vars, roles: Roles, sheet: Record<string, Tone>, accentInk: Tone,
   tier?: number): Vars {
   const paper = vars['--paper'];
@@ -1030,19 +603,12 @@ function repair(vars: Vars, roles: Roles, sheet: Record<string, Tone>, accentInk
     }
   }
 
-  // The accent carries a button, and what sits on it is the sheet mixed
-  // towards white - tested as it will actually render, not against nominal
-  // white. A hue that can't clear the floor with a light label gets a dark
-  // one instead (Peacock's gold needed this by hand).
+  // The label on the accent is the sheet mixed towards white, tested as it
+  // renders. A hue that cannot carry it gets an ink label.
   const light = mixHex(paper, '#ffffff', 0.55);
 
-  // Neither end lets the darkening loop run - it would be the axis overruling
-  // itself. A pastel accent can never hold a light label (darkening un-pastels
-  // it); a bold accent is already walked as far down its wall as its *sheet*
-  // needed (toGround()), and walking further for its *label* spends the
-  // tier's loudness on a contrast that has a second answer. So the label is
-  // chosen instead: whichever of ink or light mix wins - ink on a pastel,
-  // light mix on nearly every bold accent.
+  // Neither end of the axis darkens the accent (it would undo pastel or bold):
+  // the label is chosen instead.
   if (tier === 0 || tier === 2) {
     vars['--accent-fg'] =
       contrast(vars['--accent'], vars['--ink']) >= contrast(vars['--accent'], light)
@@ -1056,71 +622,45 @@ function repair(vars: Vars, roles: Roles, sheet: Record<string, Tone>, accentInk
     vars['--accent'] = hex(L, C, roles.accent);
     if (L === 0) break;
   }
-  // Always named, never left to the stylesheet default - an extraction that
-  // needed the dark label shouldn't leave it for the next one that doesn't,
-  // since applying a look adds tokens and only a changed look removes them.
+  // Always named: applying a look only adds tokens, so the last one would linger.
   vars['--accent-fg'] = light;
   if (contrast(vars['--accent'], light) < ACCENT_FLOOR) {
-    // Darkening didn't get there - yellows run out of gamut before lightness.
-    // Flip the label to ink, restore the accent's wanted lightness.
+    // Yellows run out of gamut first: use an ink label and the wanted lightness.
     vars['--accent'] = hex(accentInk.L, accentInk.C, roles.accent);
     vars['--accent-fg'] = vars['--ink'];
   }
   return alias(vars);
 }
 
-/**
- * --accent-text, wherever the tier didn't give it one of its own.
- *
- * Written out rather than left to the stylesheet's `var(--accent)` default,
- * same reason as --accent-fg: applying a look only adds tokens, so a Harsh
- * palette's wall-descended value would otherwise leak into the next palette
- * built at another tier. Last thing to touch the accent is repair() above,
- * hence here and not build().
- */
+/** --accent-text where the tier set none, written out so a Harsh value cannot
+ *  linger into the next palette. */
 function alias(vars: Vars): Vars {
   vars['--accent-text'] ||= vars['--accent'];
   return vars;
 }
 
 /**
- * A whole palette from one chosen colour.
- *
- * What the Pigment control does now. Picking an accent used to move one token
- * while the sheet stayed put, with a second control for paper - easy to put
- * out of tune, and a blue accent on a cream sheet was the easiest mistake.
- *
- * The exact colour picked is kept - unlike paletteFor(), which has no opinion
- * to honour: someone who picks #3355ff and gets a different blue back has been
- * overruled by their own picker. So the hue builds the sheet and the pick
- * itself stands as `--accent`.
- *
- * Which means repair() can't darken the accent for its contrast floor - that
- * would overrule the pick. The label moves instead: whichever of light mix or
- * ink reads better.
- *
- * Monochrome where an extraction isn't: the pick is both sheet hue and accent,
- * so --accent-deep stays its darker twin. Sending the accent across the wheel
- * the way rolesFor() does would answer a question nobody asked.
+ * A whole palette from one chosen colour, the Pigment control. Its hue builds
+ * the sheet and the exact pick stays as --accent, so the label moves for
+ * contrast, never the accent. Null for a grey or a malformed value.
  */
 export function paletteFromAccent(picked: string, { tier = 1 }: { tier?: number } = {}) {
   if (!/^#[0-9a-f]{6}$/i.test(picked)) return null;
   const chosen = picked.toLowerCase();
   const { C, h } = oklch(...parseHex(chosen));
-  // A grey has no hue to build from - every direction is equally wrong, and
-  // the bins would hand back rounding noise.
+  // A grey's hue is rounding noise.
   if (C < NEUTRAL_C) return null;
 
   const vars = build(
     { sheet: h, accent: h, leafy: (h + LEAFY_SOLO_TURN) % 360, warm: warmer(h) },
-    // The axis applies to a hand-picked colour exactly as to an extracted one
-    // - sheet and other pigments dress for the tier - but the pick itself
-    // stands at every stop; dressing it pastel or bold would overrule it.
     { tier });
+  return wearPick(vars, chosen);
+}
+
+/** Put a hand-picked colour on a built palette as its accent. */
+function wearPick(vars: Record<string, string>, chosen: string) {
   vars['--accent'] = chosen;
-  // The text form follows the pick, not the built palette, even at the plain
-  // end - the wall descent is a statement about a colour the extraction
-  // *chose*, and running it on a typed colour is the same overruling.
+  // The text form follows the pick too, even at the plain end.
   vars['--accent-text'] = chosen;
   const light = mixHex(vars['--paper'], '#ffffff', 0.55);
   vars['--accent-fg'] =
@@ -1128,72 +668,34 @@ export function paletteFromAccent(picked: string, { tier = 1 }: { tier?: number 
   return vars;
 }
 
-/**
- * A whole palette from a colour with no hue: the sheet a pick builds, with
- * every colour taken out of it and the pick kept as the accent. Not what the
- * Pigment row does with a grey - that is refused above, on purpose - but the
- * debug wallpaper switch's, which has to put a white, grey or black family's
- * pieces on a board of their own colour (ui/wallpaper.ts).
- */
+/** A palette with no hue and the pick as accent, for the debug wallpaper switch
+ *  (ui/wallpaper.ts). The Pigment row refuses a grey. */
 export function neutralPalette(picked: string, { tier = 1 }: { tier?: number } = {}) {
   if (!/^#[0-9a-f]{6}$/i.test(picked)) return null;
   const chosen = picked.toLowerCase();
   const vars = build({ sheet: 0, accent: 0, leafy: 0, warm: 0 }, { tier });
   for (const [key, value] of Object.entries(vars)) vars[key] = hex(oklch(...parseHex(value)).L, 0, 0);
-  vars['--accent'] = chosen;
-  vars['--accent-text'] = chosen;
-  const light = mixHex(vars['--paper'], '#ffffff', 0.55);
-  vars['--accent-fg'] =
-    contrast(chosen, light) >= contrast(chosen, vars['--ink']) ? light : vars['--ink'];
-  return vars;
+  return wearPick(vars, chosen);
 }
 
 // ---------------------------------------------------------------------------
 // The dark sheet
 // ---------------------------------------------------------------------------
 
-/**
- * Where the dark sheet sits at each tier, in OKLCh L. Softish a shade lifted,
- * so it is still a coloured paper rather than a night; Harsh nearest black,
- * the poster that acid colours were made for (tokens.css, 3b).
- */
+/** The dark sheet's OKLCh lightness per tier (tokens.css, 3b). */
 const DARK_PAPER = [0.245, 0.215, 0.175];
-/**
- * How deep each palette's night goes, from how dark its light ink was. In the
- * light the four sheets agree about white and are told apart by their print -
- * Orca's 16:1 ink against Tea rose's softer one (tokens.css, section 2). In the
- * dark that difference moves to the sheet, or the four are one charcoal: Orca
- * the deepest, Tea rose the softest. The middle only; the ends have a sheet of
- * their own already.
- */
+/** Middle tier: a darker light ink means a deeper night, or the four presets
+ *  are one charcoal. */
 const DARK_DEPTH = 0.6, DARK_DEPTH_MAX = 0.03;
-/**
- * How much of its own hue the dark sheet takes, against the light one's. A
- * light sheet is held near neutral so it does not cast the photographs, and
- * at the bottom of the scale the same chroma reads as none at all, which left
- * four palettes on one grey. Capped per tier, below any cast a picture shows.
- */
+/** The dark sheet takes more of its hue than the light one, which would read as
+ *  grey down there; capped per tier. */
 const DARK_SHEET_DYE = 2.2;
 const DARK_SHEET_C = [0.024, 0.016, 0.012];
-/**
- * The one hue a dark sheet may not keep. A light sheet at 90 degrees is cream;
- * the same angle at the bottom of the scale is olive-brown, and every surface
- * built from it - cards, wells, the notes mixed into them - goes the colour of
- * mud. Papyrus's Softish board was all of it. Warm sheets in that band are
- * turned towards red, where dark and warm is walnut or leather, by up to
- * DARK_UNMUD degrees at the band's middle and nothing at its edges, so Absinthe's
- * green-gold and Tea rose's pink do not move. Its chroma stays: drained to a
- * warm charcoal it was tried, and lost the board its warmth.
- */
+/** Cream (hue 90) turns olive-brown when dark, so warm sheets in that band turn
+ *  towards red, most at its middle. Chroma stays. */
 const MUD_H = 90, MUD_WIDTH = 25, DARK_UNMUD = 36;
-/**
- * Where the accent climbs when that turn brings the sheet near it. Turning
- * Papyrus's cream out of the mud put the walnut 6 degrees from its terracotta,
- * where in the light the two stand 43 apart, and the orange melted into the
- * board. Turning the accent away was tried and made it coral - pink, not
- * Papyrus. It keeps its hue and stands off by lightness instead: a lighter
- * orange, by as much of the way here as the hues lost of their 16 degrees.
- */
+/** If that turn brings the sheet's hue near the accent's, the accent keeps its
+ *  hue and climbs towards this lightness. */
 const DARK_NEAR_L = 0.71, DARK_NEAR_SPAN = 16;
 const unmud = (h: number) =>
   h - DARK_UNMUD * Math.max(0, 1 - Math.abs(((h - MUD_H + 540) % 360) - 180) / MUD_WIDTH);
@@ -1227,25 +729,17 @@ const DARK_LINE = 0.42;
 /** The sheet's ramp: every token between paper and ink, each keeping its place on the way across. */
 const RAMP = ['--paper-2', '--paper-3', '--rule', '--rule-2', '--ink', '--ink-2', '--ink-3'];
 
-/**
- * A pigment raised until it clears `ground` against the dark sheet - toGround()
- * turned upwards - keeping its place against the wall rather than its chroma.
- * A preset's accent is the wall at its light lightness, and carrying that
- * clipped number up left Absinthe's acid an olive and Orca's teal a grey-green;
- * the same share of what the hue holds at the new lightness is the same colour,
- * risen. A photograph's softer pigment keeps its softness the same way.
- */
+/** A pigment raised until it clears `ground` on the dark sheet, keeping its share
+ *  of the hue's maximum chroma, not its chroma, so acid does not turn olive. */
 function lift(t: Tone, h: number, paper: string, ground: number, reach = DARK_REACH, near = 0): Tone {
   const share = clamp(t.C / Math.max(maxChroma(t.L, h, BOLD_C), 1e-4), 0, 1);
   const at = (L: number) => share * maxChroma(L, h, BOLD_C);
   let L = t.L;
   while (L < CUSP_HI && contrast(hex(L, at(L), h), paper) < ground) L += BOLD_STEP;
-  // And on towards where the hue holds most colour, if that is higher: a teal
-  // clears the ground at L 0.59 with a tenth of the chroma it has at its cusp.
-  // Capped, so a light-cusping hue stays a pigment and does not become a light.
+  // On towards the cusp if higher (teal holds little where it first clears),
+  // capped so a light hue stays a pigment.
   L = Math.min(Math.max(L, Math.min(cuspL(h), reach)), CUSP_HI);
-  // A sheet that came near the pigment's hue: the rest of the way, by lightness.
-  // Up there the wall is lower, so the share would wash it out: that climb goes at full colour.
+  // Sheet near this hue: separate by lightness, at full chroma or it washes out.
   if (near > 0) {
     L = Math.max(L, L + (DARK_NEAR_L - L) * near);
     const wall = maxChroma(L, h, BOLD_C);
@@ -1255,22 +749,10 @@ function lift(t: Tone, h: number, paper: string, ground: number, reach = DARK_RE
 }
 
 /**
- * A light palette's dark twin, token for token.
- *
- * One transform for everything: the four presets go through it once, in
- * tools/gen-dark-palettes.mjs, and a Dynamic or hand-picked palette goes
- * through it every time it is painted, so a board looks dark by the same
- * rules whatever its colours came from. The board keeps the light palette;
- * this is only what the screen shows, which is why a board saved in the dark
- * opens light on a light machine.
- *
- * The ramp is mirrored rather than inverted: each token keeps how far it sat
- * from the paper towards the ink, so a well is still a step off the sheet and
- * a rule still a line. The card is the exception, lifted above the sheet
- * instead of sinking under it. Pigments keep their hue and chroma and only
- * rise, to where they read on the dark - toGround()'s walk, the other way.
- *
- * Only tokens the input carries as #rrggbb come back. `tier` picks the sheet.
+ * A light palette's dark twin, token for token, for the presets
+ * (tools/gen-dark-palettes.mjs) and for painted palettes alike. The board keeps
+ * the light one. Each ramp token keeps its place between paper and ink; the
+ * card lifts above the sheet. Only tokens given as #rrggbb come back.
  */
 export function darkSheet(vars: Vars, tier = 1): Vars {
   const read = (key: string) =>
@@ -1296,8 +778,7 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
     if (!t) continue;
     const at = clamp((fromP - t.L) / Math.max(fromP - fromI, 0.1), 0, key === '--rule-2' ? DARK_LINE : 1);
     let L = P + at ** DARK_SPREAD * (DARK_INK - P);
-    // The paper's half of the ramp takes the sheet's dye, or the wells and rules
-    // read greyer than the sheet they are cut into; the print's half its own.
+    // The paper's half of the ramp takes the sheet's dye, or it reads greyer than the sheet.
     const C = at < 0.5 ? Math.min(t.C * DARK_SHEET_DYE, DARK_SHEET_C[tier] ?? DARK_SHEET_C[1])
       : Math.min(t.C, printC);
     // And the sheet's turn out of the mud; light print in that band is cream, and stays.
@@ -1305,8 +786,7 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
     // The light floors, held the other way: up, not down.
     const floor = floors[key];
     while (floor && L < 1 && contrast(hex(L, C, h), ground) < floor) L += 0.02;
-    // A line stands off the dark as far as it stood off the light, and no further:
-    // placed by position alone, a rule came out twice as strong, a white outline.
+    // A rule has no more contrast on the dark than it had on the light.
     if (paper && (key === '--rule' || key === '--rule-2')) {
       const was = contrast(vars[key], vars['--paper']);
       while (L > P && contrast(hex(L, C, h), ground) > was) L -= 0.01;
@@ -1355,34 +835,18 @@ function warmer(h: number) {
   return toward(h, WARM_ANCHOR, WARM_TURN);
 }
 
-/**
- * The whole job: pixels in, tokens out.
- *
- * Returns null rather than a grey palette when the pictures have no colour
- * worth taking - a B&W board, or nothing at all. The caller's move then is to
- * leave the look alone, which null says and an all-neutral palette doesn't.
- */
+/** Pixels in, tokens out. Null when the pictures have no colour, so the caller
+ *  leaves the look alone. */
 export function extractPalette(chunks: Chunk[], { tier = 1 }: { tier?: number } = {}) {
   const board = readBoard(chunks);
-  // The rich peaks, not huesOf()'s bare angles: rolesFor() ranks on standing,
-  // which huesOf() drops on its way out.
+  // Peaks, not huesOf(): rolesFor() ranks on standing.
   const hues = peaksOf(board);
   if (!hues.length) return null;
   return paletteFor(hues, { vivid: board.vivid, key: board.key, tier });
 }
 
-/**
- * The dominant colours of one picture, as `#rrggbb` strings, strongest first.
- *
- * Same read the Dynamic palette does (readBoard()'s vote, peaksOf()'s ranked
- * peaks) but stopped a step earlier: hands back each peak's *measured* tone
- * rather than synthesising a styled sheet, which is what a swatch wants. A
- * peak with no measured tone is skipped rather than invented at a table value.
- *
- * Takes one chunk, so a caller sampling a single image gets only that image's
- * colours. Returns fewer than `n` for a picture with fewer distinct hues, and
- * nothing for a picture with no colour worth taking.
- */
+/** One picture's dominant colours as #rrggbb, strongest first, at their measured
+ *  tone. At most `n`; none for a picture with no colour. */
 export function dominantColors(chunk: Chunk, n = 5) {
   const peaks = peaksOf(readBoard([chunk]));
   const out = [];
@@ -1398,15 +862,8 @@ export function dominantColors(chunk: Chunk, n = 5) {
 // Reading the board
 // ---------------------------------------------------------------------------
 
-/**
- * How many pictures a palette is read from when nobody says, newest first.
- *
- * Was a hard ceiling, now a default: `paletteSources: 0` means every picture
- * and arrives here as ALL_SOURCES_MAX. The ceiling was never about
- * correctness (a palette from forty photos is fine) but about decode cost -
- * asking for all of them means paying it. Each picture counts the same
- * whatever its size or vividness - see huesOf().
- */
+/** Pictures read by default, newest first; the limit is decode cost.
+ *  `paletteSources: 0` arrives as ALL_SOURCES_MAX. */
 export const MAX_SOURCES = 24;
 
 /** The hard cap on "Every photo": past about 120 the hues converge and only the cost grows. */
@@ -1415,47 +872,29 @@ export const ALL_SOURCES_MAX = 120;
 /** Each one drawn this big. 48x48 is 2304 pixels, and enough to vote with. */
 const SAMPLE = 48;
 
-/**
- * Pixels from a list of image URLs.
- *
- * Downscaled hard on the way in - not just for speed: drawing into 48x48
- * averages the photo, close enough to a blur that single-pixel noise and JPEG
- * artefacts stop voting. Full size would answer a question nobody asked.
- *
- * Failures are skipped rather than thrown - one undecodable picture should
- * cost its own vote and nothing else.
- */
+/** Pixels from a list of image URLs, drawn down to 48x48 so noise and JPEG
+ *  artefacts do not vote. A picture that fails is skipped. */
 export async function samplePixels(urls: string[], limit = MAX_SOURCES) {
   const ctx = sampler();
   if (!ctx) return [];
-  // A falsy limit is the default, not none: 0 reaching here means a caller
-  // that hasn't looked the setting up, not "read nothing".
+  // A falsy limit means the default, not none.
   const asked = limit || MAX_SOURCES;
   const n = Math.max(1, Math.min(asked, ALL_SOURCES_MAX));
   const out = [];
   for (const url of urls.slice(0, n)) {
     try {
       const src = await frameFor(url);
-      // One canvas for all of them, cleared between pictures - a transparent
-      // PNG would otherwise vote with whatever was underneath it.
+      // Or a transparent PNG votes with the picture drawn before it.
       ctx.clearRect(0, 0, SAMPLE, SAMPLE);
       ctx.drawImage(src, 0, 0, SAMPLE, SAMPLE);
       out.push(ctx.getImageData(0, 0, SAMPLE, SAMPLE).data);
-      // Only the bitmap half of frameFor()'s answer has this - the <img>
-      // fallback doesn't, which the optional call already says.
       if ('close' in src) src.close();
     } catch { /* one picture, one lost vote */ }
   }
   return out;
 }
 
-/**
- * Somewhere to draw 48x48, whatever the browser has.
- *
- * OffscreenCanvas first (puts nothing in the document), a real <canvas>
- * otherwise - which used to mean the whole feature failed silently rather than
- * falling back, since the throw landed in the same catch as "this PNG is corrupt".
- */
+/** A 48x48 context: OffscreenCanvas, else a <canvas>. */
 function sampler() {
   try {
     if (typeof OffscreenCanvas === 'function') {
@@ -1464,28 +903,17 @@ function sampler() {
       if (ctx) return ctx;
     }
   } catch { /* fall through to the DOM */ }
-  if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SAMPLE;
   return canvas.getContext('2d', { willReadFrequently: true });
 }
 
-/**
- * The picture at `url`, as something drawImage() will take.
- *
- * Fetched and decoded as a blob rather than handed to an <img> src, because an
- * <img> decides what it's decoding from the MIME type: Chrome sniffs bytes
- * when the type is missing, Firefox doesn't, so a type-less asset extracted in
- * one browser and not the other, silently. createImageBitmap() takes the
- * bytes themselves and has no such opinion; the <img> path is the fallback for
- * anything without it.
- */
+/** The picture at `url` for drawImage(). Decoded from a blob first, because
+ *  Firefox will not decode a type-less asset in an <img>; that is the fallback. */
 async function frameFor(url: string): Promise<ImageBitmap | HTMLImageElement> {
-  if (typeof createImageBitmap === 'function' && typeof fetch === 'function') {
-    try {
-      return await createImageBitmap(await (await fetch(url)).blob());
-    } catch { /* fall through to the element */ }
-  }
+  try {
+    return await createImageBitmap(await (await fetch(url)).blob());
+  } catch { /* fall through to the element */ }
   const img = new Image();
   img.src = url;
   await img.decode();

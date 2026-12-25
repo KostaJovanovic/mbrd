@@ -138,7 +138,7 @@ export function registerPlayer(el: Player, item: Item | null = null): void {
 
 // Tears down every player inside a card being destroyed.
 export function releasePlayers(root: Element): void {
-  for (const el of root.querySelectorAll?.<Player>('audio, video') || []) {
+  for (const el of root.querySelectorAll<Player>('audio, video')) {
     el.pause();
     players.delete(el);
     owners.delete(el);

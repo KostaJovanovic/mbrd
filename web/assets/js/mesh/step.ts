@@ -3,16 +3,16 @@
 // revolutions, edges, assembly transforms, presentation colours.
 // brep.ts tessellates the result (shared with IGES).
 
-import { oversize } from '../consent.ts';
 import {
-  CAPS, MeshError, MeshBuild, type Mesh, clamp01, tooBig,
+  MeshError, MeshBuild, type Mesh, type Place, SAME_PLACE, addFacets, applyPlace, clamp01, composePlace,
+  diagonal, grow, newBox,
 } from './shared.ts';
 import {
   type Curve, type Facet, type Frame, type Loop, type Surface, type Vec,
   circleCurve, compositeShare, coneSurface, cylinderSurface, ellipseCurve, expandKnots, saneDegree,
   extrusionSurface, faceFacets, flatFacets, frame, length, lineCurve, planeSurface,
   polylineCurve, revolutionSurface, splineCurve, splineDomain, splineSurface,
-  sphereSurface, sub, torusSurface, unit,
+  sphereSurface, sub, torusSurface,
 } from './brep.ts';
 
 /** The most records one file may declare. A large aircraft part is a few hundred
@@ -28,9 +28,7 @@ const MAX_FACES = 200_000;
  *  transform. Both are short in every real file; this is the cycle guard. */
 const MAX_FOLLOW = 12;
 
-// ---------------------------------------------------------------------------
-// The exchange structure
-// ---------------------------------------------------------------------------
+// --- The exchange structure ---
 
 type Ref = { ref: number };
 type Typed = { type: string; args: Val[] };
@@ -245,9 +243,7 @@ function readValue(src: string, from: number, depth: number): { value: Val; next
   return { value: Number.isFinite(n) ? n : raw, next: j };
 }
 
-// ---------------------------------------------------------------------------
-// Reading the model
-// ---------------------------------------------------------------------------
+// --- Reading the model ---
 
 type Db = Map<number, Entity>;
 
@@ -284,13 +280,7 @@ function build(db: Db): Mesh {
     if (!facets.length) continue;
     const m = placement.get(id) || null;
     const rgb = colours.get(id) || null;
-    for (const facet of facets) {
-      if (build.count >= CAPS.tri) throw oversize('mesh-triangles', tooBig(CAPS.tri));
-      const p = m ? facet.p.map(q => applyTo(m, q)) : facet.p;
-      const n = m ? facet.n.map(q => spinBy(m, q)) : facet.n;
-      build.tri(p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2], rgb);
-      build.normals(n[0], n[1], n[2]);
-    }
+    addFacets(build, facets, rgb, m);
   }
 
   if (!build.count) throw new MeshError('This STEP file has no surfaces this can draw');
@@ -300,25 +290,17 @@ function build(db: Db): Mesh {
 /** Model bounding diagonal. Needed before tessellation — chord tolerance in
  * brep.ts is relative to model size. */
 function modelSize(db: Db) {
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
+  const box = newBox();
   for (const e of db.values()) {
     if (e.type !== 'CARTESIAN_POINT') continue;
     const c = e.args[1];
     if (!isList(c) || c.length < 3) continue;
-    for (let k = 0; k < 3; k++) {
-      const v = num(c[k]);
-      if (v < lo[k]) lo[k] = v;
-      if (v > hi[k]) hi[k] = v;
-    }
+    grow(box, num(c[0]), num(c[1]), num(c[2]));
   }
-  const span = Number.isFinite(lo[0]) ? Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) : 0;
-  return span > 0 ? span : 1;
+  return diagonal(box);
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
+// --- Geometry ---
 
 function point(db: Db, v: Val): Vec | null {
   const e = at(db, v);
@@ -400,9 +382,8 @@ function surfaceOf(db: Db, v: Val, scaleHint: number, depth = 0): Surface | null
       const f = placementFrame(db, e.args[2]);
       return c && f ? revolutionSurface(c.curve, f, c.domain) : null;
     }
-    // A trimmed or offset surface is drawn as the thing it was made from. The
-    // trim is carried by the face's own loops in every file that writes one, and
-    // an offset of a few thousandths is invisible at a card's size.
+    // Drawn as the surface it was made from: the face's loops carry the trim, and
+    // an offset of a few thousandths is invisible at card size.
     case 'RECTANGULAR_TRIMMED_SURFACE':
     case 'CURVE_BOUNDED_SURFACE':
     case 'RECTANGULAR_COMPOSITE_SURFACE':
@@ -478,9 +459,8 @@ type CurveInfo = { curve: Curve; domain: [number, number] };
  *  curves is three or four in a real file; the build recurses once a level. */
 const MAX_CURVE_DEPTH = 64;
 
-/** Every curve built in this parse, by record number. A curve is a function of
- *  its record alone, and without this a composite whose segments share a
- *  composite was rebuilt once per path to it: twice the work per level. */
+// Every curve built in this parse, by record number: composites that share
+// segments would otherwise double the work at every level.
 const curves = new WeakMap<Db, Map<number, CurveInfo | null>>();
 
 function curveOf(db: Db, v: Val, scaleHint: number, depth = 0): CurveInfo | null {
@@ -525,9 +505,8 @@ function buildCurve(db: Db, v: Val, scaleHint: number, depth: number): CurveInfo
       const ok = points(db, e.args[1]);
       return ok.length >= 2 ? { curve: polylineCurve(ok), domain: [0, ok.length - 1] } : null;
     }
-    // A composite or trimmed curve is followed to what it is made of. Its own
-    // trimming is redundant here: the edge already says which two points it runs
-    // between, and those are what the sampling uses.
+    // Follow to the basis curve: the edge already says which two points it runs
+    // between.
     case 'TRIMMED_CURVE':
       return curveOf(db, e.args[1], scaleHint, depth + 1);
     case 'COMPOSITE_CURVE': {
@@ -557,9 +536,8 @@ function buildCurve(db: Db, v: Val, scaleHint: number, depth: number): CurveInfo
   }
 }
 
-/** A LINE's direction is a VECTOR, whose magnitude is its own argument. Ignoring
- *  it makes every line parameter come out scaled, which is invisible until an
- *  edge is trimmed against a parameter from somewhere else. */
+// A LINE's direction is a VECTOR with its own magnitude argument. Ignoring it
+// scales every line parameter.
 function magnitudeOf(db: Db, v: Val) {
   const e = at(db, v);
   if (!e || e.type !== 'VECTOR') return 1;
@@ -595,19 +573,15 @@ function splineCurveOf(db: Db, e: Entity): CurveInfo | null {
   return { curve: splineCurve(s), domain: splineDomain(s) };
 }
 
-// ---------------------------------------------------------------------------
-// Topology
-// ---------------------------------------------------------------------------
+// --- Topology ---
 
 function readFace(db: Db, face: Entity, scaleHint: number, memo: Map<string, Facet[]>): Facet[] {
   const args = partArgs(face, 'ADVANCED_FACE') || partArgs(face, 'FACE_SURFACE') || face.args;
   const boundList = args[1];
   if (!isList(boundList) || !boundList.length) return [];
-  // Two faces over the same bounds and surface are the same triangles, and
-  // triangulating is the expensive part - a file that points a thousand faces
-  // at one long loop is otherwise a thousand long triangulations.
-  // Keyed by what each bound says rather than by the bound's own record, which
-  // is a cheap thing for a file to write once per face.
+  // Faces with the same bounds and surface are the same triangles, and
+  // triangulating is the expensive part. Keyed by what each bound says, not by
+  // its record, which a file can cheaply write once per face.
   const id = (v: Val) => (isRef(v) ? `#${v.ref}` : String(v));
   const key = [id(args[2]), id(args[3]), ...boundList.map(b => {
     const bound = at(db, b);
@@ -687,10 +661,9 @@ function readLoop(db: Db, v: Val, scaleHint: number): Vec[] {
   return out;
 }
 
-/** Sample one edge as a polyline. Two independent flags: oriented_edge's says
- * vertex order; edge_curve's same_sense says parameter direction. Multiplying
- * both for vertex order (a past bug) walks .F. edges backwards, creating
- * self-crossing boundaries. The product only governs arc direction. */
+// Sample one edge as a polyline. oriented_edge's flag sets vertex order;
+// edge_curve's same_sense sets parameter direction. Vertex order must not use
+// their product, or .F. edges are walked backwards; only arc direction does.
 function sampleEdge(db: Db, edge: Entity, forward: boolean, scaleHint: number): Vec[] {
   const args = partArgs(edge, 'EDGE_CURVE') || edge.args;
   const a = vertexPoint(db, args[1]);
@@ -719,10 +692,8 @@ function sampleEdge(db: Db, edge: Entity, forward: boolean, scaleHint: number): 
       while (dir < 0 && t1 >= t0) t1 -= curve.period;
     }
   }
-  // A curve that is not periodic needs nothing here: `t0` and `t1` are the
-  // parameters of the two ends in the order they are walked, and every
-  // `segments()` measures the span with an absolute value, so running down is
-  // as good as running up.
+  // A non-periodic curve needs nothing here: `segments()` measures the span as an
+  // absolute value, so running down works.
 
   const n = Math.max(1, curve.segments(t0, t1));
   const out: Vec[] = [from];
@@ -738,37 +709,7 @@ function vertexPoint(db: Db, v: Val): Vec | null {
   return point(db, e.args[1]);
 }
 
-// ---------------------------------------------------------------------------
-// Assemblies
-// ---------------------------------------------------------------------------
-
-type Matrix = { m: number[]; t: Vec };
-const UNIT: Matrix = { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
-
-const applyTo = (x: Matrix, p: Vec): Vec => [
-  x.m[0] * p[0] + x.m[1] * p[1] + x.m[2] * p[2] + x.t[0],
-  x.m[3] * p[0] + x.m[4] * p[1] + x.m[5] * p[2] + x.t[1],
-  x.m[6] * p[0] + x.m[7] * p[1] + x.m[8] * p[2] + x.t[2],
-];
-
-const spinBy = (x: Matrix, n: Vec): Vec => unit([
-  x.m[0] * n[0] + x.m[1] * n[1] + x.m[2] * n[2],
-  x.m[3] * n[0] + x.m[4] * n[1] + x.m[5] * n[2],
-  x.m[6] * n[0] + x.m[7] * n[1] + x.m[8] * n[2],
-]);
-
-function times(outer: Matrix, inner: Matrix): Matrix {
-  const m = new Array(9);
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      m[row * 3 + col] =
-        outer.m[row * 3] * inner.m[col] +
-        outer.m[row * 3 + 1] * inner.m[3 + col] +
-        outer.m[row * 3 + 2] * inner.m[6 + col];
-    }
-  }
-  return { m, t: applyTo(outer, inner.t) };
-}
+// --- Assemblies ---
 
 /** Assembly placement: ITEM_DEFINED_TRANSFORMATION between two placements.
  * First rep = component, second = assembly (convention, not spec — reversed
@@ -777,7 +718,7 @@ function times(outer: Matrix, inner: Matrix): Matrix {
  * separate ADVANCED_BREP_SHAPE_REPRESENTATION chained through one. */
 function placements(db: Db) {
   /** Representation entity id -> its parent and the transform into it. */
-  const parent = new Map<number, { to: number; m: Matrix }>();
+  const parent = new Map<number, { to: number; m: Place }>();
   /** Pairs related with no transform between them: same place, two records. */
   const same: [number, number][] = [];
 
@@ -809,16 +750,16 @@ function placements(db: Db) {
     else alias.set(a, b);
   }
 
-  const world = new Map<number, Matrix>();
-  const resolve = (id: number, depth: number): Matrix => {
+  const world = new Map<number, Place>();
+  const resolve = (id: number, depth: number): Place => {
     const had = world.get(id);
     if (had) return had;
-    if (depth > MAX_FOLLOW) return UNIT;
+    if (depth > MAX_FOLLOW) return SAME_PLACE;
     const up = parent.get(id);
     const via = alias.get(id);
-    const m = up ? times(resolve(up.to, depth + 1), up.m)
+    const m = up ? composePlace(resolve(up.to, depth + 1), up.m)
       : via !== undefined ? resolve(via, depth + 1)
-        : UNIT;
+        : SAME_PLACE;
     world.set(id, m);
     return m;
   };
@@ -826,13 +767,13 @@ function placements(db: Db) {
   // Every face under every representation, tagged with that representation's
   // place in the world. Reached by walking down from the representation rather
   // than up from the face, because a face has no back-reference to anything.
-  const out = new Map<number, Matrix>();
+  const out = new Map<number, Place>();
   if (!parent.size) return out;
   const budget = { left: FACE_STEPS };
   for (const [id, e] of db) {
-    if (!e.type.endsWith('SHAPE_REPRESENTATION') && e.type !== 'SHAPE_REPRESENTATION') continue;
+    if (!e.type.endsWith('SHAPE_REPRESENTATION')) continue;
     const m = resolve(id, 0);
-    if (m === UNIT) continue;
+    if (m === SAME_PLACE) continue;
     for (const face of facesUnder(db, e, budget)) out.set(face, m);
   }
   return out;
@@ -840,7 +781,7 @@ function placements(db: Db) {
 
 /** The transform carrying frame `a` onto frame `b`: b's basis times a's inverse,
  *  which for two orthonormal frames is b's basis times a's transpose. */
-function between(a: Frame, b: Frame): Matrix {
+function between(a: Frame, b: Frame): Place {
   const A = [a.x, a.y, a.z];
   const B = [b.x, b.y, b.z];
   const m = new Array(9);
@@ -850,14 +791,13 @@ function between(a: Frame, b: Frame): Matrix {
     }
   }
   const base = { m, t: [0, 0, 0] };
-  const moved = applyTo(base, a.o);
+  const moved = applyPlace(base, a.o);
   return { m, t: [b.o[0] - moved[0], b.o[1] - moved[1], b.o[2] - moved[2]] };
 }
 
-/** What the face walks of one pass (placing, or colouring) may spend between
- *  them. One per pass, not one per walk: eight thousand styled items over one
- *  shell of eight thousand faces walked the shell once each, 7.9 s. Spent, the
- *  rest is left where it is and grey. A time limit, so no Oversize. */
+// Face walks allowed per pass (placing or colouring), shared so many styled
+// items over one large shell stay cheap. Spent, the rest stays put and grey.
+// A time limit, so no Oversize.
 const FACE_STEPS = 4_000_000;
 
 /** Every ADVANCED_FACE reachable from a representation, by id. */
@@ -885,9 +825,7 @@ function facesUnder(db: Db, root: Entity, budget: { left: number }) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Colour
-// ---------------------------------------------------------------------------
+// --- Colour ---
 
 /** Face id → colour. Follows STYLED_ITEM → COLOUR_RGB (six entities deep,
  * every exporter chains them differently). Applied to all faces under the
@@ -949,8 +887,8 @@ function findColour(db: Db, v: Val, depth: number, seen: Set<number>): number[] 
   return null;
 }
 
-/** The nine colours the standard names outright, for the exporters that use
- *  them instead of an RGB triple. */
+// The colours the standard names outright, for exporters that use them instead
+// of an RGB triple.
 const NAMED: Record<string, number[]> = {
   red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1],
   yellow: [1, 1, 0], magenta: [1, 0, 1], cyan: [0, 1, 1],

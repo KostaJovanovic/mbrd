@@ -5,11 +5,10 @@
 import { bus, setSetting } from '../state.ts';
 import { TITLE_ID } from '../board-model.ts';
 import { VERSION } from '../version.js';
-import { el, heldSideways } from '../util.ts';
-import { readPref, removePref, writePref } from '../prefs.ts';
+import { camel, el, heldSideways } from '../util.ts';
+import { readPref, writePref } from '../prefs.ts';
 import { runCommand } from '../notify.ts';
-import { cue } from '../cuelume/engine.ts';
-import { buildPanel, paintPanel } from './panel.ts';
+import { paintPanel } from './panel.ts';
 import { touchSliders } from './controls.ts';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -32,11 +31,7 @@ let sidebar: HTMLElement | null, menuBtn: HTMLElement | null;
 let sliderFocus: SliderFocus;
 /** The board's view, which the panel pans as it comes and goes. */
 let view: Viewport | null = null;
-// A new key, not 'mbrd.boardMode': every phone wrote 'mobile' under the old one
-// on its first boot, back when a narrow screen opened in the Feed, so the old
-// value records that default rather than anybody's choice.
 const MODE_PREF = 'mbrd.layout';
-const OLD_MODE_PREF = 'mbrd.boardMode';
 
 /** From 600px down the panel is the whole screen rather than a sheet at the
  *  side (mobile.css). Above it, it floats over a board you can see. */
@@ -47,7 +42,7 @@ export function panelFillsScreen(
   media: (query: string) => MediaQueryList | undefined =
     query => globalThis.matchMedia?.(query),
 ): boolean {
-  return typeof media === 'function' && !!media(PANEL_SCREEN_QUERY)?.matches;
+  return !!media(PANEL_SCREEN_QUERY)?.matches;
 }
 
 /** Whether an open panel is what the screen is for, and the board behind it is
@@ -63,14 +58,12 @@ export function createMobileSliderFocus(root: HTMLElement, {
   let active: Element | null = null;
   let pointerId: number | null = null;
 
-  const restore = () => {
+  const clear = () => {
     active?.classList.remove('is-slider-active');
     root.classList.remove('is-slider-focus');
     active = null;
     pointerId = null;
   };
-
-  const clear = () => restore();
 
   const begin = (target: Element | null, id: number | null = null) => {
     if (!isMobile() || !target?.matches?.('input[type="range"]')) return false;
@@ -85,7 +78,7 @@ export function createMobileSliderFocus(root: HTMLElement, {
   const end = (id: number | null = null) => {
     if (!active) return false;
     if (pointerId !== null && id !== null && pointerId !== id) return false;
-    restore();
+    clear();
     return true;
   };
 
@@ -105,10 +98,8 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
   menuBtn!.addEventListener('click', e => {
     if (isOpen()) { close(); return; }
     open();
-    // From the keyboard (a click with no pointer behind it, detail 0), focus
-    // goes in with the panel, onto the tab it opened at - or the next Tab
-    // walks the toolbar while the panel it asked for waits off to the side.
-    // A pointer open leaves focus alone; nobody wants a ring on a tap.
+        // From the keyboard (detail 0) focus goes in with the panel; a pointer open
+        // leaves focus alone.
     if (e.detail === 0) {
       sidebar!.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
         ?.focus({ preventScroll: true });
@@ -130,11 +121,8 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
     if (!sidebar!.hasPointerCapture(e.pointerId)) endSliderFocus(e);
   }, true);
 
-  // Seven quick taps on the wordmark. The h1 and not #version, which is a
-  // link whose first tap would open the patch notes - and a way in
-  // that opens something else on the way is not a way in. The counting is a
-  // pure matcher in ui/clean/konami.ts, held by the command table; this is one
-  // listener that forwards a press, which is all the sidebar knows about it.
+    // Seven taps on the wordmark: the h1, not #version, whose first tap opens the
+    // patch notes. ui/clean/konami.ts does the counting.
   const mark = sidebar!.querySelector<HTMLElement>('.wordmark h1');
   mark?.addEventListener('click', () => { cmds.cleanTap?.(); });
 
@@ -144,7 +132,6 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
     if (!btn) return;
     const fn = cmds[camel(btn.dataset.cmd!)];
     if (!fn) return;
-    cue('pick');
     // Via runCommand so rejects surface instead of looking like dead buttons.
     const result: unknown = fn();
     runCommand(result, (btn.textContent || '').trim() || 'That');
@@ -162,7 +149,6 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
 
   // Each device remembers its preferred layout independently. Every screen,
   // a phone's included, opens on the canvas until somebody picks the Feed.
-  removePref(OLD_MODE_PREF);
   cmds.setBoardMode(readPref(MODE_PREF, 'desktop'));
 
   wirePaperOrientation();
@@ -189,15 +175,8 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
   restoreOpen();
 }
 
-/**
- * Wire the two paper-orientation buttons.
- *
- * They used to raise an A4 when pressed with no sheet up, because there was no
- * other way to say "and put one up" - that went with the Show paper button,
- * which says it in one word, and with it the pair became what it looks like:
- * one setting written to one of two values. Still `data-orient` rather than
- * `data-cmd` for exactly that reason - a value, not an action.
- */
+/** Wire the two paper-orientation buttons: `data-orient`, not `data-cmd`, since
+ *  each is a value, not an action. */
 function wirePaperOrientation(): void {
   const row = document.getElementById('paper-orient');
   if (!row) return;
@@ -250,18 +229,16 @@ function setOpen(want: boolean, remember = true): void {
 }
 
 /**
- * Pan the board by half of what the panel covers, so what was in the middle of
- * the window stays in the middle of the part the panel leaves free. Not on a
- * Mobile board, and not where the panel takes over, and not on a reload
- * that restores it (restoreOpen() does not remember), since the saved view
- * already allows for it.
+ * Pan by half of what the panel covers, so the middle of the window stays in the
+ * middle of what is left. Not on Mobile, where the panel takes over, or on a
+ * restore, whose saved view already allows for it.
  */
 function panFor(opening: boolean): void {
   if (!view || !sidebar || view.isMobile || panelTakesOver()) return;
   const reach = panelReach(sidebar);
   const dx = (opening ? reach : -reach) / 2;
-  // The panel's own --dur-base, so the board lands with it rather than drifting
-  // on after (audit 10-05 #12). Held still under reduced motion, as travelMs() was.
+    // The panel's own --dur-base, so the board lands with it; held still under
+    // reduced motion.
   view.viewTo({ x: view.pan.x - dx / view.zoom, y: view.pan.y }, view.zoom, reducedMotion() ? 0 : baseMs());
 }
 
@@ -279,8 +256,3 @@ function restoreOpen(): void {
   setOpen(true, false);
   requestAnimationFrame(() => { sidebar!.style.transition = ''; });
 }
-
-/** Build the panel's DOM. Called before the modules that reach into it. */
-export { buildPanel };
-
-const camel = (s: string): string => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());

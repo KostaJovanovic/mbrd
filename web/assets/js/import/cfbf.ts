@@ -1,8 +1,6 @@
-// CFBF / OLE2 compound file reader. Extracts thumbnails from .doc, .xls, .ppt,
-// .sldprt, Thumbs.db, etc. Reads the FAT sector chains, directory, and mini
-// stream. Thumbnails come from either a dedicated stream (PreviewPNG) or the
-// SummaryInformation property set (property 17, VT_CF). WMF thumbnails are
-// declined (no browser draws them); DIB and PNG are returned.
+// CFBF/OLE2 compound file reader for thumbnails (.doc, .xls, .ppt, .sldprt,
+// Thumbs.db): a PreviewPNG stream or SummaryInformation property 17. PNG and DIB
+// only; no browser draws WMF.
 
 import { dibToBmp, isPng } from './winimage.ts';
 import { le16, le32 } from '../bytes.ts';
@@ -72,12 +70,8 @@ function parse(b: Bytes): Compound | null {
   const at = (s: number) => 512 + s * sectorSize;
   const valid = (s: number) => s >= 0 && s < sectors;
 
-  // Build FAT from header (109 entries) + DIFAT chain.
-  //
-  // A FAT never needs more sectors than the file has, so the list stops there:
-  // a DIFAT sector that names sector 0 a hundred times, or a DIFAT chain that
-  // points back at itself, otherwise grows this list (and the Uint32Array
-  // below) without bound. `seenDifat` is the same guard chain() carries.
+  // FAT from the header's 109 entries and the DIFAT chain, capped at the file's
+  // sector count and guarded by seenDifat against a looping DIFAT.
   const fatSectors: number[] = [];
   for (let i = 0; i < 109 && fatSectors.length < sectors; i++) {
     const s = le32(b, 76 + i * 4);
@@ -99,19 +93,18 @@ function parse(b: Bytes): Compound | null {
   }
   if (!fatSectors.length) return null;
 
-  const fat = new Uint32Array(fatSectors.length * (sectorSize / 4));
-  fatSectors.forEach((s, n) => {
-    const base = at(s);
-    for (let i = 0; i < sectorSize / 4; i++) fat[n * (sectorSize / 4) + i] = le32(b, base + i * 4);
-  });
+  /** An allocation table, from the sectors that hold it. */
+  function table(list: number[]) {
+    const out = new Uint32Array(list.length * (sectorSize / 4));
+    list.forEach((s, n) => {
+      const base = at(s);
+      for (let i = 0; i < sectorSize / 4; i++) out[n * (sectorSize / 4) + i] = le32(b, base + i * 4);
+    });
+    return out;
+  }
+  const fat = table(fatSectors);
 
-  /**
-   * A chain of sector numbers from `start`.
-   *
-   * `seen` is what makes this terminate: a FAT whose entry points back into the
-   * chain it belongs to is a malformed file, not a loop to follow, and without
-   * this the reader hangs on one rather than refusing it.
-   */
+  /** A sector chain from `start`; `seen` stops a looping FAT. */
   function chain(start: number, limit = MAX_CHAIN): number[] {
     const out: number[] = [];
     const seen = new Set<number>();
@@ -167,17 +160,9 @@ function parse(b: Bytes): Compound | null {
   const root = entries.find(e => e.type === ROOT);
   if (!root) return null;
 
-  // ── The mini stream ──
-  //
-  // Everything under the cutoff lives packed inside the root entry's own stream,
-  // indexed by a second allocation table. Thumbnails are usually small, so this
-  // is the path most of them are actually on.
-  const miniFatSectors = chain(le32(b, 60), le32(b, 64) || MAX_CHAIN);
-  const miniFat = new Uint32Array(miniFatSectors.length * (sectorSize / 4));
-  miniFatSectors.forEach((s, n) => {
-    const base = at(s);
-    for (let i = 0; i < sectorSize / 4; i++) miniFat[n * (sectorSize / 4) + i] = le32(b, base + i * 4);
-  });
+  // The mini stream: entries under the cutoff, packed in the root's stream with
+  // their own table. Most thumbnails are here.
+  const miniFat = table(chain(le32(b, 60), le32(b, 64) || MAX_CHAIN));
   const miniStream = root.size > 0 && root.size <= b.length ? read(root.start, root.size) : null;
 
   function readMini(start: number, length: number): Bytes | null {
@@ -228,49 +213,23 @@ const VT_CF = 71;
 const CF_DIB = 8;
 const CF_DIBV5 = 17;
 
-/**
- * The picture inside a compound file, or null.
- *
- * Two places, in the order worth trying. A dedicated stream first because where
- * one exists it is a real PNG at a real size - SolidWorks writes `PreviewPNG` and
- * it is the best picture any of these files hold. The summary property second,
- * which is where everything else keeps a much smaller one.
- */
+/** The picture, or null: a dedicated stream first (SolidWorks' PreviewPNG is the
+ *  best), then the much smaller summary property. */
 export function compoundPicture(doc: Compound): Bytes | null {
   const direct = doc.names().find(n => /^Preview.*PNG$/i.test(n));
   if (direct) {
     const bytes = doc.stream(direct);
     if (bytes && isPng(bytes)) return bytes;
   }
-  // The stream's name really does begin with a 0x05 byte - that is the format's
-  // marker for "this is a property set rather than content", and it is a literal
-  // control character in the string below rather than an escape because that is
-  // the byte the directory holds.
-  // The summary property, and failing that whatever a stream simply opens with.
+  // The stream's name starts with a literal 0x05 byte (a property set).
   return fromSummary(doc.stream('SummaryInformation')) || fromCache(doc);
 }
 
 /**
- * The largest picture sitting whole at the front of a numbered stream.
- *
- * This is what a Thumbs.db is: no summary, no preview stream, just a `Catalog`
- * and one numbered stream per picture in the folder, each holding a JPEG behind
- * a short header whose length has varied by Windows version. Rather than track
- * those versions, the front of each stream is checked for a picture signature -
- * which is bounded, and which also picks up the occasional application that keeps
- * its thumbnail in a stream this module has no name for.
- *
- * Only the *front* of a stream is looked at, and that is what separates this from
- * carving. Scanning a whole compound file for anything that resembles a JPEG
- * would find the pictures inside a document's own content, and a picture from the
- * middle of a document is not a picture of it.
- *
- * Ranked by the size the directory already holds and sniffed largest-first, so
- * only the head of each candidate is read until one opens with a signature - and
- * only that winner is then read in full. This used to materialise *every* stream
- * (each a fresh array plus a chain copy, up to MAX_FILE) to read eight bytes of
- * each, which on a real `.doc`/`.xls` is the whole document walked to find a
- * thumbnail that is usually not even there.
+ * The largest picture at the front of a stream, for a Thumbs.db (a numbered
+ * stream per picture, header length varying by Windows). Fronts only, or a
+ * document's own pictures would be carved out. Sniffed largest first; only the
+ * winner is read in full.
  */
 function fromCache(doc: Compound): Bytes | null {
   const candidates = doc.sizes()
@@ -293,15 +252,8 @@ function fromCache(doc: Compound): Bytes | null {
   return null;
 }
 
-/**
- * The thumbnail property out of a summary-information stream.
- *
- * A property set is a header, a section offset, then a table of (id, offset)
- * pairs into typed values - so finding one property means reading the table
- * rather than scanning. Every offset in the table is relative to the section's
- * own start, which is the step that is easy to get wrong and lands the read in
- * the middle of the author's name.
- */
+/** The thumbnail property: a table of (id, offset) pairs, offsets relative to
+ *  the section's start. */
 function fromSummary(s: Bytes | null): Bytes | null {
   if (!s || s.length < 48) return null;
   const sectionAt = le32(s, 44);

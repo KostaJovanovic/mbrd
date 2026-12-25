@@ -209,13 +209,6 @@ test('a tile with no ispe leaves the cell size to be asked of the frame', () => 
   assert.equal(plan.cellH, 96);
 });
 
-test('a single hvc1 item is its own cell', () => {
-  const plan = readPlan(heic({ primary: 1 }));
-  assert.ok(plan);
-  assert.equal(plan.cellW, plan.width);
-  assert.equal(plan.cellH, plan.height);
-});
-
 test('a grid descriptor stored in idat is found there', () => {
   // The default fixture already puts it in idat; this pins that the other
   // construction method - an offset into the file at large - reads the same.
@@ -239,6 +232,8 @@ test('a single hvc1 item needs no grid at all', () => {
   assert.ok(plan);
   assert.equal(plan.cols, 1);
   assert.equal(plan.rows, 1);
+  assert.equal(plan.cellW, plan.width);
+  assert.equal(plan.cellH, plan.height);
   assert.equal(plan.tiles.length, 1);
   assert.deepEqual([...plan.tiles[0]], [...tile(1)]);
   assert.deepEqual([...plan.hvcC], [...HVCC]);

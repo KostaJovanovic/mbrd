@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { JS, WEB, appCss } from './helpers.js';
+import { JS, WEB, appCss, code } from './helpers.js';
 
 const CSS = join(WEB, 'assets', 'css');
 const sheets = () => readdirSync(CSS).filter(f => f.endsWith('.css')).sort();
@@ -57,21 +57,11 @@ test('the font-size ceiling is not left standing above the real count', () => {
     `FONT_CEILING is ${FONT_CEILING} but only ${found.length} literals are left - lower it.`);
 });
 
-test('the five steps of the type scale are all declared', () => {
+test('the four steps of the type scale are all declared', () => {
   const tokens = sheet('tokens.css');
-  for (const step of ['display', 'title', 'body', 'small', 'tiny']) {
+  for (const step of ['title', 'body', 'small', 'tiny']) {
     assert.match(tokens, new RegExp(`--t-${step}:\\s*[0-9.]+px`), `--t-${step} is no longer declared`);
   }
-});
-
-test('the world-space rule is written down where it applies', () => {
-  // The largest pile is type on a card: off the chrome scale because a card
-  // zooms and --t-* does not. ghosts.css states it once for the whole set;
-  // lose that and eight numbers look like oversights again.
-  const ghosts = sheet('ghosts.css');
-  assert.match(ghosts, /off the type scale on purpose/i, 'ghosts.css no longer says why its sizes are literals');
-  assert.match(ghosts, /world space|world-space/i,
-    'ghosts.css no longer gives the reason - that its type zooms with the board');
 });
 
 // ---------------------------------------------------------------------------
@@ -162,9 +152,8 @@ test('--font-serif-display is declared, and kept by the font menus rather than a
     'a rule now reads this token, so it defends itself and this test can be simplified');
 
   // Comments stripped: a paragraph about a deleted row must not pass.
-  const appearance = readFileSync(join(JS, 'ui', 'appearance.ts'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-  assert.match(appearance, /Playfair/, 'Playfair is no longer offered in the appearance menu');
+  const appearance = code(readFileSync(join(JS, 'ui', 'appearance.ts'), 'utf8'));
+  assert.match(appearance, /BUILTIN_HEADER_FACES/, 'the appearance menu no longer takes the faces from ui/fonts.ts');
   assert.match(readFileSync(join(JS, 'ui', 'fonts.ts'), 'utf8'), /label: 'Playfair'/,
     'Playfair is no longer offered in the font menu - if it is gone from both, --font-serif-display may go too');
 });

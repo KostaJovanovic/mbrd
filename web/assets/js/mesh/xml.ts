@@ -19,9 +19,8 @@ const MAX_DEPTH = 1024;
 export type XmlAttrs = Record<string, string>;
 
 export type XmlHandlers = {
-  /** A start tag, or the start half of a self-closing one. `attrs` is reused
-   *  between calls, so a handler that keeps it must copy it. */
-  open?: (name: string, attrs: XmlAttrs, selfClosing: boolean) => void;
+  /** A start tag, or the start half of a self-closing one. */
+  open?: (name: string, attrs: XmlAttrs) => void;
   /** An end tag, and also the close of a self-closing element - so every
    *  `open` is matched by exactly one `close` and a handler can count depth. */
   close?: (name: string) => void;
@@ -37,8 +36,6 @@ export function scanXML(text: string, on: XmlHandlers) {
   const len = text.length;
   let i = 0;
   let elements = 0;
-  // Reused per tag — rebuilding per element dominates 3MF allocation.
-  let attrs: XmlAttrs = {};
 
   while (i < len) {
     const lt = text.indexOf('<', i);
@@ -66,9 +63,7 @@ export function scanXML(text: string, on: XmlHandlers) {
         i = end < 0 ? len : end + 3;
         continue;
       }
-      // DOCTYPE, and anything else beginning `<!`. Skipped whole, internal
-      // subset included: the bracketed part may contain `>` so the scan for the
-      // end has to know about it, and nothing inside is ever read.
+      // DOCTYPE and any other `<!`, skipped whole, internal subset included.
       i = skipDeclaration(text, lt);
       continue;
     }
@@ -99,9 +94,9 @@ export function scanXML(text: string, on: XmlHandlers) {
     const sp = body.search(/[\s/]/);
     const name = localName(sp < 0 ? body : body.slice(0, sp));
     if (on.open) {
-      attrs = {};
+      const attrs: XmlAttrs = {};
       if (sp >= 0) readAttrs(body, sp, attrs);
-      on.open(name, attrs, selfClosing);
+      on.open(name, attrs);
     }
     if (selfClosing && on.close) on.close(name);
     i = gt + 1;
@@ -135,14 +130,8 @@ function skipDeclaration(text: string, lt: number) {
 
 const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v';
 
-/**
- * `name = "value"`, `name='value'` and `name=value`, in one forward pass.
- *
- * Not a regex: `([^\s=/>]+)\s*=` over a long run of name characters with no
- * `=` after it backtracks through every shorter name at every start, which
- * is quadratic - 160 KB of one attribute name was fifteen seconds. Here a name
- * with no `=` after it is stepped over whole, once.
- */
+// `name = "value"`, `name='value'` and `name=value`, in one forward pass. Not a
+// regex: one backtracks quadratically over a long name with no `=`.
 function readAttrs(body: string, from: number, into: XmlAttrs) {
   const n = body.length;
   let i = from;
@@ -175,10 +164,7 @@ function readAttrs(body: string, from: number, into: XmlAttrs) {
   }
 }
 
-/** `ns:thing` -> `thing`, lowercased. The argument for dropping the prefix is in
- *  the header; lowercasing is the same call every other reader in this family
- *  makes about extensions and tags, and no format here distinguishes two
- *  elements by case. */
+// `ns:thing` -> `thing`, lowercased. See the header for dropping the prefix.
 function localName(raw: string) {
   const colon = raw.indexOf(':');
   return (colon < 0 ? raw : raw.slice(colon + 1)).toLowerCase();
@@ -188,15 +174,9 @@ const NAMED: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
 };
 
-/**
- * The five built-in entities and numeric references. Nothing else.
- *
- * An `&foo;` that is not one of these is left exactly as written rather than
- * dropped: it came from a document that declared it in a DOCTYPE this reader
- * skipped, and in a filename or a material name the literal text is a better
- * answer than an empty string.
- */
-export function decodeEntities(s: string) {
+// The five built-in entities and numeric references only. Anything else was
+// declared in a DOCTYPE this reader skipped, so it is left as written.
+function decodeEntities(s: string) {
   if (s.indexOf('&') < 0) return s;
   return s.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole, body: string) => {
     if (body[0] === '#') {
@@ -212,9 +192,7 @@ export function decodeEntities(s: string) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// A tree, for the one format that needs one
-// ---------------------------------------------------------------------------
+// --- A tree, for the one format that needs one ---
 
 export type XmlNode = {
   name: string;
@@ -225,18 +203,8 @@ export type XmlNode = {
   text: string;
 };
 
-/**
- * The whole document as a tree.
- *
- * Used by the Collada reader and by nothing else, because Collada is the one
- * format here whose geometry is reached by following references across the
- * document - a `<triangles>` names an `<input>` which names a `<source>` which
- * names a `<float_array>`, and the array may appear before or after the thing
- * that uses it. A scan cannot resolve that in one pass; a tree can, and
- * Collada's element count is small because its numbers live in text.
- *
- * 3MF and AMF do not use this, on purpose. See the header.
- */
+// The whole document as a tree, for Collada only: its geometry is reached by id
+// references that may point forwards. 3MF and AMF scan instead (see header).
 export function parseXML(text: string): XmlNode {
   const root: XmlNode = { name: '#document', attrs: {}, kids: [], text: '' };
   const stack: XmlNode[] = [root];
@@ -245,14 +213,12 @@ export function parseXML(text: string): XmlNode {
       // find(), findAll() and the Collada walks recurse once per level, so a
       // document nested past this would end in a stack overflow instead.
       if (stack.length > MAX_DEPTH) throw new MeshError('This document nests its elements too deeply');
-      const node: XmlNode = { name, attrs: { ...attrs }, kids: [], text: '' };
+      const node: XmlNode = { name, attrs, kids: [], text: '' };
       stack[stack.length - 1].kids.push(node);
       stack.push(node);
     },
     close() {
-      // Never past the root. An unbalanced end tag in a foreign document is
-      // ordinary, and popping the root would leave every later element with no
-      // parent at all.
+      // Never pop the root: an unbalanced end tag would orphan every later element.
       if (stack.length > 1) stack.pop();
     },
     text(value) {
@@ -287,14 +253,8 @@ export function children(node: XmlNode, name: string) {
   return node.kids.filter(k => k.name === name);
 }
 
-/**
- * Whitespace-separated numbers out of an element's text.
- *
- * `+Infinity` and `NaN` are what a malformed number produces here rather than a
- * throw, and every caller either bounds-checks the result or lets finish()'s
- * finiteness guard have it - which is the same treatment the OBJ and STL readers
- * give a bad coordinate.
- */
+// Whitespace-separated numbers. A malformed one becomes NaN rather than a
+// throw; callers bounds-check or leave it to finish()'s finiteness guard.
 export function floats(text: string) {
   const out: number[] = [];
   for (const tok of text.split(/\s+/)) {

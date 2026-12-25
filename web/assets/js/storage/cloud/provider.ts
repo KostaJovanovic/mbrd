@@ -1,8 +1,6 @@
-// Share provider interface and link format.
-// Bytes go to the sender's own cloud; the recipient fetches anonymously.
-// No network imports here — ui/settings-schema.ts can check canShareLink()
-// without pulling in OAuth or upload code. Link format: ?s=<code>.<id>,
-// checked against a fixed provider table (CSP stays a named host list).
+// The share provider interface and link format ?s=<code>.<id>, checked against a
+// fixed table (CSP stays a host list). No network imports, so the settings panel
+// can ask canShareLink().
 
 import { SHARE_PARAM } from '../../page.ts';
 import { platform } from '../../platform/platform.ts';
@@ -61,11 +59,7 @@ export interface CloudStore {
   trash(id: string): Promise<void>;
   /** Every board shared as a link from this account, newest first. */
   shared(): Promise<CloudFile[]>;
-  /**
-   * Remove everything this app created. Provider must enumerate exactly
-   * its own files (e.g. drive.file scope). Covers both synced boards and
-   * loose shared files. Returns count removed.
-   */
+  /** Remove only what this app created, synced and shared; returns the count. */
   purge(onProgress: ShareProgress): Promise<number>;
 }
 
@@ -78,19 +72,13 @@ export interface ShareRef {
 /** Known providers in picker order. Modules loaded on demand by cloud.ts. */
 export const PROVIDER_IDS = ['gdrive'] as const;
 
-/**
- * Short codes for link format. Both long (gdrive) and short (g) are read;
- * only the short form is written. Old links with long form still work.
- */
+/** Short codes are written; old links with the long id are still read. */
 const PROVIDER_CODES: Record<string, string> = { gdrive: 'g' };
 
 /** The short spelling for a link, falling back to the full name. */
 const codeFor = (provider: string) => PROVIDER_CODES[provider] || provider;
 
-/**
- * Parse "g.abc123" or "gdrive.abc123" into a ShareRef. Unknown provider = null.
- * Always resolves to the long provider id internally.
- */
+/** "g.abc123" or "gdrive.abc123" to a ref with the long id; unknown is null. */
 export function parseShareRef(value: string | null): ShareRef | null {
   if (!value) return null;
   const dot = value.indexOf('.');
@@ -108,12 +96,8 @@ export function shareLinkFor(origin: string, home: string, ref: ShareRef): strin
   return `${origin}${home}?${SHARE_PARAM}=${codeFor(ref.provider)}.${ref.id}`;
 }
 
-/**
- * Whether this shell can sign in to Google. The web's popup fails in the apps
- * (the desktop denies it and serves app://, Android serves https://app), so
- * each app signs in with a client of its own, and has none until config.ts
- * names it.
- */
+/** The web popup fails in the apps (app://, https://app), so each app needs its
+ *  own client in config.ts. */
 export function googleSignInHere(): boolean {
   switch (platform.auth.googleClient) {
     case 'desktop': return !!GOOGLE_DESKTOP_CLIENT_ID && !!GOOGLE_DESKTOP_CLIENT_SECRET;

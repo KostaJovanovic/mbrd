@@ -2,6 +2,4 @@
 <resources>
     <string name="app_name">mbrd</string>
     <string name="title_activity_main">mbrd</string>
-    <string name="package_name">com.valjdakosta.mbrd</string>
-    <string name="custom_url_scheme">com.valjdakosta.mbrd</string>
 </resources>

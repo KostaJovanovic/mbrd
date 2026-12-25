@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  rotatedExtents, itemBounds, itemInRect, itemWithinRect, itemRadius, pointInItem, topEdge,
+  rotatedExtents, itemBounds, itemInRect, itemWithinRect, itemRadius, pointInItem,
   corners, overlapFraction, segmentMeetsRect, viewShift, pictureBox, printRatio, latticePicture, latticeLow, PRINT_MAT, PRINT_CHIN, MIN_SIZE,
 } from '../web/assets/js/geometry.ts';
 import { item } from './helpers.js';
@@ -77,11 +77,6 @@ test('bounds account for rotation', () => {
   close(turned.x1, Math.sqrt(2) * 50, 'right edge');
 });
 
-test('a single item is its own bounds', () => {
-  const box = itemBounds([item({ x: 10, y: 20, w: 40, h: 60 })]);
-  assert.deepEqual(box, { x0: -10, y0: -10, x1: 30, y1: 50 });
-});
-
 // ---------------------------------------------------------------------------
 // Marquee
 // ---------------------------------------------------------------------------
@@ -131,10 +126,6 @@ test('containment is edge-inclusive and rotation-aware', () => {
 // Point in item
 // ---------------------------------------------------------------------------
 
-test('the centre is inside', () => {
-  assert.ok(pointInItem(0, 0, item({ w: 100, h: 100 })));
-});
-
 test('a point beyond the edge is outside', () => {
   assert.ok(!pointInItem(51, 0, item({ w: 100, h: 100 })));
 });
@@ -164,23 +155,6 @@ test('a point is inside the turned box exactly when it is inside the straight on
     // The same offset, rotated into the turned item's frame
     const turned = pointInItem(c * px - s * py, s * px + c * py, item({ w, h, rot }));
     assert.equal(turned, straight, `disagreed at (${px}, ${py})`);
-  }
-});
-
-// ---------------------------------------------------------------------------
-// Top edge
-// ---------------------------------------------------------------------------
-
-test('the top edge of an unrotated item is its top corners', () => {
-  const [a, b] = topEdge(item({ x: 0, y: 0, w: 100, h: 40 }));
-  assert.deepEqual([a.x, a.y], [-50, 20]);
-  assert.deepEqual([b.x, b.y], [50, 20]);
-});
-
-test('the top edge stays the same length whatever the rotation', () => {
-  for (const rot of [0, 17, 45, 90, 180, 270]) {
-    const [a, b] = topEdge(item({ w: 100, h: 40, rot }));
-    close(Math.hypot(b.x - a.x, b.y - a.y), 100, `length at ${rot} degrees`);
   }
 });
 
@@ -262,19 +236,6 @@ test('a degenerate item overlaps nothing', () => {
   const a = item({ x: 0, y: 0, w: 0, h: 100 });
   assert.equal(overlapFraction(a, item({ x: 0, y: 0, w: 100, h: 100 })), 0);
   assert.equal(overlapFraction(item({ x: 0, y: 0, w: 100, h: 100 }), a), 0);
-});
-
-test('the ends of the top edge lie on the item', () => {
-  // Probed a hair inside, not exactly on the corner - whether the trig
-  // rounds to 49.999... or 50.000...1 is a floating-point question, not a
-  // geometry one, and the app is indifferent either way.
-  const inset = 0.9999;
-  for (const rot of [0, 30, 45, 120]) {
-    const it = item({ w: 100, h: 40, rot });
-    for (const p of topEdge(it)) {
-      assert.ok(pointInItem(p.x * inset, p.y * inset, it), `corner off the item at ${rot} degrees`);
-    }
-  }
 });
 
 

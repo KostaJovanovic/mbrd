@@ -1,6 +1,5 @@
-// File commands: New, Open, Save, Export, Share, JPEG/PDF, cloud sync,
-// and the optimizer. No Viewport dependency — a board being written
-// out has no camera. Session policy lives in ui/board-actions.ts.
+// File commands: New, Open, Save, Export, Share, pictures, cloud sync and the
+// optimizer. No Viewport. Session policy lives in ui/board-actions.ts.
 
 import { busy, toast } from '../notify.ts';
 import { copyText, formatBytes } from '../util.ts';
@@ -35,11 +34,7 @@ import { ISSUES } from './view.ts';
 import { startTour } from '../ui/tour.ts';
 import { exportCanvas } from '../import/canvas-file.ts';
 
-/**
- * What a bug report wants and nothing it does not: the version, the browser,
- * the board's size and safety, storage, and the last errors. No board content,
- * no names, no paths - a title or a file name can be private.
- */
+/** A bug report's details. No board content, names or paths: they can be private. */
 async function diagnostics(): Promise<string> {
   const { state } = boardSafety();
   const store = isDesktop() ? null : await storageReport().catch(() => null);
@@ -56,17 +51,12 @@ async function diagnostics(): Promise<string> {
   ].filter(Boolean).join('\n');
 }
 
-/** A filesystem-safe download name from the board title, by the rule the
- *  .mbrd name follows: a letter outside ASCII is a letter, not a hazard. */
+/** Named by the rule the .mbrd name follows. */
 function boardArtefactName(ext: string): string {
   return `${cleanBoardTitle(board.title) || 'board'}.${ext}`;
 }
 
-/**
- * Save image and Save PDF: ask how, then draw. Derived artefacts composited
- * by ui/snapshot.ts, not the live DOM. An empty board is said before the box
- * opens rather than after somebody has filled it in.
- */
+// An empty board is said before the options box opens, not after.
 async function exportPicture(kind: ExportKind): Promise<void> {
   if (!exportSize(EXPORT_DEFAULTS)) { toast('There is nothing on the board to save yet'); return; }
   const opts = await askExportOptions(kind);
@@ -79,12 +69,10 @@ async function exportPicture(kind: ExportKind): Promise<void> {
     toast(kind === 'pdf' ? 'Saved a PDF of the board' : kind === 'svg' ? 'Saved an SVG of the board'
       : 'Saved a picture of the board');
   } catch (err) {
-    console.error(err);
-    toast('Could not draw the board: ' + why(err), 'error');
+    failed('Could not draw the board', err);
   } finally { job.end(); }
 }
 
-/** Human name for a storage slice; unknown names pass through. */
 function storageLabel(what: string): string {
   switch (what) {
     case 'idb:kv': return 'session';
@@ -101,10 +89,12 @@ function storageLabel(what: string): string {
 // SAFETY: every caller passes a caught value, and no module here throws a literal or rejects with one.
 const why = (err: unknown): string => (err as Error).message;
 
-// Shared boards always carry history now — see privacy.html.
+function failed(what: string, err: unknown): void {
+  console.error(err);
+  toast(`${what}: ${why(err)}`, 'error');
+}
 
-// Push the board to the cloud. A conflict (another machine wrote since us)
-// is asked about rather than failed, because there is no merge.
+// A conflict (another machine wrote since) is asked about: there is no merge.
 async function runSync({ force }: { force: boolean }): Promise<void> {
   const job = busy('Syncing to Google Drive');
   try {
@@ -132,8 +122,7 @@ async function runSync({ force }: { force: boolean }): Promise<void> {
     });
     if (answer === 'go') await runSync({ force: true });
   } catch (err) {
-    console.error(err);
-    toast('Could not sync: ' + why(err), 'error');
+    failed('Could not sync', err);
   } finally { job.end(); }
 }
 
@@ -160,8 +149,8 @@ async function signedInDrive(missing = 'Connect an account first', kind: '' | 'e
   return null;
 }
 
-// Copy the share link to the clipboard, or show it in a dialog if the
-// clipboard write is refused (stale gesture, no secure context, etc.).
+// A dialog with the link when the clipboard is refused (stale gesture, no
+// secure context).
 async function handOverLink(link: string): Promise<void> {
   if (await copyText(link)) {
     toast('Link copied. Anyone with it can open this board');
@@ -186,10 +175,8 @@ function linkTo(provider: string, id: string): string {
   return shareLinkFor(site?.origin ?? location.origin, site?.pathname ?? homePath(), { provider, id });
 }
 
-/** A shared file's board name, as the list shows it. */
 const sharedName = (file: CloudFile) => file.name.replace(/\.mbrd$/i, '') || 'Untitled board';
 
-/** Take one link back, once the person has said so: the file goes to the Drive trash. */
 async function stopSharing(provider: ShareProvider, file: CloudFile): Promise<void> {
   const answer = await ask({
     title: `Stop sharing ${sharedName(file)}?`,
@@ -205,13 +192,11 @@ async function stopSharing(provider: ShareProvider, file: CloudFile): Promise<vo
     await provider.store!.trash(file.id);
     toast('That link no longer opens anything');
   } catch (err) {
-    console.error(err);
-    toast('Could not stop sharing: ' + why(err), 'error');
+    failed('Could not stop sharing', err);
   }
 }
 
-// Warn (but allow) exporting an empty board. The short-circuit is
-// load-bearing: ask() returns 'cancel' with no document.
+// The short-circuit is load-bearing: ask() returns 'cancel' with no document.
 async function confirmEmptyExport(): Promise<boolean> {
   if (hasContent()) return true;
   const answer = await ask({
@@ -231,22 +216,18 @@ export function fileCommands() {
     new: () => newBoard(),
     // The current board goes on the shelf first, as New does.
     exampleBoard: () => newBoard(exampleBoard()),
-    // Help > Take the Tour: the app's tour, which is the example board's. The
-    // board's own tour is the Tour button's.
+    // Help > Take the Tour is the example board's, not this board's.
     appTour: async () => {
       if (await newBoard(exampleBoard())) requestAnimationFrame(() => { startTour(); });
     },
     open: () => openBoard(),
-    // The sidebar's Update row (Android). The board goes to its file first,
-    // quietly, since installing closes the app.
+    // Saved first: installing closes the app.
     installUpdate: async () => {
       await saveDocument().catch(() => false);
       await platform.updates.install();
     },
-    // A toggle, so Ctrl+B (and the desktop menu's accelerator) closes it too.
     library: () => toggleLibrary(),
-    // Report a problem: nothing is sent. The details go on the clipboard, and
-    // the issues page opens for the person to paste them into, or not.
+    // Nothing is sent: the details go on the clipboard for the person to paste.
     reportProblem: async () => {
       const text = await diagnostics();
       console.info('[mbrd] diagnostics:\n' + text);
@@ -255,8 +236,6 @@ export function fileCommands() {
       toast(copied ? 'The details are copied - paste them into the report'
         : 'The details could not be copied - they are in the console');
     },
-    // Debug readouts: each toasts the summary and logs the detail. In the apps
-    // there is no browser to name: a board is a file, and the only copy.
     boardSafe: () => {
       const { state, detail } = boardSafety();
       const failure = lastSaveFailure();
@@ -266,7 +245,6 @@ export function fileCommands() {
       toast(detail ? `${headline} - ${detail}` : headline, state === 'unsaved' ? 'error' : undefined);
       console.info('[mbrd] board safety:', { state, detail, lastSaveFailure: failure || null });
     },
-    /** Storage persistence state and per-store breakdown. */
     storageState: async () => {
       // The apps keep boards as files, so the question is where they are.
       if (isDesktop()) {
@@ -304,7 +282,6 @@ export function fileCommands() {
       toast(`${count} files, ${formatBytes(bytes)}${where}. ${verdict}${already}${left}`);
       console.info('[mbrd] board weight:', { files: count, bytes, plan });
     },
-    /** Undo stack depth and weight. */
     historyState: () => {
       const { undo, redo } = historyDepth();
       const { undo: undoLabel, redo: redoLabel } = historyState();
@@ -320,10 +297,10 @@ export function fileCommands() {
     // Hand the .mbrd to the OS share sheet; falls back to Export.
     share: async () => {
       if (!await confirmEmptyExport()) return;
-      await shareBoard({ history: true });
+      await shareBoard();
     },
-    // Upload the board and hand over a share URL. Sign-in must come last
-    // before the work, because browsers block popups without a fresh gesture.
+    // Sign-in comes right before the work: browsers block popups without a
+    // fresh gesture.
     shareLink: async () => {
       if (!await confirmEmptyExport()) return;
       const provider = await drive();
@@ -343,8 +320,7 @@ export function fileCommands() {
         try {
           await provider.signIn();
         } catch (err) {
-          console.error(err);
-          toast('Sign-in failed: ' + why(err), 'error');
+          failed('Sign-in failed', err);
           return;
         }
       }
@@ -356,14 +332,10 @@ export function fileCommands() {
         packed = await packForShare({ history: true });
         if (packed.blob.size > VIEWING_FROM) viewing = await packForShare({ history: false, viewing: true });
       } catch (err) {
-        console.error(err);
-        toast('Could not pack the board: ' + why(err), 'error');
+        failed('Could not pack the board', err);
         return;
       } finally { packing.end(); }
 
-      // A board heavy with photographs and video can go as a viewing copy
-      // (research/old/done-2026-09-15.md, R13), and whoever opens the link
-      // sees the board after a fraction of the wait.
       if (viewing && viewing.blob.size <= packed.blob.size * VIEWING_GAIN) {
         const choice = await ask({
           title: 'Send the whole board, or a viewing copy?',
@@ -393,8 +365,7 @@ export function fileCommands() {
         if (go !== 'go') return;
       }
 
-      // A try that stops is offered again with the same pack, and the provider
-      // goes on from the last byte that landed rather than from the first.
+      // A retry with the same pack resumes from the last byte that landed.
       let id: string | null = null;
       while (!id) {
         const job = busy(`Uploading to ${provider.label}`);
@@ -419,9 +390,6 @@ export function fileCommands() {
       console.info('[mbrd] share link:', link);
       await handOverLink(link);
     },
-    // Every link this account has shared, each with Copy link and Stop sharing
-    // (research/old/done-2026-09-15.md, R13). A menu hung off the panel's
-    // button, since ui/menu.ts draws every list of rows in the app.
     sharedLinks: async () => {
       const btn = document.querySelector<HTMLElement>('[data-cmd="shared-links"]');
       // Before any await: the press that closed this menu must not reopen it.
@@ -435,8 +403,7 @@ export function fileCommands() {
       try {
         files = await store.shared();
       } catch (err) {
-        console.error(err);
-        toast('Could not list the shared links: ' + why(err), 'error');
+        failed('Could not list the shared links', err);
         return;
       } finally { job.end(); }
       if (!files.length) { toast(`Nothing is shared from this ${provider.label}`); return; }
@@ -451,9 +418,7 @@ export function fileCommands() {
         ],
       })), { label: 'Shared links', owner: btn, focus: true });
     },
-    // ── The cloud copy ───────────────────────────────────────────────────
     connectGdrive: async () => { await connectCloud('gdrive'); },
-    /** Log out of the cloud account. Asks first — Drive copies are kept. */
     cloudSignOut: async () => {
       const provider = await signedInDrive('No account is connected', '');
       if (!provider) return;
@@ -486,19 +451,16 @@ export function fileCommands() {
         }
         toast(`Kept in ${provider.label}: ${out.uploaded} file${out.uploaded === 1 ? '' : 's'} sent`);
       } catch (err) {
-        console.error(err);
-        toast('Could not copy the board: ' + why(err), 'error');
+        failed('Could not copy the board', err);
       } finally {
         job.end();
         paintPanel();
       }
     },
-    /** Push now, without waiting for autosave. */
     cloudPush: async () => {
       await runSync({ force: false });
       paintPanel();
     },
-    /** Stop syncing. Drive copy stays. */
     cloudStop: async () => {
       const answer = await ask({
         title: 'Stop keeping this board in Drive?',
@@ -544,20 +506,18 @@ export function fileCommands() {
           ? `Removed ${gone} item${gone === 1 ? '' : 's'} from ${provider.label}. They are in your Drive trash`
           : `There was nothing of mbrd's in ${provider.label}`);
       } catch (err) {
-        console.error(err);
         // On failure, keep the local table — it is the only way to retry.
-        toast('Could not clear your Drive: ' + why(err), 'error');
+        failed('Could not clear your Drive', err);
       } finally {
         job.end();
         paintPanel();
       }
     },
-    // Opens the library, which shows local and cloud boards in one list.
     cloudOpen: () => openLibrary(),
     exportImage: () => exportPicture('image'),
     exportPdf: () => exportPicture('pdf'),
     exportSvg: () => exportPicture('svg'),
-    // The board for Obsidian and the other JSON Canvas apps: a .canvas and its files, zipped.
+    // For Obsidian and other JSON Canvas apps.
     exportCanvas: () => exportCanvas(),
     // Dynamic import: the encoder is ~30 MB and loaded only on demand.
     optimize: () => import('../optimize/ui.ts').then(m => m.optimizeBoard()),

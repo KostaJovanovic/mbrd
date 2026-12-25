@@ -7,7 +7,7 @@ import { board, setSetting } from '../state.ts';
 import { appearanceControlVisible } from '../layout-settings.ts';
 import { toHex } from '../util.ts';
 import { customFaces } from './fonts.ts';
-import { field, tickSlider } from './controls.ts';
+import { field } from './controls.ts';
 import { pickColor } from './color-picker.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
@@ -81,13 +81,8 @@ export const inputs = new Map<string, Row>();
 // Sentinel for the "colours from photos" palette mode. Not a real palette name.
 export const DYNAMIC = 'dynamic';
 
-/**
- * Sentinel for a pigment chosen by hand. Not a real palette name either, and
- * unlike Dynamic it is not a row in the menu: it is a state the control is
- * *put into* from the Pigment row below it, and picking any palette drops
- * every pigment token (setPalette in ui/appearance.ts), so the next choice
- * from the menu forgets it. The word it reads as is in settings-schema.ts.
- */
+/** Sentinel for a pigment chosen by hand: not a menu row, a state the Pigment row
+ *  puts the control into. Picking a palette forgets it. */
 export const CUSTOM = 'custom';
 
 export function buildControls() {
@@ -128,18 +123,13 @@ export function buildControls() {
         const picked = await pickColor({ title: 'Pigment', value: toHex(raw) || '#000000' });
         if (!picked) return;
         d.setVar(c.var, picked);
-        // setVar() deliberately repaints nothing - a slider calls it on every
-        // input - and this is the one control whose own face is the value
-        // it just wrote. Without this the swatch kept the old colour until
-        // something else called syncControls(), which on a quiet board is the
-        // next reload.
+              // setVar() repaints nothing, and this swatch shows the value it wrote.
         swatch.style.background = picked;
       });
     } else {
       input = document.createElement('input');
       input.type = 'range';
       input.min = String(c.min); input.max = String(c.max); input.step = String(c.step);
-      tickSlider(input);
       input.addEventListener('input', () => {
         out!.textContent = format(input.value, c);
         d.setVar(c.var, input.value + (c.unit || ''));
@@ -258,7 +248,6 @@ export function wirePaletteSources() {
   if (!input) return;
   input.max = String(d.ALL_SOURCES_STOP);
   input.value = String(d.sourceCount() >= d.ALL_SOURCES_MAX ? d.ALL_SOURCES_STOP : d.sourceCount());
-  tickSlider(input);
   input.addEventListener('input', () => {
     const n = +input.value;
     setSetting('paletteSources', n >= d.ALL_SOURCES_STOP ? 0 : n);
@@ -271,7 +260,6 @@ export function wireWhimsy() {
   if (!input) return;
   input.max = String(d.WHIMSY.length - 1);
   input.value = String(d.current().whimsy);
-  tickSlider(input);
   // Live while dragged, one Timeline step on release.
   input.addEventListener('input', () => d.previewWhimsy(input.value));
   input.addEventListener('change', () => d.settleWhimsy());

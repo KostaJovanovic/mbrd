@@ -4,12 +4,11 @@
 // IDs are read lazily — nothing touches document at import time.
 
 import { setOverlays } from '../notify.ts';
+import { readToken } from '../util.ts';
 import { fastMs, reducedMotion } from '../canvas/viewport.ts';
 import type { BusyJob, BusyOptions, ToastAction, ToastKind } from '../notify.ts';
 
-// ---------------------------------------------------------------------------
-// Toast
-// ---------------------------------------------------------------------------
+// --- Toast ---
 
 /** Fade duration — must match .toast-line transition in status.css. */
 const TOAST_FADE_MS = 300;
@@ -52,10 +51,8 @@ export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): 
 const TOAST_LINGER_MS = 2000;
 
 /**
- * Retire a toast with a button after `ms`, but never while the pointer is on
- * it or focus is in it - a bare timer took the Undo away from under a hand
- * that was reaching for it, or from a keyboard that had just tabbed to it.
- * Leaving starts a short linger rather than the whole wait again.
+ * Retire a toast with a button after `ms`, but never while the pointer or focus
+ * is in it, or the Undo goes from under a hand reaching for it.
  */
 function holdWhileUsed(host: HTMLElement, line: HTMLElement, ms: number): void {
   let timer = 0;
@@ -91,19 +88,17 @@ function retire(host: HTMLElement, line: HTMLElement): void {
 }
 
 /**
- * Change the stack and let the lines that stay move to their new places
- * rather than jump there. The column is anchored at the foot, so every
- * arrival shoved the others up by a line in one frame. Measured before and
- * after, then played back as a `translate` - the property, so it composes with
- * the line's own tilt and its `rise` entrance, both on `transform`.
+ * Change the stack and let the lines that stay glide to their new places. Played
+ * as `translate`, so it composes with the line's tilt and `rise`, both on
+ * `transform`.
  */
 function restack(host: HTMLElement, change: () => void): void {
   // SAFETY: #toast holds only the .toast-line divs toast() appends.
   const lines = [...host.children] as HTMLElement[];
   const before = lines.map(el => el.getBoundingClientRect().top);
   change();
-  if (reducedMotion() || typeof host.animate !== 'function') return;
-  const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease').trim() || 'ease-out';
+  if (reducedMotion()) return;
+  const easing = readToken('--ease') || 'ease-out';
   lines.forEach((el, i) => {
     if (!el.isConnected) return;
     const dy = before[i] - el.getBoundingClientRect().top;
@@ -112,9 +107,7 @@ function restack(host: HTMLElement, change: () => void): void {
   });
 }
 
-// ---------------------------------------------------------------------------
-// The waiting strip
-// ---------------------------------------------------------------------------
+// --- The waiting strip ---
 
 /** Delay before showing — avoids flash for sub-frame jobs. */
 const BUSY_SHOW_MS = 180;

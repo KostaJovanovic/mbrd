@@ -1,15 +1,6 @@
-// JSON Canvas (jsoncanvas.org, Obsidian's .canvas) to and from a board. Pure:
-// the bytes of a picture are the caller's to fetch or store, through the two
-// callbacks, so this runs in a test with no browser.
-//
-// The two spaces differ in two ways. A canvas node is placed by its top-left
-// corner with y running down; a board item by its centre with y running up
-// (geometry.ts). Text nodes are notes, file nodes are the card for that file,
-// link nodes are links, groups are fences, edges are connections.
-//
-// The import parses a file the app did not write, so every field is checked
-// where it is read and the whole is capped (MAX_NODES), and an unreadable file
-// is a plain Error: nothing here is a size somebody could agree to lift.
+// JSON Canvas (.canvas) to and from a board; picture bytes go through callbacks.
+// A node is a top-left corner with y down, an item a centre with y up. Import
+// checks every field, caps at MAX_NODES, and throws a plain Error, never lifted.
 
 import type { Connection, ConnMeta, Item, ItemType } from '../board-model.ts';
 import { NOTE_MAX } from '../board-model.ts';
@@ -63,10 +54,7 @@ function noteText(item: Item): string {
   return isRecord(item.meta?.rich) ? flattenNoteRich(item.meta.rich as NoteRichInput) : '';
 }
 
-/**
- * The board as a canvas. `fileFor` answers with the path a card's file will
- * have beside the .canvas, or null for a card with no file to write.
- */
+/** `fileFor` gives a card's file path beside the .canvas, or null. */
 export function boardToCanvas(
   items: readonly Item[], connections: readonly Connection[],
   fileFor: (item: Item) => string | null,
@@ -126,12 +114,8 @@ export type Incoming = Partial<Item> & { id: string, type: ItemType, x: number, 
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/**
- * A parsed .canvas as board items and connections. `file` finds the bytes of
- * a file node by its path; `text` stores a text node too long for a note as a
- * Markdown document. A node either cannot answer becomes a note saying what it
- * was, so nothing in the canvas goes missing without a trace.
- */
+/** `file` finds a node's bytes; `text` stores long text as Markdown. A node
+ *  neither answers becomes a note naming it, so nothing vanishes. */
 export async function canvasToBoard(
   raw: unknown,
   { file, text }: {

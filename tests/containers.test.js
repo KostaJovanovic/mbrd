@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { mediaFacts } from '../web/assets/js/import/containers.ts';
+import { le16, le32, be16, be32 } from './helpers.js';
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -20,10 +21,6 @@ const bytes = (...parts) => {
   const flat = parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : [...p]));
   return Uint8Array.from(flat);
 };
-const le16 = n => [n & 0xff, (n >>> 8) & 0xff];
-const le32 = n => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff];
-const be16 = n => [(n >>> 8) & 0xff, n & 0xff];
-const be32 = n => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
 const be64 = n => [...be32(Math.floor(n / 0x100000000)), ...be32(n >>> 0)];
 const le64 = n => [...le32(n >>> 0), ...le32(Math.floor(n / 0x100000000))];
 const zeros = n => new Uint8Array(n);

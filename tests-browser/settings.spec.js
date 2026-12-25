@@ -19,7 +19,6 @@ const state = page => page.evaluate(() => {
     stored: Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])),
     attrs: [...root.attributes].map(a => `${a.name}=${a.value}`).sort(),
     body: document.body.className,
-    sound: window.mbrd.sound.level(),
   });
 });
 

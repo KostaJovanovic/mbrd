@@ -117,9 +117,7 @@ export function startTour() {
   at = 0;
   // The board's music stops: the stops have the floor.
   nowPlaying()?.el.pause();
-  // And nothing stays selected: a tour shows the board rather than works on it,
-  // and a ring and grips left on a card - often the editor's last stop, since
-  // pressing a chip selects its cards - would sit in every frame of the showing.
+  // Nothing stays selected: rings and grips would sit in every frame of the tour.
   clearSelection();
   // The panel is hidden while touring but would still count as cover, and
   // every stop would be framed off-centre in the room it no longer takes.
@@ -280,11 +278,7 @@ function stopLabel(stop: Stop): { text: string, full: string } {
   };
 }
 
-/**
- * The bar's strings and the two greyed ends. Nothing that edits the tour: a
- * running tour is being shown, and splitting, joining or taking a stop off is
- * the editor's (ui/tour-edit.ts).
- */
+// The bar's strings and greyed ends. Editing a tour is ui/tour-edit.ts's.
 function paint() {
   const list = stops();
   if (!list.length) { stopTour(true); return; }

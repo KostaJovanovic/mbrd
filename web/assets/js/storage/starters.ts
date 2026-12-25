@@ -1,9 +1,5 @@
-// Starter layouts: empty boards with a structure to fill - a moodboard's
-// sections, a character sheet, a project brief, a reference grid. Titled
-// fences and nothing in them, as plain board.json data like the example board
-// (example.ts), so loadBoard() normalises them and they cost no download. The
-// board list offers them beside the example board, and each opens as an
-// ordinary board of the user's own.
+// Starter layouts offered by the board list: titled empty fences as plain
+// board.json data (like example.ts), opened as the user's own board.
 
 /** Everything sits this far below the origin, clear of the title card above it. */
 const DOWN = 320;

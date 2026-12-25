@@ -117,35 +117,40 @@
   --side-title: min(25px, calc(var(--sidebar-w) * 0.078));
 }
 
-/* Non-modal: the canvas stays interactive with the sidebar open. */
-#sidebar {
+/* The floating sheet that slides in from an edge: both panels, the drawer, the
+   sticker pad and the player window. Each gives its side, size and the
+   off-screen transform, 22px past the edge to clear the shadow. A plain list,
+   not :is(), so the two class-named windows do not gain id strength. */
+#sidebar, #header-panel, #drawer-window, .sticker-window, .player-window {
   position: fixed;
-  z-index: var(--z-overlay);
-  top: max(var(--panel-inset), env(safe-area-inset-top));
-  bottom: calc(max(var(--panel-inset), env(safe-area-inset-bottom)) + var(--dock));
-  left: max(var(--panel-inset), env(safe-area-inset-left));
-  width: min(var(--sidebar-w), calc(100vw - 28px));
   display: flex;
   flex-direction: column;
   background: var(--paper-card);
   border: var(--hairline) solid var(--rule-2);
-  /* --leaf, the toolbar's corner: the sheet stands level with the toolbar and
-     the zoom pill along the top, and a rounder corner beside theirs read as
-     a mismatch. The header panel is the same sheet. */
   border-radius: var(--leaf);
   box-shadow: var(--shadow-2);
-  transform: translateX(calc(-100% - 22px));
   opacity: 0;
   visibility: hidden;
   transition: transform var(--dur-base) var(--ease-back),
               opacity var(--dur-fast) var(--ease),
               visibility 0s linear var(--dur-base);
 }
-#sidebar.is-open {
+#sidebar.is-open, #header-panel.is-open, #drawer-window.is-open,
+.sticker-window.is-open, .player-window.is-open {
   transform: none;
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
+}
+
+/* Non-modal: the canvas stays interactive with the sidebar open. */
+#sidebar {
+  z-index: var(--z-overlay);
+  top: max(var(--panel-inset), env(safe-area-inset-top));
+  bottom: calc(max(var(--panel-inset), env(safe-area-inset-bottom)) + var(--dock));
+  left: max(var(--panel-inset), env(safe-area-inset-left));
+  width: min(var(--sidebar-w), calc(100vw - 28px));
+  transform: translateX(calc(-100% - 22px));
 }
 
 /* The shadow stops where the Timeline starts. Both sheets end a panel inset
@@ -161,30 +166,12 @@
 /* Same sheet as #sidebar, arriving from the right (where the pen that opens it
    is). Shares .side-head, .side-body, .side-sec and all fields. */
 #header-panel {
-  position: fixed;
   z-index: var(--z-overlay);
   top: max(var(--panel-inset), env(safe-area-inset-top));
   bottom: calc(max(var(--panel-inset), env(safe-area-inset-bottom)) + var(--dock));
   right: max(var(--panel-inset), env(safe-area-inset-right));
   width: min(var(--sidebar-w), calc(100vw - 28px));
-  display: flex;
-  flex-direction: column;
-  background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  box-shadow: var(--shadow-2);
   transform: translateX(calc(100% + 22px));
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--dur-base) var(--ease-back),
-              opacity var(--dur-fast) var(--ease),
-              visibility 0s linear var(--dur-base);
-}
-#header-panel.is-open {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
 }
 /* The pen hides under the panel it opened, and Find beside it goes too. */
 #header-panel.is-open ~ #mobile-header-edit-btn,
@@ -535,30 +522,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   transition: color var(--dur-fast) var(--ease);
 }
 .field-picker:hover { color: var(--accent-deep); }
-/* A picker with ‹ and › either side (PickerControl.cycle): the steps are the
-   picker's height and square, and the picker takes what is left. */
-.field-picker-cycle { display: flex; align-items: center; gap: 4px; width: 100%; }
-.field-picker-cycle > .field-picker { flex: 1 1 auto; min-width: 0; }
-.field-picker-step {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: calc(35px * var(--density));
-  height: calc(35px * var(--density));
-  padding: 0;
-  color: var(--ink-2);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--ctl-radius);
-  background: var(--paper);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
-              background var(--dur-fast) var(--ease);
-}
-.field-picker-step:hover { border-color: var(--accent-text); color: var(--accent); background: var(--paper-2); }
-.field-picker-step:focus { outline: none; }
-.field-picker-step:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: var(--sel-gap); }
-/* Odd, in the 33 the border leaves of 35: 14 sat on a half pixel. */
-.field-picker-step > .ico { width: 15px; height: 15px; }
 .field-picker:focus { outline: none; }
 .field-picker:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -774,40 +737,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .field-num input::-webkit-inner-spin-button,
 .field-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .field-num input:focus { outline: none; border-color: var(--accent-text); }
-/* Custom chevron via mask (a data URI cannot see currentColor).
-   appearance:none drops the native arrow; this puts one back. */
-.field:has(select) {
-  position: relative;
-  /* Mark inset — follows the corner radius. */
-  --lane: max(13px, calc(var(--leaf) * 0.75));
-}
-.field:has(select)::after {
-  content: '';
-  position: absolute;
-  right: var(--lane);
-  bottom: 0;
-  width: 11px;
-  height: calc(35px * var(--density));   /* the select's own height, so centred */
-  background: var(--ink-2);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 2.4 6 6.2 10.5 2.4'/%3E%3C/svg%3E");
-  -webkit-mask: var(--chevron) center / 11px 7px no-repeat;
-  mask: var(--chevron) center / 11px 7px no-repeat;
-  pointer-events: none;
-  transition: background var(--dur-fast) var(--ease);
-}
-.field:has(select):hover::after { background: var(--accent); }
-.field select {
-  width: 100%;
-  min-height: calc(35px * var(--density));
-  padding: 0 calc(var(--lane) + 19px) 0 10px;
-  appearance: none;
-  -webkit-appearance: none;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--ctl-radius);
-  background: var(--paper);
-  cursor: pointer;
-}
-.field select:hover { border-color: var(--accent-text); }
 
 /* Slider style shared by three hosts: .field, .np-volume, .ctx-range.
    :is() keeps them in one rule. quality.css squares the thumb at Harsh.

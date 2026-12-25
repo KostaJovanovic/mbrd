@@ -21,72 +21,36 @@ import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { displayFor, pickCover, pickReplacement, thumbFor } from '../import/drop.ts';
 import { demosaic, isRaw } from '../optimize/demosaic.ts';
 import { isTurning, rotateModel } from '../canvas/model.ts';
-// The card's own <video>, and the one thing in the app that reads a frame off
-// an element that is already on screen. Both for keepFrame() below.
 import { nodeFor } from '../canvas/items.ts';
 import { frameOnScreen } from '../canvas/poster.ts';
 import { canEdit, canView, openViewer, openViewerAmong } from '../ui/viewer.ts';
 import { canEditPicture, openDarkroom } from '../ui/darkroom.ts';
 import { resetSize } from '../ui/board-actions.ts';
-import { saveBlob } from '../storage/storage.ts';
+import { isAbort, saveBlob } from '../storage/storage.ts';
 import { isDesktop } from '../platform/platform.ts';
 
-/**
- * The members of the selection an anchor can be put on.
- *
- * Everything but a hint card, and **not a rider**: a note or a sticker that is
- * stuck to something has no geometry of its own to hold. Its position is its
- * host's, and it is recomputed from the host every time the host moves.
- *
- * Offering it was not merely meaningless, it was actively broken. A drag
- * carries whatever is stuck to what it picked up, and then filters the anchored
- * out of that set (see `moving` in canvas/input.ts, and the note there about a
- * lock that yields to an indirect drag) - so an anchored sticky did the one
- * thing a sticky must never do: the photograph slid out from under it and the
- * note stayed where it was, still claiming to be stuck to a card now somewhere
- * else on the board. The way to hold a sticky still is to anchor *the card it
- * is on*, which already works and carries the note with it.
- *
- * A free function rather than a fourth entry in the object, because it is not a
- * command - nothing outside this file asks it, and the three entries that do
- * would otherwise have to reach for each other through the surface they are
- * being built into.
- *
- * `type !== 'ghost'` rather than isFurniture(), which is the *other* half of
- * that pair and is deliberately let through. The title card is movable and has
- * a menu of its own, so it is a card somebody can want held still - and it is
- * anchored by default (makeTitleItem, state.ts), which means its own menu has to
- * be able to say so and to undo it. A hint card has neither and stays out. Same
- * test at the door, in setItemsLocked().
- */
+/** The selected cards an anchor can go on: not a hint card, and not a rider,
+ *  whose position is its host's. The title card is included on purpose. Same
+ *  test as setItemsLocked(). */
 const lockable = () =>
   board.items.filter(i => selection.has(i.id) && i.type !== 'ghost' && !isRider(i));
 
-/**
- * The members of the selection a tag can go on.
- *
- * isContent(), which is narrower than lockable()'s test by one type: a fence
- * cannot be tagged. A region is already a name drawn round a group - tagging
- * one would be a second, invisible grouping over the top of a visible one, and
- * the by-tag arrangement would then have to decide whether a fence goes in its
- * own tag's block or carries its contents, which is a question with no good
- * answer. setItemsTagged() applies the same test at the door.
- */
+/** The selected cards a tag can go on: isContent(), so no fence. Same test as
+ *  setItemsTagged(). */
 const taggable = () => board.items.filter(i => selection.has(i.id) && isContent(i));
+
+/** Anchor or unanchor the selection, and say which. */
+function anchor(on: boolean): void {
+  setItemsLocked([...selection], on);
+  // Said aloud: the effect is the absence of movement.
+  toast(on ? 'Anchored. Drag it to pan the board.' : 'Unanchored');
+}
 
 /** How near two cards' tops must be, in world units, to read as one row. */
 const READING_ROW = 160;
 
 export function itemMetaCommands() {
   return {
-    /**
-     * One item, full size, on either layout.
-     *
-     * Routed through cmds so canvas/input.ts can reach it off a double-click
-     * without importing a ui/ module, which is the arrow this file exists to
-     * turn around. The Feed calls openViewer() directly - it is a ui/ module
-     * itself and a tile tap is not a command anybody would bind.
-     */
     // The card's box goes along, so a picture can grow out of it.
     openViewer: (id: string) => {
       if (canView(id)) openViewer(id, { thumb: nodeFor(id)?.getBoundingClientRect() ?? null });
@@ -96,13 +60,8 @@ export function itemMetaCommands() {
     viewableSelected: () => [...selection].filter(canView).length,
     openSelection: () => openViewerAmong(selection,
       id => nodeFor(id)?.getBoundingClientRect() ?? null),
-    /**
-     * The order the viewer steps through: reading order, rows from the top
-     * and left to right in each, over what is on show - not a card the tag
-     * filter has faded or a rolled fence has folded away. The same sort serves
-     * the Feed, whose column is laid out in exactly that order. The viewer
-     * skips what it cannot show.
-     */
+    /** Reading order over what is on show (not filtered or rolled away); the
+     *  viewer and the Feed both step through it. */
     viewOrder: () => {
       const rolled = rolledFences();
       const top = (i: { y: number, h: number }) => Math.round((i.y + i.h / 2) / READING_ROW);
@@ -116,116 +75,37 @@ export function itemMetaCommands() {
     editDocument: (id: string) => { if (canEdit(id)) openViewer(id, { edit: true }); },
     canEditDocument: (id: string) => canEdit(id),
     canEditNote: (id: string) => byId(id)?.type === 'note',
-    /**
-     * Is there anything in the selection that is stuck to a host?
-     *
-     * Stuck, not pinned - isRider() rather than isPinned(). An item dropped
-     * three seconds ago is stuck and has not set yet (see sticky.ts), and
-     * Unstick during that window is a real thing to want: it is how you say
-     * "leave this here but do not fix it", without waiting for it to fix itself
-     * so that you can unfix it.
-     *
-     * The selection rather than the item under the cursor, because Unstick acts
-     * on the selection - "these nine are all stuck to that photograph and I
-     * want them off it" is the same sentence for one as for nine.
-     */
+    // isRider(), not isPinned(): an item still settling can be unstuck too.
     canUnstick: () => board.items.some(i => selection.has(i.id) && isRider(i)),
-    /**
-     * The sticker colour row: is this one item a sticker, what colour is it,
-     * and set it.
-     *
-     * Single-item, like the picture and fit rows above and for the same reason
-     * - it is an edit to one thing, and the menu has nowhere to show a tick for
-     * nine stickers that are three different colours.
-     */
     canTintSticker: (id: string) => byId(id)?.type === 'sticker',
     stickerTintOf: (id: string) => {
       const it = byId(id);
       return it ? stickerTint(it.meta?.tint, it.meta?.shape) : 1;
     },
     setStickerTint: (id: string, tint: number) => setStickerTint(id, tint),
-    /**
-     * A note's sheet, on the same single-item terms as the sticker row above.
-     * A note with no stored tint draws on the first sheet, so that is the one
-     * ticked for it.
-     */
+    // A note with no stored tint draws on the first sheet, so that one is ticked.
     canTintNote: (id: string) => byId(id)?.type === 'note',
     noteTintOf: (id: string) => noteTint(byId(id)?.meta?.tint) || 1,
     setNoteTint: (id: string, tint: number) => setNoteTint(id, tint),
-    /**
-     * Take the selection off whatever it is stuck to and leave it where it is.
-     *
-     * The only way off a host that is not dropping the item on something else,
-     * and deliberately without a matching "stick to this card": putting it on
-     * the card is already how you say that, and a menu entry for it would be a
-     * second vocabulary for a gesture that works.
-     */
     unstick: () => unstickItems([...selection]),
 
-    /**
-     * Fix the selection where it is, or let it go.
-     *
-     * Selection-wide and not single-item, which puts it with unstick above
-     * rather than with the picture rows: "lock these nine so I can arrange on
-     * top of them" is the sentence, and it is the same sentence for one.
-     *
-     * The pair the menu draws its row from answers three states rather than two
-     * - none locked, some, all - because a mixed selection has to offer
-     * something unambiguous. It offers Lock: locking a set where two of nine
-     * are already locked ends with nine locked, which is what the word says,
-     * where a toggle would have unlocked two of them.
-     *
-     * Both counts are over the *lockable* members rather than over the whole
-     * selection, which is the difference that makes "all" mean anything: a
-     * selection holding a hint card, or a sticky riding on one of its own
-     * members, can never have every member locked - so comparing against the
-     * selection size would leave such a menu permanently offering Anchor on a
-     * set that is already entirely anchored.
-     */
+    // Both counts are over the lockable members, not the whole selection, or a
+    // selection holding a hint card would offer Anchor for ever.
     canLock: () => lockable().length > 0,
     lockableCount: () => lockable().length,
     lockedCount: () => lockable().filter(isLocked).length,
-    lockSelection: (on: boolean) => {
-      setItemsLocked([...selection], on);
-      // Said out loud because the effect is the *absence* of something - a card
-      // that no longer moves looks exactly like a card that does - and because
-      // the way back is in a menu the person has just closed.
-      // "Anchored", not "Locked" - the word the menu row uses, and the reason
-      // it changed is written out beside that row in ui/menu.ts.
-      toast(on ? 'Anchored. Drag it to pan the board.' : 'Unanchored');
-    },
+    lockSelection: anchor,
     /** The L key: the menu's pair as one press, on the menu's rule - Anchor
      *  until every lockable member is anchored, then Unanchor. */
     toggleAnchor: () => {
       const can = lockable();
-      if (!can.length) return;
-      const on = can.some(i => !isLocked(i));
-      setItemsLocked([...selection], on);
-      toast(on ? 'Anchored. Drag it to pan the board.' : 'Unanchored');
+      if (can.length) anchor(can.some(i => !isLocked(i)));
     },
 
-    /**
-     * Tags: what this card carries, what the board knows about, and the two
-     * ways to change it.
-     *
-     * The menu draws a fold listing every tag on the board with a tick against
-     * the ones on this selection, plus a row that asks for a new one. That
-     * shape is why the surface is four small entries rather than one editor:
-     * the second and third tag anybody adds to a board are tags that already
-     * exist, and picking one off a list is the case worth making cheap.
-     *
-     * Every one of these is selection-wide, unlike the picture rows above.
-     * "Tag these nine kitchen" is the sentence people actually say, and a tag
-     * means exactly the same thing applied to one card as to nine - which is
-     * the test this file's header sets for what belongs on the selection.
-     */
     canTag: () => taggable().length > 0,
     boardTags: () => boardTags(),
-    // Ticked when *everything* taggable in the selection carries it, so the
-    // tick answers "is this true of what I have selected" rather than "is it
-    // true of one of them". A partly-tagged selection therefore shows unticked
-    // and the press completes it, which is the same three-state reasoning the
-    // lock row uses a few entries up.
+    // Ticked only when everything taggable carries it, so a press on a partly
+    // tagged selection completes it.
     selectionHasTag: (tag: string) => {
       const items = taggable();
       return items.length > 0 && items.every(i => itemTags(i).includes(tag));
@@ -235,16 +115,7 @@ export function itemMetaCommands() {
       const on = !items.every(i => itemTags(i).includes(tag));
       setItemsTagged(items.map(i => i.id), tag, on);
     },
-    /**
-     * A tag that is not on the board yet.
-     *
-     * Asks, rather than opening an editor, because what is being collected is
-     * one short string - and ask() is the app's one door for exactly that, so
-     * this costs no second dialog. Comma-separated, so "blue, kitchen, 1972" in
-     * one go is three tags: the separator is the one thing about the format
-     * worth teaching, and cleanTag() strips commas from inside a tag so the
-     * split can never be ambiguous.
-     */
+    // Comma separated; cleanTag() strips commas, so the split is unambiguous.
     addTag: async () => {
       const items = taggable();
       if (!items.length) return;
@@ -256,38 +127,13 @@ export function itemMetaCommands() {
       });
       if (!typed) return;
       const ids = items.map(i => i.id);
-      // One call per tag, and therefore one history entry per tag. That is the
-      // honest count - each is a separate thing now true of these items - and it
-      // means an accidental third tag is one Ctrl+Z rather than an undo that
-      // takes the two good ones with it.
+      // One undo step per tag, on purpose.
       for (const raw of typed.split(',')) {
         const tag = cleanTag(raw);
         if (tag) setItemsTagged(ids, tag, true);
       }
     },
-    /**
-     * The selection, added to the tour as one stop.
-     *
-     * Here rather than with the tour commands in commands/view.ts, and the line
-     * between them is the one this file's header draws: those move the camera,
-     * this writes board.tour. It is the same relation the tag rows have to the
-     * filter rows one run over - membership is a fact about the cards, and what
-     * you are looking at is not.
-     *
-     * **One stop, however many cards.** That is the whole of the editor's Add
-     * button: a selection is a group somebody made, and a stop that frames the
-     * group is the thing a flat list could not say. Six separate stops are
-     * still reachable - add them one at a time - and the reverse would not be.
-     *
-     * The same eligibility as a tag: isContent(), so no fence and no title
-     * card. A tour stop is a card the camera can frame and somebody can look
-     * at, and a fence is already a name drawn round a group.
-     *
-     * It used to be a ticked row on the item menu, toggling membership card by
-     * card. The menu no longer says anything about the tour at all - the whole
-     * of it is the editor in the Board tab (ui/tour-edit.ts), which is where an
-     * *order* can be seen and changed, and a right-click menu never could.
-     */
+    /** The selection as one tour stop, with a tag's eligibility. */
     addSelectionToTour: () => {
       const items = taggable();
       if (!items.length) return;
@@ -297,21 +143,10 @@ export function itemMetaCommands() {
           : 'Added to the tour');
     },
     resetSize,
-    // Album art, and nothing else. A cover is the picture a card that cannot be
-    // looked at borrows so it can be recognised from across the board, and in
-    // practice that card is a track: the art usually arrives inside the file
-    // (import/artwork.ts), and this is how one that came without any gets it.
-    // Offering the same thing on a note or a link put a picture behind words
-    // that were already legible, which is a card wearing a costume rather than
-    // a card that has something to show.
-    //
-    // The model is deliberately wider than the offer - setItemCover() dresses
-    // any card, and state.ts says why - so a picture an older build put on
-    // something else still draws. canClearCover is how it comes back off.
+    // Offered on tracks only (album art). Any card may already wear a cover from
+    // an older board, which canClearCover takes off.
     canCoverItem: (id: string) => byId(id)?.type === 'audio',
-    // Anything already wearing one, except a video: a video's cover is the
-    // poster frame the importer grabs and the optimiser repairs, not a choice
-    // somebody made, and taking it away would only mean the board makes it again.
+    // Not a video: its cover is a poster frame the board would only make again.
     canClearCover: (id: string) => {
       const it = byId(id);
       return !!it?.meta?.cover && it.type !== 'video';
@@ -319,10 +154,8 @@ export function itemMetaCommands() {
     setCover: (id: string) => pickCover(id),
     clearCover: (id: string) => setItemCover(id, null),
 
-    // Fill (crop to the cells) or fit (whole picture in) - only photos and
-    // videos, and only on the grid: off it a card is its picture's shape and
-    // the two are the same (fitMode, canvas/renderers.ts). itemFit reports the
-    // *effective* fit, which is what the menu ticks; setItemFit pins it.
+    // Fill or fit: only on the grid, off it a card is its picture's shape
+    // (fitMode, canvas/renderers.ts). itemFit is the effective one.
     canSetFit: (id: string) => {
       const type = byId(id)?.type;
       return (type === 'image' || type === 'video')
@@ -335,27 +168,8 @@ export function itemMetaCommands() {
     },
     setItemFit: (id: string, fit: string) => setItemFit(id, fit),
 
-    // The card, on or off - and only one at a time, like every other row here.
-    // A cut-out is a judgement about *this* item, and the import guess is a
-    // default rather than a verdict: whatever is chosen here wins and is what
-    // gets saved.
-    //
-    // Pictures, notes and models, which is three readings of one idea. On a
-    // photograph the card is a mount and taking it away leaves the silhouette;
-    // on a sticky the card is the pad paper and taking it away leaves the words,
-    // sitting on the board the way something written straight onto it would. A
-    // caption over a photograph, a title across a corner of the board, a line of
-    // text that is not a note about anything - those all wanted a note with no
-    // paper and had to be made by dropping a transparent image instead.
-    //
-    // A model is the picture reading. canvas/model.ts draws on a transparent
-    // buffer, so a part on a card is already a silhouette with board showing
-    // through the corners of its box - and a bracket or a bolt is exactly the
-    // shape somebody wants sitting *on* a moodboard rather than mounted on a
-    // plate. It is the type where the frame round nothing is most of the frame.
-    //
-    // A sticky now offers Low opacity in its place (below). One that already
-    // has no paper still sees the row, ticked, so it can have its paper back.
+    // The card, on or off: pictures and models. A note offers Low opacity
+    // instead, and sees this row only to get its paper back.
     canSetBare: (id: string) => {
       const it = byId(id);
       if (it?.type === 'note') return it.meta?.bare === true;
@@ -367,28 +181,11 @@ export function itemMetaCommands() {
     itemFaded: (id: string) => byId(id)?.meta?.faded === true,
     setItemFaded: (id: string, faded: boolean) => setItemFaded(id, faded),
 
-    /**
-     * Crop a photograph, and grade it.
-     *
-     * One entry for both, because they are one dialog and one sitting - see the
-     * header of ui/darkroom.ts. Single-item, like every other picture row here:
-     * a crop is a rectangle over *this* picture, and there is no rectangle that
-     * means anything over nine different ones.
-     *
-     * The predicate is the darkroom's own rather than a copy of it. It excludes
-     * more than the type - an animated picture and a vector both come out - and
-     * a second spelling of that list here is a menu that offers Crop on a GIF
-     * the month after somebody edits one of the two.
-     */
+    // The darkroom's own predicate, which excludes animated and vector pictures.
     canEditPicture: (id: string) => canEditPicture(id),
     editPicture: (id: string) => openDarkroom(id),
 
-    // Only models, and only the formats where the answer is not already written
-    // down - which is mesh.ts's question to answer and not this file's. glTF
-    // fixes Y-up in its spec and FBX and Collada each carry the axis in the
-    // document, so all three are left alone; the rest are a guess about who
-    // writes the format, and a guess is a thing somebody should be able to
-    // overrule.
+    // Only the formats whose up axis is a guess (upAxisIsGuessed, mesh.ts).
     canFlipUpAxis: (id: string) => {
       const it = byId(id);
       if (it?.type !== 'model') return false;
@@ -398,21 +195,13 @@ export function itemMetaCommands() {
       const it = byId(id);
       if (!it) return;
       const kind = meshKind(getAsset(it.asset?.hash)?.name || it.name || '');
-      // Written out rather than toggled between "set" and "unset", so the board
-      // records the reading it is actually using. A .mbrd that says nothing means
-      // "whatever this version guesses", and a guess that changed between
-      // versions would silently lie a model down that somebody had stood up.
+      // Always written, never unset: unset means "whatever this version guesses".
       const now = it.meta?.upAxis === 'z' || it.meta?.upAxis === 'y'
         ? it.meta.upAxis : defaultUpAxis(kind);
       setItemUpAxis(id, now === 'z' ? 'y' : 'z');
       toast(now === 'z' ? 'Read as Y-up' : 'Read as Z-up');
     },
-    // Every model card is a photograph of itself until this is asked for - see
-    // canvas/model.ts. Offered on any model, including one that has never been
-    // photographed and is already live: the entry is how somebody learns the card
-    // can be turned at all, and asking for it while it is already turning is a
-    // no-op rather than a wrong answer. Not offered on a card that is mid-turn,
-    // which would be a menu item that does nothing visible.
+    // A model card is a photograph until asked to turn (canvas/model.ts).
     canRotateModel: (id: string) => byId(id)?.type === 'model' && !isTurning(id),
     rotateModel: (id: string) => {
       rotateModel(id);
@@ -420,34 +209,9 @@ export function itemMetaCommands() {
     },
 
     /**
-     * Keep the frame that is on the card and send the clip to the bin.
-     *
-     * Every clip on a board is on it for one of two reasons - it is something to
-     * watch, or it is a picture that happens to move - and the second kind costs
-     * what the first kind costs. A three-minute clip somebody put there for one
-     * shot in it is thirty megabytes in the file, a decoder while it is on
-     * screen, and a card that has to be played before it shows anything on a
-     * phone. This is the way to say "that shot is the reason it is here": the
-     * card stays, wearing the frame, and the video goes to the bin.
-     *
-     * **Which frame** is the frame that is on the card, and that is the whole
-     * design. Not the first, not the poster, not one chosen in a dialog with a
-     * scrubber - the person scrubbed already, in the now-playing bar, and left
-     * it where they wanted it. There is nothing to ask.
-     *
-     * Two sources, and the second is not a fallback so much as the same answer
-     * arrived at differently. A clip that is playing, or paused, or has simply
-     * loaded its metadata, has a frame on its element and it is captured. A
-     * clip whose source is *parked* has none - on iOS the renderer holds the
-     * `src` back until the first tap, to stay inside the decoder ration - and
-     * what the card is showing there is `meta.cover`, the poster. So that is
-     * what is kept, and its bytes are already in the registry, which is why the
-     * hash is reused rather than a second copy of the same picture cut.
-     *
-     * Offered on any clip, without asking first whether either source will
-     * answer. The predicate cannot await and the answer is a decode away, so a
-     * row that hid itself on the clips this might refuse would hide itself on
-     * clips it would in fact have managed; the refusal says so in words instead.
+     * Keep the frame on the card and send the clip to the bin. A clip whose
+     * source is parked (iOS holds `src` until a tap) has no frame, so its poster
+     * (`meta.cover`) is kept. Offered on any clip: the predicate cannot await.
      */
     canKeepFrame: (id: string) => {
       const it = byId(id);
@@ -456,24 +220,16 @@ export function itemMetaCommands() {
     keepFrame: async (id: string) => {
       const it = byId(id);
       if (it?.type !== 'video') return;
-      // The card's own element, which is where the frame somebody is looking at
-      // actually is. nodeFor() answers nothing for a culled card, and a card
-      // whose menu is open is on screen by construction.
       const v = nodeFor(id)?.querySelector('video');
       const shot = v ? await frameOnScreen(v) : null;
       let hash = '';
       let facts: Record<string, unknown> = {};
       if (shot) {
-        // Named for what it is rather than 'poster': a poster is the picture a
-        // clip wears, and this is the picture that replaces one.
         const file = derivedFile(shot.blob, 'frame');
         hash = await addFile(file);
         facts = { mime: file.type, ext: extOf(file.name), size: shot.blob.size };
       } else {
-        // The parked case - see the header. `meta` is open, so the cover is
-        // narrowed here, and getAsset() is what establishes that it names bytes
-        // this session actually holds rather than a hash out of a file whose
-        // asset went missing.
+        // getAsset() establishes that the cover names bytes this session holds.
         const cover = typeof it.meta?.cover === 'string' ? it.meta.cover : '';
         const asset = cover ? getAsset(cover) : null;
         if (asset) {
@@ -486,34 +242,10 @@ export function itemMetaCommands() {
         return;
       }
       if (!freezeClip(id, hash, facts)) return;
-      // Said out loud because half of what happened is invisible: the card looks
-      // almost the same, and the part that changed is that the clip is now
-      // somewhere else. The bin is where it is and where it comes back from.
       toast('Kept the frame. The clip is in the bin - click it there to put it back.');
     },
 
-    /**
-     * Develop a camera RAW from its sensor data, at every pixel.
-     *
-     * The sensor is wherever this card keeps it. A RAW imported since the
-     * importer started developing them holds the developed picture at
-     * asset.hash and the RAW itself at meta.source (import/drop.ts), and what
-     * the importer made is a *half-size* develop - a fifth of the time, and
-     * the reason a folder of RAWs is not a minute of waiting. This row is the
-     * other half of that bargain: it reads the same sensor again and asks for
-     * all of it. On a board written before that, the RAW is still the card's
-     * file and the card draws whatever preview the camera baked in, which is
-     * sometimes a postage stamp; rawBytes() answers for both shapes.
-     *
-     * Several seconds of work in a worker, so a second press on the same card
-     * while it runs does nothing.
-     */
-    /**
-     * Give a card's own file back: written to disk, or handed to the share
-     * sheet where the engine has one that takes files. The only way out for a
-     * file that was dropped on the board short of exporting the whole .mbrd and
-     * unzipping it, which on a phone cannot be done at all.
-     */
+    // A card's own file back: saved, or handed to the share sheet.
     canSaveItemFile: (id: string) => !!ownFile(id),
     // Any card that holds a file, whether or not its bytes are here: a card
     // whose file went missing is the one most in need of another.
@@ -537,7 +269,7 @@ export function itemMetaCommands() {
       try {
         await saveBlob(own.blob, own.name);
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (isAbort(err)) return;
         toast(`Could not save ${own.name}: ${err instanceof Error ? err.message : String(err)}`, 'error');
       }
     },
@@ -549,11 +281,12 @@ export function itemMetaCommands() {
       try {
         await navigator.share({ files: [file], title: own.name });
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (isAbort(err)) return;
         toast(`Could not send ${own.name}: ${err instanceof Error ? err.message : String(err)}`, 'error');
       }
     },
 
+    // Develop a RAW at full size; the importer only develops at half.
     canDemosaic: (id: string) => {
       const it = byId(id);
       return isRaw(it) && it?.meta?.demosaiced !== true && !!rawBytes(it);
@@ -593,11 +326,8 @@ export function itemMetaCommands() {
   };
 }
 
-/**
- * The sensor data on a RAW card, whichever of the two shapes it is in: at
- * meta.source on a card whose file is already a developed picture, and at
- * asset.hash on a board written before the importer developed them.
- */
+/** A card's original bytes: meta.source where the card's file is a picture
+ *  developed from it, else asset.hash (older boards' RAWs). */
 function rawBytes(it: { asset?: { hash?: string } | null, meta?: { source?: unknown } | null } | null | undefined) {
   const source = it?.meta?.source;
   return getAsset(typeof source === 'string' && source ? source : it?.asset?.hash);
@@ -607,17 +337,9 @@ function rawBytes(it: { asset?: { hash?: string } | null, meta?: { source?: unkn
 const developing = new Set<string>();
 
 /**
- * A card's own file, as it arrived, and the name to hand it back under - or
- * null for a card that holds none.
- *
- * The bytes are rawBytes()'s answer, which is the right one for every card and
- * not only a RAW: a HEIC keeps its original at meta.source beside the WebP
- * drawn from it, and everything else holds its file at asset.hash. A folder
- * card holds a list of files rather than one, so it has nothing to save here.
- *
- * The name goes to the operating system, so it is cleaned of the characters a
- * file system refuses, and it gets the extension of the bytes it names - an
- * optimised picture's stored name can still say .png over a WebP.
+ * A card's file as it arrived, or null (a folder card holds a list, not one).
+ * The name goes to the OS: cleaned, with the extension of the actual bytes,
+ * since an optimised picture's stored name can still say .png over a WebP.
  */
 function ownFile(id: string) {
   const it = byId(id);

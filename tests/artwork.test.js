@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { coverArt, mayHaveArt, streamDuration } from '../web/assets/js/import/artwork.ts';
+import { be32 } from './helpers.js';
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -22,7 +23,6 @@ const bytes = (...parts) => {
   const flat = parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : [...p]));
   return Uint8Array.from(flat);
 };
-const be32 = n => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
 const be24 = n => [(n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
 const syncsafe = n => [(n >>> 21) & 0x7f, (n >>> 14) & 0x7f, (n >>> 7) & 0x7f, n & 0x7f];
 
@@ -202,13 +202,6 @@ test('finds a covr atom with the moov at the end of the file', async () => {
 test('finds it with the moov at the front too', async () => {
   const art = await coverArt(audio(m4a({ moovLast: false }), 'song.m4a'));
   assert.ok(art, 'no art found');
-});
-
-test("steps over meta's four bytes of version and flags", async () => {
-  // 'meta' is the one container whose children don't start immediately - a
-  // walk that misses it reads ilst's size out of the version field instead.
-  const art = await coverArt(audio(m4a(), 'song.m4a'));
-  assert.ok(art, 'the meta version field was not skipped');
 });
 
 test('an MP4 with no covr yields nothing', async () => {

@@ -1,11 +1,12 @@
-// The .mbrd container — a ZIP holding manifest.json, board.json, the history
-// in timeline/, and content-addressed assets/, notes/, waveforms/, and its
-// picture for a list of boards. One self-contained file. Items reference bytes as `asset: { hash, embedded: true }`.
+// The .mbrd container: one ZIP of manifest.json, board.json, timeline/,
+// content-addressed assets/, notes/, waveforms/ and a picture for board lists.
+// Items reference bytes as `asset: { hash, embedded: true }`.
 
 import { appendZip, lanes, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
 import { getAsset, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
+import { fromBase64, toBase64 } from '../bytes.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
 import { withLift, fileKey as consentKey, nameOf as blobName } from '../consent.ts';
@@ -16,21 +17,15 @@ import { VERSION } from '../version.js';
 // Pure functions of the format's Markdown flavour — needed for sidecar reconciliation.
 import { parseNoteText, flattenNoteRich } from '../canvas/note-model.ts';
 import type { Item, TrashEntry, FontSpec } from '../board-model.ts';
-import { MAX_CHILD_BOARDS } from '../board-tree.ts';
+import { docItems, MAX_CHILD_BOARDS } from '../board-tree.ts';
 
 const FORMAT = 'mbrd';
 const FORMAT_VERSION = 1;
 export const MIME = 'application/vnd.mbrd+zip';
 
-/** Features a reader must support to open the file safely. Unlike `version`
- *  (which no reader actually refuses), an unsupported `requires` entry makes
- *  the reader refuse rather than silently drop unknown fields. A file names
- *  only what it uses, so one that uses nothing still says `[]`.
- *
- *  `boards`: boards inside the board, under boards/<id>/. A reader without it
- *  would open the top board and, on its next save, write the file back without
- *  the children - the one loss the format may not allow, and what this gate
- *  was put in for. A file with no child does not say it, and opens anywhere. */
+/** An unsupported `requires` entry makes a reader refuse rather than drop it
+ *  (`version` refuses nothing). A file names only what it uses. `boards`: child
+ *  boards under boards/<id>/, which a reader without it would lose on save. */
 const SUPPORTED_FEATURES: ReadonlySet<string> = new Set<string>(['boards']);
 
 /** Where each board inside the board lives, by id. Flat: a grandchild is
@@ -52,9 +47,8 @@ const ASSET_EXT = /^[a-z0-9]{1,12}$/;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // ---------------------------------------------------------------------------
-// Two directions, two types. Out: serializeBoard() guarantees real Items.
-// In: a .mbrd is a renamed ZIP anyone can edit — fields are `unknown`,
-// narrowed at each use; only hashes/extensions/bytes are checked strictly.
+// Out, serializeBoard() guarantees real Items. In, anyone can edit the ZIP:
+// fields are `unknown`, narrowed at use; hashes and bytes are checked strictly.
 // ---------------------------------------------------------------------------
 
 /** The board as serializeBoard() hands it over, of which the packer reads four. */
@@ -66,11 +60,7 @@ export type PackedBoard = {
   /** The board's own wallpaper picture (ui/wallpaper.ts), on no item. `unknown`
    *  for the timeline's reason: only the hashes are asked of it, by wallpaperHashes(). */
   wallpaper?: unknown;
-  /**
-   * The step ledger, as board-schema.ts writes it. `unknown` on purpose: this
-   * module asks it for asset ids and nothing else, and timelineHashes() is the
-   * only thing that reads its shape.
-   */
+  /** The step ledger; only timelineHashes() reads its shape. */
   timeline?: unknown;
   /** The boards inside this one, by id, each in this same shape plus its own
    *  picture as a data URL. Only ever on the top board. */
@@ -99,13 +89,8 @@ function childrenOf(boardData: PackedBoard): [string, PackedChild][] {
 /** One item out of a file, before anything has held it to a shape. */
 type FileItem = Record<string, unknown>;
 
-/**
- * A board out of a file, ditto. `items` and `trash` are declared as arrays
- * because the loops below iterate them exactly as this module always has: a
- * file whose `items` is not a list throws here rather than being quietly read
- * as an empty board, which is the difference between "this file is broken" and
- * "here is your board, with nothing on it".
- */
+/** A board out of a file. `items` and `trash` are typed as arrays so a file
+ *  whose lists are not lists throws instead of opening empty. */
 type FileBoard = {
   title?: unknown,
   items?: unknown[],
@@ -117,21 +102,12 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const json = (obj: unknown) => enc.encode(JSON.stringify(obj, null, 2));
 
-const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
 /**
- * Every hash a board names, at every level of its tree: items and the bin
- * (through `each`), faces, the timeline, the wallpaper. The one walk for both
- * questions asked of it: what the cloud sync uploads (boardAssetHashes(), with
- * itemHashes) and what the web autosave keeps in the store (storage/session.ts,
- * with heldHashes, which adds the optimiser's originals an undo puts back). A
- * reference class added here reaches both; tests/mbrd.test.js holds it to the
- * packer, whose own loop also needs labels and fatal errors.
- *
- * Takes a board as stored, unchecked: a level that is not the shape it should
- * be is skipped rather than thrown on, since a malformed stored board must not
- * fail a restore, and every child counts, since the sweep must not delete a
- * picture a child the packer would skip still names.
+ * Every hash a board names at every level: items and bin (through `each`),
+ * faces, timeline, wallpaper. Used for what cloud sync uploads and what the web
+ * autosave keeps (storage/session.ts); tests/mbrd.test.js holds it to the
+ * packer. Unchecked input: a malformed level is skipped, not thrown, and every
+ * child counts, or the sweep deletes a picture still named.
  */
 export function boardHashes(
   board: unknown, each: (item: Record<string, unknown>) => string[] = itemHashes,
@@ -139,10 +115,7 @@ export function boardHashes(
   const out = new Set<string>();
   const level = (doc: unknown) => {
     if (!isRecord(doc)) return;
-    for (const it of listOf(doc.items)) if (isRecord(it)) for (const h of each(it)) out.add(h);
-    for (const t of listOf(doc.trash)) {
-      if (isRecord(t) && isRecord(t.item)) for (const h of each(t.item)) out.add(h);
-    }
+    for (const it of docItems(doc)) for (const h of each(it)) out.add(h);
     for (const hash of cardlessHashes(doc)) out.add(hash);
     // The one class whose purpose is naming what the board no longer has.
     // Null when it has none: left out, it would be asked about the board on screen.
@@ -160,27 +133,17 @@ export function boardAssetHashes(boardData: PackedBoard): Set<string> {
   return new Set([...boardHashes(boardData)].filter(isHash));
 }
 
-/**
- * Pack a serialised board plus the assets it references into a .mbrd Blob.
- * Only hashes still referenced by an item are written, so deleting an item and
- * saving actually shrinks the file.
- */
+/** A .mbrd of the board and only the assets it still references. */
 export async function packBoard(boardData: PackedBoard, opts: PackOptions = {}) {
   const { entries, manifest, now } = await boardEntries(boardData, opts);
   return { blob: await writeZip(entries, { date: now, mime: MIME }), manifest };
 }
 
 /**
- * A save to the board's own file. Whole, or - given `prior`, where the last
- * write to that file left each entry - only what changed, as a tail for the
- * shell to append (appendZip() in zip.ts). `appended` says which `blob` is.
- *
- * An asset's name carries its hash, so the same name is the same bytes and it
- * is never read to be compared. The rest are small and compared by checksum.
- * The file is written whole again when more than half of it would be dead
- * bytes: that save costs a whole write, and gives the space back.
- *
- * An asset the file already holds keeps the name it is held under (heldNames).
+ * A save to the board's own file: whole, or with `prior` only the changed tail
+ * for the shell to append (appendZip()); `appended` says which. Assets compare
+ * by name (it carries the hash), the rest by checksum. Written whole once more
+ * than half would be dead.
  */
 export async function packBoardFile(
   boardData: PackedBoard, { prior = null, ...opts }: PackOptions & { prior?: ZipLayout | null } = {},
@@ -196,19 +159,9 @@ export async function packBoardFile(
 }
 
 /**
- * Asset entries renamed to the name the file already holds their bytes under.
- *
- * An asset's name is a readable slug and its hash, and only the hash is read
- * back: unpackBoard() drops the slug. So a card with no name of its own, saved
- * from a board that was opened from its file, comes out under a bare hash
- * where the file says `20250702-152212--<hash>`. appendZip() matches by name,
- * saw a new entry, and wrote the picture again. A 388 MB board opened on a
- * phone and saved once grew to 653 MB: 140 pictures written twice, every byte
- * of them identical, and the first copy left dead.
- *
- * The bytes are the hash's, so the name they are already under is as good as
- * any. A slug gone stale by a rename stays until the file is next written
- * whole, which is cosmetic - the slug is for a person unzipping the file.
+ * Keep the name the file already holds each asset under. The slug in it is not
+ * read back, so a rebuilt name can differ, and appendZip() matches by name: the
+ * same bytes would be written twice.
  */
 function heldNames(entries: ZipEntry[], prior: ZipLayout): ZipEntry[] {
   const held = new Map<string, string>();
@@ -223,14 +176,24 @@ function heldNames(entries: ZipEntry[], prior: ZipLayout): ZipEntry[] {
   });
 }
 
-/** An asset entry's identity: its hash and extension, without the slug. Null for anything else. */
-function assetId(name: string): string | null {
-  if (!name.startsWith(ASSETS_DIR)) return null;
+/** An asset entry's name taken apart, unchecked. The slug before `--` is for
+ *  human readers and is dropped; what follows it is the identity. */
+function assetParts(name: string) {
   const file = name.slice(ASSETS_DIR.length);
   const sep = file.lastIndexOf('--');
   const tail = sep >= 0 ? file.slice(sep + 2) : file;
   const dot = tail.lastIndexOf('.');
-  const hash = dot > 0 ? tail.slice(0, dot) : tail;
+  return {
+    tail,
+    hash: dot > 0 ? tail.slice(0, dot) : tail,
+    ext: dot > 0 ? tail.slice(dot + 1).toLowerCase() : '',
+  };
+}
+
+/** An asset entry's identity: its hash and extension, without the slug. Null for anything else. */
+function assetId(name: string): string | null {
+  if (!name.startsWith(ASSETS_DIR)) return null;
+  const { tail, hash } = assetParts(name);
   return isHash(hash) ? tail.toLowerCase() : null;
 }
 
@@ -293,8 +256,8 @@ async function boardEntries(
     }
   }
 
-  // Gather all referenced assets before writing. Fatal on missing — a board
-  // with a hole must not claim success (used to silently export holes).
+  // Gather all referenced assets before writing. Fatal on missing: a board
+  // with a hole must not claim success.
   const missing = [];
   const seen = new Set();
   // First-reference label captured here — by write time the naming item is
@@ -350,10 +313,8 @@ async function boardEntries(
     if (asset) assets.push({ hash, asset, label: assetLabel(null, asset) });
   }
 
-  // `allowMissing` is for the shelf only. An export must refuse on missing
-  // assets, but shelving (called by Open/New/Switch) must not — one lost photo
-  // used to take the whole board hostage with no escape except Clear everything.
-  // A shelf copy one picture short is worth more than no copy at all.
+  // `allowMissing` is for the shelf only: Export refuses, but Open/New/Switch
+  // must not be blocked by one lost picture.
   if (missing.length && !allowMissing) {
     const shown = missing.slice(0, 3).join(', ');
     const rest = missing.length > 3 ? ` and ${missing.length - 3} more` : '';
@@ -454,11 +415,9 @@ function thumbnailIn(files: Map<string, Uint8Array>, prefix = ''): string | null
 }
 
 /**
- * The picture out of a board's last bytes, for a list that must not read whole
- * files. `tail` and `size` as layoutFromTail() takes them. Answers the picture;
- * or, when `tail` does not reach it, how many bytes from the end it does; or
- * null for a file with none, or one whose bytes do not add up. A stored entry
- * only - this module writes it stored, and one rezipped deflated goes without.
+ * The picture from a board's last bytes (`tail`, `size` as layoutFromTail()).
+ * Returns it, or how many bytes from the end are needed, or null when there is
+ * none or the bytes do not add up. Stored entries only.
  */
 export function thumbnailFromTail(tail: Uint8Array, size: number): string | number | null {
   const layout = layoutFromTail(tail, size);
@@ -478,19 +437,6 @@ export function thumbnailFromTail(tail: Uint8Array, size: number): string | numb
     return thumbnailUrl(tail.subarray(start, start + rec.csize));
   }
   return null;
-}
-
-function toBase64(bytes: Uint8Array) {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-function fromBase64(text: string) {
-  const s = atob(text);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
 }
 
 /** The note's text from meta, narrowed once for the three readers below. */
@@ -554,10 +500,8 @@ function noteMarkdown(item: Item) {
   return (head ? marker + head + '\n' : '') + (body ? '\n' + body + '\n' : '');
 }
 
-/** Parse a note sidecar back. Tolerant — heading marker is optional, blank
- *  line under it optional, trailing whitespace stripped. The `# ` marker is
- *  preserved (not stripped) so rich note reconciliation does not rebuild blocks
- *  on a plain round-trip (stripping it destroyed alignment and wash keys). */
+/** Parse a note sidecar, tolerantly. The `# ` marker is kept, or a round trip
+ *  rebuilds the rich blocks and loses alignment and wash. */
 function parseNote(text: string) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const title = (lines.shift() || '').trim();
@@ -577,11 +521,8 @@ function noteId(name: string, prefix = '') {
 }
 
 // ---------------------------------------------------------------------------
-// Waveforms as sidecars — keyed by audio hash (not card id), one file per
-// distinct audio. JSON (text deflates nearly as well as binary: 582 vs 426 B,
-// and readability is the point of a ZIP-as-folder format). Sidecar outranks
-// board.json; board.json copy stripped (withoutPeaks). Unreadable sidecar →
-// re-measure from audio (a few hundred ms), never fatal.
+// Waveforms as JSON sidecars, one per audio hash. They outrank board.json,
+// whose copy is stripped (withoutPeaks). Unreadable: re-measured, never fatal.
 // ---------------------------------------------------------------------------
 
 const WAVES_DIR = 'waveforms/';
@@ -598,15 +539,8 @@ function collectWaveforms(items: Item[]) {
   return out;
 }
 
-/**
- * The board as it goes into board.json: the same data, minus the readings that
- * are being written out beside it.
- *
- * Driven by the same map the files are written from, so the two can never
- * drift into a board that dropped its readings without a file to find them in.
- * Copies rather than edits - `meta` here is the live object off the item, and
- * packing a board is not allowed to change it.
- */
+/** board.json without the readings written as sidecars (the same map drives
+ *  both). Copies: `meta` is the live object. */
 function withoutPeaks(boardData: PackedBoard, waveforms: Map<string, number[]>) {
   const strip = (item: Item) => {
     if (!item?.meta) return item;
@@ -615,12 +549,8 @@ function withoutPeaks(boardData: PackedBoard, waveforms: Map<string, number[]>) 
     // has(undefined) always answered.
     const hash = item.asset?.hash;
     const sidecar = !!hash && waveforms.has(hash);
-    // The optimiser's originals. They are kept in the browser so that undoing an
-    // optimisation has something to put back (see swapAssets in state.ts), but
-    // an export is the thing the optimising was *for* - the archive carries the
-    // small copies alone, and a `was` spelled into it would name bytes the
-    // packer never wrote. Dropped here rather than at the item, so a board that
-    // has been exported still has its undo.
+    // The optimiser's originals stay in the browser for undo and are not
+    // packed, so `was` must not name them in the file.
     const drop = 'was' in item.meta || 'wasCover' in item.meta;
     if (!drop && !sidecar) return item;
     const { peaks, was, wasCover, ...meta } = item.meta;
@@ -675,11 +605,9 @@ function isReadings(v: unknown): v is number[] {
 }
 
 // ---------------------------------------------------------------------------
-// The timeline in its own files. timeline/base.json holds everything but the
-// steps - the board before step 0, the marker, the fingerprint - plus how many
-// steps there are. The steps are in pieces, timeline/steps-<k>.jsonl, one step
-// to a line, oldest first. The files outrank a `timeline` in board.json, which
-// is where a file from before them keeps it. Unreadable → no past.
+// The timeline: timeline/base.json (all but the steps, plus their count) and
+// timeline/steps-<k>.jsonl, a step a line, oldest first. These outrank a
+// `timeline` in board.json, where older files keep it. Unreadable: no past.
 // ---------------------------------------------------------------------------
 
 const TIMELINE_BASE = 'timeline/base.json';
@@ -688,14 +616,8 @@ const TIMELINE_STEPS = 'timeline/steps.jsonl';
 const TIMELINE_PIECE = /^timeline\/steps-(\d{1,7})\.jsonl$/;
 
 /**
- * Steps to a piece.
- *
- * A save appends only the entries that changed (packBoardFile()), and the
- * history in one file was one entry that changed on every save: the whole of it
- * written again each time, a third of a megabyte near the step cap, and the
- * copy before left dead in the file. Piece k holds steps k*500 to k*500+499,
- * counted over the ledger's whole life (`first` is how many were folded away),
- * so a new step rewrites the last piece only, and a fold the first.
+ * Steps per piece, so a save rewrites only the last piece. Piece k counts over
+ * the ledger's whole life (`first` is how many were folded away).
  */
 const STEPS_PER_PIECE = 500;
 
@@ -718,11 +640,8 @@ function timelineFiles(timeline: unknown) {
 }
 
 /**
- * ...and back to the one object adoptTimeline() reads, or null.
- *
- * A line that will not parse stays in the list as null, and a lost tail adds
- * one, so the ledger is shorter than it says. adoptTimeline() marks such a
- * history stale rather than replaying steps that are not all there.
+ * Back to what adoptTimeline() reads, or null. A bad line stays as null and a
+ * lost tail adds one, so adoptTimeline() marks the history stale.
  */
 function readTimelineFiles(files: Map<string, Uint8Array>, prefix = '') {
   const head = files.get(prefix + TIMELINE_BASE);
@@ -757,9 +676,7 @@ function readTimelineFiles(files: Map<string, Uint8Array>, prefix = '') {
 /** All items (board + bin). Sidecar readers need both — binned items keep
  *  their notes and waveforms until the bin is emptied. */
 function* allItems(board: FileBoard): Generator<FileItem> {
-  // isRecord where this used to be a bare truthiness test. Every reader below
-  // asks an object question of what comes out - a type, a hash, a meta - and a
-  // string or a number in the items array answers none of them either way.
+  // Readers below need objects; a damaged items array can hold anything.
   for (const item of board.items || []) if (isRecord(item)) yield item;
   for (const t of board.trash || []) if (isRecord(t) && isRecord(t.item)) yield t.item;
 }
@@ -776,9 +693,8 @@ function readNotes(board: FileBoard, files: Map<string, Uint8Array>, prefix: str
     const text = parseNote(dec.decode(bytes));
     const meta: Record<string, unknown> = { ...(isRecord(item.meta) ? item.meta : null), text };
     item.meta = meta;
-    // Rebuild rich blocks from sidecar text when they disagree — stale rich
-    // used to show old words on screen while Find matched the new ones.
-    // Re-derived (not dropped) so the note keeps formatting metadata.
+    // Rich blocks that disagree with the sidecar text are re-derived, or the
+    // card shows other words than Find matches; its other metadata stays.
     const rich = meta.rich;
     if (isRecord(rich) && flattenNoteRich(rich) !== text) {
       meta.rich = { ...rich, blocks: parseNoteText(text) };
@@ -786,12 +702,8 @@ function readNotes(board: FileBoard, files: Map<string, Uint8Array>, prefix: str
   }
 }
 
-/**
- * A version as two numbers, from a label ("0.740", "1.5") or a manifest's
- * `app` ("mbrd 0.740", "mbrd v0.21" from before v0.51). Null for anything
- * else. Two numbers because versionLabel() pads the second only before the
- * first crown: 0.09 is commit 9, and 1.10 comes after 1.9.
- */
+/** A label ("1.5") or a manifest `app` ("mbrd 0.740", older "mbrd v0.21") as
+ *  two numbers, since 1.10 comes after 1.9. Null otherwise. */
 export function versionParts(label: unknown): [number, number] | null {
   const m = typeof label === 'string' ? /^(?:mbrd\s+)?v?(\d{1,6})\.(\d{1,9})$/.exec(label.trim()) : null;
   return m ? [Number(m[1]), Number(m[2])] : null;
@@ -810,12 +722,8 @@ export function newerWriter(app: unknown, ours: string = VERSION): string | null
 /** A manifest is a few hundred bytes. Past this one is not, and is not peeked at. */
 const MANIFEST_PEEK = 64 * 1024;
 
-/**
- * The version that saved this .mbrd, when it is newer than this build, read
- * from its manifest alone, before anything is opened or filed. Null for a
- * board this build's age or older, and for a file the peek cannot read, which
- * unpackBoard() then judges whole.
- */
+/** The writer's version when newer than this build, from the manifest alone.
+ *  Null otherwise, or unreadable (unpackBoard() judges that). */
 export async function newerWriterOf(blob: Blob): Promise<string | null> {
   try {
     const bytes = await readZipEntry(blob, 'manifest.json', MANIFEST_PEEK);
@@ -838,12 +746,9 @@ function assetType(name: string) {
 const VERIFY_ALONE = 16 * 2 ** 20;
 
 /**
- * Read a .mbrd Blob. Registers every embedded asset in the asset store and
- * returns `{ manifest, board }` ready for state.loadBoard().
- *
- * `owned` is a Blob the app holds and nothing else can change - a board the
- * shell read for it - whose pictures are then kept as slices of it rather than
- * copied out (readZipBlob()). Never a File from a picker or a drop.
+ * Read a .mbrd, registering its assets. `owned`: a Blob nothing else can change
+ * (read by the shell), whose pictures stay slices of it; never a picked or
+ * dropped File.
  */
 export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boolean } = {}) {
   // Read, and if oversized, ask the user and retry with `lift`. Keyed by name
@@ -854,11 +759,8 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
     : { files: await readZip(blob, { lift: lifted }), blobs: new Map<string, Blob>() };
   const { files, blobs } = await withLift(read, consentKey(blob), name, 'Open it');
 
-  // The `mimetype` entry, when it leads the archive, names what this is. Another
-  // ZIP-based format renamed to .mbrd (an EPUB, an ODF document) says so there
-  // and is refused by name. A file with no `mimetype` first - every board
-  // written before the entry existed, or one rezipped by another tool - is
-  // judged by what follows, as it always was.
+  // A leading `mimetype` entry names another ZIP format (EPUB, ODF), refused.
+  // Without it (older or rezipped boards) the contents decide.
   const [first] = files.keys();
   const mime = files.get('mimetype');
   if (first === 'mimetype' && mime && dec.decode(mime).trim() !== MIME) {
@@ -895,8 +797,7 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
     );
   }
 
-  // Parse and type-check board.json (a string or null here used to silently
-  // produce a blank board or a bare TypeError).
+  // Type-checked: a string or null would otherwise open as a blank board.
   let parsed: unknown;
   try {
     parsed = JSON.parse(dec.decode(boardBytes));
@@ -976,14 +877,7 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
   const entries: [string, Uint8Array | Blob][] = [...files, ...blobs];
   for (const [name, data] of entries) {
     if (!name.startsWith(ASSETS_DIR)) continue;
-    const file = name.slice(ASSETS_DIR.length);
-    // Slug (before `--`) is discarded — it is for human readers only.
-    // Content id (after `--`) is what becomes the identity.
-    const sep = file.lastIndexOf('--');
-    const tail = sep >= 0 ? file.slice(sep + 2) : file;
-    const dot = tail.lastIndexOf('.');
-    const hash = dot > 0 ? tail.slice(0, dot) : tail;
-    const ext = dot > 0 ? tail.slice(dot + 1).toLowerCase() : '';
+    const { hash, ext } = assetParts(name);
     if (!isHash(hash) || (ext && !ASSET_EXT.test(ext))) {
       throw new Error(`Not a readable .mbrd: "${name}" is not a valid asset path`);
     }
@@ -993,10 +887,8 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
     }
     assets.set(hash, { name, ext, data });
   }
-  // Verify content matches its claimed hash — the only enforcement of
-  // content addressing (dedup, waveforms, sweep all depend on it). A kept
-  // slice is read for it, a few at a time and a big one on its own, so what is
-  // in memory at once stays small.
+  // The only check of content addressing (dedup, waveforms and the sweep rely
+  // on it). Read a few at a time to keep memory small.
   const verify = async ([hash, { name, ext, data }]: [string, { name: string, ext: string, data: Uint8Array | Blob }]) => {
     const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
     if (await sha256(bytes) !== hash) {

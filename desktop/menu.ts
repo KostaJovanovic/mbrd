@@ -26,7 +26,7 @@ export interface MenuActions {
   checkUpdates(): void;
 }
 
-// A submenu row: a cmd, a view action, a main action, a url, a role or a separator.
+// A submenu row: a cmd, a view action, a main action, a role or a separator.
 interface Row {
   /** What the drawn menu sends back. Every clickable row has one. */
   id?: string;
@@ -34,7 +34,6 @@ interface Row {
   cmd?: string;
   view?: ViewAction;
   main?: 'logs' | 'quit' | 'data' | 'updates' | 'backups';
-  url?: string;
   /** In the hidden Menu only: a role cannot run from the drawn one. */
   role?: MenuItemConstructorOptions['role'];
   accelerator?: string;
@@ -182,17 +181,9 @@ export function menuModel(): MenuModel[] {
 
 /** Run the entry the title bar reports. The id arrives from a renderer, so it
  * is looked up in the table, and an unknown one does nothing. */
-export function runMenuItem(id: string, actions: MenuActions): boolean {
-  for (const section of MENU) {
-    for (const row of section.rows) {
-      if (row.id !== id || row.role) continue;
-      const run = clickOf(row, actions);
-      if (!run) return false;
-      run();
-      return true;
-    }
-  }
-  return false;
+export function runMenuItem(id: string, actions: MenuActions): void {
+  const row = MENU.flatMap(section => section.rows).find(r => r.id === id);
+  if (row) clickOf(row, actions)?.();
 }
 
 /** '&File' -> 'File'. The ampersand marks the Alt key for the hidden Menu. */
@@ -206,10 +197,9 @@ function toItem(row: Row, actions: MenuActions): MenuItemConstructorOptions {
 
 /** What a row does. The one place that says so. */
 function clickOf(row: Row, actions: MenuActions): (() => void) | undefined {
-  const { cmd, view, url, main } = row;
+  const { cmd, view, main } = row;
   if (cmd) return () => actions.send(cmd);
   if (view) return () => actions.view(view);
-  if (url) return () => { void shell.openExternal(url); };
   switch (main) {
     // app.quit() not role:quit, so the close goes through holdCloseForFlush.
     case 'quit': return () => app.quit();

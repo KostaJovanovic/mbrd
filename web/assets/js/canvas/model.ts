@@ -6,6 +6,7 @@
 
 import { capturePointerSafely, clamp } from '../util.ts';
 import { addFile, allAssets, assetURL, derivedFile, getAsset, readText } from '../storage/assets.ts';
+import { linkProgram } from './gl-frame.ts';
 import { surface, surfaceToBlob } from './surface.ts';
 import { applyMaterials, meshKind, readModel, parseMTL, MeshError } from '../mesh.ts';
 import { withLift, isOversize } from '../consent.ts';
@@ -71,15 +72,14 @@ const COAT_EDGE = 2048;
 // What one model's pictures may take decoded, and all the cached ones together.
 const COAT_BYTES = 96 * 1024 ** 2;
 
-// Camera distance in bounding-sphere radii. Fixed so stills are a rigid scale
-// of the live render — framing is done by the lens (see frame()), not distance.
+// Camera distance in bounding-sphere radii. Fixed, so a still is a rigid scale
+// of the live render: the lens frames (frame()), not the distance.
 const STANDOFF = 2.73;
 
 // Margin around the model in the frame. 1 = edge-to-edge.
 const FIT_MARGIN = 1.12;
 
-// Bounding-sphere radius per mesh (max vertex distance from centre). Rotation-
-// invariant so the model holds size while turning. Cached — vertex scan is O(n).
+// Bounding-sphere radius per mesh, so a model holds its size while turning.
 const radii = new WeakMap<Mesh, number>();
 
 export function modelRadius(mesh: Mesh): number {
@@ -193,15 +193,8 @@ function ensureGL(): WebGLRenderingContext | null {
 
 function ensureProgram(gl: WebGLRenderingContext): WebGLProgram | null {
   if (program) return program;
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
-  if (!vs || !fs) { contextDead = true; return null; }
-  const p = gl.createProgram();
+  const p = linkProgram(gl, VERT, FRAG);
   if (!p) { contextDead = true; return null; }
-  gl.attachShader(p, vs);
-  gl.attachShader(p, fs);
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { contextDead = true; return null; }
   program = p;
   attribs = {
     pos: gl.getAttribLocation(p, 'aPos'),
@@ -237,18 +230,6 @@ function upload(gl: WebGLRenderingContext, picture: ImageBitmap | null): WebGLTe
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   return texture;
 }
-
-function compile(gl: WebGLRenderingContext, kind: number, src: string): WebGLShader | null {
-  const s = gl.createShader(kind);
-  if (!s) return null;
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
-}
-
-// ---------------------------------------------------------------------------
-// The card
-// ---------------------------------------------------------------------------
 
 // Build a model card. Mesh is loaded lazily — shows a loading note until ready.
 export function buildModelCard(item: Item) {
@@ -467,10 +448,6 @@ export function resetModels() {
   pending.clear();
 }
 
-// ---------------------------------------------------------------------------
-// The still
-// ---------------------------------------------------------------------------
-
 const views = new Map<string, View>();
 
 const DEFAULT_VIEW: View = { yaw: 0.6, pitch: 0.5, zoom: 1, x: 0, y: 0 };
@@ -600,10 +577,6 @@ bus.on('settings', key => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Resize
-// ---------------------------------------------------------------------------
-
 // Last-photographed size per card — distinguishes move from resize in 'geom'.
 const shotSize = new Map<string, string>();
 const sizeOf = (item: Item) => `${Math.round(+item.w || 0)}x${Math.round(+item.h || 0)}`;
@@ -638,10 +611,6 @@ bus.on('items', delta => {
     shotSize.delete(id);
   }
 });
-
-// ---------------------------------------------------------------------------
-// Turning it over
-// ---------------------------------------------------------------------------
 
 // Screen px a right press travels before it slides the model: input.ts's
 // DRAG_SLOP, past which the press owes no menu.
@@ -715,10 +684,6 @@ function orbit(stage: HTMLCanvasElement, view: View, paint: () => void) {
   stage.addEventListener('pointerup', stop);
   stage.addEventListener('pointercancel', stop);
 }
-
-// ---------------------------------------------------------------------------
-// The draw
-// ---------------------------------------------------------------------------
 
 // Cached layout box + 2d context per stage. Layout box, not client rect —
 // cards are tilted and getBoundingClientRect returns the wrong shape.

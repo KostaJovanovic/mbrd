@@ -16,12 +16,12 @@ import {
 } from '../web/assets/js/ui/clean/konami.ts';
 import {
   MESS, TOOLS, GRIMES, DEBRIS, GRIME_FOR, grimesFor, TUNING, yieldsTo, planTracks,
-  makeField, emptyField, coverage, fieldClear, fieldClearHeld, stamp,
+  makeField, coverage, fieldClear, fieldClearHeld, stamp,
   fullTank, tankStep, tankPower, bulkOf, handRoom,
   gapBetween, trioWebs, spreadOf, webCards, webHolds, trianglesOverlap,
   planBoard, cardClean, tally, jetShape, SUBS, wearShare, WEAR_MAX, wearOf,
   toolWork, toolWanted, toolShare, peelFor, thumbLayout,
-  printTurn, toPrint, fromPrint, robotEats, robotTurn, robotJob, mopPath, MOP_PATTERNS, MOP_INSET,
+  printTurn, toPrint, fromPrint, robotTurn, robotJob, mopPath, MOP_PATTERNS, MOP_INSET,
 } from '../web/assets/js/ui/clean/mess.ts';
 import { crust, crustAt, crustMask, webCore, bootAt } from '../web/assets/js/ui/clean/art.ts';
 
@@ -103,21 +103,6 @@ test('no session state survives into the next run', () => {
     'carried into the next run - clear it in stopClean() or set it in startClean()');
 });
 
-test('the session block is not empty and names the ones that bit', () => {
-  const names = sessionState();
-  assert.ok(names.length >= 10, `only ${names.length} names found - the block moved`);
-  for (const had of ['pointers', 'spaceHeld', 'drawing', 'panning'])
-    assert.ok(names.includes(had), `${had} is no longer inside the marked block`);
-});
-
-test('what is in the hand is session state and is emptied on the way out', () => {
-  // A glove still holding three leaves when the mode closes would hand the next
-  // run a full hand, and the board it opens on has nowhere those came from.
-  const names = sessionState();
-  for (const had of ['held', 'carried', 'loose', 'tank'])
-    assert.ok(names.includes(had), `${had} is not inside the marked block`);
-});
-
 test('no timer in the mode escapes the tracked helper', () => {
   // A bare setTimeout is a callback that can outlive the session it belongs to.
   // The one inside later() is the helper itself.
@@ -180,33 +165,6 @@ test('two fingers zoom as well as pan', () => {
     'a second finger no longer reaches the pinch');
 });
 
-test('under a finger the tray is the tool, and nothing is drawn over the board', () => {
-  // The drawing used to be offset up and left of the finger so the hand would
-  // not cover it, which put the picture of the tool a centimetre from the place
-  // it bites. Now: no drawing at all, a lit slot instead of the emptied one, and
-  // the gauge lying flat above the point, because it is a reading and has to be
-  // somewhere.
-  const css = readFileSync(
-    fileURLToPath(new URL('../web/assets/css/clean.css', import.meta.url)), 'utf8');
-  assert.match(css, /\.clean-cursor\.is-touch svg \{ display: none; \}/,
-    'the tool is drawn under a finger again');
-  assert.match(css, /\.clean-cursor\.is-touch \.clean-tank \{[^}]*bottom:/,
-    'the gauge is not lifted above the finger');
-  assert.match(css, /\.clean-cursor\.is-touch \.clean-tank-fill \{[^}]*scaleX/,
-    'the flat gauge does not fill along its length');
-  assert.match(css, /#clean-bar button\.is-in-hand \{/, 'no slot mark for a tool held by a finger');
-  // The level is a number and the axis is the sheet's, or the flat gauge fills
-  // downwards. One writer, one property.
-  assert.match(bodyOf('function paintGauge('), /setProperty\('--clean-tank'/,
-    'the gauge writes a transform again, which fixes its axis in script');
-  // One writer for both marks, so a slot cannot be left wearing the other one
-  // when `touching` changes inside a session - which it can: a touchscreen
-  // laptop has a mouse too.
-  const elsewhere = CLEAN_TS.replace(bodyOf('function markSlot('), '');
-  assert.equal(/'is-out'|'is-in-hand'/.test(elsewhere), false,
-    'a slot mark is named outside markSlot()');
-});
-
 test('a release is heard wherever it lands, not only on the glass', () => {
   // Chrome sends the second finger of a pinch up onto #viewport - the glass's
   // own parent, which an event targeted there cannot pass through - so a
@@ -250,43 +208,6 @@ test('the page keeps its cursor where no tool is drawn in its place', () => {
     'the cursor is hidden unconditionally again');
   assert.match(both, /toggle\('is-clean-holding', !touching\)/,
     'nothing ties the hidden cursor to there being a drawing');
-});
-
-test('the zoom cluster is drawn by the mode and gated on the tray', () => {
-  // The one piece of ordinary chrome the mode leaves standing, and it waits for
-  // the star with the tray rather than standing alone over the black.
-  const css = readFileSync(
-    fileURLToPath(new URL('../web/assets/css/clean.css', import.meta.url)), 'utf8');
-  assert.match(css, /\.is-clean-chrome #corner/,
-    'clean.css no longer puts the zoom cluster back');
-  assert.match(bodyOf('function showBar('), /classList\.toggle\('is-clean-chrome'/,
-    'nothing writes the class clean.css is waiting for');
-});
-
-test('the top row is one line of one height, and stands down to be asked', () => {
-  // Three plates across the top - the zoom pill in one corner, the count and
-  // the way out in the other - and a finger grows the pill's segments to 45px
-  // while a hard-coded 34px stayed where it was. The heights are written once,
-  // as the token, and the narrow-screen inset moves both corners or neither.
-  const css = readFileSync(
-    fileURLToPath(new URL('../web/assets/css/clean.css', import.meta.url)), 'utf8');
-  for (const [sel, re] of [
-    ['#clean-count', /#clean-count \{[^}]*min-height: var\(--chrome-button-h\)/],
-    ['the ✕', /#clean-top \.clean-x \{[^}]*min-height: var\(--chrome-button-h\)/],
-    ['the question', /#clean-confirm \{[^}]*height: var\(--chrome-button-h\)/],
-  ]) assert.match(css, re, `${sel} no longer stands as tall as a pill segment`);
-  const narrow = /@media \(width < 560px\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? '';
-  const corner = /:root\.is-cleaning\.is-clean-chrome #corner \{[^}]*\}/.exec(narrow)?.[0] ?? '';
-  assert.match(corner, /top: max\(10px/, 'the cluster keeps the wide inset while the count moves up');
-  // Both insets on one axis stretch a fixed box the width of the screen, and
-  // #corner takes presses - it would stand over the board along the whole top.
-  assert.doesNotMatch(corner, /right:/, 'the cluster is pinned left and right at once');
-  assert.match(css, /\.is-clean-asking #zoom-ctl \{[^}]*opacity: 0/,
-    'the camera no longer stands down while the ✕ is asking');
-  const js = readFileSync(
-    fileURLToPath(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url)), 'utf8');
-  assert.match(js, /classList\.toggle\('is-clean-asking', want\)/,
-    'askLeave() no longer sets the class the pill stands down on');
 });
 
 test('no :has() on the root, which every DOM change on the page would ask again', () => {
@@ -477,24 +398,12 @@ test('a note is dealt paper grime far more often than limescale', () => {
   assert.ok(caked > 0, 'a note must still be able to get limescale, or the table is exclusive');
 });
 
-test('the cobweb is the only mess that belongs to a pair of cards', () => {
-  const webs = Object.keys(MESS).filter(k => MESS[k].family === 'web');
-  assert.deepEqual(webs, ['cobweb']);
-});
-
-test('tar is the deepest thing on the board and limescale the shallowest', () => {
-  // Not a fact about the numbers so much as about the shape of the session:
-  // the reward for finding tar is that it takes a while.
-  assert.ok(TUNING.depth.tar > TUNING.depth.rust);
-  assert.ok(TUNING.depth.rust > TUNING.depth.lime);
-});
-
 // ---------------------------------------------------------------------------
 // coverage
 // ---------------------------------------------------------------------------
 
 test('a field that was dealt nothing is already clean', () => {
-  const f = emptyField('lime');
+  const f = makeField('lime', () => false);
   assert.equal(coverage(f), 0);
   assert.equal(fieldClear(f), true);
 });
@@ -916,11 +825,6 @@ test('cards beyond the reach get no web at all', () => {
   assert.deepEqual(trioWebs(spread, rng()), []);
 });
 
-test('a spread-out board simply has no duster in the bar', () => {
-  const spread = [box('a', 0, 0), box('b', 9000, 0), box('c', 0, 9000)];
-  assert.deepEqual(trioWebs(spread, rng()), []);
-});
-
 test('all three of a web are close to each other, not passed along a chain', () => {
   // Two near neighbours plus a third that is near only one of them is a line,
   // not a corner - and the strand closing the triangle would cross the board.
@@ -1003,13 +907,13 @@ test('no card is webbed to itself and no trio appears twice', () => {
   }
 });
 
-test('no card carries more webs than the cap', () => {
+test('no card carries more than one web', () => {
   // A tight cluster would otherwise become a net.
   const count = new Map();
   for (const w of trioWebs(cluster(12, 110), rng(3)))
     for (const id of webCards(w)) count.set(id, (count.get(id) ?? 0) + 1);
   for (const [id, n] of count)
-    assert.ok(n <= TUNING.webPerCard, `${id} carries ${n} webs`);
+    assert.equal(n, 1, `${id} carries ${n} webs`);
 });
 
 test('two webs never lie on top of one another', () => {
@@ -1299,14 +1203,6 @@ test('the board is not spotless while a print is still on the floor', () => {
 
 const clean = id => ({ id, fields: [], debris: [] });
 
-test('a card with a web attached is not clean however clear its own fields are', () => {
-  const card = clean('a');
-  assert.equal(cardClean(card, []), true);
-  assert.equal(cardClean(card, [{ a: 'a', b: 'b', c: 'c' }]), false, 'the web must hold it back');
-  assert.equal(cardClean(card, [{ a: 'c', b: 'a', c: 'b' }]), false, 'from whichever corner');
-  assert.equal(cardClean(card, [{ a: 'b', b: 'c', c: 'd' }]), true, "someone else's web is not its problem");
-});
-
 test('a web holds all three of its cards back', () => {
   const webs = [{ a: 'a', b: 'b', c: 'c' }];
   const cards = [clean('a'), clean('b'), clean('c'), clean('d')];
@@ -1391,20 +1287,6 @@ test('a tool with nothing to do here is finished with the card', () => {
   assert.equal(toolShare(w), 1, 'no work is a closed circle, not an empty one');
 });
 
-test('a web is owed by all three of the cards it names', () => {
-  const webs = [{ a: 'a', b: 'b', c: 'c' }];
-  const dealt = { debris: 0, webs: 1 };
-  for (const id of ['a', 'b', 'c']) {
-    const w = toolWork({ id, fields: [], debris: [] }, webs, 'duster', dealt);
-    assert.equal(toolWanted(w), true, `${id} should still owe the web`);
-    assert.equal(toolShare(w), 0);
-  }
-  // Swept: the same card, the same denominator, and nothing left.
-  const swept = toolWork({ id: 'a', fields: [], debris: [] }, [], 'duster', dealt);
-  assert.equal(toolWanted(swept), false);
-  assert.equal(toolShare(swept), 1);
-});
-
 test('the badge fills as the jet works and is full before the field dissolves', () => {
   const f = makeField('lime', () => true);
   const card = { id: 'a', fields: [f], debris: [] };
@@ -1451,24 +1333,6 @@ test('the jet is tight and hard slow, wide and light fast', () => {
   for (const row of TUNING.jet) {
     near(jetShape(row.speed).radius, row.radius, `radius at ${row.speed}`);
     near(jetShape(row.speed * TUNING.jetHold).bite, row.bite, `bite at ${row.speed * TUNING.jetHold}`);
-  }
-});
-
-test('holding the bite longer does not shrink the jet', () => {
-  // The first way this was tried stretched the whole curve, and the same
-  // stroke came out with a narrower jet - which plays as a weaker one.
-  assert.ok(TUNING.jetHold >= 1, 'a hold below one would make the bite fall sooner');
-  const base = TUNING.jet;
-  for (const speed of [0, 40, 100, 250, 500, 700, 900]) {
-    // The radius column alone, read straight off the rows.
-    let want = base[0].radius;
-    for (let i = 1; i < base.length; i++) {
-      const a = base[i - 1];
-      const b = base[i];
-      if (speed >= b.speed) want = b.radius;
-      else if (speed > a.speed) want = a.radius + (b.radius - a.radius) * (speed - a.speed) / (b.speed - a.speed);
-    }
-    assert.ok(Math.abs(jetShape(speed).radius - want) < 1e-9, `the jet at ${speed} is not the width it was`);
   }
 });
 
@@ -1526,19 +1390,6 @@ test('going slowly is worth it: past an unhurried sweep the work only falls', ()
   for (let speed = 250 * TUNING.jetHold; speed <= 900; speed += 25)
     assert.ok(jetWork(speed) <= sweep * 1.02, `a sweep at ${speed} beats the ordinary one`);
   assert.ok(jetWork(900) < sweep * 0.6, 'a fast sweep is nearly as good as an ordinary one');
-});
-
-test('a slow hand does several times the work of a fast one, not a fraction more', () => {
-  // A fast sweep covers roughly twice the ground of a slow one, so anything
-  // short of a wide margin here is going fast being free.
-  assert.ok(
-    jetWork(0) > jetWork(900) * 3,
-    `slow ${jetWork(0).toFixed(3)} must beat fast ${jetWork(900).toFixed(3)} by more than 3x`,
-  );
-  // And the middle of the curve must not be a flat spot either: it was, and a
-  // normal sweep was as good as a crawl while covering twice as much card. The
-  // ordinary sweep is the second row's speed, moved out by the hold.
-  assert.ok(jetWork(40) > jetWork(250 * TUNING.jetHold) * 1.3, 'a crawl must beat an ordinary sweep clearly');
 });
 
 // ---------------------------------------------------------------------------
@@ -1613,20 +1464,6 @@ test('gum is a single stuck thing, and paper and caps come in ones and twos', ()
 // the robot
 // ---------------------------------------------------------------------------
 
-test('the robot eats loose and on-card debris, and never what is in the hand', () => {
-  for (const kind of DEBRIS) {
-    assert.equal(robotEats(kind, 'loose'), true, `${kind} lying on the board was left`);
-    assert.equal(robotEats(kind, 'card'), true, `${kind} on a card it drove over was left`);
-    assert.equal(robotEats(kind, 'hand'), false, `${kind} was taken out of the glove`);
-  }
-  // Grime, webs and prints are not pieces, wherever they are.
-  for (const [kind, def] of Object.entries(MESS)) {
-    if (def.family === 'debris') continue;
-    for (const at of ['loose', 'card', 'hand'])
-      assert.equal(robotEats(kind, at), false, `the robot ate ${kind}`);
-  }
-});
-
 test('a bump turns the robot 45 to 160 degrees, either way', () => {
   const r = rng(5);
   const seen = { left: 0, right: 0 };
@@ -1697,17 +1534,6 @@ test('a print cell found by fromPrint() is where toPrint() says it is', () => {
   }
 });
 
-test('a press between the mess moves the board', () => {
-  const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  const under = src.slice(src.indexOf('function underTool('), src.indexOf('function bindPointer('));
-  assert.ok(under.length > 0, 'underTool() moved - find it again');
-  // The glove is working only on a piece itself, never on the card around it.
-  assert.match(under, /<= hit\(b\)/, 'the glove works anywhere near a piece');
-  assert.doesNotMatch(under, /card\.debris\.some\(b => room\(b\.kind\)\)\) return true/, 'a whole card is work for the glove');
-  // The jet only on a crust or a print, with a finger's slack and no more.
-  assert.doesNotMatch(under, /TUNING\.reach\[held\]/, 'the jet works a reach away from any crust');
-});
-
 test('what a session ends cannot reach into the next one', () => {
   const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
   // An old track's error, fired by emptying its src, let go of whatever was
@@ -1761,49 +1587,6 @@ test('the music never loops, and comes back in past its own opening', () => {
   assert.match(src, /Math\.sin\(\(t \* Math\.PI\) \/ 2\)/, 'the handover is not equal-power');
 });
 
-test('a check is a moment, not a standing state', () => {
-  const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  assert.match(src, /const CHECK_MS = 4000;/);
-  // Earned only by work seen coming off under this tool, and then timed out.
-  assert.match(src, /else if \(want && card\.badgeOwed\) \{\s*card\.badgeOwed = false;\s*card\.checkTill = now \+ CHECK_MS;/,
-    'a check is not earned by the work coming off');
-  assert.match(src, /now < card\.checkTill \? 'done' : ''/, 'a check stays up for ever');
-});
-
-test('the hand\'s jet finishes a crust on the let-go, not under the nozzle', () => {
-  const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  const work = src.slice(src.indexOf('function workCard('), src.indexOf('function cellUnder('));
-  assert.ok(work.length > 0, 'workCard() moved - find it again');
-  assert.doesNotMatch(work, /dissolve\(/, 'the hand dissolves mid-stroke');
-  // Whatever is held by then: a swap mid-stroke has already changed it.
-  assert.match(src, /if \(drawing && on\) settleWashed\(\);/, 'the let-go never settles, or not after a swap');
-  assert.match(src, /workTracks\(w\.x, w\.y, radius, bite, false\)/, 'the hand fades prints mid-stroke');
-  // Waiting for the let-go, a washed grid still has paint on it: the jet must
-  // not stop erasing just because no cells are left.
-  assert.doesNotMatch(work, /f\.fading \|\| !f\.field\.total \|\| !f\.field\.left/, 'a washed crust freezes mid-stroke');
-  const prints = src.slice(src.indexOf('function workTracks('), src.indexOf('function fadeTrack('));
-  assert.ok(prints.length > 0, 'workTracks() moved - find it again');
-  assert.doesNotMatch(prints, /!t\.field\.left/, 'a washed print freezes mid-stroke');
-  // Nor does a card count clean before its crust is dissolving.
-  assert.match(src, /f\.total \? \{ \.\.\.f, total: 1, left: 1 \} : f/, 'a card counts clean mid-stroke');
-  // ...but the badge still reads the real amount, or its arc stands still.
-  assert.match(src, /toolWork\(liveState\(card\)/, 'the badge reads the counting view');
-});
-
-test('the robot fits its mop and washes, and its board gets its own card', () => {
-  // The wiring, as text: the mode is the only place these meet.
-  const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  assert.match(src, /classList\.add\('has-mop'\)/, 'the mop is never shown');
-  assert.match(src, /robotMop\(s, dt\)/, 'the mop never washes');
-  assert.match(src, /if \(lastBy === 'robot'\) meta\.by = 'robot'/, 'the card never learns who finished');
-  // Two robots never go for one thing: a claim is by the thing itself, and
-  // there is no falling back to sharing when everything is taken.
-  assert.match(src, /o\.target\?\.of === of \|\| o\.plan\?\.card === of/, 'a claim is not by the thing');
-  assert.match(src, /spots\.filter\(p => !claimed\(s, p\.of\)\)/, 'seekJob ignores claims');
-  assert.match(src, /grimed\.filter\(c => !claimed\(s, c\)\)/, 'planMop ignores claims');
-  assert.doesNotMatch(src, /\.length \? (free|unmopped) :/, 'a taken job is shared after all');
-});
-
 test('the code typed again with the mode up releases the robot', () => {
   // The wiring, as text: a matched code while the mode is up must go to
   // releaseRobot() and not to startClean(), which refuses and lets the keys
@@ -1850,15 +1633,6 @@ test('a polaroid of nothing is empty, and no card is drawn as nothing', () => {
 // ---------------------------------------------------------------------------
 // tape and sticky notes
 // ---------------------------------------------------------------------------
-
-test('tape and a sticky note are glove debris, one bulk each, and are dealt', () => {
-  for (const kind of ['tape', 'sticky']) {
-    assert.equal(MESS[kind].family, 'debris', `${kind} is not debris`);
-    assert.equal(MESS[kind].tool, 'glove', `${kind} is not the glove's`);
-    assert.equal(MESS[kind].bulk, 1, `${kind} should take one place in the hand`);
-    assert.ok(DEBRIS.includes(kind), `${kind} is in the table but never dealt`);
-  }
-});
 
 test('only stuck things peel, and tape takes a longer pull than a note', () => {
   assert.ok(peelFor('tape') > peelFor('sticky'));

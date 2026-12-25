@@ -1,14 +1,7 @@
-// The web app picking up a new version on its own. sw.js activates a new
-// worker the moment it holds the whole shell; this reloads the page at the
-// first moment nobody is in the middle of anything - nothing open, typed into
-// or playing, and the board left alone a while, or the tab put away - storing
-// the board first, as Restart does. It says nothing unless asked: a version
-// found by itself just loads. A board that cannot be stored is never reloaded
-// under: then a toast says so, and its Reload button is the way. An open tab
-// also asks for a new version every quarter hour, and on coming back into view,
-// rather than only when it loads. checkWebUpdate() asks at once, and
-// updateWebNow() reloads into what it finds at once, for a board a newer mbrd
-// saved. The desktop and phone apps update otherwise.
+// The web app picking up a new version on its own: sw.js activates a new worker,
+// and this reloads the page at the first moment nobody is busy, storing the board
+// first. A board that cannot be stored is never reloaded under: a toast says so.
+// The desktop and phone apps update otherwise.
 
 import { toast } from '../notify.ts';
 

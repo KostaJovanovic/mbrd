@@ -1,15 +1,10 @@
-// Quick-edit chip that floats over the marked connection line. Carries the two
-// cycled settings (arrows, dash), label, remove, and a "More" button to the
-// full right-click menu. Anchored to the line's midpoint; dismissed when the
-// mark clears. Repositioned on every paint/view change, rebuilt only when a
-// different line is marked; its settings repaint in place.
+// The chip over the marked connection line: arrows, dash, label, remove, More.
+// Moved on every paint and view change, rebuilt only for another line: a
+// rebuild replays the entrance and drops keyboard focus.
 
-import { icon } from './menu.ts';
+import { icon } from '../util.ts';
 import { activeConnectionAnchor, onActiveConnectionMove } from '../canvas/web.ts';
 import type { Viewport } from '../canvas/viewport.ts';
-
-/** Re-exported for callers that name the connection types. */
-export type { ConnDir, ConnStyle } from '../board-model.ts';
 import type { ConnDir, ConnStyle, ConnMeta } from '../board-model.ts';
 import { CONN_DIRECTIONS, CONN_STYLES } from '../board-model.ts';
 
@@ -19,13 +14,7 @@ interface Conn {
   b: string;
 }
 
-/**
- * The commands this chip presses.
- *
- * Handed in by initConnChip() rather than imported, for the reason at the top
- * of the file; named here rather than taken from commands.ts because that
- * module imports this one and the arrow may only go one way.
- */
+/** The commands this chip presses. Declared here: commands.ts imports this module. */
 export interface ConnChipCommands {
   activeConnection?: () => Conn | null;
   connectionStyle: (a: string, b: string) => ConnMeta | null;
@@ -35,16 +24,6 @@ export interface ConnChipCommands {
   contextMenu: (x: number, y: number, id: string | null, count: number) => void;
 }
 
-/* The cycles the two cycling buttons walk, in the order the menu lists them -
-   which is board-model.ts's order, because these are that list. Copying it here
-   was how the two could come to differ; reading it means a direction added
-   there appears in this cycle without anybody remembering to. */
-const DIRS: readonly ConnDir[] = CONN_DIRECTIONS;
-const STYLES: readonly ConnStyle[] = CONN_STYLES;
-
-// `satisfies` rather than an annotation, here and in the three below: the check
-// that every ConnDir has a row is the whole point of naming the type, and an
-// annotation buys that at the price of forgetting which four strings these are.
 const DIR_ICON = {
   none: 'i-connect', fwd: 'i-arrow-fwd', back: 'i-arrow-back', both: 'i-arrow-both',
 } satisfies Record<ConnDir, string>;
@@ -65,9 +44,7 @@ let node: HTMLDivElement | null = null;
 let size = { w: 0, h: 0 };
 /** The line the chip is built for: its two card ids. */
 let pair = '';
-/** The two cycling buttons and the label button, repainted in place. Built
- *  once per line: a rebuild replays the entrance and drops keyboard focus,
- *  which made every press of a cycle blink the chip. */
+/** The two cycling buttons and the label button, repainted in place. */
 let dirBtn: HTMLButtonElement | null = null;
 let styleBtn: HTMLButtonElement | null = null;
 let labelBtn: HTMLButtonElement | null = null;
@@ -77,22 +54,13 @@ let anchor = { x: 0, y: 0 };
 export function initConnChip(commands: ConnChipCommands, viewport: Viewport | null): void {
   cmds = commands;
   vp = viewport;
-  // Two sources, and both are needed. A paint of the marked line covers an edit,
-  // a reroute and a card being dragged; a view change covers a pan or a zoom,
-  // which paint() deliberately returns from without redrawing while the screen
-  // stays inside the rectangle it last culled against.
+  // Both are needed: a pan or zoom inside the culled rectangle does not repaint.
   onActiveConnectionMove(syncConnChip);
   vp?.onChange(syncConnChip);
   addEventListener('resize', syncConnChip);
 }
 
-/**
- * Show, move or hide the chip, from whatever the board currently says.
- *
- * Total, and called far more often than it does anything: with no line marked
- * it is two reads and a return, which is what lets every one of the events
- * above point straight at it rather than each deciding whether it applies.
- */
+/** Show, move or hide the chip from what the board says. Cheap with no line marked. */
 export function syncConnChip(): void {
   if (!cmds || !vp) return;
   const conn = cmds.activeConnection?.();
@@ -156,31 +124,25 @@ function build(conn: Conn): void {
   const set = (patch: ConnMeta) => cmds!.setConnectionStyle(conn.a, conn.b, patch);
   // Read at the press, not at the build: the chip outlives a change now.
   const now = () => cmds!.connectionStyle(conn.a, conn.b) || {};
-  // Cycled rather than chosen. Four arrow states and three dashes are short
-  // enough rings to walk by pressing, and pressing the thing you are looking at
-  // to see the next state is the whole reason a chip beats a menu for these
-  // two. The icon is the current state, so the button is also the readout.
+  // The icon is the current state; a press walks to the next.
   const nextIn = <T>(ring: readonly T[], now: T): T => ring[(ring.indexOf(now) + 1) % ring.length];
 
   // Placeholder faces: paint() runs straight after, before the frame is drawn.
-  dirBtn = button(DIR_ICON.none, DIR_TITLE.none, () => set({ dir: nextIn(DIRS, now().dir || 'none') }));
-  styleBtn = button(STYLE_ICON.solid, STYLE_TITLE.solid, () => set({ style: nextIn(STYLES, now().style || 'solid') }));
+  dirBtn = button(DIR_ICON.none, DIR_TITLE.none,
+    () => set({ dir: nextIn(CONN_DIRECTIONS, now().dir || 'none') }));
+  styleBtn = button(STYLE_ICON.solid, STYLE_TITLE.solid,
+    () => set({ style: nextIn(CONN_STYLES, now().style || 'solid') }));
   labelBtn = button('i-style', 'Add a label', () => cmds!.editConnectionLabel(conn.a, conn.b));
   node.append(
     dirBtn,
     styleBtn,
     labelBtn,
-    // Everything this does not carry, in the place that does carry it. Opened at
-    // the *line* rather than at the chip, because the menu finds what a
-    // right-click is about by hit-testing the point it was opened at - and the
-    // point the chip is pinned to is a point on the line.
+    // Opened at the line, not the chip: the menu hit-tests the point it is given.
     button('i-more', 'More', () => cmds!.contextMenu(anchor.x, anchor.y, null, 0)),
     button('i-delete', 'Remove connection', () => cmds!.deleteActiveConnection(), true),
   );
 
-  // Measured hidden and once, because place() runs on every frame of a pan and
-  // a rectangle read there would be a layout flush per frame for a box whose
-  // size only changes when this function runs.
+  // Measured once here: a read in place() would flush layout every frame of a pan.
   node.style.visibility = 'hidden';
   document.body.append(node);
   const rect = node.getBoundingClientRect();
@@ -192,8 +154,6 @@ function button(name: string, title: string, action: () => void, danger = false)
   const b = document.createElement('button');
   b.type = 'button';
   b.title = title;
-  // The label is the title, said out loud: every one of these is an icon, and
-  // an icon has no accessible name of its own.
   b.setAttribute('aria-label', title);
   if (danger) b.className = 'is-danger';
   b.append(icon(name));
@@ -218,13 +178,8 @@ function relabel(b: HTMLButtonElement | null, name: string, title: string): void
 }
 
 /**
- * Put the chip over the middle of the line.
- *
- * Above it by a gap, so it never covers what it is about, and flipped below
- * rather than clamped when there is no room - the same rule ui/menu.ts and the
- * fence offer follow, and for the same reason: a popup pinned to the top edge
- * ends up under the pointer and gets pressed by accident. Clamped sideways,
- * where there is nothing to flip about.
+ * Put the chip above the line's middle: flipped below, not clamped, when there
+ * is no room, or it lands under the pointer. Clamped sideways.
  */
 function place(at: { x: number; y: number }): void {
   if (!node) return;
@@ -247,14 +202,8 @@ function place(at: { x: number; y: number }): void {
     node.style.transformOrigin = `${ox}% ${above ? '100%' : '0%'}`;
     node.classList.toggle('is-above', above);
   }
-  // Hidden when the line it belongs to is not on screen. The clamp above keeps
-  // the chip inside the window whatever the anchor is - which is right while
-  // the line is visible and wrong the moment it is not: panning the marked line
-  // off to the left parked the chip against the screen edge, editing a
-  // connection nobody could see. The chip is a label on a thing, so it goes
-  // where the thing is or it goes away. Visibility rather than `hidden`:
-  // display:none and back restarts the entrance, so a line panned back into
-  // view popped its chip again.
+  // Hidden when the line is off screen, despite the clamp. Visibility, not
+  // `hidden`: display:none and back would replay the entrance.
   const off = p.x < -pad || p.y < -pad
     || p.x > innerWidth + pad || p.y > innerHeight + pad;
   node.style.visibility = off ? 'hidden' : '';

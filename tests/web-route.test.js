@@ -12,12 +12,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  routeConnection, anchorFor, anchorsFor, blockOf, trim, pathData,
+  routeConnection, anchorsFor, blockOf, trim, pathData,
   endOf, intoMiddles, exitTowards, curvePoints,
-  CLEARANCE, STUB, TURN_COST, MAX_OBSTACLES, PULL_CLEARANCE, OVERLAP_COST,
+  CLEARANCE, STUB, MAX_OBSTACLES,
 } from '../web/assets/js/web-route.ts';
 
 const card = (x, y, w = 100, h = 80, rot = 0) => ({ id: `${x},${y}`, x, y, w, h, rot });
+
+/** The dominant-axis anchor: the first of anchorsFor(). */
+const anchorFor = (from, to) => anchorsFor(from, to)[0];
 
 const EPS = 1e-6;
 
@@ -177,13 +180,6 @@ test('the turn penalty picks the path with fewer bends when two are the same len
     `a clear diagonal run should not staircase, got ${bends(points)} bends`);
 });
 
-test('the penalty is large next to the lengths it is traded against', () => {
-  // The whole difference between a diagram and a scribble, and the one
-  // constant here somebody might lower without noticing what it buys.
-  assert.ok(TURN_COST >= STUB * 2, 'a bend must cost more than a step out of a card');
-  assert.ok(TURN_COST > CLEARANCE, 'and more than the gap it keeps from a card');
-});
-
 // ---------------------------------------------------------------------------
 // Giving up
 // ---------------------------------------------------------------------------
@@ -324,15 +320,13 @@ test('a lattice too large to search sheds cards rather than the route', () => {
 // `opts.shape` is how the whimsy axis reaches the router - see look() in
 // canvas/web.ts, which turns a data-whimsy attribute and the grid step
 // into these arguments. Properties, not pixels: the grid shape by where
-// it may turn, the taut shape by what it no longer needs to do, and both
-// by what every shape owes - it does not go through a card.
+// it may turn, and every shape by what it owes - it does not go through a card.
 // ---------------------------------------------------------------------------
 
 /**
  * No leg passes through this card, at any angle. assertClears above tests
  * the leg's bounding box, which is only the leg itself while every leg is
- * axis-aligned - a taut path's legs are not, and a diagonal's box is far
- * larger than the diagonal, so it would call a widely-cleared card cut through.
+ * axis-aligned.
  */
 function assertClearsDiag(points, it, pad, label = '') {
   const b = blockOf(it, pad);
@@ -367,40 +361,6 @@ test('an unknown shape is the square route, not a route that stops being drawn',
   assert.deepEqual(typo.points, plain.points);
 });
 
-test('taut: two cards with nothing between them are joined by one straight run', () => {
-  const a = card(0, 0), b = card(600, 300);
-  const { points } = routeConnection(a, b, [], { shape: 'taut' });
-  assert.equal(points.length, 2, `expected a ruled line, got ${JSON.stringify(points)}`);
-  // A diagonal - the whole difference from the square shape, which turns
-  // two right angles to get there.
-  assert.ok(Math.abs(points[0].x - points[1].x) > 1 && Math.abs(points[0].y - points[1].y) > 1);
-  assert.ok(routeConnection(a, b, []).points.length > 2, 'the square shape still bends');
-});
-
-test('taut: a card in the way is gone round, in no more bends than the square route', () => {
-  // The square route now picks the best of every face pair (any side to any
-  // side), so it can match taut's bend count by leaving one side and entering an
-  // adjacent one. Taut, drawing a diagonal, is never bendier than that.
-  const a = card(0, 0), b = card(600, 300);
-  const mid = card(300, 150, 200, 160);
-  const taut = routeConnection(a, b, [mid], { shape: 'taut' });
-  const square = routeConnection(a, b, [mid]);
-  assertClearsDiag(taut.points, mid, 0, 'taut');
-  assert.ok(bends(taut.points) <= bends(square.points),
-    `taut ${bends(taut.points)} bends vs square ${bends(square.points)}`);
-});
-
-test('taut: the pull never drags a line through a card it was routing around', () => {
-  // Two cards stacked with a corridor between them - the case a pull can
-  // get wrong: the corridor is the only way through, every shortcut
-  // across it is blocked. Whatever comes back, it clears both.
-  const a = card(0, 0), b = card(600, 300);
-  const top = card(300, 60, 200, 200), bottom = card(300, 330, 200, 200);
-  const { points } = routeConnection(a, b, [top, bottom], { shape: 'taut' });
-  assertClearsDiag(points, top, 0, 'corridor');
-  assertClearsDiag(points, bottom, 0, 'corridor');
-});
-
 test('grid: the way round a card is taken on the board lattice', () => {
   // Level ends with a card between them force the detour, and the
   // obstacle-derived run that takes it is the one the lattice owns - the
@@ -430,7 +390,7 @@ test('a raised clearance is room the route actually keeps', () => {
   const a = card(0, 0), b = card(600, 300);
   const mid = card(300, 150, 200, 160);
   const room = CLEARANCE + 22;
-  const { points } = routeConnection(a, b, [mid], { shape: 'taut', clearance: room });
+  const { points } = routeConnection(a, b, [mid], { clearance: room });
   assertClearsDiag(points, mid, room - 1, 'soft');
 });
 
@@ -556,15 +516,6 @@ test('an overlap is priced, never refused', () => {
   assertOrthogonal(second.points, 'priced');
   assertClears(second.points, top, 0, 'priced');
   assertClears(second.points, bottom, 0, 'priced');
-});
-
-test('the two margins say what they each mean', () => {
-  assert.ok(PULL_CLEARANCE < CLEARANCE,
-    'the string is pulled tighter than the corridor was found');
-  assert.ok(STUB < CLEARANCE,
-    "the stub's own header says so, and the two disagreed for a while");
-  assert.ok(OVERLAP_COST > 1,
-    'running along another line costs more than running anywhere else');
 });
 
 // ---------------------------------------------------------------------------

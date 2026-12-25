@@ -49,25 +49,14 @@ export function syncLens(): void {
 }
 
 /**
- * How a board is framed the moment it appears - a restored session, a file
- * opened, a file dropped on the window.
- *
- * Fit, not the stored view: a saved pan/zoom is where somebody stopped, which
- * after a resize can be off the edge of everything, reading as an empty board.
- * Framing the whole thing always answers "what is on here". fit() falls back
- * to the origin at 1:1 when there's nothing to frame, so a new board still
- * opens right.
- *
- * ms = 0 deliberately: the travel animation is for a Fit somebody *asked*
- * for; there's nothing to travel from at load.
+ * How a board is framed the moment it appears. Fit, not the stored view: after a
+ * resize a saved pan can be off the edge of everything, which reads as an empty
+ * board. ms = 0: there is nothing to travel from at load.
  */
 export function openingView(): void {
-  // An empty board - only the title card, which is furniture, not content -
-  // opens at the origin at 100%. Fitting the title card alone would frame
-  // that one card and read as "this is all there is". The inline item type
-  // below is because board-model.ts's migration pragma still leaves
-  // `board.items`'s element type unknowable from here.
-  if (!vp!.isMobile && board.items.every((it: { type: string }) => it.type === 'title')) return vp!.recenter(0);
+    // Only the title card (furniture) opens at the origin at 100%: fitting it
+    // alone would read as "this is all there is".
+  if (!vp!.isMobile && board.items.every(it => it.type === 'title')) return vp!.recenter(0);
   // A phone's first run: the welcome cards, framed two at a time so they can be read.
   const welcome = vp!.isMobile || vp!.width >= PHONE_WIDTH ? [] : welcomeFrame();
   if (welcome.length) return vp!.fit(welcome, 24, 0, BASE_ZOOM);

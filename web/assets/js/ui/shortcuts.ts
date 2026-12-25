@@ -1,11 +1,8 @@
-// The shortcuts sheet: the app's keys, in groups, and no mouse or touch
-// gestures, which made the list too long. Opened by '?', the Shortcuts row in
-// Settings and the desktop's Help menu. It only lists; the keys are answered
-// where they are pressed (canvas/input.ts, the text editor, the viewer), so a
-// key added there needs its row here by hand.
+// The shortcuts sheet: the app's keys in groups, no mouse or touch gestures. It
+// only lists; keys are answered where they are pressed (canvas/input.ts, the
+// text editor, the viewer), so a key added there needs its row here by hand.
 
 import { el, makeEl as make } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
 import { isDesktop } from '../platform/platform.ts';
 
 /** One row: its keys, what they do, and - for a key only one build answers -
@@ -15,10 +12,9 @@ type KeyRow = readonly [keys: readonly string[], text: string, when?: () => bool
 const inBrowser = () => !isDesktop();
 
 /**
- * A bare '+' between two keys is a joiner rather than a key: `ctrl+C X V` is
- * one chord and then two more letters that take the same modifier, and spacing
- * them all alike would read as five keys pressed in a row. First in a row,
- * last, or straight after a joiner, it is the plus key itself.
+ * A bare '+' between two keys is a joiner (`ctrl+C X V` is one chord, then two
+ * more letters taking the modifier). First in a row, last, or after a joiner, it
+ * is the plus key itself.
  */
 export const SHORTCUTS: readonly (readonly [group: string, rows: readonly KeyRow[]])[] = [
   ['Moving around', [
@@ -122,7 +118,7 @@ export function openShortcuts(): void {
     }));
     // Click on the ::backdrop (target === dlg) closes the sheet.
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-    el('shortcuts-close')?.addEventListener('click', () => { cue('pick'); dlg.close(); });
+    el('shortcuts-close')?.addEventListener('click', () => dlg.close());
   }
   if (!dlg.open) dlg.showModal();
 }

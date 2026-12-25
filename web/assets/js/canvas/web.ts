@@ -8,7 +8,7 @@ import {
   itemBare, rolledAway, rolledFences,
 } from '../state.ts';
 import type { ConnMeta, Item } from '../board-model.ts';
-import { rafThrottle, readToken } from '../util.ts';
+import { rafThrottle, readToken, svgEl } from '../util.ts';
 import { polyMidpoint, polyMeetsRect, distToSegment } from '../geometry.ts';
 import type { Point, Box, Bounds } from '../geometry.ts';
 import {
@@ -71,11 +71,8 @@ type RouteLook = { shape: string, step?: number, clearance: number, radius: numb
 export const webVisible = (mode = board.layoutMode) =>
   mode !== 'mobile' && board.settings.web !== false;
 
-/** Fade durations, read off the whimsy axis (--dur-base in, --dur-fast out) for
- *  the reason viewport.ts gives for its own: a JS constant ignores the tier.
- *  Lines get their own element only while fading, then return to bulk path. */
-const fadeInMs = baseMs;
-const fadeOutMs = fastMs;
+/** An unfilled path of one class. */
+const threadPath = (cls: string) => svgEl('path', { class: cls, fill: 'none' });
 
 // All elements below are null until initWeb(), non-null for the page lifetime.
 let svg: SVGSVGElement | null = null;
@@ -137,9 +134,8 @@ function refreshBlocked(): void {
   blocked = pairs;
 }
 
-/** Console diagnostic — `mbrd.joins()`. Every connection's routing verdict, so a
- *  "why is this line missing" is answered with the card the code blamed. Returns
- *  the rows too, so a remote inspector can read them without the console table. */
+/** `mbrd.joins()`: every connection's routing verdict. Returns the rows too,
+ *  for a remote inspector. */
 export function joinDump(): Record<string, unknown>[] {
   const rows = board.connections.map(conn => {
     const [a, b] = conn;
@@ -177,8 +173,7 @@ export function joinDump(): Record<string, unknown>[] {
   return rows;
 }
 
-/** Pull a thread out of the drawn/fading sets — a line that has become blocked
- *  stops being drawn at once, rather than lingering until its fade lands. */
+/** Stop drawing a line at once, as when it has become blocked. */
 function evict(key: string): void {
   const live = animating.get(key);
   if (live) { clearTimeout(live.timer); live.el.remove(); animating.delete(key); }
@@ -241,11 +236,8 @@ const staleRoutes = () => {
 };
 
 /**
- * Whether a card is in the hand. While one is, nothing reroutes: every other
- * line keeps the route it had when the card was picked up, the held card's own
- * lines run straight to the cards they join (straightSeg), and one pass routes
- * the lot when it is put down. Routing on a pause instead rerouted the whole
- * board under a hand that was only resting. canvas/input.ts says when.
+ * A card is in the hand (canvas/input.ts says when): nothing reroutes, not even
+ * on a pause, its own lines run straight, and one pass routes on the drop.
  */
 let carrying = false;
 export function holdRoutes(on: boolean): void {
@@ -259,9 +251,7 @@ export function initWeb(planeEl: HTMLElement, viewport?: Viewport | null) {
   svg.id = 'web';
   svg.setAttribute('aria-hidden', 'true');
 
-  path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('fill', 'none');
-  path.setAttribute('class', 'web-bulk');
+  path = threadPath('web-bulk');
   fadeLayer = document.createElementNS(SVG_NS, 'g');
 
   // Arrowhead marker, reused at both ends via orient="auto-start-reverse".
@@ -280,25 +270,11 @@ export function initWeb(planeEl: HTMLElement, viewport?: Viewport | null) {
   marker.append(head);
   defs.append(marker);
 
-  hoverPath = document.createElementNS(SVG_NS, 'path');
-  hoverPath.setAttribute('class', 'web-hover');
-  hoverPath.setAttribute('fill', 'none');
-
-  focusPath = document.createElementNS(SVG_NS, 'path');
-  focusPath.setAttribute('class', 'web-focus');
-  focusPath.setAttribute('fill', 'none');
-
-  activePath = document.createElementNS(SVG_NS, 'path');
-  activePath.setAttribute('class', 'web-active');
-  activePath.setAttribute('fill', 'none');
-
-  draftPath = document.createElementNS(SVG_NS, 'path');
-  draftPath.setAttribute('class', 'web-draft');
-  draftPath.setAttribute('fill', 'none');
-
-  blockedPath = document.createElementNS(SVG_NS, 'path');
-  blockedPath.setAttribute('class', 'web-blocked');
-  blockedPath.setAttribute('fill', 'none');
+  hoverPath = threadPath('web-hover');
+  focusPath = threadPath('web-focus');
+  activePath = threadPath('web-active');
+  draftPath = threadPath('web-draft');
+  blockedPath = threadPath('web-blocked');
 
   decoLayer = document.createElementNS(SVG_NS, 'g');
   svg.append(defs, activePath, hoverPath, path, blockedPath, focusPath, fadeLayer, decoLayer, draftPath);
@@ -342,7 +318,9 @@ export function initWeb(planeEl: HTMLElement, viewport?: Viewport | null) {
 function fadeTo(key: string, entry: Fade, dir: FadeDir) {
   clearTimeout(entry.timer);
   entry.dir = dir;
-  const ms = dir === 'in' ? fadeInMs() : fadeOutMs();
+  // Read off the whimsy axis, as viewport.ts's own are. A line has an element of
+  // its own only while it fades, then goes back to the bulk path.
+  const ms = dir === 'in' ? baseMs() : fastMs();
   entry.el.style.transitionDuration = ms + 'ms';
   entry.el.style.opacity = dir === 'in' ? '1' : '0';
   entry.timer = setTimeout(() => land(key), ms + 40);
@@ -350,9 +328,7 @@ function fadeTo(key: string, entry: Fade, dir: FadeDir) {
 
 function begin(key: string, seg: Seg | undefined, dir: FadeDir) {
   if (!seg) return;
-  const el = document.createElementNS(SVG_NS, 'path');
-  el.setAttribute('class', 'thread');
-  el.setAttribute('fill', 'none');
+  const el = threadPath('thread');
   el.style.opacity = dir === 'in' ? '0' : '1';
   fadeLayer!.append(el);
   const entry: Fade = { el, dir, seg, timer: 0 };
@@ -397,20 +373,14 @@ function centres(): Card[] {
     .map(i => cardOf(i, maxLean));
 }
 
-/** The straight, middle-anchored line shown before a route settles — and while a
- *  card is moving. Endpoints sit at the face centres, with a gentle curve handle
- *  each way, so a line in motion leaves the middle of a side like a settled one,
- *  never aimed diagonally at the far card. */
+/** The line shown before a route settles and while a card moves: from face
+ *  centre to face centre, like a settled one. */
 function straightSeg(pa: Card, pb: Card, sig: string): Seg {
-  // Any side to any side, the same face search the settled curve uses — never a
-  // locked facing pair. Bare ends draw from their centre (the line hides under
-  // the subject), so they take no face.
+  // Bare ends draw from their centre (the line hides under the subject).
   const f = bestFaces(pa, pb);
   const ea = pa.bare ? { x: pa.x, y: pa.y } : f.a;
   const eb = pb.bare ? { x: pb.x, y: pb.y } : f.b;
-  // No handles while a card is held: zero-length ones put the curve's control
-  // points on its ends, so the held card's lines run dead straight until the
-  // drop routes them - see holdRoutes().
+  // Zero handles while a card is held, so its lines run dead straight.
   const h = carrying ? 0
     : Math.min(DRAG_HANDLE * (Math.hypot(eb.x - ea.x, eb.y - ea.y) || 1), HANDLE_MAX);
   const da = pa.bare ? portDir(pa, pb) : f.na;
@@ -563,9 +533,7 @@ function build() {
 
   // Off-screen threads skip the fade — just appear/disappear.
   const vis = visibleBox(cullMargin(vp));
-  const onScreen = (seg: Seg | undefined) => !vis || !seg ||
-    !(Math.max(seg.a.x, seg.b.x) < vis.x0 || Math.min(seg.a.x, seg.b.x) > vis.x1 ||
-      Math.max(seg.a.y, seg.b.y) < vis.y0 || Math.min(seg.a.y, seg.b.y) > vis.y1);
+  const onScreen = (seg: Seg | undefined) => !seg || inView(seg, vis);
 
   for (const [key, seg] of wanted) {
     lastSeg.set(key, seg);
@@ -632,17 +600,13 @@ function routePass() {
   if (!pass) {
     const owed = [...lastSeg.entries()].filter(([, seg]) => !seg.routed);
     const vis = visibleBox(cullMargin(vp));
-    // Every pan ends here, and most owe nothing: the lines are as they were
-    // painted. After a zoom in they are painted again all the same, to drop the
-    // ones the wider view had put in the path.
+    // Most pans owe nothing. After a zoom in, repaint anyway to drop the lines
+    // the wider view had put in the path.
     if (!owed.length && !rebuilt) {
       if (vis && paintedRect && paintedRect.x1 - paintedRect.x0 > 2 * (vis.x1 - vis.x0)) requestPaint();
       return;
     }
-    const near = (seg: Seg) => !vis ||
-      !(Math.max(seg.a.x, seg.b.x) < vis.x0 || Math.min(seg.a.x, seg.b.x) > vis.x1 ||
-        Math.max(seg.a.y, seg.b.y) < vis.y0 || Math.min(seg.a.y, seg.b.y) > vis.y1);
-    const order = [...owed.filter(([, s]) => near(s)), ...owed.filter(([, s]) => !near(s))];
+    const order = [...owed.filter(([, s]) => inView(s, vis)), ...owed.filter(([, s]) => !inView(s, vis))];
     pass = { order: order.slice(0, ROUTE_BUDGET), next: 0, where: new Map(centres().map(p => [p.id, p])) };
     rebuilt = false;
   }
@@ -685,10 +649,8 @@ function routePass() {
   if (rebuilt) scheduleRoute();
 }
 
-/** Does the seg's drawn curve pass through any card body that is not one of its
- *  own ends? The router validated against the cards in its search box; this walks
- *  the sampled curve — the very geometry that gets drawn — against every card near
- *  the curve's own bounds, so a bow that swung past the box is still caught. */
+/** The first card the drawn curve runs through that is not one of its ends: the
+ *  router only searched its own box, and a bow can swing past it. */
 function curveCrossesCard(seg: Seg, where: Map<string, Card>): string | null {
   const pts = curveOn() ? curvePoints(seg.points, seg.norms, seg.caps) : seg.points;
   if (pts.length < 2) return null;
@@ -709,11 +671,8 @@ function curveCrossesCard(seg: Seg, where: Map<string, Card>): string | null {
   return null;
 }
 
-/** Every other join-eligible card, as obstacles. A between-the-endpoints box is
- *  wrong for the Softish tier: a route that goes AROUND a cluster passes cards far
- *  outside that box, which the router then never avoids and the curve cuts through.
- *  The router caps at MAX_OBSTACLES (nearest to the midpoint), so handing it all is
- *  bounded — and matches how routes are verified off-line. */
+/** Every other card as an obstacle, not just those between the ends: a route
+ *  round a cluster passes far outside that box. The router caps at MAX_OBSTACLES. */
 function obstaclesBetween(a: Card, b: Card, where: Map<string, Card>): Card[] {
   const out: Card[] = [];
   for (const [id, p] of where) if (id !== a.id && id !== b.id) out.push(p);
@@ -726,6 +685,11 @@ function visibleBox(margin = 0): Bounds | null {
   const r = vp.visibleRect(margin);
   return { x0: r.x0, x1: r.x1, y0: -r.y1, y1: -r.y0 };
 }
+
+/** Whether the box round a line's two cards meets `vis`; with no view, it does. */
+const inView = (seg: Seg, vis: Bounds | null) => !vis ||
+  !(Math.max(seg.a.x, seg.b.x) < vis.x0 || Math.min(seg.a.x, seg.b.x) > vis.x1 ||
+    Math.max(seg.a.y, seg.b.y) < vis.y0 || Math.min(seg.a.y, seg.b.y) > vis.y1);
 
 /** Is `inner` wholly within `outer`? */
 const within = (inner: Bounds, outer: Bounds) =>
@@ -745,46 +709,27 @@ function paint(forced = false) {
     paintedRect = null;
     return;
   }
-  // Nothing to draw. The only remaining reason to skip the whole `d` string
-  // below - zoom is not one of them any more, see the note by the fade
-  // constants that used to be here. A draft counts as something to draw: on a
-  // board with no connections at all, it is the only line there is.
+  // Nothing to draw. A draft counts: it may be the only line there is.
   if (!settled.size && !animating.size && !draftPoints && !blocked.length) {
     showLines(false);
     // Nothing was drawn, so nothing below is true of what is on screen.
     paintedRect = null;
-    // The mark and the hover go with the lines. Both are reconciled at the foot of
-    // this function, so on the frame the *last* line left the board the chip
-    // stayed pinned over empty board until the next syncConnChip().
+    // Cleared here, or the chip stays pinned over empty board.
     if (hoveredKey) { hoveredKey = null; drawHover(); }
     if (activeKey) { activeKey = null; drawActive(); activeMoved?.(); }
     return;
   }
   showLines(true);
 
-  // Everything below is a function of where the *threads* are, not where the eye
-  // is - the view only decides which go into the string. So while the screen stays
-  // inside the padded rectangle the last pass culled against, the string it would
-  // build is the one already there, and a pan returns without touching it.
-  //
-  // That is the whole of the saving: `d` is one long line of coordinates for every
-  // thread on screen, rebuilt from scratch and re-parsed by the browser - several
-  // milliseconds on every pan frame, on a board with a few hundred threads, to
-  // arrive at last frame's answer. A thread does not move when you look elsewhere.
-  //
-  // A fade starting or landing, or the threads changing, comes through as `forced`.
+  // A pan inside the padded rectangle last culled against returns untouched:
+  // rebuilding `d` costs milliseconds a frame. Changes to lines come as `forced`.
   const tight = visibleBox(0);
   if (!forced && paintedRect && tight && within(tight, paintedRect)) return;
   paintedRect = tight ? visibleBox(cullMargin(vp)) : null;
 
-  // The box has to hold the fading threads too. One may be anchored to an item
-  // just deleted, sitting outside the box the surviving centres describe, and an
-  // SVG clips at its own edge.
-  //
-  // It is the *whole* board's box, not the visible one: sizing it to the view
-  // would move its origin on every pan, re-emitting every coordinate in `d` for
-  // threads that had not moved. The settled half is build()'s answer; only the
-  // fading threads are added here, and there are rarely any.
+  // The whole board's box, not the view's, or every pan would move the origin
+  // and re-emit every coordinate. Fading, draft and blocked lines can reach
+  // outside build()'s box, and an SVG clips at its edge.
   let { minX, minY, maxX, maxY } = settledBox;
   const stretch = (p: Point) => {
     if (p.x < minX) minX = p.x;
@@ -793,12 +738,7 @@ function paint(forced = false) {
     if (p.y > maxY) maxY = p.y;
   };
   for (const entry of animating.values()) for (const p of entry.seg.points) stretch(p);
-  // And the draft, which is the one line here that regularly reaches outside
-  // everything else: it runs to wherever the pointer is, and an <svg> clips at
-  // its own edge.
   if (draftPoints) for (const p of draftPoints) stretch(p);
-  // A blocked pair draws a straight line card-to-card; its ends sit on the card
-  // faces and may reach outside the settled box, which an <svg> would clip.
   const blockedLines: [Point, Point][] = [];
   if (blocked.length) {
     const cards = new Map(centres().map(c => [c.id, c]));
@@ -810,12 +750,10 @@ function paint(forced = false) {
       stretch(f.a); stretch(f.b);
     }
   }
-  // A board whose items all sit on one row has a zero-height box, and an SVG
-  // with a zero extent renders nothing at all - so the box never closes fully.
+  // An SVG with a zero extent renders nothing.
   const w = Math.max(maxX - minX, 1);
   const h = Math.max(maxY - minY, 1);
-  // The origin the hover highlight lays itself against, kept so a pointer move
-  // between paints can redraw the highlight without re-deriving the box.
+  // Kept so a pointer move can redraw the highlight between paints.
   originX = minX;
   originY = minY;
 
@@ -831,28 +769,19 @@ function paint(forced = false) {
 
   const vis = paintedRect;
 
-  // One path of many subpaths rather than one element per line: swapping a
-  // single `d` attribute beats reconciling a few hundred nodes. Only the
-  // settled ones are here; the fading ones are drawn as their own <path> just
-  // below, and drawing a line in both places at once would leave a fading one
-  // with a solid twin under it.
-  const r = cornerRadius();
-  const curved = curveOn();
+  // One path of many subpaths beats hundreds of nodes. Settled lines only, or a
+  // fading one would have a solid twin under it.
+  const tier = look();
+  const r = tier.radius;
+  const curved = !!tier.curve;
   const lit = focusSet();
-  // What is drawn into the lifted copy: the live focus, or the one that has just
-  // ended (see heldFocus). Whether the *board* dims is `lit` alone, further down -
-  // the hold is the copy outliving the dimming by a transition, so a hold that
-  // held the class would hold the whole lift. Called before `shown` is read: a
-  // hold opened afterwards would be one frame too late, and that frame was the
-  // flash.
+  // The lifted copy shows the live focus or the one just ended; only `lit` dims
+  // the board. holdFocus() before `shown` is read, or there is a flash frame.
   holdFocus(lit);
   const shown = lit || heldFocus;
   let d = '';
   let focusD = '';
-  // Whether the selection lit *anything* on screen, styled lines included, counted
-  // separately from the string below. A styled line is drawn in decoLayer and
-  // never enters `d`, so a card whose connections all carry a colour or an arrow
-  // lit an empty string and the board did not dim at all.
+  // Counted apart from `d`, which styled lines never enter.
   let litAny = false;
   const byPointer = !selection.size;
   let joined: Set<string> | null = null;
@@ -869,21 +798,14 @@ function paint(forced = false) {
         if (lit.has(seg.ends.b)) joined.add(seg.ends.a);
       }
     }
-    // Styled lines are drawn in decoLayer, never the bulk stroke - a dash or an
-    // arrow is per-line and this path is one shared `d`. drawDecorations marks
-    // the lit ones with .web-lit, which is how they stay at full strength.
+    // Styled lines are drawn per element by drawDecorations().
     if (seg.meta) continue;
     const sub = pathData(seg.points, r, minX, minY, curved, curved ? seg.norms : undefined, curved ? seg.caps : undefined);
     d += sub;
-    // The same subpath twice, in the one case where that is cheaper than the
-    // alternative: the focused threads are drawn again over the dimmed bulk
-    // path rather than held out of it, which would mean two strings that have
-    // to agree about which lines exist instead of one string and a copy.
+    // Focused lines are drawn again over the dimmed bulk path.
     if (isLit) focusD += sub;
   }
-  // A blocked pair draws no line, but the hovered card's intended partner is still
-  // related — it must not dim as if it were a stranger. Add it to the un-dimmed set
-  // the same way a drawn partner is added above.
+  // A blocked partner is still related, so it does not dim.
   if (byPointer && lit) {
     for (const p of blocked) {
       if (lit.has(p.a)) { joined ||= new Set(); joined.add(p.b); }
@@ -892,8 +814,6 @@ function paint(forced = false) {
   }
   bulk.setAttribute('d', d);
   focus.setAttribute('d', focusD);
-  // The blocked pairs, each a straight subpath between the two card faces. Culled
-  // to the visible rect like the bulk lines; the CSS makes it red and dashed.
   let blockedD = '';
   for (const [p1, p2] of blockedLines) {
     if (vis && !polyMeetsRect([p1, p2], vis)) continue;
@@ -901,43 +821,23 @@ function paint(forced = false) {
       + `L${(p2.x - minX).toFixed(2)} ${(p2.y - minY).toFixed(2)}`;
   }
   blockedPath!.setAttribute('d', blockedD);
-  // Only when something was actually lit. A selected card with no lines of its
-  // own, or none on screen, would otherwise dim the whole board to say nothing.
+  // Only when something was lit, so a card with no lines dims nothing.
   svg.classList.toggle('is-focused', litAny);
-  // And the same word on the root, for the one thing dimmed with the other lines
-  // that is not one of them: the world axes. They are a canvas in screen space
-  // (canvas/grid.ts), outside this `<svg>` and outside #world, so no selector from
-  // here reaches them - the flag goes on the root and the stylesheets take it from
-  // there, as data-snap and .is-connecting already do.
-  //
-  // The axes are two full-length ruled lines, and while a card's threads are
-  // lifted out of a board dropped to 0.18 they would be the only other lines at
-  // full strength - two rules through the picture that are nobody's.
+  // Also on the root: the world axes (canvas/grid.ts) are outside this svg.
   document.documentElement.classList.toggle('web-lifted', litAny);
-  // And the board behind them steps back: the card under the pointer, the cards
-  // its lines reach, and whatever is stuck to any of them. A sticker is a remark
-  // about the card it sits on, so dimming one over a card that stayed lit would
-  // take the pile apart - stuckFollowers() is the walk a drag uses.
-  //
-  // Guarded on there being a far end at all: a card with no lines has nothing to
-  // step back *from*, and dimming forty cards to say so would read as an
-  // announcement.
+  // The rest of the board steps back from the card, what its lines reach, and
+  // whatever is stuck to any of them.
   setBoardLift(joined?.size && lit ? withRiders(lit, joined) : null);
 
-  // The box's origin moves whenever the outermost end does, so every fading
-  // line is repositioned each frame as well - they are relative to a corner
-  // that is itself in motion. There are only ever a handful, so they are not
-  // worth culling.
+  // Fading lines are relative to the box's origin, so redraw them too.
   for (const { el, seg } of animating.values()) {
-    // A line styled while it was mid-fade is drawn by decoLayer instead, so its
-    // fading element is left blank rather than showing a solid twin under the
-    // styled one. The fade timer still removes the empty element on its own.
+    // Styled mid-fade: blank here, or it shows a solid twin under the styled one.
     el.setAttribute('d', seg.meta ? ''
       : pathData(seg.points, r, minX, minY, curved, curved ? seg.norms : undefined, curved ? seg.caps : undefined));
   }
 
-  drawDecorations(minX, minY, r, vis, lit);
-  drawDraft(minX, minY, r);
+  drawDecorations(minX, minY, r, curved, vis, lit);
+  drawDraft(minX, minY, r, curved);
   // The hovered and the active line may each have just moved, been rerouted, or
   // gone; realign or clear them against the box we just drew.
   if (hoveredKey && !lastSeg.has(hoveredKey)) hoveredKey = null;
@@ -946,24 +846,14 @@ function paint(forced = false) {
   drawActive();
 }
 
-/**
- * Redraw the styled connections - the ones with a direction, a dash or a label.
- *
- * Rebuilt from nothing each paint rather than reconciled - the opposite of the
- * bulk path's rule, and right for the same reason it is wrong there: these are a
- * handful, not hundreds. Everything they need is on the seg.
- */
+/** Redraw the styled connections. Rebuilt each paint: there are only a handful. */
 function drawDecorations(
-  minX: number, minY: number, r: number, vis: Bounds | null, lit: Set<string> | null,
+  minX: number, minY: number, r: number, curved: boolean, vis: Bounds | null, lit: Set<string> | null,
 ) {
   // Non-null: the only caller is paint(), past its guard on `svg` - and this
   // layer is one of the elements initWeb() makes with it.
   const layer = decoLayer!;
-  const curved = curveOn();
   while (layer.firstChild) layer.removeChild(layer.firstChild);
-  // Only the styled ones, which is what isStyled() says in a form that carries
-  // the `meta` through: everything below reads it, and a plain line never
-  // reaches this list at all.
   const segs: StyledSeg[] = [];
   for (const key of settled) { const s = lastSeg.get(key); if (isStyled(s)) segs.push(s); }
   for (const [key, live] of animating) {
@@ -972,16 +862,11 @@ function drawDecorations(
   for (const seg of segs) {
     if (vis && !polyMeetsRect(seg.points, vis)) continue;
     const line = document.createElementNS(SVG_NS, 'path');
-    // Colour and weight are class names, never values written into a style -
-    // see connMeta() in board-model.ts for why that distinction is the whole
-    // safety of the feature. Both are validated to a closed list before they
-    // are stored, so the worst a hostile file can do here is name a class that
-    // no rule matches.
+    // Class names, never values written into a style: connMeta() in
+    // board-model.ts keeps them to a closed list.
     const colour = seg.meta.color ? ` web-c-${seg.meta.color}` : '';
     const weight = seg.meta.weight ? ` web-w-${seg.meta.weight}` : '';
-    // A styled line is its own element, so it is lifted by keeping its strength
-    // rather than by being drawn twice - the dim rule in canvas.css is what
-    // this class is read by.
+    // .web-lit is what the dim rule in canvas.css leaves at full strength.
     const focus = lit && seg.ends && (lit.has(seg.ends.a) || lit.has(seg.ends.b))
       ? ' web-lit' : '';
     line.setAttribute('class', 'web-styled' + colour + weight + focus);
@@ -1013,12 +898,13 @@ function nearestSeg(wx: number, wy: number, tolPx: number) {
   const py = -wy;
   const tol = tolPx / (vp ? vp.zoom : 1);
   let best: Seg | null = null, bestKey: string | null = null, bestD = tol;
+  const curved = curveOn();
   for (const [key, seg] of lastSeg) {
     if (!seg.ends) continue;
     // Exclude fading-out lines — hitting one would re-create the deleted connection.
     if (!settled.has(key)) continue;
     // Walk the drawn curve, not the chord under it, so the hitbox follows the line.
-    const pts = curveOn() ? curvePoints(seg.points, seg.norms, seg.caps) : seg.points;
+    const pts = curved ? curvePoints(seg.points, seg.norms, seg.caps) : seg.points;
     for (let i = 1; i < pts.length; i++) {
       const d = distToSegment(wx, py, pts[i - 1], pts[i]);
       if (d < bestD) { bestD = d; best = seg; bestKey = key; }
@@ -1101,25 +987,15 @@ function holdFocus(lit: Set<string> | null): void {
     holdTimer = 0;
     heldFocus = null;
     requestPaint();
-  }, liftMs());
-}
-
-/** Read --dur-fast for the hold duration. Varies with whimsy/reduced-motion. */
-function liftMs(): number {
-  const raw = readToken('--dur-fast');
-  const n = parseFloat(raw) || 0;
-  return raw.endsWith('ms') ? n : n * 1000;
+  }, fastMs());
 }
 
 /** Redraw the mark over the active line, or clear it. */
 function drawActive() {
   if (!activePath) return;
   const seg = activeKey ? lastSeg.get(activeKey) : null;
-  activePath.setAttribute('d', seg
-    ? pathData(seg.points, cornerRadius(), originX, originY, curveOn(), curveOn() ? seg.norms : undefined, curveOn() ? seg.caps : undefined)
-    : '');
-  // After the draw, not before: whatever follows this line is placed against where
-  // it has just been put, and the mark going away is as much a move as it moving.
+  activePath.setAttribute('d', seg ? litPath(seg) : '');
+  // After the draw, and on clearing too.
   activeMoved?.();
 }
 
@@ -1127,9 +1003,13 @@ function drawActive() {
 function drawHover() {
   if (!hoverPath) return;
   const seg = hoveredKey ? lastSeg.get(hoveredKey) : null;
-  hoverPath.setAttribute('d', seg
-    ? pathData(seg.points, cornerRadius(), originX, originY, curveOn(), curveOn() ? seg.norms : undefined, curveOn() ? seg.caps : undefined)
-    : '');
+  hoverPath.setAttribute('d', seg ? litPath(seg) : '');
+}
+
+/** One line's path as the tier draws it now, against the box last painted. */
+function litPath(seg: Seg): string {
+  const { radius, curve = false } = look();
+  return pathData(seg.points, radius, originX, originY, curve, curve ? seg.norms : undefined, curve ? seg.caps : undefined);
 }
 
 /** Update hover to the line under (wx, wy). Returns true if one was found. */
@@ -1188,10 +1068,10 @@ function aimDraft(e: PointerEvent) {
 }
 
 /** Draw the draft where paint() has just laid the box out, or clear it. */
-function drawDraft(minX: number, minY: number, r: number) {
+function drawDraft(minX: number, minY: number, r: number, curved: boolean) {
   if (!draftPath) return;
   draftPath.setAttribute('d', draftPoints
-    ? pathData(draftPoints, r, minX, minY, curveOn(), curveOn() && draftEnds ? draftEnds : undefined)
+    ? pathData(draftPoints, r, minX, minY, curved, curved && draftEnds ? draftEnds : undefined)
     : '');
 }
 
@@ -1237,11 +1117,6 @@ function look(): RouteLook {
   }
   // Middle, and the fallback before the dial has been read.
   return { shape: 'square', clearance: CLEARANCE, radius: MIDDLE_RADIUS };
-}
-
-/** How round a corner is - the half of look() that paint() and the hover want. */
-function cornerRadius() {
-  return look().radius;
 }
 
 /** Whether the current tier draws its lines as flowing curves (Softish). */

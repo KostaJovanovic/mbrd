@@ -85,8 +85,7 @@ public class BoardActivity extends BridgeActivity {
         setUpBack();
         askForTopRate();
         // Returns at once, and does nothing unless the build has an update feed.
-        // Not while the storage screen is up: the answer recreates the activity,
-        // which would take the dialog with it, and the check waits six hours.
+        // Not while the storage screen is up: its answer recreates the activity.
         if (bridge != null) MbrdUpdate.maybeCheck(this);
     }
 
@@ -418,17 +417,16 @@ public class BoardActivity extends BridgeActivity {
 
     /** tokens.css's default palette, light and dark. */
     private enum Palette {
-        LIGHT(PAPER, 0xFFFDFDFA, INK, 0xFF615141, 0xFF968371, 0xFFDAD7CD),
-        DARK(0xFF211914, 0xFF2C241E, 0xFFF4E5D7, 0xFFCFBCAA, 0xFFA38F7D, 0xFF4E463F);
+        LIGHT(PAPER, 0xFFFDFDFA, INK, 0xFF615141, 0xFFDAD7CD),
+        DARK(0xFF211914, 0xFF2C241E, 0xFFF4E5D7, 0xFFCFBCAA, 0xFF4E463F);
 
-        final int paper, card, ink, ink2, ink3, rule;
+        final int paper, card, ink, ink2, rule;
 
-        Palette(int paper, int card, int ink, int ink2, int ink3, int rule) {
+        Palette(int paper, int card, int ink, int ink2, int rule) {
             this.paper = paper;
             this.card = card;
             this.ink = ink;
             this.ink2 = ink2;
-            this.ink3 = ink3;
             this.rule = rule;
         }
     }

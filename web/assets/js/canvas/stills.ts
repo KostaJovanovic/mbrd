@@ -1,25 +1,19 @@
-// Freeze GIFs when zoomed out — past a threshold, animation is just flicker.
-// Each animated item has a twin <img>; crossing the threshold captures the
-// current frame into the twin and swaps display. Twin is <img> (not canvas)
-// so it inherits the same sizing/object-fit rules.
+// Freeze GIFs when zoomed out, and swap photos to thumbnails. A GIF's twin
+// <img> gets the current frame; an <img> so it inherits the same object-fit.
 
 import { bus } from '../state.ts';
 import { quality, qualityLevel } from '../quality.ts';
-import { stillZoom, thumbZoom, sharpensMidGesture } from './viewport.ts';
+import { farZoom, thumbZoom, sharpensMidGesture } from './viewport.ts';
 import { surface, surfaceToBlob } from './surface.ts';
 import type { Viewport } from './viewport.ts';
 
 /** Long edge of a captured frame. It is only ever shown at a third size. */
 const MAX_STILL = 640;
 
-/** Minimal viewport dependency: zoom level, whether it is mid-gesture, and a
- *  change listener. `moving` absent (a test's stand-in) reads as at rest, which
- *  is the behaviour this module had before it asked. */
+/** `moving` absent (a test's stand-in) reads as at rest. */
 type ZoomSource = Pick<Viewport, 'zoom' | 'onChange'> & Partial<Pick<Viewport, 'moving'>>;
 
-/** Twin <img> with its current blob URL, and the one still loading. Tracked on
- * the node so releaseStills() can revoke them — blob URLs outlive the element
- * otherwise. */
+/** Twin with its current blob URL and the one still loading, for releaseStills(). */
 type StillImage = HTMLImageElement & { _stillUrl?: string, _nextUrl?: string };
 
 /** Twins whose card was thrown away while a frame was being encoded. */
@@ -51,23 +45,14 @@ export function initStills(world: HTMLElement, vp: ZoomSource): void {
   worldEl = world;
 
   const update = () => {
-    // Two reasons to hold a GIF, and two classes. The rung (matching
-    // viewport.ts's `<`) is is-stilled; photographs swap to their
-    // hundred-pixel thumbnails on is-thumbs, below. quality.motion off - the only
-    // way to reach Mobile boards - is is-held, which touches GIFs alone: it
-    // used to set is-stilled too, and Light drew every photo from its thumbnail
-    // at every zoom, blinking each card as the swap landed.
-    const far = vp.zoom < stillZoom();
+    // is-stilled is the zoom rung; is-held is quality.motion off and touches
+    // GIFs alone, or every photo would be drawn from its thumbnail.
+    const far = vp.zoom < farZoom();
     const held = !quality.motion;
     const want = far || held;
-    // Not while the board is moving, and this is the one line that keeps a
-    // pinch smooth. A shot is a readback of pixels from the GPU, and a traced
-    // pinch on an Android phone put each one at about 110ms - a hitch you can
-    // see, landing exactly on the frame that crosses the rung. Owed instead,
-    // and paid on the settling frame, which the viewport emits for precisely
-    // this kind of work. What it costs is a GIF that plays on for the length of
-    // the gesture: the twin has no frame yet, no rule swaps to a twin without
-    // `is-ready`, so the card keeps showing the real picture until it does.
+    // No capture while the board moves: a shot is a GPU readback, a visible
+    // hitch in a pinch. Owed to the settling frame; until the twin is is-ready
+    // the card keeps showing the GIF.
     const still = !vp.moving;
     if (want !== stilled) {
       stilled = want;
@@ -83,22 +68,12 @@ export function initStills(world: HTMLElement, vp: ZoomSource): void {
     }
     // Forced toggles, so a frame on the same side of both writes nothing.
     //
-    // Towards the thumbnails at once, even mid-gesture; back to the display
-    // copies only once the view stops. A zoom-out is what crosses the rung
-    // going far, and everything it brings into view - and all of it again at
-    // each re-pin (viewport.ts's _pin) - is rastered from whatever the cards
-    // show: every card's 1280px display copy, decoded and shrunk, if the swap
-    // waits. On a Galaxy S22+ that was three to five frames of 60-175ms around
-    // 25%, and swapping on the crossing frame leaves 25-50ms at worst. The swap
-    // itself restyles the board, about 14ms there (95ms on a Galaxy S10 once,
-    // under a :has() rule since removed). The other way stays held: the display
-    // copies are the expensive raster, and landing them mid-gesture is that hitch.
+    // Towards thumbnails at once, even mid-gesture, or a zoom-out rasters every
+    // display copy it brings into view. Back only once the view stops: those
+    // copies are the expensive raster.
     if (still || far) world.classList.toggle('is-stilled', far);
-    // Photographs' thumbnails, on their own rung (thumbZoom()). Below Full it
-    // is the rung above and is held the same way. Full keeps the picture to a
-    // far lower zoom, and off a touch screen lands it back mid-gesture rather
-    // than on release. On touch it waits, as above: the display copies landing
-    // mid-pinch is the hitch, and Full is every phone's default.
+    // Photo thumbnails have their own rung (thumbZoom()); off touch, Full lands
+    // the copies mid-gesture (sharpensMidGesture()).
     const pics = vp.zoom < thumbZoom(qualityLevel() === 'full');
     if (sharpensMidGesture() || still || pics) world.classList.toggle('is-thumbs', pics);
     world.classList.toggle('is-held', held);
@@ -113,15 +88,8 @@ export function initStills(world: HTMLElement, vp: ZoomSource): void {
 /** Re-evaluate freeze state. Called by the quality dial when motion changes. */
 export const refreshStills = () => recheck();
 
-/**
- * Shoot the twins under `el`, so something else can hold those GIFs still with
- * a class of its own - the cleaning mode parks a dirty card's GIF until the card
- * comes clean (clean.css).
- *
- * Fills in blanks only. A twin that never gets its frame stays without
- * `is-ready`, and every rule that swaps to one asks for that class: the worst a
- * failed capture can do is leave the GIF playing, never blank the card.
- */
+/** Shoot the missing twins under `el`, so the cleaning mode can hold those GIFs
+ *  (clean.css). A failed capture leaves the GIF playing. */
 export function captureStills(el: Element): void {
   capture(false, el);
 }

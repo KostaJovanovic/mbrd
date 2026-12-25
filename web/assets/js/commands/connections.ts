@@ -1,8 +1,5 @@
-// Connection commands: the tool, the generator, the mark, and the four
-// edits a marked line accepts. The model is board-model.ts, mutations
-// are connections.ts at top level, routing/drawing is canvas/web.ts.
-// The hit test stays in canvas/web.ts — a richer one here would make
-// lines selectable, which they deliberately are not.
+// Connection commands: the tool, the generator, the mark and its edits. The hit
+// test stays in canvas/web.ts: lines are deliberately not selectable.
 
 import { toast } from '../notify.ts';
 import {
@@ -17,26 +14,11 @@ import {
 import { ask } from '../ui/dialog.ts';
 import { canvasOnly } from './view.ts';
 import { syncConnChip } from '../ui/conn-chip.ts';
-import { connectArmed, connectTap, setArmed } from '../ui/toolbar.ts';
+import { isArmed as connectArmed, connectTap, setArmed } from '../ui/toolbar.ts';
 import { setPen } from '../canvas/pen.ts';
 
-import type { ConnMeta } from '../board-model.ts';
-
-/** A world point for hit-testing. */
-interface At {
-  x: number;
-  y: number;
-}
-
-/** An id and a box — enough for the spanning-tree generator. */
-interface Joinable {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  rot?: number;
-}
+import type { ConnMeta, Item } from '../board-model.ts';
+import type { Point } from '../geometry.ts';
 
 // Old boards carry an explicit `false` for settings.web; drawing a
 // connection while it is off would produce an invisible line.
@@ -47,12 +29,10 @@ function showConnections(): void {
 // The spanning tree is O(n^2); this caps the no-selection case.
 const CONNECT_ALL_MAX = 2000;
 
-// Items that can carry a line: no furniture, riders or fences.
-const joinable = (items: Joinable[]): Joinable[] =>
+const joinable = (items: Item[]): Item[] =>
   items.filter(i => !isFurniture(i) && !isRider(i) && !isFence(i) && isJoinEnd(i));
 
-// Run the spanning-tree generator and turn the result into stored connections.
-function joinAll(pool: Joinable[], label = 'Join cards'): number {
+function joinAll(pool: Item[], label = 'Join cards'): number {
   showConnections();
   const pts = pool.map(i => ({ id: i.id, x: i.x, y: i.y, w: i.w, h: i.h, rot: i.rot || 0 }));
   const made: number = addConnections(
@@ -63,16 +43,31 @@ function joinAll(pool: Joinable[], label = 'Join cards'): number {
   return made;
 }
 
+function onCanvas(): boolean {
+  if (board.layoutMode !== 'mobile') return true;
+  canvasOnly('Connections are a canvas thing');
+  return false;
+}
+
+/** Join the selection, or with `whole` the whole board. */
+function joinPool(whole: boolean, tooFew: string, label?: string): void {
+  const pool = joinable(board.items.filter(i => whole || selection.has(i.id)));
+  if (pool.length < 2) { toast(tooFew); return; }
+  // O(n^2) spanning tree on the whole board — refuse rather than truncate.
+  if (whole && pool.length > CONNECT_ALL_MAX) {
+    toast(`Too many cards to join at once - select up to ${CONNECT_ALL_MAX} of them`);
+    return;
+  }
+  joinAll(pool, label);
+}
+
 export function connectionCommands() {
   return {
     connect: () => {
-      if (board.layoutMode === 'mobile') {
-        canvasOnly('Connections are a canvas thing');
-        return;
-      }
+      if (!onCanvas()) return;
       if (connectArmed()) { setArmed(false); return; }
       // >1 selected: run the generator as a one-shot. 1: arm with that as the first end.
-      const picked = joinable(board.items.filter((i: Joinable) => selection.has(i.id)));
+      const picked = joinable(board.items.filter(i => selection.has(i.id)));
       showConnections();
       if (picked.length > 1) { joinAll(picked); return; }
       // One mode at a time: the pen is put down to pick up the Join tool.
@@ -84,7 +79,6 @@ export function connectionCommands() {
     },
     connectArmed,
     connectTap,
-    // Set dir/style/label on a connection. Reached from the conn-chip editor.
     setConnectionStyle: (a: string, b: string, patch?: ConnMeta | null) => {
       if (!areConnected(a, b)) {
         toast('There is no connection between those two cards');
@@ -98,11 +92,10 @@ export function connectionCommands() {
       return true;
     },
     connectionStyle: (a: string, b: string) => connectionMeta(a, b),
-    // The connection under a world point, for the right-click menu.
-    connectionUnder: (at: At) => (board.layoutMode === 'mobile' ? null : connectionAt(at.x, at.y)),
+    connectionUnder: (at: Point) => (board.layoutMode === 'mobile' ? null : connectionAt(at.x, at.y)),
     removeConnection: (a: string, b: string) => { toggleConnection(a, b); },
-    // Mark the connection under the pointer (or clear the mark).
-    pickConnection: (at: At) => {
+    // Marks the line at the point, or clears the mark.
+    pickConnection: (at: Point) => {
       const hit = board.layoutMode === 'mobile' ? null : connectionAt(at.x, at.y);
       setActiveConnection(hit ? hit.a : null, hit ? hit.b : null);
       syncConnChip();
@@ -140,56 +133,27 @@ export function connectionCommands() {
       updateConnection(a, b, { label: '' });
       showConnections();
     },
-    /** How many lines touch the selection - what the card menu's row counts. */
     selectionLineCount: () =>
       board.connections.filter(([a, b]) => selection.has(a) || selection.has(b)).length,
-    // Every line touching the selection, one undoable step: untangling a card
-    // was one marked line and one Delete at a time.
     removeSelectionConnections: () => {
       const gone = removeConnectionsOf(selection);
       if (gone) toast(`Removed ${gone} connection${gone === 1 ? '' : 's'}`, '', undoAction());
     },
-    // Remove every connection on the board. Undoable.
     clearConnections: () => {
       const gone = clearConnections();
       if (gone) toast(`Removed ${gone} connection${gone === 1 ? '' : 's'}`, '', undoAction());
       else toast('There are no connections on this board');
     },
-    // Run the spanning-tree generator over the selection, or the whole board.
+    // The selection if two or more are picked, else the whole board.
     connectSelection: () => {
-      if (board.layoutMode === 'mobile') {
-        canvasOnly('Connections are a canvas thing');
-        return;
-      }
-      const pool = joinable(board.items.filter((i: Joinable) =>
-        selection.size < 2 || selection.has(i.id)));
-      if (pool.length < 2) {
-        toast('Pick two or more cards, or put something on the board');
-        return;
-      }
-      // O(n^2) spanning tree on the whole board — refuse rather than truncate.
-      if (selection.size < 2 && pool.length > CONNECT_ALL_MAX) {
-        toast(`Too many cards to join at once - select up to ${CONNECT_ALL_MAX} of them`);
-        return;
-      }
-      joinAll(pool);
+      if (onCanvas()) joinPool(selection.size < 2, 'Pick two or more cards, or put something on the board');
     },
     // The whole board whatever is selected - the Join flyout's second row.
     joinEverything: () => {
-      if (board.layoutMode === 'mobile') {
-        canvasOnly('Connections are a canvas thing');
-        return;
-      }
-      const pool = joinable(board.items);
-      if (pool.length < 2) { toast('Put two or more cards on the board first'); return; }
-      if (pool.length > CONNECT_ALL_MAX) {
-        toast(`Too many cards to join at once - select up to ${CONNECT_ALL_MAX} of them`);
-        return;
-      }
-      joinAll(pool, 'Join everything');
+      if (onCanvas()) joinPool(true, 'Put two or more cards on the board first', 'Join everything');
     },
     /** How many of the selection can carry a line - the flyout's first row. */
-    joinableSelected: () => joinable(board.items.filter((i: Joinable) => selection.has(i.id))).length,
+    joinableSelected: () => joinable(board.items.filter(i => selection.has(i.id))).length,
     /** How many lines the board has - the flyout's last row. */
     connectionCount: () => board.connections.length,
   };

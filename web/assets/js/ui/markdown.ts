@@ -46,9 +46,7 @@ export function renderMarkdown(src: unknown): DocumentFragment {
   return frag;
 }
 
-// ---------------------------------------------------------------------------
-// The document's own furniture: properties, definitions, footnotes
-// ---------------------------------------------------------------------------
+// --- The document's own furniture: properties, definitions, footnotes ---
 
 export const FRONT = /^---\s*$/;
 export const FRONT_END = /^(---|\.\.\.)\s*$/;
@@ -160,9 +158,7 @@ function cite(id: string): number | null {
   return n + 1;
 }
 
-// ---------------------------------------------------------------------------
-// Blocks
-// ---------------------------------------------------------------------------
+// --- Blocks ---
 
 export const RULE = /^ {0,3}((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/;
 // A closing run of #s needs a space before it, so `# C#` keeps its sharp.
@@ -181,22 +177,12 @@ const CALLOUT =/^\[!([\w-]+)\]([+-]?)\s*(.*)$/;
 export const SETEXT = /^ {0,3}(=+|-+)\s*$/;
 export const TABLE_RULE = /^ *\|?[ :|-]+\|[ :|-]*$/;
 
-/**
- * The deepest a blockquote may nest.
- *
- * blocks() recurses once per `>` on a quoted line, and 50,000 of them
- * overflowed the stack - the viewer's `.catch` turned that into a blank
- * document with nothing saying why. Sixty-four is past anything anybody
- * quotes; beyond it the rest is kept as text.
- */
+// The deepest a blockquote may nest: blocks() recurses once per `>`, and deep
+// nesting overflows the stack. Past this it is kept as text.
 const MAX_QUOTE_DEPTH = 64;
 
-/**
- * One pass over the lines, emitting block nodes. Hand-rolled rather than a
- * two-phase block/inline parse, since every block here is decided by its
- * first line and closed by a blank one or a marker. `i` moves forward only,
- * which is what keeps a malformed document from looping.
- */
+// One pass over the lines, emitting block nodes. Each block is decided by its
+// first line, and `i` only moves forward, so malformed input cannot loop.
 function blocks(lines: string[], depth = 0): HTMLElement[] {
   const out: HTMLElement[] = [];
   let i = 0;
@@ -487,18 +473,9 @@ function codeBlock(text: string, lang: string) {
   return pre;
 }
 
-/**
- * A table row split on unescaped pipes, with the outer pair dropped.
- *
- * Scanned rather than split on a lookbehind regex: **WebKit did not support
- * lookbehind until Safari 16.4**, and an unsupported regex literal is an
- * *early* SyntaxError - the engine refuses to parse the whole file, before
- * any of it runs. Since esbuild concatenates the tree into one bundle, that
- * one expression would fail the entire app to parse on every iOS below
- * 16.4: no board, no error, a splash screen that never lifts. That is also
- * what made 16.4 the actual floor - every other graceful-degradation path
- * never got the chance to run.
- */
+// A table row split on unescaped pipes, outer pair dropped. Scanned, not split
+// with a lookbehind regex: Safari before 16.4 cannot parse one, and it would
+// fail the whole bundle.
 function cells(line: string) {
   const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
   const out: string[] = [];
@@ -541,40 +518,19 @@ function table(head: string[], body: string[][], align: string[]) {
   return t;
 }
 
-// ---------------------------------------------------------------------------
-// Inline
-// ---------------------------------------------------------------------------
+// --- Inline ---
 
 // One alternation over every inline construct, tried left to right. Code
 // first, because a backtick span suspends everything else inside it -
 // `**not bold**` is four asterisks and two words.
 
-/**
- * The longest an inline code span may be.
- *
- * Half of the fix for the one measured hang in this module: the lazy
- * backtick-span pattern backtracks quadratically when there is no closing
- * run of matching length, expanding to the end of the paragraph. A `.md`
- * starting with `x` and 200,000 backticks **blocked the main thread for 13.7
- * seconds** (measured on node 22); 50,000 chars took 0.8s, clean quadratic.
- * Ten thousand is far past any inline span anybody writes - a long listing is
- * a fenced block - and it turns the per-start cost into a constant. See
- * runsCanPair() for the other half.
- */
+// The longest inline code span. The lazy backtick pattern is quadratic without a
+// matching run (200,000 backticks took seconds); this caps it. See also
+// runsCanPair().
 const CODE_SPAN_MAX = 10_000;
 
-/**
- * Whether any two runs of backticks in this text are the same length.
- *
- * A code span needs an opening and closing run of exactly equal length, so if
- * no length recurs there is no code span at all, and the regex alternative
- * can be skipped entirely rather than tried and failed at every backtick.
- * One left-to-right pass turns the pathological input above into a single
- * run with no partner.
- *
- * A cheap sufficient condition, not a proof of linearity - text that does
- * have pairable runs still goes through the regex, bounded by CODE_SPAN_MAX.
- */
+// Whether any two backtick runs have the same length. If not, there is no code
+// span and the regex alternative is skipped.
 function runsCanPair(text: string): boolean {
   const seen = new Set<number>();
   for (let i = 0; i < text.length; i++) {
@@ -588,17 +544,11 @@ function runsCanPair(text: string): boolean {
   return false;
 }
 
-// A *source* string, not a RegExp: a global regex carries `lastIndex` on the
-// object, and the callers recurse, so one shared instance would let an inner
-// call reset the outer loop's cursor and never finish. A fresh instance per
-// call is cheap and cannot do that.
-// `%CODE%` is a guard the caller fills in: empty when a code span is
-// possible, or the always-failing `(?!)` once runsCanPair() has ruled it
-// out - written as a guard rather than by deleting the alternative, because
-// the backreferences below are absolute across the whole pattern and
-// removing groups would silently repoint them.
-// The words inside a mark: an escaped character is one unit, so `\*` or `\_`
-// can never be the closing delimiter, and the last unit is not a space.
+// A source string, not a RegExp: a shared global regex's `lastIndex` would be
+// reset by recursive calls. `%CODE%` is empty, or `(?!)` when runsCanPair() rules
+// code out: the alternative stays so the absolute group numbers do not move.
+// BODY: an escaped character is one unit, so `\*` never closes, and the last unit
+// is not a space.
 const BODY = '((?:\\\\[\\s\\S]|[^\\\\])*?(?:\\\\[\\s\\S]|[^\\s\\\\]))';
 const INLINE_SRC = [
   '%CODE%(`+)([\\s\\S]{0,' + CODE_SPAN_MAX + '}?)\\1',  // 1,2  code
@@ -606,12 +556,8 @@ const INLINE_SRC = [
   // A label holds brackets only escaped, as CommonMark asks of unbalanced ones.
   '\\[((?:\\\\[\\s\\S]|[^\\\\\\[\\]])*)\\]\\(([^()\\s]+)[^)]*\\)', // 5,6  link
   '<((?:https?|mailto):[^>\\s]+)>',            // 7    autolink
-  // The backreferences are absolute across the whole pattern, not relative to
-  // their own alternative - \8 and \10, not \1 twice. Written as \1 they
-  // pointed at the code fence's (undefined) group, and an undefined
-  // backreference matches empty: **bold** rendered as one letter.
-  // Not closed by the first two of a longer run: `**a *b***` is bold round
-  // italic, and the lazy match alone would stop one star early.
+  // Backreferences are absolute across the whole pattern (\8 and \10, not \1): an
+  // undefined group matches empty. `(?!\*)` keeps `**a *b***` bold round italic.
   '(\\*\\*|__)(?=\\S)' + BODY + '\\8(?!\\*)',  // 8,9  strong
   '(\\*|_)(?=\\S)' + BODY + '\\10',            // 10,11 emphasis
   '~~(?=\\S)' + BODY + '~~',                   // 12   strikethrough
@@ -662,20 +608,12 @@ type InlineToken =
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 
-/**
- * The tokens of one run of inline Markdown, shared by this renderer and the
- * editor (ui/editor/markdown.ts) so the two can never read a file two ways.
- * Nested constructs come back as `inner` source for the caller to recurse on.
- *
- * Rules the regex cannot say without lookbehind (see cells() for why there is
- * none): an underscore inside a word is a character, not emphasis -
- * `snake_case_name` - a tag starts a word, so `page#part` is not one, and an
- * escaped character is itself.
- *
- * `refs` is the document's link definitions. Without it - the editor, which
- * keeps a reference as the words it is - every `[label][ref]` is a reflink and
- * a bare `[label]` is text.
- */
+// The tokens of one run of inline Markdown, shared with the editor
+// (ui/editor/markdown.ts) so both read a file one way. Nested constructs come
+// back as `inner` source. Without lookbehind (see cells()): an underscore inside
+// a word is a character, a tag starts a word, an escaped character is itself.
+// `refs` are the link definitions; without them (the editor) `[label][ref]` is
+// still a reflink and a bare `[label]` is text.
 export function inlineTokens(src: unknown, refs?: ReadonlyMap<string, string>): InlineToken[] {
   const out: InlineToken[] = [];
   const text = String(src ?? '');
@@ -738,21 +676,13 @@ export function inlineTokens(src: unknown, refs?: ReadonlyMap<string, string>): 
     else if (m[28] !== undefined) out.push({ kind: 'html', tag: 'br', inner: '', src: m[0] });
     else if (m[29] !== undefined) out.push({ kind: 'reflink', label: m[29], ref: m[30] || m[29], src: m[0] });
     else if (m[31] !== undefined) out.push({ kind: 'reflink', label: m[31], ref: m[31], src: m[0] });
-    else push(m[0]);
-    // A zero-length match would leave the cursor in place and loop forever.
-    // None of the alternatives above can match empty today; this guards a
-    // future one that does.
-    if (!m[0].length) re.lastIndex++;
   }
   push(text.slice(last));
   return out;
 }
 
-/**
- * A run of text with its inline markup, as a DocumentFragment. Everything not
- * a construct lands as a text node; every construct's content recurses through
- * this same function, so nested constructs work without knowing about each other.
- */
+// A run of text with its inline markup, as a DocumentFragment. Constructs recurse
+// through this, so they nest.
 function inline(src: unknown) {
   const frag = document.createDocumentFragment();
   for (const t of inlineTokens(src, ctx?.refs)) frag.append(inlineNode(t));
@@ -856,9 +786,8 @@ function anchor(href: string, label: string) {
   a.href = u.href;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
-  // A bare address inside a label is the label's words: read as a link of its
-  // own, it nested one <a> in another, and an address as its own label recursed
-  // until the stack gave out.
+  // A bare address inside a label stays words: linked, it would nest <a> in <a>,
+  // or recurse forever when the address is its own label.
   linking++;
   try {
     a.append(inline(label));

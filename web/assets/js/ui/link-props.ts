@@ -1,12 +1,7 @@
-// The link card Properties dialog. One box for a link card's two editable
-// facts: the name shown on its chip, and the address it points at - which can
-// also be copied out. Save writes both (setLinkURL + renameItem, each
-// undoable); an address that will not parse keeps the box open with a note.
-//
-// Its own <dialog> (#link-props in index.html), not ask(): ask() holds one
-// field, this holds two plus a Copy action. Reaches document only inside
-// editLinkProps(), so nothing here runs at import - the seam commands.ts uses
-// to call it without ui/ importing commands.ts back.
+// The link card Properties dialog: its name and address, plus Copy. Its own
+// <dialog> (#link-props) because ask() holds one field. Reaches document only
+// inside editLinkProps(), so commands.ts can call it without ui/ importing
+// commands.ts back.
 
 import { byId, renameItem, setLinkURL } from '../state.ts';
 import { linkURL, linkTyped } from '../canvas/links.ts';

@@ -7,7 +7,7 @@ import type {
   DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderBoard,
   GoogleSignIn, GoogleGrant, BoardVersion, FineMatte,
 } from './platform.ts';
-import { NO_FINE_MATTE } from './platform.ts';
+import { abort, NO_FINE_MATTE } from './platform.ts';
 // StoreBackend is not imported: platform/ sits below storage/ in the layer
 // graph, so electronStore() is checked structurally at the wiring point.
 
@@ -87,13 +87,9 @@ export interface Bridge {
   onCommand(fn: (cmd: string) => void): void;
   /** Set by the Android shell, whose Back button asks `fn` first. */
   onBack?(fn: () => boolean): void;
-  /**
-   * The benchmark's two needs from a shell (perf/bench.ts). `save` writes a
-   * result into `bench/` in the boards folder and answers where; `frames` is
-   * the window's own per-frame timings, Android's FrameMetrics - null on the
-   * desktop, whose rAF is already paced by presented frames. Optional, so an
-   * older shell leaves the page on its download and its rAF.
-   */
+  // The benchmark's needs from a shell (perf/bench.ts). `save` writes into
+  // `bench/` in the boards folder; `frames` is Android's FrameMetrics (null on
+  // desktop). Optional, so an older shell uses download and rAF.
   bench?: {
     save(name: string, json: string): Promise<string>;
     frames: {
@@ -121,13 +117,6 @@ interface Bytes {
 const isBytes = (v: unknown): v is Bytes =>
   // SAFETY: a non-null object, read for one field that is compared, not trusted.
   !!v && typeof v === 'object' && (v as Bytes).__bytes === true;
-
-/** Dismissed-picker error. */
-function abort(what: string): Error {
-  const err = new Error(what);
-  err.name = 'AbortError';
-  return err;
-}
 
 const fileOf = (h: HandedFile) => new File([h.data], h.name);
 const refOf = (h: { name: string, path: string }): DocumentRef => ({ name: h.name, path: h.path });
@@ -171,9 +160,7 @@ function k(key: unknown): string {
   return key;
 }
 
-// ---------------------------------------------------------------------------
-// The store
-// ---------------------------------------------------------------------------
+// --- The store ---
 
 /** idb.ts's eight functions, backed by files. Wired separately in main.ts. */
 export function electronStore(bridge: Bridge) {
@@ -197,9 +184,7 @@ export function electronStore(bridge: Bridge) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// The ports
-// ---------------------------------------------------------------------------
+// --- The ports ---
 
 /** A board on its way to the shell. A phone given the whole board as one
  *  ArrayBuffer held all 400 MB of it at once, and copied it again chunk by
@@ -353,9 +338,8 @@ function electronNative(bridge: Bridge): NativePort {
   };
 }
 
-/** Update port. The desktop answers on the title bar's Update button. The
- *  phone answers on the page, so there a failed check is let through for the
- *  command to say, instead of leaving the press without a word. */
+// Update port. The desktop answers on its title bar; the phone on the page, so
+// there a failed check is let through to be said.
 function electronUpdates(bridge: Bridge): UpdatesPort {
   const phone = bridge.shell === 'capacitor';
   return {

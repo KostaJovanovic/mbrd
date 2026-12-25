@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 
-import { WEB } from './helpers.js';
+import { WEB, le16 as u16, le32 as u32 } from './helpers.js';
 
 const WORKER = join(WEB, 'assets', 'js', 'import', 'tiff-worker.js');
 
@@ -37,8 +37,6 @@ function loadWorker() {
   };
 }
 
-const u16 = v => [v & 255, (v >> 8) & 255];
-const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
 
 /** A little-endian TIFF with one directory at 8 holding `entries`, then `next`. */
 function tiff(entries, next = 0) {

@@ -10,16 +10,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-import { JS, read } from './helpers.js';
+import { JS, read, code } from './helpers.js';
 
-const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 const src = rel => code(read(join(JS, rel)));
 
 test('discard() calls every release hook there is', () => {
   const items = src('canvas/items.ts');
   const body = items.slice(items.indexOf('function discard('), items.indexOf('function disposable('));
   for (const hook of ['releaseCardContent', 'releaseStills', 'releaseTransports', 'releaseModels']) {
-    assert.ok(new RegExp(`${hook}\\(`).test(body + items),
+    assert.ok(new RegExp(`${hook}\\(`).test(body),
       `discard() no longer reaches ${hook}()`);
   }
 });
@@ -76,15 +75,6 @@ test('culling leaves a card that has been lifted out of the world layer alone', 
     'the detach pass no longer checks that the node is still in the world layer');
 });
 
-test('the title card is found by its id, not by walking the board', () => {
-  // Runs on every full sync - every zoom-out frame - and `find` walked the
-  // whole board to reach a card whose id is a constant.
-  const items = src('canvas/items.ts');
-  assert.ok(!/board\.items\.find\(i => i\.type === 'title'\)/.test(items),
-    'sync() is back to scanning the board for the title card every frame');
-  assert.match(items, /byId\(TITLE_ID\)/, 'the title card is no longer looked up by id');
-});
-
 test('resetItems() clears the id latches as well as the node maps', () => {
   // Each latch is "which card wears this mark", compared before it is
   // written - with the pointer resting on a card during load,
@@ -92,7 +82,7 @@ test('resetItems() clears the id latches as well as the node maps', () => {
   // rebuilt card never got its is-hover.
   const items = src('canvas/items.ts');
   const reset = items.slice(items.indexOf('export function resetItems()'));
-  for (const latch of ['lastHoverId', 'hoverGroup', 'stickTargetId', 'pickedId', 'aimedId']) {
+  for (const latch of ['lastHoverId', 'hoverGroup', 'worn.stick', 'worn.pick', 'worn.aim']) {
     assert.ok(reset.slice(0, 700).includes(latch), `resetItems() leaves ${latch} behind`);
   }
 });
@@ -129,9 +119,3 @@ test('release() takes the mark, the hover and the memoised lean with it', () => 
     'release() keeps a lean memoised from the previous board');
 });
 
-test('threads() answers nothing for nothing', () => {
-  // n = 0 slipped past the DENSE_LIMIT guard, made k = min(14, -1), and
-  // threw a RangeError out of new Float64Array(-1).
-  assert.match(src('web-graph.ts'), /if \(!n\) return \[\];/,
-    'threads([]) throws again');
-});

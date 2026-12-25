@@ -201,18 +201,6 @@ test('every palette is dressed at both ends of the axis', () => {
   }
 });
 
-test('the combined tier-and-palette selectors are invisible to the two parity tests', () => {
-  // The two tests above read blocks by regex and would misread a combo block -
-  // PALETTE_BLOCKS as a fifth palette, AXIS_TOKENS as per-tier palette tokens.
-  // They're blind to 3b only because whimsy comes first in its selector; that's
-  // a property of this file's formatting, not of CSS, so it's asserted here.
-  const sample = ':root[data-whimsy="0"][data-palette="orca"] {\n  --accent: #80b6af;\n}';
-  assert.equal(sample.match(new RegExp(PALETTE_BLOCKS.source)), null,
-    'a combo block now reads as a palette block - PALETTE_TOKENS parity is counting section 3b');
-  assert.equal(sample.match(new RegExp(WHIMSY_BLOCKS.source)), null,
-    'a combo block now reads as a whimsy block - AXIS_TOKENS parity is counting section 3b');
-});
-
 test('the pre-paint anti-flash guard carries look.js\'s grammar and function allowlist', () => {
   // The inline script in index.html applies a saved look before ui/look.ts can
   // load, so a poisoned localStorage could apply display:none or a url()
@@ -271,12 +259,6 @@ test('the desktop title bar puts on the look by the same rules', () => {
     assert.ok(html.includes(src), `index.html's pre-paint script lost ${src} - update the bar too`);
     assert.ok(bar.includes(src), `desktop/chrome/look.ts does not check with ${src} as index.html does`);
   }
-});
-
-test('the appearance panel no longer builds a density slider', () => {
-  const source = read(join(WEB, 'assets', 'js', 'ui', 'appearance.ts'));
-  assert.ok(!source.includes("label: 'Panel density'"));
-  assert.ok(source.includes("label: 'Panel width'"));
 });
 
 const PICTURE_PALETTE = join(WEB, 'assets', 'js', 'ui', 'picture-palette.ts');
@@ -357,23 +339,11 @@ test('the board only ever colours itself through the three-picture gate', () => 
     .includes('autoRecolour()'));
 });
 
-test('Dynamic is a state the menu reads, not a flag it remembers', () => {
-  const source = read(PICTURE_PALETTE);
-  // `auto` is permission and `derived` is provenance; neither means "the board
-  // is wearing its pictures' colours right now", which is what the menu shows -
-  // and an older board with pigments but no `derived` flag still needs to.
-  assert.match(source,
-    /const dynamicOn = \(\) => autoOn\(d\.current\(\)\) && PALETTE_TOKENS\.some\(/);
-
-  // The entry never becomes a palette name: nothing writes it to
-  // `current.palette`, so no board saves a data-palette nothing can name.
+test('the palette menu writes no palette name of its own', () => {
+  // "Dynamic" saved as a palette name would be a data-palette nothing can name.
   const controls = read(join(WEB, 'assets', 'js', 'ui', 'appearance-controls.ts'));
   const wire = controls.match(/export function wirePalette\(\)[\s\S]*?\n}\n/)[0];
   assert.ok(!wire.includes('.palette ='), 'the menu sets no palette of its own');
-  // The branch, not the control: it used to read `sel.value` off a <select>,
-  // now a picker button dispatches the value instead. What's pinned is
-  // unchanged: Dynamic goes to goDynamic(), a real name goes to setPalette().
-  assert.match(wire, /if \(value === DYNAMIC\) d\.goDynamic\(\);\s*\n\s*else d\.setPalette\(value\)/);
 });
 
 test('the picture palette loads without a browser and reads the source dial', async () => {

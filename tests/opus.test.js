@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  crc32, pager, usableHead, opusHead, opusTags, base64,
+  crc32, pager, usableHead, opusHead, opusTags,
 } from '../web/assets/js/optimize/opus.ts';
+import { toBase64 as base64 } from '../web/assets/js/bytes.ts';
 
 const ascii = (b, at, n) => String.fromCharCode(...b.subarray(at, at + n));
 
@@ -232,8 +233,7 @@ test('no tags and no cover is still a well-formed comment header', () => {
 // ---------------------------------------------------------------------------
 
 test('base64 chunks without producing padding in the middle', () => {
-  // The chunk size is a multiple of three so no boundary lands mid-triplet.
-  // Getting it wrong yields valid base64 that decodes to something else -
+  // Padding in the middle yields valid base64 that decodes to something else:
   // no error, the cover just doesn't appear.
   for (const n of [0, 1, 2, 3, 12287, 12288, 12289, 40000]) {
     const src = bytes(n);

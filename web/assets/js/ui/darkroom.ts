@@ -1,8 +1,7 @@
-// The darkroom: crop, turn, mirror, grade and cut out one picture, together
-// because they are one sitting. All five live in the item's meta and never
-// touch the asset bytes, so Reset is exact and Ctrl+Z works like any other
-// edit through state.ts. `rect` stays in source coordinates; toDisplay()/
-// toSource() map to and from the turned, mirrored display.
+// The darkroom: crop, turn, mirror, grade and cut out one picture. All five live
+// in the item's meta and never touch the asset bytes, so Reset is exact and
+// Ctrl+Z works. `rect` is in source coordinates; toDisplay()/toSource() map to
+// and from the turned, mirrored display.
 
 import {
   byId, itemAdjust, itemCrop, itemFlip, itemMatte, itemRotate,
@@ -14,7 +13,6 @@ import { assetURL } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
 import { cutout, matteAvailable } from '../canvas/matte.ts';
 import { surface } from '../canvas/surface.ts';
-import { tickSlider } from './controls.ts';
 import { capturePointerSafely } from '../util.ts';
 import { ask } from './dialog.ts';
 
@@ -29,12 +27,7 @@ const GRADE = ['brightness', 'contrast', 'saturation'] as const;
 type Grade = Record<typeof GRADE[number], number>;
 const NEUTRAL: Grade = { brightness: 1, contrast: 1, saturation: 1 };
 
-/**
- * The two mirrors, and the button that toggles each.
- *
- * `x` is flip (left-right), `y` is flop (top-bottom) - ImageMagick's words,
- * reversed. Buttons spell out which way each turns, not just the term.
- */
+/** The two mirrors and their buttons: `x` is left-right, `y` top-bottom. */
 const FLIPS = [
   { axis: 'x', id: 'dk-flip-x' },
   { axis: 'y', id: 'dk-flip-y' },
@@ -42,12 +35,7 @@ const FLIPS = [
 type Flip = { x: boolean, y: boolean };
 const UNFLIPPED: Flip = { x: false, y: false };
 
-/**
- * The two turn buttons, and how far each moves.
- *
- * Two buttons rather than one that always steps forward, so undoing a turn is
- * one press and not three. Both are verbs, not toggles - no aria-pressed.
- */
+/** The two turn buttons and how far each moves. */
 const TURNS = [
   { id: 'dk-turn-l', by: 270 },
   { id: 'dk-turn-r', by: 90 },
@@ -55,17 +43,11 @@ const TURNS = [
 /** Clockwise, in degrees: 0, 90, 180 or 270. */
 type Turn = 0 | 90 | 180 | 270;
 
-/**
- * Long-edge size of the background-preview canvas, not the model's input
- * (that's a fixed 320x320, SIDE in canvas/matte.ts). Comfortably more than
- * the plate can draw; the card's real copy is made separately by
- * canvas/display.ts.
- */
+/** Long edge of the background preview, not the model's input (SIDE in
+ *  canvas/matte.ts). */
 const PREVIEW_MAX = 512;
 
-// The dialog and everything in it, taken once in initDarkroom(). Read with `!`
-// past that guard, the way ui/viewer.ts reads its own: init returns early
-// without the dialog and open() refuses before it touches any of them.
+// Taken once in initDarkroom(); read with `!` past that guard.
 let dlg: HTMLDialogElement | null = null;
 let img: HTMLImageElement | null = null;
 let plate: HTMLElement | null = null;
@@ -95,16 +77,10 @@ let start: { rect: Rect, grade: Grade, flip: Flip, turn: Turn, matte: boolean } 
   { rect: { ...FULL }, grade: { ...NEUTRAL }, flip: { ...UNFLIPPED }, turn: 0, matte: false };
 /** The discard question is up - a second Escape must not ask it twice. */
 let leaving = false;
-/**
- * What the background preview was last drawn from - every input the cut
- * depends on, joined into one string. paint() runs on every pointermove, so
- * an unchanged key skips re-running the model.
- */
+/** Everything the preview was last drawn from: paint() runs on every pointermove,
+ *  so an unchanged key skips the model. */
 let cutoutKey = '';
-/**
- * Which cut-out run is current. Bumped by every paintCutout() call; a run
- * that finishes after the counter moved drops its mask instead of drawing it.
- */
+/** Which cut-out run is current: a run that finishes late drops its mask. */
 let cutoutRun = 0;
 
 /**
@@ -115,9 +91,8 @@ const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 type Handle = typeof HANDLES[number] | 'move';
 
 export function initDarkroom() {
-  // SAFETY: each id below is asserted only for its tag; each ref stays `| null`
-  // and is tested, so a page without it (patch page, stripped build) leaves the
-  // darkroom uninitialised instead of throwing.
+    // SAFETY: each id is asserted only for its tag and stays `| null`, tested, so a
+    // page without it leaves the darkroom uninitialised.
   dlg = document.getElementById('darkroom') as HTMLDialogElement | null;
   if (!dlg) return;
   // SAFETY: as above - #darkroom-image is the <img> the crop is drawn over;
@@ -139,12 +114,8 @@ export function initDarkroom() {
     if (!el) continue;
     dials[key] = el;
     // 'input', not 'change': the picture is the readout, not a form field.
-    // 120 stops each, so tickSlider() declines all three (it judges, not us).
-    tickSlider(el);
     el.addEventListener('input', () => {
-      // `Number.isFinite`, not `Number(el.value) || 1`: 0 is a real value here
-      // (saturation 0 = greyscale, the most-wanted grade), and `|| 1` treated
-      // it as absent and snapped the dial back to neutral.
+            // Not `|| 1`: 0 is a real value (saturation 0 is greyscale).
       const n = Number(el.value);
       grade = { ...grade, [key]: Number.isFinite(n) ? n : 1 };
       paint();
@@ -153,9 +124,7 @@ export function initDarkroom() {
   // SAFETY: as above - `dk-cutout` is a <button> in index.html.
   cutBtn = document.getElementById('dk-cutout') as HTMLButtonElement | null;
   if (cutBtn) {
-    // Hidden, not disabled, when the model can never run (no workers, no canvas
-    // readback) - nothing the person could do about it, so don't mention it.
-    // Checked once; the answer can't change while the page is open.
+        // Hidden, not disabled, when the model can never run.
     if (!matteAvailable()) cutBtn.hidden = true;
     cutBtn.addEventListener('click', () => {
       matte = !matte;
@@ -179,9 +148,7 @@ export function initDarkroom() {
   }
   for (const { id, by } of TURNS) {
     document.getElementById(id)?.addEventListener('click', () => {
-      // SAFETY: `turn` is 0/90/180/270 and `by` is 90 or 270 (TURNS above), so
-      // the sum mod 360 is one of the same four - no negative wrap needed here
-      // the way itemRotate() needs for a value read from a file.
+            // SAFETY: 0/90/180/270 plus 90 or 270, mod 360, is one of the same four.
       turn = ((turn + by) % 360) as Turn;
       // A held shape is a shape on screen, so a quarter turn fits it again.
       fitShape();
@@ -232,19 +199,14 @@ export function initDarkroom() {
   dlg.addEventListener('close', () => { openId = ''; grabbing = false; img?.removeAttribute('src'); });
 }
 
-/**
- * Can this item be taken into the darkroom? Photographs only, with bytes on
- * this board. GIFs are excluded - cropping through a canvas would freeze the
- * animation. SVGs are excluded - they have no pixels to crop.
- */
+/** Can this item be taken into the darkroom? Photographs with bytes here. Not
+ *  GIFs (a canvas freezes them) or SVGs (no pixels). */
 export function canEditPicture(id: string): boolean {
   const it = byId(id);
   if (!it || it.type !== 'image' || !it.asset?.hash) return false;
   if (it.meta?.gif || String(it.meta?.ext || '').toLowerCase() === 'gif') return false;
-  // shownHash(), not asset.hash: on a board written before the decoders, a
-  // .heic or a .dng sits at asset.hash with the picture at meta.preview, and
-  // reaching past that mounted the undecodable file itself - the darkroom
-  // opened on a photograph and showed nothing at all.
+    // shownHash(), not asset.hash: on an old board a .heic or .dng sits there, with
+    // the drawable picture at meta.preview.
   const shown = shownHash(it);
   return !!shown && !!assetURL(shown);
 }
@@ -261,18 +223,12 @@ export function openDarkroom(id: string) {
   matte = itemMatte(it);
   shape = null;
   start = { rect: { ...rect }, grade: { ...grade }, flip: { ...flip }, turn, matte };
-  // Clear both: any run in flight belongs to the last picture. Without the
-  // key reset, a second opening shows the previous cut-out until something
-  // moves; without the counter bump, a slow run from that picture could land
-  // on this one. That run no longer takes its busy mark off, so it goes here.
+    // Drop the last picture's preview and any run in flight.
   cutoutKey = '';
   cutoutRun++;
   dlg?.classList.remove('dk-busy');
-  // The *original*, not the display copy - the copy already has the crop/turn/
-  // cutout applied, so editing against it would compose each new rectangle on
-  // top of the last with no way back to the full frame. Original still means
-  // the full-size picture and not the file: on an older board the file may be
-  // a .heic or a .dng no engine here will draw. See canEditPicture().
+    // The full-size original, not the display copy, which already has the edits
+    // applied. See canEditPicture() for why not asset.hash.
   const shown = shownHash(it);
   img!.src = (shown ? assetURL(shown) : null) || '';
   img!.alt = it.name || '';
@@ -282,10 +238,7 @@ export function openDarkroom(id: string) {
   dlg.showModal();
 }
 
-/**
- * The three sliders and the three toggles, set from `grade`, `flip` and `matte`.
- * The other direction is their listeners.
- */
+/** The sliders and toggles, set from `grade`, `flip` and `matte`. */
 function writeDials() {
   for (const key of GRADE) {
     const el = dials[key];
@@ -333,10 +286,8 @@ async function leave() {
 }
 
 /**
- * The frame, reshaped to the pressed shape: as large as the picture allows,
- * about the centre it had. In shown pixels, so 4:5 is 4:5 on screen after a
- * quarter turn. Original is the whole picture. Before the picture has decoded
- * there is no shape to measure, and the frame is left as it is.
+ * The frame reshaped to the pressed shape, as large as the picture allows, about
+ * its centre. In shown pixels, so 4:5 stays 4:5 after a quarter turn.
  */
 function fitShape() {
   if (!shape) return;
@@ -360,10 +311,8 @@ function fitShape() {
 }
 
 /**
- * The plate's shape, for a quarter turn. `.dk-quarter` swaps the layout and
- * `--dk-ar` is the turned ratio, both read only by dialog.css. A 180 is not a
- * quarter (same box), which is why `quarter` is never `!!turn`. The property
- * is removed rather than left stale when untouched.
+ * The plate's shape for a quarter turn: `.dk-quarter` and `--dk-ar` (dialog.css).
+ * A 180 is not a quarter, hence never `!!turn`.
  */
 function writeRatio() {
   if (!plate) return;
@@ -375,12 +324,8 @@ function writeRatio() {
   else plate.style.removeProperty('--dk-ar');
 }
 
-/**
- * A source rectangle as it is drawn: turned, then mirrored. Lets `rect` stay
- * in source coordinates while the frame sits over a picture standing on its
- * head. Clockwise turn: source (u, v) lands at (1-v, u) for a quarter right.
- * Mirror applies to the *turned* rectangle, matching paint()'s draw order.
- */
+/** A source rectangle as drawn: turned, then mirrored (paint()'s order). A
+ *  quarter turn right lands source (u, v) at (1-v, u). */
 function toDisplay(r: Rect): Rect {
   return flipped(turned(r, turn));
 }
@@ -409,11 +354,7 @@ function flipped(d: Rect): Rect {
   };
 }
 
-/**
- * A drag delta, mapped back through toSource(): the inverse of toDisplay()
- * with translation dropped. Undone mirror-first-then-turn, the opposite order
- * from how they're applied, which is what makes the pair truly inverse.
- */
+/** A drag delta mapped back to source: toDisplay() undone, mirror first. */
 function toSource(dx: number, dy: number): [number, number] {
   const ux = flip.x ? -dx : dx;
   const uy = flip.y ? -dy : dy;
@@ -423,17 +364,11 @@ function toSource(dx: number, dy: number): [number, number] {
   return [ux, uy];
 }
 
-/**
- * Everything the dialog draws, from `rect`, `turn`, `flip`, `grade` and `matte`.
- * One function called after any change to any of them, since they share a
- * surface - a partial paint would show a crop of an ungraded photo.
- */
+/** Everything the dialog draws, from all five edits. */
 function paint() {
   const pc = (n: number) => `${(n * 100).toFixed(4)}%`;
   frame!.hidden = false;
-  // Frame sits over the *displayed* (turned/mirrored) picture; `rect` stays in
-  // source coordinates and goes through toDisplay() here, toSource() in
-  // onGrab(). Keeps `meta.crop` meaning the same thing regardless of rotate/flip.
+    // The frame sits over the displayed picture; `rect` stays in source coordinates.
   const shown = toDisplay(rect);
   frame!.style.left = pc(shown.x);
   frame!.style.top = pc(shown.y);
@@ -441,16 +376,10 @@ function paint() {
   frame!.style.height = pc(shown.h);
   img!.style.filter =
     `brightness(${grade.brightness}) contrast(${grade.contrast}) saturate(${grade.saturation})`;
-  // Only the picture transforms - the frame is a sibling, so its handles stay
-  // put. Read right-to-left: turn happens first, mirror applied to the turned
-  // picture, matching toDisplay()'s order. Built inline (not flipTransform())
-  // so it exists at neutral too, or a flip-back would leave a stale transform.
-  //
-  // The centring translate applies only for a quarter turn (.dk-quarter takes
-  // the picture out of flow - see dialog.css). Read off the class, not `turn`:
-  // writeRatio() withholds the class until the picture has decoded, so a
-  // cached picture opened at 90 doesn't get the translate before it's out of
-  // flow and jump on load.
+    // Only the picture transforms; the frame is a sibling. Read right to left: turn
+    // first, then mirror. Written even at neutral, or a flip back leaves a stale one.
+    // The translate is read off .dk-quarter, not `turn`: writeRatio() withholds the
+    // class until the picture decodes, or it would jump on load.
   const centre = plate?.classList.contains('dk-quarter') ? 'translate(-50%, -50%) ' : '';
   img!.style.transform =
     `${centre}scale(${flip.x ? -1 : 1}, ${flip.y ? -1 : 1}) rotate(${turn}deg)`;
@@ -464,15 +393,9 @@ function paint() {
 }
 
 /**
- * The background preview: the crop region, turned, cut out, drawn inside the
- * frame - same steps and order canvas/display.ts uses for the real copy, so
- * the preview can't disagree with it. The mirror happens here (not there)
- * because there's no CSS transform to carry it on a canvas.
- *
- * Fire-and-forget; every early exit hides the canvas so the plain <img> shows
- * through instead. `cutoutKey` skips re-asking the model the same question;
- * `cutoutRun` drops a stale answer - two different guards, one optimisation
- * and one correctness fix.
+ * The background preview, in the same steps as canvas/display.ts so the two can't
+ * disagree. The mirror happens here because a canvas has no CSS transform.
+ * Fire-and-forget: every early exit shows the plain <img>.
  */
 function paintCutout() {
   const cv = cutCanvas;
@@ -488,9 +411,7 @@ function paintCutout() {
     dlg?.classList.remove('dk-busy');
     return;
   }
-  // Everything the cut depends on. Grade is deliberately excluded: it's a
-  // compositor filter over the canvas, same as over the <img>, so it can't
-  // change a pixel the model saw.
+    // Not grade: a compositor filter, so it can't change what the model saw.
   const key = `${rect.x},${rect.y},${rect.w},${rect.h}|${turn}|${flip.x}${flip.y}`;
   if (key === cutoutKey && !cv.hidden) return;
   const sx = Math.round(rect.x * nw);
@@ -517,9 +438,7 @@ function paintCutout() {
   // claimed here too, so an identical request while this runs waits for it.
   const mine = ++cutoutRun;
   cutoutKey = key;
-  // Busy mark goes on the dialog, not the button: the picture is what's
-  // waiting. Button keeps its pressed state - that reflects the request, not
-  // the result.
+    // Busy on the dialog, not the button: the picture is what's waiting.
   dlg?.classList.add('dk-busy');
   cutout(face, dw, dh).then(ok => {
     if (mine !== cutoutRun) return;
@@ -539,26 +458,16 @@ function paintCutout() {
   });
 }
 
-/**
- * A press on the frame or one of its handles. One listener on the frame,
- * delegated by `data-h` - same pattern the board's own grips use. Pointer
- * capture lets the drag survive the pointer leaving the picture.
- */
+/** A press on the frame or a handle, delegated by `data-h`. */
 function onGrab(e: PointerEvent) {
   if (!(e.target instanceof HTMLElement)) return;
-  // One grab at a time: a second finger on the frame used to leave the first
-  // press's onMove bound after both lifted, so the crop jumped on a later
-  // pointermove with no button pressed.
+    // One grab at a time, or a second finger leaves the first press's onMove bound.
   if (grabbing) return;
   grabbing = true;
-  // SAFETY: `data-h` is written only by this module, one of HANDLES; missing
-  // falls to 'move'. A bad value would just move rather than resize - wrong,
-  // not broken.
+    // SAFETY: `data-h` is written only here, one of HANDLES; a bad value just moves.
   const handle = sourceHandle((e.target.dataset.h || 'move') as Handle);
-  // Drawn size of the *plate*, not the picture: on a quarter turn the <img>'s
-  // own box keeps its pre-turn shape while the plate is turned, so dividing by
-  // the picture would be wrong by the aspect ratio. The one pixel measurement
-  // in this module (see header for why).
+    // The plate's box, not the <img>'s, which keeps its pre-turn shape on a quarter
+    // turn.
   const box = (plate || img!).getBoundingClientRect();
   if (!box.width || !box.height) { grabbing = false; return; }
   const from = { ...rect };
@@ -568,9 +477,7 @@ function onGrab(e: PointerEvent) {
   capturePointerSafely(frame, e.pointerId);
 
   const onMove = (ev: PointerEvent) => {
-    // Mapped through toSource(): the hand moves over the displayed picture but
-    // `rect` is in source coordinates, so a drag right on a sideways picture
-    // is a move down through the file.
+        // The hand moves on the displayed picture; `rect` is in source coordinates.
     const [dx, dy] = toSource((ev.clientX - x0) / box.width, (ev.clientY - y0) / box.height);
     // Shift, or a pressed shape, holds the frame's proportions. Read per move,
     // so Shift can be pressed or let go partway through a drag.
@@ -600,14 +507,8 @@ const TURNED: Record<number, Record<string, string>> = {
 /** n and s before e and w, which is the order HANDLES names a corner in. */
 const RANK = (c: string) => (c === 'n' || c === 's' ? 0 : 1);
 
-/**
- * A handle, named for the edge of the *source* it drives. On a mirrored axis
- * the visual-left grip is the source's right edge; on a quarter turn it's the
- * source's bottom. Two lookups here keep resized() itself turn-unaware.
- *
- * Undone mirror-first-then-turn, same order and reason as toSource(). The
- * mirror swap is per axis, not per handle.
- */
+/** A handle renamed for the edge of the source it drives (mirror undone first,
+ *  then turn, as in toSource()), so resized() stays turn-unaware. */
 function sourceHandle(handle: Handle): Handle {
   if (handle === 'move') return handle;
   const swap: Record<string, string> = { w: 'e', e: 'w', n: 's', s: 'n' };
@@ -615,16 +516,12 @@ function sourceHandle(handle: Handle): Handle {
     ((flip.x && (c === 'w' || c === 'e')) || (flip.y && (c === 'n' || c === 's'))
       ? swap[c] : c));
   const spun = TURNED[turn] ? mirrored.map(c => TURNED[turn][c] || c) : mirrored;
-  // SAFETY: both maps are closed over the four letters, so corners stay
-  // corners. The sort normalizes order - a quarter turn takes 'nw' to 'ws',
-  // which must still be spelled 'sw'.
+    // SAFETY: both maps are closed over the four letters; the sort keeps 'sw' spelled
+    // 'sw' after a turn.
   return spun.sort((a, b) => RANK(a) - RANK(b)).join('') as Handle;
 }
 
-/**
- * The frame slid, held inside the picture. Clamped, not stopped: dragging
- * past the edge parks it there, and a drag back comes straight off again.
- */
+/** The frame slid, clamped inside the picture. */
 function moved(from: Rect, dx: number, dy: number): Rect {
   return {
     x: clamp01(from.x + dx, from.w),
@@ -645,11 +542,9 @@ function resized(from: Rect, handle: Handle, dx: number, dy: number): Rect {
 }
 
 /**
- * resized(), holding `from`'s proportions. Its fractions keep their ratio,
- * which keeps the shown one too, since a turn only swaps the two sides. A
- * corner follows whichever axis the hand moved further; an edge grip grows
- * the other side about its centre. Held inside the picture by scale, so the
- * frame stops at an edge rather than bending its shape against it.
+ * resized() holding `from`'s proportions. A corner follows the axis moved further;
+ * an edge grip grows the other side about its centre. Scaled to fit, so it stops
+ * at an edge without bending.
  */
 function kept(from: Rect, handle: Handle, dx: number, dy: number): Rect {
   const free = resized(from, handle, dx, dy);
@@ -679,12 +574,7 @@ function kept(from: Rect, handle: Handle, dx: number, dy: number): Rect {
 /** A position held so that a box of size `size` stays inside 0..1. */
 const clamp01 = (v: number, size: number) => Math.min(Math.max(0, v), 1 - size);
 
-/**
- * Write every edit and close. Five separate calls, each its own entry as it
- * lands - state.ts drops writes that change nothing, so a crop-only session
- * doesn't claim it also touched the grade - and then folded into one, so a
- * sitting is one Ctrl+Z however many of the five it changed.
- */
+/** Write every edit and close, folded into one Ctrl+Z. */
 function apply() {
   const id = openId;
   if (!id) return;
@@ -694,9 +584,7 @@ function apply() {
   asOneStep('Edit picture', [
     () => setItemCrop(id, full ? null : rect),
     () => setItemRotate(id, turn || null),
-    // Card follows crop and turn, checked after both writes. Turn is in the
-    // test because a quarter turn changes the card's shape without touching
-    // `rect` at all - a crop-only check missed exactly that case.
+        // Turn too: a quarter turn reshapes the card without touching `rect`.
     () => { if (was.w !== rect.w || was.h !== rect.h || wasTurn !== turn) refitCard(id); },
     () => setItemAdjust(id, GRADE.every(k => grade[k] === 1) ? null : grade),
     // Null rather than two falses, so flip-and-flip-again leaves no key.
@@ -707,10 +595,9 @@ function apply() {
 }
 
 /**
- * Run each write, then put whatever entries they made back as one. A single
- * entry keeps its own label ("Crop" says more than "Edit picture"); two or
- * more are withdrawn top first and committed again together, the way an
- * Alt+drag folds its copy and its move (canvas/input.ts foldCopy()).
+ * Run each write, then fold their entries into one. A single entry keeps its own
+ * label; more are taken back top first and committed together (as foldCopy() in
+ * canvas/input.ts).
  */
 function asOneStep(label: string, writes: (() => void)[]) {
   const made: Command[] = [];
@@ -733,14 +620,8 @@ function asOneStep(label: string, writes: (() => void)[]) {
 }
 
 /**
- * The card, reshaped to the crop and turn, holding the area it already
- * covered - without this a 16:9 slice of a square photo stayed letterboxed
- * inside a square card, throwing away the crop's whole point.
- *
- * **Area, not width or longer-side**: those quietly grow or shrink the card
- * on every crop, and only area makes a crop-and-reverse a round trip. Grown
- * about the centre, where the eye is. Written through applyGeom/fitOnto (see
- * layout.ts) so snap and undo are handled there. A locked card is left alone.
+ * The card reshaped to the crop and turn, keeping its area, so crop and reverse
+ * round-trips. Grown about the centre; a locked card is left alone.
  */
 function refitCard(id: string) {
   const it = byId(id);
@@ -748,9 +629,7 @@ function refitCard(id: string) {
   const nw = img!.naturalWidth;
   const nh = img!.naturalHeight;
   if (!nw || !nh || !it.w || !it.h) return;
-  // Crop proportions in source pixels - fractions alone don't say the shape
-  // when the picture isn't square. Inverted for a quarter turn only (180
-  // leaves shape alone, hence not `!!turn`).
+    // Source pixels, since fractions alone don't say the shape.
   const cropped = (rect.w * nw) / (rect.h * nh);
   const aspect = turn === 90 || turn === 270 ? 1 / cropped : cropped;
   if (!Number.isFinite(aspect) || aspect <= 0) return;

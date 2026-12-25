@@ -41,11 +41,7 @@ export function stackOrder(ids: Iterable<string>) {
   return [...ids].sort((a, b) => (byId(a)?.z || 0) - (byId(b)?.z || 0));
 }
 
-/**
- * Visual stack: three bands (fences, cards, notes) so fences are always behind
- * cards and notes always in front. Bands are presentation only — raw z is not
- * rewritten. Bring-to-front / Send-to-back reorder within a band.
- */
+/** Three bands (fences, cards, notes); presentation only, raw z untouched. */
 export function visualStackOrder() {
   const order = stackGroups().flatMap(group => group.items);
   const fences: string[] = [], notes: string[] = [], rest: string[] = [];
@@ -55,11 +51,8 @@ export function visualStackOrder() {
   return [...sortFences(fences), ...rest, ...notes];
 }
 
-/**
- * Fences sorted largest-first so nested regions are never buried by their parent.
- * Area-based: containment requires strictly greater area, so "smaller = nearer
- * front" matches nesting at any depth. Equal-area fences keep raw z order.
- */
+/** Largest first, so a nested fence is never buried (containment needs strictly
+ *  greater area); equals keep raw z. */
 function sortFences(ids: Iterable<string>) {
   const area = (id: string) => {
     const it = byId(id);
@@ -114,11 +107,8 @@ export function selectionHasStackOverlap(ids: Iterable<string> = selection) {
   return false;
 }
 
-/**
- * Walk up stick + fence chains to find the root that owns this item's layer.
- * A note on a photo inside a fence roots at the fence — all three change z
- * together. Visited set guards against cycles (should be impossible).
- */
+/** Up the stick and fence chains to the root that owns this layer; the set
+ *  guards against cycles. */
 export function stackRoot(item: Item): Item {
   let root = item;
   const seen = new Set<string>();

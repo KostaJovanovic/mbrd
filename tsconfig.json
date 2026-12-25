@@ -21,6 +21,9 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    // Only the files changed since the last run, and what imports them.
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo",
     "allowJs": true,
     "checkJs": false,
     "target": "ES2022",

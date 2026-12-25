@@ -1,11 +1,11 @@
-// Paper sheet overlay on the board. Lets the user set board scale by dragging
-// corners until the sheet matches real life. Fixed at origin (no positioning
-// ambiguity). Drawn in screen space so the border stays 1px at every zoom.
+// Paper sheet on the board, centred on the origin; dragging a corner sets the
+// board scale. Drawn in screen space so the border stays 1px.
 
 import { board, bus, setSetting } from '../state.ts';
 import { paperMm, toUnits, formatSize, clampScale } from '../measure.ts';
 import { deviceRatio } from './viewport.ts';
 import { capturePointerSafely } from '../util.ts';
+import type { Point } from '../geometry.ts';
 import type { Viewport } from './viewport.ts';
 
 /** Max off-screen extent in CSS px. Prevents multi-million-pixel boxes at high zoom. */
@@ -30,9 +30,6 @@ export const GRIPS = [
   { id: 'sw', sx: -1, sy: -1, axis: 'nesw' },
   { id: 'se', sx: 1, sy: -1, axis: 'nwse' },
 ];
-
-/** A world or screen point, which here are the same two numbers. */
-type Point = { x: number; y: number };
 
 /** A corner drag in flight: the scale and corner it started from - see onDown(). */
 type PaperDrag = { scale: number; cx: number; cy: number; from: Point };
@@ -61,8 +58,6 @@ function draw() {
   // caption is built alongside node — both null or both present.
   if (!node || !caption || !vp) return;
   const s = board.settings;
-  // `paperShow` is the gate; the null is the belt to its braces, since paperMm()
-  // may answer for an id it does not know whatever the schema guarantees.
   const mm = s.paperShow ? paperMm(s.paper, s.paperLandscape) : null;
 
   if (!mm) {
@@ -75,7 +70,7 @@ function draw() {
   const h = toUnits(mm.h, s.scale) * vp.zoom;
 
   // Use axisOrigin() (not raw origin) so the sheet and the origin mark agree.
-  const o = vp.axisOrigin ? vp.axisOrigin() : vp.toScreen(0, 0);
+  const o = vp.axisOrigin();
   const d = deviceRatio();
   // Snap both edges (not edge + width) so the box does not breathe by 1px during pan.
   const snap = (v: number) => Math.round(Math.min(Math.max(v, -LIMIT), LIMIT) * d) / d;
@@ -84,10 +79,8 @@ function draw() {
   const right = snap(o.x + w / 2);
   const bottom = snap(o.y + h / 2);
 
-  // Skip style writes when nothing changed. Grips in the key so toggling them
-  // takes effect even without a pan; the drag because the caption says more
-  // while one is in flight, and the last frame of a drag and the first frame
-  // after it have the same box.
+  // Skip unchanged writes. The drag is in the key: the caption differs during
+  // one while the box does not.
   const grips = !!s.paperResize && Math.min(w, h) >= MIN_GRIP_PX;
   const key = `${left}|${top}|${right}|${bottom}|${s.paper}|${s.units}|${grips}|${!!drag}`;
   if (key === last) return;
@@ -101,25 +94,17 @@ function draw() {
   // One class toggles all four grips at once.
   node.classList.toggle('no-grips', !grips);
 
-  // Sheet name + real-world size. Scale 1: millimetres are already millimetres,
-  // and formatSize is here for the unit names.
+  // Scale 1: these are real millimetres already.
   caption.hidden = w < MIN_CAPTION_PX;
   if (!caption.hidden) {
     const real = `${mm.label} · ${formatSize(mm.w, mm.h, 1, s.units)}`;
-    // That much cannot move: A4 is A4 at every scale, and for a while this line
-    // claimed to be drag feedback while printing one constant string. What a
-    // corner drag changes is the *board* — so the sheet's size in board units
-    // is the only number here that answers the gesture, and it prints only
-    // while the gesture is on. Same figure the Paper hint in settings shows.
+    // A drag changes the scale, not the sheet, so board units are the number
+    // that answers it.
     caption.textContent = drag
       ? `${real} · ${Math.round(toUnits(mm.w, s.scale))} × ${Math.round(toUnits(mm.h, s.scale))} px`
       : real;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Resizing the sheet, which is really setting the scale
-// ---------------------------------------------------------------------------
 
 /** Grab a corner. Freeze all drag state at grab time — recomputing per move
  * compounds rounding and causes the sheet to jump. */
@@ -184,10 +169,6 @@ function onUp(e: PointerEvent) {
   // and only the caption has to drop back to the sheet's own size.
   draw();
 }
-
-// ---------------------------------------------------------------------------
-// The layer
-// ---------------------------------------------------------------------------
 
 /** Build the sheet layer and four corner grips if not already present. Grips are
  * identical elements differing only by corner id. Fallback path creates them

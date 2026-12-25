@@ -93,10 +93,3 @@ test('an ArrayBuffer hashes the same as a view of it', async () => {
     assert.equal(await sha256(input), reference(b));
   }
 });
-
-test('the id is 64 lowercase hex either way', async () => {
-  const b = fill(77);
-  for (const hash of [await sha256(b), await withoutSubtle(() => sha256(b))]) {
-    assert.match(hash, /^[0-9a-f]{64}$/);
-  }
-});

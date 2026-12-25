@@ -74,15 +74,15 @@ is black (X, GitHub, Patreon, TikTok, Threads, Medium).
 The loop the cleaning mode plays. The Pixabay Content License grants irrevocable
 use with no attribution asked for, so the row above and the line in the credits
 sheet record where it came from rather than discharging a condition. It is the
-only recorded audio the app carries (everything else you hear is synthesised by
-Cuelume from numbers), and it is deliberately outside `SHELL` (`web/sw.js`), so
+only recorded audio the app carries (that mode's other sounds are synthesised
+from numbers, see Cuelume below), and it is deliberately outside `SHELL` (`web/sw.js`), so
 nobody pays a megabyte of precache for a mode most people never open.
 
 ## Code
 
 | Module | Files | Source | Licence | Licence file |
 | --- | --- | --- | --- | --- |
-| Cuelume 0.2.2 | `web/assets/js/cuelume/recipes.ts`, `web/assets/js/cuelume/engine.ts` | https://github.com/Danilaa1/cuelume | MIT | `web/assets/cuelume-LICENSE.txt` |
+| Cuelume 0.2.2 | `web/assets/js/ui/clean/sound.ts` | https://github.com/Danilaa1/cuelume | MIT | `web/assets/cuelume-LICENSE.txt` |
 | pdf.js 4.7.76 | `web/assets/vendor/pdfjs/pdf.min.mjs`, `web/assets/vendor/pdfjs/pdf.worker.min.mjs` | https://github.com/mozilla/pdf.js | Apache-2.0 | `web/assets/vendor/pdfjs/LICENSE.txt` |
 | UTIF.js 3.1.0 | `web/assets/vendor/utif/UTIF.js` | https://github.com/photopea/UTIF.js | MIT | `web/assets/vendor/utif/LICENSE.txt` |
 | pako 1.0.11 (inflate) | `web/assets/vendor/pako/pako_inflate.min.js` | https://github.com/nodeca/pako | MIT AND Zlib | `web/assets/vendor/pako/LICENSE.txt` |
@@ -246,24 +246,14 @@ a separate shared library, which is the relinkable form LGPL-3.0 asks for.
 
 ## Cuelume
 
-The interface sounds. Seventeen recipes (each a handful of numbers rather than
-an audio file) and the Web Audio graph that renders them, taken as source and
-forked rather than depended on, since the app has no runtime dependencies and
-this is about two hundred lines.
+The cleaning mode's sounds. Seven of its recipes (each a handful of numbers
+rather than an audio file) and the Web Audio graph that renders them, taken as
+source and rewritten to what the mode needs. The rest of the app makes no sounds
+of its own.
 
-Two thirds of upstream is here and the missing third is deliberate: `bind.ts`
-and `index.ts` are not vendored. `bind()` installs four capture-phase listeners
-on `document` and reads `data-cuelume-*` attributes off whatever the event
-landed on, which for a library is exactly right and here is a second event
-listener beside `cmds`, a second markup contract beside `data-cmd`, and a hover
-tick on a canvas somebody sweeps a pointer across without meaning anything by
-it. The head of `engine.ts` argues all three at length.
-
-What was changed from upstream is listed at the top of each file. In summary:
-the cue map and the whimsy tiers, which have no counterpart there; a repeat
-guard and a detune; the context suspending after a spell of quiet; the ambient
-audio session; and the level being read from `prefs.ts` rather than set by the
-host. No recipe number was altered.
+Changed from upstream: a detune on repeats, the context suspending after a spell
+of quiet, a continuous hiss for a tool at work, and each recipe's gain levelled
+to one loudness. No other number was altered.
 
 Every face here is subset to Latin and Latin Extended, or to Cyrillic (Lora and
 Piazzolla ship nothing else, and Geist ships both), rather than shipped whole,

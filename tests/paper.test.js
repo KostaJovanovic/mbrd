@@ -34,11 +34,6 @@ test('every corner agrees with the cursor its own rule gives it', () => {
   }
 });
 
-test('the two diagonals are used twice each, which is what a rectangle has', () => {
-  const axes = GRIPS.map(g => g.axis).sort();
-  assert.deepEqual(axes, ['nesw', 'nesw', 'nwse', 'nwse']);
-});
-
 test('the held cursor covers both axes, not just the default one', () => {
   // nwse is the bare .is-sizing-paper rule, so a missing attribute still
   // resizes; nesw has to be reached by the attribute paper.ts writes.

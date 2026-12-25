@@ -74,7 +74,7 @@ export function inkBox(
     x: 0, y: 0, w: vp.width, h: vp.height,
     topRadius: '0px', bottomRadius: '0px',
   };
-  if (!vp.isMobile || !vp.mobileScreenRect) return full;
+  if (!vp.isMobile) return full;
   const r = vp.mobileScreenRect();
   const inset = MOBILE_GRID_EDGE_CLEARANCE;
   const left = r.left + inset;
@@ -117,51 +117,20 @@ function placeInk(canvas: HTMLCanvasElement, box: InkBox) {
   canvas.style.bottom = 'auto';
 }
 
-/**
- * The view the grid was last painted for - see paintGridOnView().
- *
- * A copy of seven of the viewport's fields rather than a reference to it: the
- * live object is mutated in place on every frame, so holding one would be
- * holding the present and comparing it against itself. Named off the class so
- * the copy cannot describe a shape the original does not have.
- */
+/** The view last painted for. A copy: the live object is mutated in place. */
 let lastView:
   | Pick<Viewport, 'pan' | 'zoom' | 'cx' | 'cy' | 'left' | 'top' | 'moving'>
   | null = null;
 
 /**
- * Paint the grid for a view change, unless the view did not move far enough to
- * change a pixel of it.
- *
- * Separate from paintGrid() rather than a flag inside it, because the guard is
- * only ever right for this one caller. Everything else that repaints - a
- * setting moving, the palette changing, a board loading, the tier fade's own
- * frame - changes what the grid should look like *without* moving the view, and
- * a shared guard would swallow exactly those.
- *
- * The test is the largest distance any painted point travels. Screen position
- * is affine in the world point, `(p - pan) * zoom`, so the extremes over the
- * visible rectangle are at its corners and four evaluations bound the whole
- * frame. Under a device pixel at both corners means every mark on screen lands
- * in the same physical row and column it was already in, and the repaint would
- * write the same picture over itself.
- *
- * What this is for is not a still board - a still board emits no view change at
- * all - but the two cases that emit a stream of them and move nothing: the tail
- * of an inertial pan as it settles below a pixel per frame, and a trackpad or
- * precision wheel delivering a zoom in fractions too small to show.
+ * Paint the grid for a view change, unless the view moved under a device pixel
+ * (the tail of an inertial pan, a fine wheel zoom). Separate from paintGrid():
+ * every other repaint changes the look without moving the view.
  */
 export function paintGridOnView(vp: Viewport) {
-  // Moving below Full quality, the canvases are not painted at all - a stand-in
-  // carries the grid (holdGrid). The first still frame takes it back and paints
-  // the real one at wherever the view ended up. Full keeps the real grid moving.
-  //
-  // Not a speed question, so do not settle it with frame counts. Painting the
-  // canvases mid-gesture did drop fewer frames on a Nothing Phone (4a) at
-  // Balanced, 2026-10-16 (a pinch missed 6% of frames against 14%), and it
-  // splits the board back into a layer per card (see the held grid below): the
-  // same pinch then drew 100 to 130 frames with tiles missing, every card
-  // blinking out, where the stand-in draws 3 to 7.
+  // Moving below Full quality a stand-in carries the grid (holdGrid). Do not
+  // judge this by frame counts: painting the canvases mid-gesture drops fewer
+  // frames but makes cards blink out for want of tile memory.
   if (vp.moving && (held || qualityLevel() !== 'full')) { holdGrid(vp); paintHeld(vp); return; }
   if (held) { releaseGrid(vp); paintGrid(vp); return; }
   if (viewSettledForGrid(vp)) return;
@@ -174,14 +143,9 @@ function viewSettledForGrid(vp: Viewport): boolean {
   // The viewport itself moved or resized: the box the grid is drawn in has
   // changed even if the board under it has not.
   if (p.cx !== vp.cx || p.cy !== vp.cy || p.left !== vp.left || p.top !== vp.top) return false;
-  // Not every input to this paint is the view's position. The origin hole is
-  // dropped for the length of a gesture and put back when it ends (punchHole),
-  // and the frame that puts it back is the settling one - the frame where the
-  // board has, by definition, not moved since the last. Compared, not special-
-  // cased, so the arriving edge is caught as well as the leaving one.
+  // The settling frame paints differently without having moved.
   if (p.moving !== vp.moving) return false;
-  // A device pixel, not a CSS one: a CSS pixel is two or three rows of a phone's
-  // screen, and half of one is a move the eye can see.
+  // A device pixel, not a CSS one, which is two or three rows on a phone.
   return viewShift(p, vp, vp.visibleRect(0)) < 1 / deviceRatio();
 }
 
@@ -213,44 +177,19 @@ export function paintGrid(vp: Viewport) {
   const { coarse, alpha } = tierFade(boardGridStep(s.gridStep, vp), vp);
   const minor = coarse * vp.zoom;
   const major = minor * MAJOR;
-  const screenOrigin = vp.axisOrigin ? vp.axisOrigin() : vp.toScreen(0, 0);
+  const screenOrigin = vp.axisOrigin();
   // Translate into ink layer coordinates
   const o = { x: screenOrigin.x - box.x, y: screenOrigin.y - box.y };
   // Attribute read, not getComputedStyle — this runs every frame
   drawMarks(canvas, box, o, minor, major, alpha, harshGrid() ? 'cross' : 'dot');
 }
 
-// ---------------------------------------------------------------------------
-// The held grid
-// ---------------------------------------------------------------------------
-//
-// The lattice and the axes are drawn in screen space on two full-window
-// canvases under #world, and a canvas with a context is a composited layer of
-// its own. Anything painted over a composited layer has to be one too, so while
-// the board is moving - when _pin() in viewport.ts makes it a single layer that
-// the compositor slides and scales - the canvases alone were enough to split it
-// back into a layer per card and per shadow twin: on a Galaxy S10, seventy-five
-// layers, a blink from running out of tile memory, and a pinch near twenty
-// frames a second. Repainting them each frame cost a full-window raster besides.
-//
-// So for the length of a gesture they are taken off the page, and a plain
-// <div> in the same place carries the grid: the two lattices as SVG tiles made
-// once, and the axes as two bars. Each frame writes only the tiles' size and
-// offset and the bars' positions - an image-pattern repaint of one screen, in
-// the page's own layer, under the board. The step is chosen again every frame,
-// as paintGrid() chooses it, and a tile has no viewBox, so a bigger tile is a
-// wider spacing and never a bigger mark: the lattice looks as the real one
-// does at every zoom, and the frame the fingers lift changes nothing. Stretched
-// tiles, which this was until v0.743, grew the dots through a pinch and then
-// snapped them back with the spacing a tier away.
-//
-// Screen-sized and not board-sized on purpose. A copy inside #world was tried
-// first: free to move, but it filled every tile of the pinned layer with marks,
-// the prepaint around the screen stopped being empty tiles the compositor skips,
-// and a pan ran out of tile memory.
-//
-// Only below Full quality. Full keeps the real grid painting every frame, at
-// the cost of the layer split above - the maintainer's call, 2026-09-23.
+// The held grid. A canvas is a composited layer, and under a moving board
+// (_pin() in viewport.ts) that splits it into a layer per card, which runs a
+// phone out of tile memory. So during a gesture the canvases come off and a
+// <div> carries the grid as SVG tiles (no viewBox, so marks never stretch) and
+// two bars. Screen-sized and outside #world on purpose: inside it, marks fill
+// every tile of the pinned layer. Below Full quality only.
 
 /** The stand-in while a gesture is on; null when none is up. */
 let held: {
@@ -344,25 +283,8 @@ function crossTile(color: string, dotPx: number, scale: number): string {
     `M${-thick / 2} ${-arm}h${thick}v${arm * 2}h${-thick}z"/>`);
 }
 
-// ---------------------------------------------------------------------------
-// The world axes
-// ---------------------------------------------------------------------------
-
-/**
- * How thick a world axis is, in CSS pixels.
- *
- * Stated in CSS pixels rather than device ones so the rule is the same weight on
- * every screen: two device pixels is a bold line on a laptop and an invisible
- * one on a phone at 3x.
- *
- * It does not have to be a whole number, and that is worth saying because it is
- * exactly what a <div> could not do. A canvas fill of 1.2 rows paints one row
- * solid and a fifth of the next, every frame, because that is what was asked for
- * - there is no layout rounding between the number and the pixels, so a
- * fractional weight is stable rather than something that comes and goes as the
- * board moves. On a display at 100% this reads as a hairline with a shade of
- * weight under it; at 2x and 3x it is 2.4 and 3.6 rows, which is the same line.
- */
+/** World axis thickness in CSS px, the same weight on every screen. Fractional
+ *  is stable on a canvas, which has no layout rounding. */
 const AXIS_PX = 1.2;
 
 /**
@@ -371,17 +293,8 @@ const AXIS_PX = 1.2;
  */
 type AxisMemo = { x: number | null; y: number | null; t?: number; w: number; h: number };
 
-/**
- * Where the two rules were last drawn, in device pixels, so the next frame can
- * wipe those two bands and no more.
- *
- * A full clear of a phone-sized canvas is a few million pixels memset on every
- * frame of every pan, to erase two lines. The thickness is remembered with the
- * positions because a window dragged to a screen of another density changes it,
- * and a band cleared at the wrong width leaves a stripe behind. The width and
- * height come along so that a canvas which has just been resized - and therefore
- * blanked - is not asked to clear rows out of a bitmap that no longer has them.
- */
+/** Where the two axes were last drawn, so a frame wipes those bands and not the
+ *  whole canvas. */
 let axisWas: AxisMemo = { x: null, y: null, t: 0, w: 0, h: 0 };
 
 // Axes drawn on canvas, not <div>s — sub-pixel layout makes a 1-device-px div
@@ -402,7 +315,7 @@ function paintAxes(vp: Viewport) {
 
   if (!axesVisible()) return;
 
-  const o = vp.axisOrigin ? vp.axisOrigin() : vp.toScreen(0, 0);
+  const o = vp.axisOrigin();
   const d = canvas._dpr;
   // Band laid symmetrically about the pixel centre — rounding the start
   // would push the rule off-centre relative to the origin mark
@@ -436,10 +349,6 @@ function ensureAxisCanvas(el: HTMLElement): InkCanvas {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// Re-tiering
-// ---------------------------------------------------------------------------
-
 /** How long a lattice takes to arrive or leave. */
 const TIER_MS = 100;
 
@@ -460,7 +369,7 @@ function tierFade(step: number, vp: Viewport) {
   const now = performance.now();
   if (step !== tier.step) {
     const adjacent = tier.step > 0 && (step === tier.step * 2 || step === tier.step / 2);
-    tier = { step, from: adjacent && !still() && !vp.moving ? tier.step : 0, at: now };
+    tier = { step, from: adjacent && !reducedMotion() && !vp.moving ? tier.step : 0, at: now };
   }
   if (!tier.from) return { coarse: step, alpha: 0 };
 
@@ -474,62 +383,31 @@ function tierFade(step: number, vp: Viewport) {
     tier = { step, from: 0, at: now };
     return { coarse: step, alpha: 0 };
   }
-  // A pan repaints on its own, but a fade that outlives the gesture that
-  // started it - and every fade does, since a wheel notch is over in a frame -
-  // has nothing else asking for frames. One loop, dropped as soon as it lands.
+  // A fade can outlive the gesture, so it asks for its own frames.
   if (!tierRaf && typeof requestAnimationFrame === 'function') {
     tierRaf = requestAnimationFrame(() => { tierRaf = 0; paintGrid(vp); });
   }
   return { coarse, alpha };
 }
 
-/** The reader asked for less motion, so a lattice arrives rather than fades. */
-const still = reducedMotion;
-
-/**
- * The whimsy level that draws crosses. Compared as a string because that is
- * what a data attribute holds, and `data-whimsy` is always written - see the
- * note on `apply()` in ui/appearance.ts - so an absent attribute here means
- * the page has not booted yet, not "the middle".
- *
- * Exported because ui/snapshot.ts asks the same question of the same attribute
- * to decide whether the export draws crosses or dots, and was asking it with a
- * bare '2'. Three spellings of one tier - a number in ui/appearance.ts, this
- * string here, a literal there - is two too many for a value that decides what
- * a mark looks like.
- */
+/** The `data-whimsy` level that draws crosses; ui/snapshot.ts reads it too. An
+ *  absent attribute means not booted, not the middle level. */
 export const HARSH = '2';
 
 /** Whether the board is at the tier that draws registration crosses. */
 export const harshGrid = () => document.documentElement.dataset.whimsy === HARSH;
 
-// Both marks are sized from --grid-dot, the user's grid-weight slider.
-//
-// Cross mark: half arm-length capped, half thickness follows the slider.
-// Length is capped because past a certain size a bigger cross floods the
-// board — "grid weight" means press harder, not draw a bigger cross.
+// Both marks are sized from --grid-dot, the grid-weight slider. A cross's
+// length is capped: past it, a bigger cross floods the board.
 const ARM_LONG = 2.1;
 const ARM_LONG_MAX = 4.2;   // CSS px, before the lattice's own scale factor
 const ARM_THICK = 0.5;
 
-// ---------------------------------------------------------------------------
-// The lattice
-// ---------------------------------------------------------------------------
-
 /** The two marks: a dot at Softish and Middle, a registration cross at Harsh. */
 type Mark = 'dot' | 'cross';
 
-// Canvas, not CSS tiled images, for both marks. CSS gradients cannot draw a
-// bounded rectangle (ellipses taper), and tiled SVGs blink at fractional DPR
-// because the rasteriser drops sub-pixel arms. Canvas snaps every cross to
-// whole device pixels.
-//
-// The dots were CSS radial gradients until 2026-09-23: up to eight tiled layers
-// on a window-sized element, their background-position rewritten on every frame
-// of a move, and every such write a repaint of every gradient over the whole
-// window. On a Galaxy S22+ at 120 Hz that alone cost two frames in three missed
-// through a zoom at Full quality. Drawn here, a screen of dots is a hundred-odd
-// arcs in one path - the crosses measured the same as no grid at all.
+// Canvas, not CSS tiled images: tiled SVGs blink at fractional DPR, and
+// repainting CSS gradients every frame cost a phone most of its frames.
 function drawMarks(canvas: InkCanvas, box: InkBox, o: { x: number; y: number },
                    minor: number, major: number, alpha: number, mark: Mark) {
   const ctx = sizeCanvas(canvas, box);
@@ -550,46 +428,17 @@ function drawMarks(canvas: InkCanvas, box: InkBox, o: { x: number; y: number },
   }
 }
 
-/**
- * Whether the lattice leaves its middle mark out.
- *
- * It does whenever the axes cross there, because that spot already has
- * something on it: a ring, a pip and the crossing, all of them saying "this is
- * 0,0" - and a registration cross underneath is a second, fainter mark trying
- * to say the same thing inside the first one. The mark is the statement; the
- * grid should get out of its way.
- *
- * With the axes off the origin mark is an empty circle, and the grid's own mark
- * stays in the middle of it. The held grid's tiles cannot leave one out, so a
- * hole there would fill and empty again on every pan.
- */
-const originHole = () => axesVisible();
-
-/**
- * One lattice of marks, as a single filled path.
- *
- * One path and one fill() rather than a fill per mark, for two reasons. It is
- * the fast shape - a couple of thousand rectangles composited once instead of a
- * couple of thousand times - and it is the *correct* one: the grid colours are
- * a low-alpha mix of the ink, and two overlapping translucent rectangles
- * composite to twice the strength where they meet. Filling the union once is
- * what stops every crossing point reading as a bright dot with whiskers, which
- * is exactly how the two-gradient version failed.
- */
+/** One lattice of marks as one path and one fill(): faster, and translucent
+ *  bars that cross are not painted twice. */
 function lattice(ctx: CanvasRenderingContext2D, tileCss: number, o: { x: number; y: number },
                  dpr: number, canvas: HTMLCanvasElement, color: string, dotPx: number,
                  scale: number, between = false, mark: Mark = 'cross') {
-  // `between` halves the tile and skips every mark the full-strength pass has
-  // already drawn, which is the pair of even indices, rather than drawing one
-  // denser lattice: these colours are translucent and a mark drawn twice is
-  // twice as dark.
+  // `between` halves the tile and skips the even pairs already drawn: a
+  // translucent mark drawn twice is twice as dark.
   const tile = tileCss * dpr / (between ? 2 : 1);
   if (!(tile > 3)) return;         // gridStep() should never allow this
 
-  // Snapped to whole device pixels, and never thinner than one. An arm under a
-  // device pixel is not a fainter cross, it is a cross the rasteriser is
-  // entitled to drop - which is the blinking this rewrite exists to end. The
-  // strength slider is the control for "fainter".
+  // Whole device pixels, never under one: the rasteriser may drop a thinner arm.
   const arm = Math.max(1, Math.round(Math.min(dotPx * ARM_LONG * scale, ARM_LONG_MAX * scale) * dpr));
   const thick = Math.max(1, Math.round(dotPx * ARM_THICK * 2 * scale * dpr));
   const half = Math.floor(thick / 2);
@@ -598,10 +447,7 @@ function lattice(ctx: CanvasRenderingContext2D, tileCss: number, o: { x: number;
   const bias = half - thick / 2;
   // Arms take the bar's parity so the two strokes actually intersect at centre.
   const span = arm * 2 + (thick % 2);
-  // A dot's radius. The gradient it replaced was solid to the radius and gone
-  // 0.7 CSS px past it; a disc half that much wider, antialiased, is the same
-  // weight. Not snapped: a round mark has no edge to blink, and a dot left on
-  // its true centre glides with the board where a snapped one would step.
+  // A dot's radius. Not snapped, so dots glide with the board.
   const dotR = (dotPx * scale + 0.35) * dpr;
   const dots = mark === 'dot';
   const reach = dots ? dotR : arm;
@@ -615,10 +461,12 @@ function lattice(ctx: CanvasRenderingContext2D, tileCss: number, o: { x: number;
   const i0 = Math.ceil((-reach - ox) / tile), i1 = Math.floor((W + reach - ox) / tile);
   const j0 = Math.ceil((-reach - oy) / tile), j1 = Math.floor((H + reach - oy) / tile);
 
-  const hole = originHole();
+  // The axes cross on the middle mark's spot, which has the ring on it as well.
+  // With the axes off the mark stays: the held grid's tiles cannot leave one
+  // out, and it would blink on every pan.
+  const hole = axesVisible();
 
-  // Column x positions precomputed — a mark's x is row-independent, so the
-  // inner loop was re-rounding the same values thousands of times per frame.
+  // Column x precomputed: it does not depend on the row.
   const cols = new Float64Array(Math.max(0, i1 - i0 + 1));
   for (let i = i0; i <= i1; i++) cols[i - i0] = dots ? ox + i * tile : Math.round(ox + i * tile + bias);
 

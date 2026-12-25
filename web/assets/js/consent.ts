@@ -1,9 +1,6 @@
-// Size ceilings: prose, decision, and the retry contract for oversized files.
-// Numbers stay where they are argued (budget.ts, zip.ts, mesh.ts); this module
-// centralises the user-facing explanation and the once-per-file memory.
-// Readers that discover a ceiling mid-parse throw Oversize; the async caller
-// catches it, asks once, and re-runs with the ceiling lifted. Pure — no DOM,
-// no state, sits in BASE layer.
+// Size ceilings: the prose, the once-per-file question and the retry. Readers
+// throw Oversize; the async caller asks and re-runs lifted. Numbers live with
+// their readers. Pure, base layer.
 
 /** Which ceiling was crossed. One id per number that used to be a refusal. */
 export type CeilingId =
@@ -29,11 +26,7 @@ export type CeilingId =
 /** One crossed ceiling. `what` is the measurement; the risk sentence comes from RISKS. */
 export type Crossed = { ceiling: CeilingId, what: string };
 
-/**
- * Risk prose per ceiling. States cost in concrete terms (bytes, seconds) and
- * what happens on "no" (graceful degradation where possible).
- * `entry-ratio` is the outlier — not about size but about a file lying.
- */
+/** Cost in concrete terms and what "no" does; `entry-ratio` is about a file lying. */
 const RISKS: Record<CeilingId, string> = {
   'file-bytes':
     'Importing holds several copies of a file at once - the bytes, the hash, the decode, the thumbnail. '
@@ -141,10 +134,7 @@ const allowed = new Set<string>();
 /** Set by the "everything" answer: no further question this session. */
 let allowEverything = false;
 
-/**
- * Ask once per `key` (file name+size). One yes covers all ceilings that subject
- * crosses — a 700 MB PSD that also exceeds pixels is one question, not three.
- */
+/** Ask once per `key` (file name+size); one yes covers all its ceilings. */
 export async function allow(
   key: string,
   subject: string,
@@ -173,12 +163,8 @@ export async function lift(e: unknown, key: string, subject: string, go = 'Impor
   return allow(key, subject, [{ ceiling: e.ceiling, what: e.what }], go);
 }
 
-/**
- * The whole dance in one place: read; on an Oversize, ask, and on a yes read
- * again with the ceiling lifted. A plain Error is rethrown untouched, so the
- * retry only ever follows a ceiling. A no rethrows the Oversize, or answers
- * `declined()` when the caller gives one.
- */
+/** Read, ask on Oversize, re-read lifted. A plain Error is rethrown, so a retry
+ *  only follows a ceiling. A no rethrows, or answers `declined()`. */
 export async function withLift<T, D = never>(
   read: (lift: boolean) => Promise<T>,
   key: string, subject: string, go = 'Import',
@@ -211,9 +197,6 @@ export function resetConsent() {
   allowed.clear();
   allowEverything = false;
 }
-
-/** Whether the session has been told to stop asking. For a caller reporting state. */
-export const askingStopped = () => allowEverything;
 
 /** Whole megabytes, for a sentence. Nothing in these warnings needs the decimal. */
 export const mb = (bytes: number) => `${Math.round(bytes / 1024 ** 2)} MB`;

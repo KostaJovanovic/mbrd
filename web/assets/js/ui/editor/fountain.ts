@@ -1,9 +1,7 @@
-// Fountain screenplays (.fountain) to the editor's document and back, and the
-// rules a screenplay is typed by. Each line of the file is one block of kind
-// 'sp' holding its element; the marks Fountain forces an element with are
-// taken off on reading and written back only where the element would not be
-// recognised without one. Round trip is the contract, as in markdown.ts: a line
-// no edit has replaced is written back exactly as it was read. DOM-free.
+// Fountain screenplays to the editor's document and back, plus typing rules.
+// Each line is one 'sp' block; forcing marks are stripped on read and written
+// only where needed. Contract: an unedited line is written back exactly as
+// read. DOM-free.
 
 import { unwrap } from './markdown.ts';
 import { runsText, splitBlock, blockLen, ordered, samePos, isText } from './model.ts';
@@ -320,10 +318,6 @@ export function toggleDual(doc: Doc, at: Pos): Doc {
   blocks[n] = { ...b, dual: !b.dual };
   return { ...doc, blocks };
 }
-
-// ---------------------------------------------------------------------------
-// Counting
-// ---------------------------------------------------------------------------
 
 /** Characters a line of each element holds on a standard page (Courier 12, ten to the inch). Zero: not printed. */
 const WIDTH: Record<SceneEl, number> = {

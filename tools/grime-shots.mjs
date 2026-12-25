@@ -12,6 +12,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { LOOK, GRIME_KINDS, crustPixels } from '../web/assets/js/ui/clean/art.ts';
 import { GRIMES } from '../web/assets/js/ui/clean/mess.ts';
+import { crc32 } from '../web/assets/js/bytes.ts';
 
 const [out = 'grime-shots.png', lookFile] = process.argv.slice(2);
 
@@ -115,16 +116,6 @@ rows.forEach((row, ri) => {
 
 // ---- PNG -------------------------------------------------------------------
 
-const CRC = new Uint32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = buf => {
-  let c = 0xffffffff;
-  for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
 const chunk = (type, data) => {
   const head = Buffer.alloc(8);
   head.writeUInt32BE(data.length, 0);

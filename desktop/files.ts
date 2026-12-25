@@ -50,8 +50,8 @@ export function vouchPicked(path: unknown): void {
 }
 
 /** Read the paths picked in earlier runs. Once, at boot, before the page asks. */
-export async function loadTrust(file: string, legacyShelf: () => Promise<string[]>): Promise<void> {
-  kept = await openTrust(file, legacyShelf, (message, detail) => log('warn', message, detail));
+export async function loadTrust(file: string): Promise<void> {
+  kept = await openTrust(file, (message, detail) => log('warn', message, detail));
 }
 
 export function trustFolder(rule: (path: string) => boolean): void {
@@ -122,11 +122,8 @@ async function hand(path: string): Promise<Handed> {
 }
 
 /**
- * A modal dialog where there is a window to be modal to.
- *
- * Two overloads rather than one with a nullable first argument, because a
- * sheet attached to the window is what makes it modal on macOS - and a dialog
- * that is not modal there is a dialog somebody can lose behind the app.
+ * A modal dialog where there is a window to be modal to: on macOS only a sheet
+ * attached to it cannot be lost behind the app.
  */
 function open(win: BrowserWindow | null, options: Electron.OpenDialogOptions) {
   return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
@@ -346,11 +343,7 @@ export async function read(path: unknown): Promise<Handed> {
 
 /** Whether the file is still there. A shelf row that is not shows as missing. */
 export async function exists(path: unknown): Promise<boolean> {
-  if (typeof path !== 'string' || !trusted(path)) return false;
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
+  return typeof path === 'string' && trusted(path) && there(path);
 }
+
+export const there = (path: string): Promise<boolean> => access(path).then(() => true, () => false);

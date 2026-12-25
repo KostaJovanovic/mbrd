@@ -7,6 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore, item, bytes, realHash } from './helpers.js';
+import { fakeDesktop, appendTo, tailOf, nameOf } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { putAsset } from '../web/assets/js/storage/assets.ts';
@@ -17,57 +18,11 @@ import {
 } from '../web/assets/js/storage/storage.ts';
 import { loadBoard, markDirty, isDirty } from '../web/assets/js/state.ts';
 
-const HOME = '/home/k/Documents/mbrd';
 const MB = 1024 * 1024;
 
 /** path -> Blob. What the shell's disk holds. */
 const disk = new Map();
-const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
-
-const shell = {
-  files: {
-    folder: {
-      list: async () => ({
-        folder: HOME,
-        files: [...disk.keys()].map(p => ({ name: nameOf(p), path: p, at: 1 })),
-      }),
-      create: async (suggested, blob) => {
-        const path = HOME + '/' + suggested;
-        disk.set(path, blob);
-        return { name: suggested, path };
-      },
-      rename: async ref => ref,
-      trash: async () => {},
-      reveal: async () => {},
-    },
-    canPick: () => true,
-    pickOpen: async () => { throw Object.assign(new Error('no'), { name: 'AbortError' }); },
-    pickSave: async suggested => ({ name: suggested, path: HOME + '/' + suggested }),
-    write: async (ref, blob) => { disk.set(ref.path, blob); },
-    append: async (ref, blob, at) => {
-      const was = disk.get(ref.path);
-      if (was.size !== at) throw new Error('the file changed length');
-      disk.set(ref.path, new Blob([was, blob]));
-    },
-    tail: async (ref, length) => {
-      const file = disk.get(ref.path);
-      const from = Math.max(0, file.size - length);
-      return { size: file.size, bytes: new Uint8Array(await file.slice(from).arrayBuffer()) };
-    },
-    pickImport: async () => [],
-    read: async ref => new File([disk.get(ref.path)], ref.name),
-    exists: async ref => disk.has(ref.path),
-  },
-  lifecycle: { onCloseRequested() {}, onOpenFiles() {}, onBack() {} },
-  native: {
-    canTranscode: () => false,
-    firstFrame: async () => null, transcode: async () => null,
-    matte: async () => null, decode: async () => null,
-  },
-  updates: { check: async () => {} },
-  setDocument() {},
-  relaunch() {},
-};
+const shell = fakeDesktop(disk, { files: { append: appendTo(disk), tail: tailOf(disk) } });
 
 /** A picture of `n` bytes in the asset store, as an import files one. */
 async function picture(n, seed) {

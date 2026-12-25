@@ -1,7 +1,6 @@
-// Per-device rendering quality — three stops (Light / Balanced / Full) with
-// per-flag overrides. Lives in localStorage, not in the .mbrd, because how
-// hard a phone works is a fact about the phone, not about someone else's board.
-// Pure, no DOM. canvas/* reads `quality`; ui/quality.ts writes it.
+// Rendering quality: Light, Balanced, Full, with per-flag overrides. In
+// localStorage, not the .mbrd, as it is about the device. Pure; canvas/* reads
+// `quality`, ui/quality.ts writes it.
 
 import { reportCaught } from './errors.ts';
 import { readPrefJSON, writePref } from './prefs.ts';
@@ -47,24 +46,10 @@ export const BUILD_STEPS = [
   { n: 4, label: '4 (smoothest)' },
 ];
 
-// Balanced changes only invisible-at-rest things (softer pictures, no panel
-// blur, smaller batches). Light visibly trades fidelity for speed.
-//
-// `grain` and `hires` are the two that cost most on a phone and were the two
-// the dial could not reach, which is why Light was reported as no faster than
-// Full on Android. Both are off at Light and untouched elsewhere:
-//
-//   grain  the paper texture (#grain, canvas/grain.ts) - a window-sized
-//          multiply-blended layer whose tile is repositioned every pan frame
-//          and *resampled* every zoom frame. A blended layer cannot be
-//          composited past its backdrop, so that is a full-viewport repaint
-//          per frame, for a texture nobody is looking at while the board moves.
-//   hires  the zoomed-in swap to the untouched original (canvas/hires.ts). A
-//          camera frame is ~48 MB decoded and the <img> is blank until it
-//          lands, so on a phone - where devicePixelRatio is 3 and the
-//          threshold is crossed by an ordinary card at ordinary zoom - it is
-//          both the stall and the flash. Light shows the display copy at every
-//          zoom instead, which is exactly the trade this stop is for.
+// Balanced changes only what is invisible at rest; Light visibly trades looks
+// for speed. The two costliest on a phone, both off at Light:
+//   grain  a window-sized blended layer, a full repaint every pan frame.
+//   hires  the swap to the original: ~48 MB decoded, blank until it lands.
 const PRESETS = {
   full: { motion: true, shadows: true, blur: true, anim: true, grain: true, hires: true, sharpness: 1280, build: 12 },
   balanced: { motion: true, shadows: true, blur: false, anim: true, grain: true, hires: true, sharpness: 1152, build: 8 },

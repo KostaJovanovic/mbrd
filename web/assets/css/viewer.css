@@ -12,19 +12,10 @@
   max-width: none;
   max-height: none;
   padding: 0;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--shadow-2);
-  color: var(--ink);
   overflow: hidden;
-  /* Top-layer <dialog> needs margin:auto for centring. */
-  margin: auto;
-  animation: ask-in var(--dur-base) var(--ease-back);
 }
 /* display:flex on [open] only — a flat flex outranks UA display:none. */
 #viewer[open] { display: flex; flex-direction: column; }
-#viewer::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
 
 /* The one dialog with no padding of its own, so its head brings it. */
 #viewer-head { padding: 10px 14px 6px 18px; }
@@ -146,11 +137,7 @@
   /* Inset ~48px each side, not edge-to-edge — the board peeks around it. */
   width: calc(100vw - 96px);
   height: calc(100dvh - 96px);
-  max-width: none;
-  max-height: none;
   border: 0;
-  border-radius: var(--leaf);
-  box-shadow: var(--shadow-2);
   /* Near-black, not the ink token — neutral ground for judging photos. */
   background: rgb(14 13 12 / 0.94);
   color: rgb(255 255 255 / 0.92);

@@ -1,7 +1,5 @@
-// Generates non-crossing threads between cards: Euclidean MST first (one
-// connected piece, no crossings), then shortest remaining candidates that
-// still fit. A generator, not the drawing — canvas/web.ts renders.
-// Pure: no DOM, no state. Rule: **no two threads may cross.**
+// Generates threads between cards: a Euclidean MST, then the shortest that still
+// fit. Pure (canvas/web.ts draws). Rule: **no two threads may cross.**
 
 import { corners, pointInItem, distSq } from './geometry.ts';
 import { clamp } from './util.ts';
@@ -72,7 +70,6 @@ export function threads(pts: WebPoint[]): Edge[] {
     if (cards.blocks(pts[a], pts[b], a, b)) continue;
     edges.push([a, b]);
     grid.add(a, b);
-    taken.add(pair(a, b, n));
   }
 
   return edges;
@@ -80,48 +77,28 @@ export function threads(pts: WebPoint[]): Edge[] {
 
 export const pair = (a: number, b: number, n: number) => (a < b ? a * n + b : b * n + a);
 
-/** Max cells an edge registers in. Past this, the edge goes into `wide` (checked by all). */
-const MAX_CELLS_PER_EDGE = 32;
+/** Max cells one thing registers in. Past this it goes into `wide` (checked by all). */
+const MAX_CELLS = 32;
 
-class EdgeGrid {
-  // `declare` — assigned in constructor; avoids a second write from initialisers.
-  declare pts: WebPoint[];
-  declare ea: number[];
-  declare eb: number[];
-  declare marks: number[];
-  declare cells: Map<number, number[]>;
-  declare wide: number[];
+/** A uniform grid of numbered things, each bucketed by its bounding box. */
+class Grid {
+  // `declare` — assigned in size(); avoids a second write from initialisers.
   declare minX: number;
   declare minY: number;
   declare gw: number;
   declare gh: number;
   declare cw: number;
   declare ch: number;
+  // Indices, so the visited stamp below is an array write and no thing is touched.
+  marks: number[] = [];
+  cells = new Map<number, number[]>();
+  wide: number[] = [];
 
-  constructor(pts: WebPoint[]) {
-    this.pts = pts;
-    // Edges live here as two flat arrays; the buckets hold indices into them.
-    // An index makes the visited stamp below cheap - marking the edge itself
-    // would hang a property on an array and drop it out of the fast
-    // representation.
-    this.ea = [];
-    this.eb = [];
-    this.marks = [];
-    this.cells = new Map();
-    this.wide = [];
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of pts) {
-      if (p.x < minX) minX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y > maxY) maxY = p.y;
-    }
+  /** ~1 cell per thing: fewer → one bucket, finer → registration cost. */
+  size(minX: number, minY: number, maxX: number, maxY: number, count: number) {
+    const side = Math.max(1, Math.round(Math.sqrt(count || 1)));
     this.minX = minX;
     this.minY = minY;
-
-    // ~1 cell per point: fewer → everything in one bucket, finer → registration cost.
-    const side = Math.max(1, Math.round(Math.sqrt(pts.length)));
     this.gw = side;
     this.gh = side;
     this.cw = Math.max((maxX - minX) / side, 1e-6);
@@ -131,15 +108,11 @@ class EdgeGrid {
   _col(x: number) { return clamp(Math.floor((x - this.minX) / this.cw), 0, this.gw - 1); }
   _row(y: number) { return clamp(Math.floor((y - this.minY) / this.ch), 0, this.gh - 1); }
 
-  add(ai: number, bi: number) {
-    const i = this.ea.length;
-    this.ea.push(ai);
-    this.eb.push(bi);
-    this.marks.push(0);
-    const a = this.pts[ai], b = this.pts[bi];
-    const c0 = this._col(Math.min(a.x, b.x)), c1 = this._col(Math.max(a.x, b.x));
-    const r0 = this._row(Math.min(a.y, b.y)), r1 = this._row(Math.max(a.y, b.y));
-    if ((c1 - c0 + 1) * (r1 - r0 + 1) > MAX_CELLS_PER_EDGE) { this.wide.push(i); return; }
+  put(i: number, x0: number, y0: number, x1: number, y1: number) {
+    this.marks[i] = 0;
+    const c0 = this._col(x0), c1 = this._col(x1);
+    const r0 = this._row(y0), r1 = this._row(y1);
+    if ((c1 - c0 + 1) * (r1 - r0 + 1) > MAX_CELLS) { this.wide.push(i); return; }
     for (let c = c0; c <= c1; c++) {
       for (let r = r0; r <= r1; r++) {
         const key = c * this.gh + r;
@@ -149,24 +122,21 @@ class EdgeGrid {
     }
   }
 
-  /** Does any accepted thread cross AB? */
-  blocks(a: WebPoint, b: WebPoint) {
-    const { pts, ea, eb, marks } = this;
-    for (const i of this.wide) {
-      if (crosses(a, b, pts[ea[i]], pts[eb[i]])) return true;
-    }
+  /** Whether `hit` answers yes for anything bucketed near segment AB. */
+  any(a: WebPoint, b: WebPoint, hit: (i: number) => boolean) {
+    for (const i of this.wide) if (hit(i)) return true;
     const c0 = this._col(Math.min(a.x, b.x)), c1 = this._col(Math.max(a.x, b.x));
     const r0 = this._row(Math.min(a.y, b.y)), r1 = this._row(Math.max(a.y, b.y));
-    // Stamp to skip threads listed in multiple cells (cheaper than a Set).
+    // Stamp to skip things listed in several cells (cheaper than a Set).
     const stamp = ++mark;
     for (let c = c0; c <= c1; c++) {
       for (let r = r0; r <= r1; r++) {
         const bucket = this.cells.get(c * this.gh + r);
         if (!bucket) continue;
         for (const i of bucket) {
-          if (marks[i] === stamp) continue;
-          marks[i] = stamp;
-          if (crosses(a, b, pts[ea[i]], pts[eb[i]])) return true;
+          if (this.marks[i] === stamp) continue;
+          this.marks[i] = stamp;
+          if (hit(i)) return true;
         }
       }
     }
@@ -174,8 +144,41 @@ class EdgeGrid {
   }
 }
 
-/** Cards bucketed like EdgeGrid. A thread crossing a card body (not its own endpoints) is refused. */
-class CardGrid {
+class EdgeGrid extends Grid {
+  declare pts: WebPoint[];
+  ea: number[] = [];
+  eb: number[] = [];
+
+  constructor(pts: WebPoint[]) {
+    super();
+    this.pts = pts;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    this.size(minX, minY, maxX, maxY, pts.length);
+  }
+
+  add(ai: number, bi: number) {
+    const i = this.ea.length;
+    this.ea.push(ai);
+    this.eb.push(bi);
+    const a = this.pts[ai], b = this.pts[bi];
+    this.put(i, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+  }
+
+  /** Does any accepted thread cross AB? */
+  blocks(a: WebPoint, b: WebPoint) {
+    const { pts, ea, eb } = this;
+    return this.any(a, b, i => crosses(a, b, pts[ea[i]], pts[eb[i]]));
+  }
+}
+
+/** Card bodies. A thread crossing one (not its own endpoints) is refused. */
+class CardGrid extends Grid {
   // `declare` — assigned in constructor.
   declare idx: number[];
   declare quads: { x: number, y: number }[][];
@@ -184,25 +187,14 @@ class CardGrid {
   declare by0: number[];
   declare bx1: number[];
   declare by1: number[];
-  declare marks: number[];
-  declare cells: Map<number, number[]>;
-  declare wide: number[];
   declare n: number;
-  declare minX: number;
-  declare minY: number;
-  declare gw: number;
-  declare gh: number;
-  declare cw: number;
-  declare ch: number;
 
   constructor(pts: WebPoint[]) {
+    super();
     this.idx = [];       // pts index of each card, to skip a thread's own two
     this.quads = [];     // four corners each, in web space
     this.items = [];     // {x,y,w,h,rot} for the point-inside test
     this.bx0 = []; this.by0 = []; this.bx1 = []; this.by1 = [];  // card boxes
-    this.marks = [];
-    this.cells = new Map();
-    this.wide = [];
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (let i = 0; i < pts.length; i++) {
@@ -219,54 +211,17 @@ class CardGrid {
       }
       this.idx.push(i); this.quads.push(cs); this.items.push(item);
       this.bx0.push(x0); this.by0.push(y0); this.bx1.push(x1); this.by1.push(y1);
-      this.marks.push(0);
       if (x0 < minX) minX = x0; if (y0 < minY) minY = y0;
       if (x1 > maxX) maxX = x1; if (y1 > maxY) maxY = y1;
     }
     this.n = this.idx.length;
-    this.minX = minX; this.minY = minY;
-    const side = Math.max(1, Math.round(Math.sqrt(this.n || 1)));
-    this.gw = side; this.gh = side;
-    this.cw = Math.max((maxX - minX) / side, 1e-6);
-    this.ch = Math.max((maxY - minY) / side, 1e-6);
-    for (let c = 0; c < this.n; c++) this._register(c);
-  }
-
-  _col(x: number) { return clamp(Math.floor((x - this.minX) / this.cw), 0, this.gw - 1); }
-  _row(y: number) { return clamp(Math.floor((y - this.minY) / this.ch), 0, this.gh - 1); }
-
-  _register(c: number) {
-    const c0 = this._col(this.bx0[c]), c1 = this._col(this.bx1[c]);
-    const r0 = this._row(this.by0[c]), r1 = this._row(this.by1[c]);
-    if ((c1 - c0 + 1) * (r1 - r0 + 1) > MAX_CELLS_PER_EDGE) { this.wide.push(c); return; }
-    for (let col = c0; col <= c1; col++) {
-      for (let r = r0; r <= r1; r++) {
-        const key = col * this.gh + r;
-        const bucket = this.cells.get(key);
-        if (bucket) bucket.push(c); else this.cells.set(key, [c]);
-      }
-    }
+    this.size(minX, minY, maxX, maxY, this.n);
+    for (let c = 0; c < this.n; c++) this.put(c, this.bx0[c], this.by0[c], this.bx1[c], this.by1[c]);
   }
 
   /** Does any card but the two at ea/eb lie across the thread a-b? */
   blocks(a: WebPoint, b: WebPoint, ea: number, eb: number) {
-    if (!this.n) return false;
-    for (const c of this.wide) if (this._cross1(a, b, ea, eb, c)) return true;
-    const c0 = this._col(Math.min(a.x, b.x)), c1 = this._col(Math.max(a.x, b.x));
-    const r0 = this._row(Math.min(a.y, b.y)), r1 = this._row(Math.max(a.y, b.y));
-    const stamp = ++mark;
-    for (let col = c0; col <= c1; col++) {
-      for (let r = r0; r <= r1; r++) {
-        const bucket = this.cells.get(col * this.gh + r);
-        if (!bucket) continue;
-        for (const c of bucket) {
-          if (this.marks[c] === stamp) continue;
-          this.marks[c] = stamp;
-          if (this._cross1(a, b, ea, eb, c)) return true;
-        }
-      }
-    }
-    return false;
+    return !!this.n && this.any(a, b, c => this._cross1(a, b, ea, eb, c));
   }
 
   _cross1(a: WebPoint, b: WebPoint, ea: number, eb: number, c: number) {

@@ -8,14 +8,9 @@ import {
 } from '../state.ts';
 import { markLang } from '../canvas/note-model.ts';
 
-/**
- * A tap on the name, told apart from a drag across it.
- *
- * Not a `click` listener: the masthead is empty canvas to input.ts, so
- * #viewport captures the pointer and starts a pan on press, and the click
- * never fires there. So press and lift are heard separately here, and the
- * slop below tells a stationary tap from a pan that stopped where it started.
- */
+// A tap on the name, told apart from a drag across it. Not a `click` listener:
+// the masthead is empty canvas to input.ts, so #viewport captures the pointer on
+// press and the click never fires there.
 const TITLE_TAP_SLOP = 6;
 /** The press half of a tap in flight: which pointer, and where it went down. */
 let titleTap: { id: number, x: number, y: number } | null = null;
@@ -46,25 +41,17 @@ export function initBoardTitle() {
   paintMobileTitle();
 }
 
-/**
- * The name across the Mobile masthead. The band itself is positioned by
- * canvas/mobile-frame.ts; this just keeps the text current, in any mode, so
- * a display:none header isn't stale when Mobile switches back on. See the
- * [data-untitled] stylesheet rule for how an unnamed board is dressed down.
- */
+/** The name across the Mobile masthead. Kept current in any mode, so a hidden
+ *  header isn't stale when Mobile comes back. */
 export function paintMobileTitle() {
   const header = el('mobile-board-header');
   if (!header) return;
   const field = el('mobile-board-title')!;
-  // Never over a rename in progress. 'board' fires on every dirty-flag flip as
-  // well as on a real rename, and rewriting the field mid-word would take the
-  // caret with it - the same guard the sidebar's name field keeps.
+    // Never over a rename in progress: 'board' also fires on dirty-flag flips.
   if (!field.isContentEditable) field.textContent = board.title;
   markLang(field, board.title);
   header.toggleAttribute('data-untitled', isDefaultTitle(board.title));
-  // The Desktop title card carries the same name. It is not inline-editable, so
-  // no caret guard is needed - just keep it current and dim it while untitled,
-  // the way the masthead's [data-untitled] rule does.
+    // The Desktop title card isn't inline-editable, so no caret guard.
   const card = document.querySelector<HTMLElement>('.item[data-type="title"] .title-name');
   if (card) {
     // Not over an inline rename in progress on the card, the same caret guard the
@@ -76,21 +63,10 @@ export function paintMobileTitle() {
 }
 
 /**
- * Rename the board by typing in a panel's name field.
- *
- * `change` rather than `input`, so a rename is one undoable event and one
- * dirty flag rather than one per keystroke.
- *
- * Edits `board.title` directly rather than preferring the open file's name -
- * the two only differ once somebody renames a board opened from a .mbrd,
- * which is the whole point of the feature.
- *
- * Through renameBoard(), which commits: a rename is a Timeline step. setTitle()
- * is the quiet write the save picker makes right after a save.
- *
- * Takes the element rather than an id because the two callers own their own
- * markup: the sidebar's field from the settings schema, the masthead's
- * written out in index.html.
+ * Rename by typing in a panel's name field. `change`, not `input`: one undoable
+ * step. Writes board.title, not the file's name, through renameBoard(), which
+ * commits (setTitle() is the quiet write the save picker makes). Takes the
+ * element: the two callers own their own markup.
  */
 export function wireTitleField(input: HTMLInputElement | null) {
   if (!input) return;
@@ -116,11 +92,8 @@ export function wireTitleField(input: HTMLInputElement | null) {
  *  value nobody typed. */
 const titleValue = () => (isDefaultTitle(board.title) ? '' : board.title);
 
-/**
- * Push the current name back into a panel's field - after opening a board, an
- * undo, or a rename made anywhere else, which is the case that matters now that
- * there is more than one field: typing in one must show up in the other.
- */
+/** Push the current name back into a panel's field, so a rename made in one
+ *  field or by undo shows in the others. */
 export function paintTitleField(input: HTMLInputElement | null) {
   if (!input) return;
   // Never while it is being typed into: 'board' fires on every dirty-flag flip,
@@ -132,31 +105,18 @@ export function paintTitleField(input: HTMLInputElement | null) {
   input.placeholder = isDefaultTitle(board.title) ? board.title : 'Untitled board';
 }
 
-/**
- * Rename the board by tapping its name on the masthead - the same bargain as
- * editItemName() in canvas/items.ts: edit in place rather than in a dialog,
- * since the sidebar's name field is three taps away behind a menu on a phone.
- * A tap, not a double click, since nothing else competes for it; panning
- * doesn't compete either, since the field only grabs the pointer once still.
- */
+/** Rename by tapping the masthead name: edit in place, since the sidebar's field
+ *  is three taps away on a phone. */
 function editMobileTitle() {
   editBoardName(el('mobile-board-title'));
 }
 
-/**
- * Inline rename of the board name, on the Desktop title card: the same editor
- * the masthead uses, pointed at the card's own name node. Reached by the card's
- * T button, a double-click on the card, or F2 while it is selected.
- */
+/** The same editor on the Desktop title card: its T button, a double-click, or F2. */
 export function editTitleCard() {
   editBoardName(document.querySelector<HTMLElement>('.item[data-type="title"] .title-name'));
 }
 
-/**
- * The shared inline board-name editor. `field` is whichever element shows the
- * name - the Mobile masthead or the Desktop card - and both edit board.title and
- * repaint through paintMobileTitle, which keeps the two in step.
- */
+/** The shared inline name editor, for either element that shows the name. */
 function editBoardName(node: HTMLElement | null) {
   if (!node || node.isContentEditable) return;
   editInline(node, {
@@ -167,9 +127,7 @@ function editBoardName(node: HTMLElement | null) {
     commit: (shown, keep) => {
       // A name is one line, so a pasted paragraph is flattened rather than refused.
       const typed = cleanBoardTitle(shown);
-      // Put the stored name back first. A name that comes back unchanged commits
-      // nothing and emits nothing, and without this the half-typed text would
-      // simply stay on screen.
+        // An unchanged name commits and emits nothing, so restore it by hand.
       paintMobileTitle();
       if (!keep || typed === board.title) return;
       renameBoard(typed);

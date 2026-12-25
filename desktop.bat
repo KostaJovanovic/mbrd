@@ -85,7 +85,7 @@ rem A watch already running - `npm run dev` in another terminal - is reused and
 rem left alone on the way out, or two watchers would write the same file. One
 rem watch is three processes (cmd, node and esbuild.exe), and each command line
 rem names esbuild, --watch and assets/app.js. assets/app.js keeps dev:lab and
-rem dev:sound, which write other bundles, out of the count. The names keep out
+rem dev:grime, which write other bundles, out of the count. The names keep out
 rem the cmd and the powershell that run this very query, whose command lines
 rem carry the same three words. Stopping node and esbuild.exe ends the cmd too.
 rem

@@ -1,11 +1,9 @@
-// Hand-read media container metadata (duration, dimensions, sample rate).
-// Fourteen formats, all parsed from headers via Blob.slice(). Covers every
-// format the browser engine refuses: AVI, WMV, FLV, MPEG-TS, AC-3, DTS, etc.
-// Returns null on failure — a broken container is a card with fewer facts,
-// never an import error. All counts from the file are bounds-checked.
+// Hand-read media metadata (duration, dimensions, sample rate) from headers via
+// Blob.slice(), including formats the browser refuses. A broken container is
+// null, never an import error. Every count from the file is bounds-checked.
 
-import { streamDuration } from './artwork.ts';
-import { ascii, be16, be24, be32, bytes, le16, le32, syncsafe } from '../bytes.ts';
+import { id3Length, streamDuration } from './artwork.ts';
+import { ascii, be16, be24, be32, bytes, le16, le32 } from '../bytes.ts';
 import type { Bytes } from '../bytes.ts';
 
 /** Optional fields — absent means "not stated", not "unknown". */
@@ -151,18 +149,8 @@ function walkChunks(
 // ---------------------------------------------------------------------------
 
 /**
- * A WAV, from its `fmt ` and the length of its `data`.
- *
- * Duration is bytes over bytes-per-second and nothing cleverer, which is exact
- * for the PCM that WAV almost always holds. The field is in the header
- * (`nAvgBytesPerSec`) rather than computed from rate x channels x depth,
- * because for the compressed payloads a WAV can carry - ADPCM, µ-law, an MP3
- * inside a RIFF - it is the only one of the two that is true.
- *
- * `data` is read as a *declared* length, and the file's real size is the
- * fallback for the case that matters: a recording cut off mid-write, or one
- * streamed to disk with a placeholder length of 0xFFFFFFFF, which is common
- * enough that a player that trusted the field would report several days.
+ * WAV: `data` length over nAvgBytesPerSec, the only true rate for compressed
+ * payloads. A cut-off or streamed file (0xFFFFFFFF) falls back to its size.
  */
 function riffWave(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'WAV' };
@@ -181,20 +169,8 @@ function riffWave(head: Bytes): MediaFacts | null {
   return out;
 }
 
-/**
- * An AVI, from the `avih` in its header list.
- *
- * The two fields are the frame count and how many microseconds one frame lasts,
- * which multiply to the duration, and the two after them are the picture. All
- * four are in the first hundred bytes of the file.
- *
- * `dwTotalFrames` in `avih` is the field ffmpeg calls unreliable, and it is -
- * some muxers leave it zero, some count only the first RIFF chunk of a
- * multi-gigabyte file. Zero is taken as "no duration" rather than as zero
- * seconds; wrong-but-nonzero is left standing, because a duration a fifth short
- * on a two-hour capture is still a better card than no duration at all, and
- * this is a label under a picture rather than a seek bar.
- */
+/** AVI `avih`: frames times frame time, and the picture. dwTotalFrames can be
+ *  zero (no duration) or short; a short one is kept. */
 function riffAvi(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'AVI' };
   walkChunks(head, 12, head.length, true, (name, start, len) => {
@@ -213,16 +189,7 @@ function riffAvi(head: Bytes): MediaFacts | null {
 // IFF  -  .aif, .aiff, .aifc
 // ---------------------------------------------------------------------------
 
-/**
- * An AIFF, from its COMM chunk: channels, frame count, bit depth, and a sample
- * rate written as an 80-bit IEEE 754 extended float.
- *
- * That last field is the whole reason this format needs its own reader. Nobody
- * else uses an 80-bit float for anything, JavaScript has no type for one, and
- * the value is always a plain integer like 44100 - so it is decoded by hand
- * from its sign, its 15-bit exponent and its 64-bit significand, which is nine
- * lines and exact for every rate a real file carries.
- */
+/** AIFF COMM: channels, frames, depth and an 80-bit float sample rate. */
 function aiff(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'AIFF' };
   walkChunks(head, 12, head.length, false, (name, start, len) => {
@@ -237,13 +204,7 @@ function aiff(head: Bytes): MediaFacts | null {
   return out;
 }
 
-/**
- * An 80-bit IEEE 754 extended float, as a double.
- *
- * Sign, then a 15-bit exponent biased by 16383, then a 64-bit significand whose
- * top bit is *explicit* here where a double's is implied - which is why this is
- * `significand * 2 ** (exponent - 63)` rather than the usual 1.f form.
- */
+/** 80-bit extended float: the significand's top bit is explicit. */
 function extended80(b: Bytes, i: number): number {
   const sign = b[i] & 0x80 ? -1 : 1;
   const exp = ((b[i] & 0x7f) << 8) | b[i + 1];
@@ -257,15 +218,8 @@ function extended80(b: Bytes, i: number): number {
 // FLAC
 // ---------------------------------------------------------------------------
 
-/**
- * FLAC's STREAMINFO, which is always the first metadata block and always says
- * everything: a 20-bit sample rate, 3 bits of channel count, 5 of bit depth and
- * a 36-bit total sample count, packed across eight bytes with no alignment
- * whatsoever. The offsets below are that packing spelled out.
- *
- * The total is zero on a stream written without one - encoding straight to a
- * pipe - and that is taken as "no duration" rather than as a zero-length file.
- */
+/** FLAC STREAMINFO: rate (20 bits), channels (3), depth (5) and total samples
+ *  (36), unaligned. A piped stream has total 0: no duration. */
 function flac(head: Bytes): MediaFacts | null {
   if (head.length < 42) return null;
   const b = head;                                   // STREAMINFO data at offset 8
@@ -285,20 +239,8 @@ function flac(head: Bytes): MediaFacts | null {
 // ---------------------------------------------------------------------------
 
 /**
- * An Ogg stream, which is the one container here that has to be read from both
- * ends.
- *
- * There is no duration field anywhere in it. What there is instead is a granule
- * position on every page - a running count of samples encoded so far - so the
- * length of the stream is the granule on its *last* page. Hence the tail read:
- * find the last page header in the final chunk of the file, take its granule,
- * and divide by the sample rate from the identification header at the front.
- *
- * Two codecs, two rates. Vorbis states its own rate at a fixed offset in its
- * identification packet. Opus always counts granules at 48 kHz whatever the
- * input was, and states a pre-skip - the encoder's warm-up samples, which are
- * decoded and thrown away - that has to come off the total for the duration to
- * match what a player reports.
+ * Ogg: the duration is the last page's granule over the sample rate from the
+ * front. Vorbis states its rate; Opus counts at 48 kHz, less its pre-skip.
  */
 async function ogg(file: Blob, head: Bytes): Promise<MediaFacts | null> {
   const out: MediaFacts = { container: 'Ogg' };
@@ -323,17 +265,12 @@ async function ogg(file: Blob, head: Bytes): Promise<MediaFacts | null> {
     if (input > 0) out.sampleRate = input;
   } else if (ascii(head, body, 7) === '\x80theora') {
     out.container = 'Ogg Theora';
-    // Three version bytes, the frame size in macroblocks, and then the picture
-    // itself as two 24-bit fields. The picture is the one to read: the frame is
-    // rounded up to whole sixteen-pixel blocks, so a 1080-line video states
-    // 1088 there and would land on the board eight pixels too tall.
+    // The picture size, not the frame size: that is rounded to 16-pixel blocks
+    // (1088 for 1080).
     const w = be24(head, body + 14);
     const h = be24(head, body + 17);
     if (w > 0 && h > 0) { out.width = w; out.height = h; }
-    // No duration: a Theora granule counts frames against a keyframe shift
-    // rather than samples, so the arithmetic below would be wrong by whatever
-    // the frame rate is. An absent duration is the honest answer, and every
-    // engine that plays Theora at all reports one itself.
+    // No duration: a Theora granule counts frames, not samples.
   }
   if (rate > 0 && !out.sampleRate) out.sampleRate = rate;
   const granule = await lastGranule(file);
@@ -341,16 +278,8 @@ async function ogg(file: Blob, head: Bytes): Promise<MediaFacts | null> {
   return out;
 }
 
-/**
- * The granule position on the last Ogg page, found by scanning backwards
- * through the final chunk of the file for the page capture pattern.
- *
- * Backwards because the last page is what is wanted and forwards would mean
- * reading the whole file. The scan is bounded to TAIL bytes, which holds many
- * pages of any real stream - a page is at most 64 kB and typically a few - so
- * missing it means a file whose last page is enormous or a file that is not
- * really an Ogg, and both answer zero.
- */
+/** The last page's granule, scanned backwards through the last TAIL bytes (a
+ *  page is at most 64 kB); else zero. */
 async function lastGranule(file: Blob): Promise<number> {
   const at = Math.max(0, file.size - TAIL);
   const b = await bytes(file, at, Math.min(TAIL, file.size));
@@ -389,23 +318,12 @@ const MP3_RATES: Record<number, number[]> = {
 };
 
 /**
- * An MP3's duration, which it states in exactly one place if it states it at
- * all: the Xing or VBRI header a variable-bitrate encoder writes into the first
- * frame, holding the number of frames in the file.
- *
- * Without one there is no count anywhere, and the only honest answer is the
- * arithmetic every player falls back on - audio bytes over the first frame's
- * bitrate - which is exact for the constant-bitrate file it assumes and is a
- * guess for anything else. It is a good guess: a VBR file with no Xing header
- * is a file some tool has already mangled, and the alternative is walking a
- * hundred thousand frame headers to save a card from being a few seconds out.
- *
- * The ID3 tag is stepped over first, because the frame this reads has to be the
- * *first audio frame* and an APIC picture is full of bytes that look like sync
- * words.
+ * MP3: the frame count from a Xing or VBRI header, else bytes over the first
+ * frame's bitrate (exact only for constant bitrate). The ID3 tag is skipped
+ * first: an APIC picture is full of false sync words.
  */
 function mp3(file: Blob, head: Bytes): MediaFacts | null {
-  let at = isID3(head) ? 10 + syncsafe(head, 6) + ((head[5] & 0x10) ? 10 : 0) : 0;
+  let at = isID3(head) ? id3Length(head) : 0;
   // The tag length is a claim; a sync search from wherever it lands is what
   // makes a wrong one survivable.
   if (at >= head.length) at = 0;
@@ -443,15 +361,8 @@ function mp3(file: Blob, head: Bytes): MediaFacts | null {
   return out;
 }
 
-/**
- * The frame count out of a Xing, Info or VBRI header, or zero.
- *
- * Xing sits at a fixed offset into the first frame that depends on the MPEG
- * version and whether the file is mono - it is written after the side
- * information, whose length is exactly what varies. VBRI, which Fraunhofer's
- * encoders write instead, is always 32 bytes after the header and needs no such
- * table.
- */
+/** Frames from Xing/Info (after the side information, whose length depends on
+ *  version and mono) or VBRI (32 bytes on), else zero. */
 function xingFrames(b: Bytes, h: number, verBits: number, mono: boolean): number {
   const xingAt = h + 4 + (verBits === 3 ? (mono ? 17 : 32) : (mono ? 9 : 17));
   const name = ascii(b, xingAt);
@@ -473,19 +384,9 @@ function xingFrames(b: Bytes, h: number, verBits: number, mono: boolean): number
 // ---------------------------------------------------------------------------
 
 /**
- * An MP4's `mvhd` for the duration and the largest `tkhd` for the picture.
- *
- * Both are inside `moov`, which is the atom this walk is really looking for -
- * and which is at the *end* of a file written for streaming, past the audio and
- * the video. That is why the head read is a quarter-megabyte and why a miss
- * here is not treated as a broken file: for a clip whose moov is behind two
- * gigabytes of frames, the browser is the right tool and this module has
- * nothing to add. (The browser can open any file with an moov at all, since
- * `ftyp` means MP4 and MP4 means H.264 or HEVC, one of which every engine
- * plays. It is AVI and Matroska that need this reader.)
- *
- * Two of the sizes are 16.16 fixed point and one duration is 64-bit, both of
- * which are version-1 atom layouts rather than exotic - a phone writes them.
+ * MP4: `mvhd` for duration, the largest `tkhd` for the picture. `moov` can sit
+ * at the end of a file, past the head read; a miss is fine, the browser opens
+ * those. Version-1 atoms (phones) use 64-bit durations.
  */
 function mp4(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'MP4' };
@@ -531,14 +432,8 @@ function findAtom(b: Bytes, from: number, to: number, type: string): Range | nul
   return found;
 }
 
-/**
- * Every child atom named `type`, as payload bounds. Siblings only - the caller
- * descends one named step at a time, so a `tkhd` inside some other tree is
- * never mistaken for one of this movie's.
- *
- * Size 1 means a 64-bit size follows the name; size 0 means "to the end of the
- * parent". Both are real and both appear in files a phone writes.
- */
+/** Child atoms named `type`, siblings only. Size 1: a 64-bit size follows;
+ *  size 0: to the end of the parent. */
 function eachAtom(
   b: Bytes, from: number, to: number, type: string,
   visit: (r: Range) => boolean | void,
@@ -565,18 +460,8 @@ function eachAtom(
 // ---------------------------------------------------------------------------
 
 /**
- * EBML, which is the one format here whose every field is variable-length.
- *
- * An element is an id, a size and a body, where the id and the size are each
- * written with a leading run of zero bits saying how many bytes they occupy -
- * so nothing is at a fixed offset and the walk has to decode as it goes. What
- * this wants out of it is three elements: the Segment's TimecodeScale and
- * Duration, and the Video block's PixelWidth and PixelHeight.
- *
- * Duration is a float, in scaled ticks, which is unlike every other duration in
- * this module: TimecodeScale is nanoseconds per tick (a million, always, which
- * makes a tick a millisecond) and Duration is how many ticks - as an IEEE
- * float, 4 or 8 bytes, because the spec allows both and muxers use both.
+ * Matroska/WebM (EBML): TimecodeScale, Duration, PixelWidth, PixelHeight.
+ * TimecodeScale is nanoseconds per tick; Duration is a 4- or 8-byte float.
  */
 function matroska(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'Matroska' };
@@ -629,14 +514,8 @@ function walkEbml(
   }
 }
 
-/**
- * One EBML variable-length integer.
- *
- * The first byte's leading zeros say how many bytes the whole number takes. For
- * an id the marker bit is *kept* (an id is its bytes, which is how 0x1A45DFA3
- * is written); for a size it is stripped, and an all-ones value means unknown,
- * which is reported as -1.
- */
+/** An EBML vint. An id keeps its marker bit; a size drops it, and all ones
+ *  means unknown (-1). */
 function vint(b: Bytes, at: number, to: number, isId: boolean) {
   if (at >= to) return null;
   const first = b[at];
@@ -677,16 +556,9 @@ function float(b: Bytes, at: number, len: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * ASF's File Properties object, found by walking the header object's children.
- *
- * Every object is a 16-byte GUID and a 64-bit length, which makes the walk
- * trivial; the only awkwardness is that the GUIDs are written half little-endian
- * (the first three fields are byte-swapped, the last two are not), so they are
- * matched here as raw byte strings rather than parsed into anything.
- *
- * The play duration includes the preroll - the amount of data a player is meant
- * to buffer before starting - and every player subtracts it, so this does too.
- * Both are in 100-nanosecond units.
+ * ASF (WMV, WMA). GUIDs are matched as raw bytes (half of each is
+ * byte-swapped). Play duration includes the preroll, so it is subtracted; both
+ * are in 100 ns units.
  */
 const ASF_FILE_PROPS = '\xa1\xdc\xab\x8c\x47\xa9\xcf\x11\x8e\xe4\x00\xc0\x0c\x20\x53\x65';
 const ASF_STREAM_PROPS = '\x91\x07\xdc\xb7\xb7\xa9\xcf\x11\x8e\xe6\x00\xc0\x0c\x20\x53\x65';
@@ -707,10 +579,7 @@ function asf(head: Bytes): MediaFacts | null {
       const secs = play / 1e7 - preroll / 1000;
       if (secs > 0) out.duration = secs;
     } else if (guid === ASF_STREAM_PROPS && body + 62 <= head.length) {
-      // The type GUID says video, and the type-specific data that follows opens
-      // with the encoded picture size - two 32-bit fields ahead of the
-      // BITMAPINFOHEADER, which states the same thing again and sometimes
-      // disagrees with it after a crop.
+      // The encoded size, not BITMAPINFOHEADER's, which can disagree after a crop.
       if (ascii(head, body, 16) === ASF_VIDEO_MEDIA) {
         out.width = le32(head, body + 54);
         out.height = le32(head, body + 58);
@@ -725,24 +594,12 @@ function asf(head: Bytes): MediaFacts | null {
 // FLV
 // ---------------------------------------------------------------------------
 
-/**
- * FLV's onMetaData, which is an AMF0 object in the file's first script tag.
- *
- * Only three of its properties matter and all three are doubles, so rather than
- * write an AMF parser this looks for each property name and reads the eight
- * bytes after it - the name is length-prefixed and followed by a type byte of
- * 0x00 for a number, which is checked. A file whose metadata is missing or is
- * some other AMF shape answers nothing, which is the honest result: an FLV
- * without onMetaData genuinely does not state its duration anywhere.
- */
+/** FLV onMetaData (AMF0): finds the three property names and reads the number
+ *  after each, rather than parsing AMF. */
 function flv(head: Bytes): MediaFacts | null {
   const out: MediaFacts = { container: 'FLV' };
-  // One pass for all three properties rather than a full rescan of up to 256 KB
-  // per field. The shape is unchanged: two bytes of name length, the name, a
-  // 0x00 type byte for an AMF0 number, then eight bytes of double. First
-  // occurrence of each name wins, as the per-key scan's early return did. The
-  // per-position bound `i + 11 + len <= head.length` is the same one the old
-  // loop carried - a byte tighter loses the height of every FLV.
+  // One pass: name length (2), name, type byte 0x00, double (8). First
+  // occurrence wins. A tighter bound than `i + 11 + len` loses every height.
   const found = new Map<string, number>();
   for (let i = 13; i + 11 <= head.length && found.size < 3; i++) {
     const len = be16(head, i);
@@ -781,25 +638,15 @@ const AC3_FRAME_WORDS = [
   [1152, 1254, 1728], [1280, 1393, 1920], [1280, 1394, 1920],
 ];
 
-/**
- * An AC-3 stream: one frame header gives the rate and the frame size, and the
- * frames are all that size, so the duration is the file over the frame.
- *
- * Every frame is 1536 samples - six blocks of 256 - which is the constant that
- * makes this arithmetic rather than a walk. The channel count is in `acmod`,
- * plus one for the LFE bit, which is the difference between "5.1" and "6".
- */
+/** AC-3: constant frame size and 1536 samples a frame, so duration is file over
+ *  frame. Channels are `acmod` plus the LFE bit. */
 function ac3(file: Blob, head: Bytes): MediaFacts | null {
   const fscod = (head[4] >> 6) & 0x03;
   const frmsizecod = head[4] & 0x3f;
   const rate = AC3_RATES[fscod];
   const words = (AC3_FRAME_WORDS[frmsizecod] || [])[fscod];
   if (!rate || !words) return null;
-  // The channel mode, and then the low-frequency bit - which is not at a fixed
-  // position. Three optional two-bit mix levels sit between them and which of
-  // them are present depends on the mode itself, so the offset is counted
-  // rather than assumed. It is the difference between calling a film's
-  // soundtrack 5.1 and calling it 5.
+  // The LFE bit follows up to three 2-bit mix levels that depend on the mode.
   const acmod = (head[6] >> 5) & 0x07;
   let bit = 3;
   if ((acmod & 0x01) && acmod !== 0x01) bit += 2;   // centre mix level
@@ -820,22 +667,12 @@ function ac3(file: Blob, head: Bytes): MediaFacts | null {
  *  reserved values, and a zero refuses the file. */
 const DTS_RATES = [0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 0, 0];
 
-/**
- * A DTS core stream. The sync word comes in four byte orders - 14- and 16-bit,
- * big- and little-endian - and only the commonest, 16-bit big-endian, is read
- * here; the others are rare enough outside a DVD authoring house that the honest
- * answer for one is no answer.
- *
- * Like AC-3 it is constant bitrate, so the frame size in the header describes
- * every frame. A frame is 32 samples per block times the block count.
- */
+/** DTS core, 16-bit big-endian only (the other sync orders are rare). Constant
+ *  bitrate; a frame is 32 samples times the block count. */
 function dts(file: Blob, head: Bytes): MediaFacts | null {
   if (!(head[0] === 0x7f && head[1] === 0xfe && head[2] === 0x80 && head[3] === 0x01)) return null;
-  // Nothing after the sync word is byte-aligned. Reading the next four bytes as
-  // one number and shifting is the whole of the arithmetic: a frame type bit,
-  // five of deficit samples and one of CRC come first, then the block count and
-  // the frame size, and the sample rate is the four bits after those - which
-  // have spilled into the byte after, hence the second read.
+  // Bit fields: frame type (1), deficit (5), CRC (1), blocks, frame size, then
+  // the rate (4), which spills into the next byte.
   const bits = be32(head, 4);
   const nblks = (bits >>> 18) & 0x7f;
   const fsize = (bits >>> 4) & 0x3fff;
@@ -859,16 +696,7 @@ function dts(file: Blob, head: Bytes): MediaFacts | null {
 const AMR_NB_BYTES = [13, 14, 16, 18, 20, 21, 27, 32, 6, 0, 0, 0, 0, 0, 0, 1];
 const AMR_WB_BYTES = [18, 24, 33, 37, 41, 47, 51, 59, 61, 6, 0, 0, 0, 0, 1, 1];
 
-/**
- * An AMR file, counted frame by frame.
- *
- * Every frame is 20 milliseconds and its length is a table lookup on the mode
- * in its first byte, so the duration is the frame count divided by fifty. There
- * is nothing to extrapolate from and nothing to trust: a voice recording is
- * variable-mode by design, mode 15 frames are empty, and the file states no
- * total anywhere. The walk is what there is - and these are phone voice notes,
- * which are small.
- */
+/** AMR: walk every 20 ms frame (length by mode); no total is stated. */
 async function amr(file: Blob, head: Bytes): Promise<MediaFacts | null> {
   const wide = ascii(head, 0, 9) === '#!AMR-WB\n';
   const table = wide ? AMR_WB_BYTES : AMR_NB_BYTES;
@@ -902,12 +730,10 @@ async function amr(file: Blob, head: Bytes): Promise<MediaFacts | null> {
 }
 
 // ---------------------------------------------------------------------------
-// MPEG  -  .ts, .m2ts, .mts, .mpg, .mpeg, .vob
+// MPEG (.ts, .m2ts, .mts, .mpg, .mpeg, .vob): no header, so search for start
+// codes. Picture from the sequence header; duration from the first and last
+// 90 kHz PTS.
 // ---------------------------------------------------------------------------
-//
-// Two multiplexes, no header — packet stream searched for start codes.
-// Picture from the MPEG-2 video sequence header (12+12 bits). Duration
-// from first/last 90 kHz PTS — reads both ends of the file.
 
 /** A program stream opens with a pack header, or has one very near the front. */
 const isMpegPs = (h: Bytes) => {
@@ -955,12 +781,7 @@ function findCode(b: Bytes, from: number, code: number): number {
   return -1;
 }
 
-/**
- * Any start code at all, which is what says "an MPEG bitstream begins here".
- *
- * The four-byte form `00 00 00 01` that the bare bitstreams below use is
- * matched by the same test - its `00 00 01` simply begins one byte later.
- */
+/** The next 00 00 01, which also matches the four-byte form. */
 function findStart(b: Bytes, from: number): number {
   for (let i = Math.max(0, from); i + 3 < b.length; i++) {
     if (b[i] === 0 && b[i + 1] === 0 && b[i + 2] === 1) return i;
@@ -968,17 +789,8 @@ function findStart(b: Bytes, from: number): number {
   return -1;
 }
 
-/**
- * A 33-bit MPEG timestamp, spread across five bytes with a marker bit after
- * every chunk of it - which is what all the masking and the odd shifts are.
- *
- * Multiplication rather than shifting, because the top of a 33-bit value is
- * past what a 32-bit shift can hold and `<< 30` on it silently goes negative.
- *
- * The layout is the same wherever a timestamp appears, so one reader serves the
- * presentation stamps in a PES header and the clock reference in a program
- * stream's pack header.
- */
+/** A 33-bit timestamp over five bytes with marker bits. Multiplied, not shifted:
+ *  `<< 30` goes negative. */
 function stampAt(b: Bytes, i: number): number {
   if (i + 5 > b.length) return 0;
   return ((b[i] & 0x0e) * 0x20000000)
@@ -988,14 +800,7 @@ function stampAt(b: Bytes, i: number): number {
     + (b[i + 4] >> 1);
 }
 
-/**
- * The first timestamp in a window, or -1.
- *
- * Minus one and not zero, which is not fussiness: a program stream routinely
- * starts its clock at exactly zero, and a "no stamp found" of 0 would treat the
- * commonest opening timestamp there is as an absence and lose the duration of
- * every such file.
- */
+/** The first timestamp, or -1: a program stream often starts at exactly 0. */
 function firstStamp(b: Bytes): number {
   // A stamp occupies the fourteen bytes from `i`, so the last position worth
   // testing is fourteen from the end - and a window that stops one short of
@@ -1020,19 +825,8 @@ function lastStamp(b: Bytes): number {
 }
 
 /**
- * A presentation timestamp starting at exactly `i`, or 0.
- *
- * Both multiplexes carry them the same way, inside a PES packet: a start code,
- * a stream id, a length, two flag bytes, and then the stamps. So the test is
- * the start code, an id in the audio or video range, and the flag that says a
- * presentation stamp is actually present.
- *
- * The clock reference in a program stream's pack header is deliberately not
- * read, though it is a timestamp and it is right there. MPEG-1 writes it in the
- * layout above and MPEG-2 writes it in a different one, with the bits split
- * around an extension field - so reading it without telling the two apart gives
- * a number that is wrong by a factor. The PES stamps are in every stream of
- * either kind and mean the same thing in both.
+ * The PES presentation timestamp starting at `i`. Not the pack header's clock:
+ * MPEG-1 and MPEG-2 lay it out differently.
  */
 function stampFrom(b: Bytes, i: number): number {
   if (b[i] !== 0 || b[i + 1] !== 0 || b[i + 2] !== 1) return -1;
@@ -1047,30 +841,18 @@ function stampFrom(b: Bytes, i: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// H.264 and H.265  -  .264, .h264, .avc, .265, .h265, .hevc
+// Bare H.264 and H.265 (.264, .h264, .avc, .265, .h265, .hevc): no timing, the
+// picture size from the Exp-Golomb coded SPS.
 // ---------------------------------------------------------------------------
-//
-// Bare bitstream — no container, no timing. Reads picture size from the
-// SPS. Fields are Exp-Golomb coded, so a bit reader is needed (no fixed
-// offsets).
 
 function bitstream(head: Bytes, ext: string): MediaFacts | null {
   const hevc = ext === '265' || ext === 'h265' || ext === 'hevc';
   const size = hevc ? hevcSize(head) : avcSize(head);
-  // Only when a parameter set was actually found and read. Three bytes of
-  // anything can be a start code, and answering with a container label for a
-  // file that has no sequence header in it would be this module claiming to
-  // have recognised something it did not.
+  // Only with a parameter set read: any three bytes can look like a start code.
   return size ? { container: hevc ? 'HEVC' : 'H.264', width: size.w, height: size.h } : null;
 }
 
-/**
- * Every NAL unit in the window: its type, and where its header begins.
- *
- * The type is five bits of the first byte in H.264 and six bits of it in H.265,
- * whose header is two bytes rather than one - which is the whole of the
- * difference at this level.
- */
+/** Each NAL unit. The type is 5 bits in H.264, 6 in H.265 (two-byte header). */
 function eachNal(b: Bytes, hevc: boolean, visit: (type: number, start: number) => boolean | void) {
   let at = findStart(b, 0);
   for (let n = 0; at >= 0 && n < MAX_CHUNKS; n++) {
@@ -1166,15 +948,8 @@ function hevcSize(b: Bytes): Size | null {
   return found;
 }
 
-/**
- * The profile, tier and level block, whose only job here is to be stepped over:
- * twelve bytes, and then a bit or two for each temporal sub-layer.
- *
- * The spec pads the sub-layer flag list out to eight entries whenever there is
- * more than one layer, and forgetting those two bits per missing layer is the
- * classic way to read this block short and come out with a picture size that is
- * pure noise.
- */
+/** Skip profile_tier_level. With more than one sub-layer the flags are padded to
+ *  eight entries; missing that garbles the size. */
 function profileTierLevel(r: Bits, maxSubLayers: number) {
   r.u(8);                                     // profile space, tier, profile idc
   for (let i = 0; i < 4; i++) r.u(8);         // compatibility flags
@@ -1206,15 +981,8 @@ function skipScaling(r: Bits, lists: number) {
   }
 }
 
-/**
- * A NAL payload with its emulation-prevention bytes taken out.
- *
- * A coded stream may never contain `00 00 00`, `00 00 01` or `00 00 02`,
- * because those would read as a start code - so the encoder inserts an `03`
- * after any two zeros and every reader has to take it back out before decoding
- * a single field. Bounded to half a kilobyte: a parameter set is tens of bytes,
- * and the fields wanted are at the front of it.
- */
+/** A NAL payload without the 03 inserted after two zeros. Half a kilobyte is
+ *  plenty for a parameter set. */
 function unescapeNal(b: Bytes, from: number): Bytes {
   const cap = Math.min(b.length, from + 512);
   const out = new Uint8Array(Math.max(0, cap - from));
@@ -1232,15 +1000,8 @@ function unescapeNal(b: Bytes, from: number): Bytes {
 /** What a parameter set answers with, and all this module wants from one. */
 type Size = { w: number, h: number };
 
-/**
- * A bit reader with Exp-Golomb, which is the whole of what a parameter set
- * needs and is not worth having anywhere else in this codebase.
- *
- * `ok` goes false the moment a read runs past the end, and both callers check
- * it before believing a number. Without it a truncated parameter set reads as a
- * picture thirty million pixels wide - exactly the kind of plausible nonsense
- * clean() exists to refuse, and much cheaper to refuse here.
- */
+/** A bit reader with Exp-Golomb. `ok` goes false past the end; check it before
+ *  believing a number. */
 class Bits {
   private b: Bytes;
   private at = 0;

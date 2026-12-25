@@ -1,8 +1,6 @@
-// The benchmark's way in and its screen: the Debug row's one question, the
-// overlay a run sits behind (inert, opaque to input, repainted only between
-// scenarios), and the result with Save, Copy and the way back. Also the other
-// Debug row, the standard board on its own to use by hand. The engine is
-// perf/bench.ts; this module only asks, shows and hands the file over.
+// The benchmark's way in and screen: the Debug row's question, the overlay a run
+// sits behind and the result, plus the row that opens the standard board by hand.
+// The engine is perf/bench.ts.
 
 import { toast } from '../notify.ts';
 import { markClosed } from '../util.ts';

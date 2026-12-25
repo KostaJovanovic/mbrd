@@ -21,12 +21,8 @@ export function wrap(n: number, tile: number) {
   return up < tile ? up : 0;
 }
 
-/**
- * The Escape presses that closed something. Every Escape handler marks the
- * event when it closes a layer, and Android's Back (main.ts) sends an Escape
- * and reads the mark. Not preventDefault(): timeline-view.ts and canvas/input.ts
- * stand down on a prevented Escape, so that signal would change the keyboard.
- */
+/** Escapes that closed a layer, for Android's Back (main.ts). Not
+ *  preventDefault(): timeline-view.ts and canvas/input.ts stand down on it. */
 const closedBy = new WeakSet<Event>();
 export const markClosed = (e: Event) => { closedBy.add(e); };
 export const wasClosed = (e: Event) => closedBy.has(e);
@@ -46,12 +42,8 @@ export function makeEl<K extends keyof HTMLElementTagNameMap>(
 /** A `<div>` with a class - the commonest makeEl(), spelled once for its callers. */
 export const div = (className = '') => makeEl('div', className);
 
-/**
- * An icon from icons.svg, by symbol id. createElementNS because innerHTML
- * would parse it into the HTML namespace. Here rather than in ui/ so canvas/
- * can draw one too. Pass the id as a whole literal ('i-close'): that is how
- * tests/icons.test.js finds the names asked for.
- */
+/** An icon from icons.svg. createElementNS: innerHTML parses it as HTML. Pass
+ *  the id as a whole literal; tests/icons.test.js finds names that way. */
 export function icon(name: string, extra?: string) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
@@ -66,15 +58,9 @@ export function icon(name: string, extra?: string) {
 }
 
 /**
- * Put a string on the clipboard, answering whether it landed. Never throws.
- *
- * navigator.clipboard is gated on a secure context, so on a phone reaching the
- * dev server at http://192.168.x.x the whole namespace is undefined. There the
- * deprecated execCommand('copy') still works, and it runs synchronously, while
- * the press that asked is still the transient activation it needs. Where the
- * API exists it is used alone: falling back after its rejection would come
- * too late for execCommand anyway. The fallback hands focus and the selection
- * back, so copying from an editor does not leave its caret behind.
+ * Copy a string; false when it did not land. Without a secure context (plain
+ * http on a phone) execCommand('copy') is used, synchronously, while the press
+ * still counts; after a clipboard API rejection it would be too late.
  */
 export function copyText(text: string): Promise<boolean> {
   try {
@@ -145,19 +131,10 @@ export function caretToEnd(node: Node) {
 }
 
 /**
- * A one-line inline editor on a node already showing the text: the board name,
- * an item's name, a font card's specimen. Enter keeps, Escape abandons, blur
- * keeps. `commit` gets what the field renders (innerText, read before the
- * teardown) and whether to keep it; every caller normalises it its own way.
- *
- * `clean` runs on every input, on textContent rather than innerText, which
- * drops a trailing space and would erase the separator before a second word.
- * `watch` subscribes a check for the node going away under the edit - a card
- * culled and rebuilt is a new node, and its blur never comes - and answers the
- * unsubscribe; injected, so this module needs no event bus. Such an edit
- * commits: the letters were typed on purpose, a remount is not a change of mind.
- * `nextFrame` focuses a frame late, for an editor opened by a press whose click
- * is still to come and would blur it.
+ * A one-line inline editor: Enter and blur keep, Escape abandons. `commit` gets
+ * innerText. `clean` runs per input on textContent, which keeps a trailing
+ * space. `watch` checks for the node being culled (no blur comes), and that edit
+ * commits. `nextFrame` focuses late, past the opening press's click.
  */
 export function editInline(field: HTMLElement, { seed, clean, commit, watch, nextFrame = false }: {
   seed: string,
@@ -244,11 +221,7 @@ export const reducedMotion = () =>
 export const SIDEWAYS = '(pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px)';
 export const heldSideways = () => typeof matchMedia === 'function' && matchMedia(SIDEWAYS).matches;
 
-/**
- * Any CSS colour as `#rrggbb`, or null. Here rather than in ui/ because the
- * style tile's swatches (canvas/items.ts) copy a token's hex, and so does the
- * Pigment picker.
- */
+/** Any CSS colour as `#rrggbb`, or null. */
 export function toHex(value: string): string | null {
   const v = value.trim();
   if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
@@ -320,11 +293,8 @@ export function emitter<E = Record<string, unknown>>(): Emitter<E> {
   };
 }
 
-/**
- * A queue that runs work one piece at a time, in the order it was handed in.
- * Each caller gets its own work's outcome; the queue itself survives a
- * rejection, or one failed piece would stop everything queued after it.
- */
+/** Runs work one piece at a time, in order; each caller gets its own outcome
+ *  and a rejection does not stop the queue. */
 export function serial() {
   let chain: Promise<unknown> = Promise.resolve();
   return <T>(work: () => T | Promise<T>): Promise<T> => {
@@ -334,11 +304,8 @@ export function serial() {
   };
 }
 
-/**
- * A vendored module, loaded on first use and kept. A failed load is not
- * remembered, so the next use tries again - and from a changed address, since
- * Chromium answers a second import() of one that failed without asking for it.
- */
+/** A vendored module, loaded once. A failure is retried from a changed URL:
+ *  Chromium caches a failed import(). */
 export function lazyModule<T>(url: () => string, setUp: (mod: any) => T): () => Promise<T> {
   let loaded: Promise<T> | null = null;
   let failed = 0;
@@ -351,6 +318,16 @@ export function lazyModule<T>(url: () => string, setUp: (mod: any) => T): () => 
     });
 }
 
+/** Run a pointer-capture step; false when the browser refused it. */
+function captureStep(step: () => boolean): boolean {
+  try {
+    return step();
+  } catch (error) {
+    if (typeof DOMException !== 'undefined' && error instanceof DOMException) return false;
+    throw error;
+  }
+}
+
 /** Release capture as one guarded step: some engines report it held, then
  *  invalidate the pointer before releasePointerCapture() runs. */
 export function releasePointerSafely(
@@ -361,37 +338,22 @@ export function releasePointerSafely(
   pointerId: number,
 ): boolean {
   if (!element?.releasePointerCapture) return false;
-  try {
-    if (element.hasPointerCapture && !element.hasPointerCapture(pointerId)) {
-      return false;
-    }
-    element.releasePointerCapture(pointerId);
+  return captureStep(() => {
+    if (element.hasPointerCapture && !element.hasPointerCapture(pointerId)) return false;
+    element.releasePointerCapture!(pointerId);
     return true;
-  } catch (error) {
-    if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
-      return false;
-    }
-    throw error;
-  }
+  });
 }
 
 /** Take capture without a refusal taking the press down: `setPointerCapture`
- *  throws for a finger already lifted, and thrown out of `pointerdown` that
- *  left a press that selected a card and did nothing else. */
+ *  throws for a finger already lifted, and thrown out of `pointerdown` it
+ *  would leave a card selected and the rest of the press undone. */
 export function capturePointerSafely(
   element: { setPointerCapture?: (pointerId: number) => void } | null | undefined,
   pointerId: number,
 ): boolean {
   if (!element?.setPointerCapture) return false;
-  try {
-    element.setPointerCapture(pointerId);
-    return true;
-  } catch (error) {
-    if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
-      return false;
-    }
-    throw error;
-  }
+  return captureStep(() => { element.setPointerCapture!(pointerId); return true; });
 }
 
 /** Collapse repeated calls into one per animation frame. */
@@ -423,11 +385,8 @@ export function formatBytes(n: number) {
   return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
 }
 
-/**
- * When something last changed, as a list of files says it: "Just now",
- * "5 min ago", "Today 14:05", "Yesterday 09:12", "2 Dec", "2 Dec 2025".
- * Calendar days in local time, so 23:59 yesterday is Yesterday at 00:01.
- */
+/** "Just now", "5 min ago", "Today 14:05", "Yesterday 09:12", "2 Dec 2025", by
+ *  local calendar day. */
 export function whenLabel(at: number, now = Date.now()) {
   if (!at) return '';
   const s = (now - at) / 1000;
@@ -496,15 +455,9 @@ const presentHashes = (list: unknown[]) =>
   list.filter((h): h is string => typeof h === 'string' && h.length > 0);
 
 /**
- * All content hashes an item claims: its asset, every META_HASH_KEYS entry
- * and a folder's listed files. Filtered for presence only — validity is the
- * packer's job. Structurally typed so board-model.ts need not be imported.
- *
- * This is the one list every asset walk is built on: storage/mbrd.ts's
- * boardAssetHashes() and timeline.ts's timelineHashes() both come through here,
- * so a class of reference added in this array reaches the cloud-sync upload for
- * free - which is why meta.art (a link card's fetched album cover) is here and
- * not only where it is written.
+ * Every content hash an item claims: asset, META_HASH_KEYS and a folder's files
+ * (presence only). Every asset walk builds on this, so a new class of reference
+ * added here reaches cloud sync too.
  */
 export const itemHashes = (item: HashBearer): string[] =>
   presentHashes([
@@ -542,17 +495,9 @@ export const heldHashes = (item: HashBearer): string[] =>
   [...itemHashes(item), ...originalHashes(item)];
 
 /**
- * What a card arrived as, which is not always what it holds.
- *
- * A HEIC or a camera RAW imported since the decoders landed keeps its *picture*
- * at asset.hash and the file it was made from at meta.source - so meta.ext says
- * `webp`, and origName is the only place the .heic or the sensor is still
- * named. Boards written before that, and every other format, answer from
- * meta.ext exactly as they always did. Both shapes have to read for as long as
- * old boards open, which is why this is one function and not a condition
- * written out at each of its callers.
- *
- * Lowercased, like extOf(). Empty string when there is nothing to go on.
+ * The extension a card arrived as, lowercased, or ''. A decoded HEIC or RAW
+ * holds a picture at asset.hash, so origName is where the original is named;
+ * older boards and other formats answer from meta.ext.
  */
 export const cameFrom = (
   item: { name?: string, meta?: Record<string, unknown> | null } | null | undefined,
@@ -566,3 +511,50 @@ export const cameFrom = (
   return ext.toLowerCase();
 };
 
+/** data-cmd="add-files" -> "addFiles": a button's command name, as the cmds table spells it. */
+export const camel = (s: string): string => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+
+/** An SVG element with its attributes set. innerHTML would parse it into the HTML namespace. */
+export function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K, attrs: Record<string, string | number> = {},
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+/**
+ * The ids in `pool` that ride on `ids`, directly or through one another, the
+ * ones given left out. In the order they joined: one only after its parent.
+ */
+export function followersOf<T extends { id: string }>(
+  ids: Iterable<string>, pool: readonly T[], parentOf: (it: T) => { id: string } | null,
+): string[] {
+  const moving = new Set(ids);
+  const left = pool.filter(it => !moving.has(it.id));
+  const out: string[] = [];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (let n = left.length - 1; n >= 0; n--) {
+      const parent = parentOf(left[n]);
+      if (!parent || !moving.has(parent.id)) continue;
+      moving.add(left[n].id);
+      out.push(left[n].id);
+      left.splice(n, 1);
+      grew = true;
+    }
+  }
+  return out;
+}
+
+/** A small seeded PRNG: the same seed gives the same run of numbers in 0..1. */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

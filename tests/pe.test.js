@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { exeIcon, isExecutable } from '../web/assets/js/import/pe.ts';
 import { wrapAsIco, dibToBmp, isCgBI, isDrawablePng } from '../web/assets/js/import/winimage.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
+import { le16 as u16, le32 as u32 } from './helpers.js';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -51,8 +52,6 @@ function dib(w = 32, h = 32, bits = 32, clrUsed = 0) {
   return b;
 }
 
-const u32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
-const u16 = (v) => [v & 255, (v >> 8) & 255];
 
 /**
  * A resource directory: `entries` of `{ id, off, dir }`, where `off` is

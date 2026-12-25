@@ -58,14 +58,7 @@ function parseSource(text) {
       current.parts.at(-1).bullets.push({ tag, body });
       continue;
     }
-    // An indented line continues the bullet above it. Every bullet used to have
-    // to be one line, which at this length meant lines of three hundred
-    // characters in a repository that wraps everything else at eighty - so the
-    // source was the one file nobody could read in the editor it was written
-    // in, and a paragraph could only be revised by retyping all of it.
-    //
-    // Folded with a single space, which is the whole of the rule: the wrap is a
-    // Continuation line — join to previous bullet (the page handles wrapping).
+    // An indented line continues the bullet above it, joined with one space.
     if ((m = line.match(/^\s+(\S.*)$/))) {
       const bullets = current.parts.at(-1).bullets;
       if (!bullets.length) throw new Error(`continuation before any bullet in "${current.name}": ${line}`);
@@ -159,7 +152,7 @@ function buildRelease(r) {
  *
  * Everything index.html loads is taken as one slice rather than matched tag by
  * tag: from its first font preload to the end of its head is a contiguous run
- * holding the two preloads, the twenty stylesheets in cascade order, and the
+ * holding the two preloads, the stylesheets in cascade order, and the
  * pre-paint script that puts the saved look on <html> before anything is drawn.
  * Lifted rather than listed, so a stylesheet added to the app dresses this page
  * in the same commit, still in the right place in the cascade - and so the look

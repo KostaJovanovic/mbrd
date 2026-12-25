@@ -1,11 +1,10 @@
 // Getting things onto the board: drop, paste, picker, .mbrd open.
 // All paths funnel into importFiles() — hash, classify, arrange, add.
 
-import { extOf, itemHashes } from '../util.ts';
+import { extOf, itemHashes, readToken } from '../util.ts';
 import { platform, isDesktop } from '../platform/platform.ts';
 import { toast, busy } from '../notify.ts';
 import type { ToastAction } from '../notify.ts';
-import { cue } from '../cuelume/engine.ts';
 import {
   board, bus, addItems, replaceItem, select, setItemCover, NOTE_MAX, baseStep, startSettling,
   timelinePlaying, retypeItem, byId,
@@ -17,9 +16,9 @@ import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
 import type { Quick } from './fill.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
 import {
-  classify, defaultSize, measureSize, fitToBox, linkDraft, videoFrame, isRetryable,
-  videoDrawsBlank, pictureIsFlat, swatchHex, SWATCH_DEFAULT,
+  classify, defaultSize, measureSize, fitToBox, linkDraft, isRetryable, swatchHex, SWATCH_DEFAULT,
 } from '../canvas/renderers.ts';
+import { videoFrame, videoDrawsBlank, pictureIsFlat } from '../canvas/poster.ts';
 import { linkURL } from '../canvas/links.ts';
 import { iframeURL, embedFor } from '../canvas/embed.ts';
 import { arrange, mobileOrder } from '../arrange/arrangements.ts';
@@ -89,16 +88,8 @@ const FONT_EXTS = new Set(['woff2', 'woff', 'ttf', 'otf']);
 /** Internet-shortcut files: Windows .url (INI text), macOS .webloc (plist). */
 const SHORTCUT_EXTS = new Set(['url', 'webloc']);
 
-/**
- * The address inside an internet-shortcut file, or null.
- *
- * A Windows .url is INI text with a `URL=` line under [InternetShortcut]; a
- * macOS .webloc is a plist whose one useful value is a `<string>` under the key
- * URL. Both are read as text and pattern-matched - no parser, since a shortcut
- * holds nothing else - and the address goes through linkURL(), so it is held to
- * the same standard as a pasted one. A binary .webloc or any file that names
- * nothing openable returns null, and the caller falls back to a named card.
- */
+/** The address in a Windows .url (INI) or macOS .webloc (plist), pattern-matched
+ *  and held to linkURL(). Null for a binary .webloc or nothing openable. */
 async function shortcutURL(file: File): Promise<URL | null> {
   const text = await file.text().catch(() => '');
   if (!text) return null;
@@ -111,12 +102,8 @@ async function shortcutURL(file: File): Promise<URL | null> {
 /** Guard against someone dropping a whole photo library by accident. */
 export const MAX_FILES = 500;
 
-/**
- * Injected confirmation prompt for large imports. Layering seam like
- * setOverlays() — ui/ sits above import/. Unwired it allows everything:
- * unlike storage's setPrompt(), the unanswered question here is a courtesy,
- * not a destructive-action guard.
- */
+/** The large-import prompt, injected (ui/ is above). Unwired it allows
+ *  everything: a courtesy, not a destructive-action guard. */
 export type ImportPrompt =
   (opts: { title: string, body: string, go: string, cancel?: string }) => Promise<string>;
 
@@ -125,11 +112,7 @@ export function setImportPrompt(fn: ImportPrompt | null | undefined) {
   confirmImport = typeof fn === 'function' ? fn : null;
 }
 
-/**
- * The camera, as the import summary needs it: whether what landed is out of
- * sight, and a way to bring it in. Injected because import/ sits below the
- * viewport; unwired, the summary offers no "Show them".
- */
+/** The camera, for the summary's "Show them". Injected: import/ is below it. */
 type ImportRevealer = {
   offScreen: (items: readonly Item[]) => boolean,
   show: (ids: readonly string[]) => void,
@@ -141,12 +124,7 @@ export function setImportRevealer(r: ImportRevealer | null) { revealer = r; }
 /** How many failed names the "Which?" answer spells out before counting the rest. */
 const WHICH_NAMES = 6;
 
-/**
- * The summary's one action. With failures, "Which?" names them - they reached
- * only the console before. Without, "Show them" when the cards landed where
- * the screen is not, since a drop flowed round a crowded board can put them
- * there and the summary then counts things nobody can see.
- */
+/** "Which?" for failures, else "Show them" when the cards landed off screen. */
 function summaryAction(failed: readonly string[], added: readonly Item[]): ToastAction | undefined {
   if (failed.length) {
     return {
@@ -164,11 +142,8 @@ function summaryAction(failed: readonly string[], added: readonly Item[]): Toast
   return { label: 'Show them', run: () => show(ids) };
 }
 
-/**
- * Run a reader; if it throws Oversize, ask and retry with the ceiling lifted.
- * Fails soft: null means the card stays what it was without the picture.
- * Keyed by file, so one document is one question however many ceilings it hits.
- */
+/** On Oversize, ask and retry lifted. Null when it fails. Keyed by file: one
+ *  question however many ceilings it hits. */
 function asking<T>(file: File, read: (lift: boolean) => Promise<T | null>): Promise<T | null> {
   return withLift(read, fileKey(file), `${file.name} - ${mb(file.size || 0)}`, 'Import', () => null)
     .catch(() => null);
@@ -194,10 +169,7 @@ export function initDrop(vp: DropViewport) {
   let depth = 0;                       // dragenter/dragleave fire per child element
   let lastPoint: Point | null = null;
 
-  // The overlay also hides when dragover stops arriving. dragover fires every
-  // few hundred ms while a drag is over the window, and a drag that leaves it
-  // without a matching dragleave (GTK does this) otherwise left the overlay up
-  // for good, since the depth count never came back to zero.
+  // Also hide when dragover stops: GTK leaves the window without a dragleave.
   const DRAG_IDLE_MS = 600;
   let idle = 0;
   const show = () => { overlay.hidden = false; };
@@ -309,15 +281,14 @@ export function initDrop(vp: DropViewport) {
     input.accept = '';
     input.multiple = true;
     if (mode === 'cover') {
-      const id = coverFor;
-      coverFor = null;
-      // coverFor is set by pickCover() at the same moment as mode.
+      const id = pickedFor;
+      pickedFor = null;
       if (id && files[0]) await applyCover(id, files[0]);
       return;
     }
     if (mode === 'replace') {
-      const id = replaceFor;
-      replaceFor = null;
+      const id = pickedFor;
+      pickedFor = null;
       if (id && files[0]) await replaceItemFile(id, files[0]);
       return;
     }
@@ -325,13 +296,8 @@ export function initDrop(vp: DropViewport) {
   });
 }
 
-/**
- * Pasted text as an .md file. Lands as a document (hashed, archived, viewable),
- * not a sticky note — pasted text is something brought, not something written.
- * Always .md: markdown is plain text, and the extension only decides rendering
- * when markers are present. `asTyped` keeps the text's ends: a sticky that
- * outgrew itself on a space is still being written, and the space is its.
- */
+/** Pasted text as an .md document, not a note. `asTyped` keeps the text's ends,
+ *  for a sticky still being written. */
 function pastedFile(text: string, asTyped = false): File {
   // Normalise CRLF on the way in, same as renderMarkdown().
   const lf = text.replace(/\r\n?/g, '\n');
@@ -342,10 +308,7 @@ function pastedFile(text: string, asTyped = false): File {
 /** How much of the first line a pasted document is named after. */
 const PASTE_NAME_MAX = 48;
 
-/**
- * First non-fence, non-rule line as a filename-safe title. Strips markdown
- * markers and filesystem-hostile characters. Becomes the zip entry name on save.
- */
+/** A filename-safe title from the first line of prose: the zip entry name. */
 function pastedName(text: string): string {
   for (const line of text.split('\n')) {
     if (PASTE_NAME_SKIP.test(line)) continue;
@@ -366,13 +329,9 @@ function pastedName(text: string): string {
 const PASTE_NAME_SKIP = /^ {0,3}(```|~~~|((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$)/;
 
 /**
- * A note written past NOTE_SHEET_MAX, replaced in place by the .md document
- * pasted text would have made - one undo step back to the note. Wired into
- * canvas/notes.ts by main.ts (setNoteOverflow). The document's own x/y are
- * dropped so it lands where the note was. `opening` when the document is
- * about to open in the editor mid-sentence: no toast, since the editor says
- * what happened better, and the words kept exactly as typed so far.
- * Resolves to the document's id, or null.
+ * A note past NOTE_SHEET_MAX becomes an .md document where it was, as one step
+ * (setNoteOverflow, wired by main.ts). `opening`: the editor takes over
+ * mid-sentence, so no toast and the words kept as typed. The new id, or null.
  */
 export async function noteToFile(id: string, markdown: string, opening = false): Promise<string | null> {
   try {
@@ -389,49 +348,39 @@ export async function noteToFile(id: string, markdown: string, opening = false):
   }
 }
 
-/** Open OS file picker for content. Attributes set explicitly: a cancelled picker fires no change. */
-export function pickFiles() {
+/** The card a cover or replacement picker was opened for. Every picker sets it:
+ *  a cancelled one fires no change and would leave it armed. */
+let pickedFor: string | null = null;
+
+/** Attributes are set every time, since a cancelled picker leaves them as they were. */
+function openPicker(mode: 'content' | 'replace' | 'cover', id: string | null, accept = '') {
   const input = fileInput();
-  input.accept = '';
-  input.multiple = true;
-  input.dataset.mode = 'content';
-  // Also clear coverFor: a cancelled cover picker left it armed, causing the
-  // next Add files to route its first file as a cover.
-  coverFor = null;
-  replaceFor = null;
+  input.accept = accept;
+  input.multiple = mode === 'content';
+  input.dataset.mode = mode;
+  pickedFor = id;
   input.click();
 }
 
-/** Item awaiting its replacement file. Cleared on read, and by the other pickers. */
-let replaceFor: string | null = null;
+/** Open OS file picker for content. */
+export function pickFiles() {
+  openPicker('content', null);
+}
 
 /** Choose the file a card should hold instead of its own. See replaceItemFile(). */
 export function pickReplacement(id: string) {
-  const input = fileInput();
-  input.accept = '';
-  input.multiple = false;
-  input.dataset.mode = 'replace';
-  coverFor = null;
-  replaceFor = id;
-  input.click();
+  openPicker('replace', id);
 }
 
-/**
- * The hashes cards on the board name and the registry does not hold - a file
- * lost from the store. Taken before an import reads anything, since reading a
- * file registers it, and then nothing would look missing any more.
- */
+/** Hashes the board names and the registry lacks. Take it before an import,
+ *  which registers what it reads. */
 function missingHashes(): Set<string> {
   const out = new Set<string>();
   for (const it of board.items) for (const h of itemHashes(it)) if (!getAsset(h)) out.add(h);
   return out;
 }
 
-/**
- * Cards whose missing file just arrived, redrawn whole: the bytes are in the
- * registry now, so a rebuild finds them and takes the missing mark away.
- * Answers how many cards that was.
- */
+/** Redraw the cards whose missing file just arrived; returns how many. */
 function heal(hashes: ReadonlySet<string>): number {
   let n = 0;
   for (const it of board.items) {
@@ -446,21 +395,13 @@ function heal(hashes: ReadonlySet<string>): number {
 const KEPT_META = ['tags', 'locked', 'fit'] as const;
 
 /**
- * Swap the file a card holds for another, keeping the card: its place, its
- * width, its tags, its anchor and its fit, and every line, tour stop and
- * playlist slot that names it (retypeItem() carries those). The height
- * follows the new file's shape. One undo step.
- *
- * retypeItem() builds the card from the new draft, so what is kept is merged
- * in here on purpose, key by key - a card's rotation or crop belonged to the
- * old picture and would be wrong on the new one.
+ * Another file in the same card, as one step. Kept: place, width, tags, anchor,
+ * fit and relations (retypeItem()); the height follows the new shape. Kept key
+ * by key on purpose: a rotation or crop belonged to the old picture.
  */
 export async function replaceItemFile(id: string, file: File, retry = false) {
   if (!byId(id)) return;
-  // The header first, as applyCover() asks it: a small file that declares
-  // 65535 x 65535 is a question before it is a decode.
-  const px = await pixelCrossing(file).catch(() => null);
-  if (px && !(await allow(fileKey(file), `${file.name} - ${mb(file.size)}`, [px], 'Use it'))) return;
+  if (!(await pixelsAllowed(file))) return;
   const missing = missingHashes();
   let draft: Draft;
   try {
@@ -501,13 +442,8 @@ export async function replaceItemFile(id: string, file: File, retry = false) {
 /** Cards being retried now. A second press while the first is reading does nothing. */
 const retrying = new Set<string>();
 
-/**
- * A named card holding a picture - the importer could not draw it when it
- * arrived (a HEIC before WebCodecs was ready, a RAW whose preview was refused,
- * one over the pixel budget somebody said no to) - read again from its own
- * bytes. Whatever has changed since, a decoder that loaded, a yes to the
- * ceiling, the card becomes the picture; nothing changed, it stays as it is.
- */
+/** Read a named card's picture again: a decoder may have loaded since, or the
+ *  answer to a ceiling changed. */
 export async function retryPicture(id: string) {
   const card = byId(id);
   const asset = card?.asset ? getAsset(card.asset.hash) : null;
@@ -525,17 +461,16 @@ export async function retryPicture(id: string) {
   }
 }
 
-/** Item awaiting a cover picture. Cleared on read and in pickFiles() (cancelled pickers fire no change). */
-let coverFor: string | null = null;
-
 /** Choose a picture for one card. See setItemCover() in state.ts. */
 export function pickCover(id: string) {
-  const input = fileInput();
-  input.accept = 'image/*';
-  input.multiple = false;
-  input.dataset.mode = 'cover';
-  coverFor = id;
-  input.click();
+  openPicker('cover', id, 'image/*');
+}
+
+/** The header is asked before any decode: a small file that declares 65535 x
+ *  65535 is a question, not a draw. */
+async function pixelsAllowed(file: File) {
+  const px = await pixelCrossing(file).catch(() => null);
+  return !px || allow(fileKey(file), `${file.name} - ${mb(file.size)}`, [px], 'Use it');
 }
 
 /** Attach a chosen picture. Checks decodability — accept="image/*" lets through HEIC/RAW.
@@ -545,10 +480,7 @@ export async function applyCover(id: string, file: File) {
     toast(`${file.name} is not a picture`, 'error');
     return;
   }
-  // measureSize() decodes, so the header is asked first, as importFiles()
-  // does: a small file that declares 65535 x 65535 is a question, not a draw.
-  const px = await pixelCrossing(file).catch(() => null);
-  if (px && !(await allow(fileKey(file), `${file.name} - ${mb(file.size)}`, [px], 'Use it'))) return;
+  if (!(await pixelsAllowed(file))) return;
   const { decodable } = await measureSize('image', file);
   if (!decodable) {
     toast(`This browser cannot draw ${file.name}`, 'error');
@@ -558,10 +490,7 @@ export async function applyCover(id: string, file: File) {
   toast('Picture set');
 }
 
-/**
- * Turn a list of Files into board items around `centre`.
- * A lone .mbrd opens as a board instead of being embedded.
- */
+/** Files into items around `centre`. A lone .mbrd opens as a board. */
 export async function importFiles(
   incoming: Incoming[],
   centre: Point,
@@ -578,12 +507,8 @@ export async function importFiles(
   if (!files.length) return [];
   const same = onThisBoard();
 
-  // A .mbrd is a board, not content. openOrMergeFile() asks "open or merge?"
-  // when the current board is non-empty. Not out of an archive: Unzip asked
-  // for what is inside to land on this board, not for a board to open.
-  // A JSON Canvas is a board too, from another app. The rest of the drop is
-  // read as its files - a vault folder, or the pictures beside it - and not
-  // brought in as cards of their own.
+  // A .mbrd or a JSON Canvas is a board, not content; the rest of a canvas
+  // drop is read as its files. Not out of an archive: Unzip wants cards here.
   const canvases = replace ? [] : files.filter((f): f is File => isFile(f) && looksLikeCanvas(f));
   if (canvases.length) {
     const others = files.filter((f): f is File => isFile(f) && !looksLikeCanvas(f));
@@ -619,10 +544,8 @@ export async function importFiles(
     }
   }
 
-  // filesFrom() already capped at MAX_FILES; `truncated` reports whether it did.
-  // The user can override and take all of them, and for a cut walk that means
-  // walking again: the files past the cap were never read. Asked before fonts
-  // and large files are sorted out, so the walked-again list goes through both.
+  // A cut walk is walked again on "take all": files past the cap were never
+  // read. Asked before fonts and large files are sorted out.
   let trimmed = !counted && (truncated || files.length > MAX_FILES);
   if (trimmed) {
     const wanted = files.length;
@@ -704,11 +627,8 @@ export async function importFiles(
   // during the read it stops starting new files and keeps what finished.
   const control = new AbortController();
   let cancelled = false;
-  // The strip goes up here rather than at the read below. pixelCrossing() reads
-  // 128 KB off each file in turn, so a phone handed a folder of two hundred
-  // spends seconds in this loop with nothing on screen, and a screen that does
-  // nothing reads as a press that did nothing. Relabelled for the read, not
-  // replaced — one strip, one cancel, no gap between the two halves.
+  // The strip goes up before pixelCrossing(), which takes seconds on a phone
+  // with many files; it is relabelled for the read.
   const job = busy(files.length > 1 ? `Checking ${files.length} files` : 'Checking',
     files.length > 1 ? { onCancel: () => { cancelled = true; control.abort(); } } : {});
   let scanned = 0;
@@ -868,8 +788,6 @@ export async function importFiles(
   if (stats.undecodable && !failed.length) {
     msg += `, ${stats.undecodable} shown as cards (this browser can’t decode ${stats.undecodable === 1 ? 'it' : 'them'})`;
   }
-  // One cue for the whole import, not per card.
-  cue(failed.length ? 'fail' : 'done');
   toast(msg, failed.length ? 'error' : '', summaryAction(failed, added));
 
   // Layering: import/ cannot touch document, so it announces and ui/ acts.
@@ -887,25 +805,16 @@ export async function thumbFor(blob: Blob, naturalWidth = 0) {
   return { hash, cutout: small.cutout };
 }
 
-/**
- * Register a baked display copy: the ~1024px WebP a card and a Feed tile mount
- * instead of the full original, carried in the .mbrd (meta.display) so every
- * device it opens on decodes nothing. Null when the original already serves -
- * a picture already inside the ceiling, a vector, or an animation shrinkPicture
- * declines - and the consumer falls back to the asset itself.
- */
+/** The ~1024px WebP cards mount (meta.display). Null when the original serves:
+ *  small enough, a vector or an animation. */
 export async function displayFor(blob: Blob) {
   const made = await shrinkPicture(blob, { maxSide: DISPLAY_SIDE }).catch(() => null);
   if (!made) return null;
   return { hash: await addFile(derivedFile(made.blob, 'display')), blob: made.blob, width: made.width, natural: made.natural };
 }
 
-/**
- * Extract a poster frame from a clip. Every video gets one (mobile holds back
- * the source until tapped). Browser decoder first; falls through to ffmpeg
- * (dynamically imported, 30 MB) for H.265 or engines that draw blank canvases.
- * All failures return null — the card just has no poster.
- */
+/** A poster frame: the browser's decoder, else ffmpeg (30 MB, on demand) for
+ *  H.265 or blank canvases. Null on any failure. */
 async function posterFor(file: File, decodable: boolean | undefined) {
   if (decodable) {
     try {
@@ -997,11 +906,8 @@ async function fromPicture(file: File | null): Promise<StandIn | null> {
   return { file, hash: await addFile(file), size };
 }
 
-/**
- * The documents that carry, or can be made to give, a picture of themselves,
- * in the order they are tried. The first that answers wins; a file the list
- * says nothing about, or every entry declines, keeps its own type.
- */
+/** Documents that can give a picture of themselves, tried in order; the first
+ *  to answer wins. */
 const STAND_INS: { when: (file: File) => boolean, make: (file: File) => Promise<StandIn | null> }[] = [
   // PDF: page one via pdf.js, a dynamic import. Its own .catch rather than
   // asking(): pdf.ts has no ceiling to ask about.
@@ -1023,16 +929,8 @@ const STAND_INS: { when: (file: File) => boolean, make: (file: File) => Promise<
       return fromPicture(ok ? baked : null);
     },
   },
-  // A deck, when the well above was dry - which for PowerPoint is nearly always.
-  // docProps/thumbnail is optional, current PowerPoint does not write it unless
-  // somebody turns it on, and the exporters most decks arrive from never write
-  // one at all, so the cheap path answers for almost no .pptx and the family was
-  // a grey card whatever was inside it. import/slide.ts composites the first
-  // slide instead: the pictures at their real positions, the text at its real
-  // size, the background behind both.
-  //
-  // After the baked thumbnail because it is the one that renders. A deck that
-  // *did* carry a thumbnail has already been answered and never reaches this.
+  // A deck with no docProps/thumbnail, which is most: import/slide.ts draws the
+  // first slide.
   {
     when: file => isDeck(extOf(file.name)),
     make: async file => fromRaster(await asking(file, l => slideOneRaster(file, l)), 'slide'),
@@ -1044,23 +942,8 @@ const STAND_INS: { when: (file: File) => boolean, make: (file: File) => Promise<
     when: file => isWordDoc(extOf(file.name)),
     make: async file => fromRaster(await asking(file, l => pageOneRaster(file, l)), 'page'),
   },
-  // And a TIFF, which is the same shape of problem as all three above and the
-  // one where the picture was simply out of reach: a scan or a print export is
-  // a photograph in a container no engine but Safari decodes, with no embedded
-  // JPEG for import/preview.ts to find and no thumbnail for import/document.ts
-  // to look up. import/tiff.ts decodes it outright, in a worker, through the
-  // vendored UTIF - see the head of that file for what that costs and why it is
-  // carried rather than fetched.
-  //
-  // Unconditional rather than gated on this engine failing to draw it, which is
-  // deliberate and is NOT_PORTABLE's argument in import/preview.ts: a board made
-  // on the one browser that *can* draw a TIFF would otherwise travel to every
-  // other browser as a grey card. The original file is untouched either way, and
-  // this raster is `meta.preview` like every other stand-in.
-  //
-  // Through asking() like the entries above it, because the ceiling it can stop
-  // at is a real question - a 1200-dpi flatbed scan is honestly 400 megapixels -
-  // and a no costs nothing but the picture.
+  // A TIFF, decoded by import/tiff.ts. Even where the browser can draw it (only
+  // Safari): the board travels (NOT_PORTABLE in import/preview.ts).
   {
     when: isTiffFile,
     make: async file => fromPicture(await asking(file, l => tiffRaster(file, l))),
@@ -1079,10 +962,7 @@ async function standIn(file: File): Promise<StandIn | null> {
 
 /** Classify, measure, hash one file into a Draft. `stats` accumulates soft outcomes for importFiles. */
 async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draft> {
-  // An internet shortcut is a pointer, not content: open it as the link it names
-  // rather than a card holding the .url file. The filename is kept as the card's
-  // name - a saved shortcut is titled with the page, which beats the bare host
-  // linkDraft() would pick. Falls through to a normal card when nothing parses.
+  // A shortcut becomes the link it names, keeping its filename (the page title).
   if (SHORTCUT_EXTS.has(extOf(file.name))) {
     const url = await shortcutURL(file);
     if (url) {
@@ -1100,19 +980,9 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // Decodable stand-in from an undecodable picture (HEIC, RAW), or the one above.
   let previewHash: string | null = stand?.hash ?? null;
   let previewFile: File | null = stand?.file ?? null;
-  // A decode bomb - a small file that declares enormous dimensions - is caught
-  // from its header before measureSize() hands it to createImageBitmap(), which
-  // would otherwise allocate gigabytes. Over budget it becomes a named card, the
-  // same fallback an undecodable image gets below. See import/budget.ts.
-  //
-  // Not asked about here, because it already was: importFiles() puts this file's
-  // declared dimensions in the one warning it shows for the file, before any of
-  // the hashing. What is left for this line is to honour the answer. Without the
-  // isAllowed() check the yes would be silently overruled by the branch that
-  // asked for it - the picture somebody chose to decode arriving as a grey card
-  // with no explanation, which is the worst of both behaviours.
-  // The baked display copy, for photos only (displayFor), or null once it has
-  // been asked for and declined. Undefined is "not asked yet".
+  // A decode bomb is caught from its header before createImageBitmap()
+  // (import/budget.ts). importFiles() already asked; isAllowed() honours a yes.
+  // The display copy: undefined is "not asked yet", null is "declined".
   let display: Awaited<ReturnType<typeof displayFor>> | undefined;
   if (size) {
     // Already decided - a stand-in above was found and measured.
@@ -1120,72 +990,33 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     type = 'generic';
     size = defaultSize('generic');
   } else {
-    // Measured before the layout runs, so the arrangement reserves the cell
-    // the item will actually occupy (see renderers.measureSize). The display copy
-    // is made first where there is one to make: it needs the same full decode,
-    // which on a phone photo is most of what importing it costs.
+    // Measured before layout, so the arrangement reserves the right cell. The
+    // display copy first: it needs the same full decode.
     const portable = !NOT_PORTABLE.has(extOf(file.name));
     if (type === 'image' && portable) display = await displayFor(file).catch(() => null);
     size = display
       ? { ...fitToBox('image', display.natural.w, display.natural.h), measured: true, decodable: true, natural: display.natural }
       : await measureSize(type, file);
-    // A photo this browser can't decode - HEIC, JPEG XL, camera RAW - would
-    // mount as a broken <img>. Before falling back to a named card, look inside
-    // it for the copy the camera already made (import/preview.ts): most of these
-    // formats carry a full-size or thumbnail JPEG the browser *will* draw. Found
-    // and itself decodable, the card stays an image and draws that preview,
-    // while asset.hash below still names the untouched original - so it costs the
-    // original nothing and upgrades itself for free the day a real decoder lands.
-    // Not found, it is a named card, exactly as before.
-    //
-    // And a second reason to look, which is not about this browser at all: a
-    // format *this* engine draws and others do not. Safari decodes HEIC, so the
-    // test above never fired on an iPhone and the photograph travelled into the
-    // .mbrd with nothing any other engine could draw. See NOT_PORTABLE in
-    // import/preview.ts, and the note there on why iOS 27 makes this urgent.
+    // A photo this browser cannot decode (HEIC, JPEG XL, RAW) gets a stand-in if
+    // one can be found, and asset.hash stays the original. Also for a format
+    // only this browser draws (NOT_PORTABLE in import/preview.ts).
     if (type === 'image' && (!size.decodable || !portable)) {
-      // The shell first, and everything below is unchanged.
-      //
-      // A native decoder reads the *real* picture, where the path below goes
-      // looking for whatever preview the camera happened to bake in - which is
-      // absent on some files and a postage stamp on others. Both produce the
-      // same thing as far as this function is concerned: a decodable stand-in
-      // that the card draws while `asset.hash` still names the untouched
-      // original, so the .mbrd is byte-identical either way.
-      //
-      // Unwired, and for every format the shell does not know, this resolves
-      // null and the embedded-preview path runs exactly as it always did.
-      //
-      // Four paths, cheapest first, and each one null for a file it is not
-      // for. The two on the ends read the picture itself; the two in the
-      // middle look for one somebody already made:
-      //
+      // Each null for a file it is not for:
       //   nativePreview   the shell's own decoder, where there is a shell
       //   heifPicture     the HEVC in a .heic, through WebCodecs
-      //   embeddedPreview the JPEG the camera baked in, where it baked one
-      //   developedRaw    the sensor, demosaiced, for a RAW that baked none
-      //
-      // The last two are the pair that matters for a photograph taken at
-      // night: a Samsung .dng carries no preview at all, and before this ran
-      // it became a grey named card - a card isRaw() then refuses, since it
-      // asks for an image, so the Demosaic row was absent from exactly the
-      // files that needed it.
+      //   embeddedPreview the JPEG the camera baked in
+      //   developedRaw    the demosaiced sensor, for a RAW with no preview
+      //                   (Samsung .dng)
       const preview = await nativePreview(file)
         ?? await heifPicture(file)
         ?? await asking(file, l => embeddedPreview(file, l))
         ?? await asking(file, l => developedRaw(file, l));
-      // Budgeted for the same reason the baked path above now is. preview.ts
-      // verifies the lead bytes are FF D8 FF and admits a JPEG up to MAX_JPEG
-      // (128 MB) with no dimension check at all - so a .dng whose
-      // JPEGInterchangeFormat entry points at a two-kilobyte JPEG declaring
-      // 65535x65535 in its SOF0 was handed straight to createImageBitmap().
+      // preview.ts checks no dimensions: a tiny embedded JPEG can declare
+      // 65535x65535.
       const previewOk = preview && !(await overPixelBudget(preview));
       const shot = previewOk ? await measureSize('image', preview) : null;
-      // The threshold applies to the portability case only - see
-      // PORTABLE_MIN_EDGE. A picture this browser cannot draw takes whatever
-      // preview it can get, because the alternative is a grey card; a picture
-      // it draws perfectly well only gives way to one big enough that the card
-      // looks the same afterwards.
+      // A drawable picture gives way only to a big enough stand-in
+      // (PORTABLE_MIN_EDGE); an undrawable one takes any.
       const bigEnough = !!shot?.natural
         && Math.max(shot.natural.w, shot.natural.h) >= PORTABLE_MIN_EDGE;
       if (preview && shot?.decodable && (!size.decodable || bigEnough)) {
@@ -1204,40 +1035,20 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   }
   const original = await addFile(file);
   /**
-   * A HEIC or a camera RAW, where the decode worked: the picture *is* the
-   * card's file, and the file that was dropped is kept beside it under
-   * meta.source.
-   *
-   * Every other undecodable format keeps the older shape - original at
-   * asset.hash, stand-in at meta.preview - and boards written before this
-   * carry that shape for HEIC and RAW too, so both are still read everywhere.
-   * The difference is what the rest of the app sees. A stand-in is a thing
-   * each reader has to remember to ask for, through shownHash(), and every one
-   * that forgets reaches for asset.hash and gets bytes no browser will draw:
-   * Edit picture mounted the .dng itself and showed nothing at all. Making the
-   * decoded picture the file deletes that whole class of bug rather than
-   * fixing its instances.
-   *
-   * Only these two because only these two are decoded here. A PSD or a JPEG XL
-   * is still whatever preview.ts could find inside it, which may be a
-   * thumbnail, and promoting a thumbnail to "the photograph" would be a lie.
+   * A HEIC or RAW decoded here: the picture is the card's file and the original
+   * is kept at meta.source. Everything else undecodable keeps the original at
+   * asset.hash and a stand-in at meta.preview, which older boards also use for
+   * HEIC and RAW. Not for the rest: their preview may be a thumbnail.
    */
   const decodedHere = !!previewFile && !!previewHash
     && (HEIC_EXTS.has(extOf(file.name)) || RAW_EXTS.has(extOf(file.name)));
   const hash = decodedHere && previewHash ? previewHash : original;
-  // What the container itself says: how long it runs, and how big its picture
-  // is. Read for every clip and every track, because it costs one slice of the
-  // header and answers two questions this app otherwise has to ask a decoder -
-  // and for the formats no engine here will open (AVI, WMV, AC-3, an .aac's
-  // true length) it is the only answer there is. See import/containers.ts.
+  // Duration and picture size from the header (import/containers.ts): for AVI,
+  // WMV or AC-3 the only answer there is.
   const facts = type === 'video' || type === 'audio'
     ? await mediaFacts(file, extOf(file.name)).catch(() => null)
     : null;
-  // The shape, where the browser could not measure one. This runs *before*
-  // posterFor() below, which would answer the same question by fetching thirty
-  // megabytes of ffmpeg - so a .avi now lands the right shape whether or not
-  // anybody agrees to that download, and a clip that gets a poster anyway is
-  // measured twice to the same box.
+  // Before posterFor(), so the shape is right without the ffmpeg download.
   if (type === 'video' && !size.measured && facts?.width && facts.height) {
     size = { ...size, ...fitToBox('video', facts.width, facts.height), measured: true };
   }
@@ -1245,54 +1056,22 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // to show until it is played - on a phone, where the source is held back
   // entirely, that is a black rectangle. See posterFor() below.
   const poster = type === 'video' ? await posterFor(file, size.decodable) : null;
-  // The frame knows the shape of the clip, which is the one thing a failed
-  // measurement could not find out. Without this an upright phone video would
-  // sit on the board as a landscape box with an upright picture letterboxed
-  // inside it. Only when the measurement failed: a clip the browser opened has
-  // already been measured from the file itself, and the frame would only
-  // recompute the identical box.
+  // The poster gives the shape when measuring failed (an upright phone video).
   if (poster && !size.measured && poster.w && poster.h) {
     size = { ...size, ...fitToBox('video', poster.w, poster.h), measured: true };
   }
-  // An audio file usually carries its own picture, and the card has a slot for
-  // one already - see setItemCover() in state.ts. Registered as an ordinary
-  // asset, so an album's twelve tracks embedding the identical cover cost one
-  // copy of it. Tried before the item exists rather than after it mounts, so
-  // the card is never briefly the plain one; null is the common answer and
-  // costs a single 16-byte read.
+  // Embedded cover art, read before the item exists so the card never flashes
+  // plain.
   const cover = type === 'audio' && mayHaveArt(file.name)
     ? await asking(file, l => coverArt(file, l)).then(art => art && addFile(art)).catch(() => null)
     : null;
-  // The hundred-pixel copy the board shows once it is zoomed out past the
-  // detail rung - see makeThumb() for why a hundred, and canvas/stills.ts for
-  // the swap, which this reuses wholesale rather than inventing a second one.
-  //
-  // Here, at import, rather than lazily on the first far-out view: it is one
-  // decode of bytes that are already in hand and already decoded once for the
-  // measurement above, and doing it later means doing it for a whole board at
-  // the exact moment somebody has just asked to see the whole board.
-  //
-  // Its own asset, deduplicated by content like everything else, so the same
-  // photograph dropped twice has one thumbnail. Failure is silent and total:
-  // no thumbnail simply means the card keeps drawing its full-size picture,
-  // which is what it did before any of this existed.
-  // From the preview when there is one: the original is undecodable, so a
-  // thumbnail of it could never be made, and the preview is what the card draws
-  // anyway.
-  //
-  // And from the poster for a clip, which was the gap. The rule was "images get
-  // thumbnails" and everything else drew its full-size picture at every zoom -
-  // so a board of video, which is the heaviest thing a board can hold, was the
-  // one board that never got the cheap copy. A poster is a picture like any
-  // other by the time it is here; the only reason it was not thumbed is that the
-  // condition was written before posters existed.
+  // The small copy for a zoomed-out board (makeThumb(), canvas/stills.ts), made
+  // now rather than for a whole board at once later. From the preview when
+  // there is one, and from the poster for a clip.
   const thumbSource = type === 'image' ? (previewFile || file)
     : type === 'video' ? poster?.file || null
     : null;
-  // The width is handed over so the decoder can be asked for a hundred-wide
-  // bitmap rather than the whole picture - see makeThumb(). It is only ever a
-  // hint: measurement can fail, and a preview or a poster is a different file
-  // from the one `size` describes, so those pass nothing and take the old path.
+  // A width hint for makeThumb(), only where `size` describes this file.
   const thumbWidth = type === 'image' && !previewFile ? size.natural?.w || 0 : 0;
   // The baked display copy, for photos only - a video shows its poster, which is
   // already small. From the same source the thumbnail uses (the file, or the
@@ -1303,12 +1082,8 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   // the picture is so tall that the copy is hardly wider than a thumbnail.
   const [from, wide] = display && display.width >= 200 ? [display.blob, display.width] : [thumbSource, thumbWidth];
   const thumb = from ? await thumbFor(from, wide).catch(() => null) : null;
-  // The four optional keys of the meta, decided before the literal below.
-  //
-  // Each has to be *absent* rather than present-and-undefined: itemHashes() in
-  // util.ts walks meta looking for content ids, the note and image renderers
-  // test `'preview' in meta`, and a key holding undefined would put an empty
-  // slot into an archive path. They are written by assignment for that reason.
+  // Optional keys are assigned, never set to undefined: renderers test
+  // `'preview' in meta`.
   const meta: ItemMeta = {
     // What the card's own file is, which for a decoded HEIC or RAW is the
     // WebP rather than the thing that was dropped. origName below still says
@@ -1317,53 +1092,27 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     ext: decodedHere ? extOf(previewFile!.name) : extOf(file.name),
     size: decodedHere ? previewFile!.size : file.size,
     mtime: file.lastModified || 0,
-    // The name the file arrived under, kept even after it is renamed, because
-    // clearing a name is meant to give this back - see state.ts/renameItem.
-    //
-    // On the item rather than only in the asset registry, which is where it used
-    // to live alone. The registry is rebuilt from the archive on every open and
-    // the archive carries no filenames, so after a save and a reopen "clear the
-    // name" fell back to the *renamed* value and the original was gone. Here it
-    // travels inside board.json.
+    // Clearing a name gives this back (renameItem). On the item, since the
+    // archive carries no filenames.
     origName: file.name,
     // Tells adoptAspect() the size is already right; only unmeasurable media
     // leaves this off and gets resized once it loads.
     sized: !!size.measured,
   };
-  // One slot, two sources. An audio card wears the picture out of its own tags;
-  // a video that cannot be played wears a frame out of itself. Both are "the
-  // picture this item shows", and the renderers already know what to do with one
-  // - a card draws it in the corner, a video makes it the poster.
+  // One slot: an audio card's art or a video's poster.
   if (cover) meta.cover = cover;
   else if (poster?.hash) meta.cover = poster.hash;
   if (thumb) meta.thumb = thumb.hash;
   if (display) meta.display = display.hash;
-  // How long it runs, where the container was willing to say. The playlist used
-  // to be the only thing that knew this and it found out by mounting an <audio>
-  // per row on the first draw; here it is one header read on a file already in
-  // hand, it covers video as well as audio, and it is in the .mbrd - so a board
-  // opened on a machine that cannot decode the format at all still shows the
-  // times. The estimate is deliberately not taken: see runProbe() in
-  // ui/playlist.ts for why that one case belongs to the engine.
+  // Saved in the .mbrd, so times show where the format cannot be decoded. Not an
+  // estimate: that is the engine's (runProbe() in ui/playlist.ts).
   if (facts?.duration && !facts.estimated) meta.duration = facts.duration;
-  // A guess, and only a guess: a picture whose outer ring is mostly transparent
-  // is a shape rather than a photograph, so it lands with no card round it. The
-  // menu row ("No card") is what makes it a default rather than a verdict -
-  // whatever is chosen there wins and is what gets saved. Only for an image that
-  // is its own thumbnail source: a preview pulled out of a HEIC or a frame
-  // grabbed from a clip is a different picture from the one being imported, and
-  // neither is ever a cut-out.
+  // A mostly transparent rim is a cut-out: land it with no card ("No card" in
+  // the menu changes it).
   if (type === 'image' && !previewFile && thumb?.cutout) meta.bare = true;
-  // Two shapes, one slot each, and never both.
-  //
-  //   source  - a HEIC or a RAW: asset.hash is the picture, this is the file it
-  //             was decoded from. Kept so nothing is lost, and the one thing
-  //             the optimiser deliberately throws away.
-  //   preview - everything else undecodable: asset.hash is the untouched
-  //             original and the image renderer draws this instead.
-  //
-  // Both are preserved and packed like any other content id - see META_HASH_KEYS
-  // in board-model.ts and itemHashes() in util.ts.
+  // Never both, and both packed (META_HASH_KEYS in board-model.ts):
+  //   source  - asset.hash is the decoded picture; the optimiser may drop this
+  //   preview - asset.hash is the original; the card draws this
   if (decodedHere) meta.source = original;
   else if (previewHash !== null) meta.preview = previewHash;
   return {
@@ -1380,157 +1129,63 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
   };
 }
 
-// The pad's size lives beside the note's model now, because three surfaces
-// outside this module read a stored tint and only one of them may import from
-// here. Re-exported so the flyout and the tests that already name it here keep
-// working. See noteTint() in canvas/note-model.ts.
-export { NOTE_TINTS };
-
-/**
- * A text card with no source file - the one item type born on the board.
- *
- * `want` is a sheet asked for by number, 1..NOTE_TINTS, and it arrives from one
- * place: the Note button's hover flyout, which draws the pad and lets you take
- * a colour off it. Anything else - every drop, every paste, every plain press
- * of the button - passes nothing and gets the cycle, which is the behaviour
- * this had before there was any way to choose.
- */
-export function addNote(centre: Point, text = '', want = 0) {
-  text = text.slice(0, NOTE_MAX);
-  const size = defaultSize('note');
-  // Cycled rather than random, so a run of notes comes off the pad in order
-  // and you never get three of the same colour in a row. Stored on the item,
-  // so a note keeps its colour across a save.
-  //
-  // A number out of range is treated as no answer rather than clamped: the
-  // tints are a set of four sheets, not a scale, so there is no nearest one to
-  // round a 9 to, and falling back to the cycle is the only reading that leaves
-  // the board with a colour it actually has.
-  const asked = Number.isInteger(want) && want >= 1 && want <= NOTE_TINTS ? want : 0;
-  const tint = asked
-    || board.items.filter(i => i.type === 'note').length % NOTE_TINTS + 1;
-  const [item] = addItems([{
-    type: 'note',
-    name: noteNameOf(text || ''),
-    x: centre.x, y: centre.y, w: size.w, h: size.h,
-    meta: { text, tint },
-  }], 'Add note');
-  // A note written onto a card is a note that has just been let go, so it gets
-  // the same ten seconds a dropped one does before it sets - see the settling
-  // block in sticky.ts. Without this a note added over a photograph would be
-  // pinned from the first keystroke, and the editor you are typing into would
-  // be attached to something you could no longer move.
-  startSettling([item.id]);
+/** One card added and selected. `settle`: just put down, so it lies loose for a
+ *  while before it sticks to what is under it (sticky.ts). */
+function addOne(draft: Record<string, unknown>, label: string, settle = false) {
+  const [item] = addItems([draft], label);
+  if (settle) startSettling([item.id]);
   select([item.id]);
   return item;
 }
 
-/**
- * How far off square a sticker lands, as a multiple of the lean the whimsy axis
- * is currently allowing an ordinary card.
- *
- * A sticker leans further than a card and should: a card is pinned up, and a
- * sticker is pressed down with a thumb. 2.7 puts it at about eight degrees at
- * the scrapbook end of the axis, which is where that number was tuned and is
- * about as far as a thumb actually takes one - past that it stops reading as
- * hand-placed and starts reading as broken. The other two tiers get half of it,
- * because --tilt-max halves there, and the point of the axis is that the whole
- * board straightens up together. It used to be a flat eight degrees at every
- * tier, which left a sticker the one thing on a Harsh board still thrown down
- * at a scrapbook angle.
- */
+/** A text card with no file. `want` picks a tint, 1..NOTE_TINTS (the Note
+ *  flyout); otherwise they cycle. */
+export function addNote(centre: Point, text = '', want = 0) {
+  text = text.slice(0, NOTE_MAX);
+  const size = defaultSize('note');
+  // Cycled, not random. Out of range is no answer: the tints are not a scale.
+  const asked = Number.isInteger(want) && want >= 1 && want <= NOTE_TINTS ? want : 0;
+  const tint = asked
+    || board.items.filter(i => i.type === 'note').length % NOTE_TINTS + 1;
+  // Settling, or a note added over a photograph is pinned from the first keystroke.
+  return addOne({
+    type: 'note',
+    name: noteNameOf(text || ''),
+    x: centre.x, y: centre.y, w: size.w, h: size.h,
+    meta: { text, tint },
+  }, 'Add note', true);
+}
+
+/** A sticker leans this many times --tilt-max: about eight degrees at the
+ *  scrapbook end, and it straightens with the board. */
 const STICKER_TILT_X = 2.7;
 
-/**
- * The lean a card may currently rest at, in degrees.
- *
- * Read off --tilt-max rather than tabulated here, because that token is the one
- * place the whimsy axis says how crooked this board is - see canvas.css and the
- * [data-whimsy] blocks in tokens.css - and a copy of those numbers in JS is a
- * copy that goes wrong the first time the axis is retuned.
- *
- * canvas/item-dom.ts reaches the same token, and never has to read it: a card
- * multiplies its dealt factor by --tilt-max *in CSS*, so it re-leans on its own
- * when the dial moves. A sticker cannot do that. Its angle is real geometry -
- * it goes in the file, it is in the undo snapshot, and a deliberate 45 degrees
- * is a thing somebody can have meant - so it is rolled once, against whatever
- * the axis allowed at the moment the sticker was pressed down. Moving one
- * re-rolls it (see addSticker), which is also when it picks up a dial that has
- * moved since.
- *
- * The fallback is the token's own default and is only reached with no document
- * at all, which is a test importing this module rather than anything the app
- * does.
- */
+/** --tilt-max in degrees; 1.5 is the token's default, for tests. */
 function cardTiltMax(): number {
   if (typeof document === 'undefined') return 1.5;
-  const deg = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tilt-max'));
+  const deg = parseFloat(readToken('--tilt-max'));
   return Number.isFinite(deg) ? deg : 1.5;
 }
 
 /**
- * A shape pressed onto the board. The third item type with no file behind it.
- *
- * **The tilt is re-rolled here rather than kept**, which is the one decision in
- * this function. A sticker gets a fresh angle every time it lands somewhere,
- * because that is what peeling one off and pressing it down again looks like -
- * and it has to happen on the *drop* rather than per frame, or the shape would
- * shimmer while you dragged it. Undo gets it for free: `rot` goes into the same
- * geometry snapshot as x and y (GEOM_KEYS in layout.ts), so stepping back puts
- * the old angle back along with the old position.
- *
- * How far it may go is the whimsy axis's to say, the same as a card's lean -
- * see STICKER_TILT_X and cardTiltMax() above. The roll is against the dial as
- * it stands right now, so a sticker put down at one end of the axis keeps that
- * angle until it is moved.
- *
- * The one part of that worth revisiting once it is in the hand: a sticker you
- * have deliberately turned to 45 degrees is re-rolled too if you move it to
- * another card. The fix, if it grates, is to re-roll only while `rot` is still
- * the angle it was born with - cheap, but it means remembering that angle.
- *
- * The colour comes off the catalogue rather than out of a cycle, unlike
- * addNote's pad above. A sticker comes out of the window looking the way it
- * looked *in* the window - the heart red, the star gold - so the tint belongs
- * to the shape and the palette is an override rather than a lottery.
+ * A sticker, with no file. It gets a fresh tilt on every drop (never per frame,
+ * which would shimmer); `rot` is in GEOM_KEYS, so undo restores it. The tint is
+ * the shape's own from the catalogue unless given.
  */
 export function addSticker(shape: string, centre: Point, tint?: string) {
   // Non-null on the fallback: DEFAULT_SHAPE is the first catalogue entry's own
   // id, which is what makes it the default - it always resolves.
   const entry = stickerShape(shape) || stickerShape(DEFAULT_SHAPE)!;
   const size = defaultSize('sticker');
-  const [item] = addItems([{
+  return addOne({
     type: 'sticker',
-    // What the trash, Find and the accessible name show. There is nothing else
-    // it could be called: a sticker has no filename and no text of its own.
     name: entry.name,
     x: centre.x, y: centre.y, w: size.w, h: size.h,
     rot: (Math.random() * 2 - 1) * STICKER_TILT_X * cardTiltMax(),
     meta: { shape: entry.id, tint: stickerTint(tint, entry.id) },
-  }], 'Add sticker');
-  // Just pressed down, so it lies where it landed for ten seconds before it
-  // sets - the same window a drag gives, and the one that lets you nudge a
-  // star you placed a hair off centre. See addNote above and sticky.ts.
-  startSettling([item.id]);
-  select([item.id]);
-  // Placed, which is a card landing by another route - the same cue a drag
-  // gives when it lets go. The other two fileless types say nothing: a note and
-  // a swatch are made to be typed into or picked from, so the making of one is
-  // the start of the gesture rather than the end of it.
-  cue('tap');
-  return item;
+  }, 'Add sticker', true);
 }
 
-/**
- * A card for somewhere else. The second item type with no source file behind
- * it, and unlike a note it is never empty: there is no such thing as a blank
- * link, so this takes a URL that has already been through linkURL() rather
- * than a string it would have to re-check.
- *
- * No cap on the length. A note has one because a sticky is a thought you can
- * take in at a glance, and an address is not a thought - it is one value, and
- * half of one is not a shorter link but a broken one.
- */
 /**
  * The page an embed URL is the embed of, when a provider recognises it.
  *
@@ -1543,72 +1198,32 @@ function embedPage(url: URL) {
   try { return new URL(spec.page); } catch { return url; }
 }
 
-/**
- * A colour with nothing behind it. The third item type born on the board.
- *
- * Here rather than anywhere else because this file is where the two other
- * fileless types are minted, and "getting things onto the board" is what it is
- * for - the drag-and-drop half at the top is one of the doors, not the subject.
- *
- * The hex is the name as well as the content, for the reason setSwatchHex()
- * gives: a swatch has no other name it could have, and this is what makes one
- * findable and what a copy of one says on the system clipboard.
- */
+/** A swatch. The hex is its name too (setSwatchHex()). */
 export function addSwatch(centre: Point, hex: string = SWATCH_DEFAULT) {
   const value = swatchHex(hex);
   const size = defaultSize('swatch');
-  const [item] = addItems([{
+  return addOne({
     type: 'swatch',
     name: value.toUpperCase(),
     x: centre.x, y: centre.y, w: size.w, h: size.h,
     meta: { hex: value },
-  }], 'Add swatch');
-  select([item.id]);
-  return item;
+  }, 'Add swatch');
 }
 
-/**
- * The board's own look, as a card on it. The fourth fileless type.
- *
- * Beside the swatch for the same reason the swatch is here: this file is where
- * the types born on the board are minted, and a style tile has no file behind
- * it either.
- *
- * The pictures are chosen *now* and written down - see the style-tile renderer
- * for why the card records them rather than re-picking on every draw. The
- * palette and the faces are deliberately not written down: those follow the
- * board, and a tile that froze them would be a photograph of the look rather
- * than a reading of it.
- *
- * The name is what the trash and Find have to show, and it is fixed rather than
- * dated - two tiles on one board are told apart by what is drawn on them, and a
- * timestamp in the name would be the one part of the card that could disagree
- * with the rest of it after a palette change.
- */
+/** The board's look as a card. The pictures are chosen now and recorded; the
+ *  palette and faces follow the board. */
 export function addStyleTile(centre: Point, selected: Set<string> | null = null) {
   const size = defaultSize('style-tile');
-  const [item] = addItems([{
+  return addOne({
     type: 'style-tile',
     name: 'Style tile',
     x: centre.x, y: centre.y, w: size.w, h: size.h,
     meta: { shots: tilePictures(selected).map(it => it.id) },
-  }], 'Add style tile');
-  select([item.id]);
-  return item;
+  }, 'Add style tile');
 }
 
-/**
- * A specimen of a dropped face, as a card on the board.
- *
- * Not a fileless type like the four above: the bytes are real and were hashed
- * by ui/fonts.ts, which mints this the instant a dropped face registers. So the
- * family passed here is the one document.fonts actually carries - uniqueFamily()
- * may have numbered it - and asset.hash is that same face, so the specimen
- * travels in the .mbrd whether or not the menu entry is later removed.
- *
- * asset.family is read straight back by the font renderer; nothing else on the
- * card needs writing, since the letters it shows are fixed.
- */
+/** A specimen card for a dropped face (ui/fonts.ts). `family` is the one
+ *  document.fonts carries; asset.hash packs the face with the board. */
 export function addFontCard(centre: Point, hash: string, family: string) {
   const size = defaultSize('font');
   const [item] = addItems([{
@@ -1621,20 +1236,10 @@ export function addFontCard(centre: Point, hash: string, family: string) {
 }
 
 export function addLink(centre: Point, url: URL) {
-  const [item] = addItems([{ ...linkDraft(url), x: centre.x, y: centre.y }], 'Add link');
-  select([item.id]);
-  return item;
+  return addOne({ ...linkDraft(url), x: centre.x, y: centre.y }, 'Add link');
 }
 
-/**
- * Several links at once, cascaded from where they landed.
- *
- * Not run through the arrangement engine like a file drop is. That engine
- * reserves a cell per item and lays the whole set out from a centre, which is
- * right for a folder of photos arriving at once and wrong for two or three
- * links dropped at a spot you chose: a cascade keeps the first one exactly
- * where the pointer was, and a dropped link should land under the pointer.
- */
+/** Cascaded, not arranged: the first link lands under the pointer. */
 function addLinks(at: Point, urls: URL[]) {
   if (!urls.length) return [];
   const drafts = urls.map((url: URL, i: number) => ({
@@ -1664,11 +1269,7 @@ function addLinks(at: Point, urls: URL[]) {
 /** Enough that each card's corner and title clear the one beneath it. */
 const LINK_STEP = { x: 26, y: -26 };
 
-/**
- * The boxes new cards land clear of: every card but `except`. Ghosts are left
- * out because the hint cards leave the moment content lands, so flowing round
- * them reserves a void where they used to be - the Mobile pack's filter too.
- */
+/** What new cards land clear of. Not ghosts: they leave when content lands. */
 function landingObstacles(except?: string) {
   return board.items.filter(it => it.type !== 'ghost' && it.id !== except)
     .map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h }));
@@ -1684,32 +1285,14 @@ function hasFiles(dt: DataTransfer | null): dt is DataTransfer {
   return !!dt && [...(dt.types || [])].includes('Files');
 }
 
-/**
- * Whether a drag is carrying a link - a tab, a bookmark, or an anchor dragged
- * off a page.
- *
- * Only `text/uri-list` counts, and the narrowness is the point. A drag's data
- * cannot be read during dragenter/dragover - only the list of types is exposed,
- * deliberately, so a page cannot read what is passing over it - which means the
- * overlay has to commit to accepting the drop before it can see what it is. Any
- * dragged text at all sets `text/plain`, so gating on that would raise the
- * overlay for every stray selection dragged across the window and then quietly
- * drop most of them. `text/uri-list` is set only when the source says the thing
- * being dragged *is* a link.
- */
+/** Only text/uri-list: data cannot be read during dragover, and any dragged
+ *  selection sets text/plain. */
 function hasLink(dt: DataTransfer | null): dt is DataTransfer {
   return !!dt && [...(dt.types || [])].includes('text/uri-list');
 }
 
-/**
- * The URLs in a dropped payload.
- *
- * text/uri-list is a real format rather than a bare string: it may hold several
- * URLs, one per line, and lines beginning with '#' are comments. Falls back to
- * text/plain because a few sources announce uri-list and then put the address
- * only in the plain text. Everything goes through linkURL(), so whatever is in
- * there is held to exactly the same standard as a pasted address.
- */
+/** text/uri-list lines ('#' are comments), else text/plain, since some sources
+ *  fill only that. All held to linkURL(). */
 function urlsFrom(dt: DataTransfer) {
   const raw = (dt.getData('text/uri-list') || dt.getData('text/plain') || '');
   return raw.split(/[\r\n]+/)
@@ -1718,20 +1301,11 @@ function urlsFrom(dt: DataTransfer) {
     .filter((url): url is URL => !!url);
 }
 
-/**
- * Files out of a DataTransfer, walking into dropped folders when the browser
- * exposes the entries API. Falls back to the flat file list elsewhere.
- *
- * Returns `{ files, fromFolder, truncated }`. Exported for the sake of the last
- * of those: the cap is applied here and reported here, and a test that had to go
- * through the whole import to see it would be testing the toast.
- */
+/** Files from a drop, walking folders where the entries API exists. Exported
+ *  for the test of `truncated`. */
 export async function filesFrom(dt: DataTransfer) {
   const items = [...(dt.items || [])];
-  // Captured up front: DataTransfer.files is only reliably populated during the
-  // synchronous part of the drop event, and the entries walk below awaits. A
-  // fallback reading dt.files after those awaits would usually find it emptied,
-  // so the "walk yielded nothing" safety net could recover nothing.
+  // Captured now: dt.files is usually emptied after the first await.
   const flat = [...dt.files];
   const folders: DiskFolder[] = [];
   const canWalk = items.length && typeof items[0].webkitGetAsEntry === 'function';
@@ -1748,13 +1322,8 @@ export async function filesFrom(dt: DataTransfer) {
     .filter((entry): entry is FileSystemEntry => !!entry);
   const fromFolder = entries.some(entry => entry.isDirectory);
   const first = await walkEntries(entries, MAX_FILES);
-  // Reported rather than left to be inferred. The walk stops *at* MAX_FILES, so
-  // importFiles()'s `files.length > MAX_FILES` was unreachable from a drop and a
-  // folder of a thousand photographs brought in five hundred while saying it had
-  // brought in everything. Inferring it there with >= would be one character and
-  // wrong for the picker, where five hundred chosen files really are five hundred
-  // files and nothing was cut. And it means a file past the cap was *seen*, not
-  // that the cap was reached: a folder of exactly five hundred is not cut.
+  // `truncated` means a file past MAX_FILES was seen; importFiles() cannot tell
+  // from a count, since the walk stops at the cap.
   const walked = first.files.length || first.folders.length;
   return {
     files: walked ? first.files : flat,
@@ -1786,28 +1355,12 @@ async function walkEntries(entries: FileSystemEntry[], cap: number) {
   return { files, folders, more: walk.more };
 }
 
-/**
- * How deep a dropped folder may go, and how many directories may be visited.
- *
- * The recursion below had neither, and the MAX_FILES guards are no substitute:
- * they count *files*, so a symlink loop or ten thousand nested empty
- * directories produce none, never trip a guard, and run until the stack blows
- * or the drop simply never finishes. A visited set is not available - a
- * FileSystemEntry has no stable identity to key on - so the bounds are the
- * walk's own shape.
- *
- * Nobody organises photographs thirty-two folders deep, and eight thousand
- * directories is an order of magnitude past MAX_FILES.
- */
+/** Walk bounds: MAX_FILES counts files, so a symlink loop or empty folders
+ *  would never trip it, and entries have no identity to remember. */
 const MAX_DEPTH = 32;
 const MAX_DIRS = 8192;
 
-/**
- * One drop's walk: files found, across every folder and card, and directories
- * visited. `more` is set by the first file entry met once `cap` are in hand -
- * found and not read, which is how a folder of exactly `cap` files is told
- * apart from a larger one.
- */
+/** One drop's walk. `more`: a file was seen past `cap` and not read. */
 type Walk = { count: number, dirs: number, cap: number, more: boolean };
 
 /** Each child of a directory, in turn, until the walk finds a file past its cap. */
@@ -1840,10 +1393,8 @@ async function walkEntry(entry: FileSystemEntry, prefix: string, out: DiskFile[]
   await eachChild(entry, walk, child => walkEntry(child, below, out, walk, depth + 1));
 }
 
-/**
- * A dropped folder: its own files onto `files`, and each folder in it onto
- * `folders` with every file under that one, by path below it.
- */
+/** A folder's own files onto `files`, each subfolder onto `folders` with all
+ *  under it. */
 async function spreadFolder(dir: FileSystemDirectoryEntry, files: File[], folders: DiskFolder[], walk: Walk) {
   if (++walk.dirs > MAX_DIRS) return;
   await eachChild(dir, walk, async child => {
@@ -1860,24 +1411,11 @@ async function spreadFolder(dir: FileSystemDirectoryEntry, files: File[], folder
 }
 
 
-/**
- * The picture a native decoder can read, as a File the rest of this path
- * already knows how to handle.
- *
- * A PNG, because that is what desktop/native/decode.ts hands back and because
- * the alternative - a second lossy step on a photograph nobody asked to
- * compress - is the wrong default for the one copy the card will draw. The name
- * carries the original's stem so a card that falls back to a filename still
- * says something recognisable.
- *
- * Null for every failure and on every browser, which is the protocol every
- * native port in this app takes: the caller has a path behind this one.
- */
+/** The shell decoder's PNG (desktop/native/decode.ts). Null on any failure and
+ *  in a browser. */
 async function nativePreview(file: File): Promise<File | null> {
-  // Only where a shell is wired: the port wants the whole file as one buffer,
-  // and in a browser it answers null after that read. A file past about 2 GB
-  // throws from arrayBuffer(), which is also a null, so the paths behind this
-  // one still run.
+  // Checked first: the port reads the whole file. Past about 2 GB arrayBuffer()
+  // throws, which is also a null.
   if (!isDesktop()) return null;
   let bytes: ArrayBuffer;
   try {
@@ -1907,20 +1445,8 @@ async function nativePreview(file: File): Promise<File | null> {
   }
 }
 
-/**
- * A camera RAW developed into a picture - the path of last resort, for the
- * RAWs that carry no preview for the three readers above this one to find.
- * Null for everything that is not a RAW.
- *
- * Half-size on purpose (see demosaic()): a fifth of a second rather than a
- * second and a bit, and still over the display ceiling on any camera. The
- * Demosaic row is unchanged and still develops every pixel - which is the
- * point of importing as an image card rather than a grey one, because that
- * row is only offered on an image.
- *
- * LibRaw is behind a dynamic import for the reason every heavy reader here is:
- * a board with no RAW on it should not fetch a megabyte and a half of wasm.
- */
+/** Develop a RAW that has no preview; null for anything else. Half-size (see
+ *  demosaic()). LibRaw is imported on demand. */
 async function developedRaw(file: File, lift: boolean): Promise<File | null> {
   if (!RAW_EXTS.has(extOf(file.name))) return null;
   try {

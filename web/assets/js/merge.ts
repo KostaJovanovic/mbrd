@@ -1,7 +1,6 @@
-// Plan for folding one board into another: id remap, relation rewrite, placement.
-// Pure — nothing here touches the live board. state.ts mergeBoard() applies it.
-// Id refs live in connections, audioOrder, tour, stuckTo, fence — all remapped.
-// meta.cover/shot/thumb/preview are content hashes, not ids — left alone.
+// Plan for folding one board into another (state.ts mergeBoard() applies it).
+// Ids in connections, audioOrder, tour, stuckTo and fence are remapped;
+// meta.cover/shot/thumb/preview are hashes and stay. Pure.
 
 import { dedupeIds, isFurniture } from './board-model.ts';
 import type { Board, Connection, Item, TourStop } from './board-model.ts';

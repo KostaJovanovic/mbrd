@@ -1,9 +1,6 @@
-// Cloud sync: per-asset upload to the user's own Drive folder.
-// Assets are content-addressed (<sha-256>.<ext>), so re-sync only
-// uploads board.json — unchanged assets are never re-uploaded.
-// Not a merge (no CRDT), not a daemon (token expires ~1h). Conflict
-// detection by comparing Drive's modifiedTime against last-seen.
-// Bookkeeping in a `kv` row (local to this browser, not in the .mbrd).
+// Cloud sync to the user's Drive folder: content-addressed assets upload once,
+// board.json each time. No merge; conflicts by Drive's modifiedTime against the
+// last seen, kept in a local `kv` row.
 
 import { idbGet, idbSet } from '../idb.ts';
 import { getAsset, putAsset } from '../assets.ts';
@@ -52,9 +49,6 @@ export async function syncFor(boardId: string): Promise<BoardSync | null> {
   if (typeof row.provider !== 'string' || !row.provider) return null;
   return row;
 }
-
-/** Whether this board is one the person asked to keep in the cloud. */
-export const isSynced = async (boardId: string) => !!(await syncFor(boardId));
 
 /**
  * Synchronous mirror of the current board's sync row for ui/settings-schema.ts.
@@ -122,8 +116,9 @@ export interface SyncProgress {
   (done: number, total: number): void;
 }
 
-/** Typed no-op — avoids assertion in each default parameter. */
 const noProgress: SyncProgress = () => {};
+
+export type PushOptions = { known?: BoardSync | null, force?: boolean, onProgress?: SyncProgress };
 
 /** Push result. Row returned (not written) to keep this testable without a browser. */
 export type SyncOutcome =
@@ -147,8 +142,7 @@ export async function pushBoard(
   provider: ShareProvider,
   boardId: string,
   data: PackedBoard,
-  { known = null, force = false, onProgress = noProgress }:
-    { known?: BoardSync | null, force?: boolean, onProgress?: SyncProgress } = {},
+  { known = null, force = false, onProgress = noProgress }: PushOptions = {},
 ): Promise<SyncOutcome> {
   const store = storeOf(provider);
 
@@ -201,21 +195,14 @@ export async function pushBoard(
   };
 }
 
-/**
- * How long an asset nobody names stays in the folder before a push takes it
- * away. A push from another machine sends its assets before its board.json, so
- * for a while an asset the board up there does not name yet is one it is about
- * to name. A day is far past any push.
- */
+/** Age before an unnamed asset is trashed: another machine's push sends assets
+ *  before board.json. */
 const ORPHAN_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Move to the trash every asset in the folder that the board just written no
- * longer names, once it is older than ORPHAN_MS (research/old/done-2026-09-15.md,
- * R13). After board.json, never before: until it lands, the board up there is
- * the older one, and it may still name them. The trash, not a delete, as purge
- * does: thirty days to get one back. A file that will not go stays for the next
- * push, since a push that worked must not fail over housekeeping.
+ * Trash assets the written board no longer names, past ORPHAN_MS. After
+ * board.json, never before: the old board up there may still name them. A
+ * failure waits for the next push.
  */
 async function sweep(store: CloudStore, listing: CloudFile[], want: Set<string>): Promise<number> {
   const now = Date.now();
@@ -241,14 +228,7 @@ export interface RemoteBoard {
   modifiedTime: string;
 }
 
-/**
- * Every board this app has ever put in the person's Drive.
- *
- * Derived from the folder listing rather than from the local table, which is the
- * point: on a second machine the local table is empty, and this is how that
- * machine finds the boards the first one put there. `drive.file` makes it safe -
- * the listing cannot see anything this app did not create.
- */
+/** Every synced board, from the folder listing, so a second machine finds them. */
 export async function remoteBoards(provider: ShareProvider): Promise<RemoteBoard[]> {
   const store = storeOf(provider);
   const root = await store.folder(APP_FOLDER, null);
@@ -265,19 +245,8 @@ export async function remoteBoards(provider: ShareProvider): Promise<RemoteBoard
 }
 
 /**
- * Bring a board down: board.json, then every asset it names that this browser
- * does not already hold.
- *
- * **Assets are registered before the board is returned, never after.** The
- * caller hands what comes back to loadBoard(), and a board mounted against an
- * asset store that has not been filled yet is a screen of empty frames - the
- * same failure the session restore is written to avoid. So this is finished or
- * it throws; there is no partial answer.
- *
- * Already-held hashes are skipped, which makes the common case - the same
- * machine reopening its own board - almost free. It is also what makes the sync
- * cheap in the other direction: two boards sharing a photograph share the
- * download.
+ * board.json, then every asset not already held, registered before returning so
+ * loadBoard() never mounts empty frames. All or it throws.
  */
 export async function pullBoard(
   provider: ShareProvider,
@@ -305,16 +274,7 @@ export async function pullBoard(
     throw new Error('the stored board is not readable');
   }
 
-  // Anything the outgoing board was already holding is moved across rather than
-  // fetched again. Content addressing is what makes this sound: a hash names its
-  // bytes and nothing else, so bytes under that hash are *the* bytes, whichever
-  // board was pointing at them a moment ago.
-  //
-  // Without this, reopening your own synced board re-downloaded every photograph
-  // on it - not because the browser lacked them, but because openCloudBoard()
-  // runs this inside withFreshAssets(), which empties the store before the pull
-  // so that a failure can put the old board back. The assets were sitting in the
-  // stash the whole time; nothing had a way to reach them.
+  // Move across what the outgoing board held (withFreshAssets() set it aside).
   if (reuse) {
     for (const hash of boardAssetHashes(board)) {
       if (getAsset(hash)) continue;

@@ -49,16 +49,7 @@
   --note-half:    var(--half-w, 120px);
   --note-pad:     clamp(9px,  calc(var(--note-half) * 0.167), 20px);
   --note-band:    clamp(12px, calc(var(--note-half) * 0.25),  30px);
-  /* Tokens rather than numbers, so the ramp still moves with the whimsy tier
-     the way every other size on a board does. --t-title and not --t-display:
-     the display step is the largest thing on a board and a heading on a 120px
-     sticky is not that. A note is small, and a title that takes a third of the
-     sheet before the first word of the body is a title nobody chose - the old
-     box-keyed ramp reached --t-display only on notes far bigger than the one
-     anybody actually writes on. Both well under what they were (the title
-     was the whole --t-title, the body 16px): a 21px title on a sticky read as
-     shouting, and the composer, which shows the note magnified, set the
-     proportion the board now matches. */
+  /* From tokens, so the ramp moves with the whimsy tier. */
   --note-t-title: calc(var(--t-title) * 0.76);
   --note-t-body:  13px;
   /* The item under the card takes the pad colour too. Two rounded boxes of the

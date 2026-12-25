@@ -18,7 +18,7 @@ export const IMPORT_LIMITS = {
   pixels: 64 * 1024 * 1024,
 };
 
-// Running byte account: check() measures, charge() bills, take() does both.
+// Running byte account: check() measures, charge() bills.
 export function makeByteBudget(limit: number = IMPORT_LIMITS.batchBytes) {
   let spent = 0;
   return {
@@ -49,15 +49,6 @@ export function makeByteBudget(limit: number = IMPORT_LIMITS.batchBytes) {
       spent += n;
       inFlight += n;
     },
-    take(bytes: number) {
-      const n = Number.isFinite(bytes) ? bytes : 0;
-      if (n > IMPORT_LIMITS.fileBytes) return false;
-      if (spent + n > limit || inFlight + n > limit) return false;
-      spent += n;
-      inFlight += n;
-      return true;
-    },
-    spent: () => spent,
     /** Release this budget's charge from the shared inFlight counter. */
     release() { inFlight = Math.max(0, inFlight - spent); },
   };
@@ -65,11 +56,6 @@ export function makeByteBudget(limit: number = IMPORT_LIMITS.batchBytes) {
 
 // Shared across concurrent imports so overlapping drops share one budget.
 let inFlight = 0;
-
-// The header reader moved to the base layer, where canvas/display.ts can reach
-// it too; re-exported so this stays the place an import asks.
-export { imageDimensions } from '../image-header.ts';
-export type { Dimensions } from '../image-header.ts';
 
 /** Header-only check: does this image exceed the pixel budget? */
 export async function overPixelBudget(file: Blob): Promise<boolean> {

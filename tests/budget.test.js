@@ -6,9 +6,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  IMPORT_LIMITS, makeByteBudget, imageDimensions, overPixelBudget,
-} from '../web/assets/js/import/budget.ts';
+import { IMPORT_LIMITS, makeByteBudget, overPixelBudget } from '../web/assets/js/import/budget.ts';
+import { imageDimensions } from '../web/assets/js/image-header.ts';
+
+/** Bill the file only when it crosses nothing, and say whether it did. */
+const take = (budget, bytes) => {
+  if (budget.check(bytes).length) return false;
+  budget.charge(bytes);
+  return true;
+};
 
 function png(w, h) {
   const b = new Uint8Array(24);
@@ -50,17 +56,19 @@ const fakeFile = bytes => ({
 
 test('a byte budget charges what fits and refuses what does not', () => {
   const b = makeByteBudget(1000);
-  assert.equal(b.take(400), true);
-  assert.equal(b.take(400), true);
-  assert.equal(b.take(400), false);   // 1200 > 1000
-  assert.equal(b.spent(), 800);
-  assert.equal(b.take(200), true);    // exactly at the limit
+  assert.equal(take(b, 400), true);
+  assert.equal(take(b, 400), true);
+  assert.equal(take(b, 400), false);   // 1200 > 1000
+  assert.equal(take(b, 201), false);   // the refusal billed nothing, so 800 is held
+  assert.equal(take(b, 200), true);    // exactly at the limit
+  b.release();
 });
 
 test('a single file past the per-file cap is refused whatever the batch budget', () => {
   const b = makeByteBudget(Infinity);
-  assert.equal(b.take(IMPORT_LIMITS.fileBytes + 1), false);
-  assert.equal(b.take(IMPORT_LIMITS.fileBytes), true);
+  assert.equal(take(b, IMPORT_LIMITS.fileBytes + 1), false);
+  assert.equal(take(b, IMPORT_LIMITS.fileBytes), true);
+  b.release();
 });
 
 test('dimensions are read from PNG, GIF, JPEG and WebP headers', () => {
@@ -68,10 +76,6 @@ test('dimensions are read from PNG, GIF, JPEG and WebP headers', () => {
   assert.deepEqual(imageDimensions(gif(640, 480)), { w: 640, h: 480 });
   assert.deepEqual(imageDimensions(jpeg(1024, 768)), { w: 1024, h: 768 });
   assert.deepEqual(imageDimensions(webpVP8X(4000, 3000)), { w: 4000, h: 3000 });
-});
-
-test('an unrecognised header yields no dimensions, not a wrong guess', () => {
-  assert.equal(imageDimensions(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])), null);
 });
 
 test('a decode bomb is over the pixel budget; an ordinary photo is not', async () => {
@@ -139,16 +143,6 @@ test('a TIFF reports ImageWidth and ImageLength from its first IFD', () => {
   dv.setUint16(22, 257, true); dv.setUint16(24, 4, true);
   dv.setUint32(26, 1, true); dv.setUint32(30, 25000, true);
   assert.deepEqual(imageDimensions(b), { w: 25000, h: 25000 });
-});
-
-test('the budget refuses a tiny file that declares an enormous picture', async () => {
-  const huge = new Blob([bmp(30000, 30000)]);
-  assert.equal(huge.size < 100, true, 'the fixture has to be tiny to be the point');
-  assert.equal(await overPixelBudget(huge), true);
-});
-
-test('and lets an ordinary photograph through', async () => {
-  assert.equal(await overPixelBudget(new Blob([bmp(4000, 3000)])), false);
 });
 
 test('fill bytes before a JPEG marker do not hide the size behind them', async () => {

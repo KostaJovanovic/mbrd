@@ -343,10 +343,9 @@ test('a copy is the selection as Markdown, whole blocks as written', () => {
 // Find, replace, count
 // ---------------------------------------------------------------------------
 
-test('find is case-blind unless asked, and never matches inside raw source', () => {
+test('find is case-blind, and never matches inside raw source', () => {
   const doc = md('Cat cat ![cat](cat.png)\n\n```\ncat\n```\n');
   assert.equal(findAll(doc, 'cat').length, 3);
-  assert.equal(findAll(doc, 'cat', true).length, 2);
 });
 
 test('replace all keeps the look of what it replaces', () => {

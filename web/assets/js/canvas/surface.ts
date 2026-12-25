@@ -1,7 +1,5 @@
-// Drawing surface: OffscreenCanvas where available, <canvas> element as
-// fallback (Safari <16.4). Unifies the two into one Surface type and owns the
-// encode-to-blob difference in surfaceToBlob(). Five modules depend on this —
-// without the fallback, all display copies / posters / thumbnails silently fail.
+// Drawing surface: OffscreenCanvas, else a <canvas> (Safari <16.4), as one
+// Surface type, and the encode-to-bytes difference between them.
 
 /** A canvas of either kind, with its 2D context already taken. */
 export type Surface = {
@@ -9,20 +7,14 @@ export type Surface = {
   ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
 };
 
-/** A `w` x `h` drawing surface with a 2D context, or null. Tries OffscreenCanvas
- * first, then <canvas>. Smoothing set to 'high' — default 'low' aliases edges.
- * `read` for one drawn only to have its pixels read, which Chromium then keeps off the GPU. */
+/** A `w` x `h` surface, or null. `read` for one drawn only to have its pixels
+ * read, which Chromium then keeps off the GPU. */
 export function surface(w: number, h: number, opts: { alpha?: boolean, read?: boolean } = {}): Surface | null {
-  // Falls through to <canvas> when OffscreenCanvas gives no 2D context.
   return withContext(offscreen(w, h), opts) || withContext(element(w, h), opts);
 }
 
-/**
- * Take a 2D context from a canvas, or null if it refuses. Firefox Android has
- * OffscreenCanvas but no 2D context on it — the constructor succeeds, getContext
- * returns null. This is why surface() tries both kinds. `alpha` passed through
- * for poster.ts's opaque context.
- */
+// Firefox Android constructs an OffscreenCanvas that gives no 2D context, which
+// is why surface() tries both kinds.
 function withContext(
   canvas: OffscreenCanvas | HTMLCanvasElement | null,
   opts: { alpha?: boolean, read?: boolean },
@@ -84,16 +76,8 @@ function probeReads(): boolean {
   }
 }
 
-/**
- * A photograph off this surface, as the smallest format the engine will write.
- *
- * WebP, or JPEG where the canvas will not write one - which is Safari, and
- * which is why surfaceToBlob()'s own fallback is no use here: it answers PNG,
- * and a full-resolution PNG of a twelve-megapixel photograph is forty megabytes
- * where the WebP is one. The same two-step optimize/picture.ts takes, hoisted
- * here because the decoders in import/heif.ts and optimize/demosaic.ts now
- * write the picture a card actually keeps rather than a stand-in behind one.
- */
+/** WebP, else JPEG (Safari writes no WebP), else null: never PNG, which for a
+ *  photograph is tens of times the size. */
 export async function surfaceToPhoto(
   face: Surface,
   quality: number,
@@ -104,15 +88,8 @@ export async function surfaceToPhoto(
   return jpeg?.size ? jpeg : null;
 }
 
-/**
- * A picture off this surface: WebP, else JPEG, else whatever the canvas wrote.
- *
- * surfaceToPhoto() with a last resort. The posters, slides and display copies
- * would rather keep a large PNG than nothing, and the display copy and the
- * shrink pass `jpeg: false` when the pixels need their alpha (a cut-out, a PNG
- * source), because a JPEG would paint the transparency black. Null only when
- * the first encode gives nothing at all.
- */
+/** WebP, else JPEG, else whatever the canvas wrote. `jpeg: false` when the
+ *  pixels need their alpha, which a JPEG would paint black. */
 export async function surfaceToPicture(
   face: Surface,
   quality: number,
@@ -133,12 +110,8 @@ export async function surfaceToPicture(
 /** Whether a picture of this type has no alpha to lose to a JPEG. */
 export const isJpeg = (type: string) => /^image\/jpe?g$/i.test(type);
 
-/**
- * Encode the surface as bytes. Caller must check blob.type — Safari substitutes
- * PNG for WebP silently (toBlob), while convertToBlob rejects instead. The
- * try/catch unifies both: unsupported type falls back to PNG, the one format
- * every canvas must encode.
- */
+/** Encode as bytes. Check blob.type: an unsupported type comes back as PNG
+ *  (toBlob does it silently, convertToBlob rejects and is retried). */
 export async function surfaceToBlob(
   { canvas }: Surface,
   type: string,

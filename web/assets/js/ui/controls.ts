@@ -1,13 +1,10 @@
-// Shared control-row builder for the settings panel. Produces the label.field >
-// span(head) + optional output structure the CSS expects. Wiring, ids, and
-// events stay with the caller — only the box is shared, with the two slider
-// behaviours every panel wants: the detent tick, and a touch that scrolls.
+// Shared control-row builder for the settings panel: the label.field > head +
+// optional output the CSS expects, and the touch slider that lets a panel
+// scroll. Wiring, ids and events stay with the caller.
 
-/** Build a control row. `out: true` adds a readout; returns pieces for the
- * caller to wire. */
-import { cue } from '../cuelume/engine.ts';
+import { capturePointerSafely } from '../util.ts';
 
-/** The three pieces of a row, handed back for the caller to finish. */
+/** The pieces of a row, handed back for the caller to finish. */
 export interface Field {
   label: HTMLLabelElement;
   head: HTMLSpanElement;
@@ -24,9 +21,7 @@ export function field(labelText: string, { out: wantOut = false }: { out?: boole
     const text = document.createElement('span');
     text.textContent = labelText;
     out = document.createElement('output');
-    // A space between the two, which the flex head does not render - a
-    // whitespace-only anonymous flex item is dropped rather than laid out - but
-    // which does come along when somebody selects the row and copies it.
+    // The flex head does not render this space, but copying the row keeps it.
     head.append(text, document.createTextNode(' '), out);
   } else {
     head.textContent = labelText;
@@ -59,10 +54,6 @@ export function fieldStops<T extends string | { label: string }>(
   }
   return stops;
 }
-
-/** Wire a 'pick' tick on each stop crossing. Self-limits: sliders with more
- * than DETENT_MAX stops stay silent (continuous sliders would buzz). */
-const DETENT_MAX = 40;
 
 /** The thumb's width in sidebar.css: the track it travels is the input less this. */
 const THUMB = 15;
@@ -108,7 +99,7 @@ export function touchSliders(root: HTMLElement, onDrag: (input: HTMLInputElement
       dragging = true;
       fromX = x;
       from = +input.value;
-      root.setPointerCapture?.(id);
+      capturePointerSafely(root, id);
       onDrag(input, id);
     };
     const move = (ev: PointerEvent) => {
@@ -137,21 +128,5 @@ export function touchSliders(root: HTMLElement, onDrag: (input: HTMLInputElement
       set(min + at * (max - min));
       take(e.clientX);
     }
-  });
-}
-
-export function tickSlider(input: HTMLInputElement | null | undefined): void {
-  if (!input) return;
-  const min = parseFloat(input.min || '0');
-  const max = parseFloat(input.max || '100');
-  const step = parseFloat(input.step || '1');
-  const stops = step > 0 ? (max - min) / step : Infinity;
-  if (!Number.isFinite(stops) || stops > DETENT_MAX) return;
-  // Start at current value — don't tick when painted from a stored pref.
-  let ticked = input.value;
-  input.addEventListener('input', () => {
-    if (input.value === ticked) return;
-    ticked = input.value;
-    cue('pick');
   });
 }

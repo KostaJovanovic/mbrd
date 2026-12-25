@@ -5,40 +5,29 @@
 
 import { board, bus, setSetting } from '../state.ts';
 import { addFile, assetURL } from '../storage/assets.ts';
-import { icon, isFamily } from '../util.ts';
+import { icon, isFamily, makeEl } from '../util.ts';
 import { toast } from '../notify.ts';
 import { reportCaught } from '../errors.ts';
 import { allow, fileKey, mb } from '../consent.ts';
 import { addFontCard } from '../import/drop.ts';
 import { PLAYFAIR_STACK, FRAUNCES_STACK } from '../layout-settings.ts';
+import { MAX_FONTS, MAX_FONT_AXES } from '../board-schema.ts';
 import type { FontAxis, FontSpec } from '../board-model.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
-// Injected by initFonts() so a dropped face can also land a specimen card at
-// the current view centre. Null in a test with no board - the card step is
-// then skipped, the way every other view-dependent step here is.
+// Set by initFonts(), so a dropped face can land a specimen card at view centre.
 let vp: Viewport | null = null;
 
 /**
- * A ceiling per face and a ceiling per board.
- *
- * 4MB passes any reasonable woff2 and stops a 200MB CJK .ttf being folded
- * into every save and export *without anybody being told* - the ceiling
- * asks rather than refuses. Eight faces is a flat cap on menu space, not memory.
+ * A ceiling per face and per board. 4MB passes any reasonable woff2; a 200MB CJK
+ * .ttf would otherwise be packed into every save without anyone being told, so it
+ * asks. Eight faces is a cap on menu space.
  */
 const MAX_BYTES = 4 * 1024 * 1024;
-const MAX_FONTS = 8;
-
-/** Matches MAX_FONT_AXES in state.ts - the two are one limit in two layers. */
-const MAX_AXES = 32;
 
 /**
- * hash -> { face, family }.
- *
- * The family is kept alongside rather than read back off `face.family`:
- * that getter returns the CSS *serialisation* of the name, quoted when it
- * has a space (most do) - fine as CSS, wrong doubled into
- * `"${family}", system-ui` or shown as a label with its quotes visible.
+ * hash -> { face, family }. Family is kept, since `face.family` returns the CSS
+ * serialisation, quoted when it has a space.
  */
 const live = new Map<string, { face: FontFace, family: string }>();
 
@@ -55,23 +44,16 @@ type HeaderFace = {
   axes?: FontAxis[],
 };
 
-const BUILTIN_HEADER_FACES: HeaderFace[] = [
+export const BUILTIN_HEADER_FACES: HeaderFace[] = [
   { label: 'Default', value: '', stack: '' },
   {
     label: 'Playfair',
     value: 'Playfair',
     stack: PLAYFAIR_STACK,
-    // The one face here with its own opening size - 15% of the strip vs.
-    // 13% for the others - since a Didone's stem/hairline contrast makes the
-    // same percentage read smaller than in Geist or Fraunces. An opening
-    // position, not a floor: the size slider keeps its full 7-24 range.
+        // Its own opening size (not a floor): a Didone reads smaller at the same %.
     size: 15,
-    // The shipped subset's fvar, verbatim - all three axes, uncapped. opsz
-    // genuinely runs to 1200 (Playfair is drawn for signage); capping it
-    // here would be indistinguishable from a bound in the file, which isn't
-    // this table's call. wdth's default is 112.5 (its own range's top); 100
-    // here matches the width the rest of the board sets via font-stretch,
-    // so opening the panel doesn't move the masthead.
+        // The shipped subset's fvar verbatim, opsz to 1200. wdth's default is 100,
+        // not the file's 112.5, so opening the panel doesn't move the masthead.
     axes: [
       { tag: 'wght', min: 300, default: 700, max: 900 },
       { tag: 'wdth', min: 87.5, default: 100, max: 112.5 },
@@ -82,9 +64,8 @@ const BUILTIN_HEADER_FACES: HeaderFace[] = [
     label: 'Fraunces',
     value: 'Fraunces',
     stack: FRAUNCES_STACK,
-    // `default` is the masthead's opening position, not the fvar default -
-    // Fraunces's own default (opsz 9, wght 900) is a black caption, a poor
-    // place to start a title. min/max are the file's.
+        // `default` is the masthead's opening position, not the fvar default
+        // (opsz 9, wght 900). min/max are the file's.
     axes: [
       { tag: 'wght', min: 100, default: 700, max: 900 },
       { tag: 'opsz', min: 9, default: 72, max: 144 },
@@ -110,22 +91,14 @@ const BUILTIN_HEADER_FACES: HeaderFace[] = [
     label: 'Geist (sans)',
     value: 'Geist',
     stack: '"Geist", system-ui, sans-serif',
-    // 100-900, the file's real range. This used to read 300-700 (the old
-    // @font-face descriptor), so the slider stopped short of what the font
-    // can do - the descriptor and slider have to move together.
+        // The file's real range; keep in step with the @font-face descriptor.
     axes: [{ tag: 'wght', min: 100, default: 700, max: 900 }],
   },
 ];
 
 /**
- * Ranges for a tag whose real bounds could not be read. Only WOFF2 gets
- * here - every other container hands over its `fvar` and exact numbers (see
- * fontAxes); a file's own bounds always win.
- *
- * The five registered tags come first, then custom axes with published
- * ranges from the family that popularised each (Roboto Flex, Recursive,
- * Fraunces, Commissioner) - a good guess, not a fact, leaning wide since
- * overshooting only wastes slider travel while undershooting hides a face.
+ * Ranges for a tag whose bounds can't be read (WOFF2 only; a file's own always
+ * win). Registered tags first, then published custom-axis ranges, leaning wide.
  */
 const AXIS_FALLBACKS = {
   wght: { min: 100, default: 400, max: 900 },
@@ -157,6 +130,10 @@ const AXIS_FALLBACKS = {
   YTUC: { min: 528, default: 712, max: 760 },
 };
 
+// Quoted, with a fallback behind it: a face that fails to paint for any reason
+// lands on the body stack rather than the browser's default serif.
+const stackFor = (family: string) => `"${family}", system-ui, sans-serif`;
+
 /** The panel's list of dropped faces, each with a remove control. */
 let fontListHost: HTMLElement | null = null;
 
@@ -174,11 +151,7 @@ export function initFonts(viewport: Viewport | null = null) {
   renderFontList();
 }
 
-/**
- * The list of the board's own faces in the Look tab, each a row of the name
- * (set in its own face) and an X to take it back off. Hidden entirely when
- * the board carries none.
- */
+/** The board's own faces in the Look tab, each with a remove button. */
 function renderFontList() {
   if (!fontListHost) return;
   const faces = [...live.entries()]
@@ -187,15 +160,12 @@ function renderFontList() {
   fontListHost.replaceChildren();
   fontListHost.hidden = faces.length === 0;
   for (const { hash, family } of faces) {
-    const row = document.createElement('div');
-    row.className = 'font-row';
-    const name = document.createElement('span');
-    name.className = 'font-row-name';
+    const row = makeEl('div', 'font-row');
+    const name = makeEl('span', 'font-row-name');
     name.textContent = family;
-    name.style.fontFamily = `"${family}", system-ui, sans-serif`;
-    const rm = document.createElement('button');
+    name.style.fontFamily = stackFor(family);
+    const rm = makeEl('button', 'font-row-remove');
     rm.type = 'button';
-    rm.className = 'font-row-remove';
     rm.setAttribute('aria-label', `Remove ${family}`);
     rm.title = 'Remove this face';
     rm.append(icon('i-close'));
@@ -205,11 +175,7 @@ function renderFontList() {
   }
 }
 
-/**
- * Take one dropped face back off the board. It leaves the saved list and syncFonts()
- * unregisters the FontFace; a look still pointing at it falls back the same way it
- * would after opening a board whose face never arrived.
- */
+/** Take a dropped face off the board; a look pointing at it falls back. */
 function removeFont(hash: string) {
   const list = fontList();
   if (!list.some(f => f.hash === hash)) return;
@@ -217,17 +183,12 @@ function removeFont(hash: string) {
   syncFonts().catch(() => {});
 }
 
-/**
- * The faces this board carries, as menu entries. Only the ones actually
- * registered - a .mbrd naming a face whose bytes never arrived would
- * otherwise offer a menu entry that silently does nothing when chosen.
- */
+/** The board's faces as menu entries: only those registered, or an entry would
+ *  silently do nothing. */
 export function customFaces() {
   return [...live.values()].map(e => e.family).sort().map(family => ({
     label: family,
-    // Quoted, with a fallback behind it: a face that fails to paint for any
-    // reason lands on the body stack rather than the browser's default serif.
-    value: `"${family}", system-ui, sans-serif`,
+    value: stackFor(family),
   }));
 }
 
@@ -238,7 +199,7 @@ export function headerFontOptions() {
     .map(({ family }) => ({
       label: family,
       value: family,
-      stack: `"${family}", system-ui, sans-serif`,
+      stack: stackFor(family),
     }));
   return [
     BUILTIN_HEADER_FACES[0],
@@ -253,7 +214,7 @@ export function headerFontStack(value: string) {
   const builtin = BUILTIN_HEADER_FACES.find(face => face.value === value);
   if (builtin) return builtin.stack;
   return live.size && [...live.values()].some(entry => entry.family === value)
-    ? `"${value}", system-ui, sans-serif`
+    ? stackFor(value)
     : '';
 }
 
@@ -283,23 +244,15 @@ export function headerFontAxes(value: string, computedStack = ''): FontAxis[] {
   return Array.isArray(own?.axes) ? own.axes.map(axis => ({ ...axis })) : [];
 }
 
-/**
- * The two cuts a non-variable family can honestly be set in: Regular and
- * Bold. Replaces a five-name list (Regular/Medium/Semibold/Bold/Black) where
- * three weights no system serif has just got mapped to the nearest real
- * cut, so those controls did nothing and the stored weight lied.
- */
+/** A non-variable family's two honest cuts; more would snap to these. */
 const STATIC_WEIGHTS = Object.freeze([
   Object.freeze({ value: 400, label: 'Regular' }),
   Object.freeze({ value: 700, label: 'Bold' }),
 ]);
 
 /**
- * The weights a header face offers when it has no `wght` axis to sweep.
- * Empty means no question to ask - the caller removes the control rather
- * than show a one-stop dial. Covers a variable face (headerFontAxes()
- * already handles it) or a dropped face with no axes (one static instance;
- * any other value would be a fake synthesised bold).
+ * The weights a face offers without a `wght` axis. Empty: no control (variable,
+ * or a dropped face that is one static instance).
  */
 export function headerFontWeights(value: string, computedStack = '') {
   if (headerFontAxes(value, computedStack).some(axis => axis.tag === 'wght')) return [];
@@ -319,9 +272,8 @@ export function axesFromFilename(filename: unknown): FontAxis[] {
     const tag = raw.trim();
     if (!/^[A-Za-z0-9 ]{4}$/.test(tag) || seen.has(tag)) continue;
     seen.add(tag);
-    // SAFETY: the assertion is the lookup, not a claim about the tag - the
-    // `|| { … }` beside it is what a tag AXIS_FALLBACKS has never heard of
-    // gets. `tag` is already held to four characters by the test above.
+        // SAFETY: the assertion is the lookup only; the `|| {...}` covers a tag
+        // AXIS_FALLBACKS lacks. `tag` is held to four characters above.
     axes.push({ tag, ...(AXIS_FALLBACKS[tag as keyof typeof AXIS_FALLBACKS] || { min: 0, default: 0, max: 100 }) });
   }
   return axes;
@@ -338,27 +290,16 @@ export async function fontAxes(file: File | null | undefined): Promise<FontAxis[
   const fallback = axesFromFilename(file?.name);
   if (!file?.arrayBuffer) return fallback;
   try {
-    const found = findFvar(await file.arrayBuffer());
-    if (!found) return fallback;
-    let bytes = found.bytes;
-    if (found.compressed) {
-      if (typeof DecompressionStream !== 'function') return fallback;
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-    }
-    return parseFvar(bytes) || fallback;
+    const bytes = await tableBytes(await file.arrayBuffer(), 'fvar');
+    return (bytes && parseFvar(bytes)) || fallback;
   } catch {
     return fallback;
   }
 }
 
 /**
- * Is this a variable font, whatever its axes turn out to be? A weaker
- * question than fontAxes(), one WOFF2 can still answer: its table *data* is
- * one undecoded Brotli stream, but the directory itself isn't compressed,
- * so walking it says whether `fvar` exists without decoding it. Needed
- * because register() must choose a weight descriptor before anything
- * renders, and the two wrong answers aren't symmetrical (see there).
+ * Is this a variable font? WOFF2's table directory is uncompressed, so `fvar`
+ * can be seen without decoding. register() needs it for the weight descriptor.
  */
 export async function fontIsVariable(file: File | null | undefined) {
   if (!file?.arrayBuffer) return false;
@@ -368,7 +309,7 @@ export async function fontIsVariable(file: File | null | undefined) {
     if (bytes.length < 12) return false;
     return tagAt(bytes, 0) === 'wOF2'
       ? woff2HasFvar(bytes, new DataView(buffer))
-      : !!findFvar(buffer);
+      : !!findTable(buffer, 'fvar');
   } catch {
     return false;
   }
@@ -377,14 +318,9 @@ export async function fontIsVariable(file: File | null | undefined) {
 /** WOFF2's fixed header, before the table directory starts. */
 const WOFF2_HEADER = 48;
 /**
- * The three entries of WOFF2's 63-tag table this has to recognise.
- *
- * A directory entry names its table by index into that list, or - for index
- * 63, the escape - spells the tag out in four literal bytes. Only three tags
- * matter here: `fvar` is what's being looked for, and `glyf`/`loca` are the
- * two whose transform flag reads backwards from every other table's, which
- * decides whether an entry carries one length or two. Getting that wrong
- * desynchronises the walk rather than just skipping a table.
+ * The three of WOFF2's 63 known tags this needs: `fvar`, and `glyf`/`loca`, whose
+ * transform flag reads backwards (one length or two; wrong desyncs the walk).
+ * Index 63 spells the tag out.
  */
 const WOFF2_TAGS = { glyf: 10, loca: 11, fvar: 47, escape: 63 };
 
@@ -419,9 +355,7 @@ function woff2HasFvar(bytes: Uint8Array, view: DataView) {
 /** Step over one UIntBase128, or -1 if what is there is not a valid one. */
 function skipBase128(bytes: Uint8Array, at: number) {
   if (at < 0 || at >= bytes.length) return -1;
-  // A leading 0x80 encodes a leading zero, which the format forbids - it's
-  // the shape a padded length would take, and refusing it keeps one
-  // encoding per value.
+    // A leading 0x80 encodes a leading zero, which the format forbids.
   if (bytes[at] === 0x80) return -1;
   for (let i = 0; i < 5; i++) {
     if (at >= bytes.length) return -1;
@@ -429,8 +363,6 @@ function skipBase128(bytes: Uint8Array, at: number) {
   }
   return -1;
 }
-
-const findFvar = (buffer: ArrayBuffer) => findTable(buffer, 'fvar');
 
 /**
  * Find one SFNT/WOFF table by tag, returning its bytes and whether they are
@@ -477,6 +409,15 @@ function findTable(buffer: ArrayBuffer, want: string) {
   return null;
 }
 
+/** One table's bytes, inflated if it was deflated; null when there is none to read. */
+async function tableBytes(buffer: ArrayBuffer, want: string): Promise<Uint8Array | null> {
+  const found = findTable(buffer, want);
+  if (!found?.compressed) return found?.bytes ?? null;
+  if (typeof DecompressionStream !== 'function') return null;
+  const stream = new Blob([found.bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 function parseFvar(bytes: Uint8Array) {
   if (bytes.length < 16) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -485,13 +426,9 @@ function parseFvar(bytes: Uint8Array) {
   const size = view.getUint16(10);
   if (!count || size < 20 || offset + count * size > bytes.length) return null;
   const axes: FontAxis[] = [];
-  // Read up to the cap rather than refusing a font that exceeds it - `count
-  // > 16` used to be part of the guard above, so a 17-axis face returned
-  // null and fell through to the filename: the most variable fonts got no
-  // sliders at all. The table still has to fit its own declared length (the
-  // check that actually defends against a corrupt header); the cap is only
-  // about how many controls a panel can hold. Matches MAX_FONT_AXES in state.ts.
-  for (let i = 0; i < Math.min(count, MAX_AXES); i++) {
+  // Read up to the cap instead of refusing a font with more axes. The table still
+  // has to fit its declared length.
+  for (let i = 0; i < Math.min(count, MAX_FONT_AXES); i++) {
     const at = offset + i * size;
     const tag = tagAt(bytes, at);
     const min = fixed(view.getInt32(at + 4));
@@ -510,13 +447,8 @@ const tagAt = (bytes: Uint8Array, at: number) => String.fromCharCode(...bytes.su
 const fixed = (value: number) => value / 65536;
 
 /**
- * A filename, reduced to something that can be a CSS family name.
- *
- * The bracket group goes entirely, contents and all - that's where a
- * variable font's axes live ("Fraunces[opsz,wght].woff2"), a description of
- * the file rather than part of the name. What's left gets the ordinary
- * treatment (separators to spaces, non-alphanumerics dropped), so
- * "Inter-Regular (1).woff2" comes back as "Inter Regular 1".
+ * A filename reduced to a CSS family name. The bracket group (variable axes) goes
+ * entirely: "Inter-Regular (1).woff2" becomes "Inter Regular 1".
  */
 export function familyFor(filename: unknown) {
   const stem = String(filename || '').replace(/\.[^.]*$/, '');
@@ -532,15 +464,9 @@ export function familyFor(filename: unknown) {
 }
 
 /**
- * The family name the face declares of itself, or null.
- *
- * The filename is a guess ("BasicallyAMono-Bold.otf"); the font's own `name`
- * table is the fact ("Basically a mono"). Typographic Family (nameID 16) is the
- * weight-independent umbrella and is preferred; the basic Family (nameID 1) is
- * next, and for a standard Bold/Italic style it already excludes the weight
- * (that lives in the subfamily), so either drops the "Bold". A Windows/Unicode
- * record (UTF-16BE) wins over a Mac one. Cleaned to what isFamily() accepts,
- * since it lands in a CSS declaration the same as the filename would.
+ * The face's own family name, or null. nameID 16 (typographic) beats 1, and a
+ * Windows/Unicode record beats a Mac one. Cleaned to what isFamily() accepts,
+ * since it lands in CSS.
  */
 function familyFromNameTable(bytes: Uint8Array): string | null {
   if (bytes.length < 6) return null;
@@ -588,11 +514,8 @@ function cleanFamily(raw: string): string | null {
   return isFamily(cleaned) ? cleaned : null;
 }
 
-/**
- * The family for a dropped file: its own `name` table when it can be read, the
- * filename otherwise. WOFF may deflate the table (handled like fvar); WOFF2
- * cannot be decoded here, so a bracketed WOFF2 name falls through to familyFor.
- */
+/** The family for a dropped file: its `name` table if readable (not in WOFF2),
+ *  else the filename. */
 export async function familyFrom(file: File | null | undefined): Promise<string> {
   const fallback = familyFor(file?.name);
   if (!file?.arrayBuffer) return fallback;
@@ -600,24 +523,15 @@ export async function familyFrom(file: File | null | undefined): Promise<string>
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
     if (bytes.length < 12 || tagAt(bytes, 0) === 'wOF2') return fallback;
-    const found = findTable(buffer, 'name');
-    if (!found) return fallback;
-    let data = found.bytes;
-    if (found.compressed) {
-      if (typeof DecompressionStream !== 'function') return fallback;
-      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
-      data = new Uint8Array(await new Response(stream).arrayBuffer());
-    }
-    return familyFromNameTable(data) || fallback;
+    const data = await tableBytes(buffer, 'name');
+    return (data && familyFromNameTable(data)) || fallback;
   } catch {
     return fallback;
   }
 }
 
-// Serialized: each drop reads the whole font list, awaits hashing/registration,
-// then writes the list back. Two files arriving as separate 'fonts:add' events
-// could both read the pre-write list, and the second setSetting would clobber the
-// first face. Chaining makes each call read what the previous one wrote.
+// Serialized: each drop reads the list, awaits, then writes it back, so two
+// drops would clobber each other.
 let fontAddQueue = Promise.resolve();
 function addFontFiles(files: Iterable<File>) {
   fontAddQueue = fontAddQueue.then(() => runAddFontFiles(files), () => runAddFontFiles(files));
@@ -635,9 +549,7 @@ async function runAddFontFiles(files: Iterable<File>) {
       toast(`A board can carry ${MAX_FONTS} faces`);
       break;
     }
-    // Offered, with what it costs. A CJK face genuinely is 200MB and that's
-    // not a mistake - it's accepting that every save and share carries it.
-    // Declined, nothing happens and the next file in the loop is tried.
+        // Offered, not refused. Declined, the next file is tried.
     if (file.size > MAX_BYTES && !await allow(
       fileKey(file),
       `${file.name} - ${mb(file.size)}`,
@@ -654,26 +566,20 @@ async function runAddFontFiles(files: Iterable<File>) {
     if (list.some(f => f.hash === hash)) continue;
 
     const family = uniqueFamily(await familyFrom(file), list);
-    // `variable` is only consulted when there's no wght axis, so it's only
-    // asked for then - sparing a second parse of the whole file for every
-    // face that already carries one (the variable ones do).
+        // Only asked without a wght axis, sparing a second parse.
     const variable = axes.some(a => a.tag === 'wght') ? false : await fontIsVariable(file);
     if (!(await register(hash, family, axes, variable))) {
       toast(`${file.name} is not a font this browser can read`, 'error');
       continue;
     }
-    // `variable` is only worth storing when it's the whole of what's known -
-    // with axes in hand it's implied by them, and a second field saying the
-    // same thing is a second field that can disagree.
+        // `variable` is stored only when there are no axes to imply it.
     setSetting('fonts', [...list, {
       hash,
       family,
       ...(axes.length ? { axes } : variable ? { variable: true } : {}),
     }]);
     added++;
-    // A specimen on the board, in this face - the menu entry says its name, the
-    // card shows its letters. Only for a face that actually registered, so a
-    // declined or unreadable file leaves no card behind.
+        // A specimen card, only for a face that registered.
     if (at) {
       addFontCard({ x: at.x + placed * 28, y: at.y + placed * 28 }, hash, family);
       placed++;
@@ -686,12 +592,8 @@ async function runAddFontFiles(files: Iterable<File>) {
   toast(added === 1 ? 'Face added' : `${added} faces added`);
 }
 
-/**
- * Make the registered set match what the board says it carries. Both
- * directions - the removal half matters most: without it, opening a plain
- * board after one carrying three faces leaves those three in the menus,
- * offering a look the board cannot save.
- */
+/** Make the registered set match the board, removals included, or the last
+ *  board's faces stay in the menus. */
 async function syncFonts() {
   const want = fontList();
   const keep = new Set(want.map(f => f.hash));
@@ -707,37 +609,20 @@ async function syncFonts() {
   bus.emit('fonts');
 }
 
-/**
- * The board's font list. Trusted, since normalizeBoard() in state.ts has
- * already held it to shape (valid hashes, family names inside isFamily(),
- * no duplicates) - settings are spread wholesale out of a .mbrd, so that's
- * where the check belongs rather than repeated defensively here.
- */
+/** The board's font list, already held to shape by normalizeBoard(). */
 const fontList = () =>
   Array.isArray(board.settings.fonts) ? board.settings.fonts : [];
 
-/**
- * Register one face with the document. Two files can honestly reduce to
- * one family name ("Inter-Regular.woff2" and "Inter-Italic.woff2" both
- * become "Inter"), and document.fonts keyed by family would let the second
- * silently replace the first - uniqueFamily() stops that; this only needs
- * to be idempotent.
- */
+/** Register one face with the document; idempotent. uniqueFamily() keeps two
+ *  files from sharing a family name. */
 async function register(hash: string, family: string, axes: FontAxis[] = [], variable = false) {
   if (live.has(hash)) return true;
   const url = assetURL(hash);
   if (!url) return false;
   try {
-    // Loaded before added, so a non-font file is a caught rejection here,
-    // not a menu entry that paints nothing.
-    //
-    // Omitting the weight descriptor means `normal` (400 flat), which on a
-    // variable font pins the weight axis and hands every bold to the
-    // synthesiser - so an unread axis must not fall through to the empty case.
-    //
-    // 1-1000 when axes couldn't be read but the file has an `fvar`
-    // (bracketless .woff2, bounds unknowable) - overshooting only wastes
-    // slider travel, understating costs real weights.
+        // Loaded before added, so a non-font rejects here. No weight descriptor means
+        // 400 flat, which pins a variable font and fakes bold: 1 1000 when the axes
+        // are unreadable.
     const weight = axes.find(axis => axis.tag === 'wght');
     const descriptors = weight
       ? { weight: `${Math.max(1, weight.min)} ${Math.min(1000, weight.max)}` }

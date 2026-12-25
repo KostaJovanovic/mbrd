@@ -98,7 +98,7 @@ that `.oxlintrc.json` ignores as well. So are the six `.js` files still under
 which reach for `importScripts` and are staying JS for that reason, the module
 worker `canvas/matte-worker.js`, and `version.js`, which `save.bat` stamps by
 regex. `checkJs` is off, so those six are carried rather than checked - they were not checked
-before either. CI's fifth leg parses every one of them, which is the floor under
+before either. CI's parse step reads every one of them, which is the floor under
 the part tsc does not read.
 
 `tsconfig.json` also sets `"types": []`, and that is the browser environment

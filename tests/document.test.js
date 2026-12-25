@@ -40,7 +40,7 @@ async function zipFile(name, entries) {
 test('it claims the families it can read and nothing else', () => {
   for (const name of ['a.odt', 'a.ods', 'a.odp', 'a.docx', 'a.xlsx', 'a.pptx',
                       'a.kra', 'a.procreate', 'a.pages', 'a.key', 'a.numbers',
-                      'a.sketch', 'a.f3d', 'a.psd', 'a.psb']) {
+                      'a.sketch', 'a.f3d', 'a.psd', 'a.psb', 'a.pdn']) {
     assert.equal(hasBakedPreview({ name }), true, name);
   }
   // Not a PDF especially - that has its own renderer (import/pdf.ts) and
@@ -226,10 +226,6 @@ function pdn({ magic = 'PDN3', picture = png(), attr = 'png', wrap = false } = {
   ]);
   return new File([head, body, new Uint8Array(4096)], 'art.pdn');
 }
-
-test('a .pdn is worth looking inside', () => {
-  assert.ok(hasBakedPreview(new File([], 'art.pdn')));
-});
 
 test('a PDN gives up the flattened preview out of its XML header', async () => {
   const out = await bakedPreview(pdn());

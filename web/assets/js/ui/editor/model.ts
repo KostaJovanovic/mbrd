@@ -693,13 +693,13 @@ const fold = (s: string) => Array.from(s, ch => {
 }).join('');
 
 /** Every place `query` occurs, in reading order. Never inside a raw run. */
-export function findAll(doc: Doc, query: string, matchCase = false): Match[] {
+export function findAll(doc: Doc, query: string): Match[] {
   const out: Match[] = [];
   if (!query) return out;
-  const needle = matchCase ? query : fold(query);
+  const needle = fold(query);
   doc.blocks.forEach((b, n) => {
     if (isAtom(b) || out.length >= MATCH_MAX) return;
-    const hay = matchCase ? blockText(b) : fold(blockText(b));
+    const hay = fold(blockText(b));
     let at = hay.indexOf(needle);
     while (at >= 0 && out.length < MATCH_MAX) {
       if (!isText(b) || !touches(b.runs, at, at + needle.length)) out.push({ b: n, from: at, to: at + needle.length });
@@ -717,8 +717,8 @@ export function replaceMatch(doc: Doc, m: Match, text: string): Edit {
 }
 
 /** Every match replaced, last first so the earlier offsets stay true. */
-export function replaceAll(doc: Doc, query: string, text: string, matchCase = false): { doc: Doc, count: number } {
-  const all = findAll(doc, query, matchCase);
+export function replaceAll(doc: Doc, query: string, text: string): { doc: Doc, count: number } {
+  const all = findAll(doc, query);
   let next = doc;
   for (let n = all.length - 1; n >= 0; n--) next = replaceMatch(next, all[n], text).doc;
   return { doc: next, count: all.length };

@@ -227,15 +227,6 @@ test('the message follows the real dirty flag in both directions', () => {
   assert.match(said[0].msg, /saved in this browser/);
 });
 
-test('a board the app is deliberately not writing is not called unsaved', () => {
-  // suspendCache() is the not-found boot: no board here, writer off on
-  // purpose. "Unsaved changes" would send them looking for work never theirs.
-  const session = { state: 'unknown', detail: 'this address has no board of its own, so nothing here was being saved' };
-  const said = withErrors(() => session, (host) => { host.fire('error', errorEvent('boom')); });
-  assert.doesNotMatch(said[0].msg, /not saved/);
-  assert.match(said[0].msg, /nothing here was being saved$/);
-});
-
 // ---------------------------------------------------------------------------
 // It cannot itself throw
 // ---------------------------------------------------------------------------

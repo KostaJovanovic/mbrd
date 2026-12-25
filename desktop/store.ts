@@ -13,7 +13,6 @@ import { encode, decode } from './format.mts';
 
 /** The four stores, spelled out because idb.ts spells them out. */
 const STORES = ['kv', 'assets', 'library', 'matte'] as const;
-export type StoreName = (typeof STORES)[number];
 
 const MAX_KEY_BYTES = 200;
 
@@ -23,7 +22,7 @@ function root(): string {
 
 function dirOf(store: string): string {
   // SAFETY: widened for the includes() lookup only; a name outside STORES throws here.
-  if (!STORES.includes(store as StoreName)) throw new Error('unknown store: ' + store);
+  if (!(STORES as readonly string[]).includes(store)) throw new Error('unknown store: ' + store);
   return join(root(), store);
 }
 
@@ -51,8 +50,8 @@ const keyOf = (file: string) => decodeURIComponent(file);
  * would pay one flush a file. A temp name of its own per write: two writes to
  * one key at once shared `<key>.tmp`, their bytes mixed, and the rename kept
  * the mix, which then read back as nothing. */
-function writeFileAtomic(file: string, data: Uint8Array | string): Promise<void> {
-  return writeAtomic(file, data, `${file}.${randomUUID()}.tmp`);
+function writeValue(file: string, value: unknown): Promise<void> {
+  return writeAtomic(file, encode(value), `${file}.${randomUUID()}.tmp`);
 }
 
 async function readValue(file: string): Promise<unknown> {
@@ -71,10 +70,6 @@ async function readValue(file: string): Promise<unknown> {
     log('warn', 'a stored value could not be read', { file, err: String(err) });
     return undefined;
   }
-}
-
-async function writeValue(file: string, value: unknown): Promise<void> {
-  await writeFileAtomic(file, encode(value));
 }
 
 async function ensure(store: string): Promise<string> {

@@ -4,17 +4,12 @@
 
 /** macOS writes modifiers as symbols with nothing between them. */
 const MAC_KEYS: Record<string, string> = {
-  Cmd: '⌘', Command: '⌘', Ctrl: '⌃', Control: '⌃',
-  Alt: '⌥', Option: '⌥', Shift: '⇧',
+  Cmd: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧',
 };
 
 /** 'CmdOrCtrl+Shift+S' -> 'Ctrl+Shift+S', or on macOS the symbols run together. */
 export function accelLabel(accel: string, isMac: boolean): string {
   if (!accel) return '';
-  const parts = accel.split('+').map(part => {
-    if (part === 'CmdOrCtrl' || part === 'CommandOrControl') return isMac ? 'Cmd' : 'Ctrl';
-    if (part === 'Plus') return '+';
-    return part;
-  });
+  const parts = accel.split('+').map(part => (part === 'CmdOrCtrl' ? (isMac ? 'Cmd' : 'Ctrl') : part));
   return isMac ? parts.map(part => MAC_KEYS[part] ?? part).join('') : parts.join('+');
 }

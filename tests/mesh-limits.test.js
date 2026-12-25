@@ -11,7 +11,7 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { deflateRawSync, deflateSync } from 'node:zlib';
+import { deflateRawSync } from 'node:zlib';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 
@@ -20,7 +20,10 @@ import { CAPS, resetCaps } from '../web/assets/js/mesh/shared.ts';
 import { readZip } from '../web/assets/js/mesh/zip.ts';
 import { scanXML } from '../web/assets/js/mesh/xml.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
-import { JS, read } from './helpers.js';
+import { JS, read, le16 as u16 } from './helpers.js';
+import {
+  chunk, f32, stepFile, igesFile, fbxNode, fbxBytes, fbxLong, fbxArray,
+} from './mesh-builder.js';
 
 const enc = new TextEncoder();
 const buf = s => enc.encode(s).buffer;
@@ -57,16 +60,6 @@ function endsFast(fn, ms, label) {
 // ---------------------------------------------------------------------------
 // STEP
 // ---------------------------------------------------------------------------
-
-/** A STEP writer. `put` returns the record number; `next()` is the number the
- *  next `put` will get, for a record that names itself. */
-function stepFile(write) {
-  const lines = [];
-  let n = 0;
-  const put = record => { lines.push(`#${++n}=${record};`); return n; };
-  write(put, () => n + 1);
-  return `ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n${lines.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
-}
 
 /** One triangular planar face, (0,0,0) (10,0,0) (0,10,0). Its first edge runs
  *  along whatever curve `first(put, p0, p1)` returns; the other two are lines. */
@@ -243,34 +236,6 @@ test('STEP faces sharing one long loop are triangulated once (H29)', () => {
 // IGES
 // ---------------------------------------------------------------------------
 
-/** Card images, as in mesh-formats.test.js. Entity k gets pointer 2k + 1. */
-function igesFile(entities) {
-  const pad = (v, n = 8) => String(v).padStart(n);
-  const start = 'a test file'.padEnd(72) + 'S' + pad(1, 7);
-  const global = "1H,,1H;,4Htest,4Htest,,,32,38,6,308,15,4Htest,1.,2,2HMM,;".padEnd(72) + 'G' + pad(1, 7);
-  const directory = [];
-  const parameters = [];
-  let deSeq = 1;
-  let peSeq = 1;
-  for (const e of entities) {
-    const body = `${e.type},${e.params.join(',')};`;
-    const cards = body.match(/.{1,64}/g) || [''];
-    const first = peSeq;
-    for (const card of cards) {
-      parameters.push(card.padEnd(64) + ' ' + pad(deSeq, 7) + 'P' + pad(peSeq, 7));
-      peSeq++;
-    }
-    directory.push(
-      [pad(e.type), pad(first), pad(0), pad(0), pad(0), pad(0), pad(0), pad(0), pad(0)].join('') + 'D' + pad(deSeq, 7),
-      [pad(e.type), pad(0), pad(0), pad(cards.length), pad(0), pad(0), pad(0), ''.padEnd(8), pad(0)].join('') + 'D' + pad(deSeq + 1, 7),
-    );
-    deSeq += 2;
-  }
-  const terminate = ('S' + pad(1, 7) + 'G' + pad(1, 7) + 'D' + pad(directory.length, 7)
-    + 'P' + pad(parameters.length, 7)).padEnd(72) + 'T' + pad(1, 7);
-  return [start, global, ...directory, ...parameters, terminate].join('\n') + '\n';
-}
-
 const pointerOf = k => 2 * k + 1;
 
 /** A flat degree-one patch over (0,0)-(10,10), with degrees overridable. */
@@ -379,51 +344,6 @@ test('glTF arrays that each pass their own ceiling are still held to one for the
 // ---------------------------------------------------------------------------
 // FBX
 // ---------------------------------------------------------------------------
-
-/** Binary FBX records, laid out as in mesh-formats.test.js. */
-const fbxNode = (name, props, kids = []) => ({ name, props, kids });
-
-function fbxBytes(node, start) {
-  const nameBytes = enc.encode(node.name);
-  const propBytes = node.props.reduce((n, p) => n + p.length, 0);
-  let at = start + 13 + nameBytes.length + propBytes;
-  const kids = [];
-  for (const kid of node.kids) {
-    const bytes = fbxBytes(kid, at);
-    kids.push(bytes);
-    at += bytes.length;
-  }
-  const end = at + (node.kids.length ? 13 : 0);
-  const out = new Uint8Array(end - start);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, end, true);
-  view.setUint32(4, node.props.length, true);
-  view.setUint32(8, propBytes, true);
-  out[12] = nameBytes.length;
-  out.set(nameBytes, 13);
-  let cursor = 13 + nameBytes.length;
-  for (const p of node.props) { out.set(p, cursor); cursor += p.length; }
-  for (const k of kids) { out.set(k, cursor); cursor += k.length; }
-  return out;
-}
-
-const fbxLong = v => { const b = new Uint8Array(9); b[0] = 0x4c; new DataView(b.buffer).setBigInt64(1, BigInt(v), true); return b; };
-
-function fbxArray(code, values) {
-  const width = code === 'd' ? 8 : 4;
-  const plain = new Uint8Array(values.length * width);
-  const pv = new DataView(plain.buffer);
-  values.forEach((v, i) => (code === 'd' ? pv.setFloat64(i * width, v, true) : pv.setInt32(i * width, v, true)));
-  const payload = new Uint8Array(deflateSync(Buffer.from(plain)));
-  const b = new Uint8Array(13 + payload.length);
-  b[0] = code.charCodeAt(0);
-  const bv = new DataView(b.buffer);
-  bv.setUint32(1, values.length, true);
-  bv.setUint32(5, 1, true);
-  bv.setUint32(9, payload.length, true);
-  b.set(payload, 13);
-  return b;
-}
 
 function fbxHead() {
   const head = new Uint8Array(27);
@@ -695,17 +615,6 @@ test('a vertex at infinity on any axis is refused rather than drawn blank (M37)'
 });
 
 test('a 3DS object nested in another is read, not a TypeError (L24)', () => {
-  const chunk = (id, ...parts) => {
-    const body = parts.flatMap(p => (typeof p === 'string' ? [...enc.encode(p), 0] : p));
-    const out = new Uint8Array(6 + body.length);
-    const view = new DataView(out.buffer);
-    view.setUint16(0, id, true);
-    view.setUint32(2, out.length, true);
-    out.set(body, 6);
-    return [...out];
-  };
-  const u16 = n => [n & 0xff, (n >> 8) & 0xff];
-  const f32 = n => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, n, true); return [...b]; };
   const verts = [[0, 0, 0], [2, 0, 0], [0, 3, 0]];
   const mesh = chunk(0x4100,
     chunk(0x4110, u16(3), verts.flatMap(p => p.flatMap(f32))),

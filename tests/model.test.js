@@ -318,21 +318,6 @@ test('the still is never refused for being too big for its card', () => {
   // the still.
   assert.match(src, /const SHOT_MAX = MAX_BUFFER;/,
     'SHOT_MAX is no longer tied to MAX_BUFFER - a still can now be softer than the live canvas');
-
-  // Three values of this ceiling were reached by ordinary use, each time
-  // reverting the card to re-reading its geometry on every load. A card
-  // 1500px wide was the last one - not a number to raise again.
-  assert.equal(src.includes('outgrewStill'), false,
-    'the size ceiling is back - see SHOT_MAX for the three times it was wrong');
-});
-
-test('the specificity parser answers the two cases it is here for', () => {
-  // Checked first: a wrong parser would pass the assertion below while the
-  // CSS was still broken, the failure this section exists to catch.
-  assert.deepEqual(specificity('.item-body img'), [0, 1, 1]);
-  assert.deepEqual(specificity('.card-model .model-still'), [0, 2, 0]);
-  assert.deepEqual(specificity('.model-still'), [0, 1, 0]);
-  assert.ok(!beats('.model-still', '.item-body img'), 'the shipped bug reads as a win');
 });
 
 test('the model still is fitted by a rule that actually reaches it', () => {
@@ -351,17 +336,4 @@ test('the model still is fitted by a rule that actually reaches it', () => {
   assert.ok(beats(selector.trim(), '.item-body img'),
     `\`${selector.trim()}\` loses to \`.item-body img\`, so the still is drawn cover: `
     + `${JSON.stringify(specificity(selector.trim()))} vs [0,1,1]`);
-});
-
-test('the zoomed-out twin is swapped in for the model as it is for a photograph', () => {
-  const css = appCss();
-  // The two rules the model card's twin rides on, written once in
-  // items.css against `.item-body`, so the model gets the swap just by
-  // mounting a sibling `<img class="still">`. A rule narrowed to
-  // photographs would silently leave a model card decoding a 900px still
-  // at a hundred-pixel zoom. Narrowed only *away from* a photograph's
-  // thumbnail twin (`[data-thumb]`), which has a rung of its own (is-thumbs);
-  // the model's twin carries no such mark.
-  assert.match(css, /#world\.is-stilled \.item-body img\.still\.is-ready:not\(\[data-thumb\]\)\s*\{\s*display:\s*block/);
-  assert.match(css, /#world\.is-stilled \.item-body img:not\(\.still\):has\(\+ \.still\.is-ready:not\(\[data-thumb\]\)\)/);
 });

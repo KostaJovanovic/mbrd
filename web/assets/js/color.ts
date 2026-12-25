@@ -1,7 +1,6 @@
-// Pure colour arithmetic in OKLab/OKLCh. No board, no DOM, no CSS.
-// OKLab over HSL because its L is perceptual — every contrast guarantee
-// above this file is a statement about lightness. Importable from BASE layer.
-// App-specific colour logic (roles, repair, swatches) stays in ui/pigments.ts.
+// Pure colour arithmetic in OKLab/OKLCh, whose L is perceptual, which the
+// contrast guarantees rest on. Base layer; app colour logic is in
+// ui/pigments.ts.
 
 /** A colour in OKLCh. `h` in degrees, 0-360; `L` and `C` in OKLab's own units. */
 export interface OKLCh {

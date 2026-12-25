@@ -9,6 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore } from './helpers.js';
+import { fakeDesktop, at } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { libraryIndex } from '../web/assets/js/storage/library.ts';
@@ -21,49 +22,28 @@ import {
   loadBoard, markDirty, markBenchBoard, isBenchBoard, notUsersBoard,
 } from '../web/assets/js/state.ts';
 
-const HOME = '/home/k/Documents/mbrd';
-const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
-
 /** path -> Blob, and every write the shell was asked for. */
 const disk = new Map();
 let writes = 0;
+const put = async (ref, blob) => { writes++; disk.set(ref.path, blob); };
 
-const shell = {
-  files: {
-    folder: {
-      list: async () => ({
-        folder: HOME,
-        files: [...disk.keys()].map(p => ({ name: nameOf(p), path: p, at: 1 })),
-      }),
-      create: async (suggested, blob) => {
-        writes++;
-        const path = HOME + '/' + suggested;
-        disk.set(path, blob);
-        return { name: suggested, path };
-      },
-      rename: async ref => ref,
-      trash: async () => { writes++; },
-      reveal: async () => {},
+const shell = fakeDesktop(disk, {
+  folder: {
+    create: async (suggested, blob) => {
+      writes++;
+      const path = at(suggested);
+      disk.set(path, blob);
+      return { name: suggested, path };
     },
-    canPick: () => true,
-    pickOpen: async () => { throw Object.assign(new Error('no'), { name: 'AbortError' }); },
+    rename: async ref => ref,
+    trash: async () => { writes++; },
+  },
+  files: {
     pickSave: async suggested => ({ name: suggested, path: '/elsewhere/' + suggested }),
-    write: async (ref, blob) => { writes++; disk.set(ref.path, blob); },
-    append: async (ref, blob) => { writes++; disk.set(ref.path, blob); },
-    pickImport: async () => [],
-    read: async ref => new File([disk.get(ref.path)], ref.name),
-    exists: async ref => disk.has(ref.path),
+    write: put,
+    append: put,
   },
-  lifecycle: { onCloseRequested() {}, onOpenFiles() {}, onBack() {} },
-  native: {
-    canTranscode: () => false,
-    firstFrame: async () => null, transcode: async () => null,
-    matte: async () => null, decode: async () => null,
-  },
-  updates: { check: async () => {} },
-  setDocument() {},
-  relaunch() {},
-};
+});
 
 const store = memoryStore();
 let clears = 0;

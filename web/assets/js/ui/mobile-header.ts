@@ -11,7 +11,7 @@ import {
   headerFontWeights,
 } from './fonts.ts';
 import { createMobileSliderFocus } from './sidebar.ts';
-import { field, fieldStops, tickSlider, touchSliders } from './controls.ts';
+import { field, fieldStops, touchSliders } from './controls.ts';
 import { paintTitleField, wireTitleField } from './board-title.ts';
 import { registerPanel, panelShown, panelHidden } from './panel-stack.ts';
 import { open as openSearch } from './search.ts';
@@ -30,13 +30,6 @@ type AxisControl = {
   input: HTMLInputElement;
   out: HTMLOutputElement;
   axis: FontAxis;
-};
-
-/** Weight control — continuous slider or named stops. `set` abstracts both. */
-type WeightControl = {
-  input: HTMLInputElement;
-  out: HTMLOutputElement | null;
-  set: (weight: number) => void;
 };
 
 // Human-readable names for axis tags. Unknown tags fall back to the raw tag.
@@ -91,7 +84,8 @@ let italicInput: HTMLInputElement;
 let wrapInput: HTMLInputElement;
 let weightHost: HTMLElement;
 let axesHost: HTMLElement;
-let weightControl: WeightControl | null = null;
+/** Shows a weight on whichever control is up: continuous slider or named stops. */
+let setWeight: ((weight: number) => void) | null = null;
 const axisControls = new Map<string, AxisControl>();
 
 // SAFETY: ids and tags match index.html; a missing id throws at boot.
@@ -145,7 +139,6 @@ export function initMobileHeaderEditor(vp: Viewport | null) {
   menuButton(fontBtn, () => openAnchored(fontBtn.getBoundingClientRect(), fontEntries(),
     { label: 'Font', owner: fontBtn, focus: true }));
   for (const dial of [sizeInput, stretchInput, leadingInput, offsetInput]) {
-    tickSlider(dial);
     dial.addEventListener('change', settle);
   }
   sizeInput.addEventListener('input', () => {
@@ -181,9 +174,7 @@ export function initMobileHeaderEditor(vp: Viewport | null) {
     paintTitleField(titleInput);
     scheduleFit();
   });
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(scheduleFit).observe(el('mobile-board-header')!);
-  }
+  new ResizeObserver(scheduleFit).observe(el('mobile-board-header')!);
 
   viewport?.onChange?.(paintButton);
   paintFind();
@@ -364,7 +355,7 @@ function buildAxisControls() {
 function buildWeight(axis: FontAxis | undefined) {
   weightHost.replaceChildren();
   weightHost.hidden = false;
-  weightControl = null;
+  setWeight = null;
 
   if (axis) {
     const control = rangeControl('Weight', axis);
@@ -375,12 +366,9 @@ function buildWeight(axis: FontAxis | undefined) {
     });
     control.input.addEventListener('change', settle);
     weightHost.append(control.label);
-    weightControl = {
-      ...control,
-      set: (weight: number) => {
-        control.input.value = String(weight);
-        control.out.textContent = formatAxis(weight);
-      },
+    setWeight = weight => {
+      control.input.value = String(weight);
+      control.out.textContent = formatAxis(weight);
     };
     return;
   }
@@ -398,7 +386,6 @@ function buildWeight(axis: FontAxis | undefined) {
   input.min = '0';
   input.max = String(stops.length - 1);
   input.step = '1';
-  tickSlider(input);
   // Each stop label is set in its own weight as a specimen.
   const names = fieldStops(stops, { specimen: s => ({ fontWeight: String(s.value) }) });
   const describe = (index: number) => {
@@ -412,14 +399,10 @@ function buildWeight(axis: FontAxis | undefined) {
   input.addEventListener('change', settle);
   label.append(input, names);
   weightHost.append(label);
-  weightControl = {
-    input,
-    out: null,
-    set: (weight: number) => {
-      const index = nearestStop(stops, weight);
-      input.value = String(index);
-      describe(index);
-    },
+  setWeight = weight => {
+    const index = nearestStop(stops, weight);
+    input.value = String(index);
+    describe(index);
   };
 }
 
@@ -467,8 +450,7 @@ function paint() {
   leadingRow.hidden = !style.wrap;
 
   const weightAxis = axes.find(axis => axis.tag === 'wght');
-  // set() abstracts continuous vs. named-stop controls.
-  weightControl?.set(weightAxis
+  setWeight?.(weightAxis
     ? clamp(style.weight, weightAxis.min, weightAxis.max)
     : style.weight);
   for (const [tag, control] of axisControls) {
@@ -542,10 +524,8 @@ const TITLE_CAP = 0.1875;
 /** The Mobile board's width, which the name's size is a share of. */
 const boardWidth = () => mobileBoardWorldWidth() || 512;
 
-/** The size slider counts pixels on the Mobile board, and the style keeps a
- *  share of its width, so the name still scales with the screen. It runs from
- *  board-schema.ts's floor, 7%, to TITLE_CAP, where the stylesheets stop the
- *  name: every step past the cap changed nothing. Both ends rounded inwards. */
+/** The size slider counts Mobile board pixels but stores a share of width. It
+ *  runs from board-schema.ts's floor (7%) to TITLE_CAP, both ends rounded in. */
 function paintSize(size: number) {
   const ref = boardWidth();
   sizeInput.min = String(Math.ceil(ref * 0.07));
@@ -556,7 +536,6 @@ function paintSize(size: number) {
 
 // Counted via Range rects, not box/line-height — line-height is `normal` by default.
 function lineCount(title: Element) {
-  if (typeof document === 'undefined' || typeof document.createRange !== 'function') return 1;
   const range = document.createRange();
   range.selectNodeContents(title);
   const tops = new Set();
@@ -585,7 +564,7 @@ function fitLines(title: HTMLElement, max = TITLE_LINES) {
 }
 
 function scheduleFit() {
-  if (fitFrame || typeof requestAnimationFrame !== 'function') return;
+  if (fitFrame) return;
   fitFrame = requestAnimationFrame(() => {
     fitFrame = 0;
     fitTitle();
@@ -693,10 +672,8 @@ function header(): MobileHeader {
 }
 
 function axisLabel(tag: string) {
-  // SAFETY: the widening is the lookup, not a claim about the table. AXIS_LABELS
-  // is keyed by the four tags it happens to know, and `tag` comes off a font's
-  // fvar - so the read has to be allowed to miss. It does, and the two lines
-  // below are what a miss becomes. Nothing is written through this view.
+    // SAFETY: the widening is only the lookup: `tag` comes off a font's fvar, so
+    // the read may miss.
   const known = (AXIS_LABELS as Record<string, string>)[tag];
   if (known) return known;
   return tag.trim() || 'Axis';

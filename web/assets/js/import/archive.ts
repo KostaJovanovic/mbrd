@@ -1,9 +1,6 @@
-// What is inside an archive dropped on the board: ZIP, TAR, gzip, 7z and RAR,
-// read into one flat list of files and their paths. ZIP goes through the
-// bounds-checked reader in storage/zip.ts and TAR through the one below; gzip
-// through the browser's own DecompressionStream; 7z, RAR and any ZIP the hand
-// reader refuses through the vendored libarchive.js, loaded on the first archive
-// that needs it. A ceiling throws Oversize (consent.ts) for the caller to lift.
+// A dropped archive as a flat list of files: ZIP (storage/zip.ts), TAR (below),
+// gzip (DecompressionStream); 7z, RAR and refused ZIPs via vendored
+// libarchive.js. A ceiling throws Oversize (consent.ts).
 
 import { extOf, lazyModule } from '../util.ts';
 import { oversize, isOversize, mb } from '../consent.ts';
@@ -22,11 +19,8 @@ const td = new TextDecoder();
 /** Leaves an archive carries for the system that made it, not for the person. */
 const JUNK = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
 
-/**
- * A path out of an archive, made plain: forward slashes, no leading slash or
- * drive, no `.` segments. Null for a path that climbs (`..`) and for the
- * files macOS and Windows leave behind, which nobody put in on purpose.
- */
+/** A plain path: forward slashes, no drive or leading slash, no `.`. Null for
+ *  `..` and macOS/Windows litter. */
 export function cleanPath(raw: string): string | null {
   const parts = raw.replace(/\\/g, '/').replace(/^[a-z]:/i, '')
     .split('/').filter(part => part && part !== '.');
@@ -36,11 +30,8 @@ export function cleanPath(raw: string): string | null {
   return parts.join('/');
 }
 
-/**
- * What sits directly under `prefix` (`''`, or a folder path ending in `/`):
- * each file there, and each folder once, with the count of files anywhere
- * under it. In the order each first appears, which is the archive's own.
- */
+/** Files and folders directly under `prefix` ('' or ending '/'), folders with
+ *  their total file count, in archive order. */
 export function children(paths: string[], prefix = ''): Child[] {
   const out: Child[] = [];
   const folders = new Map<string, { kind: 'folder', path: string, name: string, count: number }>();
@@ -64,11 +55,8 @@ export function children(paths: string[], prefix = ''): Child[] {
   return out;
 }
 
-/**
- * Every file in an archive, by the extension of `name`. Paths are cleaned
- * (cleanPath()), and a path written twice keeps its last bytes - how a TAR
- * records an update - in the place it first appeared.
- */
+/** Every file, by `name`'s extension. A path written twice keeps the last bytes
+ *  (a TAR update) in its first place. */
 export async function readArchive(file: Blob, name: string, lift = false): Promise<ArchiveFile[]> {
   if (!lift && file.size > LIMITS.archive) {
     throw oversize('archive-bytes',
@@ -94,10 +82,8 @@ async function readZipFiles(file: Blob, name: string, lift: boolean): Promise<Ar
     const entries = await readZip(file, { lift });
     return [...entries].map(([path, data]) => ({ path, data: new Blob([data]) }));
   } catch (err) {
-    // A ceiling is a question for the caller. Anything else may be a ZIP the
-    // hand reader does not take - ZIP64, or a method other than deflate -
-    // and libarchive reads those. When it cannot either, the first reason
-    // is the one worth showing.
+    // Not a ceiling: libarchive may read it (ZIP64, other methods). If it cannot,
+    // show the first reason.
     if (isOversize(err)) throw err;
     try {
       return await readLibarchive(file, name, lift);
@@ -151,12 +137,8 @@ function paxValue(text: string, key: string) {
   return null;
 }
 
-/**
- * The files in a TAR, each a slice of the archive rather than a copy. Every
- * size is checked against the end of the file before it is used, and each
- * header against its checksum, so a truncated or crafted archive is refused
- * rather than read short. Directories, links and devices are skipped.
- */
+/** TAR files as slices. Sizes checked against the end and headers against their
+ *  checksum; directories, links and devices are skipped. */
 export async function readTar(file: Blob, lift = false): Promise<ArchiveFile[]> {
   const out: ArchiveFile[] = [];
   let p = 0;
@@ -201,10 +183,7 @@ export async function readTar(file: Blob, lift = false): Promise<ArchiveFile[]> 
 // gzip
 // ---------------------------------------------------------------------------
 
-/**
- * A gzip stream, inflated with a ceiling on what comes out. Streamed so the
- * ceiling stops the inflate itself, rather than judging it after it is paid.
- */
+/** Streamed gunzip, so the ceiling stops the inflate itself. */
 async function gunzip(file: Blob, name: string, lift: boolean): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack gzip');
   const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
@@ -276,13 +255,8 @@ const loadLib = lazyModule<LibArchive>(() => libURL(LIB_DIR + 'libarchive.js'), 
   return mod;
 });
 
-/**
- * Every file in an archive libarchive reads. Its worker's flat list is used,
- * not the reader's tree: the tree is built by assigning each path segment as
- * a key of a plain object, so an entry named `__proto__/x` would write onto
- * Object.prototype in this page. The list is checked against the ceilings
- * before anything is extracted.
- */
+/** libarchive's flat list, not its tree, which would let `__proto__/x` write to
+ *  Object.prototype. Ceilings checked before extracting. */
 async function readLibarchive(file: Blob, name: string, lift: boolean): Promise<ArchiveFile[]> {
   const { Archive } = await loadLib();
   const archive = await Archive.open(file instanceof File ? file : new File([file], name));

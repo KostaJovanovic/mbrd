@@ -1,10 +1,8 @@
-// Audio metadata: cover art, tags, and stream duration.
-// Parses ID3v2 (.mp3), MP4 atom tree (.m4a/.mp4), and FLAC metadata blocks.
-// All reads go through Blob.slice() - never pulls the whole file into memory.
-// Every path returns null on failure; a card with no cover is the normal case.
+// Audio cover art, tags and duration from ID3v2, MP4 atoms and FLAC blocks, all
+// through Blob.slice(). Every path returns null on failure.
 
 import { extOf } from '../util.ts';
-import { ascii, be24, be32, bytes, syncsafe } from '../bytes.ts';
+import { ascii, be24, be32, bytes, le32, syncsafe } from '../bytes.ts';
 import type { Bytes } from '../bytes.ts';
 import { oversize, isOversize, mb } from '../consent.ts';
 
@@ -112,6 +110,9 @@ const extFor = (type: ImageType) => ({
 // ---------------------------------------------------------------------------
 
 const isID3 = (h: Bytes) => h.length >= 10 && ascii(h, 0, 3) === 'ID3' && h[3] < 5;
+
+/** How many bytes the ID3v2 tag at the front takes: header, body and footer. */
+export const id3Length = (head: Bytes) => 10 + syncsafe(head, 6) + ((head[5] & 0x10) ? 10 : 0);
 
 // Read the whole ID3v2 tag and undo unsynchronisation if flagged.
 async function id3Body(file: Blob, head: Bytes, lift = false): Promise<Bytes | null> {
@@ -274,42 +275,36 @@ function readAPIC(b: Bytes, major: number): Bytes | null {
 
 const isFLAC = (h: Bytes) => ascii(h, 0, 4) === 'fLaC';
 
-// FLAC METADATA_BLOCK_PICTURE (type 6). Walk 4-byte block headers until found.
-async function flacArt(file: Blob, lift = false): Promise<Bytes | null> {
+/** The first metadata block of one type: where its body starts and the length
+ *  it claims. Walks the 4-byte block headers. */
+async function flacBlock(file: Blob, want: number): Promise<{ start: number, len: number } | null> {
   let at = 4;
   for (let n = 0; n < MAX_ATOMS; n++) {
     const head = await bytes(file, at, 4);
     if (head.length < 4) return null;
-    const last = (head[0] & 0x80) !== 0;
-    const type = head[0] & 0x7f;
     const len = be24(head, 1);
-    if (type === 6) {
-      if (at + 4 + len > file.size) throw new Error('This FLAC picture runs past the end of the file');
-      // +4096 accounts for the block's own header fields around the picture.
-      if (!lift && len > MAX_ART + 4096) throw oversize('cover-art', artTooBig(len));
-      const b = await bytes(file, at + 4, len);
-      return readFlacPicture(b);
-    }
-    if (last) return null;
+    if ((head[0] & 0x7f) === want) return { start: at + 4, len };
+    if (head[0] & 0x80) return null;               // the last block
     at += 4 + len;
   }
   return null;
 }
 
+// FLAC METADATA_BLOCK_PICTURE (type 6).
+async function flacArt(file: Blob, lift = false): Promise<Bytes | null> {
+  const block = await flacBlock(file, 6);
+  if (!block) return null;
+  const { start, len } = block;
+  if (start + len > file.size) throw new Error('This FLAC picture runs past the end of the file');
+  // +4096 accounts for the block's own header fields around the picture.
+  if (!lift && len > MAX_ART + 4096) throw oversize('cover-art', artTooBig(len));
+  return readFlacPicture(await bytes(file, start, len));
+}
+
 // FLAC VORBIS_COMMENT (type 4) - already Vorbis pairs, no translation needed.
 async function flacTags(file: Blob): Promise<TagPair[]> {
-  let at = 4;
-  for (let n = 0; n < MAX_ATOMS; n++) {
-    const head = await bytes(file, at, 4);
-    if (head.length < 4) return [];
-    const last = (head[0] & 0x80) !== 0;
-    const type = head[0] & 0x7f;
-    const len = be24(head, 1);
-    if (type === 4) return readVorbis(await bytes(file, at + 4, Math.min(len, MAX_COMMENT)));
-    if (last) return [];
-    at += 4 + len;
-  }
-  return [];
+  const block = await flacBlock(file, 4);
+  return block ? readVorbis(await bytes(file, block.start, Math.min(block.len, MAX_COMMENT))) : [];
 }
 
 // Cap for comment blocks (lyrics can be very long).
@@ -317,16 +312,15 @@ const MAX_COMMENT = 256 * 1024;
 
 // Vorbis comment block: vendor string, count, `KEY=value` strings. Little-endian.
 function readVorbis(b: Bytes): TagPair[] {
-  const le32 = (i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
   const dec = new TextDecoder();
   const out: TagPair[] = [];
   let at = 0;
   if (b.length < 8) return out;
-  at += 4 + le32(at);                           // the vendor string, stepped over
+  at += 4 + le32(b, at);                        // the vendor string, stepped over
   if (at + 4 > b.length) return out;
-  const count = le32(at); at += 4;
+  const count = le32(b, at); at += 4;
   for (let i = 0; i < count && at + 4 <= b.length; i++) {
-    const len = le32(at); at += 4;
+    const len = le32(b, at); at += 4;
     if (len > b.length - at) break;
     const s = dec.decode(b.subarray(at, at + len)); at += len;
     const eq = s.indexOf('=');
@@ -352,16 +346,19 @@ function readFlacPicture(b: Bytes): Bytes | null {
 
 const isMP4 = (h: Bytes) => h.length >= 12 && ascii(h, 4, 4) === 'ftyp';
 
-// Walk moov/udta/meta/ilst/covr/data via slice(), never reading the whole file.
-// 'meta' has 4 extra version+flags bytes before its children.
-async function mp4Art(file: Blob, lift = false): Promise<Bytes | null> {
+/** moov/udta/meta/ilst, where iTunes keeps the fields. 'meta' has 4 extra
+ *  version+flags bytes before its children. */
+async function findIlst(file: Blob): Promise<AtomRange | null> {
   const moov = await findAtom(file, 0, file.size, 'moov');
   if (!moov) return null;
   const udta = await findAtom(file, moov.start, moov.end, 'udta');
   if (!udta) return null;
   const meta = await findAtom(file, udta.start, udta.end, 'meta');
-  if (!meta) return null;
-  const ilst = await findAtom(file, meta.start + 4, meta.end, 'ilst');
+  return meta ? findAtom(file, meta.start + 4, meta.end, 'ilst') : null;
+}
+
+async function mp4Art(file: Blob, lift = false): Promise<Bytes | null> {
+  const ilst = await findIlst(file);
   if (!ilst) return null;
   const covr = await findAtom(file, ilst.start, ilst.end, 'covr');
   if (!covr) return null;
@@ -387,13 +384,7 @@ const MP4_TAGS: Record<string, string> = {
 
 // Read ilst fields by name lookup, reusing findAtom().
 async function mp4Tags(file: Blob): Promise<TagPair[]> {
-  const moov = await findAtom(file, 0, file.size, 'moov');
-  if (!moov) return [];
-  const udta = await findAtom(file, moov.start, moov.end, 'udta');
-  if (!udta) return [];
-  const meta = await findAtom(file, udta.start, udta.end, 'meta');
-  if (!meta) return [];
-  const ilst = await findAtom(file, meta.start + 4, meta.end, 'ilst');
+  const ilst = await findIlst(file);
   if (!ilst) return [];
 
   const out: TagPair[] = [];
@@ -478,7 +469,7 @@ export async function streamDuration(file: Blob): Promise<number | null> {
     const head = await bytes(file, 0, 16);
     if (head.length < 16 || isMP4(head) || isFLAC(head)) return null;
     // Skip leading ID3 tag if present.
-    let at = isID3(head) ? 10 + syncsafe(head, 6) + ((head[5] & 0x10) ? 10 : 0) : 0;
+    let at = isID3(head) ? id3Length(head) : 0;
     let base = at;
     let chunk = await bytes(file, base, SCAN_CHUNK);
     let seconds = 0;

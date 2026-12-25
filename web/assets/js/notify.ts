@@ -2,8 +2,6 @@
 // Unwired (test, worker, pre-boot): every call is a safe no-op.
 // No DOM here — ui/overlays.ts owns the rendering. main.ts wires via setOverlays().
 
-import { cue } from './cuelume/engine.ts';
-
 export type ToastKind = '' | 'error';
 
 export interface BusyJob {
@@ -47,7 +45,6 @@ export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): 
   // No toast to hold the Undo: the removal it was waiting on happens now.
   if (!overlays) action?.gone?.();
   overlays?.toast(msg, kind, action);
-  cue(kind === 'error' ? 'fail' : 'note');
 }
 
 // Once-per-reason toast when a preview (PDF page, video frame, etc.) fails.

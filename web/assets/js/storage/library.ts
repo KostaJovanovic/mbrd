@@ -1,8 +1,6 @@
-// Board library: multiple boards in IndexedDB. Each is a packed .mbrd blob
-// (self-contained, like Export) under its own id, plus a lightweight index for
-// the switcher, and a few earlier snapshots of each beside it. Packed blobs (not shared asset rows) so the asset sweep stays
-// per-board and a shelved board cannot be corrupted by the active one.
-// CRUD only — orchestration (pack, swap, load) lives in storage.ts.
+// The board shelf in IndexedDB: each board a packed .mbrd blob, so the asset
+// sweep cannot touch it, plus an index and a few snapshots. CRUD only; storage.ts
+// orchestrates.
 
 import { idbGet, idbSet, idbDel, idbKeys, idbDelMany } from './idb.ts';
 import { serial } from '../util.ts';
@@ -45,10 +43,8 @@ export async function hasLibraryBoard(id: string) {
 export async function putLibraryBoard(
   id: string, blob: Blob | null, { title, at, thumb, path }: Partial<Omit<LibraryEntry, 'id'>>,
 ) {
-  // Serialised: two overlapping stashes race the read-modify-write index and
-  // the loser's blob becomes an orphan holding quota forever. A promise chain
-  // (not IDB transaction) because blob and index live in different stores.
-  // Tab-close between the two writes → orphan cleaned by sweepLibrary().
+  // Serialised: two stashes would race the index and orphan a blob (two stores,
+  // so no one transaction). sweepLibrary() clears a half-finished write.
   return inTurn(async () => {
     // null blob = path row (file-backed). Delete the old blob — leaving it
     // would create the two-copy divergence this design exists to avoid.
@@ -103,10 +99,8 @@ export async function setLibraryTitle(id: string, title: string, path?: string) 
  *  stash does not wedge the shelf for the session. */
 const inTurn = serial();
 
-/** Remove orphaned blobs (tab closed between blob write and index write), and
- *  the snapshots of boards no longer on the shelf. Cheap — key walk only, no
- *  blob reads. Runs right after a shelving, when the board just filed has its
- *  row, so the board on screen never loses its own. */
+/** Orphan blobs and snapshots of gone boards (keys only). Run after a shelving,
+ *  when the board just filed has its row. */
 export async function sweepLibrary() {
   const known = new Set((await libraryIndex()).map(e => e.id));
   const keys = await idbKeys(STORE);
@@ -136,14 +130,10 @@ export async function removeLibraryBoard(id: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Snapshots: the web's earlier versions
+// Snapshots, the web's earlier versions (apps: desktop/backups.mts), keyed
+// `snap\n<board id>\n<time>` in this store, so no schema upgrade. storage.ts
+// takes them at most every fifteen minutes; the newest SNAPSHOTS_KEPT stay.
 // ---------------------------------------------------------------------------
-//
-// The apps keep rolling copies of each board file (desktop/backups.mts). The
-// web has no file, so a few packed copies of a board are kept here, in this
-// store beside its blob, under `snap\n<board id>\n<time>`: no new store, so
-// no schema upgrade. Taken from the board on screen at most every fifteen
-// minutes while it is being edited (storage.ts), the newest SNAPSHOTS_KEPT.
 
 const SNAP = 'snap\n';
 
@@ -199,12 +189,8 @@ export async function getSnapshot(key: string): Promise<Blob | null> {
  *  autosave for the *live* board. 24 is generous; oldest first. */
 export const SHELF_MAX = 24;
 
-/**
- * The rows trimLibrary() would take once `filing` is filed as the newest -
- * read, never written, so a caller can ask before the shelving rather than
- * report after it. Only blob rows: a path row's board is its file, and dropping
- * the row loses nothing.
- */
+/** What trimLibrary() would take once `filing` is filed, without writing. Blob
+ *  rows only: a path row's board is its file. */
 export async function wouldTrim(filing: string, spare = '', keep = SHELF_MAX) {
   const rest = (await libraryIndex()).filter(e => e.id !== filing);
   // `filing` takes the top slot, so one fewer of the rest stays.

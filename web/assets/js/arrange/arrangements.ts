@@ -4,7 +4,7 @@
 // MOBILE_ARRANGEMENTS further down are orders, not shapes: (items, opts) => items.
 
 import { cellInset, rotatedExtents } from '../geometry.ts';
-import { hasOwn, shuffle } from '../util.ts';
+import { hasOwn, mulberry32, shuffle } from '../util.ts';
 import { packColumns } from './columns.ts';
 
 /** Position in world units. */
@@ -37,8 +37,8 @@ type Extent = { x0: number, x1: number, y0: number, y1: number };
 // Leading space cannot collide with real tags and sorts before all of them.
 const UNTAGGED = ' untagged';
 
-// Alphabetically first tag, or UNTAGGED. Sorts defensively rather than
-// trusting the input, and avoids importing board-model.ts to stay below state.
+// Alphabetically first tag, or UNTAGGED. Sorts rather than trusting input, and
+// avoids importing board-model.ts to stay below state.
 function firstTag(it: ArrangeItem): string {
   const raw = it.meta?.tags;
   if (!Array.isArray(raw)) return UNTAGGED;
@@ -81,19 +81,11 @@ type Laying = ArrangeOpts & { center: Point, spacing: number };
 /** Items in, one position per item out, same order. */
 type Layout = (items: ArrangeItem[], o: Laying) => Point[];
 
-/**
- * Bring a finished layout under a point as one block: centred across on `x`,
- * its top edge at `top` (world y runs up, so the top is the largest y + hh).
- *
- * `relay` lays the block out again about a centre moved by (dx, dy), so it can
- * still keep clear of whatever else it was told to avoid at its new place. A
- * layout that changes shape as it moves gets a few tries, then the rest of the
- * way as a plain shift. Used by Rearrange's "keep cards below the title card",
- * which lays the cards out as if the title were not there and then hangs the
- * block under it: avoiding the title instead pushed cards round its sides and
- * left a cone that narrowed towards it, with a gap above. The layout is asked
- * for a flat top (ArrangeOpts.flatTop), or a disc hangs from its rounded top.
- */
+// Put a finished layout under a point as one block: centred on `x`, top edge at
+// `top` (world y is up). `relay` lays it out again about a shifted centre so it
+// still clears obstacles; a layout that changes shape gets a few tries, then a
+// plain shift. Rearrange uses it for "keep cards below the title card", with
+// ArrangeOpts.flatTop.
 export function blockUnder(
   items: readonly (ArrangeItem & { rot?: number })[], spots: Point[], x: number, top: number,
   relay: (dx: number, dy: number) => Point[],
@@ -171,9 +163,6 @@ const FREE_SHAKE = 0.5;
 /** Gutter between clusters, as a multiple of `spacing`. */
 const BLOCK_GAP = 3;
 
-/** Target fill fraction for the scatter disc. 1.0 = full, overflow slides out. */
-const SCATTER_FILL = 1;
-
 /** Width-to-height target for block shapes. */
 const MASONRY_ASPECT = 1.4;
 const PAGE_ASPECT = 1.6;
@@ -225,8 +214,8 @@ const LAYOUTS: Record<string, Layout> = {
     // centre is the last thing added.
     const key = JSON.stringify([phase, boxes]);
     if (lastCut.key !== key) {
-      // Cut against the disc this spiral actually makes, which packs looser than
-      // its cards' area says, so an estimate put the cut too low and the top too wide.
+      // Cut against the disc this spiral makes, which packs looser than its cards'
+      // area suggests.
       const whole = phyllotaxis(boxes, phase, Infinity);
       const reach = Math.max(...whole.map(p => Math.hypot(p.x, p.y) + p.hh));
       const cut = Math.max(FLAT_TOP * reach, tallestHalf(boxes));
@@ -241,9 +230,8 @@ const LAYOUTS: Record<string, Layout> = {
     const rnd = variation(o);
     let cols = Math.max(1, Math.round(Math.sqrt(items.length * MASONRY_ASPECT)));
     if (o.width && o.width > 0) {
-      // As many columns of the average card as the width holds. A column is as
-      // wide as its widest card, so a mixed set can still run over; the caller
-      // decides what happens then.
+      // As many columns of the average card as the width holds. A column is as wide as
+      // its widest card, so a mixed set can still run over; the caller decides.
       const avg = items.reduce((s, it) => s + it.w + o.spacing, 0) / items.length;
       cols = Math.max(1, Math.floor(o.width / avg));
     } else if (rnd) cols = reflow(cols, items.length, rnd);
@@ -298,7 +286,7 @@ const LAYOUTS: Record<string, Layout> = {
     // With a flat top, the disc grows by the cap it loses, so the cards fit below the cut.
     const t = FLAT_TOP;
     const kept = o.flatTop ? 1 - (Math.acos(t) - t * Math.sqrt(1 - t * t)) / Math.PI : 1;
-    const R = Math.sqrt(area / (Math.PI * SCATTER_FILL * kept));
+    const R = Math.sqrt(area / (Math.PI * kept));
     const rnd = mulberry32(o.seed ?? (items.length * 2654435761 >>> 0));
     const boxes = items.map(it => roomFor(it, o.spacing));
     const cut = o.flatTop ? Math.max(FLAT_TOP * R, tallestHalf(boxes)) : Infinity;
@@ -330,9 +318,7 @@ const LAYOUTS: Record<string, Layout> = {
 /** The last flat-topped spiral, about no centre yet. */
 let lastCut: { key: string, cut: number, placed: Placed[] } = { key: '', cut: 0, placed: [] };
 
-// ---------------------------------------------------------------------------
-// Room
-// ---------------------------------------------------------------------------
+// --- Room ---
 
 /** Shared body of `type` and `tag`: one block per key, blocks side by side. */
 function clustered(
@@ -471,14 +457,10 @@ function lay(laid: Laid, p: Placed): void {
   for (let k = first; k <= last; k++) laid.sectors[(k + SECTORS) % SECTORS].push(p);
 }
 
-/**
- * Slide a box along a ray from the origin, stop at the first clear distance.
- * Exact: each placed box bans an interval of t, and t moves to the end of any
- * ban it stands in until it stands in none. That end is the same whatever order
- * the bans are met in, so they need no sorting.
- */
+// Slide a box along a ray from the origin to the first clear distance. Each
+// placed box bans an interval of t, and t moves past every ban, in any order.
 function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
-  const near = laid.sectors[Math.floor(turnOf(dir.x, dir.y)) % SECTORS] ?? laid.placed;
+  const near = laid.sectors[Math.floor(turnOf(dir.x, dir.y)) % SECTORS];
   let t = from;
   for (let moved = true; moved;) {
     moved = false;
@@ -496,9 +478,7 @@ function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
   return { x: dir.x * t, y: dir.y * t };
 }
 
-// ---------------------------------------------------------------------------
-// Order
-// ---------------------------------------------------------------------------
+// --- Order ---
 
 /** Item indices sorted oldest-first; undated items last; ties broken by name. */
 function dateOrder(items: ArrangeItem[]): number[] {
@@ -513,11 +493,9 @@ function dateOrder(items: ArrangeItem[]): number[] {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Mobile: the same question, and a different answer
-// ---------------------------------------------------------------------------
-// Mobile boards are packed columns; layouts become orders: (items, opts) => items.
-// Shared ids (`free`, `date`, `type`) survive a Desktop/Mobile switch.
+// --- Mobile ---
+// Mobile boards are packed columns, so layouts become orders: (items, opts) =>
+// items. Shared ids (`free`, `date`, `type`) survive a Desktop/Mobile switch.
 
 export const MOBILE_ARRANGEMENTS = [
   { id: 'fit', label: 'Tight fit' },    // default -- tall items first packs best
@@ -573,7 +551,7 @@ const ORDERS: Record<string, Order> = {
 
 /** Order items for the Mobile packer. Pure; seedless calls are deterministic. */
 export function mobileOrder<T extends ArrangeItem>(items: T[], opts: ArrangeOpts = {}): T[] {
-  const fn = ORDERS[mobileArrangement(opts.name)] || ORDERS[MOBILE_DEFAULT];
+  const fn = ORDERS[mobileArrangement(opts.name)];
   return items.length ? fn(items, opts) : [];
 }
 
@@ -621,15 +599,9 @@ function spin([col, row]: [number, number], turn: number): [number, number] {
  *  this, or a card standing on the centre line would cross it. */
 const tallestHalf = (boxes: Box[]) => Math.max(...boxes.map(b => b.hh));
 
-/**
- * The spiral's body. `cut` is the flat edge at +y, or Infinity for none; see
- * about() for how it ends up on top.
- *
- * `n` is the place in the golden sequence: one step per card, plus a step for
- * each angle that would land in the cut-off cap. Skipped rather than bent
- * round the cut, so the rest of the disc fills as it would and the cut row is
- * a chord, not a ledge the cap's cards pile along.
- */
+// The spiral's body. `cut` is the flat edge at +y, or Infinity; about() puts it
+// on top. `n` steps through the golden sequence, skipping angles that land in the
+// cut-off cap rather than bending them, so the cut row is a chord.
 function phyllotaxis(boxes: Box[], phase: number, cut: number): Placed[] {
   const golden = Math.PI * (3 - Math.sqrt(5));
   const laid = clearGround(boxes), { placed } = laid;
@@ -652,8 +624,8 @@ function phyllotaxis(boxes: Box[], phase: number, cut: number): Placed[] {
         aim(b, b === a ? straight : undefined);
       }
     }
-    // Every angle tried landed in the cap: any way down will do, and one does,
-    // since the cut clears the tallest card standing on the centre line.
+    // Every angle landed in the cap: any way down will do, since the cut clears the
+    // tallest card on the centre line.
     for (let k = 0; !best.at && k < FLAT_TRIES; k++) aim(-Math.PI * (k + 0.5) / FLAT_TRIES);
     // SAFETY: rays are never axis-aligned here, so slideOut() always lands,
     // and the downward rays above always clear the cut.
@@ -664,24 +636,16 @@ function phyllotaxis(boxes: Box[], phase: number, cut: number): Placed[] {
   return placed;
 }
 
-/**
- * A disc laid about the origin, put about its centre. The cut is worked out at
- * +y, and layout space runs the board's y the other way (arrange() negates it),
- * so a cut layout is mirrored to put it on top. An uncut one is left as it
- * always was.
- */
+// Put an origin-laid disc about its centre. Layout space runs y the other way
+// (arrange() negates it), so a cut layout is mirrored to put the cut on top.
 function about(center: Point, placed: Placed[], cut: number): Point[] {
   const side = cut < Infinity ? -1 : 1;
   return placed.map(p => ({ x: center.x + p.x, y: center.y + side * p.y }));
 }
 
-/**
- * Square the top row against the cut. A skipped angle leaves the cards under
- * the cap short of it, each at its own height. Each card in the chord's span
- * within half its height of the cut rises straight up to the cut or the card
- * above. Only inside the chord, since lifting the flanks grew shoulders, and
- * only half a card, since a whole one left a hole under the row.
- */
+// Square the top row against the cut: cards within the chord and within half
+// their height of it rise to the cut or the card above. Lifting the flanks would
+// grow shoulders; lifting by more would leave a hole under the row.
 function liftToCut(placed: Placed[], cut: number): void {
   const reach = Math.max(...placed.map(p => Math.hypot(p.x, p.y) + p.hh));
   const chord = Math.sqrt(Math.max(0, reach * reach - cut * cut));
@@ -721,12 +685,3 @@ function ringCell(n: number): [number, number] {
   return [-ring + 1 + i, -ring];
 }
 
-/** Small deterministic PRNG, so a scatter re-run looks the same. */
-function mulberry32(seed: number): () => number {
-  return function () {
-    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}

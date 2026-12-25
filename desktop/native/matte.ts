@@ -8,6 +8,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import { join } from 'node:path';
 import { app, utilityProcess, type UtilityProcess } from 'electron';
+import type { InferenceSession } from 'onnxruntime-node';
 import { log } from '../log.ts';
 import { download } from '../updates.ts';
 import { FINE_SIDE, pickModel, type FineModel } from './matte-models.ts';
@@ -16,13 +17,7 @@ import type { ChildAnswer, ChildJob } from './matte-child.ts';
 /** The model's fixed input square. Same constant as canvas/matte-worker.js. */
 const SIDE = 320;
 
-type Session = {
-  inputNames: string[];
-  outputNames: string[];
-  run(feeds: Record<string, unknown>): Promise<Record<string, { data: Float32Array }>>;
-};
-
-let session: Promise<Session | null> | null = null;
+let session: Promise<InferenceSession | null> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 // File path, not app:// — onnxruntime-node reads paths, not protocol URLs.
@@ -39,7 +34,7 @@ function modelPath(): string | null {
 }
 
 // Null is final — missing model or broken runtime does not get better on retry.
-async function load(): Promise<Session | null> {
+async function load(): Promise<InferenceSession | null> {
   const path = modelPath();
   if (!path) {
     log('warn', 'no u2netp model beside the app - the wasm worker stays');
@@ -59,13 +54,7 @@ async function load(): Promise<Session | null> {
         logSeverityLevel: 3,
       });
       log('info', 'matte session ready', { provider });
-      const { inputNames, outputNames } = made;
-      // SAFETY: runOne() feeds only float32 ort.Tensors keyed by inputNames. u2netp's outputs
-      // are float32, and runOne() null-checks `data` and copies it inside its try/catch.
-      const run = (feeds: Record<string, unknown>) =>
-        made.run(feeds as Parameters<typeof made.run>[0]) as
-          Promise<Record<string, { data: Float32Array }>>;
-      return { inputNames: [...inputNames], outputNames: [...outputNames], run };
+      return made;
     } catch (err) {
       // Expected — no GPU, wrong driver, missing provider. cpu is the fallback.
       log('info', 'matte provider declined', { provider, err: String(err) });
@@ -102,7 +91,7 @@ async function runOne(input: Float32Array): Promise<Float32Array | null> {
     const out = await sess.run(feeds);
     // First output (d0) is the fused prediction; others are coarser side outputs.
     const map = out[sess.outputNames[0]];
-    if (!map?.data) return null;
+    if (!(map?.data instanceof Float32Array)) return null;
     // Copied — ORT owns and reuses the tensor buffer.
     return Float32Array.from(map.data);
   } catch (err) {

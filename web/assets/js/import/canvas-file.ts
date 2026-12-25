@@ -1,8 +1,6 @@
-// JSON Canvas files in and out; storage/json-canvas.ts is the format itself.
-// In: a dropped .canvas is merged into the board as one undo step, its file
-// nodes found among the files dropped with it (a vault folder, or the pictures
-// beside it). Out: a zip of the .canvas and a folder of its files, laid out to
-// be unpacked at the top of an Obsidian vault.
+// JSON Canvas in and out (format: storage/json-canvas.ts). A dropped .canvas
+// merges as one undo step with the files dropped beside it; export is a zip to
+// unpack at the top of an Obsidian vault.
 
 import { board, mergeBoard, select } from '../state.ts';
 import { normalizeBoard } from '../board-schema.ts';
@@ -26,11 +24,8 @@ export const looksLikeCanvas = (f: File) => /\.canvas$/i.test(f.name);
 const plain = (p: string) => p.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
 const leaf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/**
- * Merge a .canvas into the board. `companions` are the other files of the same
- * drop, where its file nodes are looked for: by vault path first, then by name
- * alone. A file node with no match comes in as a note naming the file.
- */
+/** File nodes are sought in `companions`, by vault path then name; a miss
+ *  becomes a note naming the file. */
 export async function importCanvas(file: File, companions: File[]): Promise<boolean> {
   const job = busy('Reading ' + file.name);
   const same = onThisBoard();
@@ -62,12 +57,8 @@ export async function importCanvas(file: File, companions: File[]): Promise<bool
       text: async (body, name) => keep(new File([body], name, { type: 'text/markdown' }), 'text'),
     });
     if (!(await same())) return false;
-    const incoming = normalizeBoard({ items, connections });
-    const taken = new Set([...board.items.map(i => i.id), ...board.trash.map(t => t.item.id)]);
-    const plan = planMerge(incoming, taken, board.items);
-    const n = mergeBoard(plan, 'Import ' + file.name);
+    const n = mergeCards({ items, connections }, 'Import ' + file.name);
     if (!n) { toast('There was nothing on that canvas to bring in'); return false; }
-    select(plan.items.map(i => i.id));
     toast(`Brought in ${n} card${n === 1 ? '' : 's'} from ${file.name}`
       + (unmatched
         ? `. ${unmatched} of its files ${unmatched === 1 ? 'was' : 'were'} not in the drop and came in as `
@@ -82,14 +73,22 @@ export async function importCanvas(file: File, companions: File[]): Promise<bool
   }
 }
 
+/** Foreign cards merged onto the board as one undo step, and selected. Returns
+ *  how many arrived. Also used by import/pur-file.ts. */
+export function mergeCards(data: { items: unknown, connections: unknown }, label: string): number {
+  const incoming = normalizeBoard(data);
+  const taken = new Set([...board.items.map(i => i.id), ...board.trash.map(t => t.item.id)]);
+  const plan = planMerge(incoming, taken, board.items);
+  const n = mergeBoard(plan, label);
+  if (n) select(plan.items.map(i => i.id));
+  return n;
+}
+
 /** A name that is a file name on every system. */
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 120) || 'file';
 
-/**
- * The board as `<title>.canvas` and a `<title> files/` folder beside it, in
- * one zip. A card whose bytes are not in memory is written as a text node
- * with its name, so the canvas still says it was there.
- */
+/** `<title>.canvas` and `<title> files/` in one zip; a card with no bytes
+ *  becomes a text node with its name. */
 export async function exportCanvas(): Promise<boolean> {
   const base = safeName(board.title || 'board');
   const folder = `${base} files`;

@@ -61,6 +61,17 @@ export function bytes(n, seed = 1) {
 /** Bytes that compress hard - a run of one value. For ratio/bomb tests. */
 export const zeros = n => new Uint8Array(n);
 
+/** A number as bytes, for hand-built files: little or big endian. */
+export const le16 = n => [n & 255, (n >>> 8) & 255];
+export const le32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+export const be16 = n => [(n >>> 8) & 255, n & 255];
+export const be32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+
+/** Source without block comments and whole-line `//` ones. An inline `//`
+ *  stays, so a URL inside a string survives. */
+export const code = src =>
+  src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+
 /** Next microtask. The fake below is asynchronous the way IndexedDB is. */
 export const soon = fn => Promise.resolve().then(fn);
 
@@ -73,13 +84,13 @@ export function memoryStore() {
     if (!stores.has(name)) stores.set(name, new Map());
     return stores.get(name);
   };
-  const stats = { writes: 0, deletes: 0 };
+  const stats = { writes: 0, deletes: 0, clears: 0 };
   const backend = {
     get: async (s, k) => of(s).get(k),
     set: async (s, k, v) => { stats.writes++; of(s).set(k, v); },
     del: async (s, k) => { stats.deletes++; of(s).delete(k); },
     keys: async s => [...of(s).keys()],
-    clear: async s => { of(s).clear(); },
+    clear: async s => { stats.clears++; of(s).clear(); },
     getMany: async (s, keys) => keys.map(k => of(s).get(k)),
     setMany: async (s, entries) => {
       for (const [k, v] of entries) { stats.writes++; of(s).set(k, v); }

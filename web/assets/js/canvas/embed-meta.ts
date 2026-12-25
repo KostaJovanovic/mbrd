@@ -1,18 +1,6 @@
-// Fetches a player card's title (and, for Spotify, its cover art) and stores
-// them on the card. The one place in the app that reaches the network to
-// decorate a card - see the local-first note in canvas/renderers.ts, which this
-// deliberately steps outside of. It runs only when a player is pressed (the
-// canvas card, a Feed tile, the viewer), the moment the frame contacts the
-// provider anyway, and only for a card that has no title stored yet. Drawing a
-// card fetches nothing.
-//
-// Spotify and YouTube, each through its own oembed (both send a CORS header the
-// browser can read). Spotify also carries a cover on i.scdn.co, stored as an
-// asset; YouTube's reply is the title alone. Any other provider returns early.
-//
-// Nothing here runs at import: enrichEmbed is called from the injected hook in
-// renderers.ts (setEmbedEnrich), wired in main.ts, so the module stays loadable
-// in a test with no network.
+// Fetches a player card's title (Spotify: and cover) through the provider's
+// oembed. The one place a card reaches the network, and only on a press of play:
+// drawing fetches nothing. Injected by main.ts (setEmbedEnrich).
 
 import { embedFor } from './embed.ts';
 import { linkURL } from './links.ts';

@@ -1,7 +1,5 @@
-// Extract the embedded preview picture from documents (OOXML, ODF, Krita,
-// Procreate, iWork, Sketch, PSD, PDN). ZIP families use storage/zip.ts; PSD
-// walks Image Resources; PDN decodes base64 from its XML header. Every path
-// returns null on failure — the card stays named. Original file is untouched.
+// The embedded preview of documents: ZIP families (storage/zip.ts), PSD Image
+// Resources, PDN's base64 header. Failure returns null and the card stays named.
 
 import { readZip } from '../storage/zip.ts';
 import { extOf } from '../util.ts';
@@ -9,16 +7,29 @@ import { oversize, isOversize, mb } from '../consent.ts';
 // PE icons (pe.ts) and app/book packages (packages.ts) — dispatched from bakedPreview().
 import { exeIcon, isExecutable } from './pe.ts';
 import { packagePicture, isPackage } from './packages.ts';
-import { isDrawablePng } from './winimage.ts';
+import { isDrawablePng, isPng } from './winimage.ts';
+import { fromBase64 } from '../bytes.ts';
 import { openCompound, compoundPicture, isCompoundExt } from './cfbf.ts';
 import { carvedPicture, isCarved } from './carved.ts';
 
 /** Ceiling for opening one document container. Separate from zip.ts's board-archive limit. */
-// Exported for import/slide.ts.
-export const MAX_CONTAINER = 96 * 1024 * 1024;
+const MAX_CONTAINER = 96 * 1024 * 1024;
 
 /** Cap on inflated size (not compressed). Six run at once under IMPORT_WORKERS. */
-export const MAX_INFLATED = 192 * 1024 * 1024;
+const MAX_INFLATED = 192 * 1024 * 1024;
+
+/** A document container's entries, under this module's two ceilings. `what` and
+ *  `to` word the question asked past the first one. */
+export async function openContainer(file: Blob, what: string, to: string, lift: boolean) {
+  // Thrown, not returned: a question the caller must ask via consent.ts.
+  if (!lift && file.size > MAX_CONTAINER) {
+    throw oversize(
+      'container-bytes',
+      `This ${what} is ${mb(file.size)}, past the ${mb(MAX_CONTAINER)} one is opened at to ${to}.`,
+    );
+  }
+  return readZip(file, { entry: MAX_INFLATED, total: MAX_INFLATED, lift });
+}
 
 /** A preview under a kilobyte is not one. Same floor import/preview.ts uses. */
 const MIN_IMAGE = 512;
@@ -114,14 +125,6 @@ export async function bakedPreview(file: File, lift = false): Promise<File | nul
     }
     const family = FAMILY.get(ext);
     if (!family) return null;
-    // Thrown (not returned) — a question the caller must ask via consent.ts.
-    if (!lift && file.size > MAX_CONTAINER) {
-      throw oversize(
-        'container-bytes',
-        `This document is ${mb(file.size)}, past the ${mb(MAX_CONTAINER)} one is opened at to look for `
-        + 'the preview picture inside it.',
-      );
-    }
     return await fromZip(file, WELLS[family], lift);
   } catch (err) {
     // Rethrow Oversize — it is a question, not a failure.
@@ -137,8 +140,7 @@ export async function bakedPreview(file: File, lift = false): Promise<File | nul
 // ---------------------------------------------------------------------------
 
 async function fromZip(file: Blob, paths: string[], lift = false): Promise<File | null> {
-  // Own inflate ceiling (not the board archive's) — six of these run at once.
-  const entries = await readZip(file, { entry: MAX_INFLATED, total: MAX_INFLATED, lift });
+  const entries = await openContainer(file, 'document', 'look for the preview picture inside it', lift);
   for (const path of paths) {
     const bytes = entries.get(path);
     if (!bytes || bytes.length < MIN_IMAGE) continue;
@@ -155,8 +157,7 @@ function imageType(b: Uint8Array): { ext: string, mime: string } | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
     return { ext: 'jpg', mime: 'image/jpeg' };
   }
-  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
-      && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) {
+  if (isPng(b)) {
     // CgBI PNG passes the signature but only decodes in Apple's software.
     return isDrawablePng(b) ? { ext: 'png', mime: 'image/png' } : null;
   }
@@ -184,11 +185,8 @@ function named(bytes: Uint8Array<ArrayBuffer>): File | null {
 }
 
 // ---------------------------------------------------------------------------
-// PSD
+// PSD: 26-byte header, then Image Resources with a JPEG composite (1036/1033).
 // ---------------------------------------------------------------------------
-//
-// PSD: 26-byte header, then Image Resources — a chain of records containing a
-// JPEG composite (resource 1036/1033). Only the front of the file is read.
 
 /** How far into a PSD the resource chain is allowed to be looked for. */
 const PSD_SCAN = 8 * 1024 * 1024;
@@ -256,11 +254,9 @@ const file1 = (bytes: Uint8Array<ArrayBuffer>) =>
   new File([bytes], 'preview.jpg', { type: 'image/jpeg' });
 
 // ---------------------------------------------------------------------------
-// PDN  -  Paint.NET
+// PDN (Paint.NET): magic, 24-bit LE length, XML with a base64 PNG in
+// `<thumb png="...">`. The layers are .NET objects.
 // ---------------------------------------------------------------------------
-//
-// PDN: 4-byte magic, 24-bit LE length, then XML with a base64 PNG thumbnail
-// in `<thumb png="...">`. Layers are .NET objects — not readable here.
 
 /** Cap on XML header read. Thumbnail is tens of KB of base64. */
 const PDN_MAX_XML = 4 * 1024 * 1024;
@@ -276,20 +272,10 @@ async function fromPdn(file: Blob): Promise<File | null> {
   const xml = new TextDecoder().decode(await file.slice(7, 7 + len).arrayBuffer());
   const b64 = xml.match(/<thumb\s+png="([A-Za-z0-9+/=\s]*)"/i)?.[1];
   if (!b64) return null;
-  const png = fromBase64(b64);
+  let png;
+  // Whitespace stripped: an XML attribute may wrap. A throw is bad base64.
+  try { png = fromBase64(b64.replace(/\s+/g, '')); } catch { return null; }
   // Verified by signature.
-  if (!png || png.length < MIN_IMAGE || imageType(png)?.ext !== 'png') return null;
+  if (png.length < MIN_IMAGE || imageType(png)?.ext !== 'png') return null;
   return new File([png], 'preview.png', { type: 'image/png' });
-}
-
-/** Base64 to bytes. Whitespace stripped (XML attributes may wrap). Returns null on bad input. */
-function fromBase64(s: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    const bin = atob(s.replace(/\s+/g, ''));
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch {
-    return null;
-  }
 }

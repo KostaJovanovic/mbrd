@@ -1,14 +1,9 @@
-// Sticker pad: a panel of shapes (drag or tap-then-tap onto the board). It
-// flies in from the right edge the way the sidebar does and cannot be moved or
-// resized. Favourites are app-wide (localStorage, not .mbrd) because a board
-// carries your stickers, not your picks. Last category is session-only.
-//
-// Nothing here touches `document` at import time - every reach is inside
-// initStickerWindow() or a handler that runs after it.
+// Sticker pad: a fixed panel of shapes, dragged or tapped onto the board.
+// Favourites are app-wide (localStorage), not in the .mbrd; the last category is
+// session-only. Nothing touches `document` at import time.
 
 import { readPrefJSON, writePref } from '../prefs.ts';
-import { div, markClosed, readToken } from '../util.ts';
-import { cue } from '../cuelume/engine.ts';
+import { capturePointerSafely, div, icon, makeEl, markClosed, readToken, releasePointerSafely } from '../util.ts';
 import { bus, wouldStick, byId } from '../state.ts';
 import { queryAround } from '../canvas/spatial.ts';
 import { defaultSize } from '../canvas/renderers.ts';
@@ -23,17 +18,11 @@ import type { Sticker } from '../stickers/catalogue.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { baseMs, fastMs, travelMs } from '../canvas/viewport.ts';
 
-/**
- * What this window asks of the command surface: one verb. Handed in rather
- * than imported, the same seam ui/toolbar.ts and ui/hud.ts use - commands.ts
- * imports this module, and the arrow only goes one way.
- */
+/** Handed in, not imported: commands.ts imports this module. */
 export interface StickerCommands {
   addStickerAt: (shape: string, at: { x: number, y: number }) => void;
 }
 
-const CLOSE_ICON =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const FAV_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.9 9.8 5.6 13.9 6.2 10.9 9.1 11.6 13.2 8 11.3 4.4 13.2 5.1 9.1 2.1 6.2 6.2 5.6z"/></svg>';
 
@@ -72,14 +61,10 @@ export function initStickerWindow(viewport: Viewport, commands: StickerCommands)
   cmds = commands;
   registerPanel('stickers', openStickerWindow, closeStickerWindow);
 
-  // A board swap takes the window with it - not because shapes change, but
-  // because everything else on screen tears down and a window left floating
-  // over a gone board would be the one thing that looked like a bug.
+    // A board swap takes the window with it.
   bus.on('board:load', () => { disarm(); closeStickerWindow(); });
 
-  // The armed tap. Capture phase on the viewport, so it lands before the
-  // ordinary press pipeline can select something or start a pan - an armed
-  // board is placing a sticker and doing nothing else.
+    // Capture phase, so an armed tap lands before select or pan can start.
   const surface = document.getElementById('viewport');
   surface?.addEventListener('pointerdown', e => {
     if (!armed || e.button !== 0) return;
@@ -100,9 +85,7 @@ export function initStickerWindow(viewport: Viewport, commands: StickerCommands)
   }, true);
 }
 
-// ---------------------------------------------------------------------------
-// The window
-// ---------------------------------------------------------------------------
+// --- The window ---
 
 /** The toolbar's Stickers button: open it if closed, close it if open. */
 export function toggleStickerWindow() {
@@ -116,12 +99,11 @@ function openStickerWindow() {
   const head = div('sheet-head');
   const title = div('sheet-title');
   title.textContent = 'Stickers';
-  const close = document.createElement('button');
+  const close = makeEl('button', 'sheet-btn sheet-close');
   close.type = 'button';
-  close.className = 'sheet-btn sheet-close';
   close.setAttribute('aria-label', 'Close stickers');
-  close.innerHTML = CLOSE_ICON;
-  close.addEventListener('click', () => { cue('pick'); closeStickerWindow(); });
+  close.append(icon('i-close'));
+  close.addEventListener('click', () => closeStickerWindow());
   head.append(title, close);
 
   body = div('sticker-window-body');
@@ -143,26 +125,17 @@ export function closeStickerWindow() {
   panelHidden('stickers');
 }
 
-// ---------------------------------------------------------------------------
-// The grid
-// ---------------------------------------------------------------------------
+// --- The grid ---
 
-/**
- * Build the whole body: the favourites row, then every category in order.
- *
- * Rebuilt whole rather than patched on a favourite toggle - the favourites row
- * is a *second* place a shape appears, and keeping two tiles in step is more
- * code than remaking forty-five buttons. Happens on a click, not a frame.
- */
+/** Favourites then every category, rebuilt whole on a toggle: a shape appears in
+ *  two places. */
 function renderBody() {
   if (!body) return;
   body.replaceChildren();
 
   const favs = favourites();
   if (favs.length) {
-    // No heading text beyond the word - being at the top says most of what
-    // "favourites" needs to. stickerShape() answers null for a retired id;
-    // favourites() has already dropped those, so this just keeps the type honest.
+        // favourites() already dropped retired ids; this keeps the type honest.
     const pinned: Sticker[] = [];
     for (const id of favs) {
       const shape = stickerShape(id);
@@ -178,17 +151,10 @@ function renderBody() {
     body.append(h, gridOf(shapes, false));
   }
 
-  // Back to the shelf this session was last using. Instant, not smooth - the
-  // window just appeared, and scrolling while you watch reads as the app
-  // doing something rather than remembering something.
-  //
-  // Measured against the first child, not `body`: both offsetTops are
-  // relative to .sticker-window, so subtracting them directly baked in the
-  // body's padding and heading's margin, opening the pad a few pixels down
-  // with "Marks" sliced off the top even on a fresh window - looked like a
-  // font bug, which is why it survived so long. Not a blanket scrollTop = 0
-  // either: that breaks the moment a favourite exists and the Favourites
-  // shelf sits above Marks.
+    // Back to this session's last shelf, instantly. Measured against the first
+    // child, not `body`: offsetTops are relative to .sticker-window, so the body's
+    // padding would leave "Marks" clipped. Not scrollTop = 0, which skips past
+    // nothing when a Favourites shelf sits above.
   const at = body.querySelector<HTMLElement>(`[data-cat="${lastCategory}"]`);
   // SAFETY: every child of the window's body is a shelf built with div(), so
   // the first is an HTMLElement. Null kept for an empty body.
@@ -197,8 +163,7 @@ function renderBody() {
 }
 
 function heading(text: string) {
-  const h = document.createElement('h3');
-  h.className = 'sticker-cat';
+  const h = makeEl('h3', 'sticker-cat');
   h.textContent = text;
   return h;
 }
@@ -210,11 +175,8 @@ function gridOf(shapes: Sticker[], inFavourites: boolean) {
 }
 
 /**
- * One shape, as a tile.
- *
- * A div with role="button", not a real <button>: the favourite star is a
- * button of its own in the corner, and a button inside a button is markup no
- * browser agrees about. Keyboard support is wired by hand to make up for it.
+ * One shape, as a tile. A div with role="button": the favourite star is a button
+ * of its own, and buttons can't nest. Keyboard support is wired by hand.
  */
 function tile(entry: Sticker, inFavourites: boolean) {
   const el = div('sticker-tile');
@@ -225,9 +187,8 @@ function tile(entry: Sticker, inFavourites: boolean) {
   el.title = entry.name;
   el.append(shapeArt(entry.id, entry.tint));
 
-  const fav = document.createElement('button');
+  const fav = makeEl('button', 'sticker-fav');
   fav.type = 'button';
-  fav.className = 'sticker-fav';
   fav.innerHTML = FAV_ICON;
   const on = favourites().includes(entry.id);
   fav.setAttribute('aria-pressed', String(on));
@@ -237,9 +198,7 @@ function tile(entry: Sticker, inFavourites: boolean) {
   // pointerdown, and without stopping it here a star press would start
   // dragging the shape out of the window.
   fav.addEventListener('pointerdown', e => e.stopPropagation());
-  // A toggle, not an action, so it says which way it went - same pair the
-  // panel's checkboxes use.
-  fav.addEventListener('click', e => { e.stopPropagation(); cue(on ? 'off' : 'on'); toggleFavourite(entry.id); });
+  fav.addEventListener('click', e => { e.stopPropagation(); toggleFavourite(entry.id); });
   el.append(fav);
   if (inFavourites) el.classList.add('is-favourite');
 
@@ -252,28 +211,18 @@ function tile(entry: Sticker, inFavourites: boolean) {
   return el;
 }
 
-/**
- * An <svg> showing one shape out of the sprite. Tint goes on the artwork
- * itself, matching where items.css reads it from - one rule per colour,
- * shared by all five places a sticker is drawn. A tile shows the shape's own
- * default, the whole promise of the pad: the sticker you place is the one you saw.
- */
+/** An <svg> showing one shape from the sprite. Tint goes on the artwork, where
+ *  items.css reads it. */
 function shapeArt(id: string, tint: number) {
   const svg = stickerArt(id);
   if (tint) svg.dataset.tint = String(tint);
   return svg;
 }
 
-// ---------------------------------------------------------------------------
-// Favourites
-// ---------------------------------------------------------------------------
+// --- Favourites ---
 
-/**
- * The pinned shapes, as ids. Read through the catalogue rather than trusted:
- * localStorage is same-origin storage anybody with a console can edit, and a
- * bad id would otherwise land in a `<use href>`. Also tidies up after a
- * renamed or retired shape.
- */
+/** The pinned ids, checked against the catalogue: localStorage is editable and a
+ *  bad id would land in a `<use href>`. */
 function favourites(): string[] {
   const raw = readPrefJSON<unknown>(FAV_KEY, []);
   if (!Array.isArray(raw)) return [];
@@ -288,9 +237,7 @@ function toggleFavourite(id: string) {
   renderBody();
 }
 
-// ---------------------------------------------------------------------------
-// Tap to arm
-// ---------------------------------------------------------------------------
+// --- Tap to arm ---
 
 /** The armed shape, or null. Read by the Mobile feed's own tap-to-place path. */
 export const armedSticker = () => armed;
@@ -301,9 +248,7 @@ function arm(entry: Sticker) {
   if (same) return;                       // tapping the armed tile puts it down
   armed = { shape: entry.id, tint: entry.tint };
   lastCategory = entry.cat;
-  // Two marks, because two things have to say it: the held-down tile shows
-  // what's in your hand, the root class lets the board carry a loaded cursor.
-  // Either alone leaves half the app looking ordinary while armed.
+    // The tile shows what is in hand; the root class loads the board's cursor.
   markArmed();
   document.documentElement.classList.add('sticker-arming');
 }
@@ -322,24 +267,16 @@ function markArmed() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Drag a tile onto the board
-// ---------------------------------------------------------------------------
+// --- Drag a tile onto the board ---
 
-/**
- * A press on a tile, which may still turn out to be either gesture.
- *
- * Nothing decided here: the ghost isn't made until the pointer clears the
- * slop, and a press that never does is a tap - so the same press arms on a
- * phone and drags on a desktop without guessing which one it is.
- */
+/** A press on a tile: a tap arms, and past the slop it becomes a drag. */
 function startTileDrag(e: PointerEvent, entry: Sticker) {
   if (e.button !== 0) return;
   e.preventDefault();
   // SAFETY: currentTarget is the tile this listener was bound to, which is the
   // one target a handler can be sure of.
   const el = e.currentTarget as HTMLElement;
-  el.setPointerCapture?.(e.pointerId);
+  capturePointerSafely(el, e.pointerId);
   const r = el.getBoundingClientRect();
   const grab = { x: e.clientX - (r.left + r.width / 2), y: e.clientY - (r.top + r.height / 2) };
   drag = { entry, el, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null, grab };
@@ -355,12 +292,8 @@ function startTileDrag(e: PointerEvent, entry: Sticker) {
     at = { x: ev.clientX, y: ev.clientY };
     if (!drag.ghost) {
       if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < DRAG_SLOP) return;
-      // It has become a drag, and the window gets out of the way for good -
-      // it used to fade to 55% instead, still standing over most of the
-      // board on a phone. Safe to close mid-gesture: pointer listeners are
-      // on `window`, not the tile, so the drag survives; closeStickerWindow()
-      // slides out and only removes the element on transitionend or a
-      // 500ms backstop, so the tile is still there when the drag ends.
+            // A drag: the window leaves for good. Safe mid-gesture, since the pointer
+            // listeners are on `window` and the element outlives the slide.
       closeStickerWindow();
       drag.ghost = makeGhost(entry);
       document.body.append(drag.ghost);
@@ -388,9 +321,7 @@ function startTileDrag(e: PointerEvent, entry: Sticker) {
     // Landed, it settles into the sticker's box there; let go anywhere else it
     // goes back to its tile, if the pad is still on screen, or shrinks away.
     if (ghost) settleGhost(ghost, dropped ? landingBox(m) : tileBox(drag.el));
-    // The window may have closed under this tile already, and releasing a
-    // pointer the element no longer captures throws rather than no-opping.
-    try { drag.el.releasePointerCapture?.(ev.pointerId); } catch { /* already gone */ }
+    releasePointerSafely(drag.el, ev.pointerId);
     drag = null;
     showStickTarget(null);
     removeEventListener('pointermove', move);
@@ -404,9 +335,7 @@ function startTileDrag(e: PointerEvent, entry: Sticker) {
     else if (!ghost && ev.type === 'pointerup') arm(entry);
   };
 
-  // On the window, not the tile, even though the tile holds capture: capture
-  // keeps events coming to the tile, and these listen for them on the way
-  // past - a drag ending over the board still has to be heard.
+    // On window, not the tile: a drag ending over the board must still be heard.
   addEventListener('pointermove', move);
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
@@ -441,15 +370,11 @@ function landingBox(m: { x: number, y: number }): GhostBox | null {
   return vp ? { cx: m.x, cy: m.y, w: defaultSize('sticker').w * vp.zoom } : null;
 }
 
-/**
- * The ghost let go of: settled into `to` and faded as it arrives, so it hands
- * over to the sticker (whose own entrance plays there, canvas/items.ts) or to
- * the tile, rather than vanishing. With nowhere to go it shrinks away where it
- * is; with motion reduced it is simply gone.
- */
+/** Settles the ghost into `to`, fading, so it hands over to the sticker or tile.
+ *  With nowhere to go it shrinks; with motion reduced it is just removed. */
 function settleGhost(g: HTMLElement, to: GhostBox | null) {
   const ms = baseMs();
-  if (!(travelMs() > 0) || !(ms > 1) || typeof g.animate !== 'function' || !g.offsetWidth) return void g.remove();
+  if (!(travelMs() > 0) || !(ms > 1) || !g.offsetWidth) return void g.remove();
   const w = g.offsetWidth, h = g.offsetHeight;
   const from = g.style.translate || '0px 0px';
   const end = to
@@ -471,25 +396,18 @@ function overBoard(clientX: number, clientY: number) {
 }
 
 /**
- * What the shape would stick to if it were let go here, or null - the same
- * question the note drag asks mid-flight, of a box not on the board yet
- * (wouldStick()). The rider is a bare `{ type }` stub, since there's no item
- * yet and type is all the answer turns on: a sticker may land on a fence or
- * the title card, where a note may not.
+ * What the shape would stick to if let go here, or null (wouldStick()). The
+ * rider is a `{ type }` stub: type is all the answer turns on.
  */
 function hostUnderPointer(clientX: number, clientY: number) {
   if (!overBoard(clientX, clientY)) return null;
   const at = vp!.toWorld(clientX, clientY);
-  // Every sticker is the same fixed square (defaultSize), so the measured box
-  // is the box the drop will make. Stops being true the day a shape gets a
-  // size of its own.
+    // Every sticker is the same fixed square, until a shape gets its own size.
   const size = defaultSize('sticker');
   // No id to exclude: there is no item yet, which is the whole point of asking.
   const box = { x: at.x, y: at.y, w: size.w, h: size.h };
   const host = wouldStick(box, undefined, { type: 'sticker' }, queryAround(box));
-  // byId, because wouldStick hands back the live item and a host deleted
-  // between two pointer moves would otherwise put the ring on a node that is on
-  // its way off the board.
+    // byId: a host deleted between two pointer moves must not get the ring.
   return host && byId(host.id) ? host : null;
 }
 

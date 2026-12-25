@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { WEB, JS, read } from './helpers.js';
 import { FLYOUTS, arrangeEntries, noteEntries, colourEntries, computedHex } from '../web/assets/js/ui/flyout.ts';
 import { ARRANGEMENTS } from '../web/assets/js/arrange/arrangements.ts';
-import { NOTE_TINTS, addNote } from '../web/assets/js/import/drop.ts';
+import { addNote } from '../web/assets/js/import/drop.ts';
+import { NOTE_TINTS } from '../web/assets/js/canvas/note-model.ts';
 import { fresh } from './state-fixtures.js';
 
 const html = read(join(WEB, 'index.html'));
@@ -208,18 +209,6 @@ test('ui/menu.js can draw the two row kinds these lists use', () => {
   assert.match(menu, /entry\.swatch/, 'the renderer no longer handles a swatch row');
   assert.match(menu, /entry\.range/, 'the renderer no longer handles a range row');
   assert.match(menu, /export function openAnchored/, 'the anchored open has gone');
-});
-
-test('the flyout wears the menu panel and no shape of its own', () => {
-  // Used to assert the opposite: an `.is-flyout` block squaring two
-  // corners. That second shape escaped - openAnchored() applied it to every
-  // anchored menu, drawing the settings panel's colour picker with a side
-  // missing. One shape now; this checks the variant hasn't come back.
-  const css = read(join(WEB, 'assets', 'css', 'menu.css'));
-  assert.doesNotMatch(css, /\.is-flyout/, 'a second panel shape is back in menu.css');
-  assert.match(css, /#ctx-menu, #ctx-child\s*\{/, 'the menu panel has no rule');
-  assert.match(css, /\.ctx-chip\s*\{/, 'the colour chips have no rule');
-  assert.match(css, /\.ctx-range\s*\{/, 'the spacing row has no rule');
 });
 
 test('the spacing dial is drawn as a slider on this paper, not the browser default', () => {

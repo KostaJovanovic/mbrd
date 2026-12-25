@@ -58,26 +58,11 @@ export type BusEvents = {
  */
 export const bus = emitter<BusEvents>();
 
-/**
- * What is selected, by id. A live Set rather than a snapshot: read on hot
- * paths (every drag frame asks what it's moving), so copying per read
- * would be the wrong trade.
- */
+/** Selected ids, a live Set read on every drag frame. */
 export const selection = new Set<string>();
 
-/**
- * The three writes to that Set that announce themselves. Live beside the Set
- * rather than in state.ts because they're not board mutations - nothing is
- * dirtied, nothing to undo - so they never needed the mutation door.
- *
- * Callers wanting a *quiet* write (no announcement) still write to the Set
- * directly - loadBoard() and a command's undo half both do. That's why these
- * are three small functions rather than a Set wrapper: the quiet path must
- * stay available.
- *
- * `selectAll()` isn't here - it needs the item list from board-model.ts,
- * which imports this module - so it stays in state.ts as a one-liner over this.
- */
+/** The announcing writes; a quiet write (loadBoard(), undo) goes to the Set.
+ *  selectAll() is in state.ts, since it needs the items. */
 export function select(ids: Iterable<string>, additive = false) {
   if (!additive) selection.clear();
   for (const id of ids) selection.add(id);
@@ -98,18 +83,9 @@ export function deselect(id: string) {
 }
 
 /**
- * Whether a tap adds to the selection instead of replacing it. Not board
- * state (nothing dirtied, nothing to undo, deliberately not saved), but it
- * changes what the three writers above mean, so it lives beside them.
- *
- * **Exists because a finger has no Shift key.** A phone's only other ways to
- * hold more than one card are a drag band or Select all, neither of which can
- * say "these four" - so this mode lets a tap-per-card gesture work without
- * breaking a normal tap's one-card meaning.
- *
- * While on: a tap toggles instead of replacing, and a pan/bare tap/menu no
- * longer clears the selection. Otherwise unchanged - drag, pan, pinch all work
- * as before. Ends from its menu row, Escape, or a board loading underneath it.
+ * Touch multi-select (a finger has no Shift): a tap toggles, and pan, bare tap
+ * or menu keep the selection. Ends from its menu row, Escape or a load. Not
+ * saved.
  */
 let multiSelect = false;
 
@@ -124,38 +100,13 @@ export function setMultiSelect(on: boolean) {
   bus.emit('selection');
 }
 
-/**
- * Put the mode down without announcing it, for loadBoard()'s reset - it's
- * mid-replace here, and an early event would have listeners paint against an
- * unfinished board. loadBoard() emits 'selection' itself at the end instead.
- */
+/** Quiet, for loadBoard(), which emits 'selection' itself at the end. */
 export function resetMultiSelect() { multiSelect = false; }
 
 /**
- * Which tags the board is being filtered to, or an empty set for "everything".
- *
- * Here beside the selection because it is the same kind of thing and wants the
- * same two neighbours: a live Set of strings, read on the paint path, changed
- * by a menu, announced on the bus. It is **not board state** - nothing about
- * the board changes, nothing is dirtied, there is nothing to undo - which is
- * exactly the argument the selection's three writers make a few lines up.
- *
- * **Deliberately not saved.** A filter that survived into the .mbrd would mean
- * opening a board and finding two thirds of it faded out, with the reason
- * recorded in a file you cannot see and a control you have not found yet. The
- * cost of not saving it is that a filter has to be set again after a reload,
- * which is a second of work and is never a surprise.
- *
- * It **dims rather than hides**, and that is the whole design: every card stays
- * where it is, stays selectable, stays draggable and stays in every count the
- * app reports. So there is no state in which the board is lying to you about
- * what is on it - which is what a filter that removed cards would be, on a
- * surface whose entire promise is that it shows you your things.
- *
- * A card matches when it carries *any* of the filtered tags rather than all of
- * them. Any is what a person building up a filter means - each tag added shows
- * more, which is legible while clicking - where all narrows to nothing by the
- * third click and looks broken.
+ * The tags filtered to; empty shows everything. Not saved, so a board never
+ * opens faded for an unseen reason. It dims rather than hides, and a card
+ * matches any of the tags.
  */
 export const tagFilter = new Set<string>();
 
@@ -167,14 +118,7 @@ export function setTagFilter(tags: Iterable<string>) {
   bus.emit('filter');
 }
 
-/**
- * Whether the board holds changes that are not in a file.
- *
- * Emits only when the answer *changes*, which is what keeps a drag from
- * announcing "unsaved" sixty times a second - and is also why history has its
- * own event rather than riding on this one: on an already-dirty board, which is
- * every board after the first edit, this goes quiet.
- */
+/** Unsaved changes. Emits only on change, so history has its own event. */
 let dirty = false;
 export const isDirty = () => dirty;
 export function markDirty(v = true) {
@@ -183,17 +127,7 @@ export function markDirty(v = true) {
   bus.emit('board');
 }
 
-/**
- * Put the flag down without announcing it, for a caller that is about to
- * announce something larger.
- *
- * loadBoard() is the caller and the only one. It replaces the board wholesale
- * and then emits 'board' itself, unconditionally, because everything about the
- * board is new - so markDirty(false) there would either be a second 'board' on
- * the same tick or, on a board that happened to be clean already, nothing at
- * all. Neither is what the flag needs to say. Kept separate rather than folded
- * into markDirty as an option, so the quiet write has to be asked for by name.
- */
+/** Quiet, for loadBoard(), which emits 'board' itself. */
 export function resetDirty() {
   dirty = false;
 }

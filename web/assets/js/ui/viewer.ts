@@ -1,18 +1,15 @@
-// Viewer: one item at full size in a showModal() <dialog>. VIEWS table keyed
-// by item type (same shape as RENDERERS). Teardown is load-bearing: mounted
-// videos keep their decoder, blob URLs must be revoked, parsed PDFs hold the
-// whole file, and an open document is saved. A .md, .txt, .fountain or .tex
-// opened to edit goes to the text editor (ui/editor/) - a .tex with its preview
-// beside it (ui/latex-doc.ts); opened plainly, it is read.
-// No document reach at import time (tests/imports.test.js).
+// Viewer: one item at full size in a showModal() <dialog>, by the VIEWS table
+// (ui/editor/ for a text file opened to write in). Teardown is load-bearing:
+// mounted videos keep their decoder, blob URLs must be revoked, a parsed PDF
+// holds the whole file, and an open document is saved.
 
 import {
-  board, bus, byId, select, itemAdjust, itemCrop, itemRotate, itemMatte, flipTransform, setItemText,
+  board, bus, byId, select, adjustFilter, itemCrop, itemRotate, itemMatte, flipTransform, setItemText,
   setItemAscii, renameItem, takeBack,
 } from '../state.ts';
 import type { Command } from '../state.ts';
 import { copyItems } from '../clipboard.ts';
-import { openAnchored, justDismissed } from './menu.ts';
+import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { attachZoomPan, cssEase, DRAG_SLOP, give } from './zoom-pan.ts';
 import { openExternal } from './leaving.ts';
@@ -33,22 +30,16 @@ import {
 import { MARKDOWN, enrichEmbedCard } from '../canvas/renderers.ts';
 import { linkURL } from '../canvas/links.ts';
 import { embedFor, frameFor } from '../canvas/embed.ts';
-import { noteTint } from '../canvas/note-model.ts';
+import { noteTint, noteWords } from '../canvas/note-model.ts';
 import type { NoteEntrance } from '../canvas/notes.ts';
 import { kindName } from '../canvas/item-dom.ts';
 import { renderMarkdown } from './markdown.ts';
 import { LATEX, LATEX_SNIPPETS, latexPreview } from './latex-doc.ts';
-// Statically: the only import the reader needs is storage/zip.ts, already in
-// memory (it opens every .mbrd), plus the browser's DOMParser - nothing to defer.
 import { canReadDocument, readDocument } from './documents.ts';
 import type { Item } from '../board-model.ts';
 
 
-/**
- * How much of a text file the viewer reads - ten times the card's preview,
- * five times the Feed tile's, since this is where the whole file belongs.
- * Still capped: a 40MB log dropped on a board should not lock the tab.
- */
+/** How much of a text file is read: a 40MB log should not lock the tab. */
 const TEXT_MAX = 200000;
 
 /** The text files that open in the editor. Every other text file is read, as before. */
@@ -84,10 +75,8 @@ type OpenOptions = {
 type HeldTyping ={ take: () => string, into: (host: HTMLElement) => void };
 
 /**
- * Catch what is typed while a sticky becomes a document: the note has closed
- * and the editor is not open yet, since the file is hashed in between. A
- * hidden field takes focus meanwhile, so the keys land somewhere - and on a
- * phone, so the keyboard stays up rather than dropping and coming back.
+ * Catch what is typed while a sticky becomes a document (the file is hashed in
+ * between): a hidden field takes focus, which also keeps a phone's keyboard up.
  * `host` is a modal still open, the one place a field can take focus.
  */
 export function holdTyping(host: HTMLElement = document.body): HeldTyping {
@@ -138,8 +127,7 @@ function saveEdit(s: EditSession): Promise<void> {
       if (s.gen !== boardGen) return;
       s.step = setItemText(s.id, hash, s.step);
     } catch (err) {
-      // Left for the next save, which tries the whole text again - null, since
-      // any text, the empty one too, could be what failed.
+      // null, not '', so the next save tries again even an empty text.
       s.saved = null;
       console.error('[mbrd] the document could not be saved', err);
     }
@@ -227,9 +215,7 @@ export function initViewer(commands?: ViewerCommands) {
   // openViewer() is the real guard and covers engines without dialog support too.
   dlg = document.getElementById('viewer') as HTMLDialogElement | null;
   if (!dlg) return;
-  // Right-click: what can be done with the thing on show. Text keeps the
-  // browser's menu once some of it is selected, and a field always does -
-  // copying words out of a document is the browser's job, not this menu's.
+  // A field, or selected text, keeps the browser's own menu.
   dlg.addEventListener('contextmenu', e => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     // A document being written has its own menu (ui/editor/view.ts).
@@ -243,11 +229,7 @@ export function initViewer(commands?: ViewerCommands) {
   });
   // The same menu, for a finger: the ⋯ in the head, and a press held still.
   const more = document.getElementById('viewer-more');
-  more?.addEventListener('click', () => {
-    // The press that closed this menu must not open it again (CLAUDE.md).
-    if (justDismissed(more)) return;
-    openViewerMenu(more.getBoundingClientRect(), more);
-  });
+  if (more instanceof HTMLButtonElement) menuButton(more, () => openViewerMenu(more.getBoundingClientRect(), more));
   dlg.addEventListener('pointerdown', e => {
     heldOpen = false;
     cancelHold();
@@ -276,9 +258,8 @@ export function initViewer(commands?: ViewerCommands) {
   metaEl = document.getElementById('viewer-meta');
   bodyEl = document.getElementById('viewer-body');
   document.getElementById('viewer-close')?.addEventListener('click', () => closeViewer());
-  // A press on the backdrop closes, like every other overlay. A <dialog>
-  // fills the top layer, so the press lands on the dialog itself and the
-  // only way to tell backdrop from sheet is where it landed.
+  // A press on the backdrop closes. It lands on the dialog itself, so only the
+  // position tells backdrop from sheet.
   dlg.addEventListener('click', e => {
     if (e.target !== dlg) return;
     const r = dlg!.getBoundingClientRect();
@@ -288,20 +269,18 @@ export function initViewer(commands?: ViewerCommands) {
   });
   // Escape reaches the dialog as a close request whatever had focus; the
   // teardown must run too, or the next viewing inherits a video still playing.
-  dlg.addEventListener('close', teardown);
-  // Open these N lasts one viewing.
-  dlg.addEventListener('close', () => { among = null; });
-  // However it shut, a close still animating is over, and its held frames go with it.
-  dlg.addEventListener('close', () => { if (closing) finishClose(); });
+  dlg.addEventListener('close', () => {
+    teardown();
+    // Open these N lasts one viewing.
+    among = null;
+    // However it shut, a close still animating is over, and its held frames go with it.
+    if (closing) finishClose();
+  });
   // A press while a picture shrinks home is somebody already back at the board.
   dlg.addEventListener('pointerdown', () => { if (closing) finishClose(); }, true);
-  // In a document, Escape (and Android's Back, which sends this) closes the
-  // find bar before it closes the document.
-  // A document otherwise goes the way it came, the paper dropping away (leave()).
-  // Taken at the keydown, in the bubble phase so the find bar and the name
-  // field have had their Escape first: a cancel event may only be refused
-  // after a user activation, so refusing it there is not enough on its own.
-  // A picture is taken here too, so Escape shrinks it home rather than cutting.
+  // Escape closes a document or picture with its exit animation. Taken at
+  // keydown (bubble phase, after the find bar and name field): a cancel event
+  // may only be refused after a user activation. `cancel` is Android's Back.
   dlg.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || wasClosed(e)) return;
     if (!editing && !('media' in dlg!.dataset)) return;
@@ -314,12 +293,12 @@ export function initViewer(commands?: ViewerCommands) {
     if (editing) { e.preventDefault(); closeViewer(); }
   });
   wireSteps(dlg);
-  // Counted before the close below, so a save the close starts knows the board is gone.
-  bus.on('board:load', () => { boardGen++; });
-  // A board swap takes the viewing with it, as it takes the sticker window: the
-  // item it shows, and the blob URLs behind it, belonged to the board that left.
-  // At once - no paper drops away over a board that has already changed.
-  bus.on('board:load', () => closeViewer(true));
+  // A board swap takes the viewing with it, at once. Counted before the close,
+  // so a save the close starts knows the board is gone.
+  bus.on('board:load', () => {
+    boardGen++;
+    closeViewer(true);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -333,14 +312,9 @@ let stepBtns: HTMLButtonElement[] = [];
 const SWIPE_MIN = 60;
 
 /**
- * Left and Right, two quiet buttons at the edges, and a sideways swipe on a
- * picture that is not zoomed: the previous and the next viewable item, in the
- * order cmds.viewOrder() gives. Looking through forty photographs was close,
- * find, double-click, forty times.
- *
- * Never while a document is being written: there the arrows move the caret,
- * and a step would tear down the editing under it. Nor from inside a field or a
- * clip's own controls, where the arrows already mean something.
+ * Previous and next viewable item: the arrow keys, two edge buttons, and a
+ * swipe on an unzoomed picture. Never while a document is being written, nor
+ * from a field or a clip's controls, where the arrows mean something else.
  */
 function wireSteps(d: HTMLDialogElement) {
   stepBtns = [-1, 1].map(dir => {
@@ -448,24 +422,19 @@ function swipeBack(pic: HTMLElement | null) {
   const from = pic.style.translate || '0px 0';
   pic.style.translate = '';
   const ms = travelMs() > 0 ? baseMs() : 0;
-  if (ms > 0 && typeof pic.animate === 'function') {
+  if (ms > 0) {
     pic.animate([{ translate: from }, { translate: '0px 0' }], { duration: ms, easing: cssEase() });
   }
 }
 
-/**
- * The swipe carried through: the picture under the finger carries on out of
- * the stage and the next one comes in behind it, the two edge to edge, as a
- * strip of photographs. The old <img> is kept for the one animation, laid
- * over the stage where it was; step() has already put the rest of it down.
- */
+/** The swipe carried through: the old picture slides out, kept for that one animation, and the next follows it. */
 function slide(dir: number, old: HTMLImageElement, shown: number) {
   const box = dlg!.getBoundingClientRect();
   const r = old.getBoundingClientRect();
   if (!step(dir)) return void swipeBack(old);
   const ms = travelMs() > 0 ? baseMs() : 0;
   const next = bodyEl!.firstElementChild;
-  if (!(ms > 0) || typeof old.animate !== 'function' || !('media' in dlg!.dataset) || !(next instanceof HTMLElement)) return;
+  if (!(ms > 0) || !('media' in dlg!.dataset) || !(next instanceof HTMLElement)) return;
   const opts = { duration: ms, easing: cssEase() };
   old.className = 'viewer-slide';
   Object.assign(old.style, {
@@ -490,12 +459,7 @@ function neighbour(dir: number): string | null {
   return null;
 }
 
-/**
- * Show the next item in the same viewing. The one on show is put down
- * properly first - teardown() is what stops a clip's decoder and lets a PDF go -
- * and openViewer() then fills the dialog it finds open. Answers whether it
- * stepped, so a key at either end falls through.
- */
+/** Show the next item in the same viewing. Answers whether it stepped, so a key at either end falls through. */
 function step(dir: number): boolean {
   if (editing || closing) return false;
   const next = neighbour(dir);
@@ -510,11 +474,7 @@ function paintSteps() {
   for (const b of stepBtns) b.hidden = !neighbour(Number(b.dataset.step));
 }
 
-/**
- * Is there anything worth showing this item full size? Asked by callers
- * rather than answered with an empty dialog - a tap that opens "nothing to
- * show" costs a second press to undo.
- */
+/** Is there anything to show of this item full size? Callers ask before opening. */
 export function canView(id: string) {
   const item = byId(id);
   if (!item) return false;
@@ -528,11 +488,8 @@ export function canEdit(id: string) {
 }
 
 /**
- * Which view opens this item. Documents are asked about *first*, by
- * extension rather than type, since a document has no type of its own on
- * this board - a .docx with a baked thumbnail imported as `image`, one
- * without imported as `generic`, and both should open as a document. The
- * type table is the fallback for everything the board draws natively.
+ * Which view opens this item. Documents are asked first, by extension: a .docx
+ * imports as `image` or `generic` and must open as a document either way.
  */
 function viewFor(item: Item): View | null {
   if (!item.asset?.hash) return VIEWS[item.type] || null;
@@ -559,11 +516,7 @@ export function openViewer(id: string, open: OpenOptions = {}) {
   metaEl!.textContent = describe(item);
   bodyEl!.replaceChildren();
   dlg.dataset.type = item.type;
-  // Which of the two shapes this viewing is - a lightbox or a page - tested
-  // on the view *dispatched to*, not the item's type: a .docx that imported
-  // as `image` (baked preview) still opens as a document, and reading it on
-  // a black ground with no page would be unreadable. viewFor() already
-  // answered this; this just writes it down.
+  // Lightbox or page goes by the view, not the type: a .docx can be an `image`.
   if (view === VIEWS.image || view === VIEWS.video) dlg.dataset.media = '';
   else delete dlg.dataset.media;
   // A text read is a page: readOnlyText() says so. Every other viewing keeps its own shape.
@@ -585,9 +538,8 @@ export function openViewer(id: string, open: OpenOptions = {}) {
   // Open already when this is a step from the last item - see step().
   if (!dlg.open) dlg.showModal();
   paintSteps();
-  // A sticky grows into the sheet, and a document opened to edit rises into
-  // it; the sheet exists only once the editor has mounted, so till then the
-  // viewing waits unseen, and editDocument() calls arrive().
+  // A sticky grows, or a document rises, into the editor's sheet: the viewing
+  // waits unseen until editDocument() has mounted it and calls arrive().
   if (open.from || open.edit) {
     arriving?.over?.();
     arriving = { from: open.from ?? null, paper: open.paper, over: open.over };
@@ -597,24 +549,20 @@ export function openViewer(id: string, open: OpenOptions = {}) {
     open.over?.();
     if (pic && open.thumb) growPicture(dlg, pic, open.thumb);
   }
-  // The body, not the close button - scrolling with the keyboard is the
-  // first thing anybody does, and a focused button swallows Space. Unless
-  // typing is being held for a document still opening: the catcher keeps it.
+  // The body, not the close button, which would swallow Space. Held typing
+  // keeps the focus in its catcher.
   if (open.held) open.held.into(dlg);
-  else bodyEl!.focus?.();
+  else bodyEl!.focus();
 }
 
 /**
- * A picture opened from its card or tile grows out of it, rather than the
- * lightbox swelling from the middle of the window: the photograph flies from
- * the thumbnail's box to its own, while the dark ground and the head fade in
- * around it. Only when the picture already has a size - a file still loading
- * has none to fly to, and keeps the plain entrance (viewer.css's ask-in).
- * Uniform scale about matching centres, so a cropped tile does not stretch it.
+ * A picture grows out of its card or tile. One still loading has no size to fly
+ * to and keeps the plain entrance. Uniform scale, so a cropped tile does not
+ * stretch it.
  */
 function growPicture(dlg: HTMLDialogElement, pic: HTMLImageElement, from: DOMRect) {
   const ms = travelMs();
-  if (!(ms > 0) || typeof pic.animate !== 'function' || !from.width || !from.height) return;
+  if (!(ms > 0) || !from.width || !from.height) return;
   const to = pic.getBoundingClientRect();
   if (!to.width || !to.height) return;
   for (const a of dlg.getAnimations()) a.cancel();
@@ -630,9 +578,8 @@ function growPicture(dlg: HTMLDialogElement, pic: HTMLImageElement, from: DOMRec
   ], { duration: long, easing: cssEase() });
   dlg.animate([{ backgroundColor: 'transparent' }, { backgroundColor: getComputedStyle(dlg).backgroundColor }],
     { duration: long, easing: 'ease-out' });
-  for (const part of dlg.querySelectorAll<HTMLElement>('#viewer-head')) {
-    part.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: long, easing: 'ease-out' });
-  }
+  dlg.querySelector<HTMLElement>('#viewer-head')
+    ?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: long, easing: 'ease-out' });
 }
 
 /** The entrance a document is waiting on: from a sticky, or (no `from`) up from below. See openViewer() and arrive(). */
@@ -655,13 +602,10 @@ const EDITOR_PARTS = '#viewer-head, .ed-bar, .ed-grain, .ed-status';
 const SETTLE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 /**
- * The page slid up onto the desk from below the window, turning straight as
- * it settles, while the desk, the ribbon and the name fade in around it. The
- * scroller is held still for it: a sheet moved by a transform is scrollable
- * overflow, and a scrollbar would flicker in for the length of the rise.
+ * The page slid up from below the window. The scroller is held: a transformed
+ * sheet is scrollable overflow, and a scrollbar would flicker in.
  */
 function riseIn(dlg: HTMLDialogElement, sheet: HTMLElement | null) {
-  if (typeof dlg.animate !== 'function') return;
   const ms = travelMs();
   if (!sheet || !(ms > 0)) return void dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fastMs(), easing: 'ease-out' });
   for (const a of dlg.getAnimations()) a.cancel();
@@ -696,17 +640,11 @@ function holdScroll(sheet: HTMLElement): () => void {
 /** A close under way: its animations, and the close they end in. */
 let closing: { anims: Animation[], done: () => void } | null = null;
 
-/**
- * The editor going the way it came: the page dropping away off the bottom of
- * the window, tipping as it goes, the rest fading ahead of it, and the board
- * showing through the desk. Off the mark at once and quick - the user asked
- * to be back on the board, so the first frames are the ones that must move.
- * `done` closes the dialog when it has gone.
- */
+/** The page dropping away off the bottom. `done` closes the dialog when it has gone. */
 function leave(done: () => void) {
   const sheet = dlg?.querySelector<HTMLElement>('.ed-sheet');
   const ms = travelMs();
-  if (!dlg || !sheet || typeof dlg.animate !== 'function' || !(ms > 0)) return done();
+  if (!dlg || !sheet || !(ms > 0)) return done();
   const box = dlg.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
   const long = ms * 0.7;
@@ -734,14 +672,10 @@ function finishClose() {
 }
 
 /**
- * A sticky that has just become a document, growing into the sheet: a card in
- * the note's colour flies from where the note was to where the page is and
- * turns to paper, the text shows through as it lands, and the desk, the name
- * and the bar fade in around it. Transform, opacity and colour only, at the
- * whimsy dial's travel speed; with motion reduced, a plain fade.
+ * A sticky growing into the sheet: a card in the note's colour flies to the
+ * page and turns to paper. With motion reduced, a plain fade.
  */
 function growFrom(dlg: HTMLDialogElement, from: DOMRect, paper: string | undefined, page: HTMLElement | null) {
-  if (typeof dlg.animate !== 'function') return;
   const ms = travelMs();
   const fade = () => void dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fastMs(), easing: 'ease-out' });
   if (!page || !(ms > 0) || !from.width || !from.height) return fade();
@@ -796,13 +730,9 @@ function paperCard(dlg: HTMLDialogElement, box: DOMRect, at: { left: number, top
 }
 
 /**
- * A document written back down to fit, going back into its sticky. Not the
- * grow played backwards, which starts on a long still crossfade and lands at
- * full speed: the page lifts off as a blank card at once, flies to where the
- * composer has put the note on the same settling curve as the grow, turning
- * to the note's colour on the way while the desk, the name and the bar go,
- * and the composer fades in over it as it lands. This viewing closes under
- * the composer after. With nowhere to go, or motion reduced, straight over.
+ * A document short enough again, going back into its sticky: the page lifts off
+ * as a blank card, flies to the composer's note, and this viewing closes under
+ * it. Not the grow played backwards, which would land at full speed.
  */
 const shrinkInto: NoteEntrance = into => {
   const end = (anims: Animation[] = []) => {
@@ -814,7 +744,7 @@ const shrinkInto: NoteEntrance = into => {
   const ms = travelMs();
   const from = page && seenOf(page);
   const to = into.sheet;
-  if (!dlg || typeof dlg.animate !== 'function' || !page || !from || !(ms > 0) || !to.width || !to.height) {
+  if (!dlg || !page || !from || !(ms > 0) || !to.width || !to.height) {
     return void into.show().then(() => end(), () => end());
   }
   const box = dlg.getBoundingClientRect();
@@ -873,15 +803,11 @@ function thumbOf(id: string): DOMRect | null {
 const onScreen = (r: DOMRect) => r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
 
 /**
- * A picture going back the way it came: the open's grow (growPicture) played
- * the other way, from wherever the zoom has it into the card's box, while the
- * stage and the head fade from around it. A card off screen has nowhere to be
- * flown to, and the viewing fades instead, as it does with motion reduced.
- * Not shielded from presses: one during the close finishes it (initViewer).
+ * growPicture() the other way, from wherever the zoom has the picture. A card
+ * off screen, or reduced motion, gets a fade.
  */
 function shrinkPicture(done: () => void) {
   const d = dlg!;
-  if (typeof d.animate !== 'function') return done();
   const ms = travelMs();
   const pic = bodyEl?.querySelector<HTMLImageElement>('img.viewer-media');
   const to = shownId ? thumbOf(shownId) : null;
@@ -931,11 +857,7 @@ function shrinkPicture(done: () => void) {
   anims[0].finished.then(() => { if (closing?.anims === anims) finishClose(); }, () => {});
 }
 
-/**
- * The right-click rows. Show on board is the way from here back to the card,
- * and is absent on the Feed, which has no camera to fly. Fit is there only
- * while the picture is zoomed, and the link row only on a link.
- */
+/** The right-click rows. */
 function viewerEntries(id: string): MenuEntry[] {
   const item = byId(id);
   const url = item?.type === 'link' ? linkURL(item.meta?.url) : null;
@@ -995,31 +917,22 @@ function viewerEntries(id: string): MenuEntry[] {
 }
 
 /**
- * Everything this viewing was holding, put down.
- *
- * A <video> left in a detached subtree keeps its decoder (and, on some
- * engines, keeps playing), so it's stopped and emptied by hand. Nothing else
- * needs releasing: every other URL comes from assetURL(), which mints one
- * per asset for the board's life and revokes them all on close.
+ * Everything this viewing was holding, put down. A detached <video> keeps its
+ * decoder, so it is emptied by hand.
  */
 function teardown() {
   if (bodyEl) releasePlayers(bodyEl);
   for (const el of bodyEl?.querySelectorAll?.<HTMLMediaElement>('video, audio') || []) {
     try { el.pause(); } catch { /* already gone */ }
     el.removeAttribute('src');
-    el.load?.();
+    el.load();
   }
-  // A document's pictures come out of its own container as blob URLs this
-  // app minted outside the asset store - nothing else will ever revoke them.
+  // A document's pictures are blob URLs outside the asset store.
   releaseDoc?.();
   releaseDoc = null;
-  // The parsed PDF holds the whole file plus its object graph. Body is
-  // emptied below too, which also stops a render batch still in flight.
   pdfDoc?.destroy();
   pdfDoc = null;
-  // The zoom's listeners are mostly on the picture (about to be discarded),
-  // but the resize and stage-click listeners are not - this removes those,
-  // and must run before the body is emptied.
+  // Removes the resize and stage-click listeners; before the body is emptied.
   detachZoom?.();
   detachZoom = null;
   zoomReset = null;
@@ -1153,14 +1066,7 @@ function describe(item: Item) {
 type View = (item: Item, host: HTMLElement, open?: OpenOptions) => void;
 
 const VIEWS: Record<string, View> = {
-  /**
-   * A picture, at its own size or the window's, whichever is smaller.
-   *
-   * The original asset, not meta.thumb/preview - the one place the full-size
-   * file is wanted, since every other surface shows it inside a box. The
-   * preview is the fallback, and the only thing that draws for an
-   * undecodable original (HEIC, RAW).
-   */
+  /** The original asset; the preview only for one that cannot be decoded (HEIC, RAW). */
   image(item, host) {
     const url = urlOf(item.asset?.hash) || urlOf(item.meta?.preview);
     if (!url) return void host.append(nothing('That picture is not in this board'));
@@ -1168,18 +1074,9 @@ const VIEWS: Record<string, View> = {
     img.className = 'viewer-media';
     img.alt = item.name || '';
     img.decoding = 'async';
-    // A cropped picture shows cropped, via the display copy canvas/display.ts
-    // bakes - the one case where the viewer deliberately doesn't show the
-    // original file. Bounded by the quality dial's sharpness, a real
-    // resolution loss traded for agreeing with the card. Quarter turn and
-    // background removal ride the same pipe, since neither has a CSS
-    // spelling over the original the way grade and mirror do below.
-    //
-    // **An edited picture waits for its copy rather than showing the
-    // original first** - full-screen is the worst place to flash a cut-out
-    // with its background on and then lose it. A blank instant is the
-    // better trade, and usually not even that - the just-clicked card has
-    // normally already made the copy.
+    // Crop, turn and cut-out show through canvas/display.ts's copy, at the
+    // quality dial's sharpness, to agree with the card. An edited picture waits
+    // for it rather than flashing the original.
     const crop = itemCrop(item);
     const rot = itemRotate(item);
     const matte = itemMatte(item);
@@ -1190,30 +1087,20 @@ const VIEWS: Record<string, View> = {
     else if (!edited) img.src = url;
     if (edited && hash && !ready) {
       ensureDisplay(hash, crop, rot, matte).then(u => {
-        // A copy that couldn't be made falls back to the original - wrong,
-        // but still better than an empty viewer over a picture that exists.
+        // A copy that couldn't be made falls back to the original.
         const src = u || url;
         if (img.isConnected || !img.src) img.src = src;
       });
     }
-    // The grade is a filter and applies whatever the source, riding on top of either branch.
-    const adjust = itemAdjust(item);
-    if (adjust) {
-      img.style.filter =
-        `brightness(${adjust.brightness}) contrast(${adjust.contrast}) saturate(${adjust.saturation})`;
-    }
-    // The mirror, same reasoning, written before the zoom is attached:
-    // attachZoomPan() reads this as the base it composes onto. See flipTransform().
+    const filter = adjustFilter(item);
+    if (filter) img.style.filter = filter;
+    // Before the zoom is attached: attachZoomPan() composes onto this transform.
     const flip = flipTransform(item);
     if (flip) img.style.transform = flip;
     host.append(img);
   },
 
-  /**
-   * A clip, with the browser's own controls. Its poster is on it so the
-   * frame is there before the first byte of video is. Not autoplaying:
-   * opening a thing isn't asking it to start.
-   */
+  /** A clip, with the browser's own controls. Not autoplaying. */
   video(item, host) {
     const url = urlOf(item.asset?.hash);
     if (!url) return void host.append(nothing('That clip is not in this board'));
@@ -1225,13 +1112,8 @@ const VIEWS: Record<string, View> = {
     const poster = urlOf(item.meta?.cover || item.meta?.poster);
     if (poster) el.poster = poster;
     el.src = url;
-    // The grade, as on the card. A clip can be adjusted, not cropped - see
-    // setItemCrop() in state.ts.
-    const adjust = itemAdjust(item);
-    if (adjust) {
-      el.style.filter =
-        `brightness(${adjust.brightness}) contrast(${adjust.contrast}) saturate(${adjust.saturation})`;
-    }
+    const filter = adjustFilter(item);
+    if (filter) el.style.filter = filter;
     host.append(el);
   },
 
@@ -1257,18 +1139,8 @@ const VIEWS: Record<string, View> = {
   },
 
   /**
-   * A text file, whole and scrolling - as prose if Markdown, as source if
-   * anything else. Split by extension only: Markdown is the one format
-   * meant to be *read*, and rendering the rest (JSON, CSS, a log) would be
-   * the viewer second-guessing the reader.
-   *
-   * Both paths end in text nodes - <pre>/textContent for source, and for
-   * Markdown, ui/markdown.ts builds DOM without innerHTML, so raw HTML in
-   * the file shows as characters rather than running. Not a nicety: these
-   * are files the app did not write.
-   *
-   * Asked to edit, a .md, .txt or .fountain opens in the editor instead - see
-   * editDocument(). Opening is reading; editing is its own row in the menu.
+   * A text file: Markdown rendered, the rest as source, or the editor if asked.
+   * Never innerHTML: these are files the app did not write.
    */
   text(item, host, open) {
     // Every way out of it ends a grow still waiting, the plain way if no page was made.
@@ -1280,30 +1152,17 @@ const VIEWS: Record<string, View> = {
   note(item, host) {
     const sheet = document.createElement('div');
     sheet.className = 'viewer-note-sheet';
-    // The rich body is a note's own structure out of a file, walked as
-    // unknown: a blocks array of anything, keeping `text` only where present.
-    const rich = item.meta?.rich;
-    const blocks = rich && typeof rich === 'object' && 'blocks' in rich
-      && Array.isArray(rich.blocks) ? rich.blocks : null;
-    sheet.textContent = blocks?.length
-      ? blocks.map(b => (b && typeof b === 'object' && 'text' in b ? str(b.text) : '')).join('\n').trim()
-      : (str(item.meta?.text) || item.name || '').trim();
-    // meta.tint, not meta.color - see noteTint(). `color` is a key nothing
-    // in the app has written.
+    sheet.textContent = (noteWords(item.meta) || item.name || '').trim();
     const tint = noteTint(item.meta?.tint);
     if (tint) sheet.style.background = `var(--note-${tint})`;
     host.append(sheet);
   },
 
-  /** A link: its player where it has one (YouTube, Spotify), else its address
-   *  large with a way to follow it. This is where a YouTube link plays now -
-   *  off the board, in the popup - reached by the menu's Open (see openLink). */
+  /** A link: its player where it has one (YouTube, Spotify), else its address. */
   link(item, host) {
     const u = linkURL(item.meta?.url);
     if (!u) return void host.append(nothing('That is not an address this app will open'));
-    // An embeddable link fills the viewer with its player. frameFor carries the
-    // sandbox and referrer policy the board card uses (canvas/embed.ts); the
-    // frame stops loading when the body is emptied on close.
+    // frameFor carries the sandbox and referrer policy (canvas/embed.ts).
     const spec = embedFor(u);
     if (spec) {
       const wrap = document.createElement('div');
@@ -1354,9 +1213,9 @@ function readOnlyText(item: Item, host: HTMLElement, why = '') {
 }
 
 /**
- * A .md or .txt, open to write in. The whole file or nothing: past EDIT_MAX
- * it asks first (a ceiling, consent.ts), and a file that is not clean UTF-8
- * opens to read, since writing it back would change bytes nobody touched.
+ * A text file open to write in. The whole file or nothing: past EDIT_MAX it
+ * asks first (consent.ts), and one that is not clean UTF-8 opens to read, since
+ * writing it back would change bytes nobody touched.
  */
 async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {}) {
   const asset = getAsset(item.asset?.hash);
@@ -1475,12 +1334,7 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
 /** An item's name as its title: without the extension, as the viewer's head shows it. */
 const shownName = (item: Item) => baseName(item.name) || item.name || '';
 
-/**
- * A document, read out of its own container. Asynchronous and slow enough
- * to say so: a .docx has to be unzipped, its XML parsed and pictures
- * decoded, with the dialog already open. A line of text meanwhile beats a
- * blank sheet that looks empty.
- */
+/** A document, read out of its own container, with a line of text while it is slow. */
 function documentView(item: Item, host: HTMLElement) {
   const asset = getAsset(item.asset?.hash);
   if (!asset) return void host.append(nothing('That file is not in this board'));
@@ -1494,8 +1348,6 @@ function documentView(item: Item, host: HTMLElement) {
     })
     .catch(err => {
       if (!waiting.isConnected) return;
-      // The reader's own message where it has one ("that presentation has
-      // no slides" says more than "could not be read"), else a plain fallback.
       waiting.textContent = err?.message || 'That file could not be read';
     });
 }
@@ -1503,16 +1355,7 @@ function documentView(item: Item, host: HTMLElement) {
 /** How many pages of a PDF are rendered before it waits to be asked for more. */
 const PDF_BATCH = 5;
 
-/**
- * A PDF, page by page. Rendering a page-description language is an
- * interpreter - the app's first outside-code dependency (import/pdf.ts),
- * vendored and served from this origin, so no third party is reached and it
- * works offline once cached.
- *
- * In batches: a two-hundred-page report rendered eagerly is two hundred
- * canvases and a stalled tab. Five is about a screenful and a half; the
- * button below asks for five more.
- */
+/** A PDF (import/pdf.ts), in batches: two hundred canvases at once would stall the tab. */
 function pdfView(item: Item, host: HTMLElement) {
   const asset = getAsset(item.asset?.hash);
   if (!asset) return void host.append(nothing('That file is not in this board'));
@@ -1526,8 +1369,7 @@ function pdfView(item: Item, host: HTMLElement) {
     if (!waiting.isConnected) { doc.destroy(); return; }
     pdfDoc = doc;
     waiting.replaceWith(pages);
-    // The width to draw at, from the box it's going into, at device
-    // resolution so it's sharp on a phone and a retina display.
+    // At device resolution, capped at 2.
     const width = Math.max(320, pages.clientWidth || bodyEl!.clientWidth || 800)
       * Math.min(2, globalThis.devicePixelRatio || 1);
     let shown = 0;
@@ -1565,9 +1407,6 @@ function pdfView(item: Item, host: HTMLElement) {
     more.addEventListener('click', batch);
     await batch();
   }).catch(err => {
-    // Used to blame an offline session, right when the renderer came off a
-    // CDN - now it's vendored, so the honest remaining cases are an
-    // unparseable file or a first-ever PDF with no connection yet.
     console.warn('[mbrd] pdf: the document would not open', err);
     if (!waiting.isConnected) return;
     waiting.textContent = 'That PDF could not be opened. Either the file is one the page '

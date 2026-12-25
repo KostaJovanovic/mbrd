@@ -8,15 +8,13 @@ import type { Viewport } from '../canvas/viewport.ts';
 
 const MAX_BAR_PX = 116;
 
-type ScaleViewport = Viewport & { zoom: number };
-
-let vp: ScaleViewport | null = null;
+let vp: Viewport | null = null;
 let node: HTMLElement | null = null;
 let label: HTMLElement | null = null;
 let stick: HTMLElement | null = null;
 let last = '';
 
-export function initScaleBar(viewport: ScaleViewport | null): void {
+export function initScaleBar(viewport: Viewport | null): void {
   vp = viewport;
   node = el('scale-bar');
   if (!node || !vp) return;

@@ -123,7 +123,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
             try {
                 ack = handle(text, bytes);
             } catch (Exception e) {
-                reset(true);
+                reset();
                 ack = error(e.getMessage());
             }
             final String result = ack;
@@ -140,7 +140,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
         JSONObject m = new JSONObject(text == null ? "{}" : text);
         switch (m.optString("op")) {
             case "begin":
-                reset(true);
+                reset();
                 begin(m);
                 return OK;
             case "chunk":
@@ -186,7 +186,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                 dest = null;
                 return OK;
             case "abort":
-                reset(true);
+                reset();
                 return OK;
             default:
                 throw new IOException("unknown message");
@@ -291,7 +291,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
 
     /** Close whatever is open. A partial file is never left to look finished,
      *  including one whose stream "end" had already closed. */
-    private void reset(boolean deletePartial) {
+    private void reset() {
         if (out != null) {
             try {
                 out.close();
@@ -299,14 +299,14 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
             out = null;
         }
         fos = null;
-        if (deletePartial && target != null) {
+        if (target != null) {
             //noinspection ResultOfMethodCallIgnored
             target.delete();
         }
         if (tail != null) {
             // The last whole save stays standing.
             try {
-                if (deletePartial) tail.setLength(tailAt);
+                tail.setLength(tailAt);
             } catch (IOException ignored) {}
             try {
                 tail.close();

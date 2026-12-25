@@ -5,7 +5,7 @@
 // (the user unstuck it on purpose). Nothing here commits — mutations in state.ts.
 
 import { overlapFraction } from './geometry.ts';
-import { isRecord } from './util.ts';
+import { followersOf, isRecord } from './util.ts';
 import { board, byId, isFurniture, TITLE_ID } from './board-model.ts';
 import type { Item } from './board-model.ts';
 import { isFence } from './fences.ts';
@@ -16,11 +16,8 @@ type Box = { x: number, y: number, w: number, h: number };
 /** Structural subset of Item so command modules' box-shaped types also fit. */
 type Stickable = Box & { id: string, rot?: number, z?: number, meta?: Record<string, unknown> };
 
-/**
- * A note cannot stick to furniture or fences (double-move, Mobile band issues).
- * Stickers are the exception — they may stick to fences and the title card
- * (decoration that rides), but not to ghosts (deleted on first real content).
- */
+/** No sticking to furniture or fences (double move, Mobile bands); stickers may
+ *  ride fences and the title card, never ghosts. */
 const cannotHost = (it: Item, rider: unknown) => {
   if (isRecord(rider) && rider.type === 'sticker') return it?.type === 'ghost';
   return isFurniture(it) || isFence(it);
@@ -31,11 +28,7 @@ export const isSticky = <T>(it: T | null | undefined): it is T & { type: 'note' 
   isRecord(it) && (it.type === 'note' || it.type === 'sticker');
 
 // ---------------------------------------------------------------------------
-// Sticky notes that stick
-//
-// Measured from geometry, memoised until the note is handled. Moving a host
-// does not re-parent its riders. The memo is a runtime Map — older .mbrd files
-// with no meta.stuckTo simply measure on first ask.
+// The memo is a runtime Map; files without meta.stuckTo measure on first ask.
 // ---------------------------------------------------------------------------
 
 /** 5% overlap floor — low so a corner-placed sticky counts, nonzero so a drag-past does not. */
@@ -44,11 +37,8 @@ export const STICK_MIN = 0.05;
 /** noteId -> hostId or null. Null = measured, stuck to nothing (must not re-measure). */
 const sticks = new Map<string, unknown>();
 
-/**
- * The item this note is stuck to, or null. Measured by overlap area (>STICK_MIN).
- * Only real items below the note in z qualify — furniture and fences excluded.
- * Memoised: only picking up the note itself re-measures.
- */
+/** The host: overlap over STICK_MIN, below in z, not furniture or a fence.
+ *  Memoised until the note itself is picked up. */
 export function stuckTo(note: Stickable | null | undefined): Item | null {
   if (!isSticky(note)) return null;
   // meta.loose outranks the memo — user explicitly unstuck this.
@@ -78,15 +68,9 @@ function measureStick(note: Stickable): Item | null {
 }
 
 /**
- * What a box would stick to if dropped here. Same rule as measureStick but for
- * a box not yet on the board (drag preview). Not guarded by meta.loose — a
- * loose note dropped on a card is the way back from Unstick. `rider` widens
- * the host rules for stickers (see cannotHost).
- *
- * `near` narrows the field to those ids. A drag asks on every move, so the
- * canvas passes what its spatial index holds around the box
- * (canvas/spatial.ts); this module sits under the canvas and cannot ask the
- * index itself. Without it the whole board is scanned.
+ * What a box would stick to if dropped (drag preview). Ignores meta.loose: a
+ * drop is the way back from Unstick. `near` narrows the scan to what
+ * canvas/spatial.ts holds around the box, since this module is below it.
  */
 export function wouldStick(
   box: { x: number, y: number, w: number, h: number, rot?: number },
@@ -110,12 +94,9 @@ export function hostUnder(it: Stickable | null | undefined) {
 }
 
 // ---------------------------------------------------------------------------
-// Setting
-//
-// A freshly dropped note is stuck (travels with host) but not yet pinned
-// (press still grabs the note itself). After SETTLE_MS it "sets" and a press
-// redirects to the host. No timer — readers compare against a drop timestamp.
-// Runtime only: a loaded board is already set.
+// Setting: a dropped note travels with its host at once but is only pinned (a
+// press goes to the host) after SETTLE_MS, read from a drop timestamp. Runtime
+// only: a loaded board is set.
 // ---------------------------------------------------------------------------
 
 /** Grace period before a drop becomes a pin. Long enough to adjust, short enough to remember. */
@@ -147,12 +128,8 @@ export function settlesIn(it: { id: string } | null | undefined) {
 }
 
 // ---------------------------------------------------------------------------
-// Fresh fences
-//
-// A new fence starts free, so it can be moved into place, and anchors itself
-// SETTLE_MS after its last move - once. Unlike the settle window above this
-// one needs a real timer, since the anchor is written to the item and saved.
-// Runtime only: a reload before the timer runs leaves the fence free.
+// Fresh fences: free until SETTLE_MS after the last move, then anchored once,
+// by a real timer since the anchor is saved. A reload first leaves it free.
 // ---------------------------------------------------------------------------
 
 /** fence id -> its pending anchor and the timer that will run it. */
@@ -180,11 +157,8 @@ const pinnedTo = (it: Stickable | null | undefined) => (isSettling(it) ? null : 
 /** Is this item pinned? Three callers (drag, keys, geometry commands) read this with different responses. */
 export const isPinned = (it: Stickable | null | undefined) => !!pinnedTo(it);
 
-/**
- * Walk up the pin chain to find the root host — a press on a sticker on a note
- * on a photo should move the photo. Stops at the first non-pinned item.
- * Visited set guards against cycles (should be impossible, but runs on pointerdown).
- */
+/** The root host up the pin chain (sticker on note on photo moves the photo).
+ *  Guards against cycles, since it runs on pointerdown. */
 export function dragRoot(it: Item): Item {
   const seen = new Set<string>([it.id]);
   for (let host = pinnedTo(it); host; host = pinnedTo(it)) {
@@ -201,12 +175,8 @@ export function restick(ids: Iterable<string>) {
 }
 
 
-/**
- * Seed the memo from meta.stuckTo so saved stickiness survives geometry drift
- * across a reload. Records naming furniture are dropped — they predate the
- * exclusion and the memo would never re-measure them. Also clears settle clocks
- * (a loaded board is fully set).
- */
+/** Seed the memo from meta.stuckTo, so a saved stick survives drift. Records
+ *  naming furniture (older files) are dropped; settle clocks cleared. */
 export function seedSticks() {
   sticks.clear();
   // A loaded board is fully set — stale settle stamps would unpin everything for 10s.
@@ -215,8 +185,7 @@ export function seedSticks() {
   for (const f of fresh.values()) clearTimeout(f.timer);
   fresh.clear();
   // Unknown — file values are not guaranteed to be strings.
-  const furniture = new Set<unknown>([TITLE_ID]);
-  for (const it of board.items) if (isFurniture(it)) furniture.add(it.id);
+  const furniture = new Set<unknown>([TITLE_ID, ...board.items.filter(isFurniture).map(i => i.id)]);
   for (const it of board.items) {
     if (isSticky(it) && it.meta && 'stuckTo' in it.meta) {
       const hostId = it.meta.stuckTo ?? null;
@@ -227,12 +196,8 @@ export function seedSticks() {
   breakCycles();
 }
 
-/**
- * Break cycles in the seeded memo. measureStick() is acyclic by z-order, but
- * the memo trusts meta.stuckTo — a self-reference or mutual pair would put
- * dragRoot() in an infinite loop. Three-colour walk: null the entry that
- * closes the loop, keep everything below it.
- */
+/** A file's meta.stuckTo can loop (measuring cannot): null the entry that
+ *  closes each loop. */
 function breakCycles() {
   const settled = new Set<unknown>();
   for (const start of sticks.keys()) {
@@ -302,22 +267,6 @@ export function attachRiders<T>(
  * Transitive followers: notes/stickers stuck to anything in `ids`, recursively.
  * Items already in `ids` are excluded to avoid double-moving in multi-select.
  */
-export function stuckFollowers(ids: Iterable<string>) {
-  const moving = new Set(ids);
-  const pool = board.items.filter(i => isSticky(i) && !moving.has(i.id));
-  const out: string[] = [];
-  // Multi-pass: a note joins only after its host has joined.
-  for (let grew = true; grew;) {
-    grew = false;
-    for (let n = pool.length - 1; n >= 0; n--) {
-      const host = stuckTo(pool[n]);
-      if (!host || !moving.has(host.id)) continue;
-      moving.add(pool[n].id);
-      out.push(pool[n].id);
-      pool.splice(n, 1);
-      grew = true;
-    }
-  }
-  return out;
-}
+export const stuckFollowers = (ids: Iterable<string>) =>
+  followersOf(ids, board.items.filter(isSticky), stuckTo);
 

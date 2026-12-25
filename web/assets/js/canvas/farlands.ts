@@ -75,8 +75,3 @@ function build(x: number, y: number) {
   world.append(node);
   return node;
 }
-
-export function resetFarLands() {
-  clear();
-  armed = false;
-}

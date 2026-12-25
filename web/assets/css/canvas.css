@@ -13,8 +13,6 @@
   cursor: default;
   /* Stated, not assumed — see contenteditable override below. */
   overflow: hidden;
-  background-color: transparent;   /* the paper on <body> shows through */
-  background-repeat: repeat;
   contain: layout paint;
   /* Taking the band back, eased, so the board's edge slides up under the
      Timeline as it fades in rather than cutting the cards off in one frame.
@@ -392,7 +390,6 @@
   left: 0;
   width: 0;
   height: 0;
-  will-change: transform;
   align-items: center;
   justify-content: center;
   /* No side padding, and that is the wrap rule: the name breaks when it reaches
@@ -896,8 +893,7 @@
    stroke-linejoin, which a straight segment never needed: a routed line bends
    around the cards in its way, and a mitre on a right angle at a non-scaling
    stroke width draws a small spur at every corner. */
-#web path,
-#web path.thread {
+#web path {
   fill: none;
   stroke: var(--web-line);
   stroke-width: var(--web-weight);
@@ -1024,11 +1020,6 @@
 #web .web-styled { transition: opacity var(--dur-fast) var(--ease); }
 #web.is-focused .web-bulk,
 #web.is-focused .web-styled:not(.web-lit) { opacity: 0.18; }
-
-/* The lifted copy. No stroke of its own: it inherits the same rule the bulk
-   path takes, so a focused thread and an unfocused one are the same line at two
-   strengths rather than two lines. */
-#web .web-focus { opacity: 1; }
 
 /* The world axes go with the rest of the board's lines.
 

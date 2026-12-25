@@ -3,7 +3,6 @@
 // storage.ts can import it without a browser.
 
 import { setMarked } from './wordmark.ts';
-import { cue } from '../cuelume/engine.ts';
 import { onTouch } from '../canvas/viewport.ts';
 
 /** Which button was pressed, for the question that has buttons. */
@@ -65,36 +64,25 @@ export async function ask(opts: AskOptions = {}): Promise<Answer | string | null
 
 /** How a box departs from the usual, for the one that does. */
 export interface ModalOptions {
-  /** No 'pick' cue on the way out. */
-  quiet?: boolean;
   /** True while a click on the backdrop must not close the box. */
   hold?: () => boolean;
 }
 
 /**
- * Show a <dialog> modally; resolves when it closes, however it closes.
- *
- * Owns what every box here did the same way by hand: the cue on the way out, a
- * click on the <dialog> itself (the backdrop, not a child) cancelling, and
- * taking every listener down again. `wire` adds the box's own listeners and
- * passes `signal` to each, so none can outlive the box; `close` is the one exit
- * for its buttons. Escape is the browser's own cancel→close and needs nothing.
- *
- * The box is open by the time this returns, so a caller focuses or measures
- * after the call and awaits the promise after that.
+ * Show a <dialog> modally; resolves when it closes. A click on the backdrop
+ * cancels. `wire` adds listeners and passes `signal` to each, so none outlives
+ * the box; `close` is the one exit for its buttons. The box is open when this
+ * returns, so focus or measure before awaiting.
  */
 export function openModal(
   el: HTMLDialogElement,
   wire: (signal: AbortSignal, close: () => void) => void,
-  { quiet = false, hold = () => false }: ModalOptions = {},
+  { hold = () => false }: ModalOptions = {},
 ): Promise<void> {
   return new Promise<void>(resolve => {
     const life = new AbortController();
     const { signal } = life;
-    const close = () => {
-      if (!quiet) cue('pick');
-      el.close();
-    };
+    const close = () => el.close();
     el.addEventListener('click', e => { if (e.target === el && !hold()) close(); }, { signal });
     el.addEventListener('close', () => { life.abort(); resolve(); }, { signal });
     wire(signal, close);

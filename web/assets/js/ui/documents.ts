@@ -24,11 +24,8 @@ const MAX_CONTAINER = 96 * 1024 * 1024;
  */
 const docKey = (blob: Blob) => `doc:${blob.size}`;
 
-/**
- * Every reader's way in, so the archive's own ceilings are asked about once.
- * Used to be six call sites to readZip(), each surfacing an inflate ceiling
- * as an unhelpful "could not be read". The retry contract lives in consent.ts.
- */
+// Every reader's way in, so the archive's ceilings are asked once (retry contract
+// in consent.ts).
 function openDoc(blob: Blob): Promise<Entries> {
   return withLift(lift => readZip(blob, { lift }), docKey(blob), nameOf(blob, 'This document'), 'Open it');
 }
@@ -90,9 +87,7 @@ export async function readDocument(blob: Blob, ext: unknown) {
   return { node, release: () => { for (const u of urls) URL.revokeObjectURL(u); urls.length = 0; } };
 }
 
-// ---------------------------------------------------------------------------
-// Shared
-// ---------------------------------------------------------------------------
+// --- Shared ---
 
 const dec = new TextDecoder();
 
@@ -111,12 +106,21 @@ function xmlOf(entries: Entries, path: string) {
 }
 
 /** A blob URL for an archive entry, remembered so it can be released. */
-function urlFor(entries: Entries, path: string, urls: string[], mime?: string) {
+function urlFor(entries: Entries, path: string, urls: string[]) {
   const bytes = entries.get(path);
   if (!bytes) return null;
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime || guessMime(path) }));
+  const url = URL.createObjectURL(new Blob([bytes], { type: guessMime(path) }));
   urls.push(url);
   return url;
+}
+
+/** A picture out of the archive, decoded only as it scrolls into view. */
+function picture(url: string, cls = 'doc-image') {
+  const img = el('img', cls);
+  img.src = url;
+  img.alt = '';
+  img.loading = 'lazy';
+  return img;
 }
 
 function guessMime(path: string) {
@@ -127,9 +131,8 @@ function guessMime(path: string) {
   })[ext] || 'application/octet-stream';
 }
 
-/** The table cells one document may still draw: MAX_CELLS across all its
- *  tables. One per document, never one per table, or a workbook of a thousand
- *  sheets was a thousand times the ceiling (41 million cells from 3.3 MB). */
+// The table cells one document may still draw, MAX_CELLS across all its tables.
+// Per table, a workbook of many sheets would multiply the ceiling.
 type Cells = { left: number };
 /** Exported, with tableOf(), only for their test. */
 export const cellsFor = (): Cells => ({ left: MAX_CELLS });
@@ -153,9 +156,8 @@ export function tableOf(rows: (string | null)[][], cells: Cells) {
     if (cells.left <= 0) return;
     const tr = el('tr');
     for (const value of row) {
-      // Checked per *cell*, not per row: a .csv of one line with 20M commas
-      // (well under MAX_CONTAINER) survived as one row and created 20M
-      // elements here - not a truncated read, the tab going down.
+      // Checked per cell, not per row: a one-line .csv with millions of commas would
+      // otherwise create millions of elements.
       if (cells.left <= 0) break;
       const cell = el(n === 0 ? 'th' : 'td');
       cell.textContent = value;
@@ -182,20 +184,12 @@ function partHead(text: string) {
   return h;
 }
 
-// ---------------------------------------------------------------------------
-// OOXML: Word
-// ---------------------------------------------------------------------------
+// --- OOXML: Word ---
 
-/**
- * A Word document as a flow of blocks. `word/document.xml` is a body of `w:p`
- * (paragraph, with a `w:pStyle` name and `w:numPr` list reference) and `w:tbl`
- * (table); paragraphs hold `w:r` runs with bold/italic/underline flags and
- * `w:drawing` picture references.
- *
- * Lists simplify: resolving numbering.xml's abstract levels for a real
- * bullet-vs-number marker is skipped. This reads the indent level and emits a
- * nested `<ul>` - right shape, wrong marker on a numbered list.
- */
+// A Word document as a flow of blocks: `w:p` paragraphs (style and list
+// references) and `w:tbl` tables; `w:r` runs carry emphasis and `w:drawing`
+// pictures. numbering.xml is not resolved, so lists are nested <ul>s and a
+// numbered list gets bullets.
 async function ooxmlText(blob: Blob, urls: string[]) {
   const entries = await openDoc(blob);
   const doc = xmlOf(entries, 'word/document.xml');
@@ -340,12 +334,7 @@ function wordImage(node: Element, entries: Entries, rels: Rels, urls: string[],
   const target = id && rels.get(id);
   if (!target) return null;
   const url = urlFor(entries, resolveFrom('word/', target), urls);
-  if (!url) return null;
-  const img = el('img', 'doc-image');
-  img.src = url;
-  img.alt = '';
-  img.loading = 'lazy';
-  return img;
+  return url ? picture(url) : null;
 }
 
 function wordTable(tbl: Element, cells: Cells) {
@@ -359,15 +348,10 @@ function wordTable(tbl: Element, cells: Cells) {
   return tableOf(rows, cells);
 }
 
-// ---------------------------------------------------------------------------
-// OOXML: PowerPoint
-// ---------------------------------------------------------------------------
+// --- OOXML: PowerPoint ---
 
-/**
- * A deck, one section per slide, in presentation order - slide numbers are
- * compared numerically since slide10 sorts before slide2 as a string. Does
- * not read the real slide-id list, so a hidden slide is not handled.
- */
+// A deck, one section per slide, ordered by slide number compared numerically.
+// The slide-id list is not read, so hidden slides are not handled.
 async function ooxmlSlides(blob: Blob, urls: string[]) {
   const entries = await openDoc(blob);
   const slides = [...entries.keys()]
@@ -377,9 +361,7 @@ async function ooxmlSlides(blob: Blob, urls: string[]) {
   if (!slides.length) throw new Error('That presentation has no slides');
 
   const frag = document.createDocumentFragment();
-  // Across the whole deck, not per slide - this path used to ignore MAX_IMAGES
-  // entirely, so a 400-slide deck at 12 blips each minted 4,800 blob URLs,
-  // 16x the documented ceiling.
+  // Across the whole deck, not per slide, or MAX_IMAGES is exceeded many times over.
   let images = 0;
   slides.forEach((path, n) => {
     const section = el('section', 'doc-slide');
@@ -406,11 +388,7 @@ async function ooxmlSlides(blob: Blob, urls: string[]) {
         const url = urlFor(entries, resolveFrom('ppt/slides/', target), urls);
         if (!url) continue;
         images++;
-        const img = el('img', 'doc-image');
-        img.src = url;
-        img.alt = '';
-        img.loading = 'lazy';
-        body.append(img);
+        body.append(picture(url));
       }
     } catch {
       const bad = el('p', 'doc-missing');
@@ -423,9 +401,7 @@ async function ooxmlSlides(blob: Blob, urls: string[]) {
   return frag;
 }
 
-// ---------------------------------------------------------------------------
-// OOXML: Excel
-// ---------------------------------------------------------------------------
+// --- OOXML: Excel ---
 
 /**
  * A workbook, one table per sheet. Cell values are shared-string-table
@@ -510,14 +486,9 @@ function workbookSheets(entries: Entries, parts: string[]) {
   return sheetOrder(tabs, relationships(entries, 'xl/_rels/workbook.xml.rels'), parts);
 }
 
-/**
- * The sheets in tab order, each under its tab's name. A tab names its part
- * through a relationship, never by number: a tab moved to the front is still
- * sheet3.xml, and pairing names with parts by position put every name over
- * another sheet. A part no tab names follows, unnamed, in number order; a tab
- * naming something that is not a worksheet (a chart sheet) is left out.
- * Exported only for its test.
- */
+// The sheets in tab order under their tab names. A tab names its part through a
+// relationship, never by number. Unnamed parts follow in number order; chart
+// sheets are left out. Exported for its test.
 export function sheetOrder(tabs: { rid: string, name: string }[], rels: Rels, parts: string[]) {
   const out: { path: string, name: string }[] = [];
   const taken = new Set<string>();
@@ -553,9 +524,7 @@ export function colIndex(ref: string) {
   return n - 1;
 }
 
-// ---------------------------------------------------------------------------
-// OpenDocument
-// ---------------------------------------------------------------------------
+// --- OpenDocument ---
 
 /**
  * An ODF text or presentation document. content.xml holds `text:h`, `text:p`,
@@ -616,12 +585,7 @@ function odfBlocks(root: Element, host: HTMLElement, entries: Entries, urls: str
             if (drawn.images++ >= MAX_IMAGES) break;
             const href = image.getAttribute('xlink:href') || image.getAttribute('href');
             const url = href && urlFor(entries, href.replace(/^\.?\/+/, ''), urls);
-            if (!url) continue;
-            const img = el('img', 'doc-image');
-            img.src = url;
-            img.alt = '';
-            img.loading = 'lazy';
-            into.append(img);
+            if (url) into.append(picture(url));
           }
           if (p.textContent.trim()) into.append(p);
           break;
@@ -692,9 +656,7 @@ async function odfSheets(blob: Blob) {
   return frag;
 }
 
-// ---------------------------------------------------------------------------
-// CSV
-// ---------------------------------------------------------------------------
+// --- CSV ---
 
 /**
  * A delimited file as a table. Delimiter is sniffed from the first line, not
@@ -750,20 +712,11 @@ export function parseDelimited(text: string, sep: string) {
   return rows;
 }
 
-// ---------------------------------------------------------------------------
-// SVG
-// ---------------------------------------------------------------------------
+// --- SVG ---
 
-/**
- * An SVG, drawn - the one reader that puts a document's own markup on the
- * page rather than its text, which is why it's the only one that sanitises.
- * Parsed detached (nothing runs), then walked: anything off the allow-list
- * is dropped whole, every event-handler or off-document-reference attribute
- * is stripped, and what's left is imported.
- *
- * Allow-list, not block-list: a block-list promises the author thought of
- * everything, and SVG sanitiser history says that promise is usually wrong.
- */
+// An SVG, drawn: the one reader that puts a document's own markup on the page, so
+// the one that sanitises. Parsed detached, then walked against an allow-list:
+// anything else is dropped, as are event handlers and off-document references.
 async function svgDoc(blob: Blob) {
   const doc = new DOMParser().parseFromString(await blob.text(), 'image/svg+xml');
   const root = doc.documentElement;
@@ -788,33 +741,21 @@ const SVG_OK = new Set([
   'marker', 'switch', 'style',
 ]);
 
-/**
- * How deep the allow-list walk will follow a tree. scrub() recurses per
- * nesting level, so 50,000 nested <g> elements threw a RangeError (shown as
- * a wrong-but-safe "could not be read"). Past this depth the subtree is
- * removed rather than kept unscrubbed - the only safe default.
- */
+// How deep the allow-list walk goes. scrub() recurses per level; past this the
+// subtree is removed, never kept unscrubbed.
 const MAX_SVG_DEPTH = 256;
 
-/**
- * Strip one element's attributes down to what is safe to import. Split out
- * of the walk because the walk only scrubbed an element's *children*, not
- * the element it was given - so the root `<svg onload="...">` survived
- * untouched.
- */
+// Strip one element's attributes. Separate from the walk so the root `<svg>` is
+// scrubbed too.
 function scrubAttrs(node: Element) {
   for (const attr of [...node.attributes]) {
     const name = attr.name.toLowerCase();
     const local = name.includes(':') ? name.slice(name.indexOf(':') + 1) : name;
     const value = attr.value.trim().toLowerCase();
-    // Every on* handler, and anything pointing outside this document, is
-    // dropped - a fragment ref (#id) is kept since <use href="#thing"> needs
-    // it. Matched on the *local* name: `xl:href` under a custom namespace
-    // prefix used to slip past a test naming `xlink:href` literally. `style`
-    // is on this list because it's a reference too:
-    // `style="fill:url(//attacker/track.svg#a)"` made the request. So does a
-    // presentation attribute - `fill`, `filter`, `mask`, `marker-end` - holding
-    // a url() that is not `#id`, or one spelt with a CSS escape.
+    // Drop every on* handler and anything pointing outside this document (#id refs
+    // stay, for <use>). Matched on the local name, so a custom namespace prefix
+    // cannot slip past. `style` and presentation attributes holding a url() or a CSS
+    // escape are references too.
     const away = name.startsWith('on')
       || local === 'style'
       || (/^(href|src|from|to|values|begin|end)$/.test(local) && !value.startsWith('#'))
@@ -826,23 +767,15 @@ function scrubAttrs(node: Element) {
   }
 }
 
-/**
- * Exported only for tests/documents.test.js. The app's one named exception to
- * "nothing that reads a foreign document may touch innerHTML" - and it had
- * no test in either direction, which is how three separate holes went
- * unnoticed. Not part of the module's interface.
- */
+// Exported for tests/documents.test.js only. The one exception to "nothing that
+// reads a foreign document may touch innerHTML".
 export function scrub(node: Element, depth = 0) {
   if (depth === 0) scrubAttrs(node);
   if (depth >= MAX_SVG_DEPTH) { node.replaceChildren(); return; }
   for (const child of [...node.children]) {
     if (!SVG_OK.has(child.localName)) { child.remove(); continue; }
-    // A <style> element is a document stylesheet, not a scoped one - an
-    // inline <style> anywhere in an SVG applies to the whole page, and
-    // nothing here looked at text content, so a `<style>` that hid elements
-    // and leaked data via `background:url(//x)` restyled and exfiltrated
-    // from the entire app. Emptied rather than dropped, so a drawing that
-    // leans on its own CSS renders unstyled rather than vanishing.
+    // A <style> anywhere in an inline SVG applies to the whole page and can leak
+    // through url(). Emptied, not dropped, so the drawing still renders.
     if (child.localName === 'style') {
       child.textContent = '';
       scrubAttrs(child);
@@ -853,9 +786,7 @@ export function scrub(node: Element, depth = 0) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Comic archives
-// ---------------------------------------------------------------------------
+// --- Comic archives ---
 
 /** A CBZ: every picture in it, in the order its names sort. */
 async function comic(blob: Blob, urls: string[]) {
@@ -870,12 +801,7 @@ async function comic(blob: Blob, urls: string[]) {
   const wall = el('div', 'doc-pages');
   for (const path of pages) {
     const url = urlFor(entries, path, urls);
-    if (!url) continue;
-    const img = el('img', 'doc-page');
-    img.src = url;
-    img.alt = '';
-    img.loading = 'lazy';
-    wall.append(img);
+    if (url) wall.append(picture(url, 'doc-page'));
   }
   frag.append(wall);
   return frag;

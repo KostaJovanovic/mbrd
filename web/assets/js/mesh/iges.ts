@@ -2,9 +2,9 @@
 // Reads trimmed surfaces (144), B-rep faces (510), and bare untrimmed surfaces.
 // Tessellation via mesh/brep.ts. Does not read: drafting, annotation, views.
 
-import { oversize } from '../consent.ts';
 import {
-  CAPS, MeshError, MeshBuild, type Mesh, clamp01, tooBig,
+  MeshError, MeshBuild, type Mesh, type Place, addFacets, applyPlace, clamp01, composePlace,
+  diagonal, grow, newBox,
 } from './shared.ts';
 import {
   type Curve, type Facet, type Frame, type Loop, type Surface, type Vec,
@@ -63,9 +63,7 @@ export function parseIGES(bytes: string | ArrayBuffer): Mesh {
   return assemble(db);
 }
 
-// ---------------------------------------------------------------------------
-// The card images
-// ---------------------------------------------------------------------------
+// --- The card images ---
 
 function read(text: string): Map<number, Entity> {
   const lines = text.split(/\r\n?|\n/);
@@ -117,9 +115,8 @@ function read(text: string): Map<number, Entity> {
   return db;
 }
 
-/** One entity's parameter run, split on the record delimiters. Hollerith
- *  strings (`6HABCDEF`) are kept whole, because the count in front of one names
- *  bytes that may themselves be delimiters. */
+// One entity's parameter run, split on the delimiters. Hollerith strings
+// (`6HABCDEF`) are kept whole: the counted bytes may contain delimiters.
 function split(text: string, comma: string, semi: string) {
   const out: (number | string)[] = [];
   let token = '';
@@ -150,9 +147,7 @@ function value(raw: string) {
   return Number.isFinite(n) ? n : t;
 }
 
-// ---------------------------------------------------------------------------
-// Reading the model
-// ---------------------------------------------------------------------------
+// --- Reading the model ---
 
 type Db = Map<number, Entity>;
 
@@ -176,51 +171,31 @@ function assemble(db: Db): Mesh {
     else if (e.type === FACE) claimed.add(pointer(e, 0));
   }
 
-  const emit = (facets: Facet[], colour: number[] | null, place: Matrix | null) => {
-    for (const facet of facets) {
-      if (build.count >= CAPS.tri) throw oversize('mesh-triangles', tooBig(CAPS.tri));
-      const p = place ? facet.p.map(q => applyTo(place, q)) : facet.p;
-      const n = place ? facet.n.map(q => spinBy(place, q)) : facet.n;
-      build.tri(p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2], colour);
-      build.normals(n[0], n[1], n[2]);
-    }
-  };
-
   for (const e of db.values()) {
     if (e.type !== TRIMMED_SURFACE && e.type !== FACE) continue;
     if (++faces > MAX_FACES) throw new MeshError('This IGES file has more faces than a drawing has');
-    emit(readFace(db, e, scaleHint), colourOf(db, e), matrixOf(db, e, 0));
+    addFacets(build, readFace(db, e, scaleHint), colourOf(db, e), matrixOf(db, e, 0));
   }
 
-  // Untrimmed surfaces: whatever is left. A file of these is a surface model
-  // rather than a solid, and drawing each over its own parameter rectangle is
-  // the only reading of it there is.
+  // Untrimmed surfaces: whatever is left, each over its own parameter rectangle.
   for (const e of db.values()) {
     if (claimed.has(e.id)) continue;
     const s = surfaceOf(db, e.id, scaleHint);
     if (!s) continue;
     if (++faces > MAX_FACES) throw new MeshError('This IGES file has more faces than a drawing has');
-    emit(gridFacets(s.surface, s.u0, s.u1, s.v0, s.v1, scaleHint), colourOf(db, e), matrixOf(db, e, 0));
+    addFacets(build, gridFacets(s.surface, s.u0, s.u1, s.v0, s.v1, scaleHint), colourOf(db, e), matrixOf(db, e, 0));
   }
 
   if (!build.count) throw new MeshError('This IGES file has no surfaces this can draw');
   return build.done();
 }
 
-/** The size of everything, for the relative chord tolerance. Taken from the
- *  points every curve and surface carries rather than from a bounding-box
- *  entity, because the format has no such entity. */
+// Model size, for the relative chord tolerance. The format has no bounding-box
+// entity, so it comes from the points curves and surfaces carry.
 function modelSize(db: Db) {
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  const see = (x: number, y: number, z: number) => {
-    const p = [x, y, z];
-    for (let k = 0; k < 3; k++) {
-      if (!Number.isFinite(p[k])) return;
-      if (p[k] < lo[k]) lo[k] = p[k];
-      if (p[k] > hi[k]) hi[k] = p[k];
-    }
-  };
+  const box = newBox();
+  // numAt() answers only finite numbers, so grow() needs no test of its own.
+  const see = (x: number, y: number, z: number) => grow(box, x, y, z);
   for (const e of db.values()) {
     if (e.type === LINE) { see(numAt(e, 0), numAt(e, 1), numAt(e, 2)); see(numAt(e, 3), numAt(e, 4), numAt(e, 5)); }
     else if (e.type === RATIONAL_SPLINE_CURVE || e.type === RATIONAL_SPLINE_SURFACE) {
@@ -231,13 +206,10 @@ function modelSize(db: Db) {
       }
     }
   }
-  const span = Number.isFinite(lo[0]) ? Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) : 0;
-  return span > 0 ? span : 1;
+  return diagonal(box);
 }
 
-// ---------------------------------------------------------------------------
-// Surfaces
-// ---------------------------------------------------------------------------
+// --- Surfaces ---
 
 type SurfaceInfo = { surface: Surface; u0: number; u1: number; v0: number; v1: number };
 
@@ -249,9 +221,7 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
   switch (e.type) {
     case RATIONAL_SPLINE_SURFACE: return splineSurfaceOf(e);
     case PLANE: {
-      // Ax + By + Cz = D. An unbounded plane, so its rectangle is nominal - a
-      // trimmed surface supplies the boundary and an untrimmed one is a
-      // construction plane nobody wanted drawn anyway.
+      // Ax + By + Cz = D. An unbounded plane, so its rectangle is nominal.
       const n = unit([numAt(e, 0), numAt(e, 1), numAt(e, 2)]);
       const d = numAt(e, 3);
       const f = frame([n[0] * d, n[1] * d, n[2] * d], n, null);
@@ -306,11 +276,8 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
       };
     }
     case RULED_SURFACE: {
-      // Two curves with a straight line swept between them. Read as an
-      // extrusion of the first along the offset to the second, which is exact
-      // when the two are parallel copies and an approximation otherwise - and
-      // the approximation is a ruled surface drawn as the ruled surface between
-      // its own ends, which is what it looks like.
+      // Ruled surface between two curves. Read as an extrusion of the first along the
+      // offset to the second: exact for parallel copies, an approximation otherwise.
       const a = curveOf(db, pointer(e, 0), scaleHint, depth + 1);
       const b = curveOf(db, pointer(e, 1), scaleHint, depth + 1);
       if (!a || !b) return null;
@@ -327,12 +294,9 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
 }
 
 function splineSurfaceOf(e: Entity): SurfaceInfo | null {
-  // 128: K1 K2 M1 M2 and *five* property flags - closed in each direction,
-  // polynomial, periodic in each - then the two knot vectors, the weights, the
-  // control points, and the four parameter bounds. Every count is derived from
-  // K1, K2, M1 and M2, so the record is walked rather than indexed. The curve
-  // form below has four flags rather than five, which is the sort of thing that
-  // makes this format what it is.
+  // 128: K1 K2 M1 M2, five property flags (the curve form has four), two knot
+  // vectors, weights, control points, four parameter bounds. Every count derives
+  // from K1, K2, M1 and M2, so the record is walked rather than indexed.
   const k1 = numAt(e, 0), k2 = numAt(e, 1), m1 = numAt(e, 2), m2 = numAt(e, 3);
   if (![k1, k2, m1, m2].every(n => Number.isSafeInteger(n) && n >= 0)) return null;
   if (!saneDegree(m1) || !saneDegree(m2)) throw new MeshError('This IGES file has a B-spline of an impossible degree');
@@ -360,9 +324,8 @@ function splineSurfaceOf(e: Entity): SurfaceInfo | null {
   const u0 = numAt(e, at), u1 = numAt(e, at + 1), v0 = numAt(e, at + 2), v1 = numAt(e, at + 3);
   if (!(u1 > u0) || !(v1 > v0)) return null;
 
-  // IGES stores control points in *v-major* order - the first index runs
-  // fastest across the second - and the evaluator wants the opposite. This
-  // transpose is the whole difference between a surface and its mirror.
+  // IGES stores control points in v-major order and the evaluator wants the
+  // opposite. Without this transpose the surface is mirrored.
   const rows: Vec[] = new Array(uCount * vCount);
   const w: number[] = new Array(uCount * vCount);
   for (let j = 0; j < vCount; j++) {
@@ -383,8 +346,6 @@ function splineSurfaceOf(e: Entity): SurfaceInfo | null {
   };
 }
 
-/** A frame from three pointers: an origin point and up to two directions, each
- *  of which IGES writes as its own entity. */
 function frameFrom(db: Db, origin: number, axis: number, ref: number): Frame | null {
   const o = pointOf(db, origin);
   if (!o) return null;
@@ -400,15 +361,12 @@ function pointOf(db: Db, id: number): Vec | null {
 
 const directionOf = (db: Db, id: number) => (id ? pointOf(db, id) : null);
 
-// ---------------------------------------------------------------------------
-// Curves
-// ---------------------------------------------------------------------------
+// --- Curves ---
 
 type CurveInfo = { curve: Curve; domain: [number, number] };
 
-/** Every curve built in this parse, by entity. Without it a composite whose
- *  segments share a composite was rebuilt once per path to it - twice the
- *  work for every level, under a depth limit that allows sixteen. */
+// Every curve built in this parse, by entity: composites that share segments
+// would otherwise double the work at every level.
 const curves = new WeakMap<Db, Map<number, CurveInfo | null>>();
 
 function curveOf(db: Db, id: number, scaleHint: number, depth = 0): CurveInfo | null {
@@ -443,8 +401,7 @@ function rawCurve(db: Db, e: Entity, scaleHint: number, depth: number): CurveInf
       const r = Math.hypot(s[0] - c[0], s[1] - c[1]);
       if (!r) return null;
       const f = frame(c, [0, 0, 1], [1, 0, 0]);
-      // From the start's angle round to the end's. An end on the start is the
-      // whole circle, which is how IGES writes one.
+      // An end on the start is the whole circle, which is how IGES writes one.
       const a0 = Math.atan2(s[1] - c[1], s[0] - c[0]);
       let a1 = Math.atan2(numAt(e, 6) - c[1], numAt(e, 5) - c[0]);
       if (a1 <= a0 + 1e-12) a1 += Math.PI * 2;
@@ -519,9 +476,7 @@ function splineCurveOf(e: Entity): CurveInfo | null {
   return { curve: splineCurve(s), domain: [v0 < v1 ? v0 : lo, v0 < v1 ? v1 : hi] };
 }
 
-// ---------------------------------------------------------------------------
-// Faces
-// ---------------------------------------------------------------------------
+// --- Faces ---
 
 function readFace(db: Db, e: Entity, scaleHint: number): Facet[] {
   const info = surfaceOf(db, pointer(e, 0), scaleHint);
@@ -601,9 +556,8 @@ function loopPoints(db: Db, loop: Entity, scaleHint: number): Vec[] {
   const edges = numAt(loop, 0);
   if (!Number.isSafeInteger(edges) || edges < 1 || edges > 100_000) return [];
   const out: Vec[] = [];
-  // Each edge contributes five values: a type flag, the list it lives in, the
-  // index into that list, an orientation, and a count of parameter curves -
-  // which is then followed by that many pairs, so the stride is not fixed.
+  // Each edge is five values (type flag, list, index, orientation, curve count)
+  // followed by that many pairs, so the stride is not fixed.
   let at = 1;
   for (let i = 0; i < edges; i++) {
     const kind = numAt(loop, at);
@@ -638,26 +592,10 @@ function loopPoints(db: Db, loop: Entity, scaleHint: number): Vec[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Placement and colour
-// ---------------------------------------------------------------------------
-
-type Matrix = { m: number[]; t: Vec };
-
-const applyTo = (x: Matrix, p: Vec): Vec => [
-  x.m[0] * p[0] + x.m[1] * p[1] + x.m[2] * p[2] + x.t[0],
-  x.m[3] * p[0] + x.m[4] * p[1] + x.m[5] * p[2] + x.t[1],
-  x.m[6] * p[0] + x.m[7] * p[1] + x.m[8] * p[2] + x.t[2],
-];
-
-const spinBy = (x: Matrix, n: Vec): Vec => unit([
-  x.m[0] * n[0] + x.m[1] * n[1] + x.m[2] * n[2],
-  x.m[3] * n[0] + x.m[4] * n[1] + x.m[5] * n[2],
-  x.m[6] * n[0] + x.m[7] * n[1] + x.m[8] * n[2],
-]);
+// --- Placement and colour ---
 
 /** Entity 124, and the chain of them an entity may sit under. */
-function matrixOf(db: Db, e: Entity, depth: number): Matrix | null {
+function matrixOf(db: Db, e: Entity, depth: number): Place | null {
   if (!e.transform || depth > MAX_FOLLOW) return null;
   const t = db.get(e.transform);
   if (!t || t.type !== TRANSFORM) return null;
@@ -666,26 +604,17 @@ function matrixOf(db: Db, e: Entity, depth: number): Matrix | null {
     numAt(t, 4), numAt(t, 5), numAt(t, 6),
     numAt(t, 8), numAt(t, 9), numAt(t, 10),
   ];
-  const here: Matrix = { m, t: [numAt(t, 3), numAt(t, 7), numAt(t, 11)] };
+  const here: Place = { m, t: [numAt(t, 3), numAt(t, 7), numAt(t, 11)] };
   const up = matrixOf(db, t, depth + 1);
-  if (!up) return here;
   // A transform may itself be placed by another, and the outer one applies last.
-  const out = new Array(9);
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      out[row * 3 + col] =
-        up.m[row * 3] * here.m[col] + up.m[row * 3 + 1] * here.m[3 + col] + up.m[row * 3 + 2] * here.m[6 + col];
-    }
-  }
-  return { m: out, t: applyTo(up, here.t) };
+  return up ? composePlace(up, here) : here;
 }
 
-/** A curve with a placement baked in, so the tessellator never sees the two
- *  separately - it inverts curves against surfaces and both have to be in the
- *  same space for that to mean anything. */
-function moved(curve: Curve, m: Matrix): Curve {
+// A curve with its placement applied: the tessellator inverts curves against
+// surfaces, so both must be in one space.
+function moved(curve: Curve, m: Place): Curve {
   return {
-    at: t => applyTo(m, curve.at(t)),
+    at: t => applyPlace(m, curve.at(t)),
     // The inverse would need the matrix inverted; every placement IGES writes
     // is a rigid motion, whose inverse is its transpose.
     param: p => curve.param(unapply(m, p)),
@@ -694,7 +623,7 @@ function moved(curve: Curve, m: Matrix): Curve {
   };
 }
 
-const unapply = (x: Matrix, p: Vec): Vec => {
+const unapply = (x: Place, p: Vec): Vec => {
   const d = sub(p, x.t);
   return [
     x.m[0] * d[0] + x.m[3] * d[1] + x.m[6] * d[2],

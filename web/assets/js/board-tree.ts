@@ -1,8 +1,6 @@
-// The boards inside the board: every child board's document by id, flat, as
-// the file holds them, and the path from the top board to the level on screen.
-// Data only - entering and leaving are state.ts's, the file is storage/mbrd.ts's
-// (research/boards-in-boards-2026-10-07.md). Below board-schema.ts, which
-// writes the whole tree out wherever in it the board on screen is.
+// Child board documents by id, flat as the file holds them, and the path to the
+// level on screen. Data only (research/boards-in-boards-2026-10-07.md); below
+// board-schema.ts.
 
 import { cardlessHashes, isRecord, itemHashes, uid } from './util.ts';
 import { timelineHashes } from './timeline.ts';
@@ -103,24 +101,25 @@ export function popLevel(leaving: BoardDoc): BoardDoc | null {
   return doc;
 }
 
+/** Every card a document holds, its bin's included; what is not one is skipped. */
+export function docItems(doc: { items?: unknown, trash?: unknown }): Record<string, unknown>[] {
+  const items: unknown[] = Array.isArray(doc.items) ? doc.items : [];
+  const trash: unknown[] = Array.isArray(doc.trash) ? doc.trash : [];
+  return [...items, ...trash.map(t => (isRecord(t) ? t.item : null))].filter(isRecord);
+}
+
 /** The ids a board's own board cards name: its children, one level down. */
 export function childIdsOf(doc: { items?: unknown, trash?: unknown }): string[] {
   const out: string[] = [];
-  const items: unknown[] = Array.isArray(doc.items) ? doc.items : [];
-  const trash: unknown[] = Array.isArray(doc.trash) ? doc.trash : [];
-  for (const raw of [...items, ...trash.map(t => (isRecord(t) ? t.item : null))]) {
-    if (!isRecord(raw) || raw.type !== 'board' || !isRecord(raw.meta)) continue;
+  for (const raw of docItems(doc)) {
+    if (raw.type !== 'board' || !isRecord(raw.meta)) continue;
     const id = raw.meta.board;
     if (typeof id === 'string' && CHILD_ID.test(id)) out.push(id);
   }
   return out;
 }
 
-/**
- * Of `docs`, the ones a board card reaches from `root`, a card in a bin
- * included. What a save keeps: a child whose card was undone away, or whose
- * card left with an emptied bin, is not written, and so ends with the save.
- */
+/** The docs a board card reaches from `root`, bin included: what a save keeps. */
 export function reachable(root: BoardDoc, docs: Record<string, BoardDoc>): Record<string, BoardDoc> {
   const out: Record<string, BoardDoc> = {};
   const queue = childIdsOf(root);
@@ -162,10 +161,7 @@ export function subtreeOf(items: readonly unknown[]): Docs {
 export function docsHashes(docs: Docs): string[] {
   const out: string[] = [];
   for (const doc of Object.values(docs)) {
-    const items: unknown[] = Array.isArray(doc.items) ? doc.items : [];
-    const trash: unknown[] = Array.isArray(doc.trash) ? doc.trash : [];
-    for (const raw of [...items, ...trash.map(t => (isRecord(t) ? t.item : null))]) {
-      if (!isRecord(raw)) continue;
+    for (const raw of docItems(doc)) {
       const hash = isRecord(raw.asset) && typeof raw.asset.hash === 'string' ? raw.asset.hash : undefined;
       out.push(...itemHashes({ asset: { hash }, meta: isRecord(raw.meta) ? raw.meta : null }));
     }
@@ -175,22 +171,15 @@ export function docsHashes(docs: Docs): string[] {
   return out;
 }
 
-/**
- * A copy of the child `id` and everything under it, put in the tree under new
- * ids, its own board cards re-pointed at their copies. `from` is where the
- * documents come from - a clipboard, a dropped file - and the tree is asked
- * when it has no answer. Null when there is no such child or the file is full:
- * the card then says its board is missing, which is the truth.
- */
+/** Copy child `id` and all under it, with new ids, from `from` or else the tree.
+ *  Null when missing or the file is full. */
 export function cloneChild(id: string, from: Docs | null = null, seen = new Set<string>()): string | null {
   const doc = from?.[id] ?? children.get(id);
   if (!doc || seen.has(id) || children.size >= MAX_CHILD_BOARDS) return null;
   seen.add(id);
   const copy = structuredClone(doc);
-  const items: unknown[] = Array.isArray(copy.items) ? copy.items : [];
-  const trash: unknown[] = Array.isArray(copy.trash) ? copy.trash : [];
-  for (const raw of [...items, ...trash.map(t => (isRecord(t) ? t.item : null))]) {
-    if (!isRecord(raw) || raw.type !== 'board' || !isRecord(raw.meta)) continue;
+  for (const raw of docItems(copy)) {
+    if (raw.type !== 'board' || !isRecord(raw.meta)) continue;
     const under = raw.meta.board;
     if (typeof under !== 'string') continue;
     raw.meta.board = cloneChild(under, from, seen) ?? under;

@@ -403,10 +403,7 @@ test('a summary property whose offsets point outside the stream is refused', () 
   const good = compound({ [SUMMARY]: summary(0, png(700)) });
   assert.ok(compoundPicture(readCompound(good)), 'the honest property reads');
 
-  const bad = compound({ [SUMMARY]: summary(0, png(700)) });
-  // Move the section pointer past the end of the stream it lives in.
-  const at = bad.indexOf(0x30, 512);
-  assert.ok(at > 0);
+  // The section pointer is moved past the end of the stream it lives in.
   const doc = readCompound(compound({ [SUMMARY]: (() => {
     const s = summary(0, png(700));
     new DataView(s.buffer).setUint32(44, 0xFFFF, true);

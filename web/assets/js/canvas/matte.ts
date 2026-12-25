@@ -1,10 +1,6 @@
-// Background removal via U^2-Netp salient-object model (4.4 MB, wasm backend,
-// runs in matte-worker.js). cutout() makes the non-subject pixels transparent.
-// Used by display.ts (baked into display copy) and snapshot.ts (export).
-// Every failure degrades to "the picture, uncut" — nothing here throws.
-// An installed app has a better model once it has downloaded it
-// (platform.native.matteFine); this one is used until then.
-// Model is vendored (web/assets/vendor/u2netp) so the feature works offline.
+// Background removal: the vendored u2netp model (matte-worker.js), or an
+// installed app's better one once downloaded (platform.native.matteFine).
+// Every failure degrades to the picture uncut: nothing here throws.
 
 import { canvasReads, surface, type Surface } from './surface.ts';
 import { platform, isDesktop } from '../platform/platform.ts';

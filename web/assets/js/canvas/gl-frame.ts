@@ -53,27 +53,24 @@ function rigFor(w: number, h: number): Rig | null {
 function build(): Rig | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  const opts = {
+  const opts: WebGLContextAttributes = {
     preserveDrawingBuffer: true,
     alpha: false,
     antialias: false,
     depth: false,
     stencil: false,
     // Low-power adapter is likelier already awake; no per-frame budget here.
-    powerPreference: 'low-power' as const,
+    powerPreference: 'low-power',
   };
   let gl: WebGLRenderingContext | null = null;
   try {
-    const got = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
-    // SAFETY: 'experimental-webgl' is typed RenderingContext, but both context names give
-    // the one WebGLRenderingContext interface, or null.
-    gl = got as WebGLRenderingContext | null;
+    gl = canvas.getContext('webgl', opts);
   } catch {
     return null;
   }
   if (!gl) return null;
 
-  const program = link(gl);
+  const program = linkProgram(gl, VERTEX, FRAGMENT);
   if (!program) return null;
   gl.useProgram(program);
 
@@ -113,9 +110,10 @@ void main() {
   gl_FragColor = texture2D(tex, uv);
 }`;
 
-function link(gl: WebGLRenderingContext): WebGLProgram | null {
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+/** A program out of two shader sources, or null with the reason in the console. */
+export function linkProgram(gl: WebGLRenderingContext, vertex: string, fragment: string): WebGLProgram | null {
+  const vs = compile(gl, gl.VERTEX_SHADER, vertex);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fragment);
   if (!vs || !fs) return null;
   const program = gl.createProgram();
   if (!program) return null;
@@ -126,7 +124,7 @@ function link(gl: WebGLRenderingContext): WebGLProgram | null {
   gl.deleteShader(vs);
   gl.deleteShader(fs);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.warn('[mbrd] gl-frame: the program would not link', gl.getProgramInfoLog(program));
+    console.warn('[mbrd] a WebGL program would not link', gl.getProgramInfoLog(program));
     return null;
   }
   return program;
@@ -138,7 +136,7 @@ function compile(gl: WebGLRenderingContext, kind: number, source: string): WebGL
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.warn('[mbrd] gl-frame: a shader would not compile', gl.getShaderInfoLog(shader));
+    console.warn('[mbrd] a WebGL shader would not compile', gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }

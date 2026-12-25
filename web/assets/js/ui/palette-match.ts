@@ -1,9 +1,7 @@
-// How the S box (ui/palette.ts) finds and orders its rows. Pure - menu rows and
-// words in, rows out - so tests/palette.test.js holds the ranking with no page.
-// A row matches when every word typed starts a word of its name, of where it
-// lives, or of what that word is also called; or when the letters typed are
-// its initials. Never a loose subsequence: "sg" is Snap to grid, not every row
-// with an s before a g.
+// How the S box (ui/palette.ts) finds and orders its rows. Pure, so
+// tests/palette.test.js holds the ranking with no page. A row matches when every
+// word typed starts a word of its name, path or other names, or the letters are
+// its initials; never a loose subsequence ("sg" is Snap to grid).
 
 import type { MenuEntry } from './menu.ts';
 
@@ -48,12 +46,8 @@ export function flatten(entries: MenuEntry[], path: string[], weight: number, ch
   return out;
 }
 
-/**
- * What a word typed is also called in the labels, for the words people reach
- * for that this app does not use: a fence is its group, an anchor its lock, a
- * line its connection. American spellings too, since the labels are British.
- * Each alternative is a phrase, and every word of it has to be in the name.
- */
+/** What a label is also called: words people reach for that the app doesn't use,
+ *  and American spellings. Every word of an alternative must be in the name. */
 const ALSO: Record<string, string[]> = {
   group: ['fence'], ungroup: ['remove fence'], frame: ['fence'], region: ['fence'], area: ['fence'],
   lock: ['anchor'], unlock: ['unanchor'], pin: ['anchor'], unpin: ['unanchor'],
@@ -160,10 +154,9 @@ export function score(query: string, label: string, path: string[] = [], alsoTex
 }
 
 /**
- * The rows for `query`, best first. Context counts - the selection's rows
- * outrank the same match among the settings - and so does having been used:
- * `recent` is keys, most recent first. An empty query is the recent rows that
- * still apply, then the context's own rows in the order its menu gives them.
+ * The rows for `query`, best first. Context and recency count (`recent` is keys,
+ * newest first). An empty query gives the recent rows, then the context's own in
+ * menu order.
  */
 export function rank(rows: Row[], query: string, recent: string[] = [], limit = 40): Row[] {
   const used = new Map(recent.map((k, i) => [k, i]));
@@ -184,10 +177,9 @@ export function rank(rows: Row[], query: string, recent: string[] = [], limit = 
 }
 
 /**
- * One row per command where several places offer it. A command of its own is
- * known by its name alone - Select all from the board's menu and from the
- * app's is one thing - and the nearer one wins. A choice keeps its parent with
- * it: Warm under a note's Colour and Warm under the Note tool are two acts.
+ * One row per command where several places offer it: a command is known by name
+ * alone and the nearer wins. A choice keeps its parent (a note's Warm and the
+ * Note tool's are two acts).
  */
 export function dedupe(rows: Row[]): Row[] {
   const kept = new Map<string, Row>();

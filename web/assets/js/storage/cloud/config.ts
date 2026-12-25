@@ -6,36 +6,19 @@
 export const GOOGLE_CLIENT_ID =
   '250296048583-uifl9o940mbcamc1idu8sag4hikb6un7.apps.googleusercontent.com';
 
-/**
- * The browser API key, used only by the recipient's half.
- *
- * Fetching a public file with no token still needs a project to bill it to. The
- * sender carries a bearer token and needs no key, so a build with a client id
- * and no key could upload a board and then fail to open its own link. Both or
- * neither - provider.ts enforces it.
- */
+/** For the recipient's tokenless fetch. Both this and the client id or neither
+ *  (provider.ts), or uploads work and the link fails. */
 export const GOOGLE_API_KEY = 'AIzaSyC8TAfzTKybC94aEikm4fsaR1qGvzdMYM4';
 
-/**
- * The desktop app's own OAuth client, of the type "Desktop app". The desktop
- * signs in through the system browser and a loopback address
- * (desktop/google-oauth.mts), which a web client refuses. Google calls a
- * Desktop client's secret not secret, and still asks for it. Both or neither.
- * Empty keeps Google Drive out of the desktop app, rather than broken in it.
- */
+/** A "Desktop app" OAuth client for the system browser and loopback sign-in
+ *  (desktop/google-oauth.mts); Google does not treat its secret as secret.
+ *  Both or neither; empty keeps Drive out of the app. */
 export const GOOGLE_DESKTOP_CLIENT_ID: string = '';
 export const GOOGLE_DESKTOP_CLIENT_SECRET: string = '';
 
-/**
- * Whether an Android OAuth client exists for com.valjdakosta.mbrd and the
- * release key's SHA-1. Google finds that client by the app's signature, so
- * there is no id to write here. False keeps Google Drive out of the Android app.
- */
+/** Whether an Android client exists for com.valjdakosta.mbrd and the release
+ *  key's SHA-1; Google finds it by signature. False keeps Drive out. */
 export const GOOGLE_ANDROID_CLIENT: boolean = false;
 
-/**
- * The website a link made in the apps points to. The desktop serves app:// and
- * Android serves https://app, and neither address opens on the recipient's
- * machine. The website opens any link, so the apps link there.
- */
+/** Links made in the apps point here: app:// and https://app open nowhere else. */
 export const SHARE_SITE = 'https://mbrd.valjdakosta.com/';

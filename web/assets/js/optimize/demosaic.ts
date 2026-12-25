@@ -11,32 +11,22 @@ import { surface, surfaceToPhoto } from '../canvas/surface.ts';
 /** The libraw-wasm release in web/assets/vendor/libraw/, which wraps LibRaw 0.22.1. */
 export const LIBRAW_VERSION = '1.6.0';
 const LIB_DIR = './assets/vendor/libraw/';
-// Named here rather than left to index.js, which spawns it from beside itself,
-// so tests/csp.test.js reads the one path _headers exempts: the worker compiles
+// Named here, not left to index.js (which spawns it from beside itself), so
+// tests/csp.test.js reads the one path _headers exempts: the worker compiles
 // libraw.wasm, which the page's policy does not allow.
 export const WORKER_URL = './assets/vendor/libraw/worker.js';
 
-/**
- * The largest sensor developed without asking, in pixels.
- *
- * LibRaw holds the image at four 16-bit channels a pixel while it works, so a
- * 61-megapixel sensor is about half a gigabyte inside the worker before the
- * picture comes back and is drawn again at four bytes a pixel. 64 Mpx lets
- * every full-frame body through and asks about medium format.
- */
+// The largest sensor developed without asking, in pixels. LibRaw holds four
+// 16-bit channels a pixel, so 61 Mpx is about half a gigabyte in the worker.
+// 64 Mpx passes every full-frame body and asks about medium format.
 export const SENSOR_PIXELS = 64 * 1024 * 1024;
 
-/**
- * The largest picture this draws, in pixels: iOS Safari's canvas ceiling, past
- * which it draws nothing and says nothing. A sensor over it is scaled down to
- * fit. The RAW itself is kept, so nothing is lost that a card could show.
- */
+// The largest picture drawn, in pixels: iOS Safari's canvas ceiling, past which
+// it silently draws nothing. A larger sensor is scaled down; the RAW is kept.
 const CANVAS_PIXELS = 4096 * 4096;
 
-/** WebP, at the quality a photograph survives being kept at. The developed
- *  picture is the card's file rather than a stand-in behind one, so it is
- *  written once and read forever - see surfaceToPhoto(), which answers JPEG
- *  where WebP is not available. */
+// WebP quality. This file replaces the card's, so it is written once. Without
+// WebP, surfaceToPhoto() writes JPEG.
 const QUALITY = 0.9;
 
 /** The part of LibRaw's settings this sets. See the libraw-wasm readme for the rest. */
@@ -73,16 +63,10 @@ export function isRaw(it: {
   return RAW_EXTS.has(cameFrom(it));
 }
 
-/**
- * Develop one RAW. One LibRaw per call, disposed after: a wasm heap never
- * shrinks, so ending the worker is the only way to give the memory back.
- *
- * `half` takes LibRaw's half-size path, which reads one pixel per sensor site
- * instead of interpolating four: a sixth of the time and a quarter of the
- * memory, for a picture still over the display ceiling on any camera made this
- * century. It is what the importer develops with (import/drop.ts) - the
- * Demosaic row is the one that asks for every pixel.
- */
+// Develop one RAW. One LibRaw per call, disposed after: a wasm heap never
+// shrinks, so ending the worker is the only way to free it. `half` reads one
+// pixel per sensor site: a sixth of the time, a quarter of the memory, still
+// over the display ceiling. The importer uses it; the Demosaic row does not.
 export async function demosaic(raw: Blob, lift = false, half = false): Promise<Developed> {
   const { default: LibRaw } = await loadLib();
   const lib = new LibRaw();

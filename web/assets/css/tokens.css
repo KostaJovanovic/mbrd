@@ -421,9 +421,7 @@
   --display-weight: 300;
   /* The display sizes are tokens rather than numbers in the CSS because they
      are the axis's loudest lever: three steps above the body here, closer to
-     two at the ends. --t-display is the largest thing on a board (a note's
-     title, the wordmark); --t-title is a filed card's name. */
-  --t-display: 30px;
+     two at the ends. --t-title is a filed card's name. */
   --t-title:   21px;
   --t-body:  15px;
   --t-small: 13px;
@@ -988,21 +986,10 @@
   --display-weight: 400;
   --font-body:  var(--font-display);
   --body-italic: var(--display-italic);
-  --t-display: 28px;
   --t-title:   20px;
 
-  /* The card drop shadows match the Middle tier's exactly. The soft end used to
-     sit its cards on a deeper, further-thrown shadow (20px down at 44% ink), and
-     paired with the hover lift below it read as a whole second card sliding out
-     from under the first: the shadow is a separate twin in #item-shadows that
-     the lift does not move, so the wide offset showed as a card, not a shadow.
-     Middle's tighter throw (10px, 34%) stays under the lifted card as a shadow -
-     the hover lift keeps its spring without exposing a twin. */
-  --item-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 11%, transparent),
-                 0 10px 22px -10px color-mix(in srgb, var(--shade) 34%, transparent);
-  --note-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 17%, transparent),
-                 0 5px 9px -5px color-mix(in srgb, var(--shade) 32%, transparent),
-                 0 13px 16px -13px color-mix(in srgb, var(--shade) 28%, transparent);
+  /* The card shadows stay Middle's: a shadow thrown further shows as a second
+     card under one that lifts on hover. */
   --shadow-1: 0 2px 3px color-mix(in srgb, var(--shade) 16%, transparent);
   --shadow-2: 0 24px 56px -20px color-mix(in srgb, var(--shade) 52%, transparent);
 
@@ -1083,7 +1070,6 @@
   --ink-3:      color-mix(in srgb, var(--ink) 52%, var(--paper));
   --rule:       color-mix(in srgb, var(--ink) 13%, var(--paper));
   --rule-2:     var(--ink);
-  --accent-fg:  #fff;
 
   /* A solid block, not a wash. This end takes its emphasis from contrast
      rather than from tint, and a marker-pen highlight is an ornament - the
@@ -1121,24 +1107,8 @@
   /* Nothing moves on its own. */
   --lift-hover: 0px;
   --grow-hover: 1;
-  --lift-drag:  0px;
-  --tilt-drag:  0deg;
   --btn-lift:  0px;
-  --btn-grow:  1;
   --btn-press: 1;
-
-  /* Things do still rest off square, though - the middle's 1.5deg, unchanged
-     at this end.
-     This tier used to zero it, and that was the wrong thing to cut. Every other
-     removal here takes away something the interface *does*: a lift on hover, a
-     spring, a shadow - motion and depth that a plain board can say it does not
-     need. A resting lean is not the interface doing anything; it is what the
-     board is made of, a sheet with things laid on it rather than a diagram with
-     things positioned in it. Take it away and the tier stopped being austere
-     and started being a spreadsheet. What actually wants square cards is a
-     board with a grid switched on, and that is now where it comes from - see
-     the [data-snap] rule in the CSS, which zeroes the lean at any tier. */
-  --tilt-max: 1.5deg;
 
   /* 0px, not 0. These are lengths, and a bare 0 is a *number*: calc() cannot
      add a number to a length, so an unsuffixed zero here silently invalidated
@@ -1155,8 +1125,7 @@
   --radius-pill: 0px;
 
   --sel-gap:    4px;
-  --sel-line:   2px;
-  --sel-corner: 3.2px;
+  --sel-line:   2px;   /* as at :root, but it puts the token on the whimsy axis */
   --sel-reach:  14px;
 
   /* One sans, top to bottom. Both serifs stay named above, but the only thing
@@ -1178,7 +1147,6 @@
   /* Swiss takes its contrast from weight and rule, not from size. These are
      the smallest of the three, and the type still reads as the loudest,
      because nothing around it is competing. */
-  --t-display: 25px;
   --t-title:   19px;
 
   /* No blooms and no vignette: the ornament in the paper is Middle's, not this

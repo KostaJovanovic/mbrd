@@ -17,7 +17,7 @@ import {
   gridStep, boardGridStep, inkBox, MOBILE_GRID_EDGE_CLEARANCE,
   MIN_PX, MAX_PX, MIN_PX_TOUCH, MAX_PX_TOUCH, MAJOR,
 } from '../web/assets/js/canvas/grid.ts';
-import { farZoom, onSmallScreen, stillZoom, thumbZoom, MIN_ZOOM, MAX_ZOOM } from '../web/assets/js/canvas/viewport.ts';
+import { farZoom, onSmallScreen, thumbZoom, MIN_ZOOM, MAX_ZOOM } from '../web/assets/js/canvas/viewport.ts';
 import { item } from './helpers.js';
 
 const items = n => Array.from({ length: n }, (_, i) => item({ id: `i${i}`, w: 100, h: 80 }));
@@ -94,13 +94,6 @@ test('Mobile grid ink excludes complete marks centred on board edges', () => {
 // ---------------------------------------------------------------------------
 // Arrangements
 // ---------------------------------------------------------------------------
-
-test('every arrangement in the menu is implemented', () => {
-  for (const name of named) {
-    const out = arrange(items(5), { name, center: { x: 0, y: 0 }, spacing: 32 });
-    assert.equal(out.length, 5, `${name} returned the wrong count`);
-  }
-});
 
 for (const name of named) {
   test(`${name} returns one finite point per item, in order`, () => {
@@ -328,11 +321,6 @@ test('scatter without a seed is stable for the same drop', () => {
   assert.deepEqual(arrange(items(8), opts), arrange(items(8), opts));
 });
 
-test('date order falls back to import order when nothing is dated', () => {
-  const out = arrange(items(6), { name: 'date', center: { x: 0, y: 0 }, spacing: 32 });
-  assert.equal(out.length, 6);
-});
-
 test('date lays items out oldest-first in reading order', () => {
   // Four items, so the grid is wider than one row and "first" is a position
   // you can actually see. Reading order runs down the page and world y points
@@ -530,7 +518,6 @@ test('chrome and motion drop out at the same zoom', () => {
   // Read through the functions, not off constants: the rung sits higher on
   // a phone than a desk. Node has no matchMedia, so this sees the desk
   // rung - a fallback quietly answering "phone" would move the whole ladder.
-  assert.equal(farZoom(), stillZoom(), 'the ladder has grown a second rung');
   assert.equal(farZoom(), thumbZoom(), 'the ladder has grown a second rung');
   assert.ok(farZoom() > MIN_ZOOM && farZoom() < MAX_ZOOM, 'the rung is outside the zoom range');
 });
@@ -638,46 +625,3 @@ test('a stored Desktop arrangement reads as the nearest Mobile order', () => {
   assert.ok(MOBILE_ARRANGEMENTS.some(a => a.id === MOBILE_DEFAULT));
 });
 
-test('the two catalogues share only the ids that mean the same thing', () => {
-  // `free`, `date`, `tag` and `type` are deliberately the same string in
-  // both, so switching to Mobile and back keeps the setting. The list grows
-  // only when an arrangement genuinely means the same thing on both
-  // surfaces - "the same grouping, with the page taken away".
-  const shared = MOBILE_ARRANGEMENTS
-    .map(a => a.id)
-    .filter(id => named.includes(id));
-  assert.deepEqual(shared.sort(), ['date', 'free', 'tag', 'type']);
-});
-
-// ---------------------------------------------------------------------------
-// The web
-//
-// canvas/web.ts keeps its planarity pass module-private, so this tests the
-// geometry it guarantees instead: no two drawn threads may cross.
-// ---------------------------------------------------------------------------
-
-/** Do segments AB and CD properly cross? Shared endpoints do not count. */
-function crosses(a, b, c, d) {
-  const side = (p, q, r) => {
-    const v = (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y);
-    return v > 1e-9 ? 1 : v < -1e-9 ? -1 : 0;
-  };
-  const same = (p, q) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
-  if (same(a, c) || same(a, d) || same(b, c) || same(b, d)) return false;
-  const o1 = side(a, b, c), o2 = side(a, b, d);
-  const o3 = side(c, d, a), o4 = side(c, d, b);
-  return o1 !== o2 && o3 !== o4;
-}
-
-test('the crossing predicate agrees with obvious cases', () => {
-  // The test's own tool - but nothing below uses it. `threads()` isn't
-  // imported here, so this just checks the helper against itself. Kept
-  // because it's a readable statement of "crossing"; the property it was
-  // written for lives in tests/web.test.js, where noCrossings() runs the
-  // same predicate over real threads().
-  const p = (x, y) => ({ x, y });
-  assert.ok(crosses(p(-1, 0), p(1, 0), p(0, -1), p(0, 1)), 'an X crosses');
-  assert.ok(!crosses(p(-1, 0), p(1, 0), p(-1, 1), p(1, 1)), 'parallel lines do not');
-  assert.ok(!crosses(p(0, 0), p(1, 0), p(1, 0), p(2, 0)), 'meeting end to end is not crossing');
-  assert.ok(!crosses(p(0, 0), p(1, 1), p(5, 5), p(6, 6)), 'disjoint collinear does not');
-});

@@ -1,17 +1,15 @@
-// Timeline drawn - the step ledger from timeline.ts, docked along the foot of
-// the window on every width, the way a CAD history bar is: the board ends above
-// it rather than under it. Its height is --dock, which #viewport and every piece
-// of bottom-anchored furniture add to their inset. Play on the left, one mark
-// per step in the middle with a playhead in the gap after the step shown and a
-// page-drawn scrollbar above, and the rest behind a gear and the right-click.
+// The timeline drawn: timeline.ts's step ledger, docked along the foot of the
+// window at every width. Its height is --dock, which #viewport and the
+// bottom-anchored furniture add to their inset. Play on the left, one mark per
+// step with a playhead and scrollbar, the rest behind a gear and right-click.
 
 import { bus } from '../board-store.ts';
 import { toast } from '../notify.ts';
-import { SIDEWAYS, capturePointerSafely, formatBytes } from '../util.ts';
+import { SIDEWAYS, capturePointerSafely, formatBytes, icon, readToken } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 import { ARRANGEMENTS, MOBILE_ARRANGEMENTS } from '../arrange/arrangements.ts';
-import { openAnchored, menuButton, icon } from './menu.ts';
+import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { ask } from './dialog.ts';
 import {
@@ -21,12 +19,8 @@ import {
   deleteStepUndoably, deleteAhead, setTimelinePlaying, stepCards, select,
 } from '../state.ts';
 
-/**
- * The row a delegated click landed on, by selector, or null. The listeners
- * here are delegated (marks come and go on every change) and share this cast.
- */
-// SAFETY: these listeners are on elements inside #timeline-strip, so `target`
-// came off this document; the optional chain covers null.
+// The row a delegated click landed on, or null. SAFETY: these listeners are on
+// elements inside #timeline-strip, so `target` came off this document.
 const rowUnder = (event: Event, selector: string) =>
   (event.target as HTMLElement | null)?.closest<HTMLElement>(selector);
 
@@ -41,17 +35,11 @@ let playButton: HTMLButtonElement | null = null;
 /** Whether the bar is up. */
 let open = false;
 
-/**
- * Whether the bar is up, per device rather than per board: whether a screen
- * has the room for it is a fact about the screen. Absent means never chosen.
- */
+// Per device, not per board: whether there is room for the bar is a fact about
+// the screen. Absent means never chosen.
 const PREF = 'mbrd.timeline';
 
-/**
- * How many steps are drawn at once. A ceiling, not a window: past this the
- * newest are shown. Three thousand buttons is three thousand event targets,
- * and the far end of a long history is the part nobody aims a mouse at.
- */
+// How many steps are drawn at once. Past this only the newest show.
 const MAX_DOTS = 400;
 
 /** Play replays the history at three and a half steps a second (R33). */
@@ -69,13 +57,8 @@ const LOCKED = '#toolbar [data-cmd]:not([data-cmd="find"]), #history-ctl, #drawe
 const PLAY = { icon: 'i-tl-play', said: 'Play the history' };
 const PAUSE = { icon: 'i-tl-pause', said: 'Pause' };
 
-/**
- * The command surface, as this module sees it: one camera move, pressed after
- * every step a replay draws. Injected like ui/hud.ts's, to keep commands.ts out
- * of this module's imports — and it is `cmds.fit` rather than `vp.fit` so the
- * replay frames the board exactly as the F key does, Mobile's parked title card
- * excluded and all.
- */
+// The command this module needs, injected to keep commands.ts out of its
+// imports. It is `cmds.fit`, so a replay frames the board as the F key does.
 interface TimelineCommands {
   fit: () => void;
   /** A step's menu: fly to the cards it changed, leaving the selection alone. */
@@ -87,15 +70,9 @@ let cmds: TimelineCommands | null = null;
 /** A phone, for the one decision made on it: the bar starts closed there. */
 const phone = () => typeof matchMedia === 'function' && matchMedia(`(max-width: 720px), ${SIDEWAYS}`).matches;
 
-/**
- * What each kind of step looks like, and how it reads in the past tense.
- *
- * **Keyed on the label commit() was given**, the app's own finite
- * vocabulary. Where a label carries a count (`Rearrange 14 items`) only the
- * first word is matched, so the lookup tries the whole string then the
- * first word. The icon is a symbol in web/assets/icons.svg, reached by name
- * - tests/icons.test.js checks both directions.
- */
+// Each step kind's icon and past-tense words, keyed on the label commit() was
+// given. A label with a count matches on its first word. Icons are symbols in
+// web/assets/icons.svg (tests/icons.test.js).
 const KINDS: Record<string, { icon: string, said: string }> = {
   'Add': { icon: 'i-plus', said: 'Added' },
   'Move': { icon: 'i-move', said: 'Moved' },
@@ -142,11 +119,7 @@ const KINDS: Record<string, { icon: string, said: string }> = {
   // replaceItem() in state.ts, from import/unpack.ts.
   'Unzip': { icon: 'i-arrow-up', said: 'Unzipped' },
   'Open folder': { icon: 'i-arrow-up', said: 'Opened' },
-  // swapAssets() in state.ts, whose default label is 'Optimize board'. Keyed on
-  // the first word, which is how every label that starts with it lands here.
-  // It was always a step and always looked like a stray edit - "Changed 4
-  // cards", in the hand of an ordinary one - which is the least recognisable
-  // thing on the strip to be scrubbing back past.
+  // swapAssets() in state.ts; 'Optimize board' matches on the first word.
   'Optimize': { icon: 'i-shrink', said: 'Optimized' },
 };
 
@@ -156,13 +129,8 @@ const PLAIN = { icon: 'i-pen', said: 'Changed' };
 const kindOf = (label: string) =>
   KINDS[label] || KINDS[label.split(' ')[0]] || PLAIN;
 
-/**
- * One step as a sentence: what was done, to what.
- *
- * A name somebody gave the point wins outright. Two cards or more are
- * counted rather than listed - a run collapses every move of the same card
- * into one step, so naming just the first of six would be arbitrary.
- */
+// One step as a sentence. A given name wins. Two cards or more are counted, not
+// listed, since a run collapses moves of one card into one step.
 function sentenceFor(step: Step): string {
   if (step.name) return step.name;
   const { said } = kindOf(step.label);
@@ -174,9 +142,8 @@ function sentenceFor(step: Step): string {
 
 export function initTimeline(commands: TimelineCommands) {
   cmds = commands;
-  // The bus first and outside the guard below, like every init here.
-  // Only Pause stops a replay, besides its own last step and a board that goes:
-  // nothing can edit the board while it runs (see paintPlay()).
+  // The bus first, outside the guard. Besides its last step and a board that goes,
+  // only Pause stops a replay (see paintPlay()).
   bus.on('history', () => { if (open) render(); });
   bus.on('readonly', refuseEdit);
   bus.on('board:load', () => {
@@ -210,9 +177,8 @@ export function initTimeline(commands: TimelineCommands) {
     goTo(Number(dot.dataset.at));
   });
   track?.addEventListener('keydown', stepKeys);
-  // Right-click is the app's menu everywhere on the bar, never the browser's:
-  // on a mark, what can be done to that step; anywhere else, the gear's rows.
-  // Left is *take me there*, right is *do something to it*.
+  // Right-click is the app's menu everywhere on the bar: a mark's own rows, else
+  // the gear's.
   strip.addEventListener('contextmenu', event => {
     event.preventDefault();
     if (playing) return;
@@ -229,9 +195,7 @@ export function initTimeline(commands: TimelineCommands) {
   track?.addEventListener('scroll', () => { scrollToStep(track!.scrollLeft, false); placeMarker(); paintScroll(); }, { passive: true });
   wireMarker();
   wireScroll();
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => { writeDock(); fitView(); placeMarker(); paintScroll(); }).observe(strip);
-  }
+  new ResizeObserver(() => { writeDock(); fitView(); placeMarker(); paintScroll(); }).observe(strip);
   // On from now on, off to begin with on a phone, then whatever was last chosen here.
   const saved = readPref(PREF);
   if (saved === null ? !phone() : saved === '1') openBar();
@@ -279,19 +243,14 @@ function closeBar(slide = false) {
 /** The strip's slide in flight, so a press mid-way can take it over. */
 let sliding: Animation[] = [];
 
-/**
- * Slide the strip in or out along the foot, with --dock riding the same curve
- * so everything standing on the bar (the drawer, the player, the panels' feet,
- * the toasts, the board's own edge) moves with it instead of jumping a bar's
- * height in one frame. --dock is registered in tokens.css so it can travel.
- * False when there is to be no movement, and the caller does it at once.
- */
+// Slide the strip in or out with --dock (registered in tokens.css) on the same
+// curve, so everything standing on the bar moves with it. False when there is no
+// motion and the caller does it at once.
 function slideDock(opening: boolean, h: number): boolean {
   const root = document.documentElement;
   const s = strip;
-  if (!s || !(h > 0) || reducedMotion() || typeof root.animate !== 'function') return false;
-  // A press mid-way turns the slide round from where it is (audit 10-05 #2);
-  // a restart from the far end would snap the strip and the dock first.
+  if (!s || !(h > 0) || reducedMotion()) return false;
+  // A press mid-way reverses the slide from where it is.
   if (sliding.length && sliding.every((a) => a.playState === 'running')) {
     if (opening) s.hidden = false;
     for (const a of sliding) a.reverse();
@@ -299,12 +258,12 @@ function slideDock(opening: boolean, h: number): boolean {
     return true;
   }
   for (const a of sliding) a.cancel();
-  const easing = getComputedStyle(root).getPropertyValue('--ease').trim() || 'ease-out';
+  const easing = readToken('--ease') || 'ease-out';
   const opts = { duration: baseMs(), easing };
   const [shut, up] = [{ translate: '0 100%' }, { translate: '0 0' }];
   sliding = [
-    // Animating an inherited property on :root restyles the document and
-    // resizes #viewport every frame; still to be measured (audit 10-05 #2).
+    // Animating an inherited property on :root restyles the document and resizes
+    // #viewport every frame; still to be measured.
     root.animate([{ '--dock': opening ? '0px' : `${h}px` }, { '--dock': opening ? `${h}px` : '0px' }], opts),
     s.animate(opening ? [shut, up] : [up, shut], opts),
   ];
@@ -353,17 +312,9 @@ function stepKeys(event: KeyboardEvent) {
   track?.querySelector<HTMLElement>('.tl-step.is-at')?.focus({ preventScroll: true });
 }
 
-/**
- * Frame the board the replay has just drawn. Every step, because a history
- * builds a board up: framed once at the start, the last hour of work happens
- * off the edge of the window, and a replay nobody can see is no replay.
- *
- * The move is animated and outlasts the step (travelMs is 400ms against
- * STEP_MS's 286), which is the point — vp.fit reads the pan it interrupts as
- * its own start, so the camera eases the whole way rather than cutting on every
- * mark. A step that leaves the bounds alone costs nothing: viewTo returns
- * without animating when the target is where the view already is.
- */
+// Frame the board after every replayed step, or later work happens off screen.
+// The animated move outlasts STEP_MS, so the camera eases rather than cuts, and
+// costs nothing when the target is unchanged.
 const frameBoard = () => cmds?.fit();
 
 /** Replay from here to the newest step, or from the start when there is nothing ahead. */
@@ -395,11 +346,11 @@ function refuseEdit() {
   const now = Date.now();
   if (now - refusedAt < 2500) return;
   refusedAt = now;
-  toast('The board cannot change while the timeline plays', '', { label: 'Pause', run: pauseTimeline });
+  toast('The board cannot change while the timeline plays', '', { label: 'Pause', run: pause });
 }
 
 /** Stop a replay, for a message that refused something because one was running. */
-export function pauseTimeline() { pause(); }
+export { pause as pauseTimeline };
 
 function paintPlay() {
   // The board is read-only while Play runs, and so is the chrome that edits
@@ -429,8 +380,7 @@ function render() {
   const shown = steps.length > MAX_DOTS ? steps.slice(-MAX_DOTS) : steps;
   const offset = steps.length - shown.length;
 
-  // An edit changes two or three marks of up to four hundred, so the rest stay
-  // as they are: redrawing them all was most of what an edit cost.
+  // An edit changes a few marks of up to four hundred, so only those are redrawn.
   const before = marks;
   marks = new Map();
   const mark = (step: Step | null, position: number, label: string) => {
@@ -450,8 +400,7 @@ function render() {
     else track.insertBefore(dot, next);
   }
 
-  // Words only on a stale history. The step count ("5 of 8") went in R33:
-  // the playhead says where the board stands, and the marks say how many.
+  // Words only on a stale history; the playhead and marks say the rest.
   where.textContent = stale ? 'Does not match' : '';
   where.title = stale ? 'This history does not match this board' : '';
   // Nothing to play with no steps, and nothing works on a stale history.
@@ -461,24 +410,16 @@ function render() {
   paintScroll();
 }
 
-/**
- * One mark and the gap after it: the distance the steps scroll by. The track
- * moves by whole steps only and is sized to whole steps (fitView), so no mark
- * is ever drawn cut at either end of it. 0 while the bar is down.
- */
+// One mark and its gap: the scroll step. The track moves and is sized in whole
+// steps, so no mark is cut. 0 while the bar is down.
 function pitch(): number {
   const dot = track?.querySelector<HTMLElement>('.tl-step');
   if (!track || !dot?.offsetWidth) return 0;
   return dot.offsetWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
 }
 
-/**
- * Scroll to the whole step nearest `left`. With `hold`, only as far as the step
- * the board stands on allows, so it stays in view: every scroll the page makes
- * itself holds, on a render, a new step, a replay and a resize. The reader's own
- * scrolls - the scrollbar, the wheel, a swipe - do not, or the bar could not
- * reach the old steps; the next change of step brings the view back.
- */
+// Scroll to the whole step nearest `left`. `hold` keeps the current step in view,
+// for every scroll the page makes; the reader's own scrolls pass false.
 function scrollToStep(left: number, hold = true) {
   if (!track) return;
   const p = pitch();
@@ -495,12 +436,8 @@ function scrollToStep(left: number, hold = true) {
   if (track.scrollLeft !== to) track.scrollLeft = to;
 }
 
-/**
- * Size the track, and the scrollbar over it, to as many whole steps as the bar
- * has room for, and bring the step the board stands on into view. On every
- * render and every change of the bar's width: a narrower window takes steps
- * off the view, never the one the board is at.
- */
+// Size the track and scrollbar to whole steps and keep the current step in view.
+// Run on every render and width change.
 function fitView() {
   if (!track || !rail || !scrollBar) return;
   const p = pitch();
@@ -540,12 +477,8 @@ function gapAfter(dot: HTMLElement): number {
 /** The narrowest the scrollbar's thumb is drawn, in pixels, so it stays a thing to hold. */
 const MIN_THUMB = 24;
 
-/**
- * The scrollbar over the steps, drawn by the page. The track's own is hidden:
- * the website drew a styled one, and the desktop app on Windows drew the
- * system's grey slab under the marks (research/old/done-2026-09-15.md,
- * R1). This one is the same everywhere, and sits above the marks.
- */
+// The scrollbar, drawn by the page: native ones differ (Windows desktop draws a
+// grey slab). It sits above the marks.
 function paintScroll() {
   if (!track || !scrollBar || !thumb) return;
   const room = track.scrollWidth - track.clientWidth;
@@ -592,9 +525,8 @@ function wireScroll() {
     const share = (event.clientX - box.left) / Math.max(1, box.width);
     scrollToStep(share * list.scrollWidth - list.clientWidth / 2, false);
   });
-  // A wheel turns the steps sideways, a whole step at a time: there is no
-  // system bar to aim at now. A trackpad's small turns add up to a step; a
-  // line (Firefox's wheel notch) is a step.
+  // A wheel scrolls a whole step at a time. Trackpad turns add up; one Firefox
+  // wheel line is a step.
   let spun = 0;
   list.addEventListener('wheel', event => {
     if (event.deltaX || !event.deltaY || list.scrollWidth <= list.clientWidth) return;
@@ -655,11 +587,8 @@ function nearestStep(x: number): number | null {
   return best;
 }
 
-/**
- * Give the step at `position` a name - the point the board stands on, from
- * the gear, or any mark, from its right-click. A name on a step is a
- * landmark, and keeps it from being folded away when an old history is trimmed.
- */
+// Name the step at `position` (from the gear, the current one). A named step is
+// kept when old history is trimmed.
 async function namePoint(position = timelineAt()) {
   if (!position || timelineStale()) return;
   const step = timelineSteps()[position - 1];
@@ -728,21 +657,10 @@ function stepEntries(position: number): MenuEntry[] {
   return entries;
 }
 
-/**
- * Behind the gear: the things to do first, together, and then how big the
- * history is, as a line to read under them. The acts are naming the point the
- * board stands on, the trim, deleting the steps ahead of it, deleting the
- * whole history, and Hide timeline. A right-click off the marks opens these too.
- *
- * The name row is absent at the start of the board, where there is no step
- * to name, and on a stale history, where nothing here works. Its word
- * changes because the act does: naming a named point is renaming it. The
- * trim folds steps older than 30 days into the starting state, never across
- * a named point, and is absent when there is nothing that old to fold. The
- * steps ahead are absent at the newest step and on a stale history. Delete
- * timeline is absent with no steps, and works on a stale history, which is the one
- * thing still worth doing with it.
- */
+// The gear's rows, also a right-click off the marks: name point, trim, delete
+// steps ahead, delete history, hide; then the history's size. Rows that cannot
+// act are absent. The trim folds steps older than 30 days, never past a named
+// point. A stale history offers only Delete.
 function gearEntries(): MenuEntry[] {
   const steps = timelineSteps();
   const at = timelineAt();
@@ -770,8 +688,7 @@ function gearEntries(): MenuEntry[] {
       action: () => { void deleteFuture(); },
     },
     { label: 'Delete timeline', danger: true, hidden: !steps.length, action: () => { void deleteHistory(); } },
-    // Show timeline in the panel brings it back, and the toast says where, since
-    // a bar that goes from its own menu leaves nothing on screen to find it by.
+    // The toast says where to get the bar back, since nothing is left on screen.
     {
       label: 'Hide timeline',
       action: () => {
@@ -788,11 +705,7 @@ function gearEntries(): MenuEntry[] {
   ];
 }
 
-/**
- * Delete the whole history, after asking: the board as it stands becomes the
- * start, and the steps, their names and the undo stack all go. The board
- * itself does not change.
- */
+// Delete the whole history, after asking. The board does not change.
 async function deleteHistory() {
   const answer = await ask({
     title: 'Delete the timeline?',
@@ -826,16 +739,9 @@ async function deleteFuture() {
 
 type Step = ReturnType<typeof timelineSteps>[number];
 
-/**
- * What can be changed about the step at `index`, as menu rows.
- *
- * **A small editing surface, deliberately.** Each row is one alternative
- * value for the one parameter worth changing; choosing it rewrites the
- * step and replays everything after it. No form, no free text - the honest
- * interface for "one of six" is six rows. A step with no rule gets no rows
- * and the menu doesn't open. The tables live here rather than beside the
- * commands, a real duplication worth fixing only past three ops needing it.
- */
+// Menu rows for a step's editable parameter, one per value; choosing one rewrites
+// the step and replays what follows. No rule, no menu. These tables duplicate the
+// commands'; worth fixing past three ops.
 const CHOICES: Record<string, { key: string, rows: { value: string, label: string }[] }> = {
   align: {
     key: 'edge',
@@ -875,11 +781,8 @@ function editEntries(index: number): MenuEntry[] {
   if (!step || !stepEditable(step)) return [];
   const spec = CHOICES[step.op!.name];
   if (!spec) return [];
-  // The catalogue for the board this actually is: offering ARRANGEMENTS
-  // unconditionally listed shapes a Mobile column can't make, and since a
-  // Mobile step records a Mobile id like `fit`, nothing matched - choosing
-  // "Spiral" wrote `spiral`, which mobileArrangement() silently coerced back
-  // to `fit`. ui/settings-schema.ts forks on the same question.
+  // The catalogue for this board's mode: a Mobile column cannot make Desktop
+  // shapes, and mobileArrangement() would silently coerce them to `fit`.
   const catalogue = board.layoutMode === 'mobile' ? MOBILE_ARRANGEMENTS : ARRANGEMENTS;
   const rows = spec.rows.length
     ? spec.rows
@@ -892,11 +795,8 @@ function editEntries(index: number): MenuEntry[] {
   }));
 }
 
-/**
- * One mark. createElement throughout, never innerHTML - a step's label is a
- * string and the escaping problem is solved by not having one. Anything new it
- * reads goes into the key in render() as well, or the mark keeps its old face.
- */
+// One mark, built with createElement so a step's label needs no escaping.
+// Anything new it reads goes into render()'s key too, or the mark stays stale.
 function dotFor(step: Step | null, position: number, at: number, label: string) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -929,14 +829,10 @@ function dotFor(step: Step | null, position: number, at: number, label: string) 
   return button;
 }
 
-// icon() is borrowed from ui/menu.ts, which exports it for exactly this - a
-// local copy landed an <svg> in the HTML namespace and rendered nothing.
+// icon() comes from ui/menu.ts: a local copy made an HTML-namespace <svg> that
+// drew nothing.
 
-/**
- * When a step happened, as short as it can be said. Clock alone for today,
- * date in front for older. Through the browser's own formatter: this is a
- * label for whoever is looking at the screen, not something written to a file.
- */
+// When a step happened, shortest form: the time today, date and time before.
 function whenOf(stamp: number): string {
   if (!stamp) return '';
   const then = new Date(stamp);

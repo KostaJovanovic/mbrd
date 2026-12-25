@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeJpeg, qualityTable, LUMA_BASE } from '../web/assets/js/ui/jpeg.ts';
+import { encodeJpeg, qualityTable, Q_LUMA } from '../web/assets/js/ui/jpeg.ts';
 
 /** A w x h RGBA picture: a colour ramp with hard edges, the hard case. */
 function picture(w, h) {
@@ -77,10 +77,10 @@ test('the Huffman tables are the standard\'s, and complete', async () => {
 
 test('quality means what libjpeg means by it', () => {
   // The two ends every tool agrees on: 50 is the table as written, 100 is all ones.
-  assert.deepEqual([...qualityTable(LUMA_BASE, 50)], [...LUMA_BASE]);
-  assert.ok(qualityTable(LUMA_BASE, 100).every(v => v === 1));
+  assert.deepEqual([...qualityTable(Q_LUMA, 50)], [...Q_LUMA]);
+  assert.ok(qualityTable(Q_LUMA, 100).every(v => v === 1));
   // 97 scales by 6%: 16 -> 1, 99 -> 6.
-  const q97 = qualityTable(LUMA_BASE, 97);
+  const q97 = qualityTable(Q_LUMA, 97);
   assert.equal(q97[0], 1);
   assert.equal(q97[63], 6);
 });

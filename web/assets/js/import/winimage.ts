@@ -1,8 +1,5 @@
-// Two Windows picture formats that arrive headless and need bytes prepended:
-//   RT_ICON → wrapAsIco(): manufactures a 22-byte ICONDIR to make a .ico.
-//   CF_DIB  → dibToBmp():  computes pixel offset and writes BITMAPFILEHEADER.
-// Single module so the logic is not duplicated across callers with subtle
-// differences (edge normalisation, colour count). All fields bounds-checked.
+// Headerless Windows pictures: RT_ICON gets an ICONDIR (wrapAsIco), CF_DIB a
+// BITMAPFILEHEADER (dibToBmp). All fields bounds-checked.
 
 import type { Bytes } from '../bytes.ts';
 

@@ -1,6 +1,6 @@
-// Tour editor — a mode over the board (marks on cards + bar along the
-// foot). Chip numbers are add-order, not position — settled, reverted
-// twice, do not change. `editing` lives only in this module.
+// Tour editor: a mode over the board (marks on cards and a bar along the foot).
+// Chip numbers are add-order, not position; this is settled, do not change.
+// `editing` lives only in this module.
 
 import { MAX_TOUR_CAPTION } from '../board-model.ts';
 import {
@@ -12,8 +12,7 @@ import { openAnchored } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { paintTourMarks, setSpot, setTourMarks } from '../canvas/items.ts';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
-import { cue } from '../cuelume/engine.ts';
-import { capturePointerSafely, icon as iconOf, markClosed, readToken } from '../util.ts';
+import { capturePointerSafely, div, icon as iconOf, makeEl, markClosed, readToken } from '../util.ts';
 import { previewStop, startTour, tourActive } from './tour.ts';
 
 /** The bar, built once by initTourEdit(). */
@@ -56,36 +55,26 @@ let swallowClick = false;
 /** How far a press travels before it is a drag: under it, a press is a click. */
 const DRAG_SLOP = 4;
 
-/**
- * What each stop is *called*: card id -> number, and the next number to give.
- * The order stops were added in (see head of file for why, and don't revert).
- *
- * Kept here, not on the board, and reset when the mode opens - a name for a
- * stop is editor bookkeeping, not something a file should remember. Names
- * restarting at 1 each session is honest: it's a session's worth of history.
- */
+// Each stop's name (card id -> number), in the order stops were added (see head).
+// Editor bookkeeping, never saved; reset when the mode opens.
 const serials = new Map<string, number>();
 let nextSerial = 1;
 
 export function tourEditing() { return editing; }
 
 export function initTourEdit() {
-  // Built here, not declared in index.html like the tour bar: every child of
-  // this bar is a stop that doesn't exist yet. Costs the JS_BUILT entry in
-  // tests/element-ids.test.js the tour bar's markup comment avoids.
-  host = document.createElement('div');
+  // Built here, not in index.html: every child is a stop that does not exist yet.
+  // Listed in JS_BUILT in tests/element-ids.test.js.
+  host = div();
   host.id = 'tour-editor';
   host.hidden = true;
   document.body.append(host);
   // The marks on the cards. canvas/items.ts draws them and asks this back -
   // see applyTourMark() there for why the mark can't be written from here.
   setTourMarks({ markFor, press, hover: id => peekStop(id ? stopOf(id) : -1) });
-  // The peek: pointer over the bar lays the order onto the board itself - see
-  // :root.is-tour-peek in item-chrome.css. A class rather than a selector,
-  // since the bar is a child of <body> and the cards are inside #viewport -
-  // no combinator connects them the right way.
-  //
-  // pointerenter/leave, not over/out: those don't refire per chip and button.
+  // The peek: the pointer over the bar lays the order onto the board (:root.is-tour-peek
+  // in item-chrome.css). A class, since no combinator reaches from the bar to
+  // #viewport. pointerenter, not over, so it fires once.
   host.addEventListener('pointerenter', () => peek(true));
   host.addEventListener('pointerleave', () => peek(false));
   // Right-click off the chips: the bar's own verbs. A chip opens its own menu
@@ -119,8 +108,7 @@ export function initTourEdit() {
 /** Open or shut the editor. The sidebar's one button, and the bar's cross. */
 export function toggleTourEdit() {
   editing = !editing;
-  // Names restart with the mode, on the way in - so a first-time tour reads
-  // 1 2 3 and only disagrees with itself once something's actually moved.
+  // Names restart as the mode opens.
   if (editing) { serials.clear(); nextSerial = 1; }
   paint();
 }
@@ -137,11 +125,8 @@ function peek(on: boolean) {
 /** The stop a chip or a card's number is lighting, or -1. */
 let peeking = -1;
 
-/**
- * Light one stop's cards and fade the rest, connections included, while the
- * pointer is on its chip or on one of its cards' numbers. -1 puts the board
- * back. Compared first, since the marks report on every pointerover.
- */
+// Light one stop's cards and fade the rest. -1 restores. Compared first, since
+// marks report on every pointerover.
 function peekStop(i: number) {
   const want = editing && board.tour[i] ? i : -1;
   if (want === peeking) return;
@@ -164,13 +149,8 @@ export function stopTourEdit() {
 
 // ---- what the marks on the cards say, and what pressing one does ----------
 
-/**
- * The number this card wears, `0` for the "+", or null for no mark.
- *
- * Anything canTour() refuses wears nothing - the title card, every sticker
- * and note lying on a photograph. A "+" on those would invite making a stop
- * of the sticker instead of the picture underneath.
- */
+// The number this card wears, `0` for "+", or null. Cards canTour() refuses (the
+// title card, stickers, notes on photos) wear nothing.
 function markFor(id: string): number | null {
   if (!editing || !canTour(byId(id))) return null;
   const at = stopOf(id);
@@ -180,12 +160,9 @@ function markFor(id: string): number | null {
 /** Which stop this card is at, or -1. */
 const stopOf = (id: string) => board.tour.findIndex(stop => stop.cards.includes(id));
 
-/**
- * A mark pressed: on the tour, off it. On a card in a selection of several it
- * speaks for the selection - a "+" makes one stop of the selected cards not on
- * the tour yet, and a number takes the selected cards in that stop off it. On
- * any other card, the card alone.
- */
+// A mark pressed: on the tour, or off it. Within a selection of several it acts
+// for the selection: "+" makes one stop of those not on the tour, a number takes
+// off those in that stop.
 function press(id: string) {
   const group = selection.has(id) && selection.size > 1 ? [...selection] : [id];
   const at = stopOf(id);
@@ -239,26 +216,33 @@ function stopLabel(cards: string[]): string {
   return names.length > 2 ? `${names[0]} +${names.length - 1}` : names.join(', ');
 }
 
-/** A button with an icon and a label a screen reader gets. */
-function iconButton(className: string, icon: string, label: string): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = className;
-  btn.setAttribute('aria-label', label);
-  btn.title = label;
-  btn.append(iconOf(icon));
-  return btn;
-}
-
-/** A plain text button in the bar. */
+/** A button in the bar; `title` is its tooltip. */
 function textButton(className: string, label: string, title: string): HTMLButtonElement {
-  const btn = document.createElement('button');
+  const btn = makeEl('button', className);
   btn.type = 'button';
-  btn.className = className;
   btn.textContent = label;
   btn.title = title;
   return btn;
 }
+
+/** A button with an icon and a label a screen reader gets. */
+function iconButton(className: string, icon: string, label: string): HTMLButtonElement {
+  const btn = textButton(className, '', label);
+  btn.setAttribute('aria-label', label);
+  btn.append(iconOf(icon));
+  return btn;
+}
+
+/** What Add or Take off would act on, for the foot row and the right-click. */
+function pickedAct() {
+  const { on, off } = pickedCards();
+  const cutting = !!on.length && !off.length;
+  return { cutting, n: cutting ? on.length : off.length };
+}
+
+/** The chips of a stop list, in the order they are drawn. */
+const chipItems = (list: HTMLElement) =>
+  [...list.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
 
 // ---- the bar --------------------------------------------------------------
 
@@ -271,13 +255,9 @@ function readCaret(): Caret | null {
   return { start: el.selectionStart ?? 0, end: el.selectionEnd ?? 0 };
 }
 
-/**
- * The whole bar, rebuilt - a handful of chips at most, so a diff would cost
- * more than it saves. Must not steal focus from a caption someone's typing:
- * the caption commits on `change` (not `input`), so a self-triggered
- * repaint happens after the field's blurred, and a repaint from elsewhere
- * restores the caret (see readCaret).
- */
+// The whole bar rebuilt; a few chips make a diff not worth it. Must not steal
+// focus from a caption being typed: captions commit on `change`, and a repaint
+// restores the caret (readCaret).
 function paint() {
   if (!host) return;
   // Everything that isn't the board, out of the way - same list a running tour hides.
@@ -335,16 +315,13 @@ function shut() {
  * Timeline strip's head, one edge over.
  */
 function headRow(): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'tour-row tour-head-row';
+  const row = div('tour-row tour-head-row');
 
-  const title = document.createElement('span');
-  title.className = 'tour-title sheet-title';
+  const title = makeEl('span', 'tour-title sheet-title');
   title.textContent = 'Tour';
   row.append(title);
 
-  const count = document.createElement('span');
-  count.className = 'tour-count';
+  const count = makeEl('span', 'tour-count');
   const n = board.tour.length;
   count.textContent = !n ? 'no stops yet' : n === 1 ? '1 stop' : `${n} stops`;
   row.append(count);
@@ -357,38 +334,26 @@ function headRow(): HTMLElement {
 
 /** The middle row: the tour itself, and nothing else. */
 function stripRow(names: number[]): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'tour-row tour-strip-row';
+  const row = div('tour-row tour-strip-row');
   // Nothing at all when the tour is empty - the head already said so and the
   // hint below covers it; a third sentence would be piling on.
   if (board.tour.length) row.append(chips(names));
   return row;
 }
 
-/**
- * The foot row: what is said at the stop being pointed at, or what can be
- * done. One fixed-height box holding whichever applies, so the bar's height
- * doesn't jump on every chip press. The hints here are the only place the
- * mode's hidden gestures (drag, right-click, the card mark) are written down.
- */
+// The foot row: the current stop's caption, or what can be done. Fixed height, so
+// the bar does not jump. The only place the hidden gestures are written down.
 function footRow(names: number[]): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'tour-row tour-foot-row';
+  const row = div('tour-row tour-foot-row');
   row.append(current >= 0 ? captionField(current, names[current]) : hint());
 
   // Two verbs, side by side and same shape - one question, two answers: put
   // something on the tour, or go read it.
-  const acts = document.createElement('div');
-  acts.className = 'tour-acts';
+  const acts = div('tour-acts');
 
-  const { on, off } = pickedCards();
-  const cutting = !!on.length && !off.length;
-  const n = cutting ? on.length : off.length;
-  // Count as a pill, not folded into the label - a sentence label ("Add 3
-  // cards as one stop") changed width on every selection; it lives in the
-  // tooltip instead. "Take off", not "Remove" - three of four places already
-  // said "take off" (mark, tooltip, chip menu) and it's the better word: a
-  // stop leaves a tour, but the card doesn't stop existing.
+  const { cutting, n } = pickedAct();
+  // The count is a pill and in the tooltip, so the button's width holds still.
+  // "Take off", not "Remove": the card still exists.
   const add = textButton(
     'tour-add is-primary',
     cutting ? 'Take off' : 'Add stop',
@@ -402,8 +367,7 @@ function footRow(names: number[]): HTMLElement {
   add.disabled = !n;
   add.classList.toggle('is-cut', cutting);
   if (n) {
-    const pill = document.createElement('span');
-    pill.className = 'tour-add-n';
+    const pill = makeEl('span', 'tour-add-n');
     pill.textContent = String(n);
     add.append(pill);
   }
@@ -424,19 +388,16 @@ function footRow(names: number[]): HTMLElement {
 
 /** What is said at the stop the bar is pointed at. */
 function captionField(i: number, name: number): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'tour-cap-wrap';
+  const wrap = div('tour-cap-wrap');
 
   // The chip's name, not the position - otherwise pressing chip 3 would show
   // a 1 beside the field.
-  const n = document.createElement('span');
-  n.className = 'tour-cap-n';
+  const n = makeEl('span', 'tour-cap-n');
   n.textContent = String(name);
   wrap.append(n);
 
-  const cap = document.createElement('input');
+  const cap = makeEl('input', 'tour-cap');
   cap.type = 'text';
-  cap.className = 'tour-cap';
   cap.value = board.tour[i]?.caption || '';
   cap.maxLength = MAX_TOUR_CAPTION;
   cap.placeholder = `Say something about stop ${i + 1}`;
@@ -451,8 +412,7 @@ function captionField(i: number, name: number): HTMLElement {
 
 /** What can be done here, when there is no caption to write. */
 function hint(): HTMLElement {
-  const p = document.createElement('p');
-  p.className = 'tour-hint';
+  const p = makeEl('p', 'tour-hint');
   const { off } = pickedCards();
   p.textContent = off.length > 1
     ? `Add makes one stop of all ${off.length} - they are framed and seen together`
@@ -462,19 +422,12 @@ function hint(): HTMLElement {
   return p;
 }
 
-// ---- the chip's own menu -------------------------------------------------
-//
-// What the row can do that dragging can't: take a group apart, or merge two.
-// Both edit *what a stop is*, not where it sits, so they get a menu rather
-// than more buttons crowding a small chip - openAnchored(), since ui/menu.ts
-// is the one menu implementation and this isn't a second. The foot row's
-// hint says the menu exists, so the right-click isn't a hidden feature.
+// --- the chip's own menu ---
+// What dragging cannot do: split a group or join two stops. openAnchored(), since
+// ui/menu.ts is the one menu; the foot row's hint says the menu exists.
 
-/**
- * The rows for one stop. Only what applies to this one is in the list. The
- * one place these are offered: a running tour's bar used to carry them as
- * icon buttons, and a tour being shown is not the moment to rebuild it.
- */
+// The rows for one stop, only those that apply. Offered only here, not while a
+// tour runs.
 function chipEntries(i: number, name: number): MenuEntry[] {
   const cards = board.tour[i]?.cards ?? [];
   const last = board.tour.length - 1;
@@ -497,9 +450,7 @@ function chipEntries(i: number, name: number): MenuEntry[] {
 
 /** The bar's right-click rows, off the chips: its two buttons and its cross. */
 function barEntries(): MenuEntry[] {
-  const { on, off } = pickedCards();
-  const cutting = !!on.length && !off.length;
-  const n = cutting ? on.length : off.length;
+  const { cutting, n } = pickedAct();
   return [
     {
       label: cutting ? 'Take off the tour' : n > 1 ? `Add ${n} cards as one stop` : 'Add stop',
@@ -555,17 +506,9 @@ function joinAt(i: number) {
   paint();
 }
 
-/**
- * What each stop is called, in the tour's current order. See `serials`.
- *
- * One pass, not a per-chip lookup: two stops must never share a name, but
- * they can both ask for the same one (a card taken off stop "3" and re-added
- * as its own stop also wants to be called 3). `used` settles it - whichever
- * reaches the name first keeps it. A stop is named after any card that
- * already has a name, then every card in it is stamped with that name - so
- * a group survives losing cards, a split gives the old name to the first
- * piece, and a join keeps the earlier name.
- */
+// Each stop's name in tour order (see `serials`). One pass, so no two stops share
+// a name; the first to claim one keeps it. A stop takes a named card's name and
+// stamps it on all its cards, so groups, splits and joins keep names.
 function stopNames(): number[] {
   const used = new Set<number>();
   return board.tour.map(stop => {
@@ -583,8 +526,7 @@ function stopNames(): number[] {
 
 /** The order, as a row of stops that can be dragged past each other. */
 function chips(names: number[]): HTMLElement {
-  const list = document.createElement('ol');
-  list.className = 'tour-chips';
+  const list = makeEl('ol', 'tour-chips');
   board.tour.forEach((stop, i) => list.append(chip(stop.cards, i, names[i], list)));
   return list;
 }
@@ -592,9 +534,8 @@ function chips(names: number[]): HTMLElement {
 /** One stop: the name it was given when it was made, and where it now sits. */
 function chip(cards: string[], i: number, name: number, list: HTMLElement): HTMLLIElement {
   const li = document.createElement('li');
-  const b = document.createElement('button');
+  const b = makeEl('button', 'tour-chip');
   b.type = 'button';
-  b.className = 'tour-chip';
   if (i === current) b.classList.add('is-current');
   // Everything the square can't hold: actual position (the square carries
   // its *name*), which cards, how many, and the two gestures.
@@ -606,12 +547,8 @@ function chip(cards: string[], i: number, name: number, list: HTMLElement): HTML
   b.setAttribute('aria-label', `Stop ${i + 1}: ${what}`);
   // The chip itself is what is held - see armDrag().
   b.addEventListener('pointerdown', e => armDrag(e, list, li, i));
-  // Pressing a stop flies the camera to it without starting a tour - the
-  // only way to check a stop frames what it should while still building it -
-  // and points the foot row at it.
-  //
-  // It also *selects* its cards, which is what makes one verb enough: taking
-  // a whole stop off is the same press as taking any selection off.
+  // A press previews the stop, points the foot row at it and selects its cards, so
+  // taking a whole stop off uses the same button as any selection.
   b.addEventListener('click', () => {
     if (swallowClick) return;
     current = i;
@@ -638,27 +575,17 @@ function chip(cards: string[], i: number, name: number, list: HTMLElement): HTML
     }, chipEntries(i, name), { label: `Stop ${name}` });
   });
 
-  // Grouped stops draw as a stack, not a count - see .is-group in chrome.css.
-  // A number-on-a-number is two numbers in twenty pixels; a stacked square
-  // says "more than one card" without asking anyone to read it, and the
-  // tooltip has the exact count.
+  // Grouped stops draw as a stack (.is-group in chrome.css); the tooltip has the
+  // count.
   b.classList.toggle('is-group', cards.length > 1);
   b.textContent = String(name);
   li.append(b);
   return li;
 }
 
-/**
- * Which gap a point is in, as a boundary in the block as drawn. 0 is before
- * the first chip, `length` after the last - *not* what moveTourStop() takes
- * (see placeHeld()).
- *
- * **Two dimensions, because the block wraps.** X alone answered by column
- * once the row wrapped - dropping left on line two landed before the
- * *first* chip of line one, both being on the left. Y picks the line
- * first, x only decides within it. Measured off the boxes taken at the lift,
- * not live ones: the chips making way are drawn away from their slots.
- */
+// Which gap a point is in: 0 before the first chip, `length` after the last (not
+// moveTourStop()'s index, see placeHeld()). Y picks the line first, because the
+// block wraps. Measured off the boxes taken at the lift.
 function dropAt(boxes: DOMRect[], x: number, y: number): number {
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i];
@@ -668,13 +595,9 @@ function dropAt(boxes: DOMRect[], x: number, y: number): number {
   return boxes.length;
 }
 
-// ---- drag to reorder -----------------------------------------------------
-//
-// The Playlist's gesture (ui/playlist.ts), on a wrapping row: the held chip
-// lifts and follows the pointer on `translate`, and the chips it passes slide
-// into each other's slots, which across a line end is a move in both axes.
-// The DOM is left alone until the release, when moveTourStop() rebuilds the
-// bar and the chip at its new index settles from where it was let go.
+// --- drag to reorder ---
+// The Playlist's gesture (ui/playlist.ts) on a wrapping row. The DOM is left
+// alone until release, when moveTourStop() rebuilds the bar.
 
 /** The `translate` an element is drawn at right now, transitions and animations included. */
 function drawnAt(el: Element): { x: number, y: number } {
@@ -724,7 +647,7 @@ function onDragKey(e: KeyboardEvent) {
 /** Past the slop: measure the row at rest and pick the chip up. */
 function lift(d: ChipDrag) {
   d.lifted = true;
-  const items = [...d.list.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
+  const items = chipItems(d.list);
   // Caught mid-settle, the chip stays where it is drawn rather than snapping
   // to its slot under the pointer.
   const live = drawnAt(d.li);
@@ -742,7 +665,6 @@ function lift(d: ChipDrag) {
   // Captured, so the chips passed under the pointer do not each peek their stop.
   capturePointerSafely(d.li.querySelector('button'), d.pointerId);
   addEventListener('keydown', onDragKey, true);
-  cue('pick');
 }
 
 /** Draw the held chip under the pointer and open the gap where it would land. */
@@ -767,7 +689,7 @@ function placeHeld(d: ChipDrag) {
   if (to === d.to) return;
   d.to = to;
   // Each chip between the two places takes its neighbour's slot.
-  const items = [...d.list.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
+  const items = chipItems(d.list);
   items.forEach((li, i) => {
     if (i === from) return;
     const slot = i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i;
@@ -797,7 +719,6 @@ function finishDrag(commit: boolean) {
     if (current === from) current = to;
     else if (current > from && current <= to) current -= 1;
     else if (current < from && current >= to) current += 1;
-    cue('tap');
     // Rebuilds the bar (paint()), which is the drop.
     moveTourStop(from, to);
     const landed = host?.querySelector('.tour-chips')?.children[to];
@@ -805,7 +726,7 @@ function finishDrag(commit: boolean) {
     return;
   }
   // Nothing moved: every chip goes home from where it is drawn.
-  const items = [...list.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
+  const items = chipItems(list);
   const offsets = items.map(drawnAt);
   list.classList.remove('is-sorting');
   li.classList.remove('is-dragging');
@@ -833,7 +754,7 @@ const motionMs = () => (reducedMotion() ? 0 : baseMs());
 /** The dropped chip eases into its slot from the box it was let go at. */
 function settle(el: HTMLElement, was: DOMRect, lifting: { scale: string, rotate: string }) {
   const ms = motionMs();
-  if (!(ms > 0) || typeof el.animate !== 'function') return;
+  if (!(ms > 0)) return;
   const now = el.getBoundingClientRect();
   // Centres, since the lift scales the chip about its own.
   const dx = was.left + was.width / 2 - (now.left + now.width / 2);
@@ -852,7 +773,7 @@ function settle(el: HTMLElement, was: DOMRect, lifting: { scale: string, rotate:
 /** A chip that made way, back into its own slot. */
 function slideHome(el: HTMLElement, from: { x: number, y: number }) {
   const ms = motionMs();
-  if (!(ms > 0) || (Math.abs(from.x) < 1 && Math.abs(from.y) < 1) || typeof el.animate !== 'function') return;
+  if (!(ms > 0) || (Math.abs(from.x) < 1 && Math.abs(from.y) < 1)) return;
   el.animate([{ translate: `${from.x}px ${from.y}px` }, { translate: '0 0' }],
     { duration: ms, easing: readToken('--ease') || 'ease' });
 }

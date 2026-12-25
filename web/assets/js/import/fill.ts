@@ -1,8 +1,6 @@
-// Photographs land first and are read after. A drop of many JPEGs is on the
-// board as soon as their headers are in, each card wearing the small copy the
-// camera left in the file; reading, hashing and the two copies the board draws
-// (meta.display, meta.thumb) follow here, a few files at a time.
-// Until then a card holds a stand-in id - see holdFile() in storage/assets.ts.
+// Photographs land on their headers, wearing the camera's small copy; reading,
+// hashing and meta.display / meta.thumb follow, a few at a time. Until then a
+// card holds a stand-in id (holdFile(), storage/assets.ts).
 
 import { fillHeld, fillRecorded } from '../state.ts';
 import { busy, toast } from '../notify.ts';
@@ -32,11 +30,8 @@ async function pool<T>(list: readonly T[], n: number, job: (it: T) => Promise<vo
   }));
 }
 
-/**
- * The files of a drop that can land unread, by file: JPEGs whose header gives
- * their size and their turn, inside every ceiling. None when there are only a
- * few. Everything else is read before it lands, as it always was.
- */
+/** JPEGs that can land unread: header gives size and turn, inside every
+ *  ceiling. None for a small drop. */
 export async function quickPhotos(files: readonly File[]): Promise<Map<File, Quick>> {
   const out = new Map<File, Quick>();
   const photos = files.filter(f => /^image\/jpe?g$/i.test(f.type) && classify(f) === 'image' && f.size <= IMPORT_LIMITS.warnBytes);
@@ -121,13 +116,8 @@ export async function fillPhotos(held: readonly { id: string, photo: Quick }[]) 
   }
 }
 
-/**
- * The copy a card is about to show, decoded and held until the card has it. An
- * image whose picture is not decoded yet paints nothing, and every card would
- * blink white on its way from the camera's small copy to this one. Two seconds
- * at most: a browser may leave a hidden tab's decode waiting, and every save
- * waits on this.
- */
+/** Decode before the swap, or the card blinks white. Two seconds at most: a
+ *  hidden tab may never decode, and saves wait on this. */
 async function decoded(display: unknown): Promise<HTMLImageElement | null> {
   const hash = typeof display === 'string' ? display : '';
   const url = hash && typeof Image === 'function' ? assetURL(hash) : null;

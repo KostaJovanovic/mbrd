@@ -211,7 +211,7 @@ public final class MbrdUpdate {
         if (!url.startsWith("https://") || !digest.matches()) return;
         File file = readyApk(app);
         try {
-            save(url, file, digest.group(1), new AtomicBoolean(false), permille -> {});
+            save(url, file, digest.group(1), permille -> {});
             verify(app, file);
             // Kept too, so a press after a refused install downloads it again.
             waiting = apk;
@@ -348,7 +348,7 @@ public final class MbrdUpdate {
             // Whole percent steps: the page repaints the row for each one.
             int[] told = {0};
             try {
-                save(url, file, sha, new AtomicBoolean(false), permille -> {
+                save(url, file, sha, permille -> {
                     if (permille - told[0] < 10) return;
                     told[0] = permille;
                     announce.send("downloading", version, permille, note);
@@ -370,8 +370,8 @@ public final class MbrdUpdate {
         });
     }
 
-    /** Stream the APK to `file`, hashing as it goes. Throws on a cancel or a bad hash. */
-    private static void save(String url, File file, String sha, AtomicBoolean cancelled, Progress progress) throws Exception {
+    /** Stream the APK to `file`, hashing as it goes. Throws on a bad hash. */
+    private static void save(String url, File file, String sha, Progress progress) throws Exception {
         File dir = file.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache folder");
         HttpURLConnection c = open(url, null);
@@ -384,7 +384,6 @@ public final class MbrdUpdate {
                 int last = -1;
                 int n;
                 while ((n = in.read(buf)) > 0) {
-                    if (cancelled.get()) throw new IOException("cancelled");
                     out.write(buf, 0, n);
                     digest.update(buf, 0, n);
                     got += n;

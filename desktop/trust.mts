@@ -23,35 +23,16 @@ type Warn = (message: string, detail: Record<string, unknown>) => void;
 export const keepable = (path: unknown): path is string =>
   typeof path === 'string' && isAbsolute(path) && /\.mbrd$/i.test(path);
 
-/** The board paths in an old shelf index (the page's kv/library-index). */
-export function shelfPaths(index: unknown): string[] {
-  if (!Array.isArray(index)) return [];
-  const out: string[] = [];
-  for (const row of index) {
-    if (!row || typeof row !== 'object' || !('path' in row)) continue;
-    // SAFETY: an object with a path key, and keepable() checks the value.
-    const path = (row as { path?: unknown }).path;
-    if (keepable(path)) out.push(path);
-  }
-  return out;
-}
-
-/**
- * Read the kept paths. With no file yet this is the first run since the file
- * came in, and the shelf's board rows are taken once, so a board somebody
- * saved outside the boards folder still opens. From then on the shelf is
- * never read for trust again.
- */
-export async function openTrust(file: string, legacyShelf: () => Promise<string[]>, warn: Warn): Promise<Trust> {
+/** Read the kept paths. No file yet, or one that cannot be read, trusts none. */
+export async function openTrust(file: string, warn: Warn): Promise<Trust> {
   const kept = new Set<string>();
-  let text: string | null = null;
+  let text = '';
   try {
     text = await readFile(file, 'utf8');
   } catch (err) {
     // SAFETY: read for one field that is compared, not trusted.
     if ((err as { code?: unknown } | null)?.code !== 'ENOENT') {
       warn('could not read the trusted files', { err: String(err) });
-      text = '';
     }
   }
 
@@ -66,24 +47,13 @@ export async function openTrust(file: string, legacyShelf: () => Promise<string[
     }).catch(err => warn('could not keep the trusted files', { err: String(err) }));
   };
 
-  if (text === null) {
-    let carried: string[] = [];
-    try {
-      carried = await legacyShelf();
-    } catch (err) {
-      warn('could not read the shelf to carry its files over', { err: String(err) });
-    }
-    for (const path of carried) if (keepable(path)) kept.add(path);
-    // Written even when empty: the file's presence is what ends the carry-over.
-    save();
-  } else if (text) {
+  if (text) {
     try {
       const parsed: unknown = JSON.parse(text);
       // SAFETY: a JSON value, read for one field whose entries keepable() checks.
       const paths: unknown = (parsed as { paths?: unknown } | null)?.paths;
       if (Array.isArray(paths)) for (const path of paths) if (keepable(path)) kept.add(path);
     } catch (err) {
-      // Not carried over again: that would trust what the page wrote since.
       warn('the trusted files could not be read, so none are trusted', { err: String(err) });
     }
   }

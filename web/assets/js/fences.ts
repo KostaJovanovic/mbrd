@@ -1,11 +1,8 @@
-// Fence containment: which card is inside which fence, measured by centre.
-// Parallel to sticky.ts but differs in predicate (centre vs area), layout
-// (always Desktop geometry — Mobile dissolves containment), and resize
-// (dragging a fence edge re-measures). The two meet only in stackRoot()
-// and travelling(). Not merged because all four axes differ.
+// Fence containment, by centre, on Desktop geometry only (Mobile dissolves it);
+// resizing a fence re-measures. Beside sticky.ts, which measures by area.
 
 import { pointInItem } from './geometry.ts';
-import { isRecord } from './util.ts';
+import { followersOf, isRecord } from './util.ts';
 import { board, byId, isFurniture, TITLE_ID } from './board-model.ts';
 import type { Geometry, Item } from './board-model.ts';
 
@@ -26,11 +23,8 @@ export const isFence = <T>(it: T | null | undefined): it is T & { type: 'fence' 
 /** itemId -> fenceId or null. Null is a real answer — prevents re-measurement on every query. */
 const fences = new Map<string, unknown>();
 
-/**
- * The item's Desktop box for containment. Mobile renders membership but never
- * computes it — measuring there would dissolve every fence on layout switch.
- * Returns null when Mobile is live and no Desktop record exists yet.
- */
+/** The Desktop box; measuring on Mobile would dissolve every fence. Null when
+ *  Mobile is live with no Desktop record. */
 function desktopBox(it: Boxed | null | undefined): Box | null {
   if (!it) return null;
   if (board.layoutMode !== 'mobile') return it;
@@ -87,20 +81,11 @@ function measure(it: Boxed): Item | null | undefined {
   const box = desktopBox(it);
   if (!box) return undefined;
   const nested = isFence(it);
-  let best: Item | null = null;
-  let bestArea = Infinity;
-  for (const other of board.items) {
-    if (!isFence(other) || other.id === it.id) continue;
-    const rect = desktopBox(other);
-    if (!rect) continue;
-    const area = areaOf(rect);
-    if (area >= bestArea) continue;
-    if (nested && area <= areaOf(box)) continue;
-    if (!pointInItem(box.x, box.y, rect)) continue;
-    best = other;
-    bestArea = area;
-  }
-  return best;
+  return fenceAt(box.x, box.y, other => {
+    if (other.id === it.id) return false;
+    const rect = nested ? desktopBox(other) : null;
+    return !nested || (!!rect && areaOf(rect) > areaOf(box));
+  });
 }
 
 /**
@@ -131,11 +116,8 @@ export function refence(ids: Iterable<string>) {
 }
 
 
-/**
- * Re-measure around any fence in the arriving items. Removal heals itself
- * (fenceOf re-measures on missing id), but arrival does not — cards hold a
- * remembered null that would survive. Desktop only.
- */
+/** Re-measure around arriving fences: cards hold a remembered null. Removal
+ *  heals itself. */
 export function refenceArrivals(items: Item[] | null | undefined) {
   if (board.layoutMode === 'mobile') return;
   refenceAround((items || []).filter(isFence)
@@ -164,18 +146,12 @@ export function refenceAround(boxes: (Box | null | undefined)[]) {
 export function seedFences() {
   fences.clear();
   // meta.fence from a file is untyped — check for furniture without assuming string.
-  const furniture = new Set<unknown>([TITLE_ID]);
-  for (const it of board.items) if (isFurniture(it)) furniture.add(it.id);
+  const furniture = new Set<unknown>([TITLE_ID, ...board.items.filter(isFurniture).map(i => i.id)]);
   for (const it of board.items) {
     if (isFurniture(it) || !it.meta || !('fence' in it.meta)) continue;
     const id = it.meta.fence ?? null;
     fences.set(it.id, id && !furniture.has(id) ? id : null);
   }
-}
-
-/** The items directly inside a fence, in board order. Not its nested contents. */
-export function fenceMembers(fenceId: string) {
-  return board.items.filter(it => fenceOf(it)?.id === fenceId);
 }
 
 /** Is this a fence rolled up to its name bar (meta.rolled)? */
@@ -186,12 +162,7 @@ export function rolledFences(): Set<string> {
   return new Set(board.items.filter(isRolled).map(f => f.id));
 }
 
-/**
- * Is this item out of sight inside a rolled-up fence? The whole chain counts: a
- * card in a fence inside a rolled one is folded away with it. The rolled fence
- * itself is not, since its bar is what is left to press. Desktop geometry, as
- * every containment answer here is.
- */
+/** Hidden in a rolled fence, at any depth; the rolled fence itself shows. */
 export function rolledAway(it: Boxed | null | undefined, rolled: Set<string> = rolledFences()): boolean {
   if (!it || !rolled.size) return false;
   let fence = fenceOf(it);
@@ -204,13 +175,9 @@ export function rolledAway(it: Boxed | null | undefined, rolled: Set<string> = r
 }
 
 /**
- * Mobile column as ordered runs: `{ band, items }[]`, for the Mobile layout and
- * the Feed alike. A fence's run ranks where its earliest member does, so fence
- * runs and runs of loose cards interleave in the arrangement's order: loose
- * cards, a fence, more loose cards, another fence. No fence goes first and no
- * loose card goes last (research/todo-2026-09-14.md). Nesting flattens into
- * subsections. Membership is read via byId() against Desktop geometry, not the
- * fitted copies the caller passes.
+ * The Mobile column (and the Feed) as runs `{ band, items }`: a fence's run
+ * ranks by its earliest member, so fence and loose runs interleave. Nesting
+ * flattens. Membership is read on Desktop geometry via byId().
  */
 export function mobileRuns(items: Item[]): { band: Item | null, items: Item[] }[] {
   const rank = new Map(items.map((it, index) => [it.id, index]));
@@ -264,11 +231,8 @@ export function nextFenceName() {
   return `${FENCE_NAME} ${top + 1}`;
 }
 
-/**
- * Rectangle for a new fence from a drawn rect, item bounds, or both.
- * Union of both boxes (items get padding) so the fence starts containing its contents
- * even when the marquee caught items poking past its edges.
- */
+/** A new fence's box: the drawn rect and padded item bounds together, so it
+ *  contains what the marquee caught. */
 export function fenceBox(rect: Bounds | null | undefined, bounds: Bounds | null | undefined, pad: number) {
   const boxes: Bounds[] = [];
   if (rect) boxes.push(rect);
@@ -286,26 +250,6 @@ export function fenceBox(rect: Bounds | null | undefined, bounds: Bounds | null 
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
 }
 
-/**
- * Transitive followers: items inside any fence being moved. One-way — dragging
- * a card does not tow its fence. Items already in `ids` are excluded to avoid
- * fighting a marquee that caught both a fence and its contents.
- */
-export function fenceFollowers(ids: Iterable<string>) {
-  const moving = new Set(ids);
-  const pool = board.items.filter(it => !moving.has(it.id) && !isFurniture(it));
-  const out: string[] = [];
-  // Iterative passes — a card joins only after its containing fence has joined.
-  for (let grew = true; grew;) {
-    grew = false;
-    for (let n = pool.length - 1; n >= 0; n--) {
-      const fence = fenceOf(pool[n]);
-      if (!fence || !moving.has(fence.id)) continue;
-      moving.add(pool[n].id);
-      out.push(pool[n].id);
-      pool.splice(n, 1);
-      grew = true;
-    }
-  }
-  return out;
-}
+/** What the moved fences carry, one way only: a card does not tow its fence. */
+export const fenceFollowers = (ids: Iterable<string>) =>
+  followersOf(ids, board.items.filter(it => !isFurniture(it)), fenceOf);

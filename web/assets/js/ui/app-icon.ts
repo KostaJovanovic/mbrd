@@ -1,9 +1,7 @@
-// The app's icon: the one chosen in Settings, per device and never in a board.
-// The tab, a phone's home screen (Safari reads the link when the page is added)
-// and the shells show it. A web app already installed keeps manifest.json's,
-// which no page can change. The pictures are tools/gen-app-icons.mjs's, and an
-// id here is also a file there, an .ico in desktop/icons/ and an alias in
-// AndroidManifest.xml (tests/app-icons.test.js).
+// The app's icon: chosen in Settings, per device and never in a board. An
+// installed web app keeps manifest.json's, which no page can change. The pictures
+// are tools/gen-app-icons.mjs's, and an id here is also a file there, an .ico in
+// desktop/icons/ and an alias in AndroidManifest.xml (tests/app-icons.test.js).
 
 import { readPref, writePref } from '../prefs.ts';
 import { platform } from '../platform/platform.ts';

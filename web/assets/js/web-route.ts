@@ -1,7 +1,7 @@
 // Orthogonal routing: A* on a lattice built from obstacle edges, with a turn
 // penalty to prefer clean bends over staircases. Three shapes via opts.shape:
-// 'square' (right angles), 'grid' (snapped to board lattice), 'taut' (string-
-// pulled). Pure: no DOM, no state. canvas/web.ts hands in obstacles and draws.
+// 'square' (right angles), 'grid' (snapped to board lattice), 'curve' (drawn as
+// a spline). Pure: no DOM, no state. canvas/web.ts hands in obstacles and draws.
 
 import { rotatedExtents, segmentMeetsRect, distSqToMidpoint } from './geometry.ts';
 // Types from geometry.ts so both halves of the connector agree on shapes.
@@ -33,11 +33,6 @@ const RAD = Math.PI / 180;
  *  cards lose the corridor between them. */
 export const CLEARANCE = 22;
 
-/** Tighter margin for string-pull — search finds the corridor generously,
- *  pull tests tightly. Split because one number would make clearance and
- *  tautness pull opposite ways. */
-export const PULL_CLEARANCE = CLEARANCE / 2;
-
 /** Straight run out of a card before a turn is allowed. Must be < CLEARANCE. */
 export const STUB = 20;
 
@@ -46,17 +41,12 @@ export const STUB = 20;
  *  drag preview (straightSeg in canvas/web.ts) draw the same curve. */
 export const DRAG_HANDLE = 0.4;
 
-/** Absolute cap on a direct Softish bow, in world units. The handle is otherwise
- *  DRAG_HANDLE·distance with no ceiling, so a long connection bows by hundreds of
- *  pixels and sweeps a vast arc far outside every card. Capped, a long line that
- *  cannot bow around cleanly falls to a tight routed detour that hugs the cards
- *  instead. Short and medium lines keep the full DRAG_HANDLE bow. */
+/** Cap on a direct bow, world units: past it a long line takes a routed detour
+ *  instead of a vast arc. */
 export const HANDLE_MAX = 150;
 
-/** Absolute cap on a routed spline's interior corner rounding. Catmull-Rom
- *  handles otherwise scale with leg length, so a long detour leg rounds its
- *  corner by a hundred pixels and cuts straight through the card it routed
- *  around. Capped, a corner turns tightly whatever the leg length. */
+/** Cap on a routed corner's rounding, or a long leg cuts through the card it
+ *  went around. */
 const CORNER_ROUND = 24;
 /** A routed end may reach a little further than a corner for a clean, flowing
  *  perpendicular exit from the card face. */
@@ -69,10 +59,7 @@ const JOG_SPREAD = 3;
 /** The straight a Softish line keeps at a card's side before it curves: the
  *  stub the router leaves by (clearance plus two) and a little more. */
 const END_STRAIGHT = CLEARANCE + 12;
-/** Ceiling on an *open-space* corner. A go-around that clears the card cloud has
- *  room to sweep, so its corner rounds far past CORNER_ROUND into a smooth arc
- *  rather than a stiff right angle — but never unbounded, or a lone long leg
- *  would bow into a balloon. curveLegs still holds every corner to leg/3. */
+/** Cap on a corner in open space, which may round into a wide arc. */
 const MAX_CORNER_ROUND = 170;
 /** Slack the routed curve must keep off a card, so the drawing layer's stricter
  *  zero-margin graze test still passes what the router cleared here. */
@@ -83,7 +70,7 @@ const SPREAD = 0.66;
 
 /** Valid shape values. Unknown → default ('square'). 'curve' routes as 'square'
  *  and is drawn as a spline — see pathData()'s curve flag and look() in canvas/web.ts. */
-const SHAPES = new Set(['square', 'grid', 'taut', 'curve']);
+const SHAPES = new Set(['square', 'grid', 'curve']);
 
 /** Cost of one bend in world units. A route will detour up to 60 units to avoid a corner. */
 export const TURN_COST = 60;
@@ -192,10 +179,8 @@ function faceNormal(p: Point, it: Box): Point {
   return gaps.reduce((a, b) => (b.d < a.d ? b : a)).n;
 }
 
-/** Whether a path runs inside its own cards' margin anywhere but where it leaves
- *  and reaches them: the first leg may cross `from`'s margin and the last `to`'s,
- *  and every other leg must keep `pad` off each. A leg that turns at the stub and
- *  runs along the face is the line lying against its card, and is refused here. */
+/** Whether any leg but the first (at `from`) and last (at `to`) is within `pad`
+ *  of its own card: a line lying along the face. */
 function hugsOwn(points: Point[], from: Box, to: Box, pad: number): boolean {
   if (pad <= 0) return false;
   const near = blockOf(from, pad), far = blockOf(to, pad);
@@ -208,15 +193,8 @@ function hugsOwn(points: Point[], from: Box, to: Box, pad: number): boolean {
   return false;
 }
 
-/** Dominant-axis anchor only (anchorsFor()[0]). */
-export const anchorFor = (from: Box, to: Point): Anchor => anchorsFor(from, to)[0];
-
-/** Best face pair for a straight, unrouted line — any side to any side. Scores
- *  every face pairing by distance plus a turn charge for a face that does not
- *  point the way the line runs (the same rule the curve router uses, minus the
- *  obstacle search), so a drag line leaves the faces that face each other, not a
- *  locked left/right or top/bottom pair. Returns the two edge points and their
- *  outward face normals. */
+/** The face pair for an unrouted line: distance plus a turn charge, as the curve
+ *  router scores, without obstacles. Edge points and outward normals. */
 export function bestFaces(from: Box, to: Box): { a: Point, b: Point, na: Point, nb: Point } {
   const as = anchorsFor(from, to);
   const bs = anchorsFor(to, from);
@@ -247,7 +225,7 @@ export function portDir(from: Box, to: Box): Point {
 }
 
 /** Where the centre→target ray exits the card's *rotated* rectangle (not the AABB).
- *  Used for taut lines so endpoints land on the drawn edge, not the bounding box. */
+ *  Endpoints land on the drawn edge, not the bounding box. */
 export function exitTowards(it: Box, target: Point): Point {
   const dx = target.x - it.x;
   const dy = target.y - it.y;
@@ -283,11 +261,8 @@ export function intoMiddles(points: Point[], a: End, b: End): Point[] {
   return out;
 }
 
-/** A finished route. `ends`, when present, are the outward face normals at the two
- *  endpoints — the Softish spline leaves and enters along them. `blocked` is set
- *  only when every clearance rung and all sixteen face pairs failed and the route
- *  is the last-resort elbow that ignores obstacles: the two cards cannot be joined
- *  without crossing another, so the drawing layer draws nothing and badges it. */
+/** `ends`: outward face normals the spline leaves and enters along. `blocked`:
+ *  no clear route exists, so the drawing layer draws nothing and badges it. */
 export type Route = {
   points: Point[], ends?: [Point, Point], blocked?: boolean,
   /** Per-point interior corner rounding cap (world units), one per `points`
@@ -303,11 +278,8 @@ export function routeConnection(
 ): Route {
   // Absent opts → default at every field.
   const shape = opts.shape && SHAPES.has(opts.shape) ? opts.shape : 'square';
-  // 'curve' takes a direct node-editor cubic when the run is clear (the short-
-  // circuit below) and the orthogonal route otherwise, so every line leaves and
-  // enters its card on a perpendicular stub — never aimed diagonally like taut.
-  // canvas/web.ts draws that orthogonal path as a spline with capped handles.
-  const taut = shape === 'taut';
+  // 'curve': a direct cubic when the run is clear, else the orthogonal route,
+  // drawn as a spline by canvas/web.ts.
   const clearance = opts.clearance && opts.clearance > 0 ? opts.clearance : CLEARANCE;
   // Only 'grid' quantizes, and only with a positive step.
   const step = shape === 'grid' && opts.step && opts.step > 0 ? opts.step : 0;
@@ -344,59 +316,24 @@ export function routeConnection(
   /** The same, over every card this route is considering. */
   const blocksAt = (pad: number, snap: boolean) => blocksOf(ordered, pad, snap);
 
-  /** Pull then aim for taut shape; no-op otherwise. Uses PULL_CLEARANCE, not search margin. */
-  const done = (points: Point[], cards: Box[], pad: number, snap: boolean) => {
-    if (!taut) return { points };
-    const soft = blocksOf(cards, Math.min(pad, PULL_CLEARANCE), snap);
-    return { points: aim(pull(points, [...soft, ...ends]), soft) };
-  };
-
-  /** Re-aim endpoints at exitTowards if the new segment is still clear. */
-  const aim = (points: Point[], obstacles: Bounds[]) => {
-    if (points.length < 2) return points;
-    const last = points.length - 1;
-    const head = exitTowards(from, points[1]);
-    if (!crosses(head, points[1], obstacles)) points[0] = head;
-    const tail = exitTowards(to, points[last - 1]);
-    if (!crosses(tail, points[last - 1], obstacles)) points[last] = tail;
-    return points;
-  };
-
-  // Curve: leave and enter each card square to its face (edge → stub), and when
-  // the straight run between the two faces is clear, join them directly — the
-  // spline pathData() draws through these four points is the flowing S the
-  // Softish tier wants. Anything in the way falls through to the orthogonal
-  // search below, whose right-angle path the same spline rounds into an arch.
+  // Curve: leave and enter square to the faces and, when clear, join directly;
+  // else fall through to the orthogonal search.
   if (shape === 'curve') {
-    // Any side of one card may meet any side of the other. Try all sixteen face
-    // pairs, draw the node-editor cubic each would make, keep the ones that clear
-    // every card, and take the cheapest — short, and leaving each face square to
-    // it. This is what lets a diagonal pair leave one card's side and enter the
-    // other's top, instead of forcing both ends onto one shared axis.
+    // Any side may meet any side: all sixteen pairs, the cheapest clear one.
     const avoid = [...blocksAt(clearance, false), ...ends];
-    // The two end cards, grown by a small margin: the curve's middle keeps off
-    // them, so a face that wraps the curve around its own card's corner loses.
-    // Small on purpose — the full clearance rejects the natural short curve
-    // between two cards that sit close, sending it the long way round.
+    // The end cards with a small margin, so a face that wraps round its own
+    // corner loses. The full clearance would reject a short curve between
+    // close cards.
     const ownEnds = [blockOf(from, 12), blockOf(to, 12)];
     // And the band a curve may only cross, never lie along - see cubicHugs().
     const band: [Bounds, Bounds] = [blockOf(from, clearance), blockOf(to, clearance)];
-    // Fast path: the natural facing pair — the exact faces the drag preview shows
-    // (bestFaces: distance and turn, no obstacle bias, no handle term). If its
-    // cubic clears every card, take it, so a settled line matches the one drawn in
-    // motion. Only a card genuinely in the way pushes to the sixteen-pair search
-    // below, whose handle-cost tiebreak would otherwise favour a backward face that
-    // happens to need a smaller handle over the clean pair the eye expects.
-    // Judged at the base clearance, not the Softish surplus: forgiving the extra
-    // curve room (never letting a line hug) keeps a near-miss on the natural line
-    // instead of throwing it into a backward arch to save a few pixels.
+    // Fast path: the faces the drag preview shows (bestFaces), so a settled
+    // line matches it; the pair search would favour a backward face with a
+    // smaller handle. Judged at base clearance, so a near miss stays natural.
     const nearMiss = [...blocksAt(Math.min(clearance, CLEARANCE), false), ...ends];
     const nat = bestFaces(from, to);
     const natDist = Math.hypot(nat.b.x - nat.a.x, nat.b.y - nat.a.y) || 1;
-    // Largest handle first — the full, flowing curve the drag preview draws
-    // (DRAG_HANDLE·dist), stepping down only if that bow would clip a card. The
-    // 16-pair search below wants the *smallest* clearing handle instead, so a
-    // forced dodge stays tight; here the eye wants the generous one.
+    // Largest handle first, as the preview draws it.
     for (const s of [DRAG_HANDLE, 0.3, 0.2, 0.12, 0.08]) {
       const h = Math.min(s * natDist, HANDLE_MAX);
       if (cubicClear(nat.a, nat.na, h, nat.b, nat.nb, h, nearMiss, ownEnds)
@@ -418,10 +355,7 @@ export function routeConnection(
         const dirB = unit(bj.stub.x - bj.edge.x, bj.stub.y - bj.edge.y);
         const dx = bj.edge.x - ai.edge.x, dy = bj.edge.y - ai.edge.y;
         const dist = Math.hypot(dx, dy) || 1;
-        // The smallest handle that clears: a nearly-straight line arches barely,
-        // never with a fixed fraction that loops a whole board for a 30px dodge.
-        // Capped absolutely (HANDLE_MAX) so a long pair cannot clear a card by
-        // sweeping a giant bow — it falls to the routed detour below instead.
+        // Here the smallest clearing handle, capped at HANDLE_MAX.
         let h = 0;
         for (const s of [0.08, 0.14, 0.22, 0.32, 0.45]) {
           const hh = Math.min(s * dist, HANDLE_MAX);
@@ -450,14 +384,11 @@ export function routeConnection(
     // Middle anchors here too, so the fallback also leaves from a face centre.
     const dd = Math.hypot(to.x - from.x, to.y - from.y) || 1;
     const hh = 0.2 * dd;
-    // Route, then pull straight. The two end cards are pulled against at the full
-    // clearance, which pins each stub: a pull that dropped one let the line leave
-    // its card at a slant and slide along the face, and the handle read off that
-    // slanted leg then steered the curve along the card instead of away from it.
+    // Route, then pull straight, the end cards at full clearance to pin the
+    // stubs: without them the line slants along its own face.
     const r = routeConnection(from, to, obstacles, { ...opts, shape: 'square' });
     const pulled = r.points.length <= 2 ? r.points
       : pull(r.points, [...blocksOf(ordered, clearance, false), blockOf(from, clearance), blockOf(to, clearance)]);
-    const route = { blocked: r.blocked };
     // Each end leaves along the normal of the face it is actually on, which is not
     // always the one the dominant axis picks - the route may have taken another.
     const nA = faceNormal(pulled[0], from);
@@ -465,17 +396,10 @@ export function routeConnection(
     // Inherit the orthogonal route's verdict: if even it could only give the
     // obstacle-ignoring elbow, this curve cannot be drawn clear either.
     const ends2: [Point, Point] = [{ x: nA.x * hh, y: nA.y * hh }, { x: nB.x * hh, y: nB.y * hh }];
-    // The orthogonal path clears every card, but the SPLINE drawn through it can
-    // round a corner straight through the body of a card the path went around
-    // (a bend hugging a card cuts the inside of the turn). Sample the actual drawn
-    // curve — the very geometry curveData/curvePoints render — and if it crosses a
-    // card body, this pair cannot be drawn clear: block it and badge it, never draw
-    // a line through a card.
+    // The spline can round a corner through a card the path went around, so test
+    // the drawn curve; never draw a line through a card.
     const bodies = blocksAt(0, false);
-    // Bodies grown by a hair for the clip test, so a curve that JUST clears keeps a
-    // sliver of gap. The drawing layer re-checks against the zero-margin body and
-    // counts a graze as a hit; matching it here stops a routable pair vanishing
-    // there after the router passed it.
+    // Grown by a hair: the drawing layer counts a graze as a hit.
     const clipBodies = blocksAt(CLIP_MARGIN, false);
     // How far each interior corner may round before it would reach a card: the
     // gap to the nearest body, less the clearance the arc must keep off it. Wide
@@ -488,11 +412,9 @@ export function routeConnection(
       }
       return false;
     };
-    // The orthogonal path clears every card, but the SPLINE through it can round a
-    // corner into a body the path went around. Tighten the rounding and retry — a
-    // routable pair draws a plainer curve rather than vanishing. Block only when
-    // even the tightest rounding still crosses (or the orthogonal path was blocked).
-    let blocked = route.blocked;
+    // If it clips, tighten the rounding and retry; block only if the tightest
+    // still crosses.
+    let blocked = r.blocked;
     if (!blocked) {
       for (let tries = 0; clips(caps); tries++) {
         if (tries >= 5) { blocked = true; break; }
@@ -521,26 +443,7 @@ export function routeConnection(
         if (!pick || cost < pick.cost) pick = { points: l.points, cost };
       }
     }
-    if (pick) return done(pick.points, ordered, clearance, true);
-  }
-
-  // Taut: try a straight line first (no stubs, no bends).
-  if (taut) {
-    const straight = [exitTowards(from, to), exitTowards(to, from)];
-    // Exclude the two ends — a point on a leaning card's outline is inside its AABB,
-    // and a convex rectangle guarantees the ray cannot re-enter.
-    if (!crosses(straight[0], straight[1], blocksAt(clearance, false))) {
-      return { points: straight };
-    }
-  }
-
-  // Two-bend L path — the answer on most boards, before building a lattice.
-  const easyBlocks = blocksAt(clearance, true);
-  const easy = simple(a, b, [...easyBlocks, ...ends]);
-  // Reject if it overlaps an existing line, or turns along its own card's face —
-  // hand to the search, which can price both.
-  if (easy && !laidOn(easy.points, avoid) && !hugsOwn(easy.points, from, to, clearance)) {
-    return done(easy.points, ordered, clearance, true);
+    if (pick) return { points: pick.points };
   }
 
   // Concession ladder — give up room before giving up the route, every rung over
@@ -549,13 +452,9 @@ export function routeConnection(
   const overlapsEnd = (k: Bounds) => ends.some(e =>
     k.x0 < e.x1 - EPS && k.x1 > e.x0 + EPS && k.y0 < e.y1 - EPS && k.y1 > e.y0 + EPS);
 
-  /** The search from any side of `from` to any side of `to`. Each side is an edge
-   *  point and a stub straight out of it, past the card's own margin: the line
-   *  leaves square to the side and only turns once it is clear. The two end cards
-   *  keep that margin like every other card, so the rest of the route can never
-   *  come back and run along either of them. Which side it leaves and enters by is
-   *  whichever the cheapest route uses - chosen by the route, not guessed from the
-   *  direction of the other card before anything has looked at the board. */
+  /** Search from any side of `from` to any side of `to`: each side is an edge
+   *  point plus a stub past the card's margin, so the line leaves square. The
+   *  end cards keep their margin, and the cheapest route picks the sides. */
   const attempt = (pool: Bounds[], pad: number) => {
     const sides: Side[] = ['x+', 'x-', 'y+', 'y-'];
     const own = [blockOf(from, pad), blockOf(to, pad)];
@@ -632,7 +531,7 @@ export function routeConnection(
   for (const [pad, snap] of rungs) {
     const pool = blocksAt(pad, snap);
     const got = attempt(pool, pad);
-    if (got) return done(got.points, ordered, pad, snap);
+    if (got) return got;
   }
 
   // Last resort before giving up: drop cards that overlap an endpoint (a card
@@ -641,13 +540,12 @@ export function routeConnection(
   const uncovered = ordered.filter(it => !overlapsEnd(blockOf(it)));
   if (uncovered.length !== ordered.length) {
     const got = attempt(blocksOf(uncovered, 0, false), 0);
-    if (got) return done(got.points, uncovered, 0, false);
+    if (got) return got;
   }
 
-  // Even the elbow gets the taut pass — a straight run between its corners may be clear.
   // Nothing above cleared: this elbow ignores obstacles and will cross a card. Flag it
   // blocked so the caller can draw nothing and raise the "cannot join" badge instead.
-  return { ...done(elbow(a, b), ordered, clearance, false), blocked: true };
+  return { points: elbow(a, b), blocked: true };
 }
 
 /** Grow block outward to grid step — never inward, or the clearance margin is spent. */
@@ -784,10 +682,8 @@ export function trim(points: Point[]) {
  *  the stub - out of its card for a start, into its card for a goal. */
 type Port = { x: number, y: number, dir: number };
 
-/** A* over the lattice with turn penalty. State is (node, heading) — four states per node,
- *  because leaving cost depends on arrival heading. Manhattan heuristic, binary heap.
- *  Several starts and several goals: it finds the cheapest route from any start to
- *  any goal, and says which of each it used. */
+/** A* with a turn penalty over (node, heading) states, Manhattan heuristic. The
+ *  cheapest route from any start to any goal, and which it used. */
 function search(
   xs: number[], ys: number[], blocks: Bounds[],
   starts: Port[], goals: Port[],
@@ -984,12 +880,8 @@ function bezier(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
   };
 }
 
-/** Does the node-editor cubic from p0 (leaving along dirA) to p1 (leaving along
- *  dirB) miss every block? Sampled — the same cubic curveData() draws, so a curve
- *  that tests clear is drawn clear. `ownEnds`, when given, are the two endpoint
- *  cards grown by the clearance: the curve's middle must keep off them, so a face
- *  that would wrap the curve around its own card's corner is rejected. The ends
- *  themselves are exempt — the curve has to reach the face it starts on. */
+/** Whether the cubic curveData() draws misses every block (sampled). Its middle
+ *  must also keep off `ownEnds`, the two end cards grown; its ends are exempt. */
 function cubicClear(
   p0: Point, dirA: Point, hA: number, p1: Point, dirB: Point, hB: number,
   blocks: Bounds[], ownEnds?: Bounds[],
@@ -1008,11 +900,8 @@ function cubicClear(
   return true;
 }
 
-/** Whether the cubic lies along either of its own cards. A curve leaving square
- *  crosses its card's band (`own`, the card grown by the clearance) in about the
- *  band's width; one that bends back and runs beside the card spends far longer in
- *  it. Where the two bands overlap - two cards close together - the curve is in
- *  the gap between them, which it has to cross, and that is not counted. */
+/** Whether the cubic runs beside an own card: longer in its band (`own`) than
+ *  the band is wide. Where the two bands overlap does not count. */
 function cubicHugs(
   p0: Point, dirA: Point, hA: number, p1: Point, dirB: Point, hB: number,
   own: [Bounds, Bounds], pad: number,
@@ -1053,10 +942,8 @@ function distToBlock(p: Point, b: Bounds): number {
   return Math.hypot(dx, dy);
 }
 
-/** Per-corner rounding room: how far each interior point may round before its arc
- *  reaches a card. The gap to the nearest body less the clearance the arc keeps
- *  off it, floored at CORNER_ROUND (never tighter than today) and ceiled at
- *  MAX_CORNER_ROUND (never a balloon). Endpoints get 0 — their exit is the normal. */
+/** How far each interior corner may round: the gap to the nearest card less the
+ *  clearance, between CORNER_ROUND and MAX_CORNER_ROUND. Ends get 0. */
 function cornerCaps(points: Point[], bodies: Bounds[]): number[] {
   return points.map((p, i) => {
     if (i === 0 || i === points.length - 1) return 0;
@@ -1067,13 +954,9 @@ function cornerCaps(points: Point[], bodies: Bounds[]): number[] {
   });
 }
 
-/** The Softish line as cubic legs, so the drawing (curveData) and the hit test
- *  (curvePoints) are the same curve. `ends` carries each card's outward face
- *  normal (see portDir), so the exit is perpendicular to the face the router
- *  chose, not guessed from the offset. Two points make one node-editor S — level
- *  ends collapse to a straight line, offset ends bow smoothly. A routed detour
- *  (three points or more) rounds every corner with a fillet tangent to both legs
- *  (no overshoot), its two ends leaving along the chosen face normals. */
+/** The curve as cubic legs, shared by drawing (curveData) and hit test
+ *  (curvePoints). `ends` are the face normals. Two points: one S; more: a
+ *  fillet at each corner. */
 function curveLegs(
   points: Point[], ends?: [Point, Point], caps?: number[],
 ): { start: Point, legs: Leg[] } {
@@ -1085,24 +968,20 @@ function curveLegs(
   const capAt = (i: number) => caps?.[i] ?? CORNER_ROUND;
   // `t0`/`tN` are handle *vectors* (direction and length), the router's choice.
   const t0 = ends?.[0], tN = ends?.[1];
-  if (n === 2) {
-    const p0 = points[0], p1 = points[1];
+  const len = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  /** The one cubic of a straight run, along the chosen face normals where given. */
+  const single = (p0: Point, p1: Point): { start: Point, legs: Leg[] } => {
     if (t0 && tN) {
       return { start, legs: [{
-        c1: { x: p0.x + t0.x, y: p0.y + t0.y },
-        c2: { x: p1.x + tN.x, y: p1.y + tN.y },
-        p: p1,
-      }] };
+        c1: { x: p0.x + t0.x, y: p0.y + t0.y }, c2: { x: p1.x + tN.x, y: p1.y + tN.y }, p: p1 }] };
     }
-    const h = (Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1) * 0.4;
+    const h = len(p0, p1) * 0.4;
     return { start, legs: [{ c1: axisHandle(p0, p1, h), c2: axisHandle(p1, p0, h), p: p1 }] };
-  }
+  };
+  if (n === 2) return single(points[0], points[1]);
   const dir = (a: Point, b: Point) => unit(b.x - a.x, b.y - a.y);
-  const len = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  // Prune interior points that do not really turn, so a stub that continues
-  // straight into a long run is ONE leg. The true corner then rounds, and a long
-  // straight departure can curve from the card (its leg carries no competing
-  // fillet) instead of leaving the stiff vertical stub the eye reads as a wire.
+  // Drop points that do not turn, so a stub running straight on is one leg and
+  // can curve from the card.
   const P: Point[] = [points[0]];
   const C: number[] = [capAt(0)];
   for (let i = 1; i < n - 1; i++) {
@@ -1112,31 +991,12 @@ function curveLegs(
   }
   P.push(points[n - 1]); C.push(capAt(n - 1));
   const m = P.length;
-  if (m === 2) {
-    // Every interior point was collinear — a straight run, one cubic still leaving
-    // and entering along the chosen face normals.
-    const p0 = P[0], p1 = P[1];
-    if (t0 && tN) return { start, legs: [{
-      c1: { x: p0.x + t0.x, y: p0.y + t0.y }, c2: { x: p1.x + tN.x, y: p1.y + tN.y }, p: p1 }] };
-    const h = len(p0, p1) * 0.4;
-    return { start, legs: [{ c1: axisHandle(p0, p1, h), c2: axisHandle(p1, p0, h), p: p1 }] };
-  }
-  // Routed detour: round every corner with a cubic fillet tangent to both legs, its
-  // controls kept INSIDE the corner so the curve never overshoots (the Catmull-Rom
-  // it replaced bulged past the corner and read as a kink). The radius is the
-  // corner's clearance room, shared with the neighbouring corner on a leg so two
-  // fillets never overlap. An end leg has no fillet at the card, so its corner may
-  // round across the whole leg — that is what curves a long straight departure into
-  // its turn. Wide in the open, the fillets swallow the straight runs into one
-  // flowing curve; tight in a corridor, they stay small — smooth either way.
-  // A small sideways step - two turns in opposite senses with the line going on
-  // in the same direction - is one gentle S, not two corners. Rounded as two
-  // fillets it had room only for the step itself, and drew as a cramped wiggle
-  // right under the card. So the S is spread back along the run before it and on
-  // along the run after, as far as JOG_SPREAD times the step, keeping the straight
-  // padding at a card's side intact. How far is also bounded by the two corners'
-  // rounding room (caps), which is what the router shrinks when a curve clips a
-  // card - so an S that would clip shrinks back towards the two plain corners.
+  // Every interior point was collinear: a straight run.
+  if (m === 2) return single(P[0], P[1]);
+  // Each corner is a fillet with its controls inside the corner (no overshoot),
+  // radius from its clearance room and shared along a leg; an end leg may round
+  // whole. A small sideways step is one S, spread up to JOG_SPREAD times the
+  // step and bounded by caps, so the router's shrinking applies to it too.
   const sLeg: boolean[] = Array.from({ length: m }, () => false);
   const sTan: Point[] = Array.from({ length: m }, () => ({ x: 0, y: 0 }));
   for (let i = 1; i + 2 <= m - 1; i++) {

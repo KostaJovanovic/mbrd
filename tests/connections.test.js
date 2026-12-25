@@ -14,7 +14,7 @@ import {
   connectedTo, pairKey, MAX_CONNECTIONS, select, clearConnections,
   updateConnection, connectionMeta, setTour, setAudioOrder,
 } from '../web/assets/js/state.ts';
-import { createCommands } from '../web/assets/js/commands.ts';
+import { stubCommands as commands } from './stub-commands.js';
 import { fresh, note, photo, sticker } from './state-fixtures.js';
 
 beforeEach(() => {
@@ -268,10 +268,6 @@ test('the app will not draw past the cap either', () => {
 // ---------------------------------------------------------------------------
 
 /** The command surface, with the two things it is normally handed stubbed. */
-const commands = () => createCommands(
-  { toWorld: () => ({ x: 0, y: 0 }), centreWorld: () => ({ x: 0, y: 0 }), left: 0, top: 0, cx: 0, cy: 0 },
-  { resetAppearance() {}, setWhimsy() {} });
-
 test('the generator joins a board into one connected piece', () => {
   const items = [
     photo({ id: 'a', x: 0, y: 0 }), photo({ id: 'b', x: 300, y: 0 }),

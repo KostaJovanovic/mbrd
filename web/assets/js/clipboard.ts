@@ -1,9 +1,6 @@
-// Internal clipboard: holds copied items in memory (not the system clipboard)
-// so assets share hashes for free, and - through an injected carry - the bytes
-// those hashes name, so a copy survives a board switch. A readable summary goes
-// to the system clipboard. Everything here is non-undoable, non-saved module
-// state — the board-mutating half (paste, cut) stays behind the commit() door
-// in state.ts. Nothing here imports state.ts (BASE layer).
+// The in-memory clipboard: items share asset hashes, and an injected carry
+// holds their bytes so a copy survives a board switch; a summary goes to the
+// system clipboard. Paste and cut commit in state.ts. Base layer.
 
 import { toast } from './notify.ts';
 import { itemBounds } from './geometry.ts';
@@ -18,11 +15,8 @@ export function copyHex(hex: string) {
   void copyText(hex).then(ok => { if (ok) toast(`Copied ${hex}`); });
 }
 
-/**
- * Whether an item may be copied, cut or duplicated. Two never are: the title
- * card, which is a singleton, and the card a cleaned board leaves behind
- * (canvas/spotless.ts), which is earned - a copy of it is one nobody earned.
- */
+/** Not the title card (singleton), nor the earned cleaning card
+ *  (canvas/spotless.ts). */
 export const copyable = (i: Item) => i.type !== 'title' && i.type !== 'card';
 
 /** Items for a copy-shaped operation, z-sorted, the uncopyable left out. */
@@ -36,11 +30,8 @@ export function itemsIn(ids: Iterable<string>) {
 /** An item before it is placed on a board — id and z are filled in by makeItem(). */
 export type ItemDraft = Omit<Item, 'id' | 'z'>;
 
-/**
- * Clone an item without id or z (makeItem() mints those). Asset copied by
- * reference (content-hashed). Meta deep-cloned via structuredClone — a shallow
- * spread shared nested objects like crop, adjust, rich.
- */
+/** A draft without id or z. The asset by hash; meta deep-cloned (crop, adjust,
+ *  rich are nested). */
 export function cloneItem(i: ItemDraft, dx = 0, dy = 0): ItemDraft {
   return {
     type: i.type,
@@ -63,14 +54,9 @@ export function linksAmong(ids: readonly string[]): Connection[] {
 type IdDraft =ItemDraft & { id: string };
 
 /**
- * Copies of a group with fresh ids, and its lines re-pointed at them - what
- * Duplicate and Paste add, so a photo comes with its notes and their joins.
- * `from[i]` is the id `drafts[i]` was copied from.
- *
- * The two meta references that name another card are re-pointed too, or
- * dropped when that card stayed behind: a copied note whose `stuckTo` still
- * named the original photo reloads stuck to it, across the board from itself.
- * planMerge() in merge.ts does the same to a board folded in.
+ * A group with fresh ids, lines re-pointed; `from[i]` is what `drafts[i]`
+ * copies. meta references to another card are re-pointed, or dropped when it
+ * stayed behind (planMerge() does the same).
  */
 export function relink(
   drafts: readonly ItemDraft[], from: readonly string[], links: readonly Connection[],
@@ -100,23 +86,9 @@ export function relink(
 }
 
 /**
- * What lets a copy outlive its board: the bytes the copied cards name, held
- * beside them.
- *
- * The drafts hold hashes, and the registry they resolve in (storage/assets.ts)
- * is emptied by every board load - so without this a copy on one board pasted
- * nothing on the next, though the item menu's own comment had always said "on
- * any board". `hold` takes the bytes when the copy is made; `restore` puts any
- * the registry has lost back before a paste lands, so the cards arrive whole.
- *
- * Injected, because storage/ sits above this module (the same seam as
- * setAssetNameLookup() in state.ts). **Unwired, the clipboard cannot cross a
- * board** and onBoardLoad() empties it as it always did: a paste of hashes
- * nothing can resolve is a board with holes in it.
- *
- * The cost is memory. Held Blobs stay alive until the next copy replaces them,
- * which for a copied clip is the clip - the same bargain the bin makes for a
- * deleted one, and released at the next Ctrl+C.
+ * Holds the copied cards' bytes, since a board load empties the registry:
+ * `hold` at copy, `restore` before paste. Injected (storage/ is above). Unwired,
+ * a board load empties the clipboard. The Blobs live until the next copy.
  */
 type ByteCarry = {
   /** `more` is hashes past the cards' own: every file the boards inside a
@@ -135,10 +107,8 @@ type HeldBytes =ReadonlyMap<string, HeldAsset>;
 let carry: ByteCarry | null = null;
 export function setClipboardCarry(c: ByteCarry | null) { carry = c; }
 
-/** Last copied items. `from` is the id each was copied from and `links` the
- *  lines between them, in those ids; `pastes` offsets each successive paste to
- *  fan them out; `held` is the carry's answer for them, their bytes; `boards`
- *  the boards inside any board card among them, as they were at the copy. */
+/** `from`: source ids; `links`: lines in those ids; `pastes`: fans successive
+ *  pastes; `held`: their bytes; `boards`: board cards' insides at the copy. */
 type Clipboard = {
   items: ItemDraft[], from: string[], links: Connection[],
   text: string, pastes: number, held: HeldBytes | null, boards: Docs,
@@ -168,20 +138,13 @@ export function clearClipboard() {
   clipboard.boards = {};
 }
 
-/**
- * A board arrived. With a carry the copy survives it, fanning out afresh from
- * the first paste; without one its hashes resolve to nothing there, so it goes.
- */
+/** With a carry the copy survives a new board; without one it is dropped. */
 export function clipboardOnBoardLoad() {
   if (carry) clipboard.pastes = 0;
   else clearClipboard();
 }
 
-/**
- * Whether the system clipboard text matches our receipt — i.e. nothing else
- * has been copied since our last copy. The receipt is the summary text itself
- * (no hidden token), so pasting into a text editor stays clean.
- */
+/** Whether the system clipboard still holds our summary text (no hidden token). */
 export function clipboardHasOurs(systemText: string) {
   return !!clipboard.items.length && !!clipboard.text && systemText === clipboard.text;
 }
@@ -222,12 +185,8 @@ function summarise(src: Item[]) {
 /** Offset per paste — up and right, like placing a copy on a desk. */
 const PASTE_STEP = { x: 28, y: -28 };
 
-/**
- * Items for a paste, offset from the original (or centred on `at` if the
- * original is off screen). Step accumulates so successive pastes fan out.
- * Returns copies with fresh ids and the lines between them — the caller
- * commits both to the board, as one step.
- */
+/** Copies and lines for a paste, offset from the original, or centred on `at`
+ *  when it is off screen. The caller commits them as one step. */
 export function pasteCopies(at: { x: number, y: number } | null = null) {
   if (!clipboard.items.length) return { items: [], links: [] };
   const n = clipboard.pastes++;

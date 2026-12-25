@@ -10,48 +10,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { JS } from './helpers.js';
+import { JS, memoryStore } from './helpers.js';
+import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 
-const soon = fn => Promise.resolve().then(fn);
-
-/** Bumped by every clear() the app issues, which is the thing under test. */
-let clears = 0;
-
-globalThis.indexedDB = {
-  open() {
-    const req = {};
-    soon(() => {
-      // `clear` is the thing under test; the rest are stubs so the code path
-      // *reaching* it can run - New files the outgoing board on the shelf
-      // first and refuses if that write fails, so these four just say "the
-      // write worked" without recording anything.
-      const store = {
-        clear: () => { clears++; return makeRequest(); },
-        put: () => makeRequest(),
-        get: () => makeRequest(),
-        getAll: () => makeRequest(),
-        getAllKeys: () => makeRequest(),
-        delete: () => makeRequest(),
-      };
-      req.result = {
-        objectStoreNames: { contains: () => true },
-        createObjectStore() {}, close() {},
-        transaction() { const t = { objectStore: () => store }; makeRequest.tx = t; return t; },
-      };
-      req.onsuccess && req.onsuccess();
-    });
-    function makeRequest() {
-      const r = {};
-      soon(() => {
-        r.result = undefined;
-        r.onsuccess && r.onsuccess();
-        soon(() => { makeRequest.tx.oncomplete && makeRequest.tx.oncomplete(); });
-      });
-      return r;
-    }
-    return req;
-  },
-};
+const store = memoryStore();
+setStoreBackend(store);
 
 const {
   loadBoard, ensureGhostCards, isNotFoundBoard, leaveNotFoundBoard,
@@ -63,7 +26,7 @@ const { newBoard, clearAllData, setPrompt } = await import('../web/assets/js/sto
 let asked = 0;
 
 beforeEach(() => {
-  clears = 0;
+  store.stats.clears = 0;
   asked = 0;
   setPrompt(async () => { asked++; return 'go'; });
   loadBoard({ title: 'T', items: [] });
@@ -80,7 +43,7 @@ test('New on a not-found board refuses, and never reaches the wipe', async () =>
   ensureGhostCards({ notFound: true });
   const ok = await newBoard();
   assert.equal(ok, false, 'it says it did not start a new board');
-  assert.equal(clears, 0, "the visitor's session slot is untouched");
+  assert.equal(store.stats.clears, 0, "the visitor's session slot is untouched");
   assert.equal(asked, 0, 'and it did not ask about a board it was not going to take');
 });
 
@@ -88,7 +51,7 @@ test('Clear everything on a not-found board refuses before it asks', async () =>
   ensureGhostCards({ notFound: true });
   const ok = await clearAllData();
   assert.equal(ok, false);
-  assert.equal(clears, 0);
+  assert.equal(store.stats.clears, 0);
   // The dialog would offer "Export first" over a message, not a real board -
   // refusing before asking is the difference between a wrong answer and no question.
   assert.equal(asked, 0);
@@ -100,7 +63,7 @@ test('the handover clears the latch, so the next New behaves normally', async ()
   assert.equal(isNotFoundBoard(), false);
   const ok = await newBoard();
   assert.equal(ok, true, 'an ordinary board starts over');
-  assert.ok(clears > 0, 'and the wipe is reached');
+  assert.ok(store.stats.clears > 0, 'and the wipe is reached');
 });
 
 test('a not-found board that had no session to go back to loses the name too', () => {

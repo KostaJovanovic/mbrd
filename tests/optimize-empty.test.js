@@ -134,7 +134,7 @@ test('an empty cover is dropped, and the card keeps everything else', () => {
       asset: { hash: REAL, embedded: true }, meta: { cover: COVER },
     })],
   });
-  swapAssets([{ id: 'a', cover: null }]);
+  assert.equal(swapAssets([{ id: 'a', cover: null }]), 1, 'clearing a cover alone is still a run');
 
   const it = byId('a');
   assert.equal('cover' in it.meta, false, 'the key is gone, not left as undefined');
@@ -161,16 +161,4 @@ test('dropping empty covers is one undo across the whole board', () => {
   undo();
   assert.equal(byId('a').meta.cover, COVER, 'one Ctrl+Z gives the whole run back');
   assert.equal(byId('b').meta.cover, COVER);
-});
-
-test('a board with nothing but an empty cover to clear is still a run worth making', () => {
-  // The case the old `if (asset || cover || …)` guard silently dropped:
-  // null is falsy, so every card losing a cover failed the test deciding
-  // whether it reaches swapAssets() at all.
-  loadBoard({
-    title: 'T',
-    items: [photo({ id: 'a', asset: { hash: REAL, embedded: true }, meta: { cover: COVER } })],
-  });
-  assert.equal(swapAssets([{ id: 'a', cover: null }]), 1, 'the run happened');
-  assert.equal('cover' in byId('a').meta, false);
 });

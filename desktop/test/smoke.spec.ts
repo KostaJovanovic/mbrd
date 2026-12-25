@@ -27,13 +27,21 @@ declare global {
 }
 
 /** Fresh userData per run so the test and real boards never mix. */
-async function launch(userData: string): Promise<ElectronApplication> {
+async function launch(userData: string, errors: string[] = []): Promise<ElectronApplication> {
   // Playwright wants Record<string, string>; filter out undefined values.
   const env = Object.fromEntries(
     Object.entries(process.env).filter((pair): pair is [string, string] => pair[1] !== undefined));
   // Electron-based editors set this, making the binary boot as plain Node.
   delete env.ELECTRON_RUN_AS_NODE;
-  return electron.launch({ args: [DESKTOP, `--user-data-dir=${userData}`], env });
+  const app = await electron.launch({ args: [DESKTOP, `--user-data-dir=${userData}`], env });
+  // Attached here, or an error during the boot is over before anyone listens.
+  const watch = (page: Page) => {
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    page.on('pageerror', err => errors.push(String(err)));
+  };
+  app.windows().forEach(watch);
+  app.on('window', watch);
+  return app;
 }
 
 // protocol.ts's APP_INDEX and APP_CHROME. Written out: importing protocol.ts
@@ -108,16 +116,10 @@ test('a board written on one run comes back on the next', async () => {
 
 test('the window boots with no error in the renderer', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
-  const app = await launch(userData);
-  const page = await ready(app);
-
   // CSP violations surface as console errors — cheapest check that the policy works.
   const errors: string[] = [];
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  page.on('pageerror', err => errors.push(String(err)));
-
-  // Wait on a condition (board exists), not a fixed sleep.
-  await page.waitForFunction(() => !!window.mbrd?.board, undefined, { timeout: 60_000 });
+  const app = await launch(userData, errors);
+  await ready(app);
 
   // Headless runners have no audio device — not this app's problem.
   const real = errors.filter(e => !/AudioContext|audio device/i.test(e));

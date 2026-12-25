@@ -7,6 +7,7 @@
 import {
   loadBoard, board, byId, snapshotGeom, commitGeom, markBenchBoard,
 } from '../state.ts';
+import { surface, surfaceToBlob } from '../canvas/surface.ts';
 import { putAsset } from '../storage/assets.ts';
 import { sha256 } from '../crypto.ts';
 import { mulberry32, jpegWithComment, pngWithText } from './frames.ts';
@@ -18,10 +19,8 @@ export const DEFAULT_SEED = 20260923;
 const COUNTS: readonly (readonly [CardKind, number])[] = [
   ['photo', 88], ['screenshot', 8], ['note', 12], ['swatch', 6], ['sticker', 6],
 ];
-/**
- * Distinct base encodes: eight photographs, four each way up, and four
- * screenshots. Every card's copy differs from its base by one comment.
- */
+// Distinct base encodes: eight photographs, four each way up, and four
+// screenshots. Every card's copy differs from its base by one comment.
 const PHOTO_BASES = 4;
 const SHOT_BASES = 4;
 /** Camera sizes, because the decode of one of these is what a real board pays. */
@@ -70,13 +69,9 @@ function boxFor(aspect: number) {
   return { w: Math.round(w), h: Math.round(w / aspect) };
 }
 
-/**
- * Every card, every line, both fences, the tour and the history, from a seed.
- *
- * Pure and deterministic, which is the whole of the standard board's claim: a
- * file that says `seed 20260923` describes the same board on a phone and at
- * the desk. World +y is up; the board is centred on the origin.
- */
+// Every card, line, fence, tour stop and history step, from a seed. Pure and
+// deterministic, so a seed names the same board on every device. World +y is up;
+// the board is centred on the origin.
 export function planStandardBoard(seed = DEFAULT_SEED): BoardPlan {
   const rand = mulberry32(seed);
   const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
@@ -84,8 +79,7 @@ export function planStandardBoard(seed = DEFAULT_SEED): BoardPlan {
   for (const [kind, n] of COUNTS) {
     for (let i = 0; i < n; i++) kinds.push(kind);
   }
-  // Shuffled so the photographs are spread across the board rather than in a
-  // block, which is what a board somebody made looks like.
+  // Shuffled, so photographs are spread across the board.
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
@@ -145,9 +139,7 @@ export function planStandardBoard(seed = DEFAULT_SEED): BoardPlan {
   return { seed, cards, connections, fences, tour, moves };
 }
 
-// ---------------------------------------------------------------------------
-// Drawing the bases (browser only)
-// ---------------------------------------------------------------------------
+// --- Drawing the bases (browser only) ---
 
 type Encoded = { original: Uint8Array, display: Uint8Array, thumb: Uint8Array, mime: string, ext: string };
 
@@ -211,11 +203,9 @@ async function bytesOf(canvas: OffscreenCanvas, type: string, quality?: number) 
 /** The same picture at a smaller long side, as a baked copy is. */
 async function scaled(source: OffscreenCanvas, side: number, type: string) {
   const k = side / Math.max(source.width, source.height);
-  const out = new OffscreenCanvas(Math.round(source.width * k), Math.round(source.height * k));
-  const g = out.getContext('2d')!;
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(source, 0, 0, out.width, out.height);
-  return bytesOf(out, type, 0.85);
+  const out = surface(Math.round(source.width * k), Math.round(source.height * k))!;
+  out.ctx.drawImage(source, 0, 0, out.canvas.width, out.canvas.height);
+  return new Uint8Array(await (await surfaceToBlob(out, type, 0.85))!.arrayBuffer());
 }
 
 async function encodeBase(kind: 'photo' | 'screenshot', portrait: boolean, rand: () => number, grain: OffscreenCanvas): Promise<Encoded> {
@@ -227,12 +217,11 @@ async function encodeBase(kind: 'photo' | 'screenshot', portrait: boolean, rand:
   if (kind === 'photo') drawPhoto(g, w, h, rand, grain); else drawShot(g, w, h, rand);
   const photo = kind === 'photo';
   const mime = photo ? 'image/jpeg' : 'image/png';
-  // 0.82 lands a 12 MP picture of this kind at 2-3 MB, a phone camera's size;
-  // 0.9 made the board 360 MB, past what an older phone should be asked to hold.
+  // 0.82 lands a 12 MP picture at 2-3 MB, a phone camera's size. 0.9 made the
+  // board 360 MB, too much for an older phone.
   const original = await bytesOf(canvas, mime, photo ? 0.82 : undefined);
-  // The baked copies are JPEG for both kinds (the app's own are WebP): a comment
-  // segment is what makes each card's copy distinct, and WebP has no such slot
-  // a decoder is sure to skip.
+  // Baked copies are JPEG (the app's own are WebP): a comment segment makes each
+  // card's copy distinct, and WebP has no such slot.
   const display = await scaled(canvas, DISPLAY_SIDE, 'image/jpeg');
   const thumb = await scaled(canvas, THUMB_SIDE, 'image/jpeg');
   // Let the 48 MB backing store go before the next one is drawn.
@@ -240,15 +229,9 @@ async function encodeBase(kind: 'photo' | 'screenshot', portrait: boolean, rand:
   return { original, display, thumb, mime, ext: photo ? 'jpg' : 'png' };
 }
 
-/**
- * A 64-hex id for a card's copy of a base picture, and the one shortcut here.
- *
- * Not the digest of the bytes: hashing a hundred and fifty megabytes on a phone
- * reached over the LAN goes through the hand-written SHA-256 at a twenty-fifth
- * of native speed, and would be most of the generation time. Nothing checks it
- * against the bytes - the board is never packed - and it is as distinct per card
- * as the bytes are, which is all an asset id is asked to be here.
- */
+// shortcut: a made-up 64-hex id for a card's copy, not the digest of the bytes.
+// Hashing 150 MB with the JS SHA-256 (a LAN phone) would be most of the run.
+// Nothing checks it, since the board is never packed.
 const cardHash = (base: string, role: string, i: number) =>
   sha256(new TextEncoder().encode(`${base}:${role}:${i}`));
 
@@ -332,8 +315,7 @@ export async function buildStandardBoard(seed = DEFAULT_SEED, progress: (f: numb
     connections: plan.connections.map(([a, b]) => [ids[a], ids[b]]),
     tour: plan.tour.map(stop => ({ cards: stop.map(i => ids[i]) })),
   });
-  // A history to scrub: one moved photograph per step, each its own undo entry
-  // and so its own timeline step, as a drag would leave.
+  // A history to scrub: one moved photograph per step, each its own undo entry.
   for (const m of plan.moves) {
     const id = ids[m.card];
     const it = byId(id);

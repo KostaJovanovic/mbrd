@@ -2,21 +2,13 @@
 // (bold). ONE-SHOT — output was pasted into tokens.css and hand-tuned since.
 // Rerun to start a tier over or after adding a palette; never as a build step.
 
-import { readFileSync } from 'node:fs';
 import {
   PASTEL_DYE, PASTEL_PAPER_DROP,
-  bolden, boldDeep, boldSecond, contrast, counterTurn, hex, oklch, pastel, pastelInk,
+  bolden, boldDeep, boldSecond, contrast, counterTurn, hex, pastel, pastelInk,
   toGround, NEUTRAL_C,
 } from '../web/assets/js/ui/pigments.ts';
 import { mixHex } from '../web/assets/js/color.ts';
-
-const css = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
-
-// Papyrus (base :root) gets the bare selector with no palette attribute.
-const looks = [[null, css.slice(css.indexOf(':root {'), css.indexOf('/* ====', css.indexOf(':root {')))]];
-for (const m of css.matchAll(/:root\[data-palette="([a-z0-9-]+)"\]\s*\{([^}]*)\}/g)) {
-  looks.push([m[1], m[2]]);
-}
+import { css, literal, looks } from './palettes.mjs';
 
 const PAPERS = ['--paper', '--paper-2', '--paper-3', '--paper-card', '--rule', '--rule-2'];
 const INKS = ['--ink', '--ink-2', '--ink-3'];
@@ -29,16 +21,10 @@ const ORDER = [
 ];
 
 /** Every literal pigment a block declares, in OKLCh. Mixes are skipped. */
-function pigments(body) {
-  const out = {};
-  for (const token of ORDER) {
-    const m = body.match(new RegExp(`${token}:\\s*(#[0-9a-f]{3,6})\\b`, 'i'));
-    if (!m || m[1].length !== 7) continue;
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(m[1].slice(i, i + 2), 16));
-    out[token] = oklch(r, g, b);
-  }
-  return out;
-}
+const pigments = body => Object.fromEntries(ORDER.flatMap(token => {
+  const c = literal(body, token);
+  return c ? [[token, c]] : [];
+}));
 
 /** Derive --accent-deep by preserving each palette's own accent-to-deep spacing. */
 const twin = (dressed, accent, deep) => ({

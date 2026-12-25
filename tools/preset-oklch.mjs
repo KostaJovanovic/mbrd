@@ -1,16 +1,7 @@
 // Print the OKLCh range and mean of every preset pigment in tokens.css.
 // The SHEET and PIGMENT tables in pigments.ts come from this output.
 
-import { readFileSync } from 'node:fs';
-import { oklch } from '../web/assets/js/ui/pigments.ts';
-
-const css = readFileSync(new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
-
-// Palette blocks only — whimsy blocks are not palettes.
-const blocks = [['papyrus', css.slice(css.indexOf(':root {'), css.indexOf('/* ====', css.indexOf(':root {')))]];
-for (const m of css.matchAll(/:root\[data-palette="([a-z-]+)"\]\s*\{([^}]*)\}/g)) {
-  blocks.push([m[1], m[2]]);
-}
+import { literal, looks } from './palettes.mjs';
 
 const TOKENS = [
   '--paper', '--paper-2', '--paper-3', '--paper-card',
@@ -21,17 +12,15 @@ const TOKENS = [
 const seen = new Map(TOKENS.map(t => [t, []]));
 const hueOf = new Map();
 
-for (const [name, body] of blocks) {
+for (const [name, body] of looks) {
   const hues = {};
   for (const token of TOKENS) {
-    const m = body.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, 'i'));
-    if (!m) continue;
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(m[1].slice(i, i + 2), 16));
-    const c = oklch(r, g, b);
+    const c = literal(body, token);
+    if (!c) continue;
     seen.get(token).push(c);
     hues[token] = c.h;
   }
-  hueOf.set(name, hues);
+  hueOf.set(name ?? 'papyrus', hues);
 }
 
 const f = (n, d = 3) => n.toFixed(d).padStart(d + 3);

@@ -1,49 +1,26 @@
-// The card the cleaning simulator leaves on the board: the board before and
-// after, a line, a second line under the pointer, and a button that lays the
-// mode's song under it. A type of its own rather
-// than a picture, so it follows the palette like every other card. Its frames
-// are written into `meta` when it is made (ui/clean/clean.ts), and read back
-// through spotlessRects(), which trusts nothing in a file it did not write.
+// The cleaning simulator's card: before and after, two lines, a song button.
+// Its frames are written into `meta` (ui/clean/clean.ts) and read back through
+// spotlessRects(), which trusts nothing in a file.
 
 import type { Item } from '../board-model.ts';
-import { icon } from '../util.ts';
+import { icon, svgEl as el } from '../util.ts';
 
 /**
- * One frame of the two, and the room round the board inside it. The card's whole
- * face is drawn to FACE_W x FACE_H and scales with the card.
- *
- * **Changing these two numbers throws away the "before" on every card already
- * made.** `meta.before` holds each dealt card's rectangle in *this* frame's
- * coordinates, and spotlessRects() drops anything that does not fit inside it -
- * so a frame that shrinks silently empties the left-hand picture on a card
- * somebody kept. Which is why the face's shape is got out of TEXT_H below and not
- * out of here: the card has been reshaped twice and the frame has not moved.
+ * One of the two frames. Shrinking it empties the "before" on cards already
+ * made: `meta.before` is in these coordinates, and spotlessRects() drops what
+ * does not fit. Reshape the face through TEXT_H instead.
  */
 export const SPOTLESS_FRAME = { w: 104, h: 78, pad: 7 } as const;
 
 const PAD = 12;
 const GAP = 8;
 
-/**
- * The two lines under the frames: where each sits below them, and the room the
- * block takes in all.
- *
- * TEXT_H is the one number here chosen for the *card* rather than for the type.
- * The face is one SVG stretched over the card's box, so a viewBox of a different
- * shape would be letterboxed inside it - bands of bare paper along two edges of
- * a card whose whole job is to be looked at. The card is four grid spaces by
- * three (SPOTLESS_SIZE), so the face has to be 4:3, and with the frame fixed at
- * 104 x 78 and FACE_W therefore 240, that pins FACE_H at 180 and TEXT_H at 78.
- *
- * The two baselines are then spread through it rather than left where they were
- * under a 58-unit block, which would have hung both lines at the top of it with
- * forty units of nothing underneath.
- */
+// The two lines under the frames. TEXT_H makes the face 4:3 (240 x 180), the
+// card's shape (SPOTLESS_SIZE); any other viewBox would be letterboxed.
 const SAID_Y = 34;
 const COUNT_Y = 58;
 const TEXT_H = 78;
 
-/** 240 x 180, which is 4:3 exactly. See TEXT_H. */
 const FACE_W = PAD * 2 + SPOTLESS_FRAME.w * 2 + GAP;
 const FACE_H = PAD + SPOTLESS_FRAME.h + TEXT_H + PAD;
 
@@ -89,34 +66,21 @@ export const SPOTLESS_WORDS = {
   robot: { said: 'The future, today', hover: 'This will be cleaning in 2013' },
 } as const;
 
-const NS = 'http://www.w3.org/2000/svg';
-
-function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) {
-  const node = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  return node;
-}
-
 const cardsSaid = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`;
 
 /** Far past any board the mode would deal (it cleans thirty at most), and short
  *  of a number that stops reading as a count. */
 const SPOTLESS_MOST = 9999;
 
-/** How many cards the card says were cleaned. From a file the app may not have
- *  written, so a finite whole number in range or the drawing's own count - a
- *  1e999 in the JSON is Infinity, and "Infinity cards" is not a card. */
+/** How many cards were cleaned: `said` from the file if it is in range (1e999
+ *  reads as Infinity), else the drawing's own count. */
 export function spotlessCount(said: unknown, drawn: number): number {
   if (typeof said !== 'number' || !Number.isFinite(said) || said < 0 || said > SPOTLESS_MOST) return drawn;
   return Math.floor(said);
 }
 
-/**
- * The card. One SVG for the whole face, so it keeps its layout at any size the
- * card is dragged to. The "before" rectangles carry the colours written into
- * the item; the "after" ones and every other colour are the stylesheet's
- * (items.css), which is what keeps the card in the board's palette.
- */
+/** One SVG for the whole face. Only the "before" colours are the item's; the
+ *  rest are items.css's, so the card follows the palette. */
 export function buildSpotlessCard(item: Item): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card spotless-card';
@@ -168,13 +132,5 @@ function songButton() {
   return button;
 }
 
-/**
- * The card's box on the board: **four grid spaces by three** at the default
- * step, the way every other size in defaultSize() is reckoned - so a snapped
- * board lays the card where it already is rather than a quarter of a cell off.
- * It was 336 x 224, which is five and a quarter cells by three and a half.
- *
- * Whole cells are what decide the face's shape rather than the other way round.
- * See TEXT_H.
- */
+/** The card's box: four grid spaces by three, so snapping leaves it where it is. */
 export const SPOTLESS_SIZE = { w: 256, h: 192 };

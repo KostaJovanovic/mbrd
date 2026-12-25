@@ -15,13 +15,9 @@ import { heldHashes, isRecord, uid } from './util.ts';
 type Keyed = Record<string, string>;
 
 /**
- * The board reduced to comparable text. Nothing derived, nothing live.
- *
- * **The two layouts are kept apart.** A card's place (x, y, w, h, rot, z and
- * the presnap memo) is not in `items`: each layout's places are in `desktop`
- * and `mobile`, whichever of them is on screen. So a step says which layout it
- * moved a card in, and one history replays on the Canvas and on the Feed. A
- * switch between the two used to wipe it (LEDGER_VERSION).
+ * The board as comparable text. A card's place (x, y, w, h, rot, z, presnap) is
+ * kept per layout in `desktop` and `mobile`, not in `items`, so one history
+ * replays on both.
  */
 type Snap = {
   items: Keyed,
@@ -70,22 +66,17 @@ export type Step = {
 /** Step as serialized: five core fields + optional `name`. `op`/`broken` are session-only. */
 type SerializedStep = Pick<Step, 'id' | 'at' | 'label' | 'run' | 'delta'> & { name?: string };
 
-/** Board fields beyond the four keyed lists. `versions` excluded — a full copy would dwarf every step.
- *  Not `settings` and `arrangement`, the live layout's copies of `layoutSettings`
- *  and `arrangements`, which restore() makes again. Not `layoutMode`, which layout
- *  is on screen: a trip through the history leaves that alone.
- *  Exported for tests/timeline-drift.test.js, which holds every one of them to a trip. */
+/** Board fields beyond the four keyed lists. Not `versions` (too big), not the
+ *  live copies restore() remakes, not `layoutMode`. Exported for
+ *  tests/timeline-drift.test.js. */
 export const REST_FIELDS = [
   'title', 'view', 'sharedAppearance', 'layoutSettings', 'arrangements',
   'mobileHeader', 'titleHidden', 'mediaFit', 'paletteSources', 'connections',
   'audioOrder', 'tour',
 ] as const;
 
-/**
- * 2: places kept per layout (see Snap). A ledger with no version kept each
- * place on its card, and would replay with every card in the wrong place, so
- * adoptTimeline() leaves one out and the board opens with no past.
- */
+/** 2: places per layout (see Snap). An unversioned ledger would replay every
+ *  card into the wrong place, so adoptTimeline() drops it. */
 const LEDGER_VERSION = 2;
 
 /** Type-checked cast — every REST_FIELDS name is a board key. */
@@ -193,12 +184,8 @@ export function snapshot(): Snap {
   };
 }
 
-/**
- * What restore() leaves to layout.ts, the work a switch does in setBoardMode():
- * the live settings made from the stored ones, and every card put in its place
- * in the live layout, where a card with no place there is given one. Injected,
- * as the stack dropper is, because layout.ts reaches this module through history.ts.
- */
+/** restore()'s half that layout.ts does: live settings and every card's live
+ *  place. Injected, since layout.ts reaches this module through history.ts. */
 let settle: (() => void) | null = null;
 export function setSettle(fn: (() => void) | null) { settle = fn; }
 
@@ -210,10 +197,8 @@ export function restore(snap: Snap) {
   // A card with no place in this layout yet takes the other one's, as a live
   // card does at a switch, and settle() then finds it a place here.
   board.items = snap.itemOrder.map(id => placed(JSON.parse(snap.items[id]), here[id] ?? there[id]));
-  // Right after the assignment: board-model.ts's id index normally drops on
-  // an 'items' announcement, but a replay announces nothing until it's
-  // done - without this, byId() during a rebuild would answer out of the
-  // pre-replay board, and an op runner would write to an object no longer on it.
+  // A replay announces nothing until done, so drop byId()'s index now or an op
+  // writes to an object no longer on the board.
   dropIdIndex();
   board.layouts.desktop = Object.keys(snap.desktop).map(id => JSON.parse(snap.desktop[id]));
   board.layouts.mobile = Object.keys(snap.mobile).map(id => JSON.parse(snap.mobile[id]));
@@ -286,8 +271,7 @@ function mergeChanged(
 /** One step folded into the one before it. See Step.run. */
 function mergeDelta(first: Delta, second: Delta): Delta {
   const out: Delta = {};
-  const sections = ['items', 'desktop', 'mobile', 'trash'] as const;
-  for (const section of sections) {
+  for (const section of KEYED_SECTIONS) {
     const a = first[section];
     const b = second[section];
     if (!a && !b) continue;
@@ -332,12 +316,8 @@ let steps: Step[] = [];
 let at = 0;
 /** The board before step 0. Every replay starts here. */
 let base: Snap = snapshot();
-/**
- * How many steps have been folded into `base` over the ledger's life, so
- * steps[0] is step number `folded` of all it ever had. A file keeps the steps
- * in pieces by that number (timelineFiles() in storage/mbrd.ts), and a fold
- * then moves the first piece and leaves the rest where they are.
- */
+/** Steps folded into `base` over the ledger's life, so steps[0] is number
+ *  `folded`: the file's pieces count by it (timelineFiles() in storage/mbrd.ts). */
 let folded = 0;
 /** Full snapshots at intervals for bounded backward travel. In-memory only (too large to store). */
 const CHECKPOINT_EVERY = 50;
@@ -346,11 +326,8 @@ let checkpoints = new Map<number, Snap>();
 /** Whether the steps still describe the board they claim to. See fingerprint(). */
 let stale = false;
 
-/**
- * How many of the steps just ahead of the marker undo stepped back over. A
- * new step replaces those, as undo does everywhere. The steps past them were
- * reached on the Timeline, and a new step goes in before them (recordStep()).
- */
+/** Steps ahead that undo stepped over, which a new step replaces. Those past
+ *  them were reached on the Timeline and are kept (recordStep()). */
 let undone = 0;
 
 /** The step the next one may fold into. Null once the marker has moved, so a
@@ -362,19 +339,10 @@ let lastPlaced: Step | null = null;
 // ---------------------------------------------------------------------------
 
 /**
- * The board the ledger stands on at `at`, as text.
- *
- * Not every write is a step. A rename, a setting, the look, the fonts, the
- * tour, the playlist order, the camera and a card's thumbnail all change the
- * board with no step. A replay starts from `base` or a checkpoint, which know
- * nothing of those writes, so a trip back and forward used to lose every one
- * of them: rename the board, step back, step forward, and the old name was
- * back (research/old/done-2026-09-15.md, R5).
- *
- * So before anything records or replays, absorbDrift() compares the board with
- * this and writes the difference into every stored board: `base`, the
- * checkpoints, and each step that writes a card whole. Every point in the
- * history then carries it.
+ * The board the ledger stands on at `at`, as text. Some writes make no step
+ * (rename, settings, look, fonts, tour, playlist, camera, thumbnails), so
+ * absorbDrift() writes their difference into every stored board before anything
+ * records or replays, or a trip back and forward loses them.
  */
 let synced: Snap = base;
 
@@ -384,11 +352,8 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 const isJsonObject = (v: JsonValue | undefined): v is { [key: string]: JsonValue } =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/**
- * `held` with the leaves that differ between `from` and `to` written in. Deep,
- * unlike mergeChanged(): a thumbnail written into `meta` must not carry a later
- * `meta.text` back into the past with it.
- */
+/** `held` with the leaves that differ from `from` to `to`. Deep, so a thumbnail
+ *  in `meta` does not carry a later `meta.text` back. */
 function mergeDeep(held: JsonValue | undefined, from: JsonValue, to: JsonValue): JsonValue {
   if (!isJsonObject(held) || !isJsonObject(from) || !isJsonObject(to)) return to;
   const next = { ...held };
@@ -506,11 +471,8 @@ let replaying = false;
 /** For history.ts — suppresses undo entries during rebuild. */
 export const isReplaying = () => replaying;
 
-/**
- * Whether the Timeline's Play is running. The board is shown, not worked on,
- * while it is: commit() refuses every edit (history.ts) and a press on the
- * canvas pans. Set by ui/timeline-view.ts, which owns Play.
- */
+/** While Play runs, commit() refuses edits and a press pans (set by
+ *  ui/timeline-view.ts). */
 let playing = false;
 export const timelinePlaying = () => playing;
 export function setTimelinePlaying(on: boolean) { playing = on; }
@@ -555,10 +517,8 @@ export function recordStep(label: string, before: Snap): Step | null {
   synced = after;
   const delta = diff(before, after);
   if (!delta) return null;
-  // With the marker rolled back, what undo stepped over goes, as it does
-  // everywhere. The rest of what is ahead was reached on the Timeline: it is
-  // taken off, and laid back on after this step, so an edit in the past
-  // never costs the work that came after it.
+  // What undo stepped over goes. The rest ahead is laid back after this step,
+  // so an edit in the past costs no later work.
   const ahead = steps.splice(at);
   ahead.splice(0, undone);
   undone = 0;
@@ -583,11 +543,7 @@ function place(
     prev.delta = mergeDelta(prev.delta, delta);
     prev.at = Date.now();
     prev.label = label;
-    // The *latest* rule over the merged difference: the difference now runs
-    // from before the first press to after the last, and these are the
-    // params that produced that last one, so rebuilding re-runs the
-    // arrangement actually settled on. Both steps share a rule name here
-    // (it's in the key), so nothing is dropped or invented.
+    // The latest params: they produced the end of the merged difference.
     if (op) prev.op = op;
     // A run that folded back to nothing is not a step - stops "moved it and
     // moved it back" leaving a dot behind.
@@ -613,11 +569,8 @@ function place(
   return step;
 }
 
-/**
- * Put steps back on the end of the ledger, each laid onto the board the steps
- * before it leave, and each rewritten to say what it did there. `from` is the
- * board at the marker, and is not changed.
- */
+/** Re-append steps, each rewritten against the board before it. `from` (the
+ *  marker's board) is not changed. */
 function layAhead(ahead: Step[], from: Snap) {
   const snap = copySnap(from);
   for (const step of ahead) {
@@ -663,15 +616,9 @@ function mergeTopText(held: string, from: string, to: string): string {
 }
 
 /**
- * Lay one step onto a stored board, and return the difference it made there:
- * the step as it reads on this history. Every replay goes through here, and
- * the board is written once, at the end (restore()), which is what lets a
- * replay work in whichever layout is on screen.
- *
- * `strict` is for laying a step onto a history it was not recorded on. There
- * a change to a card the board no longer has is dropped rather than bringing
- * the card back: a card deleted in the past stays deleted, whatever a later
- * step did to it. A replay writes such a card whole, as it always has.
+ * Lay one step onto a stored board and return the difference it made; every
+ * replay goes through here. `strict` (a history it was not recorded on) drops a
+ * change to a missing card, so one deleted in the past stays deleted.
  */
 function layOnto(snap: Snap, delta: Delta, strict = false): Delta {
   const out: Delta = {};
@@ -728,8 +675,7 @@ function runKey(delta: Delta): string {
   const parts: string[] = [];
   const ids = new Set<string>();
   const fields = new Set<string>();
-  const sections = ['items', 'desktop', 'mobile', 'trash'] as const;
-  for (const section of sections) {
+  for (const section of KEYED_SECTIONS) {
     const keyedPart = delta[section];
     if (!keyedPart) continue;
     // An arriving/departing card is never part of a run — would hide the add.
@@ -787,11 +733,8 @@ export const stepBehind = (id: string | null | undefined) =>
 export const stepAhead = (id: string | null | undefined) =>
   !!id && at < steps.length && steps[at].id === id;
 
-/**
- * For history.ts, after an undo or redo that stays inside a run: the step
- * behind the marker now ends where the board does. Only the cards and fields
- * the run touched are rewritten, since a run never adds or removes a card.
- */
+/** After an undo or redo inside a run (history.ts): the step behind the marker
+ *  ends where the board does. */
 export function runMoved() {
   if (replaying || !at) return;
   const step = steps[at - 1];
@@ -821,12 +764,8 @@ export function runMoved() {
   forgetBytes();
 }
 
-/**
- * Drop the step behind the marker, for a caller withdrawing something it did
- * itself. `id` is the step the caller's command wrote, so a command that
- * wrote none takes nothing. The steps ahead are laid back onto the board the
- * caller's undo left, since they were laid on top of the one withdrawn.
- */
+/** Drop the step `id` behind the marker when its command is withdrawn, and lay
+ *  the steps ahead back onto the board the undo left. */
 export function dropLastStep(id: string | null) {
   if (!at || !id || steps[at - 1].id !== id) return;
   const ahead = steps.splice(at - 1).slice(1);
@@ -838,11 +777,8 @@ export function dropLastStep(id: string | null) {
 }
 
 /**
- * Take the step at `index` out of the history, as if it was never done. The
- * steps after it are laid again, strictly, onto the board the steps before it
- * leave, as after an edit in the past: a later change to a card this step
- * brought in has nothing to land on and goes too. The board changes only when
- * the step is behind the marker. False on a stale history or a missing step.
+ * Remove a step as if never done; later ones are re-laid strictly. The board
+ * changes only if it was behind the marker. False on a stale history or no step.
  */
 export function deleteStep(index: number): boolean {
   if (stale || !Number.isInteger(index) || index < 0 || index >= steps.length) return false;
@@ -874,13 +810,8 @@ export function deleteStep(index: number): boolean {
   return true;
 }
 
-/**
- * Delete the step at `index` and answer a way to take that back, or null when
- * nothing was deleted. The way back holds what deleteStep() changes - the
- * steps, the marker, and the board, which a step behind the marker replays -
- * and puts them back only while the board and history are still as the delete
- * left them; afterwards it answers false and touches nothing.
- */
+/** deleteStep() with a way back, or null. The way back works only while nothing
+ *  has changed since; else it returns false. */
 export function deleteStepUndoably(index: number): (() => boolean) | null {
   const kept = serializeTimeline();
   const was = snapshot();
@@ -898,10 +829,7 @@ export function deleteStepUndoably(index: number): (() => boolean) | null {
   };
 }
 
-/**
- * Delete every step past the marker. The board does not change. Returns how
- * many went: 0 on a stale history or with nothing ahead.
- */
+/** Delete every step past the marker; returns how many. */
 export function deleteAhead(): number {
   if (stale || at >= steps.length) return 0;
   const went = steps.splice(at).length;
@@ -980,11 +908,8 @@ function foldOldest(count: number) {
 // Replay
 // ---------------------------------------------------------------------------
 
-/**
- * Put the board at a point in the history. Forward from the nearest
- * checkpoint at or behind the target, which bounds the work to at most
- * CHECKPOINT_EVERY steps regardless of history length.
- */
+/** Move the board to a point, forward from the nearest checkpoint: at most
+ *  CHECKPOINT_EVERY steps. */
 export function replayTo(target: number) {
   absorbDrift();
   const want = Math.max(0, Math.min(target, steps.length));

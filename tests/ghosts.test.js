@@ -168,12 +168,6 @@ test('a new board earns its hints again', () => {
   assert.equal(ghosts().length, GHOST_IDS.length, 'the latch travels with the board, not the session');
 });
 
-test('a board that arrives with content is dismissed before it is drawn', () => {
-  fresh([photo()]);
-  ensureGhostCards();
-  assert.equal(ghosts().length, 0);
-});
-
 // ---------------------------------------------------------------------------
 // They are not the user's, so the bin never holds one
 // ---------------------------------------------------------------------------
@@ -244,7 +238,6 @@ test('the card prints the same stop names the sidebar does', async () => {
 test('every level has a name to read out, and a bad one still does', () => {
   // The printed stops are hidden from the accessibility tree, so this is
   // what a screen reader hears instead of "1 of 2".
-  assert.deepEqual(STOPS.map((_, i) => stopName(i)), [...STOPS]);
   assert.equal(stopName(7), STOPS[1], 'out of range falls back to the default tier');
 });
 

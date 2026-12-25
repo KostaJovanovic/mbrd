@@ -245,16 +245,12 @@
    circle, and a picked one a filled circle with a tick. Top left, clear of the
    play buttons in the middle of the audio and video tiles. Square at Harsh, as
    the sidebar's checkboxes are. */
-:root.is-picking .feed-tile:not([data-kind="hint"])::after {
+:root.is-picking .feed-tile:not([data-kind="hint"])::after,
+:root.is-picking .pl-row::after {
   content: '';
   position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 3;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
   box-sizing: border-box;
   border: 2px solid #fff;
   border-radius: var(--radius-pill);
@@ -262,6 +258,13 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   color: #fff;
   font: 700 13px/1 var(--font-body);
+}
+:root.is-picking .feed-tile:not([data-kind="hint"])::after {
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
   pointer-events: none;
 }
 :root.is-picking .feed-tile.is-selected::after {
@@ -854,22 +857,12 @@
    circle, and a picked one the filled circle with a tick. On the row's corner
    and not the cover's, where it would sit on the track's number. */
 :root.is-picking .pl-row::after {
-  content: '';
-  position: absolute;
   top: 2px;
   left: 2px;
   z-index: 1;
-  display: grid;
-  place-items: center;
   width: 18px;
   height: 18px;
-  box-sizing: border-box;
-  border: 2px solid #fff;
-  border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, 0.22);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  color: #fff;
-  font: 700 11px/1 var(--font-body);
+  font-size: 11px;
 }
 :root.is-picking .pl-row.is-selected::after {
   content: '\2713';
@@ -1057,34 +1050,13 @@
    the header edit bar through ui/panel-stack.ts - opening one of the three
    puts the others away and closing it brings the last one back. */
 .player-window {
-  position: fixed;
   z-index: var(--z-overlay);
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
   width: min(340px, calc(100vw - 32px));
   max-height: min(72vh, 620px);
-  display: flex;
-  flex-direction: column;
-  background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  /* --leaf, the sidebar's corner: the same floating sheet. */
-  border-radius: var(--leaf);
-  box-shadow: var(--shadow-2);
   overflow: hidden;
-  /* The sticker pad's entrance, which is #sidebar's mirrored: out past the
-     right edge, in on --ease-back. The 22px clears the shadow. */
   transform: translateX(calc(100% + 22px));
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--dur-base) var(--ease-back),
-              opacity var(--dur-fast) var(--ease),
-              visibility 0s linear var(--dur-base);
-}
-.player-window.is-open {
-  transform: none;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
 }
 /* The region under the title bar. It holds the body and takes the leftover
    height; the body scrolls inside it. */
@@ -1156,65 +1128,6 @@
   font-variant-numeric: tabular-nums;
 }
 .pw-time:last-child { text-align: right; }
-/* The window's scrubber, drawn as the same three-svg shape the now-playing bar
-   and the video card use so all three wave together at the soft end of the
-   whimsy axis - see the note in util.ts. It was a ::before rail and a div scaled
-   on X, which cannot carry a wave: scaling one horizontally changes its
-   frequency as the track plays. */
-.pw-line { position: relative; flex: 1 1 auto; height: 14px; cursor: pointer; touch-action: none; }
-.pw-line-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-/* Caught: the line thickens under the finger, as #nowplaying's does (chrome.css). */
-.pw-line.is-scrubbing .pw-line-svg { scale: 1 2; }
-@media (prefers-reduced-motion: no-preference) {
-  .pw-line-svg { transition: scale var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease); }
-}
-/* The unplayed line is clipped to the part *past* the playhead, so the grey does
-   not sit under the played wave and the two meet at --pw-progress. The base svg
-   is the direct child; the fill's are inside .pw-line-fill. */
-.pw-line > .pw-line-svg { clip-path: inset(0 0 0 calc(var(--pw-progress, 0) * 100%)); }
-.pw-line-base { stroke: color-mix(in srgb, var(--ink) 20%, transparent); }
-.pw-line-fill {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 calc((1 - var(--pw-progress, 0)) * 100%) 0 0);
-}
-.pw-line-fill-line,
-.pw-line-fill-wave { stroke: var(--accent-text); }
-/* view-box, so the scroll translates in the wave's own user units - which
-   sizeSeekWave has made one-to-one with pixels - rather than in the path's
-   bounding box. */
-.pw-line-fill-wave { display: none; transform-box: view-box; }
-:root[data-whimsy="0"] .pw-line-fill > .pw-line-svg:not(.pw-line-wave-svg) { opacity: 0; }
-:root[data-whimsy="0"] .pw-line-fill-wave {
-  display: block;
-  /* One period is 2 * WAVE_HALF = 14 user units, and sizeSeekWave makes a user
-     unit a pixel and lays the path two periods past the edge - so translating by
-     one period and looping is seamless. Keep the 14 in step with WAVE_HALF. */
-  animation: seek-wave 3s linear infinite;
-}
-/* Paused: the scroll stops, and at the soft end the wave cross-fades into the
-   straight line - the same cross-fade #nowplaying makes (chrome.css), on the
-   opacity transition above. Both fills stay drawn rather than the wave being
-   scaled to nothing, for the reason stated there: a scaled-to-zero group leaves
-   no line at all on some engines, and the played part of the scrubber then
-   vanishes on pause.
-
-   .is-paused is on the transport, not on the line, because the line is the same
-   element in both homes and what is paused is the player. */
-.pw-player.is-paused .pw-line-fill-wave { animation-play-state: paused; }
-:root[data-whimsy="0"] .pw-player.is-paused .pw-line-wave-svg { opacity: 0; }
-:root[data-whimsy="0"] .pw-player.is-paused .pw-line-fill > .pw-line-svg:not(.pw-line-wave-svg) { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  :root[data-whimsy="0"] .pw-line-fill-wave { animation: none; }
-}
 .pw-controls { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .pw-btn {
   display: grid;
@@ -1753,17 +1666,9 @@
      at while working with a mouse, and there is no cursor to report. */
   #hud { display: none; }
 
-  /* The top edge is clear again - the toolbar went to the foot - so the waiting
-     strip takes it back. See the note on #busy in status.css. */
-  #busy { top: max(14px, env(safe-area-inset-top)); }
-
   /* Under the view controls rather than beside them: at this width a centred
      330px strip and a right-pinned zoom bar are the same piece of screen. */
   #busy { top: calc(max(12px, env(safe-area-inset-top)) + 46px); }
-
-  /* A flick that runs off the end of the panel would otherwise carry on into
-     the page behind it, which on a phone is the browser's own overscroll. */
-  .side-body { overscroll-behavior: contain; }
 
   /* The find palette is a desktop-width strip; here it wants the width it can
      get, and to sit higher up so the keyboard does not cover its own results. */
