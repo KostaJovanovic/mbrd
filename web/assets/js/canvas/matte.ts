@@ -15,7 +15,7 @@ export const ORT_VERSION = '1.23.0';
 export const MODEL_NAME = 'u2netp';
 
 /** Document-relative worker path. Must stay a literal — tests/csp.test.js reads it. */
-const WORKER_URL = './assets/js/canvas/matte-worker.js';
+export const WORKER_URL = './assets/js/canvas/matte-worker.js';
 
 /** The side of the square each model reads. Fixed in the graph, not a choice. */
 const SIDE = 320, FINE_SIDE = 1024;

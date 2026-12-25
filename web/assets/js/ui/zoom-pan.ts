@@ -49,7 +49,7 @@ export const cssEase = () => getComputedStyle(document.documentElement).getPrope
  * With `brush`, one finger and the left button are for drawing on it
  * (ui/cut-editor.ts): the other buttons pan, and so do two fingers as they pinch.
  */
-export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void } {
+export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = false): { detach: () => void, reset: () => void, zoomOn: (box: { x: number, y: number, w: number, h: number }) => void } {
   let scale = 1, tx = 0, ty = 0;
   // Whatever the view already wrote (the mirror, see the viewer's image view),
   // read once and kept underneath - so this knows nothing about flips and
@@ -264,5 +264,15 @@ export function attachZoomPan(img: HTMLElement, frame?: HTMLElement, brush = fal
     // picture, and detaching the zoom isn't an undo of the flip.
     img.style.transform = base;
   };
-  return { detach, reset: () => { stopGlide(); eased(reset); } };
+  /** Fill the frame with a part of it, in px of the fitted picture, its middle at the part's `x` and `y` from its own middle. */
+  const zoomOn = ({ x, y, w, h }: { x: number, y: number, w: number, h: number }) => {
+    const f = seen();
+    scale = Math.min(ZOOM_MAX, Math.max(1, Math.min(f.w / w, f.h / h)));
+    tx = -x * scale;
+    ty = -y * scale;
+    if (scale === 1) { tx = 0; ty = 0; }
+    clampPan();
+    paint();
+  };
+  return { detach, reset: () => { stopGlide(); eased(reset); }, zoomOn };
 }

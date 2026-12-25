@@ -101,6 +101,11 @@ const VENDORS = [
     licences: { 'u2netp/LICENSE.txt': [/Apache License/, /Version 2\.0/] },
   },
   {
+    name: 'SlimSAM', dirs: ['slimsam'],
+    files: { 'slimsam/encoder.onnx': 8_000_000, 'slimsam/decoder.onnx': 4_000_000, 'slimsam/LICENSE.txt': 0 },
+    licences: { 'slimsam/LICENSE.txt': [/Apache License/, /Version 2\.0/] },
+  },
+  {
     name: 'occt-import-js', dirs: ['occt'], version: OCCT_VERSION, credit: 'occt-import-js',
     // The .js finds the .wasm beside itself (`locateFile` in occt-worker.js).
     files: { 'occt/occt-import-js.js': 0, 'occt/occt-import-js.wasm': 1_000_000, 'occt/LICENSE.txt': 0 },

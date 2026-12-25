@@ -951,8 +951,8 @@ dialog:focus { outline: none; }
 }
 
 /* ── The brush over a cut-out ──────────────────────────────────────────────
-   Collage letters' box, with the cut-out in the well and its photo faint
-   behind it. The brush is a ring at the pointer and the cursor is hidden. */
+   Collage letters' box, with the cut-out in the well and its photo behind it
+   while something is brought back from that. The brush is a ring at the pointer and the cursor is hidden. */
 #cut-editor {
   width: min(720px, calc(100vw - 32px));
   max-width: none;
@@ -983,7 +983,10 @@ dialog:focus { outline: none; }
   min-height: 0;
   object-fit: contain;
 }
-.cut-view canvas:first-child { opacity: 0.22; }
+/* The photo, there to be seen only while something of it is brought back. */
+.cut-view canvas:first-child { opacity: 0; }
+.cut-view canvas:first-child.is-seen { opacity: 0.35; }
+.cut-view .cut-trail { opacity: 0.55; }
 /* A dark line in a light one, to be seen on any picture. */
 .cut-ring {
   position: absolute;
@@ -997,7 +1000,22 @@ dialog:focus { outline: none; }
 #cut-editor .btn-row button { flex: 1 1 auto; white-space: nowrap; }
 #cut-editor .btn-row :is(#cut-undo, #cut-redo) { flex: 0 0 36px; }
 #cut-editor .btn-row button:disabled { opacity: 0.35; pointer-events: none; }
-#cut-note { margin: 0 0 12px; font-size: var(--t-small); color: var(--ink-3); }
+#cut-editor input:disabled { opacity: 0.35; pointer-events: none; }
+/* At the foot of the picture, so that nothing moves as it comes and goes. */
+#cut-note {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--row-r);
+  background: var(--paper-card);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+}
 #cut-note[hidden] { display: none; }
 
 /* ── The inventory sheet ───────────────────────────────────────────────────

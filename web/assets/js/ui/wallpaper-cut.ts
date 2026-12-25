@@ -5,7 +5,8 @@
 // straight cut, which belongs on the window's edge.
 
 import { itemCrop, itemFlip, itemRotate, type Item } from '../board-model.ts';
-import { awaitFineMatte, cutout, matteAvailable } from '../canvas/matte.ts';
+import { awaitFineMatte, cutout, matteAvailable, MODEL_NAME } from '../canvas/matte.ts';
+import { CELLS, snapTo, things } from '../canvas/outline.ts';
 import { isJpeg, surface, surfaceToBlob, surfaceToPicture, type Surface } from '../canvas/surface.ts';
 import { gifPictures, readGif, type Gif } from '../import/gif.ts';
 import { busy, toast } from '../notify.ts';
@@ -42,7 +43,7 @@ export function pickPictures(): Promise<File[]> {
 }
 
 /**
- * Cut the subject out of each picture, showing how far it is, and hand each to
+ * Cut the subjects out of each picture, showing how far it is, and hand each to
  * `keep`. Answers the names of those with no subject, for sayUncut().
  */
 export async function cutOut(asked: readonly Source[], keep: (made: Cut) => void | Promise<void>): Promise<string[]> {
@@ -70,10 +71,11 @@ export async function cutOut(asked: readonly Source[], keep: (made: Cut) => void
       if (stopped) break;
       job.step(i, files.length);
       const { gif } = file;
-      const made = gif ? await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; })
-        : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
+      const moving = gif && await cutGif(gif, done => { job.step(done, gif.frames.length); return !stopped; });
+      const made = gif ? [moving].flatMap(one => one ?? []) : await cutPicture(file.blob, itemCrop(file.item), itemRotate(file.item), itemFlip(file.item));
       if (stopped) break;
-      if (made) await keep(made); else failed.push(file.name);
+      for (const one of made) await keep(one);
+      if (!made.length) failed.push(file.name);
     }
   } finally {
     job.end();
@@ -111,15 +113,66 @@ async function movingGif(blob: Blob): Promise<Gif | null> {
   }
 }
 
-/** A picture's subject alone, or null when it cannot be read or has none. */
-async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = null, over: { x: boolean, y: boolean } | null = null): Promise<Cut | null> {
+/** A picture's subject alone, or each when there are several apart from one another; none when it cannot be read or has no subject. */
+async function cutPicture(blob: Blob, crop: Crop = null, turn: Turn = null, over: { x: boolean, y: boolean } | null = null): Promise<Cut[]> {
   const face = await decode(blob, crop, turn, over);
+  if (!face) return [];
   // Before the cut, which is made in it. Kept for the brush (ui/cut-editor.ts) to bring back from.
-  const photo = face && await surfaceToPicture(face, 0.85, { jpeg: isJpeg(blob.type) });
-  if (!face || !(await cutout(face, face.canvas.width, face.canvas.height))) return null;
-  const found = subject(face), small = found && trim(face, found.box);
-  const made = small && await surfaceToPicture(small, 0.9, { jpeg: false });
-  return found && made ? { blob: made, flip: found.cut > 0, shape: found.box.w / found.box.h, ...(photo && { photo: { blob: photo, x: found.box.x, y: found.box.y } }) } : null;
+  const photo = await surfaceToPicture(face, 0.85, { jpeg: isJpeg(blob.type) });
+  // One with nothing behind it is cut out already, and is as it was meant.
+  const clear = isClear(face);
+  if (!clear && !(await cutClean(face))) return [];
+  const out: Cut[] = [];
+  for (const one of clear ? [face] : apart(face)) {
+    const found = subject(one), small = found && trim(one, found.box);
+    const made = small && await surfaceToPicture(small, 0.9, { jpeg: false });
+    if (found && made) out.push({ blob: made, flip: found.cut > 0, shape: found.box.w / found.box.h, ...(photo && { photo: { blob: photo, x: found.box.x, y: found.box.y } }) });
+  }
+  return out;
+}
+
+/** The background taken off. The small model's outline is rough, so it is moved to the photo's own edges; the better one's is right. */
+async function cutClean(face: Surface): Promise<boolean> {
+  const { width: w, height: h } = face.canvas, px = face.ctx.getImageData(0, 0, w, h), by = await cutout(face, w, h);
+  if (by === MODEL_NAME) {
+    const { data } = face.ctx.getImageData(0, 0, w, h);
+    snapTo(px.data, Float32Array.from({ length: w * h }, (_, i) => data[i * 4 + 3] / 255), w, h).forEach((v, i) => { px.data[i * 4 + 3] *= v; });
+    face.ctx.putImageData(px, 0, 0);
+  }
+  return !!by;
+}
+
+/** Whether a good part of a picture is see-through. */
+function isClear(face: Surface): boolean {
+  const small = surface(CELLS, CELLS, { read: true });
+  if (!small) return false;
+  small.ctx.drawImage(face.canvas, 0, 0, CELLS, CELLS);
+  const { data } = small.ctx.getImageData(0, 0, CELLS, CELLS);
+  let none = 0;
+  for (let i = 3; i < data.length; i += 4) none += Number(data[i] < CROP_ALPHA);
+  return none > CELLS * CELLS * 0.05;
+}
+
+/** A cut-out as one for each separate thing in it, every one where it was in the photo. */
+function apart(face: Surface): Surface[] {
+  const { width: w, height: h } = face.canvas, k = CELLS / Math.max(w, h), wide = Math.max(1, Math.round(w * k)), high = Math.max(1, Math.round(h * k));
+  const small = surface(wide, high, { read: true });
+  if (!small) return [face];
+  small.ctx.drawImage(face.canvas, 0, 0, wide, high);
+  const px = small.ctx.getImageData(0, 0, wide, high), found = things(Float32Array.from({ length: wide * high }, (_, i) => px.data[i * 4 + 3] / 255), wide, high);
+  if (!found) return [face];
+  return Array.from({ length: found.n }, (_, n) => {
+    const one = surface(w, h, { read: true });
+    if (!one) return face;
+    found.of.forEach((k, i) => { px.data[i * 4 + 3] = k === n ? 255 : 0; });
+    small.ctx.putImageData(px, 0, 0);
+    // Cell by cell: the line between two is halfway, where there is nothing to be cut roughly.
+    one.ctx.imageSmoothingEnabled = false;
+    one.ctx.drawImage(small.canvas, 0, 0, w, h);
+    one.ctx.globalCompositeOperation = 'source-in';
+    one.ctx.drawImage(face.canvas, 0, 0);
+    return one;
+  });
 }
 
 /** Every frame of a GIF cut out. A frame with no subject holds the one before it. `null` when none had one, or `go` said stop. */
@@ -137,7 +190,7 @@ async function cutGif(gif: Gif, go: (done: number) => boolean): Promise<Cut | nu
     if (!face) return null;
     page.ctx.putImageData(new ImageData(rgba, gif.w, gif.h), 0, 0);
     face.ctx.drawImage(page.canvas, 0, 0, w, h);
-    const found = await cutout(face, w, h) ? subject(face) : null;
+    const found = await cutClean(face) ? subject(face) : null;
     const small = found && trim(face, found.box);
     if (!found || !small) {
       if (frames.length) frames[frames.length - 1].ms += ms;

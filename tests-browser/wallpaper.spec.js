@@ -328,7 +328,14 @@ test('one of your own is edited with the brush, in the wallpaper and the box at 
   await app.mouse.click(at.x, at.y, { button: 'right' });
   await menu.getByText('Edit cut-out…').click();
   const stage = await app.locator('#cut-stage').boundingBox();
-  // The top half of it rubbed out.
+  // One scribble with Object takes all of it, and Undo brings it back.
+  await drag(app, { x: stage.x + stage.width / 2 - 30, y: stage.y + stage.height / 2 }, 60, 20);
+  await expect(app.locator('#cut-undo')).toBeEnabled({ timeout: 60_000 });
+  await app.locator('#cut-apply').click();
+  await expect(app.locator('#cut-note')).toHaveText('Nothing is left of it');
+  await app.locator('#cut-undo').click();
+  // The top half of it brushed away.
+  await app.locator('#cut-brush').click();
   await app.locator('#cut-size').fill('120');
   for (let y = 20; y < stage.height / 2 - 60; y += 60) await drag(app, { x: stage.x + 100, y: stage.y + y }, stage.width - 200, 0);
   await app.locator('#cut-apply').click();

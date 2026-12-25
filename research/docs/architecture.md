@@ -1700,6 +1700,14 @@ must not take the app down. Which model a machine gets is
 processor's model until the next version, and everything else falls back to
 u2netp. The cache key above names the model, so small-model copies are redone.
 
+The cut-out editor (`ui/cut-editor.ts`) has a second model, SlimSAM, for picking
+a whole thing with a scribble. `canvas/objects.ts` starts a matte worker of its
+own for it: the photo is read once, which takes seconds, and each scribble is
+then answered in a fraction of one. The model's outline is 256 cells wide, so
+only the parts the scribble touched are kept and the edge is moved to the
+photo's own by a guided filter (`snapTo()` in `canvas/outline.ts`). A cut-out
+made with u2netp gets the same edge. The worker ends with the editor.
+
 `optimize/` is loaded by dynamic `import()` and never runs on its own; it is a
 button. Nothing in it fires on import, on save or on a timer; it says what it is
 about to do first, and originals stay under `meta.was` so the undo is real. It
