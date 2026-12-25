@@ -1,11 +1,6 @@
-// The toolbar's hover flyouts, and the three ways they can quietly stop
-// being about the buttons they hang off.
-//
-// Almost none of this is testable - dwell, bar-swap, grace period and
-// placement are pointer behaviour, and the panel is ui/menu.ts's, tested
-// where it lives. What's checkable: the table names real buttons, its rows
-// match their catalogues, and the one behaviour change underneath (a note
-// can be asked for a colour) left the old behaviour untouched.
+// The toolbar's hover flyouts. Pointer behaviour is not testable here; this
+// checks that the table names real buttons, rows match their catalogues, and
+// asking a note for a colour changes nothing else.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,9 +31,7 @@ test('every button the table names is a button on the bar', () => {
 });
 
 test('a button with a flyout carries no title', () => {
-  // A native tooltip appears about a second into a hover, half a second
-  // after the flyout - drawing a second box over the first for the same
-  // gesture. The button's word is the label; aria-label carries the rest.
+  // A native tooltip would draw over the flyout; aria-label carries the text.
   for (const cmd of Object.keys(FLYOUTS)) {
     const tag = bar.match(new RegExp(`<button[^>]*data-cmd="${cmd}"[^>]*>`))?.[0] ?? '';
     assert.ok(tag, `no <button> tag for ${cmd}`);
@@ -75,15 +68,10 @@ test('a pigment swatch reads a computed colour in either spelling', () => {
 });
 
 test('the layouts are the arrangement catalogue, in its order', () => {
-  // Not a list of seven written out here - kept in step by hand, an
-  // arrangement added to arrangements.ts is one the panel offers and the
-  // flyout silently doesn't.
   const rows = arrangeEntries(stub()).filter(e => e.check != null);
   assert.deepEqual(rows.map(r => r.label), ARRANGEMENTS.map(a => a.label));
 
-  // The line above can't see this: arrangeEntries builds rows out of
-  // ARRANGEMENTS, so comparing the two compares the implementation with
-  // itself. The pair that can actually drift is the flyout and the panel.
+  // What can drift is the flyout against the settings panel.
   const schema = read(join(JS, 'ui', 'settings-schema.ts'));
   const opts = /id: 'arrangement'[\s\S]*?\boptions:([\s\S]*?)\bget:/.exec(schema);
   assert.ok(opts, "no 'arrangement' control in settings-schema.ts - has it moved?");
@@ -100,8 +88,7 @@ test('exactly one layout is ticked, and it is the one the board is in', () => {
 });
 
 test('a board set to something the catalogue does not have ticks nothing', () => {
-  // Ticking the first row would falsely claim the board is in Spiral - a
-  // .mbrd is a file somebody can edit.
+  // A .mbrd can be edited by hand.
   const rows = arrangeEntries(stub({ arrangement: () => 'herringbone' })).filter(e => e.check != null);
   assert.equal(rows.filter(r => r.check).length, 0);
 });
@@ -130,11 +117,7 @@ test('the pad offers every sheet the notes are printed on, and only those', () =
   const rows = noteEntries(stub());
   assert.equal(rows.length, NOTE_TINTS);
 
-  // Against tokens.css, which the old expectation never actually checked -
-  // it was built character-for-character the same way noteEntries builds
-  // the row, so it held however many sheets NOTE_TINTS named regardless of
-  // what tokens.css declared. The failure to catch is a fifth sheet in one
-  // file and not the other.
+  // Checked against tokens.css: catches a sheet added to one file only.
   const tokens = read(join(WEB, 'assets', 'css', 'tokens.css'));
   const sheets = new Set([...tokens.matchAll(/^\s*--note-(\d+):/gm)].map(m => Number(m[1])));
   assert.ok(sheets.size > 0, 'no --note-N tokens found - has tokens.css moved?');
@@ -157,8 +140,7 @@ test('picking a sheet asks for that sheet by number', () => {
 });
 
 test('the colour flyout ends with the picker it used to be', () => {
-  // A shortcut past the dialog, never a replacement - any other colour
-  // still needs the picker.
+  // Any other colour still needs the picker.
   const rows = colourEntries(stub());
   const last = rows[rows.length - 1];
   assert.match(last.label, /^Pick a colour/);
@@ -169,9 +151,7 @@ test('the colour flyout ends with the picker it used to be', () => {
 // The one behaviour underneath the feature
 // ---------------------------------------------------------------------------
 //
-// addNote() grew a third argument so the pad could ask for a sheet.
-// Everything else calls it with two, so these tests confirm the old
-// behaviour is unchanged.
+// addNote()'s third argument asks for a sheet; with two, the cycle is used.
 
 test('a note asked for a sheet gets that sheet', () => {
   fresh();
@@ -186,8 +166,7 @@ test('a note asked for nothing still comes off the pad in order', () => {
 });
 
 test('a sheet the pad does not have falls back to the cycle', () => {
-  // Not clamped: four tints are a set of sheets, not a scale, so there's no
-  // nearest one to round a 9 to.
+  // Not clamped: tints are a set, not a scale.
   fresh();
   addNote({ x: 0, y: 0 });                                   // takes tint 1
   for (const bad of [0, -1, 9, 1.5, null, undefined, 'red']) {
@@ -202,9 +181,7 @@ test('a sheet the pad does not have falls back to the cycle', () => {
 // ---------------------------------------------------------------------------
 
 test('ui/menu.js can draw the two row kinds these lists use', () => {
-  // The builders emit `swatch` and `range` entries; menu.ts turns them into
-  // rows. Nothing else uses either kind yet, so a dead-code tidy-up would
-  // leave the flyouts drawing blank lines.
+  // Only these lists use `swatch` and `range`, so a tidy-up could drop them.
   const menu = read(join(JS, 'ui', 'menu.ts'));
   assert.match(menu, /entry\.swatch/, 'the renderer no longer handles a swatch row');
   assert.match(menu, /entry\.range/, 'the renderer no longer handles a range row');
@@ -212,10 +189,8 @@ test('ui/menu.js can draw the two row kinds these lists use', () => {
 });
 
 test('the spacing dial is drawn as a slider on this paper, not the browser default', () => {
-  // The ruled track and lozenge live in sidebar.css, named per slider rather
-  // than per panel. quality.css squares that lozenge at the plain whimsy end
-  // off the same list - one list in two files, so a .ctx-range missing from
-  // either is a slider from the browser or one that kept its diamond.
+  // sidebar.css and quality.css (Harsh's square thumb) keep one slider list in
+  // two files; a slider missing from either looks wrong.
   const bar = /:is\(([^)]*)\)\s*input\[type="range"\]/;
   const named = css => css.match(bar)?.[1].split(',').map(s => s.trim()) ?? [];
 

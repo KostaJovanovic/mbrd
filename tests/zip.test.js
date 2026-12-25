@@ -1,11 +1,6 @@
-// The ZIP container - the whole storage substrate, since a .mbrd is a ZIP.
-// Two halves: round-trip tests say the writer and reader agree, and the
-// rest feed the reader damaged and hostile archives, since a .mbrd
-// arrives from outside and every offset in it is a number this app is
-// about to index memory by. Malformed cases are built by writing a good
-// archive and corrupting one field, not hand-assembling bytes - keeps
-// each test about the one thing it changed, and keeps them honest if the
-// writer's layout moves.
+// The ZIP container a .mbrd is: round trips, then damaged and hostile
+// archives. Bad ones are a good archive with one field corrupted, so each test
+// changes one thing and survives a layout move.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,8 +42,7 @@ test('round-trips a stored entry', async () => {
 });
 
 test('round-trips a deflated entry', async () => {
-  // Long and repetitive, so the writer takes the compressed form - only
-  // when deflating wins, and only above 256 bytes.
+  // The writer deflates only above 256 bytes and only when it wins.
   const data = enc.encode('the same sentence over and over. '.repeat(200));
   const archive = await buf([{ name: 'board.json', data, compress: true }]);
   assert.ok(archive.length < data.length, 'fixture did not actually compress');
@@ -84,8 +78,7 @@ test('an empty entry survives the trip', async () => {
 });
 
 test('incompressible data is stored, not deflated', async () => {
-  // Random bytes deflate to *more* than they started as; the writer
-  // must notice and keep the original.
+  // Random bytes deflate to more than they started as.
   const data = bytes(4096, 99);
   const files = await readZip(await buf([{ name: 'noise', data, compress: true }]));
   assert.deepEqual(files.get('noise'), data);
@@ -95,13 +88,7 @@ test('incompressible data is stored, not deflated', async () => {
 // Malformed and hostile archives
 // ---------------------------------------------------------------------------
 
-/**
- * Refused, and refused by the guard we meant. Used to be
- * `assert.rejects(promise, /.+/)`, satisfied by any non-empty error - a
- * TypeError from a half-broken reader read the same as a real CRC or
- * bomb refusal. Every caller now names the sentence its fixture earns,
- * recording *which* of zip.ts's twenty-odd refusals it exercises.
- */
+/** Refused by the guard meant: name its sentence, or a TypeError passes too. */
 const rejects = (promise, message, why) => assert.rejects(promise, message, why);
 
 test('rejects something that is not a ZIP at all', async () => {
@@ -114,15 +101,8 @@ test('rejects an archive too short to hold a directory', async () => {
 });
 
 test('rejects a truncated archive', async () => {
-  // Keep the directory, lose the payload it points at. The old fixture
-  // sliced at `cdAt(archive) - 500`, taking the central directory and the
-  // EOCD with it, landing on the same "no EOCD" branch as the two tests
-  // above and leaving zip.ts's truncation guard covered only by the
-  // forged-csize fixture below.
-  //
-  // So: splice 500 bytes out of the payload and pull the trailer up to
-  // meet it. The directory survives intact, still declaring 2000 bytes
-  // of entry data no longer in the file.
+  // Cut 500 bytes out of the payload and move the trailer up: slicing the end
+  // off would lose the EOCD and test the wrong guard.
   const archive = await buf([{ name: 'a.bin', data: bytes(2000), compress: false }]);
   const cd = cdAt(archive);
   const CUT = 500;
@@ -179,8 +159,7 @@ test('rejects an unsupported compression method', async () => {
 });
 
 test('rejects duplicate entry names', async () => {
-  // Two board.json entries make the archive mean two different things
-  // depending on which one the reader keeps.
+  // Two board.json would mean two different boards.
   const archive = await buf([
     { name: 'board.json', data: enc.encode('{"items":[]}') },
     { name: 'board.json', data: enc.encode('{"items":[{"evil":true}]}') },
@@ -191,16 +170,12 @@ test('rejects duplicate entry names', async () => {
 test('rejects an absurd entry count', async () => {
   const archive = await buf([{ name: 'a.bin', data: bytes(100) }]);
   put16(archive, eocdAt(archive) + 10, 60000);
-  // The separator is the machine's, not ours - these messages go through
-  // toLocaleString(), like mesh.ts's triangle counts. The count is
-  // matched loosely, the sentence around it exactly.
+  // Loose separator: toLocaleString() uses the machine's.
   await rejects(readZip(archive), /declares 60[., \s]000 entries|central directory/);
 });
 
 test('rejects a decompression bomb by its declared ratio', async () => {
-  // 8 MiB of zeros deflates to a couple of kilobytes, a ratio in the
-  // thousands - the reader must refuse on the declared numbers alone,
-  // before spending the memory to find out.
+  // Refused on the declared numbers alone, before spending the memory.
   const data = zeros(8 * 1024 * 1024);
   const archive = await buf([{ name: 'bomb', data, compress: true }]);
   assert.ok(archive.length < 64 * 1024, 'fixture is not actually a bomb');
@@ -208,15 +183,8 @@ test('rejects a decompression bomb by its declared ratio', async () => {
 });
 
 test('rejects a bomb that lies about its uncompressed size', async () => {
-  // The ratio guard reads the *declared* size, so declaring something
-  // else gets past it. This entry claims one byte - under every
-  // ceiling - then expands to 8 MiB.
-  //
-  // The reader used to collect the whole stream and compare lengths
-  // afterwards, rejecting this only once the memory was already spent -
-  // ~26 MiB of allocation here, a gigabyte at a larger fixture. Now the
-  // declared size is a budget the inflate is cancelled against, bounding
-  // cost by the claim, not the content.
+  // A false declared size gets past the ratio guard, so the inflate is
+  // cancelled at the declared size.
   const data = zeros(8 * 1024 * 1024);
   const archive = await buf([{ name: 'bomb.bin', data, compress: true }]);
   const cd = cdAt(archive);
@@ -225,8 +193,7 @@ test('rejects a bomb that lies about its uncompressed size', async () => {
 });
 
 test('a big but honest entry is still accepted', async () => {
-  // The ratio guard must not catch real content: 2 MiB of noise barely
-  // compresses, what a photo or video chunk looks like.
+  // Noise compresses like a photo: the ratio guard must not catch it.
   const data = bytes(2 * 1024 * 1024, 7);
   const files = await readZip(await buf([{ name: 'photo.jpg', data, compress: true }]));
   assert.equal(files.get('photo.jpg').length, data.length);
@@ -243,9 +210,7 @@ test('crc32 matches known vectors', () => {
 });
 
 test('an oversized Blob is rejected on its size, before it is ever allocated', async () => {
-  // A Blob-like whose arrayBuffer() would blow up if called: its cheap
-  // `.size` is checked first, so a provably too-large file never gets
-  // pulled into memory. See AUD-04. 768 MiB is the archive ceiling.
+  // AUD-04: `.size` is checked before reading. 768 MiB is the ceiling.
   const oversize = {
     size: 768 * 1024 ** 2 + 1,
     arrayBuffer() { throw new Error('must not allocate an over-limit archive'); },
@@ -257,11 +222,8 @@ test('an oversized Blob is rejected on its size, before it is ever allocated', a
 // Blob entries - the export's memory ceiling
 // ---------------------------------------------------------------------------
 //
-// packBoard() hands assets over as Blobs, not bytes, so a board of video
-// is not a board of video on the heap. The writer's two paths must
-// produce the *same* archive - a Blob entry with a different CRC or
-// declared size would be a file that opens nowhere, discovered only when
-// somebody tries to reopen their board.
+// packBoard() hands assets over as Blobs. Both writer paths must give the same
+// archive, or the board will not reopen.
 
 test('a Blob entry writes byte-for-byte the same archive as its bytes', async () => {
   const data = bytes(5000, 7);
@@ -272,8 +234,7 @@ test('a Blob entry writes byte-for-byte the same archive as its bytes', async ()
 });
 
 test('a compressed Blob entry round-trips', async () => {
-  // Deflate goes Blob to Blob through the platform compressor here, a
-  // different call from the bytes path, so it gets its own trip.
+  // Blob deflate is a separate call from the bytes path.
   const data = zeros(20000);
   const files = await readZip(await buf([{ name: 'flat', data: new Blob([data]), compress: true }]));
   assert.deepEqual(files.get('flat'), data);
@@ -296,12 +257,7 @@ test('an empty Blob entry is written and read as empty', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// The container's own structure
-//
-// The fixtures above corrupt a *field* in a well-formed archive. These
-// corrupt the structure around the fields - signatures, the directory's
-// own extent, the payload - the shape a truncated or hand-rezipped
-// .mbrd actually arrives in.
+// The container's structure: signatures, extents, payload
 // ---------------------------------------------------------------------------
 
 test('a corrupt central-directory signature is refused', async () => {
@@ -317,10 +273,8 @@ test('a corrupt local-header signature is refused', async () => {
 });
 
 test('a central directory longer than the space before its own record is refused', async () => {
-  // `p + cdSize > eocd` at zip.ts:405, a different guard from "points
-  // past the end of the file": the directory fits inside the archive but
-  // not inside the room the EOCD leaves it. Sized to land in that window,
-  // not past the file, hence computed rather than a constant.
+  // zip.ts's `p + cdSize > eocd`: inside the file but past the EOCD, so the
+  // size is computed to land in that window.
   const archive = await buf([{ name: 'a.bin', data: bytes(500) }]);
   const eocd = eocdAt(archive);
   put32(archive, eocd + 12, (eocd - cdAt(archive)) + 10);   // cdSize
@@ -328,20 +282,14 @@ test('a central directory longer than the space before its own record is refused
 });
 
 test('an entry over the per-entry ceiling is refused on its declared size', async () => {
-  // Compressible content, so the writer actually deflates it - a stored
-  // entry whose two sizes disagree is caught by an earlier guard and
-  // never reaches this one.
+  // Must deflate: a stored entry would hit the sizes-disagree guard first.
   const archive = await buf([{ name: 'big.bin', data: enc.encode('x'.repeat(4000)), compress: true }]);
   put32(archive, cdAt(archive) + 24, LIMITS.entry + 1);
   await rejects(readZip(archive), /unpacked, past the .* one entry is normally given/);
 });
 
 test('a ceiling is thrown as Oversize, and a corrupt archive is not', async () => {
-  // The distinction the asking-instead-of-refusing change rests on. Both
-  // come out of readZip() as a throw, but the caller must tell "this is
-  // large, shall I go on?" from "this file does not say what it means" -
-  // told apart by the class alone, since a message changes when
-  // somebody rewords a sentence.
+  // The caller tells "too large, go on?" from "broken" by class alone.
   const big = await buf([{ name: 'big.bin', data: enc.encode('x'.repeat(4000)), compress: true }]);
   put32(big, cdAt(big) + 24, LIMITS.entry + 1);
   await assert.rejects(readZip(big), err => isOversize(err));
@@ -352,10 +300,7 @@ test('a ceiling is thrown as Oversize, and a corrupt archive is not', async () =
 });
 
 test('a lifted ceiling opens what the same ceiling refused', async () => {
-  // The other half of the contract: a ceiling is a number the caller may
-  // overrule once agreed to. Proved with a deliberately tiny cap rather
-  // than a 512 MB fixture - same mechanism as the real ceilings, and a
-  // test allocating half a gigabyte is a test nobody runs.
+  // A tiny cap stands in for the real 512 MB one.
   const archive = await buf([{ name: 'a.bin', data: enc.encode('x'.repeat(4000)), compress: true }]);
   await rejects(readZip(archive, { entry: 10, total: 10 }), /one entry is normally given/);
 
@@ -364,19 +309,14 @@ test('a lifted ceiling opens what the same ceiling refused', async () => {
 });
 
 test('lifting a ceiling does not lift a corruption check', async () => {
-  // `lift` is scoped to the size checks and must stay there. An archive
-  // whose entry data runs off the end of the file is not a large
-  // document, and agreeing to spend memory is not agreeing to read bytes
-  // that are not there - the guard must hold even with `lift` set.
+  // `lift` covers size checks only, never corruption.
   const archive = await buf([{ name: 'a.bin', data: bytes(100) }]);
   put32(archive, cdAt(archive) + 42, 0x7fffffff);
   await assert.rejects(readZip(archive, { lift: true }), err => !isOversize(err));
 });
 
 test('a garbage DEFLATE payload fails as a bad entry, not as a crash', async () => {
-  // A payload long enough that corrupting its middle cannot reach the
-  // central directory - the first fixture for this scribbled straight
-  // through the trailer instead.
+  // Long, so corrupting the middle cannot reach the central directory.
   const data = bytes(40000, 5);
   const archive = await buf([{ name: 'a.bin', data, compress: true }]);
   const from = Math.floor(cdAt(archive) / 2);
@@ -386,14 +326,8 @@ test('a garbage DEFLATE payload fails as a bad entry, not as a crash', async () 
 });
 
 test('hostile entry names are read as names and nothing more', async () => {
-  // readZip does not resolve paths - it returns a Map keyed by whatever
-  // the archive said - so the traversal guard is one layer up, in
-  // whoever consumes the map. This asserts readZip's own half: a name
-  // full of separators, dots and control characters comes back as that
-  // name and does not escape the reader.
-  //
-  // The control character is built, not typed, so this file stays
-  // something grep reads as text.
+  // readZip returns names verbatim; traversal is the consumer's guard. The
+  // control character is built so grep still reads this file as text.
   const names = [
     '../../etc/passwd',
     '/absolute',
@@ -414,8 +348,7 @@ test('a name length past the end of the directory is refused', async () => {
 });
 
 test('the streamed CRC agrees with the whole-buffer one', async () => {
-  // The two implementations share a table and nothing else. A Blob
-  // larger than one stream chunk would catch a mis-carried running value.
+  // Over one stream chunk, to catch a mis-carried running value.
   const data = bytes(300000, 11);
   const archive = await buf([{ name: 'big', data: new Blob([data]), compress: false }]);
   // The local header's CRC field, at a fixed offset from the start.
@@ -427,10 +360,8 @@ test('the streamed CRC agrees with the whole-buffer one', async () => {
 // The name filter
 // ---------------------------------------------------------------------------
 //
-// `only` exists so reaching one small entry inside a large archive does
-// not mean unpacking the whole thing (an .apk was the case it was added
-// for). It must decide *before* the inflate, change nothing when absent,
-// and never be a way around the ceilings.
+// `only` reads one entry of a large archive (an .apk). It decides before the
+// inflate and is no way around the ceilings.
 
 test('only admits the entries it names and skips the rest', async () => {
   const archive = await buf([
@@ -447,8 +378,7 @@ test('only admits the entries it names and skips the rest', async () => {
 });
 
 test('a skipped entry is not inflated, so it cannot cross a ceiling', async () => {
-  // The point of the filter: the entry that would refuse the whole read
-  // is the one the caller never asked for.
+
   const archive = await buf([
     { name: 'small.txt', data: bytes(32, 5) },
     { name: 'huge.bin', data: zeros(1 << 20) },

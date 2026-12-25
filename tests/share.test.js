@@ -1,7 +1,5 @@
-// The share link's grammar: build a link, parse it back, and feed the parser
-// things a link is not. No network here - storage/cloud/google.ts talks to
-// the host; this is the half worth testing without one. tests/csp.test.js
-// covers the host-policy half.
+// The share link's grammar, without the network. tests/csp.test.js covers the
+// host policy.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,10 +25,7 @@ test('a link built for a reference parses back to that reference', () => {
 });
 
 test('a link is built against the path the app is served from', () => {
-  // homePath() rather than '/': index.html carries a <base>, and a link
-  // hard-coded to root would silently break in a subdirectory. The provider
-  // spells out `gdrive` everywhere a person reads it, and `g` only in the
-  // link itself, where every character is one more to paste.
+  // homePath(), not '/', or a subdirectory breaks. `gdrive` is `g` in links.
   assert.equal(shareLinkFor(ORIGIN, '/', { provider: 'gdrive', id: 'x1' }),
     `${ORIGIN}/?${SHARE_PARAM}=g.x1`);
   assert.equal(shareLinkFor(ORIGIN, '/boards/', { provider: 'gdrive', id: 'x1' }),
@@ -38,23 +33,19 @@ test('a link is built against the path the app is served from', () => {
 });
 
 test('a link written before the short spelling still opens', () => {
-  // Old links say `gdrive` and live in other people's chat histories, where
-  // nothing can go correct them - parseShareRef must keep reading both forms.
+  // Old links say `gdrive`, so both forms must keep parsing.
   assert.deepEqual(parseShareRef('gdrive.x1'), { provider: 'gdrive', id: 'x1' });
   assert.deepEqual(parseShareRef('g.x1'), { provider: 'gdrive', id: 'x1' });
 });
 
 test('an id keeps every character a provider may put in one', () => {
-  // Drive ids carry letters, digits, hyphens and underscores; one mangled
-  // character is a link that resolves to nothing.
+  // Drive ids: letters, digits, hyphens, underscores.
   const id = 'aA0_-zZ9' + 'x'.repeat(40);
   assert.deepEqual(parseShareRef(`gdrive.${id}`), { provider: 'gdrive', id });
 });
 
 test('everything that is not a share reference is null, not a throw', () => {
-  // Null, never a throw: these arrive as URLs somebody was handed - a
-  // truncated paste, a newer build's link, an ordinary board. main.ts turns
-  // null into one sentence and leaves the board alone.
+  // These are URLs somebody was handed; main.ts turns null into one sentence.
   for (const value of [
     null,                       // the ordinary case - no ?s= at all
     '',                         // ?s= with nothing after it
@@ -74,17 +65,14 @@ test('everything that is not a share reference is null, not a throw', () => {
 });
 
 test('the first dot separates, and later ones belong to the id', () => {
-  // indexOf, not split: an id may contain a dot, and losing the tail would
-  // silently point the link at a different file rather than at none.
+  // indexOf, not split, or a tail is silently dropped.
   assert.deepEqual(parseShareRef('gdrive.a.b'), null,
     'a dot is not one of the characters an id may carry, so this is not a reference');
 });
 
 test('this build carries both halves of a provider, or neither', () => {
-  // **Both or neither is the whole of this test.** A client id with no API
-  // key is the worst state: sign-in and upload work, then the recipient's
-  // fetch - the only half that uses the key - opens nothing, days later, with
-  // no way to explain it. canShareLink() prevents that; this keeps it honest.
+  // A client id with no API key: sign-in and upload work, and the recipient's
+  // fetch fails days later.
   assert.equal(canShareLink(), !!GOOGLE_CLIENT_ID && !!GOOGLE_API_KEY);
   assert.equal(!!GOOGLE_CLIENT_ID, !!GOOGLE_API_KEY,
     'storage/cloud/config.ts has one identifier and not the other - the share row would '
@@ -92,9 +80,7 @@ test('this build carries both halves of a provider, or neither', () => {
 });
 
 test('the committed identifiers are the shape Google issues', () => {
-  // Not a check that they are *correct* - only a round trip through Drive
-  // proves that. Catches the two wrong-but-plausible pastes: stray quotes or
-  // whitespace, and a client secret where the client id goes.
+  // Catches stray quotes or whitespace, and a client secret pasted as the id.
   if (!canShareLink()) return;
   assert.match(GOOGLE_CLIENT_ID, /^[\w-]+\.apps\.googleusercontent\.com$/,
     'the client id is not the form Google issues - a client *secret* is the usual mix-up');
@@ -103,8 +89,7 @@ test('the committed identifiers are the shape Google issues', () => {
 });
 
 test('the provider table and the link grammar agree on what an id may be', () => {
-  // Every assertion above is written against 'gdrive' - this guards against a
-  // second provider arriving with nothing else here testing it.
+  // The rest is written against 'gdrive'; this covers a second provider.
   assert.ok(PROVIDER_IDS.length >= 1, 'the provider table is empty');
   for (const id of PROVIDER_IDS) {
     assert.match(id, /^[a-z]{2,16}$/,

@@ -1,9 +1,5 @@
-// The board at an address the app does not have, and the two destructive
-// paths (New, Clear everything) that must not touch it. A not-found boot
-// never reads the session slot and never asks about it - New used to wipe
-// the slot unasked and autosave the blank replacement over the hole, a
-// stranger's wrong URL costing somebody their board. Driven through a fake
-// IndexedDB that records only whether a wipe was reached.
+// The not-found board never reads the session slot, so New and Clear everything
+// must refuse on it, or a wrong URL costs somebody their board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,8 +48,7 @@ test('Clear everything on a not-found board refuses before it asks', async () =>
   const ok = await clearAllData();
   assert.equal(ok, false);
   assert.equal(store.stats.clears, 0);
-  // The dialog would offer "Export first" over a message, not a real board -
-  // refusing before asking is the difference between a wrong answer and no question.
+  // The dialog would offer to export a message.
   assert.equal(asked, 0);
 });
 
@@ -67,12 +62,8 @@ test('the handover clears the latch, so the next New behaves normally', async ()
 });
 
 test('a not-found board that had no session to go back to loses the name too', () => {
-  // 'Not found' is set at boot; on the branch with no stored board to
-  // return to, nothing else overwrites it, and it would go on to be the
-  // name Export writes. The reset lives in main.ts's leaveNotFound(), not
-  // in anything importable here, so this asserts state's own half by
-  // running it and main.ts's half by reading main.ts's source directly -
-  // asserting the value this test just wrote would prove nothing.
+  // With no stored board, 'Not found' would become the export name. The reset is
+  // in main.ts's leaveNotFound(), so that half is read off the source.
   setTitle('Not found');
   ensureGhostCards({ notFound: true });
   addItems([{ type: 'note', w: 200, h: 200 }]);

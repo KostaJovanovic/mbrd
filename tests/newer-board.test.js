@@ -1,7 +1,5 @@
-// A board saved by a newer mbrd, told apart before it is opened. Every save
-// writes the version it came from into manifest.json's `app`, and the open
-// reads that field alone (readZipEntry()) to ask before anything is filed. The
-// order of versions and the peek's answer on a broken file are what is held.
+// A board from a newer mbrd is detected before opening, from manifest.json's
+// `app` alone (readZipEntry()). Checks version order and broken files.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

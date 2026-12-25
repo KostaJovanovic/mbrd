@@ -37,13 +37,9 @@ execFileSync(process.execPath, [
   '--splashBackgroundColorDark', PAPER,
 ], { cwd: MOBILE, stdio: 'inherit' });
 
-// Then the adaptive icon again, over what capacitor-assets wrote: it can only paint
-// the flattened logo as the foreground, so the background layer was hidden and
-// there was no monochrome layer for Android 13's themed icons. Here the art is
-// split: paper and dots behind, the cards and the plant in front, and both in one
-// colour as the monochrome. Each layer fills the full 108dp canvas, so the
-// launcher has a margin to move them in, and the 768-unit box lets the dots and a
-// stem run on into it.
+// Redraw the adaptive icon over capacitor-assets': it paints the flattened logo
+// as foreground and writes no monochrome layer (Android 13 themed icons). Each
+// layer fills the 108dp canvas, a margin for the launcher to move it in.
 const BOX = '-128 -128 768 768';
 // 66dp of the 72dp a launcher shows is safe under any mask: a radius of 235 units.
 const REACH = 235;

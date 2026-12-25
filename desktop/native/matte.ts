@@ -1,8 +1,6 @@
-// Background removal via native ONNX Runtime. u2netp ships with the app: the
-// same model as the browser's wasm worker, but faster (DirectML/CoreML/CPU
-// fallback chain), one session, created lazily. A better one (matte-models.ts)
-// is downloaded on the first cut-out, kept in the data folder, and run in a
-// child process. Returns null on failure — callers fall back.
+// Background removal in native ONNX Runtime: the shipped u2netp, or a better
+// model (matte-models.ts) downloaded on the first cut-out and run in a child
+// process. Null on failure, and callers fall back.
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
@@ -100,9 +98,7 @@ async function runOne(input: Float32Array): Promise<Float32Array | null> {
   }
 }
 
-// ---------------------------------------------------------------------------
 // The downloaded model
-// ---------------------------------------------------------------------------
 
 /** How long one cut-out may take, opening the model included: ten seconds on
  *  a processor here, and a few times that on a slow one. */

@@ -44,9 +44,7 @@ function emit(tier, name, vars) {
   console.log('}\n');
 }
 
-// ---------------------------------------------------------------------------
-// Tier 0: chalk. Paper takes the dye too — no live derivation at this end.
-// ---------------------------------------------------------------------------
+// --- Tier 0: chalk. Paper takes the dye too. ---
 
 for (const [name, body] of looks) {
   const p = pigments(body);
@@ -74,11 +72,8 @@ for (const [name, body] of looks) {
   emit(0, name, vars);
 }
 
-// ---------------------------------------------------------------------------
-// Tier 2: poster. Quartet only — the sheet derives from var(--accent) via
-// color-mix, so a boldened accent reaches paper/ink/rules on its own.
-// Accent goes to the cusp; --accent-text walks it down for readability.
-// ---------------------------------------------------------------------------
+// --- Tier 2: poster ---
+// Accents only: the sheet derives from var(--accent) via color-mix.
 
 const harsh = css.slice(css.indexOf(':root[data-whimsy="2"]'));
 const STOCK = harsh.match(/--stock:\s*(#[0-9a-f]{6})/i)[1];

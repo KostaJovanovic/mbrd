@@ -8,19 +8,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('mbrdDesktop', {
-  /**
-   * The bridge's own version, not the app's.
-   *
-   * The shape of this object is written twice - here, and as `Bridge` in
-   * platform/electron.ts - because the two live in packages with different
-   * tsconfigs and a web module may not import Node's types. This number is what
-   * catches the two drifting: bumped when something is removed or changes
-   * shape, so an adapter can refuse a shell older than it expects rather than
-   * calling a function that is not there.
-   *
-   * 3: `win` and `platform` went when the title bar left the page. The bar is
-   * its own web contents now (chrome/), and nothing in the board reads either.
-   */
+  /** The bridge's own version, not the app's. This shape is written twice, here
+   *  and as `Bridge` in platform/electron.ts: bump it when something is removed
+   *  or changes, so an adapter can refuse an older shell. */
   bridge: 3,
 
   store: {
@@ -105,15 +95,11 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
   },
 
   onClose: (fn: () => Promise<void>) => {
-    // One listener, replaced rather than added to. The answer is sent back on
-    // its own channel rather than returned, because main is waiting on a
-    // window close it has already prevented - there is no invoke to resolve.
+    // Answered on its own channel: main holds a prevented close, no invoke.
     ipcRenderer.removeAllListeners('app:close-requested');
     ipcRenderer.on('app:close-requested', () => {
-      // Settled either way. A close the page refuses to acknowledge would be a
-      // window that cannot be shut, which is worse than a lost autosave - main
-      // has its own ceiling for that case and this is the half that keeps it
-      // from being reached in the ordinary one.
+      // Settled either way: a failed flush must not leave a window that cannot
+      // be shut (main also has a ceiling).
       fn().then(() => ipcRenderer.send('app:close-now'), () => ipcRenderer.send('app:close-now'));
     });
   },

@@ -62,12 +62,9 @@ test('a nonsense zoom does not produce a nonsense opacity', () => {
 });
 
 test('everything wearing the stock fades on one band, and nothing writes it on the root', async () => {
-  // The fade is a fact about the zoom, not the layer, and #grain and a fence's
-  // face both have to follow it - miss one and a zoomed-out board keeps
-  // texture only in regions. It used to reach both by being written on the
-  // root, and a custom property there restyles the whole page: every frame
-  // of a zoom through the band, 50 to 90ms on a phone. So the surface gets it
-  // with its tile and position, and a fence works it out from --iz.
+  // #grain and a fence's face both follow the band. A custom property written on
+  // the root restyles the whole page each frame, so the surface gets it directly
+  // and a fence works it out from --iz.
   const src = await readFile(new URL('../web/assets/js/canvas/grain.ts', import.meta.url), 'utf8');
   assert.match(src, /surface\.style\.setProperty\('--grain-fade', f\)/);
   assert.doesNotMatch(src, /documentElement\.style\.setProperty/);
@@ -119,10 +116,7 @@ test('a cork region fades to cork rather than to grey', async () => {
   const css = appCss();
   const cork = css.slice(css.indexOf(':root[data-whimsy="0"] .fence-card::after'));
   const rule = cork.slice(0, cork.indexOf('}'));
-  // The fade must be in the opacity, not the whole of it. Used to be
-  // asserted as the entire value, which failed on a tuning change that
-  // kept every promise this test was written for - so it pins reachability, not
-  // the number.
+  // Pins that the fade is in the opacity, not the whole value, so tuning is free.
   assert.match(rule, /opacity:[^;]*var\(--grain-fade, 1\)/);
   // --grain is deliberately absent: that dial is how hard a tooth presses
   // into paper, and cork is a material rather than a tooth.

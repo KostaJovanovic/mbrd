@@ -1,9 +1,6 @@
-// The settings table, the only description of the sidebar. Asserts
-// properties the panel used to get by hand and eye: a control appears
-// once, a button names a command that exists, nothing Desktop-only
-// reaches a phone, no tab shows a heading with nothing under it.
-// ui/panel.ts turning the table into DOM needs a browser and isn't
-// tested here; the decisions are, and they're all pure.
+// The settings table: ids are unique, buttons name real commands, nothing
+// Desktop-only reaches a phone, no heading is empty. Only the pure decisions;
+// ui/panel.ts's DOM is not tested.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,12 +41,7 @@ test('every button names a command that exists', () => {
   // The panel reaches the app through one delegated listener on
   // data-cmd, so a typo is a button that silently does nothing.
   //
-  // Asked of the real object rather than the source text: matching
-  // `const cmds = { ... }` in commands.ts with a regex was only ever a
-  // stand-in, and stopped working when createCommands() split across
-  // commands/. Building the object costs nothing (it's a factory
-  // precisely so it touches no browser global at import time), and
-  // `key in cmds` is what the panel actually does.
+  // Asked of the real object, with the `in` check the panel does.
   const cmds = stubCommands();
   const camel = s => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   let checked = 0;
@@ -61,8 +53,7 @@ test('every button names a command that exists', () => {
       assert.ok(key in cmds, `data-cmd="${b.cmd}" has no cmds.${key}`);
     }
   }
-  // The loop has two ways to iterate nothing - no controls, or no
-  // buttons with a cmd - and both left this passing with nothing checked.
+  // Or the loop could pass having checked nothing.
   assert.ok(checked > 5, `only ${checked} data-cmd buttons found in the schema`);
 });
 
@@ -128,18 +119,10 @@ test('Tilt cards greys at Harsh and stays live on the other two tiers', () => {
 });
 
 test('Mobile is shown the arrangement it has and nothing it has not', () => {
-  // setSetting() refuses paper, its orientation and its grips on a
-  // Mobile board, so a row for any would be a control that does nothing.
-  // Absence, not disabling. Spacing, snap, the grid, the axes and the
-  // readout joined it on 2026-09-14 (R18): the Feed packs its wall by order
-  // at a fixed gap and draws nothing over it, so none of them did anything.
-  // Units joined them when the Paper section became a button that drops the
-  // rest in behind it: a phone can raise no sheet, and no Mobile surface reads
-  // the setting in any case - the scale bar is display:none there, and the
-  // readout that would have is already on this list.
+  // None of these does anything on Mobile (no sheet, the Feed packs at a fixed
+  // gap, no scale bar), so they are absent, not disabled.
   const was = board.settings.paperShow;
-  // The Desktop half of the claim is about a board with a sheet up. Without
-  // one the paper rows are absent on Desktop too, which is its own test below.
+  // Without a sheet the paper rows are absent on Desktop too.
   board.settings.paperShow = true;
   for (const id of ['opt-paper', 'paper-orient', 'opt-paper-resize', 'paper-hint', 'opt-units',
     'opt-web', 'spacing', 'opt-snap', 'opt-tilt', 'opt-grid', 'opt-axes', 'opt-hud']) {
@@ -150,9 +133,6 @@ test('Mobile is shown the arrangement it has and nothing it has not', () => {
 });
 
 test('the settings that are not about a layout are in both', () => {
-  // Units was on this list until the Paper section became Desktop-only in
-  // full. It is in the list above instead - moved rather than dropped, so the
-  // change is recorded in both places it used to be claimed.
   for (const id of ['opt-whimsy', 'opt-palette', 'opt-quality', 'board-title']) {
     assert.equal(controlVisible(byId(id), MOBILE), true, `${id} missing on Mobile`);
     assert.equal(controlVisible(byId(id), DESKTOP), true, `${id} missing on Desktop`);
@@ -184,8 +164,7 @@ test('no tab can show a heading with nothing under it', () => {
 });
 
 test('each section keeps something above its fold', () => {
-  // A section entirely advanced is a heading you have to open to find
-  // out is empty.
+  // Or it is a heading you must open to find out it is empty.
   for (const s of SECTIONS) {
     if (s.fold) continue;
     assert.ok(s.controls.some(c => !c.advanced), `${s.id} is nothing but a fold`);
@@ -193,11 +172,8 @@ test('each section keeps something above its fold', () => {
 });
 
 test('a section that is all fold is all fold', () => {
-  // App icon and Debug are whole sections behind one summary, both
-  // carrying `fold` and no title. buildSection() appends a
-  // non-`advanced` control straight to the section, above the fold -
-  // which in a section with no h2 puts a bare row over the summary meant
-  // to be its heading. So the two facts must travel together.
+  // buildSection() puts a non-`advanced` control above the fold, which in a
+  // fold section with no h2 puts a bare row over its own summary.
   for (const s of SECTIONS) {
     if (!s.fold) continue;
     assert.equal(s.title, undefined, `${s.id} is a fold and a heading both`);
@@ -206,9 +182,7 @@ test('a section that is all fold is all fold', () => {
         `${c.id || c.type} in ${s.id} would be drawn above that section's own summary`);
     }
   }
-  // The app icons, chosen once, are one. Paper was one and is a heading again: a section
-  // behind one word is one nobody knows is there, and the sheet rows
-  // are what the tab is opened for.
+  // Paper is a heading, not a fold: its rows are what the tab is opened for.
   assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'debug']);
   const paper = SECTIONS.find(s => s.id === 'real-size');
   assert.equal(paper.title, 'Paper');
@@ -229,12 +203,7 @@ test('Clear everything is the last row of the tab, under the Debug fold', () => 
 });
 
 // --- The Paper section's shape ---------------------------------------------
-//
-// Three decisions that read as one row of a table each and are invisible when
-// broken: the sheet is raised by a button rather than by a size, the rows that
-// describe it grey out while it is down instead of standing live over nothing,
-// and Units sits with the readouts it names rather than at the head of the
-// section.
+// A button raises the sheet, and the rows about it are absent while it is down.
 
 const paperSection = () => SECTIONS.find(s => s.id === 'real-size');
 
@@ -256,18 +225,14 @@ test('the section is one button until there is a sheet, then all of it', () => {
   board.settings.paperShow = true;
   for (const c of rows) {
     assert.equal(controlVisible(c, DESKTOP), true, `${rowName(c)} did not come back with the sheet`);
-    // Absence, not disabling: they were greyed for a while and are not now.
+    // Absence, not disabling.
     assert.equal(controlEnabled(c, paper, DESKTOP), true, `${rowName(c)} came back greyed`);
   }
   board.settings.paperShow = was;
 });
 
 test('the whole section comes down on Mobile, and nothing there misses it', () => {
-  // Mobile can never raise a sheet, so every row's `when` is false and
-  // sectionVisible() takes the heading with them. That is only honest because
-  // no Mobile surface reads settings.units: the scale bar is display:none
-  // there, the readout and the sheet's caption are Desktop-only, and the
-  // picker was changing the wording of one sentence in this panel.
+  // Mobile cannot raise a sheet and no Mobile surface reads settings.units.
   const paper = paperSection();
   const was = board.settings.paperShow;
 
@@ -280,20 +245,15 @@ test('the whole section comes down on Mobile, and nothing there misses it', () =
     }
   }
 
-  // Desktop still has the heading with the sheet down, so the rule above is
-  // about Mobile and not about the section quietly vanishing everywhere.
+  // Desktop keeps the heading with the sheet down.
   board.settings.paperShow = false;
   assert.equal(sectionVisible(paper, DESKTOP), true);
   board.settings.paperShow = was;
 });
 
 // --- Reveal runs -----------------------------------------------------------
-//
-// `reveal` puts a run of rows in one box that slides open and shut (slideBox,
-// ui/panel.ts). What it animates is a height, so the run has to be one box
-// with one answer - and every way of breaking that is silent on screen: the
-// rows still come and go, just without the movement, or with it running from
-// nothing to nothing.
+// `reveal` rows share one box whose height slides (slideBox, ui/panel.ts).
+// Breaking a run loses the movement silently.
 
 test('every reveal run is consecutive and agrees on when it is there', () => {
   for (const s of SECTIONS) {
@@ -301,17 +261,12 @@ test('every reveal run is consecutive and agrees on when it is there', () => {
     for (const c of s.controls) {
       if (!c.reveal) { head = null; continue; }
       const name = `${s.id}/${c.id ?? c.type}`;
-      // `advanced` sinks a row into the section's fold, which is a different
-      // box in a different place - it would leave the run's box measuring
-      // less than the rows it thinks it holds.
+      // `advanced` would move the row into the fold's box.
       assert.notEqual(c.advanced, true, `${name} is both reveal and advanced`);
-      // Without a `when` the row is always visible, so the box never shuts and
-      // the mark buys nothing.
+      // Without a `when` the box never shuts.
       assert.equal(typeof c.when, 'function', `${name} reveals but is always there`);
       if (!head) head = c;
-      // One predicate per run, by identity: the box is open when any row in it
-      // is, so a row that came and went on its own inside it would change the
-      // height without the movement.
+      // One predicate per run, or a row changes the height with no movement.
       else assert.equal(c.when, head.when, `${name} does not share its run's when`);
     }
   }
@@ -319,8 +274,7 @@ test('every reveal run is consecutive and agrees on when it is there', () => {
 
 test('the Paper rows are one run behind the button that raises them', () => {
   const paper = paperSection();
-  // The button is the only row outside the box - it has to stay put, or there
-  // would be nothing on screen to press when the sheet is down.
+  // The button stays outside the box, or there is nothing to press.
   assert.equal(paper.controls[0].id, 'paper-show');
   assert.equal(paper.controls[0].reveal, undefined);
   assert.equal(paper.controls.slice(1).every(c => c.reveal === true), true,
@@ -328,9 +282,6 @@ test('the Paper rows are one run behind the button that raises them', () => {
 });
 
 test('the hint measures the sheet and never explains it', () => {
-  // It used to fall back to a sentence describing what a paper outline is,
-  // for the case where there was no sheet. The row is absent without one now,
-  // so measuring is the whole of its job.
   const was = { show: board.settings.paperShow, resize: board.settings.paperResize };
   const text = byId('paper-hint').text;
 
@@ -348,8 +299,7 @@ test('the hint measures the sheet and never explains it', () => {
 });
 
 test('a row that depends on another sits right under it', () => {
-  // Each of these comes, goes or greys with the row above it, so anywhere
-  // else its change would be off screen.
+  // Each changes with the row above it, which must be on screen.
   for (const [id, parent] of [['opt-tilt', 'opt-whimsy'], ['opt-palette-sources', 'opt-palette'],
     ['opt-mediafit', 'opt-snap']]) {
     const { controls } = SECTIONS.find(s => s.controls.some(c => c.id === id));
@@ -362,10 +312,8 @@ test('a row that depends on another sits right under it', () => {
 });
 
 test('the typeface tip is a (?) on the row it explains, in both layouts', () => {
-  // A tip is drawn onto the end of the control built before it
-  // (buildSection, ui/panel.ts), so the two have to be in the same half
-  // of the section - a tip marked advanced after a row that is not
-  // would drag that row into the fold.
+  // A tip is drawn onto the control before it (buildSection, ui/panel.ts), so
+  // both must be on the same side of the fold.
   const look = SECTIONS.find(s => s.id === 'appearance');
   const i = look.controls.findIndex(c => c.id === 'type-hint');
   assert.equal(look.controls[i - 1].id, 'appearance-type', 'the row it belongs to');
@@ -373,23 +321,17 @@ test('the typeface tip is a (?) on the row it explains, in both layouts', () => 
   const tip = look.controls[i];
   assert.equal(typeof tip.tip, 'string', 'the (?) needs a name to be read out as');
   assert.equal(tip.html, undefined, 'a tip is prose, painted as text');
-  // A phone cannot drop, so it is told the Add button's way in
-  // (R18, 2026-09-14). One control, both wordings.
+  // A phone cannot drop, so it is told to use Add.
   assert.match(tip.text(DESKTOP), /^Drop a \.woff2/);
   assert.match(tip.text(MOBILE), /Add, then Files/);
 });
 
 test('the palette source dial has one stop past its highest count', async () => {
-  // The last stop is "Every photo", stored as 0 (see
-  // normalizePaletteSources() in state.ts). Two files know that number:
-  // the table shapes the element, ui/appearance.ts rewrites `max` from
-  // MAX_SOURCES. They must agree, or the top stop is unreachable or
-  // uncounted.
+  // The last stop is "Every photo", stored as 0 (normalizePaletteSources(),
+  // state.ts). The table and ui/appearance.ts must agree on it.
   const { MAX_SOURCES } = await import('../web/assets/js/ui/pigments.ts');
   assert.equal(byId('opt-palette-sources').max, MAX_SOURCES + 1);
-  // The stop is *defined* by the picture palette and *consumed* by the panel,
-  // which reaches it through the look model's injected dependency bag rather
-  // than by import. The palette loads in Node since R22, so it is asked.
+  // The panel gets this stop injected, not imported.
   const { ALL_SOURCES_STOP } = await import('../web/assets/js/ui/picture-palette.ts');
   assert.equal(ALL_SOURCES_STOP, MAX_SOURCES + 1);
   const controls = await readFile(
@@ -398,11 +340,7 @@ test('the palette source dial has one stop past its highest count', async () => 
 });
 
 test('the palette menu carries Dynamic, and it is the only way to ask for it', async () => {
-  // One decision, one control. "Take colours from pictures" used to be
-  // a checkbox below this menu, inside the fold, quietly overruling
-  // whichever palette the menu claimed - so a board could say Papyrus
-  // and be set in its own photographs' colours, the explanation two
-  // clicks away.
+  // One control, so no checkbox can overrule the palette the menu names.
   const options = byId('opt-palette').options();
   assert.equal(options[0].label, 'Dynamic', 'first, above the four named palettes');
   assert.deepEqual(options.map(o => o.label),
@@ -410,28 +348,19 @@ test('the palette menu carries Dynamic, and it is the only way to ask for it', a
   assert.equal(SECTIONS.flatMap(s => s.controls).some(c => c.id === 'opt-auto-palette'),
     false, 'the checkbox it replaced is gone, not merely hidden');
 
-  // The value is one string in two files that don't import each other:
-  // this table is data with no panel imports; ui/appearance-controls.ts
-  // owns what the menu does with it. Same bargain as the source dial's top stop.
+  // One string in two files that do not import each other: this table and
+  // ui/appearance-controls.ts.
   const controls = await readFile(
     new URL('../web/assets/js/ui/appearance-controls.ts', import.meta.url), 'utf8');
   const owned = controls.match(/DYNAMIC = '([a-z0-9-]+)'/)[1];
   assert.equal(options[0].value, owned, 'the menu offers a value the panel answers to');
-  // Never a palette name: it isn't written to look.palette and no
-  // [data-palette] block answers to it, so a stylesheet growing one
-  // would be a silent clash.
+  // Never a palette name: a [data-palette] block for it would clash silently.
   const tokens = await readFile(
     new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
   assert.doesNotMatch(tokens, new RegExp(`\\[data-palette=["']?${owned}`));
 
-  // The mirror of the last one: the row draws each palette's own
-  // colours by walking tokens.css for the block its value names
-  // (paletteSwatches in ui/palettes.ts). A named palette with no block
-  // opens with no chips beside it, looking like a rendering fault rather
-  // than a missing stylesheet.
-  //
-  // Dynamic and Papyrus are exempt for their usual reasons: Dynamic has
-  // no block by design, and Papyrus *is* the bare `:root`.
+  // Each named palette needs a block in tokens.css, or its row has no chips
+  // (paletteSwatches, ui/palettes.ts). Dynamic has none, and Papyrus is `:root`.
   for (const { value, label } of options) {
     if (!value || value === owned) continue;
     assert.match(tokens, new RegExp(`\\[data-palette=["']?${value}["']?\\]`),
@@ -440,10 +369,7 @@ test('the palette menu carries Dynamic, and it is the only way to ask for it', a
 });
 
 test('a pigment picked by hand reads as Custom, which the menu does not offer', async () => {
-  // The state a colour picked below this menu puts it in. Not a row:
-  // an entry that picks the colour already on screen answers nothing,
-  // and the way back is any palette - setPalette() drops every pigment
-  // token, so the choice is forgotten by the thing that replaces it.
+  // Custom is a state, never an offered row; any palette leaves it.
   const palette = byId('opt-palette');
   const options = palette.options();
   assert.equal(typeof palette.unlisted, 'function',
@@ -453,25 +379,19 @@ test('a pigment picked by hand reads as Custom, which the menu does not offer', 
   assert.equal(options.some(o => o.label === 'Custom' || o.value === 'custom'), false,
     'Custom is a state the control is put into, never one it offers');
 
-  // The same bargain Dynamic has: one string in two files that do not
-  // import each other.
+  // Again one string in two files.
   const controls = await readFile(
     new URL('../web/assets/js/ui/appearance-controls.ts', import.meta.url), 'utf8');
   assert.equal(controls.match(/CUSTOM = '([a-z0-9-]+)'/)[1], 'custom');
-  // And never a palette name, for the reason Dynamic isn't: a
-  // [data-palette="custom"] block would be a silent clash.
+  // And never a palette name.
   const tokens = await readFile(
     new URL('../web/assets/css/tokens.css', import.meta.url), 'utf8');
   assert.doesNotMatch(tokens, /\[data-palette=["']?custom/);
 });
 
 test('the whimsy stops keep the id the stylesheet sets them by', async () => {
-  // Each of the three is a specimen of the tier it names - serif
-  // italic, sans italic, sans bold - and app.css pins those faces to
-  // #whimsy-stop-labels only. Left to the builder's default the row
-  // would be #opt-whimsy-stops, matching nothing, and all three names
-  // would come out set in whatever face the slider just moved to - the
-  // one thing a specimen must not do.
+  // Each stop's name is a specimen of its tier's face, pinned by CSS to
+  // #whimsy-stop-labels; the builder's default id would match nothing.
   assert.equal(byId('opt-whimsy').stopsId, 'whimsy-stop-labels');
   const css = appCss();
   assert.match(css, /#whimsy-stop-labels span:nth-child\(1\)/);

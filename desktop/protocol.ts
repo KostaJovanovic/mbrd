@@ -16,9 +16,8 @@ const HOST = 'mbrd';
 export const APP_ORIGIN = `app://${HOST}`;
 export const APP_INDEX = `${APP_ORIGIN}/index.html`;
 
-/** The title bar's and the menu panel's pages (desktop/chrome/), built into
- * dist/chrome/ beside main.js. On the app's own origin, so they share
- * tokens.css, the fonts and localStorage with the board. Never part of web/. */
+/** desktop/chrome/, built into dist/chrome/. On the app's origin so it shares
+ * tokens.css, fonts and localStorage with the board. */
 const CHROME_PREFIX = '/__chrome/';
 export const APP_CHROME = `${APP_ORIGIN}${CHROME_PREFIX}`;
 /** An allow-list, not a path join, so this handler reads nothing else in dist/.

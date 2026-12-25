@@ -1,7 +1,5 @@
-// exportScale()'s arithmetic. iOS Safari silently blanks any canvas past
-// 16,777,216 pixels - no throw, no warning - and MAX_EDGE alone permits 64
-// megapixels, four times that. exportScale() was pulled out of
-// renderBoardCanvas() so the area-cap arithmetic could be tested on its own.
+// exportScale(). iOS Safari silently blanks a canvas past 16,777,216 pixels, and
+// MAX_EDGE alone allows 64 megapixels.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,15 +8,11 @@ import {
 } from '../web/assets/js/ui/snapshot.ts';
 import { DEFAULT_SCALE, paperMm, toUnits } from '../web/assets/js/measure.ts';
 
-/** What WebKit will draw. A copy, not imported - importing it would stop
- *  testing the limit if the module's copy ever moved. */
+/** What WebKit draws. Not imported, or a moved limit would pass. */
 const IOS_CEILING = 16777216;
 
-/**
- * The pixels a board of this size comes out as, both sides rounded up as the
- * renderer rounds them. `areaCap` is a parameter because the cap is not
- * universal: any engine but WebKit gets Infinity and the edge cap decides alone.
- */
+/** Output pixels, rounded up as the renderer does. Only WebKit gets an
+ *  `areaCap`. */
 const output = (w, h, maxEdge, areaCap) => {
   const scale = exportScale(w, h, maxEdge, areaCap);
   return { w: Math.max(1, Math.ceil(w * scale)), h: Math.max(1, Math.ceil(h * scale)) };
@@ -41,8 +35,7 @@ test('a long thin board is still held to the edge cap', () => {
 });
 
 test('a big square board is held to the area ceiling where the engine needs it', () => {
-  // The case that was blank on iOS: 6000x5000 cleared the edge cap at
-  // 8000x6667, 53 megapixels.
+  // Passes the edge cap, far over the area one.
   const out = output(6000, 5000, undefined, CAP);
   assert.ok(out.w * out.h <= IOS_CEILING,
     `${out.w}x${out.h} = ${out.w * out.h} px must be inside the ${IOS_CEILING} ceiling`);
@@ -50,9 +43,7 @@ test('a big square board is held to the area ceiling where the engine needs it',
 });
 
 test('an engine with no area limit is not capped at all', () => {
-  // Everything but WebKit draws whatever it is handed, so a desktop export
-  // should stay full-size. The edge cap still applies - that one is about
-  // what a person wants to be handed, not what the engine can hold.
+  // The edge cap still applies: it is about what a person wants.
   const asIs = output(6000, 5000, undefined, Infinity);
   assert.deepEqual(asIs, { w: 6000, h: 5000 }, 'a board inside the edge cap is untouched');
   assert.ok(asIs.w * asIs.h > IOS_CEILING, 'and is deliberately past what WebKit would draw');
@@ -63,9 +54,7 @@ test('an engine with no area limit is not capped at all', () => {
 });
 
 test('the ceiling holds at every shape and size a board can be', () => {
-  // Both sides round *up* after the scale is applied, so a budget set at
-  // exactly the engine's limit would land over it - this proves the cap's
-  // headroom covers that.
+  // Both sides round up, so the cap needs headroom.
   for (const w of [500, 1000, 4096, 6000, 8000, 30000, 120000]) {
     for (const h of [500, 1000, 4096, 6000, 8000, 30000, 120000]) {
       const out = output(w, h, undefined, CAP);
@@ -77,9 +66,7 @@ test('the ceiling holds at every shape and size a board can be', () => {
 });
 
 test('the thumbnail keeps its own tighter budget', () => {
-  // boardThumb() passes max * 4, a smaller ceiling for a different reason,
-  // and it must not loosen once the area cap sits beside it. Checked on the
-  // uncapped side: small because the caller said so, not the engine.
+  // boardThumb() passes max * 4.
   const out = output(6000, 5000, 1440, Infinity);
   assert.ok(Math.max(out.w, out.h) <= 1440, `long edge ${Math.max(out.w, out.h)} must respect the caller's cap`);
 });
@@ -89,8 +76,7 @@ test('the thumbnail keeps its own tighter budget', () => {
 // ---------------------------------------------------------------------------
 
 test('a sheet of A4 at 300 ppi is the pixel size a printer expects', () => {
-  // The export box's default, and the reason it is phrased in ppi at all.
-  // Checked at two board scales: the answer is about the paper, not the board.
+  // The answer depends on the paper, not the board's scale.
   for (const scale of [DEFAULT_SCALE, 1, 12.5]) {
     const a4 = paperMm('a4');
     const ppu = pixelsPerUnit(EXPORT_DEFAULTS.ppi, scale);
@@ -107,8 +93,7 @@ test('ppiOf undoes pixelsPerUnit', () => {
 });
 
 test('an export may enlarge, but never past either ceiling', () => {
-  // `want` above 1 is new: a small board at 300 ppi comes out bigger than
-  // its own size in world units. The ceilings still win over it.
+  // `want` above 1 enlarges; the ceilings still win.
   assert.equal(exportScale(1000, 800, 8000, Infinity, 2.5), 2.5, 'what was asked for, when it fits');
   assert.equal(exportScale(4000, 800, 8000, Infinity, 2.5), 2, 'the edge cap binds first');
   const s = exportScale(3000, 3000, 8000, CAP, 2.5);
@@ -116,8 +101,7 @@ test('an export may enlarge, but never past either ceiling', () => {
 });
 
 test('a shadow stack is read whatever colour syntax the engine computes', () => {
-  // Chromium's computed --item-shadow, verbatim. The export read rgba() only,
-  // so this - every shadow on every board - came back as none.
+  // Chromium's computed --item-shadow uses color(), not rgba().
   const edge = 'color(srgb 0.192157 0.14902 0.105882 / 0.11) 0px 1px 1px 0px, '
     + 'color(srgb 0.192157 0.14902 0.105882 / 0.34) 0px 10px 22px -10px';
   assert.deepEqual(parseShadows(edge), [
@@ -132,8 +116,7 @@ test('a shadow stack is read whatever colour syntax the engine computes', () => 
 });
 
 test('the PDF page is the board\'s real size, not its pixel count', () => {
-  // An A4 picture at 300 ppi must be an A4 page: 595 x 842 points, to the pixel.
-  // It used to be 2480 x 3508 points - a sheet printed four times too wide.
+  // An A4 picture at 300 ppi is a 595 x 842 point page, not 2480 x 3508.
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
   return buildPdf(jpeg, 2480, 3508, 300).text().then(pdf => {
     const box = pdf.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);

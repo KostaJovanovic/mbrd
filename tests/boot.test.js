@@ -24,10 +24,8 @@ const at = path => { globalThis.location.pathname = path; };
 // ---------------------------------------------------------------------------
 
 test('the changelog is the changelog however the host spells it', () => {
-  // The trailing slash was missing, and it's not tidiness: a host redirecting
-  // /patch to /patch/ fell through to isNotFoundPage(), whose not-found arm
-  // suspends the writer but doesn't freeze preferences - so a reader's whimsy
-  // nudges while reading the changelog followed them home to their own board.
+  // A host may redirect /patch to /patch/. Read as not-found, preferences would
+  // not freeze and changes made there would follow home.
   for (const path of ['/patch', '/patch/', '/patch.html']) {
     at(path);
     assert.equal(isPatchPage(), true, path);
@@ -60,9 +58,7 @@ const DEPS = {
 };
 
 test('a board that has not been read back yet is not called saved', () => {
-  // The ladder is documented as falling towards 'unknown', not reassurance -
-  // this rung fell the other way: at boot nothing is dirty, so the clean-board
-  // rung answered 'saved' about a store nobody had opened yet.
+  // At boot nothing is dirty, but the store is unread: not 'saved'.
   initSession(DEPS);
   const during = boardSafety();
   assert.equal(during.state, 'unknown');

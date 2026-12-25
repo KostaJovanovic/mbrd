@@ -1,11 +1,6 @@
-// What a media container states about itself, checked against files built here.
-//
-// The failure mode is not a crash - it's a plausible, wrong number: a
-// two-minute song reported as forty seconds from a field read four bytes
-// early, with nothing on screen to say so. Each container is written forwards
-// from its own spec, duration chosen as checkable arithmetic, builders kept
-// minimal (a WAV with no data, an MP4 with no frames). Same reasoning as
-// tests/artwork.test.js: a checked-in .mkv is a binary nobody can read.
+// What a media container states about itself (import/containers.ts), on minimal
+// files built here from each spec. The failure to catch is a plausible wrong
+// number, not a crash.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,9 +8,7 @@ import assert from 'node:assert/strict';
 import { mediaFacts } from '../web/assets/js/import/containers.ts';
 import { le16, le32, be16, be32 } from './helpers.js';
 
-// ---------------------------------------------------------------------------
-// Builders
-// ---------------------------------------------------------------------------
+// --- Builders ---
 
 const bytes = (...parts) => {
   const flat = parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : [...p]));
@@ -26,8 +19,7 @@ const le64 = n => [...le32(n >>> 0), ...le32(Math.floor(n / 0x100000000))];
 const zeros = n => new Uint8Array(n);
 
 const file = (data, name = 'clip.bin') => new File([data], name);
-// mediaFacts() takes the extension rather than the name - two of its fourteen
-// branches need it, and every caller in the app has it to hand.
+// mediaFacts() takes the extension, not the name.
 const facts = (data, name = 'clip.bin') => mediaFacts(file(data, name), name.split('.').pop());
 
 /** A RIFF or IFF chunk: name, length, payload, and the pad byte on an odd one. */
@@ -81,13 +73,10 @@ function mp3Frame({ frames = 0, mono = false } = {}) {
   return bytes(head, pad, xing, zeros(64));
 }
 
-// ---------------------------------------------------------------------------
-// RIFF
-// ---------------------------------------------------------------------------
+// --- RIFF ---
 
 test('a WAV states its length in bytes and its rate in the fmt chunk', async () => {
-  // 44100 Hz stereo 16-bit is 176400 bytes/sec - the parser divides rather
-  // than guesses.
+  // 44100 Hz stereo 16-bit is 176400 bytes/sec.
   const fmt = chunk('fmt ', [...le16(1), ...le16(2), ...le32(44100), ...le32(176400), ...le16(4), ...le16(16)]);
   const data = chunk('data', zeros(176400 * 3));
   const wav = bytes('RIFF', le32(4 + fmt.length + data.length), 'WAVE', fmt, data);
@@ -115,8 +104,7 @@ test('an AVI states its frame count and its picture size', async () => {
 });
 
 test('an AIFF sample rate is read out of its 80-bit float', async () => {
-  // The one field here that's an extended-precision float, and most likely to
-  // be read wrong: 44100 frames is one second.
+  // 5 seconds of frames.
   const comm = chunk('COMM', [...be16(2), ...be32(44100 * 5), ...be16(16), ...ext80(44100)], false);
   const aiff = bytes('FORM', be32(4 + comm.length), 'AIFF', comm);
   const f = await facts(aiff, 'take.aiff');
@@ -132,13 +120,10 @@ test('an AIFC is read by the same walk as an AIFF', async () => {
   assert.equal((await facts(aifc, 'take.aifc')).duration, 1);
 });
 
-// ---------------------------------------------------------------------------
-// FLAC and Ogg
-// ---------------------------------------------------------------------------
+// --- FLAC and Ogg ---
 
 test('FLAC counts its own samples in STREAMINFO', async () => {
-  // 44100 Hz, 2 channels, 16-bit, 441000 samples = ten seconds, all packed
-  // across eight bytes with no byte boundary aligned to any field.
+  // 44100 Hz, stereo, 16-bit, 441000 samples, bit-packed across eight bytes.
   const info = zeros(34);
   info[10] = 0x0a; info[11] = 0xc4; info[12] = 0x42;
   info[13] = 0xf0;                                        // bit depth's low bits
@@ -172,8 +157,7 @@ test('Ogg Theora states the picture, and no duration it cannot count', async () 
 });
 
 test('Opus counts granules at 48 kHz and drops its pre-skip', async () => {
-  // 312 samples of warm-up every player subtracts - the difference between
-  // agreeing with the player and being 6ms long.
+  // 312 samples of pre-skip, which players subtract.
   const head = bytes('OpusHead', [1, 2], le16(312), le32(44100), le16(0), [0]);
   const f = await facts(ogg(head, 48000 * 2 + 312), 'song.opus');
   assert.equal(f.container, 'Opus');
@@ -181,9 +165,7 @@ test('Opus counts granules at 48 kHz and drops its pre-skip', async () => {
   assert.equal(f.duration, 2);
 });
 
-// ---------------------------------------------------------------------------
-// MPEG audio
-// ---------------------------------------------------------------------------
+// --- MPEG audio ---
 
 test('a VBR MP3 is measured from its Xing frame count', async () => {
   // 38 frames of 1152 samples at 44100 - the only count a VBR file carries.
@@ -206,9 +188,7 @@ test('an ID3 tag in front of the audio is stepped over', async () => {
   assert.ok(Math.abs(f.duration - (100 * 1152) / 44100) < 1e-9);
 });
 
-// ---------------------------------------------------------------------------
-// MP4
-// ---------------------------------------------------------------------------
+// --- MP4 ---
 
 test('an MP4 states its duration in mvhd and its picture in tkhd', async () => {
   // timescale 600, duration 3600 = six seconds; 1920x1080 as 16.16 fixed
@@ -246,9 +226,7 @@ test('a 64-bit mvhd is read as one', async () => {
   assert.equal(f.duration, 12);
 });
 
-// ---------------------------------------------------------------------------
-// Matroska
-// ---------------------------------------------------------------------------
+// --- Matroska ---
 
 test('a Matroska file states its duration in scaled ticks', async () => {
   // TimecodeScale is a million nanoseconds (a millisecond a tick); Duration
@@ -275,9 +253,7 @@ test('a Matroska duration written as an integer is still read', async () => {
   assert.equal((await facts(mkv, 'song.mka')).duration, 2);
 });
 
-// ---------------------------------------------------------------------------
-// ASF and FLV
-// ---------------------------------------------------------------------------
+// --- ASF and FLV ---
 
 const ASF_HEADER = [0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11,
   0xa6, 0xd9, 0x00, 0xaa, 0x00, 0x62, 0xce, 0x6c];
@@ -289,7 +265,7 @@ const ASF_VIDEO = [0xc0, 0xef, 0x19, 0xbc, 0x4d, 0x5b, 0xcf, 0x11,
   0xa8, 0xfd, 0x00, 0x80, 0x5f, 0x5c, 0x44, 0x2b];
 
 test('an ASF play duration has its preroll taken off', async () => {
-  // 100ns units minus a preroll in ms, which every player subtracts.
+  // Duration in 100ns units, preroll in ms.
   const props = bytes(ASF_PROPS, le64(24 + 80),
     zeros(16), le64(0), le64(0), le64(0), le64(30e7), le64(0), le64(3000), zeros(16));
   const stream = bytes(ASF_STREAM, le64(24 + 62),
@@ -320,9 +296,7 @@ test('an FLV is read out of its onMetaData', async () => {
   assert.equal(f.height, 480);
 });
 
-// ---------------------------------------------------------------------------
-// The elementary streams
-// ---------------------------------------------------------------------------
+// --- Elementary streams ---
 
 test('AC-3 is constant bitrate, so one frame header measures the file', async () => {
   // fscod 0 is 48kHz; frmsizecod 20 is 768 bytes/frame, 1536 samples/frame.
@@ -360,7 +334,7 @@ test('DTS reads its block count and frame size across byte boundaries', async ()
 });
 
 test('AMR is counted frame by frame at fifty a second', async () => {
-  // Mode 7 is 32 bytes/frame, mode 15 is one empty byte - both 20ms, why this walks.
+  // Mode 7 is 32 bytes, mode 15 one byte; both 20ms, so frames are walked.
   const speech = bytes([7 << 3], zeros(31));
   const quiet = bytes([15 << 3]);
   const amr = bytes('#!AMR\n', ...Array.from({ length: 50 }, (_, i) => (i % 2 ? quiet : speech)));
@@ -378,9 +352,7 @@ test('a wideband AMR is the same walk with a different table', async () => {
   assert.equal(f.duration, 0.5);
 });
 
-// ---------------------------------------------------------------------------
-// MPEG streams
-// ---------------------------------------------------------------------------
+// --- MPEG streams ---
 
 /** A 33-bit MPEG timestamp, written the way a PES header carries it: three
  *  bits, a marker, eight, seven, a marker, eight, seven and a marker. */
@@ -451,12 +423,9 @@ test('a stream whose stamps run backwards states no duration', async () => {
   assert.equal(f.width, 1280);
 });
 
-// ---------------------------------------------------------------------------
-// H.264 and H.265
-// ---------------------------------------------------------------------------
+// --- H.264 and H.265 ---
 
-/** A bit writer, which is the only way to build an Exp-Golomb parameter set -
- *  the inverse of the reader in import/containers.ts. */
+/** Writes Exp-Golomb bits, the inverse of the reader in import/containers.ts. */
 class BitWriter {
   constructor() { this.bits = []; }
   u(n, v) { for (let i = n - 1; i >= 0; i--) this.bits.push((v >> i) & 1); return this; }
@@ -480,8 +449,7 @@ function avcSps(w, h, profile = 66) {
   const r = new BitWriter();
   r.u(8, profile).u(8, 0).u(8, 40);
   r.ue(0);                    // seq_parameter_set_id
-  // High profiles carry four more fields plus a scaling-list flag first - the
-  // one branch the reader has.
+  // High profiles carry extra fields first.
   if (profile === 100) {
     r.ue(1);                  // chroma_format_idc: 4:2:0
     r.ue(0).ue(0);            // bit depths
@@ -545,9 +513,8 @@ test('a start code with no parameter set behind it answers null', async () => {
 });
 
 test('a truncated parameter set answers nothing absurd', async () => {
-  // A parameter set cut short and padded is, byte for byte, a different and
-  // readable one - the claim isn't that the answer is right, only that it's a
-  // picture size and not an eight-digit number. That bound is clean()'s.
+  // A cut and padded set can parse as another, so only require a sane size
+  // (clean()'s bound).
   const whole = avcSps(1920, 1080);
   for (let cut = 5; cut < whole.length; cut++) {
     const f = await facts(bytes(whole.slice(0, cut), zeros(64)), 'clip.264');
@@ -557,9 +524,7 @@ test('a truncated parameter set answers nothing absurd', async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Refusing
-// ---------------------------------------------------------------------------
+// --- Refusing ---
 
 test('a file that is not a container answers null', async () => {
   const cases = {
@@ -575,9 +540,8 @@ test('a file that is not a container answers null', async () => {
 });
 
 test('a header that states no duration leaves the field absent, not zero', async () => {
-  // A WAV with a fmt chunk and no data parses fine but has no duration.
-  // Callers fall back where the field is missing - a zero would claim the
-  // track is empty, which absence does not.
+  // Callers fall back when the field is missing; a zero would claim an empty
+  // track.
   const fmt = chunk('fmt ', [...le16(1), ...le16(2), ...le32(0), ...le32(0), ...le16(4), ...le16(16)]);
   const wav = bytes('RIFF', le32(4 + fmt.length), 'WAVE', fmt);
   const f = await facts(wav, 'broken.wav');
@@ -587,8 +551,7 @@ test('a header that states no duration leaves the field absent, not zero', async
 });
 
 test('a duration nobody could have recorded is refused', async () => {
-  // A sample rate of one turns a small file into a hundred days; past the
-  // ten-day ceiling the field is dropped rather than shown.
+  // Rate 1 makes a hundred days; past ten days the field is dropped.
   const info = zeros(34);
   info[10] = 0x00; info[11] = 0x00; info[12] = 0x12;      // rate 1, 2 channels
   info[14] = 0xff; info[15] = 0xff; info[16] = 0xff;
@@ -598,8 +561,7 @@ test('a duration nobody could have recorded is refused', async () => {
 });
 
 test('a truncated container is a container that says less', async () => {
-  // Each is a real header cut mid-field - none may throw or answer a number
-  // it didn't read.
+  // A header cut mid-field must not throw.
   const mvhd = atom('mvhd', [0, 0, 0, 0], be32(0), be32(0), be32(600), be32(3600), zeros(80));
   const full = bytes(atom('ftyp', 'isom', be32(512), 'isom'), atom('moov', mvhd));
   for (let cut = 8; cut < full.length; cut += 7) {

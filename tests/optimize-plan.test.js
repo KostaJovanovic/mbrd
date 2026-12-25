@@ -1,8 +1,5 @@
-// What planOptimize() promises, held against what runOptimize() can deliver.
-// The swap at the end of a run rewrites a card's file and its cover and
-// nothing else, so a job for any other reference is work that is encoded,
-// counted as saved, and never applied. The encoders need a browser; the plan
-// does not, and the plan is where the promise is made.
+// planOptimize() may plan only what runOptimize() swaps: a card's file and its
+// cover. Anything else is encoded, counted as saved, and never applied.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,8 +42,7 @@ test('only the file and the cover are planned, because only they are swapped', (
 });
 
 test('a picture that is one card file and another card cover is sized as the file', () => {
-  // The audio card comes first on the board, so it used to reach the shared
-  // hash first and plan it at the cover ceiling for both cards.
+  // The cover user comes first and must not set the ceiling for both.
   loadBoard({
     title: 'T',
     items: [

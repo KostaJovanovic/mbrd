@@ -1,9 +1,5 @@
-// The style tile: the summary, rather than a photograph of the board. The
-// drawing is a card now (canvas/renderers.ts) and untested here (no document
-// in a runner); what is tested is *what goes on it* - the board's live
-// palette, and which pictures: the selection if it contains pictures, else
-// the largest by area. Imported from style-tile.ts, not ui/snapshot.ts,
-// because canvas/ may not import from ui/.
+// What goes on the style tile (style-tile.ts): the selection's pictures, else
+// the largest by area. The drawing (canvas/renderers.ts) needs a document.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,11 +9,8 @@ import { tilePictures, TILE_IMAGES } from '../web/assets/js/style-tile.ts';
 import { fresh, note, photo } from './state-fixtures.js';
 
 const HASH = c => c.repeat(64);
-/**
- * A picture of a given size. Every size here is above MIN_SIZE (48) -
- * below it the board clamps all cards to the same size, and the ordering
- * would come out on the tie-break instead of the thing under test.
- */
+/** A picture of a given size. Sizes stay above MIN_SIZE (48), below which the
+ *  board clamps them all alike. */
 const pic = (id, w, h) => photo({ id, w, h, asset: { hash: HASH(id[0]) } });
 
 beforeEach(() => {
@@ -31,8 +24,7 @@ test('with nothing selected it takes the largest pictures', () => {
 });
 
 test('it takes at most TILE_IMAGES, largest first', () => {
-  // Against the constant, not a literal: the number changed once already,
-  // and the point of the test is the cap, not the value.
+
   addItems([pic('a', 60, 60), pic('b', 80, 80), pic('c', 100, 100),
     pic('d', 120, 120), pic('e', 140, 140), pic('f', 160, 160)]);
   assert.equal(tilePictures(null).length, TILE_IMAGES);
@@ -47,8 +39,7 @@ test('a selection is the curation, and beats size', () => {
 });
 
 test('a selection with no pictures in it falls through to the board', () => {
-  // Three notes selected is not a curation of pictures; honouring it
-  // literally would export a tile with no images, which looks broken.
+  // Honouring it would export a tile with no images.
   const [n] = addItems([note({ id: 'n1' })]);
   addItems([pic('a', 100, 100)]);
   const picked = tilePictures(new Set([n.id])).map(p => p.id);
@@ -56,15 +47,13 @@ test('a selection with no pictures in it falls through to the board', () => {
 });
 
 test('cards with no bytes are not offered as pictures', () => {
-  // An image card whose asset never arrived would be an empty box on the tile.
+  // It would be an empty box on the tile.
   addItems([photo({ id: 'empty', w: 900, h: 900 }), pic('a', 10, 10)]);
   assert.deepEqual(tilePictures(null).map(p => p.id), ['a']);
 });
 
 test('the tile is the same twice for an unchanged board', () => {
-  // Identically sized cards would otherwise come out in item-list order, and
-  // an export that shuffles between two presses can't be checked against
-  // the last one sent.
+  // Equal sizes must not shuffle between two exports.
   addItems([pic('a', 100, 100), pic('b', 100, 100), pic('c', 100, 100)]);
   const first = tilePictures(null).map(p => p.id);
   assert.deepEqual(tilePictures(null).map(p => p.id), first);

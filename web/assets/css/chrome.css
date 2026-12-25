@@ -2,15 +2,10 @@
    HUD, toolbar, now-playing bar
    --------------------------------------------------------- */
 
-/* The chrome over the board keeps a compositor layer of its own for good.
-   Without one it is drawn into whichever layer it overlaps, and while a zoom
-   moves the board the cards are layers of their own: as they slid under and
-   out from under these, Chromium re-sorted the chrome into new layers, which
-   start with no pixels, and the whole interface vanished for a frame at a time
-   (Galaxy S22+, a sweep through 20-45%: in 30 frames of 440, to 2). Opacity and
-   not transform: a transform hint would become the containing block of the
-   fixed children (#drawer-dock's #history-ctl on a phone), and none of these blur what is
-   behind them, which is what an opacity hint would cut off. */
+/* The chrome keeps a compositor layer of its own, or Chromium re-sorts it as
+   cards move under it during a zoom and it vanishes for a frame. Opacity, not
+   transform: a transform hint becomes the containing block of the fixed
+   children (#history-ctl on a phone). */
 #menu-btn, #mobile-header-edit-btn, #mobile-find-btn, #mobile-board-header,
 #drawer-dock, #corner, #toolbar, #pen-bar, #board-path,
 #timeline-strip, #nowplaying, #tour, #sidebar, #header-panel {
@@ -32,10 +27,8 @@
   transition: opacity var(--dur-base) var(--ease);
 }
 
-/* ---- the bars on the glass ----
-   The zoom controls, undo and redo, and the toolbar's tools: the panel's row
-   (sidebar.css) lying down. Each button is a shape of its own, set in from the
-   bar by 4 and filled on hover, and a line stands only between two groups. */
+/* The bars on the glass: zoom, undo/redo and the toolbar. Buttons are set in
+   by 4 from the bar; a line stands only between two groups. */
 :root {
   --bar-in: max(0px, calc(var(--leaf) - 4px));   /* concentric with the bar */
   /* Undo and redo, their gap and the inset: what the phone's foot leaves them. */
@@ -62,8 +55,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  /* Square, and even, so the 16px glyph lands on whole pixels: 34, or 37 with
-     a 17 in it at the touch size. */
+  /* Square and even, so the glyph lands on whole pixels. */
   width: calc(var(--chrome-button-h) - 8px);
   padding: 0;
   border: 0;
@@ -109,13 +101,10 @@
   :is(#zoom-ctl, #history-ctl) button:hover:not(:disabled) svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
 :is(#zoom-ctl, #history-ctl) button:active:not(:disabled) svg {
-  /* The glyph presses deeper than a panel button, and scales with the tier's
-     own press: 0.905 at the middle (0.985), 0.85 at Softish (0.93), and 1 at
-     Harsh (1), which says nothing moves. A flat `- 0.08` pressed Harsh too. */
+  /* The glyph presses deeper than a panel button and scales with the tier's
+     press, so a tier where nothing moves (1) stays still. */
   transform: scale(max(0.85, calc(1 - (1 - var(--btn-press)) * 6.33)));
-  /* Press: fast, no overshoot — feedback, not decoration. --ease rather than
-     --ease-in: an ease-in spends its first frames barely moving, and those are
-     the frames the finger is waiting on. */
+  /* --ease, not ease-in: the first frames must move under the finger. */
   transition: transform var(--dur-fast) var(--ease);
 }
 /* Wide enough for 1600%, so the +/- buttons never shift. */
@@ -125,12 +114,11 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-/* Toggle between two icons — wrappers, not shadow-DOM <use> targets. */
+/* Toggle wrappers: CSS cannot reach inside a <use> shadow tree. */
 #zoom-lock .lock-shut, #zoom-lock[aria-pressed="true"] .lock-open { display: none; }
 #zoom-lock[aria-pressed="true"] .lock-shut { display: inline; }
 /* Held: filled, as an armed tool on the toolbar is. */
 #zoom-ctl > #zoom-lock[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); }
-/* The body wash is in i-lock-shut itself (currentColor 18%). */
 
 /* ---------------------------------------------------------
    The toolbar (ui/toolbar.ts)
@@ -140,11 +128,8 @@
 :root { --toolbar-h: var(--chrome-button-h); }
 
 #toolbar {
-  /* The room the bar is centred in: clear of the menu button at the left and
-     of its twin at the right, and of a panel open at either side (below). The
-     bar moves over rather than going (research/old/done-2026-09-15.md,
-     R11), and ui/toolbar.ts drops the words, then the rarer tools, as the
-     room shrinks. */
+  /* The room the bar is centred in: clear of the corner buttons and of an open
+     panel. ui/toolbar.ts drops words, then rarer tools, as it shrinks. */
   --tb-left: calc(max(16px, env(safe-area-inset-left)) + var(--chrome-button-w) + 12px);
   --tb-right: calc(max(16px, env(safe-area-inset-right)) + var(--chrome-button-w) + 12px);
   position: fixed;
@@ -157,23 +142,19 @@
   display: flex;
   align-items: stretch;
   height: var(--toolbar-h);
-  /* The ring inside the bar, over its buttons, as on #zoom-ctl: a border would
-     take its width off every button's height. */
+  /* Ring inside, not a border: see #zoom-ctl. */
   outline: var(--hairline) solid var(--rule-2);
   outline-offset: calc(-1 * var(--hairline));
   border-radius: var(--leaf);
   overflow: hidden;
   background: var(--paper-card);
-  /* --shadow-1: same elevation as every other glass control. */
   box-shadow: var(--shadow-1);
   -webkit-user-select: none;
   user-select: none;
   transition: opacity var(--dur-base) var(--ease), visibility 0s, left var(--dur-base) var(--ease);
 }
-/* Crossing the phone width moves the bar between the top and the foot
-   (ui/toolbar.ts sets the class). It fades in where it lands: the `left`
-   transition above is for a panel nudging it along its own edge, and at the
-   crossing it flew the bar across the window. */
+/* Crossing the phone width moves the bar between top and foot (class set by
+   ui/toolbar.ts): fade in, or the `left` transition flies it across. */
 #toolbar.is-relaid {
   transition: none;
   animation: toolbar-relaid var(--dur-base) var(--ease);
@@ -189,13 +170,10 @@
   --tb-right: calc(max(var(--panel-inset), env(safe-area-inset-right)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
 }
 
-/* The steps ui/toolbar.ts takes as the room shrinks: every tool with its
-   word, then icons only, then Colour, Link and Stickers behind More, as the
-   phone has them. The move from one to the next is its morph(), in script,
-   because the fit has to measure the new step before anything is drawn. */
+/* ui/toolbar.ts's steps as room shrinks: words, icons only, then rarer tools
+   behind More. It moves between them in script (morph()), to measure first. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button span { display: none; }
-/* Icons only: each tool one square, and no lift under it: the 2px that raises a
-   word put a lone icon 1px high. */
+/* Icons only: square, and no 2px lift, which puts a lone icon 1px high. */
 #toolbar:is([data-fit="icons"], [data-fit="more"]) button {
   width: calc(var(--chrome-button-h) - 8px);
   padding: 0;
@@ -213,9 +191,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  /* Fill the bar; the bar carries the height. The 2px under the content lifts
-     it 1px over the middle: a word's weight is its lowercase, which sits under
-     the middle its capitals are centred on, so a centred row read as low. */
+  /* The 2px under the content lifts it 1px: a centred word reads as low. */
   height: 100%;
   width: auto;
   padding: 0 11px 2px;
@@ -233,7 +209,7 @@
 /* The same two ids, so a tool held back (Draw, until Enable drawing) stays gone. */
 #toolbar #toolbar-tools button[hidden] { display: none; }
 
-/* Mobile-only tool (the More button); hidden on desktop. */
+/* Phone-only tool (More). */
 #toolbar [data-mobile] { display: none; }
 
 #toolbar button:active { background: var(--paper-3); color: var(--accent-deep); }
@@ -242,19 +218,13 @@
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-line) * -1);
 }
-/* A button whose flyout is down (ui/flyout.ts), held at the hover look while
-   the pointer is off it and inside the panel.
-   Without this the button goes cold the moment you reach for a row in its own
-   menu, and the panel is left hanging off a bar with nothing on it to say which
-   tool it belongs to.
-   #toolbar-toggle wears the same attribute on a phone, and being lit while the
-   drawer it opened is out is right there too. */
+/* A button whose flyout is down (ui/flyout.ts) keeps the hover look, so the
+   menu shows which tool it belongs to. */
 #toolbar button[aria-expanded="true"] { background: var(--paper-2); color: var(--accent-deep); }
 #toolbar svg {
-  /* Even, in the even bar: 17 put every icon on a half pixel. */
+  /* Even, or every icon lands on a half pixel. */
   width: 16px; height: 16px;
   color: var(--ink-3);
-  /* The glyph takes the reaction and not the button, as on the zoom bar. */
   transition: transform var(--dur-base) var(--ease-back), color var(--dur-fast) var(--ease);
 }
 #toolbar button:is([aria-expanded="true"], [aria-pressed="true"]) svg { color: inherit; }
@@ -263,26 +233,16 @@
   #toolbar button:hover svg { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
 #toolbar button:active svg {
-  /* The glyph press, argued at #zoom-ctl's copy of this line. */
+  /* Press and curve: see the zoom bar's glyph. */
   transform: scale(max(0.85, calc(1 - (1 - var(--btn-press)) * 6.33)));
-  /* The press curve, argued at #zoom-ctl's copy of this line. */
   transition: transform var(--dur-fast) var(--ease);
 }
 
 /* An armed tool: the panel's pressed row. */
 #toolbar button[aria-pressed="true"] { background: var(--paper-3); }
 
-/* On a phone the bar goes while a panel is open: there the panel is the
-   screen, and there is no room beside it to move to. Wider, the bar moves
-   over into the room the panel leaves (above), which the maintainer asked for
-   in place of the fade it had at every width (R11). The fade was there
-   because a centred bar walks inward as it grows while a panel's edge stays,
-   and a first tool under the panel is an overlap nobody reports for months.
-   Centring in the room left over, and measuring what fits it, answers the
-   same overlap without a width to keep in step with the tools.
-
-   visibility carries the delay so it leaves the tab order only once the fade
-   has finished, and comes back the instant the panel starts to close. */
+/* On a phone the panel is the screen, so the bar goes. The visibility delay
+   takes it out of the tab order only once the fade is done. */
 @media (max-width: 700px) {
   :is(#sidebar, #header-panel).is-open ~ #toolbar {
     opacity: 0;
@@ -431,14 +391,13 @@
    The now-playing bar (ui/nowplaying.ts)
    --------------------------------------------------------- */
 
-/* The player's gap along the foot. --foot-left and --foot-right say what it must
-   not sit on: the bin's row on the left, the zoom cluster on the right. */
+/* --foot-left and --foot-right keep the player off the bin's row and the zoom
+   cluster. */
 :root {
   /* The docked Timeline's height, 0 while it is closed. ui/timeline-view.ts
      writes it; #viewport and everything anchored to the bottom edge add it. */
   --dock: 0px;
-  /* The bin row (drawer, undo, redo) and the corner stack: what each inset
-     keeps clear, named so a board that does not draw one can say so. */
+  /* Named so a board that draws neither can zero them. */
   --foot-bin-w: calc(var(--chrome-button-w) + 8px + var(--history-w));
   --foot-corner-w: 214px;
   --foot-gap: 12px;
@@ -447,29 +406,13 @@
   --foot-right: calc(max(16px, env(safe-area-inset-right))
                      + var(--foot-corner-w) + var(--foot-gap));
 }
-/* An inset is the furniture on its side, so it goes where the furniture goes.
-   The Mobile board draws no zoom cluster (canvas.css), and the Playlist draws
-   no bin row (mobile.css). The gap used to keep room for both anyway, and on
-   the Playlist that room was 400px of nothing: it squeezed the player to half
-   the list's width and pushed it off the list's centre line. */
+/* The Mobile board draws no zoom cluster, and the Playlist no bin row. */
 :root[data-board-mode="mobile"] { --foot-corner-w: 0px; }
 :root[data-board-mode="mobile"][data-feed-lens="playlist"] { --foot-bin-w: 0px; }
 
-/* The now-playing bar in that gap. --np-w caps it - a player is a control and
-   does not want to be a metre wide, which is the one way it differs from the
-   strip, which does - and it is centred on the *window*, not on the gap.
-
-   The gap is lopsided by design: the bin row is three buttons, the zoom
-   cluster is 214px, and a panel opens at one end only. Centring inside it put
-   the bar 43px left of the middle on every board, and off the column of the
-   Feed and the Playlist, which are centred on the window. So the insets say
-   only where the bar must not go: the clamp keeps it on the window's centre
-   line while the room allows, and slides it only as far as the furniture on
-   one side pushes it.
-
-   Same card as the add bar next door: the same paper, the same hairline, the
-   same --leaf corner. It shares an edge with that bar on a phone, and two
-   objects on one edge wearing two different corners read as two strips. */
+/* The now-playing bar. Centred on the window, not on the lopsided gap (the Feed
+   and Playlist are centred on the window); the insets only say where it must
+   not go. */
 #nowplaying {
   position: fixed;
   z-index: var(--z-chrome);
@@ -479,12 +422,8 @@
   box-sizing: border-box;
   width: var(--np-w);
   left: clamp(var(--foot-left), 50vw - var(--np-w) / 2, 100vw - var(--foot-right) - var(--np-w));
-  /* Two rows and two columns: the transport down the left across both rows, and
-     to the right of it the name-and-controls row over the thin seek line.
-     A grid rather than a column of flex rows, because the play button belongs to
-     both rows at once - it is the bar's one control and it stands beside the
-     whole of what it is playing, rather than sitting in the row of small round
-     buttons at the far end where it used to be the third of four. */
+  /* A grid: the play button spans both rows, name and controls over the seek
+     line. */
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -494,38 +433,15 @@
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--leaf);
   background: var(--paper-card);
-  /* --shadow-1, the one every control on the glass wears. See #toolbar. */
   box-shadow: var(--shadow-1);
   -webkit-user-select: none;
   user-select: none;
 }
 #nowplaying[hidden] { display: none; }
-/* And down while a full player that has its own transport is up.
-
-   The bar exists for when you cannot see the thing making the noise. With the
-   Desktop window open you can: its play button and seek line are on screen, and
-   the bar is a second copy of them laid over the bottom of the window showing the
-   first.
-
-   The class ui/playlist.ts writes is `.playlist-transport`, not `.playlist-up`,
-   and the difference has earned itself twice. It is on while the window's
-   transport drives what is sounding, and off for a video card played beside
-   the window, which the window cannot pause - that one gets the bar. The window used to have a
-   second body - an album view, a hero and a list with no transport in it at all,
-   built to use this bar as its transport - and a flag meaning "the window is open"
-   hid the bar there too, leaving that view with no way to play, pause or seek
-   anything. The name says the fact this rule depends on rather than the one that
-   usually comes with it, which is what makes it safe for the next body.
-
-   The Mobile lens used to be listed here too, on the same reasoning - it carried
-   a transport of its own, so `data-feed-lens` stood in for the flag. It does not
-   any more: the lens is a header with Play and Shuffle over a track list, and
-   this bar is its transport, which is the arrangement the flag's own name was
-   written to make room for. The bar is the one player on the phone now.
-
-   It leaves and returns by sliding under the edge rather than blinking, using the
-   same four whimsy-tier properties the bar's own entrance uses; `visibility`
-   rather than `display` so there is a box for that to happen in. */
+/* Down while a player with its own transport is up. ui/playlist.ts writes
+   .playlist-transport only while that transport drives the sound, so a video
+   card played beside the window still gets this bar. visibility, not display,
+   so it can slide. */
 :root.playlist-transport #nowplaying {
   visibility: hidden;
   opacity: 0;
@@ -534,19 +450,14 @@
               transform var(--dur-base) var(--ease),
               visibility 0s linear var(--dur-base);
 }
-/* Reduced motion keeps the fade and drops the slide: hidden where it rests. The
-   bar's own hidden state is the same, and :not() lets it come before that rule. */
+/* Reduced motion: fade, no slide. :not() lets it beat the bar's own rule. */
 @media (prefers-reduced-motion: reduce) {
   :root.playlist-transport #nowplaying,
   #nowplaying:not(.is-up) { transform: none; }
 }
 
-/* The lead, down the left of both rows: play/pause, and Next behind it while
-   there is a list to step through. ui/nowplaying.ts builds it and prepends it,
-   which is why it is the first column without being named in the markup.
-
-   Both rows, explicitly, rather than left to the auto-placement: a Next button
-   that comes and goes must not be able to change what row the name is on. */
+/* Play/pause and Next (ui/nowplaying.ts prepends it). Both rows explicitly, so
+   a Next that comes and goes cannot move the name's row. */
 #nowplaying .np-lead {
   grid-row: 1 / span 2;
   grid-column: 1;
@@ -557,12 +468,7 @@
 #nowplaying .np-top { grid-column: 2; display: flex; align-items: center; gap: 8px; }
 #nowplaying .np-seek { grid-column: 2; }
 
-/* Play/pause, at the size a player's play button is.
-   Filled in the accent rather than drawn in it, which is the one place on the
-   glass that treatment is earned: this is the only control on the bar anybody
-   presses without looking for it, and the four in the cluster are ghosts by
-   comparison on purpose. Same disc the card's own play button wears (.transport
-   .play in media.css), a size up. */
+/* Filled accent disc, like .transport .play (media.css), a size up. */
 #nowplaying .np-play {
   flex: none;
   display: grid;
@@ -581,58 +487,16 @@
 @media (hover: hover) {
   #nowplaying .np-play:hover { scale: var(--btn-grow); }
 }
-/* And the press, which this bar had never had.
-   The comment above says this is the only control on the glass anybody presses
-   without looking for it, which is exactly why the omission mattered: on a phone
-   there was no hover to stand in for it, so the most-pressed button in the app
-   answered a tap with nothing at all until the audio started. Its own curve, for
-   the reason #zoom-ctl's press gives - the transition above settles a disc
-   rising to meet a pointer, over --dur-base and with an overshoot, and a press
-   wants neither. */
+/* A press curve of its own: fast, no overshoot, unlike the hover. */
 #nowplaying .np-play:active {
   scale: var(--btn-press);
   transition: scale var(--dur-fast) var(--ease);
 }
-/* Next is a passenger: it is only there some of the time, so it is one of the
-   quiet round buttons (.np-qbtn, below) rather than a second accent disc. Its
-   own rule is further down, next to the class it shares. */
-
 #nowplaying .np-controls { display: flex; align-items: center; gap: 1px; margin-left: auto; }
-/* Three things in the cluster, all of them always there: open the playlist, the
-   volume, close. Play/pause was the fourth and is the lead now - see the note in
-   ui/nowplaying.ts about which cluster a control belongs in. Shuffle, prev and
-   repeat used to live here too and be shown or hidden off an .is-queue class;
-   they are in the playlist window, beside the list they act on. */
-
-/* Arriving and leaving.
-   It comes up from under the edge of the window and goes back down under it.
-   Not a nudge: the first version of this rose ten pixels and scaled from 0.98,
-   which is an animation by measurement and a pop by eye - a tenth of a second
-   of movement smaller than the bar's own padding. A thing pinned to the bottom
-   of the screen has an obvious place to come from, and using it is what makes
-   the movement legible at all. Hence `100% + 24px` - its own height, and enough
-   again to clear the inset it sits on and the shadow it casts.
-
-   Three characters off one pair of rules, because the personality is in the
-   tokens and not in the markup: how far under it starts, how much smaller, how
-   far tossed, and on what curve. The three tiers set those four at the foot of
-   this file; here it is one transform either way.
-
-   Two transitions, deliberately. The rule below is what plays on the way *in* -
-   longer, and on --ease-back, because arriving is the app answering something
-   and an answer may have some spring in it. The base rule's is what plays on
-   the way *out*: quicker and straight, since leaving is only getting out of the
-   way and a bar that bounced as it left would be asking to be watched. That is
-   the same asymmetry the idle fade makes further down, pointed the other way -
-   the furniture drifts off slowly because nothing asked it to go, where this
-   goes because somebody closed it.
-
-   Both halves of the exit run for the same --dur-fast on purpose:
-   ui/nowplaying.ts ends the exit on the opacity transition, so a transform
-   still running when that fires would be cut off by [hidden].
-
-   pointer-events with the opacity, or a bar faded to nothing would still be a
-   row of buttons sitting over the board. */
+/* Arriving and leaving: up from under the edge, 100% + 24px to clear the inset
+   and shadow. The whimsy tiers set the four --np-* values at the foot of this
+   file. Exit transform and opacity must take the same time: ui/nowplaying.ts
+   hides the bar when the opacity transition ends. */
 #nowplaying {
   --np-under: calc(100% + 24px);
   --np-shrink: 0.98;
@@ -653,24 +517,9 @@
               transform var(--dur-base) var(--np-ease);
 }
 
-/* The sidebar no longer takes it off the screen - it moves over instead. A
-   player is the one piece of chrome whose job continues while you are doing
-   something else, and hiding it meant the only way to stop a track was to close
-   the panel you had just opened. The bin and the add bar still go, because what
-   they do is on the board the panel is covering.
-
-   One number: the left gutter clears the panel rather than the trash. The bar
-   stays on the window's centre line while that leaves it room, then slides
-   right, then loses width - it never slides under the sidebar.
-
-   The general sibling combinator only looks forward, which is why #sidebar and
-   #header-panel precede #nowplaying in index.html.
-
-   Below 1080px the bar used to step up over the zoom cluster once a panel
-   left it too little room. A bar that jumps a row when a window is resized
-   reads as broken, so it stays on the foot and narrows like at any other
-   width, and sheds what it can spare as it does (the container rules after
-   the bar's parts, below). */
+/* A panel moves the player over rather than hiding it, so a track can still be
+   stopped. #sidebar and #header-panel must precede #nowplaying in index.html
+   (sibling combinator). It narrows instead of stepping up a row. */
 #sidebar.is-open ~ #nowplaying {
   --foot-left: calc(max(var(--panel-inset), env(safe-area-inset-left))
                     + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
@@ -690,10 +539,7 @@
   }
 }
 
-/* The name gets a third of the bar and no more. It is the label on a control,
-   not the content - what somebody is looking at while this is up is the
-   waveform - so a long filename ellipses rather than pushing the transport
-   into a corner. The full one is on the title attribute. */
+/* A long filename ellipses; the full one is on the title attribute. */
 #nowplaying .np-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -704,9 +550,7 @@
   color: var(--ink-2);
 }
 
-/* The seek line under the two rows: elapsed, the line, total. Thin - one row and
-   a couple of pixels of ink - so it reads as a scrubber, not a second waveform.
-   The line is not the measured shape of the sound; a bar is a remote. */
+/* The seek line: elapsed, line, total. */
 #nowplaying .np-seek { display: flex; align-items: center; gap: 8px; }
 #nowplaying .np-time {
   flex: none;
@@ -763,8 +607,8 @@
   animation: seek-wave 3s linear infinite;
 }
 @keyframes seek-wave { to { transform: translateX(-14px); } }
-/* Paused: the scroll stops and the wave cross-fades into the straight line.
-   Scaling the wave to nothing instead left no line at all on some engines. */
+/* Paused: cross-fade to the straight line. Scaling the wave to nothing leaves
+   no line at all on some engines. */
 #nowplaying.is-paused .np-line-fill-wave, .pw-player.is-paused .pw-line-fill-wave { animation-play-state: paused; }
 :root[data-whimsy="0"] #nowplaying.is-paused .np-line-wave-svg,
 :root[data-whimsy="0"] .pw-player.is-paused .pw-line-wave-svg { opacity: 0; }
@@ -774,9 +618,7 @@
   :root[data-whimsy="0"] #nowplaying .np-line-fill-wave,
   :root[data-whimsy="0"] .pw-line-fill-wave { animation: none; }
 }
-/* The volume, and the icon is the label. A word here would be the only text in
-   the bar competing with the track's own name, and a speaker is the one glyph
-   that needs no gloss. */
+/* The volume; the icon is the label. */
 #nowplaying .np-volume {
   flex: none;
   display: flex;
@@ -786,9 +628,7 @@
 #nowplaying .np-volume svg { width: var(--icon-glyph); height: var(--icon-glyph); color: var(--ink-3); }
 #nowplaying .np-volume input { width: 68px; }
 
-/* The right-hand controls: play, and the playlist's shuffle / prev / next /
-   repeat. Round icon buttons, like the close (.sheet-btn, sidebar.css) - and
-   rounded on the same token, so all three follow the corner axis together. */
+/* The quiet round buttons, rounded like .sheet-btn (sidebar.css). */
 #nowplaying .np-qbtn {
   flex: none;
   display: grid;
@@ -807,28 +647,17 @@
   #nowplaying .np-qbtn:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
 #nowplaying .np-qbtn:focus-visible { background: var(--paper-2); color: var(--accent-deep); }
-/* The press: one step further into the paper than the hover, which is what
-   #toolbar's press says with the same two tokens.
-   No transition of its own, unlike the play disc and the two glyph rules up the
-   file: what moves here is a background, and both blocks already run that at
-   --dur-fast on --ease. There is nothing to shorten and no overshoot to undo. */
+/* The press: one step further into the paper than hover. */
 #nowplaying .np-qbtn:active { background: var(--paper-3); }
 #nowplaying .np-qbtn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
 /* An engaged shuffle or repeat reads in the accent. */
 #nowplaying .np-qbtn[aria-pressed="true"] { color: var(--accent-text); }
-/* And one of them comes and goes: Next, which is only on the bar while a list is
-   what is playing (paintNext() in ui/nowplaying.ts). Written here rather than
-   left to the browser because `display: grid` above beats the user-agent's
-   `[hidden] { display: none }`, so without this the button would be there the
-   whole time and merely claim not to be. */
+/* Next comes and goes (paintNext() in ui/nowplaying.ts); display: grid above
+   beats the browser's [hidden] rule. */
 #nowplaying .np-qbtn[hidden] { display: none; }
 
-/* Narrow, it sheds, in the order it can spare things: the volume first (the
-   system has one), then the list button and the two times (the line still
-   seeks). Play, the name and close stay to the last. It narrows instead of
-   stepping up over the zoom cluster - see the panel note above. Measured on
-   the bar and not the window, because a panel open at either side takes the
-   room just as a narrow window does. */
+/* Narrow, it sheds volume first, then the list button and the times. Measured on
+   the bar, not the window: an open panel takes room too. */
 #nowplaying { container: np / inline-size; }
 @container np (max-width: 340px) {
   #nowplaying .np-volume { display: none; }
@@ -840,24 +669,9 @@
 /* ---------------------------------------------------------------------------
    The tour bar (ui/tour.ts)
 
-   The same card as the player next to it - same paper, same hairline, same
-   --leaf corner - because on a board that is playing something the two share an
-   edge, and two objects on one edge wearing two different corners read as two
-   unrelated strips. That is the argument #nowplaying makes about the add bar,
-   one object over.
-
-   In the same slot, and lifted clear of the player when there is one. The
-   combinator only looks forward, which is why #tour sits *after* #nowplaying in
-   index.html while #toolbar sits before it: this rule needs to see the player
-   from the tour, and the player's own needs to see the toolbar from the player.
-   Both directions are load-bearing and neither is reorderable.
-
-   Not on the idle list below, and that is deliberate rather than an omission. A
-   stop is something you look at, and looking at one for fifteen still seconds is
-   the normal case rather than the absent one - a bar that faded out while you
-   read would take pointer-events with it and leave the tour with no visible way
-   on or out. The board's own furniture still goes; this stays, because it is the
-   thing the board is currently being read through. */
+   Same card and slot as the player, lifted clear of it. #tour must sit after
+   #nowplaying in index.html and #toolbar before it (sibling combinators). Not on
+   the idle list: reading a stop is still time, and the way out must stay. */
 /* The bar at the foot, the tour's and the tour editor's. */
 #tour, #tour-editor {
   position: fixed;
@@ -900,13 +714,11 @@
   gap: 2px;
   padding: 8px 8px 6px;
 }
-/* Above the player rather than over it. The sum is each term named: the bar's
-   own height at this padding, plus the gap the player keeps from the edge. */
+/* Above the player: its height at this padding (76px) plus its edge gap. */
 #nowplaying:not([hidden]) ~ #tour {
   bottom: calc(calc(max(14px, env(safe-area-inset-bottom)) + var(--dock)) + 76px);
 }
-/* And out of the sidebar's way, on the one side it opens from. The player next
-   door loses width here; this one is content-width already, so it moves. */
+/* Out of the panels' way: it moves rather than narrows. */
 #sidebar.is-open ~ #tour {
   left: calc(max(var(--panel-inset), env(safe-area-inset-left))
              + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
@@ -916,24 +728,17 @@
               + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
 }
 
-/* Two rows. The top one is what this stop is and what is said about it, the
-   full width of the bar. The name ellipses rather than widening the bar - the
-   same bargain the track name makes in the bar below. */
+/* Top row: what this stop is and what is said about it. */
 #tour .tour-where {
   min-width: 0;
   padding: 0 6px 2px;
 }
-/* The bottom one: back, how far, forward, and out at the far end. Nothing that
-   edits the tour - that is the editor's (ui/tour-edit.ts). */
+/* Bottom row: back, count, forward, close. Editing is ui/tour-edit.ts's. */
 #tour .tour-controls {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-/* Both sizes here were the scale's own values written as numbers - 13 is
-   --t-small and 11 is --t-tiny at the middle tier - so they read as on-scale
-   and behaved as off-scale, holding still while every other piece of chrome
-   stepped with the axis. Sorted on-scale by the visual audit's item 2. */
 #tour .tour-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -941,15 +746,9 @@
   font-size: var(--t-small);
   color: var(--ink);
 }
-/* The line somebody wrote for this stop. Between the name and the counter
-   because that is the order they are read in - what this is, what is being said
-   about it, how far through you are - and in the ink the name is not, so the
-   two are told apart at a glance rather than by position alone. Two lines at
-   most: a caption is a sentence under a name, and one that ran to five would
-   push the counter off a bar this size.
-   Both lines are held even for a short caption or none, so stepping between
-   stops never moves the bar's top edge (it is anchored at the foot). Shown only
-   on a tour with a caption somewhere in it (ui/tour.ts paint). */
+/* The stop's caption, two lines at most. Both are held even when empty, so
+   stepping never moves the bar's top edge. Shown only on a tour that has a
+   caption (ui/tour.ts paint). */
 #tour .tour-caption {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -965,21 +764,14 @@
 #tour .tour-caption[hidden] { display: none; }
 #tour .tour-count {
   flex: none;
-  /* Whole pixels, not 4.5em: 4.5 of 11px is 49.5, and the button after it
-     landed on a half pixel. */
+  /* Whole pixels, or the next button lands on a half pixel. */
   min-width: 50px;
   text-align: center;
   font-size: var(--t-tiny);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-/* The three buttons, and there is one rule for all three. Back, forward and out
-   are the whole of what this bar does, they sit on one strip within a few pixels
-   of each other, and nothing distinguishes them that the glyph does not already
-   say - so the close used to carry a divider, a squared-off pair of corners and
-   a glyph three pixels smaller than its neighbours', and read as a fourth kind
-   of control borrowed from somewhere else. Anything added here goes on
-   `#tour button` or it goes on none of them. */
+/* One rule for all three buttons, the close included. */
 #tour button {
   flex: none;
   display: grid;
@@ -998,73 +790,34 @@
 @media (hover: hover) {
   #tour button:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
 }
-/* :not(:disabled) on the press as well as on the hover. The two at the ends are
-   dead by design - see the clamp in stepTour() - and a dead button that darkens
-   under a finger is the one saying it will do something. */
+/* A dead end button (stepTour() clamps) must not darken under a press. */
 #tour button:active:not(:disabled) { background: var(--paper-3); }
-/* Greyed at the ends. Clamped rather than wrapped - see stepTour() - so the
-   first and last stops each have one dead button, and it has to look dead:
-   half as strong as the grey a live one rests in, as the zoom cluster's are. */
+/* Half strength when dead, as on the zoom cluster. */
 #tour button:disabled { color: color-mix(in srgb, var(--ink-3) 55%, transparent); cursor: default; }
 #tour button:focus-visible:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
 #tour button svg { width: var(--icon-glyph); height: var(--icon-glyph); }
-/* The one thing the close does not share, and it is space rather than shape:
-   stepping and leaving are different errands, so it keeps the far end of the
-   strip, where it sat while the stop's actions filled the middle. */
+/* Leaving keeps the far end. */
 #tour .tour-close { margin-left: auto; }
 
-/* Idle - fifteen seconds of nothing, and the furniture goes.
-   ui/idle.ts puts the class on and takes it off; what counts as "something
-   happened" is decided there.
-
-   pointer-events with it, and that pairing is the whole safety of this: a
-   control faded to nothing that could still be pressed would be a mine, and
-   the first tap has to be the one that brings the bar back rather than one
-   that lands on an invisible Empty.
-
-   Much slower going than coming, and the gap is the point. Leaving is the app
-   getting out of the way: a drift long enough that the eye never catches the
-   moment it starts, so the board is simply clear rather than visibly emptied.
-   Arriving answers something the user just did, and an answer is late at a
-   quarter of a second - the base rules on each element carry that quick half.
-   A multiple of --dur-base rather than a fixed time, so the three whimsy tiers
-   keep their own tempo instead of all drifting off at the middle one's. */
-/* The window's own bar is absent from this list and from the tour's below, and
-   the reason is the same for both: it is the frame and not the furniture. No
-   window on any desktop empties its caption because nobody moved the mouse, and
-   a strip that stayed while the three buttons inside it faded would read as a
-   bar that had broken rather than an app being quiet. */
+/* Idle (ui/idle.ts): the furniture fades out, slowly; it comes back quickly.
+   pointer-events goes too, so a faded control cannot be pressed. The window's
+   own title bar is not listed: it is the frame. */
 :root.is-idle #menu-btn,
 :root.is-idle #mobile-header-edit-btn,
 :root.is-idle #mobile-find-btn,
 :root.is-idle #drawer-dock,
 :root.is-idle #corner,
-/* The toolbar goes with the rest, and it is the one entry here worth arguing
-   about: everything else on this list reports or controls the view, and this
-   one is where things are made. It fades anyway, because a creation surface
-   that stayed lit over a board nobody is touching would be the only object on
-   screen still talking. If that reads wrong in the hand the answer is a longer
-   timer for this one element, not an exemption from fading. */
 :root.is-idle #toolbar,
-/* The Timeline too, though it is docked: the board takes its band while it is
-   gone and is held still as it does (canvas.css, #viewport), so nothing jumps
-   either way. Except while Play runs, which is the tour's case -
-   a replay is watched without a hand on anything, and the bar is what it is
-   watched on. */
+/* The Timeline too, except while Play runs: the board is held still as it goes
+   (canvas.css, #viewport). */
 :root.is-idle:not(.is-replaying) #timeline-strip,
-/* Including the player, and it is worth saying why: something audible with its
-   controls faded out sounds like a thing that cannot be stopped. It can - any
-   pointer move, key or wheel brings the whole set back inside a quarter of a
-   second, which is faster than reaching for it - and exempting it would leave
-   one lit panel on an otherwise empty board for as long as a track runs. */
 :root.is-idle #nowplaying {
   opacity: 0;
   pointer-events: none;
   transition: opacity calc(var(--dur-base) * 6) var(--ease);
 }
-/* The sidebar too, hidden and not closed: it comes back open, where it was.
-   Never on a phone: there it is the screen being read, and the tap that woke
-   it would also press the row it landed on. */
+/* The sidebar too, hidden not closed. Not on touch: the waking tap would press
+   the row under it. */
 @media not all and (pointer: coarse) {
   :root.is-idle #sidebar {
     opacity: 0;
@@ -1074,36 +827,10 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Touring - the board being shown rather than worked on. ui/tour.ts puts the
-   class on <html> at the first stop and takes it off at the end. And the same
-   list again for .is-tour-edit, which ui/tour-edit.ts puts on while the tour is
-   being *built*: the mode marks every card on the board and the marks are the
-   editor, so a panel over the third of the board they are on is the one thing
-   that must not be there. Two classes rather than one, because the two modes
-   differ everywhere else - a tour freezes the board (see pressIntent() in
-   canvas/input.ts) and building one leaves every gesture alone.
-
-   The idle list above, plus the two panels, and going for a different reason.
-   Idle is the app noticing nobody is there and stepping back for a moment;
-   this is the app being told to get out of the way for as long as a tour lasts,
-   and nothing here comes back on a pointer move - the way back is ending the
-   tour. Same pairing of opacity with pointer-events, and for the same safety:
-   a faded control that could still be pressed is a mine.
-
-   Quick rather than the idle fade's six beats. A tour starts on a press and the
-   first stop is already flying; furniture drifting out over three seconds would
-   still be leaving while the camera arrived.
-
-   The two panels are hidden rather than closed, because a panel left open is a
-   decision somebody made - it is exactly where they left it when the tour ends.
-   #tour itself is not on the list, and neither is #toast: see presentation()
-   in ui/tour.ts for both. */
-/* .is-cleaning joins the two tour states here rather than repeating the list:
-   the cleaning simulator (ui/clean/) hides exactly the same furniture and for
-   the same reason. Its own bar is not on the list, so it stays.
-   .is-picking too: the multi-select mode is picking cards and nothing else,
-   and #pick-done, below, is its one way out. And .is-wallpaper-edit, whose
-   pictures lie under all of it (ui/wallpaper-editor.ts). */
+   Modes that hide the furniture and the panels (hidden, not closed): a tour
+   (ui/tour.ts), building one (ui/tour-edit.ts), cleaning (ui/clean/), picking
+   cards (#pick-done below is its way out) and the wallpaper editor. #tour and
+   #toast stay: see presentation() in ui/tour.ts. */
 :root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) :is(
   #menu-btn,
   #mobile-header-edit-btn,
@@ -1127,8 +854,7 @@
   transition: opacity var(--dur-base) var(--ease);
 }
 
-/* Done selecting (#pick-done) and the game's ✕ (.clean-x): one button, at the
-   top row's height, with the whimsy dial's lift and press. */
+/* Done selecting (#pick-done) and the game's ✕ (.clean-x): one button. */
 #pick-done, #clean-top .clean-x {
   align-items: center;
   gap: 6px;
@@ -1178,12 +904,7 @@
 }
 :root.is-picking #pick-done { display: inline-flex; }
 
-/* And the three rules that move the tour bar out of something's way, undone -
-   because the thing being got out of the way of is now invisible. Each is the
-   base value from #tour's own block restated, at the one extra class of
-   specificity it takes to win: an open sidebar under a running tour would
-   otherwise hold the bar a sidebar's width off-centre for the whole reading,
-   with nothing on screen to explain why. */
+/* The panels and player are invisible on a tour, so undo the bar's dodges. */
 :root.is-touring #sidebar.is-open ~ #tour { left: max(16px, env(safe-area-inset-left)); }
 :root.is-touring #header-panel.is-open ~ #tour { right: max(16px, env(safe-area-inset-right)); }
 :root.is-touring #nowplaying:not([hidden]) ~ #tour {
@@ -1191,45 +912,19 @@
 }
 
 /* ---------------------------------------------------------------------------
-   The tour editor's bar (ui/tour-edit.ts)
+   The tour editor's bar (ui/tour-edit.ts), built by the module, so none of
+   #tour's sibling combinators apply.
 
-   The tour bar's twin, in the same slot along the foot and in the same idiom,
-   because the two modes are the same shape: the chrome goes, the board fills the
-   screen, and one strip says what is being done to it. The tour bar reads a
-   tour; this one writes one.
-
-   Built by the module rather than declared in index.html, unlike its twin - see
-   initTourEdit() for why. Which means none of the sibling combinators #tour uses
-   to dodge the sidebar and the player apply here, and none are needed: this bar
-   is only ever up while :root.is-tour-edit is hiding both of them.
-
-   ── One size, always ──
-
-   A **fixed width** and two rows of **fixed height**, and every one of those
-   words is load-bearing. This bar is the one surface in the app you drag things
-   around inside, and it used to resize constantly while you did it: the width
-   came from the content, so a button whose label went from "Select cards, then
-   add them" to "Add 3 cards as one stop" moved the whole bar and every chip in
-   it, and the caption row appeared out of nothing when a chip was pressed, so
-   the bar grew a line taller under the pointer that had just pressed it.
-
-   Nothing here is allowed to move because of something that happened somewhere
-   else on it. The width is a number; the rows are heights; the chips scroll
-   sideways inside a strip whose left edge never moves; the second row holds the
-   caption or the hints, and either way it is the same box at the same height.
-
-   Wider than #tour's 420px: that bar holds a name and a counter, and this one
-   holds every stop in the tour. */
+   Fixed width and fixed row heights: things are dragged inside it, so nothing
+   may move because a label or the caption changed. */
 #tour-editor {
   width: min(760px, 100vw - 32px);
-  /* No padding and no gap: the rows carry their own, so the hairline between
-     them runs the whole width of the bar. */
+  /* The rows carry the padding, so their hairlines run the full width. */
   padding: 0;
   overflow: hidden;
 }
 
-/* The three rows. Heights and not paddings, so what is in them cannot make them
-   taller - see the block at the head of this section. */
+/* Heights, not paddings, so contents cannot make a row taller. */
 #tour-editor .tour-row {
   display: flex;
   align-items: center;
@@ -1239,9 +934,6 @@
 }
 
 /* ── The head ── */
-
-/* What this bar is, how much of it there is, and the way out: every sheet's
-   head, with the count after the name. */
 #tour-editor .tour-head-row { height: 48px; padding-top: 4px; }
 #tour-editor .tour-title { flex: none; }
 #tour-editor .tour-count {
@@ -1253,9 +945,7 @@
   font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* The strip is the one row that may grow, and it grows *upwards* - the bar is
-   pinned to the foot of the window, so a tour long enough to wrap raises the top
-   edge and leaves the head, the caption and both verbs exactly where they were. */
+/* The one row that may grow; the bar is pinned to the foot, so it grows up. */
 #tour-editor .tour-strip-row {
   min-height: 44px;
   padding-block: 7px;
@@ -1264,8 +954,7 @@
 
 /* ── The two verbs ── */
 
-/* One pair, a dialog's foot (.ask-row, dialog.css): the same height and corner,
-   differing only in their fill. */
+/* One pair, like a dialog's foot (.ask-row, dialog.css). */
 #tour-editor .tour-acts { flex: none; display: flex; gap: 6px; }
 #tour-editor .tour-add,
 #tour-editor .tour-play {
@@ -1288,25 +977,17 @@
 /* Wide enough for "Take off" and a count, so the label changing moves nothing. */
 #tour-editor .tour-add { min-width: 122px; }
 
-/* The filled one. It is Add rather than Take the tour because building a tour
-   is adding stops to it over and over, and Take the tour is what you press once
-   at the end. */
+/* Add is the filled one: it is pressed over and over. */
 #tour-editor .tour-add.is-primary:not(:disabled) {
   background: var(--accent);
   color: var(--accent-fg);
 }
-/* And the same button pointing the other way: everything selected is already on
-   the tour, so the only thing left to offer is taking it off. One button, one
-   subject, and which direction it is facing is the label and the colour rather
-   than a second control somewhere else. */
+/* The same button as Take off, when the selection is already on the tour. */
 #tour-editor .tour-add.is-cut:not(:disabled) {
   background: var(--danger);
   color: var(--paper-card);
 }
-/* The greying the tour bar's dead buttons wear one strip over, which is now the
-   app's single one: --ink-3 and no opacity on top of it. The 0.45 that used to
-   be here faded the button's *ground* as well as its ink, so a dead Add cut a
-   hole in the row it sits in rather than going quiet in it. */
+/* No opacity: it would fade the ground too. */
 #tour-editor .tour-add:disabled,
 #tour-editor .tour-play:disabled { cursor: default; color: var(--ink-3); }
 #tour-editor :is(.tour-play, .tour-add):focus-visible {
@@ -1316,23 +997,14 @@
 @media (hover: hover) {
   #tour-editor .tour-play:not(:disabled):hover { background: var(--paper-3); color: var(--accent-deep); }
   #tour-editor .tour-add.is-primary:not(:disabled):hover { background: var(--accent-deep); }
-  /* Toward the ink, the way every other deepened colour in this app is made -
-     --accent-deep is the same shape. It was a brightness() filter, which was the
-     only one in the whole stylesheet and would have lightened rather than
-     deepened the red on a dark palette. */
+  /* Mixed toward the ink, so it deepens on a dark palette too. */
   #tour-editor .tour-add.is-cut:not(:disabled):hover {
     background: color-mix(in srgb, var(--danger) 86%, var(--ink));
   }
 }
 
-/* How many cards the press would take. A pill and not part of the sentence, so
-   the number can change without the button changing width.
-
-   Outlined in `currentColor` rather than filled with a colour of its own: this
-   sits on the accent and on the danger red by turns, and a translucent white
-   would have been the one hardcoded colour in the bar and wrong on a light
-   palette. The outline is whatever the label is, so it is right on both by
-   construction. */
+/* How many cards the press takes; its own box, so the button keeps its width.
+   currentColor works on the accent and the danger red alike. */
 #tour-editor .tour-add-n {
   flex: none;
   display: grid;
@@ -1351,9 +1023,7 @@
 
 /* ── The foot row ── */
 
-/* Which stop is being captioned. The same square the chip and the card both
-   wear, one size down: three drawings of one fact, so the field, the chip and
-   the photograph are read as the same thing said three times. */
+/* Which stop is being captioned: the chip's square, a size down. */
 #tour-editor .tour-cap-wrap {
   flex: 1 1 auto;
   min-width: 0;
@@ -1376,13 +1046,7 @@
   line-height: 1;
 }
 
-/* What is said at this stop. Underlined only when it is being used: a boxed
-   field would be the loudest thing on a bar whose whole job is to stay out of
-   the way of the board behind it.
-
-   user-select back on, against the bar's own `none`: this is the one thing here
-   somebody types in, and a text field you cannot select the text in is a text
-   field with half its editing gone. */
+/* The caption field. user-select back on against the bar's `none`. */
 #tour-editor .tour-cap {
   flex: 1 1 auto;
   min-width: 0;
@@ -1402,11 +1066,7 @@
 }
 #tour-editor .tour-cap:focus { outline: none; border-bottom-color: var(--accent-text); }
 
-/* What can be done here, in the caption's place while there is no stop being
-   captioned. It is the only written record of the three gestures this mode
-   hides - the drag, the right-click and the mark on a card - and it is in the
-   quietest ink on the bar, because a hint that competes with the controls it is
-   about has stopped being a hint. */
+/* The mode's gesture hints, shown while no stop is being captioned. */
 #tour-editor .tour-hint {
   flex: 1 1 auto;
   min-width: 0;
@@ -1420,18 +1080,8 @@
 
 /* ── The strip ── */
 
-/* The order. It **wraps**, and that is the whole of it: a strip that scrolled
-   sideways hid half the tour behind a gesture, and the one thing this row exists
-   for is seeing the order at a glance. A wrapped block shows every stop at once
-   and pays for it in height, which is the right way round on a bar that is
-   pinned to the bottom of an otherwise empty screen.
-
-   Bottom-up, so the last line of chips is the one that stays put and the block
-   grows away from the controls rather than through them.
-
-   The cap is five lines. Past that there is no honest answer left - a tour of
-   thirty stops cannot be one glance - and a scroll down a block you can read is
-   a far smaller loss than a scroll along a line you cannot. */
+/* Wraps rather than scrolls sideways, so the order is seen at a glance. Grows
+   bottom-up, capped at five lines. */
 #tour-editor .tour-chips {
   flex: 1 1 auto;
   min-width: 0;
@@ -1441,21 +1091,15 @@
   gap: 4px;
   max-height: 166px;
   margin: 0;
-  /* Room for the stacked square a grouped chip draws above and to the right of
-     itself, which the overflow below would otherwise cut off on the top line. */
+  /* Room for a grouped chip's offset shadow, or overflow cuts it. */
   padding: 3px 3px 0 0;
   overflow: hidden auto;
-  /* The scrollbar is base.css's - see the note in sidebar.css. */
   list-style: none;
 }
-/* The corner is the chip's, because the only thing this element draws is the
-   lifted shadow below - a wrapper rounded differently from the thing inside it
-   would put a second curve a pixel outside the first. */
+/* The chip's corner, for the lifted shadow below. */
 #tour-editor .tour-chips > li { flex: none; border-radius: var(--leaf); }
-/* Reordering (ui/tour-edit.ts), the Playlist's gesture on a wrapping row. The
-   held chip follows the pointer on `translate`, set from script and so never
-   eased; the chips it passes slide into each other's slots on theirs. The slide
-   is on only while sorting: the drop rebuilds the row, and the settle is script. */
+/* Reordering (ui/tour-edit.ts): script moves the held chip on `translate`, so
+   it is never eased. The others slide only while sorting. */
 #tour-editor .tour-chips.is-sorting > li { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {
   #tour-editor .tour-chips.is-sorting > li:not(.is-dragging) { transition: translate var(--dur-base) var(--ease); }
@@ -1473,29 +1117,10 @@
 /* The drop: above the chips it lands among until it settles. */
 #tour-editor .tour-chips > li.is-settling { position: relative; z-index: 2; }
 
-/* One stop: a square with the stop's *name* on it, and nothing else.
-
-   The name is the order the stops were added in, not where they are lying - the
-   argument is written out at the head of ui/tour-edit.ts and it is the whole
-   reason this row can show a reorder having happened. Drawn in the same shape
-   and face as the mark a card wears in its own corner, because they are the two
-   halves of one editor, and deliberately not in the same colour: the card's is
-   accent because it answers "when is this seen", and this one is quiet paper
-   until it is the stop being pointed at.
-
-   Chips carrying the cards' names were tried in between and cost the row the
-   thing it is for. A named chip is four times as wide, so a dozen stops became a
-   block five lines deep, and seeing the whole order at a glance - the one job
-   this row has that the board cannot do - was what paid for it. What a square
-   cannot say, *which* photograph a stop is, the board says instead and says it
-   better: hovering this bar lays every number across the card it belongs to
-   (:root.is-tour-peek in item-chrome.css). */
-/* Sized and cornered as an icon button, which is what it is: a small square with
-   one mark in it. It was 30px at --radius-xs and the timeline's mark was 26px at
-   50%, two strips of numbered squares that agreed about nothing - design-audit
-   D3. Both are on --icon-button and --leaf now, so the family is one shape at one
-   corner and the only difference left is what is inside: a number here, a glyph
-   there. */
+/* One stop: a square with the order it was added in, not where it now lies
+   (ui/tour-edit.ts), so a reorder shows. Which card it is, the board says on
+   hover (:root.is-tour-peek in item-chrome.css). An icon button's size and
+   corner, like the timeline's marks. */
 #tour-editor .tour-chip {
   position: relative;
   display: grid;
@@ -1517,27 +1142,17 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 #tour-editor .tour-chip:active { cursor: grabbing; }
-/* The stop the foot row is pointed at, in the accent the marks on the cards
-   wear - so the chip being pointed at and the cards it is about are one colour. */
+/* The captioned stop, in the accent of the cards' marks. */
 #tour-editor .tour-chip.is-current { background: var(--accent); color: var(--accent-fg); }
-/* --paper-2, not --paper-3: the hover is one step into the paper and the press
-   is two, and this chip is dragged - a grab that started at the press colour has
-   nowhere left to go. */
+/* Hover --paper-2, leaving --paper-3 for the press that starts a drag. */
 @media (hover: hover) {
   #tour-editor .tour-chip:hover:not(.is-current) { background: var(--paper-2); color: var(--ink); }
 }
 #tour-editor .tour-chip:active:not(.is-current) { background: var(--paper-3); }
 #tour-editor .tour-chip:focus-visible:not(.is-current) { background: var(--paper-2); color: var(--ink); }
 
-/* Several cards framed together, drawn as a second square behind the first.
-   A count *inside* a square that already holds a number is two numbers in
-   twenty pixels; a stack says "more than one" without asking anybody to read
-   anything, and the tooltip carries the figure for when it matters.
-
-   An offset shadow rather than a pseudo-element: it is the chip's own shape,
-   automatically, so it stays right if the chip ever changes size or radius -
-   and it cannot be caught by the z-order trouble a negative z-index behind a
-   button invites. */
+/* Several cards in one stop: a second square behind, the count in the tooltip.
+   A shadow keeps the chip's shape and avoids a negative z-index. */
 #tour-editor .tour-chip.is-group { box-shadow: 3px -3px 0 0 var(--paper-3); }
 #tour-editor .tour-chip.is-group.is-current,
 #tour-editor .tour-chip.is-group:focus-visible { box-shadow: 3px -3px 0 0 var(--rule-2); }
@@ -1546,13 +1161,7 @@
 }
 
 
-/* The scale bar. A label over a stick, both right-aligned, so the stick's right
-   end lines up with the edge of the zoom control beneath it - the eye then has
-   a straight edge to measure from rather than a floating rule.
-
-   No card, no background: it is a measurement laid on the board, not another
-   control sitting on top of it. That also keeps the corner from becoming three
-   stacked panels. */
+/* The scale bar: right-aligned over the zoom control, with no card. */
 #scale-bar {
   display: flex;
   flex-direction: column;
@@ -1569,16 +1178,12 @@
   font-size: var(--t-tiny);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
-  /* Enough of the paper behind it to stay legible over a photograph, without
-     drawing a box: the label sits in a wash, the stick does not need one. */
+  /* A wash keeps the label legible over a photograph. */
   padding: 0 3px;
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--paper-card) 78%, transparent);
 }
-/* Serifed at both ends, the way a scale bar on a drawing is: the two tick marks
-   are what make it a measurement between two points rather than a line of
-   unclear extent. Borders rather than pseudo-elements so the whole thing is one
-   element whose width is the only thing the module writes. */
+/* Ticks at both ends, as borders: the module writes only the width. */
 #scale-bar-stick {
   height: 7px;
   border: solid var(--ink-2);
@@ -1592,10 +1197,9 @@
   right: 0;
   bottom: 0;
   height: var(--hairline);
-  /* All of it the one colour: the clear stop lies past the end, there so the line
-     does not count as opaque. An opaque part that changes size, as this does
-     through a zoom, makes Chromium sort the whole page into layers again on
-     every frame: 12ms of 15 with 500 cards in view. */
+  /* A gradient with a clear stop past the end, so it does not count as opaque:
+     an opaque part changing size in a zoom makes Chromium re-layer the whole
+     page every frame. */
   background: linear-gradient(90deg, var(--ink-2) 100%, transparent 101%);
 }
 
@@ -1612,9 +1216,7 @@
   color: var(--ink-2);
   pointer-events: none;
 }
-/* Nowrap because each slot now carries both readings - board units and the real
-   measurement - and a pair broken across two lines reads as four numbers. The
-   strip grows sideways instead; it is hidden outright on a narrow screen. */
+/* Nowrap: each slot holds board units and the real measurement. */
 #hud span { padding: 6px 11px; white-space: nowrap; }
 #hud span + span { border-left: 1px solid var(--rule); }
 #hud-xy { color: var(--accent-deep); }

@@ -1,14 +1,6 @@
-// The tour's stops: what a file may say, and what the board's doors do
-// with it. Two things guarded here, failing differently.
-// **The migration.** `tour` was a flat list of ids and is now a list of
-// stops, each with a group and maybe a caption. Older files carry the old
-// shape, so normalizeTour() reads three shapes and writes one - if the
-// flat branch breaks, a board silently opens with no tour.
-// **The doors.** addTourStop() and its four neighbours are the only
-// writers, each a small piece of ordered-list arithmetic easy to get wrong
-// by one - a card added to two stops, a stop dropped one place short.
-// state.ts is imported for the doors: touches the bus, not the DOM, the
-// same as tests/connections.test.js.
+// The tour's stops. normalizeTour() reads three shapes (old files hold a flat
+// list of ids) and writes one; addTourStop() and its neighbours are the only
+// writers.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,15 +38,13 @@ test('the written shape reads as itself, caption and all', () => {
 });
 
 test('the three shapes may be mixed in one file', () => {
-  // A hand-edited file: a group added to a tour written flat. Read stop by
-  // stop rather than refused whole.
+  // A hand-edited file is read stop by stop, not refused.
   assert.deepEqual(normalizeTour(['a', ['b', 'c'], { cards: ['d'] }]),
     [{ cards: ['a'] }, { cards: ['b', 'c'] }, { cards: ['d'] }]);
 });
 
 test('a card appears at one stop at most', () => {
-  // Across the whole tour, not within a stop: two stops naming the same
-  // card makes "how far through am I" unanswerable.
+  // Across the whole tour, not within a stop.
   assert.deepEqual(normalizeTour([['a', 'b'], ['b', 'c']]),
     [{ cards: ['a', 'b'] }, { cards: ['c'] }]);
 });
@@ -133,9 +123,7 @@ test('a whole stop comes off in one write when its cards go together', () => {
 });
 
 test('a sticker or note lying on a card is not a stop of its own', () => {
-  // What stickers and notes are *for*: something small dropped on something
-  // big, travelling with it. A stop framed on the small one would just be
-  // the same card at a tighter zoom, called a different place in the reading.
+  // A stop on a rider would be its host again at a tighter zoom.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
   assert.equal(canTour(byId(n.id)), false, 'stuck, so not a stop');
@@ -157,8 +145,7 @@ test('a grouped stop splits into one stop per card, where it stood', () => {
   assert.deepEqual(board.tour, [
     { cards: [a], caption: 'the pair' }, { cards: [b] }, { cards: [c] },
   ]);
-  // The caption went to the first piece only: it described a group that no
-  // longer exists, and printing it three stops running would repeat itself.
+  // The caption goes to the first piece only.
   splitTourStop(0);
   assert.deepEqual(board.tour, [
     { cards: [a], caption: 'the pair' }, { cards: [b] }, { cards: [c] },
@@ -169,8 +156,7 @@ test('two neighbouring stops join into one, keeping the first caption', () => {
   const [a, b, c] = threeCards();
   setTour([{ cards: [a] }, { cards: [b], caption: 'second' }, { cards: [c] }]);
   joinTourStops(0);
-  // Cards in order, first stop's then second's; the caption is the first
-  // one there is - the join keeps the earlier stop's place, so its caption survives.
+  // Cards in order; the first caption there is survives.
   assert.deepEqual(board.tour, [{ cards: [a, b], caption: 'second' }, { cards: [c] }]);
   joinTourStops(1);
   assert.deepEqual(board.tour, [{ cards: [a, b], caption: 'second' }, { cards: [c] }],
@@ -182,8 +168,7 @@ test('two neighbouring stops join into one, keeping the first caption', () => {
 test('a stop moved lands where the list showed it going', () => {
   const [a, b, c] = threeCards();
   setTour([a, b, c]);
-  // First to last: the index is into the list *without* the stop being
-  // moved - the off-by-one this door exists to get right.
+  // The index is into the list without the stop being moved.
   moveTourStop(0, 2);
   assert.deepEqual(board.tour, [{ cards: [b] }, { cards: [c] }, { cards: [a] }]);
   moveTourStop(2, 0);

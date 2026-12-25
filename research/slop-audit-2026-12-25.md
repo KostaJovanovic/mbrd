@@ -1,6 +1,14 @@
 # Slop, tests and waiting time, 25 December 2026
 
-**Status: every bug is done, 2026-12-25; the clean-up is not started.** "Delete the
+**Status: carried out, 2026-12-25: the bugs, then the clean-up.** About 30,000 lines
+net are gone. Left out, because a second look said the code earns its place or the
+change would alter behaviour: A26, A27, A60, A62, A81, A82, A116, A127, A130, B55,
+B66, B77, B98, B111, B144, B158, B171, B172, B176, B184, B187, B196, B201, B204, D11,
+D14, D15, D29, D33, D44, D45, D55, D59, D64, D71, D76 to D80 and D84, with parts of
+A95 to A97, B22, B23, B51, B53, B60 and D39 to D42. B20, B160 and C14 stay by the
+maintainer's choice. Every interface sound went too, except the cleaning game's.
+
+About the bugs: "Delete the
 earlier versions" in the inventory had B179's hole as well and is fixed with it. D60
 is built, which also ends D54 and A124. Three things differ from the findings below:
 
@@ -10,8 +18,6 @@ is built, which also ends D54 and A124. Three things differ from the findings be
   an exported picture, so its shadow there is right.
 - One more bug was found on the way and fixed: on the phone, allowing storage access
   later moved the boards to Documents and left their earlier versions behind.
-
-The maintainer picks what of the clean-up is done.
 
 Four agents read every hand-written source and test file in full, about 215,000
 lines, at commit `66c40232`. Then each one tried to prove another's findings

@@ -1,17 +1,7 @@
-// The embedded-preview reader: a TIFF walk over a file the app did not
-// write - one of the hand-written binary readers CLAUDE.md requires to
-// bounds-check before allocating, and the one with the widest hostile
-// surface: a RAW is a directory of offsets and lengths written by
-// somebody else, and every one is chased.
-//
-// Built by hand out of bytes rather than round-tripped through the app's
-// own writer, since there is none and a self-produced fixture would only
-// prove agreement with itself.
-//
-// The module returns null for everything malformed, which makes fixtures
-// easy to get wrong: a null-only test passes when the reader is broken
-// *and* when the fixture is. So every refusal is paired with a working
-// fixture asserted first - if the pair both return null, the fixture moved.
+// The embedded-preview reader, a walk over offsets a foreign file wrote.
+// Fixtures are built from bytes by hand. It answers null for anything
+// malformed, so each refusal is paired with a working fixture: a null-only
+// test would pass on a broken fixture too.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,11 +139,8 @@ test('the largest candidate wins, not the first one listed', async () => {
 // Counts and offsets the file made up
 // ---------------------------------------------------------------------------
 
-// Note on the three below: `embeddedPreview` falls back to the marker
-// scan whenever the TIFF walk comes back empty, and these fixtures carry
-// a real JPEG in their payload for the walk to point at, so the scan
-// finds it. What's asserted is the invariant underneath: nothing the
-// container claims is ever believed past the end of the file.
+// The three below carry a real JPEG, so the fallback marker scan may find it.
+// What is asserted: nothing the container claims is believed past the file's end.
 
 test('an entry count past MAX_ENTRIES is not looped on', { timeout: 5000 }, async () => {
   const t = goodTiff();
@@ -263,12 +250,8 @@ test('a file with an SOI and no EOI yields nothing', async () => {
 });
 
 test('a file full of starts and no end does not hang the tab', { timeout: 10000 }, async () => {
-  // The measured one. classify() calls a .heic an image, measureSize()
-  // reports it undecodable, so the marker scan runs on 12MB of repeating
-  // FF D8 FF with no FF D9, giving about four million matching offsets,
-  // each scanning to the buffer's end - roughly 5x10^13 comparisons on
-  // the main thread with no cap. 2MB here rather than the full 12: the
-  // old code is quadratic, so this is enough to make the point.
+  // Repeating FF D8 FF with no FF D9 (an undecodable .heic reaches the scan):
+  // a quadratic scan hangs the main thread. 2MB is enough to show it.
   const n = 2 * 1024 * 1024;
   const buf = new Uint8Array(n);
   for (let i = 0; i + 2 < n; i += 3) { buf[i] = 0xff; buf[i + 1] = 0xd8; buf[i + 2] = 0xff; }
@@ -292,12 +275,8 @@ test('the scan still finds the last and largest JPEG among several', async () =>
 });
 
 test('a TIFF truncated exactly at its last IFD entry still reaches the fallback', async () => {
-  // `bytes()` clamps to file.size, so the block comes back at precisely
-  // entries * 12, the `<` guard passes, and reading the next-IFD pointer
-  // went four bytes past the DataView. The RangeError escaped fromTiff()
-  // and was caught by embeddedPreview()'s outer catch, throwing away
-  // every candidate already collected and skipping the marker scan too -
-  // a truncated file lost its preview twice.
+  // bytes() clamps to file.size, so reading the next-IFD pointer must be
+  // guarded: a RangeError would drop every candidate and the marker scan.
   const art = jpeg(3000);
   const full = tiff([
     [JPEG_OFFSET, LONG, 1, 0],
@@ -399,9 +378,8 @@ test('sensor sections are skipped rather than handed over as a picture', async (
 });
 
 test('the directory is preferred over the marker scan, which would pick noise', async () => {
-  // The whole argument for this branch: 200KB of sensor data with false
-  // JPEG bookends 200KB apart, and a real 4KB preview behind it. The scan
-  // takes the longest span, the noise; the directory takes the picture.
+  // Sensor noise holds false JPEG bookends 200KB apart; the scan would take
+  // that span over the real 4KB preview.
   const art = jpeg(4096);
   const found = await embeddedPreview(x3f(
     [{ format: 18, cols: 640, rows: 480, bytes: art }], { sensor: 200_000 }));

@@ -21,15 +21,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * The benchmark's half in the shell (web/assets/js/perf/bench.ts): the
- * window's own frame timings, and a place for the result. Desktop twin: the
- * bench:save handler in desktop/main.ts, which has no frames to give, since
- * the desktop's rAF is already paced by presented frames.
- *
- * FrameMetrics rather than SurfaceFlinger: the app can read it with no adb and
- * no permission, and it is the stream dumpsys gfxinfo reads, which on the
- * S22+ matched SurfaceFlinger frame for frame - the WebView draws on the
- * window's render thread, so its frames are the window's.
+ * The shell half of web/assets/js/perf/bench.ts: frame timings and the result
+ * file (desktop: bench:save in desktop/main.ts). FrameMetrics needs no adb or
+ * permission, and the WebView's frames are the window's.
  */
 @CapacitorPlugin(name = "MbrdBench")
 public class MbrdBench extends Plugin {

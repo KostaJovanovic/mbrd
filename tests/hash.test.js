@@ -1,13 +1,5 @@
-// The content id, on a page that does not have WebCrypto.
-//
-// `crypto.subtle` is a secure-context API - open the board from a phone at
-// http://<lan-ip>:6273 and it's simply not there, so every import's hash
-// used to fail at once. crypto.ts carries a hand-written SHA-256 for that case.
-//
-// What these check is that it's the same hash: content ids are written
-// into .mbrd archives and compared across machines, so a fallback
-// producing its own digests would dedupe against nothing and reopen with
-// assets unclaimed. Node's own crypto is the reference here.
+// crypto.ts's fallback SHA-256, for insecure origins with no crypto.subtle (a
+// LAN address). It must match exactly: content ids are written into .mbrd files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
@@ -44,10 +36,7 @@ async function withoutCrypto(fn) {
 }
 
 test('a missing crypto global takes the fallback rather than throwing', async () => {
-  // `crypto?.subtle` reads as a check and isn't one: optional chaining
-  // guards an absent property, but an undeclared identifier throws a
-  // ReferenceError before the `?.` is reached - taking the whole import
-  // path down with an error naming neither hashing nor the file.
+  // `crypto?.subtle` still throws when `crypto` is undeclared.
   const b = fill(1024);
   const out = await withoutCrypto(() => sha256(b));
   assert.equal(out, reference(b));
@@ -65,9 +54,8 @@ test('the fallback agrees with WebCrypto', async () => {
 });
 
 test('every padding case comes out right', async () => {
-  // Block boundaries are what a hand-written SHA-256 gets wrong: 55 is the
-  // last length whose count fits its own block, 56 needs a second, 64 has
-  // no remainder. Empty is here because a zero-byte file is a real case.
+  // Padding boundaries: 55 fits one block, 56 needs a second. Zero-byte files
+  // are real.
   const lengths = [0, 1, 2, 55, 56, 57, 63, 64, 65, 119, 120, 121, 127, 128, 129, 1000, 65_536];
   for (const n of lengths) {
     const b = fill(n);
@@ -77,8 +65,7 @@ test('every padding case comes out right', async () => {
 });
 
 test('it hashes what it was given, not the buffer around it', async () => {
-  // Assets often arrive as views into a larger buffer - a hash quietly
-  // taking the whole backing store would pass every test that allocated exactly.
+  // Assets often arrive as views into a larger buffer.
   const whole = fill(300);
   const part = whole.subarray(64, 200);
   assert.equal(await withoutSubtle(() => sha256(part)), reference(part));

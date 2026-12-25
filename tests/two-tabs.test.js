@@ -1,8 +1,6 @@
-// Two tabs, one slot (storage/session.ts). The tab without it reads the board at
-// its start and goes stale as the other one writes; when the other closes, it
-// used to save that stale copy over the newer board. And a store that cannot be
-// read is not an empty one. The other tab here is a fake lock and a slot
-// written by hand.
+// Two tabs, one slot (storage/session.ts): the tab without it goes stale and
+// must not save over the newer board. And a store that cannot be read is not an
+// empty one. The other tab here is a fake lock and a slot written by hand.
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';

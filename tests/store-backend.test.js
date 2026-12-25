@@ -1,11 +1,6 @@
-// The recovery store, driven through the seam rather than through IndexedDB.
-// storage/idb.ts is a port - eight functions over four stores, IndexedDB one
-// implementation and the desktop's file directory the other - and session.ts
-// is written against only those eight, so a round trip on a Maps-backed
-// fake proves it round-trips on files too. Also holds idb.ts's two
-// contracts: batch writes may tear (writeSnapshot()'s order must survive a
-// half-landed setMany()), and clear() may not (a partial wipe must reject -
-// PERSIST-03, the privacy failure of reporting a wipe that did not happen).
+// The recovery store over a Map backend: session.ts uses only storage/idb.ts's
+// port, which the desktop's files implement too. Holds its two contracts: batch
+// writes may tear, and a partial clear() must reject.
 
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,8 +65,7 @@ test('a board with an asset round-trips through a backend that is not a database
   addItems([asItem()]);
   assert.equal(await autosave(), true);
 
-  // Wipe in-memory state, so the restore is a real read, not a look at
-  // what's still lying about.
+  // Wipe memory, so the restore is a real read.
   clearAssets();
   loadBoard({ title: 'something else', items: [] });
 
@@ -82,8 +76,7 @@ test('a board with an asset round-trips through a backend that is not a database
 });
 
 test('the sweep still deletes what the snapshot stopped referring to', async () => {
-  // The dangerous half of writeSnapshot(), and easiest for a swapped backend
-  // to break: it deletes every stored asset the new snapshot does not mention.
+  // writeSnapshot() deletes every stored asset the snapshot does not name.
   putAsset(PHOTO, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 'p.jpg' });
   putAsset(GONE, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 'g.jpg' });
   addItems([asItem()]);
@@ -95,8 +88,7 @@ test('the sweep still deletes what the snapshot stopped referring to', async () 
 });
 
 test('the snapshot lands after the assets it names, so a torn write is survivable', async () => {
-  // A test of *order*, not success - the reason a transaction-free backend
-  // is allowed here. Recorded by watching the store, not by mocking.
+  // Order is why a backend without transactions is allowed.
   const seen = [];
   const real = store.set;
   store.set = async (s, k, v) => { seen.push(s); return real(s, k, v); };
@@ -115,9 +107,7 @@ test('the snapshot lands after the assets it names, so a torn write is survivabl
 });
 
 test('a wipe that cannot finish rejects rather than reporting success', async () => {
-  // PERSIST-03 against the port: clearAllData() surfaces a failed wipe only
-  // if the backend says a partial clear failed. One that deleted what it
-  // could and resolved anyway would turn the report into a lie.
+  // clearAllData() reports a failed wipe only if the backend rejects.
   putAsset(PHOTO, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 'p.jpg' });
   addItems([asItem()]);
   await autosave();

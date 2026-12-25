@@ -1,11 +1,6 @@
-// Emptying the bin, the one action here that destroys anything. Undo, the
-// bin and the step ledger each hold a claim on a removed card's asset;
-// emptying the bin ends all three at once, or the file stays in the
-// registry and the autosave keep-set even after cleanup. The bytes must
-// actually go, and the *ledger* must be rewritten to stop naming them - in
-// their place, a tombstone: name, kind and size, on a card the board can
-// still draw. Purge without rewrite replays a dead blob URL; rewrite
-// without purge deletes nothing, the behaviour this replaced.
+// Emptying the bin, the one destructive action. Undo, bin and step ledger all
+// claim a removed card's asset: the bytes must go and the ledger be rewritten
+// to a tombstone (name, kind, size), or it replays a dead blob URL.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,8 +59,7 @@ test('what is left is a tombstone carrying the name, the kind and the size', () 
   const [a] = addItems([pic()]);
   removeItems([a.id]);
   emptyTrash();
-  // Undo is the only way to look at what emptying left behind, which is
-  // also the point: the entries come back as a record of a file, not a file.
+  // Undo shows what emptying left: a record of a file, not the file.
   undo();
 
   assert.equal(board.trash.length, 1, 'emptying the bin by accident is a bad afternoon');
@@ -84,8 +78,7 @@ test('the step ledger stops naming the bytes, on both sides of every step', () =
   fakeRegistry();
   const [a] = addItems([pic()]);
   removeItems([a.id]);
-  // Before: the delete carries the picture on its before side - exactly
-  // what stepping back is for, and what keeps the asset alive.
+  // The delete step's before side keeps the asset alive.
   assert.ok(timelineHashes(serializeTimeline()).has(HASH),
     'the ledger should be holding the picture until the bin is emptied');
 
@@ -96,8 +89,7 @@ test('the step ledger stops naming the bytes, on both sides of every step', () =
 });
 
 test('a file a live card is also standing on is not touched', () => {
-  // Two cards, one asset - what dropping the same photograph twice makes.
-  // The bin holding one says nothing about the one still on the board.
+  // Two cards, one asset: the same photograph dropped twice.
   const { store } = fakeRegistry();
   const [a, b] = addItems([pic(), pic()]);
   removeItems([a.id]);
@@ -110,8 +102,7 @@ test('a file a live card is also standing on is not touched', () => {
 });
 
 test('what was never a file comes back whole', () => {
-  // A note is not a file, so emptying the bin destroys nothing of it -
-  // marking it deleted would throw away somebody's words for uniformity.
+  // A note is not a file; marking it deleted would lose its words.
   fakeRegistry();
   const [n] = addItems([{ type: 'note', w: 100, h: 100, meta: { text: 'keep me' } }]);
   removeItems([n.id]);
@@ -123,9 +114,7 @@ test('what was never a file comes back whole', () => {
 });
 
 test('the optimiser memo goes too, since nothing can revert to it', () => {
-  // meta.was is the original a card was optimised away from, held alive so
-  // the change can be undone - the largest thing the bin holds for a
-  // destroyed card, and the one nothing will ask for again.
+  // meta.was is the pre-optimise original, kept only so the change can be undone.
   const { store, asked } = fakeRegistry();
   const [a] = addItems([pic(HASH, { meta: { was: OTHER } })]);
   removeItems([a.id]);
@@ -136,8 +125,7 @@ test('the optimiser memo goes too, since nothing can revert to it', () => {
 });
 
 test('undo past the emptying brings back the tombstone, never the purged card', () => {
-  // The delete's undo closure holds the card as it was, hash and all. Run
-  // after the purge, it put a card on the board that names no bytes.
+  // The delete's undo closure holds the old hash, which must not come back.
   fakeRegistry();
   const [a] = addItems([pic()]);
   removeItems([a.id]);
@@ -192,9 +180,7 @@ test('and so do those of a board inside this one', () => {
 });
 
 test('with no registry wired, the bin empties the way it always did', () => {
-  // Unwired, the seam frees nothing and says so - the honest default: a
-  // caller with no registry gets the old behaviour, not cards claiming
-  // pictures were destroyed.
+  // Unwired, nothing is freed, so no card may claim it was.
   const [a] = addItems([pic()]);
   removeItems([a.id]);
   emptyTrash();

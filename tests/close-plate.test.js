@@ -1,10 +1,6 @@
-// The two panel closes draw their hover plate and their cross in one svg the
-// size of the button, so the ink and the plate cannot come apart
-// (research/old/done-2026-09-15.md, R10). A 15 px glyph grid-centred on a
-// background plate sat at a half pixel, and both engines snapped the two
-// differently. This holds the numbers that keep the two centres one: the
-// viewBox is the button, the plate fills it, the cross sits at its middle, and
-// the cross is drawn at the middle of its own symbol.
+// The two panel closes draw plate and cross in one svg the size of the button:
+// a glyph centred on a CSS background lands on a half pixel and the two snap
+// apart. Holds the numbers that keep their centres one.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,8 +36,7 @@ for (const id of ['side-close', 'header-close']) {
     assert.equal(y + h / 2, bh / 2, 'the cross is centred down');
     assert.ok(Number.isInteger(x) && Number.isInteger(y), 'the cross starts on a whole pixel');
 
-    // The plate is in the same svg, drawn first so the cross lies on top,
-    // and fills the whole box.
+    // The plate: same svg, under the cross, filling the box.
     const plate = /<rect\b[^>]*class="close-plate"[^>]*>/.exec(button)?.[0];
     assert.ok(plate, 'the hover plate is a rect in the svg, not a background');
     assert.ok(button.indexOf(plate) < button.indexOf(use), 'the plate is drawn under the cross');
@@ -77,8 +72,7 @@ test('the svg fills the button, with no inset to throw it off centre', () => {
   assert.match(button, /border:\s*0;/);
   assert.match(button, /background:\s*none;/);
   assert.doesNotMatch(button, /place-items|line-height/);
-  // No state may paint the button's own background: that plate is the one
-  // that came apart from the cross.
+  // No state may paint the button's own background.
   for (const [, body] of sidebar.matchAll(/#(?:side|header)-close:[\w-]+[^{]*\{([^}]*)\}/g)) {
     assert.doesNotMatch(body, /background/, `a state paints the button again: ${body.trim()}`);
   }

@@ -1,14 +1,6 @@
-// The desktop store's file format, and the bug it was written after.
-//
-// The desktop keeps recovery in `userData/store/<store>/<key>` rather than
-// Chromium's evictable IndexedDB. Each file is a JSON envelope, a newline,
-// and the raw bytes of every Blob the value held (desktop/format.mts).
-//
-// The format exists because JSON does not hold a Blob - a naive stringify
-// turns one into `{}` with nothing throwing, so every picture comes back
-// silently empty. The nesting made this easy to miss: `library` holds a
-// packed Blob at the top, where a shallow check finds it; `assets` holds
-// `{ blob, ext, mime, name }` one level down, where it doesn't. Both are here.
+// desktop/format.mts, the store's files: a JSON envelope, a newline, then the
+// raw bytes of every Blob (JSON turns a Blob into `{}`). Blobs sit at the top of
+// a value (`library`) and nested (`assets`).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,8 +23,7 @@ test('bytes at the top of a value round-trip - the shelf keeps a packed board th
 });
 
 test('bytes one level down round-trip - this is the case that was broken', () => {
-  // The asset record's real shape - a top-only converter wrote `{"blob":{}}`
-  // here and lost the picture.
+  // The asset record's shape.
   const value = { blob: bytesOf(9, 8, 7), ext: 'png', mime: 'image/png', name: 'p.png' };
   const out = back(value);
   assert.deepEqual(read(out.blob), [9, 8, 7]);
@@ -41,8 +32,7 @@ test('bytes one level down round-trip - this is the case that was broken', () =>
 });
 
 test('several byte fields in one value keep their own bytes', () => {
-  // Two placements in one body - an off-by-one here shows up as one asset
-  // holding another's pixels.
+  // An off-by-one gives one asset another's bytes.
   const value = {
     a: { __bytes: true, data: new Uint8Array([1, 1, 1]).buffer },
     b: { __bytes: true, data: new Uint8Array([2, 2]).buffer },
@@ -55,8 +45,7 @@ test('several byte fields in one value keep their own bytes', () => {
 });
 
 test('the MIME type travels with the bytes', () => {
-  // Losing it turns every restored picture into a download prompt, a failure
-  // nothing reports.
+  // Without it a restored picture becomes a download.
   const out = back({ __bytes: true, data: new Uint8Array([1]).buffer, mime: 'image/webp' });
   assert.equal(out.mime, 'image/webp');
 });
@@ -68,9 +57,7 @@ test('empty bytes are bytes, not an absent value', () => {
 });
 
 test('a string full of newlines does not end the envelope early', () => {
-  // The envelope terminates on the first raw newline, safe only because JSON
-  // escapes one inside a string - otherwise a note with a line break would
-  // truncate its own record.
+  // The envelope ends at the first raw newline; JSON escapes those in strings.
   const value = { note: 'first\nsecond\n\nfourth', blob: bytesOf(5) };
   const out = back(value);
   assert.equal(out.note, 'first\nsecond\n\nfourth');
@@ -78,9 +65,7 @@ test('a string full of newlines does not end the envelope early', () => {
 });
 
 test('the format needs no Buffer - plain Uint8Array in and out', () => {
-  // The Android bridge bundles format.mts into a WebView page, where Node's
-  // Buffer does not exist. A Buffer is a Uint8Array too, so the check is on the
-  // constructor, and decode() is fed a plain copy of what encode() wrote.
+  // The Android bridge runs format.mts in a WebView, which has no Buffer.
   const value = { note: 'pâte', blob: bytesOf(4, 5, 6) };
   const written = encode(value);
   assert.equal(written.constructor, Uint8Array, 'encode() returned a Buffer');
@@ -90,9 +75,7 @@ test('the format needs no Buffer - plain Uint8Array in and out', () => {
 });
 
 test('a truncated file is refused rather than read short', () => {
-  // A crash mid-write is the expected damage. Node slices past the end
-  // silently, which would hand the renderer a wrong-sized Blob - so length is
-  // checked against the body, not trusted.
+  // A crash mid-write: Node would slice short silently.
   const whole = encode({ blob: bytesOf(1, 2, 3, 4, 5, 6, 7, 8) });
   assert.throws(() => decode(whole.subarray(0, whole.length - 4)), /past the end/);
 });

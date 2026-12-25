@@ -1,7 +1,5 @@
-// Append-only log file for the desktop shell. Every catch in desktop/ writes
-// here; Help → Show logs opens the folder. No crash reporter, no upload.
-// One file, rotated once at 1 MB (previous run survives as main.1.log).
-// Must never throw — every caller is itself a catch handler.
+// The desktop shell's log file (Help → Show logs), rotated once at 1 MB.
+// No upload. Must never throw: every caller is a catch handler.
 
 import { app } from 'electron';
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs';

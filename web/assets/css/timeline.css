@@ -1,15 +1,8 @@
 /* =========================================================
    mbrd - the Timeline: every board change as a step
-   Docked along the foot of the window on every width. The
-   board ends above it: ui/timeline-view.ts writes the bar's
-   height to --dock, which #viewport and the bottom-anchored
-   furniture add to their inset (chrome.css and the rest) -
-   except while the bar is faded, when the board takes the
-   band back (canvas.css, #viewport).
-   Drawn after the history bar in Fusion 360: the marks sit
-   close on a baseline, the playhead stands in the gap after
-   the step shown, and a slim scrollbar of the page's own
-   runs above (research/old/done-2026-09-15.md, R1, R2).
+   Docked along the foot. ui/timeline-view.ts writes its height
+   to --dock, which #viewport and the bottom furniture add to
+   their inset, except while it is faded (canvas.css).
    ========================================================= */
 
 #timeline-strip {
@@ -21,8 +14,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* The panels' inset at the sides (sidebar.css), so Play stands under the
-     sidebar's edge and the gear under the header panel's. */
+  /* The panels' side inset (sidebar.css). */
   padding: 4px max(var(--panel-inset), env(safe-area-inset-right))
            max(4px, env(safe-area-inset-bottom)) max(var(--panel-inset), env(safe-area-inset-left));
   min-height: var(--chrome-button-h);
@@ -63,20 +55,15 @@
 }
 #timeline-strip .tl-play:disabled { opacity: 0.35; cursor: default; }
 #timeline-strip .tl-play[aria-pressed="true"] { color: var(--accent-deep); }
-/* 16 in 28 leaves a whole pixel each side, and the 16-unit symbols draw one
-   unit to the pixel. */
+/* 16 keeps the symbols on the pixel grid. */
 #timeline-strip :is(.tl-play, .tl-gear) svg {
   width: 16px;
   height: 16px;
 }
-/* The triangle's weight sits left of its box, so centred it reads as off to
-   the left: one whole pixel right, which keeps it on the pixel grid above.
-   Only while it shows Play - the two bars of Pause are centred as drawn. */
+/* The Play triangle reads left of centre: one whole pixel right. */
 #timeline-strip .tl-play[aria-pressed="false"] svg { translate: 1px 0; }
 
-/* Says something only when the history does not match the board. The step
-   count it used to show ("5 of 8") went in R33: the playhead says where you
-   are, and the marks say how many there are. */
+/* Says something only when the history does not match the board. */
 #timeline-strip .tl-where {
   flex: none;
   font-size: var(--t-small);
@@ -99,9 +86,7 @@
   --tl-gap: 8px;       /* between marks, and the playhead's room: its flag clears both */
   --tl-foot: 6px;      /* the baseline and its ticks, under the marks */
   --tl-bar: 4px;       /* the scrollbar */
-  /* Between the scrollbar and the marks. 4 and not 3 so the rail is 38px, an
-     even height: Play and the gear centre on it at a whole pixel, and at 37 the
-     half pixel put the bars of Pause a pixel low in Firefox. */
+  /* 4, not 3: an even rail height, or Firefox draws Pause a pixel low. */
   --tl-bar-gap: 4px;
 }
 
@@ -114,9 +99,8 @@
   flex-direction: column;
 }
 
-/* The scrollbar, drawn by the page (paintScroll() in ui/timeline-view.ts).
-   It keeps its room with nothing to scroll, so the bar's height, and with
-   it --dock, holds still as steps arrive. */
+/* The page's own scrollbar (paintScroll(), ui/timeline-view.ts). Keeps its
+   room when idle, so --dock holds still. */
 #timeline-strip .tl-scroll {
   position: relative;
   flex: none;
@@ -148,8 +132,7 @@
 }
 #timeline-strip .tl-thumb.is-dragging { background: var(--accent); }
 
-/* The track: one line of steps, scrolled by the bar above. The system's own
-   scrollbar is hidden. */
+/* The track: one line of steps. */
 #timeline-strip .tl-track {
   flex: none;
   display: flex;
@@ -160,22 +143,19 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  /* By whole steps: ui/timeline-view.ts sizes the track to whole steps and
-     scrolls it by them, and the snap holds a finger's pan to the same. */
+  /* Snap a finger's pan to whole steps, as ui/timeline-view.ts scrolls. */
   scroll-snap-type: x mandatory;
 }
 #timeline-strip .tl-track::-webkit-scrollbar { display: none; }
 
-/* The playhead: in the gap after the step the board stands on, from the
-   scrollbar down to the baseline, with a flag at the top to take hold of. */
+/* The playhead, in the gap after the step shown. */
 #timeline-strip .tl-marker {
   position: absolute;
   top: calc(var(--tl-bar) + var(--tl-bar-gap) - 1px);
   bottom: 0;
   width: 10px;
   margin-left: -5px;
-  /* A hand, not resize arrows: the playhead is a thing to pick up and move,
-     and nothing about it changes size (R33). */
+  /* A hand: it moves, nothing resizes. */
   cursor: grab;
   touch-action: none;
   z-index: 1;
@@ -249,14 +229,13 @@
 #timeline-strip .tl-step:focus-visible { outline: none; }
 #timeline-strip .tl-step:focus-visible .tl-dot {
   outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
-  /* Inside the 1px the cell leaves above the mark, for the clip R34 names. */
+  /* Inward: the track clips above its marks. */
   outline-offset: -1px;
 }
 #timeline-strip .tl-step.is-ahead::after { opacity: 0.42; }
 #timeline-strip .tl-step.is-at::after { background: var(--ink-2); }
 
-/* The mark: glyph for what was done, --tl-mark size. Round, and square at
-   Harsh: --leaf left the 22px mark a pixel short of a circle at Middle. */
+/* The mark. --radius-pill, not --leaf, which is a pixel short of a circle. */
 #timeline-strip .tl-step .tl-dot {
   position: relative;
   display: grid;
@@ -271,11 +250,9 @@
               transform var(--dur-fast) var(--ease);
 }
 #timeline-strip .tl-step .tl-dot .ico { width: 14px; height: 14px; }
-/* Ink veil on hover rather than paper step -- the mark fills with
-   accent when current, so paper wash would add a fourth ground. */
+/* Hover is an ink veil, not another paper ground. */
 @media (hover: hover) {
-  /* No scale: the track clips above its marks (a scroller cannot overflow
-     one way only), so a grown mark lost its top edge (R34). */
+  /* No scale: the scroller clips above its marks. */
   #timeline-strip .tl-step:hover .tl-dot {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     color: var(--ink);
@@ -301,10 +278,8 @@
 /* Ahead of the playhead: present but faded -- a redo you can see. */
 #timeline-strip .tl-step.is-ahead .tl-dot { opacity: 0.42; }
 
-/* Current position: a grey ground, no accent. The playhead beside it is what
-   says "here" in colour, and a second accent mark next to it only competed
-   (R31, R33). No scale either: a grown mark reached into the gap the
-   playhead stands in. */
+/* Current step: grey, since the playhead carries the accent. No scale: it
+   would reach into the playhead's gap. */
 #timeline-strip .tl-step.is-at .tl-dot,
 #timeline-strip .tl-step.is-at:hover .tl-dot {
   background: color-mix(in srgb, var(--ink) 12%, var(--paper-card));
@@ -312,8 +287,7 @@
   box-shadow: none;
 }
 
-/* Ruled (editable) step wears a ring. Most steps are sealed, so the
-   strip stays quiet and the few editable ones stand out. */
+/* An editable step wears a ring. */
 #timeline-strip .tl-step.is-ruled .tl-dot {
   box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--accent-text) 55%, transparent);
 }

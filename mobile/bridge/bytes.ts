@@ -1,8 +1,6 @@
-// Bytes between the page and the Android shell, both ways. Page to native is
-// FileAnalyser's transfer(): a begin message, chunks of 4 MB at most, an end
-// message, and one JSON ack a message from MbrdBytes.java, in order, with DEPTH
-// chunks at most in flight and transfers queued. Native to page is a plain GET
-// under /__mbrd/, which MbrdWebViewClient.java answers from disk.
+// Bytes between the page and the Android shell. Out: begin, chunks, end, with
+// one ordered JSON ack a message from MbrdBytes.java; transfers are queued. In:
+// a GET under /__mbrd/, answered by MbrdWebViewClient.java.
 
 import { BOOT } from './boot.ts';
 
@@ -150,8 +148,7 @@ export async function fetchBytes(...segments: string[]): Promise<ArrayBuffer | n
   return res ? res.arrayBuffer() : null;
 }
 
-/** fetchBytes() as a Blob, which the WebView keeps out of the page's heap: a
- *  400 MB board fetched as an ArrayBuffer was 400 MB of it. */
+/** fetchBytes() as a Blob, which stays out of the page's heap (large boards). */
 export async function fetchBlob(...segments: string[]): Promise<Blob | null> {
   const res = await fetchShell(segments);
   return res ? res.blob() : null;

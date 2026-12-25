@@ -4,18 +4,14 @@
    onboarding.ts (text/placement) and canvas/ghosts.ts (construction).
    ========================================================= */
 
-/* Two looks along the whimsy axis: Middle/Harsh use a dashed border on an
-   ordinary card; Softish uses a torn-page silhouette with tape. The whimsy
-   dial card is excluded — a control is not provisional.
-   Font sizes in this file are off the type scale on purpose: world-space type
-   zooms with the board, while --t-* is fixed chrome type. */
+/* Middle and Harsh: a dashed border; Softish: a torn page with tape. Not the
+   whimsy dial card. Font sizes are off the type scale on purpose: world type
+   zooms with the board. */
 .ghost-card {
   /* Carries its own shadow since items.ts builds no #item-shadows twin. */
   box-shadow: var(--item-shadow);
-  /* Board units, not screen units (no --iz): the dashes are part of the card
-     and keep their share of it at every zoom. --iz lands only when the view
-     settles (_setIz in viewport.ts), so an edge drawn in it rode the zoom and
-     then jumped to a new width on release. */
+  /* Board units, not --iz: --iz lands only when the view settles (_setIz in
+     viewport.ts), so the edge would jump on release. */
   --board-ghost-weight: var(--ghost-weight);
   border: var(--board-ghost-weight) dashed var(--ghost-edge);
   border-radius: inherit;
@@ -26,20 +22,16 @@
 }
 /* Inner rule steps in by the border width to avoid overlap. */
 .ghost-card::after { inset: calc(var(--card-rule-gap) - var(--board-ghost-weight)); }
-/* Softish candidates carry their own edge, so the rule goes unseen there. Unseen
-   rather than `content: none`: a pseudo-element that stops existing cannot
-   travel, and between Softish and Middle this rule appeared at its end radius
-   while the dashed edge around it was still easing (tokens.css, 1c). */
+/* No rule at Softish. Transparent, not `content: none`, so its corner can ease
+   between tiers (tokens.css, 1c). */
 :root[data-whimsy="0"] .ghost-card:not([data-hint="whimsy"])::after {
   border-color: transparent;
-  /* The torn shape, so the rule leaves Softish square on the left with the
-     edge it sits inside, not round inside a square corner. */
+  /* Square on the left, like the torn edge. */
   border-radius: 0 max(0px, calc(var(--own-radius) - var(--card-rule-gap)))
     max(0px, calc(var(--own-radius) - var(--card-rule-gap))) 0;
 }
-/* The item takes the torn shape too. .item-body clips to it everywhere but
-   Softish, and leaving Softish a round clip easing over the square-cornered
-   edge cut its dashes away at the left. */
+/* The item takes the torn shape too, or a round clip easing on the way out of
+   Softish cuts the left dashes. */
 :root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) {
   border-radius: 0 var(--own-radius) var(--own-radius) 0;
 }

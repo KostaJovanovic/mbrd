@@ -34,11 +34,6 @@ const JS_BUILT = {
   'far-lands': 'the card at the edge of the board, placed once if anybody gets there',
   'fence-prompt': 'the name-this-fence prompt',
   'grid-hold': 'the lattice and axes while the view moves, in place of their two canvases',
-  // Off the table on purpose: it was one hardcoded id on a node
-  // canvas/renderers.ts builds for both canvas and Feed, so two could exist
-  // at once and the Feed slider's aria-describedby resolved to the wrong
-  // one. Styled through .whimsy-stops now, with a per-item id no stylesheet
-  // can be written against.
   'library': 'the board switcher',
   'not-saved': 'the standing mark once the browser stops storing the board',
   'undid': 'what an undo or redo just did, in the Saved mark\'s spot',
@@ -132,8 +127,7 @@ test('every id the CSS styles is an element that exists', () => {
 });
 
 test('every id on the JS_BUILT table is really built by a module', () => {
-  // 27 assignments when the lookups stopped counting; the floor guards the
-  // sweep, not the app.
+  // The floor guards the sweep, not the app.
   assert.ok(built.length > 20, `only ${built.length} built ids found under ${JS} - has the sweep broken?`);
 
   const makes = new Set(built.map(([id]) => id));

@@ -136,8 +136,7 @@ test('a tag with no picture in it yields nothing', async () => {
 });
 
 test('an extended header in front of the frames is stepped over, in v2.3 and v2.4', async () => {
-  // Flag 0x40: the walk started on the extended header, read it as a frame,
-  // stopped, and the picture was never found.
+  // Flag 0x40: the walk must not read the extended header as a frame.
   for (const major of [3, 4]) {
     const plain = mp3({ major });
     const frames = plain.subarray(10, plain.length - 4);
@@ -286,8 +285,8 @@ test('a frame straddling the read window is not split', async () => {
 });
 
 test('a variable bitrate is counted, not extrapolated', async () => {
-  // The failure this reader exists for: an engine dividing file size by what
-  // it saw in the near-empty front frames puts a 90-minute file at 7000.
+  // Why this reader exists: an engine extrapolating from the near-empty front
+  // frames gets the length badly wrong.
   const quiet = Array.from({ length: 50 }, () => adts({ len: 12 }));
   const loud = Array.from({ length: 250 }, () => adts({ len: 900 }));
   await lasts(audio(bytes(...quiet, ...loud), 'song.aac'), secs(300));

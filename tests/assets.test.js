@@ -1,10 +1,5 @@
-// Naming a derived picture after what it actually is.
-//
-// Six places make a picture out of another picture (thumbnail, video poster,
-// model still), and used to hardcode `image/webp` before Safari could produce
-// it from a canvas. The label matters: addFile() relabels the blob with the
-// type it's given, and an <img> renders a blob: URL by that type - a PNG
-// announced as WebP just doesn't draw.
+// derivedFile() names a picture after its own bytes: Safari cannot encode WebP
+// from a canvas, and a PNG labelled WebP does not draw.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,8 +27,7 @@ test('the stem is the caller\'s, so a model still keeps its id', () => {
 });
 
 test('a blob with nothing to say is treated as the picture it was asked for', () => {
-  // Reached only by a blob with no type at all; every producer here asked an
-  // encoder for a picture, so WebP is the honest guess.
+  // Every producer asked for a picture, so WebP.
   assert.equal(derivedFile(blob(''), 'thumb').type, 'image/webp');
   assert.equal(derivedFile(blob('nonsense'), 'thumb').type, 'image/webp');
   assert.equal(derivedFile(blob('text/html'), 'thumb').type, 'image/webp',

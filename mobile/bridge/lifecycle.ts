@@ -1,8 +1,6 @@
-// The lifecycle half of the Android bridge: what the desktop's main process
-// sends the page. Files from "Open with" and "Share to" (MbrdShell.deliver), the
-// pause that stands in for a close, and the Back button. FileAnalyser's, over
-// mbrd's plugins. The status and gesture bands follow the phone's dark mode in
-// BoardActivity: reporting the page's colour on every change made them flicker.
+// What the desktop's main process sends the page, on Android: files from "Open
+// with" and "Share to", the pause that stands in for a close, and Back.
+// The status bands are BoardActivity's: following the page made them flicker.
 
 import type { HandedFile } from '../../web/assets/js/platform/electron.ts';
 import { hand, type Picked } from './files.ts';
@@ -22,10 +20,7 @@ function textFile(text: string): HandedFile {
   return { name: url ? 'Shared link.url' : 'Shared text.txt', path: '', data: new TextEncoder().encode(body).buffer };
 }
 
-/**
- * Wired when main.ts registers. A file shared before that (a cold start) waits
- * in Capacitor: MbrdShell retains the event until a listener exists.
- */
+/** MbrdShell retains the event until this listens (a cold start). */
 export function onOpenFiles(fn: (files: HandedFile[]) => void): void {
   listen('MbrdShell', 'open', data => {
     // SAFETY: the object MbrdShell.deliver() builds, whose fields are read as optional.

@@ -1,8 +1,6 @@
-// The board itself: loading, serialising, refusing a file that is not one,
-// and the faces it carries. state.ts is a module singleton, so every case
-// starts by loading an empty board - the same door an opened .mbrd goes
-// through, exercising the reset too. One of six files split from
-// tests/state.test.js to mirror state.ts's own split; see tests/layers.test.js.
+// The board itself: loading, serialising, layouts, the title card, fonts and
+// refusing a bad file. state.ts is a singleton, so each case loads an empty
+// board first.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,9 +22,7 @@ beforeEach(() => {
   setBoardMode('desktop');
   fresh();
 });
-// ---------------------------------------------------------------------------
-// Load and serialise
-// ---------------------------------------------------------------------------
+// --- Load and serialise ---
 
 test('a loaded board is not dirty', () => {
   addItems([photo()]);
@@ -54,12 +50,8 @@ test('serialising and reloading preserves the items', () => {
 });
 
 test('opening a second board on Mobile does not read the first board index', () => {
-  // byId()'s index used to be dropped only on the 'items' event, which
-  // loadBoard() emits late - after seedSticks(), completeLayout() and the
-  // Mobile carry had already read the old board through it. On Mobile this
-  // threw: attachRiders() looked a host up through the stale index and
-  // stuckOffset() dereferenced undefined, leaving the old board's DOM over
-  // the new board's state. The index must drop where the array is *replaced*.
+  // byId()'s index must drop where the array is replaced: the 'items' event
+  // comes too late, after loadBoard() has already read through it.
   fresh([photo({ id: 'only-in-a', x: 0, y: 0, w: 400, h: 300 })]);
   setBoardMode('mobile');
   byId('only-in-a');                       // populate the index against board A
@@ -76,10 +68,7 @@ test('opening a second board on Mobile does not read the first board index', () 
 });
 
 test('the id index can be dropped without announcing anything', () => {
-  // The tool loadBoard() reaches for on its own. The lazy rebuild is keyed to
-  // the 'items' event, which fires at the end of the load while reads happen
-  // in the middle - so dropping the index must not announce anything, or
-  // every listener would run against a half-assembled board.
+  // Used mid-load, so it must not announce anything to a half-built board.
   fresh([photo({ id: 'a' })]);
   byId('a');
   const before = board.items;
@@ -92,10 +81,8 @@ test('the id index can be dropped without announcing anything', () => {
 });
 
 test('two items with the longest legal id both survive the load', () => {
-  // dedupeIds() suffixed then truncated back to 64; at the cap every
-  // candidate was the id itself, so `seen` rejected all of them and the loop
-  // never ended - a hand-edited file froze the tab. 64 is legal per
-  // research/docs/mbrd-format.md, so this is a permitted file, not a malformed one.
+  // 64 is legal (research/docs/mbrd-format.md): a suffix truncated back to 64
+  // would loop forever.
   const long = 'a'.repeat(64);
   loadBoard({
     title: 'T',
@@ -273,8 +260,7 @@ test('the Mobile gap widens the seam and nothing else', () => {
   const batch = () => Array.from({ length: 12 }, (_, i) =>
     photo({ id: `gap-${i}`, x: 0, y: 0, w: 100, h: 100 }));
 
-  // Zero is Mobile's default; at zero the packer behaves as it did before
-  // the setting existed.
+  // Zero is Mobile's default.
   assert.equal(board.settings.spacing, 0);
   const tight = placeMobileItems(batch(), []);
 
@@ -283,16 +269,14 @@ test('the Mobile gap widens the seam and nothing else', () => {
   assert.equal(board.settings.spacing, gap, 'Mobile takes a gap now');
   const loose = placeMobileItems(batch(), []);
 
-  // Still packed, non-overlapping and on the lattice - the gap buys room
-  // around each card, it does not change what the packer is doing.
+  // Still no overlaps.
   for (let i = 0; i < loose.length; i++) {
     for (let j = i + 1; j < loose.length; j++) {
       assert.ok(overlapFraction(loose[i], loose[j]) < 1e-12,
         `${loose[i].id} overlaps ${loose[j].id}`);
     }
   }
-  // Each card claims more of the column, so the same twelve run further down
-  // it - measured on the lowest edge, the only thing a reader would notice.
+  // The same cards run further down the column.
   const bottom = list => Math.min(...list.map(it => it.y - it.h / 2));
   assert.ok(bottom(loose) < bottom(tight), 'a gap did not lengthen the column');
 
@@ -461,13 +445,11 @@ test('content is shared between both layouts, settings are not', () => {
   setSetting('spacing', 36);
   setBoardMode('desktop');
 
-  // One set of items under two arrangements: a rename in either is a rename
-  // of the same note.
+  // One set of items under two arrangements.
   assert.equal(byId('shared').name, 'after');
   assert.equal(byId('shared').meta.text, 'same note');
 
-  // Spacing is layout-local (research/docs/layout-settings.md); Mobile starts at zero
-  // rather than Desktop's 12, matching what every pre-existing board looked like.
+  // Spacing is per layout (research/docs/layout-settings.md).
   assert.equal(board.settings.spacing, 12, 'Desktop keeps its own spacing');
   setBoardMode('mobile');
   assert.equal(board.settings.spacing, 36, 'Mobile keeps the gap it was given');
@@ -484,9 +466,7 @@ test('The board name style is board-wide, editable from either layout, and round
     italic: true,
     axes: { opsz: 72, BAD: 4, 'TOO-LONG': 9 },
   });
-  // Board-level (board.mobileHeader), not per-layout: the Mobile masthead and
-  // Desktop title card are one style. Bad/over-long axis tags are dropped;
-  // unwritten fields fall back to DEFAULT_MOBILE_HEADER.
+  // Bad axis tags are dropped; missing fields take DEFAULT_MOBILE_HEADER.
   assert.deepEqual(board.mobileHeader, {
     font: 'Fraunces',
     size: 17.5,
@@ -501,8 +481,7 @@ test('The board name style is board-wide, editable from either layout, and round
 
   const data = serializeBoard();
 
-  // Shared, not per-layout: Desktop sees the same style, and may edit it (the
-  // title card's pen), with Mobile then seeing the change.
+  // Desktop edits it too (the title card's pen).
   setBoardMode('desktop');
   assert.equal(board.mobileHeader.size, 17.5, 'Desktop sees the shared style');
   setSetting('mobileHeader', { ...board.mobileHeader, size: 24 });
@@ -573,8 +552,7 @@ test('paletteSources is a board-wide count, clamped and round-tripped', () => {
   setSetting('paletteSources', 99);
   assert.equal(board.paletteSources, 24, 'held under the sampler ceiling');
 
-  // Except 0, the stop past the top of the dial: every picture on the board.
-  // It used to clamp up to 1, the opposite reading - dullest rather than fullest.
+  // Except 0, past the top of the dial: every picture. Never clamp it to 1.
   setSetting('paletteSources', 0);
   assert.equal(board.paletteSources, 0, 'zero means every picture');
   setSetting('paletteSources', -3);
@@ -679,8 +657,7 @@ test('the title card cannot be copied, cut or duplicated, and a group skips it',
 });
 
 test('the card a cleaned board earns cannot be copied, cut or duplicated', () => {
-  // Earned by cleaning the board (ui/clean/clean.ts), and a copy of it is one
-  // nobody earned.
+  // Earned by cleaning (ui/clean/clean.ts), so never copied.
   fresh([photo({ id: 'a', w: 100, h: 100 }), { id: 's', type: 'card', x: 0, y: 0, w: 336, h: 300, name: 'Spotless' }]);
 
   assert.equal(canCopyItems(['s']), false, 'the menu would offer Copy');
@@ -693,7 +670,7 @@ test('the card a cleaned board earns cannot be copied, cut or duplicated', () =>
   assert.equal(clipboardSize(), 1, 'a group takes it onto the clipboard');
   assert.equal(duplicateItems(['a', 's']).length, 1, 'a group duplicates it');
 
-  // Cut is copy and delete, and a cut one could be pasted any number of times.
+  // A cut one could be pasted many times.
   cutItems(['a', 's']);
   assert.equal(board.items.some(i => i.id === 's'), true, 'a cut takes it off the board');
   assert.equal(board.items.filter(i => i.type === 'card').length, 1, 'still one of it');
@@ -743,21 +720,15 @@ test('Mobile refuses a paper sheet however it is asked', () => {
   assert.equal(board.settings.paperResize, true);
 });
 
-// ---------------------------------------------------------------------------
-// Loading a board that is not one
-//
-// board.json arrives parsed but unvalidated, out of a file this app did not
-// necessarily write. There is no undo across a load, so a load that fails
-// half-way has no way back - which makes "all or nothing" the only acceptable
-// outcome, and these are the shapes that used to break it.
-// ---------------------------------------------------------------------------
+// --- A board that is not one ---
+// board.json is unvalidated and a load has no undo: all or nothing.
 
 test('a board whose items are not a list does not replace anything', () => {
   addItems([photo({ name: 'keep.png' })]);
   loadBoard({ title: 'poison', items: {} });
   assert.equal(board.title, 'poison', 'the load should still complete');
   assert.equal(board.items.length, 0);
-  // Old failure: title taken from the new board, items left from the old one.
+  // No items left over from the old board.
   assert.equal(serializeBoard().items.length, 0);
 });
 
@@ -773,11 +744,7 @@ test('settings that are not an object fall back to the defaults', () => {
   assert.deepEqual(board.settings.appearance.vars, {});
 });
 
-// A file written before showing a sheet and choosing its size became two keys
-// says "no sheet" by leaving `paper` empty. It carries no flag to read, so the
-// flag is read back out of the id - and getting that backwards is silent in
-// both directions: every old board either grows a sheet it never had or loses
-// the one it did.
+// Older files have no paperShow: an empty `paper` means no sheet.
 test('a board written before paperShow reads its sheet out of the size', () => {
   setBoardMode('desktop');
   loadBoard({ title: 'T', items: [], settings: { paper: 'letter' } });
@@ -788,8 +755,7 @@ test('a board written before paperShow reads its sheet out of the size', () => {
   assert.equal(board.settings.paperShow, false, 'an empty size means it was down');
   assert.equal(board.settings.paper, 'a4', 'and the size falls back to the default');
 
-  // A size this version has never heard of drew nothing before and draws
-  // nothing now, by the same road.
+  // An unknown size draws nothing.
   loadBoard({ title: 'T', items: [], settings: { paper: 'b5' } });
   assert.equal(board.settings.paperShow, false);
   assert.equal(board.settings.paper, 'a4');
@@ -797,7 +763,7 @@ test('a board written before paperShow reads its sheet out of the size', () => {
 
 test('a board written since carries the flag, and the flag is believed', () => {
   setBoardMode('desktop');
-  // The state the old shape could not hold: a sheet put away, its size kept.
+  // A sheet put away, its size kept.
   loadBoard({ title: 'T', items: [], settings: { paper: 'a3', paperShow: false } });
   assert.equal(board.settings.paperShow, false);
   assert.equal(board.settings.paper, 'a3', 'the size survives being put away');
@@ -898,9 +864,7 @@ test('markDirty is idempotent', () => {
   assert.ok(!isDirty());
 });
 
-// ---------------------------------------------------------------------------
-// The faces a board carries
-// ---------------------------------------------------------------------------
+// --- The faces a board carries ---
 
 const FONT_HASH = 'a'.repeat(64);
 const FONT_HASH_2 = 'b'.repeat(64);
@@ -946,9 +910,8 @@ test('custom font axes survive but malformed axis metadata does not', () => {
 });
 
 test('a font entry that could break a stylesheet is dropped', () => {
-  // The family becomes a CSS family name inside a real declaration, out of a
-  // .mbrd somebody else wrote - one bad entry costs itself, not the board's
-  // other faces.
+  // The family goes into real CSS from a foreign file; a bad entry costs only
+  // itself.
   loadBoard({ title: 'T', items: [], settings: { fonts: [
     { hash: FONT_HASH, family: 'a", monospace; display: none; "' },
     { hash: FONT_HASH_2, family: 'Good' },
@@ -978,8 +941,7 @@ test('a board cannot carry a thousand faces', () => {
 });
 
 test('the defaults are not shared between boards', () => {
-  // DEFAULT_SETTINGS holds `fonts` by reference; pushing onto it in place
-  // would edit the defaults every later board is built from.
+  // A shared `fonts` array would let a push edit DEFAULT_SETTINGS.
   fresh();
   board.settings.fonts.push({ hash: FONT_HASH, family: 'Leaked' });
   fresh();

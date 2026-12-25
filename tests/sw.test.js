@@ -1,9 +1,6 @@
-// The service worker's precache list must match what is actually on disk.
-// SHELL is hand-maintained and had already rotted: it listed 2 of 7 bundled
-// .woff2 files, and the missing ones included faces tokens.css depends on -
-// so offline launches rendered the whole interface in fallback faces,
-// silently. Asserted in both directions: an omission boots wrong, a stale
-// entry 404s on install.
+// sw.js: its SHELL list matches the disk both ways (an omission boots wrong
+// offline, a stale entry 404s on install), and its install, activate and fetch
+// behaviour, run in a sandbox.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +12,7 @@ import { WEB, read, walk } from './helpers.js';
 
 const sw = read(join(WEB, 'sw.js'));
 
-/**
- * The SHELL array's entries, read out of the source rather than by
- * importing sw.js - it references `self` at module scope, and standing up
- * a fake worker global just to read a list of strings gains nothing.
- */
+/** SHELL's entries, read from the source: sw.js needs `self` to import. */
 const shellUrls = (() => {
   const block = sw.match(/const SHELL = \[([\s\S]*?)\];/);
   assert.ok(block, 'could not find the SHELL array in sw.js');
@@ -30,13 +23,7 @@ const shellUrls = (() => {
 const shell = shellUrls.filter(p => p !== './');
 
 test('SHELL lists every asset that ships', () => {
-  // Every shipped stylesheet and face is precached - nothing is fetched on
-  // demand any more, so a missing entry boots wrong offline, full stop.
-  //
-  // assets/js modules are deliberately NOT walked here: the app is
-  // TypeScript now and the page loads the one esbuild bundle, not the
-  // sources. Walking them would assert that ninety-odd files nothing
-  // requests are precached - the wrong test, failing on every new module.
+  // assets/js is not walked: the page loads the bundle, not the sources.
   const onDisk = [
     ...walk(join(WEB, 'assets', 'css'), ['.css']),
     ...walk(join(WEB, 'assets', 'fonts'), ['.woff2']),
@@ -45,9 +32,7 @@ test('SHELL lists every asset that ships', () => {
   const missing = onDisk.filter(f => !listed.has(f));
   assert.deepEqual(missing, [], `not precached, so unavailable offline:\n  ${missing.join('\n  ')}`);
 
-  // The two JavaScript files the browser really asks for. The media worker
-  // is fetched by URL at runtime rather than imported, so it sits outside
-  // the bundle and needs its own cache entry.
+  // The media worker is fetched by URL, outside the bundle.
   assert.ok(listed.has('assets/app.js'),
     'the bundle is the app - without it an offline launch has no JavaScript at all');
   assert.ok(listed.has('assets/js/optimize/media-worker.js'),
@@ -55,9 +40,7 @@ test('SHELL lists every asset that ships', () => {
 });
 
 test('SHELL carries no TypeScript source', () => {
-  // A .ts path here would be a cache.add() for a file no browser can execute
-  // - the mistake of re-adding the old module list by hand after the bundle
-  // replaced it.
+  // No browser runs a .ts.
   const sources = shell.filter(p => p.endsWith('.ts'));
   assert.deepEqual(sources, [], `sources are not shipped assets:\n  ${sources.join('\n  ')}`);
 });
@@ -67,28 +50,17 @@ test('SHELL has no entries pointing at files that are gone', () => {
   assert.deepEqual(stale, [], `listed in SHELL but not on disk:\n  ${stale.join('\n  ')}`);
 });
 
-// ---------------------------------------------------------------------------
-// Install and activate, actually run
-//
-// The checks above prove SHELL's paths exist; they say nothing about a
-// failed *fetch* - and activate deletes every older cache, so a half-filled
-// install does not just fail to improve the shell, it destroys the last
-// complete one. Run here against a fake Cache Storage, since there is no
-// other way to see this.
-// ---------------------------------------------------------------------------
+// --- Install and activate, run on a fake Cache Storage ---
+// activate deletes older caches, so a half-filled install would destroy the
+// last complete shell.
 
-/**
- * Load sw.js into a sandbox and hand back its registered handlers, along
- * with the fake cache storage it wrote to. `fails` names URLs whose fetch
- * should reject, standing in for one bad response during an update.
- */
+/** sw.js in a sandbox with a fake cache storage. `fails` URLs answer badly. */
 function runWorker({ fails = [], existing = [], seed = {},
   net = async () => ({ ok: true, type: 'basic', body: 'network', clone() { return { body: 'network' }; } }),
 } = {}) {
   const fetch = async x => (fails.includes(x) ? { ok: false, status: 404 } : net(x));
   const store = new Map(existing.map(name => [name, new Map([['seed', 'seed']])]));
-  // Preload named caches with url->response entries, for the runtime-fetch
-  // tests: sets up an *unrelated* origin cache holding the same URL.
+  // Preloaded caches, for the runtime-fetch tests.
   for (const [name, entries] of Object.entries(seed)) store.set(name, new Map(entries));
   const keyOf = x => (typeof x === 'string' ? x : x.url);
   const caches = {
@@ -106,8 +78,7 @@ function runWorker({ fails = [], existing = [], seed = {},
     },
     keys: async () => [...store.keys()],
     delete: async name => store.delete(name),
-    // Present but poisoned: the runtime path must never reach for the
-    // origin-wide match. Throws if the fix regresses to caches.match().
+    // Poisoned: the runtime path must not use the origin-wide match.
     match: async () => { throw new Error('runtime lookup must be scoped to the version cache'); },
   };
 
@@ -155,9 +126,7 @@ const CURRENT = (() => {
 })();
 
 test('the cache version stays inside this app\'s namespace', () => {
-  // activate deletes every cache starting with PREFIX. A VERSION outside it
-  // would delete *itself* on the next activation - and save.bat rewrites
-  // VERSION by regex on every commit, so the two really can part company.
+  // activate deletes by PREFIX, and save.bat rewrites VERSION by regex.
   const prefix = sw.match(/const PREFIX = '([^']+)'/);
   assert.ok(prefix, 'could not find PREFIX in sw.js');
   assert.ok(CURRENT.startsWith(prefix[1]), `${CURRENT} is outside the ${prefix[1]} namespace`);
@@ -183,10 +152,7 @@ test('one failed shell entry fails the whole install', async () => {
   assert.equal(self.skipped, false, 'a failed install must not take over');
 });
 
-/**
- * One update, the way a browser runs it: activate only happens if install
- * resolved. Firing both unconditionally would test nothing.
- */
+/** As a browser does: activate only if install resolved. */
 async function update(worker) {
   try { await worker.fire('install'); } catch { return false; }
   await worker.fire('activate');
@@ -194,18 +160,15 @@ async function update(worker) {
 }
 
 test('a failed install leaves the previous shell alone', async () => {
-  // Installing per-entry made a bad response *succeed*, letting activate
-  // delete the last complete shell and serve the partial one offline.
-  // Failing the install stops the sequence at the first step.
+  // A per-entry install would let a bad response succeed.
   const worker = runWorker({ fails: ['./index.html'], existing: ['mbrd-v1'] });
   assert.equal(await update(worker), false, 'a shell entry that 404s must fail the install');
   assert.ok(worker.store.has('mbrd-v1'), 'the last known-good shell was destroyed');
 });
 
 test('an offline navigation gets a shell page that forgets its redirect', async () => {
-  // The deploy answers index.html with a 307 to /. A navigation refuses a
-  // response whose redirected flag is set, so a stored copy of that fetch
-  // made the offline start an error page.
+  // The deploy 307s index.html to /, and a navigation refuses a redirected
+  // response.
   let online = true;
   const worker = runWorker({
     net: async url => {
@@ -223,8 +186,7 @@ test('an offline navigation gets a shell page that forgets its redirect', async 
 });
 
 test('an online navigation to a shell page answers from this version, not the network', async () => {
-  // Network first, the page after a deploy was the new markup while the
-  // bundle under it still came from this cache: two versions in one tab.
+  // Network first would put new markup over this cache's bundle.
   const worker = runWorker({
     net: async url => ({ ok: true, status: 200, type: 'basic', redirected: false, body: `net ${url}` }),
   });
@@ -237,8 +199,7 @@ test('an online navigation to a shell page answers from this version, not the ne
 });
 
 test('a navigation to any other path still goes to the network first', async () => {
-  // oauth.html is the sign-in popup: answered with the app, the board would
-  // boot inside it. A missing path gets the host 404 page, and offline the app.
+  // oauth.html is the sign-in popup and must not get the app.
   let online = true;
   const worker = runWorker({
     net: async url => {
@@ -262,20 +223,14 @@ test('a complete update does replace the previous shell', async () => {
 });
 
 test('activate clears older shells but nothing outside this app', async () => {
-  // Cache Storage is origin-wide: deleting by "not the current version"
-  // would take any other app on the same host down with it.
+  // Cache Storage is origin-wide.
   const { store, fire } = runWorker({ existing: ['mbrd-v1', 'mbrd-v2', 'someone-else-v3'] });
   await fire('activate');
   assert.deepEqual([...store.keys()].sort(), ['someone-else-v3']);
 });
 
-// ---------------------------------------------------------------------------
-// Runtime fetch, scoped to the active cache (AUD-14)
-//
-// Cache Storage is origin-wide, so a global caches.match() could answer with
-// a response another app - or an older shell - left behind. The fake caches
-// above throws from its global match(), so a regression fails loudly here.
-// ---------------------------------------------------------------------------
+// --- Runtime fetch, scoped to this version's cache ---
+// A global caches.match() could answer from another app or an older shell.
 
 test('a runtime hit comes from this version cache, not an unrelated one', async () => {
   const url = 'https://mbrd.example/assets/js/app.js';

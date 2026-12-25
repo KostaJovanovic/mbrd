@@ -3,10 +3,9 @@
  *
  *   node tools/gen-formats.mjs [path-to-analyser]
  *
- * Reads families + categories from core/formats.js, per-extension names from
- * format-page-content.mjs and proprietary-formats.js (first answer wins).
- * Output is committed — mbrd never needs the sibling repo to build or run.
- * Re-run when analyser learns a new format.
+ * Families and categories from core/formats.js, names from
+ * format-page-content.mjs then proprietary-formats.js (first wins). The output
+ * is committed, so mbrd never needs the sibling repo.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,9 +55,7 @@ for (const group of groups) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // The names
-// ---------------------------------------------------------------------------
 
 /** Load a pure-data module from the sibling, or nothing if it is not there. */
 async function dataModule(file, what) {

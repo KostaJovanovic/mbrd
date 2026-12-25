@@ -1,10 +1,6 @@
-// The paper sheet's corner cursors, which are written down twice.
-//
-// canvas.css gives each grip its own diagonal so the corner reads right under
-// the pointer; canvas/paper.ts repeats the same four values as GRIPS[].axis,
-// because during a drag the pointer has left the grip and the cursor is held
-// on :root instead. Two lists of the same fact, and a wrong one is invisible:
-// the resize still works, it just points across the diagonal it is on.
+// The paper sheet's corner cursors are written twice: in canvas.css per grip,
+// and in canvas/paper.ts as GRIPS[].axis, held on :root during a drag. A
+// mismatch is silent.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,10 +41,7 @@ test('the held cursor covers both axes, not just the default one', () => {
 });
 
 test('the attribute the CSS waits for is the one the module writes', () => {
-  // `dataset.sizingAxis` and `data-sizing-axis` are the same attribute spelled
-  // two ways, in two files, and a rename can land on one of them alone. The
-  // failure is silent: the class still goes on, so the drag still works and
-  // only the cursor stops following the corner.
+  // `dataset.sizingAxis` is `data-sizing-axis`: a rename of one alone is silent.
   const src = read(join(JS, 'canvas', 'paper.ts'));
   assert.match(src, /dataset\.sizingAxis\s*=/, 'paper.ts no longer sets the axis');
   assert.match(src, /delete document\.documentElement\.dataset\.sizingAxis/,

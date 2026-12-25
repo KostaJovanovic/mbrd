@@ -8,9 +8,8 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The names the store and the files are kept under. Desktop twin: fileFor() and
- * keyOf() in desktop/store.ts, ported byte for byte, so a store folder copied
- * from a phone reads on the desktop. Pure Java with no Android class, so
+ * Store and file names, ported byte for byte from fileFor() and keyOf() in
+ * desktop/store.ts so a copied store folder reads on both. No Android class, so
  * MbrdNamesTest runs on the host.
  */
 final class MbrdNames {
@@ -136,8 +135,7 @@ final class MbrdNames {
         return !name.startsWith(".") && name.toLowerCase(Locale.ROOT).endsWith(BOARD_EXT);
     }
 
-    // Thirteen digits, as every millisecond time until 2286 has: a board binned
-    // before this, named "2024-trip.mbrd", is not read as binned in 1970.
+    // Thirteen digits, so a name like "2024-trip.mbrd" is not read as a time.
     private static final Pattern BINNED = Pattern.compile("^(\\d{13})-.");
 
     /** A bin entry's name: when it was binned, in front. Shared storage can
@@ -146,20 +144,16 @@ final class MbrdNames {
         return now + "-" + name;
     }
 
-    /** When a bin entry went in: the time in its name, or `mtime` for one binned
-     *  before the name carried it. */
+    /** When a bin entry went in: the time in its name, else `mtime`. */
     static long binnedAt(String name, long mtime) {
         java.util.regex.Matcher m = BINNED.matcher(name);
         return m.find() ? Long.parseLong(m.group(1)) : mtime;
     }
 
     /**
-     * A stored value (desktop/format.mts: a JSON line, then raw bytes) with
-     * every JSON string that is exactly an old path turned into its new one.
-     * Only the line is touched, so the byte offsets in it stay right. A path
-     * holds no quote, backslash or control character (safeName and plainName
-     * strip them), so it stands in the JSON as it is. `raw` itself when nothing
-     * changed.
+     * A stored value (desktop/format.mts: a JSON line, then raw bytes) with old
+     * paths replaced in the line only, so byte offsets stay right. Paths need no
+     * JSON escaping (safeName and plainName). `raw` itself when unchanged.
      */
     static byte[] repath(byte[] raw, java.util.Map<String, String> moved) {
         int split = 0;

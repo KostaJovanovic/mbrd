@@ -67,8 +67,7 @@ function face(kind, w, h, seed) {
 
 const rows = [
   { label: 'dealt', cards: Array.from({ length: PER_ROW * 2 }, (_, i) => ({
-    // A real hash rather than sin(): sin() at these inputs never reached the
-    // top sixth, so the last grime in the list was never dealt.
+    // A real hash: sin() never dealt the last grime in the list.
     kind: GRIMES[((Math.imul(i + 1, 2654435761) ^ 0x5bd1e995) >>> 0) % GRIMES.length],
     face: i % 2 ? 3 : 0, seed: 7000 + i * 131, shape: SHAPES[i % SHAPES.length].map(n => Math.round(n * 0.7)),
   })) },
@@ -109,8 +108,7 @@ rows.forEach((row, ri) => {
     }
     left += w + GAP;
   }
-  // A row's label is a strip of colour per kind on the dealt row; the kind
-  // rows are in GRIME_KINDS order, top to bottom, and need none.
+  // No labels: the kind rows are in GRIME_KINDS order, top to bottom.
   top += rowH[ri] + GAP;
 });
 

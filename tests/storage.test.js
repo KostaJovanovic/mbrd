@@ -18,9 +18,7 @@ test('filenames become readable board names when they supply the title', () => {
 });
 
 test('a stored title is taken as typed, underscores included', () => {
-  // cleanBoardTitle() permits underscores, so `my_board` stays `my_board`
-  // however the file ended up named. The unconditional repair this replaced
-  // rewrote it on first reopen and made the change durable.
+  // cleanBoardTitle() permits underscores, so a stored title is never rewritten.
   const now = 'mbrd 0.110';
   assert.equal(titleForOpenedBoard('my_board', 'my_board.mbrd', now), 'my_board');
   assert.equal(titleForOpenedBoard('my_board', 'Different_name.mbrd', now), 'my_board');
@@ -29,9 +27,7 @@ test('a stored title is taken as typed, underscores included', () => {
 });
 
 test('a file written before v0.51 still has its packed filename decoded', () => {
-  // Up to v0.50 Save As renamed the board to the picker-safe filename, so
-  // those underscores are the mapping's, not the author's. manifest.app
-  // tells the two apart.
+  // Up to v0.50 Save As stored the filename as the title; manifest.app tells.
   assert.equal(
     titleForOpenedBoard('Summer_references', 'Summer_references.mbrd', 'mbrd 0.50'),
     'Summer references',
@@ -60,14 +56,10 @@ test('a file with no stored title falls back to a readable filename', () => {
 });
 
 test('the sidebar title field carries the shared thirty-two-character limit', async () => {
-  // In the settings table now that ui/panel.ts builds the panel: the field
-  // must stop where cleanBoardTitle() stops, or a full-length name comes
-  // back cut.
+  // The field must stop where cleanBoardTitle() does, or a name comes back cut.
   const schema = await readFile(
     new URL('../web/assets/js/ui/settings-schema.ts', import.meta.url), 'utf8');
-  // The control, then its own maxlength - not "a maxlength of 32 somewhere
-  // nearby", which a neighbouring control could satisfy. Compared against
-  // BOARD_TITLE_MAX, not a literal 32, so the two move together.
+  // This control's own maxlength, not a neighbour's.
   const control = /\{[^{}]*id: 'board-title'[\s\S]*?\n\s*\},/.exec(schema);
   assert.ok(control, "no 'board-title' control in settings-schema.ts");
   const max = /maxlength:\s*(\d+)/.exec(control[0]);

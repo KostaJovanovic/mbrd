@@ -1,11 +1,9 @@
 /* =========================================================
    mbrd - a phone held sideways
 
-   Everything stands in the corner it has upright (mobile.css), so turning the
-   phone moves nothing: the menu and the view at the top, the drawer and undo
-   under the left thumb, Add under the right, and the board between them. A
-   sheet takes the whole height at one end. Last but quality.css, so it wins on
-   order. The query is SIDEWAYS in util.ts, which the scripts ask.
+   Everything stays in its upright corner (mobile.css); a sheet takes the whole
+   height at one end. Loaded just before quality.css, so it wins on order. The
+   query is SIDEWAYS in util.ts, which the scripts ask.
    ========================================================= */
 
 @media (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
@@ -218,9 +216,8 @@
 
   /* ── The sheets: the whole height, at one end ──────────────────────────── */
 
-  /* The menu: the tabs, the three links and the close in one row, and the rows
-     in two columns under it. Flush with its three edges of the screen, a notch
-     kept clear inside it, so the one line it needs is on its right. */
+  /* The menu: one head row, then two columns. Flush to three edges, the notch
+     kept clear inside, so only the right edge has a line. */
   #sidebar {
     --row-h: 40px;
     inset: 0 auto var(--dock) 0;

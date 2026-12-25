@@ -23,14 +23,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The byte channel, page to native: window.mbrdBytes in the page. Desktop twin:
- * the structured-clone IPC under desktop/preload.ts, which Electron does for
- * free. FileAnalyser's AnrBytes, with mbrd's targets.
- *
- * Capacitor's own bridge is JSON, so bytes would cross it as base64: a third
- * larger, with several copies alive at once. This is a WebMessageListener, which
- * takes ArrayBuffer messages where the WebView has WEB_MESSAGE_ARRAY_BUFFER and
- * base64 chunks of bounded size where it does not.
+ * The byte channel, page to native (window.mbrdBytes): ArrayBuffers, or bounded
+ * base64 chunks where the WebView lacks them, so bytes do not cross Capacitor's
+ * JSON bridge. From FileAnalyser's AnrBytes.
  *
  * Protocol (the page half is transfer() in mobile/bridge/bytes.ts):
  *   {"op":"begin","target":"store","store":..,"key":..,"size":N}  a store value
@@ -41,13 +36,10 @@ import org.json.JSONObject;
  *   {"op":"begin","target":"ff",..}                                group N
  *   ArrayBuffer | {"op":"chunk","b64":..}                         repeated
  *   {"op":"end"} | {"op":"abort"}
- * Every message gets exactly one JSON ack, in order: {"ok":true} or
- * {"ok":false,"error":..}, and a create's "end" adds the board's name and path. The page waits for each ack before the next send, so
- * one chunk at most is in flight. Only the app origin (and the dev server) can
- * post: MbrdShell registers the listener with those origins. A store value and a
- * board go to a temp name and are renamed at the end, so a cut transfer never
- * replaces a whole file. A tail goes onto the end of its board, and a cut one is
- * cut back off. MbrdStore and MbrdFiles check every name and path.
+ * One JSON ack per message, in order; a create's "end" adds name and path. The
+ * page waits for each. Only the app origin and dev server can post (MbrdShell).
+ * Whole files go to a temp name and are renamed, so a cut transfer replaces
+ * nothing; a cut tail is truncated off. MbrdStore and MbrdFiles check paths.
  */
 final class MbrdBytes implements WebViewCompat.WebMessageListener {
 
@@ -55,8 +47,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
     private static final String OK = "{\"ok\":true}";
 
     private final Context context;
-    // One writer thread: messages are applied in the order they arrived, and
-    // disk writes stay off the UI thread onPostMessage runs on.
+    // One writer thread keeps message order and disk off the UI thread.
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -149,8 +140,8 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
             case "end":
                 if (out == null) throw new IOException("no transfer open");
                 if (fos != null) {
-                    // On the disk before the rename, as desktop/atomic.mts: a power
-                    // cut can keep the rename and lose unflushed bytes.
+                    // Sync before rename (as desktop/atomic.mts): a power cut can
+                    // keep the rename and lose the bytes.
                     out.flush();
                     fos.getFD().sync();
                     fos = null;
@@ -161,8 +152,8 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                     throw new IOException("transfer was short: " + written + " of " + expected + " bytes");
                 }
                 if (tail != null) {
-                    // On the disk before the page hears it is, as desktop/files.ts.
-                    // A failed sync leaves `tail` set, and reset() cuts it back.
+                    // Sync before the ack. A failed sync leaves `tail` set, so
+                    // reset() cuts it back.
                     RandomAccessFile done = tail;
                     done.getFD().sync();
                     tail = null;
@@ -170,8 +161,8 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                     return OK;
                 }
                 if (createAs != null) {
-                    // Named now rather than at the start, so a board that took
-                    // the name meanwhile is never replaced. The ack says where.
+                    // Named at the end, so a board that took the name meanwhile
+                    // is not replaced.
                     File made;
                     synchronized (MbrdBoards.NAMES) {
                         made = MbrdBoards.freeFile(target.getParentFile(), createAs, null);
@@ -219,8 +210,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                 return;
             }
             case "create":
-                // A new board in the folder (desktop/boards.ts's create()). The
-                // temp name ends in -tmp, so the folder's list skips it.
+                // As create() in desktop/boards.ts; the folder list skips -tmp.
                 createAs = MbrdNames.plainName(m.getString("suggested"));
                 file = new File(MbrdBoards.folder(), createAs + ".mbrd-tmp");
                 break;
@@ -239,7 +229,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
         out = new BufferedOutputStream(fos, 1 << 20);
     }
 
-    /** A copy of the board as it is, before the save changes it (MbrdBackups). Never stops the save. */
+    /** A backup before the save (MbrdBackups). Never stops the save. */
     private static void backup(File board) {
         try {
             MbrdBackups.keep(board, new File(MbrdBoards.folder(), MbrdBackups.DIR), System.currentTimeMillis());
@@ -249,11 +239,9 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
     }
 
     /**
-     * desktop/files.ts's append(): only onto a file exactly `at` bytes long,
-     * which is how long the page's last write left it. Anything else means the
-     * file changed under the page, which then writes it whole. Unbuffered: every
-     * chunk is already 4 MB, and a stream over the file's descriptor would close
-     * it before reset() could cut a failed tail back off.
+     * As append() in desktop/files.ts: only onto a file exactly `at` long, else
+     * the page writes it whole. Unbuffered: a stream over the descriptor would
+     * close it before reset() could cut a failed tail.
      */
     private void beginAppend(File board, long at, long size) throws IOException {
         if (at < 0 || !board.isFile()) throw new IOException(board.getName() + " is not there any more");
@@ -289,8 +277,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
         written += data.length;
     }
 
-    /** Close whatever is open. A partial file is never left to look finished,
-     *  including one whose stream "end" had already closed. */
+    /** Closes what is open and removes partial files. */
     private void reset() {
         if (out != null) {
             try {

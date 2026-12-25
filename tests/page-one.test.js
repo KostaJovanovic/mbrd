@@ -69,9 +69,7 @@ test('the flow stops at the foot of page one', () => {
 });
 
 test('one enormous paragraph is measured only as far as the page has room', () => {
-  // The 2026-09-23 hunt: MAX_CHARS is checked between body children, so one
-  // <w:p> of a million words went whole to wrap(), a measure per word, for
-  // about forty visible lines.
+  // MAX_CHARS is checked only between body children, so wrap() must stop.
   const page = pageBox({});
   let calls = 0;
   const counted = (t, size) => { calls++; return measure(t, size); };

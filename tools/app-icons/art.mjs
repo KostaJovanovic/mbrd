@@ -1,15 +1,10 @@
-// The app icon's art as SVG: three cards on the dotted board and one plant over
-// them, or for the m, the letter alone on near-black. The plants are <id>.webp
-// beside this file, one for the default and each APP_ICONS entry (ui/app-icon.ts), cut from the
-// wallpaper's own pictures. Each is a clear layer 512 units wide and 840 tall over
-// the 512 tile, so a stem carries on past the tile's foot, where the smaller
-// maskable drawing still shows it.
-// letter-m.webp is out of Collage letters: "m", Flowers, no paper, white scraps, piece
-// size 40, weight 700, seed 12, as it packed at v0.905: a seed gives other letters now. letter-m-small.webp is the white paper of the same
-// letter with nothing on it, for 32 px and less, where the flowers turn to noise.
-// letter-m-tab.webp is the browser tab's alone: weight 500, seed 5, and white scraps
-// 5 cells wider than the flower, not the pop-up's 2.7.
-// Read by tools/gen-app-icons.mjs and mobile/tools/make-icons.mjs.
+// The app icon's art as SVG, for tools/gen-app-icons.mjs and mobile's
+// make-icons.mjs. The <id>.webp plants are 512x840 over a 512 tile, so a stem
+// runs past the foot.
+// letter-m.webp (Collage letters: "m", Flowers, no paper, white scraps, size 40,
+// weight 700, seed 12, v0.905) cannot be remade: the seed gives other letters
+// now. -small is its white paper alone, for 32 px and less; -tab (weight 500,
+// seed 5, scraps 5 cells wider) is the browser tab's.
 
 import { fileURLToPath } from 'node:url';
 
@@ -18,9 +13,8 @@ export { APP_ICONS, DEFAULT_APP_ICON } from '../../web/assets/js/ui/app-icon.ts'
 const PAPER = '#fbf8f1';
 const DARK = '#2b2624';
 
-/** Each icon's three cards, the m having none: top left, right, bottom left. The peony's are Papyrus,
- *  Orca and Absinthe, each its palette's --accent (tokens.css), and stay. The
- *  others are picked to suit the plant and to stand off it. */
+/** Card colours: top left, right, bottom left. The peony's are the --accent of
+ *  Papyrus, Orca and Absinthe (tokens.css). The m has no cards. */
 const COLOURS = {
   peony: ['#b94900', '#008379', '#687b00'],
   protea: ['#8a2f4a', '#2f6b5e', '#6f8248'],

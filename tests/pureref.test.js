@@ -117,7 +117,7 @@ test('a JPEG is walked to its end through stuffed bytes and restarts', () => {
 
 test('a file of JPEG starts that each run to the end is scanned in linear time', () => {
   // Every eight bytes start a JPEG whose comment segment hops to the next one,
-  // so each start walked to the end: 256 KB took 1.6 s, 1 MB about 26.
+  // so a naive scan walks each start to the end: quadratic.
   const block = [0xff, 0xd8, 0xff, 0xfe, 0x00, 0x06, 0x00, 0x00];
   const b = new Uint8Array(1024 * 1024);
   for (let i = 0; i < b.length; i += 8) b.set(block, i);

@@ -25,8 +25,7 @@ test('an ordinary face keeps its name', () => {
 });
 
 test('a variable font loses its axis list, not just its brackets', () => {
-  // Turning brackets into spaces - the naive first attempt - leaves axis
-  // tags behind as words: "Fraunces opsz wght".
+  // Brackets turned into spaces would leave "Fraunces opsz wght".
   assert.equal(familyFor('Fraunces[opsz,wght].woff2'), 'Fraunces');
   assert.equal(familyFor('Newsreader[opsz,wght]-Italic.woff2'), 'Newsreader Italic');
 });
@@ -51,9 +50,8 @@ test('a variable filename supplies its advertised axes when WOFF2 hides its tabl
 });
 
 test('a font with more axes than the panel holds gives its first axes, not none', async () => {
-  // axisCount over 16 used to be read as a corrupt table and thrown away, so
-  // the most variable faces (Roboto Flex, Amstelvar) offered no sliders. The
-  // table must still fit its own declared length, which defends against a bad header.
+  // Faces such as Roboto Flex have many axes: not corruption. The table must
+  // still fit its declared length.
   const axes = await fontAxes(fontWithAxes(20));
   assert.equal(axes.length, 20);
   assert.deepEqual(axes[0], { tag: 'AX00', min: 0, default: 50, max: 100 });

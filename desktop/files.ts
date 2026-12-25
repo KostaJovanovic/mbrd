@@ -113,18 +113,13 @@ function importFilters() {
 /** Read a file into what the renderer can make a File out of. */
 async function hand(path: string): Promise<Handed> {
   const raw = await readFile(path);
-  // A copy, not a view onto Node's shared buffer pool - see the same note in
-  // store.ts. Handing over `.buffer` would hand over whatever else was pooled
-  // beside it.
+  // Copy: `.buffer` of a pooled Buffer holds other data too (see store.ts).
   const data = new ArrayBuffer(raw.byteLength);
   new Uint8Array(data).set(raw);
   return { name: basename(path), path, data };
 }
 
-/**
- * A modal dialog where there is a window to be modal to: on macOS only a sheet
- * attached to it cannot be lost behind the app.
- */
+/** Modal when there is a window: on macOS a sheet cannot get lost behind it. */
 function open(win: BrowserWindow | null, options: Electron.OpenDialogOptions) {
   return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
 }
@@ -188,14 +183,8 @@ export async function handAll(
   return handed;
 }
 
-/**
- * Write the board, atomically.
- *
- * Temp file and a rename, for the reason store.ts gives at more length: a
- * truncated .mbrd is worse than an old one, because the old one still opens.
- * The temp file sits beside the target rather than in the system temp
- * directory, so the rename stays within one filesystem and stays atomic.
- */
+/** Atomic: a truncated .mbrd is worse than an old one. The temp file is beside
+ *  the target, so the rename stays on one filesystem. */
 export async function write(path: unknown, data: unknown): Promise<void> {
   const target = checked(path);
   if (!(data instanceof ArrayBuffer)) throw new Error('expected bytes to write');
@@ -238,10 +227,7 @@ export interface Version {
  *  nothing that writes does, so the page can never overwrite a backup. */
 const readOnly = new Set<string>();
 
-/**
- * The rolling copies of one board (backups.mts), newest first. Each may be
- * read back through read(), and only read.
- */
+/** A board's rolling copies (backups.mts), newest first; read-only. */
 export async function versions(path: unknown): Promise<Version[]> {
   const target = checked(path);
   if (!backupDir) return [];
@@ -268,15 +254,10 @@ export async function versions(path: unknown): Promise<Version[]> {
 }
 
 /**
- * Add a save's tail to the end of a board file (appendZip() in the page's
- * storage/zip.ts): the new and changed entries and a new directory, so a save
- * that changed one card writes one card's worth of bytes.
- *
- * Only onto a file exactly `at` bytes long, which is how long the page's last
- * write left it - anything else means the file changed under the page, and
- * the page writes it whole instead. A write that fails is cut back to `at`,
- * leaving the last save standing. A crash part way leaves a tail with no
- * directory after it, and the reader walks back past it to the save before.
+ * Append a save's tail (appendZip(), storage/zip.ts), only to a file exactly
+ * `at` bytes long; else the file changed and the page writes it whole. A failed
+ * write is truncated back. After a crash the reader walks back past a tail with
+ * no directory.
  */
 export async function append(path: unknown, data: unknown, at: unknown): Promise<void> {
   const target = checked(path);
@@ -311,11 +292,8 @@ export async function append(path: unknown, data: unknown, at: unknown): Promise
 /** A tail() longer than this is not a directory worth reading for. */
 const TAIL_MAX = 64 * 1024 * 1024;
 
-/**
- * A board's size and its last `length` bytes, all of it when shorter: the ZIP
- * directory, which the page reads the file's layout from (layoutFromTail() in
- * its storage/zip.ts), so the first save of a run need not write it whole.
- */
+/** Size and last `length` bytes: the ZIP directory for layoutFromTail()
+ *  (storage/zip.ts), so the first save need not write it whole. */
 export async function tail(path: unknown, length: unknown): Promise<{ size: number, data: ArrayBuffer }> {
   const target = checked(path);
   if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0 || length > TAIL_MAX) {

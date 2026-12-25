@@ -1,11 +1,5 @@
-// The step ledger: what gets written down, what collapses, and the one
-// check that matters - the last test in this file, the safety net for the
-// phase that follows. Phase 1 of research/old/timeline-2026-08-14.md runs the old
-// closure-based undo beside the new record-based one *and asserts they
-// agree*, since "replay and undo produce the same board" is the strongest
-// claim possible without a browser-driven suite. Phase 2 deletes one
-// engine, safe only while this test is green. Everything else here is the
-// small print: what makes changes collapse into one step, and what doesn't.
+// The step ledger: what gets written down and what collapses into one step.
+// The key check is that replay and undo produce the same board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -177,9 +171,7 @@ test('an edit from a point on the Timeline keeps the steps ahead', () => {
   const [b] = addItems([note({ x: 300, y: 0 })]);
   goTo(1);
   const [c] = addItems([photo({ x: 600, y: 0 })]);
-  // In at the marker, the way a CAD history inserts a feature, with the
-  // later two still ahead of it. Dropping them lost every step after the
-  // point somebody went back to.
+  // Inserted at the marker; the later steps stay ahead of it.
   assert.deepEqual(labels(), ['Add', 'Add', 'Move', 'Add']);
   assert.equal(timelineAt(), 2);
   assert.equal(byId(a.id).x, 0, 'the board stays where the edit was made');
@@ -277,7 +269,6 @@ test('switching between the Canvas and the Feed keeps the history', () => {
   move(a.id, 40, 0);
   const top = timelineSteps().length;
   setBoardMode('mobile');
-  // It used to be wiped here, on every trip to the Feed or the Playlist.
   assert.equal(timelineSteps().length, top);
   assert.equal(timelineAt(), top);
   // The closures hold the Canvas's places, so they go, and undo walks the ledger.
@@ -473,20 +464,14 @@ test('a timeline that does not describe its board is marked stale', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
   move(a.id, 40, 0);
   const doc = serializeBoard();
-  // What an older build does: drop the timeline, edit the board, hand it
-  // back. The steps no longer add up to the board beside them, and a
-  // history quietly describing the wrong board is worse than no history.
+  // What an older build does: drop the timeline, edit, hand the board back.
   doc.items[0].x = 999;
   loadBoard(doc);
   assert.equal(timelineStale(), true);
 });
 
-// A stored `base` that is not a snapshot. `raw.base as Snap` behind an
-// isRecord() was the whole check, and restore() reads every Snap field
-// without looking - so a file whose base was `{}`, or whose `items` held a
-// number where a card belongs, adopted cleanly and threw several frames
-// later, far from the file that caused it. Refusing the ledger, not
-// repairing it, is the answer: a half-broken base replays to a board
+// A stored `base` that is not a snapshot must refuse the whole ledger:
+// restore() reads its fields unchecked, and a repaired one replays to a board
 // nobody had.
 for (const [what, base] of [
   ['an empty object', {}],
@@ -534,8 +519,7 @@ test('undo works on a board reopened with a history and no stack', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
   move(a.id, 40, 0);
   const doc = serializeBoard();
-  // The reload: loadBoard() clears the closure stacks - the whole reason
-  // undo never survived a refresh - then adopts the record.
+  // A reload: loadBoard() clears the closure stacks, then adopts the record.
   loadBoard(doc);
   assert.equal(historyDepth().undo, 0);
   assert.equal(historyState().undo, 'Move');
@@ -623,11 +607,8 @@ test('editing a step in the past changes what came after it', () => {
 });
 
 test('a jump to a step in the past takes the session stack with it', () => {
-  // goTo() (a click on a strip dot) moved the board by replay but left the
-  // closure stack standing: three steps recorded, jump to step one, and two
-  // stale undo entries remained. The next Ctrl+Z wrote one era's geometry
-  // onto another's board and moved the marker too - a silent mix markDirty()
-  // then made saveable.
+  // goTo() moves the board by replay, so the closure stack must go too, or the
+  // next undo writes one point's geometry onto another's board.
   const [a] = addItems([photo({ x: 0, y: 0 })]);
   move(a.id, 40, 0);
   move(a.id, 40, 0);
@@ -654,12 +635,8 @@ test('a rebuild adds nothing to the ledger and leaves no stale closures', () => 
   // Without commit()'s pass-through, this would be three steps longer, all
   // describing a replay.
   assert.equal(timelineSteps().length, steps);
-  // The session's closure stack is gone, the half this used to assert the
-  // opposite of. It read `historyDepth().undo === depth` on the assumption
-  // a rebuild should leave both engines alone - but a rebuild recomputes
-  // every later step, so those closures point at a discarded board.
-  // Ctrl+Z would restore coordinates nobody had. Undo is not lost, it is
-  // *rebased*: with the stack empty it falls through to the ledger.
+  // A rebuild recomputes later steps, so the closures are stale; undo falls
+  // through to the ledger.
   assert.equal(historyDepth().undo, 0);
   assert.equal(historyState().undo, 'Rename');
 });
@@ -689,9 +666,7 @@ test('two rules in a row are one step carrying the later rule', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
   shiftTo(a.id, 100);
   shiftTo(a.id, 200);
-  // Same card, same field - what a run is, and a rule is not exempt. Used
-  // to assert three: cycling an arrangement to see what looked right left
-  // a mark per press.
+  // Same card, same field: a run, rules included.
   assert.equal(timelineSteps().length, 2);
   const [step] = timelineSteps().slice(-1);
   // Parameters of the last press over the difference of the whole run: what
@@ -716,8 +691,7 @@ test('a rule does not merge with an ordinary step that moved the same card', () 
   shiftTo(a.id, 100);
   move(a.id, 40, 0);
   shiftTo(a.id, 300);
-  // The empty key used to keep a rule away from a sealed step for free; the
-  // prefix does it now, and a sealed step in the middle closes the run too.
+  // The key prefix keeps rules apart from sealed steps, which also close a run.
   assert.equal(timelineSteps().length, 4);
 });
 
@@ -856,13 +830,9 @@ test('replaying to a point produces the board undoing to it produces', () => {
 // Where the two engines are allowed to disagree, and where they are not
 // ---------------------------------------------------------------------------
 //
-// The test above walks both ends and every mark, and was green through a
-// bug that permanently deleted cards. It could not see the middle of a run:
-// undo is finer than the strip on purpose, several stack entries collapse
-// to one step, and the marker moved once per entry, not once per step.
-// Three nudges undone walked back three steps but landed two steps behind
-// the board, rebuilding an older one where an untouched card never returns.
-// `at` clamped at zero hides this on a full undo; these check where it can't.
+// Undo is finer than the strip: several stack entries make one step, and the
+// marker moves once per step, not per entry. The test above cannot see inside a
+// run (`at` clamps at zero), so these do.
 
 const idsOnBoard = () => board.items.map(i => i.id).sort().join(',');
 

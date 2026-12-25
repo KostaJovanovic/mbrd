@@ -1,7 +1,7 @@
 /* =========================================================
    mbrd - cover art and the two media players on a card
-   Split from items.css. Shares the transport row and scrubber shape
-   with the now-playing bar. Caption plate is in item-chrome.css.
+   Shares the transport row and scrubber shape with the now-playing bar.
+   The caption plate is in item-chrome.css.
    ========================================================= */
 
 /* Cover art inside a card (coverEl(), canvas/renderers.ts). Flex, not
@@ -17,8 +17,8 @@
   box-shadow: 0 0 0 var(--board-hairline) color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-/* Kicker is redundant above a picture -- except on audio cards, where
-   hiding it made some sleeves say AUDIO and others not. */
+/* Kicker is redundant above a picture, except on audio cards, where every
+   sleeve should say AUDIO alike. */
 .card:not(.card-audio).has-cover .card-icon { display: none; }
 
 /* Audio sleeve: square, in the corner, out of flow. Padding on the
@@ -171,10 +171,8 @@
   padding: 0;
 }
 #world.zoom-far .card-audio .play {
-  /* As large as the room under the name allows, and never past 60% of the
-     card's short half. Sized off the half alone, it was taller than that room
-     on an ordinary card and hung off the foot. 100cqh is the card's height
-     (container: audio-card above), less the head and a pad under the button. */
+  /* 60% of the short half, capped by the room under the name (100cqh is the
+     audio-card container, less the head and a pad) or it hangs off the foot. */
   --far-play: max(0px, min(calc(var(--half-min, 98px) * 0.6),
                            calc(100cqh - var(--ix-head) - var(--ix-pad))));
   width:  var(--far-play);
@@ -277,8 +275,7 @@
 .item:has(.vplayer.is-playing) .item-bar {
   background: none;
   border-top-color: transparent;
-  /* Must also stop catching the pointer -- the invisible plate was
-     blocking tap-to-pause. */
+  /* Or the invisible plate blocks tap-to-pause. */
   pointer-events: none;
 }
 

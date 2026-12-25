@@ -1,8 +1,6 @@
-// Module layering enforced as tests - acyclicity and the directional rules
-// from architecture.md (util/geometry <- state <- {import, storage, canvas}
-// <- ui, canvas reaching import only for the generated catalog). The DEBT
-// map ledgers known inversions; it is empty and may only shrink. optimize/
-// is deliberately unranked but still covered by the acyclicity check.
+// Module layering: no cycles, and util/geometry <- state <- {import, storage,
+// canvas} <- ui, canvas reaching import only for the generated catalogue
+// (architecture.md). DEBT is empty and may only shrink. optimize/ is unranked.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,12 +9,8 @@ import { join } from 'node:path';
 
 import { JS, walk } from './helpers.js';
 
-// ---------------------------------------------------------------------------
-// The graph
-// ---------------------------------------------------------------------------
+// --- The graph ---
 
-// Both extensions, for as long as both exist: layering is a property of the
-// graph, not of the language a module happens to be written in.
 const modules = walk(JS, ['.js', '.ts'], JS);
 
 /** Resolve one './x' or '../y' specifier against the module that wrote it. */
@@ -29,29 +23,20 @@ function resolveSpec(mod, spec) {
     else parts.push(seg);
   }
   let target = parts.join('/');
-  // Specifiers carry the real extension of the file they name, which is what
-  // lets Node run the suite with nothing installed. The append below is the
-  // extensionless fallback - should not occur, kept so a stray specifier
-  // resolves instead of vanishing from the graph. `.mjs` counts as an
-  // extension too, since it is what a vendored ES module carries.
+  // Specifiers carry their real extension. This fallback keeps a stray one in
+  // the graph.
   if (!/\.(js|mjs|ts)$/.test(target)) target += '.js';
   return target;
 }
 
-/**
- * Whether a resolved target is a module of this app at all. A specifier
- * that climbs out of web/assets/js names a vendored library (e.g.
- * canvas/matte-worker.js importing ONNX Runtime) with no layer of its own,
- * excluded from the graph rather than held to a naming convention. Vendor
- * presence, pin and licence are checked separately, by vendor.test.js.
- */
+/** False for vendored libraries, which have no layer (vendor.test.js checks them). */
 const ours = target => !target.startsWith('vendor/') && !target.startsWith('../');
 
 /** Static import specifiers in one module, resolved to module-relative paths. */
 function importsOf(mod) {
   const src = readFileSync(join(JS, mod), 'utf8');
   const out = [];
-  // Static import/export/side-effect forms. Dynamic import() is separate, below.
+  // Static forms only.
   const withFrom = /(?:^|\n)\s*(?:import|export)\b[^;]*?\bfrom\s*['"](\.[^'"]+)['"]/g;
   const bare = /(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g;
   for (const re of [withFrom, bare]) {
@@ -62,11 +47,8 @@ function importsOf(mod) {
 }
 
 /**
- * Dynamic `import('./x')` specifiers, kept apart from the static ones.
- * Excluded from the cycle check on purpose - it's the seam that legitimately
- * breaks a cycle - but not from the direction check: an arrow doesn't stop
- * pointing the wrong way for being deferred to a click. Ranked by the same
- * `inverted()`, with its own ledger.
+ * Dynamic imports: may break a cycle, so not in that check, but still held to
+ * direction.
  */
 function dynamicImportsOf(mod) {
   const src = readFileSync(join(JS, mod), 'utf8');
@@ -85,18 +67,14 @@ for (const mod of modules) {
 }
 
 test('every import resolves to a module that exists', () => {
-  // A parser this small is only trustworthy if its targets are real files;
-  // also catches a rename that left a dangling specifier. Dynamic specifiers
-  // need this most, since esbuild only resolves them in CI's build leg,
-  // which reports after the push.
+  // Also catches dangling dynamic specifiers, which otherwise only CI's build
+  // finds, after the push.
   const present = new Set(modules);
   const dangling = [...edges, ...dynamicEdges].filter(([, to]) => !present.has(to));
   assert.deepEqual(dangling.map(e => e.join(' -> ')), [], 'import target not found on disk');
 });
 
-// ---------------------------------------------------------------------------
-// The property the layering exists to protect
-// ---------------------------------------------------------------------------
+// --- Cycles ---
 
 test('the import graph has no cycle', () => {
   const adj = new Map(modules.map(m => [m, []]));
@@ -132,116 +110,57 @@ test('the import graph has no cycle', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// The directional rules, and the debt against them
-// ---------------------------------------------------------------------------
+// --- Direction ---
 
 const BASE = new Set([
   'util.ts', 'geometry.ts', 'measure.ts', 'layout-settings.ts', 'version.js',
-  // Which page of the site this is. Read by main.ts, ui/panel.ts and
-  // commands/view.ts alike, so it has to sit under all three.
+  // Read by main.ts, ui/panel.ts and commands/view.ts.
   'page.ts',
-  // The quality dial's flags: canvas/* reads them, ui/quality.ts writes
-  // them, so they can't sit in ui/ without inverting the graph.
+  // Quality flags and wheel meaning: canvas/* reads, ui/ writes.
   'quality.ts',
-  // What the wheel means, for the same reason and read the same way round:
-  // canvas/input.ts asks on every wheel event, the sidebar writes.
   'controls.ts',
-  // The arrangement catalogue: pure, no DOM, no state import. state.ts reads
-  // mobileArrangement() from it, which is a downward read.
+  // Pure arithmetic over points and columns; state.ts reads the catalogue, and
+  // ui/feed.ts packs by columns.
   'arrange/arrangements.ts',
-  // Shortest-column-first packing, below the catalogue since ui/feed.ts also
-  // packs by the same rule and needs it under both callers.
   'arrange/columns.ts',
-  // Overlap removal for Nudge board: pure, over the catalogue's Point type only.
   'arrange/nudge.ts',
-  // Folding one board into another - pure, over board-model.ts, geometry.ts
-  // and util.ts only. state.ts imports its type to declare mergeBoard(),
-  // which is downward.
   'merge.ts',
-  // The sticker catalogue, hand-written and importing nothing - the lowest
-  // module in the graph. state.ts reads stickerTint() from it, downward.
   'stickers/catalogue.ts',
-  // The floor state.ts is being split onto: board-store.ts (bus, selection,
-  // dirty flag), board-model.ts (shape, defaults, id index), history.ts
-  // (undo/redo). None may ever import state.ts back.
+  // The floor under state.ts; none may import it back.
   'board-store.ts', 'board-model.ts', 'history.ts', 'sticky.ts', 'layout.ts', 'stacking.ts',
-  // The tour's stop list and its edits, over board-model, board-store, history
-  // and sticky. state.ts re-exports it, downward.
   'tour-model.ts',
-  // The step ledger, below history.ts: history keeps changes as closures and
-  // calls in here to keep the same change as data, an arrow that can't
-  // reverse. Knows nothing about the file format, so board-schema.ts imports it.
+  // Below history.ts, which calls in here. Knows nothing of the file format.
   'timeline.ts',
-  // The .mbrd format, both directions. Below state.ts because reading a file
-  // is a pure transform and only the swap-in is a mutation - the reader must
-  // be reachable without the mutation door.
+  // Reading a .mbrd is a pure transform; only the swap-in is a mutation.
   'board-schema.ts',
-  // The boards inside the board, as documents by id, and the path to the one
-  // on screen. Data only: board-schema.ts writes the tree out, state.ts walks it.
   'board-tree.ts',
-  // The cards an empty board puts on itself - hydration, no commit, no
-  // history, so the wrong tenant for the mutation door.
+  // No commit and no history, so not state.ts's.
   'onboarding.ts',
-  // The internal clipboard: not board state, never saved, nothing to undo.
-  // Cut and paste stay in state.ts and call into this.
   'clipboard.ts',
-  // Every write to board.connections - the mutation half beside commit();
-  // board-model.ts already owns a connection's shape.
   'connections.ts',
-  // The bin: delete and restore, two directions of one door. The limit
-  // itself lives in board-model.ts since the file reader checks it too.
   'trash.ts',
-  // Fence membership, beside sticky.ts: a question about where things are,
-  // not a mutation. Reads board.layouts directly to avoid a cycle with layout.ts.
+  // Reads board.layouts directly to avoid a cycle with layout.ts.
   'fences.ts',
-  // The web's graph and its governor: pure arithmetic over points, no DOM,
-  // no viewport.
+  // Pure: obstacles are handed in.
   'web-graph.ts',
-  // The router, beside it for the same reason: obstacles are handed in, so
-  // it never reaches for the spatial index or the board.
   'web-route.ts',
-  // The four modules util.ts split into - imported from every tier,
-  // importing nothing themselves.
-  //
-  //   crypto.ts             the content id, needed by storage/ alone
-  //   prefs.ts               all localStorage access, below everything since
-  //                          canvas/, ui/ and quality.ts each remember something
-  //   notify.ts               toast()/busy(), agnostic of how either renders;
-  //                          rendering is injected back by main.ts via
-  //                          setOverlays() so mutation/clipboard/packer/importer
-  //                          don't have to import ui/
-  //   media/transport.ts     the scrubber's wave, built as SVG with no
-  //                          `document` access, shared by three ui/canvas players
+  // Imported from every tier, importing nothing. notify.ts's rendering is
+  // injected (setOverlays()).
   'crypto.ts', 'prefs.ts', 'notify.ts', 'media/transport.ts',
-  // A picture's dimensions from its header, importing nothing: import/ asks
-  // before a decode, canvas/display.ts before deciding a copy is worth it.
   'image-header.ts',
-  // The byte readers every hand-written parser shares, importing nothing.
   'bytes.ts',
-  // Colour as arithmetic, out of ui/pigments.ts: imports nothing, knows
-  // nothing app-specific, and is read from three ui/ modules that would
-  // otherwise each copy the hex parse by hand.
   'color.ts',
-  // The handler of last resort, beside notify.ts: must be installed before
-  // any layer above it exists. boardSafety() is injected via
-  // setBoardProbe(), the same shape as setOverlays().
+  // Installed before any layer above it; board probe injected (setBoardProbe()).
   'errors.ts',
-  // Every size ceiling in the app. import/, storage/ and mesh.ts hit
-  // ceilings from the base; ui/dialog.ts asks the question via
-  // setRiskPrompt(). Imports nothing.
+  // Asks through setRiskPrompt().
   'consent.ts',
-  // The seven questions a browser tab used to answer on its own, and the
-  // shell that may answer differently - storage/, import/, canvas/ and
-  // main.ts all ask, so it sits under all four. electron.ts is a function
-  // of the bridge object main.ts hands it, not a reader of one, so it stays beside it.
+  // Under storage/, import/, canvas/ and main.ts, which all ask.
   'platform/platform.ts', 'platform/electron.ts',
 ]);
 
 /**
- * True when this edge points the wrong way through the declared layering.
- * Only the rules CLAUDE.md and research/docs/architecture.md state outright are encoded;
- * anything they leave to judgement is left to the cycle check above.
+ * True when an edge points the wrong way. Only rules stated in CLAUDE.md and
+ * research/docs/architecture.md; the cycle check covers the rest.
  */
 function inverted(from, to) {
   if (to === 'main.ts') return true;                       // nothing wires the wiring point
@@ -249,26 +168,16 @@ function inverted(from, to) {
   if (from === 'state.ts' && !BASE.has(to)) return true;   // state is below the services and the ui
   if (from.startsWith('storage/') && to.startsWith('ui/')) return true;   // storage must not open the interface
   if (from.startsWith('canvas/') && to.startsWith('import/') && to !== 'import/formats.ts') return true; // canvas -> import: catalog only
-  // storage/ is closed to canvas/ except note-model.ts, the format's own
-  // Markdown flavour (pure string functions, no DOM) that storage/mbrd.ts
-  // needs for note sidecars - the alternative duplicates what `# ` means.
+  // Except note-model.ts: pure strings, needed by storage/mbrd.ts for note
+  // sidecars.
   if (from.startsWith('storage/') && to.startsWith('canvas/') && to !== 'canvas/note-model.ts') return true;
-  // The service layer must not reach up into the interface - architecture.md
-  // has called this "a layering regression" all along, enforced here for the
-  // first time. canvas/ reaches ui/ only through commands.ts (and import/
-  // through drop.ts), the sanctioned seams. optimize/ stays unranked, as
-  // elsewhere, since optimize/ui.ts genuinely opens a dialog.
+  // Services never reach up into ui/.
   if (from.startsWith('canvas/') && to.startsWith('ui/')) return true;
   if (from.startsWith('import/') && to.startsWith('ui/')) return true;
   return false;
 }
 
-/**
- * Known inversions, each with the fix that would clear it. Empty: the three
- * AUD-12 opened with are paid off (mesh core moved to a neutral module,
- * state/storage take interface dependencies by injection). The two tests
- * below keep it that way - only new debt or already-paid debt fails them.
- */
+/** Known inversions, each with the fix that would clear it. */
 const DEBT = new Map([]);
 
 test('the only layering inversions are the ones on record', () => {
@@ -281,19 +190,13 @@ test('the only layering inversions are the ones on record', () => {
 });
 
 test('no line of debt has already been paid off', () => {
-  // A DEBT entry whose edge no longer exists is a rule guarding nothing and
-  // a fix that went uncelebrated.
+  // A paid-off entry guards nothing.
   const present = new Set(edges.map(([from, to]) => `${from} -> ${to}`));
   const stale = [...DEBT.keys()].filter(e => !present.has(e));
   assert.deepEqual(stale, [], 'listed as debt but the import is already gone');
 });
 
-/**
- * The same ledger for edges taken through `await import()`. Empty: none of
- * the tree's thirty dynamic imports invert. A separate map from DEBT because
- * the two are different admissions - a static inversion shouldn't exist, a
- * dynamic one is a deferred wire somebody argued for.
- */
+/** The same for `await import()` edges. */
 const DYNAMIC_DEBT = new Map([]);
 
 test('no layering inversion hides behind a dynamic import', () => {
@@ -311,9 +214,7 @@ test('no line of dynamic debt has already been paid off', () => {
 });
 
 test('the dynamic walk found the seams it is supposed to be watching', () => {
-  // The guard on the guard: a regex matching nothing would make both tests
-  // above pass while proving nothing. Eight is a floor, not the real count
-  // (thirty), so removing the last dynamic import is a deliberate edit.
+  // A regex matching nothing would pass both tests above. 8 is a floor.
   assert.ok(dynamicEdges.length >= 8,
     `the dynamic import walk found ${dynamicEdges.length} edges - the tree has at least eight`);
 });

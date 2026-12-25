@@ -21,27 +21,16 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', 'web', 'assets', 'stickers.svg');
 
-/**
- * The revision fetched when no local checkout is given.
- *
- * Pinned rather than `main`, so re-running this on a Tuesday cannot quietly
- * redraw a board somebody made on the Monday. Moving it is a deliberate edit
- * with a diff to read.
- */
+/** The revision fetched without a local checkout. Pinned, so a re-run cannot
+ *  quietly redraw stickers on existing boards. */
 const REV = '2b75f3ad12b420c9504ef05df8d2564a28f8500e';
 const RAW = `https://raw.githubusercontent.com/phosphor-icons/core/${REV}/assets`;
 
 /**
- * The catalogue, and the source of truth for it.
- *
- * `id` is mbrd's own, not Phosphor's, and that is deliberate: it is written
- * into a .mbrd as meta.shape (see docs/mbrd-format.md), so it is part of the
- * file format and may not move because an upstream icon was renamed. `from` is
- * the Phosphor name and `w` the weight, per the rule in the header.
- *
- * Keep this in the same order as STICKERS in web/assets/js/stickers/catalogue.ts.
- * Nothing enforces the order - tests/stickers.test.js enforces that the two
- * lists hold the same ids, which is the half that matters.
+ * The catalogue, the source of truth. `id` is part of the .mbrd format
+ * (meta.shape), so it never follows an upstream rename; `from` is the Phosphor
+ * name, `w` the weight. Keep the order of STICKERS in
+ * web/assets/js/stickers/catalogue.ts (tests/stickers.test.js checks the ids).
  */
 const SHAPES = [
   // ---- marks ----
@@ -116,15 +105,8 @@ async function source(shape) {
   return res.text();
 }
 
-/**
- * Turn one Phosphor file into one <symbol>.
- *
- * The <svg> wrapper goes, its viewBox is asserted rather than copied (a shape
- * on a different grid would arrive at a different weight from every other one),
- * and each <path> is rewritten to mbrd's paint convention. Only `d` and
- * `fill-rule` survive from the source attributes - everything else Phosphor
- * writes is paint we are replacing.
- */
+/** One Phosphor file into one <symbol>. The viewBox is asserted: another grid
+ *  would give another line weight. Only `d` and `fill-rule` survive. */
 function symbolFor(shape, svg) {
   const box = svg.match(/viewBox="([^"]+)"/)?.[1];
   if (box !== '0 0 256 256') throw new Error(`${shape.from}: viewBox is ${box}`);
@@ -132,9 +114,8 @@ function symbolFor(shape, svg) {
   const paths = [...svg.matchAll(/<path\b([^>]*?)\/?>/g)].map(([, attrs]) => ({
     d: attrs.match(/\bd="([^"]+)"/)?.[1] || '',
     rule: attrs.match(/\bfill-rule="([^"]+)"/)?.[1] || null,
-    // How Phosphor marks the duotone background layer. It is the only thing
-    // that distinguishes the two paths, and it is why this cannot simply take
-    // the first path as the body: a few duotone icons carry more than two.
+    // Phosphor's duotone background layer. Not simply the first path: some
+    // icons carry more than two.
     back: /\bopacity="0\.2"/.test(attrs),
   })).filter(p => p.d);
   if (!paths.length) throw new Error(`${shape.from}: no paths`);

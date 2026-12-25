@@ -1,11 +1,8 @@
-/* =========================================================
-   dialog.css — question, credits, darkroom, shortcuts, collage, inventory,
-   link and export dialogs. Shared sheet dressing for all but the darkroom.
-   The note composer (#compose) is the exception: no card, no sheet.
-   ========================================================= */
+/* The dialogs: question, credits, darkroom, shortcuts, collage, cut editor,
+   inventory, link and export. One sheet dressing for all; the note composer
+   (#compose) is no sheet. */
 
-/* Shared sheet dressing. The two selectors tie on specificity, so width
-   overrides below rely on document order. */
+/* Width overrides below tie on specificity and rely on document order. */
 #ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
@@ -22,11 +19,9 @@
 #ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
 #darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
-  /* Ink-tinted so the scrim dims into the palette instead of going grey. A tint
-     only, no blur: a blur is redone on every frame of a crop drag. */
+  /* A tint, no blur: a blur is redone on every frame of a crop drag. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
-/* text-wrap: pretty avoids orphans in short question text. */
 #ask p {
   margin: 0 0 18px;
   font-size: var(--t-body);
@@ -36,10 +31,7 @@
 #ask p[hidden] { display: none; }
 /* pre-line makes \n breaks from consent.ts visible. */
 #ask-body { white-space: pre-line; }
-/* Input field for questions that want a value. Full width because there is
-   only ever one, and a short box beside a long sentence reads as an afterthought. */
-/* The one text field of the dialogs and the colour picker: a fill and no line,
-   the line comes with the focus. */
+/* The one text field of the dialogs and the colour picker. */
 #ask-field, .lp-input, #pick-hex {
   padding: 0 10px;
   border: var(--hairline) solid transparent;
@@ -57,9 +49,7 @@
 #ask-field { margin: 0 0 14px; }
 #ask-field[hidden] { display: none; }
 
-/* ── Link properties ───────────────────────────────────────────────────────
-   Two labelled fields (name, address) stacked, the address paired with a Copy
-   button. Dressed as #ask above; the field look follows #ask-field. */
+/* ── Link properties ── name, then address with a Copy button. */
 .lp-label {
   display: block;
   margin: 0 0 4px;
@@ -68,10 +58,8 @@
 }
 /* The name field carries the gap down to the next label. */
 .lp-label + .lp-input { margin-bottom: 14px; }
-/* The address field: a textarea that grows with its content and soft-wraps a
-   long URL, up to four lines and then scrolls. line-height is fixed so the
-   four-line cap is exact; ui/link-props.ts sets the live height on input, and
-   max-height caps it. overflow-wrap:anywhere breaks a URL with no spaces in it. */
+/* Grows to four lines (ui/link-props.ts sets the height); the fixed
+   line-height keeps that cap exact. */
 textarea.lp-url {
   min-height: calc(35px * var(--density));
   max-height: calc(1.5em * 4 + 12px + var(--hairline) * 2);
@@ -81,8 +69,6 @@ textarea.lp-url {
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
-/* The address and its Copy button on one line; the field takes the slack and
-   the button stays at the top as the field grows below it. */
 .lp-url-row {
   display: flex;
   align-items: flex-start;
@@ -112,10 +98,8 @@ textarea.lp-url {
   outline-offset: 2px;
 }
 
-/* ── A dialog with settings in it ──────────────────────────────────────────
-   The sidebar's column on the left (.rows, sidebar.css), what it changes on
-   the right. Save image and Edit picture. The rows pad 10 of their own, so the
-   column reaches out by that and what they say lines up with the title. */
+/* ── A dialog with settings ── .rows (sidebar.css) left, preview right. The
+   column reaches out by the rows' 10px padding to line up with the title. */
 .sheet-split {
   display: grid;
   grid-template-columns: 294px minmax(0, 1fr);
@@ -134,7 +118,7 @@ textarea.lp-url {
   width: min(760px, calc(100vw - 32px));
   max-width: min(760px, calc(100vw - 32px));
 }
-/* What the detail and the margin come to, under the first and level with its name. */
+/* Level with the row's name. */
 .xo-size {
   display: block;
   margin: -4px 10px 4px 34px;
@@ -150,7 +134,6 @@ textarea.lp-url {
   min-width: 0;
   margin: 0;
 }
-/* A well of the board's own ground, the picture sitting in it as a sheet. */
 .xo-preview-mount {
   flex: 1 1 auto;
   display: flex;
@@ -178,7 +161,7 @@ textarea.lp-url {
   text-align: center;
   text-wrap: balance;
 }
-/* The picture goes on top once the two cannot stand side by side. */
+/* Stacked, picture on top. */
 @media (max-width: 760px) {
   .sheet-split { grid-template-columns: minmax(0, 1fr); }
   .sheet-split > .rows { margin-right: -10px; }
@@ -188,12 +171,9 @@ textarea.lp-url {
   .xo-preview-mount canvas { max-height: 180px; }
 }
 
-/* On touch a dialog takes the focus itself (ui/dialog.ts), and the browser's
-   ring round the whole sheet says nothing. */
+/* On touch a dialog itself takes focus (ui/dialog.ts). */
 dialog:focus { outline: none; }
 
-/* The foot: the answers share the width evenly, and wrap when their words need
-   more of it. The one that does the thing is the accent's. */
 .ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-row button {
   flex: 1 1 0;
@@ -210,7 +190,7 @@ dialog:focus { outline: none; }
               color var(--dur-fast) var(--ease);
 }
 .ask-row button.primary { background: var(--accent); color: var(--accent-fg); }
-/* The irreversible choice — danger colour, and never the one with focus. */
+/* Irreversible: never give it the focus. */
 .ask-row button.danger { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
   .ask-row button:hover { background: var(--paper-3); color: var(--accent-deep); }
@@ -221,8 +201,7 @@ dialog:focus { outline: none; }
   }
 }
 .ask-row button:active { transform: scale(var(--btn-press)); }
-/* The dialog opens focused, so the default ring shows every time. Suppressed
-   for mouse; drawn in the app's own ring for keyboard navigation. */
+/* It opens focused, so the ring is for the keyboard only. */
 .ask-row button:focus { outline: none; }
 .ask-row button:focus-visible {
   outline: var(--sel-line) solid var(--select);
@@ -231,9 +210,7 @@ dialog:focus { outline: none; }
 .ask-row button[hidden] { display: none; }
 @keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
 
-/* Not a sheet: the note being composed is a card, and a card inside a card is
-   two pieces of paper. Width follows .note-toolbar — the bar sets fit-content,
-   and the only cap left is the window. */
+/* No sheet round the note being composed. Width follows .note-toolbar. */
 #compose {
   max-width: calc(100vw - 32px);
   margin: auto;
@@ -246,19 +223,14 @@ dialog:focus { outline: none; }
   overflow: visible;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-/* display:flex must be on [open], or it outranks the UA's display:none
-   and a closed dialog stays on screen. */
+/* display:flex only on [open], or a closed dialog stays on screen. */
 #compose[open] { display: flex; }
 #compose::backdrop {
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
   transition: opacity calc(var(--dur-travel) / 2) ease-out;
 }
-/* A note outgrown into a document, and one going back: the dim goes with the
-   composer as the page grows out over it, and comes with it as the page lands
-   back as the note (fadeComposer() and showComposer() in canvas/notes.ts fade
-   the rest). Unseen while arriving, till the page is there. The same class
-   holds the dim down while the composer grows out of its card and fades it as
-   the sheet flies home (growOut() and flyHome()). */
+/* Set by canvas/notes.ts (fadeComposer, showComposer, growOut, flyHome) while
+   the composer turns into a page or card and back. */
 #compose.is-leaving::backdrop,
 #compose.is-arriving::backdrop { opacity: 0; }
 #compose.is-arriving { opacity: 0; }
@@ -266,16 +238,12 @@ dialog:focus { outline: none; }
 #compose-mount { order: 2; }
 #compose .ask-row { order: 3; align-self: stretch; }
 
-/* The mount holds a live item outside the world layer. position:static takes
-   the board coordinates away so the dialog can write its own sizes. --iz is 1
-   because there is no zoom here. */
+/* Holds a live item outside #world, so no zoom: --iz is 1. */
 #compose-mount {
   position: relative;
   --iz: 1;
 }
-/* A note too tall for the window at the composer's magnification scrolls
-   here rather than running off it (fit() in canvas/notes.ts, openComposer).
-   Only then: short of the window's edge the mount is simply the note's height. */
+/* Only for a note too tall for the window (fit() in canvas/notes.ts). */
 #compose-mount.is-scrolling {
   overflow-x: hidden;
   overflow-y: auto;
@@ -286,31 +254,22 @@ dialog:focus { outline: none; }
   position: static;
   /* Clears the inline transform placeBox() writes (snap + rotation). */
   transform: none;
-  /* No board transition — the card is being written on, not moved. */
   transition: none;
 }
-/* The card is laid out at its board size and magnified by an inline scale()
-   (canvas/notes.ts, openComposer), so it wraps exactly as it will on the
-   board; the mount is sized to the scaled box for the dialog's layout. */
+/* Laid out at board size and magnified by scale() (openComposer,
+   canvas/notes.ts), so it wraps as on the board. */
 #compose-mount .item {
   transform-origin: 0 0;
-  /* The card's own board lean (--item-tilt, items.css) stays on the board;
-     the composer's one tilt is the tier's, below. */
+  /* No board lean; the only tilt is the tier's, below. */
   rotate: none;
 }
 
-/* At the soft end of the whimsy axis (tier 0) the sheet being written lies a
-   little crooked, the way a pad does on a desk. Not at Middle or Harsh, where
-   cards on the board straighten too and a tilted sheet would be the one thing
-   out of line. On the mount, since the card's own transform is the scale. */
+/* Softish only. On the mount: the card's transform is the scale. */
 :root[data-whimsy="0"] #compose-mount { transform: rotate(-1.6deg); }
 
-/* Only the sheet survives (the counter is on it); grips, ring and bar belong
-   to a thing you can drag, which a note being composed is not. */
+/* No grips, ring or bar: it cannot be dragged. */
 #compose-mount .item > :not(.item-body) { display: none; }
 
-/* The toolbar in the dialog. Wraps only when the window is narrower than the
-   controls — one row by default, two on a phone. */
 .note-toolbar.is-inline {
   position: static;
   max-width: 100%;
@@ -320,48 +279,34 @@ dialog:focus { outline: none; }
   transform: none;
 }
 
-/* Landing: the card settles onto the board from slightly above. Only when it
-   cannot fly home from the composer: off screen, or motion reduced (flyHome(), canvas/notes.ts). */
+/* Only when it cannot fly home from the composer (flyHome(), canvas/notes.ts). */
 .item.is-landing { animation: note-land var(--dur-base) var(--ease-back); }
 @keyframes note-land {
   from { transform: translateY(-10px) scale(1.06); }
 }
 
-/* Credits sheet — wider than the question to fit a quote on two lines. */
+/* Credits and shortcuts. */
 #credits, #shortcuts {
-  /* A width of its own, since a container cannot take one from what it holds.
-     100cqw is the sheet's column, whatever a scrollbar takes from the box. */
+  /* A container needs a width of its own; 100cqw is the column below. */
   width: min(480px, calc(100vw - 32px));
   max-width: none;
   container-type: inline-size;
   overflow: hidden;
 }
-/* The sheet holds its shape and .credits-scroll inside it takes the overflow.
-   A <dialog> left to scroll itself reserves the scrollbar's strip inside its
-   own border box, and Chromium does not round that strip — at --radius 26px
-   both right corners visibly square off the moment the fold is open.
-   [open] is load-bearing: a closed <dialog> is hidden by the UA's
-   `dialog:not([open]) { display: none }`, and any author `display` beats the
-   UA sheet whatever its specificity — an unqualified `display: flex` here
-   leaves the credits sitting on the board from boot. */
+/* .credits-scroll scrolls, not the dialog: Chromium does not round a dialog's
+   scrollbar strip. [open] is required, or a closed dialog shows from boot. */
 #credits[open], #shortcuts[open] {
   display: flex;
   flex-direction: column;
 }
 .credits-scroll {
   overflow: hidden auto;
-  /* Without this a flex item refuses to shrink under its content and the
-     scrollbar lands back on the sheet. */
+  /* Lets the flex item shrink, so the bar stays off the sheet. */
   min-height: 0;
-  /* The bar rides inside the sheet's own padding rather than on its edge, and
-     a row's hover reaches 10px past its words on either side. The 8px on top
-     is room for the first face to lift and grow under the pointer, which an
-     overflow box would clip. Each negative margin pays its padding back, so
-     nothing on the page moves. */
+  /* Room for row hovers and the first face's lift, paid back by the margin. */
   margin: 0 -16px -8px;
   padding: 8px 16px;
-  /* A hairline at either edge, only while rows are scrolled past it, the way
-     .side-body does it (sidebar.css). */
+  /* Edge hairlines while scrolled, as .side-body (sidebar.css). */
   --edge: linear-gradient(var(--rule), var(--rule));
   --cover: linear-gradient(var(--paper-card), var(--paper-card));
   background:
@@ -384,8 +329,7 @@ dialog:focus { outline: none; }
   align-items: start;
   gap: 12px;
 }
-/* Always round — faces are people, not items, so the radius ignores the
-   whimsy axis. object-fit covers because sources may not be square. */
+/* Round at every whimsy tier; sources may not be square. */
 .credit-face {
   width: 56px;
   height: 56px;
@@ -396,9 +340,7 @@ dialog:focus { outline: none; }
   transition: border-color var(--dur-fast) var(--ease),
               transform var(--dur-base) var(--ease-back);
 }
-/* A 60px circle round the 56px face, so the focus ring is round and stands off
-   the picture. A grid makes the face a block in the middle of it: an inline
-   image left a baseline gap under it, which made the ring an oval. */
+/* Round focus ring off the face; grid, or an inline image makes it an oval. */
 .credit-face-link {
   display: grid;
   place-items: center;
@@ -411,14 +353,11 @@ dialog:focus { outline: none; }
   border-color: var(--accent-text);
   transform: translateY(var(--btn-lift)) scale(var(--btn-grow));
 }
-/* Hovering the picture lights the name — people aim at the picture but the
-   name says where the click goes. ~ avoids firing over the quote. */
+/* Hovering the picture lights the name, where the click goes. */
 .credit-face-link:hover ~ .credit-who .credit-name {
   color: var(--accent-text);
   text-decoration: underline;
 }
-/* The name at the left and the site at the far end, as the rows under Made with
-   are; the words under them take the whole width. */
 .credit-who {
   min-width: 0;
   display: flex;
@@ -449,25 +388,20 @@ dialog:focus { outline: none; }
   font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* Set in the display face, which is what says it is a quote. */
 .credit-quote {
   margin: 4px 0 0;
   font-family: var(--font-display);
   font-size: var(--t-body);
   font-style: var(--display-italic);
   color: var(--ink-2);
-  /* Avoids orphans in a short pull quote. */
   text-wrap: pretty;
 }
 
-/* More, and everything under Made with, is one row: the sidebar's
-   (sidebar.css), a name and whatever it carries at the far end. The row's
-   shape reaches 10px past the words, so the words keep the sheet's edge. */
+/* The sidebar's row shape, reaching 10px past the words. */
 .credits-scroll > .credits-more {
   width: calc(100cqw + 20px);
   margin: 14px -10px 0;
 }
-/* The one line in the sheet, between the author and everybody else. */
 .credits-more::before {
   content: '';
   display: block;
@@ -499,7 +433,7 @@ dialog:focus { outline: none; }
 }
 :is(.credits-more, .credits-dep) > summary:active { background: var(--paper-3); }
 :is(.credits-more, .credits-dep) > summary:focus { outline: none; }
-/* Inside the row's edge: a fold in motion clips what stands outside it. */
+/* Inset: a moving fold clips outside it. */
 :is(.credits-more, .credits-dep) > summary:focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-line) * -1);
@@ -508,7 +442,7 @@ dialog:focus { outline: none; }
   flex: none;
   width: 13px;
   height: 13px;
-  /* The drawing stops short of its box, so this ends it level with the words. */
+  /* The glyph stops short of its box. */
   margin-right: -3px;
   color: var(--ink-3);
   transition: transform var(--dur-fast) var(--ease);
@@ -527,11 +461,8 @@ dialog:focus { outline: none; }
   color: var(--ink);
 }
 .credits-note a { color: var(--accent-text); }
-/* The words under the author's card: pulled up to it, since the list's own
-   foot margin is the gap before the fold. */
 .credits-about { margin: -6px 0 18px; }
-/* The fold's two parts, people and what ships, each under a name of its own.
-   Inset by the 10px the fold reaches out, back to the sheet's edge. */
+/* Inset by the 10px the fold reaches out. */
 .credits-head {
   margin: 18px 10px 0;
   font-family: var(--font-display);
@@ -545,7 +476,6 @@ dialog:focus { outline: none; }
   padding: 0;
   list-style: none;
 }
-/* What drops: why, across the whole row, then who and where it comes from. */
 .credits-dep-body {
   display: flex;
   flex-wrap: wrap;
@@ -586,10 +516,7 @@ dialog:focus { outline: none; }
   font-size: 0.92em;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════
-   The darkroom: one picture, cropped and graded.
-   Its rows and foot are .sheet-split's, above.
-   ═════════════════════════════════════════════════════════════════════════ */
+/* ── The darkroom ── one picture, cropped and graded; layout is .sheet-split. */
 
 #darkroom {
   width: min(1080px, calc(100vw - 32px));
@@ -597,8 +524,8 @@ dialog:focus { outline: none; }
   max-height: calc(100dvh - 32px);
 }
 
-/* Stage centres the plate; the plate IS the picture. Nothing may size the
-   plate independently — the crop frame's percentages depend on it. */
+/* The plate IS the picture: never size it on its own, the crop frame's
+   percentages depend on it. */
 #darkroom-stage {
   display: flex;
   align-items: center;
@@ -614,9 +541,8 @@ dialog:focus { outline: none; }
   position: relative;
   display: inline-block;
   line-height: 0;
-  /* Bounded against the window so a tall portrait stays whole on screen. */
   --dk-cap: min(100dvh - 124px, 680px);
-  /* The crop frame's shade reaches everywhere; this keeps it on the picture. */
+  /* Clips the crop frame's shade to the picture. */
   overflow: hidden;
 }
 @media (max-width: 760px) {
@@ -634,11 +560,8 @@ dialog:focus { outline: none; }
   user-select: none;
 }
 
-/* ── Quarter turn: the plate cannot shrink-wrap a rotated picture ──
-   The plate takes its size from the turned ratio (--dk-ar, written by
-   ui/darkroom.ts as naturalHeight/naturalWidth). width is the definite
-   dimension; aspect-ratio derives the height. The picture is then laid out
-   at 100cqh x 100cqw via container-type:size, so the turn lands exactly. */
+/* Quarter turn: a plate cannot shrink-wrap a rotated picture, so it takes
+   --dk-ar (ui/darkroom.ts, height/width) and the picture is 100cqh x 100cqw. */
 #darkroom-plate.dk-quarter {
   container-type: size;
   display: block;
@@ -655,7 +578,7 @@ dialog:focus { outline: none; }
   max-height: none;
 }
 
-/* The crop area. One enormous spread dims outside; the plate clips it. */
+/* The spread dims outside the crop; the plate clips it. */
 #darkroom-frame {
   position: absolute;
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scrim) 55%, transparent);
@@ -666,9 +589,7 @@ dialog:focus { outline: none; }
 }
 #darkroom-frame[hidden] { display: none; }
 
-/* Background-removal preview inside the crop frame. Checkerboard makes
-   transparency visible against the photograph beneath. No pixelated
-   rendering — the smooth stretch better previews the soft-edged matte. */
+/* Background-removal preview. Smooth scaling on purpose: the matte is soft. */
 #darkroom-cutout {
   position: absolute;
   inset: 0;
@@ -684,7 +605,7 @@ dialog:focus { outline: none; }
 }
 #darkroom-cutout[hidden] { display: none; }
 
-/* Pulse on the plate while the model runs. Steady dim for reduced-motion. */
+/* While the model runs. */
 @keyframes dk-working {
   50% { opacity: 0.62; }
 }
@@ -696,10 +617,8 @@ dialog:focus { outline: none; }
   #darkroom.dk-busy #darkroom-plate { animation: none; opacity: 0.62; }
 }
 
-/* Thirds grid — decoration only, nothing snaps to them. Drawn as the borders
-   of two boxes, not four gradients: the frame resizes on every frame of a
-   crop drag, and the gradients were rastered afresh each time (about 5ms a
-   frame on a Galaxy S22+, where borders cost nothing measurable). */
+/* Thirds grid as borders, not gradients, which re-raster on every frame of a
+   crop drag. */
 .dk-grid {
   position: absolute;
   inset: 0;
@@ -715,9 +634,8 @@ dialog:focus { outline: none; }
 .dk-grid::before { inset: 0 33.333%; border-left-width: 1px; border-right-width: 1px; }
 .dk-grid::after { inset: 33.333% 0; border-top-width: 1px; border-bottom-width: 1px; }
 
-/* Crop handles, inside the frame so they are whole at the picture's edge. The
-   drawn square is 10px; the grab area is 22px via ::before, because a 10px
-   target misses on trackpads and touchscreens. */
+/* Crop handles, inside the frame so none is clipped. 10px drawn, 22px to
+   grab (::before). */
 .dk-handle {
   position: absolute;
   width: 10px;
@@ -740,19 +658,15 @@ dialog:focus { outline: none; }
 .dk-handle[data-h="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
 .dk-handle[data-h="w"]  { top: 50%; margin-top: -5px; left: 0; cursor: ew-resize; }
 
-/* Left turn wears the right turn's glyph mirrored — one symbol, so the pair
-   cannot drift apart. */
+/* Turn left is turn right's glyph, mirrored. */
 .dk-mirror { transform: scaleX(-1); }
-/* Each shape as wide as its words ask, so Original fits beside three ratios. */
+/* So Original fits beside three ratios. */
 .btn-row.dk-ratios button { flex: 1 1 auto; }
 
-/* ── The shortcuts sheet ───────────────────────────────────────────────────
-   The credits sheet's box and scroller, as wide as three columns of keys. The
-   columns come from the room there is, so a phone gets one. */
+/* ── The shortcuts sheet ── the credits' box, up to three columns. */
 #shortcuts { width: min(1160px, calc(100vw - 32px)); }
-/* Focused on opening, so the arrows scroll it: a ring round the whole list says nothing. */
+/* Focused on opening so arrows scroll it. */
 #shortcuts .credits-scroll { outline: none; }
-/* Most of the room between columns is the groups' own padding, paid back at the edges. */
 #shortcuts-body { width: calc(100cqw + 28px); columns: 328px; column-gap: 12px; margin: 0 -14px; }
 .keys-group { break-inside: avoid; padding: 0 14px 16px; }
 .keys-group h3 {
@@ -762,7 +676,6 @@ dialog:focus { outline: none; }
   color: var(--ink-3);
 }
 .keys { margin: 0; padding: 0; list-style: none; }
-/* The panel's row: what it does, and its keys in grey at the end. */
 .keys li {
   display: flex;
   justify-content: space-between;
@@ -773,15 +686,12 @@ dialog:focus { outline: none; }
 .key-combo { flex: none; font-size: var(--t-small); color: var(--ink-3); }
 .keys kbd { padding: 0; border: 0; background: none; color: inherit; }
 
-/* ── Collage letters ───────────────────────────────────────────────────────
-   The word on a well like the export box's, then the text, then the settings
-   panel's own rows (sidebar.css), two to a line where there is room. */
+/* ── Collage letters ── also the page at /collage (web/collage.html). */
 #collage {
   width: min(720px, calc(100vw - 32px));
   max-width: none;
 }
-/* The page at /collage: the same box in the middle of the window, open from the
-   start. It scrolls itself in a low window, as the browser has a modal one do. */
+/* At /collage it is not modal, so it scrolls itself in a low window. */
 .collage-page { display: grid; }
 .collage-page #collage {
   position: static;
@@ -789,7 +699,7 @@ dialog:focus { outline: none; }
   overflow: auto;
   animation: none;
 }
-/* A height of its own, so the box holds still while words come and go. */
+/* Fixed height, so the box holds still while typing. */
 #collage-mount {
   display: grid;
   place-items: center;
@@ -800,10 +710,9 @@ dialog:focus { outline: none; }
   background: var(--paper-2);
   overflow: hidden;
 }
-/* Pictures held over the window: they become pieces. */
 #collage-mount.is-drop { box-shadow: 0 0 0 2px var(--accent); }
-/* What is zoomed (ui/zoom-pan.ts), and the word inside it. Fitted, a finger still
-   scrolls the box by it: held sideways it is most of what there is to touch. */
+/* Zoomed by ui/zoom-pan.ts. pan-y while fitted: on a sideways phone it is most
+   of what a finger can scroll the box by. */
 .collage-view {
   display: grid;
   width: 100%;
@@ -816,7 +725,7 @@ dialog:focus { outline: none; }
 }
 .collage-view.is-zoomed { cursor: grab; touch-action: none; }
 .collage-view.is-panning { cursor: grabbing; }
-/* The picture and its small copy (show() in ui/collage.ts), one on the other. */
+/* The picture and its small copy, stacked (show() in ui/collage.ts). */
 .collage-view:not(.is-zoomed) > canvas:not(:last-child) { opacity: 0; }
 .collage-view.is-zoomed > canvas + .collage-small { visibility: hidden; }
 .collage-view canvas {
@@ -830,18 +739,15 @@ dialog:focus { outline: none; }
 }
 .collage-line .lp-input { flex: 1 1 0; min-width: 0; }
 .ask-row #collage-shuffle { flex: none; }
-/* It is held, so a finger resting on it must not scroll or select. */
+/* Press and hold: no scroll or selection. */
 #collage-shuffle { touch-action: none; -webkit-user-select: none; user-select: none; }
 #collage-note { margin: 6px 0 0; font-size: var(--t-small); color: var(--ink-3); }
 #collage-note[hidden] { display: none; }
-/* Out by the rows' own padding, so what they say lines up with the title. */
 .collage-rows { display: grid; align-items: start; gap: 2px 12px; margin: 8px -10px 12px; }
 @media (min-width: 640px) { .collage-rows { grid-template-columns: 1fr 1fr; } }
 #collage button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
 
-/* ── Your cut-outs ─────────────────────────────────────────────────────────
-   The groups over a grid of tiles, and what to do with those chosen in the
-   foot. The grid has a height of its own, so the box holds still. */
+/* ── Your cut-outs ── the grid has a height of its own, so the box holds still. */
 #cutouts {
   width: min(720px, calc(100vw - 32px));
   max-width: none;
@@ -910,9 +816,7 @@ dialog:focus { outline: none; }
   #cutouts > .ask-row button { flex: 1 1 28%; }
 }
 
-/* ── The brush over a cut-out ──────────────────────────────────────────────
-   Collage letters' box, with the cut-out in the well and its photo behind it
-   while something is brought back from that. The brush is a ring at the pointer and the cursor is hidden. */
+/* ── The cut-out brush ── the ring stands for the cursor. */
 #cut-editor {
   width: min(720px, calc(100vw - 32px));
   max-width: none;
@@ -943,11 +847,11 @@ dialog:focus { outline: none; }
   min-height: 0;
   object-fit: contain;
 }
-/* The photo, there to be seen only while something of it is brought back. */
+/* The photo, seen only while something of it is brought back. */
 .cut-view canvas:first-child { opacity: 0; }
 .cut-view canvas:first-child.is-seen { opacity: 0.35; }
 .cut-view .cut-trail { opacity: 0.55; }
-/* A dark line in a light one, to be seen on any picture. */
+/* Dark round light: visible on any picture. */
 .cut-ring {
   position: absolute;
   border: 1px solid var(--paper-card);
@@ -978,15 +882,12 @@ dialog:focus { outline: none; }
 }
 #cut-note[hidden] { display: none; }
 
-/* ── The inventory sheet ───────────────────────────────────────────────────
-   Dressed as #ask/#credits (shared block above). The list is deliberately
-   without pictures — building the report must not decode an image on a
-   board with thousands of cards. .inv-peek at the foot shows one on hover. */
+/* ── The inventory sheet ── no thumbnails on purpose: building it must not
+   decode images on a huge board. .inv-peek shows one on hover. */
 #inventory {
   max-width: min(460px, calc(100vw - 32px));
 }
-/* Optimize is a row, under the line every group of rows stands under, and
-   reaches out by its own padding as the rows above it do. */
+/* Optimize. */
 #inventory > .btn-row { margin: 0 -10px -8px; }
 #inventory > .btn-row::before {
   content: '';
@@ -995,7 +896,6 @@ dialog:focus { outline: none; }
   margin: 8px 10px;
   background: var(--rule);
 }
-/* What the board is, then what it costs, each with its detail in grey under it. */
 .inv-total, .inv-files { margin: 0; color: var(--ink); }
 .inv-files { margin-top: 12px; }
 .inv-kinds, .inv-binned, .inv-orphans, .inv-where {
@@ -1015,18 +915,12 @@ dialog:focus { outline: none; }
   padding: 0;
   list-style: none;
 }
-/* A file and its copies: the twisty, then the line. Both on one flex row so
-   the name column lands in the same place whether or not there is a twisty —
-   which is what .inv-slot below is for. */
+/* .inv-slot keeps names aligned where there is no twisty. */
 .inv-group { display: flex; align-items: baseline; }
 .inv-group .inv-line { flex: 1; min-width: 0; }
-/* 21 wide, odd as the 15px glyph is, so it centres on a whole pixel. */
+/* Odd, like the 15px glyph, to centre on a whole pixel. */
 .inv-twisty, .inv-slot { flex: none; width: 21px; }
-/* Centred against the row, not sat on its baseline. Both rows this lives in
-   are `align-items: baseline` — right for a name beside a size, wrong for a
-   glyph, which a baseline hangs by its own bottom edge and so lifts a line
-   above the text it belongs to. `align-self: stretch` takes it out of that
-   alignment, and the grid centres it in the height it is then given. */
+/* Stretched out of the row's baseline alignment, which lifts a glyph. */
 .inv-twisty {
   display: grid;
   place-items: center;
@@ -1038,10 +932,9 @@ dialog:focus { outline: none; }
   color: var(--ink-3);
   cursor: pointer;
 }
-/* Block, so the icon carries no descender space of its own inside the grid. */
 .inv-twisty .ico {
   display: block;
-  /* Odd, for the 25px row it stretches to: 14 sat 5.5 from the top. */
+  /* Odd, for the 25px row. */
   width: 15px;
   height: 15px;
   transition: transform var(--dur-fast) var(--ease);
@@ -1055,8 +948,7 @@ dialog:focus { outline: none; }
 @media (hover: hover) {
   .inv-twisty:hover { color: var(--ink); }
 }
-/* The copies, under the file they were made from. Indented past the twisty,
-   so the eye reads them as belonging to the row above rather than as rows. */
+/* Copies, indented past the twisty. */
 .inv-kept {
   margin: 0 0 4px 21px;
   padding: 0;
@@ -1066,9 +958,7 @@ dialog:focus { outline: none; }
 .inv-kid .inv-name, .inv-kid .inv-size { color: var(--ink-3); }
 .inv-kid .inv-line { font-size: var(--t-tiny); }
 
-/* A folded holder: twisty, heading, what it weighs, and — for the past — a
-   way to let it go. The heading keeps its face and loses its top margin to
-   the bar, which carries the spacing for all four. */
+/* A folded holder's bar: twisty, heading, size, free button. */
 .inv-fold {
   display: flex;
   align-items: baseline;
@@ -1077,8 +967,6 @@ dialog:focus { outline: none; }
 }
 .inv-fold .inv-head { flex: 1; min-width: 0; margin: 0; }
 .inv-fold .inv-size { font-size: var(--t-small); }
-/* The list a fold opens is its sibling, not its child - the bar is a flex row
-   and a list inside it would lay out as a fourth column. */
 .inv-list[hidden] { display: none; }
 .inv-free {
   flex: none;
@@ -1100,7 +988,7 @@ dialog:focus { outline: none; }
   outline: var(--sel-line) solid var(--select);
   outline-offset: 2px;
 }
-/* What the cap left out. Counted rather than listed — see TOP in inventory.ts. */
+/* Past the cap (TOP in inventory.ts). */
 .inv-more {
   padding: 4px 6px;
   font-size: var(--t-small);
@@ -1129,14 +1017,12 @@ button.inv-line:focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-gap) * -1);
 }
-/* Shown only when a file is under several cards — the case this report
-   exists to make visible, since deleting a card then frees nothing. */
+/* A file under several cards: deleting one card frees nothing. */
 .inv-used {
   flex: none;
   font-size: var(--t-small);
   color: var(--ink-3);
 }
-/* Name truncates; size never does — the size column is what is scanned. */
 .inv-name {
   flex: 1;
   min-width: 0;
@@ -1149,13 +1035,11 @@ button.inv-line:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-/* Orphans: stored but claimed by no card. Marked inline so the heaviest-first
-   order is kept in one list. */
+/* Orphans: stored, claimed by no card. */
 .inv-row[data-orphan] .inv-name { color: var(--ink-3); font-style: italic; }
 
-/* The peek: one row's picture beside the sheet. Fixed size (168px = PEEK in
-   ui/inventory.ts) so placement arithmetic works before the image loads.
-   Inside the <dialog> so it paints over the backdrop. */
+/* 168px = PEEK in ui/inventory.ts, so it can be placed before the image
+   loads. Inside the <dialog> to paint over the backdrop. */
 .inv-peek {
   position: fixed;
   z-index: 1;

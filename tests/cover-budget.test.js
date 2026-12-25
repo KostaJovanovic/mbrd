@@ -1,11 +1,5 @@
-// "Choose a picture" for a card (applyCover in import/drop.ts) and the pixel
-// budget. The cover path decodes the picture to check it can be drawn, and it
-// used to do that with no look at the header first - so a few hundred bytes
-// declaring 65535 x 65535 went straight to the decoder, the one door into the
-// board that importFiles() guards and this one did not.
-//
-// The decode is observed through createImageBitmap, which measureSize() calls
-// first: a call counted is a decode started.
+// applyCover() (import/drop.ts) checks the header's size before any decode. A
+// createImageBitmap call, measureSize()'s first, counts as a decode.
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

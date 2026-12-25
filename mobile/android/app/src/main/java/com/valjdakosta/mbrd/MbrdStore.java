@@ -18,15 +18,9 @@ import java.util.List;
 import org.json.JSONException;
 
 /**
- * The four stores, one file a key, under MbrdRoot.store(). Desktop twin:
- * desktop/store.ts, whose rules this keeps: the same four stores, the same file
- * names (MbrdNames), a write to a temp name and a rename, and a clear() that
- * renames the folder aside and deletes it after. The page encodes each value
- * with desktop/format.mts and this keeps the bytes as they come.
- *
- * A value arrives through MbrdBytes (target "store") and leaves as a plain GET
- * of /__mbrd/store/<store>/<key>, answered by serve(). keys, del, delMany and
- * clear are plugin methods.
+ * The four stores, one file a key, under MbrdRoot.store(), with the rules of
+ * desktop/store.ts; bytes are encoded by desktop/format.mts. A value arrives
+ * through MbrdBytes (target "store") and leaves through serve().
  */
 @CapacitorPlugin(name = "MbrdStore")
 public class MbrdStore extends Plugin {

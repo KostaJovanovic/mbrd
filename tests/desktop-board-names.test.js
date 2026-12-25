@@ -52,7 +52,7 @@ test('a free name reads back as a title that names the same file', () => {
 
 test('a rename that changes only the case still renames', () => {
   // Read as text: boards.ts needs Electron. freePath() gives the board its own
-  // name back in the new case, and a case-blind compare took that for no change.
+  // name back in the new case, which a case-blind compare would call no change.
   const boards = readFileSync(join(import.meta.dirname, '..', 'desktop', 'boards.ts'), 'utf8');
   const rename = /export function rename\([\s\S]*?\n\}/.exec(boards)[0];
   assert.match(rename, /if \(to === from\) return refOf\(from\);/);

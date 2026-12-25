@@ -1,7 +1,5 @@
 // The undo/redo engine: what a command retains, and what the bin gives back.
-// state.ts is a module singleton, so every case starts by loading an empty
-// board, exercising the reset too. One of six files split from
-// tests/state.test.js to mirror state.ts's own split; see tests/layers.test.js.
+// state.ts is a singleton, so each case loads an empty board first.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,9 +16,7 @@ beforeEach(() => {
   setBoardMode('desktop');
   fresh();
 });
-// ---------------------------------------------------------------------------
-// Items and history
-// ---------------------------------------------------------------------------
+// --- Items and history ---
 
 test('adding items puts them on the board and can be undone', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
@@ -92,9 +88,7 @@ test('the bin has a ceiling', () => {
 });
 
 test('undo puts back what the bin dropped to make room', () => {
-  // A command must reverse everything it did, including the eviction a
-  // delete causes on a full bin. Undo used to remove only the items it had
-  // just binned, so the evicted entry was gone for good.
+  // Undo must also reverse the eviction a delete causes on a full bin.
   const first = addItems(Array.from({ length: TRASH_LIMIT }, (_, i) => photo({ x: i, name: `old${i}.png` })));
   removeItems(first.map(i => i.id));
   const oldest = board.trash[board.trash.length - 1].item.name;
@@ -146,12 +140,8 @@ test('the delete that fills the bin warns before anything is dropped', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Taking back your own command
-// ---------------------------------------------------------------------------
-//
-// Not undo - a caller (composeNote()) withdrawing something it made itself,
-// only if that command is still the newest thing in history.
+// --- Taking back your own command ---
+// Not undo: composeNote() withdraws its own command, only while it is newest.
 
 test('a command taken back is undone and leaves no trace on either stack', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
@@ -177,8 +167,7 @@ test('a command is not taken back once something else has happened', () => {
 });
 
 test('taking back nothing is false rather than an error', () => {
-  // What a caller passes when it committed nothing - otherwise this would
-  // take back somebody else's command.
+  // A caller that committed nothing must not take back another's command.
   assert.equal(takeBack(null), false);
   assert.equal(takeBack(undefined), false);
 });
@@ -192,13 +181,7 @@ test('the last command is the one just committed, and null on a fresh board', ()
   assert.notEqual(lastCommand(), first, 'each command is its own token');
 });
 
-// ---------------------------------------------------------------------------
-// History is bounded by what it retains, not only by how many entries it has
-// ---------------------------------------------------------------------------
-//
-// The count cap ignores cost: nudging two cards and nudging ten thousand both
-// count as one, though the second retains two whole-board snapshots. So a
-// command may declare its weight, and the stack evicts on total as well as count.
+// --- History is bounded by weight as well as count ---
 
 test('an unweighted command counts as one, whatever it does', async () => {
   const { commit, clearHistory, historyWeight } =
@@ -236,16 +219,14 @@ test('the weight limit evicts the oldest, and never the last', async () => {
   // The oldest went; walking back must not reach it.
   const seen = [];
   for (let i = 0; i < 4; i++) { if (historyState().undo) seen.push(historyState().undo); undo(); }
-  // An empty walk also satisfies `!seen.includes('first')` - guard against
-  // an eviction that took the whole stack, the worse failure mode.
+  // An empty walk would pass the next assertion.
   assert.ok(seen.length > 0, 'the eviction emptied the stack rather than trimming it');
   assert.ok(!seen.includes('first'), 'the oldest was evicted');
   clearHistory();
 });
 
 test('a single command heavier than the whole budget is still undoable', async () => {
-  // Evicting down to nothing would make the heaviest operation - the one
-  // most likely wanted back - the only un-undoable one.
+  // The heaviest operation is the one most wanted back.
   const { commit, clearHistory, historyState } = await import('../web/assets/js/history.ts');
   clearHistory();
   commit('import everything', () => {}, () => {}, 500000);
@@ -254,13 +235,10 @@ test('a single command heavier than the whole budget is still undoable', async (
 });
 
 
-// ---------------------------------------------------------------------------
-// Snapping: the flag and the geometry are one command
-// ---------------------------------------------------------------------------
+// --- Snapping: the flag and the geometry are one command ---
 
 test('undoing snap-to-grid takes back the setting as well as the geometry', () => {
-  // A-01: the flag used to be written outside the geometry's command, so one
-  // Ctrl+Z left the panel claiming a snapped board with nothing snapped on it.
+  // One Ctrl+Z must take back both.
   fresh([photo({ id: 'card', x: 13, y: 27, w: 201, h: 137 })]);
   const before = { x: byId('card').x, y: byId('card').y, w: byId('card').w, h: byId('card').h };
 
@@ -296,8 +274,7 @@ test('undoing "leave the grid" puts the board back on it with the box ticked', (
 });
 
 test('the layout profile mirror of the snap flag tracks undo and redo', () => {
-  // settings.snap and layoutSettings[mode].snap are one value in two places -
-  // a mirror left behind lies at the next layout switch.
+  // settings.snap and layoutSettings[mode].snap are one value.
   fresh([photo({ id: 'card', x: 13, y: 27, w: 201, h: 137 })]);
   setSetting('snap', true);
   assert.equal(board.layoutSettings.desktop.snap, true);
@@ -308,8 +285,7 @@ test('the layout profile mirror of the snap flag tracks undo and redo', () => {
 });
 
 test('an empty board can still be snapped and unsnapped', () => {
-  // Nothing moved is not nothing happened: with no geometry to take back, the
-  // flag is written outside history like any other setting.
+  // With no geometry, the flag is written outside history.
   fresh();
   setSetting('snap', true);
   assert.equal(board.settings.snap, true);
@@ -321,8 +297,7 @@ test('an empty board can still be snapped and unsnapped', () => {
 test('re-asserting the grid on load never touches the setting', () => {
   fresh([photo({ id: 'card', x: 13, y: 27, w: 201, h: 137 })]);
   setSetting('snap', true);
-  // A reload is not an edit: the board is already flush, so this must not
-  // move anything or push a command that could flip the flag back.
+  // A reload is not an edit: it must push no command.
   recheckBoardGeometry();
   assert.equal(board.settings.snap, true);
   undo();
@@ -330,11 +305,8 @@ test('re-asserting the grid on load never touches the setting', () => {
 });
 
 test('a card deleted mid-gesture leaves the pair describing one set of cards', () => {
-  // snapshotGeom() drops an id whose item is gone, so `after` is a subset of
-  // `before`, and commitGeom() paired the two arrays by index - deleting a
-  // card mid-gesture shifted every later `after[i]` against the wrong
-  // `before[i]`. `b` is the middle card, so this checks `c`'s new position
-  // is not compared against `b`'s old one.
+  // snapshotGeom() drops a gone id, so commitGeom() must pair by id, not index.
+  // `b`, the middle card, is the one removed.
   fresh([
     photo({ id: 'a', x: 0, y: 0 }),
     photo({ id: 'b', x: 100, y: 0 }),
@@ -342,8 +314,7 @@ test('a card deleted mid-gesture leaves the pair describing one set of cards', (
   ]);
   const before = snapshotGeom(['a', 'b', 'c']);
   for (const id of ['a', 'b', 'c']) byId(id).x += 40;
-  // removeItems() drops the id from the index, so snapshotGeom() below
-  // answers two entries where `before` has three.
+
   removeItems(['b']);
   commitGeom('Move', before, ['a', 'b', 'c']);
 

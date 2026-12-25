@@ -1,8 +1,5 @@
-// The .mbrd container: what goes in, what comes out. Exercised end to end
-// (pack, then unpack) rather than against private helpers, since the
-// interesting rules are about the seam between the two - a note preferring
-// its Markdown sidecar over board.json, a shared waveform, a board with
-// missing bytes refusing to pack.
+// The .mbrd container, end to end (pack, then unpack): the interesting rules
+// are at the seam between the two.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,10 +24,8 @@ const boardOf = (items, extra = {}) => ({
 });
 
 /**
- * Register bytes the way an import would, handing back the filed id.
- * Really hashed, not labelled: unpack verifies an entry's data matches its
- * name, so a mismatched stub would be rejected as corrupt rather than
- * exercising anything.
+ * Register bytes as an import would. Really hashed: unpack rejects data that
+ * does not match its name.
  */
 async function stubAsset(label, { ext = 'png', mime = 'image/png', body = 'bytes' } = {}) {
   const data = enc.encode(body);
@@ -66,8 +61,7 @@ test('the failure names the items rather than the hashes', async () => {
 });
 
 test('a missing asset in the bin also fails the export', async () => {
-  // Binned items are packed too - their bytes are what make the bin worth
-  // anything after a save - so a missing one must be caught the same way.
+  // Binned items are packed too.
   clearAssets();
   const board = boardOf([], { trash: [{ at: 1, item: withAsset(hash('gone'), { id: 'i9', name: 'binned.png' }) }] });
   await assert.rejects(() => packBoard(board), /binned\.png/);
@@ -117,12 +111,9 @@ test('the same asset used twice is stored once', async () => {
 // ---------------------------------------------------------------------------
 // The second reader of the reference union
 //
-// boardAssetHashes() answers "what does this board point at" for the cloud
-// sync; packBoard() answers the same question for itself in a loop that also
-// captures labels. Deliberately separate implementations (see the
-// function's own header), so this test stops them drifting - a reference
-// class added to one and not the other silently drops a whole asset
-// category from sync, as happened when stored versions arrived in v0.197.
+// boardAssetHashes() (cloud sync) and packBoard() walk the references
+// separately, so this holds them together: a class added to one only silently
+// drops a whole asset category from sync.
 // ---------------------------------------------------------------------------
 
 /** The digest out of an `assets/<slug>--<hash>.<ext>` entry, either spelling. */
@@ -134,16 +125,11 @@ const hashFromEntry = (name) => {
 
 test('boardAssetHashes names exactly what the packer writes', async () => {
   clearAssets();
-  // One of every class the packer walks: a live item, its cover, a binned
-  // item, a face, a picture named only by a history step. Missing any one
-  // would let that class drift unnoticed.
+  // One of every class the packer walks, or that class can drift unnoticed.
   const live = await stubAsset('live');
   const cover = await stubAsset('cover', { body: 'cover-bytes' });
   const display = await stubAsset('display', { body: 'display-bytes' });
-  // The .heic or the camera RAW a card's picture was decoded from, kept beside
-  // it until Optimize drops it. A whole class of its own since the decoders
-  // arrived, and one a board carries for as long as the original is worth
-  // having - so a sync that skipped it would lose the only copy.
+  // The .heic or RAW original, kept until Optimize drops it: the only copy.
   const source = await stubAsset('source', { ext: 'heic', mime: 'image/heic', body: 'heic-bytes' });
   const binned = await stubAsset('binned', { body: 'binned-bytes' });
   const face = await stubAsset('face', { ext: 'woff2', mime: 'font/woff2', body: 'face-bytes' });
@@ -162,8 +148,7 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
     item({ id: 'f2', type: 'folder', name: 'raw', meta: { files: [{ path: 'a.png', hash: filed, size: 11 }], count: 1 } }),
   ];
 
-  // And a board inside the board, with a picture on it and one in its bin -
-  // the class the cloud sync would otherwise skip whole.
+  // A board inside the board, with a picture on it and one in its bin.
   const inside = await stubAsset('inside', { body: 'inside-bytes' });
   const insideBinned = await stubAsset('inside-binned', { body: 'inside-binned-bytes' });
   const child = boardOf([withAsset(inside, { id: 'c1', name: 'c.png' })], {
@@ -200,8 +185,7 @@ test('boardAssetHashes names exactly what the packer writes', async () => {
     [...written].sort(),
     'the sync would upload a different set of assets than the packer writes',
   );
-  // The guard on the guard: two empty sets are deepEqual, so a stubAsset()
-  // that stopped registering anything would pass while proving nothing.
+  // Two empty sets are deepEqual, so count too.
   assert.equal(written.size, 15);
   // And the web autosave's sweep keeps what the file holds: it walks the same
   // tree, through heldHashes(), which adds only the optimiser's originals.
@@ -297,8 +281,7 @@ const soleAsset = async board =>
     .find(n => n.startsWith('assets/'));
 
 test('the extension is not slugged into the name', async () => {
-  // item.name is seeded from the filename including extension, so without
-  // this it would read `kitchen-window-jpg--<hash>.jpg`.
+  // item.name is seeded from the filename, extension included.
   clearAssets();
   const id = await stubAsset('kitchen-window', { ext: 'jpg', mime: 'image/jpeg' });
   const name = await soleAsset(boardOf([withAsset(id, { id: 'i1', name: 'kitchen-window.jpg' })]));
@@ -306,8 +289,7 @@ test('the extension is not slugged into the name', async () => {
 });
 
 test('a dot that is not the extension is kept', async () => {
-  // Matched against the asset's own ext, not a pattern for what an
-  // extension looks like, so a version number survives filing.
+  // Only the asset's own ext is stripped, so a version number survives.
   clearAssets();
   const id = await stubAsset('doc', { ext: 'png', mime: 'image/png' });
   const name = await soleAsset(boardOf([withAsset(id, { id: 'i1', name: 'Notes v1.2' })]));
@@ -340,8 +322,7 @@ test('a name with nothing spellable in it writes the bare hash', async () => {
 });
 
 test('a hostile name cannot become a path', async () => {
-  // The slugifier is an allow-list, so this is safe by construction rather
-  // than by having thought of `../`.
+  // The slugifier is an allow-list, so this is safe by construction.
   clearAssets();
   const id = await stubAsset('x', { ext: 'png', mime: 'image/png' });
   const name = await soleAsset(boardOf([
@@ -361,10 +342,8 @@ test('a slugged archive round-trips', async () => {
 });
 
 test('a board opened from its file and saved again points at its pictures', async () => {
-  // Unpacking drops the slug, so a card with no name of its own comes back
-  // with nothing to be filed under and would be saved as a bare hash. The
-  // append matched by name, took that for a new picture and wrote it again:
-  // a 388 MB board opened on a phone grew to 653 MB on its first save.
+  // Unpacking drops the slug, so a nameless card would be saved as a bare hash;
+  // an append matching by name would write the picture again.
   clearAssets();
   const id = await stubAsset('holiday', { ext: 'jpg', mime: 'image/jpeg', body: 'x'.repeat(20000) });
   const first = await packBoardFile(boardOf([withAsset(id, { id: 'i1' })]));
@@ -380,8 +359,7 @@ test('a board opened from its file and saved again points at its pictures', asyn
 });
 
 test('a bare-hash archive still reads', async () => {
-  // What another implementation writes: a slug is a courtesy, not a
-  // requirement everybody must reproduce.
+  // A slug is optional for other writers.
   clearAssets();
   const data = enc.encode('bytes');
   const id = await realHash(data);
@@ -395,8 +373,7 @@ test('a bare-hash archive still reads', async () => {
 });
 
 test('one digest under two slugs is still stored twice', async () => {
-  // The dedup refusal keys off the hash, so decorating the name must not
-  // smuggle the same content id in twice.
+  // The dedup refusal keys off the hash, not the name.
   clearAssets();
   const data = enc.encode('bytes');
   const id = await realHash(data);
@@ -412,10 +389,8 @@ test('one digest under two slugs is still stored twice', async () => {
 // ---------------------------------------------------------------------------
 // What the archive looks like to something that is not this app
 //
-// readZip() is deliberately not used below: it hands back decompressed
-// bytes in a Map, throwing away exactly the two facts under test here -
-// entry order and whether each was deflated. So these walk the local file
-// headers the way any other ZIP reader does.
+// Not readZip(): it loses entry order and whether each was deflated, the two
+// things under test. These walk the local file headers.
 // ---------------------------------------------------------------------------
 
 /** Every local file header, in the order the archive actually carries them. */
@@ -443,9 +418,8 @@ const packedBytes = async board => new Uint8Array(await (await packBoard(board))
 test('the media type sits where file(1) looks for it', async () => {
   clearAssets();
   const bytes = await packedBytes(boardOf([]));
-  // No parsing at all, which is the point: a local header is 30 bytes, so
-  // the first entry's name starts at 30 and content at 38 - the rule
-  // libmagic already carries for EPUB and ODF.
+  // A local header is 30 bytes: name at 30, content at 38 (libmagic's EPUB/ODF
+  // rule).
   const dec = new TextDecoder();
   assert.equal(dec.decode(bytes.subarray(30, 38)), 'mimetype');
   assert.equal(dec.decode(bytes.subarray(38, 38 + MIME.length)), MIME);
@@ -461,8 +435,7 @@ test('the mimetype entry is first, stored, and carries no extra field', async ()
 });
 
 test('a board with no mimetype entry still opens', async () => {
-  // Every file written before the entry existed looks like this - the
-  // reader must not grow a requirement the format can't make retroactively.
+  // Older files have none, so the reader must not require it.
   clearAssets();
   const { blob } = await packBoard(boardOf([item({ id: 'i1', name: 'kept' })]));
   const files = await readZip(blob);
@@ -519,8 +492,7 @@ async function piecesOf(timeline) {
 }
 
 test('a long history is kept in pieces of 500, numbered over its whole life', async () => {
-  // Numbered by where a step stands among every step the ledger ever had, so
-  // folding the oldest away leaves the later pieces where they are.
+  // Numbered over all steps ever, so folding the oldest does not shift pieces.
   clearAssets();
   const pieces = await piecesOf(longLedger(1200, 300));
   assert.deepEqual([...pieces.keys()], ['timeline/steps-0.jsonl', 'timeline/steps-1.jsonl', 'timeline/steps-2.jsonl']);
@@ -529,8 +501,7 @@ test('a long history is kept in pieces of 500, numbered over its whole life', as
 });
 
 test('a new step rewrites the last piece and a fold the first, and nothing else', async () => {
-  // What the pieces are for: a save appends only the entries that changed, and
-  // the whole history in one file changed on every save.
+  // A save appends only changed entries, so one file would be rewritten always.
   clearAssets();
   const before = await piecesOf(longLedger(1500));
   const grown = await piecesOf(longLedger(1501));
@@ -584,9 +555,8 @@ test('a history with a torn line or a lost tail reads as shorter than it says', 
 
 test('a WOFF2 face is stored rather than deflated', async () => {
   clearAssets();
-  // Bytes that would compress enormously, so this can't pass by accident on
-  // writeZip's "only keep the deflate when it wins" guard - what's tested
-  // is the decision not to attempt it, since WOFF2 carries its own Brotli.
+  // Very compressible bytes, so writeZip's "only if it wins" guard cannot pass
+  // this: WOFF2 (already Brotli) must not even be attempted.
   const id = await stubAsset('face', { ext: 'woff2', mime: 'font/woff2', body: 'A'.repeat(4000) });
   const entries = localEntries(await packedBytes(
     boardOf([], { settings: { fonts: [{ hash: id, family: 'Face' }] } }),
@@ -597,8 +567,7 @@ test('a WOFF2 face is stored rather than deflated', async () => {
 });
 
 test('a TTF face is still deflated', async () => {
-  // TTF tables are uncompressed, and this is the largest single win the
-  // packer gets on a board carrying a face.
+  // TTF tables are uncompressed.
   clearAssets();
   const id = await stubAsset('face', { ext: 'ttf', mime: 'font/ttf', body: 'A'.repeat(4000) });
   const entries = localEntries(await packedBytes(
@@ -629,11 +598,9 @@ async function roundTrip(board) {
   return (await unpackBoard(blob)).board;
 }
 
-// The heading marker below is the change. parseNote() used to strip it, so
-// the sidecar never equalled flattenNoteRich()'s output and every note's
-// blocks got rebuilt from plaintext on export/re-import. These fixtures
-// pass meta.text unmarked (a legacy note's shape); an unmarked first line
-// is h1 too, so nothing on screen moves and the two halves now agree.
+// The heading marker must survive parseNote(), or the sidecar differs from
+// flattenNoteRich() and blocks are rebuilt. Unmarked fixtures are legacy
+// notes; their first line is h1 too.
 
 test('a note round-trips through its own .md file', async () => {
   clearAssets();
@@ -642,9 +609,8 @@ test('a note round-trips through its own .md file', async () => {
 });
 
 test('the blank line under the title is structure, not content', async () => {
-  // The writer always adds a blank line under a heading (what Markdown
-  // wants) and the reader always removes it - the one deliberate asymmetry
-  // in this round trip.
+  // The writer adds a blank line under a heading and the reader removes it: the
+  // one deliberate asymmetry.
   clearAssets();
   const back = await roundTrip(noteBoard('Shopping\n\nbread'));
   assert.equal(back.items[0].meta.text, '# Shopping\nbread');
@@ -671,9 +637,7 @@ test('a note that already carries its marker is not given a second one', async (
 });
 
 test('an untouched rich note keeps its alignment and its markers', async () => {
-  // The user-visible defect: export a board of marked-up notes, reopen it,
-  // and every highlighter mark is gone and every centred line left-aligned
-  // - no edit involved, the file just went out and came back.
+  // Export and reopen must not drop marks or alignment.
   clearAssets();
   const rich = {
     font: 'serif', size: 1.4, valign: 'middle',
@@ -706,8 +670,7 @@ test('the note file is named after what it says', async () => {
 });
 
 test('a hand-edited note file wins over board.json', async () => {
-  // The whole promise of the format: unzip, edit a note in any editor, zip
-  // back, and the board shows what you typed.
+  // The format's promise: edit a note in any editor, zip back, it shows.
   clearAssets();
   const { blob } = await packBoard(noteBoard('original'));
   const files = await readZip(blob);
@@ -724,11 +687,8 @@ test('a hand-edited note file wins over board.json', async () => {
 });
 
 test('a hand-edited note file wins over meta.rich as well', async () => {
-  // meta.rich is part of board.json, and normalizeNoteRich() prefers it
-  // whenever well-formed - so a hand edit to the .md sidecar took meta.text
-  // while the card kept showing meta.rich, until the next keystroke
-  // flattened the stale rich back over the edit. The notes above carry no
-  // meta.rich, which is why none of them caught it.
+  // normalizeNoteRich() prefers meta.rich, so a sidecar edit must replace its
+  // blocks too or the next keystroke overwrites the edit.
   clearAssets();
   const rich = {
     font: 'serif', size: 1.4, valign: 'middle',
@@ -755,8 +715,7 @@ test('a hand-edited note file wins over meta.rich as well', async () => {
   assert.equal(meta.text, '# edited by hand\nwith a body');
   assert.deepEqual(meta.rich.blocks.map(b => b.text), ['edited by hand', 'with a body'],
     'the blocks are re-derived from the sidecar');
-  // Words, not looks: the .md can't carry a face or size, so the note keeps
-  // what it had rather than resetting to defaults.
+  // The .md cannot carry face or size, so those are kept.
   assert.equal(meta.rich.font, 'serif');
   assert.equal(meta.rich.size, 1.4);
   assert.equal(meta.rich.valign, 'middle');
@@ -786,8 +745,7 @@ test('a waveform is written per audio hash and read back', async () => {
 });
 
 test('the readings leave board.json when they get a file of their own', async () => {
-  // Storing twice would be two places to disagree, so the packer strips
-  // them from the board on the way out.
+  // Stored once, or two places could disagree.
   clearAssets();
   const id = await song();
   const board = boardOf([audioCard('i1', id, { peaks: peaks(256) })]);
@@ -842,11 +800,8 @@ test('a ZIP with no board.json is refused', async () => {
   await assert.rejects(() => unpackBoard(notABoard), /board\.json/);
 });
 
-// A board.json that parses and is not a board. `JSON.parse` used to be the
-// whole check, so a string spread into loadBoard() as indexed keys, and the
-// open board was silently replaced by a blank one. `null` threw a bare
-// TypeError several frames from the cause. Every malformed file now earns
-// a sentence.
+// A board.json that parses but is not a board must be refused with a sentence,
+// not spread into loadBoard() or left to throw a bare TypeError.
 for (const [what, text] of [
   ['a string', '"hello"'],
   ['a list', '[1, 2, 3]'],
@@ -877,9 +832,8 @@ test('a board.json that is not JSON at all is refused the same way', async () =>
 // ---------------------------------------------------------------------------
 // Asset paths and content ids
 //
-// The archive chooses these names, and this app treats them as identities
-// and writes them back out as paths. Both halves must be checked, or a
-// .mbrd can name a file outside its own directory, or hand any bytes to any id.
+// The archive chooses these names and the app writes them back as paths, so a
+// .mbrd must not climb out of its directory or give any bytes to any id.
 // ---------------------------------------------------------------------------
 
 /** A .mbrd built by hand, so the entry names can be anything. */
@@ -908,8 +862,7 @@ test('an asset id that is not a digest is refused', async () => {
 });
 
 test('bytes that do not match the id they are filed under are refused', async () => {
-  // Dedup, waveform sidecars and the autosave sweep all assume a hash names
-  // its own bytes - checked here rather than assumed.
+  // Dedup, waveforms and the autosave sweep all assume a hash names its bytes.
   const wrong = await realHash(enc.encode('something else'));
   const crafted = await archiveOf([
     { name: 'board.json', data: boardJSON([]) },
@@ -930,8 +883,7 @@ test('the same content stored twice under two extensions is refused', async () =
 });
 
 test('a note whose id could not be a filename still keeps its text', async () => {
-  // No sidecar for it since the id can't be spelled into a path, but
-  // board.json carries the text either way.
+  // No sidecar, but board.json still has the text.
   clearAssets();
   const board = boardOf([item({ id: '../../etc/passwd', type: 'note', meta: { text: 'hello' } })]);
   const { blob } = await packBoard(board);
@@ -950,9 +902,7 @@ test('a board written by another format is refused', async () => {
 });
 
 test('a board requiring a feature this build lacks is refused, not flattened', async () => {
-  // The one rule in the format that fails rather than degrades - opening
-  // and re-saving would otherwise drop the field it can't see, reporting
-  // success the whole way.
+  // Fails rather than degrades: re-saving would drop the unseen field.
   const newer = await writeZip([
     {
       name: 'manifest.json',
@@ -969,8 +919,7 @@ test('a board requiring a feature this build lacks is refused, not flattened', a
 });
 
 test('a requires list this build satisfies opens normally', async () => {
-  // Empty is the intended state and must be a no-op: every board this app
-  // writes carries `"requires": []`.
+  // Every board this app writes carries `"requires": []`.
   clearAssets();
   const { blob, manifest } = await packBoard(boardOf([item({ id: 'i1', name: 'here' })]));
   assert.deepEqual(manifest.requires, [], 'written, and written empty');
@@ -979,8 +928,7 @@ test('a requires list this build satisfies opens normally', async () => {
 });
 
 test('a non-string in the requires list gates nothing', async () => {
-  // A number names no feature, so it can withhold none - refusing here
-  // would make a hand-mangled manifest unopenable for no gain.
+  // A number names no feature, so it cannot withhold one.
   const odd = await writeZip([
     {
       name: 'manifest.json',
@@ -997,10 +945,8 @@ test('a non-string in the requires list gates nothing', async () => {
 // A file from v0.197, which carried stored versions
 // ---------------------------------------------------------------------------
 //
-// For one release a board held a ring of whole copies of itself, in a
-// `versions` key and a `versions/<id>.json` directory. Both are gone (see
-// board-model.ts), but a file from that release must still open - past the
-// key, past the directory - with the board intact minus its snapshots.
+// v0.197 files hold a `versions` key and a `versions/<id>.json` directory (see
+// board-model.ts). They must still open, minus the snapshots.
 
 test('a board written with stored versions still opens', async () => {
   clearAssets();
@@ -1016,8 +962,7 @@ test('a board written with stored versions still opens', async () => {
 });
 
 test('a versions/ entry in an archive is walked past, not read as an asset', async () => {
-  // Worse than dropping the snapshots: failing the read outright, or
-  // mistaking a versions/ entry for something the reader trusts.
+  // Must neither fail the read nor be trusted.
   clearAssets();
   const live = await stubAsset('live');
   const { blob } = await packBoard(

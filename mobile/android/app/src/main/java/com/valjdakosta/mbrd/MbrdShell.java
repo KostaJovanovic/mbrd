@@ -41,22 +41,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The shell's plugin. Desktop twin: desktop/preload.ts, which puts the bridge in
- * the page, and serveWeb() in desktop/protocol.ts, which answers its requests.
- *
- * load() runs inside Capacitor's Bridge constructor, before loadWebView(), so it
- * is the one place that can prepare the WebView before the first page:
- *  - install MbrdWebViewClient for the page and for its service worker,
- *  - register the byte channel (MbrdBytes) as window.mbrdBytes,
- *  - inject the bridge (mobile/bridge/, built by stage-web.mjs into
- *    assets/mbrd-bridge.js) at document start, for the app origin and the dev
- *    server only, with the boot object in place of its marker.
- * Its methods: startupNotes (where the boards are, when not in Documents/mbrd),
- * share (the navigator.share the WebView lacks), checkUpdates and installUpdate
- * (MbrdUpdate). Its "update" event carries what the daily check found.
- * The status and gesture bands follow the phone's dark mode, in BoardActivity,
- * rather than the page. Its events: "open" (deliver(), for "Open with"
- * and "Share to") and "pause" (the flush the desktop runs before a close).
+ * The shell's plugin (desktop twins: preload.ts and protocol.ts). load() runs
+ * before the first page: it installs MbrdWebViewClient, the byte channel
+ * (MbrdBytes) and the bridge script (mobile/bridge/, app origin and dev server
+ * only). Also share, updates, app icon, and the "open" and "pause" events.
  */
 @CapacitorPlugin(name = "MbrdShell")
 public class MbrdShell extends Plugin {
@@ -71,9 +59,8 @@ public class MbrdShell extends Plugin {
     @Override
     public void load() {
         Context ctx = getContext();
-        // What the updater says, for the sidebar's Update row and the page's
-        // toast. An offer is retained, so a page that starts listening late
-        // still hears it. A passing answer is not: it answered a press.
+        // An offer is retained for a page that listens late; "said" is not, it
+        // answered a press.
         MbrdUpdate.onOffer((state, version, permille, note) -> {
             JSObject offer = new JSObject();
             offer.put("state", state);
@@ -88,11 +75,9 @@ public class MbrdShell extends Plugin {
 
         MbrdWebViewClient client = new MbrdWebViewClient(bridge, new MbrdRouter(ctx.getAssets()), ctx);
         bridge.setWebViewClient(client);
-        // A worker's requests skip the WebView client. No worker registers while
-        // a shell is wired, and this keeps it so for a stale one: the same
-        // routing, the same 404s. capacitor.config.json turns Capacitor's own SW
-        // client off (resolveServiceWorkerRequests), or loadWebView() would
-        // replace this one.
+        // A stale service worker's requests skip the WebView client: route them
+        // the same. capacitor.config.json turns resolveServiceWorkerRequests
+        // off, or loadWebView() replaces this.
         ServiceWorkerController.getInstance().setServiceWorkerClient(
             new ServiceWorkerClient() {
                 @Override
@@ -168,8 +153,7 @@ public class MbrdShell extends Plugin {
 
     // ---- startup notes --------------------------------------------------------
 
-    /** The desktop's startupNote, for the one case a phone has: "Not now". It
-     *  names the folder, as the desktop's does. */
+    /** The desktop's startupNote: names the folder after "Not now". */
     @PluginMethod
     public void startupNotes(PluginCall call) {
         String folder = MbrdRoot.isPublic()
@@ -188,10 +172,8 @@ public class MbrdShell extends Plugin {
     private static final ExecutorService INCOMING = Executors.newSingleThreadExecutor();
 
     /**
-     * "Open with" and "Share to": the files of a VIEW, SEND or SEND_MULTIPLE
-     * intent (MbrdFiles.incoming), or the text of a SEND, as the "open" event.
-     * Retained until the page listens, since a cold start delivers the intent
-     * before main.ts has booted. True when the intent carried something.
+     * "Open with" and "Share to", as the "open" event, retained for a cold
+     * start. True when the intent carried something.
      */
     boolean deliver(Intent intent) {
         if (intent == null) return false;
@@ -210,8 +192,7 @@ public class MbrdShell extends Plugin {
         } else {
             return false;
         }
-        // content:// only. A file:// URI names another app's private path, and
-        // Android 7 stopped those crossing between apps.
+        // content:// only: a file:// URI names a private path.
         Context ctx = getContext();
         List<Uri> content = new ArrayList<>();
         for (Uri u : uris) {
@@ -240,9 +221,8 @@ public class MbrdShell extends Plugin {
     }
 
     /**
-     * A URI on one of this app's own providers. Another app cannot read those
-     * itself, and must not make this app read one for it and hand the bytes to
-     * the page. A URI with no authority names no provider at all.
+     * A URI on this app's own providers. Another app must not make this one read
+     * it and hand the bytes to the page.
      */
     @SuppressWarnings("deprecation")
     private static boolean isOwn(Context ctx, Uri uri) {
@@ -253,9 +233,8 @@ public class MbrdShell extends Plugin {
         return info != null && ctx.getPackageName().equals(info.packageName);
     }
 
-    /** A phone pauses where the desktop closes, and may be killed after, so the
-     *  page flushes now (onClose in mobile/bridge/lifecycle.ts). Not retained: a
-     *  page that is not listening yet has nothing to flush. */
+    /** A paused app may be killed, so the page flushes now (onClose in
+     *  mobile/bridge/lifecycle.ts). Not retained: nothing to flush yet. */
     @Override
     protected void handleOnPause() {
         notifyListeners("pause", new JSObject());
@@ -264,9 +243,7 @@ public class MbrdShell extends Plugin {
 
     // ---- updates --------------------------------------------------------------
 
-    /** The panel's "Check for updates" row, through updates.check() in the
-     *  bridge. MbrdUpdate answers on the page, through the "update" event: the
-     *  Update row for a new version, a line in the page's toast otherwise. */
+    /** updates.check() in the bridge; the answer comes as an "update" event. */
     @PluginMethod
     public void checkUpdates(PluginCall call) {
         Activity activity = getActivity();
@@ -274,9 +251,7 @@ public class MbrdShell extends Plugin {
         call.resolve();
     }
 
-    /** The panel's "Check for updates automatically", through updates.auto()
-     *  in the bridge. The page sends it at every start as well as on a change,
-     *  and MbrdUpdate reads it at the next start's check. */
+    /** updates.auto(), sent at every start and on change. */
     @PluginMethod
     public void autoUpdates(PluginCall call) {
         Boolean on = call.getBoolean("on");
@@ -284,8 +259,7 @@ public class MbrdShell extends Plugin {
         call.resolve();
     }
 
-    /** The sidebar's Update row, through updates.install() in
-     *  mobile/bridge/mbrd-bridge.ts. The page has saved the board first. */
+    /** updates.install(); the page has saved the board first. */
     @PluginMethod
     public void installUpdate(PluginCall call) {
         Activity activity = getActivity();
@@ -293,7 +267,7 @@ public class MbrdShell extends Plugin {
         call.resolve();
     }
 
-    /** Settings > App icon, through appIcon() in the bridge. Sent at every start too. */
+    /** appIcon() in the bridge. */
     @PluginMethod
     public void appIcon(PluginCall call) {
         String id = call.getString("id");
@@ -312,9 +286,8 @@ public class MbrdShell extends Plugin {
     }
 
     /**
-     * The system share sheet, for text and a link, or for one file the byte
-     * channel staged (xfer). The file goes out through the app's FileProvider,
-     * under its own name, in a folder of its own so two shares never clash.
+     * The share sheet: text and link, or one staged file (xfer), in its own
+     * folder so two shares never clash.
      */
     @PluginMethod
     public void share(PluginCall call) {

@@ -1,7 +1,5 @@
-// Fountain screenplays in the editor (ui/editor/fountain.ts): the round trip
-// that keeps an untouched file's bytes, the forcing marks written only where an
-// element would not be recognised without one, and the rules a screenplay is
-// typed by - all as pure functions, no browser.
+// ui/editor/fountain.ts: an untouched file keeps its bytes, forcing marks only
+// where needed, and the typing rules.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

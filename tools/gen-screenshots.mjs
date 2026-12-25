@@ -1,9 +1,7 @@
-// Render the two install-prompt screenshots manifest.json names:
-// web/assets/img/screenshot-wide.png (1280x800, the canvas) and
-// screenshot-narrow.png (720x1280, the Feed on a phone). Real app, real board:
-// this packs a demo .mbrd, drops it on a fresh headless Edge pointed at the dev
-// server, and shoots each layout. Every picture on the board is drawn below, so
-// nothing needs licensing. Needs the dev server up and desktop/node_modules.
+// Renders manifest.json's two screenshots (web/assets/img/screenshot-wide.png
+// and -narrow.png): packs a demo .mbrd, drops it on headless Edge at the dev
+// server and shoots. Its pictures are drawn here, so nothing needs licensing.
+// Needs the dev server and desktop/node_modules.
 //
 //   node tools/gen-screenshots.mjs [http://127.0.0.1:6273/]
 // EDGE may name another Chromium to drive.

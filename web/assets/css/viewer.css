@@ -19,8 +19,7 @@
 
 /* The one dialog with no padding of its own, so its head brings it. */
 #viewer-head { padding: 10px 14px 6px 18px; }
-/* A row and not a headline: the name is the user's own file, and a headline
-   over a document that opens with its own heading read as two. */
+/* A row, not a headline: a document often opens with its own heading. */
 #viewer-names {
   flex: 1 1 auto;
   min-width: 0;
@@ -56,8 +55,7 @@
   display: grid;
   place-items: center;
   width: var(--icon-button); height: var(--icon-button);
-  /* No browser padding: 6px a side left 14 of the 26 inside for a 16px glyph,
-     and the overflow went to one side, 1.5px off centre. */
+  /* Browser padding would push the 16px glyph off centre. */
   padding: 0;
   border: var(--hairline) solid var(--rule-2);
   border-radius: var(--radius-pill);
@@ -127,12 +125,9 @@
 .viewer-sound .np-volume input { width: 68px; }
 @media (max-width: 460px) { .viewer-sound .np-volume { display: none; } }
 
-/* ── The lightbox: what the viewer becomes for a picture or a clip ─────────
-   A photo in a 1100px paper card on a wide monitor is too small for its room,
-   but a full-window stage boxes the reader out of the board. data-media is a
-   near-full inset card: a big near-black stage floating on the dimmed
-   board, which stays visible around its edges. max-height: 100% works because
-   the grid row is pinned to minmax(0, 1fr). */
+/* ── The lightbox (data-media): the viewer for a picture or a clip ─────────
+   A near-black inset stage with the dimmed board still visible around it.
+   max-height: 100% works because the grid row is minmax(0, 1fr). */
 #viewer[data-media] {
   /* Inset ~48px each side, not edge-to-edge — the board peeks around it. */
   width: calc(100vw - 96px);

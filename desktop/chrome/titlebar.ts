@@ -1,7 +1,6 @@
-// The title bar page: the mark, the drawn menus, the board's name, a drag
-// spacer and the window buttons. It is the window's own web contents; the board
-// is a separate view below it, so everything arrives through mbrdChrome. A port
-// of FileAnalyser's chrome/titlebar.js, without its back and forward arrows.
+// The title bar page: mark, drawn menus, board name, drag spacer and window
+// buttons. The board is a separate view below, so everything arrives through
+// mbrdChrome. A port of FileAnalyser's chrome/titlebar.js.
 
 import type { ChromeBridge, MenuModel, Subject, UpdateOffer, UpdateState, WinState } from './bridge.ts';
 import { followLook } from './look.ts';
@@ -14,10 +13,9 @@ declare global {
 
 type Glyph = 'min' | 'max' | 'restore' | 'close';
 
-/* On Windows the system's own caption glyphs (Segoe MDL2 Assets, Segoe Fluent
-   Icons), so the buttons match every native title bar at any DPI. Those fonts
-   exist nowhere else, so other systems get a small SVG set. Escapes, because
-   the codepoints are private-use and show as blanks in an editor. */
+/* Windows' own caption glyphs (Segoe fonts) match native title bars at any DPI;
+   other systems get SVG. The codepoints are private-use and show as blanks in
+   an editor. */
 const FONT_GLYPH: Record<Glyph, string> = {
   min: '',
   max: '',
@@ -80,16 +78,12 @@ function applyState(state: WinState): void {
   classes.toggle('win-focused', state.focused);
 }
 
-/* The menus. The titles are drawn here, and each open menu is a window of its
-   own (panel.ts): the board is a child view that composites above this page,
-   so it would cover a panel drawn here. Main owns the panel, the bar owns which
-   title is lit. Click to open, slide across to switch, Escape or a click away
-   to close. */
+/* Each open menu is its own window (panel.ts), since the board view composites
+   above this page. Main owns the panel, the bar owns which title is lit. */
 let openMenu: HTMLElement | null = null;
 
-/* `menu-open` makes the whole bar no-drag while a menu is down. Otherwise the
-   OS takes a press on the drag region before the page sees it, and a click on
-   the bar starts a window drag instead of closing the menu. */
+/* `menu-open` makes the bar no-drag, or a press on it drags the window instead
+   of closing the menu. */
 function markClosed(): void {
   openMenu?.classList.remove('is-open');
   openMenu = null;
@@ -108,8 +102,7 @@ function showMenu(entry: HTMLElement): void {
   entry.classList.add('is-open');
   openMenu = entry;
   document.documentElement.classList.add('menu-open');
-  // The title's box in this page's coordinates. Only main knows where the
-  // window is on the screen.
+  // Page coordinates; only main knows where the window is.
   const box = entry.getBoundingClientRect();
   bridge?.openMenu(entry.dataset.menu ?? '', Math.round(box.left), Math.round(box.bottom));
 }
@@ -144,12 +137,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
 });
 
-/**
- * The Update button, as Discord has one: a green arrow and the word, at the
- * right of the bar, only while updates.ts has something to say. Every answer
- * about updates is said here, and never in a dialog. Built by hand rather than
- * through icon(), whose glyphs are the window buttons' and one colour.
- */
+/** The Update button, shown only while updates.ts has something to say. Every
+ *  update answer appears here, never in a dialog. */
 function updateButton(api: ChromeBridge): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -166,8 +155,7 @@ function updateButton(api: ChromeBridge): HTMLButtonElement {
   const word = document.createElement('span');
   word.className = 'tb-update-word';
   word.textContent = 'Update';
-  // The download's percentage, in a box titlebar.css sizes to "000%", so the
-  // button keeps one width while it counts whatever figures the look's font has.
+  // titlebar.css sizes this box to "000%", so the button keeps one width.
   const count = document.createElement('span');
   count.className = 'tb-update-count';
   count.hidden = true;
@@ -226,8 +214,7 @@ function build(api: ChromeBridge): void {
   // Not on macOS, where the traffic lights sit in this corner.
   const mark = document.createElement('img');
   mark.className = 'tb-mark';
-  // The icon chosen in Settings (web/assets/js/ui/app-icon.ts), which raises a
-  // storage event here when it changes.
+  // The icon chosen in Settings (web/assets/js/ui/app-icon.ts).
   const paintMark = () => {
     const id = localStorage.getItem('mbrd.appIcon') ?? '';
     // The default too small for its flowers, as in a tab.
@@ -263,8 +250,7 @@ function build(api: ChromeBridge): void {
   bar.append(mark, menubar, subject, space, update, controls);
   document.body.append(bar);
 
-  // A double-click on the bar's own surface maximises, as a title bar does.
-  // The OS does that only when it draws the frame.
+  // The OS maximises on double-click only when it draws the frame.
   bar.addEventListener('dblclick', e => {
     if (e.target instanceof Element && e.target.closest('button')) return;
     api.toggleMaximize();
@@ -284,14 +270,12 @@ function build(api: ChromeBridge): void {
   api.onSubject(next => paintSubject(subject, next));
   api.onUpdate(next => paintUpdate(update, next));
 
-  // Measured from --tb-h in titlebar.css, so the number is written once. Again
-  // on resize, because a zoom or a DPI change moves it.
+  // --tb-h in titlebar.css; a zoom or DPI change moves it.
   const report = () => api.height(bar.getBoundingClientRect().height);
   report();
   addEventListener('resize', report);
   document.fonts.ready.then(report).catch(() => {});
-  // The bar loads before the board, so it asks for the state rather than
-  // waiting to be told.
+  // Asks for the current state.
   api.ready();
 }
 

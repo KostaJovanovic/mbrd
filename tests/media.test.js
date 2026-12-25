@@ -1,10 +1,6 @@
-// The media worker's boot, and two deaths that used to be permanent. Most
-// deaths go through killWorker(), clearing `ready` so the next call
-// respawns. A throwing constructor couldn't: the promise executor runs
-// before `ready = spawn()` overwrites it, leaving a permanently rejected
-// promise `if (!ready)` never replaces. And a worker that stalls on the
-// core download (importScripts is synchronous, blocking its own message
-// loop) never settles `ready` at all, queuing every later call behind it.
+// The media worker's boot. A throwing constructor, or a worker stalled on the
+// core download (importScripts blocks its message loop), must still clear
+// `ready` so the next call respawns.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,8 +27,6 @@ test('a worker constructor that throws does not wedge the module', async () => {
   try {
     await assert.rejects(firstFrame(clip), /blocked by CSP/);
     assert.equal(attempts, 1);
-    // The second call is the point: it used to reject on the retained
-    // promise without reaching the constructor again.
     await assert.rejects(firstFrame(clip), /blocked by CSP/);
     assert.equal(attempts, 2, 'a later attempt must try to spawn again');
   } finally {
@@ -103,8 +97,8 @@ test('the core is pinned by hash, and other bytes never reach the worker', async
 });
 
 test('the worker boots only from bytes, never from a URL', () => {
-  // Read as text: the worker is a classic script with importScripts. It used
-  // to importScripts a URL, which ran whatever the CDN answered.
+  // Read as text: the worker is a classic script. importScripts of a URL would
+  // run whatever the CDN answered.
   const src = readFileSync(join(import.meta.dirname, '..', 'web', 'assets', 'js', 'optimize', 'media-worker.js'), 'utf8');
   assert.doesNotMatch(src, /\bfetch\(/, 'the worker fetches nothing; the page checks the bytes first');
   assert.match(src, /msg\.wasm instanceof ArrayBuffer/);

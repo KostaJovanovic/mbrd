@@ -1,8 +1,5 @@
-// The keyboard, the toggle and the hover child - three rules ui/menu.ts
-// states in prose and didn't keep. None can be driven from here (the menu
-// is closures over document, no browser in this suite), so each test
-// checks the shape of a repair against the source, naming the failure it
-// guards so a regression fails against a sentence, not a regex.
+// ui/menu.ts's keyboard, toggle and hover-child rules. The menu cannot be
+// driven here (no browser), so each test checks the source's shape.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,14 +11,9 @@ const menu = read(join(JS, 'ui', 'menu.ts'));
 const flyout = read(join(JS, 'ui', 'flyout.ts'));
 const search = read(join(JS, 'ui', 'search.ts'));
 
-/** Source with comments stripped. */
-
 test('the menu only takes a keystroke when it has the keyboard', () => {
-  // The capture-phase keydown is on the *window* and acted whenever any
-  // panel was up - including a flyout that declined focus, which is
-  // openAnchored()'s reason for defaulting `focus` to false. Dwell on the
-  // toolbar's Note button, press Ctrl+K, type `cat`: every letter reached
-  // typeAhead() and was eaten, and the caret left the field.
+  // The window-level capture keydown must not eat typing while a flyout that
+  // declined focus is up.
   assert.match(code(menu), /const ownsKeyboard = \(\) =>\s*!!lastOpts\.focus \|\| insideMenu\(document\.activeElement\)/,
     'ownsKeyboard() is gone or no longer asks both questions');
   const handler = code(menu).slice(code(menu).indexOf("addEventListener('keydown'"));
@@ -36,10 +28,8 @@ test('the menu only takes a keystroke when it has the keyboard', () => {
 });
 
 test('a menu button is a toggle for its own menu and nothing else', () => {
-  // justDismissed() recorded which *element* dismissed the menu, not which
-  // *menu*, so pressing a second menu button while the first was open
-  // closed one and opened neither - its own opener read the dismissal as
-  // its own toggle just closing. Font then Highlight; More then the palette.
+  // justDismissed() must know which menu was dismissed, or a second menu button
+  // closes one and opens neither.
   assert.match(code(menu), /let menuOwner: Element \| null = null;/,
     'the menu no longer records which button it hangs off');
   assert.match(code(menu), /if \(!dismissed\.owner \|\| !el\.contains\(dismissed\.owner\)\) return false;/,
@@ -49,14 +39,9 @@ test('a menu button is a toggle for its own menu and nothing else', () => {
 });
 
 test('the hover child is torn down with the page it hangs off', () => {
-  // swap() removed the root node and left the child hanging off nothing -
-  // childRow pointing at a detached button, childFrom at a detached panel -
-  // and the only cleanup compares childFrom against a live panel, so the
-  // orphan outlived every page turn.
+  // swap() must close the child first, or it is orphaned past every page turn.
   const swap = code(menu).slice(code(menu).indexOf('function swap('));
-  // `closeChild(` not `closeChild();`: the call takes an argument, a page
-  // turn passing false so the old fold doesn't animate out over the new
-  // page. What's tested here is the *order*, which that change didn't touch.
+  // `closeChild(`: the call takes an argument. The order is what matters.
   const closed = swap.indexOf('closeChild(');
   const removed = swap.indexOf('node.remove()');
   assert.ok(closed > 0 && closed < removed,
@@ -68,8 +53,7 @@ test('the hover child is torn down with the page it hangs off', () => {
 });
 
 test('a keyboard press on a flown-out fold still drills in', () => {
-  // The "already flown out" guard was keyed on the row, not the route, so
-  // arrowing back onto the Edit fold and pressing Enter was a dead press.
+  // The "already flown out" guard must let a keyboard press through.
   assert.match(code(menu), /const byKey = e\.detail === 0;/,
     'the row handler no longer tells a keyboard activation from a click');
   assert.match(code(menu), /if \(entry\.sub && child && childRow === btn && !byKey\) return;/,
@@ -77,9 +61,8 @@ test('a keyboard press on a flown-out fold still drills in', () => {
 });
 
 test('the arrow keys walk the panel that holds focus', () => {
-  // All three keyboard routes queried only the root. The child is a
-  // sibling of the root on the body, so a keyboard inside it walked the
-  // rows behind it instead, jumping focus out of its own panel.
+  // The child is a sibling of the root on the body, so querying only the root
+  // jumps focus out of it.
   assert.match(code(menu), /function focusRows\(\)/, 'focusRows() is gone');
   for (const fn of ['moveFocus', 'focusEnd', 'typeAhead']) {
     const body = code(menu).slice(code(menu).indexOf(`function ${fn}(`), code(menu).indexOf(`function ${fn}(`) + 900);
@@ -88,19 +71,15 @@ test('the arrow keys walk the panel that holds focus', () => {
 });
 
 test('a flyout stays open while the pointer is inside its submenu', () => {
-  // #ctx-child is a sibling of #ctx-menu on the body, so
-  // closest('#ctx-menu') called a pointer inside a submenu "anywhere else"
-  // and started the 250ms close timer. Latent only because no FLYOUTS
-  // builder uses `sub` today.
+  // #ctx-child is a sibling of #ctx-menu, so matching only the menu would start
+  // the close timer over a submenu.
   assert.match(code(flyout), /closest\?\.\('#ctx-menu, #ctx-child'\)/,
     'onOver() treats the hover child as outside the flyout again');
 });
 
 test('the Find button is a toggle and does not eat a typed query', () => {
-  // search.ts's capture-phase closer is the justDismissed() trap CLAUDE.md
-  // names. Tapping Find with "chair" typed closed the palette, and the
-  // click then built a fresh empty one - open()'s `if (node)` branch, which
-  // keeps the query, was unreachable from any button.
+  // The justDismissed() trap (CLAUDE.md): the capture-phase closer would let the
+  // click rebuild an empty palette and lose the query.
   assert.match(code(search), /export function open\(from: Element \| null = null\)/,
     'open() no longer takes the button that asked for it');
   assert.match(code(search), /dismissedBy = e\.target as Node \| null;/,
@@ -110,10 +89,8 @@ test('the Find button is a toggle and does not eat a typed query', () => {
 });
 
 test('the Feed aims its menu at the tile that was pressed', () => {
-  // Every selection-wide row this menu draws acts on the canvas selection,
-  // and nothing in the Feed had ever set one - selecting on canvas, then
-  // long-pressing a different Feed tile and deleting, killed the wrong
-  // card. Same call openMenuAt() makes in canvas/input.ts.
+  // The menu acts on the canvas selection, so it must retarget to the pressed
+  // tile, as openMenuAt() does, or Delete hits another card.
   const feed = code(read(join(JS, 'ui', 'feed.ts')));
   assert.match(feed, /function openTileMenu\(x: number, y: number, id: string\)/,
     'the Feed opens its menu without retargeting again');
@@ -127,8 +104,6 @@ test('the Feed aims its menu at the tile that was pressed', () => {
 });
 
 test('the Feed can select tiles, and shows which ones it has', () => {
-  // The Feed had no way to hold more than the one tile its menu aims at, and
-  // drew no selection at all, so Delete or Tags on a group was canvas-only.
   const feed = code(read(join(JS, 'ui', 'feed.ts')));
   assert.match(feed, /bus\.on\('selection', paintSelection\)/, 'the Feed stopped repainting the selection');
   assert.match(feed, /if \(selection\.has\(item\.id\)\) el\.classList\.add\('is-selected'\)/,
@@ -138,8 +113,7 @@ test('the Feed can select tiles, and shows which ones it has', () => {
 });
 
 test('the Playlist picks rows, and the board menu off a card selects', () => {
-  // The Feed and the Playlist opened a menu on a card and none off one, and the
-  // Playlist drew no selection, so a Delete there could take a group unseen.
+  // Without a drawn selection, Delete could take a group unseen.
   const playlist = code(read(join(JS, 'ui', 'playlist.ts')));
   assert.match(playlist, /bus\.on\('selection', \(\) => \{ mobileView\?\.markSelected\(\); windowView\?\.markSelected\(\); \}\)/,
     'the Playlist stopped repainting the selection');

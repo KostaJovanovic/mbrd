@@ -1,9 +1,5 @@
-// The corner button's two jobs, and the one rule the drawer's markup lives under.
-//
-// #drawer-btn is Delete while something is selected and the way into the
-// drawer otherwise - two behaviours behind one press, easy to swap by a
-// later edit. Stands up just enough browser to open and close the window;
-// the point is that the button tells the two states apart and says which one.
+// #drawer-btn: Delete while something is selected, else the drawer. Also the
+// rule that the drawer's markup is built, never written.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,13 +38,8 @@ class FakeElement {
   setPointerCapture() {}
 }
 
-/**
- * Enough of a browser to open the drawer in: the document that builds
- * elements, the globals the shelf watcher reaches for, and
- * a body to append to. Handed back as a teardown, since a `delete` at the
- * foot of a test only runs when every assertion passed, and a stray browser
- * global makes an unrelated module throw at import (tests/imports.test.js).
- */
+/** Enough of a browser to open the drawer. Restore in t.after(): a stray browser
+ *  global makes another module throw at import. */
 function fakeBrowser(ids) {
   const elements = Object.fromEntries(ids.map(id => [id, new FakeElement()]));
   const previous = {
@@ -95,8 +86,7 @@ test('the drawer button deletes the selection and otherwise opens the drawer', (
   const { elements, restore } = fakeBrowser(['drawer-btn', 'viewport']);
   t.after(restore);
   const btn = elements['drawer-btn'];
-  // As index.html declares it - deleting a selection must not announce a
-  // drawer that was never open.
+  // As index.html declares it.
   btn.setAttribute('aria-expanded', 'false');
 
   loadBoard({ title: 'Drawer button', items: [], trash: [] });
@@ -118,14 +108,8 @@ test('the drawer button deletes the selection and otherwise opens the drawer', (
   assert.equal(btn['aria-expanded'], 'false');
 });
 
-// A delete files the host and its riders as separate entries, since separate
-// things left the board - but they left as one pile and come back as one
-// (riderCascade/ridersInBin, trash.ts). A shelf showing three cards would
-// describe a drawer nobody has, since dragging any one back brings all three.
-//
-// Nothing about getting this wrong fails on its own - the window still opens
-// and the restore still works, just with two extra cards that can't be taken
-// back separately. Asserted here, the one place it's decided.
+// A host and its riders are separate bin entries but restore as one pile
+// (riderCascade/ridersInBin, trash.ts), so they get one slot.
 test('a card and everything stuck to it get one slot on the shelf', (t) => {
   const { elements, restore } = fakeBrowser(['drawer-btn', 'viewport']);
   t.after(restore);
@@ -152,9 +136,7 @@ test('a card and everything stuck to it get one slot on the shelf', (t) => {
   assert.equal(slots[0].dataset.id, pic.id, 'the host is what the slot puts back');
   assert.match(slots[0]['aria-label'], /2 things stuck to it/);
 
-  // The other half of the same rule: take the pile back out - all three
-  // come - then throw the note and sticker away on their own. Two things
-  // that are nobody's rider are two slots.
+  // Binned on their own, the riders are two slots.
   restoreItems([pic.id]);
   assert.equal(board.trash.length, 0, 'the whole pile came back on one restore');
   removeItems([n.id]);
@@ -166,15 +148,7 @@ test('a card and everything stuck to it get one slot on the shelf', (t) => {
   btn.listeners.get('click')();
 });
 
-// The drawer draws items from a .mbrd somebody else wrote, so it falls under
-// CLAUDE.md's rule against innerHTML on a foreign document. The panel this
-// replaced used a template string interpolating item `meta` into an
-// attribute - "safe because of a guard three lines up" is the arrangement
-// the rule refuses.
-//
-// It draws no thumbnails now - shelves hold the board's own cards (built by
-// canvas/item-dom.ts), and header marks come from the menu's icon() via
-// createElementNS. No escaping to get right anywhere in this module.
+// The drawer draws somebody else's .mbrd: no innerHTML (CLAUDE.md).
 test('ui/drawer.ts builds its markup rather than writing it', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../web/assets/js/ui/drawer.ts', import.meta.url), 'utf8')

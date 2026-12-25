@@ -1,9 +1,5 @@
-// The two decode workers (import/tiff.ts, import/heif.ts) on the day one of
-// them hangs. A timeout that only rejects leaves the worker spinning, and
-// every later file in the session queues behind it and fails two minutes on.
-// So the timeout has to end the worker, and the next file has to get a new
-// one. A fake Worker that never answers and mocked timers stand in for a
-// crafted file and two real minutes.
+// A hung decode worker (import/tiff.ts, import/heif.ts): the timeout must end
+// it, or every later file queues behind it, and the next file gets a new one.
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';

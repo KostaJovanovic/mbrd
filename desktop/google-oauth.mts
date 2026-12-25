@@ -1,8 +1,6 @@
-// Google sign-in for the desktop: the loopback flow with PKCE, in the system
-// browser. The board's page cannot sign in itself, because main denies its
-// window.open and Google knows nothing of app://. No Electron import, so
-// tests/desktop-google-oauth.test.js runs the whole flow in plain Node: main
-// hands in the two things that need Electron, opening a URL and fetching one.
+// Desktop Google sign-in: loopback flow with PKCE in the system browser, since
+// the page cannot (window.open is denied, app:// unknown to Google). No Electron
+// import, so the tests run it in plain Node; main hands in open and fetch.
 
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -156,8 +154,7 @@ async function run(req: SignInRequest, deps: SignInDeps): Promise<SignInAnswer> 
     answer(res, 200, 'Signed in. You can close this tab and go back to mbrd.');
     settle.ok(code);
   });
-  // 127.0.0.1 and not localhost, as Google asks: localhost can resolve to ::1
-  // or be claimed by another program listening on the same name.
+  // 127.0.0.1, as Google asks: localhost can resolve to ::1.
   await new Promise<void>((ok, fail) => {
     server.once('error', fail);
     server.listen(0, '127.0.0.1', () => ok());

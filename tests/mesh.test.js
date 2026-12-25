@@ -1,8 +1,5 @@
-// The three model parsers, against bytes rather than a mock. Every fixture
-// is built in the test - a real binary STL laid out to the byte, a real
-// GLB with its chunks and padding - because writing these parsers by hand
-// was to avoid a dependency, and a fixture from the same code would check
-// nothing.
+// The STL, OBJ and glTF parsers against real bytes. Fixtures are laid out by
+// hand here: one built by the code under test would check nothing.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,8 +51,7 @@ test('a binary STL reads its triangles and its bounds', () => {
 });
 
 test('a binary STL whose header says "solid" is still binary', () => {
-  // Sniffing the leading word sends these files down the ASCII path, where
-  // they parse as empty. The length arithmetic doesn't care what the header says.
+  // Binary is decided by length, not by the leading word.
   const m = parseSTL(binarySTL([{ ...TRI, normal: [0, 0, 1] }], 'solid exported by something'));
   assert.equal(m.count, 3);
 });
@@ -108,8 +104,7 @@ test('an STL with nothing in it is an error, not an empty mesh', () => {
 });
 
 test('a binary STL that lies about its triangle count is read as ASCII', () => {
-  // 84 + 50n is the whole test for binary, so a header claiming a count
-  // the length doesn't support must not be trusted to allocate against.
+  // A count the length does not support must not be allocated against.
   const buf = new ArrayBuffer(200);
   new DataView(buf).setUint32(80, 4_000_000_000, true);
   assert.throws(() => parseSTL(buf), MeshError);
@@ -344,8 +339,7 @@ test('a node graph with a cycle in it terminates', () => {
     nodes: [{ children: [1] }, { children: [0] }],
   };
   const bytes = new TextEncoder().encode(JSON.stringify(doc)).buffer;
-  // No geometry, so the error is honest - and crucially arrives, rather
-  // than the walk running until the stack gives out.
+  // The error must arrive rather than the walk blowing the stack.
   assert.throws(() => parseGLB(bytes), MeshError);
 });
 
@@ -366,31 +360,25 @@ test('parseMesh dispatches, and refuses a kind it does not have', () => {
 // Which way is up
 // ---------------------------------------------------------------------------
 //
-// STL is Z-up and the viewer is Y-up, so parseMesh() stands STL geometry up
-// on the way through and leaves the other two alone - the difference
-// between a part on its feet and on its back, invisible to the renderer.
+// STL is Z-up and the viewer Y-up, so parseMesh() stands it up.
 
 test('parseMesh stands a Z-up STL upright, points and box together', () => {
   // A triangle standing up the Z axis, which is what "up" means in an STL.
   const tall = { a: [0, 0, 0], b: [1, 0, 0], c: [0, 0, 4], normal: [0, -1, 0] };
   const m = parseMesh('stl', binarySTL([tall]));
 
-  // Negating a coordinate of zero gives -0, the same number but a
-  // different value to deepEqual - flattened since "the sign of nothing"
-  // isn't a property worth asserting.
+  // Negating 0 gives -0, which deepEqual tells apart.
   const flat = a => [...a].map(n => (n === 0 ? 0 : n));
 
   // (x, y, z) -> (x, z, -y): the height moves out of Z and into Y.
   assert.deepEqual(flat(m.positions), [0, 0, 0, 1, 0, 0, 0, 4, 0]);
   assert.deepEqual(flat(m.normals).slice(0, 3), [0, 0, 1]);
 
-  // The box must travel with the points: the renderer frames from bounds
-  // alone, so geometry standing up with a box that didn't would be framed
-  // from the wrong place.
+  // The renderer frames from bounds alone, so the box must turn too.
   assert.deepEqual(flat(m.bounds.min), [0, 0, 0]);
   assert.deepEqual(flat(m.bounds.max), [1, 4, 0]);
 
-  // The box must still be the box: every point inside it, on every axis.
+
   for (let i = 0; i < m.positions.length; i += 3) {
     for (const k of [0, 1, 2]) {
       assert.ok(m.positions[i + k] >= m.bounds.min[k] - 1e-6
@@ -409,16 +397,12 @@ test('the rotation is a rotation: nothing is stretched or mirrored', () => {
   for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
     near(edge(raw.positions, i, j), edge(up.positions, i, j), `edge ${i}-${j} changed length`);
   }
-  // Normals stay unit length - rotated, not transformed by something with
-  // a hidden scale.
+
   near(Math.hypot(up.normals[0], up.normals[1], up.normals[2]), 1, 'normal length');
 });
 
 test('OBJ defaults to Z-up, and the default can be overridden', () => {
-  // OBJ's up-axis is the one guess in this file: the format says nothing,
-  // CAD and scanning tools write Z-up, Blender writes Y-up. Z-up is the
-  // default since it's the company OBJ keeps beside STL, and being wrong
-  // is recoverable - `meta.upAxis` reaches this argument.
+  // OBJ names no up-axis: Z-up is the default, and `meta.upAxis` overrides it.
   const src = new TextEncoder().encode('v 0 0 0\nv 1 0 0\nv 0 0 5\nf 1 2 3').buffer;
   const flat = a => [...a].map(n => (n === 0 ? 0 : n));
 
@@ -430,13 +414,11 @@ test('OBJ defaults to Z-up, and the default can be overridden', () => {
   assert.deepEqual(flat(asWritten.positions), [0, 0, 0, 1, 0, 0, 0, 0, 5]);
   assert.deepEqual(flat(asWritten.bounds.max), [1, 0, 5]);
 
-  // An STL can be told it was Y-up all along, for an exporter that wrote
-  // one from a Y-up scene.
+  // An STL can be told it was Y-up.
   const stl = parseMesh('stl', binarySTL([{ a: [0, 0, 0], b: [1, 0, 0], c: [0, 0, 5] }]), 'y');
   assert.deepEqual(flat(stl.positions), [0, 0, 0, 1, 0, 0, 0, 0, 5]);
 
-  // A value that is neither falls back to the format's default rather than
-  // doing something arbitrary - it arrives from meta in someone's .mbrd.
+  // Junk from a .mbrd falls back to the default.
   for (const junk of [null, undefined, '', 'up', 42]) {
     assert.deepEqual(flat(parseMesh('obj', src, junk).positions),
       flat(guessed.positions), `upAxis ${JSON.stringify(junk)} was not ignored`);
@@ -447,17 +429,13 @@ test('OBJ defaults to Z-up, and the default can be overridden', () => {
 // OBJ colour
 // ---------------------------------------------------------------------------
 //
-// Two independent sources; a model may use either, both, or neither. The
-// buffer must line up 1:1 with the positions - three floats per triangle
-// vertex, face emission order - since the renderer draws the whole mesh in
-// one call with no index of its own, so a right-length but wrong-order
-// colour array renders as plausible nonsense.
+// Colours must line up 1:1 with positions: the renderer has no index, so a
+// wrong order renders as plausible nonsense.
 
 const obj = s => parseOBJ(new TextEncoder().encode(s).buffer);
 
 test('embedded per-vertex colours are read off the v lines', () => {
-  // The unofficial `v x y z r g b`, what scanners and photogrammetry tools
-  // write. Three vertices, three colours, one triangle.
+  // The unofficial `v x y z r g b` that scanners write.
   const m = obj([
     'v 0 0 0 1 0 0',
     'v 1 0 0 0 1 0',
@@ -469,16 +447,13 @@ test('embedded per-vertex colours are read off the v lines', () => {
 });
 
 test('a vertex without a colour is white, so the array stays parallel', () => {
-  // Mixed breaks a parser that only pushes when it sees six numbers: the
-  // colours slide out of step with the vertices, painting every face
-  // after the first with someone else's colour.
+  // Pushing only on six numbers would slide colours out of step.
   const m = obj(['v 0 0 0', 'v 1 0 0 0 1 0', 'v 0 1 0', 'f 1 2 3'].join('\n'));
   assert.deepEqual([...m.colors], [1, 1, 1, 0, 1, 0, 1, 1, 1]);
 });
 
 test('a plain OBJ has no colours at all', () => {
-  // Null rather than an array of white: the renderer switches on it, and a
-  // model saying nothing about colour must come out in the board's ink.
+  // Null, not white: the renderer then draws in board ink.
   const m = obj(['v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'f 1 2 3'].join('\n'));
   assert.equal(m.colors, null);
   assert.equal(m.mtllib, null);
@@ -486,9 +461,7 @@ test('a plain OBJ has no colours at all', () => {
 });
 
 test('colours follow a fan triangulation', () => {
-  // A quad becomes two triangles sharing vertex 1, so its colour must
-  // appear in both - catches a colour buffer built per-vertex instead of
-  // per-triangle-corner.
+  // Catches colours built per vertex instead of per corner.
   const m = obj([
     'v 0 0 0 1 0 0',
     'v 1 0 0 0 1 0',
@@ -530,11 +503,9 @@ test('a .mtl yields its diffuse colours and skips what is not one', () => {
   ].join('\n'));
   assert.deepEqual(mats.get('red'), [1, 0, 0]);
   assert.deepEqual(mats.get('blue'), [0, 0, 1]);
-  // Present but colourless, different from absent - the mesh falls back
-  // to the board's ink for these, not black.
+  // Present but colourless: board ink, not black.
   assert.equal(mats.get('textured'), null);
-  // `Kd spectral <file>` is legal and isn't three floats - parsed as one
-  // it would be NaN, which draws as black.
+  // `Kd spectral <file>` parsed as floats would be NaN, drawn black.
   assert.equal(mats.get('spectral'), null);
 });
 
@@ -547,15 +518,13 @@ test('materials bake into the mesh, one colour per triangle', () => {
   ].join('\n'));
   assert.ok(applyMaterials(m, parseMTL('newmtl red\nKd 1 0 0\nnewmtl blue\nKd 0 0 1')));
   assert.equal(m.colors.length, m.positions.length);
-  // All three corners of triangle one are red, all three of two are blue.
+
   assert.deepEqual([...m.colors].slice(0, 9), [1, 0, 0, 1, 0, 0, 1, 0, 0]);
   assert.deepEqual([...m.colors].slice(9, 18), [0, 0, 1, 0, 0, 1, 0, 0, 1]);
 });
 
 test('a triangle whose material resolved to nothing stays white, not black', () => {
-  // Zero is Float32Array's default and the one value that must not
-  // survive: an unmatched material would render as a black facet in the
-  // middle of a coloured part, reading as a hole.
+  // Float32Array's default 0 would draw a black facet that reads as a hole.
   const m = obj([
     'v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'v 0 0 1',
     'usemtl red', 'f 1 2 3',
@@ -566,8 +535,7 @@ test('a triangle whose material resolved to nothing stays white, not black', () 
 });
 
 test('a library that colours nothing leaves the mesh alone', () => {
-  // False, no colours attached - the card falls back to the palette, not
-  // the grey a "default material" would give it.
+
   const m = obj(['v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'usemtl red', 'f 1 2 3'].join('\n'));
   assert.equal(applyMaterials(m, parseMTL('newmtl other\nKd 1 0 0')), false);
   assert.equal(m.colors, null);
@@ -575,10 +543,8 @@ test('a library that colours nothing leaves the mesh alone', () => {
 });
 
 test('colours outside 0-1 are clamped rather than passed to the shader', () => {
-  // 0-255 colours turn up in the wild, and 255 in a float attribute blows a
-  // facet out to white, taking its neighbours' shading with it. Clamped,
-  // not rescaled: guessing the scale would make a legitimately bright
-  // model dark.
+  // 0-255 colours exist. Clamped, not rescaled: guessing the scale could
+  // darken a bright model.
   const m = obj(['v 0 0 0 255 -3 0.5', 'v 1 0 0', 'v 0 1 0', 'f 1 2 3'].join('\n'));
   assert.deepEqual([...m.colors].slice(0, 3), [1, 0, 0.5]);
 });
@@ -614,10 +580,8 @@ test('an accessor that declares an implausible count is refused before it alloca
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
     nodes: [{ mesh: 0 }],
     scenes: [{ nodes: [0] }],
-    // Still refused before it allocates (AUD-06). A buffer with no bytes in
-    // the file cannot hold the count, so it is corruption and nobody is asked
-    // to lift a ceiling for it; the ceiling is for data that is there (the
-    // MAT4 test below).
+    // AUD-06. No bytes in the file can hold the count: corruption, not a
+    // ceiling to lift.
   })), err => err instanceof MeshError && !isOversize(err));
 });
 
@@ -640,12 +604,7 @@ test('a deep acyclic node chain is refused instead of overflowing the stack', ()
 });
 
 // ---------------------------------------------------------------------------
-// The rest of the accessor's arithmetic
-//
-// The three guards above (AUD-06) cover one shape of accessor: VEC3 float,
-// present bufferView, count out of range. Everything else an accessor can
-// lie about was untested, which is why the count guard could be off by the
-// component multiplier for so long without reddening anything.
+// The other ways an accessor can lie
 // ---------------------------------------------------------------------------
 
 /** A whole document around one accessor, so a fixture is one object. */
@@ -672,9 +631,7 @@ test('a bufferView naming a buffer that is not there is refused', () => {
 });
 
 test('an unknown componentType is not read as some other type', () => {
-  // READERS has no entry, so the accessor yields null instead of being
-  // read at whatever width was lying around - a POSITION reading as
-  // nothing leaves the model with no geometry, hence the refusal.
+  // No READERS entry, so the accessor yields null and there is no geometry.
   assert.throws(() => parseGLB(around({ type: 'VEC3', componentType: 9999, count: 3, bufferView: 0 })),
     /no geometry in it/);
 });
@@ -685,13 +642,8 @@ test('an unknown accessor type is not read as some other type', () => {
 });
 
 test('a count that reads past the real buffer is refused, not read short', () => {
-  // The truncation guard: the declared count needs more bytes than the
-  // buffer has. `subarray` would quietly hand back the short remainder and
-  // render wrong instead of refusing.
-  //
-  // The *declared* byteLength of a bufferView doesn't bound the read - the
-  // buffer's real length does - so a view claiming 3600 bytes over a
-  // 36-byte buffer is harmless. It's the count that has to be caught.
+  // `subarray` would hand back a short read. The buffer's real length bounds
+  // it, not the view's declared byteLength.
   assert.throws(() => parseGLB(around(
     { type: 'VEC3', componentType: 5126, count: 300, bufferView: 0 },
     { bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 3600 }] },
@@ -711,9 +663,8 @@ test('a malformed data URI is refused rather than decoded', () => {
   )), /malformed data URI/);
 });
 
-// The MAX_BUFFER_BYTES ceiling (512MB) has no test here on purpose: reaching
-// it needs a base64 body of about 683 million characters, and V8 refuses to
-// build a string that long.
+// No test for MAX_BUFFER_BYTES (512MB): V8 cannot build a base64 string that
+// long.
 
 test('an index outside the position count does not read past the array', () => {
   const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
@@ -738,8 +689,7 @@ test('an index outside the position count does not read past the array', () => {
     scenes: [{ nodes: [0] }],
   }));
 
-  // Either refused outright or dropped - must not emit a triangle whose
-  // vertex reads past the end of the positions.
+  // Refused or dropped, never a vertex past the positions.
   let mesh = null;
   try { mesh = build(); } catch { /* a refusal is a fine answer */ }
   if (mesh) {
@@ -750,9 +700,8 @@ test('an index outside the position count does not read past the array', () => {
 });
 
 test('an accessor counting past the bytes it names is corruption, not a question', () => {
-  // 356 bytes that allocated 366MiB, measured, and then asked whether to
-  // allow it: the count was judged against the ceiling before anybody looked
-  // for the data. A 4-byte buffer holds no six million matrices.
+  // The data must be looked for before the count meets the ceiling, or a tiny
+  // file allocates hundreds of MB and then asks.
   assert.throws(() => parseGLB(gltfBytes({
     accessors: [{ type: 'MAT4', componentType: 5126, count: 6_000_000, bufferView: 0 }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 4 }],
@@ -764,8 +713,7 @@ test('an accessor counting past the bytes it names is corruption, not a question
 });
 
 test('a MAT4 accessor whose data is there is bounded by what it allocates, not by its count', () => {
-  // The count guard bounds `acc.count`, but allocation is `count * comps` and
-  // comps is 16 for a MAT4. Two real matrices against a line of 20 values.
+  // Allocation is count * comps (16 for MAT4), so that is what is bounded.
   const bytes = Buffer.alloc(2 * 16 * 4);
   CAPS.elem = 20;
   try {
@@ -783,12 +731,8 @@ test('a MAT4 accessor whose data is there is bounded by what it allocates, not b
 });
 
 test('an accessor with no bufferView cannot claim gigabytes it does not carry', () => {
-  // Legal - a view-less accessor is defined as all zeroes and is how a
-  // sparse one starts, bounded by nothing in the document or on disk.
-  // Worse, the array was built before the view was checked, so the cost
-  // was paid once per primitive naming it: forty primitives against one
-  // `{type:'MAT4', count:6000000}` asked for 384MB forty times from a
-  // 1.4KB file, and MAX_TRIANGLES never came near it.
+  // A view-less accessor is legally all zeroes, bounded by nothing on disk,
+  // and paid for once per primitive naming it.
   assert.throws(() => parseGLB(gltfBytes({
     accessors: [{ type: 'MAT4', componentType: 5126, count: 6_000_000 }],
     meshes: [{ primitives: Array.from({ length: 40 }, () => ({ attributes: { POSITION: 0 } })) }],
@@ -798,9 +742,7 @@ test('an accessor with no bufferView cannot claim gigabytes it does not carry', 
 });
 
 test('a small view-less accessor is still legal', () => {
-  // The guard must not refuse the thing it's named after: a sparse base is
-  // a handful of vertices defined as zeroes, and those files must keep
-  // opening. Three vertices at the origin is a degenerate triangle, not an error.
+  // A sparse base must keep opening.
   const mesh = parseGLB(gltfBytes({
     accessors: [{ type: 'VEC3', componentType: 5126, count: 3 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
@@ -812,11 +754,7 @@ test('a small view-less accessor is still legal', () => {
 });
 
 test('a negative component is read as negative, not as four billion', () => {
-  // A conformant glTF 2.0 file with a signed SHORT accessor - core glTF,
-  // what every quantising exporter emits. The readers were always right;
-  // the destination was a Uint32Array for anything non-float, so every
-  // negative wrapped to about 4.29 billion - a signed NORMAL lit the model
-  // from the wrong side, a quantized POSITION made noise instead of a refusal.
+  // Signed SHORT is core glTF; an unsigned destination would wrap negatives.
   const pos = new Int16Array([-100, 0, 0, 100, 0, 0, 0, 100, 0]);
   const b64 = Buffer.from(new Uint8Array(pos.buffer)).toString('base64');
   const mesh = parseGLB(gltfBytes({
@@ -833,9 +771,7 @@ test('a negative component is read as negative, not as four billion', () => {
 });
 
 test('a node matrix that is not sixteen numbers is refused, not multiplied', () => {
-  // `"matrix": [1, 2]` made every read past index 1 undefined and the
-  // subtree's vertices NaN - grow() ignores NaN, so `bounds` kept whatever
-  // a sibling set. The model rendered as garbage instead of earning a refusal.
+  // A short matrix gives NaN vertices, which grow() ignores.
   const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const b64 = Buffer.from(new Uint8Array(pos.buffer)).toString('base64');
   const doc = matrix => gltfBytes({
@@ -852,7 +788,7 @@ test('a node matrix that is not sixteen numbers is refused, not multiplied', () 
       assert.ok(Number.isFinite(n), `${JSON.stringify(junk).slice(0, 20)} produced ${n}`);
     }
   }
-  // A real one still applies.
+
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   assert.equal(parseGLB(doc(identity)).positions.length, 9);
 });

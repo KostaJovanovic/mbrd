@@ -1,18 +1,8 @@
-// Native ffmpeg as a child process — poster frames and video transcoding.
-// One job at a time (ffmpeg saturates cores on its own). Each job is killed
-// at CEILING_MS to guard against truncated/hostile input. The input is a temp
-// file and the output a pipe. Falls back to the wasm path when no binary is
-// bundled. A transcode tries the best hardware H.264 encoder the probe found,
-// then software.
-//
-// Measured 2026-09-13 on a Ryzen 5 5600X with an RTX 5070 Ti: one 10 s 1080p
-// 30 fps clip (ffmpeg's testsrc2, 10 MB) with transcode()'s arguments. The wasm
-// core the web pins (@ffmpeg/core 0.12.6, one thread, in Node's V8) 60.6 s.
-// Native libx264 1.8 to 2.9 s. NVENC 0.9 to 1.4 s, and 1.2 s through the app.
-// What each build fetch-ffmpeg.mjs names carries: gyan.dev 7.1 essentials
-// (Windows) lists NVENC, Quick Sync and AMF. evermeet 7.1 (macOS) has
-// VideoToolbox only. johnvansickle's "release" (Linux, 7.0.2 that day) has no
-// hardware H.264 encoder, so Linux transcodes in software.
+// Native ffmpeg as a child process: poster frames and video transcoding, one
+// job at a time, each killed at CEILING_MS against truncated or hostile input.
+// Falls back to the wasm path when no binary is bundled. A transcode tries the
+// best hardware H.264 encoder found, then software. The Linux build
+// (fetch-ffmpeg.mjs) has no hardware H.264 encoder.
 
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -57,11 +47,9 @@ export function available(): boolean {
 // ---------------------------------------------------------------------------
 // The probe: which hardware encoders really work here
 //
-// `ffmpeg -encoders` is not evidence. A full build lists NVENC, Quick Sync and
-// AMF on a machine with one of them, and the other two fail at run time. So
-// each family's H.264 encoder encodes three throwaway frames, and only an exit
-// 0 counts. Cached in userData, keyed by the binary's path, size and mtime, so
-// only the first transcode after an ffmpeg change pays for it.
+// `ffmpeg -encoders` lists encoders the machine cannot run, so each family
+// encodes three frames. Cached in userData, keyed by the binary's path, size
+// and mtime.
 // ---------------------------------------------------------------------------
 
 let probed: Promise<Family[]> | undefined;
@@ -157,10 +145,8 @@ function encodes(exe: string, encoder: string): Promise<boolean> {
 /** Where the input goes in an argument list. run() puts the temp file's path there. */
 const INPUT = '<input>';
 
-// The input is a temp file, not a pipe. ffmpeg cannot seek a pipe, and an MP4
-// with its index after the media (ffmpeg's own default) cannot be read without
-// seeking: through a pipe it failed as "partial file" before any encoder ran,
-// poster frames included. The output stays a pipe, fragmented where needed.
+// The input is a temp file: an MP4 with its index after the media (ffmpeg's
+// default) cannot be read through a pipe. The output stays a pipe.
 function run(args: string[], input: ArrayBuffer): Promise<Buffer | null> {
   const exe = binary();
   if (!exe) return Promise.resolve(null);
@@ -244,9 +230,8 @@ export interface TranscodeOpts {
   bitrate?: number;
 }
 
-/** Shrink a clip to H.264/AAC MP4. scale only shrinks, never upscales. The best
- * hardware family goes first, and when it fails the software list runs as it
- * is, so a driver quirk never loses the clip. */
+/** Shrink a clip to H.264/AAC MP4, never upscaling. Hardware first, software
+ * on failure so a driver quirk never loses the clip. */
 export async function transcode(bytes: ArrayBuffer, opts: TranscodeOpts): Promise<Buffer | null> {
   const edge = Math.max(160, Math.round(opts.maxEdge ?? 1600));
   const rate = Math.max(100_000, Math.round(opts.bitrate ?? 2_000_000));

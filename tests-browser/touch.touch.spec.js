@@ -1,8 +1,5 @@
-// Touch on an emulated phone (the `touch` project): the canvas it boots into,
-// with one-finger pans, the tap a card
-// needs before it moves, and two-finger pinches including a finger lifted and
-// put back mid-pinch. Real touch events through CDP, since Playwright's own
-// touchscreen only taps.
+// Touch on an emulated phone (the `touch` project): pan, tap-then-drag and
+// pinch. Touch events go through CDP, since Playwright's touchscreen only taps.
 
 import { test, expect, sticker, item, view, toClient, frames } from './harness.js';
 

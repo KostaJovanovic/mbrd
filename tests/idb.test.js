@@ -1,7 +1,6 @@
 // The IndexedDB wrapper's one job is an honest promise: a write resolves on
 // transaction commit, never on request acceptance. A controllable fake proves
-// the abort case and reconnect after a failed open. AUD-01, AUD-16 in
-// research/old/full-code-audit-2026-07-26.md.
+// the abort case and reconnect after a failed open.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,9 +67,7 @@ test('an open blocked and then succeeding does not leave an orphan connection', 
   assert.equal(closed, 1, 'the late connection must be closed, not retained');
 });
 
-// The batch calls replace one transaction per asset with a single one - five
-// hundred photographs used to mean five hundred sequential round trips. Must
-// hold: genuinely one transaction, nothing resolves before commit, all-or-nothing.
+// Batch calls: one transaction, nothing resolves before commit, all or nothing.
 
 test('a batch write is one transaction, and every value round-trips', async () => {
   const fake = fakeIndexedDB();

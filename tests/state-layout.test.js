@@ -1,7 +1,5 @@
 // Snapping the whole board, and the two geometry profiles. state.ts is a
-// module singleton, so every case starts by loading an empty board,
-// exercising the reset too. One of six files split from tests/state.test.js
-// to mirror state.ts's own split; see tests/layers.test.js.
+// singleton, so every case loads an empty board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,9 +19,8 @@ beforeEach(() => {
 // Snapping the whole board
 // ---------------------------------------------------------------------------
 //
-// Three halves, and the third is easy to get wrong: on lays everything on
-// the lattice, off puts it back, and anything placed by hand in between
-// keeps that placement rather than being dragged back.
+// On lays everything on the lattice, off puts it back, and anything placed by
+// hand in between stays.
 
 const boxAt = (x, y, w = 100, h = 100) => ({ type: 'note', x, y, w, h, meta: { text: 'n' } });
 const geom = it => ({ x: it.x, y: it.y, w: it.w, h: it.h });
@@ -70,9 +67,7 @@ test('a snapped item is inset by the same seam on all four sides', () => {
   setSetting('snap', true);
   const it = byId(a.id);
   const inset = step * CELL_GAP;
-  // Each edge's distance from the grid line just outside it. The old rule
-  // gave the whole seam to the high edges and nothing to the low ones; all
-  // four are the same number now.
+  // Each edge's distance from the grid line just outside it.
   const off = (edge, sign) => {
     const line = Math.round((edge + sign * inset) / step) * step;
     return Math.abs(edge - line);
@@ -91,12 +86,9 @@ test('two snapped neighbours have a seam between them', () => {
   setSetting('snap', true);
   const left = byId(a.id), right = byId(b.id);
   const seam = (right.x - right.w / 2) - (left.x + left.w / 2);
-  // The point of the seam: side by side is not joined, or two adjoining
-  // photos read as one with a crease in it.
+  // Neighbours must not read as one picture.
   assert.ok(seam > 0, 'neighbours are touching');
-  // Two halves of a seam, one per item - the same total distance the old
-  // whole-seam-on-one-edge rule left; only where the gap sits changed.
-  // Within a rounding error, since the seam returns through two subtractions.
+  // Half a seam from each item, within rounding.
   assert.ok(Math.abs(seam - 2 * step * CELL_GAP) < 1e-6, `seam was ${seam}`);
 });
 
@@ -155,9 +147,7 @@ test('a board with nothing on it does not record an undo step', () => {
 });
 
 test('raising a card keeps its memory of where it sat before the lattice', () => {
-  // Bring to front rewrites only z, but commitGeom() gave up the presnap
-  // memo on any GEOM_KEYS difference, z included - so raising a card on a
-  // snapped board silently lost its pre-lattice place, with no way back.
+  // A z-only commit must not drop the presnap memo.
   fresh();
   const [a] = addItems([boxAt(17, -23, 90, 140)]);
   setSetting('snap', true);
@@ -175,8 +165,7 @@ test('raising a card keeps its memory of where it sat before the lattice', () =>
 });
 
 test('resizing a card on a snapped board does give up the memo', () => {
-  // The other half - a card sized by hand on the lattice is saying that whole
-  // cells are its size now, and there is no earlier size to go back to.
+  // A card sized by hand has no earlier size to go back to.
   fresh();
   const [a] = addItems([boxAt(17, -23, 90, 140)]);
   setSetting('snap', true);
@@ -190,9 +179,8 @@ test('resizing a card on a snapped board does give up the memo', () => {
 });
 
 test('moving a card keeps the size it had before the lattice, at the new place', () => {
-  // A drag changes no sides, and used to throw the whole memo away anyway. On a
-  // Fit board that made the mats snapping rounds a picture card into permanent:
-  // leaving the grid no longer gave the card its picture's proportion back.
+  // A drag changes no sides, so leaving the grid must still give the picture's
+  // proportion back.
   fresh();
   const [a] = addItems([boxAt(17, -23, 90, 140)]);
   setSetting('snap', true);
@@ -216,8 +204,7 @@ test('moving a card keeps the size it had before the lattice, at the new place',
 });
 
 test('a memo that is not a box is ignored rather than written onto the item', () => {
-  // A hand-edited .mbrd could carry a string or a zero size here; restoring
-  // it must not write that straight onto the item's geometry.
+  // A hand-edited .mbrd must not write junk onto the geometry.
   fresh([{ type: 'note', x: 40, y: 40, w: 100, h: 100,
            meta: { text: 'n', presnap: { x: 'left', y: 0, w: 100, h: 100 } } }]);
   const a = board.items[0];

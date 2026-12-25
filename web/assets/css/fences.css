@@ -17,15 +17,9 @@
 .item[data-type="fence"][data-tint="2"] { --fence-tint: var(--note-2); }
 .item[data-type="fence"][data-tint="3"] { --fence-tint: var(--note-3); }
 .item[data-type="fence"][data-tint="4"] { --fence-tint: var(--note-4); }
-/* The dashed edge is painted, not a `dashed` border. Chromium dashes a border
-   by walking the whole perimeter for every tile it rasters, and a fence's runs
-   to thousands of units: a pan at 35% on a Nothing Phone (4a) at Balanced,
-   2026-10-17, missed 20-28% of frames with two fences on screen and 2% with
-   their edges drawn this way. Gradients are worked out per pixel, so a tile
-   costs the same whatever the fence's size. The dash is Chromium's for a 2px
-   border, twice the width on and once off; the rounded corners are drawn
-   whole, where Chromium would carry the dashes round them. The border stays,
-   transparent, so the box and everything inset from it keep their places. */
+/* The dashed edge is painted with gradients, not a `dashed` border: Chromium
+   walks a fence's whole perimeter for every tile it rasters, which drops frames
+   on a phone. The border stays, transparent, so the box keeps its insets. */
 .fence-card {
   --edge: var(--rule-2);
   --edge-w: 2px;
@@ -73,9 +67,8 @@
   background-size: 717px 717px;
   mix-blend-mode: multiply;
   /* The board grain's fade, full at 40% zoom and gone at 30% (FADE_FULL and
-     FADE_GONE in canvas/grain.ts), worked out from --iz rather than inherited
-     from the root: a property written on the root restyles the whole page, and
-     grain.ts wrote this one every frame of a zoom through the band. */
+     FADE_GONE in canvas/grain.ts). From --iz, not a root property: writing one
+     on the root restyles the whole page every frame. */
   --grain-fade: clamp(0, (1 / var(--iz, 1) - 0.3) * 10, 1);
   opacity: calc(var(--grain) * var(--grain-fade, 1));
 }

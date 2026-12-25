@@ -1,8 +1,6 @@
-// Build the portable copy into desktop/portable/.
-// Produces what installer.nsh's Portable branch would: the unpacked app plus a
-// `portable` marker, without building the 202 MB installer. portable/data/
-// survives rebuilds (boards live there); everything else is replaced.
-// electron-builder's `win-unpacked` is built to a scratch dir and moved up.
+// Build desktop/portable/: the unpacked app plus the `portable` marker, as
+// installer.nsh's Portable branch writes it. portable/data/ (the boards)
+// survives rebuilds; everything else is replaced.
 
 import { rm, mkdir, readdir, rename, writeFile, access } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
@@ -29,15 +27,12 @@ function run(line, cwd) {
 
 const exists = path => access(path).then(() => true, () => false);
 
-// ---------------------------------------------------------------------------
-
 if (!await exists(join(DESKTOP, 'resources', 'ffmpeg'))) {
   // Not fatal — the desktop falls back to the wasm path (web behaviour).
   console.warn('[portable] no desktop/resources/ffmpeg - run `npm run fetch:ffmpeg` for the video features');
 }
 
-// The stamped version, as the release workflow passes it. desktop/package.json
-// says 0.0.0, and without this the copy would too.
+// desktop/package.json says 0.0.0, so pass the stamped version.
 const { version } = await stampedVersion();
 
 await rm(SCRATCH, { recursive: true, force: true });

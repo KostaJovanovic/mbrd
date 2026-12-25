@@ -1,8 +1,7 @@
 // Builds the shell into dist/: main and the board's preload (Node, CommonJS),
 // the chrome preload, the chrome pages' browser scripts, and a copy of the
-// chrome's .html and .css beside them. One folder, which electron-builder's
-// `files: dist/**` ships whole, so no chrome file can be left out of a package
-// the way FileAnalyser 9.8 left out its title bar.
+// chrome's .html and .css beside them. One folder, so electron-builder's
+// `files: dist/**` cannot leave a chrome file out.
 
 import { build } from 'esbuild';
 import { copyFile, mkdir, readdir } from 'node:fs/promises';

@@ -1,13 +1,5 @@
-// The six ports, and the promise they all make: unwired is the web. Every
-// module below main.ts asks platform.* rather than the browser directly,
-// so asking must change nothing - a port throwing where old code
-// returned, or vice versa, ships a behaviour change to every browser
-// visitor in the name of a desktop build that doesn't exist yet.
-//
-// The second half wires a fake shell and checks the other direction: that
-// isDesktop() follows the wiring, not a capability, and that
-// exportBoard() ends at platform.files.write() with no Electron to
-// confuse the question.
+// The platform ports: unwired is the web, so asking platform.* must change
+// nothing. The second half wires a fake shell.
 
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,9 +30,7 @@ test('unwired, this is a browser and says so', () => {
 });
 
 test('every native port answers null, so every caller falls through', async () => {
-  // The whole protocol of NativePort: ask first, fall through on null. If
-  // any of these threw instead, four modules with no desktop branch
-  // would need one.
+  // NativePort's protocol: ask, fall through on null.
   const bytes = new ArrayBuffer(8);
   assert.equal(await platform.native.firstFrame(bytes, 'clip.mov'), null);
   assert.equal(await platform.native.transcode(bytes, 'clip.mov', {}), null);
@@ -50,15 +40,12 @@ test('every native port answers null, so every caller falls through', async () =
 });
 
 test('the updates port answers nothing, because the service worker is the web updater', async () => {
-  // Safe to call and does nothing, so a row wired to it can't throw on a web
-  // build that somehow reached it.
+
   assert.equal(await platform.updates.check(), undefined);
 });
 
 test('a picker that is not there is a dismissal, not a crash', async () => {
-  // There is no `window` at all, the strongest form of "no File System
-  // Access API". Callers read err.name (see isAbort() in storage.ts), so
-  // the name is the contract, not the class.
+  // Callers read err.name (isAbort() in storage.ts).
   await assert.rejects(() => platform.files.pickOpen({ types: [], accept: '', mode: 'x' }),
     err => err.name === 'AbortError');
   await assert.rejects(() => platform.files.pickSave('b.mbrd', { types: [], accept: '', mode: 'x' }),
@@ -76,9 +63,8 @@ test('a document the web made always exists, because there is no path to go stal
 });
 
 test('the web lifecycle never hands over a file on its own', () => {
-  // launchQueue is main.ts's own block and stays there. This port exists
-  // so the desktop has a door; the web default must not invent one, or
-  // both would fire on a PWA.
+  // main.ts handles launchQueue itself; a web default here would fire both on a
+  // PWA.
   let called = 0;
   platform.lifecycle.onOpenFiles(() => { called++; });
   assert.equal(called, 0);
@@ -94,11 +80,7 @@ test('fileNameOf reads both separators, because a path is the OS spelling', () =
 // Wired
 // ---------------------------------------------------------------------------
 
-/**
- * A shell that records what it was asked to do. Only the methods the
- * tests below reach are real; the rest keep the web defaults' shape so a
- * mistake shows up as a wrong answer, not a TypeError somewhere unrelated.
- */
+/** A recording shell; unused methods keep the web defaults' shape. */
 function fakeShell({ canPick = true } = {}) {
   const calls = { picked: [], written: [], documents: [], relaunched: 0 };
   return {
@@ -136,9 +118,7 @@ test('isDesktop follows the wiring, not a capability', () => {
 });
 
 test('the port object reads the current shell, not the one it was imported beside', () => {
-  // `platform` is held at module scope by a dozen callers, all imported
-  // long before main.ts wires anything. A snapshot rather than getters
-  // would freeze every one onto the web defaults.
+  // Callers hold `platform` before main.ts wires it, so it must be getters.
   const shell = fakeShell();
   setPlatform(shell);
   platform.relaunch();
@@ -160,10 +140,8 @@ test('exportBoard ends at platform.files.write, and writes the board', async () 
   assert.equal(data.title, 'Ported', 'and the bytes are the board');
 });
 
-// `pickNew: true` establishes the document rather than relying on there
-// being none. storage.ts holds it at module scope for the page's life, so
-// these tests share one - each pins its own starting point instead of
-// assuming the previous test left none behind.
+// storage.ts holds the document at module scope, so each test sets its own with
+// pickNew.
 test('a second export reuses the document instead of asking again', async () => {
   const shell = fakeShell();
   setPlatform(shell);
@@ -182,8 +160,7 @@ test('Save As asks again even though there is a document', async () => {
 });
 
 test('a second Save onto the same file adds only its tail, when the shell can append', async () => {
-  // The Android shell as much as the desktop: a 400 MB board rewritten whole
-  // on every Save was the phone's slow save.
+  // Rewriting a large board whole on every Save is slow.
   loadBoard({ title: 'Appended', items: [] });
   const shell = fakeShell();
   const appended = [];
@@ -247,9 +224,7 @@ test('the first Save after a start adds only its tail, reading the directory fro
 });
 
 test('without a picker the write still happens, under the packed name', async () => {
-  // Safari and Firefox. The old code branched between a handle and a
-  // download; now both endings are write()'s, and the caller only decides
-  // the name, which comes from what was packed since nothing renamed the board.
+  // Safari and Firefox: write() handles it, under the packed name.
   loadBoard({ title: 'No picker', items: [] });
   const shell = fakeShell({ canPick: false });
   setPlatform(shell);
@@ -276,8 +251,7 @@ test('openFile takes the document it was opened as', async () => {
   await exportBoard({ pickNew: true });
   const packed = shell.calls.written[0].blob;
 
-  // Reopening it with a ref means the next export writes back there
-  // rather than asking - the whole point of a document ref.
+  // With a ref, the next export writes back without asking.
   const opened = await openFile(new File([packed], 'Second.mbrd'),
     { name: 'Second.mbrd', path: '/tmp/Second.mbrd' });
   assert.equal(opened, true);
@@ -290,10 +264,7 @@ test('openFile takes the document it was opened as', async () => {
 });
 
 test('the shell is told which document is on screen, and whether it is dirty', async () => {
-  // The window's title bar and, on macOS, its proxy icon and close-dot.
-  // There's no way to say this from inside the page - document.title is
-  // the browser tab's, which the web half sets from this same report - so a
-  // report is the only shape it can take.
+  // For the title bar and macOS's proxy icon and close dot.
   const shell = fakeShell();
   setPlatform(shell);
   shell.calls.documents.length = 0;

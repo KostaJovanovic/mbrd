@@ -1,12 +1,7 @@
 // Fences: which card is inside which region, and what travels when one moves.
-//
-// Sibling of tests/state-sticky.test.js - the two relations are deliberately
-// parallel and differ in three places, each with a case here: containment
-// by centre not area, membership measured on Desktop geometry only, and
-// resizing a fence re-measures where resizing a photo does not.
-//
-// state.ts is a module singleton, so every case starts by loading an empty
-// board, the same door a .mbrd opens through.
+// Unlike stickies (tests/state-sticky.test.js): containment is by centre,
+// measured on Desktop geometry only, and resizing a fence re-measures.
+// state.ts is a singleton, so every case loads an empty board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -53,9 +48,7 @@ test('a card whose centre is inside a fence is in it', () => {
 });
 
 test('a card whose centre is outside is not, however much of it overlaps', () => {
-  // The straddle: half a metre of this card is over the fence, which under
-  // sticky.ts's area rule would stick it - a region has edges, so it lands
-  // on exactly one side.
+  // A straddling card lands on one side, unlike sticky.ts's area rule.
   addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   const [pic] = addItems([photo({ x: 420, y: 0, w: 200, h: 200 })]);
   assert.equal(fenceOf(byId(pic.id)), null);
@@ -66,14 +59,12 @@ test('the smallest containing fence wins', () => {
   const [small] = addItems([fence({ x: 0, y: 0, w: 600, h: 600 })]);
   const [pic] = addItems([photo({ x: 0, y: 0 })]);
   assert.equal(fenceOf(byId(pic.id))?.id, small.id);
-  // The small fence is itself inside the big one - a subsection, not two
-  // fences arguing over a card.
+  // The small fence is a subsection of the big one.
   assert.equal(fenceOf(byId(small.id))?.id, big.id);
 });
 
 test('two fences the same size cannot contain each other', () => {
-  // Containment needs strictly greater area, or the chain isn't a strict
-  // order and every walk over it could loop.
+  // Containment needs strictly greater area, or walks over the chain can loop.
   const [a] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   const [b] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   assert.equal(fenceOf(byId(a.id)), null);
@@ -104,8 +95,7 @@ test('moving a fence carries the cards inside it', () => {
 });
 
 test('a fence dragged over a loose card does not swallow it', () => {
-  // The memo earning its keep - without it a fence hoovers up everything it
-  // passes over.
+  // The membership memo: without it a fence takes everything it passes over.
   const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   const [stray] = addItems([photo({ x: 2000, y: 0 })]);
   assert.equal(fenceOf(byId(stray.id)), null);
@@ -150,9 +140,7 @@ test('something already moving is not also a follower', () => {
 });
 
 test('a note stuck to a card in a fence travels with the fence', () => {
-  // The fixed point: neither relation sees this alone - fenceFollowers
-  // doesn't know the note is stuck to the photo, stuckFollowers doesn't know
-  // the photo is in the fence.
+  // Neither relation sees this alone; travelling() must reach a fixed point.
   const [f] = addItems([fence({ x: 0, y: 0, w: 900, h: 700 })]);
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
@@ -166,10 +154,8 @@ test('a note stuck to a card in a fence travels with the fence', () => {
 });
 
 test('and the closure goes down only - a card does not travel with its region', () => {
-  // The property both readers of travelling() stand on: a drag of one card
-  // must not tow the fence around it - the same statement canvas/items.ts's
-  // hover lift makes, pointing at a card lifts the card, pointing at the
-  // region lifts everything in it.
+  // Both readers of travelling() (drag, and the hover lift in canvas/items.ts)
+  // need this: a card never tows its fence.
   addItems([fence({ x: 0, y: 0, w: 900, h: 700 })]);
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
@@ -181,10 +167,8 @@ test('and the closure goes down only - a card does not travel with its region', 
 // ---------------------------------------------------------------------------
 // When the band's offer stands down
 //
-// A band inside a region is how you get at some of what's in it, so the
-// offer to fence what it caught must tell a new grouping from a reach-into.
-// sharedFence() is that test; cmds.fencePrompt reads it and returns without
-// opening anything.
+// A band inside a region reaches into it and proposes nothing: sharedFence(),
+// read by cmds.fencePrompt.
 // ---------------------------------------------------------------------------
 
 test('cards all from one region propose nothing - the region is already there', () => {
@@ -212,8 +196,7 @@ test('two regions worth of cards are not one region', () => {
 });
 
 test('a band that swallowed the region itself still offers to fence it', () => {
-  // The region is one of the caught items, and its own fence isn't itself -
-  // so the set shares none, and a fence round a fence stays available.
+  // The region is not inside itself, so a fence round a fence stays available.
   const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 800 })]);
   const [pic] = addItems([photo({ x: 0, y: 0 })]);
   assert.equal(sharedFence([byId(f.id), byId(pic.id)]), null);
@@ -260,8 +243,7 @@ test('resizing a fence leaves cards outside both rectangles alone', () => {
 });
 
 test('resizing a photo does not re-parent what is lying on it', () => {
-  // Only a fence re-measures on resize - a photo's edges are incidental to
-  // what's over it.
+  // Only a fence re-measures on resize.
   const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   const [pic] = addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
   const [stray] = addItems([photo({ x: 2000, y: 0, w: 200, h: 200 })]);
@@ -271,10 +253,6 @@ test('resizing a photo does not re-parent what is lying on it', () => {
   assert.equal(fenceOf(byId(stray.id)), null);
   assert.equal(fenceOf(byId(pic.id))?.id, f.id);
 });
-
-// ---------------------------------------------------------------------------
-// Z-order
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Delete
@@ -313,9 +291,8 @@ test('a board holding nothing but fences is holding nothing', () => {
 });
 
 test('a fences-only board still shows its hints after a save and a reload', () => {
-  // loadBoard() arms the ghost latch from `type !== 'title'` rather than
-  // isContent(), so a board of nothing but regions came back latched as
-  // though it had content, and the hints never appeared again that session.
+  // loadBoard() must arm the ghost latch from isContent(), or a board of only
+  // regions comes back without hints.
   addItems([fence({ x: 0, y: 0 })]);
   const file = serializeBoard();
   loadBoard(file);
@@ -370,8 +347,7 @@ test('a fence id naming nothing falls through to measuring', () => {
   const [f] = addItems([fence({ x: 0, y: 0, w: 800, h: 600 })]);
   const [pic] = addItems([photo({ x: 0, y: 0 })]);
   const file = serializeBoard();
-  // The fence never made it into the file, as a hand-edit or half-finished
-  // merge looks like - normalizeLayout() drops geometry naming an absent id.
+  // As after a hand edit; normalizeLayout() drops geometry for an absent id.
   file.items = file.items.filter(i => i.id !== f.id);
 
   loadBoard(file);
@@ -379,9 +355,8 @@ test('a fence id naming nothing falls through to measuring', () => {
 });
 
 test('membership survives a Desktop to Mobile and back round trip with a save', () => {
-  // On Mobile a fence is a band with members packed under it, so nothing is
-  // geometrically inside its fence there - measuring in that layout would
-  // find every fence empty and save that.
+  // On Mobile members sit under the band, so measuring there would find every
+  // fence empty and save that.
   const [f] = addItems([fence({ x: 0, y: 0, w: 900, h: 700 })]);
   const [pic] = addItems([photo({ x: 100, y: 50 })]);
   assert.equal(fenceOf(byId(pic.id))?.id, f.id);
@@ -400,7 +375,7 @@ test('membership survives a Desktop to Mobile and back round trip with a save', 
 // ---------------------------------------------------------------------------
 
 test('a board with no fences packs into one bandless run', () => {
-  // Every board saved until now is this board - it must come back unchanged.
+  // A board without fences must be unchanged.
   const items = [photo({ id: 'a' }), photo({ id: 'b' })];
   const runs = mobileRuns(items);
   assert.equal(runs.length, 1);
@@ -422,9 +397,7 @@ test('a run holds its fence members and the loose card after it follows', () => 
 });
 
 test('fence runs and loose cards interleave in the order handed in', () => {
-  // The maintainer's rule (research/todo-2026-09-14.md): fences have no
-  // priority, so the column reads loose cards, a fence, more loose cards,
-  // another fence - never every fence first or every loose card last.
+  // The maintainer's rule: fences have no priority over loose cards.
   addItems([
     fence({ id: 'f1', x: 0, y: 0, w: 900, h: 700 }),
     fence({ id: 'f2', x: 8000, y: 0, w: 900, h: 700 }),
@@ -450,8 +423,7 @@ test('fence runs and loose cards interleave in the order handed in', () => {
 });
 
 test('every member of a fence sits in one run, however the order scatters them', () => {
-  // A By-name or Tight-fit order puts a loose card between two members. The
-  // run gathers them at the earliest member and the loose card follows it.
+  // An order may put a loose card between members; the run gathers at the first.
   addItems([fence({ id: 'f', x: 0, y: 0, w: 900, h: 700 })]);
   addItems([
     photo({ id: 'm1', x: -200, y: 0 }),
@@ -480,8 +452,7 @@ test('a nested fence becomes its own band after its parent', () => {
 });
 
 test('a run ranks where its earliest member does, not where its fence does', () => {
-  // The fence is added last but still leads the column, since the card it
-  // holds is first in the order handed in.
+  // The fence comes last but its member is first in the order.
   const early = photo({ id: 'early' });
   const late = photo({ id: 'late' });
   const f = fence({ id: 'f', x: 0, y: 0, w: 900, h: 700 });
@@ -544,10 +515,8 @@ test('a stuck note rides its host instead of taking a slot in the run', () => {
 // ---------------------------------------------------------------------------
 // The box a new fence gets
 //
-// Pure arithmetic over two optional rectangles, where drawing a fence and
-// measuring one meet: what comes out must satisfy the containment rule
-// immediately. The asymmetries matter - the drawn rectangle is taken as
-// drawn, items get a margin, and neither is allowed to lose.
+// It must satisfy containment at once: the drawn rectangle is taken as drawn,
+// items get a margin, and the union wins.
 // ---------------------------------------------------------------------------
 
 test('a drawn rectangle alone becomes exactly that rectangle', () => {
@@ -565,10 +534,8 @@ test('nothing to go on is not a fence', () => {
 });
 
 test('a card poking out of the band it was caught by is still enclosed', () => {
-  // The case the union exists for: itemInRect() catches anything the band
-  // overlaps, so a wide photo can be selected by a rectangle ending well
-  // inside it - a fence cut to the rectangle would open not containing its
-  // own contents.
+  // itemInRect() catches anything overlapping, so the band alone may not hold
+  // what it selected.
   const box = fenceBox({ x0: 0, y0: 0, x1: 100, y1: 100 }, { x0: 0, y0: 0, x1: 400, y1: 100 }, 10);
   assert.equal(box.x + box.w / 2, 410, 'the fence reaches past the band to hold the card');
   assert.equal(box.x - box.w / 2, -10);
@@ -580,8 +547,7 @@ test('a band drawn wider than its catch keeps the width somebody drew', () => {
 });
 
 test('the box a selection gets holds every card it was measured from', () => {
-  // Through the real predicate, not arithmetic: what makes this box right
-  // is that fenceOf() agrees with it.
+  // Checked through fenceOf(), not arithmetic.
   const [a] = addItems([photo({ x: -300, y: -200, w: 200, h: 200 })]);
   const [b] = addItems([photo({ x: 400, y: 250, w: 300, h: 100 })]);
   const box = fenceBox(null, itemBounds([byId(a.id), byId(b.id)]), baseStep());
@@ -611,8 +577,7 @@ test('a fence somebody named does not hold a number down', () => {
 });
 
 test('a deleted number is not handed out again', () => {
-  // One past the highest, not the lowest free - filling the gap would give
-  // a new region a name a different region had last week.
+  // One past the highest: a gap's number belonged to another region.
   addItems([fence({ x: 0, y: 0, w: 400, h: 400, name: 'Untitled fence 1' })]);
   const [second] = addItems([fence({ x: 2000, y: 0, w: 400, h: 400, name: 'Untitled fence 2' })]);
   addItems([fence({ x: 4000, y: 0, w: 400, h: 400, name: 'Untitled fence 3' })]);
@@ -628,15 +593,12 @@ test('only fences are counted', () => {
 // ---------------------------------------------------------------------------
 // The fence band
 //
-// "A fence is behind its cards" used to be an arrangement, true only when
-// made. visualStackOrder() puts every fence in a band under every card
-// instead, which can't drift because nothing is stored to drift.
+// visualStackOrder() puts every fence in a band under every card, so nothing is
+// stored that could drift.
 // ---------------------------------------------------------------------------
 
 test('a fence is painted behind a card that was already lower than it', () => {
-  // The bug this band exists for: the photo is at the bottom of the board,
-  // the fence drawn over it later has the higher raw z, and under the old
-  // rule it covered the very card it had just picked up.
+  // A later fence has the higher raw z and must still not cover the card.
   const [pic] = addItems([photo({ x: 0, y: 0, z: -50 })]);
   const [f] = addItems([fence({ x: 0, y: 0, w: 900, h: 700, z: 10 })]);
   assert.equal(fenceOf(byId(pic.id))?.id, f.id, 'it is in the fence');
@@ -645,8 +607,7 @@ test('a fence is painted behind a card that was already lower than it', () => {
 });
 
 test('a fence grown out over a card ends up behind it', () => {
-  // The gesture from the other end: the card has its own z and the resize
-  // is what picks it up.
+  // Here the resize picks the card up.
   const [f] = addItems([fence({ x: 0, y: 0, w: 400, h: 400 })]);
   const [pic] = addItems([photo({ x: 900, y: 0 })]);
   assert.equal(fenceOf(byId(pic.id)), null);
@@ -677,10 +638,7 @@ test('a note still sits on top of everything', () => {
 });
 
 test('a fence inside a fence is painted in front of the one holding it', () => {
-  // z can't express this: the inner fence needs to be under its own cards
-  // and over its parent, with no such value on a board a whole number
-  // apart - both came out at the same z, a coin toss. Area settles it,
-  // since containment already requires strictly more of it.
+  // z cannot express this (both fences get the same value); area settles it.
   const [outer] = addItems([fence({ x: 0, y: 0, w: 2000, h: 1600, z: -1 })]);
   const [inner] = addItems([fence({ x: 0, y: 0, w: 600, h: 400, z: -1 })]);
   assert.equal(fenceOf(byId(inner.id))?.id, outer.id, 'it is nested');

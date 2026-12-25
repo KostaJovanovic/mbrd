@@ -1,8 +1,5 @@
-// The sticker sprite is vendored Phosphor art (tools/gen-stickers.mjs) and
-// must carry its MIT notice - forty-five outlines lifted verbatim is
-// substantial by any reading of the licence's one condition.
-// tests/fonts-license.test.js holds the same door for bundled faces, after
-// the Geist faces shipped for versions with no OFL beside them (AUD-17).
+// The sticker sprite is vendored Phosphor art (tools/gen-stickers.mjs) and must
+// ship its MIT notice. tests/fonts-license.test.js does the same for fonts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

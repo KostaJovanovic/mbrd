@@ -1,9 +1,5 @@
-// The five-hundred-file cap, and who is supposed to mention it.
-//
-// filesFrom() stops walking at MAX_FILES, so its list is never longer than
-// the cap - meaning importFiles()'s own overflow check could never fire for
-// a drop, and a folder of a thousand photos reported "brought in everything"
-// after cutting to five hundred. The cut is made here, so it's reported here.
+// The five-hundred-file cap. filesFrom() stops at MAX_FILES, so importFiles()
+// never sees an overflow from a drop: filesFrom() itself must report the cut.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,8 +71,7 @@ test('a folder walked past the cap says so', async () => {
 });
 
 test('a folder of exactly the cap is not reported as cut', async () => {
-  // The walk used to stop *at* the cap and call that truncated, so five
-  // hundred files asked about a limit nothing had crossed.
+  // Reaching the cap is not crossing it.
   const got = await filesFrom(drop([dirEntry(MAX_FILES)]));
   assert.equal(got.files.length, MAX_FILES);
   assert.equal(got.truncated, false);
@@ -117,8 +112,7 @@ test('loose files dropped without a folder are not a walk', async () => {
 });
 
 test('a browser with no entries API falls back to the flat list', async () => {
-  // Reported as untruncated correctly: nothing was walked, so nothing was
-  // cut here - importFiles() applies its own cap.
+  // Nothing was walked, so nothing was cut here; importFiles() caps it.
   const got = await filesFrom({
     items: [],
     files: [{ name: 'a.jpg', size: 1, type: 'image/jpeg' }],

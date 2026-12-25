@@ -1,9 +1,5 @@
-// Classification and the renderer map have to agree - they didn't,
-// silently, for the whole life of the project: classify() returned
-// 'text' for fifty extensions, defaultSize() gave it a size, readText()
-// was documented as its hook, yet RENDERERS had no 'text' key, so every
-// .txt, .md and .csv came out generic. Nothing failed; there was nothing
-// to fail. So the agreement is asserted rather than assumed.
+// classify(), defaultSize() and RENDERERS must agree: a type with no renderer
+// silently draws generic.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,9 +14,8 @@ import { putAsset } from '../web/assets/js/storage/assets.ts';
 const file = (name, type = '') => ({ name, type });
 const svgBlob = markup => new Blob([markup], { type: 'image/svg+xml' });
 
-// Every board load asks every photo its shape, and it used to be a full decode
-// of the display copy apiece - seventy on a phone at every start. That copy is
-// the app's own encode, with no EXIF turn, so its header is the answer.
+// Asked of every photo on load: the display copy is our own encode, with no
+// EXIF turn, so its header answers without a decode.
 test('a photo\'s shape is read off its display copy\'s header, never a decode', async (t) => {
   const had = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
   let decodes = 0;
@@ -55,9 +50,7 @@ test('every type classify() produces has a renderer', () => {
 });
 
 test('every type defaultSize() knows about has a renderer', () => {
-  // The other direction: a size for a type nothing draws is the same
-  // drift, and it's how the missing renderer looked from the inside - a
-  // size reserved for text cards that were never built.
+  // The other direction of the same drift.
   const sized = ['image', 'video', 'audio', 'text', 'note', 'link'];
   const missing = sized.filter(t => !hasRenderer(t));
   assert.deepEqual(missing, [], 'given a default size, but nothing renders them');
@@ -68,9 +61,7 @@ test('the fallback exists, since classify can always reach it', () => {
   assert.ok(hasRenderer('generic'));
 });
 
-// SVG is measured from its own markup rather than by a decoder, so it
-// stays an image even in a browser that refuses to decode a
-// viewBox-only vector - the case that used to drop it to a named card.
+// SVG is measured from its markup, so a viewBox-only one stays an image.
 test('an SVG is measured from its viewBox and stays a decodable image', async () => {
   const size = await measureSize('image', svgBlob('<svg viewBox="0 0 100 50"></svg>'));
   assert.equal(size.decodable, true, 'a vector is never downgraded to a named card');
@@ -90,11 +81,7 @@ test('an SVG that declares no size keeps the placeholder box, still an image', a
 });
 
 test('the title card has a renderer and a ~3:2 default box, but is not a file type', () => {
-  // The Desktop title card is a singleton the board seeds, never a
-  // dropped file, so classify() must never produce it, yet it needs a
-  // renderer and a size like any other type. Four cells wide at the
-  // default step, 3:2 tall to a whole pixel (256 * 2/3 = 170.67 -> 171),
-  // so the ratio is the masthead's within a pixel rather than exactly 1.5.
+  // Seeded by the board, never dropped. 3:2 to a whole pixel (256 x 171).
   assert.ok(hasRenderer('title'));
   const { w, h } = defaultSize('title');
   assert.equal(w, 256, 'four grid spaces wide at the default step');
@@ -115,17 +102,13 @@ test('MIME wins over the extension', () => {
 });
 
 test('an extension carries it when the browser sets no MIME', () => {
-  // The browser sets no MIME most of the time for anything interesting:
-  // .jxl, .avif and friends routinely arrive with an empty file.type.
+  // .jxl, .avif and others often arrive with an empty file.type.
   assert.equal(classify(file('a.txt')), 'text');
   assert.equal(classify(file('holiday.JPG')), 'image');
 });
 
 test('a sticky note is square and small', () => {
-  // Square because a sticky comes off a square pad; small because a note
-  // is an annotation, not a thing on the board. The default must sit
-  // above MIN_SIZE (48, canvas/input.ts), or a fresh note would arrive
-  // already smaller than it can be dragged.
+  // Above MIN_SIZE (48, canvas/input.ts).
   const { w, h } = defaultSize('note');
   assert.equal(w, h, `a note should be square, got ${w}x${h}`);
   assert.ok(w > 48, `a note starts below the resize floor at ${w}`);
@@ -133,28 +116,17 @@ test('a sticky note is square and small', () => {
 });
 
 test('text files get a card taller than it is wide', () => {
-  // A page is portrait. The generic card is landscape - the shape this
-  // used to fall back to - and fits about two lines.
+  // A page is portrait.
   const { w, h } = defaultSize('text');
   assert.ok(h > w, `text cards should be portrait, got ${w}x${h}`);
 });
 
 // ---------------------------------------------------------------------------
-// The note formatting model
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // The thumbnail is the untouched picture, and an edited card must not show it
 // ---------------------------------------------------------------------------
 
-// Read off the source, since what's held here is a shape with no DOM to
-// build a card in - the same answer boot.test.js gives for an IndexedDB
-// connection it can't open. meta.thumb is the hundred-pixel copy of the
-// *whole untouched* file, so on a cropped, turned or matted card it's the
-// full frame, wrong way up, background still on. The image renderer
-// consults it twice - the stand-in while the display copy renders, and
-// the far-zoom twin - and for a long time only the first knew, so a
-// cut-out card grew its background back on zoom-out.
+// Read off the source (no DOM). meta.thumb copies the untouched file, so both
+// uses of it (stand-in and far-zoom twin) must skip an edited card.
 test('neither use of meta.thumb survives on an edited card', () => {
   const src = readFileSync('web/assets/js/canvas/renderers.ts', 'utf8');
   assert.match(src, /if \(thumb && !edited\) img\.src = thumb;/,

@@ -37,8 +37,7 @@ test('a block hung under the title is centred under it, one step below its foot,
     const left = Math.min(...hung.map((p, k) => p.x - cards[k].w / 2));
     const right = Math.max(...hung.map((p, k) => p.x + cards[k].w / 2));
     assert.ok(Math.abs((left + right) / 2 - title.x) < 0.5, `${name}: not centred under the title`);
-    // The layout it would have made with no title there, moved whole - not a
-    // shape bent round the title, which was the cone with a gap above it.
+    // The untitled layout moved whole, not bent round the title.
     const dx = hung[0].x - free[0].x;
     const dy = hung[0].y - free[0].y;
     hung.forEach((p, k) => {
@@ -202,8 +201,8 @@ test('obstacles keep a fresh block off what is already on the board', () => {
 test('the discs pack every card where a search of the whole board would put it', () => {
   // slideOut() reads only the cards filed under a ray's direction (lay()). One
   // filed too narrowly shows as two cards on top of each other, and one huge
-  // card among small ones is the likeliest to be. The last card's place was
-  // worked out by the version that read every card: it moves if any one does.
+  // card among small ones is the likeliest to be. The expected last-card spots
+  // come from a search of every card: they move if any one does.
   const src = Array.from({ length: 300 }, (_, i) =>
     ({ x: 0, y: 0, w: i === 40 ? 1800 : 60 + (i * 37) % 260, h: 50 + (i * 53) % 210 }));
   const obstacles = [{ x: 300, y: 0, w: 500, h: 200 }];
@@ -225,11 +224,7 @@ test('the discs pack every card where a search of the whole board would put it',
 });
 
 // ---------------------------------------------------------------------------
-// The seed
-//
-// A seed is a layout's licence to move the slots themselves, not just fill
-// them in a new order - otherwise Rearrange hands back the same shape with
-// swapped cards. Asserted: something varies, it's reproducible, and the
+// The seed: it moves the slots, not only their order, reproducibly, and the
 // layout stays recognisably itself.
 // ---------------------------------------------------------------------------
 
@@ -322,10 +317,8 @@ test('scatter without a seed is stable for the same drop', () => {
 });
 
 test('date lays items out oldest-first in reading order', () => {
-  // Four items, so the grid is wider than one row and "first" is a position
-  // you can actually see. Reading order runs down the page and world y points
-  // up, so the earliest item is the one highest on the board and the latest is
-  // on a row below it.
+  // Four items, so there is more than one row. World y points up, so the
+  // earliest item is highest.
   const src = [
     item({ id: 'd', meta: { mtime: 4000 } }),
     item({ id: 'b', meta: { mtime: 2000 } }),
@@ -357,9 +350,7 @@ test('spacing widens the layout', () => {
 });
 
 test('date puts undated items last, not in 1970', () => {
-  // A missing modification time is not a time of zero. Notes and pasted links
-  // have none, and sorting those to the front made the first row of a "By
-  // date" layout the things that have no date.
+  // A missing mtime (notes, links) is not zero.
   const src = [
     item({ id: 'note' }),
     item({ id: 'old', meta: { mtime: 1000 } }),
@@ -387,11 +378,7 @@ test('date breaks a tie on the name, naturally', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Room
-//
-// Two properties: no layout may return overlapping cards, and one big card
-// must cost the board its own size, not multiply every cell on it. `free` is
-// the only exception, since it starts from positions you made.
+// Room: no overlaps, and one big card costs only its own size. `free` is exempt.
 // ---------------------------------------------------------------------------
 
 /** A mixed board: notes, cards, one panorama, one poster. */
@@ -507,33 +494,17 @@ test('a nonsense base falls back rather than looping', () => {
 // ---------------------------------------------------------------------------
 
 test('chrome and motion drop out at the same zoom', () => {
-  // These were 0.35 and 0.3, imperceptibly different thresholds that made
-  // "zoomed out" mean two things depending on which module asked. One rung
-  // now, under two names for two purposes - if a future change means them
-  // to differ, this test is where to record that decision.
-  //
-  // The web left this ladder deliberately: the far view is the only one
-  // that shows the whole graph, so connections no longer leave at far zoom.
-  //
-  // Read through the functions, not off constants: the rung sits higher on
-  // a phone than a desk. Node has no matchMedia, so this sees the desk
-  // rung - a fallback quietly answering "phone" would move the whole ladder.
+  // One rung under two names; record a decision to split them here. Read through
+  // the functions: phones sit higher, and Node (no matchMedia) must get the
+  // desk rung.
   assert.equal(farZoom(), thumbZoom(), 'the ladder has grown a second rung');
   assert.ok(farZoom() > MIN_ZOOM && farZoom() < MAX_ZOOM, 'the rung is outside the zoom range');
 });
 
 test('the high rung is a phone, not a touchscreen', () => {
-  // `(pointer: coarse)` alone was the wrong question: the argument for the
-  // high rung is about screen width, not fingers. Windows reports a coarse
-  // pointer on an ordinary touchscreen laptop with the keyboard folded away,
-  // so a desk machine ran the phone rung and dropped detail early.
-  //
-  // Stubbed because the failure this guards against is a query that
-  // matches too much. The module caches its query on first use, so this
-  // must run before anything else here asks - the only test that touches
-  // matchMedia. The stub answers through a getter so switching it off in
-  // `finally` reaches the cached object; a plain field would leave every
-  // later test in this file silently running on a phone.
+  // `(pointer: coarse)` alone is not enough: Windows reports it on touchscreen
+  // laptops. The module caches the query on first use, so this must be the first
+  // to ask, and the stub uses a getter so turning it off reaches the cache.
   const seen = [];
   let live = true;
   globalThis.matchMedia = q => { seen.push(q); return { get matches() { return live; } }; };
@@ -610,10 +581,8 @@ test('each Mobile order sorts on the thing it is named after', () => {
 });
 
 test('a stored Desktop arrangement reads as the nearest Mobile order', () => {
-  // Every board saved before the two catalogues split carries one of
-  // Desktop's seven for Mobile too. Three mean something in a column and
-  // carry over; scatter keeps its column-showable half; pure-geometry ones
-  // become the default rather than silently doing nothing.
+  // Older boards store a Desktop name for Mobile too; pure-geometry ones become
+  // the default.
   assert.equal(mobileArrangement('free'), 'free');
   assert.equal(mobileArrangement('date'), 'date');
   assert.equal(mobileArrangement('type'), 'type');

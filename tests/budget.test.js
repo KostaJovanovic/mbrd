@@ -1,7 +1,5 @@
 // The import memory policy: byte accounting and header-only dimension sniffing.
-// These checks stop the 500-file cap being mistaken for a memory boundary
-// (AUD-05). Pure module, so a pure test - headers are hand-built so each case
-// is about the one field it sets.
+// Headers are hand-built so each case is about the one field it sets.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,14 +81,7 @@ test('a decode bomb is over the pixel budget; an ordinary photo is not', async (
   assert.equal(await overPixelBudget(fakeFile(png(2000, 1500))), false);    // 3 MP
 });
 
-// ---------------------------------------------------------------------------
-// The four formats the budget could not read
-//
-// PHOTO_EXTS carries BMP, ICO, AVIF and TIFF too, but imageDimensions() knew
-// only PNG, GIF, WebP and JPEG - so a sixty-byte BMP declaring 30000x30000
-// reached createImageBitmap() and allocated ~3.6 GB, from a file the size of
-// a chat message.
-// ---------------------------------------------------------------------------
+// BMP, ICO, AVIF and TIFF: a tiny file can declare a picture of gigabytes.
 
 const bmp = (w, h) => {
   const b = new Uint8Array(60);
@@ -146,9 +137,7 @@ test('a TIFF reports ImageWidth and ImageLength from its first IFD', () => {
 });
 
 test('fill bytes before a JPEG marker do not hide the size behind them', async () => {
-  // T.81 lets any marker be preceded by 0xFF fill. Read as a marker, the fill
-  // took `FF C0` as a length and skipped the SOF, answering null - "fits" -
-  // for a 65535 x 65535 picture.
+  // T.81 lets 0xFF fill precede any marker; read as a marker it skips the SOF.
   const plain = jpeg(65535, 65535);
   const filled = new Uint8Array(plain.length + 3);
   filled.set(plain.subarray(0, 2));

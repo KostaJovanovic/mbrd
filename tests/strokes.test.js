@@ -1,6 +1,5 @@
-// The pen's arithmetic (canvas/strokes.ts): the stored form, simplifying, the
-// burst rule, the card's frame, the eraser's hit test and the outline each
-// tier draws. The drawing on screen needs a browser and is checked by eye.
+// The pen's arithmetic (canvas/strokes.ts). The drawing on screen is checked by
+// eye.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -107,7 +106,7 @@ test('settle brings a long scribble under the point ceiling', () => {
   assert.ok(performance.now() - from < 1000, 'the page was held while the stroke landed');
   assert.ok(out.length <= MAX_POINTS);
   assert.deepEqual([out[0], out.at(-1)], [zig[0], zig.at(-1)]);
-  // It came back as two points once: a straight line, for good.
+  // Not flattened to a straight line.
   const turns = out.filter((q, i) => i && Math.abs(q.y - out[i - 1].y) === 30).length;
   assert.ok(turns > MAX_POINTS * 0.9, `still a scribble: ${turns} swings`);
 });

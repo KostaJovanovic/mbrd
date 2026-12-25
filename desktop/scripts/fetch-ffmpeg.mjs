@@ -1,9 +1,6 @@
-// Fetch a per-platform ffmpeg static build into desktop/resources/ffmpeg/.
-// Not committed (~80 MB); without it the desktop falls through to the wasm
-// path (web behaviour). URLs are GPL builds with no non-free codecs —
-// **non-free (e.g. libfdk-aac) would make the binary undistributable**.
-// Pinned by version, not "latest". No signature check (none published);
-// rejects downloads that are obviously an error page (< 5 MB).
+// Fetch a per-platform ffmpeg into desktop/resources/ffmpeg/ (not committed;
+// without it the desktop uses wasm). GPL builds only: **non-free codecs would
+// make the binary undistributable**. No signatures are published.
 
 import { mkdir, writeFile, rm, readdir, rename, stat, chmod } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

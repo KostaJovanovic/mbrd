@@ -1,7 +1,5 @@
-// Every icon is a <symbol> in web/assets/icons.svg, reached by name via
-// <use href="assets/icons.svg#i-note">. A misspelled name is not an error
-// anywhere - just a blank 16x16 hole - so references are checked against the
-// sprite here, in both directions: unreferenced symbols are pruned too.
+// Icons are <symbol>s in web/assets/icons.svg. A misspelled name is a blank
+// hole, not an error, so references and symbols are checked both ways.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,26 +12,15 @@ const sprite = read(join(WEB, 'assets', 'icons.svg'));
 const html = read(join(WEB, 'index.html'));
 const menu = read(join(JS, 'ui', 'menu.ts'));
 
-/** Every id the sprite defines. */
-// Reads the whole tag rather than assuming id comes first - attribute order
-// is the author's choice, and requiring a fixed order made some symbols
-// invisible to every check in this file.
+/** Every id the sprite defines. Reads the whole tag: attribute order varies. */
 const defined = new Set(
   [...sprite.matchAll(/<symbol\b([^>]*)>/g)]
     .map(m => (/\bid="([^"]+)"/.exec(m[1]) ?? [])[1])
     .filter(Boolean));
 
-/**
- * Every icon the app asks for, with where it asked. Three shapes: markup in
- * index.html, a <use href> built into a string, and a sprite URL held whole in
- * a single-quoted string for a script to hand to setAttribute() (the cleaning
- * glove's open and shut).
- *
- * Swept over every module rather than listed by hand - a hand-kept list of
- * files went stale twice already, reporting a real reference as an orphan.
- * Held to names beginning `i-`, the sprite's own convention, to exclude
- * things like the note toolbar's `al-center` class names.
- */
+/** Icons asked for by <use href> in markup or a string, or a whole sprite URL
+ *  in quotes, over every module. `i-` only, to skip class names like
+ *  `al-center`. */
 const iconNames = (text, where) => [
   ...[...text.matchAll(/href="assets\/icons\.svg#([^"]+)"/g)],
   ...[...text.matchAll(/'assets\/icons\.svg#(i-[a-z0-9-]+)'/g)],
@@ -50,14 +37,8 @@ function inComment(src, at) {
   return /^\s*(\/\/|\/\*|\*)/.test(before) || /(^|[^:])\/\//.test(before);
 }
 
-/**
- * Every quoted `i-…` literal in a module, outside comments. A module names an
- * icon in more ways than a few regexes can list - a lookup table
- * (conn-chip.ts's `fwd: 'i-arrow-fwd'`), a constant (drawer.ts's
- * `DRAWER_FACE`), an argument to a local helper (tour-edit.ts's
- * `iconButton(…, 'i-close', …)`) - and each shape the sweep did not know was a
- * name no test read. So every whole quoted literal counts, whatever holds it.
- */
+/** Every quoted `i-…` literal outside comments: tables, constants and helper
+ *  arguments name icons too. */
 const quotedIconNames = (src, where) =>
   [...src.matchAll(/(['"`])(i-[a-z0-9-]+)\1/g)]
     .filter(m => !inComment(src, m.index))
@@ -87,34 +68,21 @@ test('the sprite carries nothing nobody asks for', () => {
 });
 
 test('no comment in the sprite holds two hyphens in a row', () => {
-  // SVG is XML, so two hyphens in a comment is a parse error that takes down
-  // the whole sprite silently. It happened once, caused by a section heading
-  // written as a rule of hyphens - the house style elsewhere, illegal here.
+  // SVG is XML: `--` in a comment silently takes down the whole sprite.
   for (const [, inner] of sprite.matchAll(/<!--([\s\S]*?)-->/g)) {
     assert.ok(!inner.includes('--'), `two hyphens inside a comment: "${inner.trim().slice(0, 48)}"`);
   }
 });
 
-/**
- * The one set drawn to a bigger box, and the only names allowed to be.
- *
- * The cleaning simulator's four are illustrations, not icons: three of them are
- * the thing in the hand at 56px for the length of the mode, with a gauge and a
- * load drawn over them, and a 16px glyph scaled three and a half times is a
- * blur. Named here one by one rather than by prefix, so a fifth has to be
- * argued for in this file - which is where "every symbol is one weight" is
- * being deliberately given up.
- */
+/** The only symbols allowed a bigger box: the cleaning tools are illustrations
+ *  drawn large. Named one by one, so another has to be added here. */
 const CLEAN_BOX = new Set([
   'i-clean-glove', 'i-clean-glove-held', 'i-clean-washer', 'i-clean-duster',
   'i-clean-can', 'i-clean-can-lid',
 ]);
 
 test('every symbol is drawn to the same box', () => {
-  // viewBox has no CSS equivalent - a symbol drawn to a different box is
-  // scaled to the wrapper's 16px and lands at a different weight.
-  // Reads attributes in either order: requiring id first made some symbols
-  // invisible to this check, and the count assertion hid the gap.
+  // A different box scales to a different weight. Attributes in either order.
   const symbols = [...sprite.matchAll(/<symbol\b([^>]*)>/g)]
     .map(([, attrs]) => ({
       id: (/\bid="([^"]+)"/.exec(attrs) ?? [])[1],
@@ -129,22 +97,19 @@ test('every symbol is drawn to the same box', () => {
 });
 
 test('the bigger box is not a door somebody walked through', () => {
-  // Every name on the exception list has to exist, or the list is a licence
-  // nobody is using and the next 48-box symbol slips in against a stale entry.
+  // A stale entry would let another 48-box symbol slip in.
   const stale = [...CLEAN_BOX].filter(id => !defined.has(id));
   assert.deepEqual(stale, [], `on the 48-box list but not in the sprite: ${stale.join(', ')}`);
 });
 
 test('the sprite is in the service worker shell', () => {
-  // A stale list here means an offline app opens with every button blank.
-  // See SHELL in web/sw.js.
+  // Or an offline app opens with every button blank (SHELL, web/sw.js).
   const sw = readFileSync(join(WEB, 'sw.js'), 'utf8');
   assert.match(sw, /'\.\/assets\/icons\.svg'/);
 });
 
 test('no icon is drawn twice', () => {
-  // Two <symbol>s with the same path data are two drawings of one thing that
-  // will drift - the state index.html was in before the sprite existed.
+  // Two drawings of one thing drift.
   const shapes = [...sprite.matchAll(/<symbol\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)]
     .map(([, id, body]) => [id, body.replace(/<!--[\s\S]*?-->/g, '').replace(/\s+/g, ' ').trim()]);
   const seen = new Map();
@@ -156,11 +121,8 @@ test('no icon is drawn twice', () => {
 });
 
 test('the right-click menu offers an icon on every entry', () => {
-  // A column with gaps reads as broken and the eye stops using it. Every
-  // entry that draws a row carries an icon; separators do not.
-  // Checked per entry (walking each `label:` out to its enclosing object)
-  // rather than by comparing totals - two equal totals can still hide one
-  // entry that lost its icon while another gained a spare key.
+  // Every row has an icon. Checked per entry: equal totals could hide one
+  // missing.
   const labels = [...menu.matchAll(/\blabel:/g)];
   assert.ok(labels.length > 25, `only ${labels.length} entries found - has menu.ts moved?`);
 
@@ -192,17 +154,14 @@ test('the right-click menu offers an icon on every entry', () => {
 });
 
 test('the padlock keeps its switch outside the shadow tree', () => {
-  // A <use> renders into a shadow tree no selector can reach, so the
-  // open/shut swap lives on two wrapper elements instead. Collapsing these
-  // back into one <svg> makes chrome.css match nothing, silently.
+  // No selector reaches into a <use>, so the swap is two wrappers; merging them
+  // makes chrome.css match nothing.
   assert.match(html, /class="ico lock-open"[^>]*><use href="assets\/icons\.svg#i-lock-open"/);
   assert.match(html, /class="ico lock-shut"[^>]*><use href="assets\/icons\.svg#i-lock-shut"/);
 });
 
 test('nothing draws an icon inline any more', () => {
-  // Except the origin mark: quality.css picks one of its three rings by
-  // whimsy tier, which needs to reach inside the drawing, so it stays inline.
-  // Comments are stripped first since some talk about the markup they replaced.
+  // Except the origin mark, whose rings quality.css picks by tier.
   const markup = html.replace(/<!--[\s\S]*?-->/g, '');
   const inline = [...markup.matchAll(/<svg\b[^>]*>/g)].map(m => m[0]);
   const strays = inline.filter(tag => !tag.includes('class="ico') && !tag.includes('id="origin-mark"'));

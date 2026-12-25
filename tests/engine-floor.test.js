@@ -1,13 +1,8 @@
 // The oldest engine this code may be written for, enforced.
 //
-// research/docs/browser-support.md names a compatibility floor; nothing
-// checked it, and the cost was one regex: `ui/markdown.ts` used a lookbehind
-// unsupported before Safari 16.4, an early SyntaxError that fails to parse
-// the whole bundle before any line runs - no board, no error, every graceful
-// degradation unreachable because nothing got as far as running.
-//
-// A guarded API degrades; a syntax the parser doesn't know takes the whole
-// bundle down silently. So the constructs below are checked as text on every run.
+// The floor is in research/docs/browser-support.md. A guarded API degrades, but
+// syntax the parser does not know (a regex lookbehind) takes the whole bundle
+// down silently, so the constructs below are checked as text.
 //
 // Adding a row: put the Safari version beside it. If a construct becomes
 // safe because the floor moved, move the floor in browser-support.md and

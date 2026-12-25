@@ -1,9 +1,6 @@
-// Render the app icons (tools/app-icons/art.mjs) into every file the site and the
-// desktop app want: web/assets/img/icon-*.png, the tab's favicon.ico and the installers' .ico, .icns and
-// .png from the default, which has plainer art for 32 px and less, and each choice in Settings as a PNG in
-// web/assets/img/app-icons/ and an .ico in desktop/icons/. Android's are
-// mobile/tools/make-icons.mjs. Needs sharp from desktop/node_modules. Output is
-// committed so nobody else runs it.
+// Render tools/app-icons/art.mjs into the site's and desktop app's icon files;
+// Android's are mobile/tools/make-icons.mjs. Needs sharp from
+// desktop/node_modules. The output is committed.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

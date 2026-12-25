@@ -1,12 +1,6 @@
-// The whole desktop store path, without Electron.
-//
-// tests/store-backend.test.js proves the seam is a seam over a Map backend;
-// this drives the real two halves - platform/electron.ts and
-// desktop/format.mts - faking only IPC and the filesystem. It exists because
-// the bug was in the join: each half looked right alone, but neither carried
-// a Blob nested one level inside an asset record, so every picture on a
-// restored board came back empty, silently. Neither half tested alone would
-// have caught it.
+// The desktop store path without Electron: platform/electron.ts and
+// desktop/format.mts together, only IPC and the disk faked. A Blob nested in an
+// asset record must survive the join, or restored pictures are silently empty.
 
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,13 +17,8 @@ import { putAsset, clearAssets, getAsset } from '../web/assets/js/storage/assets
 
 const PHOTO = hash('photo');
 
-/**
- * A bridge whose store is the desktop's file format in memory.
- *
- * Every value goes through encode()/decode(), same as desktop/store.ts around
- * a writeFile/readFile. Left out: the write and the IPC hop, neither of which
- * can lose a Blob the two ends already agreed about.
- */
+/** A bridge storing the desktop's file format in memory, through the same
+ *  encode()/decode() as desktop/store.ts. */
 function fakeBridge() {
   const files = new Map();
   const at = (store, key) => store + '/' + key;
@@ -107,8 +96,7 @@ test('a picture survives the round trip as a Blob, with its bytes', async () => 
 });
 
 test('the picture keeps its MIME type across the bridge', async () => {
-  // A browser draws a blob: URL by the blob's own type - losing it would
-  // leave every restored photograph as a download prompt.
+  // A browser draws a blob: URL by the blob's type.
   putAsset(PHOTO, photo(), { ext: 'png', mime: 'image/png', name: 'p.png' });
   addItems([item()]);
   await autosave();
@@ -119,8 +107,7 @@ test('the picture keeps its MIME type across the bridge', async () => {
 });
 
 test('what lands on disk is not a JSON object with an empty blob in it', () => {
-  // The bug as artefact: `{"blob":{}}` is what a plain stringify writes, and
-  // what this format exists to stop.
+  // A plain stringify writes `{"blob":{}}`.
   const record = { blob: { __bytes: true, data: PIXELS.buffer, mime: 'image/png' }, ext: 'png' };
   // Buffer.from: encode() returns a plain Uint8Array, which has no latin1 view.
   const written = Buffer.from(encode(record)).toString('latin1');

@@ -1,10 +1,6 @@
-// What a card lets go of when it is thrown away, and what culling must not
-// touch. A media element frees its buffers when its source goes, not when
-// its last reference does - a rule four other kinds of state also need: a
-// frozen GIF's object URL, a transport's selection subscription, a model
-// stage's size observer, and a card being *rebuilt* rather than removed.
-// No document here, so this asserts that each release hook exists and that
-// the one door calls all of them.
+// What a discarded or rebuilt card must release, and what culling must not
+// touch. With no document here, it asserts on the source that each release hook
+// exists and is called.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,9 +20,7 @@ test('discard() calls every release hook there is', () => {
 });
 
 test('a card lets go of its contents before it leaves the document, never after', () => {
-  // Chromium keeps an <img> alive for good when its src is removed after it was
-  // detached, so remove-then-release leaked every culled card. Measured on a
-  // phone as DOM nodes that no garbage collection would free.
+  // Chromium never frees an <img> whose src is removed after it was detached.
   const items = src('canvas/items.ts');
   const discard = items.slice(items.indexOf('function discard('), items.indexOf('export function releaseCardContent('));
   const release = discard.indexOf('releaseCardContent(el)');
@@ -40,10 +34,7 @@ test('a card lets go of its contents before it leaves the document, never after'
 });
 
 test('a rebuild tears its old body down the way a discard does', () => {
-  // rebuild() replaces a card's whole body on a rename, Fit toggle, crop,
-  // adjust or cover change, but used to call only releasePlayers(). The old
-  // <img> was then dropped by replaceChildren() with its src intact, and a
-  // 4000x3000 photo's decode lived until the next GC, once per rename.
+  // An <img> dropped with its src keeps its decode until the next GC.
   const items = src('canvas/items.ts');
   const rebuild = items.slice(items.indexOf('function rebuild('));
   assert.match(rebuild.slice(0, 900), /releaseCardContent\(body\);/,
@@ -53,10 +44,7 @@ test('a rebuild tears its old body down the way a discard does', () => {
 });
 
 test('the drawer lets its cards go through the same door the board does', () => {
-  // ui/drawer.ts drops cards scrolled out of the window, the same act as
-  // culling one off the board - so it is the same exported function, not
-  // four lines copied. A copy would keep working for years while quietly
-  // missing whatever the next renderer starts holding on to.
+  // One exported function, not a copy that would miss the next hook.
   const items = src('canvas/items.ts');
   assert.match(items, /export function releaseCardContent\(/,
     'releaseCardContent() is private again - the drawer cannot reach it');
@@ -66,20 +54,15 @@ test('the drawer lets its cards go through the same door the board does', () => 
 });
 
 test('culling leaves a card that has been lifted out of the world layer alone', () => {
-  // The note composer moves the live .item into #compose-mount, still
-  // isConnected but nowhere near the padded rect - a sync while the dialog
-  // was up used to discard it and drop it from the node map, blanking the
-  // sheet mid-edit and building a second card for the same item on close.
+  // The note composer moves the live .item into #compose-mount; a sync must not
+  // discard it.
   const items = src('canvas/items.ts');
   assert.match(items, /if \(el\.parentElement !== worldEl\) continue;/,
     'the detach pass no longer checks that the node is still in the world layer');
 });
 
 test('resetItems() clears the id latches as well as the node maps', () => {
-  // Each latch is "which card wears this mark", compared before it is
-  // written - with the pointer resting on a card during load,
-  // setHoverGroup(id) returned early on `id === lastHoverId` and the
-  // rebuilt card never got its is-hover.
+  // A stale latch makes a rebuilt card miss its mark (the id looks unchanged).
   const items = src('canvas/items.ts');
   const reset = items.slice(items.indexOf('export function resetItems()'));
   for (const latch of ['lastHoverId', 'hoverGroup', 'worn.stick', 'worn.pick', 'worn.aim']) {
@@ -88,9 +71,7 @@ test('resetItems() clears the id latches as well as the node maps', () => {
 });
 
 test('a route is owed again when any card moves, not only its own two ends', () => {
-  // The seg cache is keyed on the pair's own boxes, so A-B routed around C
-  // stayed routed around C after C was dragged away, and stayed drawn
-  // *through* C after C was dragged onto the line.
+  // The seg cache is keyed on the pair's boxes, not the cards routed around.
   const web = src('canvas/web.ts');
   assert.match(web, /function fieldSig\(where: Map<string, Card>\): number/,
     'the obstacle-field signature is gone');
@@ -99,9 +80,7 @@ test('a route is owed again when any card moves, not only its own two ends', () 
 });
 
 test('the mark cannot point at a line that is fading out', () => {
-  // lastSeg keeps a removed connection for the whole of its fade, so
-  // nearestSeg could hand back a pair no longer on the board, and
-  // deleteActiveConnection would find it absent and re-create it.
+  // lastSeg keeps a fading connection, and deleting it would re-create it.
   const web = src('canvas/web.ts');
   const near = web.slice(web.indexOf('function nearestSeg('));
   assert.match(near.slice(0, 700), /if \(!settled\.has\(key\)\) continue;/,

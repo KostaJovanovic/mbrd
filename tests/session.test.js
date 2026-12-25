@@ -1,10 +1,5 @@
-// The browser's own copy of the board: what the autosave sweep keeps,
-// and what it says when it can't keep everything. The sweep is the
-// dangerous half of writeSnapshot() - it deletes every stored asset the
-// snapshot doesn't mention, so anything referencedHashes() forgets is
-// deleted from under a board that still needs it, and the board never
-// goes clean again. Driven through a fake IndexedDB with one map per
-// store, so the test can see exactly what survived.
+// The browser's copy of the board: writeSnapshot()'s sweep deletes every stored
+// asset referencedHashes() forgets. Driven through a fake IndexedDB.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +10,8 @@ import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 const store = memoryStore();
 setStoreBackend(store);
 
-// The engine directly, wired by hand. initSession() hands it the four
-// things it borrows from the file half; initSessionStorage() is the half
-// that matters here, since it binds the change counter - without it
-// autosave() answers every caller from the first run's result and never
-// writes again.
+// Wired by hand. initSessionStorage() binds the change counter; without it
+// autosave() never writes twice.
 const { initSession, initSessionStorage, autosave, lastSaveFailure, resetSessionLatches } =
   await import('../web/assets/js/storage/session.ts');
 const { loadBoard, addItems, removeItems, board, setBoardMode } =
@@ -33,17 +25,12 @@ initSession({
   exportBoard: async () => false,
   prompt: async () => 'cancel',
 });
-// The 20s tick would hold the runner's event loop open for the process's
-// life, and nothing here wants a background writer anyway. Stubbed
-// across the call rather than mocked out of the module, so the rest of
-// initSessionStorage() is the real thing.
+// The 20s tick would hold the runner open.
 const realSetInterval = globalThis.setInterval;
 globalThis.setInterval = () => 0;
 initSessionStorage();
 globalThis.setInterval = realSetInterval;
-// The cooldown timer requestAutosave() arms from a bus event, unref'd
-// rather than refused since it's armed later - so the runner doesn't sit
-// out its five seconds after the last assertion passes.
+// Unref requestAutosave()'s cooldown, armed later, so the runner can exit.
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (...args) => {
   const t = realSetTimeout(...args);
@@ -65,12 +52,8 @@ beforeEach(() => {
 });
 
 test('a binned optimised item keeps its original bytes through the sweep', async () => {
-  // The optimiser leaves meta.was naming the file it replaced, and the
-  // sweep keeps those so undo can put the full-size photo back. The walk
-  // only looked at live items, so binning the card had its original
-  // deleted - discardOriginals() never clears the memo, restoreItems()
-  // brings the item back live, and every save then reported a hash it
-  // couldn't store.
+  // meta.was names the file the optimiser replaced; the sweep must walk the bin
+  // for it too.
   putAsset(SMALL, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 's.jpg' });
   putAsset(ORIGINAL, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 'o.jpg' });
   const [it] = addItems([{
@@ -91,16 +74,12 @@ test('a binned optimised item keeps its original bytes through the sweep', async
 });
 
 test('a missing file nobody can name is still reported as a count', async () => {
-  // describeMissing() matches item.asset.hash only, and a missing hash
-  // can belong to none of them - a cover, an optimiser original, a face
-  // the board is set in. Nothing matched, so the sentence was "0 items
-  // () have no stored data" - naming, counting and asking for nothing.
+  // A missing cover, original or font belongs to no item's own asset.
   putAsset(SMALL, blob(), { ext: 'jpg', mime: 'image/jpeg', name: 's.jpg' });
   addItems([{
     type: 'image', w: 200, h: 200, name: 's.jpg',
     asset: { hash: SMALL, ext: 'jpg', mime: 'image/jpeg', name: 's.jpg' },
-    // Referenced, kept by the sweep, named by nothing: the original
-    // isn't any item's own asset, so the loop over items matches none of it.
+    // Referenced, but no item's own asset.
     meta: { was: ORIGINAL },
   }]);
 

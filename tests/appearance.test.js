@@ -1,8 +1,8 @@
 // What a board is allowed to do to the interface.
 //
 // `settings.appearance.vars` is the only part of a .mbrd that reaches the
-// browser as CSS, and a .mbrd is a file from outside. Covers the attacks that
-// used to get through, plus parity checks that keep the allowlist honest.
+// browser as CSS, and a .mbrd is from outside. Attacks, then parity checks that
+// keep the allowlist honest.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,15 +28,15 @@ test('a board cannot set an ordinary CSS property', () => {
 });
 
 test('a board cannot make the app fetch anything', () => {
-  // The README claims "nothing is uploaded" - a URL in a token app.css
-  // substitutes is an outbound request revealing the board was opened.
+  // A URL in a token would be an outbound request revealing the board was
+  // opened.
   assert.deepEqual(safeVars({ '--paper': 'url(https://example.invalid/opened)' }), {});
   assert.deepEqual(safeVars({ '--item-bg': 'image-set("https://example.invalid/x" 1x)' }), {});
   assert.deepEqual(safeVars({ '--font-body': 'local(x), url(https://example.invalid/f.woff2)' }), {});
 });
 
 test('a look that still says "Same as display" for the body reads as the default', () => {
-  // The option left the body font list (research/old/done-2026-09-15.md, R6).
+  // That option is not in the body font list (R6).
   assert.deepEqual(safeVars({ '--font-body': 'var(--font-display)' }), {});
   assert.deepEqual(safeVars({ '--font-body': 'var( --font-display )' }), {});
   // The display face may still point anywhere it could before.
@@ -106,8 +106,7 @@ test('a value cannot be a document', () => {
 // ---------------------------------------------------------------------------
 
 test('the allowlist is exactly the tokens tokens.css declares', () => {
-  // Same bargain as sw.js's SHELL: a token added to the stylesheet and not
-  // here is one a saved board silently loses on the way back in.
+  // A token missing from the list is silently lost from a saved board.
   const css = lookTokens();
   const declared = new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map(m => m[1]));
 
@@ -118,12 +117,8 @@ test('the allowlist is exactly the tokens tokens.css declares', () => {
   assert.deepEqual(stale, [], 'allowed in a look but no longer in tokens.css');
 });
 
-/**
- * Every custom property a set of blocks in tokens.css declares.
- *
- * Comments come off first - this file discusses token names in prose inside
- * the very blocks being read.
- */
+/** Custom properties the matched blocks declare. Comments come off first:
+ *  tokens.css names tokens in prose. */
 function declaredIn(pattern) {
   const css = lookTokens().replace(/\/\*[\s\S]*?\*\//g, '');
   const out = new Set();
@@ -137,26 +132,20 @@ const WHIMSY_BLOCKS = /:root\[data-whimsy="(\d)"\]\s*\{([\s\S]*?)\n\}/g;
 const PALETTE_BLOCKS = /:root\[data-palette="([a-z0-9-]+)"\]\s*\{([\s\S]*?)\n\}/g;
 
 test('PALETTE_TOKENS covers every token a palette block sets', () => {
-  // A pigment set by a [data-palette] block but missing here is one
-  // dropPigments()/setPalette() leave inline after a switch - looks like the
-  // palette is wrong rather than the list being short.
+  // A pigment missing here stays inline after a palette switch.
   const declared = declaredIn(PALETTE_BLOCKS);
   assert.ok(declared.size >= 10, `only ${declared.size} tokens found - has the block shape moved?`);
   const missing = [...declared].filter(t => !PALETTE_TOKENS.includes(t)).sort();
   assert.deepEqual(missing, [], 'set by a [data-palette] block and not in PALETTE_TOKENS');
-  // The list is allowed to be wider: --accent-fg/--accent-text are derived from
-  // the accent per whimsy tier, not per palette, so they travel without being
-  // written in a block.
+  // --accent-fg/--accent-text derive from the accent, so no block sets them.
   const extra = PALETTE_TOKENS.filter(t => !declared.has(t));
   assert.deepEqual(extra, ['--accent-fg', '--accent-text'],
     'PALETTE_TOKENS carries a name no palette block sets, and it is not one of the documented two');
 });
 
 test('the whimsy axis owns every token only a whimsy block sets', () => {
-  // AXIS_TOKENS used to hold only three of the sixty tokens the [data-whimsy]
-  // blocks declare, so a saved --item-shadow or --tilt-max survived every move
-  // of the slider. Rule: the axis owns what only the axis declares; a token a
-  // palette block also sets belongs to the palette instead.
+  // The axis owns what only the axis declares, or a saved value survives the
+  // slider; a token a palette block also sets is the palette's.
   const whimsy = declaredIn(WHIMSY_BLOCKS);
   assert.ok(whimsy.size >= 40, `only ${whimsy.size} tokens found - has the block shape moved?`);
   const owned = new Set([...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]);
@@ -166,16 +155,13 @@ test('the whimsy axis owns every token only a whimsy block sets', () => {
     + 'and missing here goes on ignoring the slider');
 });
 
-// The combined selectors of section 3b: one palette dressed for one end of the
-// axis. Whimsy attribute first, deliberately - see the test below.
+// tokens.css section 3b: a palette at one end of the axis, whimsy attribute
+// first.
 const COMBO_BLOCKS = /:root\[data-whimsy="([02])"\]\[data-palette="([a-z0-9-]+)"\]\s*\{([\s\S]*?)\n\}/g;
 
 test('every palette is dressed at both ends of the axis', () => {
-  // A bare `:root[data-whimsy="0"]` has the same specificity as
-  // `:root[data-palette="orca"]` but comes later, so it would win and paint the
-  // default pastel over Orca's colours. The (0,3,0) combined selectors in
-  // section 3b stop that - a palette missing one wears somebody else's colours,
-  // silently.
+  // A later `:root[data-whimsy="0"]` beats a palette selector of equal
+  // specificity; only the (0,3,0) combined block stops it.
   const css = lookTokens().replace(/\/\*[\s\S]*?\*\//g, '');
   const palettes = [...css.matchAll(PALETTE_BLOCKS)].map(m => m[1]);
   assert.ok(palettes.length >= 3, `only ${palettes.length} palettes found - has the block shape moved?`);
@@ -193,8 +179,7 @@ test('every palette is dressed at both ends of the axis', () => {
     'a palette with no block at this tier renders in the default look\'s pigments there '
     + '- regenerate with tools/gen-tier-palettes.mjs');
 
-  // And a combo may only set pigment. Anything else in one is a token the
-  // palette switch will not clear, pinned by a selector no slider can outrank.
+  // A combo may only set pigment: anything else would outrank every slider.
   for (const [key, tokens] of combos) {
     const stray = tokens.filter(t => !PALETTE_TOKENS.includes(t)).sort();
     assert.deepEqual(stray, [], `${key} sets something that is not a pigment`);
@@ -202,10 +187,8 @@ test('every palette is dressed at both ends of the axis', () => {
 });
 
 test('the pre-paint anti-flash guard carries look.js\'s grammar and function allowlist', () => {
-  // The inline script in index.html applies a saved look before ui/look.ts can
-  // load, so a poisoned localStorage could apply display:none or a url()
-  // before first paint (AUD-15) unless it filters the same way. It can't
-  // import the module, so it carries the grammar and function list by hand.
+  // index.html's inline script applies the look before ui/look.ts loads, so it
+  // carries the same grammar by hand (AUD-15).
   const html = read(join(WEB, 'index.html'));
   const look = read(join(WEB, 'assets', 'js', 'ui', 'look.ts'));
 
@@ -219,17 +202,12 @@ test('the pre-paint anti-flash guard carries look.js\'s grammar and function all
   const htmlFns = htmlAlt.split('|').sort();
   assert.deepEqual(htmlFns, lookFns, 'the anti-flash guard and look.js name different functions');
 
-  // The guard must also require a custom-property key, so display:none cannot
-  // be applied either.
+  // It must also require a custom-property key.
   assert.match(html, /\^--\[a-z0-9-\]\+\$/i, 'the anti-flash guard no longer requires a custom-property key');
 });
 
 test('the anti-flash guard holds whimsy and palette to their shapes too', () => {
-  // `dataset.whimsy`/`dataset.palette` used to be written straight out of
-  // localStorage while the quality dial nearby was held to its three stops.
-  // All three reach the page as `[data-*]` attributes, so all three should be
-  // checked the same way - whimsy a stop on a three-point axis, palette a
-  // short slug, same rules as readLook().
+  // These reach the page as [data-*] attributes: checked as readLook() does.
   const html = read(join(WEB, 'index.html'));
   const look = read(join(WEB, 'assets', 'js', 'ui', 'look.ts'));
 
@@ -239,17 +217,14 @@ test('the anti-flash guard holds whimsy and palette to their shapes too', () => 
   assert.ok(look.includes(PALETTE_SRC), 'look.js moved its palette-id pattern - update the anti-flash guard');
   assert.ok(html.includes(PALETTE_SRC), 'the anti-flash guard writes data-palette without checking it');
 
-  // The guard spells the three stops as a character class it can't import from
-  // WHIMSY - a fourth stop is where the two would disagree.
+  // The guard spells WHIMSY's three stops as [0-2].
   const stops = look.match(/WHIMSY = \[([^\]]*)\]/)[1].split(',').length;
   assert.equal(stops, 3, `WHIMSY has ${stops} stops - the inline /^[0-2]$/ no longer covers it`);
 });
 
 test('the desktop title bar puts on the look by the same rules', () => {
-  // desktop/chrome/look.ts is the third copy. The bar is its own page, so the
-  // pre-paint script never runs there. It imports the token filter from
-  // ui/look.ts, and web/ exports no reader for the other three, so it writes
-  // those checks out, and this holds them to index.html's.
+  // desktop/chrome/look.ts is a third copy: it imports the token filter and
+  // writes the other checks out.
   const html = read(join(WEB, 'index.html'));
   const bar = read(join(ROOT, 'desktop', 'chrome', 'look.ts'));
 
@@ -264,13 +239,8 @@ test('the desktop title bar puts on the look by the same rules', () => {
 const PICTURE_PALETTE = join(WEB, 'assets', 'js', 'ui', 'picture-palette.ts');
 
 test('the palette compares pictures by hash, without minting an object URL', () => {
-  // Asked of the source, like the density-slider check above: the property is
-  // what the walk calls, not what it returns.
-  //
-  // The walk answering "have the sampled pictures changed?" runs on every
-  // 'items' event, and assetURL() mints a blob URL on first use. Resolving
-  // inside the walk would mint one per picture on the board - hashes are
-  // identity enough, and URLs are resolved only for the handful actually read.
+  // Asked of the source. The walk runs on every 'items' event and assetURL()
+  // mints a blob URL, so it compares hashes only.
   const source = read(PICTURE_PALETTE);
   // Comments stripped: one names assetURL() to explain why it isn't called.
   const code = line => line.replace(/\/\/.*$/, '');
@@ -279,8 +249,7 @@ test('the palette compares pictures by hash, without minting an object URL', () 
   assert.ok(walk.includes('getAsset('), 'the walk should test registration, not resolve');
   assert.ok(!walk.includes('assetURL('), 'the walk must not mint an object URL per picture');
 
-  // The body, not the signature - `sourceKey(hashes = pictureHashes())`'s
-  // default parameter satisfied the old check even with an empty body.
+  // The body only: the default parameter would satisfy the check.
   const decl = source.match(/function sourceKey\([\s\S]*?\n}/)[0];
   const body = decl.slice(decl.indexOf('{') + 1);
   assert.ok(body.includes('hashes'), 'the comparison key is built from the hashes it was handed');
@@ -288,9 +257,8 @@ test('the palette compares pictures by hash, without minting an object URL', () 
     'and from the source dial - a key over every picture is a key that never settles');
   assert.ok(!body.includes('assetURL('), 'the key must not mint an object URL either');
 
-  // The resolve that does happen is of the slice, which sourceCount() caps at
-  // ALL_SOURCES_MAX - all samplePixels() will ever read. Not at MAX_SOURCES:
-  // that clamp is what made "Every photo" read 24.
+  // Only the slice resolves, capped at ALL_SOURCES_MAX, not MAX_SOURCES, or
+  // "Every photo" reads 24.
   assert.match(source, /sampled\(hashes\)\.map\(assetURL\)/);
 });
 
@@ -309,32 +277,29 @@ test('a second card of the same picture does not change what the palette samples
 // Dynamic
 // ---------------------------------------------------------------------------
 //
-// The gate is pure and tested in layout-settings.test.js; this asks that the
-// look model actually goes through it, checked against source since
-// ui/appearance.ts can't be loaded in Node. The extraction itself is in
-// ui/picture-palette.ts, so the callers are counted across the two.
+// That the look model goes through the gate (tested in
+// layout-settings.test.js), read from source: ui/appearance.ts cannot load in
+// Node.
 
 test('the board only ever colours itself through the three-picture gate', () => {
   const source = read(join(WEB, 'assets', 'js', 'ui', 'appearance.ts'));
   const palette = read(PICTURE_PALETTE);
   const strip = block => block.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
-  // Every unasked-for run goes through autoRecolour(), the only thing that
-  // asks the gate. A second bus handler calling recolourFromBoard() direct
-  // would colour the board off one photograph silently.
+  // Unasked runs go through autoRecolour(), or one photograph could colour the
+  // board.
   const auto = strip(palette.match(/function autoRecolour\(\)[\s\S]*?\n}/)[0]);
   assert.ok(auto.includes('autoPaletteReady('), 'the automatic path asks the gate');
   assert.ok(auto.includes('dynamicOn()'), 'and tells it whether the board is already dynamic');
 
   const calls = [...strip(source + palette).matchAll(/recolourFromBoard\(/g)].length;
-  // Four callers: autoRecolour, the Dynamic entry, the whimsy axis, and the
-  // definition itself. A new one needs a reason here.
+  // autoRecolour, the Dynamic entry, the whimsy axis and the definition.
   assert.equal(calls, 4, 'a new caller of recolourFromBoard() needs a reason in this test');
   for (const fn of ['goDynamic', 'reshade']) {
     assert.ok(strip(source.match(new RegExp(`function ${fn}\\(\\)[\\s\\S]*?\\n}`))[0])
       .includes('recolourFromBoard('), `${fn} extracts without the floor`);
   }
-  // Starting over is not a colour request either, so it also goes through the gate.
+  // A reset goes through the gate too.
   assert.ok(strip(source.match(/export function resetAppearance\(\)[\s\S]*?\n}/)[0])
     .includes('autoRecolour()'));
 });
@@ -347,7 +312,7 @@ test('the palette menu writes no palette name of its own', () => {
 });
 
 test('the picture palette loads without a browser and reads the source dial', async () => {
-  // Moved out of ui/appearance.ts so it could be asked in Node at all (R22).
+  // In its own module so Node can load it (R22).
   const { setSetting } = await import('../web/assets/js/state.ts');
   const { sourceCount, ALL_SOURCES_MAX, ALL_SOURCES_STOP } =
     await import('../web/assets/js/ui/picture-palette.ts');

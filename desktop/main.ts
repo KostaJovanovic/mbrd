@@ -31,11 +31,8 @@ import { signIn as googleSignIn } from './google-oauth.mts';
 
 const isMac = process.platform === 'darwin';
 
-/** A quit is under way. holdCloseForFlush() stops the window's close for the
- * flush, and Electron takes a stopped close as a cancelled quit. Windows and
- * Linux quit anyway when the last window closes, and macOS does not, so the
- * flush asks again. Without it, Cmd+Q on a Mac closed the window and left the
- * app running, and the smoke test waited for an exit that never came. */
+/** A quit is under way. holdCloseForFlush() stops the close for the flush,
+ * which Electron takes as a cancelled quit; on macOS the flush must ask again. */
 let quitting = false;
 
 // Files the OS asked for before a window existed (macOS open-file can precede ready).
@@ -82,10 +79,9 @@ function claimPortableData(): void {
   }
 }
 
-/** electron-builder.yml's appId. The installer gives its shortcuts this as their
- *  AppUserModelID, and Windows groups a taskbar button with a shortcut, and
- *  takes its icon, only when the window says the same. tests/desktop-icon.test.js
- *  holds the two in step. */
+/** electron-builder.yml's appId: the installer's shortcuts carry it, and Windows
+ *  groups the taskbar button with them only if the window says the same.
+ *  tests/desktop-icon.test.js holds the two in step. */
 const APP_ID = 'com.valjdakosta.mbrd';
 
 function main(): void {
@@ -127,9 +123,8 @@ function main(): void {
         + 'your boards in ' + boardsFolder + ' and its settings in ' + app.getPath('userData') + '.';
       log('warn', 'portable fallback', { note: startupNote });
     }
-    // Beside the boards, as After Effects keeps its Auto-Save folder beside the
-    // project: where somebody looking for an older copy of a board looks first.
-    // Hidden by its dot, so the folder's own listing (boards.ts) skips it.
+    // Beside the boards, where somebody looks for an older copy. The dot keeps
+    // it out of the folder's listing (boards.ts).
     files.setBackupDir(join(boardsFolder, '.autosave'));
     serveWeb();
     wireStore();
@@ -174,11 +169,9 @@ function locked(preload: string): WebPreferences {
 // ---------------------------------------------------------------------------
 // The window: two web contents
 //
-// The window's own contents is the title bar page (chrome/titlebar.html), and
-// the board runs in a WebContentsView parked below it. So the board's viewport
-// starts under the bar for real, and no rule in the page has to make room for
-// it. The bar is the window's own contents, and not a second view, because on
-// Windows the OS reads the drag region from the window's own contents.
+// The window's own contents is the title bar (chrome/titlebar.html), and the
+// board is a WebContentsView below it. Not the other way round: Windows reads
+// the drag region from the window's own contents.
 // ---------------------------------------------------------------------------
 
 /** A starting value only. The bar measures --tb-h in titlebar.css and reports it. */
@@ -277,9 +270,8 @@ function writeState(win: BrowserWindow): void {
 const CRASH_LOOP_MS = 30_000;
 
 /**
- * The board's renderer died - out of memory on a large board, usually. Without
- * this the window stays open and blank. The board comes back from its file and
- * the autosave, which is at most one interval behind, and says what happened.
+ * The board's renderer died (usually out of memory): reload it from its file and
+ * autosave instead of leaving a blank window, and say what happened.
  */
 function crashed(contents: WebContents, reason: string): void {
   log('error', 'board renderer gone', { reason });
@@ -367,17 +359,15 @@ function createWindow(): BrowserWindow {
   });
   view.webContents.on('render-process-gone', (_event, details) => crashed(view.webContents, details.reason));
 
-  /* Full screen is tracked from the events, not read back from the window.
-     Electron on Windows fires these before isFullScreen() returns the new value,
-     and FileAnalyser's bar hid itself in a normal window that way. Registered
-     first, so every listener below reads the new value. */
+  // Tracked from the events: Electron on Windows fires them before
+  // isFullScreen() returns the new value. Registered first, so the listeners
+  // below read it.
   let fullScreen = win.isFullScreen();
   win.on('enter-full-screen', () => { fullScreen = true; });
   win.on('leave-full-screen', () => { fullScreen = false; });
 
-  // The board under the bar, or over the whole window in full screen, where
-  // the bar hides. A child view has no layout of its own, so every geometry
-  // change runs this.
+  // A child view has no layout of its own, so every geometry change runs this.
+  // Full screen hides the bar.
   const layout = () => {
     if (win.isDestroyed()) return;
     const { width, height } = win.getContentBounds();
@@ -400,8 +390,7 @@ function createWindow(): BrowserWindow {
   win.on('enter-full-screen', closePanel);
   win.on('leave-full-screen', closePanel);
 
-  // The bar draws the maximise glyph and recedes out of focus, so it hears
-  // every change, the ones it did not cause too: Win+Up, Snap, leaving full screen.
+  // The bar hears every change, the ones it did not cause too (Win+Up, Snap).
   const pushState = () => {
     if (win.isDestroyed()) return;
     const state: WinState = {
@@ -436,8 +425,7 @@ function createWindow(): BrowserWindow {
     win.show();
   };
 
-  // Show on the board's first paint, not the bar's: the bar is ready at once,
-  // and showing then would flash an empty window for as long as the board takes.
+  // Show on the board's first paint, not the bar's, to avoid an empty window.
   view.webContents.once('did-finish-load', () => {
     layout();
     reveal();
@@ -497,10 +485,9 @@ function logConsole(wc: WebContents, who: string): void {
 function guardBoard(wc: WebContents): void {
   wc.setWindowOpenHandler(openOutside);
 
-  // The board leaves only for a page of its own site, /patch in practice, and
-  // comes back by "Back to the board" (href="/"). main loads each page itself,
-  // which fires no will-navigate. Leaving the board flushes it first, as a
-  // close does: the desktop page saves when main asks, not on pagehide.
+  // The board leaves only for a page of its own site (/patch). main loads each
+  // page itself, and flushes the board first: it saves when main asks, not on
+  // pagehide.
   wc.on('will-navigate', (event, url) => {
     event.preventDefault();
     if (!url.startsWith(APP_ORIGIN + '/')) {
@@ -517,9 +504,8 @@ function guardBoard(wc: WebContents): void {
     else go();
   });
 
-  // Ctrl+R before the page sees the key, so no handler in the page can take
-  // it. The preventDefault also stops the menu's own CmdOrCtrl+R, so it reloads
-  // once. Not on macOS, where the system menu delivers it.
+  // Ctrl+R before the page sees it; preventDefault also stops the menu's own
+  // accelerator, so it reloads once. On macOS the system menu delivers it.
   if (!isMac) {
     wc.on('before-input-event', (event, input) => {
       const reload = input.key.toLowerCase() === 'r' && (input.control || input.meta);
@@ -559,10 +545,8 @@ function isBoardUrl(url: string): boolean {
   return path === '/' || path === '/index.html';
 }
 
-/** Ask the board to save, and wait for its answer, a minute at most: a save
- * waits for the photographs of a folder just dropped to be read. The page
- * answers on its own channel, and one that never answers must not hold a
- * close or a navigation for good. */
+/** Ask the board to save and wait, a minute at most (a save waits for a just
+ * dropped folder to be read; a silent page must not block a close). */
 function flushBoard(board: WebContents): Promise<void> {
   return new Promise(resolve => {
     const done = () => {
@@ -582,10 +566,8 @@ function flushBoard(board: WebContents): Promise<void> {
   });
 }
 
-/** Reload the board after it saves: the page saves when main asks, not on
- * pagehide, so a bare reload() loses what came since the last autosave. A
- * page that never answers costs the minute in flushBoard and is reloaded anyway.
- * Not for crash recovery, where the page cannot answer. */
+/** Flush, then reload: a bare reload() loses work since the last autosave. Not
+ * for crash recovery, where the page cannot answer. */
 let reloading = false;
 function reloadBoard(wc: WebContents): void {
   if (!boardShown) { wc.reload(); return; }
@@ -597,8 +579,7 @@ function reloadBoard(wc: WebContents): void {
   });
 }
 
-// Hold close until the board finishes flushing. The window closes, and the
-// board is the one with something to flush.
+// Hold the window's close until the board finishes flushing.
 function holdCloseForFlush(win: BrowserWindow, board: WebContents): void {
   let flushed = false;
   let flushing = false;
@@ -648,9 +629,8 @@ function backToBoard(then: () => void): void {
   });
 }
 
-/** A menu row that acts on the board. With /patch in the board's place the
- * board comes back first, and the page waits for its start-up before it runs
- * the command. What Changed there is already answered. */
+/** A menu row that acts on the board; /patch is swapped back first. patchNotes
+ * needs nothing there. */
 function runOnBoard(cmd: string): void {
   if (boardShown) {
     appContents()?.send('app:command', cmd);
@@ -694,11 +674,9 @@ const menuActions: MenuActions = {
   checkUpdates: () => { void updates.checkForUpdates(); },
 };
 
-/* The bar, the panel and the board share one origin, and Chromium keeps the
-   zoom level per origin, so zooming the board zooms the bar with it. The bar
-   reports its height in its own CSS pixels, and bounds are window pixels, so
-   main scales every number it gets from a chrome page. The factor is 1.2^level
-   from the level just set: read back from the bar, it lands a step behind. */
+/* Chromium keeps zoom per origin, so zooming the board zooms the bar too.
+   Chrome pages report CSS pixels and bounds are window pixels, so main scales
+   them by 1.2^level (read back from the bar, the factor lags a step). */
 let zoomFactor = 1;
 /** What the bar last reported, in its own pixels. */
 let tbCssHeight = TB_H_DEFAULT;
@@ -727,8 +705,7 @@ function viewAction(what: ViewAction): void {
   switch (what) {
     case 'reload': reloadBoard(wc); break;
     case 'devTools': wc.toggleDevTools(); break;
-    // Half a level a step, as Electron's zoom roles take it, between
-    // FileAnalyser's limits.
+    // Half a level a step, as Electron's zoom roles do.
     case 'zoomIn': setZoom(Math.min(9, wc.getZoomLevel() + 0.5)); break;
     case 'zoomOut': setZoom(Math.max(-8, wc.getZoomLevel() - 0.5)); break;
     case 'zoomReset': setZoom(0); break;
@@ -771,16 +748,12 @@ function showData(): void {
 type Sender = IpcMainEvent | IpcMainInvokeEvent;
 const fromChrome = (event: Sender) => event.sender === current()?.webContents;
 
-/* Each open menu is a small window of its own. It cannot be drawn in the bar's
-   page: the board is a child view, a child view composites above the contents
-   it was added to, and so a panel dropped below the bar would sit under the
-   board and never show. One window, reused: moved and refilled as the pointer
-   slides along the menu titles. */
+/* Each open menu is its own small window: drawn in the bar's page it would sit
+   under the board's child view. One window, reused. */
 let panelWin: BrowserWindow | null = null;
 let panelMenuId = '';
-/* A click on the open menu's own title must close it. The click blurs the panel
-   first, which closes it, and then the title asks to open it again. So a re-open
-   of the menu that just closed is dropped for a moment. */
+/* Clicking the open menu's title blurs the panel (closing it) and then asks to
+   reopen it, so a re-open just after closing is dropped. */
 let panelClosedId = '';
 let panelClosedAt = 0;
 /* A menu dropped fresh fades in once its window is on screen (panel.ts). */
@@ -824,8 +797,7 @@ function ensurePanelWindow(): BrowserWindow | null {
     parent,
     show: false,
     frame: false,
-    // Without it Windows zooms the window open from its middle, the way it
-    // opens an app. The panel draws its own drop from the bar (titlebar.css).
+    // Else Windows plays its app-open zoom; the panel draws its own drop.
     thickFrame: false,
     // The shadow the system casts is an app window's. The panel draws a
     // lighter one into a transparent margin instead.
@@ -1150,8 +1122,8 @@ function showDocument(state: unknown): void {
   win.setDocumentEdited(dirty === true);
 }
 
-// Two copies would be two writers over one recovery store. Last in the file,
-// so every declaration above is set before main() runs.
+// Two copies would be two writers over one recovery store. Keep last, so every
+// declaration above is set before main() runs.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

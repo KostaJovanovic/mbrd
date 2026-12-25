@@ -1,10 +1,7 @@
-// Smoke test: launch the real Electron app, write a board, relaunch, verify
-// it came back. Covers the protocol handler, CSP, preload bridge, close flush,
-// and file store round trip. The changelog test checks extensionless /patch
-// resolution. No fixed sleeps — every wait is on a condition, timeouts are
-// ceilings. Native dialogs and Save-to-file are hand checks, not driven here.
-// Pages are found by URL: the window's own contents is the title bar, the
-// board is a view in it, and the menu panel is a hidden window of its own.
+// Smoke test of the real Electron app: write, relaunch, check. No fixed sleeps;
+// timeouts are ceilings. Native dialogs are hand checks. Pages are found by
+// URL: the window's contents is the title bar, the board a view in it, the menu
+// panel a hidden window.
 
 import { test, expect, _electron as electron } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -59,12 +56,8 @@ async function pageAt(app: ElectronApplication, prefix: string): Promise<Page> {
   return page;
 }
 
-/** The console handle main.ts documents, once the app has finished booting.
- * The handle is there before start() puts the board on screen, and a read in
- * that gap sees the blank default: the v0.381 release's macOS runner read
- * "New board Sep 14" while the stored board was still coming back. start()
- * puts a board with cards on it on screen in one turn, the stored one or a
- * first run's title card, so a card on the board means the boot is over. */
+/** window.mbrd exists before start() shows the board, so wait for a card: the
+ *  stored board's or a first run's title card. */
 async function ready(app: ElectronApplication) {
   const page = await pageAt(app, BOARD_URL);
   await page.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
@@ -75,7 +68,7 @@ test('a board written on one run comes back on the next', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
 
   try {
-    // ── Run one ───────────────────────────────────────────────────────────
+    // Run one.
     let app = await launch(userData);
     let page = await ready(app);
 
@@ -96,7 +89,7 @@ test('a board written on one run comes back on the next', async () => {
     const made = (await readdir(join(userData, 'boards'))).filter(n => n.endsWith('.mbrd'));
     expect(made.length, 'the board is a file in the boards folder').toBeGreaterThan(0);
 
-    // ── Run two ───────────────────────────────────────────────────────────
+    // Run two.
     app = await launch(userData);
     page = await ready(app);
 
@@ -163,17 +156,11 @@ test('What Changed shows the changelog in the board window, and the board comes 
   const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
   const app = await launch(userData);
   let board = await ready(app);
-  // Visible ones only: the hidden menu panel is a window too, built after the
-  // board's first load, so on a slow runner it can arrive between the counts.
+  // Visible only: the hidden menu panel is built late.
   const windows = () => app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().filter(w => w.isVisible()).length);
-  // And the baseline waits for that panel, because main.ts builds it in the
-  // same turn that first shows the window, one line later. ready() returns on
-  // the first card, which is well before the load event that turn hangs on -
-  // the fonts and icons.svg are still arriving - so a baseline read straight
-  // after it counts nothing at all, and the window revealed later reads as a
-  // second one. The v0.423 macOS runner failed here with "no second window",
-  // 0 against 1, and the app log put the panel's own load after the assert.
+  // Wait for that panel before the baseline: main.ts builds it as it first
+  // shows the window, after ready() returns, so an early count reads 0.
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length),
     { timeout: 60_000, message: 'the hidden menu panel is built' }).toBeGreaterThan(1);
   const before = await windows();
@@ -193,7 +180,7 @@ test('What Changed shows the changelog in the board window, and the board comes 
 
   // "Back to the board" (href="/"). main flushed the board before it left,
   // so it comes back by name and with its note.
-  await notes.click('a.pn-back');
+  await notes.click('a.pn-row[href="/"]');
   board = await ready(app);
   const back = await board.evaluate(() => ({
     title: window.mbrd!.board.title,

@@ -79,9 +79,7 @@ test('every directive names at least one source', () => {
 });
 
 test("'none' is never written beside something else", () => {
-  // 'none' means nothing at all and a browser ignores every other source in the
-  // list when it is present - so `object-src 'none' https://x` is not a
-  // narrowing, it is a directive that silently forbids the thing it names.
+  // A browser ignores every other source beside 'none'.
   for (const [name, sources] of directives) {
     if (sources.includes("'none'")) {
       assert.equal(sources.length, 1, `${name} has 'none' alongside ${sources.join(' ')}`);
@@ -164,10 +162,7 @@ test('style-src allows nothing but self and those hashes', () => {
 });
 
 test('nothing in web/ writes a style attribute', () => {
-  // The invariant the directive above rests on, checked at its source rather
-  // than inferred. Markup and modules both: a template string that interpolates
-  // a runtime value into style="..." is the exact shape that cannot be hashed,
-  // and it is how this policy was stuck at 'unsafe-inline' to begin with.
+  // Markup and modules: a template string writing style="..." cannot be hashed.
   const offenders = [];
   for (const name of readdirSync(WEB).filter(n => n.endsWith('.html'))) {
     const src = read(join(WEB, name));
@@ -323,9 +318,8 @@ test("base-uri is 'self' and not 'none', for the reason index.html gives", () =>
 // The worker exemptions
 // ---------------------------------------------------------------------------
 
-/** Derive the seven exempted worker paths from the code that names them.
- * A URL as a string in one file and a path in _headers is exactly the pair
- * that drifts — deriving catches a rename before it silently breaks. */
+/** The seven exempted worker paths, derived from the code that names them, so a
+ * rename cannot drift from _headers. */
 function spawnedWorkers() {
   const media = /new Worker\('([^']+)'\)/.exec(read(join(JS, 'optimize', 'media.ts')));
   assert.ok(media, 'optimize/media.ts no longer spawns a worker - is the exemption still needed?');

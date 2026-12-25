@@ -1,6 +1,5 @@
-/* ---------------------------------------------------------
-   Menu button + sidebar
-   --------------------------------------------------------- */
+/* Menu and corner buttons, the two side panels, the shared sheet head, and the
+   panel's one row with its fields. Dialogs take .rows from here. */
 
 #menu-btn,
 #mobile-header-edit-btn,
@@ -26,7 +25,7 @@
               border-color var(--dur-fast) var(--ease),
               opacity var(--dur-base) var(--ease);
 }
-/* Accent border reserved for :focus-visible (keyboard); hover is fill only. */
+/* Accent border is for :focus-visible; hover is fill only. */
 @media (hover: hover) {
   #menu-btn:hover,
   #mobile-header-edit-btn:hover,
@@ -35,16 +34,14 @@
 #menu-btn:active,
 #mobile-header-edit-btn:active,
 #mobile-find-btn:active { background: var(--paper-3); color: var(--accent-deep); }
-/* The hamburger's bars are background-painted spans, not currentColor strokes,
-   so color on the button does not reach them — tint the spans explicitly. */
+/* The bars are painted spans, so the button's color does not reach them. */
 @media (hover: hover) {
   #menu-btn:hover span { background: var(--accent-deep); }
 }
-/* Outside @media (hover) — :active must tint bars on touch too. */
+/* Outside @media (hover): touch too. */
 #menu-btn:active span { background: var(--accent-deep); }
-/* Top right on Mobile (ui/mobile-header.ts paintFind). While the pen holds the
-   corner, Find stands one button to its left
-   (research/old/done-2026-09-15.md, R20). */
+/* Top right on Mobile (paintFind, ui/mobile-header.ts); left of the pen while
+   the pen is there. */
 #mobile-find-btn {
   right: max(16px, env(safe-area-inset-right));
   left: auto;
@@ -57,16 +54,13 @@
   right: calc(max(16px, env(safe-area-inset-right)) + var(--chrome-button-w) + 8px);
 }
 #mobile-find-btn[hidden] { display: none; }
-/* Above phone width the toolbar stays at the top and carries its own Find
-   (data-desktop in index.html), so the corner one was a second button for one
-   command, on the Feed and on the Playlist alike. At phone width the toolbar
-   drops Find (mobile.css) and the corner is the only way in. */
+/* Above phone width the toolbar has its own Find; below, it drops it
+   (mobile.css). */
 @media not all and (max-width: 700px) {
   #mobile-find-btn { display: none; }
 }
 #mobile-find-btn svg { width: 18px; height: 18px; color: var(--accent-text); }
-/* Top-right corner on Mobile; fades with visibility delay (same as #toolbar).
-   0.3s flat — does not follow whimsy axis. */
+/* Fades as #toolbar does: 0.3s at every whimsy tier. */
 #mobile-header-edit-btn {
   right: max(16px, env(safe-area-inset-right));
   left: auto;
@@ -85,20 +79,16 @@
               visibility 0s 0.3s;
 }
 #mobile-header-edit-btn svg { width: 18px; height: 18px; color: var(--accent-text); }
-/* 2px bars, 6px gap → pitch of 8, which lands on whole device pixels at every
-   common DPR. Stack is 18×18, matching the pen icon in the opposite corner.
-   Do not tighten the gap — the spacing is the whole drawing. */
+/* 2px bars + 6px gap: whole device pixels at common DPRs, 18×18 like the pen. */
 #menu-btn { gap: 6px; }
 #menu-btn span {
   width: 18px;
   height: 2px;
   border-radius: var(--radius-xs);
   background: var(--ink);
-  /* Matches the button's own background transition. */
   transition: background var(--dur-fast) var(--ease);
 }
-/* 900 asks for "the heaviest weight the face has" — a variable face clamps to
-   its axis maximum. ui/appearance.ts sets [data-display-sans]. */
+/* The heaviest weight the face has; ui/appearance.ts sets the attribute. */
 :root[data-display-sans] .wordmark :is(h1, h2) { font-weight: 900; }
 
 #sidebar.is-open ~ #menu-btn,
@@ -106,21 +96,17 @@
 /* Edit button stays reachable above the sidebar. */
 #sidebar.is-open ~ #mobile-header-edit-btn { z-index: calc(var(--z-overlay) + 1); }
 
-/* How far a panel stands off the window's edges. One number, because the
-   toolbar, the menu button, the foot bars, the tour bar and the Playlist all
-   line up on a panel's edge (chrome.css, timeline.css, mobile.css). 12px at
-   phone width, where the controls in the corners stand 12px off (mobile.css). */
+/* Panel inset: the toolbar, corner buttons, foot bars, tour bar and Playlist
+   line up on it (chrome.css, timeline.css, mobile.css). */
 :root {
   --panel-inset: 14px;
-  /* The tab names, 25px at the default width. Struck from the Panel width, so
-     the three stay on one line when that slider narrows the panel. */
+  /* Scales with Panel width, so the three tabs stay on one line. */
   --side-title: min(25px, calc(var(--sidebar-w) * 0.078));
 }
 
-/* The floating sheet that slides in from an edge: both panels, the drawer, the
-   sticker pad and the player window. Each gives its side, size and the
-   off-screen transform, 22px past the edge to clear the shadow. A plain list,
-   not :is(), so the two class-named windows do not gain id strength. */
+/* Sheets that slide in from an edge; each gives its side, size and off-screen
+   transform (22px past, to clear the shadow). A plain list, not :is(), so the
+   class-named windows do not gain id strength. */
 #sidebar, #header-panel, #drawer-window, .sticker-window, .player-window {
   position: fixed;
   display: flex;
@@ -153,18 +139,15 @@
   transform: translateX(calc(-100% - 22px));
 }
 
-/* The shadow stops where the Timeline starts. Both sheets end a panel inset
-   above the dock, and --shadow-2 falls downward, so it darkened the strip.
-   The clip sits at the strip's top edge and reaches far out on the other three
-   sides. With the Timeline shut, --dock is 0 and the edge is the window's. */
+/* Clips the panels' shadow at the Timeline's top edge, or it darkens the
+   strip. */
 #sidebar,
 #header-panel {
   clip-path: inset(-100vmax -100vmax
     calc(-1 * max(var(--panel-inset), env(safe-area-inset-bottom))) -100vmax);
 }
 
-/* Same sheet as #sidebar, arriving from the right (where the pen that opens it
-   is). Shares .side-head, .side-body, .side-sec and all fields. */
+/* #sidebar's twin from the right. */
 #header-panel {
   z-index: var(--z-overlay);
   top: max(var(--panel-inset), env(safe-area-inset-top));
@@ -177,15 +160,13 @@
 #header-panel.is-open ~ #mobile-header-edit-btn,
 #header-panel.is-open ~ #mobile-find-btn { opacity: 0; pointer-events: none; }
 
-/* No text selection in panel chrome — re-enabled on inputs below.
-   Off by default because the schema grows rows this file does not know about. */
+/* No selection in panels, so new schema rows need nothing; inputs below. */
 #sidebar,
 #header-panel {
   -webkit-user-select: none;
   user-select: none;
 }
-/* Re-enable selection on editable fields — inherited `none` reaches into
-   <input> in Chromium. Written wide; checkboxes/ranges are a harmless no-op. */
+/* Chromium inherits `none` into <input>. */
 #sidebar :is(input, textarea, [contenteditable]),
 #header-panel :is(input, textarea, [contenteditable]) {
   -webkit-user-select: text;
@@ -200,7 +181,6 @@
   gap: 8px;
   padding: 16px 18px 6px;
 }
-/* The mark and its line on one baseline, level with the close beside them. */
 .wordmark {
   display: flex;
   flex-wrap: wrap;
@@ -212,39 +192,32 @@
 .wordmark :is(h1, h2) {
   margin: 0;
   font-size: var(--t-title);
-  /* Tier's display weight, unshifted — see the sans override below. */
+  /* Sans faces override this below. */
   font-weight: var(--display-weight);
   letter-spacing: -0.02em;
   line-height: 1;
   color: var(--ink);
 }
-/* No tabs under this one, so its title is the headline the tabs are. */
+/* No tabs here, so the title takes their size. */
 #header-panel .wordmark h2 { font-size: var(--side-title); }
 .wordmark .sub {
   font-size: var(--t-tiny);
   color: var(--ink-3);
 }
-/* The two panel closes. The svg fills the button, and draws both the hover
-   plate and the cross about the centre of its own 28 px viewBox
-   (index.html). One render places both, so they cannot come apart. A 15 px
-   glyph grid-centred on a background plate sat at a half pixel, and each
-   engine snapped the two differently: half a pixel off at 100%, a whole
-   device pixel at 125% on Harsh (research/old/done-2026-09-15.md, R10). */
+/* Panel closes: one svg draws plate and cross (index.html). A glyph centred on
+   a CSS plate lands on half pixels and the two snap apart. */
 #side-close,
 #header-close {
   --plate: transparent;
   flex: none;
-  /* As far from the panel's top edge as from its side (R35). The head pads
-     16 px above and 18 px beside, so the 2 px here makes up the difference.
-     Centred on the head it sat lower than it sat in, and read as loose. */
+  /* 16px head padding + 2 = the 18px at its side. */
   align-self: flex-start;
   margin-top: 2px;
   width: var(--icon-button); height: var(--icon-button);
   display: grid;
   padding: 0;
   border: 0;
-  /* --radius-pill: follows the corner axis, not always a circle. Here for
-     the focus ring. The plate takes the same radius below. */
+  /* For the focus ring; the plate matches below. */
   border-radius: var(--radius-pill);
   background: none;
   color: var(--ink-3);
@@ -256,13 +229,12 @@
 .close-plate {
   fill: var(--plate);
   stroke: none;
-  /* A circle, or a square at Harsh. An engine without rx as a property keeps
-     the circle the attribute draws. */
+  /* Without the rx property an engine keeps the attribute's circle. */
   rx: min(var(--radius-pill), 14px);
   transition: fill var(--dur-fast) var(--ease);
 }
-/* --accent-deep for controls, --accent-text for words.
-   The spin is quality.css's to remove at the plain tier. */
+/* --accent-deep for controls, --accent-text for words. quality.css removes the
+   spin. */
 @media (hover: hover) {
   #side-close:hover,
   #header-close:hover { color: var(--accent-deep); --plate: var(--paper-2); transform: rotate(90deg); }
@@ -273,9 +245,7 @@
 #side-close:active,
 #header-close:active { color: var(--accent-deep); --plate: var(--paper-3); }
 
-/* ---- the parts every other sheet takes from this panel ----
-   Dialogs, the drawer, the stickers, the playlist, the board list and the
-   viewer: one title, one icon button, one close
+/* One title, icon button and close for every other sheet
    (research/ui-redesign-2026-12-23.md). */
 .sheet-head {
   flex: none;
@@ -287,7 +257,7 @@
   user-select: none;
 }
 dialog > .sheet-head { padding: 0 0 10px; }
-/* The tab names' own dressing: a sheet's name is its headline. */
+/* Dressed as the tab names. */
 .sheet-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -299,8 +269,7 @@ dialog > .sheet-head { padding: 0 0 10px; }
   color: var(--ink);
 }
 dialog > .sheet-title { margin-bottom: 10px; }
-/* An even glyph in an even button, so a plain background centres on it; the
-   two panel closes above draw theirs in one svg from when it was 15. */
+/* Even glyph in an even button, so it centres on whole pixels. */
 .sheet-btn {
   flex: none;
   display: grid;
@@ -335,7 +304,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   flex: none;
   flex-wrap: wrap;
   gap: 0 12px;
-  /* The names' own 2px puts the first letter on the column's edge. */
   padding: 4px 16px 6px;
 }
 .side-tab {
@@ -361,13 +329,11 @@ dialog > .sheet-title { margin-bottom: 10px; }
   border-radius: var(--radius-xs);
 }
 
-/* A hairline at either edge, there only while rows are scrolled past it: the
-   line stays with the box, and a strip in the panel's colour that travels with
-   the rows covers it at the end of the scroll. */
+/* Edge hairlines only while scrolled: a panel-coloured strip that scrolls with
+   the rows (`local`) covers each at its end. */
 #sidebar,
 #header-panel { container-type: inline-size; }
-/* The rows stand 8px in from the panel and pad another 10, so what they say
-   starts level with the head at 18 and a hovered row shows all of its shape. */
+/* 8px here + the row's 10 lines text up with the head at 18. */
 .side-body {
   --col: calc(100cqw - 36px);
   --edge: linear-gradient(var(--rule), var(--rule));
@@ -383,15 +349,13 @@ dialog > .sheet-title { margin-bottom: 10px; }
     var(--edge) 18px 0 / var(--col) 1px no-repeat scroll,
     var(--edge) 18px 100% / var(--col) 1px no-repeat scroll;
 }
-/* Sized from the panel and not from what the scrollbar leaves, so the column
-   ends level with the close and the foot whatever width the browser's bar is. */
+/* Sized from the panel, so any scrollbar width ends level with the close. */
 .side-body > * {
   width: calc(100% - 8px);   /* where there is no cqw */
   width: calc(100cqw - 16px);
 }
-/* The sidebar's bar stays up on every tab, so a short tab does not drop its
-   strip and shift the fields sideways. The track is drawn because a bar with
-   nothing to scroll has no thumb, and a transparent track would hide it. */
+/* Always a scrollbar, so tabs do not shift sideways; the track is drawn since
+   a short tab has no thumb. */
 #sidebar .side-body { overflow: hidden scroll; }
 #sidebar .side-body::-webkit-scrollbar-track {
   background: var(--rule);
@@ -400,7 +364,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   border-radius: var(--radius-pill);
 }
 
-/* Sections are told apart by a line, as the right-click menu's groups are. */
 .side-sec:not([hidden]) ~ .side-sec::before {
   content: '';
   display: block;
@@ -409,10 +372,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   background: var(--rule);
 }
 
-/* ---- one row ----
-   Everything in the panel is this row, the right-click menu's (.ctx-item in
-   menu.css): an icon, a name, and whatever it carries at the far end. A dialog
-   with settings in it puts .rows on their column and gets the same. */
+/* ---- one row ---- as .ctx-item (menu.css); dialogs get it with .rows. */
 :is(.btn-row button, .rows .check, .rows .field, .advanced > summary) {
   padding: 0 10px 0 var(--row-in, 10px);
   border-radius: var(--row-r);
@@ -427,17 +387,15 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 /* `display` above beats the browser's own [hidden]. */
 .rows :is(button, .check)[hidden] { display: none; }
-/* Rows inside a fold or a run that drops in start under the label above them:
-   the row's 10, an icon and its gap. */
+/* Nested rows start under the label: 10 + icon + gap. */
 :is(.fold-body, .reveal-body) { --row-in: 34px; }
 :is(.btn-row button, .rows .check, .rows .field > span, .advanced > summary) > .ico {
   flex: none;
   color: var(--ink-3);
   transition: color var(--dur-fast) var(--ease), rotate var(--dur-fast) var(--ease);
 }
-/* The icons that show their setting by moving (LIVE_ICONS, settings-schema.ts):
-   --state is written by ui/panel.ts. A rule cannot reach inside a <use>, but
-   it can move the <use>. */
+/* LIVE_ICONS (settings-schema.ts): ui/panel.ts writes --state. CSS cannot reach
+   inside a <use>, only move it. */
 .ico[data-row="opt-tilt"] { rotate: calc(var(--state) * -12deg); }
 .ico[data-row="toggle-paper"] { rotate: calc(var(--state) * -90deg); }
 .ico:is([data-row="opt-quality"], [data-row="spacing"]) > use {
@@ -476,8 +434,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-line) * -1);
 }
-/* Chromeless input — affordance on hover, box on focus. Pulled out by its own
-   padding and border, so the name stands on the column's edge. */
 .board-title {
   display: block;
   width: calc(100% - 5px);
@@ -487,7 +443,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   border-radius: var(--radius-xs);
   background: none;
   font: inherit;
-  /* Off-scale: sized for comfortable typing, not to rank against the heading. */
+  /* Off the type scale, for typing. */
   font-size: 18px;
   color: inherit;
   cursor: text;
@@ -502,8 +458,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   background: var(--paper-card);
 }
 
-/* A dropdown: its value in words at the end of the row, with no box round it.
-   See buildPicker() in ui/panel.ts. */
+/* A dropdown: buildPicker() in ui/panel.ts. */
 .field-picker {
   display: flex;
   align-items: center;
@@ -530,12 +485,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .field-picker-name {
   flex: 0 1 auto;
   min-width: 0;
-  /* A long value takes a second line rather than losing its end. */
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-/* The menu's › (i-chevron-right), as a mask: a picker's face is rewritten on
-   every paint, and three modules build one. */
+/* i-chevron-right as a mask: the face is rewritten on every paint. */
 .field-picker::after {
   content: '';
   flex: none;
@@ -550,13 +503,13 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .field-picker-chips > i {
   width: 11px;
   height: 11px;
-  /* Capped at 2px so the 11px chip does not become a dot. */
+  /* Capped, or the chip becomes a dot. */
   border-radius: min(2px, var(--radius-xs));
-  /* Inset ring — a border would not show a pale chip on pale paper. */
+  /* So a pale chip shows on pale paper. */
   box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-/* A fold: a row whose › turns down, with its rows under it. */
+/* A fold. */
 .advanced > summary {
   cursor: pointer;
   list-style: none;
@@ -570,40 +523,19 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .advanced[open] > summary > .row-chevron { transform: rotate(90deg); }
 
-/* ---- opening and shutting one ----
-   The drawer's own movement is in ui/panel.ts (openAndShut), not here, and for
-   one reason: it is a height, and a height only pushes the rest of the panel
-   about if it is in pixels. Every CSS-only way to say "grow to your own
-   height" fails on this box - `auto 0fr` and `auto 1fr` both resolve to the
-   content in a grid whose own height is auto (measured on this fold: 453px
-   either way), and interpolate-size is not in Gecko - so the number is
-   measured and the movement is run from script, reading the tokens below so
-   the whimsy tier and the quality dial still own the pace.
-
-   What stays here is the part that is not the movement: the box the rows are
-   measured in, and the caret's turn. */
+/* Opening and shutting run from script (openAndShut, ui/panel.ts): CSS cannot
+   animate to auto height here. */
 .fold-body { min-height: 0; }
 
-/* While a box is moving, the rows inside it do not animate anything of their
-   own. A row that arrives under a pointer that never moved is hovered on the
-   frame it appears, and its own 130ms border-colour transition starts from the
-   resting colour - so most of that time is spent on a border somewhere between
-   --rule-2 and the accent, which against the hovered fill is close to no
-   border at all. It reads as a button that came up unoutlined, and it is the
-   row's transition rather than the box's animation that draws it.
-   Set by slideBox() in ui/panel.ts, and off again the moment the box lands. */
+/* While sliding (slideBox()), rows do not transition: one appearing under a
+   still pointer would come up looking unoutlined. */
 .is-sliding *,
 .is-sliding *::before,
 .is-sliding *::after { transition: none !important; }
 
-/* The same box for a run of rows that comes and goes with a setting rather
-   than with a summary - the Paper section's, behind Show paper. Everything
-   about the movement is shared (slideBox, ui/panel.ts); what is not shared is
-   that this one has no label of its own, so it carries no margin and the rows
-   inside keep the spacing they would have had as children of the section. */
+/* The same box for rows that follow a setting (Show paper). */
 .reveal-body { min-height: 0; }
-/* The chevron turns back at the *start* of the close: `open` is still on the
-   whole way out. */
+/* `open` stays on while closing, so turn the chevron back at the start. */
 .advanced[open].is-closing > summary > .row-chevron { transform: none; }
 
 .btn-row button {
@@ -629,8 +561,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 /* Armed (armClear() in ui/board-actions.ts): the next press does it. */
 .btn-row button.danger[data-arming] { background: var(--danger); color: var(--paper-card); }
 
-/* One of several, exactly one lit (Canvas / Feed / Playlist, Portrait /
-   Landscape), sharing the row's width. */
+/* One of several, exactly one lit. */
 .btn-row[role="group"] {
   display: flex;
   gap: 2px;
@@ -645,11 +576,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .btn-row[role="group"] button[aria-pressed="true"] { color: var(--ink); }
 
 :root {
-  /* A row of the panel: a setting's name and its control, on one line. Taller
-     under a finger (mobile.css). */
+  /* Taller under a finger (mobile.css). */
   --row-h: calc(32px * var(--density));
   --row-r: min(var(--radius-sm), 8px);
-  /* A boxed control's corner, capped so Softish does not make it a pill. */
+  /* Capped so Softish does not make a pill. */
   --ctl-radius: min(var(--radius-sm), 10px);
 }
 .field { display: block; margin-bottom: 11px; }
@@ -663,12 +593,10 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin-bottom: 5px;
 }
 .field output { font-family: var(--font-mono); font-style: normal; color: var(--ink); }
-/* Centred head for stop-labelled dials (e.g. whimsy card). */
 .field.is-dial > span:first-child { justify-content: center; }
 
-/* In the panels a field is the panel's row: the name at the left, its value at
-   the right, and a slider on a line of its own. The whimsy hint card borrows
-   .field too (canvas/ghosts.ts), and keeps its name on top. */
+/* In the panels a field is a row. Scoped to .rows: the whimsy hint card
+   (canvas/ghosts.ts) uses .field too. */
 .rows .field {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -706,7 +634,6 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-style: normal;
 }
 .rows .field > input[type="range"] { margin: 0; }
-/* A number to type: at the end of its row, with its unit after it. */
 .rows .field > .field-num {
   display: flex;
   align-items: center;
@@ -717,7 +644,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-size: var(--t-body);
   color: var(--ink-3);
 }
-/* One width for every unit, so the boxes above each other line up. */
+/* One unit width, so the boxes line up. */
 .field-num > span { min-width: 26px; text-align: right; }
 .field-num input {
   width: 58px;
@@ -738,9 +665,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .field-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .field-num input:focus { outline: none; border-color: var(--accent-text); }
 
-/* Slider style shared by three hosts: .field, .np-volume, .ctx-range.
-   :is() keeps them in one rule. quality.css squares the thumb at Harsh.
-   Add any new slider to this list or it prints a native track. */
+/* Add any new slider host to this list or it shows a native track. */
 :is(.field, .np-volume, .ctx-range) input[type="range"] {
   width: 100%;
   height: 22px;
@@ -748,7 +673,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
           appearance: none;
   background: transparent;
   cursor: pointer;
-  /* Without this a finger drag gets reinterpreted as a panel scroll. */
+  /* Or a finger drag scrolls the panel. */
   touch-action: none;
 }
 :is(.field, .np-volume, .ctx-range) input[type="range"]::-webkit-slider-runnable-track {
@@ -761,8 +686,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   border-radius: var(--radius-pill);
   background: var(--rule-2);
 }
-/* background-clip: padding-box on both thumbs — without it the accent fill
-   bleeds past the border as a hairline ring at sub-pixel seams. */
+/* padding-box clip, or the fill bleeds past the border at sub-pixel seams. */
 :is(.field, .np-volume, .ctx-range) input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 15px; height: 15px;
@@ -780,8 +704,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   background: var(--accent);
   background-clip: padding-box;
 }
-/* Remove the browser's thumb focus ring; replace with :focus-visible on the
-   track so keyboard users can still find it. */
+/* Our own focus ring, keyboard only. */
 :is(.field, .np-volume, .ctx-range) input[type="range"]::-moz-focus-outer,
 #pick-hue::-moz-focus-outer { border: 0; }
 :is(.field, .np-volume, .ctx-range) input[type="range"]:focus,
@@ -792,16 +715,13 @@ dialog > .sheet-title { margin-bottom: 10px; }
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
-/* Where the pointer is coarse, a panel's slider is moved by touchSliders()
-   (ui/controls.ts) and not by the browser, which jumps the thumb to wherever a
-   finger lands - the first touch of a scroll included. The row takes the touch
-   and leaves a vertical one to scroll the panel. */
+/* On touch, touchSliders() (ui/controls.ts) moves sliders: the browser jumps
+   the thumb even on the first touch of a scroll. */
 @media (pointer: coarse) {
   :is(#sidebar, #header-panel) .field:has(> input[type="range"]) { touch-action: pan-y; }
   :is(#sidebar, #header-panel) .field > input[type="range"] { pointer-events: none; }
 }
-/* Pigment swatch button — opens the app's colour picker (ui/color-picker.ts).
-   Fill is written inline by syncControls(). */
+/* Opens ui/color-picker.ts; syncControls() writes the fill. */
 .field .pigment-swatch {
   -webkit-appearance: none;
           appearance: none;
@@ -818,7 +738,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .field .pigment-swatch:hover { border-color: var(--accent-text); }
 
-/* The app icons (ui/app-icon.ts). The pictures carry their own rounded corners. */
+/* App icons (ui/app-icon.ts). */
 #app-icons {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -834,7 +754,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   cursor: pointer;
 }
 #app-icons img { display: block; width: 100%; height: 100%; }
-/* Round the picture's own corner, which is 22% of its side. */
+/* The pictures' own corner is 22%. */
 #app-icons button::after {
   content: '';
   position: absolute;
@@ -849,7 +769,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 #app-icons button:focus-visible { outline: none; }
 #app-icons button:focus-visible::after { box-shadow: inset 0 0 0 3px var(--accent-deep); }
 
-/* Dropped font list (ui/fonts.ts). Hidden until a face is added. */
+/* Dropped fonts (ui/fonts.ts). */
 #appearance-fonts {
   display: flex;
   flex-direction: column;
@@ -893,11 +813,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .font-row-remove:active { background: var(--paper-3); }
 .font-row-remove:focus-visible { color: var(--accent-deep); background: var(--paper-2); }
-/* Smaller than --icon-button — a secondary action on a row. */
 .font-row-remove svg { width: 12px; height: 12px; }
 
-/* Checkboxes with SVG tick, at the end of the row like every other control. The
-   box is before its words in the markup and last on screen. */
+/* The box is before its words in the markup and last on screen. */
 .check { cursor: pointer; }
 .check input {
   -webkit-appearance: none;
@@ -907,8 +825,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   width: 18px; height: 18px;
   margin: 0 0 0 auto;
   border: 1.5px solid var(--rule-2);
-  /* A square with an eased corner at every tier: a circle is a radio button.
-     Capped, or Softish's --radius-xs is most of the way to one. */
+  /* Capped: near a circle it reads as a radio button. */
   border-radius: min(var(--radius-xs), 5px);
   background: none;
   cursor: pointer;
@@ -923,7 +840,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .check input:checked {
   background-color: var(--accent);
   border-color: var(--accent);
-  /* SVG tick. White because a data URI cannot read --accent-fg. */
+  /* White: a data URI cannot read --accent-fg. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4 6.6 11.4 12.4 4.9'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -941,10 +858,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 }
 .hint em { font-style: normal; color: var(--accent-text); }
 
-/* A hint folded behind a (?), and the row it explains, in one grid: the row
-   takes the first cell, the marker sits at its end, and the paragraph opens
-   across both underneath. Two cells apart, which is why this is a button and
-   `hidden` rather than a <details> — see buildHint() in ui/panel.ts. */
+/* A row, its (?) and the hint under both (buildHint(), ui/panel.ts). */
 .tip-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -983,7 +897,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
 kbd {
   font-family: var(--font-mono);
   font-style: normal;
-  /* Sub-tiny register (see .ctx-item kbd in menu.css). */
+  /* As .ctx-item kbd (menu.css). */
   font-size: 10px;
   padding: 2px 6px;
   border: 1px solid var(--rule-2);
@@ -1003,7 +917,7 @@ kbd {
   justify-content: space-between;
   gap: 8px;
 }
-/* Button dressed as text — inherits the row's font/size/colour. */
+/* A button dressed as text. */
 .side-foot .by {
   padding: 0;
   border: 0;
@@ -1022,9 +936,8 @@ kbd {
   outline-offset: var(--sel-gap);
 }
 
-/* ---------------------------------------------------------------------------
-   Greyed on /patch (no board). ui/panel.ts sets disabled; this is only the
-   fade. Nested .is-inert resets to 1 so opacities do not multiply. */
+/* Greyed on /patch (no board); ui/panel.ts disables. Nested .is-inert resets so
+   opacities do not multiply. */
 #sidebar .is-inert { opacity: 0.45; }
 #sidebar .is-inert .is-inert { opacity: 1; }
 #sidebar .is-inert :is(button, input, select) {

@@ -1,28 +1,21 @@
 /* ---------------------------------------------------------
-   Whimsy axis — the structural parts a token cannot express.
-   Middle needs none of it; Softish and Harsh each have one
-   thing that is a property rather than a value.
+   The whimsy and quality rules a token cannot express.
+   Loaded last: it wins by document order.
    --------------------------------------------------------- */
 
 /* ---- 0: softish - a photograph becomes a print ---------------------------
-   Mat drawn inside the item, insetting the picture. The card is made taller
-   than its photo to hold it instead (canvas/picture-shape.ts), so the window
-   is the photo's own shape and nothing is cropped - which is why crossing into
-   Softish reshapes the cards. Every measure is a fraction of --half-min so the
-   mat scales with the print; PRINT_MAT and PRINT_CHIN in geometry.ts are these
-   numbers, and must move with them. */
-/* :not([data-bare]): a cut-out has no card, so the print treatment does not
-   apply — it would draw a frame round nothing. */
+   A mat inside the item. The card is made taller to hold it
+   (canvas/picture-shape.ts), so nothing is cropped. PRINT_MAT and PRINT_CHIN in
+   geometry.ts are these numbers and must move with them. */
+/* :not([data-bare]): a cut-out has no card to frame. */
 :root[data-whimsy="0"] .item[data-type="image"]:not([data-bare]) {
   --mat:  calc(var(--half-min, 120px) * 0.08);
   --chin: calc(var(--half-min, 120px) * 0.26);
   /* Fraction of --radius so the Corner slider still moves it. */
   --shape-radius: calc(var(--radius) * 0.12);
 }
-/* A print in the dark is a dim print, not a white one and not a dark card: the
-   card stock lifted a third of the way to the ink, so it keeps the palette's
-   own warmth or coolness and still stands off every card around it. Mixed
-   towards white it went a flat grey that read as dirt on a coloured board. */
+/* A dim print in the dark. Mixed towards the ink, not white, which reads as
+   dirt on a coloured board. */
 :root[data-scheme="dark"][data-whimsy="0"] .item[data-type="image"]:not([data-bare]) {
   --item-bg: color-mix(in oklab, var(--paper-card) 68%, var(--ink));
 }
@@ -61,19 +54,14 @@
   font-size: clamp(11px, calc(var(--half-min, 120px) * 0.09), 20px);
 }
 
-/* A dragged card put down goes straight down. Softish's --ease-back
-   overshoots by half again, so a card let go sank past its place and came
-   back up. The pickup keeps the spring; only the drop (.is-dropping, set for
-   one --dur-base by setDragging() in canvas/items.ts) loses it. One timing for
-   the whole list, since the three twins order their lists differently. */
+/* A dropped card goes straight down, without --ease-back's overshoot
+   (.is-dropping, set by setDragging() in canvas/items.ts). */
 :root[data-whimsy="0"] :is(.item, .item-shadow, .item-ring).is-dropping {
   transition-timing-function: var(--ease);
 }
 
-/* Round, not nearly round. --leaf is 20px at this end, which caps a 35px
-   control to a pill but left the 42-45px glass buttons a pixel or two short
-   of one: a circle drawn slightly wrong.
-   These go the rest of the way. A new glass control joins this list. */
+/* --leaf (20px) falls short of round on the 42-45px glass buttons. A new glass
+   control joins this list. */
 :root[data-whimsy="0"] :is(#menu-btn, #mobile-header-edit-btn, #mobile-find-btn,
   #drawer-btn, #history-ctl, #zoom-ctl, #toolbar, #toolbar-tools) {
   border-radius: var(--radius-pill);
@@ -81,8 +69,7 @@
 /* And what is set inside the bars follows them (chrome.css). */
 :root[data-whimsy="0"] { --bar-in: var(--radius-pill); }
 
-/* Origin mark shape per tier: Softish keeps the compass ring, Harsh squares
-   it to a registration mark. Middle is the unset default (rounded square). */
+/* Origin mark per tier; Middle is the unset default. */
 #origin-mark .om-ring,
 #origin-mark .om-ring-sq,
 #origin-mark .om-pip-sq { display: none; }
@@ -93,31 +80,25 @@
 :root[data-whimsy="2"] #origin-mark .om-ring-sq,
 :root[data-whimsy="2"] #origin-mark .om-pip-sq { display: inline; }
 
-/* No inner rule at Harsh. Unseen rather than `content: none`, so the rule is
-   still there to ease its corner when the tier changes (tokens.css, 1c): one
-   that stops existing appears at its end radius inside a card still easing.
-   A fence's ::after is its grain, not a rule, and still goes altogether. */
+/* No inner rule at Harsh. Transparent, not `content: none`, so its corner can
+   still ease when the tier changes (tokens.css, 1c). A fence's ::after is its
+   grain and goes. */
 :root[data-whimsy="2"] .card::after { border-color: transparent; }
 :root[data-whimsy="2"] .fence-card::after { content: none; }
 
-/* No lean at Harsh: a 1px black rectangle turned 1.5deg has no crisp edge.
-   `rotate` outright because tilt tokens can be set inline on :root. */
+/* No lean at Harsh (a turned hairline is not crisp). `rotate` outright because
+   tilt tokens can be inline on :root. */
 :root[data-whimsy="2"] .item { rotate: 0deg; }
 
-/* Stickies go flat: ruled edge, no adhesive band. --note-sheet is a faded
-   note's paper (cards.css), which this rule outranks and so has to read. */
+/* Stickies go flat. Reads --note-sheet (cards.css), since this outranks it. */
 :root[data-whimsy="2"] .item[data-type="note"] .card {
   background: var(--note-sheet, var(--note-paper));
-  /* --item-border, which is the ink here in the light and a dimmer line in the dark. */
+  /* Ink in the light, dimmer in the dark. */
   box-shadow: inset 0 0 0 var(--board-hairline) var(--item-border);
 }
 
-/* The title card's outline, faint: the full-ink edge every other card wears
-   here would box the board's name in. Its own declaration and not canvas.css's,
-   whose list ends in --item-shadow, which is `none` here and voids the whole
-   box-shadow, outline included. The same void hits the title card at Light
-   and the whimsy dial at Light and at Harsh, whose edges end in that list
-   too, so they take this outline rather than none. */
+/* A faint outline for the title card and whimsy dial. Their own rules list
+   --item-shadow, which is `none` here and voids the whole box-shadow. */
 :root[data-whimsy="2"] .title-card,
 :root[data-quality="light"]:not([data-q-shadows]) .title-card,
 :root[data-q-shadows="off"] .title-card,
@@ -138,8 +119,7 @@
 }
 @keyframes rise-plain { from { opacity: 0; transform: translateY(6px); } }
 
-/* Now-playing entrance per tier. Softish throws it (further under, smaller,
-   off-square before settling); Harsh slides only (no overshoot, no scale). */
+/* Now-playing entrance per tier. */
 :root[data-whimsy="0"] #nowplaying {
   --np-under: calc(100% + 44px);
   --np-shrink: 0.93;
@@ -156,10 +136,8 @@
 :root[data-whimsy="2"] #header-close:hover { transform: none; }
 :root[data-whimsy="2"] .sheet-close:hover { rotate: none; }
 
-/* Hamburger wave: three bars sample one sine at 0/120/240 degrees, Softish
-   only. Eight keyframe samples at 45-degree steps with linear timing (error
-   ~0.1px). Positive delays so the wave builds over its first lap. Behind
-   (hover: hover) because a latched :hover on touch is worse than no wave. */
+/* Hamburger wave, Softish only: three bars sample one sine 120 degrees apart.
+   Behind (hover: hover) so a latched touch hover does not loop it. */
 @media (hover: hover) {
   :root[data-whimsy="0"] #menu-btn:hover span {
     animation: menu-wave calc(var(--dur-base) * 5.95) linear infinite;
@@ -180,9 +158,8 @@
   75%           { transform: translateX(-3px); }
 }
 
-/* Whimsy stop labels: each name is a specimen of its tier, so faces and
-   weights are pinned (never --font-display or --display-weight, which are
-   what the slider moves). Both the panel row and the ghost card row. */
+/* Whimsy stop labels are specimens of their tiers: never --font-display or
+   --display-weight, which the slider moves. */
 .field-stops {
   display: flex;
   justify-content: space-between;
@@ -212,38 +189,25 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Quality: the two things that are not tokens
-
-   Backdrop-filter and animation/transition durations are properties, not
-   custom properties, so they must be cancelled where set — universal selector
-   with !important, same shape as prefers-reduced-motion.
+   Quality: what is not a token. Properties are cancelled with a universal
+   selector and !important.
    --------------------------------------------------------------------------- */
 
-/* Backdrop blur: re-sampled every frame, most expensive per pixel, least missed. */
+/* Backdrop blur is re-sampled every frame. */
 :root[data-quality="light"]:not([data-q-blur]) *,
 :root[data-q-blur="off"] * {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 
-/* Paper grain: a window-sized layer that multiply-blends with the page behind
-   it, repositioned on every pan frame and re-scaled - so resampled - on every
-   zoom frame (canvas/grain.ts). A blended layer cannot be composited past its
-   backdrop, which makes that a full-viewport repaint per frame for a texture
-   nobody looks at while the board is moving. `display: none` rather than
-   `opacity: 0`: a transparent layer is still painted and still blended.
-
-   #grain only, not the world-space grain on a fence or the Mobile sheet: those
-   ride inside the board's own transform, are composited once and cost nothing
-   per frame, so taking them away would be fidelity given up for no speed. */
+/* Paper grain is a blended window-sized layer repainted on every pan frame
+   (canvas/grain.ts). `display: none`: at opacity 0 it is still painted. Not the
+   grain on fences or the Mobile sheet, which costs nothing per frame. */
 :root[data-quality="light"]:not([data-q-grain]) #grain,
 :root[data-q-grain="off"] #grain { display: none; }
 
-/* Animations: catches hand-written durations the token flatten misses.
-   One lap as well as a hundredth of a millisecond: an `infinite` loop cut in
-   duration alone runs a hundred thousand laps a second, so every frame lands
-   at a random point in it - a strobe, and a frame asked for on every vsync for
-   as long as it is on screen. */
+/* Catches hand-written durations. One iteration too, or an `infinite` loop at
+   0.01ms strobes and asks for every frame. */
 :root[data-quality="light"]:not([data-q-anim]) *,
 :root[data-q-anim="off"] * {
   animation-duration: 0.01ms !important;
@@ -251,36 +215,17 @@
   transition-duration: 0.01ms !important;
 }
 
-/* And the canvas is exempt from that last line, at 0s rather than a hundredth
-   of a millisecond. The difference is not the length: it is whether a
-   transition runs at all.
-
-   `transition-property` is `all` until something says otherwise, and almost
-   nothing under #viewport does. A duration of 0.01ms therefore does not shorten
-   those elements' transitions - it gives them transitions they never had, on
-   every property, and the canvas is the one part of the app whose properties are
-   rewritten on every frame of a pan or a zoom. #world's transform, --iz and
-   every length derived from it, a card's left and top: each write became a
-   fresh compositor animation, sixty times a second, and Chrome on a phone
-   answered by re-rasterising the board over and over - which reads as every
-   card on screen unloading and loading again, at Light and at no other stop.
-
-   0s is the state those elements were in before this block: a transition whose
-   duration and delay sum to zero does not run and fires no event. Nothing under
-   #viewport waits on `transitionend` (the exits there are animations, which are
-   untouched above), so there is no event to lose - which is exactly why the
-   chrome outside it keeps the 0.01ms, where a lost `transitionend` would strand
-   a panel mid-close. */
+/* The canvas gets 0s. `transition-property` defaults to `all`, so 0.01ms would
+   start a transition on every per-frame write and Chrome on a phone would
+   re-rasterise the board. The chrome keeps 0.01ms because it waits on
+   `transitionend`, which 0s never fires; nothing under #viewport does. */
 :root[data-quality="light"]:not([data-q-anim]) :is(#viewport, #viewport *),
 :root[data-q-anim="off"] :is(#viewport, #viewport *) {
   transition-duration: 0s !important;
 }
 
-/* Where one lap ends on the wrong frame to hold, the answer the
-   prefers-reduced-motion block beside each animation already gives. Repeated
-   here because the dial cannot reach inside a media query. The splash is the
-   one that matters most: index.html sets the level before first paint, and a
-   splash card's last frame is invisible. */
+/* Where one lap ends on a wrong frame (a splash card's last is invisible), hold
+   what the reduced-motion blocks hold; the dial cannot reach into those. */
 :root[data-quality="light"]:not([data-q-anim]) :is(.splash-card, .splash-line),
 :root[data-q-anim="off"] :is(.splash-card, .splash-line) { animation: none; }
 :root[data-quality="light"]:not([data-q-anim]) .splash-card,
@@ -299,10 +244,6 @@
 
 /* ---------------------------------------------------------------------------
    System preferences
-
-   prefers-reduced-transparency: a different question from the quality blur
-   stop, with the same answer. Here (not base.css) because the fix is the
-   same universal+!important shape as the quality block above.
    --------------------------------------------------------------------------- */
 
 @media (prefers-reduced-transparency: reduce) {
@@ -312,13 +253,10 @@
   }
 }
 
-/* prefers-reduced-motion: a gentler equivalent, not none (audit 10-05 #8). The
-   duration flatten in status.css used to cut every fade along with every
-   movement, so menus, sheets, toasts and the panels blinked on and off. That
-   block now cuts only loops; this one takes the movement out and leaves the
-   opacity to fade at its usual pace. Here because this sheet is last: a later
-   @keyframes of the same name wins, and ask-in and note-land are dialog.css's.
-   A transition that is not a fade and is not listed below now plays. */
+/* prefers-reduced-motion: movement goes, fades stay (status.css cuts only
+   loops). Here because this sheet is last and a later @keyframes of the same
+   name wins (ask-in and note-land are dialog.css's). A movement transition not
+   listed below plays. */
 @media (prefers-reduced-motion: reduce) {
   /* Nothing lifts, leans, grows or overshoots. !important because the whimsy
      slider can write these inline on :root. */
@@ -355,10 +293,8 @@
     20%, 70% { opacity: 1; }
   }
 
-  /* The sliding panels wait where they rest, so only their opacity travels.
-     Each keeps its closed state: opacity 0 and visibility hidden. #nowplaying,
-     #tour, #tour-editor (chrome.css) and #busy (status.css) do the same beside
-     their own rules. */
+  /* Sliding panels only fade. #nowplaying, #tour, #tour-editor (chrome.css)
+     and #busy (status.css) do the same beside their own rules. */
   #sidebar,
   #header-panel,
   #drawer-window,
@@ -366,8 +302,8 @@
   .player-window,
   #toolbar-tools { transform: none; }
 
-  /* Things that slide to make room take it at once. Each list follows its own
-     rule's transition list in order: the fades keep their time, the move none. */
+  /* Each list follows its own rule's transition list in order: fades keep
+     their time, moves get none. */
   #toolbar { transition-duration: var(--dur-base), 0s, 0s; }
   #mobile-find-btn { transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-base), 0s; }
   #mobile-playlist { transition-duration: 0s; }
@@ -377,8 +313,8 @@
   .sheet-close:hover { rotate: none; }
   :root[data-whimsy="0"] #menu-btn:hover span { animation: none; }
 
-  /* Clean mode is a game made of flights and stays as it was: every duration
-     cut. Its own script holds the flights still (ui/clean/clean.ts). */
+  /* Clean mode cuts every duration; its script holds the flights still
+     (ui/clean/clean.ts). */
   :root.is-cleaning *,
   :is([class*="clean-"], [id^="clean-"]),
   :is([class*="clean-"], [id^="clean-"]) * {
@@ -387,9 +323,7 @@
   }
 }
 
-/* prefers-contrast: more — every dialog's scrim up to 78%. Not opaque, so the
-   board behind is still communicated. --scrim, which darkens in either scheme:
-   --ink is near white in the dark. */
+/* Scrims to 78%, using --scrim: --ink is near white in the dark. */
 @media (prefers-contrast: more) {
   #ask::backdrop,
   #credits::backdrop,
@@ -409,10 +343,8 @@
   }
 }
 
-/* Image/video cards have no .card, so no hairline of their own. When shadow
-   is removed (Harsh or quality dial), an inset ring on ::after replaces it.
-   ::after paints over .item-body so the ring is not hidden under the picture.
-   :not([data-bare]) — a cut-out has no card edge to trace. */
+/* Image and video cards have no .card: when the shadow goes, an inset ring on
+   ::after (over the picture) replaces it. Not on cut-outs. */
 :root[data-whimsy="2"] .item[data-type="image"]:not([data-bare])::after,
 :root[data-whimsy="2"] .item[data-type="video"]:not([data-bare])::after,
 :root[data-quality="light"]:not([data-q-shadows]) .item[data-type="image"]:not([data-bare])::after,

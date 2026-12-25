@@ -1,7 +1,6 @@
-// Native image decoding via sharp (libvips) for formats browsers cannot open.
-// HEIC/HEIF and large TIFFs. Returns PNG (lossless; the renderer re-encodes).
-// Camera RAW is deliberately excluded — it needs creative decisions this
-// module cannot make. Returns null on failure; never throws.
+// Native decoding via sharp (libvips) for HEIC/HEIF and large TIFFs, to PNG.
+// Camera RAW is excluded: it needs creative decisions. Returns null on failure;
+// never throws.
 
 import { extname } from 'node:path';
 import { log } from '../log.ts';

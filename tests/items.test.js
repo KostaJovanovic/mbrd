@@ -1,8 +1,5 @@
-// The accessible names cards carry (AUD-09). Cards used to be bare
-// <div class="item"> with no name, and every menu button was called only
-// "Actions" - a board of indistinguishable controls. These are the pure naming
-// helpers behind the fix; the DOM wiring and the full keyboard-selection model
-// are exercised in the browser smoke suite.
+// The accessible names cards carry: the pure naming helpers. The DOM wiring is
+// left to the browser suite.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,15 +24,8 @@ test('a whitespace-only name falls back rather than announcing blank', () => {
   assert.equal(itemAccessibleName({ name: '   ', type: 'audio' }), 'Untitled audio clip');
 });
 
-// ---------------------------------------------------------------------------
-// The index rung
-//
-// Between 40% and 10% a card stops drawing its body and draws what it is and
-// is called instead. wantsHead() decides which cards get that head, farKind()
-// the word above the rule. The split is one question - is there anything to
-// look at? A picture keeps the picture and takes no label; a type moving
-// across this line is a change to the far view, not a tidy-up.
-// ---------------------------------------------------------------------------
+// The index rung: between 40% and 10% a card with nothing to look at draws its
+// kind and name instead of its body (wantsHead(), farKind()).
 
 test('a card with nothing to look at says what it is', () => {
   for (const type of ['note', 'text', 'link', 'model', 'embed', 'generic', 'audio']) {
@@ -44,25 +34,21 @@ test('a card with nothing to look at says what it is', () => {
 });
 
 test('a card that is a picture is left to be one', () => {
-  // Image and video are pictures outright; a swatch's printed hex is its
-  // only name.
+  // A swatch's printed hex is its name.
   for (const type of ['image', 'video', 'swatch']) {
     assert.equal(wantsHead({ type, meta: {} }), false, `${type} should not`);
   }
 });
 
 test('album art is the stylesheet\'s business, not this list\'s', () => {
-  // An audio card only finds out whether it has art when it loads, so the
-  // head is always built and hidden over a sleeve by :has(.card-cover) in
-  // items.css - deciding here would mean rebuilding the card on arrival.
+  // Art arrives late, so the head is built anyway and hidden by
+  // :has(.card-cover) in items.css.
   assert.equal(wantsHead({ type: 'audio', meta: { cover: 'abc' } }), true);
   assert.equal(wantsHead({ type: 'generic', meta: { cover: 'abc' } }), true);
 });
 
 test('the three that already have a label of their own are left alone', () => {
-  // A fence's own plate already shows its name at the region's size; the
-  // title card's name is already large; a hint talks to the person, not the
-  // board, and is stripped on the way into a file.
+  // A fence and the title card show their names; a hint is not part of the board.
   for (const type of ['fence', 'title', 'ghost']) {
     assert.equal(wantsHead({ type, meta: {} }), false, `${type} should not`);
   }
@@ -74,19 +60,16 @@ test('an item with no meta at all is still answerable', () => {
 });
 
 test('the kind is the extension, because that is the informative part', () => {
-  // PDF, OBJ and WAV say something "file" and "model" cannot - the card's
-  // own kicker, see cardShell in canvas/renderers.ts.
+  // The card's kicker, cardShell in canvas/renderers.ts.
   assert.equal(farKind({ type: 'generic', name: 'report.pdf', meta: {} }), 'pdf');
   assert.equal(farKind({ type: 'model', name: 'bracket.obj', meta: {} }), 'obj');
-  // meta.ext wins where the importer recorded one: a renamed file still is
-  // what it was.
+  // meta.ext wins: a renamed file is still what it was.
   assert.equal(farKind({ type: 'audio', name: 'take 3', meta: { ext: 'flac' } }), 'flac');
   assert.equal(farKind({ type: 'audio', name: 'take 3', meta: { ext: '.flac' } }), 'flac');
 });
 
 test('an ext that is not a string is ignored, not thrown on', () => {
-  // A hand-edited .mbrd can hold anything there. farKind() runs in
-  // buildItem(), and a throw stopped sync() before the later cards mounted.
+  // A throw in buildItem() would stop sync() before the later cards mount.
   for (const ext of [5, true, {}, ['pdf']]) {
     assert.equal(farKind({ type: 'generic', name: 'report.pdf', meta: { ext } }), 'pdf');
     assert.equal(farKind({ type: 'link', meta: { ext } }), 'link');
@@ -101,21 +84,18 @@ test('the type word is the fallback for the things that were never files', () =>
 });
 
 test('a note prints no kind at all', () => {
-  // A sticky is not a specimen - a note's name is its first line, a
-  // sentence a classification would sit on top of.
+  // A note's name is its own first line.
   assert.equal(farKind({ type: 'note', name: 'Ring Marta about the scaffolding', meta: {} }), '');
 });
 
 test('a note is named for its words, not its heading mark', () => {
-  // meta.text marks a heading line "# " or "## " (canvas/note-model.ts). The
-  // name came off that line whole, so Find, the Timeline and the far view all
-  // printed "# Note A".
+  // meta.text marks a heading "# " or "## " (canvas/note-model.ts).
   assert.equal(noteNameOf('# Note A\nbody'), 'Note A');
   assert.equal(noteNameOf('## Smaller\n'), 'Smaller');
   assert.equal(noteNameOf('Plain first line'), 'Plain first line');
   assert.equal(noteNameOf('# '), 'Note', 'a heading with no words falls back');
   assert.equal(noteNameOf('#hashtag stays'), '#hashtag stays', 'only the mark and its space');
-  // A name taken by an older build still carries it, and comes off on screen.
+  // A stored name may carry the mark; it comes off on screen.
   assert.equal(shownName({ type: 'note', name: '# Note A' }), 'Note A');
   assert.equal(itemAccessibleName({ type: 'note', name: '# Note A' }), 'Note A');
   // Anything else keeps its name as it is.

@@ -1,16 +1,8 @@
 // The order main.ts brings the app up in.
 //
-// About a dozen of main.ts's forty init*() calls are ordered for a stated
-// reason ("before initSidebar()", etc.), previously held up only by a comment.
-// Getting one wrong fails silently and only in one state - a slider paints
-// wrong, a flyout stops closing - and there's no browser-driven suite to catch
-// it. So the constraints are data here (BEFORE), checked against main.ts's
-// actual order, each row carrying its reason.
-//
-// This deliberately does not compute the order - a resolver is the wrong
-// shape for a boot that reads as an interleaved narrative. It only checks the
-// hand-written order against its own stated reasons. An init with no ordering
-// requirement (most of them) needs no row.
+// Some init*() calls must run in order, and a wrong order fails silently in one
+// state only. BEFORE states each constraint with its reason and is checked
+// against main.ts; an init with no ordering need has no row.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,11 +11,7 @@ import { join } from 'node:path';
 
 const MAIN = join(import.meta.dirname, '..', 'web', 'assets', 'js', 'main.ts');
 
-/**
- * Every call in main.ts's boot that something else is ordered against, read
- * off the source so the two can't disagree. Only top-level calls count - a
- * name inside a callback runs later and isn't part of the sequence.
- */
+/** main.ts's top-level calls in order; calls inside callbacks run later. */
 function bootSequence() {
   const src = readFileSync(MAIN, 'utf8');
   const order = [];
@@ -36,11 +24,7 @@ function bootSequence() {
   return order;
 }
 
-/**
- * X must be called before Y, and why. The reason is the load-bearing column,
- * condensed from the comment over that call in main.ts, so deleting a row
- * means deciding something visible.
- */
+/** X must be called before Y, and why. */
 const BEFORE = [
   ['initOverlays', 'initErrors',
     'a toast is how an error is reported, and until initOverlays runs notify.ts '
@@ -113,9 +97,8 @@ test('nothing in the table is called twice, which would make "before" meaningles
 });
 
 test('the boot is still one block near the top of the file', () => {
-  // A guard on the guard: bootSequence() reads column-zero calls, so a boot
-  // that grew a second half deeper down would be checked against an order that
-  // no longer describes it. initStorage() is the last thing wired.
+  // bootSequence() reads column-zero calls; a boot continuing elsewhere would
+  // escape the table. initStorage() is wired last.
   const order = bootSequence();
   const end = order.indexOf('initStorage');
   assert.ok(end > 0, 'initStorage is the end of the wiring block');

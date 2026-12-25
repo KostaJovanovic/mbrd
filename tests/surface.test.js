@@ -1,25 +1,14 @@
-// The drawing surface, on an engine that has half of one. canvas/surface.ts
-// is the single door to every picture this app derives, so a fault here is
-// never one missing picture - it's all of them, silently, since every
-// caller treats "no surface" as "leave the original alone". This file
-// guards the second kind of absence: the module used to fall back to an
-// element only when `new OffscreenCanvas()` *threw*, missing the case where
-// the constructor works but `getContext('2d')` answers null. No engine has
-// been confirmed to do that; kept because the gap is real and cheap to close.
-// Every stub is deliberately uncooperative - a stub that answers everything
-// is exactly why none of this was caught.
+// canvas/surface.ts on engines with half a canvas. It is the door to every
+// derived picture, and a fault is silent: callers read "no surface" as "leave
+// the original". Every stub is deliberately uncooperative.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { surface, surfaceToBlob, surfaceToPicture, canvasReads } from '../web/assets/js/canvas/surface.ts';
 
-/**
- * A 2D context with the members the Surface type names, and nothing else.
- * `reads` is what getImageData does: 'blank' is fingerprinting protection
- * answering with nothing, 'noise' perturbs the low bits, 'throws' is a
- * tainted canvas, 'true' is a browser behaving.
- */
+/** A minimal 2D context. `reads` is what getImageData does: 'blank' is
+ *  fingerprinting protection, 'noise' perturbs low bits, 'throws' is tainted. */
 const fakeCtx = (reads = 'blank') => {
   let fill = '#000000';
   return {
@@ -46,12 +35,8 @@ const fakeCtx = (reads = 'blank') => {
   };
 };
 
-/**
- * Install an engine for the length of one call. `offscreen`: 'none' has no
- * global, 'throws' refuses to build it, 'no-2d' is Firefox on Android,
- * 'works' is everything else. `element` is whether a document exists to
- * make a `<canvas>` in.
- */
+/** A stub engine. `offscreen`: 'none', 'throws', 'no-2d' (null context) or
+ *  'works'. `element`: whether a document can make a `<canvas>`. */
 function engine({
   offscreen = 'works', element = true, encodes = ['image/png'], reads = 'blank',
 } = {}) {
@@ -107,9 +92,7 @@ function engine({
 }
 
 test('an OffscreenCanvas that gives no 2D context falls through to an element', () => {
-  // The regression: Firefox on Android's constructor works but the context
-  // does not, and the old code stopped there and answered null - every
-  // caller reads that as "leave it alone", so the app derived no pictures at all.
+  // A constructor that works with a null context must still fall through.
   const eng = engine({ offscreen: 'no-2d' });
   try {
     const face = surface(64, 64);
@@ -151,8 +134,7 @@ test('no OffscreenCanvas at all is the element path', () => {
 });
 
 test('with neither there is no surface, and that is a null rather than a throw', () => {
-  // This is this module in a Node test - keeps it importable by
-  // tests/imports.test.js like every other module.
+  // This is Node: the module stays importable (tests/imports.test.js).
   const eng = engine({ offscreen: 'none', element: false });
   try {
     assert.equal(surface(64, 64), null);
@@ -190,9 +172,8 @@ test('smoothing is set on whichever surface came back', () => {
 // ---------------------------------------------------------------------------
 
 test('a type the engine cannot write comes back as PNG rather than as nothing', async () => {
-  // convertToBlob rejects an unsupported type where toBlob silently
-  // substitutes; a caller written for the second loses the picture on the
-  // first. No version of Safari writes WebP from a canvas - this is that engine.
+  // convertToBlob rejects an unsupported type where toBlob substitutes. Safari
+  // writes no WebP.
   const eng = engine({ offscreen: 'works', encodes: ['image/png', 'image/jpeg'] });
   try {
     const out = await surfaceToBlob(surface(8, 8), 'image/webp', 0.8);
@@ -223,8 +204,7 @@ test('surfaceToPicture: WebP where the engine writes it', async () => {
 });
 
 test('surfaceToPicture: JPEG on Safari, and the PNG kept when alpha must survive', async () => {
-  // The posters, slides and display copies would rather have a JPEG than a
-  // forty-megabyte PNG; a cut-out would rather have the PNG than black corners.
+  // JPEG beats a huge PNG, but a cut-out needs the PNG's alpha.
   for (const offscreen of ['works', 'none']) {
     const eng = engine({ offscreen, encodes: ['image/png', 'image/jpeg'] });
     try {
@@ -246,9 +226,7 @@ test('surfaceToPicture: no JPEG encoder either is still a picture, not nothing',
 });
 
 test('a canvas with neither method answers null instead of throwing', async () => {
-  // The same half-an-engine one method further on: calling the method the
-  // other kind of canvas has is a TypeError out of a promise nobody expected
-  // to reject.
+  // A missing method must not reject with a TypeError.
   const out = await surfaceToBlob({ canvas: { width: 8, height: 8 }, ctx: fakeCtx() }, 'image/webp', 0.8);
   assert.equal(out, null);
 });
@@ -256,14 +234,9 @@ test('a canvas with neither method answers null instead of throwing', async () =
 // ---------------------------------------------------------------------------
 // Whether the pixels come back
 // ---------------------------------------------------------------------------
-//
-// Firefox's fingerprinting protection and Safari's Lockdown Mode answer a
-// canvas read with blank or randomised data, not an error - nothing throws
-// or logs, so a poster's flat-frame check would discard every frame and the
-// palette would find no colour anywhere. canvasReads() stands in for that
-// check; see its docstring for why it's never actually been seen to fire.
-// It remembers a yes and re-asks after a no (Firefox prompts mid-session),
-// so test order does not matter *except* the yes must come last.
+// Firefox's fingerprinting protection and Safari's Lockdown Mode answer a read
+// with blank or random data, not an error. canvasReads() remembers a yes and
+// re-asks after a no, so the yes must come last.
 
 test('a browser that hands back blank pixels is not readable', () => {
   const eng = engine({ reads: 'blank' });
@@ -293,8 +266,7 @@ test('no canvas at all reads as not readable rather than throwing', () => {
 });
 
 test('the randomising form of the protection is not treated as blocking', () => {
-  // It perturbs a few least-significant bits, harmless to a flat-frame check
-  // or a palette. Reading it as "blocked" would refuse a browser that works.
+  // Low-bit noise is harmless to a flat-frame check or a palette.
   const eng = engine({ reads: 'noise' });
   try {
     assert.equal(canvasReads(), true);
@@ -304,7 +276,7 @@ test('the randomising form of the protection is not treated as blocking', () => 
 });
 
 test('a yes is remembered, so the loops that ask do not pay for it', () => {
-  // Last on purpose: asserts the yes above *stays* settled once the engine is gone.
+  // Last on purpose: the yes above stays settled.
   const eng = engine({ offscreen: 'none', element: false });
   try {
     assert.equal(canvasReads(), true, 'a browser that reads once was asked again');

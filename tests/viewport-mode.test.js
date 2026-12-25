@@ -67,8 +67,7 @@ test('the scripts and the three sheets agree on what a phone held sideways is', 
 test('the panel fills the screen from 600px down, narrower than the phone layout', () => {
   assert.equal(panelFillsScreen(query => ({ matches: query === '(max-width: 600px)' })), true);
   assert.equal(panelFillsScreen(query => ({ matches: query === '(max-width: 700px)' })), false);
-  // The script and the sheet ask the same width, or a tap in a floating panel
-  // closes it, or a full-screen one pans a board nobody can see.
+  // Script and sheet must ask the same width.
   const css = appCss();
   const at = css.indexOf('@media (max-width: 600px) {\n  /* And with the panel open');
   assert.ok(at > 0, 'the full-screen panel has its own 600px block');
@@ -144,9 +143,7 @@ test('the Mobile sheet is clipped to the window and rounds only a real edge', ()
   assert.equal(atTop.topRadius, 'var(--radius)');
   assert.equal(atTop.bottomRadius, '0px', 'the far edge is off screen and stays square');
 
-  // Scrolled into the middle: both edges outside the window, so the box is
-  // the window - the whole saving, since this answer does not change while
-  // the scroll stays in the middle and the caller writes nothing.
+  // Mid-board the box is the window, so the caller writes nothing.
   const mid = sheetBox({ left: 16, width: 358, top: -900, bottom: 3100 }, W, H);
   assert.deepEqual([mid.x, mid.y, mid.w, mid.h], [16, 0, 358, H]);
   assert.equal(mid.topRadius, '0px');
@@ -172,23 +169,18 @@ test('the Mobile masthead is written only while it is on screen', () => {
   assert.equal(top.visible, true);
   assert.equal(top.y, 20, 'the band stands on the board edge, its own height above it');
 
-  // Scrolled away for good: the board's top edge is above the window, so
-  // the band hanging off it is further above still and not written at all.
+  // Board top above the window: the band is further up, not written.
   assert.equal(mastShift({ top: -1 }, headerH, H).visible, false);
   assert.equal(mastShift({ top: 0 }, headerH, H).visible, false);
 
-  // A board whose top edge has not reached the window yet - a very short
-  // board on a very tall window, scrolled to its bottom stop.
+  // A short board on a tall window, not yet reaching it.
   assert.equal(mastShift({ top: H + headerH + 1 }, headerH, H).visible, false);
   assert.equal(mastShift({ top: H + headerH - 1 }, headerH, H).visible, true);
 });
 
 test('no view frame writes an inherited custom property onto #viewport', async () => {
-  // #viewport is an ancestor of #world; a custom property written there on
-  // a pan frame invalidates every mounted card's computed style. --iz is
-  // published to #world and only when the view settles for this reason; the five
-  // Mobile board properties used to be published here unguarded, on a
-  // layout with no zoom at all. They now live on the elements that read them.
+  // A custom property on #viewport during a pan restyles every mounted card.
+  // --iz goes to #world, and only on settle.
   const viewport = await readFile(
     new URL('../web/assets/js/canvas/viewport.ts', import.meta.url), 'utf8');
   const paint = viewport.match(/_paint\(\)\s*\{[\s\S]*?\n  \}/)?.[0] || '';
@@ -303,10 +295,8 @@ test('on a phone the board is laid out four times over and shown as large as eve
 });
 
 test('Mobile masthead title preserves a trailing space while it is edited', async () => {
-  // The shared inline board-name editor, used by both the masthead and the
-  // Desktop title card. Lifted out of main.ts into ui/board-title.ts.
-  // The editor itself is util.ts's editInline(), which runs the sanitiser
-  // on textContent: innerText omits the trailing space a second word needs.
+  // editInline() (util.ts) sanitises textContent: innerText drops the trailing
+  // space a second word needs.
   const [mod, util] = await Promise.all([
     readFile(new URL('../web/assets/js/ui/board-title.ts', import.meta.url), 'utf8'),
     readFile(new URL('../web/assets/js/util.ts', import.meta.url), 'utf8'),
@@ -372,8 +362,7 @@ test('Mobile viewport has side gutters and finite vertical bounds', () => {
     'the board cannot scroll past its bottom edge');
 });
 
-// The rubber band. Four properties; the middle two are the ones every
-// clamped-damped-value implementation gets wrong.
+// The rubber band.
 test('a held Mobile board follows past its edge, by less and less', () => {
   const vp = new Viewport(element(), element());
   vp.setBoardMode('mobile', 384, 384, -1216);
@@ -419,8 +408,7 @@ test('nothing but a finger gets the soft edge', () => {
   vp.setBoardMode('mobile', 384, 384, -1216);
   vp.fit([]);
   const top = vp.pan.y;
-  // Wheel, trackpad and keyboard nudges all come through panByScreen, and
-  // none is a gesture a boundary can distinguish.
+  // Wheel, trackpad and keys come through here too.
   vp.panByScreen(0, 100);
   assert.equal(vp.pan.y, top, 'the hard clamp is still the default');
 });
@@ -434,8 +422,7 @@ test('letting go past the edge brings the board back', () => {
   vp.panByScreen(0, 300);
   assert.ok(vp.pan.y > top);
 
-  // One frame, a long way into the settle: the curve must have arrived,
-  // not merely be heading there - what SETTLE_EPS decides.
+  // One late frame: the curve must have arrived (SETTLE_EPS).
   const rAF = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = cb => { cb(performance.now() + 2000); return 1; };
   try {
@@ -456,8 +443,7 @@ test('a press that is no pan does not leave the board past its edge', () => {
   vp.dragging = false;   // the settle starts; the stub rAF never runs it
   assert.ok(vp.pan.y > top);
 
-  // A tap on a widget or a selected card mid-settle: the press stops the
-  // animation, and the board must still come home.
+  // A tap mid-settle: the board must still come home.
   const rAF = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = cb => { cb(performance.now() + 2000); return 1; };
   try {
@@ -516,8 +502,7 @@ test('Mobile viewport follows a changing content bottom', () => {
 });
 
 test('Mobile suppresses Desktop spatial guides without changing their settings', () => {
-  // Both must be asked for - the web is off by default - or the
-  // assertions below would pass on a board that never wanted them.
+  // The web is off by default, so ask for it.
   const settings = { axes: true };
   setSetting('web', true);
   assert.equal(axesVisible(settings, 'mobile'), false);
@@ -537,12 +522,8 @@ test('Mobile board mode hides the ruler and zoom controls at every screen width'
 });
 
 test('the Playlist lens shows the player and hides the canvas, outside any width query', async () => {
-  // Playlist is a lens on a Mobile board, entered by the switch - keyed on
-  // data-feed-lens="playlist" and living above every @media block, same
-  // shape as the #zoom-ctl hide above. A width query would give a wide
-  // tablet the canvas instead. Both lenses cover the canvas, so the
-  // world-space viewport is hidden for all of Mobile, keyed on the mode,
-  // not the lens.
+  // Keyed on data-feed-lens above every @media block, or a wide tablet gets the
+  // canvas. #viewport hides on the mode, not the lens.
   const css = await readFile(
     new URL('../web/assets/css/mobile.css', import.meta.url), 'utf8');
   const show = css.match(/:root\[data-board-mode="mobile"\]\[data-feed-lens="playlist"\] #mobile-playlist \{\s*display:\s*block;\s*\}/);
@@ -573,21 +554,16 @@ test('Fit and recenter centre in the room an open sidebar leaves', () => {
 });
 
 test('the feed surface is a sibling of #viewport, never a child of it', async () => {
-  // #viewport has paint containment and publishes --iz to its subtree; a
-  // feed nested inside would inherit that property and hit the
-  // whole-board invalidation canvas/mobile-frame.ts exists to avoid.
+  // Nested, the feed would take the invalidation canvas/mobile-frame.ts avoids.
   const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
   const viewportClose = html.indexOf('<aside id="sidebar"');
   const feedAt = html.indexOf('id="mobile-feed"');
   assert.ok(feedAt > -1, 'the feed surface is in the markup');
   assert.ok(feedAt < viewportClose, 'and it stands before the sidebar, after #viewport');
-  // The div is not inside the #viewport block: everything from #viewport
-  // to its close comes before #mobile-feed.
+
   const viewportOpen = html.indexOf('<div id="viewport">');
   const worldClose = html.indexOf('<div id="marquee" hidden></div>');
-  // Found before ordered: indexOf returning -1 - exactly what a renamed or
-  // reformatted element produces - would make the chain below true for
-  // free, passing on the edit most likely to break the ordering.
+  // Found before ordered: -1 would pass the chain below.
   assert.ok(viewportOpen > -1, 'no <div id="viewport"> in the markup');
   assert.ok(worldClose > -1, 'no #marquee - the end of the viewport block has moved');
   assert.ok(viewportOpen < worldClose && worldClose < feedAt,

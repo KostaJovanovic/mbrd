@@ -1,8 +1,6 @@
-// What the desktop package ships, checked from the source, since no build runs
-// here. FileAnalyser 9.8 shipped with no title bar because its chrome pages were
-// left out of the package, and its updaters find a release file by the part of
-// the name before the version. Both break silently, so both are held here.
-// Reads every file as text: the shell is a second package with its own install.
+// What the desktop package ships, read as text since no build runs here: the
+// chrome pages are in the package, and the updaters find each release file by
+// its name. Both break silently.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +29,7 @@ function exportedPattern(name) {
   return new RegExp(m[1], m[2]);
 }
 
-/** Top-level key -> artifactName, walked line by line as tests/download.test.js once did. */
+/** Top-level key -> artifactName. */
 const artifacts = new Map();
 {
   let key = '';
@@ -80,8 +78,7 @@ test('the builder names four files, each with the version', () => {
 });
 
 test('the .deb has the homepage and the maintainer its format requires', () => {
-  // electron-builder refuses to build a .deb without both, and builds one only
-  // on Linux, so the v0.381 release was the first to find the missing homepage.
+  // A .deb is built only on Linux, so a missing one shows first at release.
   const pkg = JSON.parse(read(join(DESKTOP, 'package.json')));
   assert.match(pkg.homepage ?? '', /^https:\/\/\S+$/,
     'desktop/package.json has no homepage, and electron-builder refuses to build the .deb without one');
@@ -129,9 +126,8 @@ test('electron-builder writes no update file and publishes nothing', () => {
 });
 
 test('the start-up cleanup of an old update cannot throw', () => {
-  // The installer that updated the app starts it again before it exits, so its
-  // file is still locked when startUpdates() clears the download folder. A bare
-  // rmSync there threw EBUSY as an uncaught exception in main (0.336).
+  // The installer is still running, and its file locked, when startUpdates()
+  // clears the download folder: a bare rmSync throws EBUSY in main.
   const m = /export function startUpdates\([\s\S]*?\n\}/.exec(updates);
   assert.ok(m, 'no `export function startUpdates(` in desktop/updates.ts - has it moved?');
   assert.doesNotMatch(m[0], /\brmSync\(/, 'startUpdates() removes a file with a bare rmSync - use tidy()');

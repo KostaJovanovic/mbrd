@@ -1,17 +1,11 @@
-/* =========================================================
-   mbrd - the text editor (ui/editor/view.ts), inside the viewer.
-   Laid out as Microsoft Word is: one ribbon of groups across the top, with a gallery of styles and the close at its end,
-   the page on a desk, and a status bar along the foot. Made of the
-   board's materials - its paper and grain, its glass and corners
-   (chrome.css, items.css) - so it is Word's plan in this app's hand.
-   ========================================================= */
+/* The text editor (ui/editor/view.ts) inside the viewer: Word's plan (ribbon,
+   page on a desk, status bar) in the board's materials. Also the phone layout,
+   find, outline and screenplay. */
 
-/* The whole window: writing wants the room. It ends above a phone's keyboard,
-   whose height ui/viewer.ts writes into --kb. */
+/* Full window, ending above a phone's keyboard (--kb, ui/viewer.ts). */
 #viewer[data-edit] {
   --ed-inset: env(safe-area-inset-top, 0px);
-  /* The ribbon, one band flush with the window's edges. A desk has no title
-     row - the name is on the sheet - and a phone gives it one for its top bar. */
+  /* Only a phone has a title row, for its top bar. */
   --ed-title-h: 0px;
   --ed-close-w: 56px;
   --ed-ribbon-h: 76px;
@@ -27,13 +21,10 @@
   box-shadow: none;
   background: var(--paper);
 }
-/* The head keeps only its close, as the ribbon's last cell: the right end of
-   the band, a rule before it as between groups. The name is the sheet's. */
+/* The head is only its close, as the ribbon's last cell. */
 #viewer[data-edit] #viewer-head {
   position: absolute;
   z-index: 4;
-  /* The whole band's height, so its rule runs from the window's top edge as
-     the groups' do. */
   top: var(--ed-inset);
   right: env(safe-area-inset-right);
   width: var(--ed-close-w);
@@ -48,7 +39,6 @@
 }
 #viewer[data-edit] #viewer-names { display: none; }
 #viewer[data-edit] #viewer-close { pointer-events: auto; }
-/* The viewer's body gives up its grid and its padding: the editor lays out its own room. */
 #viewer[data-edit] #viewer-body {
   display: flex;
   place-items: stretch;
@@ -64,7 +54,7 @@
   min-height: 0;
 }
 
-/* The board's paper grain: the same tile, blend and dial as #grain (base.css). */
+/* Same tile, blend and dial as #grain (base.css). */
 .ed-grain {
   position: absolute;
   inset: 0;
@@ -74,17 +64,13 @@
   opacity: calc(0.8 * var(--grain));
   pointer-events: none;
 }
-/* In the dark, turned over as base.css turns #grain. */
 :root[data-scheme="dark"] .ed-grain {
   filter: invert(1);
   mix-blend-mode: screen;
   opacity: calc(0.6 * var(--grain));
 }
 
-/* ── The ribbon ─────────────────────────────────────────────────────────────
-   Word's, without its tabs or its names: every group in one row, a rule
-   between groups. One band across the top of the
-   window, edge to edge, in the board's card paper, the close at its end. */
+/* ── The ribbon ── */
 
 .ed-bar {
   position: absolute;
@@ -107,12 +93,9 @@
   display: flex;
   align-items: stretch;
   height: 100%;
-  /* The right end is the head's close (#viewer-head above). No room above:
-     that is the groups' own (.ed-group), so the rules between them run from
-     the window's top edge rather than stopping short of it. */
+  /* The right end is left for the close (#viewer-head). */
   padding: 0 var(--ed-close-w) 0 4px;
-  /* Never scrolled: the ribbon folds to fit (below). What still does not fit
-     at a text size far past the default is clipped rather than scrolled. */
+  /* Never scrolls: it folds to fit (below). */
   overflow: hidden;
 }
 .ed-group {
@@ -128,7 +111,6 @@
   align-items: center;
   gap: 4px;
 }
-/* Small commands stacked, as Word stacks Find over Replace. */
 .ed-stack { display: flex; flex-direction: column; gap: 2px; }
 .ed-stack .ed-btn { justify-content: flex-start; height: 28px; }
 .ed-btn {
@@ -152,7 +134,7 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .ed-find > * + * { border-left: 1px solid var(--rule); }
-/* 16, even, in the 32 and 28 buttons: 17 put every icon on a half pixel. */
+/* Even, or icons land on half pixels in the 32 and 28px buttons. */
 .ed-btn .ico { width: 16px; height: 16px; color: var(--ink-3); transition: color var(--dur-fast) var(--ease); }
 @media (hover: hover) {
   .ed-btn:hover:not(:disabled) { background: var(--paper-2); color: var(--accent-deep); }
@@ -164,17 +146,16 @@
 :is(.ed-btn.is-active, .ed-btn[aria-pressed="true"]) .ico { color: inherit; }
 .ed-btn:disabled { color: var(--ink-3); opacity: 0.6; cursor: default; }
 .ed-bold { font-weight: 700; }
-/* A serif at every whimsy, where --font-display can be the sans: an italic reads as one only in a serif. */
+/* Serif: an italic only reads as one in a serif. */
 .ed-italic { font-family: var(--font-serif); font-style: italic; font-size: var(--t-body); }
 .ed-strike { text-decoration: line-through; }
-/* A highlighter's stroke under the letter, not a fill: a filled button reads as pressed. */
+/* A stroke, not a fill, which would read as pressed. */
 .ed-highlight {
   text-decoration: underline var(--highlight);
   text-decoration-thickness: 0.5em;
   text-underline-offset: -0.3em;
   text-decoration-skip-ink: none;
 }
-/* A large command, its glyph over its word, as Word draws the ones a group leads with. */
 .ed-big {
   flex-direction: column;
   gap: 6px;
@@ -184,17 +165,15 @@
   font-size: var(--t-tiny);
 }
 .ed-big .ico { width: 22px; height: 22px; }
-/* More, in a gallery: a chevron turned down, since it opens a list. */
 .ed-more .ico { order: 2; width: 11px; height: 11px; rotate: 90deg; }
-/* The Style button that stands in for the gallery: a folded ribbon's and a phone's, not a wide desk's. */
+/* Stands in for the gallery when folded and on a phone. */
 .ed-compact { display: none; }
-/* Where a phone's toolbar starts its second row. */
+/* Phone only: the toolbar's second row. */
 .ed-break { display: none; }
 
-/* ── The ribbon folding (ui/editor/view.ts fold) ─────────────────────────────
-   Each step adds its class to the ones before, until the ribbon fits. */
+/* ── Folding (fold(), ui/editor/view.ts) ── classes add up until it fits. */
 
-/* One: the gallery becomes a Style button - a field naming the line, whose chevron opens the list. */
+/* One: the gallery becomes a Style button. */
 .is-fold-1 .ed-gallery { display: none; }
 .is-fold-1 .ed-compact { display: flex; }
 .is-fold-1 .ed-style {
@@ -205,22 +184,20 @@
   background: var(--paper-2);
 }
 .is-fold-1 .ed-style .ed-btn-word { overflow: hidden; text-overflow: ellipsis; }
-/* Two: Vomit Mode is its one button - what it is moves into its list - and Super a glyph. */
+/* Two: Vomit Mode's info moves into its list; Super is a glyph. */
 .is-fold-2 .ed-info { display: none; }
 .is-fold-2 .ed-super { flex-direction: row; min-width: 32px; height: 32px; padding: 0 8px; }
 .is-fold-2 .ed-super .ed-btn-word { display: none; }
 .is-fold-2 .ed-super .ico { width: 16px; height: 16px; }
-/* Three: the small commands lose their words, and the view's two stack as Find and Replace do.
-   Each keeps its name in its tooltip. */
+/* Three: no words (tooltips keep them), view buttons stack, groups close up. */
 .is-fold-3 :is(.ed-stack, .ed-show) .ed-btn-word { display: none; }
-/* And the groups close up, so the narrowest desk still takes the lot (a phone's toolbar begins below it). */
 .is-fold-3 .ed-group { padding: 0 6px; }
 .is-fold-3 .ed-stack .ed-btn { justify-content: center; }
 .is-fold-3 .ed-show .ed-group-body { flex-direction: column; justify-content: center; gap: 2px; }
 .is-fold-3 .ed-show .ed-btn { flex-direction: row; min-width: 32px; height: 28px; padding: 0 8px; }
 .is-fold-3 .ed-show .ico { width: 16px; height: 16px; }
 
-/* A gallery: Word's Styles, each tile a sample of the line it makes. */
+/* Style gallery. */
 .ed-tile {
   flex: none;
   display: flex;
@@ -252,20 +229,18 @@
 .ed-tile[data-el] { width: 84px; font-family: 'Courier Prime', 'Courier New', Courier, var(--font-mono); font-size: var(--t-tiny); }
 .ed-tile[data-el="scene"] { font-weight: 700; }
 
-/* The Vomit Mode countdown, in the status bar, in figures that do not jitter. */
+/* Vomit Mode countdown. */
 .ed-timer {
   color: var(--accent-deep);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ed-timer:empty { display: none; }
-/* Locked text fades back: still there to read, plainly not there to change.
-   A highlight, painted over the page without a node added to it.
-   Always under .ed-page: a bare ::highlight() is worked out for every element
-   on the page as well, each time its style is, cards on the board included. */
+/* Locked text. Always scope ::highlight() under .ed-page: bare, it is worked
+   out for every element, cards included. */
 .ed-page ::highlight(ed-locked) { color: var(--ink-3); }
 
-/* ── Find and replace: a second pill, hung under the first ───────────────── */
+/* ── Find and replace ── */
 
 .ed-find {
   position: absolute;
@@ -284,8 +259,7 @@
   box-shadow: var(--shadow-1);
 }
 .ed-find[hidden] { display: none; }
-/* The bar stretches its children, but .ed-btn's fixed 32px did not, so the
-   previous, next and close buttons hung from the top, their icons 5px high. */
+/* Or .ed-btn's fixed height hangs them from the top. */
 .ed-find .ed-btn { height: auto; }
 .ed-find input {
   flex: 0 1 200px;
@@ -310,12 +284,11 @@
 }
 .ed-find-n:empty { min-width: 0; padding: 0; }
 
-/* The Custom Highlight API: painted over the page without a node added to it.
-   An engine without it still finds - it scrolls to each match - and paints nothing. */
+/* Custom Highlight API; without it find still scrolls, painting nothing. */
 .ed-page ::highlight(ed-find) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .ed-page ::highlight(ed-find-now) { background-color: var(--accent); color: var(--accent-fg); }
 
-/* ── The outline: a glass panel down the left, as the board's sidebar is ─── */
+/* ── The outline ── */
 
 .ed-outline {
   position: absolute;
@@ -358,7 +331,7 @@
 .ed-ol-item.is-here { color: var(--ink); background: var(--paper-3); }
 .ed-ol-empty { margin: 0; padding: 7px 10px; color: var(--ink-3); font-size: var(--t-small); }
 
-/* ── The status bar: along the foot, as Word's ───────────────────────────── */
+/* ── The status bar ── */
 
 .ed-status {
   position: absolute;
@@ -381,7 +354,7 @@
 }
 .ed-counts { display: flex; gap: 12px; }
 .ed-status-end { display: flex; align-items: center; gap: 12px; }
-/* Page zoom: out, the level (which puts it back to 100%), in. */
+/* Page zoom; pressing the level resets to 100%. */
 .ed-zoom { display: flex; align-items: center; }
 .ed-zoom .ed-btn { min-width: 26px; height: 24px; padding: 0 4px; }
 .ed-zoom .ed-btn .ico { width: 14px; height: 14px; }
@@ -393,25 +366,19 @@
 }
 .ed-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-/* ── The desk and the page ──────────────────────────────────────────────── */
+/* ── The desk and the page ── */
 
-/* The desk scrolls under the floating controls, as the board moves under its
-   glass; the room below the page keeps the last line off the bottom edge. */
 .ed-scroll {
   position: absolute;
   inset: 0 0 var(--ed-status-h);
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--ed-top) 24px 30vh;
-  /* The scrollbar's room kept from the start, on both sides so the sheet stays
-     centred: a bar that arrives - as the document grows, or when the opening
-     rise lets go of the scroll (ui/viewer.ts) - would narrow the desk and jolt
-     the sheet sideways. */
+  /* Or a scrollbar arriving jolts the sheet sideways. */
   scrollbar-gutter: stable both-edges;
 }
 .is-finding .ed-scroll { padding-top: calc(var(--ed-top) + var(--chrome-button-h) + 8px); }
-/* A preview (LaTeX's): the source on the left half, the page it makes on the
-   right, each scrolling on its own. */
+/* LaTeX preview: source left, page right. */
 .has-preview .ed-scroll { right: 50%; }
 .ed-preview {
   position: absolute;
@@ -436,37 +403,30 @@
   box-shadow: inset 0 0 0 var(--hairline) var(--rule-2), var(--shadow-2);
   font-size: calc(var(--t-body) * var(--ed-zoom, 1));
 }
-/* An open outline takes its side, and the page centres in what is left. */
 .has-outline .ed-scroll { padding-left: calc(max(16px, env(safe-area-inset-left)) + 250px + 24px); }
 
-/* The sheet: a card of the board's, picked up - its paper, its hairline ring,
-   and the lifted shadow every raised thing here wears. Letter's proportions,
-   smaller than 96 dpi, one page tall at least and growing with the text. It
-   holds the document's name at its head and the page under it. */
+/* The sheet: Letter proportions, at least a page tall; name, then page. */
 .ed-sheet {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* Page zoom (--ed-zoom, the status bar's): the paper grows with its writing,
-     until the desk is full and the lines wrap shorter instead. */
   max-width: calc(680px * var(--ed-zoom, 1));
   min-height: calc(880px * var(--ed-zoom, 1));
   margin: 0 auto;
   padding: calc(clamp(24px, 8vw, 72px) * var(--ed-zoom, 1));
-  /* A sheet of paper is cut square at every whimsy, whatever the furniture's corners. */
+  /* Square at every whimsy. */
   border-radius: 0;
   background: var(--paper-card);
   box-shadow: inset 0 0 0 var(--hairline) var(--rule-2), var(--shadow-2);
   cursor: text;
 }
-/* The name, as the title of the sheet: the display face, a rule under it, no box. */
 .ed-name {
   flex: none;
   display: block;
   box-sizing: border-box;
   width: 100%;
-  /* A long name wraps; the field grows to it (ui/editor/view.ts fitName). */
+  /* A long name wraps (fitName, ui/editor/view.ts). */
   field-sizing: content;
   resize: none;
   overflow: hidden;
@@ -488,7 +448,6 @@
 .ed-name::placeholder { color: var(--ink-3); }
 .ed-name:focus { border-bottom-color: var(--accent); }
 .ed-name[hidden] { display: none; }
-/* The page: the writing, filling the sheet under the name. */
 .ed-page {
   flex: 1 0 auto;
   outline: none;
@@ -496,7 +455,7 @@
   caret-color: var(--accent-deep);
   font-size: calc(var(--t-body) * var(--ed-zoom, 1));
   line-height: 1.65;
-  /* A soft line break is a newline in a run, and spaces are the writer's. */
+  /* A soft line break is a newline in a run. */
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
@@ -507,11 +466,8 @@
 }
 
 
-/* A phone: the same editor, laid out for a thumb, and all of it at the top -
-   the foot is where the keyboard comes up. A bar with the close and the
-   counts; under it every command in two rows of glyphs; then the page on the
-   desk, as on a desk. The second half is a phone held sideways (SIDEWAYS in
-   util.ts), which landscape.css takes down to one row. */
+/* Phone: everything at the top, since the keyboard comes up at the foot. The
+   second query is a sideways phone (SIDEWAYS in util.ts; landscape.css). */
 @media (max-width: 700px), (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   #viewer[data-edit] {
     --ed-title-h: 48px;
@@ -520,8 +476,7 @@
     --ed-bar-bottom: calc(var(--ed-bar-top) + var(--ed-ribbon-h));
     --ed-top: calc(var(--ed-bar-bottom) + 16px);
   }
-  /* The top bar: the status bar moved up - the counts, and a session's time -
-     with the head's close over its right end, a thumb's size. */
+  /* The status bar becomes the top bar, the close over its right end. */
   #viewer[data-edit] #viewer-head {
     top: var(--ed-inset);
     right: max(0px, calc(env(safe-area-inset-right) - 4px));
@@ -539,14 +494,9 @@
     border-top: 0;
     border-bottom: var(--hairline) solid var(--rule);
   }
-  /* The band under the top bar, edge to edge, carrying the pair's shadow. */
   .ed-bar { padding-top: 0; }
   .ed-ribbon { height: auto; }
-  /* Every command in two rows, with no sideways scroll, each a thumb's target.
-     The ribbon's groups stay together, ruled apart as on the desk: the first row is the writing - undo, the marks,
-     the lists; the second the line's style, find, a session and the view
-     (ui/editor/view.ts puts in the break). A screenplay breaks before its
-     session, and plain text, with less, keeps to one row. */
+  /* Two rows, no sideways scroll; ui/editor/view.ts places the break. */
   .ed-panel {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -569,28 +519,26 @@
     padding: 0 4px;
     border-left: 1px solid var(--rule);
   }
-  /* A rule between groups, as the desk's ribbon has, and none at a row's start. */
+  /* No rule at a row's start. */
   .ed-panel .ed-group:first-child, .ed-panel .ed-break + .ed-group { border-left: 0; }
   :is(.ed-group-body, .ed-stack) { display: contents; }
   .ed-panel .ed-desk, .ed-btn[hidden], .ed-panel .ed-gallery { display: none; }
   .ed-panel .ed-btn { flex: 1 1 0; justify-content: center; min-width: 34px; height: 44px; padding: 0 4px; }
   .ed-panel .ed-big { flex-direction: row; min-width: 34px; height: 44px; padding: 0 4px; }
   .ed-panel .ed-btn .ico { width: 18px; height: 18px; }
-  /* Glyphs alone; Style keeps its word, which names the line. */
+  /* Style keeps its word, which names the line. */
   .ed-panel .ed-btn:not(.ed-style) .ed-btn-word { display: none; }
-  /* The style takes what its row leaves, so its word is read whole. */
   .ed-panel .ed-compact { flex-grow: 3; }
   .ed-panel .ed-style { flex: 1 1 104px; justify-content: space-between; gap: 4px; padding: 0 10px 0 12px; color: var(--ink); }
   .ed-panel .ed-style .ico { width: 11px; height: 11px; }
   .ed-panel .ed-style .ed-btn-word { overflow: hidden; text-overflow: ellipsis; }
-  /* Plain text keeps to one row: the bar and the page close up to it. */
+  /* Plain text: one row. */
   .ed.is-plain {
     --ed-ribbon-h: 52px;
     --ed-bar-bottom: calc(var(--ed-bar-top) + var(--ed-ribbon-h));
     --ed-top: calc(var(--ed-bar-bottom) + 16px);
   }
-  /* Find: two rows - what to find and the way through it, then what to put
-     in its place - each field wide enough to read what is in it. */
+  /* Find in two rows: find, then replace. */
   .ed-find {
     left: 8px;
     right: 8px;
@@ -617,23 +565,20 @@
     bottom: 8px;
     z-index: 4;
   }
-  /* The page on the desk: the paper runs to both edges of the screen, the
-     desk showing above it, with room under it to write the last line clear
-     of the keyboard. Find, open, pushes the page down under it. */
+  /* Edge to edge, with room below to write clear of the keyboard. */
   .ed-scroll, .has-outline .ed-scroll {
     inset: 0;
     padding: var(--ed-top) 0 30vh;
     scrollbar-gutter: auto;
   }
   .is-finding .ed-scroll { inset: 0; padding: calc(var(--ed-top) + 88px + 8px) 0 30vh; scrollbar-gutter: auto; }
-  /* No room for both: the preview, pressed, takes the screen, and pressed again gives the source back. */
+  /* No room for both: the preview takes the screen while toggled on. */
   .has-preview .ed-scroll { display: none; }
   .ed-preview { inset: 0; width: auto; padding: var(--ed-top) 0 30vh; border-left: 0; }
   .ed-preview-page { min-height: 0; padding: 22px 20px 48px; }
-  /* Edge to edge, a ring on the sides would be a line down each edge of the screen. */
+  /* No side ring at the screen's edges. */
   .ed-sheet { box-shadow: 0 var(--hairline) 0 var(--rule-2), 0 calc(-1 * var(--hairline)) 0 var(--rule-2), var(--shadow-2); }
   .ed-sheet {
-    /* At least to the foot of the window: a short note still reads as a page. */
     min-height: calc(100dvh - var(--kb, 0px) - var(--ed-top) - 16px);
     padding: 22px 20px 48px;
   }
@@ -684,7 +629,6 @@
   font-family: var(--font-mono);
   font-size: 0.88em;
   line-height: 1.55;
-  /* Code does not wrap; it scrolls in its own box. */
   white-space: pre;
   overflow-x: auto;
 }
@@ -694,16 +638,14 @@
   border-top: var(--hairline) solid var(--rule-2);
 }
 
-/* ── A screenplay ──────────────────────────────────────────────────────────
-   The standard page: Courier, single-spaced, a wider left margin for the
-   binding, and each element at its place across a line of sixty characters -
-   which is why the indents are in ch. A blank line above is data-gap. */
+/* ── Screenplay ── standard page: indents in ch over a 60-character line. A
+   blank line above is data-gap. */
 .is-screen .ed-sheet { padding-left: calc(clamp(24px, 10vw, 104px) * var(--ed-zoom, 1)); }
 .is-screen .ed-page {
   font-family: 'Courier Prime', 'Courier New', Courier, var(--font-mono);
   line-height: 1.25;
 }
-/* Top and bottom only: the sides are each element's indent, below. */
+/* Not the sides: those are each element's indent. */
 .is-screen .ed-page > .ed-b { margin-top: 0; margin-bottom: 0; }
 .ed-page > .ed-sp[data-gap] { margin-top: 1.25em; }
 .ed-page > .ed-sp:first-child { margin-top: 0; }
@@ -715,7 +657,7 @@
 .ed-sp[data-el="transition"] { text-align: right; text-transform: uppercase; }
 .ed-sp[data-el="centered"] { text-align: center; }
 .ed-sp[data-el="lyric"] { margin-left: 10ch; font-style: italic; }
-/* What is not printed - sections, synopses, notes - reads as the writer's own marks. */
+/* Not printed: sections, synopses, notes. */
 .ed-sp[data-el="section"] { color: var(--ink-3); font-family: var(--font-display); font-weight: 600; }
 .ed-sp[data-el="synopsis"] { color: var(--ink-3); font-style: italic; }
 .ed-sp[data-el="note"] {
@@ -723,7 +665,7 @@
   border-left: 3px solid var(--accent);
   color: var(--ink-2);
 }
-/* A phone's line is half a page's: the speech indents close up. */
+/* Narrow: smaller indents. */
 @media (max-width: 600px) {
   .ed-sp[data-el="character"] { margin-left: 10ch; }
   .ed-sp[data-el="paren"] { margin-left: 6ch; }
@@ -731,8 +673,7 @@
   .ed-sp[data-el="lyric"] { margin-left: 3ch; }
 }
 
-/* What the editor does not model, shown as the source it is and kept as it
-   was written: muted, monospaced, and not editable. */
+/* Unmodelled source: kept as written, not editable. */
 .ed-page > .ed-raw {
   padding: 10px 12px;
   border: var(--hairline) dashed var(--rule);
@@ -751,7 +692,7 @@
   font-size: 0.85em;
 }
 
-/* Lists: one element per item, its level in --depth, its mark drawn beside it. */
+/* Lists: one element per item, level in --depth. */
 .ed-page > .ed-li {
   position: relative;
   margin: 0 0 0.25em;
@@ -784,7 +725,6 @@
   border-color: var(--accent);
   background: var(--accent);
 }
-/* The tick, drawn with two borders so it needs no icon and no text in the box. */
 .ed-li[data-checked] .ed-box::after {
   content: '';
   position: absolute;
@@ -797,10 +737,8 @@
   transform: rotate(45deg);
 }
 
-/* ── A sticky growing into a document ──────────────────────────────────── */
+/* ── A sticky growing into a document ── (growFrom(), ui/viewer.ts) */
 
-/* The note, flying to the sheet and turning to paper on the way; ui/viewer.ts
-   growFrom() places it over the sheet, animates it and takes it away. */
 .viewer-grow {
   position: absolute;
   z-index: 2;
@@ -808,16 +746,15 @@
   box-shadow: var(--shadow-1);
   pointer-events: none;
 }
-/* Unseen while it waits for the sheet to grow into (viewer.ts arrive()). */
+/* arrive(), viewer.ts. */
 #viewer.is-arriving { opacity: 0; }
-/* No dimmed board behind a viewing that fills the window: the board shows
-   only while a sticky grows, and there it should be seen as it is. */
+/* The board shows only while a sticky grows, so do not dim it. */
 #viewer[data-edit]::backdrop {
   background: none;
 }
 
-/* The field that holds typing while a sticky becomes its document (ui/viewer.ts
-   holdTyping). Focusable, so it is not display:none, and seen by nobody. */
+/* Holds typing meanwhile (holdTyping, ui/viewer.ts). Must stay focusable, so
+   not display:none. */
 .viewer-hold {
   position: fixed;
   top: 0;

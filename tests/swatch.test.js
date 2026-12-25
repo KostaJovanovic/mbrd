@@ -1,9 +1,5 @@
-// The swatch: a colour, the number for it, and the promise that a type
-// nobody has heard of is still an item. `swatch` is the first item type
-// added since research/docs/mbrd-format.md was written, so it is the first real test
-// of that spec's promise for an unknown `type` - shown as a plain card and
-// written back untouched, not dropped. No DOM, so only the model, the round
-// trip and the one mutation are asserted, not the renderer.
+// The swatch, and research/docs/mbrd-format.md's promise that an unknown `type`
+// is kept and written back. No DOM, so the renderer is not tested.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,8 +26,7 @@ const swatch = (props = {}) => ({
 // ---------------------------------------------------------------------------
 
 test('a swatch colour is six lowercase hex digits or the default', () => {
-  // Not a preference: `<input type="color">` refuses anything else, and the
-  // stylesheet interpolates the value straight into a custom property.
+  // `<input type="color">` takes nothing else, and it reaches a custom property.
   assert.equal(swatchHex('#AABBCC'), '#aabbcc', 'case is normalised, not rejected');
   assert.equal(swatchHex('  #aabbcc  '), '#aabbcc');
   assert.equal(swatchHex('#f00'), '#ff0000', 'the short form is folded out, not refused');
@@ -39,9 +34,7 @@ test('a swatch colour is six lowercase hex digits or the default', () => {
 });
 
 test('anything that is not a colour falls back rather than reaching the card', () => {
-  // All of these can arrive: `meta` is open and a .mbrd may not be this
-  // app's own. A named colour is the interesting case - valid CSS, still
-  // useless here since the picker cannot show it.
+  // `meta` is open. A named colour is valid CSS but the picker cannot show it.
   for (const bad of ['red', 'rgb(1,2,3)', '#gggggg', '#12345', 'aabbcc', '', null, undefined, 42, {}]) {
     assert.equal(swatchHex(bad), SWATCH_DEFAULT, `${JSON.stringify(bad)} should fall back`);
   }
@@ -80,8 +73,7 @@ test('a swatch survives serialize and reload with its colour and its name', () =
 // ---------------------------------------------------------------------------
 
 test('a type this build has never heard of loads, keeps its meta and is written back', () => {
-  // research/docs/mbrd-format.md's claim, as a test - an older build meeting a swatch
-  // is this case exactly: carried, not dropped, unknown meta included.
+  // An older build meeting a new type: carried, unknown meta included.
   fresh([{ type: 'sculpture', w: 200, h: 200, name: 'thing', meta: { chisel: 'fine' } }]);
   const it = board.items.find(i => i.type === 'sculpture');
   assert.ok(it, 'an unrecognised type is still an item');
@@ -119,15 +111,12 @@ test('a colour the card could not show is dropped rather than stored', () => {
     setSwatchHex(it.id, bad);
     assert.equal(byId(it.id).meta.hex, '#aabbcc', `${JSON.stringify(bad)} should not land`);
   }
-  // Including the short form: swatchHex() folds `#f00` out on the way to
-  // the card, but nothing types it into a colour input, so it never reaches
-  // the board in the first place.
+  // The short form too: swatchHex() folds it for the card, but it is not stored.
 });
 
 test('recolouring a swatch that arrived without a colour can be undone back to none', () => {
-  // `undefined` is a real previous value: a hand-written .mbrd can carry a
-  // swatch with no hex. Undo must remove the key again, not set it to
-  // undefined, or the board holds a field it does not have.
+  // A hand-written swatch can have no hex: undo must remove the key, not set it
+  // to undefined.
   const [it] = addItems([{ type: 'swatch', w: 128, h: 148, name: 'x' }]);
   setSwatchHex(it.id, '#112233');
   undo();

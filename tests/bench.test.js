@@ -1,7 +1,5 @@
-// The benchmark's arithmetic and its file, without a browser: how gaps are
-// read, how a series is stored, what the standard board is made of, and what
-// a result is called. Everything that is a frame needs a browser and is
-// checked by running it (research/bench-2026-09-23.md).
+// The benchmark's arithmetic and its file. What needs real frames is checked by
+// running it (research/bench-2026-09-23.md).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

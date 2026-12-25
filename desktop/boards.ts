@@ -1,9 +1,6 @@
-// The boards folder. Every board on this computer is a .mbrd file, and the page
-// lists this folder, makes a board in it, renames one and moves one to the bin.
-// Documents/mbrd, or boards/ in the data folder of a portable copy or of a run
-// given --user-data-dir, so neither writes outside its own folder. A board
-// directly in the folder is one the page may name (isFolderBoard). The names
-// and that rule come from board-names.mts.
+// The boards folder: the page lists, makes, renames and bins .mbrd files here.
+// Documents/mbrd, or boards/ in the data folder of a portable copy or a
+// --user-data-dir run. The naming rules are in board-names.mts.
 
 import { app, shell } from 'electron';
 import { mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
@@ -141,9 +138,8 @@ export async function trash(path: unknown): Promise<void> {
 const BENCH_NAME = /^mbrd-bench-[a-z0-9.-]{1,160}\.json$/;
 
 /**
- * A benchmark result into bench/ in the folder, under its own name or
- * "name (2).json" and on. Answers the path. Only that shape of name, only that
- * subfolder, and text only: this is the one write here the page names itself.
+ * A benchmark result into bench/, numbered if the name is taken. Answers the
+ * path. The one write the page names itself, so name, folder and type are fixed.
  */
 export function saveBench(name: unknown, json: unknown): Promise<string> {
   if (typeof name !== 'string' || !BENCH_NAME.test(name)) return Promise.reject(new Error('not a benchmark result\'s name'));

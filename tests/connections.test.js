@@ -1,9 +1,5 @@
-// Lines between cards: the list, and the one promise that makes it cheap.
-//
-// The promise: dangling is tolerated, not prevented. A connection whose item
-// isn't on the board is simply not drawn, so there's no bookkeeping in
-// removeItems(), restoreItems() or undo. The list is pruned exactly twice -
-// on the way into a file and out of one - so nothing accumulates on disk.
+// Lines between cards. Dangling is tolerated: a connection to a missing item is
+// not drawn, and the list is pruned only on the way into and out of a file.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,8 +38,7 @@ test('a pair is joined once, whichever way round it is asked', () => {
 });
 
 test('the same pair again parts them, which is how one is removed', () => {
-  // The alternative was making connections selectable - a lot of machinery
-  // (path hit-testing, a selection model holding non-items) for a delete key.
+  // Connections are not selectable, so this is how one goes.
   const [a, b] = pair();
   assert.equal(toggleConnection(b.id, a.id), false, 'reports that they are parted');
   assert.equal(areConnected(a.id, b.id), false);
@@ -100,8 +95,7 @@ test('a batch carrying the same pair twice adds it once', () => {
 });
 
 test('a batch of nothing new is not a history entry at all', () => {
-  // A no-op entry would spend one of the user's undo steps saying nothing
-  // happened; the next Ctrl+Z has to reach the last real change instead.
+  // A no-op entry would waste an undo step.
   const [a, b] = pair();
   assert.equal(addConnections([[a.id, b.id]]), 0);
   undo();
@@ -114,7 +108,7 @@ test('a batch of nothing new is not a history entry at all', () => {
 // ---------------------------------------------------------------------------
 
 test('deleting an end leaves the connection alone, and undo brings both back', () => {
-  // The item comes back and its lines come back with it, because they never left.
+  // The lines never left.
   const [a, b] = pair();
   removeItems([b.id]);
   assert.equal(board.connections.length, 1, 'the pair is kept while the card is in the bin');
@@ -151,8 +145,7 @@ test('a connection to a card that is gone for good is collected on the way out',
   board.trash = [];
   assert.equal(board.connections.length, 1, 'still there while the app is running');
   assert.deepEqual(serializeBoard().connections, [], 'and collected at the file boundary');
-  // The half worth asserting: collecting the dangling connection didn't take
-  // the surviving end with it.
+  // Pruning must not take the surviving end.
   assert.ok(board.items.some(i => i.id === a.id), 'the end that is still there stayed');
 });
 
@@ -165,19 +158,15 @@ test('connections round-trip through a file', () => {
 });
 
 test('a hint card can never carry one into a file', () => {
-  // Ghosts are stripped by serializeBoard(), so a pair naming one would dangle
-  // in every reader that opens the file - a hand-made board could produce this
-  // even though the app itself never draws such a pair.
+  // serializeBoard() strips ghosts, so a hand-made pair naming one would dangle.
   fresh([{ id: 'g', type: 'ghost', w: 100, h: 100 }, photo({ id: 'p' })]);
   // loadBoard drops incoming ghosts too; asserting the way out is what matters.
   assert.deepEqual(serializeBoard().connections, []);
 });
 
 test('a sticker cannot be an end, on the way in or the way out', () => {
-  // The tap path used to write these and nothing ever drew them: centres() in
-  // canvas/web.ts filters ends through isJoinEnd(), so a sticker pair is
-  // skipped silently and survives a save. Older boards can already carry one,
-  // which is why both boundaries prune rather than just the tool.
+  // Older boards can carry one; canvas/web.ts would skip it silently, so both
+  // boundaries prune (isJoinEnd()).
   loadBoard({
     title: 'T',
     items: [photo({ id: 'p' }), sticker({ id: 's' }), photo({ id: 'q' })],
@@ -191,10 +180,8 @@ test('a sticker cannot be an end, on the way in or the way out', () => {
 });
 
 test('a stuck note keeps its lines', () => {
-  // The draw path refuses riders too, but a rider is a note stuck to something
-  // right now - unstick it and the line is drawable again. Pruning on that
-  // would delete real connections on open, so pruning is isJoinEnd() alone, a
-  // permanent property of the type.
+  // Riders are not drawn but can be unstuck, so pruning uses only isJoinEnd(),
+  // a permanent property of the type.
   const [host] = addItems([photo({ id: 'h' })]);
   const [n] = addItems([note({ id: 'n', x: host.x, y: host.y })]);
   toggleConnection(n.id, host.id);
@@ -236,8 +223,7 @@ test('connections that are not a list at all leave the board with none', () => {
 });
 
 test('a file cannot declare more connections than a board may hold', () => {
-  // Every entry costs a route to compute and a subpath to draw - the cap
-  // keeps a hand-written file from being a denial of service (AUD-07).
+  // Each entry costs a route and a subpath; the cap stops a crafted file (AUD-07).
   const items = Array.from({ length: 120 }, (_, i) => photo({ id: 'i' + i }));
   const many = [];
   for (let i = 0; i < 120; i++) {
@@ -251,8 +237,7 @@ test('a file cannot declare more connections than a board may hold', () => {
 test('the app will not draw past the cap either', () => {
   const items = Array.from({ length: 2, }, (_, i) => photo({ id: 'x' + i }));
   loadBoard({ title: 'T', items });
-  // Fill to the brim by hand - going through the tool 2000 times would measure
-  // node's speed, not this behaviour.
+  // Filled by hand; 2000 tool calls would only be slow.
   board.connections = Array.from({ length: MAX_CONNECTIONS }, (_, i) => ['p' + i, 'q' + i]);
   assert.equal(toggleConnection('x0', 'x1'), false, 'refused rather than silently dropped');
   assert.equal(board.connections.length, MAX_CONNECTIONS);
@@ -261,13 +246,10 @@ test('the app will not draw past the cap either', () => {
 // ---------------------------------------------------------------------------
 // Join these for me
 //
-// The spanning tree that used to *be* the web, run once on demand into
-// ordinary stored connections. Driven through the command surface, not
-// web-graph.ts directly, to check the wiring: the generator's output lands as
-// real, individually removable pairs.
+// A spanning tree made into ordinary stored connections, driven through the
+// commands (not web-graph.ts) to check the wiring.
 // ---------------------------------------------------------------------------
 
-/** The command surface, with the two things it is normally handed stubbed. */
 test('the generator joins a board into one connected piece', () => {
   const items = [
     photo({ id: 'a', x: 0, y: 0 }), photo({ id: 'b', x: 300, y: 0 }),
@@ -275,8 +257,7 @@ test('the generator joins a board into one connected piece', () => {
   ];
   fresh(items);
   commands().connectSelection();
-  // A spanning tree over n points has at least n-1 edges. One connected piece
-  // is the tree's whole job.
+  // A spanning tree over n points has at least n-1 edges.
   assert.ok(board.connections.length >= 3,
     `expected a spanning tree over four cards, got ${board.connections.length}`);
   for (const id of ['a', 'b', 'c', 'd']) {
@@ -285,10 +266,8 @@ test('the generator joins a board into one connected piece', () => {
 });
 
 test('a board saved before connections existed is not left hiding them', () => {
-  // `settings.web` defaults to on now, but only absence of the key reaches
-  // that default - every board saved by an earlier build carries an explicit
-  // false. Without the migration, joining cards on an old board draws nothing,
-  // with no clue why.
+  // Older boards carry an explicit settings.web false, which would hide every
+  // new line.
   loadBoard({
     title: 'T', settings: { web: false },
     items: [photo({ id: 'a', x: 0, y: 0 }), photo({ id: 'b', x: 300, y: 0 })],
@@ -324,8 +303,7 @@ test('the generator leaves furniture out', () => {
 });
 
 test('what the generator made can be taken apart one line at a time', () => {
-  // The point of producing real connections rather than an effect: the result
-  // is indistinguishable from lines drawn by hand, removable the same way.
+  // Generated lines are removable like hand-drawn ones.
   fresh([photo({ id: 'a', x: 0, y: 0 }), photo({ id: 'b', x: 300, y: 0 })]);
   commands().connectSelection();
   assert.equal(areConnected('a', 'b'), true);
@@ -385,11 +363,9 @@ test('the pair key is the same whichever way round it is built', () => {
 // ---------------------------------------------------------------------------
 // How a line is drawn
 //
-// The optional third element - `[a, b, {dir, style, color, weight, label}]`.
-// Two load-bearing properties, both tested here: an unknown value is dropped
-// rather than stored (this object arrives from somebody else's file, and
-// these names end up in class/marker references), and a default value is not
-// written - keeping ordinary connections two-element arrays with no version bump.
+// The optional third element, `[a, b, {dir, style, color, weight, label}]`.
+// Unknown values are dropped (a foreign file; these names reach class and marker
+// references) and defaults are not written, so no version bump.
 // ---------------------------------------------------------------------------
 
 test('colour and weight ride in the third element and survive a save', () => {
@@ -420,10 +396,8 @@ test('a setting put back to its default leaves no third element behind', () => {
 });
 
 test('a binned card keeps its place in the tour and in the playlist', () => {
-  // setTour()/setAudioOrder() used to prune against the live board alone,
-  // while board-schema.ts prunes against board-plus-bin. That broke restoring:
-  // delete a card, edit the tour later, and the deleted card's stop vanishes
-  // from board.tour and the file, with nothing on the undo stack to recover it.
+  // setTour()/setAudioOrder() must prune against board plus bin, as
+  // board-schema.ts does, or a restored card has lost its stop.
   const [a, b, c] = addItems([photo({ id: 'a' }), photo({ id: 'b' }), photo({ id: 'c' })]);
   setTour([a.id, b.id]);
   setAudioOrder([a.id, b.id]);
@@ -443,12 +417,7 @@ test('a binned card keeps its place in the tour and in the playlist', () => {
   assert.ok(saved.audioOrder.includes(b.id));
 });
 
-/**
- * Every card the tour names, whichever stop it is at.
- *
- * A stop holds a group now (normalizeTour() in board-model.ts), so this
- * flattens rather than asserting stop by stop - these tests aren't about grouping.
- */
+/** Every card the tour names; a stop holds a group (normalizeTour()). */
 const tourCards = tour => tour.flatMap(stop => stop.cards);
 
 test('an id that is on neither the board nor the bin is still pruned', () => {

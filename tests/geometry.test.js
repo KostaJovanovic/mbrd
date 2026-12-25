@@ -1,8 +1,5 @@
-// Where an item is, and what it covers.
-//
-// Was four separate implementations in four modules that disagreed about
-// rotation. The rotated tests matter most - not because anything rotates
-// today, but because that's why the disagreement went unnoticed so long.
+// geometry.ts: where an item is and what it covers. The rotated cases matter
+// most: nothing rotates today, so a disagreement there would go unnoticed.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,9 +92,7 @@ test('touching the band counts as caught', () => {
 });
 
 test('the marquee sees a rotated corner that the unrotated box would miss', () => {
-  // The regression this exists to prevent: a 100-square at (60,0) has its
-  // left edge at 10 straight, but at -10.7 turned 45 degrees - a band ending
-  // at 0 touches the turned one but not the straight one.
+  // A 100-square at (60,0) reaches x=10 straight and -10.7 turned 45 degrees.
   const straight = item({ x: 60, y: 0, w: 100, h: 100 });
   const turned = { ...straight, rot: 45 };
   assert.ok(!itemInRect(straight, -200, -5, -5, 5), 'straight square should miss');
@@ -131,9 +126,7 @@ test('a point beyond the edge is outside', () => {
 });
 
 test('the corner of a turned square is empty space', () => {
-  // A square turned 45 degrees draws a diamond; its bounding-box corner is
-  // half a diagonal out and contains nothing - the case an axis-aligned test
-  // gets wrong.
+  // A turned square is a diamond: its bounding-box corner is empty.
   const diamond = item({ w: 100, h: 100, rot: 45 });
   assert.ok(!pointInItem(48, 48, diamond), 'bounding-box corner is not inside a diamond');
   assert.ok(pointInItem(0, 60, diamond), 'but the diamond does reach further up');
@@ -162,17 +155,14 @@ test('a point is inside the turned box exactly when it is inside the straight on
 // How much of one item lies over another
 // ---------------------------------------------------------------------------
 //
-// This decides whether a sticky note is stuck, against a threshold of a
-// twentieth - so it must be exact, including under rotation. A sampled or
-// bounding-box answer would put the same note on either side of the line
-// depending on how it happened to be turned.
+// Decides whether a sticky note is stuck (threshold 1/20), so it must be exact
+// under rotation, not sampled or boxed.
 
 test('the corners wind anticlockwise and sit where they should', () => {
   const c = corners(item({ x: 0, y: 0, w: 100, h: 40 }));
   assert.deepEqual(c.map(p => [p.x, p.y]),
     [[-50, -20], [50, -20], [50, 20], [-50, 20]]);
-  // Shoelace is positive for an anticlockwise polygon, which the clipper
-  // relies on to know which side of an edge is inside.
+  // The clipper relies on anticlockwise (positive shoelace).
   let sum = 0;
   for (let i = 0, j = 3; i < 4; j = i++) sum += c[j].x * c[i].y - c[i].x * c[j].y;
   assert.ok(sum > 0, 'corners wound the wrong way');
@@ -182,8 +172,7 @@ test('an item lies entirely over a bigger one', () => {
   const small = item({ x: 0, y: 0, w: 50, h: 50 });
   const big = item({ x: 0, y: 0, w: 400, h: 400 });
   close(overlapFraction(small, big), 1, 'all of it');
-  // The reverse is the ratio of areas - a fraction of the first argument,
-  // not a symmetric measure.
+  // A fraction of the first argument, so not symmetric.
   close(overlapFraction(big, small), 2500 / 160000, 'a sixty-fourth of it');
 });
 
@@ -195,36 +184,30 @@ test('two items that miss overlap by nothing', () => {
 });
 
 test('a partial overlap is measured, not guessed', () => {
-  // x/y are the centre, so a 100-wide note at 0 spans -50..50 and a photo
-  // at 70 spans 20..120 - the right 30 of the note sits on it: 30x100.
+  // x/y are centres: the right 30 of the note sits on the photo.
   const note = item({ x: 0, y: 0, w: 100, h: 100 });
   const pic = item({ x: 70, y: 0, w: 100, h: 100 });
   close(overlapFraction(note, pic), 0.3, 'three tenths');
-  // One corner: 30 across and 40 up is 0.12, not 0.3 x 0.4 read as a sum -
-  // both squares, so the fraction is the product of the two spans over its own area.
+  // One corner: 30 by 40 of 100 by 100.
   close(overlapFraction(note, item({ x: 70, y: 60, w: 100, h: 100 })), 0.12, 'a corner');
 });
 
 test('a square turned 45 degrees over another is exact, not its bounding box', () => {
-  // The diamond's corner reaches sqrt(2)*50 = 70.7 along each axis, same as
-  // its bounding box - so a bounding-box answer overstates the overlap.
+  // A bounding-box answer would overstate the overlap.
   const diamond = item({ x: 0, y: 0, w: 100, h: 100, rot: 45 });
   const square = item({ x: 100, y: 100, w: 100, h: 100 });
-  // The diamond is every point with |x| + |y| <= 70.71; the square's nearest
-  // corner (50,50) sums to 100. Nothing of one is inside the other, while
-  // their bounding boxes overlap by a 20x20 square.
+  // The diamond is |x| + |y| <= 70.71 and the square starts at (50,50), though
+  // their boxes overlap.
   assert.equal(overlapFraction(diamond, square), 0);
 
-  // Turned the same way, a diamond centred on an equal square keeps an
-  // octagon inside - checked against the closed form, not a screenshot reading.
+  // A diamond centred on an equal square leaves an octagon.
   const same = item({ x: 0, y: 0, w: 100, h: 100 });
   const area = 2 * (Math.SQRT2 - 1) * 100 * 100;   // the classic 8-sided figure
   close(overlapFraction(diamond, same), area / 10000, 'octagon');
 });
 
 test('overlap is never more than all of it', () => {
-  // A clip a hair larger than its starting box would report just over 1 in
-  // floating point - compared against a threshold, not used as an area.
+  // Floating point could report just over 1.
   for (const rot of [0, 13, 45, 90, 137, 271]) {
     const a = item({ x: 3, y: -7, w: 100, h: 60, rot });
     assert.ok(overlapFraction(a, a) <= 1);
@@ -240,10 +223,8 @@ test('a degenerate item overlaps nothing', () => {
 
 
 // ---------------------------------------------------------------------------
-// segmentMeetsRect - what the web culls threads with
-//
-// A box test and an exact one agree on everything axis-aligned but part
-// company on the diagonal, and a web is mostly diagonals.
+// segmentMeetsRect: what the web culls threads with. A box test is wrong on
+// diagonals.
 // ---------------------------------------------------------------------------
 
 const R = { x0: 0, y0: 0, x1: 10, y1: 10 };
@@ -270,10 +251,7 @@ test('a segment wholly beyond one edge does not', () => {
 });
 
 test('the diagonal a box test gets wrong', () => {
-  // The line x+y=-2 passes clean under the rect's near corner. Its
-  // bounding box (-10,-22)-(20,8) overlaps the rect on both axes, so the
-  // old box test said yes and drew the thread every frame without it ever
-  // touching the screen.
+  // x+y=-2 passes under the rect's corner, though its bounding box overlaps.
   const a = { x: 20, y: -22 }, b = { x: -10, y: 8 };
   const boxSays = Math.max(a.x, b.x) >= R.x0 && Math.min(a.x, b.x) <= R.x1 &&
                   Math.max(a.y, b.y) >= R.y0 && Math.min(a.y, b.y) <= R.y1;
@@ -288,10 +266,7 @@ test('touching an edge or a corner counts', () => {
 });
 
 test('it never loops, however far out the ends are', { timeout: 5000 }, () => {
-  // Cohen-Sutherland settles in four turns; a wrong loop condition hangs
-  // rather than fails, and the timeout turns that hang into a failure. Used
-  // to be asserted as `typeof seg(...) === 'boolean'`, which can't fail
-  // whatever seg() computes, so the six answers went unread.
+  // A wrong Cohen-Sutherland loop condition hangs; the timeout fails it.
   const far = 1e9;
   for (const [ax, ay, bx, by, want] of [
     [-far, -far, far, far, true],       // the diagonal, straight through it
@@ -310,10 +285,8 @@ test('it never loops, however far out the ends are', { timeout: 5000 }, () => {
 // viewShift - "did that view change move anything anybody can see?"
 // ---------------------------------------------------------------------------
 //
-// The grid repaints full-viewport every view frame, and two ordinary
-// gestures - an inertial pan's tail, a trackpad zoom in fractions - hand it
-// frames that move nothing. Skipping those is safe only if this never says
-// "settled" about a frame that moved.
+// The grid skips repaints for frames that move nothing (a pan's tail, a
+// fractional zoom), so this must never call a moved frame settled.
 
 const view = (px, py, zoom) => ({ pan: { x: px, y: py }, zoom });
 const RECT = { x0: -500, y0: -400, x1: 500, y1: 400 };
@@ -324,38 +297,31 @@ test('an unchanged view has shifted by nothing', () => {
 });
 
 test('a pure pan shifts by the pan distance times the zoom', () => {
-  // Pan is in world units, so screen distance is scaled: 3 world units at
-  // 2x is 6 screen pixels.
+  // Pan is in world units.
   assert.ok(near(viewShift(view(0, 0, 2), view(3, 0, 2), RECT), 6));
   assert.ok(near(viewShift(view(0, 0, 2), view(0, 3, 2), RECT), 6));
 });
 
 test('the sign flip on y does not lose the shift', () => {
-  // Screen y runs opposite world y - a y-pan reading zero here would let a
-  // vertical drag repaint nothing.
+  // Screen y runs opposite world y.
   assert.ok(viewShift(view(0, 0, 1), view(0, -0.5, 1), RECT) > 0);
 });
 
 test('a zoom moves the far corners most and the centre not at all', () => {
-  // Zooming about the pan point leaves it still: at pan (0,0) the
-  // rectangle's centre is fixed, and 500 world units at a 0.01 zoom step is
-  // 5 screen pixels.
+  // The pan point is fixed; 500 units at a 0.01 step is 5px.
   const a = view(0, 0, 1), b = view(0, 0, 1.01);
   assert.ok(near(viewShift(a, b, RECT), 5));
   assert.equal(viewShift(a, b, { x0: 0, y0: 0, x1: 0, y1: 0 }), 0);
 });
 
 test('a zoom too small to see reports under a pixel', () => {
-  // The case the guard exists for: a precision wheel notch, half a screen
-  // pixel across a thousand-unit rectangle.
+  // A precision wheel notch: half a pixel.
   const shift = viewShift(view(0, 0, 1), view(0, 0, 1 + 0.5 / 500), RECT);
   assert.ok(shift < 1, `expected sub-pixel, got ${shift}`);
 });
 
 test('a pan and a zoom that cancel at one corner still count at another', () => {
-  // The trap in measuring one point instead of four: zooming about a
-  // corner holds it still while the opposite one travels the full distance
-  // - here the far corner moves by the whole 1000x800 extent times the step.
+  // Zooming about one corner moves the opposite one, so all four are measured.
   const a = view(-500, -400, 1), b = view(-500, -400, 1.01);
   assert.ok(near(viewShift(a, b, RECT), 10), 'the far corner moved 1000 * 0.01');
 });
@@ -395,8 +361,7 @@ test('a proportion that is not one leaves the card as it is', () => {
 });
 
 test('a print card leaves its photo window at the picture’s proportion', () => {
-  // The window as quality.css cuts it: a mat each side and above, the chin
-  // below, both off the card's shorter side.
+  // As quality.css cuts it: mat and chin off the card's shorter side.
   const windowOf = (w, h) => {
     const m = Math.min(w, h);
     return (w - 2 * PRINT_MAT * m) / (h - (PRINT_MAT + PRINT_CHIN) * m);
@@ -408,8 +373,7 @@ test('a print card leaves its photo window at the picture’s proportion', () =>
 });
 
 test('a picture on the lattice takes the nearby cells nearest its shape', () => {
-  // Side by side, 314 x 157 snaps to five cells by three (1.69); six by three
-  // is 2.03, the nearer shape, one cell away.
+  // 314x157 rounds to 5x3 cells; 6x3 is the nearer shape, one cell away.
   const box = latticePicture({ x: 0, y: 0, w: 314, h: 157 }, 2, 64);
   assert.equal(Math.round((box.w + 2 * 64 * 0.04) / 64), 6);
   assert.equal(Math.round((box.h + 2 * 64 * 0.04) / 64), 3);

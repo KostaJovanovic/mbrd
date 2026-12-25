@@ -1,7 +1,6 @@
-// The closure stacks and the ledger have to agree after every undo and redo.
-// Each case here is one way they came apart (research/bug-hunt-2026-09-23.md,
-// H6 to H8): the board on screen and the board a Timeline trip rebuilds were
-// two different boards, and a trip or a reload quietly swapped one for the other.
+// The closure stacks and the ledger must agree after every undo and redo, or a
+// Timeline trip or a reload quietly swaps the board. H6 to H8 of
+// research/bug-hunt-2026-09-23.md.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -181,7 +180,6 @@ test('a reload after undo keeps the marker where the stored board stands, and re
 });
 
 test('startup does not replay to the newest step after a restore', () => {
-  // The restored board is the board that was on screen; a jump to the newest
-  // step re-applied every undone step (delete two, Ctrl+Z, reload: 0 cards).
+  // A jump to the newest step would re-apply every undone step.
   assert.doesNotMatch(read(join(JS, 'main.ts')), /\bgoTo\(/);
 });

@@ -2,11 +2,9 @@
 //
 //   node tools/bench-compare.mjs a.json b.json [c.json ...]
 //
-// One table per scenario, the first file as the baseline. A change is marked
-// only when it is past the run-to-run noise, and the noise is measured, not
-// assumed: a result taken with `repeat` carries its spread, and without one the
-// tool says a single run is not a verdict. It also says when two runs are not
-// on the same board, not on the same kind of device, or one came hot off another.
+// One table per scenario, the first file the baseline. A change is marked only
+// past the run-to-run noise, which needs `repeat` runs. Warns on different
+// boards or devices and on a warm device.
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -55,11 +53,8 @@ function figure(scenario, key) {
   return median((scenario?.runs ?? []).map(run => pick(run.summary)));
 }
 
-/**
- * How far a figure moves between repeats of the same run, in the figure's own
- * terms: a percentage for the frame rate, points for a share, ms for a time.
- * Null when there was only one run, which is the honest answer.
- */
+/** Spread between repeats: percent for fps, points for a share, ms for a time.
+ *  Null with one run. */
 function noise(scenario, key) {
   const runs = scenario?.runs ?? [];
   if (runs.length < 2) return null;
@@ -71,10 +66,7 @@ function noise(scenario, key) {
   return values.length > 1 ? Math.max(...values) - Math.min(...values) : null;
 }
 
-/**
- * Whether b's figure differs from a's past the noise, and which way. The
- * frame rate is compared as a percentage of a, everything else in its units.
- */
+/** Whether b differs from a past the noise, and which way. */
 export function judge(key, a, b, noiseA, noiseB, better) {
   if (a === null || b === null) return { mark: '', measured: false };
   const measured = noiseA !== null && noiseB !== null;

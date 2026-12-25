@@ -5,10 +5,8 @@
    Pairs with canvas/items.ts and canvas/renderers.ts.
    ========================================================= */
 
-/* Read by the card and its twins alone, which set their own, so not handed down:
-   a pickup or a hover then restyles the card and not everything inside it. The
-   lean is each card's own number, and while it was inherited no two cards could
-   share a worked-out style for anything they hold. */
+/* Not inherited, so a hover or pickup restyles the card, not all inside it, and
+   cards with different lean can still share inner styles. */
 @property --item-tilt { syntax: "*"; inherits: false; }
 @property --lift { syntax: "*"; inherits: false; }
 @property --tilt { syntax: "*"; inherits: false; }
@@ -17,9 +15,8 @@
 .item {
   position: absolute;
   background: var(--item-bg);
-  /* The corner the item actually draws: --shape-radius is per-type (notes
-     override it), and --own-radius caps it at half the shorter side so
-     nothing ends up tracing a curve the browser quietly flattened. */
+  /* --shape-radius is per type; --own-radius caps it at half the shorter side,
+     so rings trace the curve the browser actually draws. */
   --shape-radius: var(--radius);
   --own-radius: min(var(--shape-radius), var(--half-min, 9999px));
   --handle-w: 30px;
@@ -35,30 +32,25 @@
   --sel-edge: 0px;
   --mark-radius: var(--own-radius);
   --mark-size: 0px;
-  /* Lift and tilt are zero at the plain end of the whimsy axis. The resting
-     tilt is each item's own factor times the axis setting; drag tilt adds
-     on top so a crooked item stays crooked when picked up. */
+  /* Drag tilt adds to the resting tilt, so a crooked item stays crooked. */
   translate: 0 calc(var(--lift) * var(--iz));
   rotate: calc(var(--item-tilt, 0) * var(--tilt-max) + var(--tilt));
   scale: var(--grow);
   --lift: 0px;
   --tilt: 0deg;
   --grow: 1;
-  /* opacity rides here rather than separately — `transition` is a shorthand,
-     so a second declaration replaces the whole list. tokens.css repeats this
-     list's order for :root.is-fading, so keep the two in step. */
+  /* A second `transition` would replace the whole list. tokens.css repeats this
+     order for :root.is-fading; keep in step. */
   transition: box-shadow var(--dur-base) var(--ease),
               translate var(--dur-base) var(--ease-back),
               rotate var(--dur-base) var(--ease-back),
               scale var(--dur-base) var(--ease-back),
               opacity var(--dur-base) var(--ease);
 }
-/* Snapped to grid: no tilt. `rotate` outright rather than zeroing --tilt-max,
-   because the tokens can be written inline on :root and no selector can
-   outrank that. Still inherits the transition, so the board straightens. */
+/* Snapped to grid: no tilt. `rotate`, not --tilt-max: tokens can be written
+   inline on :root, which no selector outranks. */
 :root[data-snap] .item { rotate: 0deg; }
-/* Tilt cards off (Look tab): the resting lean goes, and the lean a drag adds
-   stays, since that one is the card in the hand. */
+/* Tilt cards off (Look tab): only the drag lean stays. */
 :root[data-no-tilt] .item { rotate: var(--tilt); }
 
 /* The ring is the pointer indicator; the lift is separate because .is-hover
@@ -66,19 +58,15 @@
 .item:hover {
   box-shadow: 0 0 0 var(--board-hairline) var(--rule-2);
 }
-/* The hover lift is divided by --iz to cancel the one in `translate`, so it is
-   in board units and scales with the card, as the grow does: the pop looks the
-   same at every zoom as it does at 100%. In screen pixels it was a fixed jump
-   that threw a card at far zoom by most of its own height. The drag lift
-   follows the zoom out the same way, and stops at its screen size zoomed in,
-   so the card in the hand never leaves the pointer by more than that. */
+/* The hover lift divides by --iz to cancel `translate`'s, so it is in board
+   units like the grow. The drag lift does too, but caps at its screen size
+   zoomed in, so the card stays by the pointer. */
 .item.is-hover {
   --lift: calc(var(--lift-hover) / var(--iz));
   --grow: var(--grow-hover);
 }
-/* Selected: now the grab hand appears. Under the pointer only, which is the one
-   place a cursor shows: it is inherited, so on every selected card it restyled
-   the whole inside of each. :where() keeps the weight as it was. */
+/* The grab hand, on hover only: cursor is inherited, and on every selected card
+   it would restyle each one's insides. :where() keeps the specificity. */
 .item.is-selected:where(:hover) { cursor: grab; }
 .item.is-dragging:where(:hover) { cursor: grabbing; }
 .item.is-dragging {
@@ -86,20 +74,15 @@
   --tilt: var(--tilt-drag);
   --grow: var(--grow-hover);
 }
-/* A selected card holds still under the pointer. The hover lift moves the
-   grips (children), making them impossible to hit at the soft whimsy tier
-   where --lift-hover is 6px and --grow-hover is 1.03. Not while dragging —
-   picking up should still lift and tilt. The resting tilt is left alone
-   because straightening cards on selection would be louder than the problem. */
+/* A selected card holds still under the pointer, or the hover lift moves its
+   grips out of reach. Dragging still lifts. */
 .item.is-selected:not(.is-dragging).is-hover {
   --lift: 0px;
   --grow: 1;
 }
-/* A finger held on a card (setPressing(), canvas/items.ts): a slow shrink that
-   lands as the long-press menu opens, so a hold that is working shows it. The
-   rest of the 480ms LONG_PRESS_MS after the 120ms the class waits. Letting go
-   springs back on the card's own --ease-back. Derived from --btn-press, so
-   Harsh (1) holds still. The shadow and ring twins carry the same rule. */
+/* A held finger (setPressing(), canvas/items.ts): a slow shrink that lands as
+   the long-press menu opens (360ms = LONG_PRESS_MS 480 - 120ms wait). The
+   shadow and ring twins carry the same rule. */
 .item.is-pressing {
   --grow: max(0.96, calc(1 - (1 - var(--btn-press)) * 1.67));
   transition: box-shadow var(--dur-base) var(--ease),
@@ -127,13 +110,9 @@
   -webkit-mask: var(--pin-glyph) center / contain no-repeat;
   mask: var(--pin-glyph) center / contain no-repeat;
 }
-/* The stick-target ring, on a pseudo-element rather than outline, because
-   engines disagree about whether outline-offset grows the corner radius. The
-   box's outer edge is --sel-edge out from the item; the border grows inward.
-   Delays let the ring expand instantly and collapse unseen. The *selection*
-   ring is not drawn here: it is .item-ring in #item-rings (canvas.css), above
-   every card, since one drawn here paints at the card's own depth and any card
-   stacked higher covered it. */
+/* The stick-target ring. Not an outline: engines disagree whether
+   outline-offset grows the radius. Delays let it expand instantly and collapse
+   unseen. The selection ring is .item-ring (canvas.css), above every card. */
 .item::before {
   content: '';
   position: absolute;
@@ -145,10 +124,8 @@
               inset 0s var(--dur-fast),
               border-radius 0s var(--dur-fast);
 }
-/* A card whose file is not here (writeMissing() in canvas/item-dom.ts). It
-   drew blank, which reads as an empty card rather than a broken one; a dashed
-   edge and a word say which. Counter-scaled by --iz like the ring, so the word
-   stays readable at any zoom. */
+/* A card whose file is missing (writeMissing() in canvas/item-dom.ts),
+   counter-scaled by --iz like the ring. */
 .item[data-missing] {
   outline: calc(1.5px * var(--iz, 1)) dashed var(--danger);
   outline-offset: calc(-1.5px * var(--iz, 1));
@@ -167,13 +144,9 @@
   pointer-events: none;
 }
 
-/* Ring geometry in two versions: collapsed (on .item) and expanded (here).
-   The split is a performance one — unselected cards were re-deriving three
-   --iz values they do not use, sixty times a second, for every card on
-   screen. R+d parallels rounded corners; at radius 0 the growth saturates
-   to 0 so a square corner stays square. A selected card's own ring is a twin
-   (canvas.css), so there only the chrome that is placed by the edge needs them:
-   set on the card they are inherited, and Select all restyled all it holds. */
+/* Expanded ring geometry, split from .item for performance. R+d parallels the
+   corner; radius 0 stays square. On a selected card only the edge chrome gets
+   it: set on the card it is inherited and restyles everything inside. */
 .item.is-selected > :is(.grip, .item-badge, .tour-mark),
 .item.is-stick-target {
   --sel-edge: calc((var(--sel-gap) + var(--sel-line)) * var(--iz));
@@ -208,11 +181,9 @@
 .item[data-fit="contain"] .item-body img,
 .item[data-fit="contain"] .item-body video { object-fit: contain; }
 
-/* The letterbox round a picture fitted into grid cells: a blurred, dimmed copy
-   of it where the dial allows blur (renderers.ts picWell), the card's paper
-   where it does not. Sized to the photo window, so a Softish print's mat stays
-   paper - --mat and --chin are unset everywhere else. The haze overhangs the
-   well so the blur has no pale rim, and the well clips it. */
+/* Letterbox of a contain-fitted picture: a blurred copy where the dial allows
+   blur (renderers.ts picWell). --mat and --chin keep a print's mat paper; the
+   haze overhangs so the blur has no pale rim. */
 .pic-well { display: none; }
 :root[data-q-blur="on"] .item[data-fit="contain"]:not([data-bare]) .pic-well {
   display: block;
@@ -232,31 +203,25 @@
 /* In front of the well, which is positioned and would otherwise paint over it. */
 :root[data-q-blur="on"] .item[data-fit="contain"] .item-body :is(img, video) { position: relative; }
 
-/* Picture adjustments as one filter property. `none` default avoids
-   promoting every unadjusted card to its own compositor layer. */
+/* `none` by default: no compositor layer for an unadjusted card. */
 .item-body { filter: var(--item-filter, none); }
 
-/* Mirror. Safe on .item-body because it is inset:0 — mirroring about its
-   centre lands on the card. The caption (.item-bar) is a sibling, so
-   flipping a photo does not reverse its label. */
+/* Mirror: .item-body is inset:0, and the caption is a sibling, so it is not
+   reversed. */
 .item-body { transform: var(--item-flip, none); }
 
-/* Zoomed-out stand-in (frozen GIF / thumbnail). is-ready guards against
-   a blank swap while the bytes are still decoding. */
+/* Zoomed-out stand-in. is-ready avoids a blank swap while it decodes. */
 .item-body img.still { display: none; }
 #world.is-stilled .item-body img.still.is-ready:not([data-thumb]) { display: block; }
 #world.is-stilled .item-body img:not(.still):has(+ .still.is-ready:not([data-thumb])) { display: none; }
-/* A photograph's thumbnail twin, on its own rung: the same as the GIFs' below
-   Full, further out at Full (thumbZoom() in viewport.ts). */
+/* Photo thumbnails have their own rung (thumbZoom() in viewport.ts). */
 #world.is-thumbs .item-body img.still.is-ready[data-thumb] { display: block; }
 #world.is-thumbs .item-body img:not(.still):has(+ .still.is-ready[data-thumb]) { display: none; }
-/* Animated GIFs off (the quality dial, stills.ts): the same swap for GIFs
-   only, at every zoom. Photographs keep their display copy until the rung. */
+/* Animated GIFs off (stills.ts): the swap for GIFs only, at every zoom. */
 #world.is-held .item-body img[data-gif] + img.still.is-ready { display: block; }
 #world.is-held .item-body img[data-gif]:has(+ .still.is-ready) { display: none; }
 
-/* Video twin: swaps to the still only while the clip is parked — a playing
-   clip must keep its picture. */
+/* Video: the still only while the clip is parked. */
 #world.is-stilled .item-body:has(> .vplayer.is-playing) img.still { display: none; }
 #world.is-stilled .item-body:not(:has(> .vplayer.is-playing)) video:has(+ .still.is-ready) {
   display: none;
@@ -281,9 +246,7 @@
   overflow: hidden;
 }
 
-/* Inner bookplate rule. The gap is in world units (scales with the card);
-   the width is --board-hairline (constant on screen). Both sides of the
-   radius subtraction are world units, so the corners stay concentric. */
+/* Inner bookplate rule: gap in world units, width constant on screen. */
 .card::after {
   content: '';
   position: absolute;
@@ -294,8 +257,7 @@
 }
 .card-icon {
   font-family: var(--font-display);
-  /* World-space type — zooms with the board. Not on the chrome scale.
-     Sorted deliberately off-scale by visual-audit item 2. */
+  /* World-space type, deliberately off the chrome scale. */
   font-size: 11px;
   font-style: var(--display-italic);
   letter-spacing: calc(0.16em * var(--ls-scale));
@@ -315,10 +277,8 @@
   font-size: var(--t-small);
   font-style: var(--display-italic);
 }
-/* Unzip on an archive card, Open on a folder card (import/unpack.ts), centred
-   in the room under the name. The card body ignores the pointer, so the button
-   takes it back, as the style tile's swatches do. Retry on a picture that came
-   in as a named card wears the same pill. */
+/* Unzip/Open (import/unpack.ts) and Retry. The card body ignores the pointer,
+   so the button takes it back. */
 .card-unpack,
 .card-retry {
   margin: auto;
@@ -405,10 +365,7 @@
 .card-md :is(.md-math, .md-embed) { font-family: var(--font-mono); font-size: 0.9em; }
 .card-md .md-callout { margin: 0 0 0.5em; padding-left: 0.6em; border-left: 2px solid var(--accent-deep); }
 .card-md .md-callout-title { font-weight: 600; }
-/* Tombstone card: what is drawn where a file used to be. Centred, unlike
-   other cards, because a marker is centred on the space it marks. Muted
-   throughout — the accent would announce an absence in the same voice the
-   board announces its contents. */
+/* Tombstone card, drawn where a file was: centred and muted. */
 .gone-card {
   align-items: center;
   justify-content: center;
@@ -418,12 +375,10 @@
 }
 .gone-card .card-icon { color: var(--ink-3); }
 .gone-card .card-name { color: var(--ink-3); }
-/* Dashed rule — the outline of where something was (ghosts.css mirrors this
-   for things not there yet). */
+/* Dashed rule (ghosts.css mirrors it). */
 .gone-card::after { border-style: dashed; }
 
-/* The bin glyph. Fraction of the card so a thumbnail tombstone and a poster
-   tombstone are the same card at different scales. */
+/* The bin glyph, sized as a fraction of the card. */
 .gone-bin {
   flex: 0 1 auto;
   width: 34%;
@@ -449,16 +404,13 @@
   stroke-linecap: round;
 }
 
-/* Swatch card: a colour sample on a plate. Paper behind the swatch is the
-   neutral constant — a full-bleed swatch would be judged against its
-   neighbours rather than against something neutral. */
+/* Swatch card. Paper round the swatch so it is judged against a neutral. */
 .swatch-card {
   gap: 8px;
   align-items: stretch;
 }
 
-/* The well is a real <input type="color"> — undressed here to match the board.
-   Two vendor spellings of the same two parts. */
+/* A real <input type="color">, undressed in both vendor spellings. */
 .swatch-well {
   flex: 1;
   min-height: 0;
@@ -479,26 +431,21 @@
 .swatch-well::-moz-color-swatch { border: 0; border-radius: inherit; }
 
 /* ── The style tile ─────────────────────────────────────────────────────────
-   The board's own look as a card. Three bands stacked; the middle one (chips)
-   has a fixed height. Nothing here names a colour — the renderer hands
-   live tokens via --chip so the tile follows palette changes. */
+   The board's look as a card. Colours come as live tokens via --chip, so it
+   follows palette changes. */
 .style-tile-card {
   gap: 8px;
   align-items: stretch;
 }
-/* The caption plate would sit over the face names at the foot, so it rests
-   hidden and comes back on hover, focus and rename, as a photograph's does
-   (media.css). */
+/* The caption would cover the face names: hidden until hover, focus or rename. */
 .item[data-type="style-tile"] .item-bar {
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease);
 }
 .item[data-type="style-tile"]:is(:hover, :focus-within, .is-editing) .item-bar { opacity: 1; }
 
-/* The card a cleaned board leaves (canvas/spotless.ts). One SVG face edge to
-   edge; the "before" rectangles bring their own colours and everything else is
-   the palette's. Under the pointer, or selected, the face gives way to a
-   second line. */
+/* The card a cleaned board leaves (canvas/spotless.ts). Hover or selection
+   shows a second line. */
 .spotless-card {
   padding: 0;
   overflow: hidden;
@@ -545,12 +492,9 @@
   pointer-events: none;
 }
 .item[data-type="card"]:is(:hover, .is-selected) .spotless-hover { opacity: 1; }
-/* The song button: a bare note by the corner, arriving with the hover line.
-   Three things each lose it the press. `pointer-events: auto`, because
-   .item-body turns them off for everything in a card. z-index 3, over the
-   grips (2) like .vbig: the press selects the card, which puts the grips up
-   under the pointer before the release, and the click lands on the grip. And
-   in off the corner, which is the resize grip's to keep. */
+/* The song button. pointer-events auto, since .item-body turns them off;
+   z-index 3 over the grips (2), which appear under the pointer on press; off
+   the corner, which is the resize grip's. */
 .spotless-song {
   position: absolute;
   right: 14px;
@@ -569,7 +513,7 @@
   opacity: 0;
   transition: opacity var(--dur-base) var(--ease), color var(--dur-fast) var(--ease);
 }
-/* Selected as well, like the line, which is the only hover a phone has. */
+/* Selected too: a phone has no hover. */
 .item[data-type="card"]:is(:hover, .is-selected) .spotless-song,
 .spotless-song:focus-visible { opacity: 1; }
 .spotless-song:hover,
@@ -585,8 +529,7 @@
   gap: 4px;
 }
 
-/* Cover-cropped into equal boxes — a style tile is about register, not
-   individual aspect ratios. */
+/* Cover-cropped into equal boxes. */
 .style-tile-shot {
   flex: 1;
   min-width: 0;
@@ -617,8 +560,7 @@
   font: 500 10px/1.2 var(--font-mono);
   text-align: left;
   cursor: copy;
-  /* The card's body takes no pointer; a swatch is the exception, the bargain
-     the link card's anchor makes. The gaps and the rest still drag the card. */
+  /* The card body takes no pointer; a swatch does. The rest drags the card. */
   pointer-events: auto;
 }
 /* A far-zoom tile is a coloured block, and a click on it is a click on the board. */
@@ -650,8 +592,7 @@
   min-width: 0;
 }
 
-/* Each name set in the face it names. Clipped — a long family name is the one
-   thing that could push the bands out of the box. */
+/* Set in the face it names; clipped so it cannot push the bands out. */
 .style-tile-face {
   font-family: var(--face);
   color: var(--ink-2);
@@ -677,8 +618,7 @@
   color: var(--ink-2);
 }
 
-/* The colour's name under its hex, for colourblind mode alone (colour-vision.ts
-   sets data-cvd): elsewhere the hex is the card's whole caption. */
+/* The colour's name, in colourblind mode only (data-cvd, colour-vision.ts). */
 .swatch-says {
   display: none;
   flex: none;
@@ -689,10 +629,8 @@
 :root[data-cvd] .swatch-says { display: block; }
 
 /* ── The font specimen ───────────────────────────────────────────────────────
-   A dropped face, shown as its own letters. The specimen is SVG text fitted to
-   the card by the renderer (viewBox + preserveAspectRatio="meet"), so the font
-   size is dynamic and follows every resize with no script. The family name sits
-   under it only when the specimen shows custom words instead of the name. */
+   SVG text fitted by viewBox, so it follows resizes with no script. The family
+   name sits under it only when the specimen shows custom words. */
 .font-card {
   gap: 8px;
   align-items: stretch;
@@ -710,9 +648,7 @@
   height: 100%;
   fill: var(--ink);
 }
-/* The inline editor swapped in for the SVG while the specimen is edited (see
-   editFontText in canvas/items.ts). A plain, legible line rather than the fitted
-   mark - typing into a glyph scaled to the card is not typing anyone can aim. */
+/* Plain inline editor swapped in while editing (editFontText, canvas/items.ts). */
 .font-edit {
   display: flex;
   align-items: center;
@@ -734,43 +670,34 @@
   font-size: var(--t-small);
   font-style: var(--display-italic);
   color: var(--ink-2);
-  /* One line: a long family name is clipped, not allowed to shove the specimen
-     off its own card. */
+  /* One line, so a long name cannot shove the specimen off. */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 
-/* Dimmed by the tag filter. Faded, not hidden — the board keeps showing
-   everything. No pointer-events change: a card you can see but cannot touch
-   is worse than either showing it or not. The transition is in .item's list
-   above. */
+/* Tag filter: faded, not hidden, and still clickable. The transition is in
+   .item's list. */
 .item.is-filtered,
 .item-shadow.is-filtered { opacity: 0.16; }
 /* A selected card comes most of the way back — you reached past the fade. */
 .item.is-filtered.is-selected { opacity: 0.75; }
 
-/* ── The board behind a card whose threads you are following ────────────────
-   Everything the lines do not involve steps back. 0.6, not the threads' 0.18:
-   a photograph at 0.18 is gone, not quiet. :not(.is-filtered) because a
-   filtered card is already at 0.16 and this rule would bring it back.
-   No `transition` here — opacity is in the lists on .item above and
-   .item-shadow in canvas.css. */
+/* ── Following a card's threads: the rest steps back ────────────────────────
+   :not(.is-filtered), or a card at 0.16 would come back up. Opacity transitions
+   are in .item and .item-shadow (canvas.css). */
 :root.board-lifted .item:not([data-lit]):not(.is-filtered),
 :root.board-lifted .item-shadow:not([data-lit]):not(.is-filtered) { opacity: 0.6; }
 
 /* ── A cut-out: the picture without the card ──────────────────────────────
-   A transparent-background image. The paint goes, the box stays — hit-testing,
-   marquee, ring and grips all measure this element's rectangle. */
+   The paint goes, the box stays: hit-testing, ring and grips measure it. */
 .item[data-bare] {
   background: transparent;
 }
-/* Hover ring off — it would draw the empty rectangle back on hover. The
-   selection ring stays: a selected item must show what you have got. */
+/* No hover ring: it would draw the empty rectangle. Selection keeps its ring. */
 .item[data-bare]:hover { box-shadow: none; }
 /* Far-zoom edge off for the same reason. */
 #world.zoom-far .item[data-bare]::after { box-shadow: none; }
-/* Caption plate off — "no card" means no card. :not(.is-editing) because F2
-   renames by putting the caret in this very label. */
+/* No caption, except while editing: F2 renames in this label. */
 .item[data-bare]:not(.is-editing) .item-bar { display: none; }

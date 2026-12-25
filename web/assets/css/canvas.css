@@ -1,4 +1,6 @@
-/* === Canvas === */
+/* The board: viewport and world layers, shadows and rings, grid, paper, the
+   phone strip, title card, connection lines and picking marks. Geometry that
+   changes per frame is written by canvas/*.ts, not here. */
 
 #viewport {
   position: fixed;
@@ -14,22 +16,16 @@
   /* Stated, not assumed — see contenteditable override below. */
   overflow: hidden;
   contain: layout paint;
-  /* Taking the band back, eased, so the board's edge slides up under the
-     Timeline as it fades in rather than cutting the cards off in one frame.
-     A layout per frame on the board: still to be measured (audit 10-05 #2). */
+  /* Eased so cards are not cut off in one frame as the Timeline fades in.
+     Costs a layout per frame, not yet measured. */
   transition: bottom var(--dur-base) var(--ease);
 }
-/* The board is a tab stop (canvas/input.ts, walkCards). A press focuses it too,
-   and that needs no mark; reached from the keyboard, a line inside its edge
-   says the keys now walk the cards, whose selection ring is the rest. */
+/* The board is a tab stop (canvas/input.ts, walkCards): mark it only when
+   reached from the keyboard. */
 #viewport:focus { outline: none; }
 #viewport:focus-visible { box-shadow: inset 0 0 0 var(--sel-line) var(--select); }
-/* Wherever the Timeline fades (chrome.css: idle, a tour, cleaning) the board
-   takes its band. Stopping above an invisible bar left an empty strip of paper
-   with the grid ending at it and the cards cut off along it - which read as
-   the bar still there with only its buttons gone. Canvas/viewport.ts holds the
-   board still as the box grows, so nothing on it moves. Giving the band is
-   instant: the bar is still opaque at that moment and covers the change. */
+/* Wherever the Timeline fades (chrome.css) the board takes its band;
+   canvas/viewport.ts holds it still. Instant: the bar is still opaque. */
 :root:is(.is-idle:not(.is-replaying), .is-touring, .is-tour-edit, .is-cleaning, .is-wallpaper-edit) #viewport {
   bottom: 0;
   transition: none;
@@ -50,18 +46,11 @@
 #viewport.is-moving  { cursor: grabbing; }
 /* Over a connection line. After can-pan so it wins the tie. */
 #viewport.over-connection { cursor: pointer; }
-/* ...and no further than #viewport while it holds the pointer, since capture
-   shows its cursor whatever is under it. `cursor` is inherited, so without this
-   the change reached every card on the board: a restyle of the lot as each pan
-   or drag began, 32 ms on a Galaxy S22+ that has no cursor to show. `default`
-   is what #world inherits the rest of the time, so its style never changes. */
+/* Stops the inherited pan cursor restyling every card as a gesture begins.
+   `default` is what #world inherits otherwise, so its style never changes. */
 #viewport:is(.is-panning, .is-moving) > #world { cursor: default; }
-/* Drawing mode (canvas/pen.ts): the nib is the pointer over every card too,
-   since a press anywhere draws. Restyles the lot, but only as the mode turns
-   on or off, never per gesture. Held Space still shows the hand. No .is-panning
-   beside the `*`: named there, it restyled everything on the board as each pan
-   began, drawing or not (80 ms on a Galaxy S10). A pan needs no such rule, since
-   #viewport holds the pointer and shows its own cursor. */
+/* Drawing mode (canvas/pen.ts): crosshair over every card too. Never name
+   .is-panning beside the `*`: it restyles the whole board as each pan begins. */
 #viewport.is-drawing:not(.can-pan, .is-panning),
 #viewport.is-drawing:not(.can-pan) * { cursor: crosshair; }
 
@@ -74,35 +63,28 @@
   width: 0;
   height: 0;
   transform-origin: 0 0;
-  /* No promotion here, and none written into the transform either. It is
-     `will-change: transform`, set inline by _pin() in canvas/viewport.ts for
-     the length of a gesture and re-set as the zoom travels - see there. A
-     permanent translateZ(0) split the board into a layer per card, and a
-     permanent hint pins the raster scale, which is the blink on a zoom-out. */
+  /* No layer promotion here: _pin() in canvas/viewport.ts sets will-change for
+     a gesture only. Permanent, it pins the raster scale (blink on zoom-out). */
   --iz: 1;
-  /* A hairline in world space scales with zoom, so 1px at 0.5x paints half a
-     device pixel and edges vanish unevenly. * --iz makes it one *screen* pixel.
-     Own name, not --hairline, because --hairline is a look token a .mbrd may
-     set — redeclaring it here would silently override the board's say. */
+  /* One screen pixel at any zoom. Not --hairline, which a .mbrd may set and
+     redeclaring it here would override. */
   --board-hairline: calc(var(--hairline) * var(--iz));
   /* One physical pixel in CSS pixels. Matters on fractional DPR (125%, 150%)
      where 1 CSS px is 1.25 or 1.5 device px — read by the Harsh override below. */
   --device-px: calc(1px / var(--dpr, 1));
 }
 
-/* Harsh only: round hairline to whole device pixels. At other tiers the line
-   is pale with a drop shadow — rounding down loses a third of its coverage and
-   the border disappears. Here the border IS the elevation. */
+/* Harsh only: whole device pixels. Elsewhere the line is pale and rounding
+   down would make it vanish. */
 :root[data-whimsy="2"] #world {
   --board-hairline: calc(max(var(--device-px), round(down, var(--hairline), var(--device-px))) * var(--iz));
 }
 
-/* Sub-pixel positioning: the fix is deviceSnap() in canvas/items.ts, which
-   nudges cards onto whole device pixels. Requires whole-px width (above) and
-   no rotation (Harsh stands cards up — see quality.css). */
+/* deviceSnap() (canvas/items.ts) puts cards on whole device pixels; it needs
+   the whole-px width above and no rotation. */
 
-/* Shared shadow underlay — twins of every item so shadows never cast over
-   the face of a card behind. Complete shadow stack stays below the item stack. */
+/* Shadow underlay, a twin per item below the whole item stack, so no shadow
+   falls on a card behind. */
 #item-shadows {
   position: absolute;
   inset: 0;
@@ -110,11 +92,9 @@
   overflow: visible;
   pointer-events: none;
 }
-/* A group of its own, so Chromium does not weigh every twin against every card
-   when it sorts a moving board into layers: 23ms of a 28ms frame at 500 cards.
-   `opacity`, not `transform`, which would pin the raster scale. Balanced only
-   and only while the view moves: note text loses its subpixel smoothing under
-   it, which Full may not show. */
+/* One group, so Chromium does not sort every twin against every card into
+   layers on a moving board. Not `transform` (pins the raster scale). Balanced
+   only: note text loses subpixel smoothing. */
 @media (hover: hover) and (pointer: fine) {
   :root[data-quality="balanced"] #world.is-viewing > #item-shadows { will-change: opacity; }
 }
@@ -157,11 +137,8 @@
 :root[data-snap] .item-shadow { rotate: 0deg; }
 :root[data-no-tilt] .item-shadow { rotate: var(--sh-tilt, 0deg); }
 
-/* The selection overlay - a twin of every selected card, above the complete
-   item stack, so no card stacked higher can cover the outline of one that is
-   selected. paintRing() in canvas/items.ts keeps each twin on its card's box
-   and copies the card's state classes and type across. Above even the raised
-   title card (100000, below). Drawing only: the grips stay on the card. */
+/* Selection rings, a twin per selected card above every item (and the raised
+   title card, 100000 below). paintRing() in canvas/items.ts places them. */
 #item-rings {
   position: absolute;
   inset: 0;
@@ -169,8 +146,7 @@
   overflow: visible;
   pointer-events: none;
 }
-/* The card's own box, corner and motion, as .item has them (items.css),
-   hover and drag pickup included, so the ring settles with its card. */
+/* Box, corner and motion must match .item (items.css). */
 .item-ring {
   position: absolute;
   pointer-events: none;
@@ -229,8 +205,7 @@
   border: calc(var(--sel-line) * var(--iz)) solid var(--select);
   border-radius: var(--mark-radius);
 }
-/* A locked card has no ring - it outlines a grab that cannot happen. The
-   padlock (item-chrome.css) says why instead. */
+/* Locked: no ring, since it cannot be grabbed; the padlock says why. */
 .item-ring[data-locked]::before { border-width: 0; }
 /* The card's dimmed and hidden states, carried over. */
 .item-ring.is-filtered { opacity: 0.75; }
@@ -246,9 +221,8 @@
   pointer-events: none;
 }
 
-/* The lattice and axes while the view moves, in #grid-ink's place, placed and
-   painted by holdGrid() in canvas/grid.ts while #grid-ink and #axis-ink are off
-   the page. Not composited, which is the point of it - see there. */
+/* Stands in for #grid-ink and #axis-ink while the view moves (holdGrid() in
+   canvas/grid.ts). Deliberately not composited - see there. */
 #grid-hold {
   position: absolute;
   pointer-events: none;
@@ -297,10 +271,8 @@
 /* Too small on screen for separate targets — outline stays, handles go. */
 #paper.no-grips .paper-grip { display: none; }
 
-/* Held for the drag so the cursor survives leaving the grip. The axis is the
-   grabbed corner's, set by canvas/paper.ts — one value for all four pointed
-   across the drag on two of them. nwse is the default so a missing attribute
-   still resizes rather than showing an arrow. */
+/* Keeps the cursor after it leaves the grip. canvas/paper.ts sets the grabbed
+   corner's axis; nwse is the fallback. */
 :root.is-sizing-paper,
 :root.is-sizing-paper * { cursor: nwse-resize !important; }
 :root.is-sizing-paper[data-sizing-axis="nesw"],
@@ -327,62 +299,39 @@
   pointer-events: none;
 }
 
-/* Mobile board strip. The tone difference between sheet and surround marks
-   the edge — the lattice stops at the board (inkBox() in canvas/grid.ts). */
-
-/* That difference in tone, as a layer of its own.
-   It was a `box-shadow: 0 0 0 100vmax` on the sheet below, and as a picture
-   that was right: a shadow is clipped to outside its element's border box,
-   radius included, so the tint stopped exactly at the board and followed its
-   rounded corners. What it cost was a full-window repaint on every frame the
-   sheet moved, which is every frame of every scroll. The sheet is opaque, so a
-   wash underneath it is clipped to the same place by the sheet itself - and a
-   wash that covers the whole window never has to move. */
+/* Mobile board strip: the surround's tone marks the board's edge (inkBox() in
+   canvas/grid.ts stops the lattice there). A still layer under the opaque sheet,
+   not a huge box-shadow on it, which repaints the window on every scroll. */
 #mobile-surround {
   display: none;
   position: absolute;
   inset: 0;
-  /* One shade over the whole surround. Six percent is a small step from the
-     old four, but enough to keep a near-white sheet legible at every palette. */
+  /* Enough to keep a near-white sheet visible on every palette. */
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   pointer-events: none;
 }
-/* Its geometry is written by canvas/mobile-frame.ts, clipped to the window, so
-   there is nothing here to position - only what the sheet is made of. */
+/* Geometry is written by canvas/mobile-frame.ts. */
 #mobile-board-frame {
-  /* Middle: a white sheet still carrying enough of the palette to belong to
-     the board. Softish and Harsh adjust only this share below. */
+  /* Middle's share of accent in the white sheet. */
   --mobile-board-accent: 6%;
   display: none;
   position: absolute;
   box-sizing: border-box;
   border-radius: var(--radius);
-  /* Opaque, and the surround above depends on it being so: the wash is painted
-     across the whole window and this is what stops it at the board's edge. */
+  /* Must be opaque: it is what stops the surround's wash at the board. */
   background: color-mix(in srgb, var(--accent) var(--mobile-board-accent), #fff);
   pointer-events: none;
 }
-/* In the dark the sheet is the card stock rather than white, and the surround
-   sinks rather than greys - a light wash over a dark page lifts it. */
+/* Dark: card stock for white, and the surround darkens rather than lifts. */
 :root[data-scheme="dark"] #mobile-surround { background: color-mix(in srgb, var(--scrim) 30%, transparent); }
 :root[data-scheme="dark"] #mobile-board-frame {
   background: color-mix(in srgb, var(--accent) var(--mobile-board-accent), var(--paper-card));
 }
 :root[data-whimsy="0"] #mobile-board-frame { --mobile-board-accent: 7%; }
 :root[data-whimsy="2"] #mobile-board-frame { --mobile-board-accent: 4.5%; }
-/* The 3:2 masthead standing on the board's top edge - canvas/mobile-frame.ts
-   derives its height from the board width, so the same board has the same title
-   page in short and tall windows. It travels with the board and scrolls away
-   for good; the ceiling's wash is already behind it, and this adds no
-   background of its own.
-   Moved by transform from `top: 0`, not by a top that tracks the board's edge.
-   Its size answers to the window and the board's column count and its position
-   to every frame of a scroll, and only one of those is worth a layout - so the
-   travel is a transform on a layer of its own and the box underneath it holds
-   still. Small and bounded (the board width over 1.5), which is what makes the
-   promotion safe; the sheet is not, and is cached instead.
-   Inert to the pointer: a title page is not a control, and a finger that lands
-   on it is a finger scrolling the board. */
+/* The 3:2 masthead on the board's top edge, sized by canvas/mobile-frame.ts.
+   Scrolls by transform from `top: 0`, so no layout per frame. Inert to the
+   pointer: a finger on it scrolls the board. */
 #mobile-board-header {
   display: none;
   position: absolute;
@@ -392,12 +341,7 @@
   height: 0;
   align-items: center;
   justify-content: center;
-  /* No side padding, and that is the wrap rule: the name breaks when it reaches
-     the board's own edge and not a dozen pixels short of it. The 12px used to
-     be a margin of comfort and read as a mistake instead - a word with room for
-     it dropping to a second line while there was still visible board either
-     side. Top and bottom keep theirs: that is the band's own breathing room
-     above and below the title, not a limit on how wide it may be set. */
+  /* No side padding: the name wraps at the board's own edge. */
   padding: 24px 0;
   overflow: hidden;
   pointer-events: none;
@@ -405,83 +349,42 @@
 :root[data-board-mode="mobile"] #mobile-surround { display: block; }
 :root[data-board-mode="mobile"] #mobile-board-frame { display: block; }
 :root[data-board-mode="mobile"] #mobile-board-header { display: flex; }
-/* mbrd.perf.mobile({ chrome: false }). A dev switch, not a state the app can
-   reach on its own - see mobilePerfFlags in canvas/viewport.ts, which is also
-   what stops the writes that would otherwise still be happening behind this. */
+/* Dev switch: mbrd.perf.mobile({ chrome: false }), mobilePerfFlags in
+   canvas/viewport.ts. */
 :root.perf-no-mobile-chrome #mobile-surround,
 :root.perf-no-mobile-chrome #mobile-board-frame,
 :root.perf-no-mobile-chrome #mobile-board-header { display: none; }
-/* Sized against the strip's own width rather than the window's, because the
-   strip is what the name is set across - on a wide window in Mobile mode the
-   board stays 384 world px and a vw-sized title would run out of it. Four
-   lines is where it stops growing downwards; a name longer than that is a
-   sentence, and it gets to be small. */
+/* Sized against the strip's width, not the window's: a vw size would overrun
+   the board in a wide window. Four lines at most. */
 #mobile-board-title {
   margin: 0;
-  /* A flex item whose display is -webkit-box does not get an automatic minimum
-     size worth the name: left alone it sits at its max-content width and a
-     two-word name runs off the side of the board rather than taking a second
-     line. These two are what put the wrap back. */
+  /* A -webkit-box flex item sits at max-content width without these two. */
   min-width: 0;
   max-width: 100%;
-  /* The one live thing in the band: tapping the name renames the board - see
-     editMobileTitle() in main.ts. Auto against the header's `none`, so a drag
-     that crosses the name still pans the board. */
+  /* Tap renames (editMobileTitle() in main.ts). */
   pointer-events: auto;
   cursor: text;
   font-family: var(--font-display);
-  /* --mobile-title-fit is the shrink that keeps a name inside the board: to one
-     line when the wrap is off, to two lines when it is on. Nothing in CSS can
-     ask "is this line wider than its container" or "how many lines did that
-     take" - the wrap is the only fitting the language does - so fitTitle() in
-     ui/mobile-header.ts measures it and writes the ratio here. Applied to the
-     whole clamp rather than inside it, so the fit outranks the 20px floor: a
-     name that has to go under twenty pixels to fit is still a name that has to
-     fit.
-
-     The ceiling is a fraction of the board, not the 96px it used to be. The size
-     dial asks for a fraction (width x scale), and an absolute cap stopped the
-     name growing while the board kept going - so the same setting gave one
-     name-to-box ratio on a 416-wide phone and another on the 512 the Desktop
-     card is normalised against, and one name broke in two different places on
-     the two boards. --mobile-title-cap is handed down by ui/mobile-header.ts so
-     the card's own arithmetic and this clamp cannot drift; see TITLE_CAP. */
+  /* --mobile-title-fit, measured by fitTitle() in ui/mobile-header.ts, shrinks
+     the name to fit; outside the clamp so it beats the 20px floor. The cap is a
+     fraction of the board (TITLE_CAP there), so phone and Desktop card wrap
+     alike. */
   font-size: calc(clamp(20px,
     calc(var(--mobile-board-width, 0px) * var(--mobile-title-scale, 0.13)),
     calc(var(--mobile-board-width, 0px) * var(--mobile-title-cap, 0.1875))
   ) * var(--mobile-title-fit, 1));
-  /* Font height is a vertical-only scale: it changes neither width nor wrapping.
-     A hair below centre. Even growth is the middle of the *box*, and 50% is what
-     that means - but the box is not the name: a line box reserves descender room
-     whether or not the name has a descender in it, so the ink sits a little
-     above the middle and a stretch about it reads as drifting down. Two percent
-     is the correction, arrived at against a real title after 30%, 70% and 55%
-     had each overdone it in their own direction. It is a correction for the line
-     box, so it moves if the padding or the leading around it ever does. */
-  /* translateY first so it is a plain shift of the whole name, unscaled by the
-     Font height dial - the panel's Vertical position, expressed as a percentage
-     of the band's own height (--mobile-header-height, published on the masthead
-     itself and inherited here - it used to sit on #viewport, which meant every
-     card on the board was invalidated to move a title) so the nudge keeps its
-     proportion at any font size. 0 leaves
-     the name where the band's own centring put it; the band's overflow clips
-     whatever a large shift pushes past an edge. */
+  /* Font height scales vertically only. The 52% origin corrects for the line
+     box's descender room, so revisit it if padding or line-height change.
+     translateY comes first so Vertical position (% of the band height) is not
+     scaled. */
   transform:
     translateY(calc(var(--mobile-header-height, 0px) * var(--mobile-title-offset, 0) / 100))
     scaleY(var(--mobile-title-stretch, 1));
   transform-origin: 50% 52%;
-  /* `normal` follows the active face's own ascent and descent instead of
-     assuming every bundled or custom font fits one numeric line box. The
-     padding is inside the clamped box, leaving its last line room for g/j/y. */
+  /* `normal` follows each face's own ascent and descent. */
   line-height: normal;
-  /* Room above, and more of it below, because the two edges are not asked the
-     same question. `overflow: hidden` is here to serve -webkit-line-clamp and
-     it clips at the padding edge, so whatever hangs below the last line box has
-     exactly this much to hang into. A descender does hang below it: on a line
-     box tightened by the Line height dial it hangs a long way below, and on
-     `normal` it is already close. 0.2em was the whole of it and the tails of
-     g, j and y were being cut square. In em, so it is the same room at every
-     size the size dial reaches. */
+  /* The line clamp's overflow clips at the padding edge: the bottom needs room
+     for descenders (g, j, y). */
   padding-block: 0.2em 0.45em;
   text-align: center;
   text-wrap: balance;
@@ -492,84 +395,43 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-/* Under the caret: the same ring the rest of the app puts round the thing it is
-   listening to, so a rename in progress looks like one. */
+/* Renaming. */
 #mobile-board-title:focus { outline: none; }
 #mobile-board-title[contenteditable="true"],
 #mobile-board-title[contenteditable="plaintext-only"] {
   outline: var(--sel-line) solid var(--select);
   outline-offset: var(--sel-gap);
   border-radius: var(--radius-sm);
-  /* And the whitespace stops collapsing while the caret is in here, which is
-     what makes a space at the end of the name typeable. Under `normal` a
-     trailing space is not rendered at all: the editor answers by inserting a
-     non-breaking space so that something moves, the sanitizer turns that back
-     into an ordinary one - it has to, a name is not stored with U+00A0 in it -
-     and the ordinary one is invisible again. Press space at the end of a word
-     and nothing whatever happens, three times over. pre-wrap renders the
-     character the editor actually owns; the resting title is left on `normal`,
-     because a name that has been committed has no trailing space to show. */
+  /* Without pre-wrap a typed trailing space never shows. */
   white-space: pre-wrap;
 }
-/* Wrapping turned off - ui/mobile-header.ts sets the attribute from
-   `settings.mobileHeader.wrap`.
-
-   Three declarations, and none of them is optional. `pre` is the no-wrap that
-   also keeps the spaces, and it is written here rather than inline so that it
-   outranks the `pre-wrap` above by coming after it at equal specificity -
-   inline it would have won even while the name was being renamed, and the
-   trailing space would stop being typeable again.
-
-   The other two are what keeps a name that no longer fits centred. Left alone
-   the title is an ordinary flex item: `max-width: 100%` and the default
-   shrink hold its box to the width of the band, so a line too long to fit
-   starts at the left edge and runs off the right - which is what this looked
-   like. Free of both it takes its content's own width, and the header's
-   `justify-content: center` then centres a box that is wider than its
-   container, so the overflow falls equally either side and the band's
-   `overflow: hidden` trims the same amount off each end. The name stays on the
-   board's middle, whatever the size dial does. */
+/* Wrap off (ui/mobile-header.ts). `pre` keeps spaces and must come after the
+   pre-wrap above. flex:none and max-width:none let a too-long line overflow both
+   ends equally, so it stays centred. */
 #mobile-board-title[data-nowrap] {
   white-space: pre;
   flex: none;
   max-width: none;
 }
-/* A board nobody has named yet still gets its page - the space is reserved
-   either way, and an empty band reads as something failing to load. The name
-   it is given is just held more quietly than one somebody chose. */
+/* An unnamed board still shows its default name, quieter. */
 #mobile-board-header[data-untitled] #mobile-board-title { opacity: 0.45; }
 
-/* The Desktop title card: the board name as a movable board item, set in the
-   same style as the Mobile masthead. ui/mobile-header.ts writes the identical
-   --mobile-title-* custom properties onto .title-name that it writes onto
-   #mobile-board-title; the one thing that differs is what the size is measured
-   against - the strip's width there, this card's own width here (100cqw), so
-   the size dial means the same "percentage of the width it is set across" in
-   both. Bare on purpose: no paper, no border, no caption - see renderers.ts. */
-/* The masthead's own rules, one for one, so the same style wraps the same on
-   both boards - the only thing that differs is what the size is measured
-   against: the strip's width there, this 3:2 card's own width (100cqw) here. So
-   the name wraps and sits the same *relative to its box* on both, at the card's
-   smaller absolute size. Every deviation from #mobile-board-title below was a
-   way the two came out different: no side padding (the name breaks at the
-   card's edge, not short of it), the same 20-96px clamp, and no overflow-wrap
-   that would break where the masthead would not. */
+/* The Desktop title card (renderers.ts). Keep it matching #mobile-board-title
+   so a name wraps alike on both; only the size's base differs (100cqw, this
+   card's width). ui/mobile-header.ts writes the same --mobile-title-* on it. */
 .title-card {
   position: relative;
-  /* The item's footprint can be taller than 3:2 once snapping rounds it up to
-     whole cells; the card holds its exact 3:2 and the .item-body grid below
-     parks it (top by default), so the extra height falls as slack around it. */
+  /* Exact 3:2 even when snapping makes the item taller; .item-body below
+     places it in the slack. */
   width: 100%;
   aspect-ratio: 3 / 2;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  /* The same paper and hairline outline every card wears - see .card. An inset
-     shadow rather than a border so the item's corner clip does not shave it,
-     plus the shared drop shadow: on the card itself, not an #item-shadows twin,
-     because the twin would trace the taller item box and not this 3:2 card
-     (canvas/items.ts skips the twin for the title). */
+  /* Inset outline, so the item's corner clip does not shave it. The drop shadow
+     is here, not on a twin, which would trace the taller item box
+     (canvas/items.ts skips it). */
   border-radius: inherit;
   background: var(--paper-card);
   box-shadow: inset 0 0 0 var(--board-hairline) var(--item-border), var(--item-shadow);
@@ -577,30 +439,15 @@
   container-type: size;
   overflow: hidden;
 }
-/* The title's box is a grid of one stretched cell, so the 3:2 card can be parked
-   against the top, middle or bottom of whatever height the item has. data-valign
-   is written by canvas/items.ts from the item's meta and set by dragging the
-   card on a snapped board (canvas/input.ts). Top by default: slack below. */
-/* Every .item paints a card face (var(--item-bg)) across its whole box, which
-   content normally covers edge to edge. The 3:2 title card covers only the top
-   of its taller snapped box, so that face would show through the slack as a
-   second card - the "undercard". The card carries its own paper, so the item box
-   underneath it is transparent. */
+/* Transparent, or the item's face shows in the slack as a second card. */
 .item[data-type="title"] {
   background: transparent;
-  /* A size container, so the stick-target ring below can read the item box in
-     cqw / cqh and pull its top and bottom in to the 3:2 card. The card's own
-     container-type:size still governs its text (nearest container wins), so this
-     only serves the ring. The selection ring's twin is the same box for the
-     same reason. */
+  /* For the cqh/cqw in the ring rule below. */
   container-type: size;
 }
 .item-ring[data-type="title"] { container-type: size; }
-/* The selection ring hugs the 3:2 card, not the taller 4:3 item hitbox. The card
-   is full item width, so left/right stay at the item edge; top and bottom pull
-   in by the slack the centring leaves - half the difference between the item
-   height (100cqh) and the card height (the card is 3:2, so 100cqw * 2/3, i.e.
-   200cqw/3). The radius is untouched: card and item share --own-radius. */
+/* Rings hug the 3:2 card, not the taller item: top and bottom pull in by half
+   of (item height - card height, 200cqw/3). */
 .item-ring[data-type="title"]::before,
 .item[data-type="title"].is-stick-target::before {
   top: calc(50cqh - 100cqw / 3 - var(--sel-edge));
@@ -608,73 +455,39 @@
   left: calc(-1 * var(--sel-edge));
   right: calc(-1 * var(--sel-edge));
 }
-/* The hover ring (.item:hover) traces the full item box too, so it would ring
-   the slack as well as the card. Suppressed here - the card is what hover
-   should read on, and its own paint carries the pointer feedback. */
+/* The hover ring would circle the slack too. */
 .item[data-type="title"]:hover { box-shadow: none; }
 .item[data-type="title"] .item-body {
-  /* A flex column, not a grid: the card keeps its own 3:2 height and stays
-     centred in whatever height the item has. A grid item defaults to
-     align-self:stretch and would be pulled to the full box height, at which
-     point the explicit height wins over aspect-ratio and the card comes out 4:3.
-     In a column the card's main-axis size stays its content/aspect height
-     (flex-basis auto, no grow), while align-items:stretch gives it the full
-     width, and justify-content:center splits any snap slack evenly above and
-     below. */
+  /* A flex column, not a grid: a grid would stretch the card out of 3:2. */
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  /* Not clipped, unlike a normal item-body: the card's drop shadow is a CSS
-     box-shadow on .title-card (there is no shadow twin for the title), and the
-     body's overflow:hidden would cut it into a hard-edged block pooling in the
-     slack - the "undercard" look. The card is smaller than the body and rounds
-     its own content, so nothing here needs the clip. */
+  /* Not clipped, or the card's box-shadow is cut into a hard block. */
   overflow: visible;
 }
 .title-name {
   margin: 0;
-  /* min-width:0 puts the wrap back on a flex item that would otherwise sit at
-     its max-content width; max-width holds it inside the card. Both mirror
-     #mobile-board-title. */
+  /* As on #mobile-board-title. */
   min-width: 0;
   max-width: 100%;
   text-align: center;
   font-family: var(--font-display);
   color: var(--ink);
-  /* Deliberately NOT --display-weight, and this is the one display site that
-     opts out. The board's name carries its own weight in board state
-     (DEFAULT_MOBILE_HEADER.weight in board-model.ts, the Weight dial in
-     ui/mobile-header.ts), written inline by applyTitleStyle() onto both this
-     card and the masthead - so an inline 700 wins over anything declared here
-     on every board that has ever been styled, which is all of them. The name is
-     the same on Softish and on Middle by design: one number, chosen per board,
-     that the whimsy axis is not allowed to move.
-     700 to match the default the inline style is about to set, so the frame
-     before it lands is not a different weight from the frame after. */
+  /* Not --display-weight: the board sets its own, inline (applyTitleStyle).
+     700 is DEFAULT_MOBILE_HEADER.weight, so the first frame matches. */
   font-weight: 700;
-  /* A pure fraction of the card's own width - no screen-pixel clamp here. The
-     masthead's 20-96px clamp is folded into --mobile-title-ratio by
-     ui/mobile-header.ts (the masthead's effective font over the board width), so
-     the card runs its text at exactly the masthead's ratio and wraps the same,
-     at any zoom. Falls back to the raw size dial before the ratio is written. */
+  /* No px clamp: ui/mobile-header.ts folds the masthead's into
+     --mobile-title-ratio. Falls back to the raw size dial until it is written. */
   font-size: calc(100cqw
     * var(--mobile-title-ratio, var(--mobile-title-scale, 0.13))
     * var(--mobile-title-fit, 1));
   line-height: normal;
-  /* Font height is a vertical-only scale; the offset nudges the name up or down
-     the card as a fraction of its height (100cqh), as the masthead does against
-     its band height. */
+  /* As the masthead's, against the card's height. */
   transform:
     translateY(calc(100cqh * var(--mobile-title-offset, 0) / 100))
     scaleY(var(--mobile-title-stretch, 1));
   transform-origin: 50% 52%;
-  /* The masthead's wrapping, one for one, so the same name breaks the same on
-     both boards. text-wrap:balance is what splits "New board Jul 29" into even
-     rows ("New board" / "Jul 29") rather than the greedy "New board Jul" / "29";
-     overflow-wrap:anywhere breaks a single word too long to fit rather than
-     letting it run off the edge; the -webkit-box line clamp caps it at four rows
-     and the padding-block gives the last row's descenders room, exactly as on
-     #mobile-board-title. */
+  /* The masthead's wrapping, one for one. */
   text-wrap: balance;
   overflow-wrap: anywhere;
   padding-block: 0.2em 0.45em;
@@ -683,101 +496,49 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-/* Not wrapping: one line - the Desktop echo of #mobile-board-title[data-nowrap].
-   flex:none + max-width:none let an over-long line take its own width so the
-   card's centring keeps it centred (and the card's overflow trims each end
-   evenly), the same reasoning the masthead gives; the fit shrink in
-   ui/mobile-header.ts then pulls it back inside the card so it does not clip. */
+/* As #mobile-board-title[data-nowrap]. */
 .title-name[data-nowrap] { white-space: pre; flex: none; max-width: none; }
-/* A board nobody has named yet, held more quietly - as on the masthead. */
 .title-name.is-untitled { opacity: 0.45; }
 /* No foot strip: the title card is a name and nothing else. */
 .item[data-type="title"] .item-bar { display: none; }
 
-/* The title card's pop-up button, off the middle of its RIGHT edge: the pen opens
-   the shared style panel. canvas/items.ts builds it on the card and leaves it
-   there; it shows on hover or while the card is selected (the rule below). Sized
-   and offset in --iz (= 1/zoom) so it holds a constant on-screen size and gap the
-   way the resize grips do. */
+/* The title card's style button (built by canvas/items.ts), off its right edge.
+   Sized in --iz for a constant size on screen. */
 .item-pen {
   position: absolute;
   top: 50%;
   left: 100%;
   margin-left: calc(10px * var(--iz, 1));
-  /* --icon-button, like the tour mark on the other corner of the same card and
-     like every small icon button in the app. It was a flat 30 and the mark was a
-     flat 22, which put two sizes of on-card control on one board with nothing
-     choosing between them. */
   width: calc(var(--icon-button) * var(--iz, 1));
   height: calc(var(--icon-button) * var(--iz, 1));
   display: grid;
   place-items: center;
   padding: 0;
   border: var(--board-hairline) solid var(--rule-2);
-  /* --leaf, scaled into world units like the rest of this button. It was a flat
-     9px, which is within a pixel of --leaf at Middle and nowhere near it at
-     either end - the one control on the board that stayed rounded when the
-     Corner radius slider went to 0, and stayed tight when it went to 28. */
   border-radius: calc(var(--leaf) * var(--iz, 1));
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
   color: var(--ink-2);
   cursor: pointer;
   z-index: 3;
-  /* Hidden until the card is hovered or selected - see the reveal below. */
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease);
 }
-/* Centred on the card's mid-line. */
 .item-pen { transform: translateY(-50%); }
 .item[data-type="title"]:hover .item-pen,
 .item[data-type="title"].is-selected .item-pen {
   opacity: 1;
   pointer-events: auto;
 }
-/* And the card comes to the front for as long as they are up, because the
-   z-index the buttons carry cannot reach past the card that holds them. Every
-   .item is written an inline z-index by paintStack() in canvas/items.ts - its
-   rank in the visual stack - and a numeric z-index makes an element a stacking
-   context, so `z-index: 3` on the pen orders it against the card's own children
-   and against nothing else. The buttons sit ten pixels *outside* the card's
-   right edge, which is exactly the strip a neighbouring card is free to occupy:
-   any item ranked above the title card and overlapping that strip painted over
-   them, and the fix has to move the card rather than the buttons.
-
-   !important, which is the whole reason this works: the rank is an inline style
-   rewritten on every restack, and a stylesheet cannot outrank an inline
-   declaration any other way. This is the case the keyword is for.
-
-   The number only has to beat the highest rank, and ranks are positions in a
-   list - 0 to one less than the number of items on the board - so anything past
-   a plausible board wins. It cannot leak upwards either: #world carries the
-   pan/zoom transform and is therefore a stacking context of its own, so every
-   item z-index is sealed inside it and none of this competes with the sidebar
-   or the corner controls, whose numbers live in a different world entirely.
-
-   One thing it does cost, recorded rather than fixed: visualStackOrder() lifts
-   every note above every non-note as a band, so a sticky note stuck to the
-   title card normally draws over it. While the card is raised it does not - the
-   note goes behind for as long as the pointer is on the card. The card is a
-   legal stick target, so this is reachable; it lasts exactly as long as the
-   hover, and the alternative is buttons that cannot be clicked.
-
-   Gated on the same zoom rung that reveals the buttons, so the raise exists
-   when they do and not otherwise - a card that jumped forward on hover while
-   showing nothing would be a stacking change with no visible cause. */
+/* Raise the whole card while the button shows: it sits outside the card, and
+   the card's inline rank z-index (paintStack(), canvas/items.ts) is a stacking
+   context, hence !important. A note stuck to the card goes behind meanwhile.
+   Same zoom rung as the button. */
 #world:not(.zoom-far) .item[data-type="title"]:hover,
 #world:not(.zoom-far) .item[data-type="title"].is-selected { z-index: 100000 !important; }
-/* A transparent bridge across the gap to the buttons. Without it the pointer
-   crosses dead space between the card's edge and the buttons, .item:hover drops,
-   and they vanish before they can be reached. A pseudo-element of the card, so
-   hovering it still counts as hovering the card - it spans the card's WHOLE
-   height (top:0/bottom:0 on the item box) and the full width out to past the
-   buttons, so you can strike out toward them from anywhere down the card's right
-   side, not just from the strip level with them. Inert until the buttons are
-   revealed, so it never eats a press on a resting card; it sits entirely to the
-   right of the card (left:100%), so it never covers the card's own content. */
+/* Invisible bridge across the gap, or hover drops before the button is
+   reached. Live only while the button shows. */
 .item[data-type="title"]::after {
   content: '';
   position: absolute;
@@ -795,12 +556,9 @@
 }
 .item-pen:focus-visible { background: var(--paper-2); color: var(--accent-deep); border-color: var(--accent-text); }
 .item-pen svg { width: calc(var(--icon-glyph) * var(--iz, 1)); height: calc(var(--icon-glyph) * var(--iz, 1)); }
-/* Gone from the chrome rung (40%) down, with the anchor and pin badges
-   (item-chrome.css): that far out they are clutter over a card too small to
-   edit. The raise and the bridge above use the same rung. */
+/* Gone from 40% zoom down, with the badges (item-chrome.css). */
 #world.zoom-far .item-pen { display: none; }
-/* Inline rename in progress: the caret's ring, and pre-wrap so a trailing space
-   is typeable - the same treatment #mobile-board-title[contenteditable] gets. */
+/* Renaming, as #mobile-board-title. */
 .title-name[contenteditable="true"],
 .title-name[contenteditable="plaintext-only"] {
   outline: var(--sel-line) solid var(--select);
@@ -812,19 +570,12 @@
 :root[data-board-mode="mobile"] #axis-ink,
 :root[data-board-mode="mobile"] #origin-mark,
 :root[data-board-mode="mobile"] #web { display: none !important; }
-/* These belong to the Desktop board, not to a desktop-sized screen. Keeping
-   the rule outside a width query also hides them when Mobile is selected in a
-   wide browser, while a narrow screen showing the Desktop board keeps them. */
+/* By board mode, not screen width, so no width query. */
 :root[data-board-mode="mobile"] #zoom-ctl,
 :root[data-board-mode="mobile"] #scale-bar { display: none; }
 
-/* The origin, marked like a compass rose rather than just a crossing. Drawn a
-   shade stronger than the axes so (0,0) reads as a place, not an accident. */
-/* Placed by a transform - viewport.ts writes it, and says there why left/top
-   and a negative margin could not do this job. Both stay at zero so the box
-   the browser lays out sits at the viewport's own corner, on the device grid,
-   with nothing to snap; the transform carries the whole journey, centring
-   included. */
+/* Origin mark. viewport.ts places it by transform alone, centring included, so
+   left and top stay 0 - see there why. */
 #origin-mark {
   position: absolute;
   left: 0;
@@ -835,8 +586,7 @@
   opacity: 0.7;
   pointer-events: none;
 }
-/* With no axes to cross in it, the mark is a plain circle at every whimsy tier:
-   quality.css's three shapes and the pip are for the crossing. */
+/* No axes: a plain circle at every whimsy tier. */
 #viewport.no-axes #origin-mark > * { display: none; }
 #viewport.no-axes #origin-mark > .om-ring { display: inline; }
 
@@ -857,18 +607,9 @@
   z-index: 5;
 }
 
-/* The lines between items (canvas/web.ts). Drawn by hand with the Join tool
-   rather than worked out from the board - the id and the class kept the names
-   they had, for the reason that module's header gives.
-
-   In #web-plane, just under #world, which canvas/viewport.ts gives #world's
-   own transform. Not inside #world: there the lines were one paint across the
-   board, every card they crossed merged into one layer with them, and held at
-   the pinned scale that layer ran the WebView out of tile memory below 30% -
-   the board blanked in strips. In Chromium the plane is a layer of its own
-   while the view moves (carried() in viewport.ts); elsewhere the lines
-   repaint with the layer under the board, which a zoom redraws anyway.
-   Under #world, so under the shared item-shadow underlay as before. */
+/* The lines between items (canvas/web.ts). #web-plane takes #world's transform
+   but is not inside it: inside, the lines merged the cards they cross into one
+   layer and the WebView ran out of tile memory below 30% zoom. */
 #web-plane {
   position: absolute;
   left: 50%;
@@ -884,75 +625,40 @@
   pointer-events: none;
   z-index: -2;
 }
-/* Two kinds of element, one appearance. The bulk <path> carries every settled
-   line as subpaths of a single `d`, which is what keeps a redraw to one
-   attribute write on a board with hundreds of them. A line only gets its own
-   <path> for as long as it is fading, because opacity cannot be applied to a
-   subpath - and it is handed back to the bulk one the moment it lands.
-
-   stroke-linejoin, which a straight segment never needed: a routed line bends
-   around the cards in its way, and a mitre on a right angle at a non-scaling
-   stroke width draws a small spur at every corner. */
+/* Settled lines share one bulk <path>; a fading one has its own. Round joins:
+   a mitre draws a spur at every bend of a routed line. */
 #web path {
   fill: none;
   stroke: var(--web-line);
   stroke-width: var(--web-weight);
   stroke-linecap: round;
   stroke-linejoin: round;
-  /* A thread, not a beam: without this the stroke would be multiplied by the
-     zoom along with everything else, and reach ten pixels wide at 8x. */
+  /* Same width at every zoom. */
   vector-effect: non-scaling-stroke;
 }
-/* A pair the router cannot join cleanly draws nothing routed - instead a single
-   straight red dashed line runs card-to-card (web.ts, .web-blocked). It replaces
-   the old "?" badge: the failure is shown in place, on the board, between the two
-   cards that wanted to meet. The dash and width do not scale (non-scaling-stroke
-   above), so the marks stay the same size at every zoom. */
+/* A pair the router cannot join: straight red dashes (web.ts). */
 #web .web-blocked {
   stroke: var(--danger);
   stroke-dasharray: 6 6;
   stroke-linecap: butt;
 }
-/* A styled connection - direction, dash or label - drawn in its own layer. It
-   inherits the stroke rule above (it is a #web path too); a dash is set per
-   line in web.ts, and the arrowhead is a shade firmer than the faint line so a
-   direction reads at a glance. */
-/* The arrowhead follows its own line's colour where the engine can tell it
-   which line that is. One marker is shared by every connection on the board, so
-   the only way it can be two colours at once is context-stroke - and the two
-   declarations are the fallback: an engine that does not know the keyword drops
-   the second and keeps the grey, which leaves a coloured line with a grey head
-   rather than no head at all. Safari is the floor here (see
-   research/docs/browser-support.md), and this is a difference in shade on an
-   arrow, not a feature that fails to work. */
+/* One shared marker: context-stroke gives it each line's colour. The first fill
+   is the fallback (Safari). */
 #web .web-arrowhead {
   fill: var(--web-line);
   fill: context-stroke;
   stroke: none;
 }
 
-/* ---- what a line can be told to mean ----
-
-   A connection carries a colour and a weight by *name* (see connMeta() in
-   board-model.ts), and this is where a name becomes a value. One rule each, no
-   arithmetic on a stored string, and nothing here that a file could reach into:
-   a name that matches no rule below draws the ordinary line, which is the right
-   answer to a board written by a newer version of the app.
-
-   These are on .web-styled alone. A coloured line has meta, and a line with
-   meta has already left the bulk path for its own element in the decoration
-   layer - the bulk path is one shared stroke and can only be one colour. */
+/* Connection colour and weight by name (connMeta() in board-model.ts). An
+   unknown name draws the ordinary line. */
 #web .web-c-accent { stroke: var(--accent-text); }
 #web .web-c-warm   { stroke: var(--accent-warm); }
-/* --leafy, the olive pigment. This read var(--leaf) - the *control corner*, a
-   length - so the declaration was invalid and dropped, and a line set to Leaf
-   came out whatever the bulk stroke already was. One letter, and the two tokens
-   are unrelated: --leaf is 10px, --leafy is #66842b. */
+/* --leafy is the colour; --leaf is a corner radius. */
 #web .web-c-leaf   { stroke: var(--leafy); }
 #web .web-c-danger { stroke: var(--danger); }
-/* Colourblind mode (tokens.css section 8): the four line colours on the
-   Okabe-Ito set, and the line the router could not join drawn dash-dot, so it
-   is told from a line somebody chose to dash by its pattern and not its red. */
+/* Colourblind mode (tokens.css section 8): Okabe-Ito colours, and blocked
+   lines dash-dot so they differ from a chosen dash without red. */
 :root:is([data-cvd="deutan"], [data-cvd="protan"]) #web .web-c-accent { stroke: #0072b2; }
 :root:is([data-cvd="deutan"], [data-cvd="protan"]) #web .web-c-warm   { stroke: #e69f00; }
 :root:is([data-cvd="deutan"], [data-cvd="protan"]) #web .web-c-leaf   { stroke: #56b4e9; }
@@ -960,36 +666,24 @@
 :root[data-cvd="tritan"] #web .web-c-warm   { stroke: #d55e00; }
 :root[data-cvd="tritan"] #web .web-c-leaf   { stroke: #009e73; }
 :root[data-cvd] #web .web-blocked { stroke-dasharray: 10 4 2 4; }
-/* Weight is relative to the board's own, so a bold line stays bold when the
-   whimsy axis or a hand-set token moves --web-weight underneath it. */
+/* Relative to the board's --web-weight. */
 #web .web-w-fine { stroke-width: calc(var(--web-weight) * 0.7); }
 #web .web-w-bold { stroke-width: calc(var(--web-weight) * 2.2); }
 #web .web-label {
   fill: var(--ink);
-  /* A paper halo so a label stays legible where it crosses a card or a line.
-     Non-scaling so the halo is a hairline at every zoom rather than a slab. */
+  /* Paper halo, legible over cards and lines. */
   stroke: var(--paper);
   stroke-width: 3px;
   paint-order: stroke;
   vector-effect: non-scaling-stroke;
-  /* 12px is not a step on the scale (--t-small is 13, --t-tiny 11); it is a
-     world-space label that gets scaled by the board transform, so it was sized
-     by eye against the lines rather than against the panel type. Left as a
-     literal deliberately - the face follows the axis, the size does not. */
+  /* 12px off the type scale on purpose: a world-space label. */
   font: 500 12px var(--font-body);
   dominant-baseline: middle;
   -webkit-user-select: none;
   user-select: none;
 }
-/* The line under the pointer, so a connection reads as a thing you can click and
-   edit rather than a drawn-on backdrop.
-
-   A halo under the line, like the mark below and for the same reason - this one
-   used to be an opaque accent stroke drawn over the top, which meant pointing
-   at a dotted line to click it was the moment it stopped looking dotted. Half
-   the mark's strength and a little narrower, so the two are legible together:
-   pointing at the line you have already marked is the commonest way to have
-   both on screen at once. */
+/* Hover: a halo under the line, so its dash and colour still show. Weaker than
+   .web-active, since both often show at once. */
 #web .web-hover {
   stroke: var(--accent-text);
   stroke-width: calc(var(--web-weight) + 6px);
@@ -1000,64 +694,21 @@
   pointer-events: none;
 }
 
-/* One card's own threads, lifted out of a board full of them.
-
-   The lift is done by dropping everything else rather than by brightening the
-   few: the lines are already at the weight they are meant to read at, and a
-   board that got *louder* when you selected something would be the wrong way
-   round. canvas/web.ts draws the focused threads a second time into .web-focus
-   over the dimmed bulk path, which is why this rule can dim the bulk path
-   wholesale without dimming what it is trying to show.
-
-   .web-lit is the styled lines' half of the same idea - those are their own
-   elements, so they are lifted by being left alone.
-
-   The fading threads are deliberately not in here. Each carries an inline
-   opacity that is the fade itself, so a rule aimed at them would either lose to
-   it or fight it; a line arriving or leaving is on screen for a third of a
-   second, and it settles into the bulk path this rule does reach. */
+/* One card's lines lifted by dimming the rest. canvas/web.ts redraws them in
+   .web-focus; styled ones get .web-lit. Fading lines are left out: their inline
+   opacity is the fade. */
 #web .web-bulk,
 #web .web-styled { transition: opacity var(--dur-fast) var(--ease); }
 #web.is-focused .web-bulk,
 #web.is-focused .web-styled:not(.web-lit) { opacity: 0.18; }
 
-/* The world axes go with the rest of the board's lines.
-
-   The lift above drops every line that is not this card's, and the axes were
-   the exception - not because anybody decided they should be, but because they
-   are a canvas in screen space outside #world and no selector aimed at #web
-   could reach them. So a board that dimmed forty threads to show you three kept
-   two full-strength rules ruled straight through the picture, which is the lift
-   half-applied.
-
-   Reached by a flag on the root instead, written by canvas/web.ts on the same
-   line as .is-focused - the arrangement data-snap and .is-connecting already
-   use, and the only one available across two stacking contexts.
-
-   Not as far down as the threads. 0.18 on a line that reads as structure rather
-   than as content is the axis effectively gone, and the axes are what the whole
-   board is positioned against - somebody looking at one card's connections has
-   not stopped needing to know where the origin is. Far enough back to stop
-   competing, near enough to still be there.
-
-   The same duration and easing as the threads, deliberately: two things fading
-   together at two speeds read as two events. */
+/* The axes dim too, by a root flag canvas/web.ts writes with .is-focused. Less
+   than the lines, so the origin stays visible; same timing as them. */
 #axis-ink { transition: opacity var(--dur-fast) var(--ease); }
 :root.web-lifted #axis-ink { opacity: 0.4; }
 
-/* The line a press landed on, which stays lit after the pointer has moved on -
-   the hover says "this is a thing", this says "this is the thing", and Delete
-   means it.
-
-   A halo *under* the line rather than a stroke over it, and that is the whole
-   design of it. Drawn on top - which is what this was at first - it is an
-   opaque accent-coloured line four pixels wide, and a marked connection stops
-   showing whether it is dashed or dotted or what colour it was given at the
-   exact moment somebody has selected it to change those things. Underneath, the
-   line keeps its own dash, its own colour and its own weight, and reads against
-   the halo instead of against the board. web.ts appends it first for this
-   reason; the accent is the same one the hover uses, because they are two
-   states of one thing and not two kinds of line. */
+/* The selected line (Delete acts on it). A halo under it, so dash and colour
+   stay readable; web.ts appends it first for that. */
 #web .web-active {
   stroke: var(--accent-text);
   stroke-width: calc(var(--web-weight) + 9px);
@@ -1068,39 +719,10 @@
   pointer-events: none;
 }
 
-/* ---------------------------------------------------------
-   Drawing one (ui/toolbar.ts)
-   --------------------------------------------------------- */
-
-/* The board while the Join tool is armed. This is the app's only mode, so it
-   says so where the hand is rather than only where the button is: the button at
-   the top of the screen is pressed, and the whole board under the cursor is the
-   tool's own mark. Somebody who armed the tool and then looked away for a minute
-   should be able to tell from the board alone.
-
-   It was a crosshair, and a crosshair was not enough - the first tester outside
-   this machine asked for "custom cursor na join" while looking straight at one.
-   That is the whole argument for the picture below: `crosshair` is the browser's
-   generic mode cursor, it means precision rather than joining, and a reader who
-   has seen it on a hundred canvases reads it as nothing in particular.
-
-   Two ends and a line between them, drawn twice - a white pass at 5px under a
-   dark pass at 2.2px - because a cursor is the one graphic in the app that has
-   no control over what it lands on. The halo is what keeps it legible over a
-   dark photograph and over bare paper alike, at every whimsy tier, without the
-   sheet knowing which it is over. Hotspot at the centre, matching the crosshair
-   it replaces, and `crosshair` stays as the fallback for anything that will not
-   take a URL cursor.
-
-   A data: URL rather than a file in assets/img: it is 400 bytes, it is part of
-   the rule that uses it, and a cursor that lives in the offline shell as a
-   separate fetch is a cursor that can be missing at the exact moment the mode
-   turns on. img-src carries `data:` already, for the same reason and for the
-   glyphs in items.css - see web/_headers.
-
-   The cursor is written on the viewport rather than on the cards, so empty
-   canvas carries it too - clicking nothing is a real move in this mode (it
-   drops the pick), and a card-only cursor would say the gaps were inert. */
+/* Join tool cursor (ui/toolbar.ts): two ends and a line, white under dark so it
+   reads over anything, hotspot at centre. A data: URL so it cannot be missing
+   offline (img-src in web/_headers allows it). On the viewport too: a click on
+   empty board drops the pick. */
 :root.is-connecting #viewport,
 :root.is-connecting .item {
   cursor:
@@ -1108,28 +730,8 @@
     crosshair;
 }
 
-/* The board while a finger is collecting cards - the second mode, and the one
-   that had to say so somewhere a cursor cannot. It is a touch mode by
-   construction (the row that turns it on is drawn only on a menu a finger
-   opened), so a crosshair would be a sign painted for a pointer that is not
-   there and the sign has to be the board itself.
-
-   An inset line at the window's edge rather than anything on the cards: what is
-   selected is already drawn on the cards, and a second mark over them would be
-   two things saying one thing while hiding the pictures underneath. It is drawn
-   *round the whole surface* because that is the scope of what changed - every
-   tap on this board now means something else.
-
-   pointer-events stay off it: this is a mark, and a mark that swallowed the
-   first tap along the edge of the screen would be a mode that fights the very
-   gesture it exists for.
-
-   On #viewport rather than on #world, which is the one thing here that is not a
-   preference: #world carries the pan and the zoom, so a frame drawn on it would
-   travel with the board and be off screen by the second card. The viewport is
-   fixed to the window and `contain: paint` seals both the clip and the z-index
-   inside it, so this sits over the cards and under every panel without naming
-   any of them. */
+/* Touch picking mode: a frame round the whole board, as there is no cursor to
+   say it. On #viewport, since #world pans and zooms. */
 :root.is-picking #viewport::after {
   content: '';
   position: absolute;
@@ -1138,59 +740,36 @@
   pointer-events: none;
   border: 2px solid var(--select);
 }
-/* And inside the mode a card's own controls stand down: a tap on a play
-   button, a scrubber, a link or a 3D stage picks the card it is on, rather than
-   playing, seeking or leaving. Taken out of hit-testing so the press lands on
-   the card and canvas/input.ts never sees a widget. The same list as `widget`
-   there, less the text a note is being edited in, plus an embed's frame, which
-   would otherwise take the tap for the page inside it. */
+/* While picking, a tap on a card's control picks the card. Same list as
+   `widget` in canvas/input.ts, less note text, plus embed frames. */
 :root.is-picking #world .item :is(audio, video[controls], input, button, a, .wave, .model-stage, iframe) {
   pointer-events: none;
 }
 
-/* The first end, once one is chosen. canvas/items.ts writes data-pick, and it
-   writes it in build() as well as on the live node - a card culled while it is
-   picked is thrown away and rebuilt, and a mark applied only to the node would
-   go with it.
-
-   A ring rather than a wash, and drawn outside the card rather than over it: it
-   has to read on a photograph as clearly as on paper, and half a second later
-   this card is going to have a line coming out of it. Outline, not a border or
-   a shadow - it does not affect layout, it follows the card's own radius, and
-   it survives the overflow clip .item applies to everything inside itself. */
+/* The chosen first end (data-pick, canvas/items.ts). Outline: no layout, and it
+   survives .item's overflow clip. */
 .item[data-pick] {
   outline: 2px solid var(--accent-text);
   outline-offset: 3px;
   border-radius: inherit;
 }
 
-/* The card the draft line is currently aimed at. The same ring as the pick and
-   deliberately quieter - dashed and one pixel thinner - because the two are on
-   screen at the same time and they are not the same claim: one end has been
-   chosen, the other is only where the pointer happens to be. Written on the
-   live node alone by canvas/items.ts/setConnectAim; unlike the pick it does not
-   survive a rebuild, and should not - a card that has been culled is not under
-   the pointer. */
+/* The card the draft line aims at (setConnectAim, canvas/items.ts), quieter
+   than the pick. */
 .item[data-aim] {
   outline: 1px dashed var(--accent-text);
   outline-offset: 3px;
   border-radius: inherit;
 }
 
-/* "Show the board as" (ui/colour-vision.ts): the board seen through one kind
-   of colour vision, to check a board for it. The filters are an SVG the module
-   puts in the page. The board alone, so the panel used to turn it off stays
-   readable. */
+/* "Show the board as": SVG filters from ui/colour-vision.ts. The board only,
+   so the panel stays readable. */
 :root[data-cvd-sim="deutan"] :is(#world, #web-plane) { filter: url(#mbrd-sim-deutan); }
 :root[data-cvd-sim="protan"] :is(#world, #web-plane) { filter: url(#mbrd-sim-protan); }
 :root[data-cvd-sim="tritan"] :is(#world, #web-plane) { filter: url(#mbrd-sim-tritan); }
 
-/* The line in flight, from the picked card to the pointer.
-   Dashed and in the accent so it never reads as a connection that exists: a
-   drawn line is grey and solid, and the difference between "this is a line" and
-   "this would be a line" has to be visible at a glance without a legend.
-   Above everything else in #web and, like the rest of it, untouchable - the
-   pointer it is following must never land on it. */
+/* The line in flight: dashed accent, so it does not pass for a real one. The
+   pointer must never hit it. */
 #web .web-draft {
   stroke: var(--accent-text);
   stroke-width: calc(var(--web-weight) + 0.6px);
@@ -1202,19 +781,8 @@
   pointer-events: none;
 }
 
-/* The card at the edge of the board - see canvas/farlands.ts, which places it
-   and argues why it is not an item.
-
-   Positioned by canvas/farlands.ts the same way items.ts positions a card:
-   absolutely, inside #world, at left = x - w/2 and top = -y - h/2. Only the
-   four geometry properties are set from script; everything it looks like is
-   here, so the whimsy axis and the palette reach it like they reach anything
-   else on the paper.
-
-   Inert in every sense the board cares about. It is not selectable, not a drop
-   target and not a hit-test participant, so a marquee dragged across it catches
-   nothing and a click goes through to the paper underneath - which is what
-   keeps it furniture rather than a card somebody has to deal with. */
+/* The card at the edge of the board. canvas/farlands.ts sets its geometry only.
+   Inert: not an item, not selectable, clicks pass through. */
 #far-lands {
   position: absolute;
   display: flex;
@@ -1237,10 +805,7 @@
 
 #far-lands p { margin: 0; }
 
-/* The first line is the one worth reading; the second is the footnote that
-   explains it. Stated as a weight and a colour rather than a size, because two
-   type sizes inside a card this small reads as a heading and a body, and it is
-   neither - it is one remark in two breaths. */
+/* Weight and colour, not size: not a heading and body. */
 #far-lands p:first-child {
   color: var(--ink);
   font-weight: 600;

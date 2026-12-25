@@ -106,15 +106,13 @@ test('a push waits for the push before it, and a waiting push is shared', async 
   drive.gate = null;
   open();
   const [a, b] = await Promise.all([first, second]);
-  // Overlapping, the second push checked the row the first had not yet
-  // written, and read the first's own write as somebody else's.
+  // Overlapping, the second push reads the first's write as somebody else's.
   assert.equal(a.ok, true);
   assert.equal(b.ok, true, 'the second push saw the first as a conflict');
 });
 
 test('Stop pressed during a push is not undone by the push landing', async () => {
-  // The push wrote its row back after the Stop had cleared it, and the board
-  // went on syncing. A push queued behind the Stop must not write it either.
+  // Neither the push in flight nor one queued may write the row back.
   assert.ok(await syncFor(await currentBoardId()), 'the board above is synced');
   let open;
   drive.gate = new Promise(resolve => { open = resolve; });

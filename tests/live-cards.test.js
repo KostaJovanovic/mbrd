@@ -17,9 +17,7 @@ const fn = name => {
 };
 
 test('an embedded player is never detached by the cull', () => {
-  // The detach pass skips what sounding() names. An iframe taken out of the
-  // document is destroyed, so a pan away stopped the song and a pan back
-  // loaded the player again from the start.
+  // An iframe taken out of the document is destroyed.
   assert.match(fn('sounding'), /querySelector\('iframe'\)/,
     'sounding() no longer counts an embedded player');
   assert.match(fn('sync'), /if \(sounding\(el\)\) continue;/,
@@ -27,9 +25,7 @@ test('an embedded player is never detached by the cull', () => {
 });
 
 test('a rebuild keeps a sounding body unless what it plays has changed', () => {
-  // Every 'item' event rebuilds: a rename, a tag, a poster or a title filled
-  // in by the idle backfill. Each used to stop the clip or swap the player back
-  // for its offer.
+  // Every 'item' event rebuilds, the idle backfill's included.
   const rebuild = fn('rebuild');
   const guard = rebuild.indexOf('if (sounding(body) && drawnSource.get(el) === sourceOf(item))');
   const replace = rebuild.indexOf('body.replaceChildren(');
@@ -51,9 +47,8 @@ test('what a body plays is its asset and its address, nothing else', async () =>
 });
 
 test('a replayed item with a copied asset draws the same face', async () => {
-  // A Timeline replay parses every item back out of JSON, so asset is a new
-  // object each time. Compared by identity, every card with a file was
-  // rebuilt on every replay: a flicker, a decode, and its media stopped.
+  // A Timeline replay parses items from JSON, so asset cannot be compared by
+  // identity.
   const { sameFace } = await import('../web/assets/js/canvas/items.ts');
   const was = { type: 'audio', name: 'a.mp3', asset: { hash: 'h1' }, meta: { ext: 'mp3' } };
   const now = JSON.parse(JSON.stringify(was));

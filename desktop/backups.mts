@@ -1,8 +1,6 @@
-// Rolling backups of each board file, taken before a save overwrites it. In the
-// apps the file is the only copy, and atomic writes guard a torn save but not a
-// whole save of something wrong. At most one copy per board per INTERVAL_MS, the
-// newest KEEP of them, and never so many that a big board fills the disk.
-// Plain node:fs, no Electron, so tests/desktop-backups.test.js runs it as is.
+// Rolling backups of each board file before a save overwrites it: atomic writes
+// guard a torn save, not a whole save of something wrong. Plain node:fs, so the
+// tests run it as is.
 
 import { copyFile, mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -61,9 +59,8 @@ const moveIfThere = (from: string, to: string) => rename(from, to).catch((err: N
 });
 
 /**
- * The board at `from` is now at `to`: its copies follow it. Copies already
- * under the new name are a deleted board's, so they are set aside whole rather
- * than mixed in, where prune() would count them as this board's and delete some.
+ * The backups follow a renamed board. Any already under the new name are a
+ * deleted board's and are set aside, or prune() would count them as this one's.
  */
 export async function moveBackups(from: string, to: string, dir: string, now = Date.now()): Promise<void> {
   const folder = folderFor(dir, to);

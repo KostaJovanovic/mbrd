@@ -1,8 +1,6 @@
-// window.mbrdDesktop for the Android shell: desktop/preload.ts for Capacitor.
-// MbrdShell.java injects the bundle at document start, for the app origin, so
-// the bridge exists before main.ts reads it. Nothing here is a security check:
-// a crafted file that finds an XSS can call the Java plugins directly, so every
-// check lives in them. stage-web.mjs bundles this file and adds the guard.
+// window.mbrdDesktop on Android, injected by MbrdShell.java before main.ts runs.
+// No security checks here: page script can call the Java plugins directly, so
+// every check lives in them. stage-web.mjs bundles this file.
 
 import type { Bridge } from '../../web/assets/js/platform/electron.ts';
 import { BOOT } from './boot.ts';
@@ -20,9 +18,7 @@ const UPDATE_STATES = ['available', 'ready', 'downloading', 'failed', 'said'] as
  * run on a phone can test. tests/mobile-bridge.test.js holds the keys in step. */
 type AndroidBridge = Bridge & { shell: 'capacitor', platform: 'android' };
 
-/** A call the Java plugins answer from group N (native FFmpeg) of
- * research/old/apps-tasks-2026-09-13.md. Until then it refuses, and every caller
- * in platform/electron.ts already has a path for a refusal. */
+/** No native FFmpeg yet; platform/electron.ts handles the refusal. */
 const notYet = (what: string) => (): Promise<never> =>
   Promise.reject(new Error(`the Android shell cannot ${what} yet`));
 
@@ -74,8 +70,7 @@ const api: AndroidBridge = {
   }),
 
   native: Object.freeze({
-    // An answer, not a refusal: with no native FFmpeg the phone runs the web
-    // path, as the website does on the same phone.
+    // An answer, not a refusal: the web path runs.
     can: () => Promise.resolve({ transcode: false, matte: false }),
     firstFrame: notYet('read a clip natively'),
     transcode: notYet('convert a clip natively'),
@@ -84,10 +79,8 @@ const api: AndroidBridge = {
     decode: notYet('decode a picture natively'),
   }),
 
-  // MbrdUpdate.java says everything on the page, never in a dialog: an offer
-  // for the sidebar's Update row, and a passing answer to a check ("said")
-  // for the page's toast. A build with no update feed (mobile.bat) says that
-  // updates are off. Any other state takes the row away.
+  // MbrdUpdate.java reports to the page only: an offer for the sidebar's Update
+  // row, or "said" for a toast. Any other state removes the row.
   updates: Object.freeze({
     check: () => call<void>('MbrdShell', 'checkUpdates'),
     onOffer: fn => listen('MbrdShell', 'update', data => {

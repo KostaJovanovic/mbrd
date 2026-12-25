@@ -1,9 +1,6 @@
-/* The two documents, web/patch.html and web/privacy.html, in the sidebar's parts:
-   its panel at the left with the title and the ways out, the text on a sheet of
-   the same make beside it, one thin line between sections. Whimsy is all in the
-   tokens. /patch loads the app's whole cascade first and /privacy only fonts.css
-   and tokens.css, so nothing here may lean on another sheet.
-   No ids: tests/element-ids.test.js checks every id in this directory. */
+/* web/patch.html and web/privacy.html: a panel like the sidebar's and a text
+   sheet. /privacy loads only fonts.css and tokens.css, so nothing here may lean
+   on another sheet. No ids: tests/element-ids.test.js checks them. */
 
 /* base.css locks the board to the window; a document scrolls. */
 html, body {
@@ -13,12 +10,12 @@ html, body {
 
 body {
   position: relative;
-  /* Keeps the narrow sheet's margin inside, or the grain starts below it. */
+  /* Holds the narrow sheet's margin, or the grain starts below it. */
   display: flow-root;
   min-height: 100vh;
   margin: 0;
   background-color: var(--paper);
-  /* Blooms the size of one screen, not stretched down a tall document. */
+  /* Blooms one screen tall, not stretched. */
   background-attachment: scroll;
   background-repeat: no-repeat;
   background-size: 100% 100vh;
@@ -29,7 +26,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Paper grain, #grain's in base.css, going by with the page. */
+/* #grain from base.css, scrolling with the page. */
 body::before {
   content: "";
   position: absolute;
@@ -39,7 +36,7 @@ body::before {
   mix-blend-mode: multiply;
   opacity: calc(0.8 * var(--grain));
 }
-/* In the dark, turned over as base.css turns #grain. */
+/* Inverted in the dark, as #grain is. */
 :root[data-scheme="dark"] body::before {
   filter: invert(1);
   mix-blend-mode: screen;
@@ -48,9 +45,7 @@ body::before {
 
 .pn, .pn * { box-sizing: border-box; }
 
-/* ---------------------------------------------------------
-   The two sheets
-   --------------------------------------------------------- */
+/* --- The two sheets --- */
 
 .pn {
   /* sidebar.css's numbers, which /privacy does not load. */
@@ -72,7 +67,7 @@ body::before {
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
 }
-/* Beside the text all the way down, so the way back is never scrolled off. */
+/* Sticky, so the way back is never scrolled off. */
 .pn-side {
   position: sticky;
   top: max(var(--inset), env(safe-area-inset-top));
@@ -80,9 +75,7 @@ body::before {
   flex-direction: column;
 }
 
-/* ---------------------------------------------------------
-   The panel
-   --------------------------------------------------------- */
+/* --- The panel --- */
 
 .pn-head { padding: 22px 18px 14px; }
 .pn-title,
@@ -104,8 +97,7 @@ body::before {
   color: var(--ink-3);
 }
 
-/* The links are the sidebar's rows. They come first in the page, for the narrow
-   layout below, and last in the panel. */
+/* First in the page for the narrow layout, last in the panel. */
 .pn-bar {
   order: 1;
   padding: 0 8px 8px;
@@ -150,9 +142,7 @@ body::before {
   outline-offset: calc(var(--sel-line) * -1);
 }
 
-/* ---------------------------------------------------------
-   The text
-   --------------------------------------------------------- */
+/* --- The text --- */
 
 .pn-body { padding: 0 28px; }
 .pn-list {
@@ -206,8 +196,7 @@ body::before {
 .pn-notes li + li,
 .pn-sec p + p { margin-top: 12px; }
 .pn-sec > p { margin: 0; }
-/* New, Fix or Faster: before its note in the page, so it is read out first, and
-   at the end of the row on screen. */
+/* Before its note in the page, so it is read out first; shown last. */
 .pn-tag {
   order: 1;
   flex: none;
@@ -216,7 +205,7 @@ body::before {
 }
 
 .pn-sec strong { font-weight: 600; color: var(--ink); }
-/* The name of a button. In the accent it read as a link. */
+/* A button's name: not the accent, which reads as a link. */
 .pn-sec em { font-style: normal; color: var(--ink); }
 .pn-sec code {
   padding: 1px 5px;
@@ -250,12 +239,8 @@ body::before {
   border-radius: var(--radius-xs);
 }
 
-/* ---------------------------------------------------------
-   One column
-
-   Both sheets become one, and the panel's box is taken away so that its links
-   can stay at the top of the window for the length of the page.
-   --------------------------------------------------------- */
+/* --- One column ---
+   The panel's box goes, so its links can stick to the top of the window. */
 
 @media (max-width: 900px) {
   .pn {
@@ -289,7 +274,7 @@ body::before {
   }
   .pn-bar::before { content: none; }
   .pn-head { margin: 0 18px; padding: 14px 0 18px; border-bottom: 1px solid var(--rule); }
-  /* An anchored release lands with its own line under the links'. */
+  /* An anchored release clears the sticky links. */
   .pn-sec { scroll-margin-top: calc(var(--row) + 7px); }
 }
 @media (max-width: 724px) {

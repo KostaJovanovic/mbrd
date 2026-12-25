@@ -1,7 +1,5 @@
-// Entry names in a ZIP the app did not write. Bit 11 of an entry's flags says
-// its name is UTF-8. With the bit clear, a name that is valid UTF-8 is still
-// read as UTF-8 (most archivers), and one that is not is read as CP437, which
-// is what Windows Explorer writes (research/old/done-2026-09-15.md, R12).
+// Entry names in a foreign ZIP. With flag bit 11 clear, valid UTF-8 still reads
+// as UTF-8, and anything else as CP437 (what Windows Explorer writes).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +20,7 @@ function everywhere(hay, needle) {
   return out;
 }
 
-/** Clear bit 11 on every entry, in the central directory and the local header,
- *  as an archiver that does not say its names are UTF-8 leaves it. This app's
- *  writer sets the bit, so the tests below have to take it off. */
+/** Clear bit 11 in both headers of every entry: this app's writer sets it. */
 function clearUtf8Flags(b) {
   const view = new DataView(b.buffer);
   let eocd = b.length - 22;

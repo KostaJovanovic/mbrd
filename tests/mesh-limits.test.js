@@ -1,13 +1,6 @@
-// Crafted files that used to freeze, crash or exhaust the tab, each fed to its
-// reader. Every reader runs synchronously on the main thread, so a file that
-// costs a minute here costs the user a frozen board for a minute.
-//
-// Each test asserts two things: the reader ends with the right kind of
-// failure (MeshError for a file that does not mean anything, Oversize for one
-// that is larger than a number somebody wrote down), and it ends fast. The
-// inputs are scaled down from the ones that found the fault, to sizes that
-// took seconds before and take milliseconds now; the time limits are loose
-// enough for a slow CI runner and still far below the old cost.
+// Crafted files that could freeze, crash or exhaust the tab; mesh readers run
+// synchronously on the main thread. Each must fail the right way (MeshError for
+// corrupt, Oversize for too large) and fast. Time limits are loose for slow CI.
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,9 +41,7 @@ function refusedFast(fn, ms, label) {
   return error;
 }
 
-/** A parse that must end either in a model or in a MeshError, inside `ms`.
- *  For the inputs whose point is the cost of reading them rather than what
- *  they draw. */
+/** Must end in a model or a MeshError inside `ms`: only the cost matters. */
 function endsFast(fn, ms, label) {
   const { error, took } = timed(fn);
   assert.ok(took < ms, `${label}: took ${took | 0} ms`);
@@ -96,7 +87,7 @@ test('a STEP B-spline of an honest degree still reads', () => {
 });
 
 test('a STEP B-spline curve of an impossible degree is corrupt, and says so at once (C3)', () => {
-  // 606 bytes and degree 10^8 was a four-gigabyte heap and a dead tab.
+  // A tiny file with degree 1e8 would take gigabytes.
   refusedFast(() => parseMesh('step', buf(stepTriangle(bspline(100_000_000)))), 1000, 'degree 1e8');
   refusedFast(() => parseMesh('step', buf(stepTriangle(bspline(6400)))), 1000, 'degree 6400');
 });
@@ -115,9 +106,7 @@ test('a STEP B-spline surface of an impossible degree is corrupt too (C3)', () =
 });
 
 test('STEP colours of many items over one big shell share one walk budget', () => {
-  // 8,000 styled items each naming a solid of 8,000 faces walked the shell
-  // once each: 7.9 s, measured. Half a second now alone, and the limit leaves
-  // room for the whole suite running beside it.
+  // Many styled items over one big shell must not walk it once each.
   const n = 8000;
   const text = stepFile(put => {
     const at = [[0, 0, 0], [10, 0, 0], [0, 10, 0]];
@@ -149,13 +138,12 @@ test('a STEP shell of more faces than a call takes arguments is coloured, not re
 });
 
 test('an ascii STL with openings and no end is read in one pass', () => {
-  // 1.2 MB of these was a minute: each opening scanned to the end of the file.
+  // No opening may scan to the end of the file.
   refusedFast(() => parseMesh('stl', buf('facet '.repeat(200_000))), 1000, 'unclosed facets');
 });
 
 test('a STEP record of bare words costs its length once, not once per word (H19)', () => {
-  // `#1=X(A A A ...)`: every word scanned to the closing parenthesis before
-  // being read as a word. 80,000 of them was 42 seconds.
+  // `X(A A A ...)`: no word may scan to the closing parenthesis.
   const text = stepFile(put => { put(`X(${'A '.repeat(40_000)})`); });
   refusedFast(() => parseMesh('step', buf(text)), 1000, 'bare words');
 });
@@ -173,8 +161,7 @@ test('a STEP curve that names itself is a dead end, not a stack overflow (L25)',
 });
 
 test('a STEP composite built of composites is built once per curve, not once per path (H21)', () => {
-  // Two segments a level, both the level below: the old reader evaluated
-  // 2^depth leaves. 22 levels were 2.7 s; 26 would be over 40.
+  // Two segments a level, both the level below: 2^depth leaves if uncached.
   const text = stepTriangle((put, a, b, line) => {
     let curve = line(0, 1);
     for (let level = 0; level < 26; level++) {
@@ -197,9 +184,7 @@ test('a STEP composite chain deeper than any real curve is refused, not a stack 
   refusedFast(() => parseMesh('step', buf(text)), 2000, 'deep trimmed chain');
 });
 
-/** A star-shaped POLY_LOOP of `n` points - every other corner reflex, which
- *  is the ear clipper's worst case - under `faces` faces, each through its
- *  own FACE_OUTER_BOUND. */
+/** A star POLY_LOOP (the ear clipper's worst case) under `faces` faces. */
 function starFaces(n, faces) {
   return stepFile(put => {
     const pts = [];
@@ -216,7 +201,6 @@ function starFaces(n, faces) {
 }
 
 test('a STEP face with a very long boundary triangulates in time (H29)', () => {
-  // One POLY_LOOP of 16,000 points was 14 s of ear clipping.
   const { value, error, took } = timed(() => parseMesh('step', buf(starFaces(16_000, 1)), 'y'));
   assert.equal(error, null, error?.message);
   assert.ok(took < 2000, `took ${took | 0} ms`);
@@ -224,7 +208,6 @@ test('a STEP face with a very long boundary triangulates in time (H29)', () => {
 });
 
 test('STEP faces sharing one long loop are triangulated once (H29)', () => {
-  // A hundred faces over one 2,000-point loop were 20 s.
   const { value, error, took } = timed(() => parseMesh('step', buf(starFaces(2000, 100)), 'y'));
   assert.equal(error, null, error?.message);
   assert.ok(took < 2000, `took ${took | 0} ms`);
@@ -295,10 +278,8 @@ test('a PLY face naming vertex 1.5 is corrupt, not half a vertex (L21)', () => {
 // ---------------------------------------------------------------------------
 
 test('a glTF node shared down a chain reads its arrays once, not once per path (H15)', () => {
-  // Node i has node i+1 as both of its children, so the leaf is reached
-  // 2^depth times. Its index list is empty: nothing is drawn, so the
-  // triangle ceiling never stops it, and every visit read the whole
-  // position array again.
+  // The leaf is reached 2^depth times and draws nothing, so the triangle
+  // ceiling never stops it.
   const verts = 40_000;
   const bytes = new Uint8Array(verts * 12);
   const depth = 12;
@@ -320,8 +301,7 @@ test('a glTF node shared down a chain reads its arrays once, not once per path (
 });
 
 test('glTF arrays that each pass their own ceiling are still held to one for the parse (H15)', () => {
-  // Viewless accessors cost a file fifty bytes each and allocate what they
-  // claim. Every one is under the per-array line; together they are not.
+  // Viewless accessors allocate what they claim: each under the line, not all.
   const accessors = [];
   const primitives = [];
   for (let i = 0; i < 600; i++) {
@@ -369,9 +349,7 @@ function fbxFile(roots) {
 }
 
 test('FBX arrays are held to one ceiling for the parse, not one each (H16)', () => {
-  // A hundred geometries, each a zlib-packed array just under the per-array
-  // line, ran the tab out of memory after two minutes. Scaled down here by
-  // lowering the line: nine arrays of a thousand against a total of eight.
+  // Line lowered: nine arrays of a thousand against a total of eight.
   const n = 1000;
   const geometry = id => fbxNode('Geometry', [fbxLong(id)], [
     fbxNode('Vertices', [fbxArray('d', new Array(n).fill(0))]),
@@ -391,8 +369,7 @@ test('FBX arrays are held to one ceiling for the parse, not one each (H16)', () 
 });
 
 test('an FBX array that inflates past its declared length is corruption, not a question', () => {
-  // Nine elements declared over zlib data for 200,000: the inflate used to run
-  // to the 512 MB ceiling and then ask whether to allow the rest.
+  // Nine elements declared over data for 200,000: stop at the declared size.
   const packed = fbxArray('d', new Array(200_000).fill(0));
   new DataView(packed.buffer).setUint32(1, 9, true);
   const file = fbxFile([fbxNode('Geometry', [fbxLong(100)], [
@@ -418,7 +395,7 @@ test('an FBX array that claims more than its bytes could hold is corruption, not
 });
 
 test('an ascii FBX with openings and no closing brace is read in one pass (H18)', () => {
-  // 40,000 of these was 29 s: each opening scanned to the end of the file.
+  // No opening may scan to the end of the file.
   refusedFast(() => parseMesh('fbx', buf('Vertices: *1 { a: '.repeat(20_000))), 1000, 'unclosed arrays');
 });
 
@@ -450,7 +427,6 @@ test('FBX records nested past any exporter end in a MeshError, not a blown stack
 // ---------------------------------------------------------------------------
 
 test('an attribute name with no value costs its length once (H17)', () => {
-  // 160,000 characters of one name froze the thread for 15.6 s.
   refusedFast(() => parseMesh('amf', buf(`<amf><a ${'x'.repeat(80_000)}/></amf>`)), 1000, 'long bare name');
 });
 
@@ -472,8 +448,7 @@ test('an XML tree nested past any model ends in a MeshError, not a blown stack (
 });
 
 test('AMF constellations that fan out are held to a visit count, not only a depth (H20)', () => {
-  // Two instances a level of the level below, down to an object with no
-  // geometry. 24 levels were 1.6 s; 32, the depth limit, about seven minutes.
+  // Two instances of the level below, ending in no geometry: exponential.
   const levels = 30;
   let text = '<amf><object id="leaf"><mesh><vertices></vertices></mesh></object>';
   for (let k = 0; k < levels; k++) {
@@ -494,8 +469,7 @@ test('an AMF triangle naming vertex 1.5 is corrupt (L22)', () => {
 });
 
 test('a Collada array instanced many times is parsed once (H30)', () => {
-  // 2,000 instances of one 500,000-number array were 39 s: each instance
-  // parsed the text again, and with no triangles nothing else stopped it.
+  // With no triangles, only parsing once stops this.
   const numbers = new Array(200_000).fill('1.5').join(' ');
   const instances = '<instance_geometry url="#g"/>'.repeat(400);
   const text = `<COLLADA><library_geometries><geometry id="g"><mesh>
@@ -578,8 +552,7 @@ test('an archive entry that inflates past its declared size is corruption, not a
 });
 
 test('an archive entry claiming more than its deflate data can hold is corruption, not a question', () => {
-  // Some 20 bytes of data claiming 4 GB: past the ceiling, but no "yes" makes
-  // it true, so nobody is asked.
+  // 20 bytes claiming 4 GB: no "yes" makes it true, so nobody is asked.
   const zip = readZip(claimSize(twoEntryZip(['a', new Uint8Array(2000)], ['b', new Uint8Array(10)]), 0xfffffff0));
   assert.throws(() => zip.get('a').read(), err => err instanceof MeshError && !isOversize(err));
 });
@@ -601,8 +574,7 @@ test('the inflate ceiling is for the whole archive, not each entry (M27)', () =>
 // ---------------------------------------------------------------------------
 
 test('a vertex at infinity on any axis is refused rather than drawn blank (M37)', () => {
-  // Binary STL: one facet, its third corner at x = +Infinity. min x is finite,
-  // which is all the old check looked at.
+  // Binary STL with x = +Infinity: min x is finite, so check max too.
   const stl = new Uint8Array(84 + 50);
   const v = new DataView(stl.buffer);
   v.setUint32(80, 1, true);

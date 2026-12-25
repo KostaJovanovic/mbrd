@@ -10,13 +10,9 @@
 // Uint8Array and no Buffer: mobile/bridge bundles this into a WebView page.
 
 /**
- * What crosses the bridge in place of a Blob.
- *
- * The same shape platform/electron.ts builds and reads, written twice because
- * the two live in packages with different tsconfigs - see the note over
- * `Bridge` there. `mime` travels because storage/assets.ts renders an asset by
- * its blob's own type: a Blob that came back as application/octet-stream turns
- * every picture on a restored board into a download prompt.
+ * What crosses the bridge in place of a Blob; platform/electron.ts has the same
+ * shape (see `Bridge` there). `mime` travels because storage/assets.ts renders
+ * an asset by its blob's type.
  */
 export interface Bytes {
   __bytes: true;
@@ -39,10 +35,8 @@ interface Placed {
   mime?: string;
 }
 
-// SAFETY: the three tests on these two lines are the check. The truthy-object
-// guard comes first, so every property read below is off an object, and each
-// field is compared rather than trusted - a value that is not a placement
-// compares false rather than throwing.
+// SAFETY: the truthy-object guard comes first and each field is compared, so a
+// non-placement is false rather than a throw.
 const isPlaced = (v: unknown): v is Placed =>
   !!v && typeof v === 'object' && (v as Placed).__bytes === 1
   && typeof (v as Placed).at === 'number' && typeof (v as Placed).len === 'number';
@@ -67,9 +61,7 @@ export function encode(value: unknown): Uint8Array {
       return placed;
     }
     if (Array.isArray(v)) return v.map(walk);
-    // Only a literal is walked. A Date or a Map rebuilt field by field would
-    // come back as something else; nothing in this store holds one, and the
-    // check is what keeps that true rather than assumed.
+    // Only a literal: a Date or Map rebuilt field by field changes type.
     if (isPlain(v)) {
       const out: Record<string, unknown> = {};
       for (const [key, inner] of Object.entries(v)) out[key] = walk(inner);
@@ -99,17 +91,13 @@ export function decode(raw: Uint8Array): unknown {
 
   const walk = (v: unknown): unknown => {
     if (isPlaced(v)) {
-      // Bounds-checked, because this file was written by some build of this app
-      // and may have been truncated by the crash it exists to recover from. A
-      // slice past the end is silently short in Node, which would hand the
-      // renderer a Blob of the wrong size rather than an error.
+      // A crash can truncate the file, and a slice past the end is silently
+      // short.
       if (v.at < 0 || v.len < 0 || v.at + v.len > body.length) {
         throw new Error(`bytes at ${v.at}+${v.len} are past the end of a ${body.length}-byte value`);
       }
-      // A copy rather than a view: a Buffer is a window onto a pooled allocation,
-      // and handing `.buffer` across the bridge would hand over whatever else
-      // Node happened to have in that pool. `new ArrayBuffer` + set rather than
-      // `.slice`, because TypeScript types `.buffer` as possibly shared.
+      // A copy: a Buffer's `.buffer` is a whole pool. Not `.slice`, which
+      // TypeScript types as possibly shared.
       const slice = body.subarray(v.at, v.at + v.len);
       const data = new ArrayBuffer(slice.byteLength);
       new Uint8Array(data).set(slice);

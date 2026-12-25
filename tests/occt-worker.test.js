@@ -85,19 +85,15 @@ test('an index is expanded, not passed through', async () => {
 });
 
 /**
- * The colour rule that showed on screen. The kernel answers per solid, and
- * an assembly styled a part at a time comes back with some unanswered -
- * six of eight on the file this was found on. Filling gaps with white drew
- * blank parts; dropping every colour instead draws the board's ink, which
- * goes stale on the next palette change. See flatten() in the worker.
+ * The kernel answers colour per solid, and some come back unanswered. Neither
+ * white gaps nor dropping every colour is right. See flatten() in the worker.
  */
 test('a colour the answered solids agree on is the file speaking', async () => {
   const all = await run([solid([0.5, 0.5, 0.5]), solid([0.5, 0.5, 0.5], 5)]);
   assert.ok(all.colors, 'both solids carry a colour and the mesh came back with none');
   assert.equal(all.colors.length, all.positions.length, 'a colour per vertex, like the positions');
 
-  // The case from the file: one style over the whole assembly, reported
-  // for some solids and not the rest.
+  // One style over an assembly, reported for only some solids.
   const some = await run([solid([0.5, 0.5, 0.5]), solid(null, 5)]);
   assert.ok(some.colors, 'the file names one colour and the model came back with none');
   const first = Array.from(some.colors.slice(0, 3));

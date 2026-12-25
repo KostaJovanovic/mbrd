@@ -38,18 +38,11 @@ import com.getcapacitor.PluginHandle;
 /**
  * Not to be renamed back: .MainActivity is the default icon's alias (MbrdIcon).
  *
- * The one activity: Capacitor's BridgeActivity with the shell's plugins, and the
- * question of where the boards live. Desktop twin: the BrowserWindow that
- * desktop/main.ts opens, and its choice of a data folder. It also owns what the
- * desktop's frame does: the insets (natively, so the page needs no safe-area
- * CSS), the bar colour, full screen in landscape, Back, and "Open with".
- *
- * Before the bridge loads, it checks the storage grant. Without it, a screen
- * says why mbrd wants it, with Allow and Not now. The bridge cannot wait for the
- * answer: Capacitor registers its activity-result launchers while it builds the
- * bridge, and Android refuses that once the activity has started. So this
- * instance builds no bridge, and the answer recreates the activity, which then
- * builds it in onCreate as usual.
+ * The one activity: Capacitor's BridgeActivity with the shell's plugins, the
+ * insets, bar colour, landscape full screen, Back, "Open with" and the storage
+ * grant. Without the grant it shows an explanation and builds no bridge (which
+ * cannot wait: Android refuses its launchers once the activity has started);
+ * the answer recreates the activity.
  */
 public class BoardActivity extends BridgeActivity {
 
@@ -62,9 +55,8 @@ public class BoardActivity extends BridgeActivity {
     private static boolean notNow = false;
     /** True while Android's All files access page is open. */
     private boolean inSettings = false;
-    /** Whether the bars are hidden now, so a repeat of the same decision does
-     *  nothing. Null until the first. Calling hide or show on every resume and
-     *  every configuration change made the bars flicker. */
+    /** Whether the bars are hidden; null until first set. Calling hide/show on
+     *  every configuration change makes them flicker. */
     private Boolean fullscreen = null;
     /** The storage screen's (?) pop-up, while it is up. */
     private Dialog helpBox = null;
@@ -216,12 +208,9 @@ public class BoardActivity extends BridgeActivity {
         }
     }
 
-    /** The padded bands show the window background: black when the phone is in
-     *  dark mode, white in light mode, with the bar icons to match. They used to
-     *  follow the page's colour through a bridge call, and a flood of those calls
-     *  (every menu, every step of the whimsy slider) made the bars flicker. The
-     *  window's background, not the decor view's: a turn of the phone resets the
-     *  decor view to the window background. */
+    /** The padded bands show the window background: black or white by the phone's
+     *  mode. Not the page's colour (the flood of bridge calls made the bars
+     *  flicker), and not the decor view's background (a rotation resets it). */
     private void applyBars(Configuration config) {
         boolean dark = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         Window window = getWindow();
@@ -235,13 +224,9 @@ public class BoardActivity extends BridgeActivity {
 
     // ---- refresh rate ---------------------------------------------------------
 
-    /** The screen's top rate while the app is open. Left alone, Android 15 and
-     *  later run the WebView at 60 Hz, and at 90 with a finger down (category
-     *  High), on a 120 Hz screen. The window asks, not the WebView: a rate set
-     *  on the view (setRequestedFrameRate) never reached SurfaceFlinger, since
-     *  the WebView's frames do not pass through the view's own draw. Both
-     *  fields, because a screen with one mode and several rates (the S22's)
-     *  takes the mode and still lowers the rate unless asked for that too. */
+    /** Ask for the screen's top rate: Android 15+ runs the WebView at 60-90 Hz on
+     *  a 120 Hz screen. Ask on the window (a rate set on the view never reaches
+     *  SurfaceFlinger), and set both fields: the S22 lowers the rate otherwise. */
     private void askForTopRate() {
         if (bridge == null) return;
         Display display = getWindowManager().getDefaultDisplay();
@@ -308,12 +293,8 @@ public class BoardActivity extends BridgeActivity {
         }
     }
 
-    /** The explanation screen, in place of the WebView until there is an answer.
-     *  Drawn in the app's own palette (tokens.css, light and dark) rather than
-     *  stock Material: a serif heading, the folder named as a path on a card,
-     *  one filled pill for Allow and a quiet Not now. What the two buttons do
-     *  sits behind a (?) beside the path, see help(). No WebView exists yet, so
-     *  the woff2 faces are out of reach; the system serif and sans stand in. */
+    /** The explanation screen, in the app's palette (tokens.css). No WebView yet,
+     *  so system faces stand in for the woff2 ones. */
     private void explain() {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         Palette p = dark ? Palette.DARK : Palette.LIGHT;
@@ -347,8 +328,7 @@ public class BoardActivity extends BridgeActivity {
         body.setLineSpacing(dp(3), 1f);
         col.addView(body, gap(0, 20));
 
-        // The folder, as a path on a card: what Allow is actually for. The (?)
-        // beside it holds how the two buttons work, which most people never need.
+        // The folder as a path, with a (?) for how the two buttons work.
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);

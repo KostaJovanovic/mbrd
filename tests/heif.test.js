@@ -1,27 +1,14 @@
-// The HEIF container reader: a box walk over a file the app did not write,
-// and the one that decides what forty-eight offsets get handed to a hardware
-// video decoder. Only the half that runs without WebCodecs is reachable here -
-// readPlan(), isHeif() and the codec name - which is also the half a malformed
-// file reaches first.
-//
-// Built by hand out of bytes, like tests/preview.test.js and for the same
-// reason: there is no writer in this app to round-trip through, and a fixture
-// produced by the reader's own idea of the format would only prove agreement
-// with itself.
-//
-// readPlan() returns null for everything malformed, which makes fixtures easy
-// to get wrong: a null-only test passes when the reader is broken *and* when
-// the fixture is. So every refusal below is a named edit to the one whole file
-// asserted first, and `whole()` is checked before any of them.
+// The HEIF container reader, the half that runs without WebCodecs: readPlan(),
+// isHeif() and the codec name, on files built by hand. readPlan() returns null
+// for anything malformed, so every refusal is one named edit to the whole file
+// asserted first.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readPlan, isHeif, codecName } from '../web/assets/js/import/heif.ts';
 
-// ---------------------------------------------------------------------------
-// Bytes
-// ---------------------------------------------------------------------------
+// --- Bytes ---
 
 const u8 = (...n) => Uint8Array.from(n);
 const u16 = n => u8((n >> 8) & 255, n & 255);
@@ -46,12 +33,9 @@ const box = (type, ...body) => {
 const full = (type, version, flags, ...body) =>
   box(type, u8(version, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255), ...body);
 
-// ---------------------------------------------------------------------------
-// A HEIC, assembled
-// ---------------------------------------------------------------------------
+// --- A HEIC, assembled ---
 
-/** A configuration record shaped like the one a phone writes: Main profile,
- *  level 3.0. The bytes the codec name is read out of are real. */
+/** A phone's configuration record: Main profile, level 3.0. */
 const HVCC = cat(
   u8(0x01, 0x01), u32(0x60000000),        // version, profile byte, compatibility
   u8(0xb0, 0, 0, 0, 0, 0),                // six constraint bytes
@@ -59,17 +43,12 @@ const HVCC = cat(
   u8(0xf0, 0, 0xfc, 0xfd, 0xf8, 0xf8, 0, 0, 0),
 );
 
-/** A tile's payload. Never read as HEVC here - only its length and position
- *  matter to the container reader - but distinct per tile so a plan that puts
- *  them in the wrong order is visible. */
+/** A tile's payload, distinct per tile so a wrong order shows. */
 const tile = (n, len = 64) => Uint8Array.from({ length: len }, (_, i) => (n * 31 + i) & 255);
 
 /**
- * A whole 2x2 grid HEIC. Every named option is one thing to break; the
- * defaults build the file the first test asserts is read whole.
- *
- * Layout is ftyp, mdat, meta - so every iloc offset is known before meta is
- * built, which is the order a camera writes too.
+ * A whole 2x2 grid HEIC; each option breaks one thing. ftyp, mdat, meta, so
+ * iloc offsets are known before meta is built.
  */
 function heic({
   brand = 'heic', cols = 2, rows = 2, cells = [1, 2, 3, 4], tileType = 'hvc1',
@@ -103,9 +82,7 @@ function heic({
     box('dimg', u16(5), u16(cells.length), ...cells.map(u16)));
 
   const props = [box('hvcC', HVCC), full('ispe', 0, 0, u32(width), u32(height))];
-  // A cell's own ispe, where a caller wants the tiles to measure differently
-  // from the picture they make - which is every real grid, and is what the
-  // composer reads the cell size off.
+  // The tiles' own ispe, as in every real grid: the cell size.
   let cellProp = 2;
   if (cell) {
     props.push(full('ispe', 0, 0, u32(cell.w), u32(cell.h)));
@@ -141,18 +118,14 @@ function heic({
   return cat(ftyp, mdat, meta);
 }
 
-/** The file every refusal below is one edit away from. */
 const whole = () => heic();
 
-// ---------------------------------------------------------------------------
-// The brand
-// ---------------------------------------------------------------------------
+// --- The brand ---
 
 test('a HEIC is recognised by its brand, and other files are not', () => {
   assert.equal(isHeif(whole().subarray(0, 64)), true);
-  // The brand can be any of the compatible ones rather than the major one.
+  // A compatible brand counts, not only the major one.
   assert.equal(isHeif(heic({ brand: 'msf1' }).subarray(0, 64)), true);
-  // A JPEG, a TIFF and an empty head are all not-HEIF rather than a throw.
   assert.equal(isHeif(u8(0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1)), false);
   assert.equal(isHeif(u8(0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 0, 0, 0, 0)), false);
   assert.equal(isHeif(new Uint8Array(0)), false);
@@ -165,9 +138,7 @@ test('an ftyp with no brand this reads is refused whole', () => {
   assert.equal(readPlan(mp4), null);
 });
 
-// ---------------------------------------------------------------------------
-// The whole file
-// ---------------------------------------------------------------------------
+// --- The whole file ---
 
 test('a 2x2 grid is read as four tiles in raster order', () => {
   const plan = readPlan(whole());
@@ -185,13 +156,8 @@ test('a 2x2 grid is read as four tiles in raster order', () => {
 });
 
 test('the cell size is read off the tiles, because the frame lies about it', () => {
-  // The bug this pins cost a photograph. Chrome and Edge hand back a 512x512
-  // grid cell reporting displayWidth 1280x720 - a default from somewhere in the
-  // video pipeline - while codedWidth is the truthful 512. The composer used to
-  // believe the frame, drew every cell at 1280x720 on a 1280x720 lattice, and
-  // laid the four cells a moon was in past the right edge of the canvas. The
-  // file came out a black rectangle in both, and perfect in Firefox and in the
-  // desktop app. The container says 512 and the container is what is read.
+  // Chrome and Edge report displayWidth 1280x720 for a 512x512 cell, so the
+  // container is what is read.
   const plan = readPlan(heic({ cols: 2, rows: 2, width: 96, height: 96, cell: { w: 48, h: 48 } }));
   assert.ok(plan);
   assert.equal(plan.cellW, 48, 'the cell is the tiles’ ispe');
@@ -201,8 +167,7 @@ test('the cell size is read off the tiles, because the frame lies about it', () 
 });
 
 test('a tile with no ispe leaves the cell size to be asked of the frame', () => {
-  // Zero is the "the file did not say" answer, and the only thing that sends
-  // layout() back to the frame - where it reads codedWidth before displayWidth.
+  // With no ispe, layout() asks the frame: codedWidth before displayWidth.
   const plan = readPlan(whole());
   assert.ok(plan);
   assert.equal(plan.cellW, 96, 'the fixture shares one ispe between tiles and grid');
@@ -210,8 +175,7 @@ test('a tile with no ispe leaves the cell size to be asked of the frame', () => 
 });
 
 test('a grid descriptor stored in idat is found there', () => {
-  // The default fixture already puts it in idat; this pins that the other
-  // construction method - an offset into the file at large - reads the same.
+  // The default is idat; the other method, a file offset, reads the same.
   const inFile = readPlan(heic({ gridInIdat: false }));
   assert.ok(inFile);
   assert.equal(inFile.cols, 2);
@@ -220,8 +184,7 @@ test('a grid descriptor stored in idat is found there', () => {
 });
 
 test('an idat item with no idat box is refused rather than read from the file', () => {
-  // Offset zero into a pool that is not there would otherwise be offset zero
-  // into the file, which is the ftyp box.
+  // Offset 0 of a missing idat must not become offset 0 of the file.
   assert.ok(readPlan(heic({ gridInIdat: true })));
   assert.equal(readPlan(heic({ gridInIdat: true, dropIdat: true })), null);
 });
@@ -247,9 +210,7 @@ test('irot and imir are read off the item that carries them', () => {
   assert.equal(readPlan(heic({ mirror: 1 })).mirror, 'x');
 });
 
-// ---------------------------------------------------------------------------
-// The refusals
-// ---------------------------------------------------------------------------
+// --- The refusals ---
 
 test('a tile extent reaching past the end of the file is refused', () => {
   assert.ok(readPlan(heic({ extraTileBytes: 0 })), 'the unedited fixture should read');
@@ -274,8 +235,7 @@ test('a cell that is not an hvc1 item is refused', () => {
 });
 
 test('a primary item that is neither a picture nor a grid is refused', () => {
-  // Item 5 is the grid; nothing numbered 9 exists, so the fallback picks the
-  // first item that could be a picture rather than reading past the table.
+  // No item 9: the first picture item is used.
   const plan = readPlan(heic({ primary: 9 }));
   assert.ok(plan, 'a missing pitm falls back to the first picture item');
   assert.equal(plan.tiles.length, 1);
@@ -293,8 +253,7 @@ test('a truncated file is refused rather than read half way', () => {
 
 test('a box claiming more than its parent holds ends the walk', () => {
   assert.ok(readPlan(whole()));
-  // The meta box is the last one; stretching it past the end of the file must
-  // not be believed, and must not throw on the way to not being believed.
+  // meta, the last box, stretched past the end: refused, no throw.
   const broken = Uint8Array.from(whole());
   const view = new DataView(broken.buffer, broken.byteOffset, broken.byteLength);
   view.setUint32(findMeta(broken), 1 << 24);
@@ -302,9 +261,8 @@ test('a box claiming more than its parent holds ends the walk', () => {
 });
 
 /**
- * A grid of `cols` x `rows` cells that are all item 1, whose bytes are
- * `extents` copies of the same `len`-byte range of mdat. What the 2026-09-23
- * hunt built: each cell used to be gathered again, 1.16 GB out of 19 KB.
+ * A grid whose cells are all item 1, made of `extents` copies of one mdat
+ * range: a small file asking for gigabytes.
  */
 function oneTileGrid({ cols, rows, extents, len }) {
   const ftyp = box('ftyp', ascii('heic'), u32(0), ascii('mif1'), ascii('heic'));
@@ -347,7 +305,7 @@ test('one tile named by every cell cannot gather more bytes than the file holds'
   assert.equal(readPlan(oneTileGrid({ cols: 1, rows: 1, extents: 64, len: 1024 })), null);
 });
 
-/** Where the meta box starts in a fixture - the only offset a test needs. */
+/** Where the meta box starts. */
 function findMeta(file) {
   for (let o = 0; o + 8 <= file.length;) {
     const size = new DataView(file.buffer, file.byteOffset, file.byteLength).getUint32(o);
@@ -358,14 +316,11 @@ function findMeta(file) {
   throw new Error('the fixture has no meta box');
 }
 
-// ---------------------------------------------------------------------------
-// The codec name
-// ---------------------------------------------------------------------------
+// --- The codec name ---
 
 test('the codec name is built from the configuration record', () => {
-  // The bytes are a Samsung phone's, and the answer is what Chrome accepts for
-  // them. The compatibility word prints bit-reversed - 0x60000000 becomes 6 -
-  // which is the one step in here that is not a transcription.
+  // A Samsung phone's bytes, and what Chrome accepts. The compatibility word
+  // prints bit-reversed: 0x60000000 is 6.
   assert.equal(codecName(HVCC), 'hvc1.1.6.L90.b0');
 });
 

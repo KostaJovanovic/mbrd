@@ -1,10 +1,5 @@
-// Two things the stylesheets must be true about themselves, both learned
-// from a rule that never parsed. A stray `*/` closes a comment early; the
-// prose after it reads as a selector, and CSS's error recovery swallows
-// everything up to the *next* brace - the rule the comment was explaining.
-// Nothing warns; the feature just quietly stops working. That is exactly
-// how a fence lost its name at far zoom, so the general guard is here
-// beside the specific case it cost.
+// A stray `*/` closes a comment early, and CSS's error recovery silently
+// swallows the next rule. Also checks a fence keeps its name at far zoom.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,13 +34,8 @@ test('no stylesheet closes a comment it did not open', () => {
 });
 
 test('a region keeps its name at every zoom, plate and label together', () => {
-  // The board drops captions at far zoom (a hundred unreadable text nodes),
-  // but a fence is the opposite case: few of them, named at their own size,
-  // and the name is exactly what a large board's far-zoom view is for. The
-  // bar is also a fence's only hit area since the face refuses the pointer.
-  // Both rules are needed - the label lives inside the bar, so unhiding a
-  // hidden parent's child alone buys nothing. The shipped bug had only the
-  // label half, inside a comment already closed.
+  // Captions drop at far zoom, but a fence's name stays, and its bar is its only
+  // hit area. Both rules are needed: the label lives inside the bar.
   const css = appCss();
   assert.match(css, /#world\.zoom-far \.item\[data-type="fence"\] \.item-bar \{ display: flex; \}/);
   assert.match(css, /#world\.zoom-far \.item\[data-type="fence"\] \.item-label:not\(\[hidden\]\) \{ display: block; \}/);

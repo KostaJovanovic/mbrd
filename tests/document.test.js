@@ -1,9 +1,6 @@
-// The picture a document already has of itself (import/document.ts).
-//
-// A hand-written binary reader, tested mostly on wrong input: the contract is
-// that anything it doesn't understand comes back null rather than throwing.
-// Zips are built with the app's own writeZip(), so fixtures are real archives
-// that would also notice reader/writer drift.
+// The picture a document already has of itself (import/document.ts), tested
+// mostly on wrong input: anything it does not understand is null, never a throw.
+// Zips are built with the app's writeZip().
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,10 +8,7 @@ import assert from 'node:assert/strict';
 import { writeZip } from '../web/assets/js/storage/zip.ts';
 import { hasBakedPreview, bakedPreview } from '../web/assets/js/import/document.ts';
 
-// The two signatures the module accepts, padded past its 512-byte floor so a
-// real preview isn't rejected for being small. Neither has to decode - the
-// module identifies by signature and hands bytes on; drawing is
-// measureSize()'s job, one layer up.
+// The accepted signatures, padded past the 512-byte floor. Nothing decodes them.
 const png = (extra = 1024) => new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(extra).fill(0x42),
 ]);
@@ -26,16 +20,13 @@ const emf = (extra = 1024) => new Uint8Array([
   0x01, 0x00, 0x00, 0x00, ...new Array(extra).fill(0x42),
 ]);
 
-/** A File rather than the Blob writeZip() hands back: both entry points read
- *  the extension from `file.name` first, so a nameless fixture is declined. */
+/** A File: the extension is read from `file.name`. */
 async function zipFile(name, entries) {
   const blob = await writeZip(entries.map(([path, data]) => ({ name: path, data })));
   return new File([blob], name);
 }
 
-// ---------------------------------------------------------------------------
-// Which files it will even look inside
-// ---------------------------------------------------------------------------
+// --- Which files it looks inside ---
 
 test('it claims the families it can read and nothing else', () => {
   for (const name of ['a.odt', 'a.ods', 'a.odp', 'a.docx', 'a.xlsx', 'a.pptx',
@@ -43,16 +34,13 @@ test('it claims the families it can read and nothing else', () => {
                       'a.sketch', 'a.f3d', 'a.psd', 'a.psb', 'a.pdn']) {
     assert.equal(hasBakedPreview({ name }), true, name);
   }
-  // Not a PDF especially - that has its own renderer (import/pdf.ts) and
-  // would otherwise be opened twice.
+  // PDF has its own renderer (import/pdf.ts).
   for (const name of ['a.jpg', 'a.mp4', 'a.pdf', 'a.txt', 'a.zip', 'a']) {
     assert.equal(hasBakedPreview({ name }), false, name);
   }
 });
 
-// ---------------------------------------------------------------------------
-// ZIP containers
-// ---------------------------------------------------------------------------
+// --- ZIP containers ---
 
 test('an OpenDocument gives up its required thumbnail', async () => {
   const file = await zipFile('sheet.odt', [
@@ -76,7 +64,7 @@ test('an OOXML document gives up docProps/thumbnail when it has one', async () =
 });
 
 test('an OOXML document without one is not an error', async () => {
-  // The common case for a .docx not saved from a template: no thumbnail, card stays named.
+  // The common case for a .docx.
   const file = await zipFile('plain.docx', [
     ['word/document.xml', new TextEncoder().encode('<w/>')],
   ]);
@@ -84,7 +72,7 @@ test('an OOXML document without one is not an error', async () => {
 });
 
 test('the full-size composite wins over the thumbnail', async () => {
-  // Krita writes both - the card draws far larger than a file icon, so table order matters.
+  // Krita writes both, so the table order matters.
   const file = await zipFile('art.kra', [
     ['preview.png', png(600)],
     ['mergedimage.png', png(4096)],
@@ -95,8 +83,7 @@ test('the full-size composite wins over the thumbnail', async () => {
 });
 
 test('a picture is identified by its own bytes, not by the path it is at', async () => {
-  // A writer emitting docProps/thumbnail.emf under a .jpeg name is not
-  // hypothetical - handing it to an <img> replaces a grey card with a broken one.
+  // Some writers put an EMF under a .jpeg name.
   const file = await zipFile('metafile.docx', [
     ['docProps/thumbnail.jpeg', emf()],
   ]);
@@ -124,21 +111,15 @@ test('a container that is not a container comes back null', async () => {
 test('a truncated archive comes back null rather than throwing', async () => {
   const whole = await zipFile('cut.odt', [['Thumbnails/thumbnail.png', png()]]);
   const bytes = new Uint8Array(await whole.arrayBuffer());
-  // Keep the end-of-directory record, destroy the middle - the archive
-  // parses far enough to name entries, then fails to inflate one.
+  // The end-of-directory record survives, so it fails at inflate.
   for (let i = 40; i < bytes.length - 60; i++) bytes[i] ^= 0xff;
   assert.equal(await bakedPreview(new File([bytes], 'cut.odt')), null);
 });
 
-// ---------------------------------------------------------------------------
-// PSD
-// ---------------------------------------------------------------------------
+// --- PSD ---
 
-/**
- * A Photoshop file with one Image Resources record: 26-byte header, empty
- * Colour Mode Data, then '8BIM' signature, id, empty name, record length,
- * and a 28-byte thumbnail header followed by a JPEG.
- */
+/** A Photoshop file with one Image Resources record: a 28-byte thumbnail header
+ *  and a JPEG. */
 function psd({ id = 1036, format = 1, payload = jpeg(), signature = '8BPS', pad = true } = {}) {
   const head = new Uint8Array(26);
   head.set(new TextEncoder().encode(signature), 0);
@@ -176,8 +157,7 @@ test('the older BGR thumbnail record is read too', async () => {
 });
 
 test('a raw-RGB thumbnail is declined', async () => {
-  // Format 0 is uncompressed RGB, which nothing here draws - no writer emits
-  // it, so a file claiming it is one to walk away from.
+  // Format 0 is uncompressed RGB, which no writer emits.
   assert.equal(await bakedPreview(psd({ format: 0 })), null);
 });
 
@@ -194,24 +174,20 @@ test('a truncated PSD comes back null rather than reading past the buffer', asyn
   const bytes = new Uint8Array(await whole.arrayBuffer());
   for (const cut of [10, 26, 30, 40, 60, bytes.length - 100]) {
     const part = new File([bytes.subarray(0, Math.max(0, cut))], 'cut.psd');
-    // The assertion is that it returns at all - trusting declared lengths
-    // would run off the end here.
+    // Trusting declared lengths would run off the end.
     assert.equal(await bakedPreview(part), null, `cut at ${cut}`);
   }
 });
 
 test('a PSD with a lying record length is declined', async () => {
   const bytes = new Uint8Array(await psd().arrayBuffer());
-  // The record length sits after header, colour-mode length, resources
-  // length, 8BIM signature, id, and empty name.
+  // The record length's offset.
   const at = 26 + 4 + 4 + 4 + 2 + 2;
   new DataView(bytes.buffer).setUint32(at, 0x7fffffff, false);
   assert.equal(await bakedPreview(new File([bytes], 'lying.psd')), null);
 });
 
-// ---------------------------------------------------------------------------
-// PDN
-// ---------------------------------------------------------------------------
+// --- PDN ---
 
 /** A Paint.NET file: 'PDN3', a 24-bit little-endian XML length, and XML whose
  *  `thumb` attribute holds the flattened preview as base64 PNG. */
@@ -234,8 +210,7 @@ test('a PDN gives up the flattened preview out of its XML header', async () => {
 });
 
 test('a base64 attribute wrapped across lines still decodes', async () => {
-  // XML may break an attribute over lines, and Paint.NET's own writer does -
-  // whitespace comes out before atob sees it.
+  // Paint.NET breaks the attribute over lines.
   assert.ok(await bakedPreview(pdn({ wrap: true })));
 });
 
@@ -244,7 +219,7 @@ test('a PDN with no thumbnail attribute is declined', async () => {
 });
 
 test('a thumbnail that is not a PNG is declined', async () => {
-  // The attribute says png, the bytes disagree - bytes win, as everywhere else here.
+  // The bytes win over the attribute.
   assert.equal(await bakedPreview(pdn({ picture: jpeg() })), null);
 });
 
@@ -254,13 +229,11 @@ test('anything that is not a PDN is declined on its signature', async () => {
 
 test('a declared XML length that is a lie is bounded, not believed', async () => {
   const whole = new Uint8Array(await pdn().arrayBuffer());
-  // 16MB claimed in a kilobyte file. The read is capped and a slice past a
-  // Blob's end is just shorter, so nothing allocated against the claim.
+  // 16MB claimed: the read is capped, so nothing is allocated for it.
   whole[4] = 0xff; whole[5] = 0xff; whole[6] = 0xff;
   assert.ok(await bakedPreview(new File([whole], 'lying.pdn')));
 
-  // The other lie: a length stopping inside the attribute leaves no `thumb`
-  // to match - null, not half a picture from truncated base64.
+  // A length ending inside the attribute is null, not half a picture.
   const short = new Uint8Array(whole);
   short[4] = 60; short[5] = 0; short[6] = 0;
   assert.equal(await bakedPreview(new File([short], 'short.pdn')), null);

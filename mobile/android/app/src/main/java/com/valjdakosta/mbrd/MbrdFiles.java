@@ -91,9 +91,8 @@ public class MbrdFiles extends Plugin {
         }
     }
 
-    /** Tokens not fetched yet. Each serves once, and the bridge fetches each one
-     *  at once. 1024 at most, so a share of 500 pictures (import/drop.ts's
-     *  MAX_FILES) never pushes its own first tokens out before they are read. */
+    /** Unfetched tokens; each serves once. 1024, so a share of 500 pictures
+     *  (MAX_FILES, import/drop.ts) cannot evict its own tokens. */
     private static final Map<String, Handed> TOKENS = Collections.synchronizedMap(
         new LinkedHashMap<String, Handed>(16, 0.75f, false) {
             @Override
@@ -185,8 +184,8 @@ public class MbrdFiles extends Plugin {
         }
     }
 
-    /** A board past this goes to the page in PARTS pieces, fetched side by side:
-     *  one stream through the WebView is what a big board waited for. */
+    /** Past this a board goes in PARTS pieces, side by side: one WebView stream
+     *  is slow. */
     private static final long PARTS_FROM = 8L << 20;
     private static final int PARTS = 6;
 
@@ -315,10 +314,9 @@ public class MbrdFiles extends Plugin {
         });
     }
 
-    /** The board as a file in this run's folder: itself when it already is one,
-     *  the file there holding the same bytes under its name (a file manager
-     *  whose URI directFile() cannot read hands over the board in the folder,
-     *  and every tap made another "(2)" of it), a copy otherwise. */
+    /** The board as a file in this run's folder: itself, or the same-named file
+     *  with the same bytes (so a file manager's URI does not make "(2)" on
+     *  every tap), else a copy. */
     private static File adopt(Context ctx, Uri uri) throws IOException {
         File direct = directFile(ctx, uri);
         if (direct != null) return direct;

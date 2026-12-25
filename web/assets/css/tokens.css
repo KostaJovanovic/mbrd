@@ -20,9 +20,8 @@
 
   /* ---- control states ----
      hover: --paper-2 + --accent-deep.  press: --paper-3.  disabled: --ink-3.
-     Hover is one step, press is two — a control at --paper-3 on hover has
-     nowhere to go on press. --accent-deep for controls, --accent-text for text.
-     Hover inside @media (hover: hover); press is not — fingers reach it. */
+     --accent-deep for controls, --accent-text for text. Hover goes inside
+     @media (hover: hover); press does not — fingers reach it. */
 
   /* ---- ink ---- */
   --ink:        #31261b;
@@ -61,8 +60,8 @@
   --sheet-grip: 11px; /* coarse pointer gets a bigger one below */
 
   /* ---- web between items (canvas/web.ts) ----
-     True neutral grey, not palette ink — a tinted thread crossing a photo
-     reads as an artefact. Screen px, stroke does not scale with zoom. */
+     Neutral grey: a tinted thread over a photo reads as an artefact. Screen
+     px; the stroke does not scale with zoom. */
   --web-line:   rgba(128, 128, 128, 0.95);
   --web-weight: 1.4px;
 
@@ -71,29 +70,21 @@
   --item-border: color-mix(in srgb, var(--ink) 16%, transparent);
 
   /* ---- ghost cards ----
-     Hint cards on a new board. Edge weaker than --item-border — dashed outline
-     alone says "provisional"; text stays full ink for readability. */
+     Hint cards on a new board. The dashed outline says "provisional"; text
+     stays full ink for readability. */
   --ghost-ink:    var(--ink);
   --ghost-ink-2:  var(--ink-2);
   --ghost-edge:   color-mix(in srgb, var(--ink) 38%, transparent);
   --ghost-weight: 2px;
-  /* Never grey - and never one fixed brown either. Mixed out of this palette's
-     own ink, so a teal board casts a teal-grey shadow rather than a warm one
-     borrowed from Papyrus. A grey drop shadow on warm paper is the single most
-     generic-web-app thing you can do; a brown one on a green board is worse.
-     Through --shade, which is this ink in the light and black in the dark (3c),
-     where a shadow mixed from light print would be a glow. Shadows only: the
-     backdrops behind dialogs and the viewer, and the vignette, are --scrim,
-     the same colour, so the Debug fold can plain the shadows and leave those. */
+  /* Shadows mix from the palette's own ink (black in the dark, 3c, where light
+     ink would glow). --shade is shadows only; backdrops and the vignette use
+     --scrim, so the Debug fold can neutralise shadows alone. */
   --shade: var(--ink);
   --scrim: var(--ink);
   --item-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 11%, transparent),
                  0 10px 22px -10px color-mix(in srgb, var(--shade) 34%, transparent);
-  /* How much the interface reacts to being touched. Drag/tilt are zero at this
-     middle - nothing leans on its own - but the hover carries a softer version
-     of Softish's spring: 60% of its lift and grow, enough to say "this is the
-     one you are pointing at" without the full scrapbook bounce. Harsh zeroes
-     these again. Items, on the board: */
+  /* How much the interface reacts to touch; hover is 60% of Softish's.
+     Items, on the board: */
   --lift-hover: -3.6px;
   --grow-hover: 1.018;
   --lift-drag:  0px;
@@ -107,108 +98,48 @@
   --chrome-button-w:     42px;
   --chrome-button-h:     42px;
   --chrome-button-touch: 45px;
-  /* The *small* icon button, which is the other one and by far the more common:
-     a close, a step, a transport control, anything that is one glyph in a box
-     sitting inside a bar rather than on the glass on its own.
-
-     There are about thirty of them and until this token there were eight sizes.
-     Ten of those thirty were the same button - "close the thing you are looking
-     at" - at 24, 26, 28, 30, 30 x --density and 32, with three glyph sizes
-     inside them. Nobody chose any of that; each one was written next to the bar
-     it landed in and copied the number that looked right on the day.
-
-     28 and 15 because they were already the plurality: the player's transport
-     buttons, the sticker window and the mobile player were at 28, and eight
-     surfaces were drawing their glyph at 15. --density is applied at the two
-     sites that already scaled with it (the dialogs), not here, because a bar
-     pinned to the glass does not grow with the reading size and a dialog does.
-
-     See research/old/design-audit-2026-08-25.md, finding B1.
-
-     The glyph is 16 and not the 15 it was: an odd glyph in an even button
-     sits 6.5px from each edge, and Edge and Firefox both draw an svg that
-     starts on a half pixel on the next whole one, so every such icon showed
-     0.5px right and low against its button. Keep the two the same parity. */
+  /* The small icon button: one glyph in a box inside a bar. --density is applied
+     only at the dialogs, not here: bars do not grow with reading size.
+     Keep button and glyph the same parity, or Edge and Firefox draw the svg
+     off by half a pixel. */
   --icon-button: 28px;
   --icon-glyph:  16px;
-  /* How far off square an item may come to rest. Each one gets its own factor
-     in [-1, 1] from canvas/items.ts and multiplies it by this, so the whole
-     board straightens up or scatters as the axis moves, with no JS involved. */
+  /* Most an item may rest off square; canvas/items.ts gives each a factor in
+     [-1, 1] that multiplies this. */
   --tilt-max: 1.5deg;
   --select:      var(--accent-text);
   --select-fill: color-mix(in srgb, var(--accent) 15%, transparent);
-  /* The selection outline, and the corner brackets that thicken it. All three
-     are one geometry: the bracket is drawn on exactly the path the outline
-     already traces, just heavier, so a selected corner reads as the outline
-     swelling rather than as a second line hovering nearby. */
+  /* Selection outline and corner brackets: the bracket is drawn on the
+     outline's own path, only heavier. */
   --sel-gap:    5px;    /* clear space between the item and the outline */
   --sel-line:   2px;    /* the outline itself */
   --sel-corner: 3.2px;  /* how heavy that line gets at the corners */
   --sel-reach:  10px;   /* how far it runs on past the end of that curve */
 
   /* ---- sticky notes ----
-     A pack of four colours, every one mixed out of this palette's own pigment
-     rather than named outright - so a note stays a note when the palette
-     changes underneath it, instead of turning into a stray office-yellow
-     rectangle in the middle of a sage-green board. */
+     Four colours mixed from the palette, so they follow it. */
   --note-1: color-mix(in srgb, var(--accent-warm) 34%, var(--paper-card));
   --note-2: color-mix(in srgb, var(--accent) 17%, var(--paper-card));
   --note-3: color-mix(in srgb, var(--leafy) 26%, var(--paper-card));
   --note-4: color-mix(in srgb, var(--accent-warm) 13%, var(--paper-2));
-  /* And the marker drawn over one, which the toolbar sets a line at a time.
-     Four again and mixed the same way, for the same reason: a highlighter that
-     was office-yellow outright would be the one thing on a sage board that came
-     from somewhere else.
-
-     Translucent, and that is the load-bearing half - the same decision, made
-     for the same reason, as --highlight above. A wash goes over four different
-     sheets and over a note wearing no sheet at all, and it has to leave the ink
-     under it readable on every one of them; a solid block would need a colour
-     per paper and a text colour to go with it. Stronger than --highlight is,
-     though, because a selection is a thing you are doing right now and a mark
-     on a note has to still be visible across a board a week later.
-
-     Named and not numbered, which the four sheets above are not. A sheet is one
-     of a pack and you take the next one off it; a mark is picked for being that
-     colour, so it is offered by its name and the name is what is stored. It is
-     also what lets canvas/notes.ts build the swatch for the menu row out of the
-     stored word - `var(--note-wash-` + name + `)` - instead of carrying a
-     second copy of this table in JavaScript for the four colours to drift
-     apart in. */
+  /* Marker washes over a note. Translucent so ink stays readable on every
+     sheet. Named: the name is what a note stores, and canvas/notes.ts builds
+     `var(--note-wash-` + name + `)` from it. */
   --note-wash-amber:      color-mix(in srgb, var(--accent-warm) 46%, transparent);
   --note-wash-terracotta: color-mix(in srgb, var(--accent) 28%, transparent);
   --note-wash-olive:      color-mix(in srgb, var(--leafy) 34%, transparent);
   --note-wash-graphite:   color-mix(in srgb, var(--ink) 14%, transparent);
-  /* Guillotined from a pad, not die-cut - so a sticky's corner is tighter than
-     a card's, but a fraction of it rather than an independent number. That way
-     the Corner radius slider moves the notes along with everything else. */
+  /* Tighter than a card's corner; a fraction of --radius so the slider moves it. */
   --note-radius: calc(var(--radius) * 0.42);
-  /* Tight and close: a sticky is pressed flat to the board, not floating over
-     it like the framed items are. */
+  /* Tight and close: a sticky lies flat on the board. */
   --note-shadow: 0 1px 1px color-mix(in srgb, var(--shade) 17%, transparent),
                  0 5px 9px -5px color-mix(in srgb, var(--shade) 32%, transparent),
                  0 13px 16px -13px color-mix(in srgb, var(--shade) 28%, transparent);
 
   /* ---- stickers ----
-     Eight inks, every one mixed out of this palette's own pigment - the same
-     bargain the note tints above make and for the same reason. The shapes are
-     drawn in the app's own line language (a paper body and an inked outline,
-     see web/assets/stickers.svg), so a stock primary in the middle of a
-     sage-green board would look doubly borrowed: wrong colour, and wrong colour
-     on a drawing that is otherwise this board's. What "red" means here is
-     whatever this board's red is.
-
-     Pulled towards the ink rather than taken neat, and that is about the
-     drawing rather than about taste. What the tint colours is a *line* - the
-     outline over the paper body - and a line at full chroma over a photograph
-     reads as highlighter; a few percent of ink in it is what makes it read as
-     pigment.
-
-     Eight, and every shape may be set to any of them (meta.tint), which is what
-     makes this a constraint rather than a list: each has to hold a line against
-     a pale photograph as well as against the board. That rules out pastels,
-     which is why the faintest of them is the palette's own faint ink rather
-     than a tint of something. */
+     Eight inks mixed from the palette, pulled towards the ink so the outline
+     reads as pigment. Any shape may take any of them (meta.tint), so each must
+     hold a line on a pale photo too: no pastels. */
   --sticker-1: color-mix(in srgb, var(--danger) 90%, var(--ink));       /* red */
   --sticker-2: color-mix(in srgb, var(--accent-warm) 84%, var(--ink));  /* amber */
   --sticker-3: var(--accent);                                           /* terracotta */
@@ -217,126 +148,32 @@
   --sticker-6: color-mix(in srgb, var(--leafy) 50%, var(--ink));        /* moss */
   --sticker-7: var(--ink);                                              /* ink */
   --sticker-8: var(--ink-3);                                            /* faded */
-  /* The paper a sticker is printed on, and one stock for all eight: a printed
-     thing is ink on paper, and paper does not change colour with the ink. The
-     card stock rather than the sheet, because a sticker is an object lying *on*
-     the board and belongs to the family of the cards beside it - which is the
-     argument the note tints make one line up. */
+  /* One paper for all eight: card stock, as a sticker lies on the board. */
   --sticker-body: var(--paper-card);
-  /* There is no line-weight token, and there cannot be one: the shapes are
-     Phosphor's, which draws every weight as a filled path - even the outline
-     ones, whose line is a closed path tracing the outline of a stroke. The
-     weight is chosen per shape in tools/gen-stickers.mjs by picking which
-     Phosphor weight to vendor, and nothing downstream can change it. */
+  /* No line-weight token is possible: Phosphor shapes are filled paths. The
+     weight is picked per shape in tools/gen-stickers.mjs. */
 
   /* ---- stacking ----
-     The --z-* ladder is NOT here. It is in base.css, and the reason is this
-     file's own contract rather than a filing preference.
-
-     Everything declared in this block is a *look*: a board carries its palette,
-     its type and its corner radius in the file, ui/look.ts is the allowlist of
-     what a file may set, and tests/appearance.test.js holds that allowlist to
-     exactly what this file declares - in both directions, so a token born here
-     is a token a board may set. That is right for a colour and wrong for a
-     stacking order: `--z-menu: -1` in a file would put the right-click menu
-     behind the board, which is not a look, it is the app rearranged.
-
-     base.css's banner is the other half of the same rule: "Structure only.
-     Every colour, corner, duration, typeface and ornament comes from a custom
-     property in tokens.css." What is in front of what is structure, so it lives
-     there and never enters the look system at all. No deny list, no exception
-     in the test, and nothing to remember - the two files already said which is
-     which. See research/old/design-audit-2026-08-25.md, finding B7. */
+     The --z-* ladder is in base.css, not here: every token in this block is one
+     a board file may set (ui/look.ts, held by tests/appearance.test.js), and a
+     file must not restack the app. */
 
   /* ---- shape ----
-     Every corner is even. --leaf sizes controls, --radius the cards and the
-     panels that hold controls, --radius-sm the seams inside a segmented
-     control, --radius-xs the small fry (chips, kbd).
-
-     --radius-sm carried sixteen uses and no clause in that sentence until now,
-     which is how it ended up on two closes that wanted --leaf. Its actual job
-     is the one #conn-chip and the zoom cluster do: a group of buttons sharing
-     one outline, where the outer corners follow the group and the inner ones
-     are struck from it. If a control is on its own, it is --leaf.
-
-     One number, four ratios. --radius is the only corner a tier declares and
-     the only one the Corner radius slider writes; the rest are struck from it,
-     the way --note-radius already was. They used to be five independent
-     literals, and the slider only moved the first of them - so dragging it to
-     0 gave you square cards inside a toolbar still rounded at 10px, and
-     dragging it to 28 rounded the cards past the panel holding them. Half the
-     interface followed the control and half ignored it.
-
-     The ratios are the middle tier's own numbers divided through by its 13, so
-     this level resolves to the same 8 / 4 / 10 it always did. What changes
-     is that the ends now fall out for free: the soft tier declares 26px and
-     gets 16 / 8 / 20, and the plain tier declares 0px and gets zeroes
-     without listing them.
-
-     One panel corner, --radius. The sidebar, the dialogs, Find, the player and
-     the drawer used to wear --ogee, a hair over --radius (15px at the middle),
-     while the menus, the library and the Feed's sheet wore --radius - two
-     panel corners on one screen, a couple of pixels apart. */
+     --radius: cards and panels. --leaf: a control on its own. --radius-sm: the
+     inner corners of a group sharing one outline (#conn-chip, zoom cluster).
+     --radius-xs: chips, kbd. Only --radius is declared per tier or written by
+     the Corner radius slider; the rest are ratios of it. */
   --radius:    13px;
   --radius-sm: calc(var(--radius) * 0.615);
   --radius-xs: calc(var(--radius) * 0.308);
   --leaf:      calc(var(--radius) * 0.77);
-  /* Fully round, for the two things that want their ends capped rather than
-     their corners eased: a hairline meter (waveform bar, slider track, splash
-     thread - 1-3px tall, where any shared corner token rounds it into a
-     circle) and a pill button. Both used to be written as literals - 1px, 2px,
-     999px - so they were the one part of the interface that ignored the axis
-     entirely and stayed capped on a tier that has declared nothing curves.
-
-     ── And the circles do not come with them ──
-
-     A dozen-odd elements across the stylesheets are `border-radius: 50%` and
-     stay perfectly round at Harsh, where this token is 0px and nothing else
-     curves. That looks like the same fault and it is not, which is why it is
-     written down here rather than left to be rediscovered and "fixed".
-
-     The count used to be written here as a number and is not any more: seven of
-     them turned out to be the very thing the last paragraph of this block warns
-     about, and pinning a figure invites the next reader to make it match rather
-     than to ask what each one is. What is below is the test; the arithmetic is
-     nobody's business.
-
-     A swatch dot, a slider thumb, a colour-picker handle and an EQ bar cap are
-     not rectangles with eased corners. They are circles - the shape carries the
-     meaning, and a square swatch dot on a square board is not a firmer reading
-     of the same control, it is a different control that no longer says "colour"
-     at a glance. The axis governs how much the interface *softens*; it does not
-     get to redraw what a thing is. So: an eased corner follows --radius, a
-     capped end follows --radius-pill, and a circle is drawn as a circle at
-     every tier. If you are adding a 50% and it is really a rounded rectangle
-     that happens to be square, it wants --radius-pill instead.
-
-     That last sentence caught seven buttons that were already here: the tour
-     bar's three, the player's close and its transport buttons, the phone
-     player's, the two panel closes and the board list's delete. Every one is a
-     square with a glyph in it and none of them is a circle carrying meaning -
-     a square close is still a close. They are on --radius-pill now, so they go
-     square at Harsh with the bars around them.
-
-     The play buttons stayed 50%, and that is the line: a disc is what says
-     "play" before the triangle inside it has been read, the way a dot says
-     "colour". #nowplaying .np-play, .transport .play, .vbig and .pw-play are
-     the four, and .pw-play has to restate its 50% because it is a .pw-btn as
-     well.
-
-     (Left correct-by-accident until now: nobody had chosen it, which is the
-     only reason it was worth a paragraph. See research/old/visual-audit-2026-08-12.md,
-     item 1 of its remaining plan.) */
-  /* A real length, not the 999px pills are usually written with. 999px works
-     because the browser shrinks a radius too big for its box to half the box's
-     short side: "as round as this box allows", with nobody knowing the height.
-     It fails at the one thing a length must do here, which is travel. Between
-     tiers the corners ease (1c, below), and 999px to 0 spends nearly all of the
-     way above every box's half-height, where nothing moves, then snaps in the
-     last frames. 26px is half the tallest pill: Play and Shuffle at the head of
-     the Playlist, 52px. A pill taller than that would come out a rounded
-     rectangle, so one that is wants this raised. On the board a pill scales with
-     the zoom, so it is written times --iz (.item-badge in item-chrome.css). */
+  /* Capped ends: hairline meters and pill buttons. Circles that carry meaning
+     (swatch dot, slider thumb, picker handle, EQ cap, the four play buttons)
+     stay `border-radius: 50%` even at Harsh, on purpose. A square-ish button
+     that is only rounded takes this token, not 50%. */
+  /* Not 999px: corners ease between tiers (1c), and 999px would sit still then
+     snap. 26px is half the tallest pill (Play/Shuffle, 52px); raise it for a
+     taller one. On the board it is written times --iz (.item-badge). */
   --radius-pill: 26px;
   /* Gap between a card's edge and its inner rule. The rule's own radius is
      --radius minus this, so the two curves stay concentric. */
@@ -349,48 +186,13 @@
   --shadow-2: 0 18px 44px -18px color-mix(in srgb, var(--shade) 46%, transparent);
 
   /* ---- type ----
-     Two voices, and this level is the only one that has two.
-     A serif for anything that announces itself - titles, names, headings, the
-     small italic asides - over a neutral sans for everything you actually
-     read. That pairing, not a bigger heading, is what makes a thing look set
-     rather than styled, and it is why the middle of the axis is its loudest
-     point: the soft end is one serif doing every job, the plain end is one
-     sans doing every job, and only here do two faces have to agree with each
-     other.
-
-     Serif above sans, never the other way round. Sans headlines over serif
-     body is the newspaper convention and it reads as a newspaper.
-
-     Fraunces is self-hosted (see fonts.css); the stack behind it is the old
-     system-serif list, so a board still sets sensibly before the file lands
-     or if it never does.
-
-     Both serif tiers set the same face, and what separates them is weight, not
-     family. This level had Playfair for a while, on the argument that the
-     middle is the one place a serif has to hold a line *against* a sans and so
-     wants a Didone's contrast. It does want contrast - but a second family is
-     not the only way to buy it, and it is the expensive way: two serifs is two
-     downloads, two italics, and two faces to keep in agreement. One family set
-     lighter here than at the soft end gets the same separation out of an axis
-     the file already carries. See --display-weight below.
-
-     --font-serif-display, --font-serif-text and --font-sans are the faces. Each
-     is written out once here and never redefined below, because things that are
-     not the current tier read them: the whimsy stop labels are specimens of the
-     three levels and have to name a face directly, and a specimen typeset in
-     whatever the slider currently resolves to shows the same font three times
-     at the plain end, which is the one thing those labels exist not to do.
-
-     --font-serif-display is the odd one out now: no tier reads it. It stays
-     named because Playfair is still a face both font menus offer by name
-     (DISPLAY_FACES in ui/appearance.ts, BUILTIN_HEADER_FACES in ui/fonts.ts)
-     and because it is in the TOKENS allowlist, so a saved board may already
-     carry it.
-
-     --font-serif is the moving one - the tier's current serif, and the *only*
-     name a level restates. --font-display and --font-body are wiring on top of
-     it, so a level that wants a different serif sets one line and everything
-     derived follows. */
+     At this level a serif announces (titles, headings, asides) over a sans for
+     reading; the ends use one face for everything.
+     The faces (--font-serif-display, --font-serif-text, --font-sans) are never
+     redefined below: the whimsy stop labels name them directly. Levels restate
+     only --font-serif; --font-display and --font-body derive from it.
+     No tier reads --font-serif-display, but both font menus offer Playfair
+     and saved boards may set the token. */
   /* Piazzolla is Cyrillic only (fonts.css) and sets what Fraunces cannot. The
      soft end swaps it for Lora in its own --font-serif. */
   --font-serif-display: "Playfair", "Piazzolla", "Iowan Old Style", "Palatino Linotype", Palatino,
@@ -403,93 +205,34 @@
   --font-display: var(--font-serif);
   --font-body:    var(--font-sans);
   --font-mono:    ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
-  /* How heavily the tier sets its display face - and, now that both serif
-     levels name Fraunces, the whole of the difference between them. A step
-     under the soft end's 400: the middle's serif shares the page with Geist
-     and is doing the announcing rather than the reading, so it can be drawn
-     finer than a face that also has to carry paragraphs.
-
-     Every display site in the CSS reads this, the already-bold ones through a
-     calc that keeps their offset - a card name is +200 over the tier's weight,
-     a note heading +300 - so the relationships that were tuned at 400 survive
-     the move. That is also what lets the plain end restate 400 and render
-     exactly as it did: the token is a shift, not a rewrite.
-
-     Not applied to small print (card meta, item labels, the icon line). Those
-     already sit at 400 and are 11-13px; thinning a serif at that size is how
-     it stops being read. */
+  /* Display weight. Bolder sites add their offset in calc() (card name +200,
+     note heading +300). Not for 11-13px small print, which stays 400. */
   --display-weight: 300;
-  /* The display sizes are tokens rather than numbers in the CSS because they
-     are the axis's loudest lever: three steps above the body here, closer to
-     two at the ends. --t-title is a filed card's name. */
+  /* Sizes are tokens because the axis changes them. --t-title is a filed
+     card's name. */
   --t-title:   21px;
   --t-body:  15px;
   --t-small: 13px;
   --t-tiny:  11px;
-  /* Both serifs get a display cut up top and a text cut down at 13px on their
-     own. Blink needs telling; Gecko does it by default. It matters more here
-     than it did with one face: Playfair's opsz runs from 5, and its default
-     instance sits at that end, so a browser that ignored this would set every
-     title in the 5pt cut - the flattest, sturdiest drawing in the file, which
-     is the exact opposite of what this tier picked a Didone for. */
+  /* Blink needs telling (Gecko does it by default); Playfair's default opsz is
+     its 5pt cut. */
   font-optical-sizing: auto;
-  /* One knob the whimsy axis turns rather than rewriting a dozen rules:
-     whether ornamental text is italic.
-
-     --ls-scale multiplies the tracking on the ten small-caps sites that set
-     letter-spacing, each against its own em value, so their relative
-     differences survive. It deliberately stays at 1 at every whimsy level:
-     tracking is the one thing on the axis that moved type sideways under the
-     reader mid-sentence, and a heading that shifts when you nudge a slider
-     reads as a bug even when it is the point. A look may still set it. */
+  /* Whether ornamental text is italic. --ls-scale multiplies small-caps
+     tracking; it stays 1 at every level (text moving sideways reads as a bug),
+     though a look may set it. */
   --display-italic: italic;
-  /* The same knob for ornamental text set in the body face - the sidebar's
-     labels, tabs and hints. Upright here, where the body face is Geist: an
-     italic grotesque is a slanted sans rather than an italic, and read as a
-     rendering fault. The soft end, whose body is the serif, turns it back on. */
+  /* The same for ornamental text in the body face. Upright here: an italic sans
+     reads as a rendering fault. */
   --body-italic: normal;
   --ls-scale: 1;
 
   /* ---- ornament ----
-     Multiplier on the decorative washes in the paper. 0 flattens them without
-     the CSS needing a second background declaration.
-
-     Two dials rather than one, because the three layers `body` lays over the
-     sheet are not the same kind of thing. Two are colour - the palette's accent
-     and a leafy one, ornament in the literal sense - and the third is a vignette in
-     ink, which is not ornament but shading. Turning ornament up is what the
-     soft end of the whimsy axis is for; turning the shading up with it is what
-     made that end read as a dim board rather than a decorated one. So --wash
-     carries the blooms, --vignette carries the ink, and the axis can now ask
-     for more of one without the other. Harsh sets both to 0: a spec sheet has
-     neither.
-
-     --grain is the third and is stock rather than ornament: the tooth of the
-     300gsm tile the CSS multiplies over the sheet. It is a separate dial for
-     the same reason the other two are separate - the blooms are pigment laid
-     *on* the paper and the grain is the paper - but it shares their shape, a
-     bare multiplier the axis can take to 0 without the CSS needing a second
-     declaration. Multiply, not soft-light: both soft-light and overlay are
-     no-ops where the backdrop is white, and at 98% lightness this sheet gets
-     about four percent of their nominal effect. See the body rule in the CSS. */
+     Bare multipliers on the layers over the sheet; 0 removes one. --wash is the
+     colour blooms, --vignette the ink shading (separate, so ornament does not
+     also dim the board), --grain the paper tooth. */
   --wash: 1;
-  /* 0.4, down from 1. Splitting the vignette out of --wash fixed the soft end
-     being *hardest* hit by the shading; it left the shading itself where it
-     was, and on a board whose palette came from photographs that turned out to
-     be too much on its own.
-
-     The reason it shows up on extracted boards and not on the presets: a preset
-     sheet is the same lightness at every whimsy level, so the vignette is all
-     the axis changes. An extracted sheet is not - ui/appearance.ts passes
-     `plain` only at Harsh, so Harsh keeps a near-white sheet while the other
-     two take the key shift and can fall to 0.895. The two effects then point
-     the same way and compound. Measured on a board of dim photographs: the
-     corner sat 0.144 L below Harsh's, of which the sheet was 0.066, the blooms
-     0.052 and this 0.028. The axis was reading as a brightness control.
-
-     0.4 rather than 0 because the shading is doing a real job - it is what
-     stops a wide window reading as a flat slab - and it is the one layer here
-     that is not the palette's own colour, so it costs nothing in hue. */
+  /* Kept low: on a palette extracted from dim photos the sheet is already darker
+     below Harsh, and the shading adds to it. */
   --vignette: 0.4;
   --grain: 1;
 
@@ -499,40 +242,23 @@
   --ease:      cubic-bezier(0.22, 0.9, 0.28, 1);
   /* A slight overshoot, so panels settle like they have weight. */
   --ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-  /* The one direction --ease cannot do: a thing leaving, which starts where it
-     was and gathers speed. trash.css's exit-fall is the caller, and it had been
-     asking for this name with a `ease-in` fallback behind it since before the
-     name existed. */
+  /* For a thing leaving, which gathers speed (trash.css's exit-fall). */
   --ease-in:   cubic-bezier(0.4, 0, 1, 1);
-  /* Read by canvas/viewport.ts, so the board's own movement sits on the same
-     axis as the interface's - not in a JS constant that ignores it. */
+  /* Read by canvas/viewport.ts for the board's own movement. */
   --dur-zoom:   190ms;
   --dur-travel: 400ms;
-  /* How long a change of palette takes. Longer than anything else here on
-     purpose: this is the whole surface changing colour at once, and at
-     --dur-base it reads as a flicker rather than as a change. */
+  /* Palette change: long, or the whole surface changing reads as a flicker. */
   --dur-palette: 700ms;
 }
 
 /* =========================================================
    1b. Fading between palettes.
 
-   A custom property is a string as far as the engine is concerned, so it
-   cannot be interpolated: swapping --paper is a jump, and thirteen of them
-   jumping together is the board blinking. @property gives the engine the one
-   thing it was missing - that these hold *colours* - and a colour is something
-   it knows how to travel through. The transition then lives on :root, where
-   the values are written, and everything that reads them through var() comes
-   along for free, including the color-mix() tints in the notes and --danger,
-   which is left unregistered on purpose so that it keeps re-resolving against
-   an --ink that is now moving. The board is a canvas and cannot follow a CSS
-   transition at all: followFade() in ui/appearance.ts repaints it for the
-   length of this duration.
-
-   Every initial-value here is Papyrus's own, which is what renders before any
-   script runs. They are never the value in use - :root sets all of these
-   unconditionally, three lines up - but a registered property must declare one,
-   and if it is ever seen it should be the default look rather than white.
+   @property makes these tokens colours, so they can transition on :root and
+   everything reading them follows. --danger and the note tints are left
+   unregistered so they re-resolve against the moving ones. The board is a
+   canvas: followFade() in ui/appearance.ts repaints it during the fade.
+   Initial values are Papyrus's, though :root always overrides them.
    ========================================================= */
 
 @property --paper      { syntax: "<color>"; inherits: true; initial-value: #faf8f3; }
@@ -550,16 +276,12 @@
 @property --accent-fg  { syntax: "<color>"; inherits: true; initial-value: #fdfcfa; }
 @property --accent-text{ syntax: "<color>"; inherits: true; initial-value: #b94900; }
 @property --leafy      { syntax: "<color>"; inherits: true; initial-value: #66842b; }
-/* Not a colour but the same trick: the docked Timeline's height (chrome.css,
-   ui/timeline-view.ts), registered so it can be animated: the strip's toggle
-   plays it (timeline-view.ts, not a transition here, so restoring an open strip
-   on load does not slide) and the furniture standing on it rides up and down
-   with the strip instead of jumping a bar's height in one frame. */
+/* The docked Timeline's height, registered so it can be animated. The toggle
+   plays it from ui/timeline-view.ts, not a transition here, so restoring an
+   open strip on load does not slide. */
 @property --dock       { syntax: "<length>"; inherits: true; initial-value: 0px; }
 
-/* Not on the first paint: an element has no before-change style the first time
-   it is rendered, so nothing fades in from the initial values above - the board
-   arrives already dressed and only *changes* travel. */
+/* Nothing fades on first paint: there is no before-change style yet. */
 @media (prefers-reduced-motion: no-preference) {
   :root {
     transition:
@@ -580,39 +302,19 @@
   }
 }
 
-/* While the sheet is travelling, nothing else animates.
-
-   Every button on this page has a transition of its own - a background, a
-   border, a shadow - and each of those reads a custom property that is now
-   moving under it. So on every frame the button's own transition is handed a
-   new destination and restarts from wherever it had got to, which is a
-   property chasing a property: it lags the sheet by its own duration, and at
-   the moment the two cross it reads as a flash. Chrome absorbs the combination;
-   Firefox and Safari are documented as not.
-
-   Zero duration rather than `transition: none`, so nothing is disabled and no
-   rule is overridden - the declarations stay exactly as written and simply take
-   no time, which means every element tracks the sheet frame for frame instead
-   of chasing it. ui/appearance.ts hangs .is-fading on :root for the length of
-   the fade and takes it off again, so this is in force for 700ms and never
-   while anybody is using the interface.
-
-   :root is untouched by the universal selector - the fade itself is declared
-   there, and it is the one transition that must survive. */
+/* While the sheet fades, nothing else transitions: an element's own transition
+   would restart every frame chasing the moving token and flash (Firefox,
+   Safari). ui/appearance.ts sets .is-fading for the fade only. The selector
+   must not reach :root, where the fade itself is declared. */
 :root.is-fading *,
 :root.is-fading *::before,
 :root.is-fading *::after {
   transition-duration: 0s !important;
 }
 
-/* Except how a card moves. The lift, the lean and the grow on a card and its
-   shadow read no colour, so they cannot chase the sheet. Zeroed, a card popped
-   up with no travel for the whole fade, after every load and every whimsy
-   change. The hover ring (box-shadow) reads --rule-2 and keeps its zero, so the
-   first entry below is 0s: the list follows .item's own in items.css, in order.
-
-   :where() holds these at the specificity of the rule above, which they beat
-   only by coming later, so quality.css's animations-off rules still win. */
+/* Except card movement, which reads no colour. The list follows .item's in
+   items.css, in order; the first (box-shadow, reads --rule-2) stays 0s.
+   :where() keeps specificity low so quality.css's animations-off still wins. */
 :root.is-fading :where(.item) {
   transition-duration: 0s, var(--dur-base), var(--dur-base), var(--dur-base), var(--dur-base) !important;
 }
@@ -620,13 +322,9 @@
   transition-duration: var(--dur-base) !important;
 }
 
-/* Light to dark and back: not a fade of the sheet but a crossfade of two
-   pictures of the page, a view transition (swapScheme() in ui/appearance.ts),
-   in Chromium. Every frame of the sheet's fade restyles the whole page, and
-   Chromium took about 50ms a frame for it on a full board. So for the switch nothing moves
-   on the live page, the sheet included: the new picture is the page as it
-   lands, and the blend between the two runs on the compositor, as long as the
-   sheet's fade would have. */
+/* Light/dark switch: a view transition (swapScheme() in ui/appearance.ts), so
+   nothing moves on the live page. Fading the sheet restyles the whole page each
+   frame, about 50ms on a full board in Chromium. */
 :root.is-swapping,
 :root.is-swapping *,
 :root.is-swapping *::before,
@@ -642,15 +340,10 @@
 /* =========================================================
    1c. The corners between whimsy tiers - and only the corners.
 
-   ui/appearance.ts hangs .is-reshaping on :root when the tier changes, and
-   takes it off when the corners have landed. For that long every element's
-   own transitions give way to one on border-radius, so the type, the shadows
-   and the grid still change at once. The corners travel with the colours, for
-   the sheet's fade (--dur-palette); waiting for the colours to finish first
-   read as two changes, not one. After the .is-fading rules
-   above, which are in force at the same moment and would zero it. Animations
-   off in Quality flatten --dur-palette (section 9), so the corners change at
-   once there. Reduced motion never gets the class.
+   While ui/appearance.ts holds .is-reshaping on :root, only border-radius
+   transitions, over --dur-palette with the colours. Must stay after the
+   .is-fading rules, which would zero it. Quality's animations-off flattens
+   --dur-palette; reduced motion never gets the class.
    ========================================================= */
 :root.is-reshaping *,
 :root.is-reshaping *::before,
@@ -658,10 +351,8 @@
   transition: border-radius var(--dur-palette) var(--ease) !important;
 }
 
-/* The board's cards and the Feed's tiles change at once: a big board eases
-   only what anybody can see. The exception is the cards that ui/appearance.ts
-   marks .is-reshape-seen as the tier changes: on screen, at 40% or closer.
-   Further out a card is a speck, and its corners are not worth the frames. */
+/* Board cards and Feed tiles change at once, except those ui/appearance.ts
+   marks .is-reshape-seen (on screen, at 40% zoom or closer): frame cost. */
 :root.is-reshaping #world *,
 :root.is-reshaping #world *::before,
 :root.is-reshaping #world *::after,
@@ -679,10 +370,8 @@
   transition: border-radius var(--dur-palette) var(--ease) !important;
 }
 
-/* Into Harsh the corners go quicker than the colours, but still travel:
-   Harsh's own --dur-fast, a tenth of a second on its plain `ease`, read as no
-   animation at all. A fraction of --dur-palette, so Quality's flatten still
-   reaches it. */
+/* Into Harsh the corners go quicker but still visibly travel. A fraction of
+   --dur-palette, so Quality's flatten still reaches it. */
 :root.is-reshaping[data-whimsy="2"] *,
 :root.is-reshaping[data-whimsy="2"] *::before,
 :root.is-reshaping[data-whimsy="2"] *::after,
@@ -695,98 +384,26 @@
   transition-duration: calc(var(--dur-palette) * 0.4) !important;
 }
 
-/* --accent-text is in that list and --accent-fg is not, which looks arbitrary
-   and is the one place the rule above needs a second sentence.
-
-   The rule is "a token built out of another token needs its input to have a
-   transition, not one of its own". --accent-text obeyed it for as long as it was
-   only ever `var(--accent)`: it tracked the accent for free and nothing here
-   named it. Section 3b broke that. At Harsh every palette gives it a *literal* -
-   the accent taken down to a lightness words can be read at - and a literal has
-   no input to track, so it jumped to the new palette's value on the first frame
-   while the sheet under it took the full duration. That is not a subtle miss:
-   --accent-text is the tab labels, the links, --select, and --grid-axis, which
-   is the one set of lines drawn on the board itself. Half the interface
-   travelling and the other half arriving at once is exactly the seam a tester
-   described, and it appeared at one end of the axis only.
-
-   Transitioning it costs the alias case a small lag - at the other two levels it
-   is still `var(--accent)`, so its target moves every frame and it follows the
-   accent by a curve rather than with it. That is the chasing the paragraph below
-   refuses for --accent-fg, and it is survivable here for the reason that
-   paragraph turns on: --accent-fg is printed *on* --accent, so the two drifting
-   apart is a label and its own background disagreeing, which is what reads as a
-   flash. --accent-text is printed on paper. Nothing pairs it against the pigment
-   it is derived from, so a hair of lag is a colour arriving late rather than two
-   colours crossing.
-
-   --accent-fg is registered above but deliberately not in that list, and the
-   difference matters. It is a color-mix() of --paper, so while --paper travels
-   its target moves every frame and its own transition restarts against the new
-   one - a property chasing a moving target arrives by a curve nobody chose, and
-   on a button, whose background is --accent and whose label is this, the two
-   drift out of step and read as a flash. Left untransitioned it is simply
-   recomputed from whatever --paper is worth this frame, which is the same fade
-   arriving for free and in step. --danger is the same shape and gets the same
-   treatment by never having been registered at all: a token built out of
-   another token does not need its own transition, it needs its input to have
-   one.
-
-   One case is knowingly left standing: at the plain end of the axis --paper is
-   itself a color-mix() of --accent, so it retargets there the way --accent-fg
-   did. It survives because it is only ever reached by a single change - a
-   palette chosen from the menu - rather than by the stream of them an
-   extraction produces, and because an extracted palette writes --paper inline,
-   where nothing is derived from anything. */
+/* In the :root transition list, --accent-text is in because Harsh gives it a
+   literal (3b) that would otherwise jump. --accent-fg is left out: it is mixed
+   from --paper and printed on --accent, and its own transition would drift out
+   of step and flash. */
 
 /* =========================================================
    2. Palettes. Same paper-and-ink logic, different pigment.
 
-   These set pigments only, never shape, type or motion - a palette is a change
-   of colour, not of personality. Personality is the axis below.
+   Pigments only, never shape, type or motion.
+   Sheets are near-neutral (OKLCh chroma 0.003-0.007) so they do not tint the
+   photos; the accents sit at the sRGB gamut edge. Ink lightness spans
+   0.22-0.30, which keeps the palettes apart.
 
-   These used to be told apart by their paper: each sheet was dyed well into its
-   own hue, on the reasoning that four near-white sheets are one palette with
-   four inks. Tried, lived with, and wrong in practice. A sheet with that much
-   pigment in it is not neutral ground for photographs - it tints everything
-   pinned to it, and four boards that each cast their pictures a different way
-   is a worse outcome than four boards that agree about white. It also spent the
-   difference in the one place a palette cannot afford it: with the sheet doing
-   the distinguishing, the accents were free to stay timid, and they did.
-
-   So the paper is nearly neutral in all four now - chroma 0.003 to 0.007 on the
-   sheet, and bright with it - and the difference moved to the pigments, which
-   are carried much harder than they were: chroma 0.185 on the accent where the
-   old set averaged 0.118. For most of these hues that is past what sRGB holds
-   at that lightness, so hex() gives chroma back until the colour fits and what
-   lands is the wall itself. That is the direction, not a defect - a palette
-   whose accent is the most saturated version of its hue the screen can show.
-
-     Papyrus    warm. Terracotta run all the way up, on a cream barely cream
-                enough to name.
-     Absinthe   the acid one. Olive at the gamut edge, coolest sheet here.
-     Tea rose   the loudest, which it never used to be: a crimson rather than a
-                dusty rose, and the lightest sheet of the four under it.
-     Orca       the deep one. Ink at OKLCh L 0.22 - 16:1, printing rather than
-                writing - under a teal that clips downwards where Absinthe's
-                olive clips up.
-
-   Ink lightness spans 0.22 to 0.30 across the four, which is the second axis:
-   with every accent pinned at the gamut wall, how dark the ink is under it is
-   what stops two of them reading alike. Hue is deliberately not the axis - it
-   was never the one they were short of.
-
-   Every value below is generated in OKLCh and checked: --ink clears 7:1 on its
-   own sheet, --ink-2 clears 4.5:1, and --accent clears 4.5:1 against the label
-   that --accent-fg mixes for it. Change one by hand and check it the same way -
-   ui/pigments.ts exports contrast() and hex(), and tools/preset-oklch.mjs
-   prints what these currently span.
+   Generated in OKLCh. Keep on a hand edit: --ink 7:1 and --ink-2 4.5:1 on their
+   sheet, --accent 4.5:1 against --accent-fg (contrast() and hex() in
+   ui/pigments.ts; tools/preset-oklch.mjs prints the spans).
    ========================================================= */
 
 :root[data-palette="absinthe"] {
-  /* The acid one. Both the olive and its amber run out of blue entirely at this
-     chroma - #687b00 and #b5ad00 have a zero channel - which is what an olive
-     asked for more colour than sRGB has at that lightness looks like. */
+  /* Acid olive. */
   --paper:      #f8f9f4;
   --paper-2:    #eff0e8;
   --paper-3:    #e2e4d9;
@@ -803,12 +420,7 @@
 }
 
 :root[data-palette="tearose"] {
-  /* No longer the soft one. At this chroma the rose becomes a crimson, which is
-     the biggest change of character in the set - and the sheet under it is the
-     lightest of the four, so the palette is now a loud colour on very pale
-     paper rather than a quiet colour on pink paper. The hues are the ones the
-     rosying pass settled on, h≈18-22 throughout; only lightness and chroma
-     moved. */
+  /* Crimson on the lightest sheet, hues about 18-22. */
   --paper:      #fdf7f6;
   --paper-2:    #f6edeb;
   --paper-3:    #ecdfdd;
@@ -821,19 +433,12 @@
   --accent:      #cd1f3f;
   --accent-warm: #ff7873;
   --accent-deep: #900225;
-  /* The counterweight - a leaf against the flower - and the one thing that is
-     not rosy, which is what the rest of the palette is rosy against. It takes
-     the same chroma as everything else here, so it is an olive now rather than
-     a sage. */
+  /* The one non-rose hue: a leaf against the flower. */
   --leafy:       #708120;
 }
 
 :root[data-palette="orca"] {
-  /* The deep one. Ink at L 0.22 for 16:1 - the darkest print in the set - and a
-     teal that clips the gamut downwards where Absinthe's olive clips up, which
-     is what keeps two palettes both standing at the wall from looking alike.
-     Its --accent-warm is the one pigment here that is not the accent's own hue:
-     a gold 107 degrees away, which is this palette's whole idea. */
+  /* Darkest ink, teal, and a gold --accent-warm on purpose far from its hue. */
   --paper:      #f4faf9;
   --paper-2:    #e8f1f0;
   --paper-3:    #d8e6e3;
@@ -854,142 +459,59 @@
 /* =========================================================
    3. The whimsy axis.
 
-   One dial from "a scrapbook" to "a spec sheet". Deliberately not just a
-   corner-radius switch - it moves shape, type, motion, elevation, ornament and
-   reactivity together, because those together are what make a thing feel
-   playful or serious. Moving only one of them reads as a bug.
+   One dial from scrapbook to spec sheet, moving shape, type, motion,
+   elevation, ornament and reactivity together.
 
-     0  Softish deep corners, springy overshoot, things that lift and tilt
-                under the pointer, ornament turned up, items pinned up crooked.
-     1  Middle  the base above - the same room with the furniture straightened.
-     2  Harsh   Swiss. Square, hairline, high contrast, sans, minimal motion.
+     0  Softish  deep corners, springy overshoot, lift and tilt, crooked items.
+     1  Middle   the base above: the default, and what renders before script.
+     2  Harsh    Swiss. Square, hairline, high contrast, sans, minimal motion.
 
-   Level 1 is the base, so it is the default and what renders before any script
-   has run. The other two are overrides on top of it, which also means the two
-   ends stay honest: anything they do not restate is deliberately the middle's.
-
-   The axis used to leave the palette alone: all three levels were the same
-   pigments in three shapes, and Harsh was a change of *contrast* only. It is
-   not any more. Each end now has a colour personality of its own - Softish
-   pulls every pigment toward chalk on a sheet that takes more dye, Harsh
-   pushes every pigment to the gamut wall - and the middle is what those two
-   are relative to. Papyrus is still terracotta at all three; it is a paler
-   terracotta at one end and a louder one at the other.
-
-   That dressing is not written in the two blocks below. It is in section 3b,
-   after them, because it has to outrank the palettes in section 2 and because
-   it is per palette rather than per tier. The blocks here stay what they
-   always were - shape, type, motion, elevation, ornament - plus the ramps
-   each end mixes out of the pigments 3b hands it. Harsh in particular still
-   derives its whole sheet from `var(--accent)` by color-mix, which is exactly
-   how the bold quartet reaches its own paper and ink for free. The rules that
-   decide what "pastel" and "bold" mean to a colour live in ui/pigments.ts, so
-   an extracted palette and these four are dressed by the same numbers.
-
-   The stops are discrete for now. The intended endgame is a board that reads
-   the pictures dropped on it - their contrast and their sharpness - and parks
-   itself somewhere along here on its own, with the palette above rewritten
-   from the colours it extracted. Everything such a driver needs to write is a
-   custom property, so it can drive all of this without touching the CSS.
+   Levels 0 and 2 restate only what differs from the base. Their pigments are
+   in 3b, which must outrank section 2; Harsh mixes its sheet from
+   `var(--accent)`, so those reach paper and ink. The rules for "pastel" and
+   "bold" are in ui/pigments.ts, shared with extracted palettes.
    ========================================================= */
 
 /* ---- 0: softish ---------------------------------------------------------
-   Shape, motion, ornament and reactivity. The pigment this end wears is in
-   3b, one block per palette, because it is the palettes dressed rather than a
-   tier's own colour - and because a block written here could not outrank
-   them. The shadows below still take their colour from whichever ink 3b has
-   left in place. */
+   Shape, motion, ornament and reactivity. Pigments are in 3b. */
 :root[data-whimsy="0"] {
-  /* Twice the middle's, and the one line does all four: the ratios above carry
-     it to 16 / 8 / 20. --leaf lands at 20px, which caps a 35px control to a
-     pill, and quality.css rounds the few controls it leaves a pixel or two
-     short of one. The numbers it replaces were within a pixel of these, but
-     drifting, because each end was eyed on its own rather than struck from a
-     scale. */
+  /* --leaf lands at 20px, capping a 35px control to a pill; quality.css rounds
+     the few left just short. */
   --radius:    26px;
   --card-rule-gap: 8px;
 
-  /* Ornament up, shading left alone. This used to be one dial and 2.2 took the
-     ink vignette to 11% with the blooms, which is what made the soft end read
-     as a dimmer board rather than a more decorated one - the darkest thing on
-     the sheet was turned up hardest, and at the edges of a wide window that is
-     most of what you see. --vignette stays at whatever the middle sets by
-     saying nothing, which is the same trick the grid below uses.
-
-     1.4, down from 2.2, and the same finding that took --vignette to 0.4 is
-     why. The blooms are the palette's own accent and leafy, which are mid
-     lightness pigments - so "more ornament" on a light sheet is also "darker",
-     however carefully the ink is held back. At 2.2 they cost this end 0.052 L
-     against Harsh's corner, twice what the vignette did. 1.4 keeps the soft end
-     visibly the decorated one without it being the dim one. */
+  /* Modest: the blooms are mid-lightness, so more of them darkens the sheet.
+     --vignette stays the middle's. */
   --wash: 1.4;
-  /* Heavier stock at the scrapbook end, but nowhere near --wash's 2.2: grain
-     multiplies, so turning it up darkens the sheet as well as roughening it,
-     and past about here it stops reading as tooth and starts reading as a grey
-     cast. The CSS takes 0.8 of this, so 1.25 is the ceiling - the tile at its
-     full baked strength - and there is deliberately no headroom above it. */
+  /* 1.25 is the ceiling: the CSS takes 0.8 of it, the tile at full strength.
+     Grain multiplies, so more would read as a grey cast. */
   --grain: 1.25;
 
-  /* The stock a *region* is on at this end, and the one colour in this file that
-     is not derived from a pigment. A fence here is a cork board - see the tile at
-     .fence-card::after in items.css - and this is that tile's own mean, sampled
-     from it: #b19770. It has to match the image rather than the palette, because
-     it is what the texture fades back to when the board is zoomed out past the
-     band where the chips still resolve. Derived from an ink instead, a region
-     would change colour on the way out, which is the one thing a flat fallback
-     must not do.
-     Only at this end of the axis. The middle and Harsh keep --paper-2, the
-     palette's own inset tone: cork is a scrapbook's idea of what a board is
-     made of, and a spec sheet has no cork on it. */
+  /* A fence is cork here. This is the mean of the tile at .fence-card::after
+     (items.css), which it fades to when zoomed out, so it must match the image
+     and not the palette. */
   --cork: #b19770;
 
-  /* Ghost cards at this end are still cards - the candidates layered on in
-     the CSS change the edge, the mount or the stock, never the type. The ink is
-     a warmer, softer version of the board's own rather than a second palette. */
+  /* Ghost cards: a softer version of the board's ink. */
   --ghost-ink:    color-mix(in srgb, var(--ink) 92%, transparent);
   --ghost-ink-2:  var(--ink-2);
   --ghost-edge:   color-mix(in srgb, var(--ink) 32%, transparent);
 
-  /* An actual highlighter pen: the warm accent rather than the primary one,
-     and laid on heavier. This is the end of the axis where a board is a
-     scrapbook, and a scrapbook is marked up in amber. */
+  /* A highlighter pen: the warm accent, heavier. */
   --highlight: color-mix(in srgb, var(--accent-warm) 42%, transparent);
-  /* No --grid-alpha and no --grid-dot here, deliberately.
-     This level used to restate them as 0.18 and 2.4px against the middle's
-     0.14 and 1.7px. A dot lays down ink by area, so 2.4px against 1.7px is
-     twice the mark before the extra strength is counted and about two and a
-     half times after - a lattice that had stopped being the paper's texture
-     and become a pattern printed on it, competing with the things pinned to
-     it. Turning ornament up at this end is --wash's job and the shapes', not
-     the board's. Saying nothing is what inherits the middle's grid. */
+  /* No --grid-alpha or --grid-dot on purpose: a heavier grid competes with the
+     items. */
 
-  /* One serif, top to bottom. The middle names Fraunces too now, so this end
-     inherits the face and differs by weight alone - in Latin. Cyrillic is the
-     one place the two tiers part: Fraunces has none, and the soft end sets it
-     in Lora, the softer of the two stand-ins, where the middle has Piazzolla. */
+  /* One serif throughout. Fraunces has no Cyrillic; Lora stands in here. */
   --font-serif: "Fraunces", "Lora", "Iowan Old Style", "Palatino Linotype", Palatino,
                 "Book Antiqua", "URW Palladio L", Georgia, "Times New Roman", serif;
-  /* 400 rather than the middle's 300, and the reason is what the face is being
-     asked to do. Here the serif is the body copy as well - --font-body reads
-     through --font-display below - and running text set finer than 400 loses
-     its colour, the even grey a paragraph has to hold to be read without
-     effort. The middle can be drawn lighter precisely because nothing there is
-     read at length in it. 400 is also what every display site was tuned at
-     before the token existed, so this level renders exactly as it did.
-
-     The optical axis is what makes one face doing both jobs survivable: the
-     same file is a display cut at 28px and a text cut at 15px, so setting
-     running copy in the display face is not the compromise it usually is.
-     Sizes sit a step under the middle's - with only one voice on the page,
-     the size difference has nothing to hold apart, and shouting it would
-     just be shouting. */
+  /* 400, not 300: the serif is also the body copy here. */
   --display-weight: 400;
   --font-body:  var(--font-display);
   --body-italic: var(--display-italic);
   --t-title:   20px;
 
-  /* The card shadows stay Middle's: a shadow thrown further shows as a second
-     card under one that lifts on hover. */
+  /* Card shadows stay Middle's: a longer one reads as a second card on hover. */
   --shadow-1: 0 2px 3px color-mix(in srgb, var(--shade) 16%, transparent);
   --shadow-2: 0 24px 56px -20px color-mix(in srgb, var(--shade) 52%, transparent);
 
@@ -1019,49 +541,13 @@
    Swiss / International: square corners, hairline rules, high contrast,
    readability first. Same pigments, taken to their extremes. */
 :root[data-whimsy="2"] {
-  /* The stock this end of the axis prints on - and the one flat colour on the
-     board that has to hold the whole surface up on its own.
-
-     Middle's paper is a warm literal with three radial blooms laid over it by
-     `body` in the CSS, every one of them scaled by --wash. Harsh sets --wash to
-     0 further down, which is right - a spec sheet has no ornament - but it also
-     means all three blooms mix away to fully transparent and the flat colour
-     underneath becomes the entire sheet. A value picked to sit *under* a wash
-     is not the same value as one that has to be the wash as well, and that is
-     exactly what went wrong here: --paper was `var(--accent) 3%` into #fff -
-     ninety-seven percent pure white - which reads as a blown-out screen with a
-     faint cast on it rather than as paper. At that share all four palettes also
-     landed within a couple of units of each other (#fdfaf9, #fbfcf9, #fdfafa,
-     #f8fbfb), which is precisely the "every palette identical at this end of
-     the axis" failure the derivation was there to prevent in the first place.
-
-     So the stock is named outright rather than being 97% of a white nobody
-     chose. It is a near-white, because that is what this end of the axis wants
-     - a spec sheet is printed on office paper, not on card - but cool, since
-     the warmth is Middle's to keep and a cool sheet is most of what tells the
-     two ends apart at a glance.
-
-     The accent share is deliberately small, and small is a real constraint
-     rather than a shrug. It has to be big enough that Peacock still prints on
-     something faintly green and Tearose on something faintly pink, so the
-     palette is not simply erased at this end; and small enough that the sheet
-     still reads as white. What it cannot also do is carry the separation from
-     --paper-card, which stays #fff below - at this lightness there are only a
-     few units between the two, so a card is told from the board by its edge and
-     its shadow rather than by its fill. That is the honest trade for a white
-     sheet, and it is why --rule at this level is the strongest of the three. */
+  /* With --wash 0 this flat colour is the whole sheet: a cool near-white with a
+     small accent share, enough to tell the palettes apart. Cards (#fff) are
+     told from it by their edge, not their fill. */
   --stock:      #fafbfc;
   --paper:      color-mix(in srgb, var(--accent) 4%, var(--stock));
-  /* Wells and pressed states step down towards this palette's own ink rather
-     than towards more accent. More accent would darken and saturate in the same
-     move, and a button that goes peach when you press it is the opposite of
-     what this end of the axis is for - these want to read as the same sheet in
-     shadow. Mixing against --paper also makes the ramp correct by construction
-     rather than by coincidence: each step is a step down from the sheet itself,
-     so the three can never cross no matter what the sheet is moved to, which
-     three independent mixes into a shared white could not promise. (--ink is
-     declared immediately below; custom properties resolve by name rather than
-     by source order, so referring to it from up here is fine.) */
+  /* Wells and pressed step towards the ink, not the accent (which would turn a
+     pressed button peach), and from --paper, so the steps never cross. */
   --paper-2:    color-mix(in srgb, var(--ink) 4%, var(--paper));
   --paper-3:    color-mix(in srgb, var(--ink) 9%, var(--paper));
   --paper-card: #fff;
@@ -1071,20 +557,12 @@
   --rule:       color-mix(in srgb, var(--ink) 13%, var(--paper));
   --rule-2:     var(--ink);
 
-  /* A solid block, not a wash. This end takes its emphasis from contrast
-     rather than from tint, and a marker-pen highlight is an ornament - the
-     same reason the blooms and the vignette are gone. It can afford to be
-     solid because it is the one place --accent-fg is already the answer to
-     "what reads on top of the accent". */
+  /* A solid block: this end works by contrast, not tint. */
   --highlight:     var(--accent);
   --highlight-ink: var(--accent-fg);
 
-  /* The one place four colours survive: note tints carry meaning, so they are
-     kept distinguishable rather than flattened to grey - just pale enough to
-     read black text and a black rule over. Mixed into the card white rather
-     than into --stock, because a note is an object lying *on* the board, and it
-     belongs to the same family as the cards next to it rather than to the sheet
-     underneath it. */
+  /* Note tints carry meaning, so they stay distinct, pale enough for black
+     text. Mixed into the card white: a note lies on the board. */
   --note-1: color-mix(in srgb, var(--accent-warm) 20%, #fff);
   --note-2: color-mix(in srgb, var(--accent) 11%, #fff);
   --note-3: color-mix(in srgb, var(--leafy) 16%, #fff);
@@ -1093,10 +571,7 @@
   /* Elevation is a hairline, not a shadow. */
   --item-border: var(--ink);
   --item-shadow: none;
-  /* Same dashed outline as the middle, drawn the way this end draws everything
-     else: full-strength ink, a thinner stroke, and a tighter machine-set dash.
-     Contrast rather than softness is what says "provisional" here - the radius
-     is already 0, so the shape does nothing to help. */
+  /* Ghost outline: full ink, thinner. */
   --ghost-ink:    var(--ink);
   --ghost-edge:   var(--ink);
   --ghost-weight: 1.5px;
@@ -1110,16 +585,8 @@
   --btn-lift:  0px;
   --btn-press: 1;
 
-  /* 0px, not 0. These are lengths, and a bare 0 is a *number*: calc() cannot
-     add a number to a length, so an unsuffixed zero here silently invalidated
-     every expression downstream that offsets a radius - including the one that
-     sizes the selection's corner marks, which collapsed to nothing.
-
-     One line now instead of six: the ratios at the top multiply through, and
-     --note-radius was always struck from --radius anyway. The five that used to
-     be listed here were the tell that the scale was not a scale - a set of
-     numbers that has to be zeroed one at a time is a set of numbers nothing
-     derives from. */
+  /* 0px, not 0: calc() cannot add a number to a length, so a bare 0 silently
+     breaks every radius offset (the selection's corner marks vanish). */
   --radius:      0px;
   /* Nothing curves at this end - the hairline meters and the pills included. */
   --radius-pill: 0px;
@@ -1128,48 +595,22 @@
   --sel-line:   2px;   /* as at :root, but it puts the token on the whimsy axis */
   --sel-reach:  14px;
 
-  /* One sans, top to bottom. Both serifs stay named above, but the only thing
-     set in one at this end is the "Softish" stop label under the whimsy slider,
-     which names --font-serif-text directly - one word, so the Fraunces italic
-     subset is all a board left here ever pulls, and the service worker has
-     precached it anyway. Playfair is not touched at this level at all: a board
-     parked on Harsh never fetches a byte of it. */
+  /* One sans throughout. */
   --font-display: var(--font-sans);
   --font-body:    var(--font-display);
-  /* Back to 400, which is what the display sites were written at. The middle's
-     300 is a judgement about a serif holding a line against a sans, and there
-     is no serif here to make it about. Geist at 300 is thin rather than fine -
-     a grotesque has no hairline to lose, so lightening it takes the whole
-     letter down with it, and this end is the one that puts readability first. */
+  /* 400: Geist at 300 is too thin to read well. */
   --display-weight: 400;
   --font-mono:    "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --display-italic: normal;
-  /* Swiss takes its contrast from weight and rule, not from size. These are
-     the smallest of the three, and the type still reads as the loudest,
-     because nothing around it is competing. */
+  /* Swiss takes contrast from weight and rule, not size. */
   --t-title:   19px;
 
-  /* No blooms and no vignette: the ornament in the paper is Middle's, not this
-     end's. Which is the whole reason --paper above has to be a colour that can
-     stand up flat - with these at 0 there is nothing else left in the sheet.
-     No grain either, and for the same reason the paper is a colour that stands
-     up flat: this end is printed on office paper, not on card. */
+  /* No blooms, vignette or grain: a flat sheet. */
   --wash: 0;
   --vignette: 0;
   --grain: 0;
-  /* A fine lattice, but a *visible* one. At 1px and 0.11 these were painted
-     and not seen: a 1px radius is two pixels across before antialiasing eats
-     the edges, and an eighth of an alpha on near-white paper finished the job.
-     Harsh is spare, not blank.
-
-     This is the one level where the lattice is not dots - canvas/grid.ts reads
-     data-whimsy and marks each intersection with a small cross instead, which
-     is the drawing-office register mark this end of the axis is quoting. Both
-     numbers still mean what they mean everywhere else, so the Grid weight and
-     Grid strength sliders keep working; --grid-dot is simply spent on an arm's
-     thickness rather than on a radius, and a cross lays down more ink than a
-     dot of the same weight, so the lattice reads a shade firmer here than the
-     0.16 alone would suggest. That is the intent, not an oversight. */
+  /* Here canvas/grid.ts draws crosses, not dots, with --grid-dot as the arm
+     thickness. Finer values than these were invisible on near-white. */
   --grid-alpha: 0.16;
   --grid-dot: 1.5px;
 
@@ -1184,148 +625,25 @@
 /* =========================================================
    3b. The palettes, dressed for the ends.
 
-   Section 3 is the axis as personality; this is the axis as pigment. Every
-   block here is one of the four palettes above wearing what one end of the
-   axis does to a colour - chalk at Softish, the gamut wall at Harsh - and
-   nothing here declares anything at tier 1, which is the reference the two
-   ends are relative to and does not move.
+   Each palette's pigments at Softish (pastel) and Harsh (bold); tier 1 does not
+   move. tools/gen-tier-palettes.mjs printed this with ui/pigments.ts's
+   transforms, and it has been tuned by eye since: pasting its output again
+   overwrites the tuning.
 
-   The same transforms dress an *extracted* palette in ui/pigments.ts -
-   pastel() and pastelInk() at one end, bolden() and boldSecond() at the other.
-   The four palettes written by hand upstairs are literals and nothing measures
-   them, so tools/gen-tier-palettes.mjs applies those same transforms to the
-   literals and prints this section. It was pasted once and has been tuned by
-   eye since - these are a place to start from, not an answer. Rerunning the
-   tool and pasting again overwrites the tuning, so it is a deliberate act and
-   never a build step.
+   Every palette needs its own block at each end: a bare
+   `:root[data-whimsy="0"]` ties with `:root[data-palette]` and comes later, so
+   it would paint over the palette. The combo-parity test in
+   tests/appearance.test.js holds this.
 
-   ── Why every palette needs its own block at each end ──
+   Softish declares the whole sheet, with coloured inks. Harsh declares no
+   sheet: its block above mixes paper, ink and rules from `var(--accent)`.
 
-   A bare `:root[data-whimsy="0"]` is specificity (0,2,0), exactly the same as
-   `:root[data-palette="orca"]`, and it is written later in the file - so on an
-   Orca board at Softish it *wins*, and the default look's pastel paints over
-   Orca's own pigments. That is the whole reason the combined selectors below
-   exist: at (0,3,0) each palette outranks the bare block for its own board.
-   It also means a fifth palette added to section 2 without regenerating this
-   one would silently render in Papyrus's pastel at tier 0. The combo-parity
-   test in tests/appearance.test.js is what turns that into a red test rather
-   than a wrong colour nobody notices.
+   At Harsh --accent keeps the hue's most vivid lightness and fills things;
+   --accent-text is the same pigment dark enough to read on paper (labels,
+   links, focus rings, hairlines). --accent-warm is never text.
 
-   ── Why the two ends declare different amounts ──
-
-   Softish declares the whole sheet, because at this end the paper takes the
-   dye too - the papers carry their own hue at 2.6x the chroma on stock a
-   shade deeper, and there is no live derivation upstairs to leave alone.
-
-   The inks at that end are not dyed at all: they are a deep, genuinely
-   chromatic version of the sheet's hue - dark plum on rose, deep pine on mint.
-   A scrapbook is written in a coloured pen, and the near-black these used to
-   be was the one token still arguing with the pastel around it. Some of them
-   are physically olive or sepia rather than the hue you would name, because
-   the gamut holds no dark vivid yellow; sepia on cream is the right answer to
-   that rather than a defect.
-
-   Harsh declares the quartet and its label, and no sheet. Its block above
-   mixes --paper, --ink and both rules out of `var(--accent)`, so a boldened
-   accent reaches the sheet and the print on its own; writing paper literals
-   here would cut that derivation off and freeze the one thing that end does
-   best.
-
-   ── What "bold" turned out to have to mean ──
-
-   Pushing chroma at each pigment's own lightness did nothing at all, and that
-   is worth recording because it looks like it should work. The four palettes
-   above are *already* at the wall - section 2 says so outright, they all ask
-   for 0.185 and differ in how much of it their hue can hold - so asking for
-   more at the same lightness returned the same colour: #b94900 came back
-   #ba4900.
-
-   The lever is lightness. Every hue holds its most chroma at one particular
-   lightness, its cusp, and that is somewhere different for every hue - a
-   chartreuse cusps pale, a violet cusps dark.
-
-   Cusping the accent outright was the next thing that did not work, and it
-   failed the other way: Absinthe's olive and Orca's teal both cusp near L 0.9,
-   which on this end's near-white sheet is a button with no edge and a link
-   nobody can read. The reference was being copied the wrong way round - on
-   Marathon's *white* layouts the acid is bounded fields and the interface is
-   black and blurple, and acid carries an interface only on the black poster.
-
-   So the accent is walked back down the wall - as vivid as its hue allows at
-   every step - until it clears 3:1 against this end's own paper. A crimson
-   barely moves, which is why Tearose looks the same here before and after that
-   rule, and a chartreuse lands on a loud poster green.
-
-   ── ...but only where it is being read ──
-
-   Walking the whole accent down was the next thing that was wrong, and the
-   report was one sentence: the Save button came out olive, where did the acid
-   go. Dimmed chartreuse *is* olive. The descent is right for a label, which
-   has nothing but its own darkness to be read by, and wrong for a fill: a
-   button is legible by its label and its edge, and the reference never sets
-   acid type on white either - acid is a field with black type in it.
-
-   So the accent is two tokens here and only here. --accent keeps the cusp and
-   fills things; --accent-text is the same pigment at the lightness that reads
-   on paper, and carries labels, links, underlines, focus rings and hairlines.
-   Everywhere else the second is an alias of the first, declared once in
-   section 1, so the two other tiers render without a token of their own and
-   the middle is locked by construction rather than by care.
-
-   Tearose is the case that proves it costs nothing when it is not needed: its
-   crimson cusp already clears the sheet, so both forms compute to #fb0047 and
-   the split is invisible. It shows on the light-cusp hues - the acids, the
-   teals, the ambers - which are exactly the ones that were disappearing.
-   --accent-warm takes the light register the accent gave up, which is where it
-   belongs: washes, note tints, chips and --highlight, never text. The
-   near-black ink and the near-white sheet do the typography between them.
-
-   The anchor is the ground, not the accent, which is the part worth keeping:
-   when a dark sheet exists the accent ascends instead and the other voices
-   follow, and nothing in this section has to be re-argued.
-
-   ── Which hue is allowed to be the second loud one ──
-
-   --leafy, and at this tier it is not always its own hue. This end erases the
-   sheet family - near-white paper, near-black ink - so a board whose dominant
-   colour is not its accent has that colour represented by nothing at all,
-   while the minority colour owns the screen. Found on a real board of five
-   cobalt posters and one green photograph, which came out entirely green.
-
-   An extracted palette answers that by swapping the seats: the hue that won
-   the vote takes the accent outright, and the counter-colour becomes the
-   second voice. A palette here cannot, because its accent was chosen by a
-   person rather than won by a vote and is not ours to move out from under it.
-   So instead, where a palette has a *dominant hue to spare* - a sheet carrying
-   real colour, standing apart from its accent - that hue takes the deep
-   register and the palette's own leafy hue moves along to the wash. It may
-   turn up to 25 degrees towards the accent's complement and no further, which
-   is the one liberty taken with a hue anywhere here.
-
-   None of these four qualify, and that is the right answer rather than a gap.
-   Three of them are analogous throughout, within ten degrees of their own
-   accents. The fourth, Papyrus, is 45 degrees away on paper - and it is paper
-   at chroma 0.005, which section 2 explains at length is deliberate: these
-   sheets are held near-neutral so they do not cast the photographs pinned to
-   them. What is left of a hue drained that far is an angle, not a colour, and
-   handing the deep register to it printed a dull olive where the tier wanted
-   its loudest second voice. The generator holds a preset's paper to the same
-   chroma floor a pixel has to clear to vote at all, which an extracted hue
-   passes by construction and a literal has to be asked about.
-
-   ── Two rules for anything hand-tuned here ──
-
-   Literals only, with the sole exception of the `var(--ink)` labels.
-
-   --accent-fg is written at both ends, and for the same reason at both: the
-   middle earns a light label by darkening the accent until white reads on it,
-   and neither end will let it. Darkening a pastel un-pastels it; darkening a
-   cusped accent walks it off the one lightness where its hue holds any colour,
-   which is the mud the cusp exists to escape. So the label is chosen rather
-   than forced, and by name rather than as a literal so it follows any tuning
-   done to the ink. All four currently take the ink, which means the
-   `--accent-fg: #fff` in the Harsh block above no longer stands for any of
-   them - it is what a palette that cusped dark enough would fall back to.
+   Literals only, except the `var(--ink)` labels: --accent-fg is written at both
+   ends because neither can darken its accent enough for a white label.
    ========================================================= */
 
 :root[data-whimsy="0"] {
@@ -1435,64 +753,39 @@
 /* =========================================================
    3c. The dark sheet.
 
-   A third attribute beside the two axes, and not a fourth palette: every
-   palette at every tier has a dark twin, and :root[data-scheme="dark"] is how
-   the page asks for it. It is this device's choice and never the board's -
-   ui/scheme.ts keeps it, the pre-paint script in index.html sets it, and a
-   board saved in the dark carries its light colours and opens light anywhere
-   the screen is light.
+   A dark twin for every palette at every tier. A per-device choice, never the
+   board's (ui/scheme.ts; the pre-paint script in index.html sets it).
 
-   Every twin below comes out of one transform, darkSheet() in ui/pigments.ts,
-   which is also what a Dynamic or hand-picked palette is painted through in
-   the dark, so the four here and an extracted one are dark by the same rules.
-   The ramp is mirrored rather than inverted - each token keeps how far it sat
-   from paper towards ink, so a well is still a step off the sheet - except
-   the card, which rises above the sheet instead of sinking under it. At the
-   middle the four sheets are told apart the way the light ones are told apart
-   by their print: Orca's night is the deepest, Tea rose's the softest, and each
-   carries a little more of its own hue than its light sheet does. Pigments
-   keep their hue and their place against the gamut wall, and rise until the
-   accent reads as words, then on towards where the hue is most vivid - the
-   accent a step above the two other voices, so the three stay apart.
+   Printed by tools/gen-dark-palettes.mjs through darkSheet() in ui/pigments.ts
+   (also used for extracted and hand-picked palettes), free to tune by eye;
+   tests/dark.test.js holds the contrast floors.
 
-   Printed by tools/gen-dark-palettes.mjs, pasted, and free to be tuned by eye
-   as 3b is; tests/dark.test.js holds the contrast floors, not the bytes.
-
-   Specificity does the layering, one step above each light block it mirrors:
-   (0,2,0) Papyrus at the middle, (0,3,0) a palette at the middle or Papyrus at
-   an end, (0,4,0) a palette at an end. Literals throughout, Harsh's sheet
-   included - the dark Harsh is a sheet of its own and not one mixed out of
-   the accent. ui/scheme.ts offers it only where color-mix() exists.
+   Each block is one specificity step above the light one it mirrors. Literals
+   throughout, Harsh's sheet included. ui/scheme.ts offers it only where
+   color-mix() exists.
    ========================================================= */
 
 :root[data-scheme="dark"] {
   /* Native controls and scrollbars with it. */
   color-scheme: dark;
-  /* What a shadow is mixed from. Ink in the light, because a shadow there is
-     the print's own colour thinned out; in the dark the print is light, and a
-     shadow mixed from it is a glow. */
+  /* Black, not ink: a shadow mixed from light ink glows. */
   --shade: #000;
   --scrim: #000;
-  /* A flat sheet: no blooms and no vignette. Pigment washed into a dark ground
-     reads as a stain, and shading the corners of something already dark only
-     makes it murky. The grain stays. Later than the tier blocks, at the same
-     specificity, so this wins at all three. */
+  /* A flat sheet (washes read as stains on dark); grain stays. Wins over the
+     tier blocks by coming later at the same specificity. */
   --wash: 0;
   --vignette: 0;
   /* The light red sinks into the dark sheet. */
   --danger: color-mix(in srgb, #f0605a 85%, var(--ink));
-  /* The note tints, thinner. A third of a pigment into white is a pale sheet;
-     into near-black it is a mid-tone at full colour, the loudest thing on the
-     board, and a fence wears the same tint across its whole region. */
+  /* Thinner note tints: on near-black they get loud, and a fence wears one
+     across its whole region. */
   --note-1: color-mix(in srgb, var(--accent-warm) 16%, var(--paper-card));
   --note-2: color-mix(in srgb, var(--accent) 12%, var(--paper-card));
   --note-3: color-mix(in srgb, var(--leafy) 16%, var(--paper-card));
   --note-4: color-mix(in srgb, var(--accent-warm) 8%, var(--paper-2));
 }
 
-/* Softish's notes are coloured paper, and a pastel mixed into a dark card in
-   srgb comes out grey - the olive one a mud. Mixed in oklab they keep their
-   colour, a little heavier, and read as slips of paper again. */
+/* oklab: a pastel mixed into a dark card in srgb comes out grey. */
 :root[data-scheme="dark"][data-whimsy="0"] {
   --note-1: color-mix(in oklab, var(--accent-warm) 24%, var(--paper-card));
   --note-2: color-mix(in oklab, var(--accent) 20%, var(--paper-card));
@@ -1500,17 +793,13 @@
   --note-4: color-mix(in oklab, var(--accent-warm) 10%, var(--paper-2));
 }
 
-/* Debug: shadows in plain black, or white on the dark sheet, instead of the
-   palette's ink, to judge the coloured ones against on a real board
-   (ui/shade.ts). Translucent, so every shadow keeps its own percentage and is
-   scaled by one number per sheet. --scrim stays as it was. */
+/* Debug (ui/shade.ts): neutral shadows to compare against. Translucent, so each
+   keeps its own percentage. */
 :root[data-shade="neutral"] { --shade: rgb(0 0 0 / 0.8); }
 :root[data-shade="neutral"][data-scheme="dark"] { --shade: rgb(255 255 255 / 0.22); }
 
-/* Harsh mixes its notes into white, which is the one sheet it does not have here.
-   And it draws every edge in full ink, which on white is a fine black line and
-   on black a glaring white one: in the dark its edges take --rule-2, a line
-   darkSheet() stops short of the print. */
+/* Harsh's light values mix notes into white and edge in full ink, which glares
+   on black. */
 :root[data-scheme="dark"][data-whimsy="2"] {
   --item-border: var(--rule-2);
   --ghost-edge:  var(--rule-2);
@@ -1739,28 +1028,18 @@
 /* ---------------------------------------------------------------------------
    Quality
 
-   Last in the file, and that is the whole of the cascade here: a whimsy block
-   is `:root[data-whimsy="2"]` and a quality block is `:root[data-quality=…]`,
-   which have identical specificity. Whichever is written second wins, and
-   quality has to - it is the axis that answers "this device cannot afford it",
-   which outranks "this board would like it".
+   Must stay after the whimsy blocks: same specificity, and quality has to win.
+   Only tokens here; other quality rules sit beside what they switch off.
 
-   Only tokens live here. The rules that are not tokens - backdrop blur,
-   transition durations - are in the CSS beside the things they switch off.
-
-   Two selectors per rule, because there are two states to cover. Before
-   ui/quality.ts runs, the inline guard in index.html has set the level and
-   nothing else, so the level stands in for its flags; once the module is up
-   every flag is written out as its own attribute, and a hand-set override then
-   outranks the stop it was set from. `:not([data-q-shadows])` is what hands
-   over between the two.
+   Two selectors per rule: before ui/quality.ts runs, only the level is set (by
+   index.html); after, each flag has its own attribute, which a hand-set
+   override uses. `:not([data-q-shadows])` hands over between them.
    --------------------------------------------------------------------------- */
 
 :root[data-quality="light"]:not([data-q-shadows]),
 :root[data-q-shadows="off"] {
-  /* canvas/items.ts stops building the twin at all at this point - see the
-     shadow guard in build(). This is for the ones CSS draws itself: the title
-     card, the ghosts, and Softish's chipped silhouette. */
+  /* canvas/items.ts builds no shadow twin here (build()); this is for the ones
+     CSS draws: title card, ghosts, Softish's chipped silhouette. */
   --item-shadow: none;
   --note-shadow: none;
   --shadow-1: none;
@@ -1768,15 +1047,8 @@
   --lift-hover: 0px;
   --lift-drag: 0px;
   --btn-lift: 0px;
-  /* And the edge takes over the job the shadow was doing.
-     A near-white card on near-white paper was told apart by its shadow and by
-     nothing else, so with the shadow gone a note, a link card or a letterboxed
-     photograph dissolved into the board. This is the same move the plain end of
-     the whimsy axis already makes - see --item-border under [data-whimsy="2"],
-     where elevation is a hairline - held short of that one's full-strength ink,
-     because Light is a device setting and should not read as a different tier.
-     16% is the middle's edge; this is firm enough to find and quiet enough not
-     to draw a box round everything. */
+  /* A firmer edge replaces the shadow, or a near-white card dissolves into the
+     sheet; short of Harsh's full ink. */
   --item-border: color-mix(in srgb, var(--ink) 38%, transparent);
 }
 
@@ -1792,17 +1064,10 @@
 /* =========================================================
    6b. Colourblind mode
    ---------------------------------------------------------
-   data-cvd on <html> (ui/colour-vision.ts, per device, never in a board):
-   deutan and protan for red-green, tritan for blue-yellow. Each remaps what
-   the interface says by colour alone - the selection, danger, the note sheets
-   and their washes - onto the Okabe-Ito set, chosen to stay apart under that
-   kind of vision. The board's own palette is left alone: it is somebody's
-   look, and swatches say their names instead (items.css .swatch-says).
-
-   The repeated [data-cvd] is there for its weight: it lifts these above the
-   (0,4,0) of the dark palette blocks, which would otherwise win back the note
-   sheets on a dark board. A look's own inline value still wins, as it does
-   over everything in this file.
+   data-cvd on <html> (ui/colour-vision.ts, per device, never in a board) remaps
+   what is said by colour alone onto the Okabe-Ito set. The board's palette is
+   left alone; swatches say their names (items.css .swatch-says).
+   The repeated [data-cvd] outranks the (0,4,0) dark palette blocks.
    ========================================================= */
 
 :root[data-cvd][data-cvd][data-cvd]:is([data-cvd="deutan"], [data-cvd="protan"]) {

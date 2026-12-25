@@ -1,13 +1,7 @@
-// Updates from the repo's own releases. A port of FileAnalyser's
-// desktop/updater.mjs: one request to GitHub's API gives the latest tag, each
-// file's URL and the SHA-256 GitHub computed for it. A download that does not
-// match its digest never takes over, and a release with no digest never
-// installs. No electron-updater, no latest.yml. A dev copy never checks.
-// Every answer goes to the title bar's Update button, never a native dialog. A
-// check finds a new version, and a press on Update downloads it, then installs
-// it (research/old/done-2026-09-15.md, R3), or updateNow() does all three at
-// once, for a board a newer mbrd saved. The daily check is the page's
-// switch to turn off (setAutoCheck); Help > Check for updates always runs.
+// Updates from the repo's releases through GitHub's API (a port of
+// FileAnalyser's desktop/updater.mjs; no electron-updater, no latest.yml). A
+// download must match GitHub's SHA-256, and a file with no digest never
+// installs. Answers go to the title bar's Update button, never a dialog.
 
 import { app, net, shell } from 'electron';
 import { spawn } from 'node:child_process';
@@ -34,10 +28,8 @@ const ASSET = {
   appimage: { name: 'mbrd-linux-x64-<version>.AppImage', match: APPIMAGE_ASSET },
 };
 
-/** The first look waits for start-up to settle. After that the clock looks
- *  every hour and checks when the last check is a day old, so a laptop asleep
- *  for a week checks within the hour it wakes, and a restart does not check
- *  again. The time of the last check is kept in the data folder. */
+/** Look hourly and check when the last one (kept in the data folder) is a day
+ *  old: a woken laptop checks within the hour, and a restart does not. */
 const FIRST_CHECK_MS = 20 * 1000;
 const LOOK_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -153,14 +145,8 @@ const due = () => {
 };
 
 /**
- * How this copy was installed.
- *
- * `installer` is the Windows install, whose uninstaller sits beside the exe:
- * a press on Update downloads the new installer, which runs silently as the
- * app closes and starts the new version. `appimage` is Linux: the new file
- * takes the old one's place. `manual` only announces a new version: a
- * portable copy, a copy the Linux .deb installed (root owns its folder), and
- * macOS, where an app with no Developer ID signature cannot install one.
+ * How this copy was installed. `manual` only announces: a portable copy, a
+ * Linux .deb install (root owns the folder), and unsigned macOS.
  */
 export function installKind(portable: boolean): Kind {
   if (!app.isPackaged) return 'dev';
@@ -188,10 +174,8 @@ export function startUpdates(opts: UpdateOptions): void {
   if (kind === 'dev') return;
   if (kind === 'installer') {
     tidy(downloadDir(), true);
-    // Only now, after the close has written the board: the installer kills a
-    // copy that is still running within about three seconds, and the flush may
-    // take ten. A download that finished as the window was closing installs
-    // too, silently, without starting the app again.
+    // At will-quit, after the board is written: the installer kills a running
+    // copy within about 3s, and the flush may take 10s.
     app.on('will-quit', () => runInstaller(restartAfter));
   }
   const image = process.env.APPIMAGE;
@@ -203,10 +187,8 @@ export function startUpdates(opts: UpdateOptions): void {
   setInterval(look, LOOK_MS).unref();
 }
 
-/** Remove what an earlier update left, and never fail the start for it. The
- *  installer that has just updated this copy starts it again before it exits,
- *  so its own file can still be locked here (EBUSY on Windows), and a throw
- *  here is an uncaught exception in main. The next start tries again. */
+/** Remove an earlier update's leftovers. Must not throw: the installer may
+ *  still hold its file (EBUSY on Windows). The next start tries again. */
 function tidy(path: string, recursive = false): void {
   try {
     rmSync(path, { recursive, force: true });
@@ -216,11 +198,8 @@ function tidy(path: string, recursive = false): void {
 }
 
 /**
- * The title bar's Update button. A press does what the button says: download
- * the update then install it, open the release page for a copy that cannot
- * replace itself, or try again after a failure. The install quits, and the
- * quit writes the board to its file first (holdCloseForFlush in main.ts), so
- * nothing asks about saving.
+ * A press on the Update button. Nothing asks about saving: the quit writes the
+ * board first (holdCloseForFlush in main.ts).
  */
 export function clickUpdate(): void {
   if (!offered || busy) return;
@@ -241,11 +220,8 @@ export function checkForUpdates(): Promise<void> {
 }
 
 /**
- * Check, and when there is a release this copy can install, download it and
- * restart into it, with no press on Update in between: the page asked for this
- * on behalf of a board a newer mbrd saved, which it reopens after the restart.
- * Every answer is said on the button as a check's is, so a copy that cannot
- * replace itself (portable, macOS) still points at the release page.
+ * Check, download and restart with no press, for a board a newer mbrd saved;
+ * the page reopens it after the restart.
  */
 export async function updateNow(): Promise<void> {
   if (ready) { install(); return; }
@@ -293,10 +269,8 @@ async function latestRelease(): Promise<Release> {
   return { version: tag.replace(/^v/, ''), assets };
 }
 
-/** Download a release asset to `dest`, hashing as it streams, and report how
- *  much has come, in whole percent steps. Nothing lands at `dest` unless the
- *  SHA-256 matches the digest GitHub gives for the file. native/matte.ts
- *  fetches its model through here too, with a digest of its own. */
+/** Stream an asset to `dest`; nothing lands there unless the SHA-256 matches.
+ *  native/matte.ts fetches its model through here too. */
 export async function download(asset: Asset, dest: string, onProgress: (share: number) => void): Promise<void> {
   const want = /^sha256:([0-9a-f]{64})$/.exec(asset.digest);
   if (!want) throw new Error('the release gives no SHA-256 for ' + asset.name);
@@ -353,9 +327,8 @@ async function fetchUpdate(version: string, asset: Asset, onProgress: (share: nu
     ready = { version, file };
     return;
   }
-  // Beside the running AppImage, so the rename below stays on one disk. Linux
-  // lets a running file be replaced: this copy keeps running from the old one
-  // until it quits.
+  // Beside the running AppImage, so the rename stays on one disk. Linux lets a
+  // running file be replaced.
   const target = process.env.APPIMAGE;
   if (!target) throw new Error('APPIMAGE is not set');
   const next = target + '.new';

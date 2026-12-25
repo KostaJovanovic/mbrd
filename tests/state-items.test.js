@@ -1,7 +1,5 @@
 // Items on the board: what they are called, what they say, and what is picked.
-// state.ts is a module singleton, so every case starts by loading an empty
-// board, exercising the reset too. One of six files split from
-// tests/state.test.js to mirror state.ts's own split; see tests/layers.test.js.
+// state.ts is a singleton, so every case starts from an empty board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,26 +41,22 @@ test('a video still fills an empty picture slot and never replaces a chosen one'
   const cut = hash('poster');
   const chosen = hash('chosen');
 
-  // The case this exists for: a clip with nothing to show, a black rectangle
-  // on a phone until tapped.
+  // A clip with no still is a black rectangle on a phone.
   const [a] = addItems([clip()]);
   setItemPoster(a.id, cut);
   assert.equal(byId(a.id).meta.cover, cut);
 
-  // Derived output, no history entry of its own - undoable would spend one
-  // slot per clip on a video board and throw the real undo away.
+  // Derived output: no history entry, or a video board would spend them all.
   assert.ok(undo());
   assert.equal(board.items.length, 0, 'the still was not an entry between here and the add');
 
-  // A chosen picture outranks a frame cut from the clip - what makes the
-  // non-undoable write safe: it can only ever add.
+  // A chosen picture wins, so the non-undoable write only ever adds.
   const [b] = addItems([clip()]);
   setItemCover(b.id, chosen);
   setItemPoster(b.id, cut);
   assert.equal(byId(b.id).meta.cover, chosen);
 
-  // Undoing the *choice* leaves the slot empty rather than falling back to a
-  // still that was never stored.
+  // Undoing the choice leaves it empty: the still was never stored.
   assert.ok(undo());
   assert.equal(byId(b.id).meta?.cover, undefined);
 });
@@ -85,8 +79,7 @@ test('a note written before the sheet limit loads whole', () => {
   assert.equal(a.meta.text, long);
 });
 
-// Both drive setNoteContent() with no `rich`, the plain-text case and the
-// only door that writes a note's words now.
+// setNoteContent() is the only door for a note's words.
 test('editing a note is undoable', () => {
   const [a] = addItems([note({ meta: { text: 'before' } })]);
   setNoteContent(a.id, undefined, 'after');
@@ -117,9 +110,7 @@ test('clearing a name gives back the file it arrived as', () => {
 });
 
 test('the original filename survives a save and reopen', () => {
-  // It used to live only in the asset registry, rebuilt from the archive
-  // (bytes and hashes, no filenames) on every open - so a round trip lost
-  // the original name for good.
+  // The asset registry holds no filenames, so the item must keep it.
   const [a] = addItems([photo({ name: 'DSC_0431.JPG', meta: { origName: 'DSC_0431.JPG' } })]);
   renameItem(a.id, 'Sunset over the bay');
   const data = serializeBoard();
@@ -178,11 +169,7 @@ test('deleting an item drops it from the selection', () => {
 
 
 // ---------------------------------------------------------------------------
-// The card, on or off
-//
-// A cut-out (transparent background) was landing in a box drawn round its
-// mostly-empty bounding rectangle. meta.bare says this one is a shape, not a
-// photograph. Asserted here is the write; the paint is a stylesheet question.
+// The card, on or off: meta.bare marks a shape (a cut-out), not a photograph.
 // ---------------------------------------------------------------------------
 
 test('a picture can have its card taken away, and given back', () => {
@@ -196,8 +183,7 @@ test('a picture can have its card taken away, and given back', () => {
 });
 
 test('a note can lose its paper, and keeps its words', () => {
-  // Text lying straight on the board. Only the paint goes - cards.css cancels
-  // the pad colour, the adhesive band and the inset line; the box does not move.
+  // Only the paint goes (cards.css); the box does not move.
   const [n] = addItems([note()]);
   setItemBare(n.id, true);
   assert.equal(byId(n.id).meta.bare, true);
@@ -206,8 +192,7 @@ test('a note can lose its paper, and keeps its words', () => {
 });
 
 test('a note can be drawn at low opacity, and back', () => {
-  // The row that took "No card"'s place on a sticky. The paint is cards.css;
-  // asserted here is the write, its undo, and that it survives a file.
+
   const [n] = addItems([note()]);
   setItemFaded(n.id, true);
   assert.equal(byId(n.id).meta.faded, true);
@@ -233,8 +218,7 @@ test('only a note can be drawn at low opacity', () => {
 });
 
 test('a model can stand on the board without its card', () => {
-  // canvas/model.ts draws on a transparent buffer, so the box round a part
-  // is mostly board already - the same "frame round nothing" this flag exists for.
+  // canvas/model.ts draws on a transparent buffer.
   const [m] = addItems([model()]);
   setItemBare(m.id, true);
   assert.equal(byId(m.id).meta.bare, true);
@@ -243,24 +227,19 @@ test('a model can stand on the board without its card', () => {
 });
 
 test('one reader answers whether an item has a card', () => {
-  // itemBare() exists because the stylesheet flag (canvas/item-dom.ts) and
-  // the connector endpoint (canvas/web.ts) both need this answer, and two
-  // spellings of one question is how they'd disagree.
+  // One reader for canvas/item-dom.ts and canvas/web.ts, so they agree.
   assert.equal(itemBare(null), false, 'nothing at all has a card by default');
   assert.equal(itemBare({}), false);
   assert.equal(itemBare({ meta: {} }), false);
   assert.equal(itemBare({ meta: { bare: true } }), true);
-  // Truthy, like itemMatte() and isLocked(): a hand-written `"bare": 1` still
-  // plainly means bare, which the `=== true` this replaced would have missed.
+  // Truthy, like itemMatte() and isLocked(): a hand-written 1 counts.
   assert.equal(itemBare({ meta: { bare: 1 } }), true);
   assert.equal(itemBare({ meta: { bare: 0 } }), false);
 });
 
 test('standing a model up throws away its photograph', () => {
-  // A model card is usually a WebP of itself, and upAxis changes which way up
-  // the mesh is read - so the still is now a picture of the wrong pose.
-  // Nothing about writing upAxis makes the card notice on its own, so the
-  // reference must be dropped, falling back to live geometry that re-shoots it.
+  // The model's still is now the wrong pose and nothing notices by itself, so
+  // the reference is dropped.
   const [m] = addItems([model({ meta: { shot: hash('still'), shotInk: 'rgb(1, 2, 3)' } })]);
   setItemUpAxis(m.id, 'y');
   assert.equal(byId(m.id).meta.upAxis, 'y');
@@ -269,8 +248,7 @@ test('standing a model up throws away its photograph', () => {
 });
 
 test('undoing it puts the axis and the photograph back together', () => {
-  // One commit, not two: restoring the old reading but leaving the new
-  // photograph is the same fault as not dropping it, arrived at backwards.
+  // One commit: axis and still undo together.
   const shot = hash('still');
   const [m] = addItems([model({ meta: { upAxis: 'z', shot, shotInk: 'rgb(1, 2, 3)' } })]);
   setItemUpAxis(m.id, 'y');
@@ -282,8 +260,7 @@ test('undoing it puts the axis and the photograph back together', () => {
 });
 
 test('setting the axis it already has changes nothing at all', () => {
-  // Must refuse before the shot is dropped, or re-asking for the current
-  // reading would cost the card its picture and a mesh parse.
+  // Refused before the shot is dropped, or it costs a mesh parse.
   const shot = hash('still');
   const [m] = addItems([model({ meta: { upAxis: 'z', shot } })]);
   setItemUpAxis(m.id, 'z');
@@ -291,9 +268,7 @@ test('setting the axis it already has changes nothing at all', () => {
 });
 
 test('clearing the override is a change of reading, so it costs the photograph too', () => {
-  // Clearing hands the decision to the format's own default, which may not
-  // match the reading the card was using - so the picture cannot be assumed
-  // to still be of it.
+  // The format's default may differ from the cleared reading.
   const shot = hash('still');
   const [m] = addItems([model({ meta: { upAxis: 'z', shot } })]);
   setItemUpAxis(m.id, 'sideways');
@@ -305,9 +280,8 @@ test('clearing the override is a change of reading, so it costs the photograph t
 });
 
 test('nothing else can lose its card', () => {
-  // A video without its card loses the surface its controls sit on. The
-  // allowed list - pictures, notes, models - is canSetBare()'s
-  // (commands/item-meta.ts); this refuses everything off it.
+  // A video's controls need the card. The allowed list is canSetBare()'s
+  // (commands/item-meta.ts).
   const [v] = addItems([clip()]);
   setItemBare(v.id, true);
   assert.equal(byId(v.id).meta?.bare, undefined);
@@ -325,10 +299,7 @@ test('taking the card away is undoable, and survives a file', () => {
 });
 
 test('the write door stores true or nothing, whatever it was handed', () => {
-  // The value reaching patchMeta's validator argument is already
-  // `bare ? true : null`, so any truthy junk coerces to `true` at the door -
-  // nothing is ever stored as 'yes' or 1. The old test name described a
-  // stricter door than the code has; renamed to match what it actually pins.
+  // patchMeta gets `bare ? true : null`, so junk never reaches storage.
   const [p] = addItems([photo()]);
   for (const junk of ['true', 1, {}, [], 'yes']) {
     setItemBare(p.id, junk);
@@ -345,9 +316,8 @@ test('the write door stores true or nothing, whatever it was handed', () => {
 });
 
 test('undoing an Untag does not write the tag twice', () => {
-  // `was` already contains the tag on an Untag, so the redo direction used to
-  // do `[...was, clean]` and store it twice. itemTags() dedupes on read,
-  // which hid it on screen, but the duplicate still cost a TAGS_PER_ITEM slot.
+  // itemTags() dedupes on read, but a duplicate would still cost a
+  // TAGS_PER_ITEM slot.
   const [p] = addItems([photo()]);
   setItemsTagged([p.id], 'kitchen', true);
   assert.deepEqual(byId(p.id).meta.tags, ['kitchen']);

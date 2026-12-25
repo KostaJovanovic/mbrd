@@ -1,14 +1,6 @@
-// The encoders, on an engine that can't write the format they ask for -
-// the whole Safari story in one file. `convertToBlob` is specified to
-// hand back a PNG silently when it can't write the requested type, and no
-// Safari version writes WebP from a canvas through Safari 27. Both
-// functions here used to read that substitution as a refusal, so Safari
-// got no thumbnails and shrinkPicture() left every picture untouched
-// after running the dialog to say otherwise.
-//
-// Every stub below is a *real* encoder, not a cooperative one: it answers
-// with the requested type only when it's in `encodes`, PNG otherwise. A
-// stub always returning `image/webp` is exactly why none of this was caught.
+// The encoders on an engine that cannot write the requested format:
+// `convertToBlob` then silently returns a PNG (Safari writes no WebP from a
+// canvas through 27), which must not read as a refusal. The stubs do the same.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,9 +85,7 @@ test('a pinned type is never substituted', async (t) => {
   const api = stubEncoder({ encodes: ['image/png'] });
   t.after(api.restore);
 
-  // toOpus() tags a track with JPEG cover art. A PNG under a JPEG's name
-  // is a broken tag, so a caller naming a type gets it or gets nothing -
-  // the behaviour every caller had before.
+  // toOpus() tags a track with JPEG cover art: a PNG there is a broken tag.
   const shrunk = await shrinkPicture(pic('image/jpeg'), { type: 'image/jpeg' });
   assert.equal(shrunk, null, 'a caller that pinned a type must not be handed another');
 });
@@ -126,7 +116,7 @@ test('a picture that moves is left alone, whatever its type says', async (t) => 
   assert.equal(await shrinkPicture(png(profile, chunk('acTL', 8), picture)), null);
   assert.equal(await makeThumb(png(profile, chunk('acTL', 8), picture), 4000), null);
 
-  // A first frame past the first 4 KB used to hide the second.
+  // The first frame runs past 4 KB; the second must still be found.
   const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2,
     ...Array.from({ length: 30 }, () => [255, ...new Array(255).fill(1)]).flat(), 0];
   const gif = frames => new Blob([Uint8Array.from([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...Array(frames).fill(frame).flat(), 0x3b])], { type: 'image/gif' });
@@ -140,9 +130,7 @@ test('a thumbnail is still cut where the engine will not write WebP', async (t) 
   const api = stubEncoder({ encodes: ['image/png'], out: 3000 });
   t.after(api.restore);
 
-  // The thumbnail is the memory defence for a zoomed-out board and the
-  // stand-in a card shows while its display copy renders. Withholding it
-  // from the engine that runs out of memory was backwards.
+  // The thumbnail is the memory defence for a zoomed-out board.
   const thumb = await makeThumb(pic('image/jpeg', 40000), 4000);
   assert.ok(thumb, 'Safari must get thumbnails');
   assert.equal(thumb.blob.type, 'image/png', 'as whatever the engine could write');

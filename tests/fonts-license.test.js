@@ -1,9 +1,5 @@
-// Every typeface the shell ships must carry its licence with it.
-//
-// Bundled faces are under SIL OFL 1.1, whose condition 2 requires
-// redistribution to include the licence. The Geist faces shipped for
-// several versions with no such file (AUD-17); this holds the door shut,
-// same as sw.test.js holds SHELL against the files on disk.
+// Every typeface the shell ships must carry its licence: SIL OFL 1.1,
+// condition 2.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

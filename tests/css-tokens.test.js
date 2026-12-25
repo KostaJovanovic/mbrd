@@ -1,8 +1,5 @@
-// The stylesheets' named scales, and the literals each one keeps from growing
-// back: the type scale, the spacing rhythm, the stacking ladder, and the one
-// font token no rule reads. Every failure here is silent on screen - a size
-// that moves with nothing, a gap nobody chose, a menu behind the board - so
-// each scale is held by what reads it rather than by a comment.
+// The stylesheets' named scales (type, spacing, stacking) and the one font token
+// no rule reads. Each failure here is silent on screen.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,18 +20,11 @@ function* lines() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The type scale
-// ---------------------------------------------------------------------------
-// tokens.css declares five steps, three moving with the whimsy axis; a
-// bare-pixel font-size moves with nothing, invisible at the middle tier and
-// obvious at both ends. **A ratchet, not a ban**: a new literal is not a bug,
-// but an undecided one is. The count is pinned, and raising it needs a written
-// reason in the same commit, the tests/ts-debt.test.js bargain.
+// --- The type scale ---
+// A bare-pixel font-size does not move with the whimsy axis. A ratchet, not a
+// ban: raising the count needs a written reason.
 
-/** Bare pixels only: em, rem, % and clamp() are relative by construction.
- *  Counting those too gives 55 rather than 24, sweeping in exactly the values
- *  deliberately off the scale. */
+/** Bare pixels only: em, rem, % and clamp() are relative. */
 const fontLiterals = () =>
   [...lines()].filter(([, , text]) => /font-size:\s*[0-9.]+px/.test(text)).map(([n, i]) => `${n}:${i}`);
 
@@ -51,7 +41,7 @@ test('no font-size literal arrives without a decision', () => {
 });
 
 test('the font-size ceiling is not left standing above the real count', () => {
-  // Convert four without lowering it and the number stops describing the tree.
+
   const found = fontLiterals();
   assert.ok(FONT_CEILING - found.length < 4,
     `FONT_CEILING is ${FONT_CEILING} but only ${found.length} literals are left - lower it.`);
@@ -64,11 +54,8 @@ test('the four steps of the type scale are all declared', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// The spacing rhythm
-// ---------------------------------------------------------------------------
-// Every pixel gap is 2, 4, 6, 8 or 12; thirteen values were in use before.
-// A 1px gap is a seam, not spacing: the hairline between waveform bars.
+// --- The spacing rhythm ---
+// Gaps are 2, 4, 6, 8 or 12; 1px is a seam, as between waveform bars.
 
 const RHYTHM = new Set([0, 1, 2, 4, 6, 8, 12]);
 
@@ -94,16 +81,12 @@ test('every pixel gap is on the rhythm', () => {
     'A gap off 2/4/6/8/12. Pick the nearest step, and look at it on screen.');
 });
 
-// ---------------------------------------------------------------------------
-// The stacking ladder
-// ---------------------------------------------------------------------------
-// Named in base.css, not tokens.css: tokens.css's names are settable from a
-// saved board (tests/appearance.test.js), right for a colour and wrong for a
-// stacking order, where `--z-menu: -1` would drop a menu behind the board.
+// --- The stacking ladder ---
+// In base.css because a saved board can set tokens.css's names
+// (tests/appearance.test.js).
 
-/** The one place a bare integer is still right. A selected title card lifts
- *  clear of every other item inside #world, its own containing block, so it is
- *  never compared with --z-chrome; the selection rings sit one rung over it. */
+/** Bare integers allowed inside #world, never compared with --z-chrome: a
+ *  selected title card and the selection rings. */
 const Z_EXEMPT = [
   /#world:not\(\.zoom-far\) \.item\[data-type="title"\]\.is-selected/,
   /z-index: 1000000; \/\* #item-rings \*\//,
@@ -137,13 +120,9 @@ test('the ladder is not a look a board file can set', () => {
     + 'ladder belongs in base.css. See the stacking section of this file.');
 });
 
-// ---------------------------------------------------------------------------
-// --font-serif-display
-// ---------------------------------------------------------------------------
-// Declared and read by no rule, so any dead-CSS tool offers to delete it,
-// wrongly: boards store per-token overrides, the font menus offer Playfair by
-// name, and a face offered by name is one a board can sit on for years. The
-// reasoning is executable here so a coverage pass cannot trust tooling over prose.
+// --- --font-serif-display ---
+// No rule reads it, but it must stay: the font menus offer Playfair by name and
+// a saved board may use it.
 
 test('--font-serif-display is declared, and kept by the font menus rather than a rule', () => {
   assert.match(sheet('tokens.css'), /--font-serif-display:/,

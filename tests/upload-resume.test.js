@@ -1,9 +1,6 @@
-// A dropped upload goes on from the last byte that landed
-// (research/old/done-2026-09-15.md, R13). Against a fake of Drive's
-// resumable-session protocol on a stubbed fetch: a session URI, 308 with a
-// Range header for each chunk, the same 308 for a status query, and the file
-// id once the last byte lands. The drop is a fetch that rejects, which is
-// what a browser does when the connection goes.
+// A dropped upload resumes from the last byte that landed, against a fake of
+// Drive's resumable-session protocol on a stubbed fetch. A drop is a fetch that
+// rejects.
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,8 +18,7 @@ beforeEach(() => {
   realFetch = globalThis.fetch;
   realStorage = globalThis.sessionStorage;
   realTimeout = globalThis.setTimeout;
-  // The waits between tries add up to half a minute. The order is what is
-  // under test, not the clock.
+  // The retry waits add up to half a minute.
   globalThis.setTimeout = fn => { queueMicrotask(fn); return 0; };
   // A signed-in tab: the grant the provider recalls from sessionStorage.
   const grant = JSON.stringify({ token: 't', expiresAt: Date.now() + 3600e3 });
@@ -113,8 +109,7 @@ test('a status query that finds the line still down waits and asks again', async
 });
 
 test('a status query that Drive answers with a fault waits and asks again', async () => {
-  // A 503 or 429 says "later", not "the session is gone". It used to end
-  // the upload at once, and the five tries with backoff never ran.
+  // A 503 or 429 says "later", not "the session is gone".
   const size = 10 * MB;
   const got = fakeDrive({ drops: [1], busy: 2, size });
   const id = await googleDrive.upload(blobOf(size), 'board.mbrd', () => {});

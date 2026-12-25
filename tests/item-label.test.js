@@ -1,7 +1,4 @@
-// trackTitle() and noteWords(): what an item is called, and what a note
-// says. Four DOM surfaces (Feed, Playlist, bin, export) used to compute
-// these separately and drifted - the same MP3 read "Audio" on one and
-// "Untitled" on another. Tested here as pure functions instead.
+// trackTitle() and noteWords(), shared by Feed, Playlist, bin and export.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,8 +26,7 @@ test('an untagged track is its filename without the extension', () => {
 });
 
 test('the placeholder is the surface\'s, not this function\'s', () => {
-  // Returns '' rather than a word: a queue row and a tile caption aren't
-  // obliged to say the same thing, so the fallback lives at the call site.
+  // '' so each call site picks its own fallback.
   assert.equal(trackTitle({ type: 'audio', name: '' }), '');
   assert.equal(trackTitle({ type: 'audio' }), '');
 });
@@ -67,7 +63,7 @@ test('the same note stored as flat Markdown reads identically', () => {
 });
 
 test('the storage markers never reach the reader', () => {
-  // The bug this fixes: a `#` reaching the bin row or an exported PNG.
+
   assert.ok(!noteWords({ text: '# Kitchen' }).includes('#'));
   assert.ok(!noteWords({ rich: { blocks: [{ tag: 'h2', align: 'left', text: 'Sub' }] } })
     .includes('#'));

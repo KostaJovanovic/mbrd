@@ -1,7 +1,5 @@
 // The internal clipboard, and the receipts it leaves on the system one.
-// state.ts is a module singleton, so every case starts by loading an empty
-// board, exercising the reset too. One of six files split from
-// tests/state.test.js to mirror state.ts's own split; see tests/layers.test.js.
+// state.ts is a singleton, so every case starts by loading an empty board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -176,8 +174,7 @@ test('duplicating several keeps their stacking order', () => {
 });
 
 test('items added in one call are dealt their own layer', () => {
-  // They used to share one: makeItem() reads topZ() off the live board, and
-  // the batch is not on it yet - see the note in addItems().
+  // makeItem() reads topZ() off the live board, which the batch is not on yet.
   const [a, b, c] = addItems([photo(), photo(), photo()]);
   assert.ok(a.z < b.z && b.z < c.z, `got ${a.z}, ${b.z}, ${c.z}`);
 });
@@ -189,9 +186,8 @@ test('an explicit z is still honoured', () => {
 });
 
 test('a duplicated note stays stuck to the photo it was duplicated with', () => {
-  // The bug the layering fixed: tied on z, stuckTo() needs a strictly lower
-  // one, so a copied note skipped its own photo and latched onto the
-  // *original* note instead. Dragging the copy left the note behind.
+  // stuckTo() needs a strictly lower z: tied, a copied note would skip its own
+  // photo.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
   assert.equal(stuckTo(byId(n.id))?.id, pic.id, 'the original pair must be stuck');

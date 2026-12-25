@@ -94,10 +94,9 @@ final class MbrdWebViewClient extends BridgeWebViewClient {
     }
 
     /**
-     * Without this a renderer that runs out of memory takes the whole app down.
-     * The dead WebView cannot be used again, so it goes, and the activity is
-     * made again around a new one: the board comes back from its file and the
-     * autosave. Desktop twin: crashed() in desktop/main.ts.
+     * Without this a dead renderer takes the app down. The dead WebView is
+     * removed and the activity made again. Desktop twin: crashed() in
+     * desktop/main.ts.
      */
     // Android 8 and later. Before that a dead renderer always takes the app down.
     @RequiresApi(Build.VERSION_CODES.O)

@@ -1,16 +1,6 @@
-// Choosing a picture out of an app package or a book (import/packages.ts).
-// Unlike import/document.ts, which looks a thumbnail up at a named path,
-// every family here has to *rank* what it finds - these tests are really
-// about the ordering, where the judgement calls live.
-//
-// Archives are built through the app's own writeZip(), as document.test.js
-// does, since a hand-assembled fixture can be wrong the same way the
-// reader is wrong and the two would agree while disagreeing with every
-// real file.
-//
-// The discipline is preview.test.js's: every refusal is paired with a
-// working fixture asserted first, since null is this module's answer to
-// everything and a test only asserting null passes on a broken fixture too.
+// Choosing a picture out of an app package or a book (import/packages.ts);
+// mostly about ranking. Archives are built with the app's own writeZip().
+// null answers everything, so each refusal is paired with a working fixture.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -241,15 +231,9 @@ test('pictures outside Assets are not the app package logo', async () => {
 // EPUB
 // ---------------------------------------------------------------------------
 
-// The manifest walk reads XML and needs a DOMParser, which Node lacks and
-// nothing here shims - ui/documents.ts is in the same position. What's
-// testable here is the module's *decisions*; the tree walk is checked by
-// opening a book in a browser.
-//
-// So these cover everything either side of the parse: the fallback when
-// the manifest can't be read, and the refusals. In Node, xmlPart() answers
-// null for every part, so every EPUB fixture below takes exactly the path
-// a real book with a malformed OPF takes - a case nobody constructs deliberately.
+// Node has no DOMParser, so xmlPart() answers null and every EPUB fixture takes
+// the malformed-OPF path: the fallback and the refusals. The manifest walk is
+// checked by opening a book in a browser.
 
 const opf = (manifest, meta = '') => new TextEncoder().encode(
   `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">`

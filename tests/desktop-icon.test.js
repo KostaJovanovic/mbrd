@@ -1,12 +1,6 @@
-// The Windows icon, and three ways it goes back to a blank placeholder.
-//
-// Microsoft allows PNG compression for an .ico's 256 px image only, and parts of
-// the shell show the generic icon for a smaller PNG frame. A taskbar button
-// takes the installer shortcut's icon only when the window's AppUserModelID is
-// the shortcut's, which electron-builder sets from appId. And the installer
-// writes package.json's description into every shortcut it makes: a long one
-// with a double quote in it broke the line, and the shortcuts' icon field held
-// a slice of the prose (research/old/done-2026-09-15.md, R4).
+// Three ways the Windows icon goes blank: a PNG frame under 256 px, an
+// AppUserModelID unlike the shortcut's (appId), and a package.json description
+// that breaks the installer's shortcut line.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

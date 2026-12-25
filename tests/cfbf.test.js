@@ -1,10 +1,6 @@
-// The compound file reader (import/cfbf.ts).
-//
-// A filesystem format, so tests cover the two ways a stream is stored and the
-// ways a file can lie about its sectors. Built here rather than committed -
-// Office's own output would only prove Office's output reads. The builder
-// writes the 512-byte-sector/FAT/mini-stream shape real small files have.
-// Every refusal is paired with a working fixture asserted first.
+// The compound file reader (import/cfbf.ts): both ways a stream is stored and
+// the ways a file lies about its sectors. Fixtures are built here; every refusal
+// is paired with a working one.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,13 +41,8 @@ function dib(bits = 24) {
   return b;
 }
 
-/**
- * A compound file holding `streams` as `{ name: bytes }`.
- *
- * Streams at or above the cutoff get whole sectors and their own FAT chain;
- * smaller ones go into the mini stream owned by the root entry. Both paths
- * are built because a thumbnail is usually small enough for the second one.
- */
+/** A compound file of `{ name: bytes }`: streams at the cutoff get sectors,
+ *  smaller ones (most thumbnails) the root's mini stream. */
 function compound(streams, opts = {}) {
   const names = Object.keys(streams);
   const big = names.filter(n => streams[n].length >= CUTOFF);
@@ -189,7 +180,7 @@ test('it claims the compound-file extensions, and Thumbs.db by name', () => {
   assert.equal(isCompoundExt('db', 'Thumbs.db'), true);
   assert.equal(isCompoundExt('db', 'thumbs.db'), true);
   assert.equal(isCompoundExt('db', 'ehthumbs.db'), true);
-  // A .db that is not that one is a database, and opening it would find nothing.
+  // Any other .db is a database.
   assert.equal(isCompoundExt('db', 'places.sqlite.db'), false);
   for (const ext of ['docx', 'zip', 'png', 'apk']) assert.equal(isCompoundExt(ext), false, ext);
 });
@@ -217,8 +208,7 @@ test('a stream over the cutoff is read from whole sectors', () => {
 });
 
 test('a stream under the cutoff is read out of the mini stream', () => {
-  // The path that matters: a thumbnail is usually under 4096 bytes, so a
-  // sectors-only reader misses exactly what it came for.
+  // A thumbnail is usually under 4096 bytes.
   const body = png(900, 0x62);
   const doc = readCompound(compound({ 'PreviewPNG': body }));
   assert.ok(doc);
@@ -282,8 +272,7 @@ test('a clipboard bitmap gets its file header put back', () => {
 });
 
 test('a metafile thumbnail is declined rather than mounted broken', () => {
-  // CF_METAFILEPICT is a WMF and no browser draws one. This is the same rule
-  // import/document.ts applies to a .emf named thumbnail.png.
+  // CF_METAFILEPICT is a WMF, which no browser draws.
   assert.ok(
     compoundPicture(readCompound(compound({ [SUMMARY]: summary(8, dib()) }))),
     'the CF_DIB fixture works, so the refusal below means something',
@@ -293,8 +282,7 @@ test('a metafile thumbnail is declined rather than mounted broken', () => {
 });
 
 test('a Thumbs.db is read out of its numbered streams', () => {
-  // No preview stream and no summary: just a catalogue and one stream per
-  // picture, each with a short header in front of the JPEG.
+  // A catalogue and one stream per picture, a short header before each JPEG.
   const withHeader = (body) => {
     const b = new Uint8Array(body.length + 12);
     b.set(body, 12);
@@ -313,9 +301,7 @@ test('a Thumbs.db is read out of its numbered streams', () => {
 });
 
 test('the cache picks the largest stream that actually opens with a picture', () => {
-  // A bigger stream with no signature must not shadow the smaller real
-  // thumbnail: fromCache() ranks by declared size and sniffs each head
-  // largest-first, skipping the unsigned giant without reading it in full.
+  // fromCache() sniffs heads largest-first and skips an unsigned giant.
   const withHeader = (body) => {
     const b = new Uint8Array(body.length + 12);
     b.set(body, 12);
@@ -338,12 +324,9 @@ test('a numbered stream whose bytes cannot be read does not throw', () => {
     'Catalog': png(600, 0x90),
     '1': jpeg(9000, 0x95),   // a big stream, so it has its own FAT chain
   });
-  // Point the first FAT entry of the big stream's run past the file - its head
-  // still sniffs as a JPEG, so the winner's full read is what fails.
   const dv = new DataView(bytes.buffer);
-  // Sectors: 0 FAT, 1 dir, 2 miniFAT, 3.. mini stream then big streams. Rather
-  // than walk to find '1's exact start, just assert the reader stays quiet
-  // however the chain is mangled.
+  // Mangle the chains from sector 3 up: the head still sniffs as a JPEG, so the
+  // full read is what fails.
   for (let s = 3; s < 12; s++) dv.setUint32(512 + s * 4, 0xFFFF0, true);
   const doc = readCompound(bytes);
   if (doc) assert.doesNotThrow(() => compoundPicture(doc));
@@ -385,8 +368,7 @@ test('a FAT chain that loops back on itself terminates', () => {
   new DataView(bytes.buffer).setUint32(512 + 3 * 4, 3, true);
   const doc = readCompound(bytes);
   assert.ok(doc);
-  // The answer is null rather than a hang, which is the whole of what is asserted
-  // here - a test that loops forever does not fail, it stops the suite.
+  // Null rather than a hang.
   assert.equal(doc.stream('PreviewPNG'), null);
 });
 
@@ -428,9 +410,7 @@ function loopingDifat(sectorCount) {
 }
 
 test('a DIFAT chain that points at itself ends at once', () => {
-  // The crafted file from the 2026-09-23 hunt: 1024 bytes, sector 0 all zeros.
-  // Sector 0 names sector 0 in every slot and its next pointer is 0 again, so
-  // the walk used to push 127 entries a turn for a million turns - 27 GB.
+  // Sector 0 names itself in every slot and as next: unbounded memory.
   const b = loopingDifat(1);
   const t0 = performance.now();
   assert.equal(readCompound(b), null);

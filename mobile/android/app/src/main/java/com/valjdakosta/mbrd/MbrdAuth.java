@@ -66,9 +66,8 @@ public class MbrdAuth extends Plugin {
             call.reject("a sign-in is already open");
             return;
         }
-        // Taken before authorize() answers, not after: two presses in that gap
-        // both passed the check above, and the second left the first waiting
-        // forever. Every way out below hands it back.
+        // Set before authorize() answers, or two presses both pass the check and
+        // one waits forever. Every way out below clears it.
         pending = call;
         AuthorizationRequest request = AuthorizationRequest.builder()
             .setRequestedScopes(Collections.singletonList(new Scope(DRIVE_FILE)))

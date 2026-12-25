@@ -1,13 +1,6 @@
-// Files with no bytes in them, and what the optimiser does about them - a
-// removal rather than a re-encode, checked hardest of the feature's
-// halves. An empty file can never draw anything, leaving a card claiming
-// to be a photograph with a permanent hole.
-//
-// The two halves read differently on purpose. A card whose own file is
-// empty has nothing on it at all, so it goes to the bin in one undoable
-// step. A card that merely wears an empty *cover* keeps its real file and
-// loses only the picture. The first version cleared the reference on
-// both and left the cards standing - a hole with no explanation.
+// What the optimiser does with zero-byte files: a card whose own file is empty
+// goes to the bin, one with an empty cover loses only the cover. Both undo in
+// one step.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,16 +20,14 @@ const COVER = hash('cover');
 beforeEach(() => {
   setBoardMode('desktop');
   clearAssets();
-  // Zero bytes, the whole point, against something with weight.
+
   putAsset(EMPTY, new Blob([], { type: 'image/png' }), { name: 'broken.png', ext: 'png', mime: 'image/png' });
   putAsset(REAL, new Blob([new Uint8Array(4096)], { type: 'image/png' }), { name: 'real.png', ext: 'png', mime: 'image/png' });
   putAsset(COVER, new Blob([], { type: 'image/jpeg' }), { name: 'art.jpg', ext: 'jpg', mime: 'image/jpeg' });
   loadBoard({ title: 'T', items: [] });
 });
 
-// ---------------------------------------------------------------------------
-// Seeing them
-// ---------------------------------------------------------------------------
+// --- Seeing them ---
 
 test('an empty file is planned as a removal, not as something to shrink', () => {
   loadBoard({
@@ -47,18 +38,14 @@ test('an empty file is planned as a removal, not as something to shrink', () => 
   assert.equal(plan.empty.length, 1);
   assert.equal(plan.empty[0].id, 'a');
   assert.equal(plan.empty[0].asset, true);
-  // Nowhere near the encoders: one handed nothing would fail, and a
-  // dialog promising to shrink a zero-byte file promises the impossible.
+  // Never to the encoders.
   assert.equal(plan.pictures.length, 0);
   assert.equal(plan.sounds.length, 0);
   assert.equal(plan.total, 0, 'it contributes no weight to shrink');
 });
 
 test('every empty file is found, not just the first', () => {
-  // Bucketed per item rather than per hash, unlike the rest of the plan:
-  // every empty file shares the same digest, so a board with four of them
-  // has one hash on four cards. Dedup by hash would clean one and
-  // silently leave the rest.
+  // All empty files share one hash, so this is bucketed per item.
   loadBoard({
     title: 'T',
     items: ['a', 'b', 'c', 'd'].map(id =>
@@ -86,14 +73,10 @@ test('a board of real files plans no removals', () => {
   assert.deepEqual(planOptimize().empty, []);
 });
 
-// ---------------------------------------------------------------------------
-// Taking them away
-// ---------------------------------------------------------------------------
+// --- Taking them away ---
 
 test('a card whose own file is empty is thrown away, not left standing', () => {
-  // The bug this file was written for: clearing the reference and leaving
-  // the card produced one that stopped claiming to be a file yet still
-  // sat on the board.
+
   loadBoard({
     title: 'T',
     items: [
@@ -109,7 +92,7 @@ test('a card whose own file is empty is thrown away, not left standing', () => {
 });
 
 test('a thrown-away empty card goes to the bin and comes back on one undo', () => {
-  // Why a delete is allowed here: it's recoverable twice over.
+  // A delete is allowed because it is recoverable.
   loadBoard({
     title: 'T',
     items: [photo({ id: 'a', name: 'broken', asset: { hash: EMPTY, embedded: true } })],
@@ -125,8 +108,7 @@ test('a thrown-away empty card goes to the bin and comes back on one undo', () =
 });
 
 test('an empty cover is dropped, and the card keeps everything else', () => {
-  // The other half, deliberately not a delete: this card has a real file
-  // and only its picture is hollow.
+  // Not a delete: the card's own file is real.
   loadBoard({
     title: 'T',
     items: [photo({

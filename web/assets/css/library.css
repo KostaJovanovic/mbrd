@@ -1,15 +1,13 @@
 /* =========================================================
    mbrd - the board list (ui/library.ts)
 
-   One fixed sheet, the sidebar's inset from every edge, that never changes
-   size while it is up; a screen of its own on a phone. Tiles or a list, as a
-   file explorer offers both. Nothing moves: it opens, redraws and loses a
-   board at once. Every board wears its ⋯ at rest.
+   One fixed sheet at the sidebar's inset that never changes size while up; a
+   screen of its own on a phone. Tiles or a list. No animation; every board
+   shows its ⋯.
    ========================================================= */
 
-/* Its own overlay, not the ask() dialog: that is a question and this is a
-   place. Not a modal <dialog> either: the top layer would cover #toast, and
-   a delete's Undo has to show above the list. */
+/* Not a modal <dialog>: the top layer would cover #toast, and a delete's Undo
+   must show above the list. */
 #library {
   position: fixed;
   inset: 0;
@@ -41,15 +39,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* 54 less 16 of padding leaves 38, and the 32px controls sit 3px from the
-     top: a whole pixel, as their icons need. */
+  /* Puts the 32px controls on a whole pixel, as their icons need. */
   min-height: 54px;
   padding: 8px 12px 8px 18px;
 }
 .library-head .sheet-title { white-space: nowrap; }
 .library-spacer { flex: 1; }
-/* The close is first in the source, for a phone's back arrow on the left; on
-   a wide screen it is the cross at the right end, where every panel has it. */
+/* First in the source for a phone's back arrow; on wide screens it moves right. */
 .library-head .library-close { order: 10; }
 /* The back arrow, shown only where the list fills the screen. */
 .library-close svg:nth-of-type(2) { display: none; }
@@ -72,9 +68,7 @@
   display: inline-flex;
   gap: 2px;
 }
-/* Even sizes throughout, 16px in 34 by 32, so the icon sits a whole pixel
-   from each edge: --icon-glyph's 15px landed it on a half pixel, which the
-   background snaps and the icon does not, so it showed off centre. */
+/* Even sizes, so the icon lands on a whole pixel (15px would look off centre). */
 .library-view {
   display: grid;
   place-items: center;
@@ -160,8 +154,7 @@
   overscroll-behavior: contain;
   /* A scrollbar arriving must not narrow the columns under the cursor. */
   scrollbar-gutter: stable;
-  /* A long press is the card's, not the text's: on Android it picks the card,
-     and nothing on a card is text to copy. */
+  /* A long press picks the card (Android), not its text. */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -199,9 +192,7 @@
   color: var(--ink-3);
   overflow: hidden;
 }
-/* The picture's edge and every state ring (on screen, picked, focused) are one
-   shadow on a layer over it: under the picture it was covered, and two rings
-   at once read as a mistake. */
+/* Edge and state rings are one shadow on a layer over the picture. */
 .library-thumb::after {
   content: '';
   position: absolute;
@@ -217,9 +208,8 @@
 .library-open:focus-visible .library-thumb::after { box-shadow: inset 0 0 0 4px var(--accent-text); }
 /* The mark a card wears until its picture arrives, or when it has none. */
 .library-thumb > svg { width: 28px; height: 28px; opacity: 0.5; }
-/* The whole board, never cropped: pictures are made 4:3 (CARD_ASPECT in
-   ui/snapshot.ts), and an older one of another shape sits inside the box on the
-   board's own ground rather than losing its outer cards. */
+/* Never cropped: pictures are 4:3 (CARD_ASPECT in ui/snapshot.ts), older ones
+   may not be. */
 .library-thumb.has-picture { background: var(--paper); }
 .library-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .library-label { min-width: 0; }
@@ -244,8 +234,7 @@
 /* Opening: a large board takes a moment to unpack. Dimmed, not pulsing. */
 .library-card.is-opening { opacity: 0.6; cursor: progress; }
 
-/* The ⋯, on every card and always shown: the one way to the card's menu that
-   works for a finger, a mouse and a pen alike. */
+/* Always shown: the one way to the menu for finger, mouse and pen. */
 .library-more {
   position: absolute;
   top: 6px;
@@ -279,8 +268,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  /* 1px, not 1.5: 24 less two 1.5px edges is 21, and the 14px tick sat 3.5
-     from each. */
+  /* 1px, so the 14px tick lands on a whole pixel. */
   border: 1px solid var(--paper);
   border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--ink) 30%, transparent);
@@ -294,9 +282,7 @@
 .library-card.is-picked .library-check svg { opacity: 1; }
 .is-selecting .library-card.is-current { opacity: 0.55; }
 
-/* A row whose file has gone. Dimmed rather than tinted with the error colour:
-   nothing failed, the board is simply not where the list last saw it, and
-   Locate is the whole of what the card asks for now. */
+/* A missing file: dimmed, not the error colour, since nothing failed. */
 .library-card.is-missing .library-open { opacity: 0.45; }
 .library-locate {
   position: absolute;

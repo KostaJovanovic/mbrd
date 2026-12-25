@@ -1,11 +1,6 @@
-// Stickers, and the two things about them that can go wrong quietly.
-// *Completeness*: a sticker is a note in every way sticky.ts cares about, via
-// one predicate (isSticky()) read from five places - a kind recognised by
-// stuckTo() but not stuckFollowers() is left behind silently when its host
-// moves, so the relation is exercised end to end rather than at the predicate.
-// *The catalogue*: a shape id feeds a `<use href>` where a bad name draws
-// nothing at all, silently - the same hazard tests/icons.test.js checks for,
-// checked the same way: both directions, against the sprite.
+// Stickers: the sticky relation end to end (isSticky() is read in five places),
+// and the catalogue against the sprite both ways, since a bad <use href> draws
+// nothing, silently.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,21 +46,15 @@ test('the sprite carries no shape the catalogue does not offer', () => {
 });
 
 test('no comment in the sprite holds two hyphens in a row', () => {
-  // SVG is XML, so this is a parse error that takes down the *whole file* -
-  // every shape on every board draws nothing, silently. Not hypothetical:
-  // this sprite's section headings were first written as hyphen rules, the
-  // house style elsewhere, and all forty-five shapes went invisible together.
-  // Matched loosely: a file already broken this way does not tokenise into
-  // clean comments.
+  // SVG is XML: this is a parse error that hides every shape, silently. Matched
+  // loosely, since a broken file does not tokenise into clean comments.
   for (const [, inner] of sprite.matchAll(/<!--([\s\S]*?)-->/g)) {
     assert.ok(!inner.includes('--'), `two hyphens inside a comment: "${inner.trim().slice(0, 48)}"`);
   }
 });
 
 test('every symbol is drawn to the box the renderers wrap it in', () => {
-  // Five places wrap a <use> in this viewBox (STICKER_VIEWBOX); a symbol
-  // drawn to a different one is scaled to that wrapper anyway and arrives at
-  // a different weight - the same failure the icon sprite's box check guards.
+  // Wrappers use STICKER_VIEWBOX, so another box changes the line weight.
   const boxes = [...sprite.matchAll(/<symbol id="([^"]+)" viewBox="([^"]+)"/g)];
   assert.equal(boxes.length, defined.size, 'a symbol without a viewBox');
   for (const [, id, box] of boxes) {
@@ -74,11 +63,8 @@ test('every symbol is drawn to the box the renderers wrap it in', () => {
 });
 
 test('a shape only ever opts out of the paint in the one declared way', () => {
-  // fill is inherited from items.css since nothing there can select into an
-  // external <use>. A presentation attribute on the path beats that - the
-  // only value allowed is currentColor, or a shape gets pinned to one colour.
-  // Phosphor's own files also carry fill="currentColor" on the root <svg> and
-  // opacity="0.2" on the duotone background; the generator strips both.
+  // A presentation attribute beats the inherited fill, so only currentColor is
+  // allowed. The generator strips Phosphor's root fill and duotone opacity.
   for (const [, value] of sprite.matchAll(/\sfill="([^"]+)"/g)) {
     assert.equal(value, 'currentColor', `fill="${value}" pins a shape to one paint`);
   }
@@ -88,10 +74,8 @@ test('a shape only ever opts out of the paint in the one declared way', () => {
 });
 
 test('every shape has an ink layer', () => {
-  // A duotone symbol is a paper body plus an inked outline; a single-weight
-  // one is the mark alone. Either way at least one path must carry the ink,
-  // or the shape is invisible on the board. The count is asserted separately
-  // so a sprite the regex fails to read is not silently "nothing wrong".
+  // At least one path must carry the ink. The count is asserted too, so a regex
+  // that reads nothing does not pass.
   const drawings = [...sprite.matchAll(/<symbol\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
   assert.equal(drawings.length, STICKERS.length,
     `the sprite walk found ${drawings.length} symbols and the catalogue has ${STICKERS.length}`);
@@ -107,9 +91,7 @@ test('every catalogue tint is one the palette actually has', () => {
 });
 
 test('every tint the palette has is one the menu can name', () => {
-  // The menu's colour row is STICKER_TINT_NAMES by index; meta.tint is that
-  // index plus one. Only ordering ties words to tokens, so a stray extra on
-  // either side is a colour nothing can choose or a name that sets nothing real.
+  // meta.tint is STICKER_TINT_NAMES' index plus one; only order ties them.
   assert.equal(STICKER_TINT_NAMES.length, STICKER_TINTS);
   const css = readFileSync(join(WEB, 'assets', 'css', 'tokens.css'), 'utf8');
   for (let n = 1; n <= STICKER_TINTS; n++) {
@@ -181,10 +163,8 @@ test('a sticker survives a save and a reload still stuck', () => {
 // ---------------------------------------------------------------------------
 
 test('deleting a card takes everything stuck to it', () => {
-  // Stickers alone used to travel, on the argument that a star is a remark
-  // about the photograph while a note is somebody's own words. Leaving the
-  // note behind actually left it hovering over the gap, re-measured onto
-  // whatever was underneath. See riderCascade() in trash.ts.
+  // Notes go too, or they re-measure onto whatever is underneath
+  // (riderCascade() in trash.ts).
   const [pic] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [n] = addItems([note({ x: -100, y: -100 })]);
   const [star] = addItems([sticker({ x: 100, y: 100 })]);
@@ -195,8 +175,7 @@ test('deleting a card takes everything stuck to it', () => {
   assert.equal(byId(pic.id), undefined);
   assert.equal(byId(star.id), undefined);
   assert.equal(byId(n.id), undefined);
-  // In the drawer, not gone: the two riders remember what they were on so
-  // the restore can put the pile back together.
+  // The riders remember their host so the restore can rebuild the pile.
   assert.equal(board.trash.length, 3);
   const binned = id => board.trash.find(t => t.item.id === id).item;
   assert.equal(binned(n.id).meta.stuckOf, pic.id);
@@ -205,10 +184,8 @@ test('deleting a card takes everything stuck to it', () => {
 });
 
 test('a delete that already names the whole pile still records the pile', () => {
-  // Select All, or a marquee round a photograph and its notes: the walk has
-  // nothing to add since everything is already going. The stamp is measured
-  // over the finished set for this reason - used to be a walk by-product, so
-  // a board cleared in one press arrived as loose cards, unlike card by card.
+  // With Select All the walk adds nothing, so stuckOf is stamped over the
+  // finished set.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [n] = addItems([note({ x: -100, y: -100 })]);
   const [star] = addItems([sticker({ x: 100, y: 100 })]);
@@ -227,8 +204,7 @@ test('a delete that already names the whole pile still records the pile', () => 
 });
 
 test('the cascade stops at a host that is not going', () => {
-  // The walk takes only what is stuck to something *being deleted*. A second
-  // photograph beside the first, with its own note, is not part of this delete.
+  // Only what is stuck to something being deleted goes.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [other] = addItems([photo({ x: 900, y: 0, w: 400, h: 400 })]);
   const [mine] = addItems([note({ x: 0, y: 0 })]);
@@ -243,16 +219,14 @@ test('the cascade stops at a host that is not going', () => {
 });
 
 test('a pile comes back out of the drawer on its card, where it was on it', () => {
-  // The reason meta.stuckOf exists: stuckness is geometry, and two entries
-  // in the drawer have none to measure against each other. See
-  // ridersInBin() and stuckPlacement().
+  // Why meta.stuckOf exists: entries in the drawer have no geometry to measure
+  // (ridersInBin(), stuckPlacement()).
   const [pic] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [n] = addItems([note({ x: 100, y: 50, w: 80, h: 80 })]);
   assert.equal(stuckTo(byId(n.id))?.id, pic.id);
 
   removeItems([pic.id]);
-  // Only the photograph is asked for, dropped far from where it was deleted -
-  // the ordinary case, since the drag says where.
+  // Only the photograph is asked for, dropped far away.
   const back = restoreItems([pic.id], { x: 1000, y: 700 });
   assert.equal(back.length, 2, 'the note came back with it');
 
@@ -271,8 +245,7 @@ test('a pile comes back out of the drawer on its card, where it was on it', () =
 });
 
 test('a rider left in the drawer stays there', () => {
-  // Restoring the note alone must not drag its host out too - one-way: a
-  // host brings its riders, a rider brings nothing.
+  // One-way: a host brings its riders, a rider brings nothing.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [n] = addItems([note({ x: 0, y: 0 })]);
   removeItems([pic.id]);
@@ -326,12 +299,7 @@ test('a stuck item is pinned and Unstick sets it loose', () => {
 // Setting: stuck now, pinned in ten seconds
 // ---------------------------------------------------------------------------
 
-/**
- * Run `fn` as though `ms` had passed. The settle window is a comparison
- * against Date.now() alone, no timer or event, which is what makes this
- * cheap. Restored in a finally so a throwing assertion cannot leave the
- * clock wound forward for later cases.
- */
+/** Run `fn` as though `ms` had passed (the settle window only reads Date.now()). */
 function later(ms, fn) {
   const real = Date.now;
   Date.now = () => real.call(Date) + ms;
@@ -370,8 +338,7 @@ test('a drop restarts the window rather than topping it up', () => {
   const [star] = addItems([sticker({ x: 0, y: 0 })]);
   startSettling([star.id]);
 
-  // Moved again before the window is up: the clock resets, so a sticker
-  // still being adjusted never sets under your hand.
+  // A move resets the clock, so a sticker never sets under your hand.
   later(SETTLE_MS - 1000, () => {
     const before = snapshotGeom([star.id]);
     applyGeom([{ ...before[0], x: 20 }]);
@@ -382,8 +349,7 @@ test('a drop restarts the window rather than topping it up', () => {
 });
 
 test('Unstick reaches an item that has not set yet', () => {
-  // Lets you say "leave it here but do not fix it" without waiting for it to
-  // fix itself first.
+  // No need to wait for it to set first.
   addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [star] = addItems([sticker({ x: 0, y: 0 })]);
   startSettling([star.id]);
@@ -395,8 +361,7 @@ test('Unstick reaches an item that has not set yet', () => {
 });
 
 test('a board that has just loaded is already set', () => {
-  // No stamp means set, not settling: opening a saved board must not hand
-  // every sticky on it ten seconds of being loose.
+  // No stamp means set, not settling.
   addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [star] = addItems([sticker({ x: 0, y: 0 })]);
   startSettling([star.id]);
@@ -420,9 +385,8 @@ test('a drop that finds a host clears the loose flag', () => {
   const [star] = addItems([sticker({ x: 0, y: 0 })]);
   unstickItems([star.id]);
 
-  // What the pointer gesture does on release: move it, resettle, commit. The
-  // before snapshot carries loose:true, the after one clears it, giving undo
-  // something to put back.
+  // As a release does: move, resettle, commit. The snapshot carries loose:true,
+  // so undo can put it back.
   const before = snapshotGeom([star.id]);
   assert.equal(before[0].loose, true);
   applyGeom([{ ...before[0], x: 40 }]);
@@ -461,14 +425,9 @@ test('the loose flag survives a save and a reload', () => {
 // ---------------------------------------------------------------------------
 // The lattice: a rider rides, it never lands on a grid line
 //
-// Whimsy's plain end turns Desktop snapping on (axisMoved(), ui/appearance.ts),
-// so sliding to Harsh sweeps the whole board - and a star just pressed onto a
-// photo would jump to a grid line and leave the picture. Three quiet holes
-// caused that: snapAll()/unsnapAll() skipped isPinned (stuck but not yet set)
-// during the ten-second settle window; unsnapAll() then skipped an already-
-// pinned sticker, leaving its memo unspent; and onLattice() (state.ts) laid
-// every arrival on the grid regardless. One invariant covers all three: a
-// rider's place is a fraction of its host, and no sweep may change that fraction.
+// Harsh turns Desktop snapping on (axisMoved(), ui/appearance.ts). A rider's
+// place is a fraction of its host and no sweep may change it: not snapAll(),
+// unsnapAll() or onLattice() (state.ts), pinned or still settling.
 // ---------------------------------------------------------------------------
 
 /** Where a rider sits on its host, as the fraction sticky.ts measures. */

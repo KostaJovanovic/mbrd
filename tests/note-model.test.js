@@ -1,10 +1,6 @@
-// The note's formatting model - and the marker colours (`wash`, the
-// highlighter) in particular. canvas/note-model.ts is pure and DOM-free,
-// but was untested until this file. research/docs/mbrd-format.md promises
-// two things: an unmarked block stays byte-for-byte what it was before
-// markers existed, and an unknown colour is dropped rather than rounded to
-// the nearest one. Both were one-line properties of normalizeBlock(),
-// undefended until now.
+// The note's formatting model (canvas/note-model.ts). research/docs/mbrd-format.md
+// promises that an unmarked block keeps its bytes and an unknown marker colour
+// is dropped, not rounded to the nearest one.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,9 +37,7 @@ test('markLang marks a name and takes the mark back off when the name changes', 
 const block = (props = {}) => ({ tag: 'p', align: 'left', text: 'x', ...props });
 const rich = (blocks, props = {}) => ({ blocks, ...props });
 
-// ---------------------------------------------------------------------------
 // wash
-// ---------------------------------------------------------------------------
 
 test('every colour in the catalogue survives normalisation', () => {
   for (const wash of NOTE_WASHES) {
@@ -53,8 +47,7 @@ test('every colour in the catalogue survives normalisation', () => {
 });
 
 test('an unmarked block carries no wash key at all', () => {
-  // Not `wash: null`, not `wash: undefined` - absent. An old board re-saved
-  // by a new build must be the same bytes.
+  // Absent, not null: a re-saved board keeps its bytes.
   const out = normalizeNoteRich(rich([block()]));
   assert.equal('wash' in out.blocks[0], false,
     `an unmarked block came back as ${JSON.stringify(out.blocks[0])}`);
@@ -70,8 +63,7 @@ test('an unknown colour is dropped, not rounded to the nearest one', () => {
 });
 
 test('a marked block keeps its mark through a JSON round trip', () => {
-  // The trip a .mbrd actually makes: serialised into board.json and read
-  // back by normalizeNoteRich on the way in.
+  // The trip through board.json.
   const source = rich([
     block({ tag: 'h1', align: 'center', text: 'Title', wash: 'amber' }),
     block({ tag: 'p', align: 'right', text: 'Body', wash: 'olive' }),
@@ -88,8 +80,7 @@ test('a marked block keeps its mark through a JSON round trip', () => {
 });
 
 test('a mark has no plaintext form, so flattening drops it silently', () => {
-  // The deal meta.text makes to stay portable, so "the marker is missing
-  // from the export" is a known answer, not a bug report.
+  // meta.text stays portable, so a marker missing from an export is intended.
   const out = flattenNoteRich(rich([
     block({ tag: 'h1', text: 'Title', wash: 'amber' }),
     block({ text: 'Body', wash: 'olive' }),
@@ -97,9 +88,7 @@ test('a mark has no plaintext form, so flattening drops it silently', () => {
   assert.equal(out, '# Title\nBody');
 });
 
-// ---------------------------------------------------------------------------
-// The rest of the block model, which was equally untested
-// ---------------------------------------------------------------------------
+// The rest of the block model
 
 test('an unknown tag or alignment IS rounded, unlike a wash', () => {
   // There is a nearest paragraph and a nearest alignment, but no nearest colour.
@@ -118,8 +107,7 @@ test('every tag and alignment in the catalogue is accepted as it stands', () => 
 });
 
 test('a newline inside a block is flattened to a space', () => {
-  // A stray newline would otherwise smuggle a second, unstyled line into a
-  // block the editor can't address.
+  // The editor cannot address a second line inside a block.
   const out = normalizeNoteRich(rich([block({ text: 'one\ntwo\nthree' })]));
   assert.equal(out.blocks[0].text, 'one two three');
   assert.equal(out.blocks.length, 1);
@@ -141,9 +129,7 @@ test('a rich model with no blocks left still yields one', () => {
 });
 
 test('the plaintext parser and the marker table agree', () => {
-  // Read on the *second* line: an unmarked first line is deliberately h1
-  // (so a note from before meta.rich still reads titled), and
-  // NOTE_MARKER.p is empty. Line 0 would test that legacy rule, not this one.
+  // Read on the second line: an unmarked first line is h1 by the legacy rule.
   for (const tag of NOTE_TAGS) {
     const [, b] = parseNoteText('first\n' + NOTE_MARKER[tag] + 'words');
     assert.equal(b.tag, tag, `"${NOTE_MARKER[tag]}words" did not parse as ${tag}`);
@@ -156,9 +142,7 @@ test('an unmarked first line is a title and the rest is body', () => {
   assert.deepEqual(blocks.map(b => b.tag), ['h1', 'p', 'p']);
 });
 
-// ---------------------------------------------------------------------------
-// Runs: a line as styled stretches, what the editor restyles
-// ---------------------------------------------------------------------------
+// Runs: a line as styled stretches
 
 const TXT = { title: false, font: 'sheet', size: 1 };
 const TTL = { ...TXT, title: true };
@@ -220,8 +204,7 @@ test('a bare caret sets the look of what is typed next', () => {
 });
 
 test('a marked line keeps its mark through a split and a paste', () => {
-  // Enter in the middle of marked words, and plain text pasted into them:
-  // a mark drawn across a sentence must not come apart where it was typed.
+  // Enter inside marked words, and plain text pasted into them.
   const marked = { ...TXT, wash: 'amber' };
   const [left, right] = cutRuns([run('marked words', marked)], 6);
   assert.equal(left[0].wash, 'amber');
@@ -235,8 +218,7 @@ test('a marked line keeps its mark through a split and a paste', () => {
 });
 
 test('select-all and paste replaces every line', () => {
-  // The bug: Ctrl+A then Ctrl+V deleted the lines and then had no line left
-  // to paste into.
+  // Deleting everything must leave a line to paste into.
   const lines = [[run('one', TTL)], [run('two')], [run('three')]];
   const cut = deleteRange(lines, 0, linesLength(lines));
   assert.equal(cut.length, 1);

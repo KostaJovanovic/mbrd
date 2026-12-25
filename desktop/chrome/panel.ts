@@ -76,9 +76,8 @@ if (api && root) {
   // On screen, with a clear frame painted first, so the fade starts from nothing.
   api.onShown(() => afterPaint(() => root.classList.remove('is-waiting')));
 
-  // A window hidden keeps its last frame and shows it again on the next show,
-  // where the next menu has not drawn yet: that frame, the last menu at full
-  // strength, was the flash before every drop. So the last frame is a clear one.
+  // A hidden window shows its last frame on the next show, before the new menu
+  // draws, so the last frame must be clear or it flashes.
   api.onBlank(() => {
     root.classList.add('is-blank');
     afterPaint(() => api.blanked());

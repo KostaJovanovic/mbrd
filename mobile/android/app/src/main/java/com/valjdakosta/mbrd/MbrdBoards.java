@@ -17,13 +17,10 @@ import java.io.IOException;
 import java.util.Locale;
 
 /**
- * The boards folder, MbrdRoot.boards(): Documents/mbrd with the storage grant.
- * Desktop twin: desktop/boards.ts, whose five calls these are, under its names
- * (MbrdNames.plainName and nthName). A new board's bytes come through MbrdBytes
- * (target "create"), which takes its name from freeFile() here at the end.
- * Android has no bin for a file that is not a picture or a clip, so the bin is
- * .trash/ inside the folder, where a board stays BIN_DAYS days. Beside it is
- * .autosave/, the rolling copies MbrdBackups keeps before a save.
+ * The boards folder, MbrdRoot.boards(). Desktop twin: desktop/boards.ts, same
+ * calls and naming. MbrdBytes (target "create") names new boards with
+ * freeFile(). Android has no bin for such files, so the bin is .trash/ here,
+ * beside MbrdBackups' .autosave/.
  */
 @CapacitorPlugin(name = "MbrdBoards")
 public class MbrdBoards extends Plugin {

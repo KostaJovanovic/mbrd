@@ -1,11 +1,6 @@
-// Ghost cards: the three hints a brand-new board opens with.
-//
-// Real items - selectable, draggable, packed into a Mobile column - except
-// for three places: they never reach a file, never reach the bin, and once
-// gone they don't come back. That's what this file is about.
-//
-// state.ts is a module singleton, so every case starts from a loaded board,
-// the same door a .mbrd opens through.
+// Ghost cards, the hints a new board opens with: real items that never reach a
+// file or the bin and do not come back. Each case loads a board first (state.ts
+// is a singleton).
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,13 +20,7 @@ const photo = (props = {}) => ({ type: 'image', w: 200, h: 200, ...props });
 
 const ghosts = () => board.items.filter(i => i.type === 'ghost');
 
-/**
- * The hints, asserted to be there before anything walks them.
- *
- * Several tests here assert only inside a walk over the hints, so
- * ensureGhostCards() seeding nothing would satisfy them vacuously. ghosts()
- * is left alone since six other tests use it to assert emptiness instead.
- */
+/** ghosts(), asserted non-empty, so a walk over none cannot pass. */
 const someGhosts = () => {
   const out = ghosts();
   assert.ok(out.length > 0, 'ensureGhostCards() seeded nothing - there is nothing under test');
@@ -49,9 +38,7 @@ beforeEach(() => {
   fresh();
 });
 
-// ---------------------------------------------------------------------------
-// Seeding
-// ---------------------------------------------------------------------------
+// --- Seeding ---
 
 test('an empty board earns its hints; a board with anything on it does not', () => {
   ensureGhostCards();
@@ -82,8 +69,7 @@ test('every hint carries a key the copy knows something to say for', () => {
     assert.ok(g.meta.hint, 'the item carries its key');
     assert.ok(HINTS[g.meta.hint], `${g.meta.hint} has copy`);
     assert.ok(hintFor(g.meta.hint).title, 'and the copy has a title');
-    // A line or a legend, whichever the renderer finds - guards against a
-    // bare heading, not that the copy is prose. See Hint in canvas/ghosts.ts.
+    // No bare heading. See Hint in canvas/ghosts.ts.
     const { line, rows } = hintFor(g.meta.hint);
     assert.ok(line || rows?.length, 'and a line or a row of keys');
     for (const r of rows ?? []) {
@@ -95,17 +81,14 @@ test('every hint carries a key the copy knows something to say for', () => {
     'each hint has a key of its own');
 });
 
-// ---------------------------------------------------------------------------
-// They never reach a file
-// ---------------------------------------------------------------------------
+// --- They never reach a file ---
 
 test('serializeBoard carries no hint, in items or in either layout', () => {
   ensureTitleCard();
   ensureGhostCards();
   addItems([photo({ id: 'p1' })]);
-  // addItems doesn't dismiss on its own - that's canvas/ghosts.ts's
-  // subscriber, needing a DOM. Put them back to serialise the worst case:
-  // hints and content at once.
+  // Dismissal is canvas/ghosts.ts's job (needs a DOM), so force the worst
+  // case: hints and content at once.
   ensureGhostCards();
   board.items.push(...GHOST_IDS
     .filter(id => !board.items.some(i => i.id === id))
@@ -132,9 +115,7 @@ test('a file that arrives carrying a hint is not trusted with it', () => {
   assert.ok(board.items.some(i => i.id === 'p1'), 'the rest of the board survives');
 });
 
-// ---------------------------------------------------------------------------
-// They do not come back
-// ---------------------------------------------------------------------------
+// --- They do not come back ---
 
 test('dismissal names the ids it removed, so the canvas can fly them out', () => {
   ensureGhostCards();
@@ -152,8 +133,7 @@ test('dismissal is not undoable, and re-seeding will not undo it either', () => 
   ensureGhostCards();
   assert.equal(ghosts().length, 0, 'the latch holds while the board has content');
 
-  // The import that triggered the sweep is undone - the board is empty
-  // again, and the hints still stay gone, the point of the latch.
+  // Undoing the import empties the board; the hints stay gone.
   undo();
   assert.equal(board.items.some(i => i.id === 'p1'), false, 'the undo really ran');
   ensureGhostCards();
@@ -168,9 +148,7 @@ test('a new board earns its hints again', () => {
   assert.equal(ghosts().length, GHOST_IDS.length, 'the latch travels with the board, not the session');
 });
 
-// ---------------------------------------------------------------------------
-// They are not the user's, so the bin never holds one
-// ---------------------------------------------------------------------------
+// --- The bin never holds one ---
 
 test('deleting a hint by hand finishes it rather than filing it', () => {
   ensureGhostCards();
@@ -187,9 +165,7 @@ test('a mixed delete bins the real item and not the hint', () => {
   assert.deepEqual(board.trash.map(t => t.item.id), ['p1']);
 });
 
-// ---------------------------------------------------------------------------
-// Everything else about them is an ordinary card
-// ---------------------------------------------------------------------------
+// --- Otherwise ordinary cards ---
 
 test('hasContent ignores the two kinds of furniture and nothing else', () => {
   assert.equal(hasContent(), false, 'nothing at all');
@@ -202,9 +178,7 @@ test('hasContent ignores the two kinds of furniture and nothing else', () => {
 });
 
 test('a hint leaves with the whimsy tier, like any other card', () => {
-  // Not a title card, so it takes the tier's own feel rather than the
-  // bin-bound chip. canvas/items.ts flies out every id in a removed delta,
-  // so canvas/ghosts.ts asks for no animation of its own.
+  // The tier's own exit; canvas/items.ts animates every removed id.
   assert.equal(exitKindFor('ghost', '0'), 'fall');
   assert.equal(exitKindFor('ghost', '1'), 'dissolve');
   assert.equal(exitKindFor('ghost', '2'), 'shatter');
@@ -219,14 +193,10 @@ test('a dismissed hint is dropped from the selection', () => {
   assert.equal(selection.has(TITLE_ID), true, 'and nothing else is touched');
 });
 
-// ---------------------------------------------------------------------------
-// The dial
-// ---------------------------------------------------------------------------
+// --- The dial ---
 
 test('the card prints the same stop names the sidebar does', async () => {
-  // The card borrows the sidebar's slider outright, so the three names
-  // under it must be the sidebar's too. Duplicated rather than shared,
-  // since the panel's list lives in ui/ and canvas/ may not reach into it.
+  // Duplicated, since canvas/ may not import ui/.
   const { SECTIONS } = await import('../web/assets/js/ui/settings-schema.ts');
   const dial = SECTIONS.flatMap(s => s.controls || []).find(c => c.id === 'opt-whimsy');
   assert.ok(dial, 'the panel still has a whimsy dial');
@@ -236,19 +206,14 @@ test('the card prints the same stop names the sidebar does', async () => {
 });
 
 test('every level has a name to read out, and a bad one still does', () => {
-  // The printed stops are hidden from the accessibility tree, so this is
-  // what a screen reader hears instead of "1 of 2".
+  // What a screen reader hears; the printed stops are hidden from it.
   assert.equal(stopName(7), STOPS[1], 'out of range falls back to the default tier');
 });
 
-// ---------------------------------------------------------------------------
-// The tape
-// ---------------------------------------------------------------------------
+// --- The tape ---
 
 test('the dial is the one hint that is not taped down', () => {
-  // A working control doesn't want tape across its track, so it stays an
-  // ordinary card at every tier - refused at minting, since tape is rolled
-  // there rather than drawn from the tier.
+  // No tape across a working control, refused at minting.
   ensureGhostCards();
   const dial = board.items.find(i => i.meta?.hint === DIAL);
   assert.ok(dial, 'the dial card is one of the hints');
@@ -273,9 +238,8 @@ test('every hint is taped down once or twice, never to the same edge twice', () 
 });
 
 test('the roll happens once, at minting, so culling cannot move the tape', () => {
-  // The placement is item state, not a render-time decision - canvas/items.ts
-  // discards a culled card's node and rebuilds it, so anything rolled while
-  // drawing would land somewhere new on every pan past.
+  // Item state: canvas/items.ts rebuilds culled cards, so a roll at draw time
+  // would move on every pan.
   ensureGhostCards();
   const before = ghosts().map(g => JSON.stringify(g.meta.tape));
   ensureGhostCards();
@@ -290,26 +254,23 @@ test('a pinned roll is reproducible, and both counts are reachable', () => {
 });
 
 test('a placement becomes a point on the edge it straddles', () => {
-  // Centred on that point by the stylesheet, so half the strip is off the card
+  // The stylesheet centres the strip on the point.
   assert.deepEqual(tapeStyle({ edge: 'top', pos: 30, rot: 5, len: 80 }),
     { x: '30%', y: '0%', rot: '5deg', len: '80px' });
   assert.deepEqual(tapeStyle({ edge: 'bottom', pos: 60, rot: -4, len: 70 }),
     { x: '60%', y: '100%', rot: '-4deg', len: '70px' });
-  // The vertical edges add a quarter turn - a strip down the side runs with it
+  // Side edges add a quarter turn.
   assert.deepEqual(tapeStyle({ edge: 'left', pos: 40, rot: 0, len: 60 }),
     { x: '0%', y: '40%', rot: '90deg', len: '60px' });
   assert.deepEqual(tapeStyle({ edge: 'right', pos: 50, rot: 3, len: 60 }),
     { x: '100%', y: '50%', rot: '93deg', len: '60px' });
 });
 
-// ---------------------------------------------------------------------------
-// The lattice
-// ---------------------------------------------------------------------------
+// --- The lattice ---
 
 test('a snapped board seeds its hints on the lattice', () => {
-  // Harsh means snapping on Desktop, and a board saved there is snapped the
-  // moment it loads. Hints are pushed straight onto board.items rather than
-  // through addItems(), so nothing else would have laid them flush already.
+  // Hints are pushed onto board.items, not through addItems(), so nothing else
+  // snaps them.
   fresh();
   setSetting('snap', true);
   ensureGhostCards();
@@ -324,9 +285,7 @@ test('a snapped board seeds its hints on the lattice', () => {
 });
 
 test('the hints are written in whole grid spaces, so snapping cannot move them', () => {
-  // The geometry in GHOSTS is itself on the lattice, so a snapped and an
-  // unsnapped board lay out identically. Sides come back a seam short
-  // (CELL_GAP) - the join between neighbouring cells, not a move.
+  // Snapped and unsnapped must match; sides come back a seam (CELL_GAP) short.
   fresh();
   ensureGhostCards();
   const unsnapped = someGhosts().map(g => ({ id: g.id, x: g.x, y: g.y, w: g.w, h: g.h }));
@@ -341,9 +300,7 @@ test('the hints are written in whole grid spaces, so snapping cannot move them',
 });
 
 test('the not-found cards are on the lattice too', () => {
-  // The set that broke this rule: the big card's left edge was at -416 and
-  // the small card's lower edge at -160, so a snapped board slid each half
-  // a step and the header's described arrangement wasn't what was on screen.
+  // Off the lattice, a snapped board slides cards half a step.
   fresh();
   ensureGhostCards({ notFound: true });
   const seam = 2 * 64 * CELL_GAP;
@@ -369,9 +326,8 @@ test('hints are packed into the Mobile column like real cards', () => {
 });
 
 test('a board born on Mobile packs its hints into the column', () => {
-  // A phone never switches modes - it opens in Mobile - and
-  // completeLayout() only fills the non-live profile, so this is the one
-  // case nothing else would have placed.
+  // A phone opens in Mobile and completeLayout() fills only the other profile,
+  // so nothing else places these.
   fresh();
   setBoardMode('mobile');
   ensureGhostCards();
@@ -380,8 +336,7 @@ test('a board born on Mobile packs its hints into the column', () => {
   for (const g of someGhosts()) {
     assert.ok(g.x - g.w / 2 >= -half && g.x + g.w / 2 <= half,
       `${g.meta.hint} is inside the Mobile frame`);
-    // The dial takes the whole width; a hint takes half, so two sit side by
-    // side, both measured against the lattice's seam.
+    // The dial is full width, a hint half, within the seam.
     const want = g.meta.hint === DIAL ? width : half;
     assert.ok(Math.abs(g.w - want) <= 2 * 64 * CELL_GAP + 1e-6,
       `${g.meta.hint} is ${Math.round(g.w)}, not the ${want} it asked for`);

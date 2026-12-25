@@ -1,9 +1,7 @@
-// The cleaning simulator's arithmetic - the two matchers that open it, the
-// mess/tool table, the occupancy grid the jet clears, the pressure tank, what a
-// glove will hold, and cobweb pairing. The mode itself is a drawing and is
-// checked by playing it; everything a test can hold lives in ui/clean/mess.ts
-// and ui/clean/konami.ts, which touch no DOM. The crust's shape comes from
-// ui/clean/art.ts, which touches none at import time either.
+// The cleaning simulator's arithmetic: the matchers that open it, the mess/tool
+// table, the jet's grid and tank, the glove, cobwebs, the robot and polaroid.
+// Pure modules only (ui/clean/mess.ts, konami.ts, art.ts); the drawing is
+// checked by playing it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,14 +24,8 @@ import {
 import { crust, crustAt, crustMask, webCore, bootAt } from '../web/assets/js/ui/clean/art.ts';
 
 /**
- * Deterministic PRNG, so a failing deal is reproducible rather than a one-off.
- *
- * Warmed before it is handed out. An xorshift seeded with a small integer takes
- * a few rounds to look random, and every test here seeds it with 1, 2, 3 - so
- * the *first* value was strongly correlated across seeds. A coin flip read off
- * it came up the same way eighty times running, which silently turned a
- * one-in-two chance into a certainty and hid the fact that nothing was testing
- * the other branch.
+ * Deterministic PRNG. Warmed up, because an xorshift seeded with a small integer
+ * gives first values that are strongly correlated across seeds.
  */
 function rng(seed = 1) {
   let h = (seed >>> 0) || 1;
@@ -54,15 +46,8 @@ const CLEAN_TS = readFileSync(
 // ---------------------------------------------------------------------------
 // One run must not reach the next
 //
-// The mode is a module, not an object: leaving and re-entering runs a second
-// session through the same variables. Three bugs of this shape shipped at once
-// and none of them was visible in the run that caused it - a held button left
-// the pointer count at one so the next run could only pan, a held Space left
-// the pan modifier down, and the ending's timer closed a session four seconds
-// later that had nothing to do with it.
-//
-// There is no DOM harness here, so this reads the source, the way
-// tests/mobile-bridge.test.js holds two files in step as text.
+// The mode is a module, so a second session runs through the same variables. No
+// DOM harness, so these read the source as text.
 // ---------------------------------------------------------------------------
 
 /** The names declared in clean.ts's marked session-state block. */
@@ -79,8 +64,7 @@ function bodyOf(signature) {
   return CLEAN_TS.slice(from, CLEAN_TS.indexOf('\n}', from));
 }
 
-/** A body, plus the bodies of the no-argument helpers it calls - teardown is
- *  allowed to delegate (endStroke, stopMusic) and mostly should. */
+/** A body plus the no-argument helpers it calls: teardown may delegate. */
 function withHelpers(signature) {
   let text = bodyOf(signature);
   for (const [, name] of text.matchAll(/^\s*(\w+)\(\);/gm)) {
@@ -91,8 +75,7 @@ function withHelpers(signature) {
 }
 
 test('no session state survives into the next run', () => {
-  // Cleared on the way out, or set again on the way in. Either is safe; neither
-  // is the bug. `on` is excluded because it is the flag both of those turn.
+  // Cleared on the way out or set on the way in. `on` is the flag they turn.
   const out = withHelpers('export function stopClean(');
   const back = withHelpers('export function startClean(');
   const missed = sessionState().filter(name =>
@@ -113,8 +96,6 @@ test('no timer in the mode escapes the tracked helper', () => {
 });
 
 test('the ending has no timer that closes it', () => {
-  // It stays up until somebody leaves. A delayed stopClean() is exactly the bug
-  // this mode shipped with once and the thing the second pass removed.
   const end = bodyOf('function finish(');
   assert.equal(/stopClean\(\)/.test(end), false,
     'the ending must not close itself - Done and Escape are the only ways out');
@@ -123,16 +104,12 @@ test('the ending has no timer that closes it', () => {
 // ---------------------------------------------------------------------------
 // One finger, two fingers, and a finger whose up never came
 //
-// All four read the source, for the reason the block above gives: the mode is a
-// drawing, and what is being held here is the bookkeeping behind a gesture
-// rather than anything a call can return. Every one of them is a phone bug that
-// shipped: the tools looked dead and the board panned instead.
+// Read from the source too. Broken, the tools look dead on a phone and the
+// board pans instead.
 // ---------------------------------------------------------------------------
 
 test('the pointer count is the map size and never a tally of its own', () => {
-  // Two bookkeepings for one thing are two things that disagree, and the one
-  // that drifts is the count - after which every press is a second finger and
-  // the session can only pan. The pinch needs the points, so the points win.
+  // A separate count drifts, and then every press is a second finger.
   assert.equal(/pointers\s*(\+\+|--|\+=|-=)/.test(CLEAN_TS), false,
     'pointers is counted by hand again - it is fingers.size');
   assert.equal(/pointers\s*=\s*Math\.max/.test(CLEAN_TS), false,
@@ -142,10 +119,8 @@ test('the pointer count is the map size and never a tally of its own', () => {
 });
 
 test('a primary press throws away a pointer whose up never came', () => {
-  // A press with nothing else down is the one moment the map can be known to be
-  // wrong, and a lost pointerup is ordinary on a phone: the system takes the
-  // gesture, the finger leaves over the browser's own chrome. Without this the
-  // mode never recovers inside the session.
+  // A lost pointerup is ordinary on a phone, and a primary press is the one
+  // moment the map is known to be wrong.
   const down = CLEAN_TS.slice(CLEAN_TS.indexOf("node.addEventListener('pointerdown'"));
   const head = down.slice(0, down.indexOf('pointers = fingers.size'));
   assert.match(head, /e\.isPrimary/, 'nothing prunes the map on a fresh gesture');
@@ -155,8 +130,7 @@ test('a primary press throws away a pointer whose up never came', () => {
 });
 
 test('two fingers zoom as well as pan', () => {
-  // The mode took a second finger as a pan and nothing else, which on a phone
-  // was no way to zoom at all: no wheel, and the digits belong to the tools.
+  // A phone has no other way to zoom here.
   const pinch = bodyOf('function pinchTo(');
   assert.match(pinch, /panByScreen\(/, 'the pinch does not carry the board');
   assert.match(pinch, /zoomAt\(/, 'the pinch does not zoom');
@@ -166,43 +140,33 @@ test('two fingers zoom as well as pan', () => {
 });
 
 test('a release is heard wherever it lands, not only on the glass', () => {
-  // Chrome sends the second finger of a pinch up onto #viewport - the glass's
-  // own parent, which an event targeted there cannot pass through - so a
-  // listener on the glass never ran for it and the session kept a finger that
-  // was no longer on the screen, believing itself mid-pan.
+  // Chrome sends a pinch's second pointerup to #viewport, the glass's parent,
+  // where a listener on the glass never hears it.
   const wired = bodyOf('export function initClean(');
   assert.match(wired, /addEventListener\('pointerup', liftPointer, true\)/,
     'the release is bound to the glass again, or not at all');
   assert.match(wired, /addEventListener\('pointercancel', liftPointer, true\)/,
     'a cancelled gesture leaves its pointer in the map');
-  // Page-level and permanent, so it must answer to nothing while the mode is
-  // down and nothing that did not start on the glass.
+  // Page-level and permanent, so it must ignore presses that are not the mode's.
   const body = bodyOf('function liftPointer(');
   assert.match(body, /if \(!on \|\| !fingers\.delete\(e\.pointerId\)\) return;/,
     'the window listener acts on presses that were never the mode\'s');
 });
 
 test('the glass releases its pointers through the guarded helper', () => {
-  // Firefox answers hasPointerCapture() true and then refuses the release with
-  // InvalidPointerId, which threw out of the pointerup listener and put the
-  // app's error card on screen at the end of every press. The check and the
-  // release have to be one guarded operation, which is what canvas/input.ts's
-  // helper is - and the mode is not allowed its own second version.
+  // Firefox answers hasPointerCapture() true, then throws InvalidPointerId on
+  // release. Use canvas/input.ts's guarded helper, not a second one.
   assert.match(CLEAN_TS, /releasePointerSafely\(catcher, e\.pointerId\)/,
     'the glass no longer releases through the helper');
   assert.equal(/\.releasePointerCapture\(/.test(CLEAN_TS), false,
     'a bare releasePointerCapture is back in clean.ts');
-  // Its partner, for the same race in the other direction: setPointerCapture
-  // throws for a pointer that left between the event being queued and this
-  // running, which used to take the whole press down with it.
+  // setPointerCapture throws for a pointer that already left.
   assert.match(CLEAN_TS, /capturePointerSafely\(node, e\.pointerId\)/,
     'the glass takes capture bare again');
 });
 
 test('the page keeps its cursor where no tool is drawn in its place', () => {
-  // `cursor: none` over the whole page is right while a tool is drawn under the
-  // pointer and wrong under a finger, where nothing is: a touchscreen laptop, or
-  // a browser simulating touch, was left with no pointer at all.
+  // Under touch no tool is drawn, so hiding the cursor leaves no pointer at all.
   const both = bodyOf('function showCursor(') + bodyOf('function byTouch(');
   assert.equal(/classList\.add\('is-clean-holding'\)/.test(both), false,
     'the cursor is hidden unconditionally again');
@@ -211,12 +175,8 @@ test('the page keeps its cursor where no tool is drawn in its place', () => {
 });
 
 test('no :has() on the root, which every DOM change on the page would ask again', () => {
-  // A :has() on :root is asked again whenever the page's DOM changes. The
-  // cleaning game carried :has(#clean-confirm:not([hidden])), and every mote
-  // and fleck it added cost 45ms on a Galaxy S10. An id in the argument does
-  // not save it: with :has(#sidebar.is-open), each new text node (the zoom
-  // figure, a toast) restyled what every :has() rule names, which is the inside
-  // of every card on the board. A class the script sets is free.
+  // A :has() on :root is asked again on every DOM change and restyles every
+  // card, even with an id in the argument. A class the script sets is free.
   const dir = fileURLToPath(new URL('../web/assets/css/', import.meta.url));
   const found = [];
   for (const name of readdirSync(dir).filter(n => n.endsWith('.css'))) {
@@ -256,8 +216,7 @@ test('a wrong key restarts the run', () => {
 });
 
 test('a third ArrowUp is a failed third press and a good first one', () => {
-  // The prefix rewind: ↑↑↑↓↓←→←→ba still matches, because the extra ↑ leaves
-  // the matcher at one rather than at zero.
+  // Prefix rewind: the extra ↑ leaves the matcher at one, not zero.
   const feed = konamiMatcher();
   const got = feedAll(feed, ['ArrowUp', ...KONAMI]);
   assert.equal(got.at(-1), true);
@@ -298,8 +257,7 @@ test('a long gap restarts the run', () => {
 });
 
 test('a patient drum inside the gap still runs out of the window', () => {
-  // Both rules, not one: taps every 500ms are each inside the gap and the run
-  // is still not seven taps in three seconds.
+  // Each tap is inside the gap, but the run overruns the window.
   const tap = tapMatcher();
   const step = TAP_GAP_MS - 50;
   assert.ok((TAPS - 1) * step > TAP_SPAN_MS, 'the fixture no longer overruns the window');
@@ -352,8 +310,7 @@ test('the deal lists name only things the table knows', () => {
     for (const kind of list)
       assert.equal(MESS[kind].family, 'field', `${type} may be dealt ${kind}, which is not a grime`);
   }
-  // Every kind is reachable from some list, or it is a drawing nobody will ever
-  // see. A field may arrive through GRIMES or through any GRIME_FOR entry.
+  // Every kind is reachable through GRIMES, GRIME_FOR or DEBRIS.
   const dealtFields = new Set([...GRIMES, ...Object.values(GRIME_FOR).flat()]);
   for (const [kind, def] of Object.entries(MESS)) {
     if (def.family === 'field') assert.ok(dealtFields.has(kind), `${kind} is never dealt`);
@@ -362,8 +319,7 @@ test('the deal lists name only things the table knows', () => {
 });
 
 test('every card type resolves to grimes, and an unknown one still gets some', () => {
-  // grimesFor() must never hand back an empty list: a card type nobody wrote a
-  // rule for is not a clean card, it is a card with no rule.
+  // A card type without a rule is still not a clean card.
   for (const type of Object.keys(GRIME_FOR))
     assert.ok(grimesFor(type).length, `${type} resolves to nothing`);
   assert.deepEqual(grimesFor(undefined), GRIMES);
@@ -371,16 +327,13 @@ test('every card type resolves to grimes, and an unknown one still gets some', (
 });
 
 test('no card type is dealt only one kind of grime', () => {
-  // Weighted, never exclusive. A table that said "notes get coffee, pictures
-  // get limescale" would deal the same board every time, only sorted.
+  // Weighted, never exclusive.
   for (const [type, list] of Object.entries(GRIME_FOR))
     assert.ok(new Set(list).size >= 3, `${type} can only ever be dealt ${new Set(list).size} kinds`);
 });
 
 test('a note is dealt paper grime far more often than limescale', () => {
-  // The point of the table: what lands on a thing follows from what the thing
-  // is. Checked as a share over many deals rather than on one, because the
-  // whole design is weights.
+  // The table is weights, so check a share over many deals.
   const boxes = Array.from({ length: 12 }, (_, i) =>
     ({ id: `n${i}`, x: i * 400, y: 0, w: 200, h: 200, type: 'note' }));
   let paper = 0;
@@ -391,9 +344,7 @@ test('a note is dealt paper grime far more often than limescale', () => {
         if (kind === 'coffee' || kind === 'ink') paper++;
         if (kind === 'lime' || kind === 'dirt' || kind === 'rust' || kind === 'tar') caked++;
       }
-  // A clear majority rather than a landslide: a note can also be dealt
-  // limescale over rust, which puts two caked grimes on one card at once, so
-  // the margin here is smaller than the weights alone would suggest.
+  // A clear majority, not a landslide.
   assert.ok(paper > caked * 1.4, `notes got ${paper} paper grimes and ${caked} caked`);
   assert.ok(caked > 0, 'a note must still be able to get limescale, or the table is exclusive');
 });
@@ -421,10 +372,8 @@ test('a full field starts at 1 and clears at the threshold, not at zero', () => 
 });
 
 test('a held jet clears at a stricter share than a released one', () => {
-  // Two thresholds, and the gap between them is the rule: between clearAt and
-  // holdAt a crust is work somebody is doing and is theirs to finish on the
-  // release, and past holdAt it goes under the nozzle rather than leaving a
-  // hand holding the jet on a card that will not admit it is done.
+  // Between clearAt and holdAt a crust goes on release; past holdAt it goes
+  // under a running jet.
   assert.ok(TUNING.holdAt > TUNING.clearAt,
     'the held rule must be the stricter of the two, or it would take work out of the hand');
   const f = makeField('lime', () => true);
@@ -456,8 +405,7 @@ test('stamping the same place twice takes nothing the second time', () => {
 });
 
 test('a deep field thins under one pass and only goes on the last', () => {
-  // The difference between washing and stamping: one pass over a card must not
-  // be a clean card.
+  // One pass over a card must not be a clean card.
   const f = makeField('tar', () => true, TUNING.grid, 3);
   assert.equal(stamp(f, 0.5, 0.5, 0.3, 0.3, 1), 0, 'a first pass finished cells');
   assert.equal(f.left, f.total, 'a first pass must thin, not clear');
@@ -466,8 +414,7 @@ test('a deep field thins under one pass and only goes on the last', () => {
 });
 
 test('a shielded cell is left alone and counts for nothing', () => {
-  // The shield is what a piece of debris casts over the crust it lies on, and
-  // is the whole of the rule that the glove comes before the jet.
+  // Debris shields the crust under it, so the glove comes before the jet.
   const grid = TUNING.grid;
   const f = makeField('lime', () => true, grid, 1);
   const half = i => (i % grid) < grid / 2;
@@ -482,10 +429,8 @@ test('a shielded cell is left alone and counts for nothing', () => {
 });
 
 test('a bite smaller than a pass thins the crust rather than skipping it', () => {
-  // The grid counts sub-units of a pass exactly so that a weak jet is weak and
-  // not intermittent. Whole passes meant a bite of 0.05 was banked until it
-  // crossed 1 and then spent all at once: one stamp in twenty did every bit of
-  // the work and the other nineteen did nothing, which reads as a fire rate.
+  // The grid counts sub-units of a pass so a weak jet is weak, not
+  // intermittent.
   const f = makeField('lime', () => true, TUNING.grid, 1);
   const cell = () => f.cells[Math.floor(TUNING.grid / 2) * TUNING.grid + Math.floor(TUNING.grid / 2)];
   const full = cell();
@@ -493,16 +438,14 @@ test('a bite smaller than a pass thins the crust rather than skipping it', () =>
   const once = cell();
   assert.ok(once < full, 'a fifth of a pass did nothing at all');
   assert.ok(once > full * 0.9, 'a fifth of a pass took most of the cell');
-  // And it keeps taking, every single time, rather than every twentieth time.
+  // And it takes every time.
   stamp(f, 0.5, 0.5, 0.3, 0.3, 0.05);
   assert.ok(cell() < once, 'the second stamp was a dud');
 });
 
 test('no single touch of the jet may clear its own disc', () => {
-  // The share is worked out from the one cell under the nozzle and then spread
-  // over an ellipse covering forty of them. A share of 1 - which a finished
-  // centre cell used to ask for - wiped the lot at full strength whatever the
-  // cells around it had left, and drew a hard-edged hole with no falloff.
+  // The share is spread over an ellipse of some forty cells; a share of 1 cuts
+  // a hard-edged hole.
   for (const before of [0, 0.001, 0.05, 0.3, 0.7, 1]) {
     for (const bite of [0.001, 0.05, 0.5, 1, 99]) {
       const share = wearShare(before, bite);
@@ -513,21 +456,14 @@ test('no single touch of the jet may clear its own disc', () => {
 });
 
 test('worn crust never sits in the band where it cannot be seen', () => {
-  // Linear wear walked a tar cell down 0.8, 0.64, 0.48, 0.32, 0.16 and spent
-  // half its life under two fifths opacity, where there is no telling what is
-  // still there to clean. It must stay visible until the pass that takes it.
-  //
-  // The 0.8 is read out of the stylesheet rather than written here twice: it is
-  // the one number that decides how dark a whole crust is, and a copy of it in
-  // a test is a copy that goes stale the first time somebody tunes it.
+  // Linear wear leaves crust too faint to see for half its life. The crust's
+  // opacity is read from clean.css so it cannot go stale.
   const css = readFileSync(new URL('../web/assets/css/clean.css', import.meta.url), 'utf8');
   const settled = /\.clean-grime\.clean-settled\s*\{[^}]*?opacity:\s*([\d.]+)/.exec(css);
   assert.ok(settled, 'clean.css no longer says what a settled crust is worth');
   const GRIME_OPACITY = Number(settled[1]);
   const FLOOR = 0.4;
-  // Per *stamp*, not per pass: a point on a card is covered by a dozen
-  // overlapping touches of the jet on the way past, and how much of the crust
-  // each one takes is what wearShare() answers.
+  // Per stamp: a point gets many overlapping touches in one pass.
   const DABS_PER_PASS = 8;
   for (const [kind, depth] of Object.entries(TUNING.depth)) {
     const bite = 1 / (depth * DABS_PER_PASS);
@@ -537,15 +473,12 @@ test('worn crust never sits in the band where it cannot be seen', () => {
       alpha *= 1 - wearShare(left, bite);
       left -= bite;
       const seen = alpha * GRIME_OPACITY;
-      // Visible right up until the crust itself is nearly gone. The last sixth
-      // of its life is the reveal - it has to fall through the faint band to
-      // reach nothing, and the only alternative is a jump, which is the hard
-      // edge this whole curve exists to avoid.
+      // The last sixth must fall through the faint band; a jump is a hard edge.
       if (left > 0.16) {
         assert.ok(seen >= FLOOR, `${kind} fell to ${seen.toFixed(2)} at ${left.toFixed(2)} left`);
       }
     }
-    // And then it leaves, rather than lingering as a film nobody can wash off.
+    // Then it leaves, with no film behind.
     for (let i = 0; i < DABS_PER_PASS; i++) alpha *= 1 - wearShare(0, bite);
     assert.ok(alpha * GRIME_OPACITY < 0.02, `${kind} left ${(alpha * GRIME_OPACITY).toFixed(3)} behind`);
   }
@@ -559,14 +492,11 @@ test('a zero radius is a no-op rather than a divide by zero', () => {
 });
 
 test('the wear is read off the whole disc, not off the cell under the nozzle', () => {
-  // The bug this exists for: the nozzle sitting on a cell it has already
-  // cleaned reported "nothing left here", which is wearShare()'s maximum-erase
-  // branch - and that erase covers the forty-odd cells around it, most of
-  // which still had their crust. Bare centre, dirty surroundings.
+  // One clean cell under the nozzle must not read as "nothing left": that is
+  // the maximum erase, over its dirty neighbours.
   const span = 2 * SUBS;
   const f = makeField('lime', () => true, 32, 2);
-  // Clear a single cell and leave everything else alone. Aimed at a cell's
-  // centre rather than at 0.5, which on a 32 grid is a boundary between four.
+  // A cell's centre: 0.5 is a boundary between four on a 32 grid.
   const mid = 16.5 / 32;
   stamp(f, mid, mid, 0.02, 0.02, 99);
   assert.equal(f.total - f.left, 1, 'the fixture should have cleared exactly one cell');
@@ -579,10 +509,8 @@ test('the wear is read off the whole disc, not off the cell under the nozzle', (
 });
 
 test('holding the jet still on a cleaned spot does not wash away what is round it', () => {
-  // A second of a still hand. tick() stamps once a frame whether or not the
-  // pointer moves, so this is a real thing somebody does rather than a
-  // contrived one, and it used to take the crust to 1e-13 of its alpha while
-  // the grid barely moved - invisible, and still counted dirty.
+  // tick() stamps every frame even with a still hand; the paint must not run
+  // ahead of the grid and leave invisible crust still counted dirty.
   const span = 2 * SUBS;
   const f = makeField('lime', () => true, 32, 2);
   const mid = 16.5 / 32;
@@ -594,9 +522,7 @@ test('holding the jet still on a cleaned spot does not wash away what is round i
     alpha *= 1 - wearShare(wear.before, wear.taken);
     stamp(f, mid, mid, 0.15, 0.15, 0.11);
   }
-  // By now the grid has genuinely taken the disc, so the crust there *should*
-  // be gone - what matters is that the two agreed on the way down rather than
-  // the paint running a thousand times ahead of the count.
+  // Paint and count must agree on the way down.
   const left = wearOf(f, mid, mid, 0.15, 0.15, 0, span).before;
   assert.ok(alpha >= left * 0.5,
     `the paint ran ahead of the grid: ${alpha.toExponential(2)} visible, ${left.toFixed(3)} still counted`);
@@ -617,8 +543,7 @@ test('the shield keeps the crust under a piece of debris from being washed throu
 });
 
 test('a disc with nothing left in it erases outright', () => {
-  // The other half of the rule: once the crust really is gone the last of it
-  // must leave, rather than lingering as a film nobody can wash off.
+  // Once the crust is gone, the last of it must leave.
   const f = makeField('lime', () => true, 32, 1);
   stamp(f, 0.5, 0.5, 0.3, 0.3, 99);
   const wear = wearOf(f, 0.5, 0.5, 0.15, 0.15, 1, SUBS);
@@ -631,10 +556,7 @@ test('a disc with nothing left in it erases outright', () => {
 // ---------------------------------------------------------------------------
 
 test('a dealt crust covers nearly the whole card', () => {
-  // The reveal is the reward, and there is nothing to reveal if the crust is a
-  // film over a card you can already read. 85% is the floor; the target is the
-  // 90% in TUNING.cover. Rust is left out: it has a front it is advancing on,
-  // and its own share is held with the spills below.
+  // 85% is the floor, TUNING.cover the target. Rust is held with the spills.
   const grid = TUNING.grid;
   let worst = 1;
   let sum = 0;
@@ -661,12 +583,8 @@ test('the middle of a card is always under the crust, and outside it is not', ()
 });
 
 test('a spill has a shape, and a caked grime does not', () => {
-  // The exception to edge-to-edge, and the reason for it: a spill that is a
-  // rectangle is not a spill. Coffee and ink are meant to leave most of the
-  // card showing; limescale, dirt, tar and a film of dust cover the lot.
-  // Dirt is thin on its far side, but thin is in the paint: it still counts.
-  // Rust is between: it is taking the card over from one side or corner, so
-  // the far part is still bare - some, but never most of it.
+  // Coffee and ink leave much of the card showing; lime, dirt, tar and film
+  // cover it; rust advances from one side and leaves some bare.
   const grid = TUNING.grid;
   const share = (kind, seed) =>
     makeField(kind, crustMask(crust(kind, rng(seed))), grid, 1).total / (grid * grid);
@@ -684,9 +602,7 @@ test('a spill has a shape, and a caked grime does not', () => {
 });
 
 test('a spill is in one place on the card rather than sprayed over it', () => {
-  // A blot count that drifted up, or a size that drifted down, would give a
-  // speckle that reads as grain and washes like confetti. The spill's cells
-  // have to hold together.
+  // The cells must hold together, not speckle.
   const grid = TUNING.grid;
   for (let seed = 1; seed <= 20; seed++) {
     const c = crust('coffee', rng(seed));
@@ -708,9 +624,8 @@ test('a spill is in one place on the card rather than sprayed over it', () => {
 });
 
 test('a spill is see-through in the middle and darkest at its edge', () => {
-  // Which is what coffee does: the liquid creeps outward and leaves its solids
-  // at the boundary. Read off crustAt(), which is the same shape the surface
-  // paints - a tide line drawn without a matching mask would wash off wrong.
+  // Read off crustAt(), the shape the surface paints: a tide line without a
+  // matching mask would wash off wrong.
   const c = crust('coffee', rng(3));
   const grid = TUNING.grid;
   let interior = 0; let rim = 0; let iN = 0; let rN = 0;
@@ -765,8 +680,7 @@ test('an empty tank is full again after the refill, and not before', () => {
 });
 
 test('a short burst costs a short rest', () => {
-  // It refills from wherever it was, not only from empty - which is what makes
-  // the rhythm a rhythm rather than a queue.
+  // It refills from wherever it was, not only from empty.
   const { refillMs } = TUNING.tank;
   const used = drain(2000);
   assert.ok(used.level < 1);
@@ -815,7 +729,6 @@ const cluster = (n, step = 120) =>
   Array.from({ length: n }, (_, i) => box(`c${i}`, (i % 4) * step, Math.floor(i / 4) * step));
 
 test('two cards alone are never a web', () => {
-  // The web takes three. A pair is what it used to be and what made it small.
   assert.deepEqual(trioWebs([box('a', 0, 0), box('b', 120, 0)], rng()), []);
 });
 
@@ -826,8 +739,7 @@ test('cards beyond the reach get no web at all', () => {
 });
 
 test('all three of a web are close to each other, not passed along a chain', () => {
-  // Two near neighbours plus a third that is near only one of them is a line,
-  // not a corner - and the strand closing the triangle would cross the board.
+  // A chain's closing strand would cross the board.
   const chain = [box('a', 0, 0), box('b', 120, 0), box('c', 120, 0 + TUNING.webGap + 400)];
   assert.deepEqual(trioWebs(chain, rng()), []);
 
@@ -841,8 +753,7 @@ test('all three of a web are close to each other, not passed along a chain', () 
 });
 
 test('a web is never spun on three cards in a row or three in a heap', () => {
-  // The sliver case, which is the other half of "sometimes it is too small":
-  // a triangle with no area in it draws as one strand doubled over.
+  // A triangle with no area draws as one strand doubled over.
   const row = [box('a', 0, 0), box('b', 120, 0), box('c', 240, 0)];
   assert.deepEqual(trioWebs(row, rng()), [], 'three in a row is not a web');
   const heap = [box('a', 0, 0), box('b', 4, 3), box('c', 2, 6)];
@@ -861,9 +772,7 @@ test('every web that is spun is big enough to be worth drawing', () => {
   }
 });
 
-/** A scattered board, the shape a real one has: cards of varying size, thrown
- *  about. A grid is too regular to carry more than a web or two now that they
- *  may not overlap. */
+/** A scattered board: a grid is too regular to carry more than a web or two. */
 function scatter(n, seed) {
   const r = rng(seed);
   return Array.from({ length: n }, (_, i) =>
@@ -871,8 +780,7 @@ function scatter(n, seed) {
 }
 
 test('the biggest webs are the ones that survive the cap', () => {
-  // Closest-first was the bug: the closest trio is the one with the least room
-  // between its cards, so the old rule optimised for the scrap.
+  // Biggest first: the closest trio has the least room between its cards.
   const boxes = scatter(30, 4);
   const byId = new Map(boxes.map(b => [b.id, b]));
   const spreads = trioWebs(boxes, rng(2)).map(w => {
@@ -885,9 +793,7 @@ test('the biggest webs are the ones that survive the cap', () => {
 });
 
 test('a busy board still gets webs, and not so many that it is a net', () => {
-  // The overlap rule and a cap of one web per card could between them refuse
-  // everything, which would take the duster off the bar on every board. This is
-  // the floor and the ceiling on that.
+  // Floor and ceiling: refusing every web would take the duster off the bar.
   let total = 0;
   for (let seed = 1; seed <= 12; seed++) total += trioWebs(scatter(30, seed), rng(seed)).length;
   const per = total / 12;
@@ -908,7 +814,7 @@ test('no card is webbed to itself and no trio appears twice', () => {
 });
 
 test('no card carries more than one web', () => {
-  // A tight cluster would otherwise become a net.
+  // Or a tight cluster becomes a net.
   const count = new Map();
   for (const w of trioWebs(cluster(12, 110), rng(3)))
     for (const id of webCards(w)) count.set(id, (count.get(id) ?? 0) + 1);
@@ -917,10 +823,8 @@ test('no card carries more than one web', () => {
 });
 
 test('two webs never lie on top of one another', () => {
-  // Sharing no card is not enough: two trios can interlock around each other
-  // and draw two hubs and two spirals over the same ground, which reads as
-  // neither web. This is the check for that, on the boards most likely to do
-  // it - dense grids, where there are many trios to choose between.
+  // Sharing no card is not enough: two trios can interlock. Dense grids are
+  // the likeliest case.
   for (const [n, step] of [[9, 110], [12, 120], [16, 130], [16, 100]]) {
     for (let seed = 1; seed <= 12; seed++) {
       const boxes = cluster(n, step);
@@ -943,8 +847,7 @@ test('two webs never lie on top of one another', () => {
 });
 
 test('the separating-axis test is not simply answering no to everything', () => {
-  // A check that always said "apart" would pass the test above with nothing in
-  // it, and every web on the board would be free to sit on every other.
+  // A check that always said "apart" would pass the test above.
   const tri = p => p;
   const a = tri([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 100 }]);
   assert.equal(trianglesOverlap(a, a), true, 'a triangle must overlap itself');
@@ -963,8 +866,7 @@ test('the separating-axis test is not simply answering no to everything', () => 
 // the middle of a web
 // ---------------------------------------------------------------------------
 
-/** A frame of three sides, as clean.ts hands it over: each side leaves one card
- *  and lands on the next, and a card's two anchors are a little apart. */
+/** A three-sided frame as clean.ts hands it over. */
 const FRAME = [
   { ax: 0, ay: 0, bx: 390, by: 60, sag: 60 },
   { ax: 400, ay: 66, bx: 190, by: 336, sag: 52 },
@@ -980,10 +882,8 @@ const onSide = (s, t) => {
   };
 };
 
-/** How far a point is from a side's curve. Sampled finely enough that the gaps
- *  between samples are well under the tolerance the callers ask for - at 400 a
- *  400-unit side steps one unit at a time. Sampling at 100 made this report two
- *  units of error on a curve the point was exactly on. */
+/** Distance from a point to a side's curve. 400 samples keep the gaps under the
+ *  callers' tolerance. */
 function nearestOnSide(side, p) {
   let best = Infinity;
   for (let i = 0; i <= 400; i++) {
@@ -994,9 +894,7 @@ function nearestOnSide(side, p) {
 }
 
 test('the middle of a web is drawn as numbers and not as NaN', () => {
-  // The failure this exists for is silent and total: one NaN anywhere in a `d`
-  // and the browser drops the whole path, so the web - frame and all - simply
-  // is not there, with nothing in the console to say so.
+  // One NaN in a `d` and the browser silently drops the whole path.
   const { d, hub, spokes, drop } = webCore(FRAME);
   assert.ok(d.length > 0, 'the middle drew nothing at all');
   for (const n of d.match(/-?\d+(\.\d+)?/g) ?? [])
@@ -1007,11 +905,8 @@ test('the middle of a web is drawn as numbers and not as NaN', () => {
 });
 
 test('every radius lands on the frame, not near it', () => {
-  // The bug this exists for: the middle used to run its spokes to three corner
-  // points, so it met the outside only where the frame threads already met
-  // each other and was otherwise a separate drawing sharing a bounding box. A
-  // radius has to be tied to the thread that is on screen - which sags, and is
-  // nowhere near the straight line between the corners at its middle.
+  // A radius is tied to the drawn thread, which sags, not to the straight line
+  // between corners.
   const { spokes } = webCore(FRAME);
   assert.ok(spokes.length >= 12, `only ${spokes.length} radii`);
   for (const s of spokes) {
@@ -1037,8 +932,7 @@ test('the hub hangs below the middle of the frame', () => {
 });
 
 test('a web is spun once: the same frame always draws the same middle', () => {
-  // The path is written at build time and never again, so anything that
-  // re-rolled here would be a web that changed shape when nothing touched it.
+  // Re-rolling here would change a web's shape when nothing touched it.
   assert.equal(webCore(FRAME).d, webCore(FRAME).d);
   const moved = [{ ...FRAME[0], ax: 10 }, FRAME[1], FRAME[2]];
   assert.notEqual(webCore(FRAME).d, webCore(moved).d);
@@ -1047,8 +941,7 @@ test('a web is spun once: the same frame always draws the same middle', () => {
 test('the spiral is a spiral and never closes into rings', () => {
   const { d } = webCore(FRAME);
   const runs = d.match(/M/g)?.length ?? 0;
-  // Fifteen radii, four turns of spiral across them, two turns of hub
-  // scaffold, a couple of loose threads and five specks, less the gaps.
+  // Radii, spiral, hub, loose threads and specks, less the gaps.
   assert.ok(runs > 60, `the middle drew ${runs} runs, which is radii and little else`);
   assert.ok(d.includes('Q'), 'nothing in the middle curves, so nothing in it sags');
 });
@@ -1072,8 +965,7 @@ const walkable = n => Array.from({ length: n }, (_, i) =>
   box(`c${i}`, (i % 4) * 300, Math.floor(i / 4) * 300, 200, 200));
 
 test('a small board is never walked across', () => {
-  // There is no "across the board" on two cards, and a trail that starts and
-  // stops inside one screen reads as litter rather than as somebody passing.
+  // A trail inside one screen reads as litter.
   for (let seed = 1; seed <= 20; seed++)
     for (let n = 0; n < TUNING.trackCards; n++)
       assert.deepEqual(planTracks(walkable(n), rng(seed)), [],
@@ -1101,17 +993,14 @@ test('the prints are numbers, and alternate feet', () => {
         assert.ok(Number.isFinite(v), `seed ${seed} planted a print at ${p.x},${p.y} facing ${p.rot}`);
       assert.ok(p.side === 1 || p.side === -1, `side ${p.side}`);
     }
-    // Left, right, left: somebody walking puts one foot either side of the line
-    // they walk along, and a trail that does not alternate is a hopping man.
+    // Feet alternate.
     for (let i = 1; i < t.length; i++)
       assert.notEqual(t[i].side, t[i - 1].side, `seed ${seed} put two ${t[i].side} feet in a row`);
   }
 });
 
 test('the prints are evenly spaced however hard the walk bends', () => {
-  // Stepped by arc length, not by curve parameter - stepping in `t` bunches
-  // the prints wherever the curve is tightest, which is a walk that slows down
-  // in the corners.
+  // Stepped by arc length: stepping in `t` bunches prints in the bends.
   for (let seed = 1; seed <= 40; seed++) {
     const t = planTracks(walkable(9), rng(seed));
     if (t.length < 3) continue;
@@ -1156,8 +1045,7 @@ test('a print is a sole of lugs inside a rim, not a blob and not a barcode', () 
   // Tread, along the middle of the forefoot: lugs and grooves both.
   const spine = Array.from({ length: 30 }, (_, i) => bootAt(0.5, 0.1 + i * 0.013));
   assert.ok(spine.some(v => v > 0.7) && spine.some(v => v < 0.3), 'the forefoot has no lugs');
-  // And the thing it used to get wrong: no row across the forefoot is empty,
-  // because the rim holds its edges. Bars cut edge to edge read as a barcode.
+  // The rim holds the edges; bars cut edge to edge read as a barcode.
   for (let iy = Math.round(0.12 * g); iy < Math.round(0.5 * g); iy++) {
     const row = Array.from({ length: g }, (_, ix) => at(ix, iy));
     assert.ok(row.some(v => v > 0.4), `row ${iy} of the forefoot is cut right across`);
@@ -1165,10 +1053,8 @@ test('a print is a sole of lugs inside a rim, not a blob and not a barcode', () 
 });
 
 test('washing a print lands where the jet is, not opposite it', () => {
-  // toPrint() inverts the rotation the canvas is drawn at. Place a point in the
-  // print's box, carry it into the world the way the CSS does, and ask for it
-  // back. Off by half a turn it comes back reflected through the middle, which
-  // is the bug this pins: washing the toe cleaned the heel.
+  // toPrint() inverts the CSS rotation. Off by half a turn, washing the toe
+  // cleans the heel.
   const t = { x: 300, y: -120, w: 44, h: 90 };
   for (const rot of [0, 0.7, Math.PI / 2, 2.4, -1.1]) {
     const a = printTurn(rot);
@@ -1189,8 +1075,7 @@ test('the board is not spotless while a print is still on the floor', () => {
   const cards = [clean('a'), clean('b')];
   assert.equal(tally(cards, [], 0, false, 3).done, false, 'footprints must hold the board back');
   assert.equal(tally(cards, [], 0, false, 0).done, true);
-  // But the count in the bar stays cards: a number that jumped about as the
-  // trail came up would not match what anybody can see.
+  // The count in the bar stays cards.
   assert.deepEqual(
     { clean: tally(cards, [], 0, false, 3).clean, total: tally(cards, [], 0, false, 3).total },
     { clean: 2, total: 2 },
@@ -1211,9 +1096,7 @@ test('a web holds all three of its cards back', () => {
 });
 
 test('a loaded glove frees the cards it emptied but not the board', () => {
-  // Off the cards, so they count clean; still in your hand, so nothing is done.
-  // The glove is the only tool this can be true of - the duster clears a strand
-  // outright and never holds one.
+  // Off the cards, so they count clean; still in the hand, so not done.
   const cards = [clean('a'), clean('b')];
   assert.deepEqual(tally(cards, [], 0, true), { clean: 2, total: 2, done: false });
   assert.deepEqual(tally(cards, [], 0, false), { clean: 2, total: 2, done: true });
@@ -1255,8 +1138,7 @@ test('each family is counted for its own tool and for no other', () => {
   assert.equal(toolWork(card, webs, 'glove', dealt).left, 1, 'the leaf is the glove\'s');
   assert.equal(toolWork(card, webs, 'duster', dealt).left, 1, 'the strand is the duster\'s');
 
-  // And a tool is never handed another family's denominator, which would make
-  // its arc start part-way round for work it cannot do.
+  // Another family's total would start this tool's arc part-way round.
   assert.equal(toolWork(card, webs, 'duster', dealt).total, 1);
   assert.equal(toolWork(card, webs, 'glove', dealt).total, 1);
 });
@@ -1278,8 +1160,7 @@ test('every tool answers for every card, and never owes more than it was dealt',
 });
 
 test('a tool with nothing to do here is finished with the card', () => {
-  // The check-by-default rule: picking the washer up on a board with no grime
-  // on it shows a check everywhere rather than an empty ring nobody can read.
+  // No work shows a check, not an empty ring.
   const card = { id: 'a', fields: [], debris: [] };
   const w = toolWork(card, [], 'washer', NONE);
   assert.deepEqual(w, { left: 0, total: 0 });
@@ -1304,9 +1185,7 @@ test('the badge fills as the jet works and is full before the field dissolves', 
 });
 
 test('the badge routes by the mess table and not by a family written out here', () => {
-  // The guard for kinds added later: coffee, ink and film went to the washer,
-  // tape and sticky notes to the glove, and nothing here had to be told.
-  // Whichever tool a kind names in MESS is the tool that must see it.
+  // Whichever tool a kind names in MESS must see it, new kinds included.
   for (const kind of DEBRIS) {
     const card = { id: 'a', fields: [], debris: [{ kind }] };
     const owed = TOOLS.filter(t => toolWork(card, [], t.id, { debris: 1, webs: 0 }).left > 0);
@@ -1324,8 +1203,7 @@ test('the badge routes by the mess table and not by a family written out here', 
 // ---------------------------------------------------------------------------
 
 test('the jet is tight and hard slow, wide and light fast', () => {
-  // Within a rounding error, not to the bit: a row in the middle of the curve
-  // is reached by interpolating to t=1, and `1.6 + (0.22 - 1.6)` is not 0.22.
+  // Interpolating to t=1 is not exact in floating point.
   const near = (got, want, what) =>
     assert.ok(Math.abs(got - want) < 1e-9, `${what}: ${got} is not ${want}`);
   // The radius is read at the hand's speed and the bite at a hand jetHold times
@@ -1339,8 +1217,7 @@ test('the jet is tight and hard slow, wide and light fast', () => {
 test('the jet curve is flat outside its rows', () => {
   const slow = TUNING.jet[0];
   const fast = TUNING.jet[TUNING.jet.length - 1];
-  // No extra reward for holding perfectly still: that would be a thing to be
-  // good at rather than a thing to notice.
+  // No extra reward for holding perfectly still.
   assert.deepEqual(jetShape(0), { radius: slow.radius, bite: slow.bite });
   assert.deepEqual(jetShape(-5), { radius: slow.radius, bite: slow.bite });
   assert.deepEqual(jetShape(99999), { radius: fast.radius, bite: fast.bite });
@@ -1364,28 +1241,22 @@ test('the jet interpolates between the rows rather than stepping', () => {
   assert.ok(mid.bite < a.bite && mid.bite > b.bite);
 });
 
-/** What a pass of the jet actually takes off a card: its **area** times its
- *  bite, not its width times its bite. A wider jet covers more cells and puts
- *  each of them under more overlapping stamps, and the two multiply. Measured
- *  against the width alone the curve read as a trade while being flat, which is
- *  how "go fast" stayed the best way to use the washer through two tunings. */
+/** What a pass takes off: area times bite, not width times bite, because a wider
+ *  jet also puts each cell under more overlapping stamps. */
 const jetWork = speed => {
   const { radius, bite } = jetShape(speed);
   return radius * radius * bite;
 };
 
 test('going slowly is worth it: past an unhurried sweep the work only falls', () => {
-  // Not from a standstill any more. jetHold lets the work climb a little from a
-  // crawl to an easy sweep - the maintainer's call, so a slow hand is not the
-  // only good one - but never far, and from the ordinary sweep up it falls.
+  // jetHold lets the work climb a little from a crawl to an easy sweep, the
+  // maintainer's call; from there up it falls.
   const crawl = jetWork(0);
   let peak = 0;
   for (let speed = 0; speed <= 900; speed += 5) peak = Math.max(peak, jetWork(speed));
   assert.ok(peak <= crawl * 1.15, `an easy sweep does ${(peak / crawl).toFixed(2)}x a crawl - going fast is being paid for`);
-  // From the ordinary sweep up, faster is never meaningfully better. The radius
-  // and the bite turn their corners at different speeds now, so there is a
-  // plateau of a percent or so between them rather than a clean fall - which is
-  // flat, not a reward - and then it falls to about half.
+  // Faster is never meaningfully better: a plateau of about 1% (radius and
+  // bite turn at different speeds), then down to about half.
   const sweep = jetWork(250 * TUNING.jetHold);
   for (let speed = 250 * TUNING.jetHold; speed <= 900; speed += 25)
     assert.ok(jetWork(speed) <= sweep * 1.02, `a sweep at ${speed} beats the ordinary one`);
@@ -1397,8 +1268,7 @@ test('going slowly is worth it: past an unhurried sweep the work only falls', ()
 // ---------------------------------------------------------------------------
 
 test('every board with cards has work for the glove and for the washer', () => {
-  // Not for the duster: webs need two cards close together, and a spread-out
-  // board simply does not show that slot.
+  // Not the duster: a spread-out board has no webs.
   for (let seed = 1; seed <= 40; seed++) {
     const boxes = Array.from({ length: 4 }, (_, i) => box(`c${i}`, i * 300, 0));
     const plan = planBoard(boxes, rng(seed));
@@ -1423,9 +1293,7 @@ test('an empty board plans nothing and asks for nothing', () => {
 });
 
 test('a card carries one grime at most, and debris may lie on it', () => {
-  // Two grimes stacked, the top shielding the one under it, was dealt for a
-  // while and taken out: clearing a card only to find it still dirty read as
-  // the washer not working.
+  // Stacked grimes read as the washer not working.
   let stacked = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const boxes = Array.from({ length: 6 }, (_, i) => box(`c${i}`, i * 400, 0));
@@ -1487,7 +1355,7 @@ test('the robot picks up, then sweeps, then fits its mop, then washes', () => {
 });
 
 test('every mop pattern passes the mop over the whole card', () => {
-  // Distance from a point to the route, which is a polyline.
+  // Distance from a point to the route polyline.
   const toRoute = (path, x, y) => {
     let best = Infinity;
     for (let i = 0; i + 1 < path.length; i++) {
@@ -1521,8 +1389,7 @@ test('every mop pattern passes the mop over the whole card', () => {
 });
 
 test('a print cell found by fromPrint() is where toPrint() says it is', () => {
-  // The robot drives to fromPrint()'s answer and washes with toPrint(); if the
-  // two disagree it sits beside the dirt scrubbing clean floor.
+  // The robot drives by fromPrint() and washes by toPrint().
   const t = { x: 40, y: -120, w: 36, h: 90 };
   for (const rot of [0, 0.7, Math.PI / 2, 2.4, -1.1]) {
     for (const [u, v] of [[0.5, 0.5], [0.1, 0.9], [0.8, 0.2]]) {
@@ -1536,14 +1403,11 @@ test('a print cell found by fromPrint() is where toPrint() says it is', () => {
 
 test('what a session ends cannot reach into the next one', () => {
   const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  // An old track's error, fired by emptying its src, let go of whatever was
-  // playing - the next session's music, which then never stopped. The guard is
-  // now the deck's identity rather than one element's, because the music plays
-  // on two elements that hand over; the bug it stops is the same one.
+  // Emptying an old track's src fires its error, which must not drop the next
+  // session's music. The guard is the deck's identity: two elements hand over.
   assert.match(src, /const drop = \(\) => \{ if \(deck === mine\) shed\(track\); \};/, 'an old track drops the new one');
   assert.doesNotMatch(src, /catch\(\(\) => \{ deck = \[\]; \}\)/, 'a rejected play drops the new deck');
-  // Every listener and every fade that outlives its element checks the deck it
-  // was started for before it writes anything. A bare one is the same bug back.
+  // Anything that can outlive its element checks its deck before writing.
   for (const guarded of [/if \(deck !== mine\) return;/, /if \(deck === mine\) shed\(el\)/])
     assert.match(src, guarded, 'a stale callback writes to the running session');
   // A board swapped under the mode ends it, without a card for the new board.
@@ -1556,41 +1420,31 @@ test('what a session ends cannot reach into the next one', () => {
 
 test('the music never loops, and comes back in past its own opening', () => {
   const src = readFileSync(new URL('../web/assets/js/ui/clean/clean.ts', import.meta.url), 'utf8');
-  // `loop = true` played the track's ending - a decay into 1.08s of digital
-  // silence - and then restarted on the opening figure at full level. Both are
-  // in the file and neither can be fixed in it: a file has no loop point. So
-  // the mode hands over between two elements instead, and the day somebody
-  // writes `loop` again is the day the second of silence comes back.
+  // `loop` would play the file's ending (1.08s of silence) and restart on the
+  // opening, so two elements hand over instead.
   assert.doesNotMatch(src, /\.loop\s*=/, 'the music is looping again - it cannot, see LOOP_START');
   const num = name => Number(new RegExp(`const ${name} = ([\\d.]+);`).exec(src)?.[1]);
   const start = num('LOOP_START');
   const end = num('LOOP_END');
   const cross = num('CROSS_MS');
-  // Past the opening, which is what "heard once" means. A zero here is the
-  // whole bug back, and it is one character away at all times.
+  // The opening is heard once.
   assert.ok(start > 0, 'LOOP_START is at the top of the file - the opening figure repeats');
   // Before the decay at ~134s, and so before the silence that follows it.
   assert.ok(end > start && end <= 134, `LOOP_END ${end} reaches the track's ending`);
-  // The track repeats itself every 105.70s - measured, see clean.ts. A loop of
-  // any other length joins mid-phrase onto material that does not match, and no
-  // crossfade hides it. Moving one of the two and not the other is a one-line
-  // edit that sounds broken and breaks nothing a test would otherwise see.
+  // The track repeats every 105.70s (measured, see clean.ts); any other length
+  // joins mid-phrase and no crossfade hides it.
   assert.ok(Math.abs((end - start) - 105.70) < 0.05,
     `the loop is ${(end - start).toFixed(2)}s - it has to be the track's 105.70s period`);
-  // The join has to be wide enough that the frame clock's aim cannot be heard
-  // inside it. A handover timed to tens of milliseconds under a fade measured
-  // in seconds is inaudible; shorten this and the timing starts to show.
+  // Wide enough to hide the frame clock's timing error.
   assert.ok(cross >= 1000, `a ${cross}ms crossfade is short enough to hear the handover land`);
-  // Equal power, not linear: the two ends are different music, so a linear pair
-  // sags 3dB through the middle of every handover.
+  // Equal power: a linear fade between different music sags 3dB.
   assert.match(src, /Math\.cos\(\(t \* Math\.PI\) \/ 2\)/, 'the handover is not equal-power');
   assert.match(src, /Math\.sin\(\(t \* Math\.PI\) \/ 2\)/, 'the handover is not equal-power');
 });
 
 test('the code typed again with the mode up releases the robot', () => {
-  // The wiring, as text: a matched code while the mode is up must go to
-  // releaseRobot() and not to startClean(), which refuses and lets the keys
-  // fall through - and the mode's own key branch must still feed the matcher.
+  // startClean() would refuse and let the keys fall through, and the mode's own
+  // key branch must still feed the matcher.
   const cmds = readFileSync(new URL('../web/assets/js/commands.ts', import.meta.url), 'utf8');
   const feed = cmds.slice(cmds.indexOf('cleanFeed:'), cmds.indexOf('cleanTap:'));
   assert.match(feed, /cleanActive\(\)\) return releaseRobot\(\)/);
@@ -1616,8 +1470,7 @@ test('the polaroid fits every card inside its frame, in order', () => {
 });
 
 test('the polaroid keeps the board in proportion and centres it', () => {
-  // One wide card: the frame is 4:3 and the card 2:1, so it spans the width and
-  // sits in the middle of the height.
+  // A 2:1 card in a 4:3 frame spans the width, centred in the height.
   const [t] = thumbLayout([{ id: 'a', x: 50, y: 50, w: 200, h: 100 }], 104, 78, 7);
   assert.ok(Math.abs(t.w / t.h - 2) < 1e-9, 'the card was squashed');
   assert.ok(Math.abs(t.x - 7) < 1e-9 && Math.abs(t.x + t.w - 97) < 1e-9);
@@ -1640,8 +1493,7 @@ test('only stuck things peel, and tape takes a longer pull than a note', () => {
   // Everything else lifts on a touch, gum included - gum keeps its tugs.
   for (const kind of Object.keys(MESS))
     if (kind !== 'tape' && kind !== 'sticky') assert.equal(peelFor(kind), 0, `${kind} peels`);
-  // A peel is a glove thing: a pull length on a field or a web would be a
-  // number nothing ever reads.
+  // Only the glove reads a pull length.
   for (const kind of Object.keys(TUNING.peelSwipe)) {
     assert.ok(kind in MESS, `peelSwipe names ${kind}, which is not a mess`);
     assert.equal(MESS[kind].tool, 'glove', `${kind} peels but is not the glove's`);

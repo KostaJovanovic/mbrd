@@ -1,7 +1,6 @@
-/* The desktop title bar and its menu panels (desktop/chrome/). Not a page of
-   the site: served under /__chrome/ on the app's origin and drawn from
-   tokens.css, so it follows the board's whimsy tier and palette. The board is a
-   separate view below the bar, so nothing here makes room for the bar in it. */
+/* The desktop title bar and its menu panels (desktop/chrome/), served under
+   /__chrome/ and drawn from tokens.css so it follows the board's look. The board
+   is a separate view below the bar. */
 
 :root {
   /* main.ts sizes the board's view from this, as the bar measures it. */
@@ -27,8 +26,6 @@ body {
   overscroll-behavior: none;
 }
 
-/* One strip of paper with a hairline under it: --paper-card and --rule-2, the
-   sheet and the rule every panel in the app is made of. */
 #titlebar {
   position: fixed;
   top: 0;
@@ -55,8 +52,7 @@ body {
 /* Full screen: main.ts gives the board the whole window. */
 :root.win-full #titlebar { display: none; }
 
-/* The mark, at 0.75: at full strength a coloured mark in the corner of every
-   window is the loudest thing on a screen of paper. */
+/* Dimmed so the mark is not the loudest thing on screen. */
 .tb-mark {
   flex: none;
   align-self: center;
@@ -87,14 +83,12 @@ body {
 .tb-btn:active { background: var(--paper-3); color: var(--accent-deep); }
 .tb-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: -3px; }
 
-/* On the board's name's baseline, which is the bar's (.tb-subject). Full
-   height still, so a lit title fills the bar. */
+/* Shares the baseline with .tb-subject; full height so a lit title fills it. */
 .tb-menubar { flex: none; display: flex; align-items: stretch; align-self: baseline; height: 100%; }
 .tb-menu { display: flex; align-items: stretch; }
 .tb-menu.is-open .tb-menu-title { background: var(--paper-3); color: var(--accent-deep); }
 
-/* The board's name: a label, not a heading, so --ink-3 and --t-tiny. On the
-   menu titles' baseline: centred, a smaller size sits on a line of its own. */
+/* The board's name, on the menu titles' baseline. */
 .tb-subject {
   flex: 0 1 auto;
   align-self: baseline;
@@ -106,8 +100,7 @@ body {
   font-size: var(--t-tiny);
   color: var(--ink-3);
 }
-/* Unsaved work, in the accent: the one thing up here that is a state. A star,
-   the mark most programs put before an unsaved document's name. */
+/* Unsaved work. */
 .tb-subject[data-dirty]::before {
   content: '*';
   margin-right: 4px;
@@ -127,12 +120,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .tb-update[hidden] { display: none; }
-/* The percentage counts without the button changing width, in every look.
-   tabular-nums alone is not that: the count grows from one figure to three,
-   and the hand-drawn looks' faces may carry no tabular figures at all. So the
-   figure shares one grid cell with a hidden "000%", the widest it can be
-   (a 0 is no narrower than a 1, and three of them outrun any two), and the
-   box is the wider of the two. */
+/* The percentage shares a grid cell with a hidden "000%" so the button does
+   not change width (the looks' faces may lack tabular figures). */
 .tb-update-count { display: inline-grid; justify-items: start; }
 .tb-update-count[hidden] { display: none; }
 .tb-update-count > span,
@@ -164,8 +153,7 @@ body {
 .tb-update[data-state="failed"],
 .tb-update[data-state="failed"]:not(:disabled):hover { color: var(--danger); }
 
-/* flex: none, and it is the one group that must never lose it: the buttons are
-   the only way to close a frameless window. */
+/* Never let these shrink: they are the only way to close a frameless window. */
 .tb-ctl { flex: none; display: flex; align-items: stretch; }
 .tb-ctl[hidden] { display: none; }
 .tb-ctl .tb-btn {
@@ -192,9 +180,8 @@ body {
 :root.win-max .tb-max .tb-ico-max { display: none; }
 :root.win-max .tb-max .tb-ico-restore { display: block; }
 
-/* A narrow window sheds parts in a fixed order, and the buttons never go. The
-   window's minWidth is 480. Last in the file, because these carry the same
-   specificity as the rules above and source order decides. */
+/* Narrow windows shed parts (minWidth is 480). Keep last: source order
+   decides. */
 @media (max-width: 560px) {
   .tb-subject { display: none; }
 }
@@ -206,21 +193,16 @@ body {
 /* ---- the menu panel, when it is the whole window (panel.html) ---- */
 
 :root.panel-window body { color: var(--ink); }
-/* The window is transparent and larger than the panel by this much, so the
-   shadow is drawn here: the one Windows casts round a window is an app window's,
-   far too heavy for a menu. No room above, where the panel meets the bar. */
+/* The window is transparent and larger than the panel by this much, to draw a
+   lighter shadow than Windows's. */
 :root.panel-window {
   --panel-side: 12px;
   --panel-foot: 20px;
 }
 :root.panel-window,
 :root.panel-window body { background: transparent; }
-/* Its natural size, always, never stretched to the window: main sizes the
-   window from this box, so a box sized from the window would report the window
-   back. */
-/* The board's own menu (#ctx-menu in menu.css): its corner, padding, rows and
-   ink, so a title-bar menu is one of the app's menus in every look. Its shadow
-   is the one exception: --shadow-2 reaches past the margin the window has. */
+/* Natural size, never stretched: main sizes the window from this box. Styled
+   like #ctx-menu (menu.css), with a smaller shadow to fit the margin. */
 #panel {
   position: absolute;
   top: 0;

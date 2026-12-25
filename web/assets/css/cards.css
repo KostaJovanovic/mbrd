@@ -14,49 +14,19 @@
   --item-shadow: var(--note-shadow);
   --shape-radius: var(--note-radius);
   --note-paper: var(--note-1);
-  /* The sticky's furniture is a fraction of the sticky. Its type is not.
-     A note was 240px square and its furniture was written as the fixed numbers
-     that suited a note that size - 20px of margin, a 30px adhesive band. Halve
-     the square and neither halves with it: the margins take most of the sheet
-     and there is nowhere left to write. So the margin and the band are shares
-     of the note, and a small note is a small note rather than a big note's
-     fittings crammed into a smaller square.
-
-     **The type is a size, not a share.** It was a share too, and that made
-     resizing a note a zoom: the same paragraph on a 400px note and on a 160px
-     one were not the same words at two lengths, they were two different type
-     sizes, and dragging the corner slid between them. Words on a board have a
-     size the way words on paper do - the sheet you write them on is not what
-     decides it. Pulling a note about now rewraps what it says and moves
-     nothing else, which is what a bigger sheet is for. The size is the user's
-     to set, on the note, with A- and A+ (--note-scale) - see the note over the
-     three kinds below.
-
-     That also closes a loop the old ramp could not get out of. Both halves of
-     the fitting contract in canvas/notes.ts - the note grows to its text, the
-     resize floor stops at the height its text needs - are a *measurement* of
-     the wrapped column, and a ramp keyed to the box changed the wrapping
-     whenever the measurement changed the box. Growing a landscape note by a
-     line raised min(w, h), which grew the type, which needed another line.
-     Every number below is now keyed to the width alone (--half-w, w / 2, from
-     canvas/items.ts/placeBox) or to nothing at all, so the height a note is
-     given can never alter what fits in it.
-
-     Calibrated on the 240px default, where --half-w is the 120 the old
-     --half-min was: a default note resolves to exactly the numbers it was
-     drawn with. Notes wider than tall change, and grow on the next pass of
-     growNote() if their text now needs the room. */
+  /* The margin and band are shares of the note; the type is a fixed size
+     (A- and A+, --note-scale), so resizing rewraps and does not zoom.
+     Key these to the width only (--half-w, from canvas/items.ts/placeBox):
+     the fitting in canvas/notes.ts measures the wrapped text to set the
+     height, so anything keyed to height would loop. */
   --note-half:    var(--half-w, 120px);
   --note-pad:     clamp(9px,  calc(var(--note-half) * 0.167), 20px);
   --note-band:    clamp(12px, calc(var(--note-half) * 0.25),  30px);
   /* From tokens, so the ramp moves with the whimsy tier. */
   --note-t-title: calc(var(--t-title) * 0.76);
   --note-t-body:  13px;
-  /* The item under the card takes the pad colour too. Two rounded boxes of the
-     same radius stacked exactly on top of each other still leave a hairline of
-     the lower one showing along the curve, where the antialiasing of the two
-     edges does not quite agree - and a near-white hairline around a coloured
-     sticky reads as a printing misregistration. */
+  /* The item takes the pad colour too, or antialiasing leaves a pale hairline
+     of it along the card's corners. */
   background: var(--note-paper);
 }
 .item[data-type="note"][data-tint="2"] { --note-paper: var(--note-2); }
@@ -65,63 +35,32 @@
 
 .item[data-type="note"] .card {
   padding: var(--note-pad);
-  /* The band at the head is the adhesive strip reading through the sheet. It
-     is a fixed share of the sheet rather than a fixed depth, because a strip
-     of glue is as wide as the pad it came off. */
+  /* The band at the head is the adhesive strip reading through the sheet. */
   background:
     linear-gradient(180deg,
       color-mix(in srgb, var(--ink) 6%, transparent) 0,
       transparent var(--note-band)),
     var(--note-sheet, var(--note-paper));
-  /* No ruled border - pad paper has no printed edge. Just enough of an inset
-     line to keep a pale note off a pale board. */
+  /* Just enough to keep a pale note off a pale board. */
   box-shadow: inset 0 0 0 var(--board-hairline) color-mix(in srgb, var(--ink) 7%, transparent);
 }
 /* The filed-card inner rule has no business on a sticky. */
 .item[data-type="note"] .card::after { content: none; }
 
-/* "No card" on a sticky - the same promise it makes on a cut-out, which is that
-   the paper goes and what was on it stays. Here the words stay: same face, same
-   size, same alignment, sitting on the board the way something written straight
-   onto it would.
-
-   Said here rather than beside the other [data-bare] rules in items.css,
-   because what it has to cancel is written here and nowhere else - the pad
-   colour on the item, and the band, the paper and the inset line on the card.
-   `.item[data-bare]` and `.item[data-type="note"]` have the same weight, so a
-   cancel written in the other file would win or lose on which sheet loaded
-   last, which is not a thing to leave to the <link> order.
-
-   The band is the part worth naming. It is the adhesive strip reading through
-   the sheet, so a note with no sheet must not keep it - a gradient with no
-   paper under it is a smear across the top of the text with nothing to stick
-   to, and it survives `background: none` on the item alone because it is
-   painted on .card.
-
-   The item's own box-shadow is deliberately untouched, exactly as items.css
-   leaves the selection ring alone: the drop shadow is --item-shadow and the
-   shadow twin is left out of #item-shadows for anything bare (noTwin() in
-   canvas/items.ts, reconciled on every edit by syncTwin() beside it), while the
-   ring is the app answering a click and an item you have selected has to show
-   you what you have got. */
+/* "No card" on a sticky: the paper goes, the words stay. Here and not in
+   items.css because `.item[data-bare]` and `.item[data-type="note"]` weigh the
+   same, so across files the <link> order would decide. The item's box-shadow
+   stays: it is the selection ring (the shadow twin is left out by noTwin()). */
 .item[data-type="note"][data-bare] { background: none; }
 .item[data-type="note"][data-bare] .card {
   background: none;
   box-shadow: none;
 }
 
-/* "Low opacity" on a sticky - the row that took "No card"'s place on notes.
-   The paper goes to 60% and the words stay solid, so the board shows through
-   the sheet and the note still reads. The pointer, or an edit, brings the
-   paper back to full. The shadow twin goes (noTwin() in canvas/items.ts),
-   because it would show through the sheet as a grey block.
-
-   The sheet is --note-sheet, the colour the card's paper reads here and at
-   Harsh (quality.css), so one declaration fades every tier. A colour and not
-   a background on the card, so the adhesive band over it stays and the change
-   can fade. The pad colour on the item goes, or the two layers would stack to
-   more than 60%. Not on a note with no paper, which the rules above have
-   already emptied. */
+/* "Low opacity" on a sticky: paper at 60%, words solid, full again on hover or
+   edit (noTwin() drops the shadow twin, which would show through).
+   --note-sheet is also read at Harsh (quality.css), so one declaration fades
+   every tier. The item's own pad colour goes, or the two layers would stack. */
 .item[data-type="note"][data-faded]:not([data-bare]) {
   --note-sheet: color-mix(in srgb, var(--note-paper) 60%, transparent);
   background: none;
@@ -132,26 +71,16 @@
 .item[data-type="note"][data-faded]:not([data-bare]) .card {
   transition: background-color var(--dur-fast) var(--ease);
 }
-/* Zoomed out past the chrome rung the body is down (item-chrome.css) and the
-   item is the whole note, so it takes the pad colour back. With none, a faded
-   note that far out was a name floating on the board. */
+/* Far out the body is hidden (item-chrome.css), so the item takes the pad
+   colour back or only the name would show. */
 #world.zoom-far .item[data-type="note"][data-faded]:not([data-bare]) {
   background: var(--note-paper);
 }
 
-/* A note is a column of formatted block-lines (renderers.ts/note). The column
-   carries the note's font, its size (through --note-scale) and its vertical
-   placement (justify-content); each line carries only its own kind and its
-   alignment. font-family is written inline by applyNoteStyle from an allowlist,
-   so the rule here is just the fallback before that runs.
-
-   The gap between blocks belongs to the type and is written here rather than
-   with the sheet's other measures above, for a reason that is easy to trip
-   over: --note-scale is set *on this element* by applyNoteStyle, and a custom
-   property is substituted where it is declared. A `--note-gap` declared on the
-   item would read the scale off the item, where it is not set, and inherit the
-   answer down already multiplied by 1. The 8px is the old box-keyed 9px gap at
-   the 240px default, put on the spacing rhythm (tests/css-tokens.test.js). */
+/* A note is a column of block-lines (renderers.ts/note). font-family here is
+   the fallback before applyNoteStyle writes it inline. The gap is declared here
+   because --note-scale is set on this element: a property declared on the item
+   would resolve it there, as 1. */
 .item[data-type="note"] .note-rich {
   flex: 1;
   min-height: 0;
@@ -168,15 +97,9 @@
 .item[data-type="note"] .note-rich[data-valign="middle"] { justify-content: center; }
 .item[data-type="note"] .note-rich[data-valign="bottom"] { justify-content: flex-end; }
 
-/* Lines and the runs in them. A line is note-h1 when every run in it is a
-   title and note-p otherwise, and what that sets is only the line's own strut
-   - the smallest line box it can have - so an empty line keeps the height of
-   what it will be typed in. The words are sized by their run.
-
-   The two kinds, and --run-scale, default 1, is the only thing that sizes
-   them: the run's own setting, off A- and A+ in the editor, applied to the two
-   fixed steps of the ramp above. Nothing about the box appears here, which is
-   the whole of what makes resizing a note a rewrap rather than a zoom. */
+/* A line is note-h1 when every run in it is a title; its size sets only the
+   strut, so an empty line keeps its height. Words are sized by their run
+   (--run-scale). Nothing about the box belongs here. */
 .item[data-type="note"] .note-line { line-height: 1.4; }
 .item[data-type="note"] .note-line.note-h1 {
   line-height: 1.2;
@@ -199,48 +122,17 @@
 .item[data-type="note"] .note-line.al-right { text-align: right; }
 
 /* ── The marker ──────────────────────────────────────────────────────────────
-   Words drawn over with a highlighter, set from the toolbar. `wash` on a run
-   (canvas/note-model.ts), which writes the name onto the run as data-wash and
-   never anything else - the four names below are the allowlist and the
-   attribute is the only way a colour out of a file reaches the page.
-
-   The mapping is deliberately unscoped. Two elements that have nothing else to
-   do with each other carry this attribute - the run on the sheet, and the chip
-   on the toolbar button that says which colour is set - and the whole reason
-   the wash is an attribute rather than a class is that both of them then read
-   one name through one rule. Scoping it would mean writing the four colours
-   twice and finding out later that only one copy was updated.
-
-   --note-wash, and the name is the fix. This block wrote `--wash`, which
-   tokens.css has owned since long before as the whimsy *ornament multiplier* -
-   `--wash: 1 / 1.4 / 0` at :root and per tier, consumed by base.css as
-   `calc(3% * var(--wash))`. Two meanings, one inherited name, and both of them
-   wrong somewhere:
-
-     - the chip's `var(--wash, transparent)` never took its fallback, because
-       `--wash: 1` is always inherited from :root. It read empty only because
-       `background: 1` is invalid at computed-value time, which is not the same
-       thing and is not what the comment beside it claimed.
-     - `--wash` is in the look allowlist (ui/look.ts), so a .mbrd carrying
-       `{"--wash": "red"}` - an allowed token, and `red` passes the value
-       grammar - painted every unmarked marker chip red.
-
-   The newer of the two moves, which is this one: `--wash` is in saved files and
-   in the allowlist and the note colour is neither. --note-wash also matches the
-   four sheet tokens it is built from. */
+   `wash` on a run (canvas/note-model.ts) becomes data-wash; the four names
+   below are the allowlist. Unscoped on purpose: the run and the toolbar chip
+   both read it. Not `--wash`, which tokens.css and the look allowlist
+   (ui/look.ts) use as the ornament multiplier. */
 [data-wash="amber"]      { --note-wash: var(--note-wash-amber); }
 [data-wash="terracotta"] { --note-wash: var(--note-wash-terracotta); }
 [data-wash="olive"]      { --note-wash: var(--note-wash-olive); }
 [data-wash="graphite"]   { --note-wash: var(--note-wash-graphite); }
 
-/* Around the words and not across the column, which is the difference between a
-   marker and a ruled band - an inline run is exactly as wide as its words, and
-   box-decoration-break draws each wrapped piece as a stroke of its own.
-
-   The negative margins are exactly the padding, so marking words moves them
-   not at all: the stroke overshoots the text a little either side, where a
-   hand-drawn one goes, and the line under the caret does not jump sideways as
-   the colour is chosen. */
+/* The negative margins cancel the padding, so marking words does not move them
+   under the caret. */
 .item[data-type="note"] .note-run[data-wash] {
   background: var(--note-wash);
   padding-inline: 0.16em;
@@ -250,13 +142,10 @@
   box-decoration-break: clone;
 }
 
-/* Sprite icons in the note bar (title and text) - a size up from the menu's,
-   as the bar's letter glyphs are sized to the button rather than the ramp. */
+/* Sized to the button, like the bar's letter glyphs. */
 .note-toolbar .ntb-btn .ico { width: 18px; height: 18px; }
 
-/* The formatting toolbar floats above the note while it is edited. Outside .card
-   so the card's clip cannot cut it, and scaled by --iz like the rest of the item
-   chrome so it holds its size on screen at any zoom. */
+/* The formatting toolbar, shown while a note is edited. */
 .note-toolbar {
   /* Lives in screen space (#viewport), never in the item: positioned by JS for
      the desktop float (.is-float) and pinned by CSS on mobile (.is-mobile), so
@@ -265,12 +154,6 @@
   display: flex;
   gap: 8px;
   padding: 8px 10px;
-  /* --radius, the corner of every panel with controls in it. It read
-     var(--radius-md, 14px) for a long time and --radius-md has never existed,
-     so every board at every tier got the 14px fallback - a rounded bar floating
-     over square cards on the plain tier, and a tight one over 26px cards on the
-     soft. The fallback was near enough to the middle tier's panel corner that
-     nobody saw it, which is exactly why it lasted. */
   border-radius: var(--radius);
   background: var(--paper-card);
   box-shadow:
@@ -298,32 +181,21 @@
   height: 36px;
   padding: 0 8px;
   border: 0;
-  /* The bar's corner less the bar's 8px padding, so a button in the bar's
-     corner runs parallel to it: 5px at the middle, and a full pill at Softish,
-     where the 36px button caps the 18px. --leaf left it rounder than the bar
-     around it. */
+  /* The bar's corner less its 8px padding, so the two curves run parallel. */
   border-radius: max(0px, calc(var(--radius) - 8px));
   background: transparent;
   color: var(--ink-2);
   font: inherit;
-  /* A glyph sized to its own button rather than to the type scale, and off it on
-     purpose: this is a character standing in for an icon in a 36px box, so it is
-     drawn against the box the way an icon would be. --t-* steps would make it
-     wander inside a control whose size does not move with them. The same holds
-     for the select beside it, for the library's two round buttons and for the
-     sidebar's icon button. (Sorted deliberately-off-scale by
-     research/old/visual-audit-2026-08-12.md item 2.) */
+  /* Off the type scale on purpose: a glyph standing in for an icon is sized to
+     its 36px box. */
   font-size: 19px;
   line-height: 36px;
   cursor: pointer;
 }
 .note-toolbar .ntb-icon { display: inline-flex; align-items: center; justify-content: center; }
 
-/* On a phone the bar takes the top of the screen for the length of the edit, in
-   place of the menu and edit-name buttons that live in the two top corners (both
-   hidden by the :root.note-edit-mobile rule below). It spans the board on the
-   same insets those buttons used, and its groups wrap so the controls fall into
-   two rows and stay readable rather than shrinking to fit one. */
+/* On a phone the bar takes the top of the screen, on the insets the corner
+   buttons used, and wraps rather than shrinking. */
 .note-toolbar.is-mobile {
   box-sizing: border-box;
   z-index: var(--z-chrome-over);
@@ -340,27 +212,20 @@
 }
 .note-toolbar.is-mobile .ntb-btn { min-width: 34px; height: 36px; }
 
-/* While a note is edited on the phone, its bar owns the top edge: the menu
-   (hamburger) and the edit-name (pen) buttons step aside so the two never stack. */
+/* The bar owns the top edge, so these step aside. */
 :root.note-edit-mobile #menu-btn,
 :root.note-edit-mobile #mobile-header-edit-btn,
 :root.note-edit-mobile #mobile-find-btn,
-/* The zoom cluster and the scale stick step aside too: on a phone the note bar
-   owns the whole screen for the edit, and a Desktop board carries these two
-   where the Mobile board does not - so without this they sit under the bar. */
+/* A Desktop board on a phone also has these two. */
 :root.note-edit-mobile #zoom-ctl,
 :root.note-edit-mobile #scale-bar { display: none; }
-/* Guarded: this bar is used with a finger more than with a pointer, and it
-   stays on screen after the tap that lit it. */
+/* Guarded: on touch a hover would stick after the tap. */
 @media (hover: hover) {
   .note-toolbar .ntb-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
 }
 /* Pressed is the fill every bar's pressed button has, not the accent. */
 .note-toolbar .ntb-btn.is-active { background: var(--paper-3); color: var(--ink); }
-/* The face control. A .ntb-btn like the rest of the bar, wearing one extra
-   rule: it is the only control here whose label is a word rather than a glyph,
-   so it needs room to say Sheet and Terracotta rather than being held to the
-   34px square the icons sit in. */
+/* The face control's label is a word, so it needs more than the icon square. */
 .note-toolbar .ntb-select {
   width: auto;
   min-width: 62px;
@@ -369,36 +234,20 @@
   font-size: var(--t-body);
 }
 
-/* The marker control: a pen, and under it a bar in the colour at the caret.
-   The bar is drawn from --note-wash, which the data-wash block up by the note
-   runs sets - one attribute, one mapping, two very different elements reading
-   it.
-
-   Unmarked there is no attribute and so no --note-wash, and the fallback is the
-   whole of what "none" looks like here: nothing inside a ring - which is now
-   what actually happens, rather than what the old `--wash` fallback claimed
-   while an inherited `1` shadowed it. The ring is on in both states
-   deliberately, so the bar does not change size or weight as a colour is
-   chosen - only what is in it. */
+/* The marker control: a pen over a bar in the caret's colour (--note-wash, from
+   data-wash). Unmarked it is an empty ring, on in both states so only the fill
+   changes. */
 .note-toolbar .ntb-marker { flex-direction: column; gap: 2px; }
 .note-toolbar .ntb-marker .ico { width: 18px; height: 18px; margin-bottom: -3px; }
 .note-toolbar .ntb-chip {
   display: block;
   width: 18px;
   height: 5px;
-  /* --radius-xs, which resolves to 4.004px at the middle tier - so this literal
-     was the token frozen as the number it happened to be on the day it was
-     copied, and the chip stayed rounded when the Corner radius slider went to 0.
-     tokens.css describes that fault in the past tense; three sites still had
-     it. */
   border-radius: var(--radius-xs);
   background: var(--note-wash, transparent);
   box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--ink) 30%, transparent);
 }
-/* The alignment and vertical-placement glyphs, drawn as bars rather than trusted
-   to a font. currentColor tracks the button, so they invert on the active one.
-   Alignment: three bars pushed to one side. Vertical: two bars grouped high,
-   centred or low in the box. */
+/* Alignment glyphs drawn as bars rather than trusted to a font. */
 .note-toolbar .ntb-ico { display: inline-block; background-repeat: no-repeat; }
 .note-toolbar .ntb-ico-al-left,
 .note-toolbar .ntb-ico-al-center,
@@ -411,8 +260,7 @@
     linear-gradient(currentColor, currentColor);
   background-size: 22px 2px, 14px 2px, 18px 2px;
 }
-/* Bars at 1, 7 and 13: the ink runs 1 to 15 and centres in the 16px box.
-   At 2, 8 and 14 it ran to the box's foot and the glyph sat 1px low. */
+/* Bars at 1, 7 and 13 centre the ink in the 16px box. */
 .note-toolbar .ntb-ico-al-left { background-position: left 1px, left 7px, left 13px; }
 .note-toolbar .ntb-ico-al-center { background-position: center 1px, center 7px, center 13px; }
 .note-toolbar .ntb-ico-al-right { background-position: right 1px, right 7px, right 13px; }
@@ -430,133 +278,67 @@
 .note-toolbar .ntb-ico-va-middle { background-position: center 6px, center 10px; }
 .note-toolbar .ntb-ico-va-bottom { background-position: center 11px, center 15px; }
 
-/* How much room is left, in the last ten characters of a note being written
-   (refreshCount() in canvas/notes.ts hides it before that). On the sheet, in the
-   bottom-right corner of its padding: the text column ends where the padding
-   starts (growNote() keeps it so), so the two never overlap, and absolute
-   positioning keeps it out of noteHeight()'s measurement. Sized off the pad
-   like the rest of the sheet, so it reads as writing on the note rather than
-   chrome over it. */
+/* Room left, shown near the limit (refreshCount() in canvas/notes.ts). Absolute,
+   in the padding, so noteHeight() does not measure it. */
 .item[data-type="note"] .note-count {
   position: absolute;
   right: var(--note-pad);
   bottom: calc(var(--note-pad) * 0.18);
   line-height: 1;
   font-family: var(--font-display);
-  /* One step up the ramp from --t-tiny, and one step up the ink from --ink-3.
-     It was the smallest size in the ramp set in the faintest ink there is, in
-     an italic, tucked under the bottom-right corner of the sheet - four ways of
-     being quiet at once, and the note above this rule says the one thing this
-     must not be is a limit you find out about by hitting it. Still the quietest
-     thing on a note being written, which is right: it is a number you glance at
-     twice and read once. The min() keeps it inside the padding on a narrow
-     note, where the pad shrinks below the size of the type. */
+  /* min() keeps it inside the padding on a narrow note. */
   font-size: min(var(--t-small), calc(var(--note-pad) * 0.7));
   font-style: var(--display-italic);
   color: var(--ink-2);
   white-space: nowrap;
   pointer-events: none;
 }
-/* Running out. The colour carries it and the weight backs the colour up, which
-   matters on a board wearing a palette where --danger is not far from --ink-2.
-   Weight rather than size: this sits under a sheet that grows as it is written,
-   and a counter that changed size as it went red would move the sheet
-   under the caret. */
+/* Weight backs up the colour (some palettes put --danger near --ink-2). Not
+   size, which would move the sheet under the caret. */
 .note-count.is-low { color: var(--danger); font-weight: 600; }
 
-/* Links: the other item born on the board, and the only one whose subject is
-   somewhere else entirely. Drawn as an ordinary filed card, because that is
-   what it is - a name, an address, and no body. The one part that behaves
-   differently is the name, which is the anchor. */
+/* Links: an ordinary filed card whose name is the anchor. */
 .card-link .card-name {
   color: var(--accent-text);
   text-decoration: underline;
   text-decoration-thickness: from-font;
   text-underline-offset: 2px;
-  /* .item-body refuses the pointer so that the whole card is one drag target;
-     the anchor is the exception, the same bargain .transport makes for the
-     audio scrubber. Everything around it - the badge, the address, the card's
-     own padding - still drags, selects and resizes as usual. */
+  /* .item-body refuses the pointer so the card drags; the anchor takes it back. */
   pointer-events: auto;
   cursor: pointer;
-  /* An address has no spaces to break at, so a long one is allowed to break
-     anywhere rather than shouldering the card's edge out of the way. */
+  /* An address has no spaces to break at. */
   overflow-wrap: anywhere;
 }
 .card-link .card-name:hover { text-decoration-thickness: 2px; }
-/* The address itself: monospaced, so that a URL reads as a URL and not as
-   prose, and upright rather than in the italic the other card metadata wears -
-   an address is a literal, and slanting one is a small lie about it. */
 .card-link .card-meta {
   font-family: var(--font-mono);
   font-style: normal;
   overflow-wrap: anywhere;
-  /* Two lines of address is as much orientation as anyone wants, and the whole
-     of it is on the anchor's tooltip for the rare time it is not.
-
-     Prefixed only, deliberately. The unprefixed `line-clamp` was here as
-     future-proofing and bought nothing: there is no engine that supports it and
-     not the -webkit- form, Firefox aliases the prefixed one, and the unprefixed
-     declaration's only observable effect was a dropped-declaration warning in
-     every Firefox console that opened this page. */
+  /* Prefixed only: the unprefixed line-clamp makes Firefox log a warning. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
 /* ---- Stickers (canvas/renderers.ts/sticker) -------------------------------
-   The one item that is not a card at all: no paper, no border, no caption, no
-   cover slot. A sticker is a shape lying on a picture, and a shape in a
-   bordered box is a card with a star in it - which is a different object and
-   not the one anybody asked for. So everything the .item wrapper normally
-   contributes is taken back off here, and what is left is the SVG.
-
-   A sticker is a paper body with an inked outline - the same reading the app's
-   own icons have, one size up. That is what makes it belong to this board
-   rather than to a phone keyboard, and it is also the only version of the idea
-   that stays legible over a dark photograph, which bare line work does not.
-
-   **Nothing here is stroked**, and that is Phosphor's doing rather than a
-   choice: it draws every weight as a *filled* path, its outline weights
-   included, where the line is a closed path tracing the outline of a stroke.
-   So the line weight is upstream's, `stroke: none` is written out rather than
-   left to chance, and a sticker resized is a bigger drawing at the same
-   proportions - which is what the old, hand-drawn, actually-stroked version had
-   to work for.
-
-   Both properties are *inherited*, which is what lets them be set in a
-   stylesheet at all: the shape lives in an externally referenced <use>, so no
-   selector in this file can reach a path inside it, and only what the <svg>
-   passes down arrives. `color` is how the ink gets to the paths that opt out of
-   the default paint - a duotone glyph's foreground is `fill="currentColor"` -
-   since a presentation attribute beats an inherited property and
-   `currentColor` is the one value that still follows the tint from outside. */
-/* No card, at all: no paper, no hairline, no shadow. The three lines below
-   switch off the ones .item paints itself. The fourth was invisible from here
-   and is the one that showed: the geometry twin in #item-shadows is a separate
-   element in a separate layer, so `--item-shadow: none` on the card never
-   reached it and every sticker sat in a rounded-rectangle halo the size of its
-   box. Switched off where it is built - see NO_TWIN in canvas/items.ts - since
-   a twin that paints nothing is still an element per sticker, placed and
-   mirrored on every move. */
+   No card at all: a paper body with an inked outline. Phosphor draws every
+   weight as a filled path, so nothing is stroked. The shape is an external
+   <use> that no selector reaches, so only inherited properties get in; duotone
+   foregrounds are `fill="currentColor"`, which `color` drives. */
+/* The shadow twin is a separate element that these do not reach; it is not
+   built at all (NO_TWIN in canvas/items.ts). */
 .item[data-type="sticker"] {
   background: transparent;
   --item-shadow: none;
   --item-border: transparent;
   box-shadow: none;
 }
-/* No caption and no menu handle. The far-zoom headline is refused in JS
-   instead (NO_HEAD in canvas/item-dom.ts), because it is never built rather than
-   built and hidden. The name still exists - the trash and Find want it - it
-   just is not printed across the shape. */
+/* The far-zoom headline is refused in JS (NO_HEAD in canvas/item-dom.ts). */
 .item[data-type="sticker"] .item-bar { display: none; }
-/* The shape may hang past the box's rounded corners: it is a star, not a
-   picture that needs cropping to the card it is in. */
+/* The shape may hang past the box's rounded corners. */
 .item[data-type="sticker"] .item-body { overflow: visible; }
 
-/* A drawing: strokes on the board itself, with no card under them - the
-   sticker's three switches, and its caption off too. The far-zoom headline is
-   refused in JS (NO_HEAD), the shadow twin where it is built (NO_TWIN). */
+/* A drawing: strokes with no card under them (see NO_HEAD, NO_TWIN). */
 .item[data-type="drawing"] {
   background: transparent;
   --item-shadow: none;
@@ -564,11 +346,7 @@
   box-shadow: none;
 }
 .item[data-type="drawing"] .item-bar { display: none; }
-/* No lift and no grow under the pointer: a drawing is ink on the board, and
-   ink that jumps when pointed at reads as a card it is not, its lines moving
-   off whatever they were drawn over. It says it is there with a faint wash
-   and a dashed edge, which change nothing about where the strokes are. The
-   lift of a drag stays - that one is the drawing picked up. */
+/* No lift on hover: the strokes must not move off what they are drawn over. */
 .item[data-type="drawing"].is-hover:not(.is-dragging) {
   --lift: 0px;
   --grow: 1;
@@ -580,9 +358,8 @@
 }
 .item[data-type="drawing"] .item-body { overflow: visible; }
 
-/* Inks are names, coloured here from the board's own tokens, so a drawing
-   follows the palette, the scheme and colourblind mode with nothing stored
-   but the name. Each path paints in currentColor (canvas/drawing.ts). */
+/* Only the ink's name is stored, so a drawing follows the palette. Paths paint
+   in currentColor (canvas/drawing.ts). */
 .drawing-art, .pen-live {
   display: block;
   width: 100%;
@@ -595,22 +372,18 @@
 .drawing-art [data-ink="warm"], .pen-live [data-ink="warm"] { color: var(--accent-warm); }
 .drawing-art [data-ink="leaf"], .pen-live [data-ink="leaf"] { color: var(--leafy); }
 .drawing-art [data-ink="danger"], .pen-live [data-ink="danger"] { color: var(--danger); }
-/* A highlighter is a wash, multiplied into what is under it - which on a dark
-   board would be nothing at all, so there it lightens instead. */
+/* Multiply shows nothing on a dark board, so there it screens. */
 .stroke-hl { opacity: 0.4; mix-blend-mode: multiply; }
 :root[data-scheme="dark"] .stroke-hl { mix-blend-mode: screen; }
 /* A stroke the eraser has passed over, until the eraser lets go. */
 .drawing-art .is-erasing { opacity: 0.15; }
 
-/* A board inside this one (renderers.ts board()): the child small, as it was
-   last left, in a window on the card's paper, and its name along the foot. */
+/* A board inside this one (renderers.ts board()). */
 .board-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* Everything inside the bookplate rule (.card::after, inset by
-     --card-rule-gap), with one margin all round: tighter, and the window
-     lies on the rule and the name sits on it. */
+  /* Inside the bookplate rule (.card::after, inset by --card-rule-gap). */
   padding: calc(var(--card-rule-gap) + 6px);
 }
 .board-peek {
@@ -626,8 +399,7 @@
   font-size: var(--t-tiny);
   text-align: center;
 }
-/* Contained, not covering: the picture is framed to whatever the child holds,
-   tall or wide, and cropping it would show a slice of one card. */
+/* Contained: cropping would show a slice of one card. */
 .board-peek.has-picture {
   background-repeat: no-repeat;
   background-position: center;
@@ -635,8 +407,7 @@
 }
 .board-card .card-name {
   flex: none;
-  /* A hair in from the window's edge, so the first letter does not look
-     shaved against the window's rounded corner above it. */
+  /* Clear of the window's rounded corner above. */
   padding-inline: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -650,37 +421,15 @@
   color: var(--sticker-tint);
   fill: var(--sticker-body);
   stroke: none;
-  /* A drop-shadow rather than a box-shadow, and that is the point of using one
-     at all: it follows the outline the filter is given, and the outline is the
-     whole reason this thing is not a card. A box-shadow would draw a
-     rectangle's shadow under a star.
-
-     Tight and close, like the note's - a sticker is pressed flat, not floating.
-     Light, because a paper body with a thin outline has not the mass to carry a
-     heavy one; a solid silhouette could, and this was heavier when the shapes
-     were solid. */
+  /* drop-shadow follows the shape's outline; box-shadow would not. */
   filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--shade) 16%, transparent))
           drop-shadow(0 3px 5px color-mix(in srgb, var(--shade) 15%, transparent));
-  /* The shape must not eat presses that the item's own box would have taken.
-     Hit-testing on a sticker is rectangular like everything else - see the
-     item, which keeps its pointer-events - so this is only here to stop the
-     SVG from becoming a second, differently shaped target inside it. */
+  /* Hit-testing is the item's rectangle, not the shape. */
   pointer-events: none;
 }
 
-/* The pad, out of tokens.css.
-   Eight rules rather than one var(--sticker-{n}), because CSS cannot build a
-   custom property name out of an attribute - and the alternative is each
-   renderer writing a colour into a style attribute, which would take this file
-   out of the question of what a sticker looks like.
-
-   Keyed on the artwork rather than on whatever is around it, which is what
-   keeps it to eight lines. A sticker is drawn in five places - on the board, on
-   a pad tile, on the ghost following the pointer out of the pad, on a Mobile
-   feed tile, and in the bin - and every one of them builds the same
-   .sticker-art element, so every one of them can carry the tint on it. Five
-   selectors per rule was the first version, and it was five chances to forget
-   the sixth place. */
+/* Eight rules because CSS cannot build a property name from an attribute.
+   Keyed on .sticker-art, which every place that draws a sticker builds. */
 .sticker-art { --sticker-tint: var(--sticker-1); }
 .sticker-art[data-tint="2"] { --sticker-tint: var(--sticker-2); }
 .sticker-art[data-tint="3"] { --sticker-tint: var(--sticker-3); }
@@ -690,10 +439,8 @@
 .sticker-art[data-tint="7"] { --sticker-tint: var(--sticker-7); }
 .sticker-art[data-tint="8"] { --sticker-tint: var(--sticker-8); }
 
-/* The copy on a Mobile feed tile. Placed in percentages of the tile by
-   ui/feed.ts, so it holds its fraction of the host through every relayout of
-   the wall underneath it; the translate is what puts the shape's own centre
-   over that point rather than its corner. */
+/* On a Mobile feed tile ui/feed.ts places it in percentages; translate centres
+   the shape on that point. */
 .feed-sticker {
   position: absolute;
   translate: -50% -50%;
@@ -702,22 +449,10 @@
 }
 
 /* ---- An archive or a folder (packCard() in canvas/renderers.ts) ----------
-   Drawn as a folder: a tab standing up off the top-left of a front panel, the
-   name and the button on the panel. The item keeps its rectangle for hitting,
-   marquee and the ring - a sticker's bargain - and gives up everything that
-   paints that rectangle: its paper, the hover hairline, the plate, and the
-   shadow twin (NO_TWIN in canvas/items.ts). The shadow is a drop-shadow on the
-   panel instead, so it follows the tab.
-
-   Stylised rather than a card with a tab stuck on: two flat panels and no
-   hairline anywhere, the way a folder icon is drawn. The back, with its tab, is
-   the darker; the front stands a little lower and carries the lettering. Both
-   are the paper leaned toward the accent rather than a manila of their own, so
-   the folder is in the board's pigments. An archive's tab is a zip.
-
-   The panels are elements (packCard() builds them) rather than pseudos, because
-   the lettering has to paint over both and a pseudo behind it would have to
-   escape the card's own background to get there. */
+   Drawn as a folder; an archive's tab is a zip. The item keeps its rectangle
+   for hitting and the ring but paints nothing (no shadow twin: NO_TWIN); the
+   drop-shadow on the panels follows the tab. The panels are elements, not
+   pseudos, so the lettering can paint over both. */
 :is(.item[data-type="archive"], .item[data-type="folder"], .pack-card) {
   --pack-tab: 20px;
   /* How far the front stands below the back's shoulder. */
@@ -735,20 +470,18 @@
   --pack-front: color-mix(in srgb, var(--accent) 16%, var(--paper-card));
   --pack-back: color-mix(in srgb, var(--accent) 42%, var(--paper-card));
   --pack-zip: color-mix(in srgb, var(--ink) 40%, var(--pack-back));
-  /* A folder's corners, not the card's: soft at every whimsy tier, since a
-     square-cornered folder stops reading as one. */
+  /* A folder's own corners, not the card's. */
   --pack-r: 10px;
   --card-pad-y: 14px;
   padding-top: calc(var(--pack-tab) + var(--pack-lip) + var(--card-pad-y));
   background: none;
   box-shadow: none;
-  /* Visible, so the drop-shadow is not cut off at the box. The name is clamped
-     below instead, and .item-body still clips at the item. */
+  /* So the drop-shadow is not cut off; the name is clamped below instead. */
   overflow: visible;
   filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--shade) 14%, transparent))
           drop-shadow(0 4px 8px color-mix(in srgb, var(--shade) 12%, transparent));
 }
-/* No bookplate rule: it is what made this a card. */
+/* No bookplate rule. */
 .pack-card::after { content: none; }
 .pack-card > * { position: relative; }
 .pack-card > :is(.pack-back, .pack-front) {
@@ -759,9 +492,7 @@
   border-radius: var(--pack-r);
   pointer-events: none;
 }
-/* The back, and the tab standing up off its left shoulder: the tab overlaps
-   the panel by its radius so the two are one shape, and its right edge is
-   cut on a slope, as a folder's is. */
+/* The tab overlaps the back by its radius so the two are one shape. */
 .pack-back {
   top: var(--pack-tab);
   background: var(--pack-back);
@@ -788,8 +519,7 @@
       transparent 0 3px, var(--pack-zip) 3px 6px) 12px 10px / var(--teeth) 4px no-repeat;
   background: var(--zip), var(--pack-back);
 }
-/* The front, lower than the back's shoulder, parted from it by a shadow
-   alone. A highlight along its top edge read as a white line. */
+/* Parted from the back by a shadow alone; a highlight reads as a white line. */
 .pack-front {
   top: calc(var(--pack-tab) + var(--pack-lip));
   background: var(--pack-front);
@@ -805,20 +535,17 @@
   border-color: transparent;
   background: var(--paper-card);
 }
-/* At the index rung the folder stays and its lettering goes: the body is not
-   hidden for these (item-chrome.css), and the head is set on the front. */
+/* Far out the folder stays and its lettering goes (item-chrome.css keeps the
+   body); the head sits on the front. */
 #world.zoom-far .pack-card > :not(.pack-back, .pack-front) { visibility: hidden; }
 #world.zoom-far .item:is([data-type="archive"], [data-type="folder"]) > .far-head {
   top: calc(var(--pack-tab) + var(--pack-lip));
 }
-/* The far rung's edge rule does not reach these, but the front's own lip
-   is detail the rung takes off everything else. */
+/* The far rung's edge rule does not reach the front's lip. */
 #world.zoom-far .pack-front { box-shadow: none; }
 
-/* The folder along the whimsy axis. Middle is the flat icon above. Softish
-   is the one on a desk: rounder, a tab with no cut, and a sheet of paper
-   standing up out of it. Harsh is drawn, not shaded - ink hairlines round
-   both panels, square corners, no shadow, the back in the accent. */
+/* Whimsy: Softish (0) is rounder with a sheet of paper standing out; Harsh (2)
+   is ink lines, square, no shadow. */
 :root[data-whimsy="0"] .pack-card {
   --pack-r: 16px;
   --pack-lip: 11px;
@@ -835,9 +562,7 @@
   border-radius: var(--pack-r) var(--pack-tab-r) 0 0;
   clip-path: none;
 }
-/* The fillet: the inside corner where the tab's edge meets the back's top,
-   rounded like every other corner of it. Drawn on the card's own ::before,
-   the one free pseudo, in the back's colour just right of the tab. */
+/* The fillet where the tab meets the back, on the card's one free pseudo. */
 :root[data-whimsy="0"] .pack-card::before {
   content: '';
   position: absolute;
@@ -849,8 +574,7 @@
     transparent calc(var(--pack-fillet) - 0.5px), var(--pack-back) var(--pack-fillet));
   pointer-events: none;
 }
-/* The sheet: between the panels, so it is drawn on the back and the front
-   covers its foot. Right of the tab, so an archive's zip stays in view. */
+/* The sheet of paper: on the back, right of the tab so the zip stays in view. */
 :root[data-whimsy="0"] .pack-back::after {
   content: '';
   position: absolute;
@@ -874,16 +598,11 @@
   --pack-zip: var(--paper-card);
   filter: none;
 }
-/* Every line here is an inset shadow or a gradient, never a border: Firefox
-   rounds a border up to whole device pixels under the board's zoom, and a
-   bordered tab came out heavier than the lines it meets. The tab's are
-   gradients: an offset inset shadow left a faint line along its open foot.
-
-   No line is hidden under anything, either. The back's top edge starts where
-   the tab ends rather than running under it: a tab laid over a line to hide
-   it left a sub-pixel seam where the line showed through. With nothing under
-   it, the tab reaches two hairlines into the back, fill over the same fill,
-   because two fills that only abut leave a seam of their own. */
+/* Inset shadows or gradients, never borders: Firefox rounds a border up to
+   whole device pixels under zoom. The tab uses gradients (an inset shadow
+   leaves a line along its open foot). The back's top edge starts where the tab
+   ends and the tab overlaps the back by two hairlines; either other way leaves
+   a sub-pixel seam. */
 :root[data-whimsy="2"] .pack-card {
   --h: var(--board-hairline);
   /* Harsh's edge: the ink in the light, a dimmer line in the dark (tokens.css 3c). */
@@ -900,9 +619,8 @@
               inset calc(-1 * var(--h)) 0 0 var(--line),
               inset 0 calc(-1 * var(--h)) 0 var(--line);
 }
-/* A plain box of a tab, open at its foot. The left edge runs the tab's
-   whole depth, over the back's own left edge; the right one stops a hairline
-   short, level with the back's top edge, so it does not poke through it. */
+/* The right edge stops a hairline short so it does not poke through the back's
+   top edge. */
 :root[data-whimsy="2"] .pack-back::before {
   --edges:
     linear-gradient(var(--line), var(--line)) left top / 100% var(--h) no-repeat,
@@ -922,31 +640,9 @@
 }
 
 /* ---- A model on a card (canvas/model.ts) ---------------------------------
-   The canvas fills the card above the filename and takes the pointer, because
-   dragging it turns the model rather than moving the item. Everything around
-   it - the padding, the name - still drags the card, which is the same bargain
-   the audio scrubber and the link anchor make. */
-/* Tighter than a card of type, and that is the difference between a plate and a
-   mount. The 15/16 in items.css is set for a card whose contents are *lines* -
-   a filename, a duration, a URL - where the margin is what stops the text
-   reading as though it had been printed off the edge. A model is a picture, and
-   the picture is already inset twice before this padding is reached: it is
-   fitted to its bounding *sphere*, which for anything longer than it is wide
-   leaves air on the long axis, and FIT_MARGIN in canvas/model.ts adds more so a
-   cube seen corner-on cannot clip. Stacking a plate's margin on top of those
-   two was three insets doing one job, and what it drew was a small part in the
-   middle of a large card.
-
-   **Struck from the rule rather than typed in as a number.** The inner rule is
-   printed at --card-rule-gap from the edge, and that dial moves with the whimsy
-   tier - 5px in the middle and 8px at the ornate end. A flat 8 here would have
-   been a comfortable margin on most boards and the model sitting exactly *on*
-   the line at the top of the dial, which is the kind of thing that is only ever
-   found in a screenshot. Four pixels of air inside the rule is the whole rule:
-   the drawing clears the line by the same amount whatever the tier says.
-
-   The name keeps the horizontal margin it always had - it is still a line of
-   type and still wants to sit inside the rule rather than under its ends. */
+   Dragging the canvas turns the model; dragging around it moves the card.
+   Padding is tighter than a text card's (the fit already leaves air), and
+   keyed to --card-rule-gap so the drawing clears the inner rule at every tier. */
 .card-model {
   gap: 6px;
   --card-pad-y: calc(var(--card-rule-gap) + 4px);
@@ -959,61 +655,31 @@
   width: 100%;
   pointer-events: auto;
   cursor: grab;
-  /* Two fingers slide the model, and a drag must not scroll the page out from
-     under it. */
+  /* A drag must not scroll the page. */
   touch-action: none;
 }
 .model-stage.is-turning { cursor: grabbing; }
-/* The photograph the card shows when nobody is turning it - see
-   canvas/model.ts. It stands in the stage's place and has to sit in the box the
-   same way, and `contain` is what makes that exact: the shot is taken at this
-   box's own proportions, measured off it (stageShape() in canvas/model.ts), so
-   containing it here is a scale and nothing else. The framing itself fits the
-   model's bounding sphere to the narrow axis, which is the same measurement at
-   every angle - so a model on a card holds still while you turn it over.
-
-   **Written against .card-model, and the descendant is the whole point.** A
-   bare `.model-still` is one class where `.item-body img` above is a class and
-   a type, so the generic rule out-specified this one and every model still on
-   the board was drawn `cover` - cropped to fill, at a scale the live canvas
-   never used. That is a model that changes size and loses its corners the
-   moment you stop turning it, which is the fault takeShot() was squared off to
-   fix and could not, because the fix was being overruled two files away.
-   Two classes beats a class and a type, whatever the source order says.
-
-   No cursor and no pointer: this is a picture, and a drag on it moves the card
-   like a drag on any other picture does. Turning it over is a menu away. */
+/* The still shown when nobody is turning the model, shot at this box's own
+   proportions (stageShape() in canvas/model.ts), so `contain` only scales it.
+   Keep the .card-model prefix: a bare .model-still loses to `.item-body img`
+   and is cropped. */
 .card-model .model-still {
   flex: 1;
   min-height: 0;
   width: 100%;
   object-fit: contain;
-  /* The stage draws on a transparent buffer, so a still of a pale model on a
-     pale card is the same picture the canvas would have shown. */
+  /* Transparent, like the live stage. */
   background: none;
 }
-/* And it stays visible however far out the board goes - as the hundred-pixel
-   twin beside it, which is the same swap every photograph on the board gets.
-   The stage below hides at the detail rung because a WebGL canvas is the most
-   expensive thing on the card and a turned model is a grey smudge out there.
-   The picture is not hidden: taking it away turned every model into an empty
-   card at exactly the zoom where the board stops being a set of things to read
-   and becomes a composition to look at, which is the one job a picture of the
-   model still has out there.
-
-   It used to be kept on the grounds that the still was "an <img> of at most
-   450px, cheaper than any photograph beside it". That stopped being true when
-   shotEdge() started sizing the shot to the card - a large card is photographed
-   at 900px now - so the model takes the twin on the same terms the photographs
-   do, and the two rules that swap it are in items.css beside theirs. */
+/* The still stays at far zoom, swapped for its small twin like a photograph
+   (items.css). */
 .card-model .card-name {
   flex: none;
   font-size: var(--t-tiny);
   color: var(--ink-3);
   font-style: var(--display-italic);
 }
-/* Reading a large STL is a real pause, and the card says so rather than
-   sitting empty. Replaced by the drawing, or by the reason there is not one. */
+/* Shown while a large file is read, or why there is no drawing. */
 .model-note {
   display: grid;
   place-items: center;
@@ -1027,45 +693,15 @@
   padding: 0 8px;
 }
 .model-note.is-error { color: var(--danger); }
-/* Far out, a turned model is a grey smudge and the canvas is the most
-   expensive thing on the card. Same rung as every other detail (viewport.ts). */
+/* Far out the canvas costs the most and shows nothing (viewport.ts). */
 #world.zoom-far .model-stage { visibility: hidden; }
 
-/* And the filename goes with it, on a card that is showing the part. At this
-   rung every other caption on the board is already down - the item bar, the
-   plate, the label (item-chrome.css) - and this is the same line of type by
-   another route, set at --t-tiny inside the card rather than on a strip under
-   it. At 40% it is four pixels of smear, and the rung exists to take exactly
-   that away. What is left is the picture, edge to edge inside the mount, which
-   is what a photograph beside it shows out here and is the whole of why
-   item-chrome.css stopped drawing this card a headline.
-
-   Only while there is a still: a model still reading, or being turned, has a
-   hidden stage behind this name and the name is all the card has left to say.
-   `flex: none` on the rule above means the picture takes the room back. */
+/* The filename goes too, but only while there is a still; otherwise the name is
+   all the card has left. */
 #world.zoom-far .card-model:has(.model-still) .card-name { display: none; }
 
-/* "No card" on a model - the third reading of the promise the cut-out and the
-   sticky make, which is that the paper goes and what was on it stays. Here the
-   part stays: same size, same place, same view, standing on the board.
-
-   Said here rather than beside the [data-bare] rules in items.css for the reason
-   the sticky's are said next to the sticky's - what has to be cancelled is
-   written here and nowhere else, and `.item[data-bare]` and
-   `.item[data-type="model"]` have the same weight, so a cancel in the other file
-   would win or lose on which sheet the <link> order loaded last.
-
-   The padding goes with it, and that is not the same decision as the one above.
-   On a card the margin is the mount; with no card there is nothing to be
-   mounted on, and a part floating a few pixels inside an invisible box is a
-   part that does not line up with the box you are dragging. Bare means the
-   drawing fills the item, so what you grab is what you see.
-
-   The caption goes too, on the cut-out's terms exactly - see the note beside
-   `.item[data-bare] .item-bar` in items.css. "No card" has to mean no card, and
-   a filename on a hairline strip is the one edge of a frame that never left.
-   The still is the same picture as the stage, so both are covered by one rule
-   and neither needs to know which is showing. */
+/* "No card" on a model (here for the same specificity reason as the note's).
+   Padding and caption go too, so what you grab is what you see. */
 .item[data-type="model"][data-bare] .card {
   background: none;
   box-shadow: none;
@@ -1075,24 +711,12 @@
 .item[data-type="model"][data-bare] .card-name { display: none; }
 
 /* ---- The links that can become players (canvas/embed.ts) -----------------
-   The button is a standing offer, not a state: nothing has been requested from
-   anyone until it is pressed, and it is styled to say so - the same accent a
-   link wears, on the card's own paper, rather than the filled red of a control
-   that is already doing something. The chip's own paper and type stay the
-   board's - a card that dressed the whole of itself in YouTube red or Spotify
-   green would be two more palettes on a board whose whole premise is that you
-   chose the pigments. The one brand colour let in is the logo itself, drawn in
-   embed.ts: a mark is recognisable by its colour and nothing else is, so the
-   green rides on the glyph alone and the chip around it stays ours. */
+   Nothing is requested until the button is pressed. It wears the board's
+   colours; the only brand colour is the logo's (embed.ts). */
 .embed-go {
-  /* Centred both ways by soaking the free space into the margins. A card that
-     was ever played keeps that larger size, and the offer returns to it on
-     reload because nothing may load without a press - so the offer has to look
-     deliberate at any size, not a chip stranded in a corner of a big empty
-     card. `margin: auto` in a flex column does exactly that at every size. */
+  /* Centred: a card once played keeps its larger size after a reload. */
   margin: auto;
-  /* Above the faint provider mark behind it (renderers.ts). The card is the
-     positioned ancestor, so this only needs a layer, not coordinates. */
+  /* Above the faint provider mark (renderers.ts). */
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -1105,9 +729,7 @@
   color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--t-small);
-  /* The display face rides high, and a tight line box lets a button trim its
-     ascenders (most visibly in Firefox). Room for the whole glyph, not the
-     x-height. */
+  /* A tight line box clips the display face's ascenders (Firefox). */
   line-height: 1.4;
   letter-spacing: calc(0.04em * var(--ls-scale));
   cursor: pointer;
@@ -1118,9 +740,7 @@
   .embed-go:hover { background: var(--accent); border-color: var(--accent-text); color: var(--accent-fg); }
 }
 .embed-go svg { width: 17px; height: 17px; flex: none; }
-/* A song title can be long; the button caps at the card and the label ellipses
-   rather than pushing the chip past the edge. min-width:0 lets the flex label
-   shrink below its text; the logo keeps its size (flex:none above). */
+/* A long title ellipses; min-width:0 lets the flex label shrink. */
 .embed-go { max-width: 100%; }
 .embed-go span {
   min-width: 0;
@@ -1128,17 +748,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Far out the button is too small to read or press, and a card zoomed away to a
-   tile wants nothing on it but the stretched mark. So the offer stands down and
-   the watermark is the whole of the card at that distance. */
+/* Far out only the watermark stays. */
 #world.zoom-far .embed-go { display: none; }
 
-/* A plain link card wears the same chip, but as an anchor that opens the page
-   (renderers.ts linkChip). text-decoration off, because the chip is a button
-   shape, not a run of underlined text. Its label is a .card-name so F2 renames
-   it in place - but inside the chip the underlined-accent link-name look is
-   wrong, so it is reset to the button's own label: ink on the card's paper,
-   ellipsed on one line, and following the chip's colour on hover. */
+/* A plain link card wears the chip as an anchor (renderers.ts linkChip). Its
+   label is a .card-name so F2 renames it, so the link-name look is reset. */
 .embed-go { text-decoration: none; }
 .card-link .embed-go .card-name {
   color: inherit;
@@ -1150,17 +764,8 @@
   min-width: 0;
 }
 
-/* The provider's name, faint, behind the offer: filled to the card width and
-   pulled tall. Width from a container-unit font-size (a fraction of the card),
-   height from the scaleY on top of it - the stretch the reference asks for. A
-   fixed cqw is a different fraction of the word on each whimsy face, so this is
-   tuned near the widest (softish) and the card clips any overrun, which is the
-   printed-mark look. Not interactive: the press under it drags the card. */
-/* The mark fills the card's padding box - the inside margin - so the word
-   reaches the inner edges and not the card's bleed. An SVG sized to that box by
-   the four insets; its viewBox is the word's ink and preserveAspectRatio="none"
-   fills it (renderers.ts fitMark), so the word stretches to the margins on every
-   whimsy face with no crop and no guesswork. */
+/* The provider's name, faint, behind the offer: an SVG filling the card's
+   padding box, stretched by preserveAspectRatio="none" (renderers.ts fitMark). */
 .embed-mark {
   position: absolute;
   inset: var(--card-pad-y) var(--card-pad-x);
@@ -1175,17 +780,14 @@
 .embed-mark text {
   font-family: var(--font-display);
   font-weight: calc(var(--display-weight) + 300);
-  /* Upright, not the display face's usual italic - a stamped mark stands
-     straight. Any size: the viewBox normalises it to the box (renderers.ts). */
+  /* Any size will do: the viewBox normalises it (renderers.ts). */
   font-style: normal;
   font-size: 40px;
   fill: var(--ink);
 }
 
-/* The song title lives on the button while the card is an offer (embed.ts), so
-   the top-left copy is only wanted once the player is in - where it is the drag
-   handle, the one surface still ours over a frame that eats every pointer. So
-   it is out of the offer entirely and appears with the frame. */
+/* Shown only once the player is in: the frame eats every pointer, so this is
+   the drag handle. */
 .embed-title {
   display: none;
   position: relative;
@@ -1200,8 +802,6 @@
   white-space: nowrap;
 }
 
-/* Taken. The title appears as the drag handle. Cursored as the grip it is; the
-   frame takes everything under it. */
 .card.has-embed { gap: 6px; }
 .card-embed.has-embed .embed-title {
   display: block;
@@ -1219,47 +819,22 @@
   border-radius: var(--radius-xs);
   pointer-events: auto;
 }
-/* A video is letterboxed against black because that is what a film is shown
-   against, and any other colour reads as a bug in the player. */
 .embed-frame[data-provider="youtube"] { background: #000; }
 
-/* Spotify's player, made to sit on this board rather than on Spotify.
-   ---------------------------------------------------------------------------
-   Only so much of this is ours to decide, and it is worth being exact about
-   which: inside the frame is Spotify's document on Spotify's origin, and no
-   stylesheet of ours reaches across that boundary - by design, and there is no
-   version of the web where it does not. There is no colour lever left to pull:
-   the player takes its own from the artwork, and the one query parameter that
-   changes it, `theme=0`, only makes it darker. So the card holds the player as
-   it comes.
-
-   Everything else here is the ring around it, which is all ours: the card's own
-   paper behind the frame so the corners are this app's radius and not the
-   twelve-pixel one their generator writes inline while the frame loads, the
-   hairline that every other card wears, and a width and height (embed.ts) sized
-   so the player's own compact layout lands in the box with no scrollbar across
-   it and no dead band above or below. The result is a Spotify card that reads
-   as one of ours holding a player, rather than a rectangle of somebody else's
-   interface pasted on top. */
+/* Spotify's player is cross-origin, so only the ring around it is ours. Its
+   size is set in embed.ts to fit their compact layout with no scrollbar. */
 .embed-frame[data-provider="spotify"] {
   background: var(--paper-2);
   border-radius: var(--leaf);
-  /* The player draws its own rounded corners at a radius it picked. Clipping to
-     ours means the two never disagree at the corner, which is the single most
-     obviously-foreign thing about an embed at rest. */
+  /* Clip the player's own corner radius to ours. */
   overflow: hidden;
 }
-/* The card behind a Spotify player closes up: their layout carries its own
-   padding, so ours on top of it reads as a mat around a picture that did not
-   ask for one. */
+/* Their layout has its own padding. */
 .card.has-embed[data-provider="spotify"] { gap: 4px; }
 
-/* Nothing to see at a distance, and a cross-origin frame is the most expensive
-   thing on the board to keep composited. */
+/* A cross-origin frame is expensive to composite. */
 #world.zoom-far .embed-frame { visibility: hidden; }
 
-/* The anchor stands down at far zoom, for the reason the grips and the caption
-plates do: below a third of size a card is a coloured tile, and a click on
-   one is a click on the board rather than a considered press on a line of text
-   five pixels tall. Opening a tab is not a thing to do by accident. */
+/* Far out the text is too small to press on purpose; no opening tabs by
+   accident. */
 #world.zoom-far .card-link .card-name { pointer-events: none; }

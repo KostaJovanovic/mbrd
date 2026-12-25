@@ -44,11 +44,8 @@
   pointer-events: none;
 }
 .item-label[hidden] { display: none; }
-/* The name as stem and extension (fillCaption, canvas/item-dom.ts): the stem
-   gives way, fading out over its last letters where it is too long, and the
-   extension keeps its place on the right whatever the length. A mask rather
-   than a painted gradient, because the plate is paper, a fence's tint, or no
-   plate at all on Harsh. A rename puts plain text back, so it edits as before. */
+/* Stem and extension (fillCaption, canvas/item-dom.ts): the long stem fades, the
+   extension stays. A mask, since the plate behind varies or is absent. */
 .item-label:has(> .item-label-stem):not([hidden]) { display: flex; }
 .item-label-stem {
   flex: 0 1 auto;
@@ -80,26 +77,10 @@
    Below the rule it exempts so document order wins the tie. */
 #world.zoom-far .item[data-type="fence"] .item-label:not([hidden]) { display: block; }
 
-/* ---------------------------------------------------------------------------
-   The index rung: what a card is between 40% and 10%.
-
-   Three rungs, each a different kind of answer:
-     detail   >= 40%    the card, as built
-     index    40 - 10%  what it is, and what it is called
-     swatch   < 10%     picture, tint or paper — no text at all
-
-   Nothing to look at (text, link, model, ...) — a specimen label: kicker,
-   rule, name. A picture — edge to edge, no caption. A note — its tint and
-   its opening line. Where the name sits tells you whether there is anything
-   to look at.
-
-   One element (.far-head) draws all of it. Size is in screen units (--iz),
-   capped against the card so a small card does not wear type taller than
-   itself.
-   --------------------------------------------------------------------------- */
+/* Zoom rungs: detail (>= 40%), index (40-10%: kind and name, drawn by
+   .far-head), swatch (< 10%: no text). Pictures get no head. */
 #world.zoom-far .item {
-  /* 14 screen px, capped at 18% of the card's height. Everything else is
-     derived from this so the head cannot drift out of proportion. */
+  /* 14 screen px, capped at 18% of the card's height; the rest derives. */
   --ix-name: min(calc(14px * var(--iz, 1)), calc(var(--half-h, 60px) * 0.36));
   --ix-kind: calc(var(--ix-name) * 0.62);
   --ix-pad:  calc(var(--ix-name) * 0.72);
@@ -125,23 +106,12 @@
 }
 /* :not(.is-editing) so a card being typed into keeps showing its content. */
 #world.zoom-far .item:not(.is-editing) > .far-head:not([hidden]) { display: flex; }
-/* No head over a picture — a photograph is its own name at any size. As
-   specific as the rule above, which it has to beat: one class short, it lost,
-   and an audio sleeve wore its kind and name across the art.
-
-   Two classes answer "is there a picture here", and the second is a model's.
-   image and video never reach these rules at all (wantsHead in
-   canvas/item-dom.ts builds them no head), but a model card is built like a
-   card that has nothing to look at and then, most of the time, has a
-   photograph of the part in it - the WebP still canvas/model.ts takes the
-   moment you stop turning it. That is a picture on the same terms the sleeve
-   is, so it takes the head off on the same terms too. A model with no still -
-   still reading, being turned, or unreadable - has nothing to look at out here
-   and keeps its label. */
+/* No head over a picture: an audio sleeve or a model's still (canvas/model.ts);
+   images and videos get no head at all (wantsHead). Must be as specific as the
+   rule above. */
 #world.zoom-far .item:not(.is-editing):has(.card-cover, .model-still) > .far-head:not([hidden]) { display: none; }
 
-/* The kind and its underline. The rule runs the card's measure, not the full
-   width, because a specimen label is ruled inside its margins. */
+/* The kind and its underline, inside the margins. */
 .fh-kind {
   flex: none;
   font-family: var(--font-display);
@@ -173,17 +143,13 @@
   overflow-wrap: anywhere;
 }
 
-/* A note: no kind, no rule, centred. Four lines because there is no kicker
-   above and a note's name is a sentence, not a filename. */
+/* A note: no kind or rule, centred, four lines. */
 #world.zoom-far .item[data-type="note"] > .far-head { justify-content: center; }
 #world.zoom-far .item[data-type="note"] .fh-kind { display: none; }
 #world.zoom-far .item[data-type="note"] .fh-name { -webkit-line-clamp: 4; }
 
-/* Audio without a sleeve keeps its play button — the one control worth hitting
-   from across a board. The head takes one line of name at the top and the
-   button centres below (media.css). No kind above the name: the button says
-   what the card is, and the kind and its rule took the room the button needed,
-   which pushed it off the card's foot. */
+/* Sleeveless audio keeps its play button (media.css): one line of name, no
+   kind, or the button falls off the foot. */
 #world.zoom-far .item[data-type="audio"]:not(:has(.card-cover)) > .far-head {
   bottom: auto;
   height: var(--ix-head);
@@ -210,16 +176,9 @@
   pointer-events: none;
   z-index: 1;
 }
-/* Body hidden for every card that grew a head — it is the smear the head
-   replaced. Two cards keep theirs. Audio, because its play button survives the
-   rung. And any card the rule above took the head *off*: the head is the only
-   thing the body was hidden for, so a card still showing a picture out here
-   must not be emptied behind a label that is not drawn. That second exemption
-   is a model's - it is why a part photographed onto its card stays a picture
-   all the way out, the same as a photograph beside it, rather than becoming a
-   blank card wearing the word "obj". Same test as the rule above, and they have
-   to stay the same test. Archives and folders keep theirs as well: the folder
-   is the picture, and cards.css empties it of lettering for the head. */
+/* Hide the body behind a head, except audio (play button), archives and folders
+   (the folder is the picture) and cards with a picture: that test must match the
+   rule above. */
 #world.zoom-far .item:not(.is-editing):not([data-type="audio"]):not([data-type="archive"]):not([data-type="folder"]):not(:has(.card-cover, .model-still)):has(> .far-head:not([hidden])) .item-body { display: none; }
 /* ---------------------------------------------------------------------------
    Cheap mode: what the board stops paying for while it is being moved.
@@ -230,9 +189,7 @@
   backdrop-filter: none;
 }
 
-/* Resize handles. --iz keeps them a constant size on screen at every zoom.
-   The grip is an invisible hit area; the drawn mark is a heavier stretch of
-   the selection ring at each corner (see .item::before). */
+/* Item bar off at the far rung. */
 #world.zoom-far .item-bar { display: none; }
 /* Fence plate survives — it is the region's only hit area and its label is
    still legible at this zoom. */
@@ -242,6 +199,7 @@
    the compositor still has to paint, one per item. */
 #world.zoom-far .item-shadow { display: none; }
 
+/* Resize handles: an invisible hit area, constant on screen via --iz. */
 .grip {
   position: absolute;
   /* Capped at half the ring so opposite marks meet without crossing. */
@@ -255,11 +213,8 @@
    be promising something the app then declines. */
 .item[data-locked] .grip { display: none; }
 
-/* The two corner badges: the anchor (.item-locked) and the pin (.item-pin).
-   Each sits where the NE grip would have been - neither card has grips - and
-   shows while the card is hovered or selected. Both are buttons: a press
-   takes the anchor off, or lets the pin go for ten seconds (canvas/items.ts).
-   A small disc so the glyph reads on any picture and the press has a target. */
+/* Anchor and pin badges, where the NE grip would be. Buttons: canvas/items.ts
+   takes the anchor off, or releases the pin for ten seconds. */
 .item-badge {
   position: absolute;
   top:   calc(var(--sel-edge) * -1 - 10px * var(--iz));
@@ -272,9 +227,7 @@
   padding: 0;
   /* --board-hairline, not --hairline: this box is inside the world transform. */
   border: var(--board-hairline) solid var(--rule-2);
-  /* A disc on the soft tiers and a square at Harsh: a badge, not a circle with a
-     meaning. Times --iz like its size, since --radius-pill is a real length now
-     (tokens.css) and a board zoomed far out makes this box large in the world. */
+  /* Times --iz: --radius-pill is a real length (tokens.css). */
   border-radius: calc(var(--radius-pill) * var(--iz));
   background: var(--paper-card);
   color: var(--ink-2);
@@ -290,28 +243,16 @@
   .item-badge:hover { color: var(--accent-text); border-color: var(--accent-text); }
 }
 .item-badge:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: 1px; }
-/* Off from the chrome rung (40%) down, with the labels and the item bar: that
-   far out a badge is clutter on a card too small to press it on. */
 #world.zoom-far .item-badge { display: none; }
-/* Grips survive two rungs below the chrome drop and go at 15%
-   (RESIZE_MIN_ZOOM in viewport.ts): that far out a card is carried, not
-   sized. No grip on screen is no grip under the pointer, so this rule is
-   the whole refusal. The corner marks go with them, and the ring turns
-   dashed - a selection that moves and does not stretch. */
+/* Grips go at 15% (RESIZE_MIN_ZOOM, viewport.ts); this rule is the whole
+   refusal. A dashed ring says it moves but does not stretch. */
 #world.zoom-no-resize :is(.grip, .ring-mark) { display: none; }
 #world.zoom-no-resize .item-ring::before { border-style: dashed; }
 
-/* The corner mark — the selection ring drawn heavier at each corner, in the
-   ring's own layer (#item-rings, canvas.css) so no card covers it. Sized and
-   placed as the grip it marks, which stays on the card to take the press.
-   Shown only where the card has grips. Only the two outward-facing borders
-   are drawn; the inward pair would close it into a floating box.
-   A border width floors to whole device pixels before the zoom transform, so
-   zoomed in past about 160% the corner's 3.2 * --iz and the ring's 2 * --iz
-   both floored to one pixel and the corners vanished into the ring. The floor
-   is one device pixel past the ring as it is actually drawn.
-   The lines are the mark's own border and not a pseudo-element's: four more
-   boxes to style for every selected card. */
+/* The corner mark, in #item-rings (canvas.css) so no card covers it; the grip
+   stays on the card to take the press. Borders floor to device pixels before
+   the zoom transform, hence the max(): past 160% the mark would otherwise
+   match the ring. */
 .ring-mark {
   --px: var(--device-px, 1px);
   --sel-ring: max(var(--px), round(down, calc(var(--sel-line) * var(--iz)), var(--px)));
@@ -325,13 +266,11 @@
   transition: border-width var(--dur-fast) var(--ease);
 }
 .item-ring[data-grips]:not([data-locked], [data-type="fence"].is-rolled) .ring-mark { display: block; }
-/* Thickens under the pointer / while dragging. Grows inward from the ring's
-   outer edge so the line stays in place. The hover is the grip's, carried to
-   its mark by swellMark() in canvas/items.ts. */
+/* Thickens inward on hover (swellMark(), canvas/items.ts) and while
+   dragging. */
 .item-ring.is-resizing .ring-mark,
 .ring-mark.is-swell { --grip-swell: 1.6; }
-/* Corner radius follows the item's own curve. R offset outward by d gives
-   R + d, staying concentric at every zoom. */
+/* Concentric with the item's corner. */
 .ring-mark[data-g="nw"] {
   border-right-width: 0; border-bottom-width: 0;
   border-radius: var(--mark-radius) 0 0 0;
@@ -400,9 +339,7 @@
   height: var(--grip-out);
 }
 
-/* Debug: paint every grab hitbox, corners and sides. Toggled by
-   mbrd.debugGrips() or the #grips hash. The sides take a lighter wash, so
-   where a corner laps onto a side strip the two still read apart. */
+/* Debug: paint the hitboxes (mbrd.debugGrips() or #grips). */
 [data-debug-grips] .grip::before {
   background: color-mix(in srgb, var(--select) 28%, transparent);
   outline: max(1px, calc(1px * var(--iz))) solid var(--select);
@@ -551,13 +488,10 @@
   --sh-grow: 1;
 }
 :root.is-tour-edit .item.is-selected { cursor: default; }
-/* On tour, only the stop on show takes input, and in it only play: no links,
-   and no viewer or move (canvas/input.ts). A press anywhere else lands on the
-   board, which steps the tour on. `is-spot` is canvas/items.ts's setSpot(). */
+/* On tour only the spot (setSpot(), canvas/items.ts) takes input, and only
+   play (canvas/input.ts). A press elsewhere steps the tour. */
 :root.is-touring .item:not(.is-spot),
 :root.is-touring .item:not(.is-spot) *,
 :root.is-touring .item.is-spot a { pointer-events: none; }
-/* In the editor, a stop chip or a card's number under the pointer leaves that
-   stop lit and fades the rest. The shadow and ring twins fade with their
-   card, or the faded cards stand on full-strength slabs. */
+/* Editor stop hover: others fade, shadow and ring twins included. */
 :root.is-stop-peek :is(.item, .item-shadow, .item-ring):not(.is-spot) { opacity: 0.25; }

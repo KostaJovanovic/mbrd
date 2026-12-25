@@ -1,13 +1,6 @@
-// Letting go of the bytes an Optimize left behind, without letting go of the
-// history that names them. Two claims survive an optimise: the card's own
-// meta.was, and the ledger, which keeps the card as it was on the before side
-// of the step. discardOriginals() ends the first and replaceOldVersions() the
-// second - by rewriting, not by deleting, so every step still draws.
-//
-// What must hold: no step is lost, nothing still names a freed file, and a
-// step from before the optimise comes back with the *new* picture on it. The
-// old alternative was deleting the timeline outright, which is what these
-// tests exist to keep from creeping back.
+// Freeing the files an Optimize left behind: discardOriginals() ends meta.was,
+// replaceOldVersions() rewrites the ledger. No step is lost, nothing names a
+// freed file, and old steps show the new picture.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,11 +26,8 @@ const recorded = () => [...timelineHashes(serializeTimeline())].sort();
 beforeEach(() => { fresh(); });
 
 test('an optimise is a step of its own, under a label the strip can read', () => {
-  // It always was one; it rendered as "Changed 4 cards" with the ordinary pen,
-  // because KINDS in ui/timeline-view.ts keys off the label's first word and
-  // had no 'Optimize'. Now it does, so this is the string holding the two
-  // together: rename it in swapAssets() and the icon silently goes back to
-  // being a pen.
+  // KINDS (ui/timeline-view.ts) keys off the label's first word: renaming it in
+  // swapAssets() silently loses the icon.
   const [card] = addItems([pic()]);
   swapAssets([{ id: card.id, asset: NEW }]);
   const last = timelineSteps().at(-1);
@@ -71,9 +61,7 @@ test('the card keeps the picture it shows, and loses only the memo', () => {
 });
 
 test('a field the card no longer has is dropped, not left dangling', () => {
-  // The .dng an Optimize threw away: the card has drawn the developed picture
-  // since the day it arrived, so there is no current version to put in its
-  // place. A step that kept naming it would name a file that is not there.
+  // A discarded .dng source has no replacement, so steps must drop the field.
   const [card] = addItems([pic({ meta: { source: RAW, thumb: THUMB } })]);
   swapAssets([{ id: card.id, asset: NEW, dropSource: true }]);
 
@@ -87,9 +75,7 @@ test('a field the card no longer has is dropped, not left dangling', () => {
 });
 
 test('the undo stack goes, because its closures know a board that is gone', () => {
-  // Running one would put back a card whose picture has just been freed. The
-  // ledger is the thing being kept here; undo is not, and dropStacks() is the
-  // one door that ends the second without the first.
+  // Undo would put back a freed picture. dropStacks() ends undo, not the ledger.
   const [card] = addItems([pic()]);
   swapAssets([{ id: card.id, asset: NEW }]);
   assert.ok(historyDepth().undo > 0);

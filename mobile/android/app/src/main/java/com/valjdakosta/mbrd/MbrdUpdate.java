@@ -37,36 +37,19 @@ import org.json.JSONObject;
  * Updates for the APK, from the releases of KostaJovanovic/mbrd
  * (.github/workflows/release.yml). A port of FileAnalyser's AnrUpdate.java.
  *
- * Only a build with an update feed checks: BuildConfig.UPDATE_FEED, which the
- * release workflow sets with -PmbrdUpdateFeed. A mobile.bat build has none and
- * never checks. A Google Play build must have none either, and must also drop
- * REQUEST_INSTALL_PACKAGES from the manifest: Play forbids an app that updates
- * itself.
+ * Only a build with BuildConfig.UPDATE_FEED checks (the release workflow sets
+ * -PmbrdUpdateFeed). A Google Play build must have none and must drop
+ * REQUEST_INSTALL_PACKAGES: Play forbids an app that updates itself.
  *
- * The feed is GitHub's API answer for the latest release. There is no update
- * file in the release: the answer gives the tag (v0.310.0), and for the asset
- * named mbrd-android-<version>.apk its download URL, its size and the SHA-256
- * digest GitHub computed for it.
+ * The feed is GitHub's latest-release API answer: the tag, and for the asset
+ * mbrd-android-<version>.apk its URL, size and SHA-256 digest. A check sends
+ * one HTTPS request to api.github.com, nothing about any board.
  *
- * At most one check a day, at start-up, unless the panel's "Check for updates
- * automatically" is off (setAuto, from the page). A newer tag downloads in the
- * background, and the page's sidebar shows an Update row (the "update" event,
- * MbrdShell). Where Data Saver restricts background data on a metered network
- * nothing downloads, and a press on the row downloads it in the foreground,
- * with the row counting. The panel's "Check for updates" answers on the page
- * too: the row for a new version, the page's toast otherwise. Nothing here
- * opens a dialog (research/old/done-2026-09-15.md, R7). Android's own
- * install-confirm screen, below, is the system's. Every download checks its SHA-256, its package name
- * and that its versionCode is higher, and an install writes it into a
- * PackageInstaller session. On Android 12 and later the session asks for no
- * confirm screen (USER_ACTION_NOT_REQUIRED), which Android grants to an app
- * that updates itself: the update installs and mbrd closes. Where Android
- * still wants a yes - an older version, or a case it does not allow - the
- * session reports that, and InstallStatus opens the confirm screen. Android
- * itself refuses an APK signed with another key, so the signature check is
- * the platform's. Play Protect can still scan the new APK either way.
- *
- * What a check sends: one HTTPS request to api.github.com. Nothing about any board.
+ * At most one check a day. Nothing here opens a dialog: the page shows an
+ * Update row or a toast. Data Saver on a metered network defers the download
+ * to a press. Every download checks SHA-256, package name and a higher
+ * versionCode; Android itself refuses another signing key. Android 12+ installs
+ * without a confirm screen where it allows it, else InstallStatus opens one.
  */
 // Public, because Android creates the nested InstallStatus receiver by name.
 public final class MbrdUpdate {
@@ -132,9 +115,8 @@ public final class MbrdUpdate {
                     announce.send("none", "", 0, "");
                     say("Android did not take the update. mbrd tries again at the next start.");
                 } else if (waiting != null) {
-                    // Back to an offer, as download() does: a no on Android's
-                    // confirm screen left a Ready row whose file was gone, and
-                    // a press did nothing. On a yes Android closes mbrd.
+                    // Back to an offer, as download() does: the file is gone, so
+                    // after a no on Android's screen a Ready row would do nothing.
                     offerLater(waitingVersion, waiting);
                 } else {
                     announce.send("none", "", 0, "");

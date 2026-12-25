@@ -1,9 +1,5 @@
-// The native menu, and the one thing that can go wrong with it quietly.
-//
-// Every menu entry names a command by string - a name that matches nothing
-// draws, is clickable, and does nothing, the same failure tests/icons.test.js
-// guards against for the icon sprite. Checked against the real command
-// object, not commands.ts's source text, since the surface spans five modules.
+// Every native menu entry names a command by string, and a wrong name silently
+// does nothing. Checked against the real command object, which spans modules.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

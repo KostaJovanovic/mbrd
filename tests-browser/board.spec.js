@@ -29,8 +29,7 @@ test('with snapping on, a drop moves a card by whole cells', async ({ app }) => 
     await cmd(app, 'undo');
     await settle(app);
   }
-  // The card itself may start off the lattice; every drop lands on it, so the
-  // drops differ from each other by whole cells.
+  // The card may start off the lattice, so compare drops with each other.
   for (const it of landed.slice(1)) {
     expect(Math.abs((it.x - landed[0].x) % step)).toBeCloseTo(0, 6);
     expect(Math.abs((it.y - landed[0].y) % step)).toBeCloseTo(0, 6);
@@ -119,7 +118,7 @@ test('an edit redraws only the marks it changed on the Timeline', async ({ app }
 
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('belowTitle', 'on'));
-  // Spiral, the default: a disc, which hung by its rounded top was a cone.
+  // Spiral, the default, is a disc: its top must be cut flat.
   expect(await app.evaluate(() => window.mbrd.board.arrangement)).toBe('spiral');
   // Cards of one size: with mixed sizes a single tall card can still reach the
   // cut alone, which the seeded shape test in tests/layout.test.js rules out.
@@ -158,8 +157,7 @@ test('Rearrange with "keep cards below the title card" hangs the block under the
   expect(out.foot - out.top).toBeLessThanOrEqual(out.step * 1.5);
   // ...is centred under the title...
   expect(Math.abs(out.middle - out.titleX)).toBeLessThanOrEqual(out.step);
-  // ...and its top is cut flat: a row of cards, not the one at a disc's point.
-  // The bottom row is checked too, because a cut on the wrong edge passed this once.
+  // ...and its top is cut flat, not its bottom.
   expect(out.firstRow).toBeGreaterThanOrEqual(3);
   expect(out.firstRow).toBeGreaterThan(out.lastRow);
 });

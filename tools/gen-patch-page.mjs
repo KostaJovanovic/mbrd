@@ -2,11 +2,10 @@
 //
 //   node tools/gen-patch-page.mjs [output-path]
 //
-// Takes index.html's <head> (fonts, cascade, pre-paint script) and appends the
-// changelog as prose. No sidebar, no toolbar, no bundle — a document only.
-// The pre-paint script is copied byte-for-byte (same CSP hash) and dresses the
-// page in the reader's saved look. The markup and patch.css are shared with
-// web/privacy.html, which is written by hand. main.ts's isPatch branch is not dead — sw.js precaches this page.
+// Takes index.html's <head> and appends the changelog: a document, no bundle.
+// The pre-paint script is copied byte for byte (same CSP hash). patch.css and
+// the markup are shared with the hand-written web/privacy.html. main.ts's
+// isPatch branch is not dead: sw.js precaches this page.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -94,21 +93,9 @@ const esc = s => s
   .replace(/·/g, '&middot;').replace(/‑/g, '&#8209;');
 
 /**
- * The app's name set in the app's face, the same `.wm` the app itself uses.
- *
- * Runs on the *output* of inline(), after escaping and after the three marks,
- * so the span it adds is the only unescaped markup in the string and cannot be
- * produced by anything in patch-notes.md.
- *
- * Two exclusions, both because the name is not always the name. `<code>` spans
- * are stepped over whole - `mbrd.cmds.connectSelection()` is a handle somebody
- * types, and a wordmark in the middle of a code span is the mark appearing
- * where it means nothing. And a preceding `.` or word character keeps it off a
- * file extension, so "a .mbrd file" stays a format being named.
- *
- * Lookahead is used freely here and would be a bug in web/assets/js - this file
- * runs in Node, not in a browser, so the Safari floor tests/engine-floor.test.js
- * guards does not apply to it.
+ * The app's name in the app's face (`.wm`). Runs after escaping, so the span
+ * cannot come from patch-notes.md. Skips <code> spans and a name after `.` or a
+ * word character (".mbrd").
  */
 const wordmark = html => html
   .split(/(<code>[\s\S]*?<\/code>)/)
@@ -148,25 +135,10 @@ function buildRelease(r) {
 }
 
 /**
- * The page.
- *
- * Everything index.html loads is taken as one slice rather than matched tag by
- * tag: from its first font preload to the end of its head is a contiguous run
- * holding the two preloads, the stylesheets in cascade order, and the
- * pre-paint script that puts the saved look on <html> before anything is drawn.
- * Lifted rather than listed, so a stylesheet added to the app dresses this page
- * in the same commit, still in the right place in the cascade - and so the look
- * restore is the same bytes and therefore the same CSP hash.
- *
- * **The head and only the head.** index.html's body is not copied; see the note
- * at the top of this file for what that copy was for and why it went with the
- * sidebar. The one thing it took a moment to notice is that the slice below has
- * to keep carrying the inline script, since it is now the whole of what dresses
- * this page - a page that lost it would render in the default pigment for
- * everybody, silently and only on their own machine.
- *
- * patch.css goes after that slice, which is what makes it last: it is the only
- * sheet here that knows this is a document and not a board.
+ * The page. index.html's head is lifted as one slice (first font preload to
+ * </head>), so stylesheets keep their order and the pre-paint script keeps its
+ * bytes and CSP hash. It must keep that script, or the page silently loses the
+ * reader's look. patch.css goes after it, so it is last.
  */
 function buildPage(shell, releases, entries) {
   const bodyStart = shell.indexOf('<body>');
@@ -180,21 +152,13 @@ function buildPage(shell, releases, entries) {
   if (!/<script>/.test(loads)) {
     throw new Error('the load block carries no inline script - has the pre-paint restore moved?');
   }
-  // Asserted rather than assumed, and this is the assertion that replaced the
-  // one about the bundle. A slice that quietly stopped carrying the sheets
-  // would give a page of unstyled prose, which is a thing somebody would notice
-  // - a slice missing one of them is not.
+  // A slice missing one sheet would not be noticed.
   if (!loads.includes('assets/css/tokens.css') || !loads.includes('assets/css/base.css')) {
     throw new Error('the load block is missing the app cascade - has the head been reordered?');
   }
 
   const stamps = readFileSync(join(ROOT, 'web', 'assets', 'js', 'version.js'), 'utf8');
-  // The app's own count, not the sum of the spans. The two agree as long as the
-  // releases tile the history from the first commit to this one - but this is
-  // still the number read off version.js rather than added up from the page,
-  // because it
-  // is the number in the foot of the app's sidebar and a reader comparing the
-  // two should find one figure and not two derivations of it.
+  // version.js's count, so it matches the app sidebar's foot.
   const commits = (stamps.match(/const COMMIT_COUNT = (\d+)/) || [])[1] || '';
   const oldest = releases.at(-1);
   const DESC = 'Every version of mbrd, newest first - what was added, what was fixed and '

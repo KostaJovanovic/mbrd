@@ -1,9 +1,5 @@
-// The shelf's index has two kinds of row: a board packed into a blob (every
-// row on the web), or a pointer at a file on disk (desktop only). The
-// second kind's safety is keeping *no* copy - a path row plus a blob is a
-// board in two places with nothing to say which is right. Mostly tests that
-// a blob is absent when it should be, driving library.ts through
-// setStoreBackend() (see memoryStore() in helpers.js).
+// storage/library.ts: a shelf row is a blob (web) or a path to a file (desktop).
+// A path row must keep no blob, or the board is in two places.
 
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -104,8 +100,7 @@ test('a path row is on the shelf, and comes off it whole', async () => {
 });
 
 test('a shelf write after a failed one still writes', async () => {
-  // The chain once ran each write as `then(work, () => {})`: after a rejection
-  // only the empty handler ran, so the next board filed nothing and said it had.
+  // `then(work, () => {})` would skip the next write and report success.
   const set = store.set;
   let fail = true;
   store.set = async (s, k, v) => {

@@ -1,14 +1,8 @@
-// Keeping a board in the cloud: what gets uploaded, and what does not.
-// Against a fake store, not a network - the fake is forty lines and
-// implements the whole CloudStore contract, itself the argument for the
-// contract being that small. Two properties matter most:
-//   - **a re-sync uploads board.json and nothing else** - the reason this
-//     feature splits a board into files rather than pushing the .mbrd the
-//     share path builds. If this breaks, syncing a video board re-uploads
-//     hundreds of megabytes every ten minutes with nothing looking wrong.
-//   - **a remote nobody here wrote is a conflict, not an overwrite** - item
-//     positions are absolute, there is no merge, and the dangerous
-//     direction is silent success.
+// Cloud sync against a fake CloudStore. Two properties matter most:
+//   - a re-sync uploads board.json and nothing else, or a video board re-uploads
+//     hundreds of megabytes silently;
+//   - a remote nobody here wrote is a conflict, not an overwrite: there is no
+//     merge.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,10 +16,8 @@ import { item, realHash } from './helpers.js';
 const enc = new TextEncoder();
 
 /**
- * A Drive made of Maps. Faithful to the three things the engine reasons
- * over: names are unique per folder only by convention, `modifiedTime`
- * moves on every write, and a `put` with a file id replaces rather than
- * adds. Counts writes per name for the "uploaded once, ever" assertions.
+ * A Drive made of Maps. Names are unique only by convention, `modifiedTime`
+ * moves on every write, and `put` with a file id replaces. Counts writes.
  */
 function fakeStore() {
   let nextId = 1;
@@ -144,8 +136,7 @@ test('a first push writes every asset and the board', async () => {
   assert.equal(drive.writes(`${a}.png`), 1);
   assert.equal(drive.writes(`${b}.png`), 1);
   assert.equal(drive.writes('board.json'), 1);
-  // The row the caller must persist: folder found, and the time the store
-  // reported *after* the write, never a local clock.
+  // The row to persist: `seen` is the store's time, never a local clock.
   assert.equal(out.row.provider, 'gdrive');
   assert.ok(out.row.folder);
   assert.ok(out.row.seen);
@@ -185,9 +176,8 @@ test('a new asset on a synced board is the only thing that goes up', async () =>
 });
 
 test('board.json is written after the assets, never before', async () => {
-  // The only durability guarantee here: a push dying mid-way leaves the
-  // previous board.json in place, so the remote is a complete older board,
-  // not a newer one pointing at missing bytes.
+  // A push dying mid-way must leave a complete older board, not a newer one
+  // pointing at missing bytes.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -208,8 +198,7 @@ test('progress counts files, and ends on the total it promised', async () => {
   await pushBoard(drive.provider, 'brd1', boardWith([a, b]), {
     onProgress: (done, total) => steps.push([done, total]),
   });
-  // The last call is always done === total, so a finished job never leaves
-  // a strip sitting at 90%.
+  // The last call is done === total, or the strip sticks.
   assert.deepEqual(steps.at(-1), [3, 3]);
   assert.ok(steps.every(([done, total]) => done <= total));
 });
@@ -236,8 +225,7 @@ test('a push moves an old asset the board no longer names to the trash', async (
 });
 
 test('an asset nobody names yet is left alone while it is young', async () => {
-  // Another machine's push sends its assets before its board.json. Until
-  // that lands, what it sent is named by nothing up there.
+  // Another machine's push sends assets before the board.json naming them.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -322,15 +310,13 @@ test('force overwrites, and re-establishes the baseline', async () => {
   assert.ok(forced.ok);
   assert.notEqual(forced.row.seen, first.row.seen, 'the baseline must move on');
 
-  // The next ordinary push is no longer a conflict, since the baseline is
-  // current again - a force that did not update `seen` would conflict forever.
+  // A force that did not update `seen` would conflict forever.
   const after = await pushBoard(drive.provider, 'brd1', boardWith([a]), { known: forced.row });
   assert.ok(after.ok);
 });
 
 test('a board already up there that this machine has never pushed is a conflict', async () => {
-  // A second machine opening a local board it has never synced - the case
-  // silent overwrite must not happen for.
+  // A second machine that never synced must not silently overwrite.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -364,8 +350,7 @@ test('a pull brings back the board and registers the bytes it names', async () =
   assert.equal(board.title, 'Synced board');
   assert.equal(board.items.length, 2);
   assert.ok(seen);
-  // The bytes, plus the extension that tells a renderer what they are -
-  // drop it and the picture becomes a blob: URL nothing will draw.
+  // Without the extension nothing can draw the blob.
   assert.ok(getAsset(a));
   assert.equal(getAsset(a).ext, 'png');
   assert.equal(getAsset(a).mime, 'image/png');
@@ -385,16 +370,13 @@ test('a pull does not re-download bytes this browser already holds', async () =>
 
   const [remote] = await remoteBoards(drive.provider);
   await pullBoard(drive.provider, remote);
-  // board.json alone: the asset is already in the store, the ordinary case
-  // of reopening your own board on the machine that made it.
+  // board.json alone.
   assert.equal(fetched, 1);
 });
 
 test('a pull takes bytes off the outgoing board instead of fetching them', async () => {
-  // The board swap empties the asset store before the pull, so without
-  // `reuse` reopening your own synced board re-downloads every photo - not
-  // for lack of the bytes, but because nothing could reach them.
-  // withFreshAssets() hands in the stash; this is the half that uses it.
+  // The board swap empties the asset store before the pull; withFreshAssets()
+  // hands the stash in as `reuse`.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -402,8 +384,7 @@ test('a pull takes bytes off the outgoing board instead of fetching them', async
   const pushed = await pushBoard(drive.provider, 'brd1', boardWith([a, b]));
   assert.ok(pushed.ok);
 
-  // What withFreshAssets() would have set aside, then the empty store the
-  // pull actually runs against.
+  // What withFreshAssets() would set aside.
   const stash = new Map([[a, getAsset(a)], [b, getAsset(b)]]);
   clearAssets();
 
@@ -415,14 +396,13 @@ test('a pull takes bytes off the outgoing board instead of fetching them', async
   await pullBoard(drive.provider, remote, { reuse: stash });
 
   assert.equal(fetched, 1, 'only board.json should have been fetched');
-  // Moved across whole: the bytes, and the extension a renderer needs.
+  // Moved across with its extension.
   assert.equal(await getAsset(a).blob.text(), 'one');
   assert.equal(getAsset(b).ext, 'png');
 });
 
 test('a reused pull still fetches what the stash does not have', async () => {
-  // The ordinary case: a board sharing some photographs with the one being
-  // closed and not others.
+  // A board sharing only some pictures with the one being closed.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -440,8 +420,7 @@ test('a reused pull still fetches what the stash does not have', async () => {
 });
 
 test('a folder with no board in it is not a board', async () => {
-  // What a push dying before its last step leaves. Must not show up in the
-  // list as a board that then fails to open.
+  // What a push dying before its last step leaves.
   clearAssets();
   const drive = fakeStore();
   const root = await drive.provider.store.folder('mbrd', null);
@@ -450,8 +429,7 @@ test('a folder with no board in it is not a board', async () => {
 });
 
 test('a missing asset in the cloud is a hole, not a refusal', async () => {
-  // unpackBoard's bargain: the item keeps its hash, the card comes back if
-  // the bytes ever do, and refusing the whole board over one picture helps nobody.
+  // As unpackBoard does: the item keeps its hash and the board still opens.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -469,8 +447,8 @@ test('a missing asset in the cloud is a hole, not a refusal', async () => {
 });
 
 test('a cloud asset whose bytes do not match its name is a hole, not a picture', async () => {
-  // Registered under the hash it claims, it went into the next .mbrd, and
-  // unpackBoard() then refused that whole file.
+  // Registered under a false hash, it would go into the next .mbrd, which
+  // unpackBoard() then refuses whole.
   clearAssets();
   const drive = fakeStore();
   const a = await stubAsset('one');
@@ -503,9 +481,7 @@ test('an adopted board is filed against the folder it came out of', async () => 
   assert.equal(row.provider, 'gdrive');
   assert.equal(row.folder, 'f9');
   assert.equal(row.seen, 'T');
-  // `file` is null on purpose: a pulled board was never written from here,
-  // so there is no board.json id of ours to replace - the next push finds
-  // it in the listing.
+  // `file` is null: we never wrote this board.json; the next push lists it.
   assert.equal(row.file, null);
 });
 
@@ -517,9 +493,8 @@ test('a provider that cannot sync says so rather than throwing a TypeError', asy
   );
 });
 
-// The automatic push stops on a failure and waits for a gesture. It used to
-// wait for a board load alone, so a reconnect or a Sync now left every later
-// autosave silent, and the other machine opened a stale copy.
+// A failed automatic push waits for a gesture: a reconnect or a Sync now must
+// resume it, or the other machine opens a stale copy.
 test('a stopped automatic push resumes after a sign-in it did not have', () => {
   const stop = { at: 100, signedIn: false };
   assert.equal(syncResumes(stop, 100, false), false, 'still signed out: stay stopped, and quiet');

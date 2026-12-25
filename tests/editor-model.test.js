@@ -1,7 +1,5 @@
-// The text editor's model and its Markdown round trip (ui/editor/). The
-// contract the plan names: a file opened and closed untouched keeps its bytes,
-// raw blocks survive an edit elsewhere byte for byte, and every edit is a pure
-// function a test can call without a browser.
+// The text editor's model and Markdown round trip (ui/editor/). An untouched
+// file keeps its bytes, and raw blocks survive an edit elsewhere byte for byte.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,9 +17,7 @@ const at = (b, o) => ({ b, o });
 const md = text => parseMarkdown(text);
 const out = doc => serializeDoc(doc);
 
-// ---------------------------------------------------------------------------
 // Round trip
-// ---------------------------------------------------------------------------
 
 const CORPUS = [
   '',
@@ -92,9 +88,7 @@ test('blocks are read as the renderer reads them', () => {
   assert.equal(blockText(h), 'C#', 'a closing sequence needs a space before it');
 });
 
-// ---------------------------------------------------------------------------
 // Inline
-// ---------------------------------------------------------------------------
 
 const RUN_CASES = [
   [{ text: 'plain' }],
@@ -178,9 +172,7 @@ test('a paragraph that starts like a block is escaped', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // Edits
-// ---------------------------------------------------------------------------
 
 test('Enter splits a paragraph into two paragraphs', () => {
   const e = splitBlock(md('hello world\n'), at(0, 5), at(0, 5));
@@ -276,9 +268,7 @@ test('a task ticks', () => {
   assert.equal(out(doc), '- [x] a\n');
 });
 
-// ---------------------------------------------------------------------------
 // Shortcuts
-// ---------------------------------------------------------------------------
 
 /** Type `text` one character at a time into block 0 of an empty doc, asking for shortcuts as the view does. */
 function type(text, doc = emptyDoc()) {
@@ -318,9 +308,7 @@ test('a .txt takes no shortcuts and no marks', () => {
   assert.equal(out(e.doc), '# x **y**');
 });
 
-// ---------------------------------------------------------------------------
 // Paste and copy
-// ---------------------------------------------------------------------------
 
 test('one pasted paragraph goes in as words, keeping the block it lands in', () => {
   const doc = md('# Head line\n');
@@ -339,9 +327,7 @@ test('a copy is the selection as Markdown, whole blocks as written', () => {
   assert.equal(out(sliceDoc(doc, at(0, 2), at(2, 4))), '**bold** word\n\n| t | u |\n|---|---|\n\nlast');
 });
 
-// ---------------------------------------------------------------------------
 // Find, replace, count
-// ---------------------------------------------------------------------------
 
 test('find is case-blind, and never matches inside raw source', () => {
   const doc = md('Cat cat ![cat](cat.png)\n\n```\ncat\n```\n');
@@ -357,7 +343,7 @@ test('replace all keeps the look of what it replaces', () => {
 });
 
 test('a case-blind find keeps its offsets where lower case is longer', () => {
-  // 'İ'.toLowerCase() is two units, which moved every match after it by one.
+  // 'İ'.toLowerCase() is two units.
   const doc = md('İstanbul foo bar\n');
   assert.deepEqual(findAll(doc, 'FOO'), [{ b: 0, from: 9, to: 12 }]);
   assert.equal(out(replaceAll(doc, 'foo', 'X').doc), 'İstanbul X bar\n');

@@ -59,8 +59,8 @@ test('an honest directory gets through the guard to the ceiling question', async
 });
 
 test('the 16-byte file whose directory names itself as the next one ends at once', async () => {
-  // `II 2A00 08000000 0000 08000000`: the crafted file from the 2026-09-23
-  // hunt. UTIF pushed an object a turn for ever - 3.4 GB of heap in 5 s.
+  // `II 2A00 08000000 0000 08000000`: without the guard UTIF loops and fills
+  // gigabytes of heap.
   const ask = loadWorker();
   const bytes = [0x49, 0x49, 0x2A, 0x00, 0x08, 0, 0, 0, 0, 0, 0x08, 0, 0, 0];
   const t0 = performance.now();

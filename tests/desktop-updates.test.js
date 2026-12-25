@@ -1,8 +1,8 @@
 // The desktop's updates answer on the title bar's Update button, never in a
 // native dialog, and download only when somebody asks: that button, or Check
 // for updates on a board a newer mbrd saved (updateNow()), never the daily
-// check (research/old/done-2026-09-15.md, R3). Read as text: the updater runs in
-// Electron's main process, which no test here can start.
+// check. Read as text: the updater runs in Electron's main process, which no
+// test here can start.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,8 +50,7 @@ test('the installer starts only after the quit has written the board', () => {
 });
 
 test('a check that finds nothing newer clears a failure from before', () => {
-  // Otherwise "Could not check" stayed on the button for the whole run, and a
-  // passing "Up to date" went back to it after five seconds.
+  // Otherwise "Could not check" stays, and "Up to date" reverts to it.
   const current = /if \(!newer\(rel\.version, app\.getVersion\(\)\)\) \{([\s\S]*?)\n {4}\}/.exec(body('check'));
   assert.ok(current, 'no not-newer branch in check()');
   assert.match(current[1], /pending = null;/);

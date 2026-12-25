@@ -1,9 +1,6 @@
-// Guards on the .mbrd format. A top-level board.json key this build does
-// not know survives a load and a save (normalizeBoard() keeps it, and
-// serializeBoard() writes it back). A ZIP whose leading `mimetype` names
-// another format is refused by name, while a board with no `mimetype` at all
-// - every file from before the entry existed - still opens. And a board's
-// name wraps unless its header says `wrap: false`.
+// Guards on the .mbrd format: an unknown board.json key survives a load and a
+// save; a ZIP with another format's `mimetype` is refused, one with none opens
+// (old files); a board's name wraps unless its header says `wrap: false`.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

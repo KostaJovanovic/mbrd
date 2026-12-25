@@ -1,9 +1,5 @@
-// The item shapes and the board reset every state case starts from.
-//
-// Extracted when tests/state.test.js was split into six files: each of them
-// opens an empty board in a beforeEach, and each builds the same three kinds of
-// card. Kept out of helpers.js because these know about state.ts, which the
-// rest of helpers.js deliberately does not.
+// Item shapes and the board reset for state tests. Kept out of helpers.js,
+// which deliberately knows nothing of state.ts.
 
 import { loadBoard } from '../web/assets/js/state.ts';
 

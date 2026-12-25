@@ -5,9 +5,8 @@
    Piazzolla in the middle (tokens.css); Geist and Geist Mono carry their own.
    SIL OFL 1.1; see the -OFL.txt files beside the font files. */
 
-/* Playfair (2023 variable, not the static 2011 "Display" cut). Three axes:
-   opsz, wdth, wght. All default to range ends, so font-stretch must declare
-   the full range or the browser clamps to one width. */
+/* Playfair variable (opsz, wdth, wght), all defaulting to range ends:
+   font-stretch must declare the full range or the browser clamps the width. */
 @font-face {
   font-family: 'Playfair';
   font-style: normal;

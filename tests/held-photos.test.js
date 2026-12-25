@@ -1,7 +1,5 @@
-// Photographs that land on the board before they are read (import/fill.ts): the
-// header they land from, the stand-in id each card holds meanwhile, and the
-// promise that no stand-in is ever written down - a .mbrd naming one would be
-// refused as damaged by the next open.
+// Photographs that land before they are read (import/fill.ts). No stand-in id
+// may ever be written down: a .mbrd naming one is refused as damaged.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';

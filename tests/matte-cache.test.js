@@ -1,10 +1,5 @@
-// The cut-out cache is the one derived thing that outlives the session,
-// earning that by being expensive (a wasm u2netp pass, serialized against
-// every other matted card). See the header of storage/matte-cache.ts.
-// Three properties: it survives a reload (modelled by a second module
-// instance over the same database); it never serves the wrong picture (any
-// variant string difference must miss); and it lets go (emptying the bin
-// takes the cut-outs, bounded by the eviction arithmetic).
+// storage/matte-cache.ts: it survives a reload, never serves the wrong variant,
+// and lets go (bin, eviction).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,12 +14,8 @@ import { idbSet, idbKeys } from '../web/assets/js/storage/idb.ts';
 // global inside open() only, so this lands in time despite the imports above.
 globalThis.indexedDB = fakeIndexedDB();
 
-/**
- * A new module instance over the same database - what a reload is.
- * matte-cache.ts keeps its index in module scope, so proving something
- * crossed a page boundary means crossing a module boundary. The database is
- * the shared fake installed above; each test works on its own hashes.
- */
+/** A new module instance over the same database: a reload. Tests share the
+ *  database, so each uses its own hashes. */
 let n = 0;
 const freshCache = () => import(`../web/assets/js/storage/matte-cache.ts?case=${n++}`);
 
@@ -56,8 +47,7 @@ test('eviction drops the oldest until the byte cap holds', async () => {
 });
 
 test('eviction keeps a single entry even if it is over the byte cap on its own', async () => {
-  // A cache that can't hold even one entry can't cache. The next write
-  // evicts it normally.
+  // The next write evicts it.
   const { evict } = await freshCache();
   const list = entries(1, 200 * 1024 * 1024);
   assert.deepEqual(evict(list), []);
@@ -72,7 +62,7 @@ test('a list already inside both caps is left alone', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// The point of the whole file
+// Across sessions
 // ---------------------------------------------------------------------------
 
 test('a cut-out written by one session is read back by the next', async () => {
@@ -86,9 +76,7 @@ test('a cut-out written by one session is read back by the next', async () => {
 });
 
 test('a variant that differs at all misses', async () => {
-  // Sharpness ceiling, crop, turn, model version - all in this string. A
-  // hit on the wrong one draws the wrong resolution or rotation; a miss
-  // only costs time.
+  // The variant carries ceiling, crop, turn and model version.
   const cache = await freshCache();
   await cache.saveMatte('bb', '%~1280', blob(64));
   assert.equal(await cache.loadMatte('bb', '%~1024'), null, 'a different ceiling misses');
@@ -124,8 +112,7 @@ test('emptying the bin takes the cut-outs of those pictures and nothing else', a
 });
 
 test('a blob nobody listed is collected on the next session', async () => {
-  // A write whose index write never landed. The store is the truth and the
-  // index is a hint, so reconciling deletes what nothing can reach.
+  // A write whose index write never landed.
   await idbSet('matte', 'orphan-key', blob(64));
   const cache = await freshCache();
   await cache.loadMatte('gg', '%~1280');   // any call reconciles

@@ -1,11 +1,5 @@
-// The credits sheet, and the one way it goes quietly wrong.
-//
-// THIRD-PARTY.md is the licence audit; the fold inside #credits is the
-// human-readable version. Vendoring something new touches the audit file
-// (tests/stickers-license.test.js sees to that) but not index.html, so the
-// sheet a person reads is the one that silently falls behind. Every source
-// THIRD-PARTY.md names must be reachable from the sheet - not the reverse,
-// since the fold may mention things with no third-party notice at all.
+// Every source THIRD-PARTY.md names must be linked from the #credits fold, which
+// is edited by hand and falls behind. Not the reverse.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

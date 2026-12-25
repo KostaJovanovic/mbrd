@@ -1,5 +1,4 @@
-// desktop/main.ts, read as text: it runs in Electron's main process, which no
-// test here can start. Each check holds one repair that nothing else would.
+// desktop/main.ts, read as text: no test here can start Electron's main process.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,8 +17,7 @@ test('a file opened on macOS with no window open makes one', () => {
 });
 
 test('Ctrl+R and View > Reload save the board before they reload it', () => {
-  // The page saves when main asks, not on pagehide, so a bare reload() lost
-  // everything since the last autosave. Only crash recovery may reload bare.
+  // The page saves when main asks, not on pagehide.
   const fn = /function reloadBoard\([\s\S]*?\n\}/.exec(main);
   assert.ok(fn, 'no reloadBoard');
   assert.match(fn[0], /flushBoard\(wc\)\.then\([\s\S]*wc\.reload\(\)/);
@@ -30,8 +28,7 @@ test('Ctrl+R and View > Reload save the board before they reload it', () => {
 });
 
 test('the portable fallback note names the boards folder chooseFolder() picked', () => {
-  // Built before chooseFolder(), the note said the boards were in the data
-  // folder while they went to Documents/mbrd.
+  // chooseFolder() can pick Documents/mbrd over the data folder.
   const chosen = main.indexOf('boards.chooseFolder(inData)');
   // An assignment, not the `let` that declares it empty.
   const writes = [...main.matchAll(/\n\s+startupNote = /g)];

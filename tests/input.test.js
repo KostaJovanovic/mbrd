@@ -140,8 +140,7 @@ test('the floor is the largest card, with the plate on top, capped at the start'
   assert.deepEqual(carryFloor({ ...BOX, w: 200 }, holds).w, 200);
 });
 
-// A band catches a card by overlap but a fence only by covering it - one rule
-// for both meant every band drawn inside a region also caught the region.
+// A band catches a card by overlap but a fence only by covering it.
 
 const card = extra => ({ type: 'photo', x: 0, y: 0, w: 100, h: 100, ...extra });
 const fence = extra => ({ type: 'fence', x: 0, y: 0, w: 1000, h: 800, ...extra });
@@ -168,11 +167,8 @@ test('a card is still caught by the corner it pokes into a band', () => {
 // The gesture machine
 // ---------------------------------------------------------------------------
 //
-// "Exactly one gesture is active at a time" is what input.ts exists to
-// protect; it used to rest on every branch of a giant pointerdown/pointermove
-// remembering to keep it. A runner cannot press a pointer, so this checks the
-// transition rule those branches follow instead - the illegal cases matter
-// more than the legal ones, since a bag of booleans had no opinion on them.
+// Exactly one gesture is active at a time. A runner cannot press a pointer, so
+// this checks the transition rule; the illegal cases matter most.
 
 const MODES = ['idle', 'press', 'pan', 'pinch', 'marquee', 'move', 'resize', 'stroke'];
 
@@ -216,9 +212,8 @@ test('a waiting press becomes the band or the resize, and nothing else', () => {
 });
 
 test('a second finger drops the gesture rather than converting it', () => {
-  // "A second finger always wins": the drag aborts uncommitted and the pinch
-  // enters from idle, rather than converting a pan straight into a pinch and
-  // leaving its geometry neither committed nor put back.
+  // A second finger aborts the drag uncommitted and the pinch enters from idle,
+  // so no geometry is left half done.
   assert.equal(gestureTransition('pan', 'pinch'), null);
   assert.equal(gestureTransition('move', 'pinch'), null);
   assert.equal(gestureTransition('marquee', 'pinch'), null);
@@ -239,9 +234,7 @@ test('every gesture can end, and only by ending', () => {
   for (const from of MODES.filter(m => m !== 'idle')) {
     assert.equal(gestureTransition(from, 'idle'), 'idle', `${from} must be releasable`);
   }
-  // A middle-button press mid-drag used to replace the standing gesture in
-  // place, with no commit or cleanup - still the pipeline's bug, but the
-  // machine now says so.
+  // A middle press mid-drag must not replace the gesture without cleanup.
   assert.equal(gestureTransition('move', 'pan'), null);
   assert.equal(gestureTransition('move', 'marquee'), null);
   assert.equal(gestureTransition('marquee', 'move'), null);
@@ -290,10 +283,8 @@ test('a pointer invalidated during capture release is already released', () => {
 });
 
 test('taking capture survives a pointer that has already gone', () => {
-  // setPointerCapture() throws NotFoundError for a pointer that left the
-  // glass between the event queuing and the handler running; called bare,
-  // that race threw out of pointerdown before the gesture was entered,
-  // leaving a press that selected a card and then did nothing.
+  // setPointerCapture() throws NotFoundError for a pointer that left the glass
+  // before the handler ran; bare, that aborts pointerdown midway.
   const gone = {
     setPointerCapture: () => { throw new DOMException('Invalid pointer id', 'NotFoundError'); },
   };
@@ -313,11 +304,8 @@ test('taking capture survives a pointer that has already gone', () => {
 });
 
 test('every pointer the pipeline tracks is one it can take capture of', async () => {
-  // The pinch leak: onDown returned for `pointers.size === 2` before the line
-  // that takes capture, so only the first finger was ever captured. Lift the
-  // second finger over the toolbar or window edge and its pointerup missed
-  // #viewport, so endPointer never ran and the id stayed in `pointers`
-  // forever - every later single-finger press then entered a phantom pinch.
+  // An uncaptured second finger lifted off #viewport stays in `pointers`, and
+  // every later press becomes a phantom pinch.
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../web/assets/js/canvas/input.ts', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -333,22 +321,17 @@ test('every pointer the pipeline tracks is one it can take capture of', async ()
 });
 
 test('a drag with nothing to carry is not entered at all', async () => {
-  // The wedge: a pinned sticker on a locked photo passed the press check as
-  // unlocked, then startMove()'s filters resolved it to its locked host and
-  // dropped it - `origin` came out empty, and the first move past the slop
-  // threw on `lead.x`, wedging the pipeline until the button came up.
-  //
-  // Read off the source since the pipeline is a closure over #viewport with
-  // no browser here. Asserts the shape of the repair: startMove() may answer
-  // "nothing to take hold of", and the press branch checks for it.
+  // A pinned sticker on a locked photo passes the press check, then resolves to
+  // its locked host and leaves nothing to move. Read off the source (the
+  // pipeline is a closure): startMove() may return null and the press branch
+  // checks it.
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../web/assets/js/canvas/input.ts', import.meta.url), 'utf8');
   assert.match(src, /function startMove\([^)]*\): MoveGesture \| null/,
     'startMove() can no longer say there is nothing to pick up');
   assert.match(src, /if \(!before\.length\) return null;/,
     'startMove() builds a gesture out of an empty snapshot again');
-  // The id's local name isn't the point (it's `cardId` in the cascade now) -
-  // what matters is that the call's result is checked.
+  // What matters is that the result is checked, not the id's local name.
   // A third argument is Alt's "take hold of the note itself" - see startMove().
   assert.match(src, /const move = startMove\(e, \w+(?:, \w+)?\);[\s\S]{0,400}?if \(!move\) startPan\(e\);/,
     'the press branch stopped checking whether startMove() found anything');
@@ -358,10 +341,8 @@ test('a drag with nothing to carry is not entered at all', async () => {
 // Telling a touchpad from a mouse wheel
 // ---------------------------------------------------------------------------
 //
-// One event, two devices, opposite meanings - a heuristic, so its cases are
-// written down rather than trusted. `at` (the event's timeStamp) matters as
-// much as the deltas: the answer latches for a burst, so a fast swipe isn't
-// re-read as a wheel halfway through.
+// A heuristic, so its cases are written down. The answer latches for a burst
+// (timeStamp), so a fast swipe is not re-read as a wheel halfway.
 
 const wheel = (props = {}) => readWheel({
   deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: false, timeStamp: 0, ...props,
@@ -380,8 +361,7 @@ test('a mouse wheel still zooms, whatever it counts in', () => {
 });
 
 test('two fingers on a pad pan, in both axes at once', () => {
-  // The case this was written for: a laptop swipe used to zoom the board,
-  // throwing away its sideways half entirely.
+  // A swipe must pan, keeping its sideways half.
   const w = wheel({ deltaX: -8, deltaY: 6 });
   assert.equal(w.kind, 'pan');
   assert.deepEqual([w.dx, w.dy], [-8, 6], 'both axes survive');
@@ -417,10 +397,8 @@ test('a pinch zooms from either device, and takes nothing with it', () => {
   assert.equal(pinch.kind, 'zoom');
   assert.ok(pinch.factor > 1, 'fingers apart is closer in');
 
-  // Compared per unit of delta, over a notch big enough to be a zoom. A past
-  // version compared against a notch of -6, under WHEEL_NOTCH, so that notch
-  // always classified 'pan' and the assertion passed on the wrong disjunct
-  // even if the pinch rate had dropped below the wheel's.
+  // Compared per unit of delta. The notch must be over WHEEL_NOTCH, or it reads
+  // as a pan and proves nothing.
   resetWheelKind();
   const notch = wheel({ deltaY: -240, timeStamp: 9_000 });
   assert.equal(notch.kind, 'zoom', 'the fixture has to clear WHEEL_NOTCH to be a zoom at all');
@@ -573,8 +551,7 @@ test('a swipe summing to the same distance in varying steps still pans', () => {
 });
 
 test('a notch turned by hand is a detent, not only a fast spin', () => {
-  // The bug: at 24ms only a spin met the window, so a slow notch panned and a
-  // quick one zoomed. Fourteen milliseconds a fragment is a deliberate turn.
+  // Fourteen milliseconds a fragment is a deliberate turn, not only a spin.
   const out = burst(times(8, 6.625), 14);
   assert.equal(out.findIndex(w => w.kind === 'zoom'), 6);
 });
@@ -640,9 +617,8 @@ function swipe(steps) {
 const times = (n, step) => Array.from({ length: n }, () => step);
 
 test('an axis the platform is withholding is given back', () => {
-  // Recorded case: a curved downward swipe arrived as 5257px vertical against
-  // 973px sideways, four events in five carrying no sideways at all - the
-  // platform reported a fifth of what the fingers actually did.
+  // Recorded: a curved swipe arrived with four events in five carrying no
+  // sideways delta.
   const out = swipe([...times(40, [0, 15]), [13, 15]]);
   assert.equal(out.kind, 'pan');
   assert.ok(out.dx > 13 * 2, `a withheld sideways step is lifted, got ${out.dx}`);
@@ -650,10 +626,7 @@ test('an axis the platform is withholding is given back', () => {
 });
 
 test('a swipe delivered whole is left alone, however lopsided', () => {
-  // Two swipes the platform reports faithfully in both axes - one even, one
-  // lopsided - and the measure must leave both alone. Reading lopsidedness
-  // itself as evidence of withholding used to multiply a sideways flick's
-  // little drift by nearly three and slide the board out from under it.
+  // Lopsidedness alone is not evidence of withholding.
   const even = swipe(times(40, [19, 13]));
   assert.deepEqual([even.dx, even.dy], [19, 13]);
 
@@ -689,24 +662,16 @@ test('a lump released in one event is not multiplied into a jerk', () => {
 });
 
 test('the lean is measured over a burst and forgotten with it', () => {
-  // A gesture, then a pause, then a gesture the other way. Carrying the first
-  // one's shape into the second lifts the wrong axis until the measure
-  // catches up.
-  //
-  // Lopsided on purpose: an even 20-by-20 fixture passed on a tie, since
-  // `axisX < axisY` is false either way and never exercised the presence
-  // measures a rail drives to near zero. One unit of difference is enough to
-  // name a minor axis and see them.
+  // A burst's shape must not carry past a pause into the next one. 20 by 21 on
+  // purpose: a tie names no minor axis and tests nothing.
   swipe(times(40, [0, 15]));
   const later = wheel({ deltaX: 20, deltaY: 21, timeStamp: 90_000 });
   assert.deepEqual([later.dx, later.dy], [20, 21], 'the new swipe starts even');
 });
 
 test('shift is the way across a railed pad, from either device', () => {
-  // The platform decides which axis you meant at the start of a two-finger
-  // swipe and suppresses the other until you lift, so a gesture starting
-  // straight down reports deltaX of exactly zero forever. Shift moves the
-  // whole delta onto the horizontal - the one way across from inside the rail.
+  // A railed swipe reports deltaX of zero until you lift; Shift is the one way
+  // across.
   const railed = wheel({ deltaY: 12, shiftKey: true });
   assert.equal(railed.kind, 'pan');
   assert.deepEqual([railed.dx, railed.dy], [12, 0]);
@@ -724,9 +689,7 @@ test('shift is the way across a railed pad, from either device', () => {
 });
 
 test('holding shift does not leave a mouse latched into panning', () => {
-  // Shift overrides what a wheel event does, applied after the device is
-  // decided, not as part of deciding it - latching it would keep panning the
-  // board after the key was released.
+  // Shift applies after the device is decided; it must not latch.
   assert.equal(wheel({ deltaY: 100, shiftKey: true, timeStamp: 1_000 }).kind, 'pan');
   assert.equal(wheel({ deltaY: 100, timeStamp: 1_040 }).kind, 'zoom');
 });
@@ -740,11 +703,7 @@ test('lines and pages are turned into pixels before anything reads them', () => 
 });
 
 // ---------------------------------------------------------------------------
-// The two rules that used to be unreachable
-//
-// resizeAxisOn() and nudgeDelta() were closures inside initInput(), so the
-// riskiest arithmetic in the file had no coverage while trivial predicates
-// around it had plenty. Taking step and seam as arguments is what freed them.
+// resizeAxisOn() and nudgeDelta(), which take step and seam as arguments
 // ---------------------------------------------------------------------------
 
 const STEP = 64;
@@ -853,10 +812,7 @@ test('an axis with no direction pressed does not move', () => {
 // What a press means
 // ---------------------------------------------------------------------------
 //
-// The eight branches of the pointerdown cascade. Before pressIntent() existed
-// the decision was interleaved with the select, capture and enter() each
-// branch performs, so the only way to know what a press does was to press
-// one. Every case below comes from that handler's own comments.
+// The branches of the pointerdown cascade, decided by pressIntent().
 
 /** A press on bare board with a mouse, nothing held, nothing selected. */
 const press = (over = {}) => ({

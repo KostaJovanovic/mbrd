@@ -1,7 +1,5 @@
-// The S box (ui/palette.ts): how it ranks (ui/palette-match.ts, pure), and the
-// one way it goes quietly incomplete - a command added to the desktop's menu
-// bar that no source of the box reaches. Its other sources are the menus, the
-// toolbar and the panel themselves, read at open, so they cannot fall behind.
+// The S box: its ranking (ui/palette-match.ts), and that no desktop menu-bar
+// command is missing from it (its other sources are read at open).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -101,9 +99,7 @@ test('a recent row is known by its key, whatever count its label carries today',
 });
 
 test('every command on the desktop menu bar is in the box', () => {
-  // The menu bar's own commands, and where the box finds each: APP in
-  // ui/palette.ts, a panel button, a toolbar tool, or one of the rows below,
-  // which the box reads off a menu or off the page.
+  // Found in ui/palette.ts, the panel, the toolbar, or `elsewhere` below.
   const bar = [...read(join(ROOT, 'desktop', 'menu.ts')).matchAll(/\bcmd: '(\w+)'/g)].map(m => m[1]);
   assert.ok(bar.length >= 20, `only ${bar.length} commands read off desktop/menu.ts`);
   const palette = read(join(WEB, 'assets', 'js', 'ui', 'palette.ts'));

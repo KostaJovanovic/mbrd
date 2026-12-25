@@ -18,10 +18,8 @@ test('board item shadows are mirrored into one layer below every item', async ()
 });
 
 test('selection rings are mirrored into one layer above every item', async () => {
-  // A ring drawn on the card paints at the card's depth, so a card stacked
-  // higher covered the outline of a selected one. The layer has to exist, sit
-  // over the item stack (the raised title card's 100000 included) and refuse the
-  // pointer so the grips under it still take presses.
+  // A ring on the card itself is covered by higher cards. The layer sits over
+  // the stack (the title card's 100000 too) and lets presses through to grips.
   const html = await readFile(new URL('web/index.html', root), 'utf8');
   const css = appCss();
   assert.match(html, /<div id="item-rings" aria-hidden="true"><\/div>/);
@@ -31,10 +29,7 @@ test('selection rings are mirrored into one layer above every item', async () =>
 });
 
 test('the fence band is sunk below the underlay its cards cast onto', async () => {
-  // A fence left in the item stack painted out the shadow of every card
-  // inside it, since the shadow underlay sits below the item layer so no card
-  // casts across another. Ground goes under the shadows; both underlays
-  // refuse the pointer so passing beneath them is free.
+  // A fence in the item stack would paint out the shadows inside it.
   const css = appCss();
   assert.match(css, /#web\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(css, /#item-shadows\s*\{[^}]*pointer-events:\s*none;/s);

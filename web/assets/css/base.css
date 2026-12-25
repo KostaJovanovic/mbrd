@@ -6,8 +6,7 @@
 :root {
   --z-chrome:      20;
   --z-chrome-over: 21;
-  /* The waiting strip is feedback, not an answer wanted now: it reports on work
-     the user has already left alone, so anything they opened since covers it. */
+  /* The waiting strip sits under anything opened since. */
   --z-busy:        22;
   --z-sweep:       24;
   --z-drop:        25;
@@ -129,11 +128,8 @@ body {
   inset: 0;
 }
 
-/* The same tooth in the dark, turned over. Multiply into a dark sheet has
-   nothing left to sink, so the tile is inverted and screened instead: it lifts
-   specks out of the dark the way it sinks them into the light. A shade under
-   the light strength, because a step off a dark ground reads larger. The
-   fences' and the editor's grain take the same turn in their own sheets. */
+/* Dark: multiply has nothing to sink, so invert and screen, a shade weaker.
+   Fences and the editor do the same in their own sheets. */
 :root[data-scheme="dark"] #grain,
 :root[data-scheme="dark"] #mobile-board-frame::after,
 :root[data-scheme="dark"] .feed-sheet::before {

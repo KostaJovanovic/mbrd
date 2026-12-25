@@ -1,12 +1,7 @@
-// The router: does a connection actually go around what is in its way?
-// Properties, not pixels - no one correct path exists between two cards, so
-// asserting coordinates would assert this implementation, not the
-// behaviour. What must hold of *any* answer: orthogonal, never enters a
-// card, starts and ends where it should, terminates, and when there is
-// genuinely no way through, degrades to a plain elbow behind the
-// obstruction - never the corner-to-corner diagonal this module exists to
-// stop drawing. **Assert the arithmetic, never a duration** - web-graph.ts's
-// governor test was flaky exactly once, for exactly that reason.
+// The connection router: does a line go around what is in its way? Properties,
+// not coordinates: orthogonal, never enters a card, terminates, and with no way
+// through is a plain elbow, never a diagonal. **Assert the arithmetic, never a
+// duration**, or the test flakes.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,12 +19,7 @@ const anchorFor = (from, to) => anchorsFor(from, to)[0];
 
 const EPS = 1e-6;
 
-// Never the corner-to-corner diagonal - assertOrthogonal is the whole test:
-// the give-up line this replaces was [a.edge, b.edge], diagonal for any two
-// cards not already lined up. No flag on the result to assert any more -
-// the geometry is what was ever wrong. Counting points is *not* part of
-// it: two points is a fine route when the cards line up, since trim() sheds
-// the bends of an elbow that never turns.
+// Two points is a fine route when the cards line up: trim() sheds the rest.
 
 /** Every leg runs along one axis or the other. */
 function assertOrthogonal(points, label = '') {
@@ -86,11 +76,8 @@ test('a route leaves from the side that faces the other card', () => {
 });
 
 test('a route starts on the edge of its card and gets clear before it turns', () => {
-  // What the stub buys: without it, the first lattice line available is the
-  // card's own edge, so a route sets off tracing the card it just left.
-  // Asserted as "the first turn is at least a stub away", not "the stub
-  // point is in the output" - when the path carries straight through it,
-  // trim() sheds the now-redundant point, the stub having done its job.
+  // Without the stub a route traces the card it just left. trim() may shed the
+  // stub point, so assert the first leg's length.
   const a = card(0, 0);
   const box = blockOf(a);
   for (const far of [card(500, 300), card(500, -300), card(-500, 300), card(0, 600)]) {
@@ -120,8 +107,7 @@ test('a card directly in the way is gone around, not through', () => {
 test('a corridor of cards is threaded rather than crossed', () => {
   const a = card(-500, 0);
   const b = card(500, 0);
-  // Two stacks with a gap at y=0 too narrow for a grid to guess at, and
-  // exactly right for a lattice built from the edges.
+  // A gap at y=0 that only a lattice built from the edges finds.
   const obstacles = [
     card(0, -260, 200, 380),
     card(0, 260, 200, 380),
@@ -134,9 +120,8 @@ test('a corridor of cards is threaded rather than crossed', () => {
 });
 
 test('a route never cuts back through the card it started from', () => {
-  // Easy to get wrong: the far card is off to one side and behind, so the
-  // obvious L runs back across the card just left. With nothing else in
-  // the way, the two end cards must be obstacles to the search too.
+  // The far card is behind, so the obvious L recrosses this one: the end cards
+  // must be obstacles too.
   const a = card(0, 0, 400, 120);
   const b = card(-260, 300, 80, 80);
   const { points } = routeConnection(a, b, []);
@@ -146,19 +131,14 @@ test('a route never cuts back through the card it started from', () => {
 });
 
 test('a card wholly inside another still gets a line, and it is an elbow', () => {
-  // Nothing can reach a point buried inside an obstacle by going around
-  // it, and the obstacle here is one of the two cards joined. A drawn line
-  // must always be visible, so it cheats - but *orthogonally*, behind the
-  // outer card rather than across it. Used to be the two-point diagonal.
+  // No way round exists, but a line must stay visible: it cheats, orthogonally.
   const { points } = routeConnection(card(0, 0, 300, 300), card(60, 40, 60, 60), []);
   assertOrthogonal(points, 'nested');
   assert.ok(points.length >= 2);
 });
 
 test('a turned card is given the room its corners actually reach', () => {
-  // Rotation is approximated outward by the axis-aligned box containing
-  // the turned rectangle, so a route can be longer than strictly needed
-  // but can never clip a corner.
+  // Rotation is taken as the enclosing box: longer, never clipping a corner.
   const wall = card(0, 0, 300, 60, 90);          // stood on end by the rotation
   const { points } = routeConnection(card(0, -400), card(0, 400), [wall]);
   assertOrthogonal(points, 'turned');
@@ -170,9 +150,7 @@ test('a turned card is given the room its corners actually reach', () => {
 // ---------------------------------------------------------------------------
 
 test('the turn penalty picks the path with fewer bends when two are the same length', () => {
-  // A staircase and an L between the same two points are the same length.
-  // Left alone, A* returns whichever the tie-break reached first, usually
-  // the staircase; the penalty makes it the L.
+  // A staircase and an L are the same length; the penalty picks the L.
   const obstacles = [card(-400, -400, 40, 40), card(400, 400, 40, 40)];
   const { points } = routeConnection(card(0, 0), card(600, 400), obstacles);
   assertOrthogonal(points, 'bends');
@@ -185,8 +163,7 @@ test('the turn penalty picks the path with fewer bends when two are the same len
 // ---------------------------------------------------------------------------
 
 test('a card boxed in on four sides still gets a line', () => {
-  // The fallback: a drawn line must always be visible, even cheating.
-  // Dropping the connection would look exactly like the app losing it.
+  // A dropped line would look like the app losing the connection.
   const a = card(0, 0, 60, 60);
   const b = card(1000, 0, 60, 60);
   const walls = [
@@ -194,16 +171,14 @@ test('a card boxed in on four sides still gets a line', () => {
     card(-120, 0, 120, 600), card(120, 0, 120, 600),
   ];
   const { points } = routeConnection(a, b, walls);
-  // Boxed in on four sides, there is genuinely nothing to find - the
-  // answer is the plain elbow behind the walls, not a diagonal across them.
+  // Nothing to find: the plain elbow, not a diagonal.
   assertOrthogonal(points, 'boxed in');
   assert.equal(points.length, 2);
   assert.ok(points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
 });
 
 test('a route always terminates and always returns at least two points', () => {
-  // A deterministic sweep, not random input - checks that no arrangement
-  // of cards makes the search loop or return nothing.
+  // A deterministic sweep: nothing loops or returns nothing.
   for (let n = 0; n <= 30; n++) {
     const obstacles = Array.from({ length: n }, (_, i) =>
       card(((i * 137) % 900) - 450, ((i * 241) % 700) - 350, 80 + (i % 5) * 30, 60 + (i % 3) * 40));
@@ -241,8 +216,7 @@ test('a square corner draws as a corner and a round one as an arc', () => {
 });
 
 test('a corner never rounds by more than the runs meeting at it', () => {
-  // An arc longer than the segment it cuts overshoots the next corner and
-  // draws a knot - the radius is clamped to half the shorter run.
+  // Radius is clamped to half the shorter run, or the arc draws a knot.
   const tight = [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }];
   const d = pathData(tight, 40);
   for (const n of d.match(/-?\d+\.\d+/g).map(Number)) {
@@ -258,19 +232,11 @@ test('the offsets shift the whole path and nothing else', () => {
 // ---------------------------------------------------------------------------
 // Giving up room before giving up the route
 //
-// The router used to run one search at full clearance and draw a straight
-// line on failure - which scores through every card between the ends, the
-// exact thing this module exists to stop drawing. A failure now concedes
-// *room* instead, in order, and only draws the straight line if going
-// round is genuinely impossible. These assert the order of concession: a
-// route passing closer than pretty beats one passing through, and both
-// beat none.
+// A failed search concedes room, in order, before drawing a straight line.
 // ---------------------------------------------------------------------------
 
 test('a gap too tight for the clearance is still a gap', () => {
-  // Two cards leaving a corridor narrower than 2 * CLEARANCE. At full
-  // margin their blocks overlap and the way is sealed; the route must
-  // find it anyway by conceding margin, not by drawing through them.
+  // A corridor under 2 * CLEARANCE is sealed at full margin.
   const from = card(0, 0, 60, 40);
   const to = card(0, 400, 60, 40);
   const gap = CLEARANCE * 1.2;                 // < 2 * CLEARANCE
@@ -281,17 +247,13 @@ test('a gap too tight for the clearance is still a gap', () => {
 });
 
 test('a card lying on top of an end does not seal it in', () => {
-  // No amount of margin answers this: an obstacle overlapping an end
-  // encloses it, and nothing can be routed *around* a card sitting on top
-  // of the destination. Such cards stop counting as obstacles.
+  // A card covering an end stops counting as an obstacle.
   const from = card(0, 0, 100, 80);
   const to = card(400, 0, 100, 80);
   const over = card(400, 0, 260, 240);         // swallows `to` whole
   const r = routeConnection(from, to, [over]);
   assertOrthogonal(r.points, 'covered end');
-  // And it arrives: dropping the covering card from the obstacle set
-  // means the line still lands on `to`'s own edge, rather than stopping
-  // short and reading as a line to nothing.
+  // And the line still lands on `to`'s own edge.
   const box = blockOf(to);
   const end = r.points[r.points.length - 1];
   const onEdge = Math.abs(end.x - box.x0) < EPS || Math.abs(end.x - box.x1) < EPS ||
@@ -300,11 +262,8 @@ test('a card lying on top of an end does not seal it in', () => {
 });
 
 test('a lattice too large to search sheds cards rather than the route', () => {
-  // Too big to search means fewer cards, not no search - the furthest
-  // ones, least likely to be in the way, are shed. A staircase rather than
-  // rows: the lattice is one line per obstacle edge per axis, so cards
-  // distinct in both axes build a lattice ~84 x ~84 at the cap, over
-  // MAX_NODES and shedding. Rows would have named a branch never reached.
+  // A staircase, not rows: cards distinct in both axes push the lattice over
+  // MAX_NODES, so the shedding branch is really reached.
   const from = card(0, 0);
   const to = card(3000, 0);
   const many = [];
@@ -317,27 +276,20 @@ test('a lattice too large to search sheds cards rather than the route', () => {
 // ---------------------------------------------------------------------------
 // The three shapes
 //
-// `opts.shape` is how the whimsy axis reaches the router - see look() in
-// canvas/web.ts, which turns a data-whimsy attribute and the grid step
-// into these arguments. Properties, not pixels: the grid shape by where
-// it may turn, and every shape by what it owes - it does not go through a card.
+// `opts.shape` is how the whimsy axis reaches the router: look() in
+// canvas/web.ts.
 // ---------------------------------------------------------------------------
 
-/**
- * No leg passes through this card, at any angle. assertClears above tests
- * the leg's bounding box, which is only the leg itself while every leg is
- * axis-aligned.
- */
+/** No leg passes through this card at any angle: assertClears tests the leg's
+ *  bounding box, which is wrong for diagonals. */
 function assertClearsDiag(points, it, pad, label = '') {
   const b = blockOf(it, pad);
   for (let i = 1; i < points.length; i++) {
     const p = points[i - 1], q = points[i];
-    // Liang-Barsky against the box, shrunk so that touching an edge - which is
-    // what a route hugging its clearance does everywhere - is not a hit.
+    // Liang-Barsky.
     let t0 = 0, t1 = 1;
     const dx = q.x - p.x, dy = q.y - p.y;
-    // Shrunk so touching an edge - which a route hugging its clearance does
-    // everywhere - is not a hit.
+    // Shrunk so touching an edge is not a hit.
     const box = [b.x0 + EPS, b.x1 - EPS, b.y0 + EPS, b.y1 - EPS];
     let out = box[0] >= box[1] || box[2] >= box[3];
     for (const [d, lo, hi, s] of [[dx, box[0], box[1], p.x], [dy, box[2], box[3], p.y]]) {
@@ -362,9 +314,7 @@ test('an unknown shape is the square route, not a route that stops being drawn',
 });
 
 test('grid: the way round a card is taken on the board lattice', () => {
-  // Level ends with a card between them force the detour, and the
-  // obstacle-derived run that takes it is the one the lattice owns - the
-  // ends' own lines are never snapped, so this run carries the assertion.
+  // The ends' own lines are never snapped; the detour run is.
   const step = 64;
   const a = card(0, 0), b = card(700, 0);
   const mid = card(350, 0, 200, 200);
@@ -384,9 +334,7 @@ test('grid: no step is no quantizing, not a route that gives up', () => {
 });
 
 test('a raised clearance is room the route actually keeps', () => {
-  // What Softish buys before drawing a curve: the fillet is cut from the
-  // inside of the corner, so the corner must stand that much further off
-  // the card to begin with.
+  // Softish cuts its curve from inside the corner, so the corner stands further off.
   const a = card(0, 0), b = card(600, 300);
   const mid = card(300, 150, 200, 160);
   const room = CLEARANCE + 22;
@@ -411,10 +359,7 @@ test('every face is offered, best first', () => {
 });
 
 test('a sealed face is not a sealed route', () => {
-  // The whole reason faces escalate: two level cards send the dominant
-  // axis's route out the right of one and the left of the other, and a
-  // tall card parked flat against that face shuts it - three other ways
-  // out were open the whole time.
+  // A tall card flat against the dominant face; three other faces are open.
   const a = card(0, 0), b = card(700, 0);
   const wall = card(90, 0, 20, 900);
   const { points } = routeConnection(a, b, [wall]);
@@ -423,9 +368,7 @@ test('a sealed face is not a sealed route', () => {
 });
 
 test('a card lying over an end is still the one case that concedes', () => {
-  // Face escalation must not turn the honest elbow into an infinite
-  // search: a card on top of an end is arrived under, not passed - no way
-  // out of a sealed box exists to find.
+  // Face escalation must still end at the elbow: a sealed box has no way out.
   const a = card(0, 0), b = card(600, 0);
   const lid = card(0, 0, 400, 400);
   const { points } = routeConnection(a, b, [lid]);
@@ -469,16 +412,12 @@ test('two lines to the same card do not leave from the same point', () => {
 // ---------------------------------------------------------------------------
 
 test('a route gets off a line that is already there', () => {
-  // Level cards with a straight run already occupied. Nothing is
-  // refused, so a route still exists; it must not draw on top of it.
+  // The straight run is occupied: the route must not draw on top of it.
   const a = card(0, 0), b = card(600, 0);
   const drawn = routeConnection(a, b, []);
   const again = routeConnection(a, b, [], { avoid: [drawn.points] });
   assertOrthogonal(again.points, 'avoid');
-  // Measured as length, not "no leg on that line" - both routes' stubs
-  // are on it by construction, arriving at the same two cards. The cost
-  // is for the long run between them, so the first and last legs are not
-  // counted.
+  // Both routes' stubs share the line, so measure the middle legs only.
   let along = 0;
   for (let i = 2; i < again.points.length - 1; i++) {
     const p = again.points[i - 1], q = again.points[i];
@@ -489,8 +428,7 @@ test('a route gets off a line that is already there', () => {
 });
 
 test('crossing costs nothing', () => {
-  // A line straight across the corridor, at right angles. The route
-  // through is unchanged - a crossing is what every diagram does.
+  // A right-angle crossing changes nothing.
   const a = card(0, 0), b = card(600, 0);
   const across = [{ x: 300, y: -400 }, { x: 300, y: 400 }];
   assert.deepEqual(
@@ -507,8 +445,7 @@ test('nothing to avoid is the route this always drew', () => {
 });
 
 test('an overlap is priced, never refused', () => {
-  // The only way through is already occupied. A cost that became a ban
-  // would leave this with no route.
+  // The only way through is occupied.
   const a = card(0, 0), b = card(700, 0);
   const top = card(350, -180, 200, 200), bottom = card(350, 180, 200, 200);
   const first = routeConnection(a, b, [top, bottom]);
@@ -522,11 +459,8 @@ test('an overlap is priced, never refused', () => {
 // The items whose box is not their picture
 // ---------------------------------------------------------------------------
 
-// A card fills its rectangle, so a line stopping on it stops where the
-// picture starts. `meta.bare` items (a cut-out, a note without paper, a
-// model on a transparent buffer) invert that: the rectangle is mostly
-// nothing, so the same rule would end the line in open space, reading as a
-// stray mark rather than a join. See endOf().
+// `meta.bare` items (cut-out, paperless note, model) leave their rectangle
+// mostly empty, so a line runs to the middle. See endOf().
 
 const bare = (x, y, w = 100, h = 80) => ({ ...card(x, y, w, h), bare: true });
 
@@ -545,8 +479,7 @@ test('a line to an item with no card runs to its middle', () => {
 });
 
 test('a bare end is carried past its own outline, not short of it', () => {
-  // The endpoint is strictly inside the box, so the last stretch of line
-  // is under the picture, the way it is under a card at that card's edge.
+  // Strictly inside, so the line's end is under the picture.
   const a = bare(0, 0);
   const end = endOf(a, { x: 500, y: 40 });
   assert.ok(Math.abs(end.x) < a.w / 2 && Math.abs(end.y) < a.h / 2);
@@ -572,9 +505,8 @@ test('a routed path gains a middle only at the ends that have no card', () => {
 });
 
 test('the route the router found is kept whole underneath the added stubs', () => {
-  // Added, not substituted - replacing the face point would send the line
-  // across the box on a diagonal the router never chose or checked for
-  // obstacles, the one shape this module exists to stop drawing.
+  // Added, not substituted: replacing the face point would draw an unchecked
+  // diagonal.
   const points = [{ x: 50, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 100 }];
   const out = intoMiddles(points, bare(0, 0), bare(200, 140));
   assert.deepEqual(out.slice(1, -1), points, 'every point the router chose survives, in order');
@@ -608,13 +540,8 @@ function lying(pts, it, near = 12) {
 }
 
 test('a line leaves its card and does not lie along it, on a board with room', () => {
-  // The bug this pins: a line that stepped a stub off its card and then turned
-  // and ran down the card's own side a few units off it, or - the search
-  // treating its own two cards as having no margin - traced the card's edge
-  // outright. Seeded random boards rather than one arrangement, because every
-  // hand-built case fixed one of those and the next arrangement found another.
-  // Every card here is 80 apart, so there is always room to get clear; a tight
-  // gap between two cards is not what this is about.
+  // A line must not run along its own card's side. Seeded random boards, since
+  // hand-built cases miss arrangements; cards are 80 apart, so there is room.
   let seed = 3;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const gap = (p, q) => Math.hypot(

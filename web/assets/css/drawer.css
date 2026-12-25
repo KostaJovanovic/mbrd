@@ -1,7 +1,7 @@
 /* =========================================================
    mbrd - the drawer (deleted items) and the delete animation
-   Split from overlays.css. Drawer button, undo/redo, autosave mark,
-   the drawer window, and the exit animations that end at the button.
+   Drawer button, undo/redo, autosave mark, the drawer window, and the exit
+   animations that end at the button.
    ========================================================= */
 
 #drawer-dock {
@@ -51,7 +51,7 @@
 #drawer-btn:hover { background: var(--paper-2); color: var(--accent-deep); }
 #drawer-btn:not(.has-things):hover { border-color: var(--rule-2); }
 #drawer-btn svg {
-  /* Even, in the 40 its border leaves of 42: 17 sat on a half pixel. */
+  /* Even, so it sits on a whole pixel. */
   width: 16px; height: 16px;
   transition: transform var(--dur-base) var(--ease-back);
 }
@@ -60,26 +60,17 @@
 }
 /* Something is in there -- full strength. */
 #drawer-btn.has-things { color: var(--accent-deep); border-color: var(--accent-text); }
-/* Wearing the bin: the press deletes what is selected, and the colour says so
-   before the tooltip has to. An attribute weighs what a class does, so these
-   two win on source order alone -- they must stay below both rules above, and
-   below the empty drawer's desaturate: a selection is a delete either way. */
+/* Wearing the bin: the press deletes the selection. These win on source order,
+   so keep them below the rules above, the desaturate included. */
 #drawer-btn[data-face="i-delete"] {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 45%, var(--rule-2));
 }
 #drawer-btn[data-face="i-delete"] svg { filter: none; }
 
-/* The whole row out of the way while the drawer is up. The sheet arrives over
-   this corner, and a button that opens what is already open is a press that
-   does nothing. Off aria-expanded, which openDrawer()/closeDrawer() already
-   keep in step - the alternative is a second flag saying what the attribute
-   says. The undo pill follows by sibling combinator, which is why the button
-   is written before it in index.html: move #history-ctl above #drawer-btn in
-   that row and this half stops applying, silently and only while the drawer
-   is open. Visibility delayed by the fade, as #drawer-dock's rule above does
-   it, so each goes only once it has faded. The keyboard is unaffected
-   throughout - Delete, Ctrl+Z and Ctrl+Shift+Z all still reach. */
+/* The row hides while the drawer is up. #history-ctl must stay after
+   #drawer-btn in index.html or the sibling combinator silently stops applying.
+   Visibility waits for the fade. */
 #drawer-btn[aria-expanded="true"],
 #drawer-btn[aria-expanded="true"] ~ #history-ctl {
   opacity: 0;
@@ -213,13 +204,9 @@
 }
 
 /* ---------------------------------------------------------------------------
-   The Special shelf: the same window, dressed for what it holds.
-
-   Nothing moves - the head, the shelves and the slots are the ones above, so
-   the switch changes what is in the drawer and not where anything is. What it
-   adds is a warmer ground and a gilt edge, the difference between a drawer you
-   throw things into and a case you keep things in. See fillSpecial()
-   (ui/drawer.ts). --------------------------------------------------------- */
+   The Special shelf: same window and layout, warmer ground and a gilt edge.
+   See fillSpecial() (ui/drawer.ts).
+   --------------------------------------------------------------------------- */
 #drawer-window.is-special {
   border-color: var(--accent-text);
   background:
@@ -394,8 +381,7 @@
 @keyframes exit-fall {
   to { transform: translateY(90px) rotate(7deg); opacity: 0; }
 }
-/* Harsh's delete: no pop first (the tier where nothing bounces) and not to
-   scale(0) - nothing real shrinks to a point. */
+/* Harsh's delete: no pop, and not to scale(0). */
 @keyframes exit-shatter {
   0%   { transform: scale(1); filter: blur(0); }
   100% { transform: scale(0.9); filter: blur(6px); opacity: 0; }

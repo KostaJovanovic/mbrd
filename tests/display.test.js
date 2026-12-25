@@ -1,41 +1,26 @@
-// Display copies are made asynchronously, and both events that invalidate
-// them (loading a board, moving the sharpness dial) arrive as clearDisplay().
-// A full decode is slow enough that a clear routinely lands mid-flight, so
-// the module must decide "who won" rather than let the last promise write.
-//
-// The invariant: a job started before a clear publishes nothing - it must
-// not repopulate the emptied cache, and must not create an object URL a
-// gone board would leak.
+// canvas/display.ts: a job started before clearDisplay() (new board or sharpness
+// change) publishes nothing and creates no object URL. Also the decode queue and
+// which picture stands in for a copy.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-// Deliberately un-cache-busted: display.ts resolves this path without a
-// query, so a busted copy here would be a second, empty registry where every
-// lookup misses - looking exactly like the pass this file tries to prove.
+// No cache-busting query: it would be a second, empty registry, and every miss
+// would look like a pass.
 import { putAsset, clearAssets, assetURL } from '../web/assets/js/storage/assets.ts';
 import { quality } from '../web/assets/js/quality.ts';
 import { saveMatte } from '../web/assets/js/storage/matte-cache.ts';
 import { fakeIndexedDB } from './helpers.js';
 
-// A database for the cut-out cache. Installed before anything opens a
-// connection; storage/idb.ts reaches for the global only inside open(), so
-// this lands in time despite the imports above having already run.
+// For the cut-out cache. In time despite the imports: idb.ts reads the global
+// only in open().
 globalThis.indexedDB = fakeIndexedDB();
 
-/** A blob-alike with nothing in it to read: display.ts looks at .type and for a
- *  moving picture's header, and putAsset only reads .size. */
+/** A blob-alike with what display.ts and putAsset read. */
 const imageBlob = (type = 'image/png') => ({ type, size: 1024, slice: () => new Blob() });
 
 /**
- * Install the four browser APIs display.ts reaches for, with the decode held
- * open so a test can interleave a clear with a generation in flight.
- *
- * Returns `release()` to let the decode finish, counters proving nothing was
- * allocated behind a refused job, and `restore()`.
- *
- * `restore()` matters: `globalThis.URL` is replaced by an object, while
- * Node's real URL is a class the rest of the suite constructs - leaving the
- * stub standing would break `new URL(...)` in unrelated test files later.
+ * Stubs the browser APIs display.ts uses, decode held open until release().
+ * Always restore(): the stubbed URL would break `new URL()` elsewhere.
  */
 function stubImageAPIs({ encodes = ['image/webp'] } = {}) {
   const saved = ['createImageBitmap', 'OffscreenCanvas', 'URL']
@@ -53,9 +38,7 @@ function stubImageAPIs({ encodes = ['image/webp'] } = {}) {
   let live = 0;
   let peak = 0;
 
-  // Counts entries, not completions - a decode is live until the bitmap
-  // closes, and holding two full-resolution bitmaps at once is the blow-up
-  // this module prevents.
+  // A decode is live until the bitmap closes; two at once is the blow-up.
   globalThis.createImageBitmap = () => {
     peak = Math.max(peak, ++live);
     return decoding.then(() => ({
@@ -63,9 +46,7 @@ function stubImageAPIs({ encodes = ['image/webp'] } = {}) {
     }));
   };
 
-  // Models a real encoder, not a cooperative one: the spec says an
-  // unsupported type comes back as PNG without complaint, as every Safari
-  // does for WebP. A stub always answering 'image/webp' hid that for a while.
+  // Per spec an unsupported type comes back as PNG (Safari, for WebP).
   const asked = [];
   globalThis.OffscreenCanvas = class {
     constructor(w, h) { this.width = w; this.height = h; }
@@ -84,8 +65,7 @@ function stubImageAPIs({ encodes = ['image/webp'] } = {}) {
   return { release, restore, urls: () => created, revoked: () => revoked, peak: () => peak, asked: () => asked };
 }
 
-// display.ts keeps its cache in module scope, so each test needs its own
-// copy; the asset registry is shared, so it's emptied instead.
+// Each test imports its own display.ts; the shared registry is emptied.
 let n = 0;
 const freshDisplay = () => { clearAssets(); return import(`../web/assets/js/canvas/display.ts?case=${n++}`); };
 
@@ -105,8 +85,7 @@ test('a copy generated across a clear is discarded, not published', async (t) =>
 });
 
 test('a copy of a hash purged while it was being made is not published', async (t) => {
-  // The bin purge calls forgetDisplay(). It dropped the pending entry but not
-  // the job, which then cached a new object URL for bytes that were gone.
+  // The bin purge calls forgetDisplay(); the running job must be refused too.
   const api = stubImageAPIs();
   t.after(api.restore);
   const { ensureDisplay, displayURLReady, forgetDisplay } = await freshDisplay();
@@ -138,8 +117,7 @@ test('a clear does not reset the queue, so decodes stay serialized', async (t) =
   clearDisplay();
   const second = ensureDisplay('b');    // must queue behind it, not start beside it
 
-  // Drain pending microtasks: a fresh chain from the clear would reach
-  // createImageBitmap here and push peak to 2.
+  // Drain microtasks so a wrong second decode would have started.
   for (let i = 0; i < 10; i++) await Promise.resolve();
   assert.equal(api.peak(), 1, 'a clear must not let a second decode start beside a live one');
 
@@ -163,9 +141,8 @@ test('generation still works normally when no clear intervenes', async (t) => {
   assert.equal(displayURLReady('h2'), url, 'and the copy is cached for re-mounts');
 });
 
-// The crash this module prevents, reached by itself. No Safari encodes WebP
-// from a canvas; returning null used to make the renderer mount the original
-// at full resolution for every picture - a gigabyte of decode and a dead tab.
+// Safari cannot encode WebP from a canvas. Returning null would mount every
+// original at full resolution and kill the tab.
 test('a copy is still published where the engine cannot write WebP', async (t) => {
   const api = stubImageAPIs({ encodes: ['image/png'] });
   t.after(api.restore);
@@ -179,9 +156,7 @@ test('a copy is still published where the engine cannot write WebP', async (t) =
   assert.match(displayURLReady('png'), /^blob:copy-/, 'and it must be cached like any other');
 });
 
-// The one retry is conditional: a JPEG source provably has no alpha, so
-// re-encoding as JPEG can't flatten anything, but a PNG might be a cut-out -
-// gaining a black background would trade a crash for a wrong picture.
+// Only a JPEG source retries as JPEG: a PNG may have alpha.
 test('a JPEG source retries as JPEG where WebP is refused, a PNG one does not', async (t) => {
   const api = stubImageAPIs({ encodes: ['image/jpeg', 'image/png'] });
   t.after(api.restore);
@@ -199,9 +174,7 @@ test('a JPEG source retries as JPEG where WebP is refused, a PNG one does not', 
     'the JPEG source asks twice and the PNG source keeps what came out');
 });
 
-// A copy is a decode, a resize and an encode at every start. A board optimised
-// to 1200px under Balanced's 1152 made one of every photograph to shave 4% off
-// it, and the queue ran for the first minute of every session.
+// A copy costs a decode and an encode at every start; not worth a few percent.
 test('a copy barely smaller than its source is not made', async () => {
   const { copyScale } = await freshDisplay();
   assert.equal(copyScale(1200, 1152), 1, 'a 4% shave shows the source');
@@ -211,7 +184,7 @@ test('a copy barely smaller than its source is not made', async () => {
   assert.equal(copyScale(800, 1280), 1, 'a picture under the ceiling was never copied');
 });
 
-/** A real Blob carrying just a PNG header that says w x h - enough for the header read. */
+/** A Blob with only a PNG header saying w x h. */
 function pngHeader(w, h) {
   const b = new Uint8Array(33);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -228,9 +201,7 @@ async function atSharpness(px, fn) {
   try { return await fn(); } finally { quality.sharpness = was; }
 }
 
-// Above Soft a copy at the dial's edge was a decode, a resize and an encode of
-// every photograph at every start. Where the board carries its own 1024 copy,
-// that is shown instead, and the header alone decides - nothing is decoded.
+// Where the board carries a baked 1024 copy it is shown, decided by the header.
 test('a picture a copy would shrink shows the baked copy, without a decode', async (t) => {
   const api = stubImageAPIs();
   t.after(api.restore);
@@ -278,13 +249,8 @@ test('a copy is still made where there is nothing baked, or the card is edited',
   assert.notEqual(edited, assetURL('baked'));
 });
 
-// The queue holds one full-resolution decode at a time; a cached cut-out
-// (already decoded and written to IndexedDB on an earlier load) isn't one.
-// Queuing it anyway is what the first persisted-cache version did - a
-// thirty-photo board still waited seconds for a picture already on disk.
-// A deadline, because this regression doesn't fail, it waits: without the
-// unqueued path, the assertion below parks behind a decode this test never
-// releases, and a hanging suite says nothing.
+// A cached cut-out needs no decode, so it skips the queue. The timeout: a
+// regression would hang, not fail.
 test('a cached cut-out does not wait behind a full-resolution decode', { timeout: 5000 }, async (t) => {
   const api = stubImageAPIs();
   t.after(api.restore);
@@ -292,12 +258,10 @@ test('a cached cut-out does not wait behind a full-resolution decode', { timeout
 
   putAsset('slow', imageBlob('image/jpeg'));
   putAsset('cut', imageBlob('image/png'));
-  // What an earlier load would have left behind, under the key this module
-  // asks for.
+  // As an earlier load left it.
   await saveMatte('cut', matteVariant('cut', null, null), new Blob([new Uint8Array(2048)]));
 
-  // Occupies the one permitted decode and never finishes - api.release() is
-  // called only after the assertion below has its answer.
+  // Holds the one decode until after the assertions.
   const parked = ensureDisplay('slow');
   const quick = ensureDisplay('cut', null, null, true);
 

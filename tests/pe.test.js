@@ -1,12 +1,7 @@
-// The icon walk through a Windows program (import/pe.ts), and the two
-// headers that make a headerless picture drawable (import/winimage.ts).
-// Arithmetic over a structure somebody else wrote, with no fixture to
-// check against - a real .exe would only prove one linker's output reads.
-// So the whole file builds PE containers byte by byte.
-//
-// The discipline is preview.test.js's: every "it refuses X" case is
-// paired with a working fixture asserted first, since null is the answer
-// to every failure here and a null-only test passes on a broken fixture too.
+// The icon walk through a Windows program (import/pe.ts) and the headers that
+// make a headerless picture drawable (import/winimage.ts), over PE files built
+// byte by byte. Every refusal is paired with a working fixture, since every
+// failure answers null.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,17 +79,14 @@ function grpIconDir(members) {
 const RSRC_RVA = 0x4000;
 
 /**
- * A PE file whose `.rsrc` section holds one icon group over `members`.
- * Laid out in one pass so every offset in the tree is a real position:
- * directory levels first, then leaves, then payloads. `opts` is how a
- * test moves one field without rebuilding the file.
+ * A PE file whose `.rsrc` holds one icon group over `members`: directories,
+ * then leaves, then payloads. `opts` moves one field.
  */
 function pe(members, opts = {}) {
   const groups = opts.groups || [{ id: 1, members }];
   const all = groups.flatMap(g => g.members);
 
-  // Lay the section out back to front: payloads last, so their offsets
-  // are known before anything pointing at them is written.
+  // Offsets are reserved first, so pointers can be written.
   const parts = [];
   let at = 0;
   const push = (bytes) => { const off = at; parts.push({ off, bytes }); at += bytes.length; return off; };
@@ -144,10 +136,7 @@ function pe(members, opts = {}) {
 function wrapPe(section, opts = {}) {
   const peAt = 0x80;
   const optAt = peAt + 24;
-  // PE32+ widens five fields to 64 bits, moving the data directory 16
-  // bytes and its preceding count with them. `plus` builds the real
-  // thing rather than moving the magic on a PE32 body, so the branch is
-  // exercised by a file actually shaped that way.
+  // PE32+ moves the data directory and its count by 16 bytes.
   const plus = !!opts.plus;
   const dirOff = plus ? 112 : 96;
   const optSize = dirOff + 16 * 8;
@@ -218,8 +207,7 @@ test('a bitmap member comes back wrapped as a one-image .ico', async () => {
 });
 
 test('a PNG member wins over a physically larger bitmap', async () => {
-  // Ranking on pixels alone would take the 256px DIB. The PNG is the one
-  // every engine decodes, the whole reason for the preference.
+  // Every engine decodes a PNG.
   const got = await exeIcon(pe([
     { w: 256, h: 256, bits: 32, id: 1, bytes: dib(256, 256) },
     { w: 64, h: 64, bits: 32, id: 2, bytes: png(128) },
@@ -238,8 +226,7 @@ test('a PNG too small to be worth it loses to the bitmap', async () => {
 });
 
 test('the lowest-numbered group wins, not the first one in the tree', async () => {
-  // Tree order here puts group 9 first; Windows takes the lowest id as
-  // the application icon, and so does this.
+  // Windows takes the lowest id as the application icon.
   const got = await exeIcon(pe([], {
     groups: [
       { id: 9, members: [{ w: 64, h: 64, bits: 32, id: 1, bytes: dib(64, 64) }] },
@@ -259,9 +246,7 @@ test('a 256-pixel edge is written as 0, which is what the format means', async (
 });
 
 test('a 64-bit PE reads, and its data directory is not where a 32-bit one is', async () => {
-  // The directory moves 16 bytes when the optional header widens, and
-  // reading the wrong one lands inside a different field instead of
-  // failing outright.
+  // Reading the wrong offset lands in another field instead of failing.
   const bits32 = await exeIcon(pe([{ w: 64, h: 64, id: 1, bytes: png(96) }]));
   assert.ok(bits32, 'PE32 works, so the PE32+ result below means something');
 
@@ -269,8 +254,7 @@ test('a 64-bit PE reads, and its data directory is not where a 32-bit one is', a
   assert.ok(bits64, 'a real PE32+ file reads');
   assert.equal(bits64.ext, 'png');
 
-  // A PE32 body wearing the 64-bit magic lies about its own shape and
-  // must not read - confirming the two offsets are really different.
+  // A PE32 body with the 64-bit magic must not read.
   assert.equal(
     await exeIcon(pe([{ w: 64, h: 64, id: 1, bytes: png(96) }], { magic: 0x20B })),
     null,
@@ -308,13 +292,10 @@ test('a resource RVA in no section finds nothing', async () => {
 });
 
 test('a resource section past the ceiling is asked about, not refused', async () => {
-  // The contract in consent.ts: no ceiling refuses on its own. A program
-  // with enormous resources may hold a perfectly good icon, and spending
-  // the memory to find out is the person's call, not this module's.
+  // consent.ts: no ceiling refuses on its own.
   const big = pe([{ w: 64, h: 64, id: 1, bytes: png(64) }], { rsrcSize: 64 * 1024 * 1024 });
   await assert.rejects(() => exeIcon(big), isOversize, 'it must throw an Oversize, not answer null');
-  // Lifted, it reads - confirming the throw was the ceiling talking, not
-  // a broken file.
+  // Lifted, it reads, so the file is not broken.
   assert.ok(await exeIcon(big, true));
 });
 
@@ -329,11 +310,8 @@ test('every truncation of a working file is refused, none of them throw', async 
 });
 
 test('a directory whose entries all point back at itself ends quickly, and is not a ceiling', async () => {
-  // The crafted file from the 2026-09-23 hunt: one directory of N RT_ICON
-  // subdirectory entries, every one at offset 0 - the directory itself. The
-  // two-level walk under each member read N x N entries: N³ in all, 15 s at
-  // N = 1024 and about 15 minutes at 4096. It is a loop, so the answer is
-  // null (a plain Error inside), never an Oversize that `lift` could pass.
+  // N subdirectory entries all at offset 0, the directory itself: N³ reads if
+  // unguarded. A loop is corruption: null, never an Oversize `lift` could pass.
   const n = 4096;
   const section = new Uint8Array(resDir(Array.from({ length: n }, () => ({ id: 3, off: 0, dir: true }))));
   const file = wrapPe(section);
@@ -368,8 +346,7 @@ test('dibToBmp puts the pixels where the header says they are', () => {
 });
 
 test('dibToBmp counts the palette, which is where the pixels actually start', () => {
-  // Guards a file header whose offset lands inside the colour table: the
-  // picture then draws out of its own palette and looks like static.
+  // A pixel offset inside the colour table draws static.
   const dv8 = dibToBmp(dib(8, 8, 8, 16));
   assert.ok(dv8);
   assert.equal(new DataView(dv8.buffer).getUint32(10, true), 14 + 40 + 16 * 4);
@@ -380,9 +357,7 @@ test('dibToBmp counts the palette, which is where the pixels actually start', ()
 });
 
 test('dibToBmp steps over the colour masks that follow a 40-byte header', () => {
-  // BI_BITFIELDS puts three DWORD masks between the header and the pixels,
-  // BI_ALPHABITFIELDS four. Left out, the picture is drawn 12 or 16 bytes
-  // early and every row is shifted.
+  // BI_BITFIELDS has three DWORD masks before the pixels, BI_ALPHABITFIELDS four.
   const at = (compression, size = 40) => {
     const body = dib(8, 8, 32);
     const dv = new DataView(body.buffer);

@@ -84,8 +84,7 @@ test('panel width is exposed only by the Desktop appearance controls', () => {
 });
 
 test('a board colours itself at the third picture and not before', () => {
-  // Extraction is on by default, so without this floor the first photo
-  // dropped onto a fresh board turns the interface over uninvited.
+  // Or the first photo recolours a fresh board uninvited.
   assert.equal(autoPaletteReady(0, false), false);
   assert.equal(autoPaletteReady(1, false), false);
   assert.equal(autoPaletteReady(2, false), false);
@@ -94,10 +93,8 @@ test('a board colours itself at the third picture and not before', () => {
 });
 
 test('a board already taking its colours from pictures follows them all the way down', () => {
-  // The floor is about starting, not staying: a board already colouring
-  // itself must not freeze when a picture is deleted below the floor, or a
-  // colour it was thrown off would go on tinting it. Zero included: an empty
-  // board's fallback is the caller's decision, not the gate's.
+  // The floor is about starting: below it a removed picture's colour must not
+  // linger. Zero's fallback is the caller's.
   for (const n of [0, 1, 2, 3]) {
     assert.equal(autoPaletteReady(n, true), true, `${n} pictures, already dynamic`);
   }
@@ -113,15 +110,7 @@ test('the shared appearance allowlist contains only palette colors', () => {
 });
 
 test('every shared token is one a look is allowed to carry', () => {
-  // Three token lists, three different questions:
-  //
-  //   look.ts TOKENS             what a board may name at all (appearance.test.js)
-  //   PALETTE_TOKENS/TYPOGRAPHY_TOKENS  which are shared across layouts (this file)
-  //   appearance.ts AXIS_TOKENS  which the whimsy dial itself writes
-  //
-  // The missing edge was between the first two: a token added here but not
-  // to TOKENS would be declared shared, then silently refused on the way in
-  // - saved, carried in a .mbrd, never applied.
+  // A shared token missing from look.ts TOKENS is saved and never applied.
   for (const token of [...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]) {
     assert.ok(TOKENS.has(token),
       `${token} is shared across layouts but is not on look.ts's allowlist, so a `
@@ -155,9 +144,7 @@ test('new Mobile profiles use the compact grid defaults and eight spaces', () =>
 });
 
 test('keeping cards below the title card is auto until chosen, and a choice is saved', () => {
-  // 'auto' is what follows the title card's anchor (titleAbove() in
-  // ui/board-actions.ts); a hand-picked 'on' or 'off' has to survive a save,
-  // and anything else a file says falls back to following the anchor.
+  // 'auto' follows the title card's anchor (titleAbove(), ui/board-actions.ts).
   setBoardMode('desktop');
   loadBoard({ items: [] });
   assert.equal(board.settings.belowTitle, 'auto');
@@ -206,9 +193,8 @@ test('Desktop and Mobile retain independent settings and local appearance', () =
   assert.deepEqual(board.settings.fonts, [
     { family: 'Desktop Face', hash: desktopFontHash },
   ]);
-  // Mobile reads its stored id through its own catalogue: 'spiral' is a
-  // shape a column can't make, and 'fit' is the nearest order to it.
-  // See MOBILE_ARRANGEMENTS in arrange/arrangements.ts.
+  // Mobile has its own catalogue (MOBILE_ARRANGEMENTS,
+  // arrange/arrangements.ts).
   assert.equal(board.arrangement, 'fit');
   assert.equal(board.settings.appearance.whimsy, 2);
   assert.equal(board.settings.appearance.palette, 'photo');
@@ -230,9 +216,7 @@ test('Desktop and Mobile retain independent settings and local appearance', () =
 
   setSetting('gridStep', 48);
   setSetting('mobileColumns', 8);
-  // Mobile's own gap, kept apart from Desktop's like every layout-local
-  // setting. Starts at zero (a tight-packed column, as before) and isn't
-  // refused - paper needs a page, a gap needs nothing.
+  // Mobile keeps its own gap and, unlike paper, is not refused it.
   setSetting('spacing', 20);
   assert.equal(board.settings.spacing, 20, 'Mobile has a gap of its own');
   setSetting('hud', false);
@@ -279,9 +263,7 @@ test('Desktop and Mobile retain independent settings and local appearance', () =
 });
 
 test('layout settings round-trip in the responsive .mbrd schema', () => {
-  // Its own board setup, not inherited: this used to read whatever the test
-  // above left in the module singleton, so it proved nothing about a round
-  // trip and failed when run alone. There's no beforeEach in this file.
+  // Own setup: the board is a module singleton and there is no beforeEach.
   setBoardMode('desktop');
   loadBoard({ items: [] });
   setSetting('gridStep', 80);

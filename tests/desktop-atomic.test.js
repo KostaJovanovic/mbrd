@@ -40,8 +40,7 @@ test('a write into a missing folder fails and keeps nothing', async () => {
 });
 
 test('a write that fails takes its temp file with it', async () => {
-  // A full disk, or here a rename onto a folder: the temp file used to stay,
-  // and nothing else ever deletes it.
+  // A full disk, or here a rename onto a folder.
   const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
   try {
     const target = join(dir, 'a.mbrd');
@@ -54,8 +53,8 @@ test('a write that fails takes its temp file with it', async () => {
 });
 
 test('two writes to one store key at once each have a temp file of their own', async () => {
-  // Both on `<key>.tmp`, the bytes of the two mixed in one file, and the
-  // rename kept the mix. store.ts needs Electron, so its name is read as text.
+  // A shared temp name would mix the two writes' bytes. store.ts needs
+  // Electron, so its temp name is read as text.
   const store = readFileSync(join(DESKTOP, 'store.ts'), 'utf8');
   assert.match(store, /writeAtomic\(file, encode\(value\), `\$\{file\}\.\$\{randomUUID\(\)\}\.tmp`\)/);
   const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
@@ -137,7 +136,7 @@ test('a temp file a dead write left is deleted, and a live one is not', async ()
 });
 
 test('a store value that could not be deleted says so', () => {
-  // Read as text: store.ts needs Electron. Every failure used to pass for done.
+  // Read as text: store.ts needs Electron.
   const store = readFileSync(join(DESKTOP, 'store.ts'), 'utf8');
   assert.match(store, /if \(err\.code !== 'ENOENT'\) throw err;/);
 });

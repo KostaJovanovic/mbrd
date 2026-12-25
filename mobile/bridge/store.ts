@@ -1,7 +1,5 @@
-// The store half of the Android bridge: desktop/store.ts's eight calls, over
-// MbrdStore.java. Values are encoded here with the desktop's own format.mts and
-// native keeps the bytes as they come, so a store folder copied from a phone
-// reads on the desktop. A value goes down the byte channel and comes back by GET.
+// desktop/store.ts's calls over MbrdStore.java. Values use the desktop's
+// format.mts, so a store folder copied from a phone reads on the desktop.
 
 import { decode, encode } from '../../desktop/format.mts';
 import { fetchBytes, transfer } from './bytes.ts';

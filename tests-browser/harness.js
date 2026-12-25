@@ -1,7 +1,5 @@
-// The suite's fixture and helpers. `test` hands each spec a booted app with
-// a fresh profile and fails it on any console error or uncaught exception, as
-// tools/smoke.mjs does. Helpers drive the board through real input and read
-// it back through window.mbrd, the console handle main.ts documents.
+// Fixture and helpers: `test` gives a booted app on a fresh profile and fails on
+// any console error. Helpers drive real input and read back through window.mbrd.
 
 import { createRequire } from 'node:module';
 
@@ -27,9 +25,8 @@ export const test = base.test.extend({
   },
 });
 
-/** Load the app and wait until start() has put a board on screen. A fresh
- *  profile's is the first run's: the title card and the hint cards, which
- *  leave by themselves when the first card arrives (canvas/ghosts.ts). */
+/** Load the app and wait for a board. The first run's hint cards leave when a
+ *  card arrives (canvas/ghosts.ts). */
 export async function boot(page) {
   await page.goto('/');
   await page.waitForFunction(() => !!window.mbrd?.board && !document.getElementById('splash')

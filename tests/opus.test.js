@@ -62,8 +62,7 @@ test('a stream of one small packet is one page, and it parses back', () => {
 });
 
 test('the checksum is over the page with its own field zeroed', () => {
-  // The one rule in Ogg that can't be inferred from a hex dump, and the
-  // one a player checks first: get it wrong and every page is rejected as corrupt.
+  // A player rejects a page whose checksum is wrong.
   const ogg = pager();
   ogg.packet(bytes(500), 1234);
   ogg.page(true);
@@ -77,8 +76,7 @@ test('the checksum is over the page with its own field zeroed', () => {
 });
 
 test('the serial number is the same on every page, and constant across runs', () => {
-  // optimize.ts addresses files by the hash of their bytes, so an encoder
-  // producing a different file every run would defeat the whole ledger.
+  // optimize.ts addresses files by their hash, so output must be stable.
   const build = () => {
     const ogg = pager();
     ogg.packet(bytes(300), 0); ogg.page();
@@ -103,8 +101,7 @@ test('page sequence numbers count up from zero with no gaps', () => {
 // ---------------------------------------------------------------------------
 
 test('a packet whose length is a multiple of 255 gets its terminating zero', () => {
-  // Without it the next packet is read as more of this one - structurally
-  // valid, decodes to noise, looks fine in a hex dump.
+  // Without it the next packet is read as more of this one: valid, but noise.
   const ogg = pager();
   ogg.packet(bytes(510), 0);
   ogg.page(true);
@@ -131,9 +128,8 @@ test('an empty packet is one zero lace', () => {
 });
 
 test('a packet larger than a page spills, and the spill says so', () => {
-  // The album-art case: 255 laces of 255 is 65,025 bytes, and a cover is
-  // routinely bigger. The continuation page must flag itself and carry a
-  // granule of -1, since no packet finished on it.
+  // A page holds 65,025 bytes and a cover can be bigger. No packet ends on the
+  // first page, so its granule is -1, and the next is flagged continued.
   const ogg = pager();
   ogg.packet(bytes(70000), 4321);
   ogg.page(true);
@@ -233,8 +229,7 @@ test('no tags and no cover is still a well-formed comment header', () => {
 // ---------------------------------------------------------------------------
 
 test('base64 chunks without producing padding in the middle', () => {
-  // Padding in the middle yields valid base64 that decodes to something else:
-  // no error, the cover just doesn't appear.
+  // Mid-string padding decodes to something else, silently.
   for (const n of [0, 1, 2, 3, 12287, 12288, 12289, 40000]) {
     const src = bytes(n);
     const encoded = base64(src);
@@ -246,8 +241,7 @@ test('base64 chunks without producing padding in the middle', () => {
 });
 
 test('base64 of a cover-sized buffer does not overflow the stack', () => {
-  // `String.fromCharCode(...bytes)` on 200KB is 200,000 arguments in one
-  // call, throwing on every engine - the size the chunking exists for.
+  // Spreading 200 KB into String.fromCharCode throws, hence the chunking.
   assert.doesNotThrow(() => base64(bytes(200 * 1024)));
 });
 

@@ -1,10 +1,5 @@
-// The offer that follows a rubber band, in the two parts that are decisions
-// rather than DOM: what it says, and when it goes away.
-//
-// Both exported for that reason - the rest of ui/fence-prompt.ts is a div
-// and a button a unit test can only restate. The reach rule is where "far
-// enough away" has a corner case on every edge, felt as the button
-// vanishing mid-approach.
+// The fence offer after a rubber band: what it says, and how far the pointer may
+// go before it leaves (ui/fence-prompt.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,8 +18,7 @@ test('one card is not "these 1"', () => {
 });
 
 test('a band that caught nothing offers the region instead', () => {
-  // Not a refusal - an empty fence is one filled later, and the rectangle
-  // is the only thing that says how big.
+  // An empty fence is filled later.
   assert.equal(fencePromptLabel(0), 'Fence this area');
 });
 
@@ -37,8 +31,7 @@ test('anywhere on the button itself is in reach', () => {
 });
 
 test('reach is measured from the edge the pointer is nearest', () => {
-  // Level with the button, off to the side - the last pixel in reach is
-  // REACH past the edge.
+  // The last pixel in reach is REACH past the edge.
   assert.equal(outOfReach(BOX, 200 + REACH, 120, REACH), false);
   assert.equal(outOfReach(BOX, 200 + REACH + 1, 120, REACH), true);
   assert.equal(outOfReach(BOX, 100 - REACH - 1, 120, REACH), true);
@@ -46,8 +39,7 @@ test('reach is measured from the edge the pointer is nearest', () => {
 });
 
 test('going diagonally out of a corner spends both axes', () => {
-  // Only the overshoot per axis counts - a pointer past a corner is judged
-  // on the diagonal from that corner, not the box's middle.
+  // Past a corner, distance is from that corner.
   const d = REACH / Math.SQRT2;
   assert.equal(outOfReach(BOX, 200 + d - 1, 140 + d - 1, REACH), false);
   assert.equal(outOfReach(BOX, 200 + d + 1, 140 + d + 1, REACH), true);

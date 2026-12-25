@@ -87,12 +87,10 @@ final class MbrdRoot {
     }
 
     /**
-     * The private boards into Documents/mbrd/, which "Not now" said allowing
-     * access would do, before an uninstall takes them. Each is copied and
-     * flushed under a free name (or found there already, from a run that died
-     * before the delete), every stored value naming its old path is rewritten,
-     * and only then is the private copy deleted. Whatever fails stays private,
-     * where boardRoots() still reaches it, and the next run tries again.
+     * Moves the private boards into Documents/mbrd/. Each is copied and flushed
+     * (or found there from a run that died), stored paths are rewritten, and only
+     * then is the private copy deleted. A failure stays private, where
+     * boardRoots() still reaches it, and the next run tries again.
      */
     private static void moveBoards(File store) {
         java.util.Map<String, String> moved = new java.util.LinkedHashMap<>();

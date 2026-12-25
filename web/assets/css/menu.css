@@ -1,8 +1,7 @@
 /* =========================================================
    mbrd - Find, context menu, fence offer, and connection chip
-   Split from overlays.css. Five panels sharing one set of clothes:
-   card paper, hairline, shadow; the four pointer-opened ones also share
-   the ctx-in entrance.
+   Five panels sharing card paper, hairline and shadow; the four
+   pointer-opened ones also share the ctx-in entrance.
    ========================================================= */
 
 /* ---------------------------------------------------------
@@ -22,8 +21,7 @@
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
-  /* No entrance. A palette opened from the keyboard is read the moment it is
-     asked for; the close is instant too (ui/search.ts). */
+  /* No entrance: opened from the keyboard, read at once (ui/search.ts). */
 }
 #search-field {
   width: 100%;
@@ -103,20 +101,17 @@
   color: var(--ink-3);
 }
 
-/* #ctx-child is the hover submenu -- a separate element only because
-   two boxes cannot be one id. See openChild in ui/menu.ts. */
+/* #ctx-child is the hover submenu (openChild in ui/menu.ts). */
 #ctx-menu, #ctx-child {
   position: fixed;
   z-index: var(--z-menu);
   min-width: 208px;
-  /* dvh, not vh -- vh is the large viewport and runs under a phone's
-     address bar. */
+  /* dvh: vh runs under a phone's address bar. */
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 5px;
   border: var(--hairline) solid var(--rule-2);
-  /* --leaf, the sidebar's corner: every floating sheet wears the same one. */
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
@@ -132,9 +127,8 @@
    Less would re-hint the text mid-animation. */
 @keyframes ctx-in { from { opacity: 0; transform: translateY(-3px) scale(0.97); } }
 @keyframes ctx-in-side { from { opacity: 0; transform: translateX(-4px) scale(0.97); } }
-/* Exit reverses the spatial entrance. `forwards` holds the last frame
-   until ui/menu.ts removes the node. Id-qualified so it beats the
-   `animation: ctx-in` rule above. */
+/* Exit: `forwards` holds until ui/menu.ts removes the node. Id-qualified to
+   beat `animation: ctx-in` above. */
 :is(#ctx-menu, #ctx-child).is-leaving {
   animation-name: ctx-out;
   animation-fill-mode: forwards;
@@ -144,8 +138,7 @@
 #ctx-child.is-leaving { animation-name: ctx-out-side; }
 @keyframes ctx-out { to { opacity: 0; transform: translateY(-3px) scale(0.97); } }
 @keyframes ctx-out-side { to { opacity: 0; transform: translateX(-4px) scale(0.97); } }
-/* Flipped panels travel the other way, so they still leave their trigger
-   rather than moving into it (ui/menu.ts sets both classes after placing). */
+/* Flipped panels travel the other way (classes set by ui/menu.ts). */
 #ctx-menu.is-above { animation-name: ctx-in-up; }
 #ctx-menu.is-above.is-leaving { animation-name: ctx-out-up; }
 #ctx-child.is-left { animation-name: ctx-in-left; }
@@ -154,10 +147,8 @@
 @keyframes ctx-out-up { to { opacity: 0; transform: translateY(3px) scale(0.97); } }
 @keyframes ctx-in-left { from { opacity: 0; transform: translateX(4px) scale(0.97); } }
 @keyframes ctx-out-left { to { opacity: 0; transform: translateX(4px) scale(0.97); } }
-/* Opened from the keyboard, turned to as a drill-down page, or swapped in for
-   a flyout already open: nothing spatial to explain, so no entrance.
-   ui/menu.ts removes these at once on close as well. Last, so it beats the
-   flipped names above at the same weight. */
+/* No entrance for keyboard, drill-down or swapped flyouts. Last, to beat the
+   flipped names at the same weight. */
 :is(#ctx-menu, #ctx-child).is-instant { animation: none; }
 /* The parent row stays lit while its child is open. */
 .ctx-item.is-open { background: var(--paper-3); }
@@ -204,8 +195,7 @@
   background: none;
   padding: 0;
   color: var(--ink-3);
-  /* 10px: the sub-tiny caption register, off the scale on purpose.
-     See research/old/visual-audit-2026-08-12.md item 2. */
+  /* Sub-tiny caption, off the scale on purpose. */
   font-size: 10px;
   grid-column: 3;
   justify-self: end;
@@ -307,8 +297,7 @@
   display: inline;
   margin-left: 6px;
 }
-/* Pinned while the rows under it scroll, and pulled out over the panel's 5px
-   side padding so its rule runs edge to edge. */
+/* Sticky, pulled over the 5px side padding so its rule runs edge to edge. */
 .ctx-search {
   position: sticky;
   top: 0;

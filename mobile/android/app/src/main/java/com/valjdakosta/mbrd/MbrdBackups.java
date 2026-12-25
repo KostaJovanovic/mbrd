@@ -16,12 +16,9 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * Rolling backups of each board file, taken before a save overwrites it, in
- * .autosave/ inside the boards folder beside the bin, where the shelf's
- * "Earlier versions" reads them (MbrdFiles.versions). Desktop twin:
- * desktop/backups.mts, with the same numbers: one copy per board per fifteen
- * minutes, the newest ten, and under 2 GB a board with the newest two aside.
- * A failure is logged by the caller and never stops the save.
+ * Rolling copies of each board in .autosave/, taken before a save overwrites it
+ * and read by MbrdFiles.versions. Numbers as desktop/backups.mts. A failure
+ * never stops the save.
  */
 final class MbrdBackups {
 

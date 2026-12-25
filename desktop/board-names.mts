@@ -1,8 +1,6 @@
-// The name a board file gets in the boards folder, the next free one, and
-// which paths in the folder the page may name (isFolderBoard).
-// Pure, like format.mts, so the root suite tests it with nothing installed.
-// The page cleans a title first (fileNameFor). This is main's own check,
-// because a page that finds an XSS can send any string at all.
+// Board file names in the boards folder, and which paths there the page may
+// name. Pure, so the root suite tests it. Main's own check: a page with an XSS
+// can send any string.
 
 import { posix, win32 } from 'node:path';
 
@@ -26,19 +24,17 @@ export function plainName(suggested: unknown): string {
   return stem + EXT;
 }
 
-/** The nth choice for a name: `name.mbrd`, then `name_(2).mbrd` and on. The
- *  underscore is what fileNameFor() puts for a space, so the title read back
- *  from the name (titleFromFileName) gives the same file name again. */
+/** `name.mbrd`, then `name_(2).mbrd`. The underscore is fileNameFor()'s space,
+ *  so titleFromFileName round-trips. */
 export function nthName(name: string, n: number): string {
   if (n <= 1) return name;
   return name.slice(0, -EXT.length) + `_(${n})` + EXT;
 }
 
 /**
- * Whether the page may name `path` as a board in the boards folder `root`:
- * a board file directly in it, named in full, as boards.ts's list() names one.
- * Windows and macOS match names without case. A colon on Windows would name
- * a stream inside another file.
+ * Whether the page may name `path`: a board file directly in `root`, as
+ * boards.ts's list() names one. A colon on Windows would name a stream inside
+ * another file.
  */
 export function isFolderBoard(path: string, root: string, platform: string = process.platform): boolean {
   const p = platform === 'win32' ? win32 : posix;

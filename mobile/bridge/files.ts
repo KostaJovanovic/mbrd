@@ -1,7 +1,6 @@
-// The files half of the Android bridge: desktop/files.ts's six calls, over
-// MbrdFiles.java. Native picks, copies and checks every path (the vouch rule),
-// and hands a file over as a token this side fetches from /__mbrd/file/, so
-// HandedFile.data arrives as a Blob, never as the file in the page's heap.
+// desktop/files.ts's calls over MbrdFiles.java. Native checks every path (the
+// vouch rule) and hands a file over as a token fetched from /__mbrd/file/, so
+// data arrives as a Blob, not in the page's heap.
 
 import type { HandedFile } from '../../web/assets/js/platform/electron.ts';
 import type { BoardVersion } from '../../web/assets/js/platform/platform.ts';

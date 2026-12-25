@@ -1,7 +1,5 @@
-// Compacting a board's file at a quiet moment. Saves append what changed, and
-// what they replace stays in the file as dead bytes; compactDocument() writes
-// the file whole once enough of it is dead. Driven through storage.ts with a
-// fake shell whose disk is a Map and which can append, as both shells can.
+// Saves append, leaving dead bytes; compactDocument() rewrites the file once
+// enough is dead. Uses a fake shell with a Map for a disk.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

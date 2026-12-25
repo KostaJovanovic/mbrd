@@ -1,10 +1,5 @@
-// Which occurrences of the app's name get set in the app's face. The name
-// is five ordinary letters - also a file extension, a console handle, and
-// half a domain - so a rule catching every "mbrd" catches ".mbrd" too,
-// putting the mark where it means nothing. None of that fails loudly: a
-// missed or spurious mark just looks like an odd sentence. So the
-// deciding half of ui/wordmark.ts is a pure function, and this is what
-// holds it; the DocumentFragment half is left to the browser.
+// Which "mbrd"s get the app's face (not ".mbrd" or a domain): the pure half of
+// ui/wordmark.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,7 +1,5 @@
 // The sticky relation: which note is stuck to what, and what it rides.
-// state.ts is a module singleton, so every case starts by loading an empty
-// board, exercising the reset too. One of six files split from
-// tests/state.test.js to mirror state.ts's own split; see tests/layers.test.js.
+// state.ts is a singleton, so every case starts from an empty board.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,9 +35,7 @@ test('a note rides above the other items whatever the raw z says', () => {
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
   assert.equal(stuckTo(byId(n.id))?.id, pic.id);
 
-  // Move an unrelated photo, above the host in raw z, across the note. A note
-  // is never buried by a picture, so it stays on top of both, whatever the
-  // raw z. Raw z keeps the host-below-note order stickiness is measured from.
+  // A note is never buried by a picture; raw z keeps host below note.
   applyGeom([{ ...snapshotGeom([other.id])[0], x: 0 }]);
   assert.ok(pic.z < other.z && other.z < n.z);
   assert.deepEqual(visualStackOrder(), [pic.id, other.id, n.id]);
@@ -57,8 +53,7 @@ test('front and back move an entire sticky layer when its note is selected', () 
   assert.deepEqual(visualStackOrder(), [other.id, pic.id, n.id]);
   assert.ok(pic.z > other.z && n.z > pic.z, 'the host and note rose together');
 
-  // The layer falls below `other` in raw z, but the note stays in the note
-  // band on top, since a note is never covered by a picture.
+  // The layer falls in raw z; the note stays in the note band.
   lowerSelection();
   assert.deepEqual(visualStackOrder(), [pic.id, other.id, n.id]);
   assert.ok(pic.z < n.z && n.z < other.z, 'the host and note fell together');
@@ -79,9 +74,7 @@ test('stack actions are useful only across another overlapping layer', () => {
 });
 
 test('a leaning card is still found overlapping', () => {
-  // A 45-degree card reaches further along x than its own width, so a sweep
-  // keyed on `w` would drop the pair before the polygon clipper ever saw it -
-  // a wrong answer, not a slower one. Extents used here are the rotated ones.
+  // A sweep keyed on `w` rather than the rotated extent would drop the pair.
   const [a] = addItems([photo({ x: 0, y: 0, w: 200, h: 200, rot: 45 })]);
   // Outside a's axis-aligned half-width (100), inside its rotated one (~141).
   const [b] = addItems([photo({ x: 120, y: 0, w: 20, h: 400 })]);
@@ -95,8 +88,7 @@ test('a leaning card is still found overlapping', () => {
 });
 
 test('overlap is found whichever order the boards items arrive in', () => {
-  // The sweep sorts by left edge, so the answer must not depend on add
-  // order - a bug the pairwise version it replaced could not have.
+  // The sweep sorts by left edge; add order must not matter.
   for (const first of [true, false]) {
     fresh();
     const left = { x: 0, y: 0, w: 200, h: 200 };
@@ -128,8 +120,7 @@ test('a pin is stamped into the file and restored from it', () => {
   const saved = serializeBoard().items.find(i => i.id === n.id);
   assert.equal(saved.meta.stuckTo, pic.id, 'the pin is written down at save');
 
-  // A file may say pinned while the note lies nowhere near its host (drift,
-  // rounding). The stored pin must win over a fresh measurement.
+  // The stored pin wins over measurement (drift, rounding).
   loadBoard({ title: 'T', items: [
     { id: 'pic', type: 'image', x: 0, y: 0, w: 300, h: 300 },
     { id: 'n', type: 'note', x: 5000, y: 5000, w: 80, h: 80, meta: { text: 'n', stuckTo: 'pic' } },
@@ -177,9 +168,8 @@ test('sticking is transitive - a note on a note on a photo', () => {
 });
 
 test('a stuck note rides its host as it shrinks and stays on the card', () => {
-  // The resize bug: shrinking a card left the note hanging in mid-air, still
-  // "stuck" by record but no longer over the card. stuckPlacement (input.ts)
-  // now carries each rider at the same fraction of the card.
+  // stuckPlacement (input.ts) keeps each rider at the same fraction of the
+  // card.
   fresh();
   const hostBefore = { x: 0, y: 0, w: 300, h: 300 };
   const [pic] = addItems([photo(hostBefore)]);
@@ -206,9 +196,7 @@ test('something already moving is not also a follower', () => {
 // ---- how much overlap counts ----------------------------------------------
 
 test('a twentieth of the note over the item is enough, and less is not', () => {
-  // The threshold is a fraction of the *note*, so the test can sit either
-  // side of it by a pixel. A 100x100 note beside a 200x200 photo (right edge
-  // at x=100): overlapping by `d` in x and fully in y gives d/100 of the note.
+  // The threshold is a fraction of the note: `d` of overlap gives d/100.
   const overlapping = d => {
     fresh();
     addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
@@ -222,9 +210,7 @@ test('a twentieth of the note over the item is enough, and less is not', () => {
 });
 
 test('a corner overlap sticks, where a centre test would say nothing', () => {
-  // The photo spans -100 to 100; the note spans 60 to 160, so 40x40 of its
-  // 100x100 lies on the photo - well over the twentieth - while its centre
-  // at (110, 110) is off the photo entirely.
+  // 40x40 of the note is on the photo while its centre is off it.
   fresh();
   const [pic] = addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
   const [n] = addItems([note({ x: 110, y: 110, w: 100, h: 100 })]);
@@ -235,9 +221,7 @@ test('a corner overlap sticks, where a centre test would say nothing', () => {
 // ---- when the question is asked again --------------------------------------
 
 test('moving the host does not re-parent the notes lying on it', () => {
-  // Two photos side by side, a note on the first; slide the *second* photo
-  // under the note. The note has not moved, so it is still stuck to the one
-  // it was put on.
+
   fresh();
   const [first] = addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
   const [second] = addItems([photo({ x: 600, y: 0, w: 200, h: 200 })]);
@@ -248,8 +232,7 @@ test('moving the host does not re-parent the notes lying on it', () => {
   applyGeom([{ ...before[0], x: 0, y: 0 }]);
   commitGeom('Move', before, [second.id]);
 
-  // `second` is now directly under the note and higher in the stack than
-  // `first` - a fresh measurement would hand the note over. It must not.
+  // A fresh measurement would now hand the note to `second`.
   assert.ok(second.z > first.z);
   assert.equal(stuckTo(byId(n.id))?.id, first.id, 'the pile stayed the pile');
 });
@@ -268,10 +251,7 @@ test('moving the note itself asks again', () => {
 });
 
 test('undoing a move asks again, and so does redoing it', () => {
-  // The memo must never outlive the geometry that justified it. Undo puts
-  // the note back without the gesture path running, so commitGeom - the only
-  // thing that resticks - must carry the pair: moving is moving whether a
-  // hand or the history did it.
+  // Undo skips the gesture path, so history must restick as commitGeom does.
   fresh();
   const [first] = addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
   const [second] = addItems([photo({ x: 600, y: 0, w: 200, h: 200 })]);
@@ -292,10 +272,7 @@ test('undoing a move asks again, and so does redoing it', () => {
 });
 
 test('a note towed by its host keeps its host', () => {
-  // The follower case, arranged so re-measuring would give a *different*
-  // answer - `pic` at the bottom, `under` above it, the note above both.
-  // Nearest-underneath wins, so once towed onto `under`, a fresh measurement
-  // would hand the note to `under`. It must stay with `pic`.
+  // Arranged so re-measuring would hand the towed note to `under`.
   fresh();
   const [pic] = addItems([photo({ x: 0, y: 0, w: 200, h: 200 })]);
   const [under] = addItems([photo({ x: 900, y: 0, w: 400, h: 400 })]);
@@ -310,16 +287,13 @@ test('a note towed by its host keeps its host', () => {
   commitGeom('Move', before, [pic.id]);
 
   assert.equal(stuckTo(byId(n.id))?.id, pic.id, 'towing is not putting down');
-  // The note really is over the other photo now, so the memo is what kept
-  // it, not a lack of a candidate.
+  // The memo kept it, not a lack of candidates.
   restick([n.id]);
   assert.equal(stuckTo(byId(n.id))?.id, under.id, 'asked again, it would have moved');
 });
 
 test('a note stuck to nothing stays stuck to nothing until it is moved', () => {
-  // Null is a remembered answer too - otherwise a loose note would be
-  // re-parented by anything sliding underneath it. The photo goes down first
-  // so it is below the note and a legitimate host the moment it arrives.
+  // Null is remembered too. The photo goes down first, so it is below.
   fresh();
   const [pic] = addItems([photo({ x: 900, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
@@ -336,10 +310,8 @@ test('a note stuck to nothing stays stuck to nothing until it is moved', () => {
 });
 
 test('a host that leaves the board lets its note find another', () => {
-  // The alternative is a note that can never stick to anything again until
-  // dragged. A delete now takes the note with the card (riderCascade,
-  // trash.ts), so restoring the note *alone* out of the drawer - memo still
-  // naming a photograph that stays in the drawer - is the way to strand one.
+  // A delete takes the note with the card (riderCascade, trash.ts), so restore
+  // the note alone to strand its memo.
   fresh();
   const [big] = addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
   const [small] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
@@ -358,9 +330,8 @@ test('a host that leaves the board lets its note find another', () => {
 // ---------------------------------------------------------------------------
 
 test('a note over the title card is stuck to nothing', () => {
-  // A note stuck to the title card travelled with it, and on Mobile - where
-  // the card is parked off-board - landed in the packed first row as a rider
-  // nothing treated as an obstacle.
+  // On Mobile the title card is parked off-board; a rider would break the
+  // packed first row.
   ensureTitleCard();
   const title = byId(TITLE_ID);
   const [n] = addItems([note({ x: title.x, y: title.y, w: 80, h: 80 })]);
@@ -369,8 +340,7 @@ test('a note over the title card is stuck to nothing', () => {
 });
 
 test('a note over a hint card is stuck to nothing', () => {
-  // Shorter fuse than the title card: a hint is deleted the moment real
-  // content arrives, so the host would vanish under the note on next import.
+  // A hint is deleted when real content arrives.
   ensureGhostCards();
   const ghost = board.items.find(i => i.type === 'ghost');
   assert.ok(ghost, 'the fixture must have put hints on the board');
@@ -380,17 +350,15 @@ test('a note over a hint card is stuck to nothing', () => {
 });
 
 test('a prospective drop onto the title card would stick to nothing', () => {
-  // wouldStick() is asked mid-gesture and must give the same answer as the
-  // measurement that follows it.
+  // Mid-gesture wouldStick() must agree with the measurement after it.
   ensureTitleCard();
   const title = byId(TITLE_ID);
   assert.equal(wouldStick({ x: title.x, y: title.y, w: 80, h: 80 }, 'nothing'), null);
 });
 
 test('asking only the cards near a box gives the whole board\'s answer', () => {
-  // R23: a note drag asks the spatial index for the cards around the note,
-  // indexed as canvas/items.ts indexes them. The index must never miss a host
-  // the full scan finds. Rotated cards are the hard case.
+  // R23: the spatial index, built as canvas/items.ts does, must never miss a
+  // host the full scan finds, rotated cards included.
   let s = 20260914;
   const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 0x100000000; };
   const pics = [];
@@ -415,9 +383,7 @@ test('asking only the cards near a box gives the whole board\'s answer', () => {
 });
 
 test('a file that pins a note to the title card opens with it loose', () => {
-  // The memo wins over measurement and is never re-measured while its host
-  // is on the board, so an older file's pin must not reintroduce the relation
-  // measureStick() now refuses.
+  // A file's pin must not restore a relation measureStick() refuses.
   loadBoard({ title: 'T', items: [
     { id: 'n', type: 'note', x: 0, y: 0, w: 80, h: 80, meta: { text: 'n', stuckTo: TITLE_ID } },
   ] });
@@ -430,9 +396,8 @@ test('a file that pins a note to the title card opens with it loose', () => {
 // ---------------------------------------------------------------------------
 
 test('a note stuck to a photo cannot be anchored', () => {
-  // A rider has no geometry of its own - it is placed from its host every
-  // move - and the drag path drops anchored items from the set it carries.
-  // An anchored sticky would be left standing while its host slid away.
+  // The drag path drops anchored items, so an anchored rider would be left
+  // behind.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
   assert.equal(stuckTo(byId(n.id))?.id, pic.id, 'the fixture must be a rider');
@@ -442,8 +407,7 @@ test('a note stuck to a photo cannot be anchored', () => {
 });
 
 test('anchoring a photo and its own sticky anchors only the photo', () => {
-  // The door must refuse too, not just the menu: lockSelection() hands over
-  // the whole selection, and a photograph is often picked with its note.
+  // state must refuse too: lockSelection() passes the whole selection.
   const [pic] = addItems([photo({ x: 0, y: 0, w: 300, h: 300 })]);
   const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
 
@@ -453,8 +417,7 @@ test('anchoring a photo and its own sticky anchors only the photo', () => {
 });
 
 test('a note lying on bare board can be anchored like anything else', () => {
-  // The exclusion is about being stuck, not being a note: a sticky on
-  // nothing is an ordinary card with an ordinary position.
+  // The exclusion is about being stuck, not being a note.
   const [n] = addItems([note({ x: 900, y: 900, w: 80, h: 80 })]);
   assert.equal(stuckTo(byId(n.id)), null, 'the fixture must not be a rider');
 
@@ -463,9 +426,7 @@ test('a note lying on bare board can be anchored like anything else', () => {
 });
 
 test('a note stuck to itself does not freeze the board', { timeout: 5000 }, () => {
-  // Before the fix this hung the process: dragRoot() walks up the pile on
-  // pointerdown, and seedSticks() accepted whatever meta.stuckTo said, so
-  // `n -> n` was a loop with no exit and no allocation.
+  // dragRoot() walks up the pile, so seedSticks() must reject `n -> n`.
   loadBoard({ title: 'T', items: [
     { id: 'n', type: 'note', x: 0, y: 0, w: 80, h: 80, meta: { text: 'n', stuckTo: 'n' } },
   ] });
@@ -477,8 +438,7 @@ test('two notes stuck to each other do not freeze the board', { timeout: 5000 },
     { id: 'a', type: 'note', x: 0, y: 0, w: 80, h: 80, meta: { text: 'a', stuckTo: 'b' } },
     { id: 'b', type: 'note', x: 90, y: 0, w: 80, h: 80, meta: { text: 'b', stuckTo: 'a' } },
   ] });
-  // One of the two loses its pin, whichever closes the loop - which one is
-  // not the interesting part, that both terminate is.
+  // Which one loses its pin does not matter.
   const pins = [stuckTo(byId('a')), stuckTo(byId('b'))];
   assert.ok(pins.some(p => p === null), 'the cycle was not broken anywhere');
 });

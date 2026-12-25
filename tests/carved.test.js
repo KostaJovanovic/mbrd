@@ -1,12 +1,8 @@
 // The five headers that open with a picture (import/carved.ts).
 //
-// Tests that an honest layout reads and a number that doesn't add up is
-// refused. Every fixture is built here - no .dwg or .icns to commit, and
-// AutoCAD's own output would only prove AutoCAD's output reads.
-//
-// Not covered: the .blend preview's canvas hand-off and the EPS preview's TIFF
-// reader, neither of which exists in Node (same position as documents.test.js
-// on XML). Every refusal is paired with a working fixture asserted first.
+// An honest layout reads; a number that does not add up is refused. Fixtures
+// are built here. Not covered (not in Node): the .blend canvas hand-off and the
+// EPS preview's TIFF reader.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,10 +21,8 @@ function png(size = 1024, fill = 0x41) {
 const ascii = (s) => [...s].map(c => c.charCodeAt(0));
 
 /**
- * Flatten strings, arrays and typed arrays into one buffer.
- *
- * Sized and copied rather than spread into an array literal - spreading a
- * huge payload makes an argument list that long, which overflows the stack.
+ * Flatten strings, arrays and typed arrays into one buffer. Copied, not spread:
+ * a huge spread overflows the stack.
  */
 function bytes(...parts) {
   const chunks = parts.map(p => (typeof p === 'string' ? new Uint8Array(ascii(p))
@@ -68,8 +62,7 @@ function icns(chunks, opts = {}) {
 }
 
 test('it takes the largest PNG in an .icns, not the first', async () => {
-  // The chunks are ordered smallest-first in most files Apple's own tools write,
-  // so "the first PNG" is reliably the worst picture in the file.
+  // Apple's tools write chunks smallest-first.
   const got = await carvedPicture(blob(icns([
     ['ic07', png(600, 0x11)],
     ['ic09', png(4000, 0x12)],
@@ -90,8 +83,7 @@ test('structural chunks are not mistaken for pictures', async () => {
 });
 
 test('a legacy member that is not a PNG is skipped rather than handed over', async () => {
-  // is32 is RLE-packed ARGB with its alpha in a separate chunk. Nothing decodes
-  // it, so it is not a picture this app can show.
+  // is32 is RLE ARGB; nothing decodes it.
   const rle = new Uint8Array(3000).fill(0x7F);
   assert.equal(await carvedPicture(blob(icns([['is32', rle]])), 'icns'), null);
 });
@@ -121,12 +113,7 @@ const SENTINEL = [
   0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B,
 ];
 
-/**
- * A .dwg whose header points at a preview section holding `records`.
- *
- * The section sits at a fixed place after the header so the seeker is a real
- * pointer into a real file, not a number that happens to work.
- */
+/** A .dwg whose header points at a preview section holding `records`. */
 function dwg(records, opts = {}) {
   const version = opts.version ?? 'AC1032';
   const seekerAt = 0x0D;
@@ -179,8 +166,7 @@ test('a bitmap preview gets its file header put back', async () => {
 });
 
 test('a metafile preview is declined, and a PNG beside it is still found', async () => {
-  // Code 2 is a WMF. No browser draws one, so it is passed over rather than
-  // handed to an <img> - the same rule as docProps/thumbnail.emf.
+  // Code 2 is a WMF, which no browser draws.
   const got = await carvedPicture(blob(dwg([
     { code: 2, body: png(4000, 0x41) },
     { code: 3, body: png(800, 0x42) },
@@ -194,8 +180,7 @@ test('a drawing with only a metafile preview has no picture', async () => {
 });
 
 test('the sentinel is what confirms the seeker landed on a preview section', async () => {
-  // A pointer that lands somewhere plausible is worse than one that lands
-  // nowhere, which is the whole reason the sentinel is checked at all.
+  // A pointer to a plausible wrong place must be caught.
   assert.ok(await carvedPicture(blob(dwg([{ code: 3, body: png(900) }])), 'dwg'), 'honest file reads');
   const wrong = dwg([{ code: 3, body: png(900) }], { sentinel: new Array(16).fill(0x5A) });
   assert.equal(await carvedPicture(blob(wrong), 'dwg'), null);
@@ -250,9 +235,7 @@ test('a preview offset outside the file is refused before it is read', async () 
 });
 
 test('an uncompressed TIFF preview finds no JPEG in it, which is the usual case', async () => {
-  // Stated as a test because it is the expected outcome rather than a failure:
-  // the preview is a TIFF, browsers do not draw TIFFs, and the only thing to do
-  // with one is look for a JPEG inside. Normally there is not one.
+  // Expected: browsers do not draw TIFF, and usually no JPEG is inside.
   assert.equal(await carvedPicture(blob(eps()), 'eps'), null);
 });
 
@@ -261,12 +244,8 @@ test('an uncompressed TIFF preview finds no JPEG in it, which is the usual case'
 // ---------------------------------------------------------------------------
 
 /**
- * A .blend header and block list. `pointer` is 4 or 8 bytes.
- *
- * Declared dimensions are kept separate from pixels actually written, since a
- * file claiming 100000x100000 without the bytes is exactly what the dimension
- * cap exists for - a builder that allocated what it declared would run out of
- * memory before the reader was ever called.
+ * A .blend header and block list; `pointer` is 4 or 8 bytes. Declared size is
+ * separate from the pixels written, so a huge claim does not allocate here.
  */
 function blend(opts = {}) {
   const pointer = opts.pointer ?? 8;
@@ -291,8 +270,7 @@ function blend(opts = {}) {
 }
 
 test('a .blend that is not one, or is compressed, is declined', async () => {
-  // A gzip or Zstandard .blend has no readable header, which is why it is
-  // refused rather than guessed at.
+  // A gzip or Zstandard .blend has no readable header.
   assert.equal(await carvedPicture(blob(new Uint8Array([0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0])), 'blend'), null);
   assert.equal(await carvedPicture(blob(png(4096)), 'blend'), null);
 });
@@ -342,8 +320,7 @@ test('a vCard 4.0 data URI is decoded too', async () => {
 });
 
 test('a folded photo line is unfolded before it is decoded', async () => {
-  // This is the step that is easy to miss, and missing it produces base64 with
-  // spaces in it - which decodes to nothing or, worse, to the wrong bytes.
+  // Left folded, the base64 has spaces and decodes wrong.
   const encoded = b64(png(900, 0x53));
   const folded = encoded.replace(/(.{40})/g, '$1\r\n ');
   const got = await carvedPicture(blob(vcard(`PHOTO;ENCODING=b:${folded}`)), 'vcf');

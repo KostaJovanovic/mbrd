@@ -327,6 +327,7 @@ test('one of your own is edited with the brush, in the wallpaper and the box at 
   const i = 1, tile = was[i].asset, at = await middle(frame(app, i));
   await app.mouse.click(at.x, at.y, { button: 'right' });
   await menu.getByText('Edit cut-out…').click();
+  await expect(app.locator('#cut-stage')).toBeVisible();
   const stage = await app.locator('#cut-stage').boundingBox();
   // One scribble with Object takes all of it, and Undo brings it back.
   await drag(app, { x: stage.x + stage.width / 2 - 30, y: stage.y + stage.height / 2 }, 60, 20);

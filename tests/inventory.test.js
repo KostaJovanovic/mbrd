@@ -1,17 +1,6 @@
-// Tests boardInventory(), the arithmetic over the item list and asset store
-// behind the inventory sheet (DOM, untested here). Two rules must hold: sizes
-// come from stored blob size, never a re-decode that would stall a heavy
-// board; and the reference union (live items + drawer + Timeline) matches
-// packBoard()'s, or an orphan report starts calling live assets rubbish.
-//
-// The sheet also splits that union three ways, and the arithmetic only reads
-// as an explanation while the three holders and the orphans add up to every
-// stored file - hence the sum check below.
-//
-// A row is a group - the file a card arrived as, with the copies made from it
-// folded under it - so the third rule is that every stored file lands in
-// exactly one group. A file under two cards that grouped under both would
-// report a board heavier than it is.
+// boardInventory(), behind the inventory sheet. Sizes come from stored blobs,
+// the reference union matches packBoard()'s, the holders and orphans add up to
+// every file, and each file lands in one group.
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,9 +54,7 @@ test('the heaviest come first, and the order is stable', () => {
   const inv = boardInventory();
   assert.deepEqual(inv.largest.map(g => g.head.name), ['big.png', 'middle.png', 'small.png']);
   assert.equal(inv.bytes, 10500);
-  // Twice, unchanged, in the same order - identical-size assets could
-  // otherwise swap places on Map iteration order, and a report that shuffles
-  // between opens of an unchanged board is one nobody trusts.
+  // Equal sizes must not swap places between two reads.
   asset('d'.repeat(64), 1200, 'tie-one.png');
   asset('e'.repeat(64), 1200, 'tie-two.png');
   addItems([
@@ -75,17 +62,14 @@ test('the heaviest come first, and the order is stable', () => {
     photo({ asset: { hash: 'e'.repeat(64) } }),
   ]);
   const first = boardInventory().largest.map(g => g.head.hash);
-  // Confirm the tied assets are actually in the report - otherwise two empty
-  // arrays would agree and the comparison below proves nothing.
+  // Or two empty arrays would agree.
   assert.ok(first.includes('d'.repeat(64)) && first.includes('e'.repeat(64)),
     'the two tied assets are not in the report at all');
   assert.deepEqual(boardInventory().largest.map(g => g.head.hash), first);
 });
 
 test('a binned card still owns its bytes', () => {
-  // The point of the bin is that the card can come back, so its asset is
-  // referenced, not orphaned - getting this wrong reports a deleted card's
-  // picture as rubbish.
+  // A binned card can come back, so its asset is not rubbish.
   asset('a'.repeat(64), 500);
   const [p] = addItems([photo({ asset: { hash: 'a'.repeat(64) } })]);
   removeItems([p.id]);
@@ -96,10 +80,7 @@ test('a binned card still owns its bytes', () => {
 });
 
 test('every file is counted under the one holder keeping it alive', () => {
-  // What the sheet's "70 on the field, 26 held by the Timeline" line is built
-  // on. A file claimed twice - on the field and inside a Timeline step - must
-  // be counted once, under the stronger claim, or the split adds up to more
-  // files than the board has.
+  // A file claimed twice counts once, under the stronger claim.
   asset('a'.repeat(64), 500, 'field.png');
   asset('b'.repeat(64), 400, 'drawer.png');
   asset('z'.repeat(64), 300, 'stray.png');
@@ -126,8 +107,7 @@ test('every file is counted under the one holder keeping it alive', () => {
 });
 
 test('a binned card keeps its own row, under the drawer rather than the board', () => {
-  // The heaviest list is the board: a picture that is only in the drawer must
-  // not sit in it, or "what is on the field" stops being answerable.
+  // The heaviest list is the board only.
   asset('a'.repeat(64), 500, 'live.png');
   asset('b'.repeat(64), 900, 'binned.png');
   asset('c'.repeat(64), 60, 'binned-thumb.webp');
@@ -153,18 +133,14 @@ test('an asset no card claims is reported as unused', () => {
   const inv = boardInventory();
   assert.equal(inv.orphans.count, 1);
   assert.equal(inv.orphans.bytes, 4000);
-  // Counted and weighed, never listed: the prose line says they go at the next
-  // save, and a row for one is an offer to do something about it that the
-  // sheet deliberately does not make.
+  // Orphans are weighed, never listed: they go at the next save.
   assert.deepEqual(inv.largest.map(g => g.head.name), ['used.png']);
   assert.deepEqual(inv.kept.drawer, []);
   assert.deepEqual(inv.kept.timeline, []);
 });
 
 test('every id an item can carry counts as a reference', () => {
-  // Not just asset.hash - cover, poster, thumb and preview are all ids an
-  // item owns. itemHashes() is the one place that list lives; reproducing it
-  // by hand here is how one gets missed.
+  // cover, poster, thumb and preview too: itemHashes() is the list.
   asset('a'.repeat(64), 10);
   asset('b'.repeat(64), 20);
   asset('c'.repeat(64), 30);
@@ -177,9 +153,8 @@ test('every id an item can carry counts as a reference', () => {
 });
 
 test('a file names the live cards using it, and an orphan names none', () => {
-  // What the sheet's jump-to-card is built on. Live cards only: a binned
-  // card is off the orphan list but there's nowhere to fly to for it, so a
-  // row pointing at a binned card would be a dead control that looks live.
+  // For jump-to-card: live cards only, there is nowhere to fly to for a binned
+  // one.
   asset('a'.repeat(64), 500, 'shared.png');
   asset('z'.repeat(64), 400, 'stray.png');
   const [one, two] = addItems([
@@ -195,9 +170,7 @@ test('a file names the live cards using it, and an orphan names none', () => {
 });
 
 test('the copies a picture keeps hang off the file it arrived as', () => {
-  // The whole point of the grouping: a camera RAW is stored four times over -
-  // the original, the picture it was developed into, a display copy, a thumb -
-  // and reporting that as four rows is the report a person cannot read.
+  // A camera RAW is stored as original, picture, display copy and thumb.
   asset('a'.repeat(64), 23_000_000, 'shot.dng');
   asset('b'.repeat(64), 2_100_000, 'shot.webp');
   asset('c'.repeat(64), 341_000, 'display.webp');
@@ -212,8 +185,7 @@ test('the copies a picture keeps hang off the file it arrived as', () => {
   assert.equal(inv.assets, 4, 'four files are stored');
   assert.equal(inv.files, 1, 'and they are one file to read about');
   const [group] = inv.largest;
-  // Named after the dropped file, not the picture it became - meta.source is
-  // the .dng and asset.hash is the WebP the card draws.
+  // Named after the dropped file (meta.source), not the WebP drawn.
   assert.equal(group.head.name, 'shot.dng');
   assert.equal(group.head.role, 'source');
   assert.equal(group.bytes, 25_443_300);
@@ -231,8 +203,7 @@ test('a card with no source is named after the picture itself', () => {
 });
 
 test('a file two cards share is grouped once, under the first of them', () => {
-  // Or the board reports more bytes than it stores: the shared picture would
-  // be counted in both groups and the rows would add up past inv.bytes.
+  // Or the rows would add up past inv.bytes.
   asset('a'.repeat(64), 500, 'shared.png');
   asset('b'.repeat(64), 60, 'thumb-one.webp');
   asset('c'.repeat(64), 70, 'thumb-two.webp');
@@ -246,17 +217,13 @@ test('a file two cards share is grouped once, under the first of them', () => {
   const shared = inv.largest.find(g => g.head.name === 'shared.png');
   assert.deepEqual(shared.files.map(f => f.name), ['shared.png', 'thumb-one.webp']);
   assert.deepEqual(shared.head.cards[0], one.id);
-  // The second card is left with the one file the first did not claim, so its
-  // row is named after the thumb rather than vanishing.
+  // The second card's row is named after its thumb.
   assert.deepEqual(inv.largest.find(g => g !== shared).files.map(f => f.name), ['thumb-two.webp']);
 });
 
 test('the picture an Optimize replaced is held for undo, not called rubbish', () => {
-  // meta.was is not in itemHashes() - the packer exports the small copies -
-  // but the autosave sweep keeps it (referencedHashes, storage/session.ts).
-  // A report that called it an orphan would promise bytes back at the next
-  // save that the save then keeps, which is the one lie this sheet must not
-  // tell. It is the past's weight, so it is counted with the Timeline's.
+  // meta.was is not in itemHashes() but the autosave sweep keeps it
+  // (referencedHashes, storage/session.ts), so it counts with the Timeline.
   asset('a'.repeat(64), 400, 'small.webp');
   asset('b'.repeat(64), 9000, 'original.jpg');
   addItems([photo({
@@ -269,7 +236,7 @@ test('the picture an Optimize replaced is held for undo, not called rubbish', ()
   assert.equal(inv.held.timeline.bytes, 9000);
   assert.equal(inv.held.field.bytes, 400, 'and it is not the board\'s weight either');
   assert.deepEqual(inv.freeable, ['b'.repeat(64)]);
-  // Listed under the Timeline's heading, where the Delete button is.
+
   assert.deepEqual(inv.kept.timeline.map(g => g.head.name), ['original.jpg']);
 });
 
@@ -303,14 +270,12 @@ test('forgetting the originals gives back the hashes and leaves the board alone'
   assert.equal(board.items[0].meta.wasCover, undefined);
   assert.equal(board.items[0].asset.hash, 'a'.repeat(64), 'the card still shows its picture');
   assert.equal(card.id, board.items[0].id, 'and it is the same card');
-  // Nothing is holding them now, so the sheet offers them as rubbish.
+
   assert.deepEqual(discardOriginals(), [], 'and a second run has nothing to do');
 });
 
 test('the headline weighs the field alone, whatever else is stored', () => {
-  // The number the optimiser is judged by. Before the split it read the whole
-  // store, so an Optimize that moved 26 MB of originals into the Timeline
-  // changed the headline by nothing at all and looked like it had failed.
+  // Or an Optimize that moved originals into the Timeline changes nothing.
   asset('a'.repeat(64), 500, 'live.png');
   asset('b'.repeat(64), 9000, 'binned.png');
   asset('z'.repeat(64), 4000, 'stray.png');
@@ -326,9 +291,7 @@ test('the headline weighs the field alone, whatever else is stored', () => {
 });
 
 test('sizes are written the way the rest of the app writes them', () => {
-  // util.ts's formatBytes, not a second one of this sheet's own - it was
-  // nearly duplicated with decimal units to match a file manager's "12 MB",
-  // but the trash panel and optimiser already say binary, so this does too.
+  // util.ts's formatBytes: binary units, like the rest of the app.
   assert.equal(formatBytes(1024), '1.0 KB');
   assert.equal(formatBytes(1024 * 1024 * 12), '12 MB');
 });

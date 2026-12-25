@@ -1,14 +1,9 @@
 /* =========================================================
    mbrd - the sticker pad (ui/sticker-window.ts)
-
-   A shelf of shapes that flies in from the right, the sidebar's entrance on
-   the Playlist's corner, and deliberately matches the player's proportions.
+   A sliding sheet (sidebar.css) from the right, matching the
+   player's proportions.
    ========================================================= */
 
-/* ---------------------------------------------------------
-   The sticker pad (ui/sticker-window.ts)
-   --------------------------------------------------------- */
-/* A sliding sheet (sidebar.css). */
 .sticker-window {
   z-index: var(--z-overlay);
   right: max(16px, env(safe-area-inset-right));
@@ -106,9 +101,8 @@
 /* Always visible in the favourites row: the star is the way to unpin. */
 .sticker-tile.is-favourite .sticker-fav { opacity: 1; }
 
-/* Ghost following the pointer, its middle where the sticker will land. Placed
-   by an inline `translate` from the corner (placeGhost(), ui/sticker-window.ts),
-   never by left/top. */
+/* Ghost under the pointer, placed by inline `translate` (placeGhost(),
+   ui/sticker-window.ts), never left/top. */
 .sticker-ghost {
   position: fixed;
   left: 0;

@@ -1,8 +1,6 @@
-// The boot smoke test: serve web/ from this process, open it in headless
-// Chromium, open the example board, and fail on any console error or uncaught
-// exception. CI runs it after the build (.github/workflows/ci.yml); locally,
-// `node tools/smoke.mjs` after `npm run build`, with Playwright from desktop/.
-// Not under tests/: npm test needs no install, and this needs a browser.
+// Boot smoke test: open web/ and the example board in headless Chromium, fail on
+// any console error. CI runs it after the build. Not under tests/, since npm
+// test needs no install.
 
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
