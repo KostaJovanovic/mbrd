@@ -1003,8 +1003,19 @@ export async function putCutouts(ids: readonly string[], spot: Point = { x: 170,
   if (await same()) addPieces(parts);
 }
 
+/** Pieces that came in while another was in the hand, or null with none in it. */
+let waiting: WallpaperPart[] | null = null;
+
+/** While a piece is dragged the ones that come in wait: the drag is saved with the list it began with. */
+export function holdPieces(on: boolean) {
+  const came = waiting ?? [];
+  waiting = on ? came : null;
+  if (!on) addPieces(came);
+}
+
 /** Pieces put on top of the wallpaper being edited. */
 export function addPieces(parts: readonly WallpaperPart[]) {
+  if (waiting) { waiting.push(...parts); return; }
   const { customs, piece } = board.wallpaper, n = customNumber(piece), there = ownWallpaperOnScreen()?.parts ?? customs.find(c => c.n === n)?.parts;
   if (!there || !parts.length) return;
   const all = [...[...parts].reverse(), ...there];

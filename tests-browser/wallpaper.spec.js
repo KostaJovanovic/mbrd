@@ -398,6 +398,29 @@ test('a file dropped on the editor goes in the wallpaper where it landed, and no
   await expect(app.locator('#wallpaper .is-leaving')).toHaveCount(0);
 });
 
+test('a picture that comes in while another is dragged is put in once that is let go, and both stay', async ({ app }) => {
+  test.setTimeout(120_000);
+  await edit(app, 1);
+  await app.locator('.wp-kinds button', { hasText: 'Stones' }).click();
+  const tile = app.locator('.wp-tray button').first();
+  await expect.poll(() => tile.evaluate(b => b.firstElementChild.naturalWidth)).toBeGreaterThan(0);
+  const [{ asset }] = await parts(app), from = await middle(frame(app, 0));
+  for (const [drop, moves] of [[() => app.mouse.up(), true], [() => app.keyboard.press('Escape'), false]]) {
+    const was = await parts(app), at = moves ? from : await middle(frame(app, was.findIndex(p => p.asset === asset)));
+    await app.mouse.move(at.x, at.y); await app.mouse.down(); await app.mouse.move(at.x + 20, at.y); await app.mouse.move(at.x + 60, at.y + 10);
+    await tile.evaluate(b => b.click());
+    await app.waitForTimeout(800); // it has come in, and waits
+    await app.mouse.move(at.x + 70, at.y + 10);
+    await drop();
+    await expect.poll(() => customs(app)).toEqual([[1, was.length + 1]]);
+    await app.mouse.up();
+    await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(was.length + 1);
+    expect(await customs(app)).toEqual([[1, was.length + 1]]);
+    const now = (await parts(app)).find(p => p.asset === asset), before = was.find(p => p.asset === asset);
+    if (moves) expect(now.at).toBeTruthy(); else expect(now.at).toEqual(before.at);
+  }
+});
+
 test('a picture on the board is cut out with a press, and does not move', async ({ app }) => {
   test.setTimeout(120_000);
   const [one] = await pictures(app, 1);

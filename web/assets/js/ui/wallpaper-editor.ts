@@ -14,8 +14,8 @@ import { canvasReads, surface } from '../canvas/surface.ts';
 import { runCommand, toast } from '../notify.ts';
 import { isMenuOpen, openAnchored, type MenuEntry } from './menu.ts';
 import {
-  addPieces, addToWallpaper, cardSource, chosenWallpaper, editPicture, letGoOfCopy, ownTheWallpaper, ownWallpaperOnScreen,
-  phoneShaped, placed, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
+  addPieces, addToWallpaper, cardSource, chosenWallpaper, editPicture, holdPieces, letGoOfCopy, ownTheWallpaper,
+  ownWallpaperOnScreen, phoneShaped, placed, previewOwnWallpaper, removeCustomWallpaper, setChosenWallpaper, setWallpaper, wallpaperUp,
 } from './wallpaper.ts';
 import { openCutouts } from './cutout-box.ts';
 import { growAbout, reach } from './wallpaper-pieces.ts';
@@ -456,7 +456,9 @@ function pose(i: number, at: Place) {
 
 function save(label: string, parts: readonly WallpaperPart[]) {
   if (!stage) return;
-  const { n } = stage;
+  const { n, parts: known } = stage;
+  // A picture put in a moment ago is still loading, and this list, from before it, would take it out again.
+  if (board.wallpaper.customs.some(c => c.n === n && c.parts.some(p => !known.some(q => q.asset === p.asset)))) { redraw(); return; }
   const round = (v: number) => Math.round(v * 10) / 10;
   const kept = parts.map((p): WallpaperPart => (p.at ? { ...p, at: [round(p.at[0]), round(p.at[1]), round(p.at[2]), round(p.at[3])] } : p));
   setWallpaper({ ...board.wallpaper, customs: board.wallpaper.customs.map(c => (c.n === n ? { n, parts: kept } : c)) }, label);
@@ -491,12 +493,15 @@ function onPress(e: PointerEvent) {
     done.abort();
     stopDrag = null;
     target.classList.remove('is-moving', 'is-sizing');
-    if (!stage || !moved) return;
-    if (keep) save(gripped ? 'Resize a wallpaper picture' : 'Move a wallpaper picture', stage.parts);
-    else { stage.parts = before; previewOwnWallpaper(before); }
-    place();
+    if (stage && moved) {
+      if (keep) save(gripped ? 'Resize a wallpaper picture' : 'Move a wallpaper picture', stage.parts);
+      else { stage.parts = before; previewOwnWallpaper(before); }
+      place();
+    }
+    holdPieces(false);
   };
   stopDrag = () => finish(false);
+  holdPieces(true);
   target.addEventListener('pointermove', move => {
     if (move.pointerId !== e.pointerId || i < 0) return;
     if (!moved && Math.hypot(move.clientX - e.clientX, move.clientY - e.clientY) < 3) return;
