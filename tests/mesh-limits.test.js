@@ -143,6 +143,23 @@ test('STEP colours of many items over one big shell share one walk budget', () =
   endsFast(() => parseMesh('step', buf(text)), 5000, 'styled items over one shell');
 });
 
+test('a STEP shell of more faces than a call takes arguments is coloured, not refused', () => {
+  const text = stepFile(put => {
+    const P = ['0.,0.,0.', '10.,0.,0.', '0.,10.,0.'].map(p => put(`CARTESIAN_POINT('',(${p}))`));
+    const bound = put(`FACE_OUTER_BOUND('',#${put(`POLY_LOOP('',(#${P.join(',#')}))`)},.T.)`);
+    const plane = put(`PLANE('',#${put(`AXIS2_PLACEMENT_3D('',#${P[0]},#${put(`DIRECTION('',(0.,0.,1.))`)},$)`)})`);
+    const face = put(`ADVANCED_FACE('',(#${bound}),#${plane},.T.)`);
+    const shell = put(`CLOSED_SHELL('',(${Array(200_000).fill(`#${face}`).join(',')}))`);
+    put(`STYLED_ITEM('',(#${put(`COLOUR_RGB('',1.,0.,0.)`)}),#${put(`MANIFOLD_SOLID_BREP('',#${shell})`)})`);
+  });
+  assert.deepEqual([...parseMesh('step', buf(text), 'y').colors.slice(0, 3)], [1, 0, 0]);
+});
+
+test('an ascii STL with openings and no end is read in one pass', () => {
+  // 1.2 MB of these was a minute: each opening scanned to the end of the file.
+  refusedFast(() => parseMesh('stl', buf('facet '.repeat(200_000))), 1000, 'unclosed facets');
+});
+
 test('a STEP record of bare words costs its length once, not once per word (H19)', () => {
   // `#1=X(A A A ...)`: every word scanned to the closing parenthesis before
   // being read as a word. 80,000 of them was 42 seconds.
@@ -465,6 +482,21 @@ test('an FBX array that inflates past its declared length is corruption, not a q
   refusedFast(() => parseMesh('fbx', file), 1000, 'long array');
 });
 
+test('an FBX array that claims more than its bytes could hold is corruption, not a question', () => {
+  const claims = code => {
+    const array = fbxArray('d', [0, 0, 0]);
+    const v = new DataView(array.buffer);
+    v.setUint32(1, 7_000_000, true);
+    v.setUint32(5, code, true);
+    return fbxFile([fbxNode('Geometry', [fbxLong(100)], [
+      fbxNode('Vertices', [array]),
+      fbxNode('PolygonVertexIndex', [fbxArray('i', [0, 1, ~2])]),
+    ])]);
+  };
+  refusedFast(() => parseMesh('fbx', claims(1)), 1000, 'packed');
+  refusedFast(() => parseMesh('fbx', claims(0)), 1000, 'as it is');
+});
+
 test('an ascii FBX with openings and no closing brace is read in one pass (H18)', () => {
   // 40,000 of these was 29 s: each opening scanned to the end of the file.
   refusedFast(() => parseMesh('fbx', buf('Vertices: *1 { a: '.repeat(20_000))), 1000, 'unclosed arrays');
@@ -744,6 +776,12 @@ test('a kernel call that never returns is ended, and the queue moves on (M28, L2
     const { id } = workers[1].sent[0];
     workers[1].onmessage({ data: { id, error: 'no geometry' } });
     assert.equal(await after, null);
+
+    // Past the ceiling, the question names the model's own size.
+    const big = kernelMesh('step', new ArrayBuffer(8), 10);
+    await settle();
+    workers[1].onmessage({ data: { id: workers[1].sent[1].id, oversize: 5_000_000 } });
+    await assert.rejects(big, err => isOversize(err) && err.message.includes((5_000_000).toLocaleString()));
 
     // An error event ends the worker too, and releases what was waiting.
     const errored = kernelMesh('step', new ArrayBuffer(8), 10);

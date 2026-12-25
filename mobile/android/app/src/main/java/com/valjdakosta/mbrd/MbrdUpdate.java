@@ -117,6 +117,8 @@ public final class MbrdUpdate {
         File file = readyFile;
         if (file != null && file.isFile()) {
             NET.execute(() -> {
+                // A second press, queued behind the install the first one made.
+                if (readyFile != file) return;
                 boolean taken = true;
                 try {
                     install(app, file);

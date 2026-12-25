@@ -387,20 +387,24 @@
   }
 }
 
-/* prefers-contrast: more — scrims from 42% to 78%. Not opaque, so the board
-   behind is still communicated. */
+/* prefers-contrast: more — every dialog's scrim up to 78%. Not opaque, so the
+   board behind is still communicated. --scrim, which darkens in either scheme:
+   --ink is near white in the dark. */
 @media (prefers-contrast: more) {
   #ask::backdrop,
   #credits::backdrop,
   #inventory::backdrop,
+  #link-props::backdrop,
   #shortcuts::backdrop,
+  #export-opts::backdrop,
   #collage::backdrop,
   #cut-editor::backdrop,
   #compose::backdrop,
   #darkroom::backdrop,
   #pick::backdrop,
-  #viewer::backdrop {
-    background: color-mix(in srgb, var(--ink) 78%, transparent);
+  #viewer::backdrop,
+  #viewer[data-media]::backdrop {
+    background: color-mix(in srgb, var(--scrim) 78%, transparent);
   }
 }
 

@@ -1261,12 +1261,11 @@
    off and shuffle off - see refresh() in ui/playlist.ts, which is where the
    argument for that lives. It has to *look* dead, because it is: the press does
    nothing rather than wrapping to the other end of the list. */
-/* --ink-3 and nothing else, the app's one disabled recipe. The `opacity: 0.4`
-   that used to sit on top of it faded the ground as well as the ink, which on a
-   row of filled transport buttons cut a hole rather than going quiet. */
-.pw-btn:disabled { color: var(--ink-3); cursor: default; }
+/* Half as strong as the grey a live one rests in, as the zoom cluster's are. The
+   ink and not `opacity`, which would fade a filled button's ground as well. */
+.pw-btn:disabled { color: color-mix(in srgb, var(--ink-3) 55%, transparent); cursor: default; }
 @media (hover: hover) {
-  .pw-btn:disabled:hover { background: none; color: var(--ink-3); }
+  .pw-btn:disabled:hover { background: none; color: color-mix(in srgb, var(--ink-3) 55%, transparent); }
 }
 
 /* "4 of 12", under the artist. A third line in the info column rather than

@@ -116,6 +116,10 @@ test('a quoted field may hold the delimiter, a newline and a quote', () => {
   assert.deepEqual(parseDelimited('"say ""hi""",c\n', ','), [['say "hi"', 'c']]);
 });
 
+test('a quote inside a field is a character, not the start of a quoted one', () => {
+  assert.deepEqual(parseDelimited('5" pipe,3\n7" pipe,4\n', ','), [['5" pipe', '3'], ['7" pipe', '4']]);
+});
+
 test('CRLF line endings do not leave a carriage return in the last cell', () => {
   assert.deepEqual(parseDelimited('a,b\r\n1,2\r\n', ','), [['a', 'b'], ['1', '2']]);
 });

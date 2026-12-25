@@ -79,7 +79,6 @@ function binary(u8: Uint8Array): Mesh {
         const encoding = view.getUint32(p + 4, true);
         const compressed = view.getUint32(p + 8, true);
         if (p + 12 + compressed > u8.length) throw new MeshError('This FBX ends mid-record');
-        if (length > CAPS.elem) throw oversize('mesh-triangles', tooBig(length));
         return {
           value: { kind: 'array', type, length, encoding, data: u8.subarray(p + 12, p + 12 + compressed) },
           next: p + 12 + compressed,
@@ -142,17 +141,25 @@ function binary(u8: Uint8Array): Mesh {
 const PARSE_ELEMENTS = 8;
 
 /** Elements still allowed to be unpacked in this parse. The per-array check
- *  in prop() let a hundred geometries of six million each through, one at a
- *  time, until the tab ran out of memory. */
+ *  let a hundred geometries of six million each through, one at a time, until
+ *  the tab ran out of memory. */
 type Budget = { left: number };
+
+/** Deflate never packs tighter than this, so an array claiming more is broken. */
+const MAX_DEFLATE = 1032;
 
 // Inflate and widen one packed array property to number[].
 function unpack(p: Prop | undefined, budget: Budget): number[] | null {
   if (!p || typeof p !== 'object' || p.kind !== 'array') return null;
+  const width = p.type === 'd' || p.type === 'l' ? 8 : p.type === 'b' ? 1 : 4;
+  // A broken file before a big one: the ceilings below are questions, and this is not.
+  if (p.length * width > p.data.length * (p.encoding === 1 ? MAX_DEFLATE : 1)) {
+    throw new MeshError('This FBX has an array shorter than it declares');
+  }
   // Before the inflate, which is where the memory goes.
+  if (p.length > CAPS.elem) throw oversize('mesh-triangles', tooBig(p.length));
   if (p.length > budget.left) throw oversize('mesh-triangles', tooManyInTotal());
   budget.left -= p.length;
-  const width = p.type === 'd' || p.type === 'l' ? 8 : p.type === 'b' ? 1 : 4;
   // Held to its declared length while it inflates: nine elements that unpack
   // to 500 MB are a broken file, not a big one.
   const bytes = p.encoding === 1 ? inflateZlib(p.data, p.length * width, p.length * width) : p.data;

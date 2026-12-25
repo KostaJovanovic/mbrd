@@ -2524,7 +2524,7 @@ function drip(card: LiveCard, r: Rivulet) {
   const [wr, wg, wb] = washOf(r.kind, 0.45);
   const zoom = vp.zoom;
   motes.push({
-    x: seat.x, y: seat.y,
+    x: seat.x + vp.left, y: seat.y + vp.top,
     vx: 0, vy: (DRIP_FALL * zoom) / 0.6, sink: FALL,
     at: performance.now(), ms: 600,
     r: 2.2 * zoom,

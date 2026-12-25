@@ -50,8 +50,8 @@ export type VideoFrameShot = { blob: Blob; w: number; h: number };
  * is logged so it is debuggable from a console.
  */
 export async function videoFrame(file: Blob): Promise<VideoFrameShot | null> {
-  // Already proven this browser cannot draw video to canvas — skip.
-  if (blankBrowser) return null;
+  // Two clips flat and none drawn: this browser cannot draw video to canvas — skip.
+  if (videoDrawsBlank() && flatClips > 1) return null;
   const url = URL.createObjectURL(file);
   const v = document.createElement('video');
   // Required: unmuted may not autoplay; non-inline iOS draws transparent.
@@ -128,21 +128,22 @@ async function grab(v: HTMLVideoElement, url: string): Promise<VideoFrameShot | 
         console.warn(`[mbrd] poster: capture threw at ${at}s`, err);
         return { shot: null, flat: false, why: 'the capture threw: ' + why(err) };
       });
-      if (took.shot && !took.flat) return took.shot;
+      if (took.shot && !took.flat) return drew(took.shot);
       if (took.why) refused = took.why;
     }
   }
   // Last resort: try while playing (the only way on Firefox Android).
   if (!refused) {
     const live = await running(v).catch(() => null);
-    if (live) return live;
+    if (live) return drew(live);
   }
-  // Every frame flat + canvas readable = this browser cannot draw video to canvas.
-  // Sticky for the session — subsequent clips skip to the ffmpeg path.
-  if (!refused && canvasReads()) blankBrowser = true;
-  if (blankBrowser) {
-    console.warn('[mbrd] poster: this browser draws video onto a canvas as nothing');
-    noPreview('clip', 'this browser will not draw a clip onto a canvas - trying the video tools instead');
+  // Every frame flat + canvas readable = this browser cannot draw video to canvas,
+  // or the clip is one flat colour. Counted, so one such clip does not send every
+  // later one the slow way (videoDrawsBlank()).
+  if (!refused && canvasReads()) {
+    flatClips++;
+    console.warn('[mbrd] poster: the clip came onto a canvas as one flat colour');
+    if (videoDrawsBlank()) noPreview('clip', 'this browser will not draw a clip onto a canvas - trying the video tools instead');
     return null;
   }
   // Distinguish refusal (encoder/canvas said no) from unreadable canvas.
@@ -175,11 +176,20 @@ async function running(v: HTMLVideoElement): Promise<VideoFrameShot | null> {
   }
 }
 
-/** Session-sticky flag: this browser draws video as nothing on canvas. */
-let blankBrowser = false;
+/** Clips this session that came onto a canvas as one flat colour, and whether
+ *  any came as a picture, which settles that this browser can draw them. */
+let flatClips = 0;
+let hasDrawn = false;
 
+function drew(shot: VideoFrameShot): VideoFrameShot {
+  hasDrawn = true;
+  return shot;
+}
+
+/** Whether this browser draws video as nothing on canvas, as far as is known:
+ *  a clip came out flat, and none has come out as a picture. */
 export function videoDrawsBlank(): boolean {
-  return blankBrowser;
+  return flatClips > 0 && !hasDrawn;
 }
 
 /** An error's own words, for a line somebody has to act on. */

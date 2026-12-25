@@ -163,7 +163,32 @@ export async function pickImport(win: BrowserWindow | null): Promise<Handed[]> {
     filters: importFilters(),
   });
   if (canceled) return [];
-  return Promise.all(filePaths.map(hand));
+  return handAll(win, filePaths, hand);
+}
+
+/** Read each file on its own: one that will not open, moved or past the 2 GB
+ *  Node reads at once, is named to the user, and the others open all the same. */
+export async function handAll(
+  win: BrowserWindow | null, paths: string[], one: (path: string) => Promise<Handed> = read,
+): Promise<Handed[]> {
+  const results = await Promise.allSettled(paths.map(one));
+  const handed: Handed[] = [];
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') { handed.push(r.value); return; }
+    failed.push(basename(paths[i]));
+    log('error', 'could not open a file', { path: paths[i], err: String(r.reason) });
+  });
+  if (failed.length) {
+    const options: Electron.MessageBoxOptions = {
+      type: 'warning',
+      message: failed.length === 1 ? `mbrd could not open ${failed[0]}` : `mbrd could not open ${failed.length} files`,
+      detail: failed.length === 1 ? '' : failed.slice(0, 10).join('\n') + (failed.length > 10 ? '\n…' : ''),
+    };
+    // Not waited for: the files that did open are on their way.
+    void (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+  }
+  return handed;
 }
 
 /**

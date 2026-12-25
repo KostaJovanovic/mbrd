@@ -167,7 +167,11 @@ export function initSearch(viewport: Viewport, reveal: ((id: string) => boolean)
     dismissedAt = performance.now();
     close();
   }, true);
-  addEventListener('wheel', () => close(), { passive: true });
+  addEventListener('wheel', e => {
+    // Over its own list the wheel scrolls it.
+    // SAFETY: as above.
+    if (!node?.contains(e.target as Node | null)) close();
+  }, { passive: true });
   addEventListener('blur', () => close());
 }
 

@@ -37,4 +37,30 @@ public class MbrdBackupsTest {
         assertFalse(MbrdBackups.folderFor(dir, from).exists());
         MbrdRoot.deleteTree(root);
     }
+
+    /** A "Not now" board going to Documents/mbrd, once storage access is allowed. */
+    @Test
+    public void aBoardCarriedToAnotherFolderTakesItsCopiesAlong() throws IOException {
+        File root = Files.createTempDirectory("mbrd-backups").toFile();
+        File fromDir = new File(root, "private/" + MbrdBackups.DIR);
+        File toDir = new File(root, "public/" + MbrdBackups.DIR);
+        File from = new File(root, "private/Kitchen.mbrd");
+        File to = new File(root, "public/Kitchen.mbrd");
+        assertTrue(fromDir.mkdirs());
+        Files.write(from.toPath(), "mine".getBytes());
+        File kept = MbrdBackups.keep(from, fromDir, 2000);
+        assertTrue(kept.setLastModified(1_000_000_000_000L));
+        MbrdBackups.carry(from, fromDir, to, toDir, 3000);
+
+        File[] mine = MbrdBackups.folderFor(toDir, to).listFiles();
+        assertEquals(1, mine.length);
+        assertArrayEquals("mine".getBytes(), Files.readAllBytes(mine[0].toPath()));
+        // The time the list shows and sorts by.
+        assertEquals(1_000_000_000_000L, mine[0].lastModified());
+        assertEquals(0, fromDir.listFiles().length);
+        // A board with no copies is nothing to do.
+        MbrdBackups.carry(from, fromDir, to, toDir, 4000);
+        assertEquals(1, toDir.listFiles().length);
+        MbrdRoot.deleteTree(root);
+    }
 }

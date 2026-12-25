@@ -167,10 +167,12 @@ function addGeometry(
       let at = 0;
       let poly = 0;
       while (at < corners) {
+        if (counts && poly >= counts.length) break;
         const n = counts && prim.name === 'polylist'
           ? (counts[poly++] | 0)
           : prim.name === 'triangles' ? 3 : corners - at;
-        if (!(n >= 3) || at + n > corners) break;
+        // A polygon of one or two corners draws nothing, and is stepped over.
+        if (n < 0 || at + n > corners) break;
         for (let k = 1; k + 1 < n; k++) {
           const tri = [at, at + k, at + k + 1];
           const pts = tri.map(c => xf(m, at3(position!, p[c * stride + posOffset])));

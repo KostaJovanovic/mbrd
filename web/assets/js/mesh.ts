@@ -251,8 +251,16 @@ function binarySTL(view: DataView, n: number) {
 }
 
 function asciiSTL(text: string) {
-  const facets = text.match(/facet[\s\S]*?endfacet/g);
-  if (!facets) throw new MeshError('This STL has no facets in it');
+  // Found by indexOf: one regex for a whole facet scanned to the end of the file
+  // for every "facet" with no "endfacet" after it, a minute for a broken megabyte.
+  const facets: string[] = [];
+  for (let at = text.indexOf('facet'); at >= 0;) {
+    const end = text.indexOf('endfacet', at);
+    if (end < 0) break;                          // and so has every later one
+    facets.push(text.slice(at, end));
+    at = text.indexOf('facet', end + 8);
+  }
+  if (!facets.length) throw new MeshError('This STL has no facets in it');
   if (facets.length > CAPS.tri) throw oversize('mesh-triangles', tooBig(facets.length));
 
   const positions = new Float32Array(facets.length * 9);

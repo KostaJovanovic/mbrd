@@ -459,7 +459,15 @@ async function check(manual: boolean): Promise<void> {
     if (kind === 'installer' || kind === 'appimage') {
       const want = ASSET[kind];
       const asset = rel.assets.find(a => want.match.test(a.name));
-      if (!asset) throw new Error('the release has no ' + want.name);
+      if (!asset) {
+        // Not a failed check: a release is often Windows and Android only.
+        log('info', 'the release has no ' + want.name, { version: rel.version });
+        pending = null;
+        if (offered) publish(null);
+        const system = kind === 'installer' ? 'Windows' : 'Linux';
+        if (asked) say({ state: 'absent', version: '', note: `mbrd ${label(rel.version)} is out, but not for ${system} yet.` }, PASSING_MS);
+        return;
+      }
       pending = { version: rel.version, asset };
       publish({
         state: 'available', version: rel.version,

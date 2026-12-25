@@ -111,7 +111,7 @@ function attempt(kind: string, bytes: ArrayBuffer, maxTriangles: number): Promis
     // bigger payload, so that's the direction worth transferring.
     w.postMessage({ id, kind, bytes, maxTriangles }, []);
   }).then(reply => {
-    if (reply.oversize) throw oversize('mesh-triangles', tooBig(maxTriangles));
+    if (reply.oversize) throw oversize('mesh-triangles', tooBig(reply.oversize));
     if (reply.error || !reply.positions || !reply.normals || !reply.bounds) return null;
     if (!reply.triangles) throw new MeshError('This file has no geometry in it');
     return {

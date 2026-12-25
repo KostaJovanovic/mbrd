@@ -3,8 +3,8 @@
 // the rename and lose the bytes, and the only copy of a board opens as zeros.
 // Pure Node with no `app`, like format.mts, so the root suite runs it.
 
-import { open, rename, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { open, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 /** The write each target is on, so the next waits for it. */
@@ -57,6 +57,28 @@ async function moveOver(tmp: string, target: string): Promise<void> {
     }
     await wait(ms);
   }
+}
+
+/** A temp file older than this was left by a process that died mid-write: no
+ *  live write takes an hour. */
+export const STALE_TMP_MS = 60 * 60 * 1000;
+
+/** Delete the stale temp files in `dir`, those ending in `suffix`, and answer
+ *  their names. Nothing else ever does, once the process that made them is gone. */
+export async function sweepTemps(dir: string, suffix: string, now: number): Promise<string[]> {
+  const gone: string[] = [];
+  for (const name of await readdir(dir)) {
+    if (!name.endsWith(suffix)) continue;
+    const path = join(dir, name);
+    try {
+      if (now - (await stat(path)).mtimeMs <= STALE_TMP_MS) continue;
+      await unlink(path);
+      gone.push(name);
+    } catch {
+      // Gone already, or not ours to delete.
+    }
+  }
+  return gone;
 }
 
 /** Windows cannot open a folder for a flush, and NTFS journals the rename. */

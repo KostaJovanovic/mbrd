@@ -334,6 +334,23 @@ export function serial() {
   };
 }
 
+/**
+ * A vendored module, loaded on first use and kept. A failed load is not
+ * remembered, so the next use tries again - and from a changed address, since
+ * Chromium answers a second import() of one that failed without asking for it.
+ */
+export function lazyModule<T>(url: () => string, setUp: (mod: any) => T): () => Promise<T> {
+  let loaded: Promise<T> | null = null;
+  let failed = 0;
+  return () => loaded ??= import(/* @vite-ignore */ url() + (failed ? `?retry=${failed}` : ''))
+    .then(setUp)
+    .catch((err: unknown) => {
+      loaded = null;
+      failed++;
+      throw err;
+    });
+}
+
 /** Release capture as one guarded step: some engines report it held, then
  *  invalidate the pointer before releasePointerCapture() runs. */
 export function releasePointerSafely(

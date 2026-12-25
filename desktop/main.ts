@@ -1014,7 +1014,8 @@ async function deliver(): Promise<void> {
   try {
     // OS-provided paths are as trusted as dialog results.
     for (const path of paths) files.vouchPicked(path);
-    const handed = await Promise.all(paths.map(p => files.read(p)));
+    const handed = await files.handAll(current(), paths);
+    if (!handed.length) return;
     board.send('app:open-files', handed);
     log('info', 'handed over', { paths });
   } catch (err) {

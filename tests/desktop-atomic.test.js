@@ -6,11 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { writeAtomic } from '../desktop/atomic.mts';
+import { STALE_TMP_MS, sweepTemps, writeAtomic } from '../desktop/atomic.mts';
 
 const DESKTOP = join(import.meta.dirname, '..', 'desktop');
 
@@ -117,7 +117,27 @@ test('an append counts what the disk took, and a short write is not a save', () 
 test('every board and store write goes through writeAtomic', () => {
   for (const file of ['files.ts', 'boards.ts', 'store.ts']) {
     const src = readFileSync(join(DESKTOP, file), 'utf8');
-    assert.match(src, /import \{ writeAtomic \} from '\.\/atomic\.mts';/, file);
+    assert.match(src, /import \{[^}]*\bwriteAtomic \} from '\.\/atomic\.mts';/, file);
     assert.doesNotMatch(src, /\bwriteFile\(/, `${file} writes a file without the flush`);
   }
+});
+
+test('a temp file a dead write left is deleted, and a live one is not', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
+  try {
+    for (const name of ['key', 'key.1.tmp', 'key.2.tmp']) writeFileSync(join(dir, name), 'x');
+    const old = new Date(Date.now() - 2 * STALE_TMP_MS);
+    utimesSync(join(dir, 'key'), old, old);
+    utimesSync(join(dir, 'key.1.tmp'), old, old);
+    assert.deepEqual(await sweepTemps(dir, '.tmp', Date.now()), ['key.1.tmp']);
+    assert.deepEqual(readdirSync(dir).sort(), ['key', 'key.2.tmp']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a store value that could not be deleted says so', () => {
+  // Read as text: store.ts needs Electron. Every failure used to pass for done.
+  const store = readFileSync(join(DESKTOP, 'store.ts'), 'utf8');
+  assert.match(store, /if \(err\.code !== 'ENOENT'\) throw err;/);
 });

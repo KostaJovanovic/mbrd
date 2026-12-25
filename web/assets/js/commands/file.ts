@@ -290,7 +290,7 @@ export function fileCommands() {
     // Dynamic import: optimize/ must not become a static dependency.
     boardWeight: async () => {
       const { bytes, count } = assetBytes();
-      const { planOptimize, describeSaving } = await import('../optimize/optimize.ts');
+      const { planOptimize } = await import('../optimize/optimize.ts');
       const plan = planOptimize();
       const jobs = [...plan.pictures, ...plan.sounds, ...plan.clips];
       const shrinkable = jobs.reduce((n, job) => n + job.size, 0);
@@ -302,7 +302,7 @@ export function fileCommands() {
       const left = plan.skipped.length ? ` ${plan.skipped.length} left alone.` : '';
       const where = isDesktop() ? '' : ' in this browser';
       toast(`${count} files, ${formatBytes(bytes)}${where}. ${verdict}${already}${left}`);
-      console.info('[mbrd] board weight:', { files: count, bytes, plan, saving: describeSaving });
+      console.info('[mbrd] board weight:', { files: count, bytes, plan });
     },
     /** Undo stack depth and weight. */
     historyState: () => {

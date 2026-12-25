@@ -5,7 +5,7 @@
 // reader refuses through the vendored libarchive.js, loaded on the first archive
 // that needs it. A ceiling throws Oversize (consent.ts) for the caller to lift.
 
-import { extOf } from '../util.ts';
+import { extOf, lazyModule } from '../util.ts';
 import { oversize, isOversize, mb } from '../consent.ts';
 import { readZip, LIMITS } from '../storage/zip.ts';
 
@@ -271,17 +271,10 @@ type LibReader = {
 };
 type LibArchive = { Archive: { open(file: File): Promise<LibReader> } };
 
-let lib: Promise<LibArchive> | null = null;
-
-function loadLib(): Promise<LibArchive> {
-  lib ??= import(/* @vite-ignore */ libURL(LIB_DIR + 'libarchive.js')).then(mod => {
-    mod.Archive.init({ workerUrl: libURL(WORKER_URL) });
-    return mod;
-  });
-  // A failed load is not remembered, so the next archive tries again.
-  lib.catch(() => { lib = null; });
-  return lib;
-}
+const loadLib = lazyModule<LibArchive>(() => libURL(LIB_DIR + 'libarchive.js'), mod => {
+  mod.Archive.init({ workerUrl: libURL(WORKER_URL) });
+  return mod;
+});
 
 /**
  * Every file in an archive libarchive reads. Its worker's flat list is used,

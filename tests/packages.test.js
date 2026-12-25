@@ -163,6 +163,16 @@ test('with no store icon a bundle descends one level into the base package', asy
   assert.equal(got[100], 14);
 });
 
+test('only the icon is unpacked out of a base package, so a damaged neighbour costs nothing', async () => {
+  const inner = new Uint8Array(await (await zip({
+    'classes.dex': new Uint8Array(4096).map((_, i) => (i * 7919) >> 3),
+    'res/mipmap-xxhdpi/ic_launcher.png': png(1024, 14),
+  })).arrayBuffer());
+  inner.fill(0xff, 60, 200);                     // inside classes.dex's own bytes
+  const got = await pick({ 'base.apk': inner }, 'xapk');
+  assert.equal(got?.[100], 14);
+});
+
 test('a bundle whose inner package is nonsense is null rather than a throw', async () => {
   const got = await pick({ 'base.apk': png(9000) }, 'xapk');
   assert.equal(got, null);

@@ -6,7 +6,7 @@ import { app } from 'electron';
 import { mkdir, readdir, readFile, rename, rm, unlink, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { writeAtomic } from './atomic.mts';
+import { sweepTemps, writeAtomic } from './atomic.mts';
 import { log } from './log.ts';
 // Pure envelope format, split out for testing without Electron.
 import { encode, decode } from './format.mts';
@@ -95,7 +95,11 @@ export async function set(store: string, key: unknown, value: unknown): Promise<
 
 export async function del(store: string, key: unknown): Promise<void> {
   await ensure(store);
-  await unlink(fileFor(store, key)).catch(() => {});
+  // Never there is as good as deleted. Any other failure leaves the value, which
+  // the caller has to hear, or it comes back at the next start.
+  await unlink(fileFor(store, key)).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== 'ENOENT') throw err;
+  });
 }
 
 export async function keys(store: string): Promise<string[]> {
@@ -133,8 +137,13 @@ export async function delMany(store: string, list: unknown[]): Promise<void> {
   await Promise.all(list.map(k => del(store, k)));
 }
 
-/** Sweep .trash-* directories left by a failed wipe. Called once at boot. */
+/** Sweep .trash-* directories left by a failed wipe, and the temp files of
+ *  writes that died. Called once at boot. */
 export async function sweepTrash(): Promise<void> {
+  for (const store of STORES) {
+    const gone = await sweepTemps(dirOf(store), '.tmp', Date.now()).catch(() => []);
+    if (gone.length) log('info', 'deleted temp files a write left behind', { store, count: gone.length });
+  }
   try {
     const base = root();
     await mkdir(base, { recursive: true });

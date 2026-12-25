@@ -70,7 +70,12 @@ public class MbrdBoards extends Plugin {
         return o;
     }
 
-    /** The folder and its boards. Hidden files and a write's temp file are not boards. */
+    /** A write's temp file older than this was left by a process that died
+     *  mid-write: no live write takes an hour. As STALE_TMP_MS in desktop/atomic.mts. */
+    private static final long STALE_TMP_MS = 60 * 60 * 1000L;
+
+    /** The folder and its boards. Hidden files and a write's temp file are not
+     *  boards; a stale temp file is deleted here, since nothing else ever sees it. */
     @PluginMethod
     public void list(PluginCall call) {
         try {
@@ -79,6 +84,11 @@ public class MbrdBoards extends Plugin {
             File[] entries = dir.listFiles();
             if (entries != null) for (File f : entries) {
                 String name = f.getName();
+                if (name.endsWith(".mbrd-tmp") && f.isFile()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    if (System.currentTimeMillis() - f.lastModified() > STALE_TMP_MS) f.delete();
+                    continue;
+                }
                 if (!f.isFile() || name.startsWith(".") || !name.toLowerCase(Locale.ROOT).endsWith(".mbrd")) continue;
                 JSObject o = ref(f);
                 o.put("at", f.lastModified());

@@ -5,7 +5,7 @@
 
 import { RAW_EXTS } from '../import/formats.ts';
 import { oversize } from '../consent.ts';
-import { cameFrom } from '../util.ts';
+import { cameFrom, lazyModule } from '../util.ts';
 import { surface, surfaceToPhoto } from '../canvas/surface.ts';
 
 /** The libraw-wasm release in web/assets/vendor/libraw/, which wraps LibRaw 0.22.1. */
@@ -59,15 +59,8 @@ type LibRawInstance = {
 };
 type LibRawModule = { default: new () => LibRawInstance };
 
-let mod: Promise<LibRawModule> | null = null;
-
-function loadLib(): Promise<LibRawModule> {
-  // Against document.baseURI, so index.js resolves worker.js under the same path.
-  mod ??= import(/* @vite-ignore */ new URL(`${LIB_DIR}index.js`, document.baseURI).href);
-  // A failed load is not remembered, so the next RAW tries again.
-  mod.catch(() => { mod = null; });
-  return mod;
-}
+// Against document.baseURI, so index.js resolves worker.js under the same path.
+const loadLib = lazyModule<LibRawModule>(() => new URL(`${LIB_DIR}index.js`, document.baseURI).href, mod => mod);
 
 /**
  * A photograph whose own bytes are a camera RAW: the card Demosaic and Optimize

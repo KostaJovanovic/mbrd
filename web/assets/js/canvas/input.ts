@@ -1074,9 +1074,6 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   /**
    * Move into `mode`, carrying `data` as its state. An illegal transition warns
    * and proceeds: refusing would wedge a real hand, which is worse.
-   *
-   * Known bug reaching the warning: a middle press during a left drag lands in
-   * the pan branch over a standing move, dropping it with no commit.
    */
   function enter<M extends GestureMode>(
     mode: M,
@@ -1907,9 +1904,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     if (gesture.mode === 'stroke') {
       if (e.pointerId !== gesture.pointerId) return;
       const passed = e.getCoalescedEvents?.() ?? [];
-      for (const c of passed.length ? passed : [e]) {
-        extendStroke(vp.toWorld(c.clientX, c.clientY), pressureOf(c));
-      }
+      extendStroke((passed.length ? passed : [e])
+        .map(c => ({ ...vp.toWorld(c.clientX, c.clientY), p: pressureOf(c) })));
       return;
     }
 

@@ -7,6 +7,7 @@ import { board, bus, setSetting } from '../state.ts';
 import { addFile, assetURL } from '../storage/assets.ts';
 import { icon, isFamily } from '../util.ts';
 import { toast } from '../notify.ts';
+import { reportCaught } from '../errors.ts';
 import { allow, fileKey, mb } from '../consent.ts';
 import { addFontCard } from '../import/drop.ts';
 import { PLAYFAIR_STACK, FRAUNCES_STACK } from '../layout-settings.ts';
@@ -162,7 +163,7 @@ let fontListHost: HTMLElement | null = null;
 export function initFonts(viewport: Viewport | null = null) {
   vp = viewport;
   fontListHost = document.getElementById('appearance-fonts');
-  bus.on('fonts:add', files => { addFontFiles(files).catch(() => {}); });
+  bus.on('fonts:add', files => { addFontFiles(files).catch(err => reportCaught(err, 'adding a font')); });
   // A board load replaces the faces wholesale, the same way it replaces the
   // items. Not awaited: the menus repaint when each face resolves.
   bus.on('board:load', () => { syncFonts().catch(() => {}); });
