@@ -6,9 +6,10 @@
 // nothing here may know of a board. Nothing is fetched before wireCollage(), and
 // the decoded sheets are about 50 MB. Works in the packing's cells throughout.
 
-import { el, makeEl, reducedMotion, shuffle } from '../util.ts';
+import { clamp, el, hasOwn, isRecord, makeEl, reducedMotion, shuffle } from '../util.ts';
 import { cue } from '../cuelume/engine.ts';
 import { runCommand, toast } from '../notify.ts';
+import { readPrefJSON, writePref } from '../prefs.ts';
 import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { platform } from '../platform/platform.ts';
 import { tickSlider } from './controls.ts';
@@ -17,7 +18,7 @@ import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
-  GRAIN, deal, dress, fatten, lettersOf, linesOf, scrapFor, seeded, cutPaper,
+  GRAIN, bigFor, deal, dress, fatten, lettersOf, linesOf, scrapFor, seeded, cutPaper,
   type Laid, type Mask, type Piece, type Snips,
 } from './collage-pack.ts';
 import type { Answer, Ask } from './collage-worker.ts';
@@ -37,8 +38,8 @@ export type CollageHost = {
   /** Take one away. Answers what brings it back. */
   remove(name: string): (() => void) | undefined;
   dropped(data: DataTransfer): Promise<readonly File[]>;
-  /** The last button's work, on the picture as it is being written. */
-  finish(file: Promise<File>): Promise<void>;
+  /** The last button's work, on the picture as it is being written, and what makes it again. */
+  finish(file: Promise<File>, recipe: Recipe): Promise<void>;
 };
 let host: CollageHost;
 
@@ -83,8 +84,40 @@ const HOLD_MS = 300, WHIRL_MS = 33, WHIRL_CALM_MS = 400;
 const newSeed = () => Math.floor(Math.random() * 1e6);
 /** The seed the next Shuffle takes, known before it is pressed so its letters can be packed by then. */
 let coming = newSeed();
-/** The choices, kept until the page is reloaded. `size` is the biggest pieces' long side in cells, `weight` the font's. */
-const chosen = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480 };
+/** What a letter's packing came from: its seed, which letter it was, and the kind of its pieces. */
+type Origin = readonly [seed: number, i: number, kind: string];
+/**
+ * All that makes a collage, kept for the next time (KEPT) and on a card on the board. `size` is the biggest
+ * pieces' long side in cells in a short word, `weight` the font's. `held` is by letter: the packings a held
+ * Shuffle stopped at, whose arrangement stays while the seed says which pictures lie in it.
+ */
+export type Recipe = {
+  word: string, seed: number, kind: string, paper: string, scraps: boolean, size: number, weight: number,
+  held: Readonly<Record<string, Origin>>,
+};
+const KEPT = 'mbrd.collage';
+/** The choices as they are now. */
+const chosen: Recipe = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480, held: {} };
+
+/** The words of a text, tidied. */
+const wordsOf = (typed: string) => lettersOf(typed).trim().replace(/ +/g, ' ');
+
+/** A recipe out of a file or the browser's store, where anything may be written, or null when it is none. */
+export function readRecipe(raw: unknown): Recipe | null {
+  if (!isRecord(raw) || typeof raw.word !== 'string') return null;
+  const whole = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), lo, hi) : or);
+  const known = (v: unknown, list: Record<string, unknown>) => (typeof v === 'string' && hasOwn(list, v) ? v : null);
+  const word = wordsOf(raw.word) || 'mbrd', from = isRecord(raw.held) ? raw.held : {};
+  const held = [...new Set(word)].flatMap(char => {
+    const [seed, i, kind] = Array.isArray(from[char]) ? from[char] : [], is = known(kind, KINDS);
+    return is ? [[char, [whole(seed, 0, 1e6, 0), whole(i, 0, 80, 0), is]] as const] : [];
+  });
+  return {
+    word, seed: whole(raw.seed, 0, 1e6, 0), kind: known(raw.kind, KINDS) ?? MIXED,
+    paper: raw.paper === NONE ? NONE : known(raw.paper, PAPERS) ?? MIXED, scraps: raw.scraps !== false,
+    size: whole(raw.size, 24, 56, 40), weight: whole(raw.weight, 120, 900, 480), held: Object.fromEntries(held),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // The pictures
@@ -189,13 +222,15 @@ function paperIn(ctx: CanvasRenderingContext2D, from: Stock, tint: string, rnd: 
 /** A letter's shape, the same as fat as its paper, and where the pen stood in it. */
 type Glyph = { mask: Mask, fat: Mask, x: number, y: number };
 const glyphs = new Map<string, Glyph>();
-/** One letter's pieces. With no `cut` it is one a held Shuffle stopped at, painted as it was then. */
-type Made = { laid: Laid[], cut: Cutting | null };
+/** One letter as it was packed. */
+type Made = { laid: Laid[], cut: Cutting };
 /** The letters made or being made, by all that decides one, the seed first, so typing on keeps those before. */
 const packed = new Map<string, Promise<Made | null>>();
 /** The last packing of each letter at each size and weight, for a held Shuffle to put other pictures in. */
-const slots = new Map<string, { laid: Laid[], pieces: Cut[] }>();
-const slot = (char: string) => [char, chosen.size, chosen.weight].join();
+const slots = new Map<string, { laid: Laid[], pieces: Cut[], by: Origin }>();
+/** The biggest pieces' long side in the text there is now. */
+const bigNow = () => bigFor(chosen.size, lettersNow().length);
+const slot = (char: string) => [char, bigNow(), chosen.weight].join();
 /** One scrap for each cut-out, `UNIT` cells long, and one paper for each shape, for when there is no time to cut every one. */
 const scrapsCut = new WeakMap<PieceBox, Path2D>(), papersCut = new WeakMap<Mask, Path2D>(), UNIT = 30;
 
@@ -270,7 +305,8 @@ function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask,
   paper: string, scraps: boolean, rnd: () => number, cut: Cutting | null) {
   const sheet = paper === NONE ? '' : paperIn(ctx, from, PAPERS[paper].tint, rnd), white = scraps ? paperIn(ctx, from, SCRAP, rnd) : '';
   if (sheet) {
-    const shape = cut?.paper ?? papersCut.get(fat) ?? trace(cutPaper(fat, rnd));
+    // Cut by a seed of their own, here and below, to come out the same when the collage is opened again.
+    const shape = cut?.paper ?? papersCut.get(fat) ?? trace(cutPaper(fat, seeded(1)));
     if (!cut) papersCut.set(fat, shape);
     ctx.save();
     shade(ctx, k, 2, .85, .4);
@@ -287,7 +323,7 @@ function paint(ctx: CanvasRenderingContext2D, k: number, from: Stock, fat: Mask,
     ctx.rotate(turn);
     if (scraps) {
       ctx.save();
-      const path = cut?.scraps[i].path ?? scrapsCut.get(p.box) ?? trace([scrapFor(p, UNIT, 2.7, rnd)]), cell = cut ? 1 : long / UNIT;
+      const path = cut?.scraps[i].path ?? scrapsCut.get(p.box) ?? trace([scrapFor(p, UNIT, 2.7, seeded(1))]), cell = cut ? 1 : long / UNIT;
       if (cut) ctx.translate(cut.scraps[i].x, cut.scraps[i].y); else scrapsCut.set(p.box, path);
       ctx.scale(cell, cell);
       shadeScrap(ctx, k, path, turn, cell);
@@ -433,54 +469,58 @@ function easel(from: Stock, wide: number, high: number) {
   };
 }
 
-/** A letter's last arrangement in the pictures this seed gives it, or null when it has had none. */
-function draft(char: string, i: number, pieces: Cut[]) {
-  const had = slots.get(slot(char));
-  return had ? dress(had.laid, had.pieces, pieces, seeded(chosen.seed * 107 + i)) : null;
+/** A letter's arrangement in the pictures this seed gives the `i`th letter. */
+const dressed = (had: { laid: Laid[], pieces: Cut[] }, i: number, pieces: Cut[]) => dress(had.laid, had.pieces, pieces, seeded(chosen.seed * 107 + i));
+
+/** A letter packed as `by` says, or null when nobody waited for it. */
+async function packing(char: string, by: Origin) {
+  const [seed, i, kind] = by, { weight } = chosen, big = bigNow(), pieces = piecesFor(kind), place = slot(char);
+  const set = [kind, ...(KINDS[kind].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
+  const key = [seed, char, i, big, weight, set].join();
+  let making = packed.get(key);
+  if (!making) {
+    const { mask, fat } = glyph(char);
+    making = new Promise((done, lost) => {
+      waiting.push({
+        ask: { mask, fat, set, big, seed: seed * 101 + i }, pieces,
+        // Forgotten at once when nothing came of it, or the next to ask would wait for it.
+        done: answer => { if (!answer) packed.delete(key); done(answer && { laid: answer.laid, cut: cuttingOf(answer) }); },
+        lost: why => { packed.delete(key); lost(why); },
+      });
+    });
+    packed.set(key, making);
+    work();
+  }
+  const made = await making;
+  if (!made) return null;
+  slots.set(place, { laid: made.laid, pieces, by });
+  return { ...made, pieces };
 }
 
-/** Where every piece of every letter lies under a seed, as the rest is chosen now, or null when overtaken. `held` as in make(). */
-async function arrange(seed: number, held: boolean) {
-  const { size, weight } = chosen, { kinds, papers } = look(seed);
+/** Where every piece of every letter lies under a seed, as the rest is chosen now, or null when overtaken. */
+async function arrange(seed: number) {
+  const { kinds, papers } = look(seed), held = seed === chosen.seed ? chosen.held : {};
   dropWaiting();
   const all = await Promise.all(lettersNow().map(async (char, i) => {
-    const pieces = piecesFor(kinds[i]), place = slot(char);
-    const set = [kinds[i], ...(KINDS[kinds[i]].sheets.includes(OWN) ? own.map(cut => cut.kind) : [])].join();
-    const key = [seed, char, i, size, weight, set].join();
-    let making = packed.get(key);
-    if (!making) {
-      const shown = held ? draft(char, i, pieces) : null, { mask, fat } = glyph(char);
-      making = shown ? Promise.resolve({ laid: shown, cut: null }) : new Promise((done, lost) => {
-        waiting.push({
-          ask: { mask, fat, set, big: size, seed: seed * 101 + i }, pieces,
-          // Forgotten at once when nothing came of it, or the next to ask would wait for it.
-          done: answer => { if (!answer) packed.delete(key); done(answer && { laid: answer.laid, cut: cuttingOf(answer) }); },
-          lost: why => { packed.delete(key); lost(why); },
-        });
-      });
-      packed.set(key, making);
-      work();
-    }
-    const made = await making;
-    if (!made) return null;
-    // Not one with its pictures changed: changed again and again, they would fit worse and worse.
-    if (made.cut) slots.set(place, { laid: made.laid, pieces });
-    return { ...made, pieces, paper: papers[i] };
+    // From the packing itself each time: changed again and again, the pictures would fit worse and worse.
+    // One of pictures of one's own is no use on a board without any.
+    const was: Origin | undefined = held[char], from = was && piecesFor(was[2]).length ? was : null;
+    const made = await packing(char, from ?? [seed, i, kinds[i]]), paper = papers[i];
+    if (!made || !from) return made && { ...made, paper };
+    const pieces = piecesFor(kinds[i]);
+    return { laid: dressed(made, i, pieces), cut: null, pieces, paper };
   }));
   const there = all.filter(one => one !== null);
   return there.length === all.length ? there : null;
 }
 
-/**
- * Make the word as it is chosen now, every letter shown at once. `held` is a held Shuffle
- * let go: what it stopped at stays, only sharp. Answers the picture, or null when overtaken.
- */
-async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElement | null> {
+/** Make the word as it is chosen now, every letter shown at once. Answers the picture, or null when overtaken. */
+async function make(mount: HTMLElement): Promise<HTMLCanvasElement | null> {
   const mine = ++run;
   if (!chosen.word) { mount.replaceChildren(); return null; }
   const from = await supplies();
   if (mine !== run) return null;
-  const all = await arrange(chosen.seed, held);
+  const all = await arrange(chosen.seed);
   if (!all || mine !== run) return null;
 
   const painted = async (wide: number, high: number) => {
@@ -508,7 +548,7 @@ async function make(mount: HTMLElement, held: boolean): Promise<HTMLCanvasElemen
   if (!canvas) return null;
   show(mount, canvas, true);
   // Whatever goes wrong here goes wrong again when it is asked for, and is said then.
-  arrange(coming, false).catch(dismiss);
+  arrange(coming).catch(dismiss);
   return canvas;
 }
 
@@ -519,7 +559,7 @@ async function whirl(mount: HTMLElement) {
   const from = await supplies();
   if (mine !== run) return;
   // Held before some letter was ever made: there is nothing yet to put other pictures in.
-  if (lettersNow().some(char => !slots.has(slot(char)))) await arrange(chosen.seed, false);
+  if (lettersNow().some(char => !slots.has(slot(char)))) await arrange(chosen.seed);
   if (mine !== run) return;
   // One pixel to a CSS pixel: nothing stays long enough to look closer.
   const { canvas, letters, clear, put } = easel(from, mount.clientWidth, mount.clientHeight);
@@ -535,7 +575,7 @@ async function whirl(mount: HTMLElement) {
     clear();
     for (const [i, char] of letters.entries()) {
       const pieces = piecesFor(kinds[i]);
-      put(i, pieces, draft(char, i, pieces)!, papers[i], null);
+      put(i, pieces, dressed(slots.get(slot(char))!, i, pieces), papers[i], null);
     }
     if (!canvas.isConnected) mount.replaceChildren(canvas);
   }
@@ -605,9 +645,10 @@ export async function clearCollage(): Promise<void> {
   await held?.then(({ sheets, paper }) => { for (const img of [...Object.values(sheets), paper]) img.close(); }, () => {});
 }
 
-/** Wire the #collage block, once. Answers what makes the word as it is chosen now. */
-export function wireCollage(its: CollageHost): () => void {
+/** Wire the #collage block, once. Answers what makes the word as it is chosen now, or as a recipe says. */
+export function wireCollage(its: CollageHost): (recipe?: Recipe | null) => void {
   host = its;
+  Object.assign(chosen, readRecipe(readPrefJSON(KEPT)));
   // SAFETY: each is what index.html's #collage block, which /collage has a copy of, says it is.
   const dlg = el('collage') as HTMLDialogElement, button = (id: string) => el(id) as HTMLButtonElement;
   // SAFETY: the inputs of the same block.
@@ -633,9 +674,10 @@ export function wireCollage(its: CollageHost): () => void {
     dismiss();
     toast('The collage could not be made', 'error');
   };
-  const redo = (drafts = false) => {
+  const redo = () => {
     unmade();
-    make(mount, drafts).then(canvas => {
+    writePref(KEPT, JSON.stringify(chosen));
+    make(mount).then(canvas => {
       if (!canvas) return;
       done = canvas;
       put.disabled = save.disabled = false;
@@ -647,17 +689,21 @@ export function wireCollage(its: CollageHost): () => void {
     return new File([blob], `${chosen.word.replace(/[\\/:*?"<>|]/g, '_')}.png`, { type: 'image/png' });
   };
 
-  word.value = chosen.word;
-  scraps.checked = chosen.scraps;
-  size.value = String(chosen.size);
-  weight.value = String(chosen.weight);
+  const fill = () => {
+    word.value = chosen.word;
+    note.hidden = true;
+    scraps.checked = chosen.scraps;
+    size.value = String(chosen.size);
+    weight.value = String(chosen.weight);
+  };
+  fill();
   word.addEventListener('input', e => {
     // Letters still being composed are not to be tidied from under the keyboard.
     if (e instanceof InputEvent && e.isComposing) return;
     const kept = lettersOf(word.value), typed = word.value.normalize('NFC');
     note.hidden = typed.startsWith(kept) && typed.length <= kept.length;
     if (word.value !== kept) word.value = kept;
-    const words = kept.trim().replace(/ +/g, ' ');
+    const words = wordsOf(kept);
     if (words === chosen.word) return;
     chosen.word = words;
     // Another word is another shape, and the letter being typed may be out of sight.
@@ -666,7 +712,7 @@ export function wireCollage(its: CollageHost): () => void {
   });
   const madeOf = wirePicker(button('collage-kind'), () => [[MIXED, 'Mixed'], ...Object.entries(KINDS)
     .filter(([id]) => id !== OWN || host.own().length).map(([id, k]) => [id, k.label] as const)],
-  kindNow, value => { chosen.kind = value; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
+  kindNow, value => { chosen.kind = value; chosen.held = {}; redo(); }, [{ sep: true }, { label: 'Add your own…', action: () => { void add(); } }]);
   const tiles = el('collage-own')!;
   const drawOwn = () => {
     const names = host.own();
@@ -700,6 +746,7 @@ export function wireCollage(its: CollageHost): () => void {
   const add = async (files?: readonly File[]) => {
     if (!(await host.add(files))) return;
     chosen.kind = OWN;
+    chosen.held = {};
     ownChanged();
   };
   const take = (files: readonly File[]) => {
@@ -731,13 +778,14 @@ export function wireCollage(its: CollageHost): () => void {
     e.stopPropagation();
     take(files);
   });
-  wirePicker(button('collage-paper'), () => [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
+  const onPaper = wirePicker(button('collage-paper'), () => [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
     () => chosen.paper, value => { chosen.paper = value; redo(); });
   scraps.addEventListener('change', () => { chosen.scraps = scraps.checked; redo(); });
-  size.addEventListener('input', () => { chosen.size = +size.value; redo(); });
+  size.addEventListener('input', () => { chosen.size = +size.value; chosen.held = {}; redo(); });
   tickSlider(size);
   weight.addEventListener('input', () => {
     chosen.weight = +weight.value;
+    chosen.held = {};
     // Shapes are kept by letter alone, and cut again in no time: not one set for every weight.
     glyphs.clear();
     redo();
@@ -746,15 +794,30 @@ export function wireCollage(its: CollageHost): () => void {
   wireHold(button('collage-shuffle'), () => {
     cue('pick');
     chosen.seed = coming;
+    chosen.held = {};
     coming = newSeed();
     // No seed comes back, and a sentence's letters are 2 MB.
     for (const key of packed.keys()) if (!key.startsWith(`${chosen.seed},`)) packed.delete(key);
     redo();
-  }, () => { unmade(); whirl(mount).catch(failed); }, () => { if (dlg.open) redo(true); });
+  }, () => { unmade(); whirl(mount).catch(failed); }, () => {
+    if (!dlg.open) return;
+    // What it stopped at stays, only sharp.
+    chosen.held = Object.fromEntries(lettersNow().flatMap(char => { const had = slots.get(slot(char)); return had ? [[char, had.by]] : []; }));
+    redo();
+  });
   save.addEventListener('click', () => runCommand(file().then(f => platform.files.write({ name: f.name }, f)).catch(err => {
     // The save window was closed without a choice.
     if (!(err instanceof Error && err.name === 'AbortError')) throw err;
   }), 'Save picture'));
-  put.addEventListener('click', () => runCommand(host.finish(file()), put.textContent));
-  return ownChanged;
+  put.addEventListener('click', () => runCommand(host.finish(file(), { ...chosen }), put.textContent));
+  return recipe => {
+    if (recipe) {
+      Object.assign(chosen, recipe);
+      glyphs.clear();
+      fitView();
+      fill();
+      onPaper();
+    }
+    ownChanged();
+  };
 }

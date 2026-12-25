@@ -14,7 +14,7 @@ import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
 import { currentBoardId, onThisBoard } from '../storage/storage.ts';
 import { editCut } from './cut-editor.ts';
 import { cutOut, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
-import { customLayout, customNumber, edgeShare, entrance, familyOf, FAMILY_ACCENT, kindOf, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, refit, slideShare, TONES, type Family } from './wallpaper-pieces.ts';
+import { customLayout, customNumber, edgeShare, entrance, familyOf, FAMILY_ACCENT, kindOf, kindOfPart, nudge, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, restingAt, tierSwitch, pieceFor, wallpaperTones, PALETTE_PIECE, reach, refit, slideShare, TONES, type Family, type Kind } from './wallpaper-pieces.ts';
 import { sameWallpaper } from '../board-schema.ts';
 import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
@@ -242,8 +242,10 @@ function followFade() {
  *  where it lies in that). */
 type Corner = { end: PhoneEnd, which: 'foot' | 'top', part: PhonePart };
 type Want = { url: string, at: PhotoPart | null, className: string, corner?: Corner, whole?: boolean };
-/** `whole`: cut out of one photo with the others, so the zoom moves them as one. */
-type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner, own?: WallpaperPart, whole?: boolean };
+/** `whole`: cut out of one photo with the others, so the zoom moves them as one. `kind`: how it moves, where that is not the picture's. */
+type Part = { imgs: HTMLImageElement[], at: PhotoPart | null, corner?: Corner, own?: WallpaperPart, whole?: boolean, kind?: Kind };
+/** Part's `whole` for one of a board's own. */
+const joined = (own: WallpaperPart, at: PhotoPart) => !at[7] && kindOfPart(own) !== 'own';
 /** Where a part lies, and for one of the board's own how it is turned about its middle, and whether it is turned over. */
 type Laid = { at: PhotoPart, turn: number, flip: boolean };
 
@@ -284,11 +286,11 @@ async function customPhoto(key: string, own: WallpaperPart[], tone: boolean, onP
   const loaded = await load(key, own.map(part => ({ url: assetURL(part.asset) || '', at: null, className: ownClass(tone, part) })));
   if (!loaded) return null;
   const { parts, phone } = customLayout(loaded.map(({ imgs: [img] }) => shapeOf(img)), own);
-  if (!onPhone) return loaded.map((part, i) => ({ ...part, at: parts[i], own: own[i] })).reverse();
+  if (!onPhone) return loaded.map((part, i) => ({ ...part, at: parts[i], own: own[i], whole: joined(own[i], parts[i]), kind: kindOfPart(own[i]) })).reverse();
   return phone.flatMap((end, n) => end[4].map((part): Part => ({
     // The same picture can be at both ends, and an element only in one place.
     imgs: loaded[part[0]].imgs.map(img => { const twin = document.createElement('img'); twin.className = img.className; twin.alt = ''; twin.src = img.src; return twin; }),
-    at: null, corner: { end, which: n ? 'top' : 'foot', part },
+    at: null, corner: { end, which: n ? 'top' : 'foot', part }, kind: kindOfPart(own[part[0]]),
   })));
 }
 
@@ -363,8 +365,8 @@ function relay(group: string, own: readonly WallpaperPart[]): boolean {
   byHand = own.some(p => p.at);
   if (byHand) rests = laid.map(() => 0);
   shifts.length = laid.length;
-  wholes = [];
-  shown = `${group}:${own.map(p => p.asset).join()}`;
+  wholes = own.map((p, i) => joined(p, parts[i])).reverse();
+  shown =`${group}:${own.map(p => p.asset).join()}`;
   ownAs = as;
   placeParts();
   measure();
@@ -403,7 +405,7 @@ export async function stockPart(photo: string, i: number): Promise<WallpaperPart
   const res = await fetch(photoURL(photo, i));
   if (!res.ok) throw new Error(`${photo}-${i}: ${res.status}`);
   const [x, y, w] = PHOTOS[photo][2][i];
-  return { asset: await addFile(new File([await res.blob()], `${photo}-${i}.avif`, { type: 'image/avif' })), at: [x, y, w, 0], stock: true };
+  return { asset: await addFile(new File([await res.blob()], `${photo}-${i}.avif`, { type: 'image/avif' })), at: [x, y, w, 0], stock: true, from: `${photo}-${i}` };
 }
 
 /** A built-in wallpaper made the board's own to be edited: the record before and after, and the one it was. Until something
@@ -505,10 +507,10 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   // Eight parts land in about the time of four.
   const step = Math.min(0.32, 1.1 / Math.max(parts.length - 1, 1));
   const wait = Math.min(0.05, LEAVE_SPREAD / Math.max(parts.length - 1, 1));
-  const kind = kindOf(key.split('@')[0]);
-  const motion = parts.map(({ at, corner }, i) => {
-    // A photo cut off at the window's edge has nothing past it, so it rests straight.
-    const swing = !corner && at?.[7] ? 3.5 : 0;
+  const all = kindOf(key.split('@')[0]);
+  const motion = parts.map(({ at, corner, own, kind = all }, i) => {
+    // A photo cut off at the window's edge has nothing past it, so it rests straight, and one put by hand as it was left.
+    const swing = !corner && at?.[7] && !own?.at ? 3.5 : 0;
     const rest = (rand() * 2 - 1) * swing;
     const { from, turn, slow } = entrance(kind, corner ? null : at, i, rand());
     return {
@@ -523,12 +525,12 @@ function swap(key: string, parts: Part[] | null, on: HTMLElement | null = host) 
   const keys = keysOf([...parts].reverse().map(p => p.own ?? { asset: '' })).reverse();
   for (const [s, which] of ['wp-left', 'wp-right'].entries()) {
     const side = document.createElement('div');
-    side.className = `wp-side ${which} is-${kind} is-out${phoneShaped() ? ' wp-phone' : ''}`;
+    side.className = `wp-side ${which} is-out${phoneShaped() ? ' wp-phone' : ''}`;
     parts.forEach((part, i) => {
       const m = motion[i];
       const item = document.createElement('div');
       if (part.own) item.dataset.key = keys[i];
-      item.className = part.corner?.which === 'top' ? 'wp-piece is-top' : 'wp-piece';
+      item.className = `wp-piece is-${part.kind ?? all}${part.corner?.which === 'top' ? ' is-top' : ''}`;
       item.style.setProperty('--wp-rest', `${m.rest.toFixed(2)}deg`);
       item.style.setProperty('--wp-in', m.from);
       item.style.setProperty('--wp-from', `${m.turn.toFixed(2)}deg`);

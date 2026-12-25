@@ -73,7 +73,7 @@ export function customLayout(shapes: readonly number[], given: readonly Wallpape
     const shape = shapes[i] || 1;
     const by = given[i]?.at;
     // Put there by hand, so it rests as it was left.
-    if (by) return [by[0], by[1], by[2], by[2] / shape, 0, by[1] + by[2] / shape * 0.6, i, 0];
+    if (by) return stockAt(given[i], shape, i) ?? [by[0], by[1], by[2], by[2] / shape, 0, by[1] + by[2] / shape * 0.6, i, 0];
     const k = Math.min(1, (w * 1.5) / Math.sqrt(w * h * shape), (h * 1.5) / Math.sqrt((w * h) / shape));
     const wide = Math.sqrt(w * h * shape) * k, high = Math.sqrt((w * h) / shape) * k;
     // Past the edge by the same share, and the first one always down to the foot.
@@ -97,6 +97,19 @@ export function customLayout(shapes: readonly number[], given: readonly Wallpape
   const foot = n < 3 ? [0] : n === 3 ? [1, 0] : n === 4 ? [3, 0] : [1, 3, 0];
   const top = n < 3 ? [n - 1] : n === 3 ? [2] : n < 8 ? [Math.min(n - 1, 4) === 3 ? 2 : 4] : [4, 7];
   return { parts, phone: [end(foot), end(top)] };
+}
+
+/** One of the app's own cut-outs where it was put by hand, turning about the point it does in its own picture. Null for any
+ *  other, and when the picture has been cut anew since and another shape has its number. */
+function stockAt({ at, flip, from }: WallpaperPart, shape: number, i: number): PhotoPart | null {
+  const m = /^(.+)-(\d+)$/.exec(from ?? '');
+  const part = at && m && pieceByName(m[1]) && PHOTOS[m[1]][2][Number(m[2])];
+  if (!part) return null;
+  const [X, Y, W, H, px, py, , turns] = part;
+  if (Math.abs(shape * H / W - 1) > 0.03) return null;
+  const [x, y, w, turn] = at, h = w / shape, k = w / W, a = turn * Math.PI / 180;
+  const dx = (px - X - W / 2) * k * (flip ? -1 : 1), dy = (py - Y - H / 2) * k;
+  return [x, y, w, h, x + w / 2 + dx * Math.cos(a) - dy * Math.sin(a), y + h / 2 + dx * Math.sin(a) + dy * Math.cos(a), i, turns];
 }
 
 /** How far a part reaches once it is turned about its middle. */
@@ -136,7 +149,7 @@ export function trayOf(photo: string): typeof TRAY[number] {
 }
 
 /** How a picture's things come in: a stem swings from where it grows, a stone is heavy, a feather or a loose leaf drifts.
- *  A board's own picture can be anything, so it only slides. */
+ *  A board's own picture can be anything, so it only slides, unless it is one of the app's own (kindOfPart()). */
 export type Kind = 'stem' | 'stone' | 'drift' | 'own';
 export function kindOf(photo: string): Kind {
   if (!pieceByName(photo)) return 'own';
@@ -146,6 +159,7 @@ export function kindOf(photo: string): Kind {
   if (trayOf(photo) === 'Stones' || (loose && /cone/i.test(name))) return 'stone';
   return loose || /feather|maple|ginkgo|oak/i.test(name) ? 'drift' : 'stem';
 }
+export const kindOfPart = ({ from = '' }: WallpaperPart): Kind => kindOf(from.replace(/-\d+$/, ''));
 
 /** Where a part starts from: how far it is moved, as translate() takes it, how many degrees it is turned, and how much
  *  longer than the rest it takes. `r` is 0 to 1, and `i` its number. Not known where it lies (a phone's corner), it comes from the side. */
@@ -153,9 +167,10 @@ export function entrance(kind: Kind, at: PhotoPart | null, i: number, r: number)
   if (kind === 'stone') return { from: '-70%, 0', turn: -(8 + r * 6), slow: 1.2 };
   if (kind === 'drift') return { from: '-70%, -12%', turn: (i % 2 ? 1 : -1) * (25 + r * 20), slow: 1.3 };
   if (kind === 'own') return { from: '-70%, 0', turn: -(5 + r * 6), slow: 1 };
-  const [, , , , x, y, , turns] = at ?? [0, 0, 0, 0, 0, 0, 0, 1];
-  // One that stands on the foot or hangs from the top comes from there. A photo cut off at the edge would show its cut side turned far.
-  const from = x > 0 && y >= 1000 ? '0, 30%' : x > 0 && y <= 0 ? '0, -30%' : '-45%, 0';
+  const [, top, , h, x, y, , turns] = at ?? [0, 0, 0, 0, 0, 0, 0, 1];
+  // One that stands on the foot or hangs from the top comes from there, give or take a place by hand's rounding. A photo cut off at the edge would show its cut side turned far,
+  // and one cut off at the foot too starts a little under it, or the turn would lift the cut into sight.
+  const from = x > 1 && y >= 999 ? '0, 30%' : x > 1 && y <= 1 ?'0, -30%' : !turns && top + h >= 999 ? '-45%, 5%' : '-45%, 0';
   return { from, turn: -(20 + r * 8) * (turns ? 1 : 0.6), slow: 1.15 };
 }
 

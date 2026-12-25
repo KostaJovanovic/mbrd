@@ -148,9 +148,10 @@ export type TrashEntry = { item: Item; at: number };
  */
 /** One of a board's own pictures. `at` is where it was put by hand: x, y and width in units of the 600 by 1000
  *  sheet (ui/wallpaper-photos.ts), and degrees turned; without it customLayout() finds it a place. `stock` is one of
- *  the app's own cut-outs, tinted as those are and not counted among somebody's own. `photo` is what it was cut from,
+ *  the app's own cut-outs, tinted as those are and not counted among somebody's own, and `from` says which, as
+ *  `pink-1-3`, so it moves as that one does. `photo` is what it was cut from,
  *  at the same scale, and the px from that one's corner to its own: what the brush brings back from (ui/cut-editor.ts). */
-export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true, photo?: { asset: string, x: number, y: number } };
+export type WallpaperPart = { asset: string, at?: [number, number, number, number], flip?: true, stock?: true, from?: string, photo?: { asset: string, x: number, y: number } };
 export type CustomWallpaper = { n: number, parts: WallpaperPart[] };
 export type Wallpaper = { show: boolean, middle: boolean, harsh: boolean, tone: boolean, piece: string | null, customs: CustomWallpaper[] };
 

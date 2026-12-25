@@ -73,13 +73,18 @@
   transition-timing-function: var(--wp-curve);
 }
 :is(.wp-side.is-out .wp-piece, .wp-piece.is-out) {
-  transform: translate(var(--wp-in, -70%, 0));
+  transform: var(--wp-start, translate(var(--wp-in, -70%, 0)));
   rotate: var(--wp-from, -8deg);
   opacity: 0;
 }
-.wp-side.is-stem { --wp-turn: cubic-bezier(0.3, 1.35, 0.5, 1); }
-.wp-side.is-stone { --wp-turn: cubic-bezier(0.3, 1.7, 0.5, 1); }
-.wp-side.is-drift { --wp-turn: cubic-bezier(0.2, 0.6, 0.2, 1); }
+.wp-piece.is-stem { --wp-turn: cubic-bezier(0.3, 1.35, 0.5, 1); }
+.wp-piece.is-stone { --wp-turn: cubic-bezier(0.3, 1.7, 0.5, 1); }
+/* `rotate` turns the path of a translate inside `transform` with it, so half of
+   these would drift up: turned back for the path, and again for the picture. */
+.wp-piece.is-drift {
+  --wp-turn: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --wp-start: rotate(calc(-1 * var(--wp-from))) translate(var(--wp-in)) rotate(var(--wp-from));
+}
 .wp-side.is-leaving .wp-piece {
   --wp-time: 0.5s;
   --wp-wait: var(--wp-leave, 0s);

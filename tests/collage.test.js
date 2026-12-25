@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { WEB } from './helpers.js';
 import { collagePage } from '../tools/gen-shell.mjs';
 import {
-  GRAIN, deal, dress, fatten, lettersOf, linesOf, pack, scrapFor, seeded, snip,
+  GRAIN, bigFor, deal, dress, fatten, lettersOf, linesOf, pack, scrapFor, seeded, snip,
 } from '../web/assets/js/ui/collage-pack.ts';
+import { readRecipe } from '../web/assets/js/ui/collage.ts';
 import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
 
 /** A cut-out covering the cells of the GRAIN grid that `has` says yes to. */
@@ -88,6 +89,28 @@ test('pieces keep off each other, stay mostly in the letter and cover most of it
   const twice = over.reduce((n, v) => n + +(v > 1), 0) / over.reduce((n, v) => n + +(v > 0), 0);
   assert.ok(twice < .01, `${(twice * 100).toFixed(1)}% of the pieces lies over another`);
   assert.ok(covered > .5, `only ${Math.round(covered * 100)}% of the letter is covered`);
+});
+
+test('pieces grow with the text, and the biggest there can be still pack', () => {
+  assert.equal(bigFor(40, 4), 40);
+  assert.ok(bigFor(40, 18) > 40 && bigFor(40, 60) > bigFor(40, 18));
+  // Past what cover() has hairs for it throws.
+  const w = 300, cells = new Uint8Array(w * w);
+  for (let y = 20; y < 280; y++) cells.fill(1, y * w + 20, y * w + 280);
+  for (let seed = 0; seed < 5; seed++) assert.ok(pack({ w, h: w, cells }, PIECES, bigFor(56, 80), seeded(seed)).length > 5);
+});
+
+test('a recipe comes back as it was written, and a broken one comes back usable', () => {
+  const recipe = { word: 'Ko 2', seed: 77, kind: 'stones', paper: 'none', scraps: false, size: 48, weight: 720, held: { K: [5, 0, 'autumn'] } };
+  assert.deepEqual(readRecipe(JSON.parse(JSON.stringify(recipe))), recipe);
+  for (const none of [null, undefined, 'mbrd', [], {}, { word: 4 }]) assert.equal(readRecipe(none), null);
+  assert.deepEqual(readRecipe({
+    word: ` a😀  b${'c'.repeat(200)}`, seed: 1e300, kind: 'constructor', paper: '__proto__', size: -4, weight: 'x',
+    held: { a: [NaN, -3, 'flowers'], b: [1, 2, 'toString'], z: [1, 2, 'flowers'], c: 'no' },
+  }), {
+    word: `a b${'c'.repeat(75)}`, seed: 1e6, kind: 'mixed', paper: 'mixed', scraps: true, size: 24, weight: 480,
+    held: { a: [0, 0, 'flowers'] },
+  });
 });
 
 test('no picture comes twice while there are others to use', () => {

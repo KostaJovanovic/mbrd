@@ -1,7 +1,7 @@
 // The page at /collage: the Collage letters pop-up (ui/collage-box.ts) on its own,
-// to be sent to somebody. No board and no storage: pictures added here last until
-// the page is closed, and the last button copies. web/collage.html is written by
-// tools/gen-shell.mjs from index.html; the bundle is web/assets/collage.js.
+// to be sent to somebody. No board: the choices are kept, but pictures added here
+// last until the page is closed, and the last button copies. web/collage.html is
+// written by tools/gen-shell.mjs from index.html; the bundle is web/assets/collage.js.
 
 import { el } from '../util.ts';
 import { initCuelume } from '../cuelume/engine.ts';

@@ -44,7 +44,7 @@ import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
 import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
 import { openShortcuts } from './ui/shortcuts.ts';
-import { openCollage } from './ui/collage-box.ts';
+import { collageOf, openCollage } from './ui/collage-box.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
@@ -636,6 +636,9 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     shortcuts: () => openShortcuts(),
     // The Debug fold's row.
     collage: () => openCollage(freeCentre),
+    // A card made there, opened there again.
+    canEditCollage: (id: string) => !!collageOf(id),
+    editCollage: (id: string) => { void openCollage(freeCentre, id); },
     // Open the note composer dialog (falls back to on-board editor without <dialog>).
     editNote: (id: string) => editNoteInComposer(id),
     // Edit a font card's specimen text inline on the board.
