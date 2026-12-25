@@ -103,3 +103,18 @@ test('a sustain keeps the context awake until it stops', () => {
   mock.timers.tick(6000);
   assert.equal(context.state, 'suspended', 'nothing playing, and the context is still awake');
 });
+
+test('a hiss starts from silence where a cancel resets the gain, as in Firefox', () => {
+  const real = context.createGain;
+  const from = [];
+  context.createGain = () => node({ gain: {
+    ...param(),
+    cancelScheduledValues() { this.value = 1; },
+    setValueAtTime(value) { from.push(value); },
+  } });
+  const hiss = sustain({ filterType: 'bandpass', filterFrequency: 1200, filterQ: 0.5, gain: 0.3 });
+  context.createGain = real;
+  hiss.level(1);
+  hiss.stop();
+  assert.equal(from[0], 0, 'the first moment of the hiss is at full gain');
+});

@@ -289,8 +289,10 @@ export function sustain(spec: SustainSpec): Sustain | null {
 
   const ramp = (param: AudioParam, to: number) => {
     const at = context.currentTime;
+    // Read before the cancel: after it, Firefox answers the default, a gain of 1.
+    const from = param.value;
     param.cancelScheduledValues(at);
-    param.setValueAtTime(param.value, at);
+    param.setValueAtTime(from, at);
     param.linearRampToValueAtTime(to, at + RAMP);
   };
   return {
