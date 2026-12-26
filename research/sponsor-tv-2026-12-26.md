@@ -14,8 +14,9 @@ decide them. Everything else is decided.
 
 ## The TV
 
-**D2 is the one**, drawn as it is: a grey portable with a handle, a black
-channel scale and one orange button.
+**D2 is the one**, without its handle and with a bigger screen: a grey
+portable, a black channel scale and one orange button. (The pictures here are
+of the first drawing, with the handle.)
 
 ![D2 with its pop-up](sponsor-tv-2026-12-26/d2.webp)
 
@@ -194,3 +195,34 @@ each.
 | H | yellow and rubber | |
 
 ![All of them, on and off](sponsor-tv-2026-12-26/all.webp)
+
+### Twelve after Braun, everything they made
+
+Asked for on 26 December 2026, to replace D2, which then stayed. All are four
+tiles by three and drawn from photos. `braun.js` holds the drawings, `braun.py`
+makes `braun.html`, where a click changes the channel.
+
+| | After | What it takes from it |
+| --- | --- | --- |
+| J1 | HF 1 television, 1958, Herbert Hirche | dished front, two rows of slots, one white key |
+| J2 | FS 1000 television, 1967 | orange and red scales wired to the keys |
+| J3 | portable television, a 1962 model by Dieter Rams | the door that folds open beside it |
+| J4 | SK 4 radio and record player, 1956, Hans Gugelot and Rams | white metal between two elm boards |
+| J5 | regie 510 receiver, 1972 | the lit dial; the orange key is the channel |
+| J6 | ET 66 calculator, 1987, Rams and Dietrich Lubs | domed keys, the display shows the channel |
+| J7 | HLD 4 hair dryer, 1970, Rams | bright plastic, black slots, one knob; also came in red and blue |
+| J8 | phase 1 alarm clock, 1971 | red shell, the number flips |
+| J9 | AB 1 alarm clock, 1987, Lubs | the yellow hand points at the channel |
+| J10 | micron plus shaver, about 1980, Roland Ullmann | steel with rubber dots, a sliding key |
+| J11 | HT 2 toaster, 1963, Reinhold Weiss | steel between black ends; the browning dial is the channel |
+| J12 | KM 3 kitchen machine, 1957, Gerd Alfred Müller | arm, bowl and blue dial |
+
+What their things share: pale or dark grey with one or two small spots of
+colour that mean something (green for on, yellow for the hand that moves), one
+typeface (Akzidenz-Grotesk), and slots in strict groups. The bright plastic
+came around 1970. Sources: core77's four-part history of Braun design,
+radiomuseum.org, braundesign.es, Museum Angewandte Kunst Frankfurt (J3 is its
+BR-182). The years of J5 and J7 come from sellers' pages only, and sources
+disagree on J10.
+
+![Twelve after Braun](sponsor-tv-2026-12-26/braun.webp)

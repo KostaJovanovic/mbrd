@@ -75,7 +75,7 @@
 
 /* ── The box ── the TV and the card at one height, centred together. */
 #tv-box {
-  --tv-h: min(430px, 100vh - 48px, (100vw - 332px) * 330 / 446);
+  --tv-h: min(430px, 100vh - 48px, (100vw - 332px) * 3 / 4);
   max-width: none;
   margin: auto;
   padding: 0;
@@ -85,7 +85,7 @@
 }
 #tv-box[open] { display: flex; gap: 12px; animation: ask-in var(--dur-base) var(--ease-back); }
 #tv-box::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
-#tv-big { flex: none; height: var(--tv-h); aspect-ratio: 446 / 330; }
+#tv-big { flex: none; height: var(--tv-h); aspect-ratio: 4 / 3; }
 #tv-card {
   position: relative;
   flex: none;
@@ -121,7 +121,7 @@
 
 /* The TV above, the card under it with all the room that is left. */
 @media (max-width: 700px) {
-  #tv-box { --tv-h: calc((100vw - 28px) * 330 / 446); width: calc(100vw - 28px); height: calc(100% - 24px - var(--safe-y)); }
+  #tv-box { --tv-h: calc((100vw - 28px) * 3 / 4); width: calc(100vw - 28px); height: calc(100% - 24px - var(--safe-y)); }
   #tv-box[open] { flex-direction: column; gap: 12px; }
   #tv-big { width: 100%; height: auto; }
   #tv-card { flex: 0 1 auto; width: 100%; height: auto; min-height: 0; }
