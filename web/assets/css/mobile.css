@@ -21,13 +21,8 @@
   contain: layout paint;
   -webkit-overflow-scrolling: touch;
 }
-/* Behind both, and behind the clock over them (base.css). Solid down to the
-   clock's foot here: lines of text pass under it, and made it unreadable. */
+/* Behind both, and behind the clock over them (base.css). */
 :root[data-board-mode="mobile"] { --under-clock: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
-:root[data-board-mode="mobile"] body::before {
-  height: calc(var(--safe-top) * 1.4);
-  background: linear-gradient(var(--under-clock) 65%, transparent);
-}
 #mobile-feed { --feed-w: 940px; }
 #mobile-playlist {
   --feed-w: 520px;

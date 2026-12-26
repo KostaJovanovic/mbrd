@@ -28,14 +28,23 @@
   --safe-y:      calc(var(--safe-top) + var(--safe-bottom));
 }
 
-/* Paper behind the clock, fading out, so it reads over a photo or a card. */
+/* Paper behind the clock, so it reads over a photo or a card. Near solid to the
+   clock's foot, then a long eased way out: a short one read as a cut. */
 body::before {
+  --c: var(--under-clock, var(--paper));
   content: '';
   position: fixed;
   z-index: calc(var(--z-chrome) - 1);
   inset: 0 0 auto;
-  height: var(--safe-top);
-  background: linear-gradient(var(--under-clock, var(--paper)) 40%, transparent);
+  height: calc(var(--safe-top) * 3.2);
+  background: linear-gradient(
+    var(--c) 14%,
+    color-mix(in srgb, var(--c) 92%, transparent) 25%,
+    color-mix(in srgb, var(--c) 74%, transparent) 38%,
+    color-mix(in srgb, var(--c) 48%, transparent) 53%,
+    color-mix(in srgb, var(--c) 24%, transparent) 68%,
+    color-mix(in srgb, var(--c) 8%, transparent) 83%,
+    transparent);
   pointer-events: none;
 }
 
