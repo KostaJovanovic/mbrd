@@ -1,19 +1,18 @@
 // The release version, from the one stamp. save.bat writes VERSION into
-// web/assets/js/version.js, and electron-builder wants semver, so 0.301 becomes
-// 0.301.0 and 1.005 becomes 1.5.0. Shared by scripts/portable.mjs and the
-// release workflow, so both compute it the same way. Run directly, it prints
-// `version=` and `label=` lines for $GITHUB_OUTPUT.
+// web/assets/js/version.js as semver (1.0.967), which electron-builder needs.
+// Shared by scripts/portable.mjs and the release workflow, so both check it the
+// same way. Run directly, it prints `version=` and `label=` lines for
+// $GITHUB_OUTPUT.
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const VERSION_JS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'assets', 'js', 'version.js');
 
-/** '0.301' -> '0.301.0', '1.005' -> '1.5.0'. Anything else is refused, not guessed. */
+/** The label itself, when it is three numbers. Anything else is refused, not guessed. */
 export function semver(label) {
-  const m = /^(\d+)\.(\d+)$/.exec(String(label));
-  if (!m) throw new Error(`VERSION "${label}" is not <major>.<minor>`);
-  return `${Number(m[1])}.${Number(m[2])}.0`;
+  if (!/^\d+\.\d+\.\d+$/.test(String(label))) throw new Error(`VERSION "${label}" is not <major>.<minor>.<count>`);
+  return label;
 }
 
 /** The stamped label and its semver. */

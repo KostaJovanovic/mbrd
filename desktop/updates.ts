@@ -231,10 +231,6 @@ export async function updateNow(): Promise<void> {
   await downloadAndInstall(pending);
 }
 
-/** '0.302.0' -> '0.302' and '1.5.0' -> '1.005', the label the app shows (versionLabel() in version.js). */
-const label = (v: string) => v.replace(/\.0$/, '')
-  .replace(/^([1-9]\d*)\.([1-9]\d?)$/, (_, major: string, n: string) => `${major}.${n.padStart(3, '0')}`);
-
 /** True when version `a` is newer than `b`, compared number by number. */
 function newer(a: string, b: string): boolean {
   const pa = a.split('.').map(Number);
@@ -342,7 +338,7 @@ async function fetchUpdate(version: string, asset: Asset, onProgress: (share: nu
 /** The press on Update: download with the button counting, then install. */
 async function downloadAndInstall(want: { version: string, asset: Asset }): Promise<void> {
   busy = true;
-  const v = label(want.version);
+  const v = want.version;
   const counting = (progress: number) => publish({
     state: 'downloading', version: want.version, progress,
     note: `Downloading mbrd ${v}. mbrd saves the board and restarts into it when the download is done.`,
@@ -391,7 +387,7 @@ function runInstaller(restart: boolean): void {
 
 /** What a copy that cannot replace itself tells somebody to do. */
 function manualHow(version: string): string {
-  const out = `mbrd ${label(version)} is out.`;
+  const out = `mbrd ${version} is out.`;
   if (process.platform === 'darwin') {
     return `${out} Press to open the release page, then drag the new copy into Applications. Your boards and settings stay.`;
   }
@@ -425,7 +421,7 @@ async function check(manual: boolean): Promise<void> {
       // not stay on the button for the rest of the run.
       pending = null;
       if (offered) publish(null);
-      if (asked) say({ state: 'current', version: '', note: `Version ${label(app.getVersion())} is the latest release.` }, PASSING_MS);
+      if (asked) say({ state: 'current', version: '', note: `Version ${app.getVersion()} is the latest release.` }, PASSING_MS);
       return;
     }
     if (kind === 'installer' || kind === 'appimage') {
@@ -437,13 +433,13 @@ async function check(manual: boolean): Promise<void> {
         pending = null;
         if (offered) publish(null);
         const system = kind === 'installer' ? 'Windows' : 'Linux';
-        if (asked) say({ state: 'absent', version: '', note: `mbrd ${label(rel.version)} is out, but not for ${system} yet.` }, PASSING_MS);
+        if (asked) say({ state: 'absent', version: '', note: `mbrd ${rel.version} is out, but not for ${system} yet.` }, PASSING_MS);
         return;
       }
       pending = { version: rel.version, asset };
       publish({
         state: 'available', version: rel.version,
-        note: `mbrd ${label(rel.version)} is out. Press to download it. mbrd then saves the board and restarts into it.`,
+        note: `mbrd ${rel.version} is out. Press to download it. mbrd then saves the board and restarts into it.`,
       });
       return;
     }

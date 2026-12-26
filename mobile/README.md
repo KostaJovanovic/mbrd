@@ -289,7 +289,7 @@ key, so this key needs none.
 ## Versioning
 
 `tools/stamp-version.mjs` writes `versionName` (the footer's label, such as
-`0.308`) and `versionCode` (`COMMIT_COUNT`) into `android/app/build.gradle` on
+`1.0.967`) and `versionCode` (`COMMIT_COUNT`) into `android/app/build.gradle` on
 every sync. `COMMIT_COUNT` only grows, which is what Android needs for an
 update. The committed `build.gradle` can lag behind, because every sync stamps
 it again. Never set either by hand.

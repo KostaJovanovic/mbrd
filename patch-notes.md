@@ -40,16 +40,15 @@ that changed what the app does.
 ## Versioning
 
 `save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
-every commit. Until `1.0` launches, every commit is version `1.0`. After it the
-count starts again in three digits: `1.005` is the fifth commit after `1.0`.
-A group carries the span of commit numbers its day covers. Until the launch that
-is `0.` and the commit count, so the high end of the newest group is `0.963` at
-commit 963; after it, the high end equals `VERSION`. The page prints the commit
-count straight off version.js, so the two disagreeing shows on the page itself.
-Never let them drift.
+every commit. A version is the big release, a zero and the commit count:
+everything before 1.0 is `0.0.1` to `0.0.965`, 1.0 is `1.0.966`, and the count
+goes on from there. A group carries the span of versions its day covers, so the
+high end of the newest group equals `VERSION`. The page prints the commit count
+straight off version.js, so the two disagreeing shows on the page itself. Never
+let them drift.
 
 Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
-commit numbers promoted to a major release - `1.0`, `2.0` and so on. To crown
+commit numbers promoted to a big release - `1.0`, `2.0` and so on. To crown
 one, commit with `save.bat crown "message"`, which adds the number itself, and
 give that day the boldest codename on the page. Under its `date:` it has a line
 `letters: v1.0`, which prints the number and the codename as pictures in Collage
@@ -80,7 +79,7 @@ One `##` heading per day carries the codename, then two lines of metadata, a
 lead, and the bullets:
 
     ## The Viewer
-    version: 0.131 - 0.176
+    version: 0.0.131 - 0.0.176
     date: 12 August 2026
 
     - **Open one thing as big as the window will allow.** Documents and PDFs
@@ -106,7 +105,7 @@ five bullets that matter to the most people. Then a line that says `more:`, and
 every other bullet after it, which the page keeps in a drop-down:
 
     ## The Viewer
-    version: 0.131 - 0.176
+    version: 0.0.131 - 0.0.176
     date: 12 August 2026
 
     Open one thing as big as the window will allow. Documents, PDFs and Markdown
@@ -190,7 +189,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-version: 0.921 - 0.963
+version: 0.0.921 - 0.0.963
 date: 25 December 2026
 letters: v1.0
 
@@ -294,7 +293,7 @@ more:
   and closed surfaces in IGES models are drawn whole.
 
 ## Cut and Keep
-version: 0.898 - 0.920
+version: 0.0.898 - 0.0.920
 date: 24 December 2026
 
 Your cut-outs get a box of their own, the same on every board, with groups, a
@@ -367,7 +366,7 @@ more:
   from Debug.
 
 ## Said with Flowers
-version: 0.805 - 0.897
+version: 0.0.805 - 0.0.897
 date: 23 December 2026
 
 The sidebar and every panel are redrawn as plain rows, and the app has a new
@@ -518,7 +517,7 @@ more:
   included.
 
 ## Full Bloom
-version: 0.803 - 0.804
+version: 0.0.803 - 0.0.804
 date: 22 December 2026
 
 The wallpaper is a new set of pictures, and a panel lets you choose one
@@ -584,7 +583,7 @@ more:
 - [fix] **Android file managers offer mbrd for a `.mbrd` file.**
 
 ## Your Boards
-version: 0.800 - 0.802
+version: 0.0.800 - 0.0.802
 date: 2 December 2026
 
 The board list is rebuilt. It fills the window, shows tiles or a list you can
@@ -618,7 +617,7 @@ more:
   several were redrawn to be properly centred.
 
 ## Short Menu
-version: 0.799
+version: 0.0.799
 date: 8 November 2026
 
 - **A right-click on a card opens a short menu, with everything else one press
@@ -639,7 +638,7 @@ date: 8 November 2026
 - **A new board's long name wraps** in the phone layout, as it used to.
 
 ## Matching Set
-version: 0.798
+version: 0.0.798
 date: 6 November 2026
 
 - **Two repairs: the first visit after an update, and boards kept in Drive.**
@@ -650,13 +649,13 @@ date: 6 November 2026
   left out, where before the board's next saved file could refuse to open.
 
 ## In Step
-version: 0.794 - 0.797
+version: 0.0.794 - 0.0.797
 date: 5 November 2026
 
 - **Nothing in the app changed.** These notes were brought up to date.
 
 ## Themed Icon
-version: 0.793
+version: 0.0.793
 date: 4 November 2026
 
 - **On Android, the mbrd icon joins a themed home screen.**
@@ -664,7 +663,7 @@ date: 4 November 2026
   home screen's colour** rather than staying in full colour beside the rest.
 
 ## Up to Date
-version: 0.791 - 0.792
+version: 0.0.791 - 0.0.792
 date: 30 October 2026
 
 - **These notes were brought up to date, and a slider on a phone stopped
@@ -674,7 +673,7 @@ date: 30 October 2026
   flash of the board on every whimsy change.
 
 ## Belt and Braces
-version: 0.781 - 0.790
+version: 0.0.781 - 0.0.790
 date: 29 October 2026
 
 A round of repairs rather than new features. Boards on a phone are saved more
@@ -728,7 +727,7 @@ more:
   of a board's files to keep, from one shared list.
 
 ## Hand Picked
-version: 0.779 - 0.780
+version: 0.0.779 - 0.0.780
 date: 27 October 2026
 
 - **Each palette opens with a wallpaper piece of its own.**
@@ -738,7 +737,7 @@ date: 27 October 2026
   shadow in plain black on a light sheet and white on a dark one.
 
 ## Steady Dashes
-version: 0.778
+version: 0.0.778
 date: 23 October 2026
 
 - **Hint cards hold still through a zoom, and the title card keeps its outline.**
@@ -753,7 +752,7 @@ date: 23 October 2026
   the colours of a wallpaper piece picked by hand, and back again.
 
 ## Clear Edges
-version: 0.776 - 0.777
+version: 0.0.776 - 0.0.777
 date: 21 October 2026
 
 - **No wallpaper on a phone-shaped window.**
@@ -761,7 +760,7 @@ date: 21 October 2026
   its rows leave the panel.
 
 ## Greenhouse
-version: 0.741 - 0.775
+version: 0.0.741 - 0.0.775
 date: 20 October 2026
 
 Softish gets a wallpaper: plants, stones, crystals and feathers at the edges of
@@ -842,7 +841,7 @@ more:
   boxed in.
 
 ## High Refresh
-version: 0.732 - 0.740
+version: 0.0.732 - 0.0.740
 date: 17 October 2026
 
 The Android app runs at 120 Hz on a screen that can, and zooming on a phone
@@ -872,7 +871,7 @@ more:
   hand. `Back to your board` returns.
 
 ## Canvas First
-version: 0.728 - 0.731
+version: 0.0.728 - 0.0.731
 date: 16 October 2026
 
 - **Phones open on the canvas, and the Android app's first screen looks like
@@ -886,13 +885,13 @@ date: 16 October 2026
   now`. A `(?)` beside the path says what each does.
 
 ## Caught Up
-version: 0.726 - 0.727
+version: 0.0.726 - 0.0.727
 date: 15 October 2026
 
 - **Nothing in the app changed.** These notes were brought up to date.
 
 ## Right Names
-version: 0.706 - 0.725
+version: 0.0.706 - 0.0.725
 date: 14 October 2026
 
 - **Settings is called Settings, and three things stop going wrong quietly.**
@@ -915,13 +914,13 @@ date: 14 October 2026
   see.
 
 ## Margins
-version: 0.705
+version: 0.0.705
 date: 13 October 2026
 
 - **Maintenance:** comments inside the app were trimmed, with nothing to see.
 
 ## Flat Top
-version: 0.690 - 0.704
+version: 0.0.690 - 0.0.704
 date: 9 October 2026
 
 - **`Rearrange` under the title card gets a proper top edge.**
@@ -936,7 +935,7 @@ date: 9 October 2026
 - **Maintenance:** a round of tidying inside the app, with nothing to see.
 
 ## Boards Within
-version: 0.648 - 0.689
+version: 0.0.648 - 0.0.689
 date: 7 October 2026
 
 A board can hold boards of its own, with a trail back up and cards that move
@@ -1014,14 +1013,14 @@ more:
   built today, behind `Enable drawing` in the Debug fold until they are ready.
 
 ## Front Door
-version: 0.646 - 0.647
+version: 0.0.646 - 0.0.647
 date: 6 October 2026
 
 - **Nothing in the app changed.** The project's page on GitHub now speaks to
   people using mbrd, with where to download the apps at the top.
 
 ## Open Book
-version: 0.600 - 0.645
+version: 0.0.600 - 0.0.645
 date: 5 October 2026
 
 Every command is one search away, a LaTeX file opens beside a live preview, and
@@ -1102,7 +1101,7 @@ more:
   source is, and the privacy page names every place the app connects to.
 
 ## Second Try
-version: 0.597 - 0.599
+version: 0.0.597 - 0.0.599
 date: 5 October 2026
 
 - **A picture that arrived as a plain card can be tried again.**
@@ -1115,7 +1114,7 @@ date: 5 October 2026
   as it was and says so. `Undo` turns it back into the plain card.
 
 ## Elbow Room
-version: 0.586 - 0.596
+version: 0.0.586 - 0.0.596
 date: 3 October 2026
 
 A board can push its overlapping cards apart by itself, every board in the list
@@ -1156,7 +1155,7 @@ more:
   instead. A mouse keeps 15%.
 
 ## Small Mercies
-version: 0.553 - 0.585
+version: 0.0.553 - 0.0.585
 date: 2 October 2026
 
 Thirty small things that should already have worked: keys for the tools that had
@@ -1230,14 +1229,14 @@ more:
 - [fix] **Focus follows the sidebar in and out** from the keyboard.
 
 ## Paperwork
-version: 0.552
+version: 0.0.552
 date: 30 September 2026
 
 - **Maintenance:** nothing a reader would see. The save script gained two
   quicker modes.
 
 ## In Motion
-version: 0.540 - 0.551
+version: 0.0.540 - 0.0.551
 date: 24 September 2026
 
 Things move from where they start. A picture flies out of its card, `Rearrange`
@@ -1266,7 +1265,7 @@ more:
   on a given machine.
 
 ## No Dead Weight
-version: 0.487 - 0.539
+version: 0.0.487 - 0.0.539
 date: 23 September 2026
 
 A board file stops growing on every save, and a phone keeps up with a zoom. The
@@ -1344,7 +1343,7 @@ more:
   stalling on it.
 
 ## The Blank Page
-version: 0.465 - 0.486
+version: 0.0.465 - 0.0.486
 date: 22 September 2026
 
 mbrd writes documents now. A text file opens in a word processor of its own, a
@@ -1388,7 +1387,7 @@ more:
   tenth of the old size, small enough for WhatsApp to show it.
 
 ## Print Ready
-version: 0.439 - 0.464
+version: 0.0.439 - 0.0.464
 date: 21 September 2026
 
 An exported picture is sharp enough to print, with the detail yours to set
@@ -1408,7 +1407,7 @@ exactly as it will land.
   pen, with the colour at the caret under it. Copy and paste between notes
   keeps the styles.
 - [fix] **The Android app saves its board files again.** A save failed on every
-  board from 0.404 on.
+  board from 0.0.404 on.
 
 more:
 
@@ -1441,7 +1440,7 @@ more:
   where they thinned down to the ring and vanished.
 
 ## From the Camera
-version: 0.415 - 0.438
+version: 0.0.415 - 0.0.438
 date: 20 September 2026
 
 A photograph draws on the board whatever the camera saved it as. iPhone HEICs
@@ -1483,7 +1482,7 @@ more:
   straight there.
 
 ## Steady Hands
-version: 0.413 - 0.414
+version: 0.0.413 - 0.0.414
 date: 19 September 2026
 
 - **A board on a phone stopped flickering.** Three separate faults made cards
@@ -1502,7 +1501,7 @@ date: 19 September 2026
   it did.
 
 ## The Other Button
-version: 0.409 - 0.412
+version: 0.0.409 - 0.0.412
 date: 18 September 2026
 
 - **A right-click says the same thing everywhere: do something to this.** The
@@ -1524,13 +1523,13 @@ date: 18 September 2026
   held still as it does, so nothing slides half a band each way.
 
 ## Indoor Work
-version: 0.406 - 0.408
+version: 0.0.406 - 0.0.408
 date: 17 September 2026
 
 - **Nothing a reader would notice** - a day of work inside the app.
 
 ## Files and Light
-version: 0.404 - 0.405
+version: 0.0.404 - 0.0.405
 date: 16 September 2026
 
 - **On the phone every board became a file, and `Light` became light.**
@@ -1551,7 +1550,7 @@ date: 16 September 2026
   with its own button as well as sitting at the top of the Board tab.
 
 ## Past the Edge
-version: 0.403
+version: 0.0.403
 date: 15 September 2026
 
 A drag that reaches the edge of the window carries the board with it, a fence
@@ -1592,7 +1591,7 @@ more:
   and their notes live. The download page it used to open is gone.
 
 ## Unpacked
-version: 0.318 - 0.402
+version: 0.0.318 - 0.0.402
 date: 14 September 2026
 
 An archive drops in as one card you can open, and the Timeline is a bar along
@@ -1812,7 +1811,7 @@ more:
   the research notes were audited and tidied.
 
 ## Pocket Size
-version: 0.304 - 0.317
+version: 0.0.304 - 0.0.317
 date: 13 September 2026
 
 mbrd is an Android app now, the same board as the website and the desktop, with
@@ -1850,7 +1849,7 @@ more:
   stop short of quitting.
 
 ## Well Connected
-version: 0.297 - 0.303
+version: 0.0.297 - 0.0.303
 date: 12 September 2026
 
 The lines between cards were rebuilt, every photo keeps a lighter copy for the
@@ -1890,7 +1889,7 @@ more:
   needs rather than the smaller default a plain link uses.
 
 ## Live Links
-version: 0.295 - 0.296
+version: 0.0.295 - 0.0.296
 date: 11 September 2026
 
 - **A link card stopped being a title and a favicon,** and a Spotify link plays
@@ -1903,7 +1902,7 @@ date: 11 September 2026
   places rather than a column of addresses.
 
 ## Own Title Bar
-version: 0.293 - 0.294
+version: 0.0.293 - 0.0.294
 date: 8 September 2026
 
 - **The desktop window draws its own title bar.**
@@ -1913,13 +1912,13 @@ date: 8 September 2026
   controlled English. Nothing on a board changed.
 
 ## Quiet Bump
-version: 0.292
+version: 0.0.292
 date: 7 September 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## A Window of Its Own
-version: 0.273 - 0.291
+version: 0.0.273 - 0.0.291
 date: 6 September 2026
 
 - **mbrd is an app you can install now.** The board in the browser is unchanged
@@ -1956,7 +1955,7 @@ date: 6 September 2026
   offered only the four kinds the app can draw.
 
 ## Off This Machine
-version: 0.271 - 0.272
+version: 0.0.271 - 0.0.272
 date: 2 September 2026
 
 - **A board can be shared as a link, and kept in your own Google Drive.**
@@ -1968,7 +1967,7 @@ date: 2 September 2026
   for nothing else in your Drive.
 
 ## Even Edges
-version: 0.266 - 0.270
+version: 0.0.266 - 0.0.270
 date: 31 August 2026
 
 - **A handful of repairs the audits had been carrying, and a Mobile board that
@@ -1983,19 +1982,19 @@ date: 31 August 2026
   research written up.
 
 ## Off Day
-version: 0.265
+version: 0.0.265
 date: 28 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Odd Hours
-version: 0.264
+version: 0.0.264
 date: 25 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Under the Hand
-version: 0.258 - 0.263
+version: 0.0.258 - 0.0.263
 date: 22 August 2026
 
 The app answers your touch: buttons respond to a press, menus leave the way they
@@ -2041,7 +2040,7 @@ more:
 - [fix] **A cut-out card stops growing its background back when you zoom out.**
 
 ## The Long Way Round
-version: 0.253 - 0.257
+version: 0.0.253 - 0.0.257
 date: 18 August 2026
 
 - **A release with almost nothing new on it:** the app was read through twice for
@@ -2057,7 +2056,7 @@ date: 18 August 2026
   they open.**
 
 ## Face Up
-version: 0.242 - 0.252
+version: 0.0.242 - 0.0.252
 date: 17 August 2026
 
 - **A release about cards that used to be blank.** A great many files that dropped
@@ -2089,13 +2088,13 @@ date: 17 August 2026
   to travel on inside the board and be written into every save afterwards.
 
 ## Fallow
-version: 0.235 - 0.241
+version: 0.0.235 - 0.0.241
 date: 16 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Every Corner
-version: 0.206 - 0.234
+version: 0.0.206 - 0.0.234
 date: 15 August 2026
 
 Mostly repairs, after the app was read end to end. The one new thing is a
@@ -2134,7 +2133,7 @@ more:
   pixels a side, a note with a long run of backticks.
 
 ## Every Step
-version: 0.196 - 0.205
+version: 0.0.196 - 0.0.205
 date: 14 August 2026
 
 The Timeline arrived: every change to the board is a step you can go back to. A
@@ -2184,7 +2183,7 @@ more:
   drop, rather than two minutes into decoding it.
 
 ## On the Record
-version: 0.177 - 0.195
+version: 0.0.177 - 0.0.195
 date: 13 August 2026
 
 - **The changelog became a page of the app,** printed the way your own board is
@@ -2200,7 +2199,7 @@ date: 13 August 2026
   language that checks itself.
 
 ## The Viewer
-version: 0.131 - 0.176
+version: 0.0.131 - 0.0.176
 date: 12 August 2026
 
 Open one thing as big as the window will allow. Documents, PDFs and Markdown
@@ -2239,7 +2238,7 @@ more:
   and given a Content-Security-Policy. Nothing on a board changed.
 
 ## Threads and Shapes
-version: 0.129 - 0.130
+version: 0.0.129 - 0.0.130
 date: 11 August 2026
 
 - **Draw a connection between two cards, drag a sticker onto the board, and leave a
@@ -2254,7 +2253,7 @@ date: 11 August 2026
   the tool is.
 
 ## Feed and Playlist
-version: 0.126 - 0.128
+version: 0.0.126 - 0.0.128
 date: 10 August 2026
 
 - **The board can be read as one scrolling column, played as a playlist, and there
@@ -2271,19 +2270,19 @@ date: 10 August 2026
   format carrying a preview picture inside it.
 
 ## Slow Morning
-version: 0.124 - 0.125
+version: 0.0.124 - 0.0.125
 date: 6 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Still Air
-version: 0.123
+version: 0.0.123
 date: 5 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Regions
-version: 0.119 - 0.122
+version: 0.0.119 - 0.0.122
 date: 4 August 2026
 
 - **Fences draw a named region on the board, a colour picker chooses a pigment by
@@ -2302,7 +2301,7 @@ date: 4 August 2026
 - [fix] **Dropping a folder of more than five hundred files now says so.**
 
 ## Housekeeping
-version: 0.113 - 0.118
+version: 0.0.113 - 0.0.118
 date: 3 August 2026
 
 - **A quiet day of repairs behind the scenes.**
@@ -2310,7 +2309,7 @@ date: 3 August 2026
   removed.
 
 ## Grain and Credit
-version: 0.108 - 0.112
+version: 0.0.108 - 0.0.112
 date: 2 August 2026
 
 - **The paper got its tooth,** and the board grew a now-playing bar, a credits
@@ -2325,13 +2324,13 @@ date: 2 August 2026
 - [new] **A credits sheet** for the two people who made this.
 
 ## Held Breath
-version: 0.106 - 0.107
+version: 0.0.106 - 0.0.107
 date: 1 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Solid Ground
-version: 0.91 - 0.105
+version: 0.0.91 - 0.0.105
 date: 31 July 2026
 
 - **A release about the board staying smooth while it moves, and about not losing
@@ -2346,7 +2345,7 @@ date: 31 July 2026
   the next one.**
 
 ## By the Beat
-version: 0.76 - 0.90
+version: 0.0.76 - 0.0.90
 date: 30 July 2026
 
 - **Worked on against measurements rather than impressions,** taken against the
@@ -2358,7 +2357,7 @@ date: 30 July 2026
   gone rather than as having never been there.
 
 ## Light Load
-version: 0.66 - 0.75
+version: 0.0.66 - 0.0.75
 date: 29 July 2026
 
 - **A lighter board on a phone: less decoded, less drawn, less loaded until you
@@ -2370,13 +2369,13 @@ date: 29 July 2026
 - [new] **The Mobile foot collapses into one flush row.**
 
 ## Low Tide
-version: 0.61 - 0.65
+version: 0.0.61 - 0.0.65
 date: 28 July 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Hardening
-version: 0.52 - 0.60
+version: 0.0.52 - 0.0.60
 date: 27 July 2026
 
 - **The boundaries where a file comes in were tightened,** so a malformed or
@@ -2391,7 +2390,7 @@ date: 27 July 2026
   licence, and a stray easter egg was removed.
 
 ## Pigment and Paper
-version: 0.48 - 0.51
+version: 0.0.48 - 0.0.51
 date: 26 July 2026
 
 - **The palette is read off your own pictures,** and the app learned to trim a
@@ -2409,7 +2408,7 @@ date: 26 July 2026
   the moment you touch anything.
 
 ## Taking Shape
-version: 0.19 - 0.47
+version: 0.0.19 - 0.0.47
 date: 25 July 2026
 
 - **Pictures, 3D models and a board you can hold in one hand.**
@@ -2423,7 +2422,7 @@ date: 25 July 2026
   specified and written down.
 
 ## First Light
-version: 0.00 - 0.18
+version: 0.0.0 - 0.0.18
 date: 24 July 2026
 
 - **mbrd arrived** - an infinite freeform board in a browser tab with no account,

@@ -18,8 +18,8 @@ if (!Number.isInteger(COMMIT_COUNT) || COMMIT_COUNT < 1) {
   console.error(`stamp-version: COMMIT_COUNT in web/assets/js/version.js is ${COMMIT_COUNT}, not a count`);
   process.exit(1);
 }
-if (!/^\d+\.\d+$/.test(String(VERSION))) {
-  console.error(`stamp-version: VERSION in web/assets/js/version.js is "${VERSION}", not <major>.<minor>`);
+if (!/^\d+\.\d+\.\d+$/.test(String(VERSION))) {
+  console.error(`stamp-version: VERSION in web/assets/js/version.js is "${VERSION}", not <major>.<minor>.<count>`);
   process.exit(1);
 }
 

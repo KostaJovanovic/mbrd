@@ -45,10 +45,10 @@ choice that loses nothing (no `git init`, no pull, no force push), and exit
 non-zero on any failure, a push that did not happen included; the commit is
 then kept locally. An empty message becomes `v<version>`.
 
-**1.0 has not launched until the maintainer says so.** Until then every commit
-is version 1.0 (`RELEASE_COMMITS` in `version.js` is empty), so never run
-`save.bat crown` before that. After it the versions are 1.001, 1.002 and so on.
-In `patch-notes.md` a day's range keeps the commit counts, `0.921 - 0.963`.
+**A version is `<big release>.0.<commit count>`**: `0.0.965`, then `1.0.966`,
+which is the 1.0 release. The count never starts again. The first number moves
+only for a big release the maintainer asks for, so never run `save.bat crown`
+(the next commit becomes `2.0.<count>`) without being told to.
 
 **Never add `Co-Authored-By`, "Generated with Claude Code", or any other
 Claude/AI attribution** to a commit message or a PR description.
