@@ -6,7 +6,7 @@ import type { Viewport } from '../canvas/viewport.ts';
 import { TV_ID } from '../board-model.ts';
 import { byId, removeItems, undoAction } from '../state.ts';
 import { toast } from '../notify.ts';
-import { CHANNELS, followTvCard, setTv, tvClock, tvIsOn, tvUsed } from '../tv.ts';
+import { arriveTv, CHANNELS, followTvCard, setTv, tvClock, tvIsOn, tvLink, tvUsed } from '../tv.ts';
 import { buildTv, paintTvs, setTvChannel, tvChannel } from '../canvas/tv.ts';
 import { bus } from '../board-store.ts';
 import { el, reducedMotion } from '../util.ts';
@@ -88,9 +88,34 @@ export function openTv(): void {
     el('tv-go')!.addEventListener('click', () => { void openExternal(CHANNELS[live?.channel() ?? tvChannel()].url); }, { signal });
     el('tv-power')!.addEventListener('click', power, { signal });
     el('tv-remove')!.addEventListener('click', () => { close(); removeTv(); }, { signal });
-  }, { hold: () => !!live?.busy() }).then(() => { watched = 0; live?.stop(); live = null; el('tv-big')!.replaceChildren(); });
+  }, { hold: () => !!live?.busy() }).then(() => { watched = 0; live?.stop(); live = null; el('tv-big')!.replaceChildren(); forgetLink(); });
   // The box itself, so no button opens with a ring round it.
   dlg.focus();
+}
+
+/** Follow #tv in the address, now and when it changes: the TV on, on the board and open. */
+export function initTvLink(): void {
+  const follow = () => {
+    const to = tvLink(location.hash);
+    if (to === null) return;
+    if (!byId(TV_ID)) {
+      setTv('on');
+      arriveTv();
+      bus.emit('items', { added: [TV_ID], removed: [] });
+    }
+    // After the card, whose arrival puts back the clock of a deleted one.
+    if (!tvIsOn()) setTv('on');
+    if (live) { if (to >= 0) live.go(to); return; }
+    if (to >= 0) setTvChannel(to);
+    openTv();
+  };
+  addEventListener('hashchange', follow);
+  follow();
+}
+
+/** Closed: a reload does not open it again, and the same link works twice. */
+function forgetLink(): void {
+  if (tvLink(location.hash) !== null) history.replaceState(null, '', location.pathname + location.search);
 }
 
 /** The picture falls into a line and a dot, as a tube's does, and then it is off. */

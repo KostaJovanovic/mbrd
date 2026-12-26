@@ -78,7 +78,7 @@ import { initSearch } from './ui/search.ts';
 import { initColourVision } from './ui/colour-vision.ts';
 import { initAppIcon } from './ui/app-icon.ts';
 import { initIdle } from './ui/idle.ts';
-import { initTv } from './ui/tv.ts';
+import { initTv, initTvLink } from './ui/tv.ts';
 import { arriveTv } from './tv.ts';
 import { TV_ID } from './board-model.ts';
 import { initBackfill } from './optimize/backfill.ts';
@@ -721,6 +721,7 @@ const started = (async function start() {
   repaintGround(vp);
   paintCount();
   vp.apply();
+  if (!notTheirs) initTvLink();
   console.log('[mbrd] v' + VERSION + ' ready');
   warnMissingCapabilities();
 })();

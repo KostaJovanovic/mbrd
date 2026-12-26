@@ -78,6 +78,14 @@ export function tvUsed(ms: number): void {
   if (clock.state !== 'on') keep({ ...clock, used: clock.used + ms });
 }
 
+/** What a link's #tv asks for: the channel in #tv3, or -1 for the one that is on. */
+export function tvLink(hash: string): number | null {
+  const found = /^#tv-?(\d*)$/i.exec(hash);
+  if (!found) return null;
+  const n = Number(found[1]);
+  return n >= 1 && n <= CHANNELS.length ? n - 1 : -1;
+}
+
 export const tvIsOn = () => tvClock().state === 'on';
 
 /** Off, off and gone, or back on, on every board of this device. */

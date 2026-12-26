@@ -9,7 +9,7 @@ globalThis.localStorage = {
   getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); },
 };
 
-const { arriveTv, CHANNELS, followTvCard, setTv, tvClock, tvDue, tvUsed } = await import('../web/assets/js/tv.ts');
+const { arriveTv, CHANNELS, followTvCard, setTv, tvClock, tvDue, tvLink, tvUsed } = await import('../web/assets/js/tv.ts');
 const { addItems, board, goTo, isDirty, loadBoard, redo, removeItems, selectAll, selection, serializeBoard, timelineAt, undo } = await import('../web/assets/js/state.ts');
 const { TV_ID, isTv } = await import('../web/assets/js/board-model.ts');
 const { hasContent } = await import('../web/assets/js/onboarding.ts');
@@ -131,4 +131,12 @@ test('each channel says how long its clip is', () => {
     const length = long ? Number(file.readBigUInt64BE(at + 24)) : file.readUInt32BE(at + 16);
     assert.equal(length / rate, seconds, picture);
   }
+});
+
+test('a link opens the TV, on the channel it names', () => {
+  assert.equal(tvLink('#tv'), -1);
+  assert.equal(tvLink('#tv3'), 2);
+  assert.equal(tvLink('#TV-1'), 0);
+  assert.equal(tvLink('#tv99'), -1, 'no such channel: the TV all the same');
+  for (const other of ['', '#tvs', '#feed', '#tv3x']) assert.equal(tvLink(other), null, other);
 });
