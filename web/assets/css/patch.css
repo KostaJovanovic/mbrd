@@ -199,7 +199,11 @@ body {
    the tail of the g hangs below. */
 .pn-letters { font-size: min(calc(var(--title) * 1.52), 9.8vw); white-space: nowrap; }
 .pn-letters img { width: auto; height: 1em; }
-.pn-letters img + img { height: 1.111em; vertical-align: -.111em; }
+.pn-letters span + span img { height: 1.111em; vertical-align: -.111em; }
+/* Second in each pair: the one with white edges, for the dark. */
+.pn-letters img + img,
+:root[data-scheme="dark"] .pn-letters img { display: none; }
+:root[data-scheme="dark"] .pn-letters img + img { display: inline; }
 .pn-when {
   display: flex;
   gap: 12px;
