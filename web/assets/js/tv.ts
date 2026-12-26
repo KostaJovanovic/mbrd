@@ -20,7 +20,7 @@ export const CHANNELS: readonly Channel[] = [
   { name: 'Kosta’s corner', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
     text: 'A personal site made entirely for fun: photos, music, a mosaic, favourite things, and a guestbook to sign.' },
   { name: 'Omar Žunić', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
-    text: 'A full-stack engineer and tech lead from Livno. Work, projects and a CV, under a mountain with its real time and weather.' },
+    text: 'A full-stack engineer and tech lead from Livno. He is the guy that made this all possible :D' },
   { name: 'Links', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
     text: 'Every project and profile on one page: the websites, the Analyser, the photos, the playlist and the faculty forum.' },
   { name: 'Analyser', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
