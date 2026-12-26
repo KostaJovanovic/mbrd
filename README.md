@@ -30,18 +30,23 @@ Press `?` in the app for the keyboard shortcuts, or `S` to search every command.
 
 **Drop a pile of files, then put them in order.**
 
-![Eighteen files, photos and a video and a PDF among them, land on a board, scatter, then line up in a grid](.github/readme/drop.gif)
+![Eighteen files, photos and a video and a PDF among them, land on a board, scatter, then line up in a grid](.github/readme/drop-files.gif)
+
+**Every change is a step on the Timeline.** Press Play to watch the board build
+itself, or drag back to any moment.
+
+![A board is played back from its first card to its finished look, then the playhead is dragged back and forth](.github/readme/timeline.gif)
 
 **One board, from scrapbook to Swiss print, by day and by night.**
 
-![The same board changes from calm to a strict grid to a scrapbook with blue stones at the sides, then goes dark](.github/readme/looks.gif)
+![The same board changes from calm to a strict grid to a scrapbook with blue stones at the sides, then goes dark](.github/readme/three-looks.gif)
 
-| ![A light green board of flower photos, a video, a list and a 3D jug, with crystals at the sides](.github/readme/garden.jpg) | ![A black board of night skies, buildings, a YouTube and a Spotify card and a 3D knot, with sharp corners](.github/readme/night.jpg) |
+| ![A light green board of flower photos, a video, a list and a 3D jug, with crystals at the sides](.github/readme/garden-board.jpg) | ![A black board of night skies, buildings, a YouTube and a Spotify card and a 3D knot, with sharp corners](.github/readme/night-board.jpg) |
 | --- | --- |
 
 **There is always more room.**
 
-<img src=".github/readme/zoom.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred cards">
+<img src=".github/readme/zoom-out.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred cards">
 
 **And you can write in flowers.** [Collage letters](https://mbrd.valjdakosta.com/collage)
 makes a word out of flowers, leaves or stones.
