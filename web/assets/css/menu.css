@@ -108,7 +108,7 @@
   z-index: var(--z-menu);
   min-width: 216px;
   /* dvh: vh runs under a phone's address bar. */
-  max-height: calc(100dvh - 16px);
+  max-height: calc(100dvh - 16px - var(--safe-y));
   /* .ctx-rows scrolls, not the panel: a scrollbar on a rounded box is drawn
      square over its corners. */
   display: flex;

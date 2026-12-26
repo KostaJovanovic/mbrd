@@ -16,6 +16,25 @@
   --z-menu:        60;
   --z-search:      70;
   --z-splash:      90;
+
+  /* A phone's clock, camera and gesture bar, which the page runs under. 0
+     elsewhere. Script reads these (safeArea(), util.ts). */
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-y:      calc(var(--safe-top) + var(--safe-bottom));
+}
+
+/* Paper behind the clock, fading out, so it reads over a photo or a card. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: calc(var(--z-chrome) - 1);
+  inset: 0 0 auto;
+  height: var(--safe-top);
+  background: linear-gradient(var(--under-clock, var(--paper)) 40%, transparent);
+  pointer-events: none;
 }
 
 /* Selected text in the board's pigment. */

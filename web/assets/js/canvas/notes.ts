@@ -9,7 +9,7 @@ import {
 } from '../state.ts';
 import { nodeFor, onViewChange, refreshRings, screenBoxOf, viewportClientRect } from './items.ts';
 import { onNarrowScreen, travelMs } from './viewport.ts';
-import { heldSideways, icon, makeEditable, markClosed, readToken } from '../util.ts';
+import { heldSideways, icon, makeEditable, markClosed, readToken, safeArea } from '../util.ts';
 import { rotatedExtents } from '../geometry.ts';
 import { linkDraft } from './renderers.ts';
 import { linkURL } from './links.ts';
@@ -1225,7 +1225,8 @@ function composerRoom(dlg: HTMLDialogElement, mount: HTMLElement): number {
     if (getComputedStyle(el).position === 'fixed') continue;
     rest += el.offsetHeight + gap;
   }
-  return Math.floor(win - rest - 32);
+  const safe = safeArea();
+  return Math.floor(win - rest - 32 - safe.top - safe.bottom);
 }
 
 /** A card's box on screen, less what the composer's mount scrolls out of view. */

@@ -13,6 +13,7 @@
   --ed-bar-bottom: calc(var(--ed-bar-top) + var(--ed-title-h) + var(--ed-ribbon-h));
   --ed-top: calc(var(--ed-bar-bottom) + 24px);
   --ed-status-h: 28px;
+  inset: 0;
   width: 100%;
   height: calc(100dvh - var(--kb, 0px));
   margin: 0;

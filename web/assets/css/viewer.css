@@ -8,7 +8,7 @@
 /* Fixed head, scrolling body. */
 #viewer {
   width: min(1100px, calc(100vw - 32px));
-  height: min(860px, calc(100dvh - 32px));
+  height: min(860px, calc(100dvh - 32px - var(--safe-y)));
   max-width: none;
   max-height: none;
   padding: 0;
@@ -131,7 +131,7 @@
 #viewer[data-media] {
   /* Inset ~48px each side, not edge-to-edge — the board peeks around it. */
   width: calc(100vw - 96px);
-  height: calc(100dvh - 96px);
+  height: calc(100dvh - 96px - var(--safe-y));
   border: 0;
   /* Near-black, not the ink token — neutral ground for judging photos. */
   background: rgb(14 13 12 / 0.94);
@@ -192,7 +192,7 @@
    for that height, narrower still where the window is (a phone). The text
    wraps to it. ui/viewer.ts readOnlyText() sets data-page. */
 #viewer[data-page] {
-  --page-h: min(1000px, calc(100dvh - 32px));
+  --page-h: min(1000px, calc(100dvh - 32px - var(--safe-y)));
   width: min(calc(100vw - 32px), calc(var(--page-h) * 210 / 297));
   height: var(--page-h);
 }

@@ -2,7 +2,7 @@
 // cursor and withdraws on distance or any view change: declining costs nothing.
 // No preview box: it reads as a fence already there.
 
-import { icon, markClosed } from '../util.ts';
+import { icon, markClosed, safeArea } from '../util.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
 /** Max distance from popup edges before dismissal, in CSS px (~2.5cm). Measured
@@ -99,8 +99,9 @@ export function openFencePrompt(
   const pad = 8;
   const x = clientX + gap + width + pad > innerWidth
     ? Math.max(pad, clientX - gap - width) : clientX + gap;
-  const y = clientY + gap + height + pad > innerHeight
-    ? Math.max(pad, clientY - gap - height) : clientY + gap;
+  const safe = safeArea();
+  const y = Math.max(safe.top + pad, clientY + gap + height + pad > innerHeight - safe.bottom
+    ? clientY - gap - height : clientY + gap);
   node.style.left = Math.round(x) + 'px';
   node.style.top = Math.round(y) + 'px';
   // Grow from the corner nearest the pointer, after the flip - as menu.ts's

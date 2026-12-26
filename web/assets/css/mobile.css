@@ -17,10 +17,12 @@
   overscroll-behavior-y: contain;
   /* Keeps the column on the now-playing bar's centre line (chrome.css). */
   scrollbar-gutter: stable both-edges;
-  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  background: var(--under-clock);
   contain: layout paint;
   -webkit-overflow-scrolling: touch;
 }
+/* Behind both, and behind the clock over them (base.css). */
+:root[data-board-mode="mobile"] { --under-clock: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
 #mobile-feed { --feed-w: 940px; }
 #mobile-playlist {
   --feed-w: 520px;

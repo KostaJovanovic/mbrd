@@ -2,7 +2,7 @@
 // stays up behind, so coming back loads nothing. Opened by address, or in a tab of
 // its own, either is still the page alone. web/_headers lets only mbrd frame mbrd.
 
-import { makeEl, markClosed } from '../util.ts';
+import { makeEl, markClosed, readToken } from '../util.ts';
 import { homePath } from '../page.ts';
 import { backIsNavigation } from '../platform/platform.ts';
 
@@ -52,6 +52,14 @@ export function openSitePage(name: SitePage) {
     if (!doc?.querySelector('.pn')) { location.href = address; return; }
     doc.addEventListener('click', onPageClick);
     doc.addEventListener('keydown', e => { if (e.key === 'Escape') { markClosed(e); closeSitePage(); } });
+    // A frame is told of no safe area, so it takes this window's.
+    const fit = () => {
+      for (const side of ['--safe-top', '--safe-right', '--safe-bottom', '--safe-left']) {
+        doc.documentElement.style.setProperty(side, readToken(side));
+      }
+    };
+    fit();
+    frame.contentWindow?.addEventListener('resize', fit);
     frame.contentWindow?.focus();
   });
   const dlg = makeEl('dialog');

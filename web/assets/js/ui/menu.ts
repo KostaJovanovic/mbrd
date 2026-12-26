@@ -4,7 +4,7 @@
 // short menu first (shortEntries); Shift+right-click goes straight to the full one.
 
 import { canRenameItem, editItemName } from '../canvas/items.ts';
-import { icon, markClosed } from '../util.ts';
+import { icon, markClosed, safeArea } from '../util.ts';
 import { STICKER_TINT_NAMES } from '../stickers/catalogue.ts';
 import { UNKNOWN } from './palettes.ts';
 import type { ConnMeta, ConnColor, ConnWeight } from '../board-model.ts';
@@ -1403,7 +1403,8 @@ function render(entries: MenuEntry[], clientX: number, clientY: number, opts: Me
     // Rows come and go as the field is typed in, so the panel is placed once
     // with room for the most it may hold and grows down into it rather than
     // flipping between keystrokes.
-    clientY = Math.max(8, Math.min(clientY, innerHeight - 8 - SEARCH_ROOM));
+    const safe = safeArea();
+    clientY = Math.max(8 + safe.top, Math.min(clientY, innerHeight - safe.bottom - 8 - SEARCH_ROOM));
     node.style.maxHeight = `${SEARCH_ROOM}px`;
   } else {
     fillPanel(node, entries);
@@ -1668,7 +1669,8 @@ function openChild(row: HTMLElement, entries: MenuEntry[], from: HTMLElement, la
     ? Math.max(pad, parent.left - box.width + 4)
     : right;
   // Top-aligned with its row, clamped to fit the window.
-  const y = Math.max(pad, Math.min(r.top - 5, innerHeight - box.height - pad));
+  const safe = safeArea();
+  const y = Math.max(pad + safe.top, Math.min(r.top - 5, innerHeight - safe.bottom - box.height - pad));
   child.style.left = `${Math.round(x)}px`;
   child.style.top = `${Math.round(y)}px`;
   // Flipped to the parent's left: it slides out leftwards, away from its row.
@@ -1695,10 +1697,14 @@ const originPercent = (offset: number, extent: number) =>
 /** Where the root panel goes, once its rows are in and it can be measured. */
 function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: MenuOpts) {
   const pad = 8;
+  // The window's top and bottom, less a phone's clock and gesture bar.
+  const safe = safeArea();
+  const roof = safe.top + pad;
+  const floor = innerHeight - safe.bottom - pad;
   // Max-height from anchor room, not --toolbar-h, so bottom-bar menus cap correctly.
   // Set before measurement or the flip reads the uncapped height.
   if (opts.anchor) {
-    const room = Math.max(innerHeight - opts.anchor.bottom, opts.anchor.top) - pad * 2;
+    const room = Math.max(floor - opts.anchor.bottom, opts.anchor.top - roof) - pad;
     node.style.maxHeight = `${Math.max(120, Math.round(room))}px`;
   }
   panelHost().append(node);
@@ -1715,13 +1721,13 @@ function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: Me
     // Flip above when below won't fit (bottom-bar menus need this).
     // Flip about the anchor box, not clientY — panel stays adjacent to its button.
     const above = opts.anchor.top - height - pad;
-    const up = clientY + height + pad > innerHeight && above >= pad;
+    const up = clientY + height > floor && above >= roof;
     y = up ? above : clientY;
     // One panel shape regardless of flip direction — see menu.css.
   } else {
     // Flip, not clamp: a menu pinned to the edge lands under the cursor.
     x = clientX + width + pad > innerWidth ? Math.max(pad, clientX - width) : clientX;
-    y = clientY + height + pad > innerHeight ? Math.max(pad, clientY - height) : clientY;
+    y = clientY + height > floor ? Math.max(roof, clientY - height) : Math.max(safe.top, clientY);
   }
   node.style.left = Math.round(x) + 'px';
   node.style.top = Math.round(y) + 'px';
