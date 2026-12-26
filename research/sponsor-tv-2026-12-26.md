@@ -52,7 +52,7 @@ button and a double click both open the pop-up. Dragging works as on any card.
 
 In the pop-up everything on the set works (`ui/tv-play.ts`):
 
-- The big dial and the strip tune it by dragging, the wheel or the arrow keys,
+- The big dial and the strip tune it by dragging or the wheel, and left and right go from channel to channel,
   with static between the stations. It holds a station that is close by itself.
 - Hidden between stations: a test card (1 and 2), tennis, played with the up and down
   arrows and by itself on a phone (3 and 4), and a fireplace (4 and 5). Between 2 and 3 there is only static.

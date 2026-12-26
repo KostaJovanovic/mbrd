@@ -125,16 +125,18 @@ function removeTv(): void {
 }
 
 function paintBox(): void {
-  const on = tvIsOn(), at = live?.channel() ?? tvChannel(), { name, kind, text, picture } = CHANNELS[at];
+  const on = tvIsOn(), at = live?.channel() ?? tvChannel(), { name, kind, text, picture, url } = CHANNELS[at];
   el('tv-card')!.classList.toggle('is-off', !on);
   el('tv-kind')!.textContent = `Channel ${at + 1} · ${kind}`;
   el('tv-name')!.textContent = on ? name : 'Turned off';
   el('tv-text')!.textContent = on ? text
     : tvClock().state === 'new' ? 'It comes on by itself after a while.' : 'Back in a few days.';
-  // SAFETY: #tv-head is an <img> in index.html.
-  const head = el('tv-head') as HTMLImageElement;
+  // SAFETY: #tv-head is an <a> round an <img> in index.html. leaving.ts asks before it is followed.
+  const head = el('tv-head') as HTMLAnchorElement;
   head.hidden = !on;
-  if (on) head.src = `assets/img/tv/${picture}-head.webp`;
+  head.href = url;
+  head.setAttribute('aria-label', `Visit ${name}`);
+  if (on) head.querySelector('img')!.src = `assets/img/tv/${picture}-head.webp`;
   for (const [i, key] of [...el('tv-keys')!.children].entries()) key.setAttribute('aria-pressed', String(i === at));
   el('tv-power-word')!.textContent = on ? 'Turn off' : 'Turn on';
   for (const id of ['tv-kind', 'tv-keys']) el(id)!.hidden = !on;

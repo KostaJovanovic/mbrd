@@ -189,13 +189,18 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     wake();
   }
 
-  // The bat goes while an arrow is held, wherever the focus is.
+  // Wherever the focus is in the box: left and right are the channel before and
+  // the next one, and the bat goes while up or down is held.
   const arrow = (e: KeyboardEvent) => ({ ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0);
   addEventListener('keydown', e => {
-    const way = arrow(e);
-    if (!way || !game || !tvIsOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const way = arrow(e), by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!(by || way && game) || !tvIsOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Not the keys of a question over this box.
+    if (e.target instanceof Element && (e.target.closest('dialog') ?? svg.closest('dialog')) !== svg.closest('dialog')) return;
     e.preventDefault();
     e.stopPropagation();
+    if (by) { step(by); return; }
+    if (!game) return;
     game.alone = false;
     game.push = way;
     played = true;
@@ -316,7 +321,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   }, rest);
   byWheel(dial, by => { sweep = null; tune(at + by * 0.0008); }, rest);
   byKey(dial, key => {
-    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[key];
+    const by = { ArrowUp: 1, ArrowDown: -1 }[key];
     if (!by) return false;
     sweep = null;
     tune(Math.round((at + by / 10) * 10) / 10);
@@ -337,7 +342,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     hold(node, p => { const from = now(); return q => to(from + (q.x - p.x + p.y - q.y) / 70); });
     byWheel(node, by => to(now() + by * 0.0006));
     byKey(node, key => {
-      const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[key];
+      const by = { ArrowUp: 1, ArrowDown: -1 }[key];
       if (by) to(now() + by / 16);
       return !!by;
     });
@@ -393,6 +398,12 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     wake();
     return q => { press.x = clamp(q.x, SCREEN.x, SCREEN.x + SCREEN.w); press.y = clamp(q.y, SCREEN.y, SCREEN.y + SCREEN.h); wake(); };
   }, () => { press.on = false; wake(); });
+
+  /** The channel `by` from here, round the ends; from between two, the one on that side. */
+  function step(by: number): void {
+    const next = Number.isInteger(at) ? at + by : by > 0 ? Math.ceil(at) : Math.floor(at);
+    go((next + CHANNELS.length) % CHANNELS.length);
+  }
 
   function go(to: number): void {
     sweep = null;
