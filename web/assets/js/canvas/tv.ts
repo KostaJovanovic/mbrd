@@ -40,7 +40,7 @@ const SCREEN = { x: 23, y: 23, w: 344, h: 258 };
 const OVER = { x: SCREEN.x - 10, y: SCREEN.y - 10, width: SCREEN.w + 20, height: SCREEN.h + 20 };
 
 /** Where a channel is on the dial under the screen, as a station is on a radio's. */
-const station = (i: number) => 44 + i * 296 / (CHANNELS.length - 1);
+const station = (i: number) => 38 + i * 278 / (CHANNELS.length - 1);
 
 /** One channel on the dial: its long tick and its number. */
 function dialMark(i: number): SVGGElement {
@@ -81,9 +81,11 @@ export function buildTv(): SVGSVGElement {
   // The loudspeaker, the dial with its needle, and the knobs.
   let ticks = '';
   for (let i = -3; i <= CHANNELS.length * 10 - 7; i++) ticks += `M${station(i / 10)} 299v5`;
-  svg.append(glass, rect(390, 11, 40, 130, 0, `url(#${id}d)`), rect(10, 299, 370, 20, 3, '#17191a'),
+  svg.append(glass, rect(390, 11, 40, 130, 0, `url(#${id}d)`), rect(10, 299, 338, 20, 3, '#17191a'),
     svgEl('path', { d: ticks, stroke: '#6f7476', 'stroke-width': 0.9 }), ...CHANNELS.map((_, i) => dialMark(i)),
-    svgEl('path', { class: 'tv-needle', stroke: '#e2401f', 'stroke-width': 2 }));
+    svgEl('path', { class: 'tv-needle', stroke: '#e2401f', 'stroke-width': 2 }),
+    // The knob that tunes it, turned to the channel.
+    circle(366, 310, 11.5, '#8f9394'), circle(366, 309, 11.5, '#f3f4f3'), svgEl('path', { class: 'tv-tuner', d: 'M366 306v-6', stroke: '#e2401f', 'stroke-width': 2 }));
   for (const [i, turn] of [-120, -30, 40].entries()) {
     const y = 172 + i * 35;
     svg.append(words(410, y - 14, ['sound', 'tone', 'light'][i], 7, '#4a4d4e'), circle(410, y, 10, '#4e5254'), circle(410, y, 7.5, '#33363a'),
@@ -111,6 +113,7 @@ function paint(svg: SVGSVGElement): void {
   if (on) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${now.picture}.${kind}`);
   svg.querySelector('.tv-number')!.textContent = String(channel + 1);
   svg.querySelector('.tv-needle')!.setAttribute('d', `M${station(channel)} 299v20`);
+  svg.querySelector('.tv-tuner')!.setAttribute('transform', `rotate(${channel * 60 - 120} 366 309)`);
   svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
   for (const [i, line] of [...svg.querySelectorAll('.tv-line')].entries()) line.classList.toggle('is-lit', on && i === channel);
 }
