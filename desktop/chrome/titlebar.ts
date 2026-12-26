@@ -60,12 +60,15 @@ function applyState(state: WinState): void {
 /* Each open menu is its own window (panel.ts), since the board view composites
    above this page. Main owns the panel, the bar owns which title is lit. */
 let openMenu: HTMLElement | null = null;
+/** Opened by a click, so it stays when the pointer leaves (main.ts). */
+let pinned = false;
 
 /* `menu-open` makes the bar no-drag, or a press on it drags the window instead
    of closing the menu. */
 function markClosed(): void {
   openMenu?.classList.remove('is-open');
   openMenu = null;
+  pinned = false;
   document.documentElement.classList.remove('menu-open');
 }
 
@@ -75,15 +78,15 @@ function closeMenu(): void {
   bridge?.closeMenu();
 }
 
-function showMenu(entry: HTMLElement): void {
-  if (openMenu === entry) return;
+function showMenu(entry: HTMLElement, click: boolean): void {
   openMenu?.classList.remove('is-open');
   entry.classList.add('is-open');
   openMenu = entry;
+  pinned ||= click;
   document.documentElement.classList.add('menu-open');
   // Page coordinates; only main knows where the window is.
   const box = entry.getBoundingClientRect();
-  bridge?.openMenu(entry.dataset.menu ?? '', Math.round(box.left), Math.round(box.bottom));
+  bridge?.openMenu(entry.dataset.menu ?? '', Math.round(box.left), Math.round(box.bottom), click);
 }
 
 function menuEntry(menu: MenuModel): HTMLElement {
@@ -96,13 +99,16 @@ function menuEntry(menu: MenuModel): HTMLElement {
   title.textContent = menu.label;
   title.setAttribute('aria-haspopup', 'true');
   title.addEventListener('click', () => {
-    if (openMenu === wrap) closeMenu();
-    else showMenu(wrap);
+    if (openMenu === wrap && pinned) closeMenu();
+    else showMenu(wrap, true);
   });
-  // Once one menu is open, sliding across the others switches between them.
-  wrap.addEventListener('mouseenter', () => {
-    if (openMenu && openMenu !== wrap) showMenu(wrap);
+  // Pointing opens. Not in a window behind another app's, nor with a button held.
+  wrap.addEventListener('mouseenter', e => {
+    bridge?.overMenu(true);
+    if (openMenu === wrap || e.buttons) return;
+    if (openMenu || document.documentElement.classList.contains('win-focused')) showMenu(wrap, false);
   });
+  wrap.addEventListener('mouseleave', () => bridge?.overMenu(false));
   wrap.append(title);
   return wrap;
 }

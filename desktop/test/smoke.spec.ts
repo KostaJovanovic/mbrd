@@ -1,4 +1,5 @@
-// Smoke test of the real Electron app: write, relaunch, check. No fixed sleeps;
+// Smoke test of the real Electron app: write, relaunch, check. No fixed sleeps,
+// except to see that a menu stays open;
 // timeouts are ceilings. Native dialogs are hand checks. Pages are found by
 // URL: the window's contents is the title bar, the board a view in it, the menu
 // panel a hidden window.
@@ -45,6 +46,7 @@ async function launch(userData: string, errors: string[] = []): Promise<Electron
 // here would import Electron into the test runner.
 const BOARD_URL = 'app://mbrd/index.html';
 const BAR_URL = 'app://mbrd/__chrome/titlebar.html';
+const PANEL_URL = 'app://mbrd/__chrome/panel.html';
 
 /** The page whose URL starts with `prefix`, once there is one. */
 async function pageAt(app: ElectronApplication, prefix: string): Promise<Page> {
@@ -132,6 +134,47 @@ test('the title bar is its own page, and draws the menus', async () => {
   await expect(bar.locator('.tb-menu')).toHaveCount(4, { timeout: 30_000 });
   // The board's furniture is not in the bar, and the bar is not in the board.
   expect(await bar.evaluate(() => !!document.getElementById('sidebar')), 'no board in the bar').toBe(false);
+
+  await app.close();
+  await rm(userData, { recursive: true, force: true }).catch(() => {});
+});
+
+test('a menu opens under the pointer and closes behind it, and a click keeps it', async () => {
+  const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
+  const app = await launch(userData);
+  await ready(app);
+  const bar = await pageAt(app, BAR_URL);
+  const panel = await pageAt(app, PANEL_URL);
+  const titles = bar.locator('.tb-menu-title');
+  await expect(titles).toHaveCount(4, { timeout: 30_000 });
+  await expect(bar.locator('html.win-focused')).toHaveCount(1);
+  const windows = () => app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().filter(w => w.isVisible()).length);
+  const away = () => bar.mouse.move(600, 10);
+
+  await titles.nth(0).hover();
+  await expect.poll(windows, { message: 'pointing opens it' }).toBe(2);
+  const first = await panel.locator('#panel').innerText();
+  await titles.nth(1).hover();
+  await expect.poll(() => panel.locator('#panel').innerText(), { message: 'the next title switches' }).not.toBe(first);
+  await away();
+  await expect.poll(windows, { message: 'leaving closes it' }).toBe(1);
+
+  // From the title onto the list, which is another window.
+  await titles.nth(0).hover();
+  await expect.poll(windows).toBe(2);
+  await away();
+  await panel.mouse.move(40, 20);
+  await bar.waitForTimeout(600);
+  expect(await windows(), 'it stays while the pointer is on the list').toBe(2);
+  await panel.mouse.move(-5, -5);
+  await expect.poll(windows).toBe(1);
+
+  await titles.nth(0).click();
+  await expect.poll(windows).toBe(2);
+  await away();
+  await bar.waitForTimeout(600);
+  expect(await windows(), 'a clicked menu stays').toBe(2);
 
   await app.close();
   await rm(userData, { recursive: true, force: true }).catch(() => {});

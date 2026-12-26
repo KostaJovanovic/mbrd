@@ -756,8 +756,13 @@ let panelMenuId = '';
    reopen it, so a re-open just after closing is dropped. */
 let panelClosedId = '';
 let panelClosedAt = 0;
-/* A menu dropped fresh fades in once its window is on screen (panel.ts). */
-let panelFade = false;
+/* Opened by a click, so it takes the keys and stays until it loses them. One
+   opened by pointing leaves them with the board, and closes once the pointer has
+   been off its title and its list for PANEL_LINGER. */
+let panelPinned = false;
+let panelLeave: NodeJS.Timeout | null = null;
+/** As LINGER in web/assets/js/ui/flyout.ts. */
+const PANEL_LINGER = 250;
 /* Closing: the panel draws a clear frame, then hides, so the frame a later show
    starts from is not the last menu. Set while that frame is being drawn. */
 let panelHiding: NodeJS.Timeout | null = null;
@@ -774,12 +779,20 @@ function hidePanel(): void {
   if (panelWin.isVisible()) panelWin.hide();
 }
 
+/** The pointer came onto the open menu's title or list, or left it. */
+function panelOver(over: boolean): void {
+  if (panelLeave) clearTimeout(panelLeave);
+  panelLeave = over || !panelMenuId || panelPinned ? null : setTimeout(closePanel, PANEL_LINGER);
+}
+
 function closePanel(): void {
   if (panelMenuId) {
     panelClosedId = panelMenuId;
     panelClosedAt = Date.now();
   }
   panelMenuId = '';
+  panelPinned = false;
+  panelOver(false);
   if (panelWin && !panelWin.isDestroyed() && panelWin.isVisible() && !panelHiding) {
     panelWin.webContents.send('panel:blank');
     // Hidden anyway if the clear frame never says so.
@@ -853,12 +866,13 @@ function wireChrome(): void {
 
   // The title's box arrives in the bar's own coordinates. Only main knows
   // where the window is, so the panel is placed when it reports its size.
-  ipcMain.on('chrome:menu-open', (event, req: { id?: unknown, x?: unknown, y?: unknown } | null) => {
+  ipcMain.on('chrome:menu-open', (event, req: { id?: unknown, x?: unknown, y?: unknown, click?: unknown } | null) => {
     if (!fromChrome(event)) return;
     const id = String(req?.id ?? '');
     const menu = menuModel().find(m => m.id === id);
     if (!menu) return;
-    if (id === panelClosedId && Date.now() - panelClosedAt < 250) {
+    const click = req?.click === true;
+    if (click && id !== panelMenuId && id === panelClosedId && Date.now() - panelClosedAt < 250) {
       panelClosedId = '';
       // The bar lit the title again on this click. It goes dark with the menu.
       event.sender.send('chrome:menu-closed');
@@ -867,18 +881,23 @@ function wireChrome(): void {
     const panel = ensurePanelWindow();
     if (!panel) return;
     panelMenuId = id;
+    panelPinned ||= click;
+    panelOver(true);
     const at: Point = { x: Math.round(Number(req?.x) || 0), y: Math.round(Number(req?.y) || 0) };
-    // A menu dropped fresh fades in; one slid to from the next title does not.
-    // A panel going clear to hide counts as hidden: it is clear already.
-    const opening = !panel.isVisible() || !!panelHiding;
     if (panelHiding) clearTimeout(panelHiding);
     panelHiding = null;
-    panelFade = opening;
     const send = () => {
-      if (!panel.isDestroyed()) panel.webContents.send('panel:menu', { menu, at, opening });
+      if (!panel.isDestroyed()) panel.webContents.send('panel:menu', { menu, at });
     };
     if (panel.webContents.isLoading()) panel.webContents.once('did-finish-load', send);
     else send();
+  });
+
+  ipcMain.on('chrome:menu-over', (event, over: unknown) => {
+    if (fromChrome(event)) panelOver(over === true);
+  });
+  ipcMain.on('panel:over', (event, over: unknown) => {
+    if (fromPanel(event)) panelOver(over === true);
   });
 
   ipcMain.on('chrome:menu-close', event => {
@@ -931,11 +950,8 @@ function wireChrome(): void {
     const x = Math.min(Math.max(area.x, content.x + at.x * zoomFactor), area.x + area.width - w);
     const y = Math.min(Math.max(area.y, content.y + at.y * zoomFactor), area.y + area.height - h);
     panel.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h });
-    if (!panel.isVisible()) panel.show();
-    if (panelFade) {
-      panelFade = false;
-      panel.webContents.send('panel:shown');
-    }
+    if (!panel.isVisible()) panel.showInactive();
+    if (panelPinned && !panel.isFocused()) panel.focus();
     chromeHooks?.pushState();
   });
 

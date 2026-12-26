@@ -67,8 +67,10 @@ export interface ChromeBridge {
   close(): void;
   menuModel(): Promise<MenuModel[]>;
   /** Drop a menu under a title, at the title's box in the bar's own coordinates. */
-  openMenu(id: string, x: number, y: number): void;
+  openMenu(id: string, x: number, y: number, click: boolean): void;
   closeMenu(): void;
+  /** The pointer came onto a title, or left it. */
+  overMenu(over: boolean): void;
   onState(fn: (state: WinState) => void): void;
   onSubject(fn: (subject: Subject) => void): void;
   onMenuClosed(fn: () => void): void;
@@ -81,18 +83,17 @@ export interface ChromeBridge {
   ready(): void;
 }
 
-/** A menu to draw. `opening`: the panel was hidden, so it fades in once shown. */
+/** A menu to draw. */
 export interface MenuOpen {
   menu: MenuModel;
   at: Point;
-  opening: boolean;
 }
 
 export interface PanelBridge {
   platform: string;
   onMenu(fn: (open: MenuOpen) => void): void;
-  /** The window is on screen: the fade can start. */
-  onShown(fn: () => void): void;
+  /** The pointer came onto the panel, or left it. */
+  over(over: boolean): void;
   /** The window is about to hide: draw nothing, then say so with blanked(). */
   onBlank(fn: () => void): void;
   blanked(): void;

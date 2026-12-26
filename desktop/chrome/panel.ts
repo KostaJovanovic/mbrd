@@ -60,21 +60,18 @@ const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimat
 followLook();
 
 if (api && root) {
-  api.onMenu(({ menu, at, opening }) => {
+  api.onMenu(({ menu, at }) => {
     draw(root, menu, id => api.run(id));
-    // A menu dropped fresh waits, drawn but clear, for the window to be on
-    // screen: a hidden window paints no frames, so a fade started now would be
-    // spent by the time anybody saw it. One slid to from the next title shows at once.
     root.classList.remove('is-blank');
-    root.classList.toggle('is-waiting', opening);
     report(api, root, at);
     // Again once the fonts are in. A hidden window paints no frames, so this
     // cannot wait on requestAnimationFrame.
     document.fonts.ready.then(() => report(api, root, at)).catch(() => {});
   });
 
-  // On screen, with a clear frame painted first, so the fade starts from nothing.
-  api.onShown(() => afterPaint(() => root.classList.remove('is-waiting')));
+  // A menu opened by pointing closes when the pointer leaves it (main.ts).
+  document.documentElement.addEventListener('mouseenter', () => api.over(true));
+  document.documentElement.addEventListener('mouseleave', () => api.over(false));
 
   // A hidden window shows its last frame on the next show, before the new menu
   // draws, so the last frame must be clear or it flashes.

@@ -15,7 +15,6 @@ let onState: ((state: WinState) => void) | null = null;
 let onSubject: ((subject: Subject) => void) | null = null;
 let onMenuClosed: (() => void) | null = null;
 let onMenu: ((open: MenuOpen) => void) | null = null;
-let onShown: (() => void) | null = null;
 let onBlank: (() => void) | null = null;
 let offer: UpdateOffer | null = null;
 let onUpdate: ((offer: UpdateOffer | null) => void) | null = null;
@@ -34,7 +33,6 @@ ipcRenderer.on('chrome:update', (_event, next: UpdateOffer | null) => {
 });
 ipcRenderer.on('chrome:menu-closed', () => onMenuClosed?.());
 ipcRenderer.on('panel:menu', (_event, open: MenuOpen) => onMenu?.(open));
-ipcRenderer.on('panel:shown', () => onShown?.());
 ipcRenderer.on('panel:blank', () => onBlank?.());
 
 const chrome: ChromeBridge = {
@@ -43,8 +41,9 @@ const chrome: ChromeBridge = {
   toggleMaximize: () => { void ipcRenderer.invoke('chrome:win', 'maximize'); },
   close: () => { void ipcRenderer.invoke('chrome:win', 'close'); },
   menuModel: () => ipcRenderer.invoke('chrome:menu-model'),
-  openMenu: (id, x, y) => ipcRenderer.send('chrome:menu-open', { id, x, y }),
+  openMenu: (id, x, y, click) => ipcRenderer.send('chrome:menu-open', { id, x, y, click }),
   closeMenu: () => ipcRenderer.send('chrome:menu-close'),
+  overMenu: over => ipcRenderer.send('chrome:menu-over', over),
   onState: fn => {
     onState = fn;
     fn(winState);
@@ -66,7 +65,7 @@ const chrome: ChromeBridge = {
 const panel: PanelBridge = {
   platform: process.platform,
   onMenu: fn => { onMenu = fn; },
-  onShown: fn => { onShown = fn; },
+  over: over => ipcRenderer.send('panel:over', over),
   onBlank: fn => { onBlank = fn; },
   blanked: () => ipcRenderer.send('panel:blanked'),
   size: (w, h, at) => ipcRenderer.send('panel:size', { w, h, at }),
