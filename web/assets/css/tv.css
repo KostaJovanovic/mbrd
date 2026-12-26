@@ -111,19 +111,30 @@
   position: relative;
   flex: none;
   display: flex;
-  flex-direction: column;
   width: 284px;
   height: var(--tv-h);
-  padding: 16px 18px 18px;
-  overflow: auto;
-  scrollbar-width: none;
-  border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-2);
   color: var(--ink);
 }
-#tv-close { position: absolute; top: 10px; right: 10px; }
+#tv-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+  overflow: auto;
+  scrollbar-width: none;
+  /* The card's edge line, under the picture: a border would frame it off, as
+     with the flowers of the credits. */
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--hairline) var(--panel-edge);
+}
+/* Harsh keeps its outline whole, round the picture too. */
+:root[data-whimsy="2"] #tv-card { border: var(--hairline) solid var(--panel-edge); }
+:root[data-whimsy="2"] #tv-page { box-shadow: none; }
+#tv-close { position: absolute; z-index: 1; top: 10px; right: 10px; }
 #tv-kind { margin: 0 36px 4px 0; font-size: var(--t-small); color: var(--ink-3); }
 #tv-name {
   margin: 0;
