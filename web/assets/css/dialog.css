@@ -456,7 +456,7 @@ dialog:focus { outline: none; }
 .credits-flora :nth-child(5) { right: 96px; bottom: -48px; width: 140px; scale: -1 1; }
 .credits-flora :nth-child(6) { right: -26px; bottom: -52px; width: 160px; scale: -1 1; }
 #app-box .credits-flora :nth-child(1) { left: auto; right: -20px; top: -46px; width: 140px; scale: -1 1; rotate: 12deg; }
-#app-box .credits-flora :nth-child(2) { right: auto; left: -24px; top: auto; bottom: -26px; width: 150px; scale: none; rotate: none; }
+#app-box .credits-flora :nth-child(2) { right: auto; left: -36px; top: auto; bottom: -38px; width: 150px; scale: none; rotate: none; }
 #app-box .credits-flora :nth-child(3) { left: auto; right: -22px; bottom: -34px; width: 150px; scale: -1 1; }
 .credits-scroll {
   overflow: hidden auto;
