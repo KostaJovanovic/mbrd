@@ -289,7 +289,7 @@ is the left one mirrored. There are 78, and a board can have its own.
 
 ## The loading screen, the Collage and the icon
 
-All three are the same idea: letters made of the wallpaper's cut-outs.
+All of these are the same idea: letters made of the wallpaper's cut-outs.
 
 - **Loading screen**: "mbrd" in Collage letters that change ten times a second,
   over "Plan it, see it. Sorted.", on the board's own paper. White scraps behind
@@ -299,6 +299,8 @@ All three are the same idea: letters made of the wallpaper's cut-outs.
   Look tab, each a flower or an object over three cards; pressing the chosen one
   again goes back to the m. No shadows.
 - **Collage letters** (`/collage`, and a pop-up that shares all of its code).
+- **The link preview** (`og.png`, drawn by `tools/og.html`): the loading screen's
+  word on the middle card of a board at the default look.
 
 `/patch` and `/privacy` wear the sidebar's parts: a panel at the left with the
 title, and one flat sheet of text beside it.
