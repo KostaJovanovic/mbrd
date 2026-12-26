@@ -277,6 +277,20 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
       up();
     }, { signal });
   }
+  /** A knob turned by going round its middle: `by` is in degrees, clockwise. */
+  function turning(node: SVGGElement, does: (by: number) => void, up?: () => void): void {
+    const x = Number(node.dataset.x), y = Number(node.dataset.y);
+    // Null too near the middle, where a hair's move is half a turn.
+    const angle = (p: DOMPoint) => (Math.hypot(p.x - x, p.y - y) < 3 ? null : Math.atan2(p.y - y, p.x - x));
+    hold(node, p => {
+      let was = angle(p);
+      return q => {
+        const now = angle(q);
+        if (was !== null && now !== null) does(Math.atan2(Math.sin(now - was), Math.cos(now - was)) * 180 / Math.PI);
+        was = now;
+      };
+    }, up);
+  }
   const slider = (node: SVGElement, label: string, min: number, max: number) => {
     for (const [k, v] of Object.entries({ role: 'slider', tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max })) node.setAttribute(k, String(v));
   };
@@ -306,19 +320,8 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   }
   const dial = get('.tv-dial'), strip = get('.tv-strip');
   reach(strip, svgEl('rect', { x: 10, y: 295, width: 372, height: 28 }));
-  const mid = { x: Number(dial.dataset.x), y: Number(dial.dataset.y) };
   slider(dial, 'Tuning', 1, CHANNELS.length);
-  hold(dial, p => {
-    sweep = null;
-    let was = Math.atan2(p.y - mid.y, p.x - mid.x);
-    return q => {
-      // Too near the middle, a hair's move is half a turn.
-      if (Math.hypot(q.x - mid.x, q.y - mid.y) < 4) return;
-      const now = Math.atan2(q.y - mid.y, q.x - mid.x), by = Math.atan2(Math.sin(now - was), Math.cos(now - was));
-      was = now;
-      tune(at + by * 3 / Math.PI);
-    };
-  }, rest);
+  turning(dial, by => { sweep = null; tune(at + by / 60); }, rest);
   byWheel(dial, by => { sweep = null; tune(at + by * 0.0008); }, rest);
   byKey(dial, key => {
     const by = { ArrowUp: 1, ArrowDown: -1 }[key];
@@ -339,7 +342,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     };
     const to = (v: number) => { set(clamp(v, 0, 1)); paint(); };
     slider(node, label, 0, 16);
-    hold(node, p => { const from = now(); return q => to(from + (q.x - p.x + p.y - q.y) / 70); });
+    turning(node, by => to(now() + by / (2 * TURN)));
     byWheel(node, by => to(now() + by * 0.0006));
     byKey(node, key => {
       const by = { ArrowUp: 1, ArrowDown: -1 }[key];
