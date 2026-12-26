@@ -85,7 +85,7 @@ export function openTv(): void {
   paintBox();
   void openModal(dlg, (signal, close) => {
     el('tv-close')!.addEventListener('click', close, { signal });
-    el('tv-go')!.addEventListener('click', () => { const url = live?.spot()?.url; if (url) void openExternal(url); }, { signal });
+    el('tv-go')!.addEventListener('click', () => { void openExternal(CHANNELS[live?.channel() ?? tvChannel()].url); }, { signal });
     el('tv-power')!.addEventListener('click', power, { signal });
     el('tv-remove')!.addEventListener('click', () => { close(); removeTv(); }, { signal });
   }, { hold: () => !!live?.busy() }).then(() => { watched = 0; live?.stop(); live = null; el('tv-big')!.replaceChildren(); });
@@ -125,19 +125,19 @@ function removeTv(): void {
 }
 
 function paintBox(): void {
-  const on = tvIsOn(), spot = live?.spot();
+  const on = tvIsOn(), at = live?.channel() ?? tvChannel(), { name, kind, text, picture } = CHANNELS[at];
   el('tv-card')!.classList.toggle('is-off', !on);
-  el('tv-kind')!.textContent = spot?.kind ?? 'Between stations';
-  el('tv-name')!.textContent = !on ? 'Turned off' : spot?.name ?? 'Static';
-  el('tv-text')!.textContent = on ? spot?.text ?? 'Keep turning.'
+  el('tv-kind')!.textContent = `Channel ${at + 1} · ${kind}`;
+  el('tv-name')!.textContent = on ? name : 'Turned off';
+  el('tv-text')!.textContent = on ? text
     : tvClock().state === 'new' ? 'It comes on by itself after a while.' : 'Back in a few days.';
   // SAFETY: #tv-head is an <img> in index.html.
   const head = el('tv-head') as HTMLImageElement;
   head.hidden = !on;
-  if (on) head.src = `assets/img/tv/${spot ? spot.picture || 'tennis' : 'snow'}-head.webp`;
-  for (const [i, key] of [...el('tv-keys')!.children].entries()) key.setAttribute('aria-pressed', String(spot?.number === String(i + 1)));
+  if (on) head.src = `assets/img/tv/${picture}-head.webp`;
+  for (const [i, key] of [...el('tv-keys')!.children].entries()) key.setAttribute('aria-pressed', String(i === at));
   el('tv-power-word')!.textContent = on ? 'Turn off' : 'Turn on';
   for (const id of ['tv-kind', 'tv-keys']) el(id)!.hidden = !on;
-  el('tv-go')!.hidden = !on || !spot?.url;
+  el('tv-go')!.hidden = !on;
   el('tv-remove')!.hidden = on;
 }

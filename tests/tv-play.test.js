@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 
+import { CHANNELS } from '../web/assets/js/tv.ts';
 import { reception } from '../web/assets/js/ui/tv-play.ts';
 import { BALL, BAT, COURT, isWon, newGame, play } from '../web/assets/js/ui/tv-tennis.ts';
 
@@ -15,8 +16,9 @@ test('every station and hidden thing comes in clear, with static between them', 
   }
   assert.equal(found.size, 8);
   for (const { picture } of found.values()) {
-    if (picture) for (const kind of ['avif', 'webp', '-head.webp'].map(k => k.replace(/^(?=[a-z])/, '.'))) assert.ok(existsSync(new URL(`../web/assets/img/tv/${picture}${kind}`, import.meta.url)), picture);
+    if (picture) for (const kind of ['.avif', '.webp']) assert.ok(existsSync(new URL(`../web/assets/img/tv/${picture}${kind}`, import.meta.url)), picture);
   }
+  for (const { picture } of CHANNELS) assert.ok(existsSync(new URL(`../web/assets/img/tv/${picture}-head.webp`, import.meta.url)), picture);
   assert.equal(reception(1.5).snow, 1, 'nothing between 2 and 3');
   assert.equal(reception(0.32).snow, 1);
 });

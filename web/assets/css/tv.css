@@ -143,7 +143,6 @@
   background: var(--paper-2);
 }
 #tv-head[hidden] { display: none; }
-#tv-head[src*="snow"] { image-rendering: pixelated; }
 #tv-head:not([hidden]) ~ #tv-kind { margin-right: 0; }
 #tv-card:not(.is-off) #tv-close { background: var(--paper-card); color: var(--ink); }
 /* The foot: a key for each channel, as on the set, then the buttons. */
@@ -169,7 +168,7 @@
 #tv-box .ask-row { flex: none; }
 #tv-box .ask-row button { display: flex; align-items: center; justify-content: center; gap: 6px; }
 #tv-box .ask-row button[hidden] { display: none; }
-/* Its own width beside Visit, all of it alone. */
+/* Its own width beside Visit. */
 #tv-go:not([hidden]) ~ #tv-power { flex: none; }
 #tv-card.is-off .ask-row { margin-top: auto; }
 

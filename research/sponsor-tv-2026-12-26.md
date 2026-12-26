@@ -62,7 +62,8 @@ In the pop-up everything on the set works (`ui/tv-play.ts`):
 - The picture bends under a finger on the glass and wobbles when let go.
 - The card has the site's own preview picture on top (`<name>-head.webp`, its
   og:image; Horse Tinder's is its icon, widened) and a key for each channel, which
-  changes at once through a blink of static.
+  changes at once through a blink of static. It only ever shows a sponsor: between
+  the stations it stays on the last one.
 
 ## The channels
 
