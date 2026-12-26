@@ -185,8 +185,8 @@
 #tv-box .ask-row { flex: none; }
 #tv-box .ask-row button { display: flex; align-items: center; justify-content: center; gap: 6px; }
 #tv-box .ask-row button[hidden] { display: none; }
-/* Its own width beside Visit. */
-#tv-go:not([hidden]) ~ #tv-power { flex: none; }
+/* One width for both its words, so Visit and Remove are the same width too. */
+#tv-power { flex: 0 0 106px; padding: 0; }
 #tv-card.is-off .ask-row { margin-top: auto; }
 
 /* The TV above, the card under it with all the room that is left. */

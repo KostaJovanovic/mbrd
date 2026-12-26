@@ -102,7 +102,7 @@ function turnOff(big: SVGSVGElement): void {
     { transform: 'none', filter: 'brightness(1)' },
     { transform: 'scale(1, 0.012)', filter: 'brightness(4)', offset: 0.5 },
     { transform: 'scale(0.012, 0.012)', filter: 'brightness(6)' },
-  ], { duration: 380, easing: 'ease-in' }).onfinish = off;
+  ], { duration: 130, easing: 'ease-in' }).onfinish = off;
 }
 
 /** A line across the glass that opens into the picture. */
@@ -113,7 +113,7 @@ function turnOn(big: SVGSVGElement): void {
     { transform: 'scale(0.4, 0.008)', filter: 'brightness(5)' },
     { transform: 'scale(1, 0.012)', filter: 'brightness(4)', offset: 0.35 },
     { transform: 'none', filter: 'brightness(1)' },
-  ], { duration: 420, easing: 'ease-out' });
+  ], { duration: 150, easing: 'ease-out' });
 }
 
 /** Off every board, with the way back a delete has. */
