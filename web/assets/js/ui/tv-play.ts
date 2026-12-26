@@ -1,10 +1,10 @@
-// The TV in its box, to play with: the dial and the strip tune it, the knobs
-// turn, the buttons spoil the picture, the glass bends under a finger. Only the
+// The TV in its box, to play with: the dial and the strip tune it, the sliders
+// slide, the buttons spoil the picture, the glass bends under a finger. Only the
 // big one; the TV on the board stays a drawing (canvas/tv.ts).
 
 import { quality } from '../quality.ts';
 import { CHANNELS, tvIsOn } from '../tv.ts';
-import { dialAt, SCREEN, setTvChannel, tuneTv, tvChannel } from '../canvas/tv.ts';
+import { dialAt, FADER, SCREEN, SET, setTvChannel, slide, tuneTv, tvChannel } from '../canvas/tv.ts';
 import { clamp, reducedMotion, svgEl, uid } from '../util.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { BALL, BAT, COURT, isWon, newGame, play } from './tv-tennis.ts';
@@ -38,8 +38,6 @@ export type TvPlay = {
   stop(): void,
 };
 
-/** How far a knob turns each way from straight up. */
-const TURN = 135;
 /** How wide a finger's dent is, and how deep. Deeper than a third of the width
  *  and the picture folds over itself. */
 const BEND_R = 88, BEND = 44;
@@ -115,7 +113,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   svg.querySelector('defs')!.append(filter);
 
   // ── What is where.
-  let at = tvChannel(), sound = 0.06, light = 0.65;
+  let at = tvChannel(), [sound, light] = SET;
   let game: ReturnType<typeof newGame> | null = null;
   /** Seconds of static left of a change made from the card. */
   let zap = 0;
@@ -314,9 +312,9 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
 
   // More to take hold of than is drawn, for a finger.
   const reach = (node: SVGElement, shape: SVGElement) => { shape.setAttribute('class', 'tv-reach'); node.append(shape); };
-  for (const node of svg.querySelectorAll<SVGGElement>('.tv-dial, .tv-knob, .tv-key')) {
+  for (const node of svg.querySelectorAll<SVGGElement>('.tv-dial, .tv-key')) {
     const c = node.querySelector('.tv-cap') ?? node.querySelector('circle')!, big = node.matches('.tv-dial');
-    reach(node, svgEl('circle', { cx: c.getAttribute('cx')!, cy: node.dataset.y ?? c.getAttribute('cy')!, r: big ? 22 : node.matches('.tv-knob') ? 14 : 9.3 }));
+    reach(node, svgEl('circle', { cx: c.getAttribute('cx')!, cy: node.dataset.y ?? c.getAttribute('cy')!, r: big ? 22 : 9.3 }));
   }
   const dial = get('.tv-dial'), strip = get('.tv-strip');
   reach(strip, svgEl('rect', { x: 10, y: 295, width: 372, height: 28 }));
@@ -335,14 +333,20 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   byWheel(strip, by => { sweep = null; tune(at + by * 0.0008); }, rest);
 
   let hush = 0;
-  const knob = (node: SVGGElement, label: string, now: () => number, set: (v: number) => void) => {
+  const fader = (node: SVGGElement, label: string, now: () => number, set: (v: number) => void) => {
     const paint = () => {
-      node.querySelector('path')!.setAttribute('transform', `rotate(${now() * 2 * TURN - TURN} ${node.dataset.x} ${node.dataset.y})`);
+      slide(node, now());
       node.setAttribute('aria-valuenow', String(Math.round(now() * 16)));
     };
     const to = (v: number) => { set(clamp(v, 0, 1)); paint(); };
     slider(node, label, 0, 16);
-    turning(node, by => to(now() + by / (2 * TURN)));
+    node.setAttribute('aria-orientation', 'vertical');
+    hold(node, p => {
+      // The cap comes to a press beside it, and stays put under one on it.
+      const under = 1 - (p.y - FADER.top) / FADER.length, from = Math.abs(under - now()) * FADER.length < 6 ? now() : under;
+      to(from);
+      return q => to(from + (p.y - q.y) / FADER.length);
+    });
     byWheel(node, by => to(now() + by * 0.0006));
     byKey(node, key => {
       const by = { ArrowUp: 1, ArrowDown: -1 }[key];
@@ -351,8 +355,9 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     });
     paint();
   };
-  const knobs = svg.querySelectorAll<SVGGElement>('.tv-knob');
-  knob(knobs[0], 'Sound', () => sound, v => {
+  const faders = svg.querySelectorAll<SVGGElement>('.tv-fader');
+  for (const [i, node] of faders.entries()) reach(node, svgEl('rect', { x: 390.5 + i * 20, y: FADER.top - 9, width: 19, height: FADER.length + 18, rx: 3 }));
+  fader(faders[0], 'Sound', () => sound, v => {
     sound = v;
     const loud = Math.round(v * 16);
     bars.forEach((b, i) => b.classList.toggle('is-lit', i < loud));
@@ -361,7 +366,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     clearTimeout(hush);
     hush = window.setTimeout(() => volume.classList.remove('is-up'), 1400);
   });
-  knob(knobs[1], 'Light', () => light, v => { light = v; paintLook(); });
+  fader(faders[1], 'Light', () => light, v => { light = v; paintLook(); });
 
   let rolling: Animation | null = null;
   function paintRoll(): void {

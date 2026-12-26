@@ -30,9 +30,10 @@
 /* Played with, in the box (ui/tv-play.ts). */
 /* On the whole drawing: Chrome does not take touch-action from a part of one. */
 .tv.is-live { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.is-live :is(.tv-dial, .tv-knob, .tv-strip, .tv-key) { outline: none; }
-.is-live :is(.tv-dial, .tv-knob) { cursor: grab; }
-.is-live .is-held { cursor: grabbing; }
+.is-live :is(.tv-dial, .tv-fader, .tv-strip, .tv-key) { outline: none; }
+.is-live .tv-dial { cursor: grab; }
+.is-live .tv-fader { cursor: ns-resize; }
+.is-live .tv-dial.is-held { cursor: grabbing; }
 .is-live .tv-strip { cursor: ew-resize; }
 .is-live .tv-key { cursor: pointer; }
 .is-live .tv-glass { cursor: default; }

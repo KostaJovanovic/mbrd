@@ -60,6 +60,13 @@ function dialMark(i: number): SVGGElement {
   return g;
 }
 
+/** The two sliders, sound and light: where the middle of a cap goes from and to. */
+export const FADER = { top: 164, length: 42 };
+/** Where they stand until somebody moves them, 0 to 1. */
+export const SET = [0.06, 0.65];
+export const slide = (fader: Element, to: number) =>
+  fader.querySelector('.tv-slide')!.setAttribute('transform', `translate(0 ${FADER.top + (1 - to) * FADER.length})`);
+
 /** A TV, showing what is on. paintTvs() keeps it right from then on. */
 export function buildTv(): SVGSVGElement {
   const id = uid('tv');
@@ -89,7 +96,7 @@ export function buildTv(): SVGSVGElement {
   glass.append(svgEl('rect', { ...OVER, fill: '#1b211f' }), on, svgEl('rect', { ...OVER, fill: `url(#${id}v)` }),
     svgEl('path', { d: `M${OVER.x} ${OVER.y}H183L94 291H${OVER.x}Z`, fill: '#fff', opacity: 0.05 }));
 
-  // The loudspeaker, the dial with its needle, and the knobs.
+  // The loudspeaker, the dial with its needle, the sliders and the buttons.
   let ticks = '';
   for (let i = -3; i <= CHANNELS.length * 10 - 7; i++) ticks += `M${dialX(i / 10)} 299v5`;
   const strip = svgEl('g', { class: 'tv-strip' }), dial = svgEl('g', { class: 'tv-dial', 'data-x': 410, 'data-y': 299 });
@@ -99,11 +106,14 @@ export function buildTv(): SVGSVGElement {
   // The knob that tunes it, turned to the channel.
   dial.append(circle(410, 300.5, 19.5, '#8f9394'), circle(410, 299, 19.5, '#f3f4f3'), svgEl('path', { class: 'tv-tuner', d: 'M410 292v-10', stroke: '#e2401f', 'stroke-width': 2.5 }));
   svg.append(glass, rect(390, 11, 40, 130, 0, `url(#${id}d)`), strip, dial);
-  for (const [i, turn] of [-120, 40].entries()) {
-    const y = 171 + i * 34, knob = svgEl('g', { class: 'tv-knob', 'data-x': 410, 'data-y': y });
-    knob.append(circle(410, y, 10, '#4e5254'), circle(410, y, 7.5, '#33363a'),
-      svgEl('path', { d: `M410 ${y - 1}v-7`, stroke: '#eeefee', 'stroke-width': 1.5, transform: `rotate(${turn} 410 ${y})` }));
-    svg.append(words(410, y - 14, ['sound', 'light'][i], 7, '#4a4d4e'), knob);
+  for (const [i, name] of ['sound', 'light'].entries()) {
+    const x = 400 + i * 20, fader = svgEl('g', { class: 'tv-fader' }), cap = svgEl('g', { class: 'tv-slide' });
+    let marks = '';
+    for (let k = 0; k <= 4; k++) marks += `M${x - 6} ${FADER.top + k * FADER.length / 4}h12`;
+    cap.append(rect(x - 7, -3.5, 14, 9, 2, '#8f9394'), rect(x - 7, -4.5, 14, 9, 2, '#33363a'), svgEl('path', { d: `M${x - 7} 0h14`, stroke: '#eeefee', 'stroke-width': 1.5 }));
+    fader.append(svgEl('path', { d: marks, stroke: '#8f9394', 'stroke-width': 0.9 }), rect(x - 1.5, FADER.top - 5, 3, FADER.length + 10, 1.5, '#17191a'), cap);
+    slide(fader, SET[i]);
+    svg.append(words(x, 152, name, 6.4, '#4a4d4e'), fader);
   }
   for (let i = 0; i < 4; i++) {
     const x = 400 + i % 2 * 20, y = 230 + (i >> 1) * 19, cap = circle(x, y, 7.5, '#f3f4f3'), key = svgEl('g', { class: 'tv-key' });
