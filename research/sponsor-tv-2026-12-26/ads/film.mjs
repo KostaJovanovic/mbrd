@@ -10,7 +10,7 @@ const here = fileURLToPath(new URL('.', import.meta.url)), root = here + '../../
 const { chromium } = createRequire(process.env.MBRD_DESKTOP ?? root + 'desktop/package.json')('playwright');
 const look = process.argv.includes('--look'), names = process.argv.slice(2).filter(a => !a.startsWith('--'));
 /** The second each still is taken at, and how hard each clip is pressed. */
-const ADS = { kosta: [0.2, 30], links: [7, 34], omar: [2.5, 34], analyser: [7.9, 34], horse: [8.1, 34] };
+const ADS = { kosta: [9, 36], links: [7, 34], omar: [2.5, 34], analyser: [7.9, 34], horse: [8.1, 34] };
 const FPS = 12, tmp = (process.env.TEMP ?? here) + '/tv-ads/';
 const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--allow-file-access-from-files'] });
 await Promise.all((names.length ? names : Object.keys(ADS)).map(async n => {

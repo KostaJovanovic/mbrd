@@ -55,11 +55,12 @@ button and a double click both open the pop-up. Dragging works as on any card.
   is moving *(suggested)*.
 - A paid channel will say "Sponsor" on the screen *(suggested)*.
 
-**Each channel is a short silent ad, 4 to 9 seconds, round and round**, made in
+**Each channel is a short silent ad, 8 to 10 seconds, round and round**, made in
 the look of the site it is for: not a recording of the site. No Sound button
 until the first one with sound. Light quality and reduced motion show a still.
 
-1. https://valjdakosta.com, its own button `linkback.gif` at full size
+1. https://valjdakosta.com: the site's own photos and their titles, in its
+   normal blue; not a holiday's colours
 2. https://link.valjdakosta.com
 3. https://omarzunic.com, a friend's
 4. https://analyser.valjdakosta.com
