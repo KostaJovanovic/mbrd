@@ -98,7 +98,7 @@ body::before {
   justify-content: center;
   gap: var(--inset);
   /* The text begins a sixth of the way down the window. */
-  padding: calc(100svh / 6) max(var(--inset), var(--safe-right, 0px)) max(var(--inset), var(--safe-bottom, 0px)) max(var(--inset), var(--safe-left, 0px));
+  padding: calc(100svh / 6) calc(var(--inset) + var(--safe-right, 0px)) calc(var(--inset) + var(--safe-bottom, 0px)) calc(var(--inset) + var(--safe-left, 0px));
 }
 .pn-side,
 .pn-body {
@@ -317,7 +317,7 @@ body::before {
   .pn {
     display: block;
     max-width: 700px;
-    margin: calc(100svh / 6) auto max(var(--inset), var(--safe-bottom, 0px));
+    margin: calc(100svh / 6) auto calc(var(--inset) + var(--safe-bottom, 0px));
     padding: 0;
     border: var(--hairline) solid var(--rule-2);
     border-radius: var(--leaf);

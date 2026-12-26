@@ -350,6 +350,8 @@ public class BoardActivity extends BridgeActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(p.paper);
+        // Dark already: Android's own darkening made it a lighter grey than the bands.
+        if (Build.VERSION.SDK_INT >= 29) scroll.setForceDarkAllowed(false);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);

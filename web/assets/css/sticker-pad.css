@@ -6,8 +6,8 @@
 
 .sticker-window {
   z-index: var(--z-overlay);
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   width: min(320px, calc(100vw - 32px));
   max-height: min(68vh, 560px);
   overflow: hidden;

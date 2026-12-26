@@ -18,10 +18,10 @@
    sidebar's own distance from the edge (sidebar.css). */
 .library-panel {
   position: absolute;
-  top: max(var(--panel-inset), env(safe-area-inset-top));
-  right: max(var(--panel-inset), env(safe-area-inset-right));
-  bottom: max(var(--panel-inset), env(safe-area-inset-bottom));
-  left: max(var(--panel-inset), env(safe-area-inset-left));
+  top: calc(var(--panel-inset) + env(safe-area-inset-top));
+  right: calc(var(--panel-inset) + env(safe-area-inset-right));
+  bottom: calc(var(--panel-inset) + env(safe-area-inset-bottom));
+  left: calc(var(--panel-inset) + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   background: var(--paper-card);
@@ -427,7 +427,7 @@
   .library-selectbar {
     flex-wrap: wrap;
     min-height: 0;
-    padding: max(8px, env(safe-area-inset-top)) 12px 8px 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px 6px;
     gap: 6px;
   }
   .library-head .library-close { order: 0; }
@@ -443,11 +443,11 @@
   .library-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
   }
   /* The list on a phone: the date under the name, and no column heads (the
      sort button in the head does their job). */
-  .is-list .library-grid { padding: 0 6px max(16px, env(safe-area-inset-bottom)); }
+  .is-list .library-grid { padding: 0 6px calc(16px + env(safe-area-inset-bottom)); }
   .is-list .library-cols { display: none; }
   .is-list .library-open {
     grid-template-columns: 48px minmax(0, 1fr);
@@ -461,5 +461,5 @@
   .is-list .library-check { left: 18px; }
   .is-list .library-cloud { left: 38px; }
   .is-list .library-locate { right: 48px; }
-  .library-foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .library-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }

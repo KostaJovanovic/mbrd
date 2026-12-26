@@ -5,8 +5,8 @@
    Two DOM scrollers covering the canvas, toggled by data-feed-lens on <html>.
    Keyed off attribute not width — entry is a manual choice, tablets get them too. */
 #mobile-feed, #mobile-playlist {
-  --feed-inset-top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + 20px);
-  --feed-inset-bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock)) + var(--chrome-button-h) + 12px);
+  --feed-inset-top: calc(calc(12px + env(safe-area-inset-top)) + var(--chrome-button-h) + 20px);
+  --feed-inset-bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--chrome-button-h) + 12px);
   display: none;
   position: fixed;
   inset: 0;
@@ -21,14 +21,19 @@
   contain: layout paint;
   -webkit-overflow-scrolling: touch;
 }
-/* Behind both, and behind the clock over them (base.css). */
+/* Behind both, and behind the clock over them (base.css). Solid down to the
+   clock's foot here: lines of text pass under it, and made it unreadable. */
 :root[data-board-mode="mobile"] { --under-clock: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+:root[data-board-mode="mobile"] body::before {
+  height: calc(var(--safe-top) * 1.4);
+  background: linear-gradient(var(--under-clock) 65%, transparent);
+}
 #mobile-feed { --feed-w: 940px; }
 #mobile-playlist {
   --feed-w: 520px;
   --pl-gutter: clamp(14px, 4.5vw, 22px);
   /* Clears the now-playing bar at the foot */
-  --feed-inset-bottom: calc(calc(max(16px, env(safe-area-inset-bottom)) + var(--dock)) + 78px);
+  --feed-inset-bottom: calc(calc(16px + max(env(safe-area-inset-bottom), var(--dock))) + 78px);
 }
 
 :root[data-board-mode="mobile"]:not([data-feed-lens="playlist"]) #mobile-feed { display: block; }
@@ -46,7 +51,7 @@
 @media not all and (max-width: 600px) {
   #mobile-playlist { transition: padding-left var(--dur-base) var(--ease); }
   :root.is-sidebar-open #mobile-playlist {
-    padding-left: calc(max(var(--panel-inset), env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px));
+    padding-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px));
   }
 }
 
@@ -985,8 +990,8 @@
    sticker pad and header edit bar through ui/panel-stack.ts. */
 .player-window {
   z-index: var(--z-overlay);
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   width: min(340px, calc(100vw - 32px));
   max-height: min(72vh, 620px);
   overflow: hidden;
@@ -1183,7 +1188,7 @@
      handle. The pen bar stands on the handle, its buttons narrowing to fit. */
   #pen-bar {
     top: auto;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock) + var(--bar-h) + var(--bar-gap));
+    bottom: calc(12px + max(env(safe-area-inset-bottom), var(--dock)) + var(--bar-h) + var(--bar-gap));
     gap: 0;
     width: max-content;
     max-width: calc(100vw - 24px);
@@ -1194,8 +1199,8 @@
   .pen-inks { gap: 0; }
   /* A phone shows only the way up one board: a trail will not fit. */
   #board-path {
-    top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + var(--bar-gap));
-    left: max(12px, env(safe-area-inset-left));
+    top: calc(calc(12px + env(safe-area-inset-top)) + var(--chrome-button-h) + var(--bar-gap));
+    left: calc(12px + env(safe-area-inset-left));
     max-width: calc(100vw - 24px);
     padding-right: 3px;
   }
@@ -1203,9 +1208,9 @@
   #board-path .path-up { display: block; }
   #toolbar {
     top: auto;
-    left: calc(max(12px, env(safe-area-inset-left)) + var(--chrome-button-w) + var(--bar-gap));
-    right: calc(max(12px, env(safe-area-inset-right)) + var(--history-w) + var(--bar-gap));
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
+    left: calc(calc(12px + env(safe-area-inset-left)) + var(--chrome-button-w) + var(--bar-gap));
+    right: calc(calc(12px + env(safe-area-inset-right)) + var(--history-w) + var(--bar-gap));
+    bottom: calc(12px + max(env(safe-area-inset-bottom), var(--dock)));
     /* The desktop's room (chrome.css) does not apply: the handle's own insets are the room. */
     max-width: none;
     translate: none;
@@ -1215,8 +1220,8 @@
   }
   /* The Playlist has no bin or history, so the handle runs edge to edge. */
   :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar {
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
   }
   :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar-tools {
     left: 0;
@@ -1227,7 +1232,7 @@
   #mobile-playlist .feed-sheet { width: calc(100vw - 24px); }
   #mobile-playlist {
     /* The last row scrolls clear of the handle and the player. */
-    --feed-inset-bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock))
+    --feed-inset-bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock)))
                               + var(--bar-h) + var(--bar-gap) + 78px);
   }
   /* Two ids, to beat the chrome.css rule that hides it. */
@@ -1282,13 +1287,13 @@
   /* The player stacks above the foot strip. --foot-left / --foot-right are set
      in chrome.css. */
   #nowplaying {
-    bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock)) + var(--bar-h) + var(--bar-gap));
+    bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + var(--bar-gap));
     --np-w: calc(100vw - var(--foot-left) - var(--foot-right));
   }
   /* A third tier while the drawer is out. Needs #toolbar before #nowplaying in
      index.html. It moves, not fades: a playing transport must stay reachable. */
   #toolbar.is-open ~ #nowplaying {
-    bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock))
+    bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock)))
                  + var(--bar-h) + var(--bar-gap)
                  + var(--tools-h) + var(--bar-gap));
   }
@@ -1297,54 +1302,54 @@
 
   /* Here a panel leaves no room beside it, so the player hides. */
   :is(#sidebar, #header-panel).is-open ~ #nowplaying {
-    --foot-left: max(12px, env(safe-area-inset-left));
-    --foot-right: max(12px, env(safe-area-inset-right));
-    bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock)) + var(--bar-h) + var(--bar-gap));
+    --foot-left: calc(12px + env(safe-area-inset-left));
+    --foot-right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + var(--bar-gap));
     opacity: 0;
     pointer-events: none;
   }
 
   /* Menu top left, as at every width: the foot is full. */
   #menu-btn {
-    top: max(12px, env(safe-area-inset-top));
-    left: max(12px, env(safe-area-inset-left));
+    top: calc(12px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
   }
   #mobile-find-btn {
-    top: max(12px, env(safe-area-inset-top));
-    right: max(12px, env(safe-area-inset-right));
+    top: calc(12px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
     left: auto;
   }
   #mobile-header-edit-btn:not([hidden]) ~ #mobile-find-btn {
-    right: calc(max(12px, env(safe-area-inset-right)) + var(--chrome-button-w) + 8px);
+    right: calc(calc(12px + env(safe-area-inset-right)) + var(--chrome-button-w) + 8px);
   }
   #mobile-header-edit-btn {
-    top: max(12px, env(safe-area-inset-top));
-    right: max(12px, env(safe-area-inset-right));
+    top: calc(12px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
     left: auto;
   }
 
   /* Drawer bottom left, as at every width. */
   #drawer-dock {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
-    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(12px + max(env(safe-area-inset-bottom), var(--dock)));
+    left: calc(12px + env(safe-area-inset-left));
   }
   /* Undo/redo in the other corner, within thumb reach. Still a child of
      #drawer-dock, so it fades and hides with it. */
   #history-ctl {
     position: fixed;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
-    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(12px + max(env(safe-area-inset-bottom), var(--dock)));
+    right: calc(12px + env(safe-area-inset-right));
   }
   #drawer-btn, #history-ctl { height: var(--bar-h); }
 
   /* The toast clears the button row. */
-  #toast { bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock)) + var(--bar-h) + 12px); }
+  #toast { bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + 12px); }
   /* Lifted clear of the button row it opens from. */
   #drawer-window {
     width: min(360px, calc(100vw - 24px));
     max-height: min(60vh, 460px);
-    left: max(12px, env(safe-area-inset-left));
-    bottom: calc(calc(max(12px, env(safe-area-inset-bottom)) + var(--dock)) + var(--bar-h) + 10px);
+    left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + 10px);
   }
   /* While a card is carried out, the window is most of the screen, so nearly
      clear (desktop: 30%). Not 0: it still takes the drop, which cancels. */
@@ -1352,9 +1357,9 @@
 
   /* Top right: #corner grows downwards from its pin. */
   #corner {
-    top: max(12px, env(safe-area-inset-top));
+    top: calc(12px + env(safe-area-inset-top));
     bottom: auto;
-    right: max(12px, env(safe-area-inset-right));
+    right: calc(12px + env(safe-area-inset-right));
   }
   /* The ruler goes under the view controls, turned over: baseline against the
      controls, number at the foot. */
@@ -1366,11 +1371,11 @@
   #hud { display: none; }
 
   /* Under the view controls: beside them they would overlap. */
-  #busy { top: calc(max(12px, env(safe-area-inset-top)) + 46px); }
+  #busy { top: calc(calc(12px + env(safe-area-inset-top)) + 46px); }
 
   /* Full width and high, so the keyboard does not cover results. */
   #search {
-    top: max(10px, env(safe-area-inset-top));
+    top: calc(10px + env(safe-area-inset-top));
     left: 10px;
     right: 10px;
     width: auto;

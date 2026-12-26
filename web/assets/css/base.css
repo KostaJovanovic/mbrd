@@ -18,7 +18,9 @@
   --z-splash:      90;
 
   /* A phone's clock, camera and gesture bar, which the page runs under. 0
-     elsewhere. Script reads these (safeArea(), util.ts). */
+     elsewhere. Script reads these (safeArea(), util.ts). Only the board goes
+     there: furniture ADDS the strip to its own gap (12px + env()), never
+     max(), which let the buttons move up against the clock. */
   --safe-top:    env(safe-area-inset-top, 0px);
   --safe-right:  env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

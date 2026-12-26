@@ -15,8 +15,8 @@
   align-items: center;
   gap: 8px;
   /* The panels' side inset (sidebar.css). */
-  padding: 4px max(var(--panel-inset), env(safe-area-inset-right))
-           max(4px, env(safe-area-inset-bottom)) max(var(--panel-inset), env(safe-area-inset-left));
+  padding: 4px calc(var(--panel-inset) + env(safe-area-inset-right))
+           calc(4px + env(safe-area-inset-bottom)) calc(var(--panel-inset) + env(safe-area-inset-left));
   min-height: var(--chrome-button-h);
   border-top: var(--hairline) solid var(--panel-edge);
   background: var(--paper-card);

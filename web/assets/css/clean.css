@@ -692,7 +692,7 @@
 #clean-bar {
   position: fixed;
   z-index: calc(var(--z-overlay) + 2);
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: calc(18px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -816,8 +816,8 @@
 #clean-top {
   position: fixed;
   z-index: calc(var(--z-overlay) + 2);
-  top: max(14px, env(safe-area-inset-top));
-  right: max(14px, env(safe-area-inset-right));
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1029,9 +1029,9 @@
    the tray (showBar(), clean.ts). */
 :root.is-cleaning.is-clean-chrome #corner {
   z-index: calc(var(--z-overlay) + 2);
-  top: max(14px, env(safe-area-inset-top));
+  top: calc(14px + env(safe-area-inset-top));
   bottom: auto;
-  left: max(14px, env(safe-area-inset-left));
+  left: calc(14px + env(safe-area-inset-left));
   right: auto;
   align-items: flex-start;
   opacity: 1;
@@ -1071,8 +1071,8 @@
   #clean-bar #clean-can::after { right: -2px; }
   #clean-bar #clean-can.is-shown { width: 56px; margin-right: 2px; }
   #clean-top {
-    top: max(10px, env(safe-area-inset-top));
-    right: max(10px, env(safe-area-inset-right));
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
     gap: 6px;
   }
   /* Glyph only; the aria-label keeps the name. */
@@ -1085,7 +1085,7 @@
   /* Same inset as the count. Never `right` here: left and right would stretch
      the box across the board, catching presses. */
   :root.is-cleaning.is-clean-chrome #corner {
-    top: max(10px, env(safe-area-inset-top));
-    left: max(10px, env(safe-area-inset-left));
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(10px + env(safe-area-inset-left));
   }
 }

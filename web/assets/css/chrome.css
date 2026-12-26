@@ -16,8 +16,8 @@
 #corner {
   position: fixed;
   z-index: var(--z-chrome);
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -130,12 +130,12 @@
 #toolbar {
   /* The room the bar is centred in: clear of the corner buttons and of an open
      panel. ui/toolbar.ts drops words, then rarer tools, as it shrinks. */
-  --tb-left: calc(max(16px, env(safe-area-inset-left)) + var(--chrome-button-w) + 12px);
-  --tb-right: calc(max(16px, env(safe-area-inset-right)) + var(--chrome-button-w) + 12px);
+  --tb-left: calc(calc(16px + env(safe-area-inset-left)) + var(--chrome-button-w) + 12px);
+  --tb-right: calc(calc(16px + env(safe-area-inset-right)) + var(--chrome-button-w) + 12px);
   position: fixed;
   z-index: var(--z-chrome);
   /* Level with an open panel's top (sidebar.css), as the foot row is with its bottom. */
-  top: max(var(--panel-inset), env(safe-area-inset-top));
+  top: calc(var(--panel-inset) + env(safe-area-inset-top));
   left: calc((var(--tb-left) + 100vw - var(--tb-right)) / 2);
   max-width: calc(100vw - var(--tb-left) - var(--tb-right));
   translate: -50% 0;
@@ -164,10 +164,10 @@
 #toolbar.is-resizing { transition: none; }
 /* A panel takes its side of the room, and the bar centres in what is left. */
 #sidebar.is-open ~ #toolbar {
-  --tb-left: calc(max(var(--panel-inset), env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
+  --tb-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
 }
 #header-panel.is-open ~ #toolbar {
-  --tb-right: calc(max(var(--panel-inset), env(safe-area-inset-right)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
+  --tb-right: calc(calc(var(--panel-inset) + env(safe-area-inset-right)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
 }
 
 /* ui/toolbar.ts's steps as room shrinks: words, icons only, then rarer tools
@@ -259,7 +259,7 @@
 #pen-bar {
   position: fixed;
   z-index: var(--z-chrome);
-  top: calc(max(var(--panel-inset), env(safe-area-inset-top)) + var(--toolbar-h) + 8px);
+  top: calc(calc(var(--panel-inset) + env(safe-area-inset-top)) + var(--toolbar-h) + 8px);
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -334,8 +334,8 @@
 #board-path {
   position: fixed;
   z-index: var(--z-chrome);
-  top: calc(max(var(--panel-inset), env(safe-area-inset-top)) + var(--toolbar-h) + 8px);
-  left: max(var(--panel-inset), env(safe-area-inset-left));
+  top: calc(calc(var(--panel-inset) + env(safe-area-inset-top)) + var(--toolbar-h) + 8px);
+  left: calc(var(--panel-inset) + env(safe-area-inset-left));
   max-width: min(46vw, 560px);
   display: flex;
   align-items: center;
@@ -400,9 +400,9 @@
   --foot-bin-w: calc(var(--chrome-button-w) + 8px + var(--history-w));
   --foot-corner-w: 214px;
   --foot-gap: 12px;
-  --foot-left: calc(max(16px, env(safe-area-inset-left))
+  --foot-left: calc(calc(16px + env(safe-area-inset-left))
                     + var(--foot-bin-w) + var(--foot-gap));
-  --foot-right: calc(max(16px, env(safe-area-inset-right))
+  --foot-right: calc(calc(16px + env(safe-area-inset-right))
                      + var(--foot-corner-w) + var(--foot-gap));
 }
 /* The Mobile board draws no zoom cluster, and the Playlist no bin row. */
@@ -415,7 +415,7 @@
 #nowplaying {
   position: fixed;
   z-index: var(--z-chrome);
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   /* On the element, so a rule that moves the insets for this bar moves this too. */
   --np-w: min(520px, 100vw - var(--foot-left) - var(--foot-right));
   box-sizing: border-box;
@@ -520,12 +520,12 @@
    stopped. #sidebar and #header-panel must precede #nowplaying in index.html
    (sibling combinator). It narrows instead of stepping up a row. */
 #sidebar.is-open ~ #nowplaying {
-  --foot-left: calc(max(var(--panel-inset), env(safe-area-inset-left))
+  --foot-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left))
                     + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
 /* The masthead panel is the same object from the other side. */
 #header-panel.is-open ~ #nowplaying {
-  --foot-right: calc(max(var(--panel-inset), env(safe-area-inset-right))
+  --foot-right: calc(calc(var(--panel-inset) + env(safe-area-inset-right))
                      + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
 
@@ -533,8 +533,8 @@
    it, so the gap is the screen edge. */
 @media (max-width: 700px) {
   #nowplaying {
-    --foot-left: max(12px, env(safe-area-inset-left));
-    --foot-right: max(12px, env(safe-area-inset-right));
+    --foot-left: calc(12px + env(safe-area-inset-left));
+    --foot-right: calc(12px + env(safe-area-inset-right));
   }
 }
 
@@ -673,9 +673,9 @@
 #tour, #tour-editor {
   position: fixed;
   z-index: var(--z-chrome-over);
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
+  left: calc(16px + env(safe-area-inset-left));
+  right: calc(16px + env(safe-area-inset-right));
   margin-inline: auto;
   display: flex;
   flex-direction: column;
@@ -713,15 +713,15 @@
 }
 /* Above the player: its height at this padding (76px) plus its edge gap. */
 #nowplaying:not([hidden]) ~ #tour {
-  bottom: calc(calc(max(14px, env(safe-area-inset-bottom)) + var(--dock)) + 76px);
+  bottom: calc(calc(14px + max(env(safe-area-inset-bottom), var(--dock))) + 76px);
 }
 /* Out of the panels' way: it moves rather than narrows. */
 #sidebar.is-open ~ #tour {
-  left: calc(max(var(--panel-inset), env(safe-area-inset-left))
+  left: calc(calc(var(--panel-inset) + env(safe-area-inset-left))
              + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
 }
 #header-panel.is-open ~ #tour {
-  right: calc(max(var(--panel-inset), env(safe-area-inset-right))
+  right: calc(calc(var(--panel-inset) + env(safe-area-inset-right))
               + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
 }
 
@@ -882,7 +882,7 @@
 #pick-done {
   position: fixed;
   z-index: calc(var(--z-overlay) + 2);
-  top: max(14px, env(safe-area-inset-top));
+  top: calc(14px + env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;
   display: none;
@@ -891,10 +891,10 @@
 :root.is-picking #pick-done { display: inline-flex; }
 
 /* The panels and player are invisible on a tour, so undo the bar's dodges. */
-:root.is-touring #sidebar.is-open ~ #tour { left: max(16px, env(safe-area-inset-left)); }
-:root.is-touring #header-panel.is-open ~ #tour { right: max(16px, env(safe-area-inset-right)); }
+:root.is-touring #sidebar.is-open ~ #tour { left: calc(16px + env(safe-area-inset-left)); }
+:root.is-touring #header-panel.is-open ~ #tour { right: calc(16px + env(safe-area-inset-right)); }
 :root.is-touring #nowplaying:not([hidden]) ~ #tour {
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
 }
 
 /* ---------------------------------------------------------------------------
