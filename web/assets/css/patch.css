@@ -194,10 +194,12 @@ body {
   gap: 2px 12px;
   margin-bottom: 12px;
 }
-/* A crowned release: its number and name, both pictures, the number twice as tall
-   as a digit in a plain name. Heights are given, so nothing jumps when they load. */
-.pn-letters img { width: auto; height: 1.52em; }
-.pn-letters img + img { height: .8em; margin-left: .25em; }
+/* A crowned release: its number and name, both pictures. An em here is the number,
+   twice as tall as a digit in a plain name; the name's two rows match it, and only
+   the tail of the g hangs below. */
+.pn-letters { font-size: min(calc(var(--title) * 1.52), 9.8vw); white-space: nowrap; }
+.pn-letters img { width: auto; height: 1em; }
+.pn-letters img + img { height: 1.111em; vertical-align: -.111em; }
 .pn-when {
   display: flex;
   gap: 12px;

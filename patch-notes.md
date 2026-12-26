@@ -51,10 +51,10 @@ Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
 commit numbers promoted to a major release - `1.0`, `2.0` and so on. To crown
 one, commit with `save.bat crown "message"`, which adds the number itself, and
 give that day the boldest codename on the page. Under its `date:` it has a line
-`letters: 1.0`, which prints the number and the codename as pictures in Collage
-letters: `patch-1.0.webp` and `patch-first-edition.webp` in `web/assets/img/`,
-made on /collage with no paper, no scraps, `Overlap` on, and a low `Weight` for
-the number.
+`letters: v1.0`, which prints the number and the codename as pictures in Collage
+letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
+`web/assets/img/`, made on /collage with no paper, no scraps, `Overlap` on, and a
+low `Weight` for the number. The name is set in two rows, as tall as the number.
 
 ## One group per day
 
@@ -188,10 +188,10 @@ back to the board.
 
 ## Releases
 
-## First Edition
-version: 0.921 - 1.0
+## And then, there was something.
+version: 0.921 - 1.1
 date: 25 December 2026
-letters: 1.0
+letters: v1.0
 
 This is mbrd 1.0. It has a new look: plain greys until the board has photos to
 take its colours from, a new serif, a charcoal dark theme, and fences drawn
