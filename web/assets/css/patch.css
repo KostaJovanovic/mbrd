@@ -51,10 +51,10 @@ body {
   overflow: clip;
   pointer-events: none;
 }
-/* The flowers scroll a little slower than the page, the paper under them slower
+/* The flowers scroll slower than the page, the paper under them slower
    still. patch.js moves both where there is no scroll() timeline, which is Firefox. */
-.pn-grain { --slower: .3; }
-.pn-drift { --slower: .15; height: 100%; opacity: .7; }
+.pn-grain { --slower: .51; }
+.pn-drift { --slower: .405; height: 100%; opacity: .7; }
 .pn-grain, .pn-drift { will-change: transform; }
 /* Behind the check: with no timeline it would jump to its end at once. */
 @supports (animation-timeline: scroll()) {

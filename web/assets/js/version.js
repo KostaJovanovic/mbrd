@@ -1,5 +1,5 @@
 ﻿// Stamped by save.bat on every commit - do not edit these two lines by hand.
-export const COMMIT_COUNT = 963;
+export const COMMIT_COUNT = 964;
 export const VERSION = '1.0';
 
 // Commits crowned as major releases, ascending. `save.bat crown "message"`

@@ -1,4 +1,4 @@
-// The flowers and the paper behind /patch. The flowers scroll a little slower than
+// The flowers and the paper behind /patch. The flowers scroll slower than
 // the page and the paper under them slower still. They lie in rows down the whole
 // page, and a row holds its flowers only while it is near the window. The rows
 // come from tools/gen-patch-page.mjs, in the page's <template>.
