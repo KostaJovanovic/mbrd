@@ -29,6 +29,7 @@ import {
 import { DEFAULT_SETTINGS } from '../board-model.ts';
 import { DEFAULT_PALETTE_SOURCES } from '../board-schema.ts';
 import { customNumber, pieceByName, tierSwitch } from './wallpaper-pieces.ts';
+import { onHomeScreen } from './get-app.ts';
 import { DEFAULT_WHIMSY, WHIMSY } from './look.ts';
 import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
@@ -338,6 +339,11 @@ export const SECTIONS: Section[] = [
       { type: 'buttons', advanced: true, buttons: [
         { cmd: 'export-canvas', label: 'Save as JSON Canvas', closesPanel: true,
           title: () => 'A .canvas file and its pictures, zipped, for Obsidian and other canvas apps' },
+      ] },
+      // The website only, and not once it is on an iPhone's Home Screen.
+      { type: 'buttons', belowFold: true, when: () => !isDesktop() && !onHomeScreen(), buttons: [
+        { cmd: 'get-app', label: 'Get the app', closesPanel: true,
+          title: () => 'mbrd for Windows, macOS, Linux and Android, and for an iPhone’s Home Screen' },
       ] },
     ],
   },
@@ -681,10 +687,6 @@ export const SECTIONS: Section[] = [
       { type: 'buttons', buttons: [
         { cmd: 'report-problem', label: 'Report a problem',
           title: () => 'Copy the version, the browser and the last errors, then open the issues page to paste them into' },
-      ] },
-      { type: 'buttons', when: () => !isDesktop(), buttons: [
-        { cmd: 'get-app', label: 'Get the app', closesPanel: true,
-          title: () => 'mbrd for Windows, macOS, Linux and Android, on GitHub. Opens in a new tab' },
       ] },
       { type: 'buttons', when: isDesktop, buttons: [
         // The answer appears elsewhere, differently per app, so the hint names no place.

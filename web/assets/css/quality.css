@@ -307,6 +307,7 @@
 /* Scrims to 78%, using --scrim: --ink is near white in the dark. */
 @media (prefers-contrast: more) {
   #ask::backdrop,
+  #app-box::backdrop,
   #credits::backdrop,
   #inventory::backdrop,
   #link-props::backdrop,

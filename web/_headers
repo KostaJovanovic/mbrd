@@ -68,13 +68,14 @@
 #                              IS checked against font-src
 #
 # ---------------------------------------------------------------------------
-# connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com
+# connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com
 # ---------------------------------------------------------------------------
 #
 #   'self'      — sw.js caching, stickers.svg fetch
 #   blob:       — pigments.ts fetches blob URLs for createImageBitmap
 #   jsdelivr    — ffmpeg core (optimize/media.ts: the probe, and the fetch it hash-checks)
 #   googleapis  — share link: upload to / download from Google Drive
+#   api.github  — Get the app: the newest files' addresses (ui/get-app.ts)
 #
 # accounts.google.com is NOT here — the sign-in popup is a navigation, not a
 # fetch, governed by no CSP directive. tests/csp.test.js NOT_FETCHED list.
@@ -127,7 +128,7 @@
 # requests, require-trusted-types-for, report-to (no server).
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BTHc8/fepdzOyRGFRsI3TJ3o/VOKN5PwAYVDy2wY5aw=' 'sha256-cAjS2Z0m8QIhdqQA2aft5Zv4Z68HqsB5aOxOyLT5/xI=' 'sha256-VB9n+szT0IHe+xQSx5Ytsco4xg5D975rJ1K0bVHEKSk=' 'sha256-uvCBZcY4f9DxNUECjcV7ObPLKTkLMGe7JYQlf/0hOIw=' 'sha256-Q8ZzrQgcVPkApKR0qNf6mroKHffRQsjhyVVZIRu0QtU=' 'sha256-XOcyIJv496LiqcfoT06kLYuI1XC1TRvBAu0ascS9vGk=' 'sha256-IG54HeDka03/9FoRHhWuYF2mbxRiOnw/1Xh3JskiqxU=' 'sha256-bTPn4blCX+0p7n7e64A2hsGqKh7xcj+i5fnJQwcFsv8='; style-src 'self' 'sha256-/Ky4tEy9rHoRMFnFuG73oUt7DZzJBqKlsnrdgKJT5sg=' 'sha256-oxU/eyeo5k8NDEY1uy+DN3ens/uVYDQxaaH6GEwI5Ls=' 'sha256-WVROcydyLYqhMuH6jxOZogS+8Tq5U/eJNJHyjrGY+OM='; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://open.spotify.com https://i.scdn.co https://www.youtube.com; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-BTHc8/fepdzOyRGFRsI3TJ3o/VOKN5PwAYVDy2wY5aw=' 'sha256-cAjS2Z0m8QIhdqQA2aft5Zv4Z68HqsB5aOxOyLT5/xI=' 'sha256-VB9n+szT0IHe+xQSx5Ytsco4xg5D975rJ1K0bVHEKSk=' 'sha256-uvCBZcY4f9DxNUECjcV7ObPLKTkLMGe7JYQlf/0hOIw=' 'sha256-Q8ZzrQgcVPkApKR0qNf6mroKHffRQsjhyVVZIRu0QtU=' 'sha256-XOcyIJv496LiqcfoT06kLYuI1XC1TRvBAu0ascS9vGk=' 'sha256-IG54HeDka03/9FoRHhWuYF2mbxRiOnw/1Xh3JskiqxU=' 'sha256-bTPn4blCX+0p7n7e64A2hsGqKh7xcj+i5fnJQwcFsv8='; style-src 'self' 'sha256-/Ky4tEy9rHoRMFnFuG73oUt7DZzJBqKlsnrdgKJT5sg=' 'sha256-oxU/eyeo5k8NDEY1uy+DN3ens/uVYDQxaaH6GEwI5Ls=' 'sha256-WVROcydyLYqhMuH6jxOZogS+8Tq5U/eJNJHyjrGY+OM='; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com https://open.spotify.com https://i.scdn.co https://www.youtube.com; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://open.spotify.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'
 
 # Worker exemptions — removed rather than replaced, because _headers rules are
 # cumulative and two CSP values are intersected, not overridden. Each worker

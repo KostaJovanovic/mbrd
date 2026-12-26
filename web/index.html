@@ -770,6 +770,21 @@
   </div>
 </dialog>
 
+<!-- Get the app. The links, and which is first, are ui/get-app.ts's. -->
+<dialog id="app-box" aria-labelledby="app-title">
+  <h2 id="app-title" class="sheet-title">Get the app</h2>
+  <p id="app-why"></p>
+  <ol id="app-steps" hidden>
+    <li id="app-hold">Hold the address bar</li>
+    <li>Press Share</li>
+    <li>Press Add to Home Screen</li>
+  </ol>
+  <div id="app-main" class="ask-row"></div>
+  <button type="button" id="app-more" class="credits-row" aria-expanded="false" aria-controls="app-rest">More
+    <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></button>
+  <div id="app-rest" hidden></div>
+</dialog>
+
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one
      field. CSS gradients over --hue; see ui/color-picker.js. -->
 <dialog id="pick" aria-labelledby="pick-title">

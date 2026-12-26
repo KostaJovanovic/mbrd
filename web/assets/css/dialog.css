@@ -3,7 +3,7 @@
    (#compose) is no sheet. */
 
 /* Width overrides below tie on specificity and rely on document order. */
-#ask, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
+#ask, #app-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
@@ -16,13 +16,13 @@
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-#ask::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
+#ask::backdrop, #app-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
 #darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
   /* A tint, no blur: a blur is redone on every frame of a crop drag. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
-#ask p {
+:is(#ask, #app-box) p {
   margin: 0 0 18px;
   font-size: var(--t-body);
   color: var(--ink-2);
@@ -48,6 +48,12 @@
 }
 #ask-field { margin: 0 0 14px; }
 #ask-field[hidden] { display: none; }
+
+/* ── Get the app ── its rows are the credits' (.credits-row). */
+#app-more { margin-top: 8px; }
+#app-more[hidden] { display: none; }
+#app-rest > a { text-decoration: none; }
+#app-steps { margin: 0; padding-left: 1.4em; font-size: var(--t-body); line-height: 1.7; }
 
 /* ── Link properties ── name, then address with a Copy button. */
 .lp-label {
@@ -194,7 +200,8 @@ dialog:modal {
 dialog:focus { outline: none; }
 
 .ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.ask-row button {
+.ask-row[hidden] { display: none; }
+.ask-row :is(button, a) {
   flex: 1 1 0;
   min-height: calc(34px * var(--density));
   padding: 0 14px;
@@ -208,21 +215,22 @@ dialog:focus { outline: none; }
               transform var(--dur-base) var(--ease-back),
               color var(--dur-fast) var(--ease);
 }
-.ask-row button.primary { background: var(--accent); color: var(--accent-fg); }
+.ask-row a { display: grid; place-items: center; text-decoration: none; }
+.ask-row :is(button, a).primary { background: var(--accent); color: var(--accent-fg); }
 /* Irreversible: never give it the focus. */
 .ask-row button.danger { background: var(--danger); color: var(--paper-card); }
 @media (hover: hover) {
-  .ask-row button:hover { background: var(--paper-3); }
-  .ask-row button.primary:hover { background: var(--accent-press); color: var(--accent-fg); }
+  .ask-row :is(button, a):hover { background: var(--paper-3); }
+  .ask-row :is(button, a).primary:hover { background: var(--accent-press); color: var(--accent-fg); }
   .ask-row button.danger:hover {
     background: color-mix(in srgb, var(--danger) 88%, var(--ink));
     color: var(--paper-card);
   }
 }
-.ask-row button:active { transform: scale(var(--btn-press)); }
+.ask-row :is(button, a):active { transform: scale(var(--btn-press)); }
 /* It opens focused, so the ring is for the keyboard only. */
-.ask-row button:focus { outline: none; }
-.ask-row button:focus-visible {
+.ask-row :is(button, a):focus { outline: none; }
+.ask-row :is(button, a):focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: 2px;
 }
@@ -581,7 +589,7 @@ dialog:focus { outline: none; }
   color: var(--ink-3);
   transition: transform var(--dur-base) var(--ease);
 }
-#credits-more[aria-expanded="true"] .row-chevron { transform: rotate(90deg); }
+:is(#credits-more, #app-more)[aria-expanded="true"] .row-chevron { transform: rotate(90deg); }
 
 .credits-note {
   margin: 12px 0 0;

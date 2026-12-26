@@ -16,9 +16,6 @@ import { drawingEnabled, setDrawingEnabled } from '../canvas/pen.ts';
 import { BASE_ZOOM, onNarrowScreen, travelMs } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 
-/** Every app's download page, never one file, whose name carries its version.
- *  desktop/updates.ts opens the same page. */
-export const RELEASES = 'https://github.com/KostaJovanovic/mbrd/releases/latest';
 /** Where Report a problem sends somebody, with the details on their clipboard. */
 export const ISSUES = 'https://github.com/KostaJovanovic/mbrd/issues/new';
 import { togglePlayback } from '../canvas/audio.ts';
@@ -29,6 +26,7 @@ import {
 import { deleteStop, stopTourEdit, toggleTourEdit, tourEditing } from '../ui/tour-edit.ts';
 import { togglePlayerWindow } from '../ui/playlist.ts';
 import { openCredits } from '../ui/credits.ts';
+import { openGetApp } from '../ui/get-app.ts';
 import { openSitePage } from '../ui/site-page.ts';
 import { openInventory } from '../ui/inventory.ts';
 import { removeCustomWallpaper } from '../ui/wallpaper.ts';
@@ -219,8 +217,7 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     wallpaperRemove: () => removeCustomWallpaper(),
     timeline: () => toggleTimeline(),
     patchNotes: () => openSitePage('patch'),
-    // No leaving question (ui/leaving.ts): the button says where it goes.
-    getApp: () => { window.open(RELEASES, '_blank', 'noopener,noreferrer'); },
+    getApp: () => openGetApp(),
     checkUpdates,
     // Check, download, install and restart with no press between, for a board a
     // newer mbrd saved (reopenAfterUpdate() in storage.ts).

@@ -31,6 +31,8 @@ function externalHref(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
   const a = target.closest('a[href]');
   if (!(a instanceof HTMLAnchorElement)) return null;
+  // A download from Get the app leaves nothing (ui/get-app.ts).
+  if (a.closest('#app-box')) return null;
   // A link name being renamed in place is a caret target, not a destination.
   if (a.closest('.is-editing')) return null;
   let u: URL;
