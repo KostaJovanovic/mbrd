@@ -55,12 +55,12 @@ const WHY_HOME = 'On the Home Screen mbrd opens full screen, like any app, and S
 
 /** The heap a download brings down, in the order it lands: a wallpaper picture's
  *  name and part, its middle across in percent and up in px, its width, its
- *  turn, and whether it drifts like a leaf rather than drops. */
+ *  turn, and whether it drifts like a leaf rather than drops. No two alike. */
 const HEAP: readonly [name: string, part: number, x: number, y: number, width: number, turn: number, leaf?: boolean][] = [
-  ['blue-4', 1, 36, 14, 84, 20], ['pink-1', 7, 71, 12, 90, -30], ['pink-1', 1, 18, 8, 76, 12],
-  ['blue-4', 5, 88, 10, 80, 40], ['pink-1', 2, 53, 18, 88, -14], ['green-6', 1, 27, 54, 72, 30],
-  ['pink-6', 0, 80, 60, 80, 14], ['pink-6', 4, 44, 66, 82, -18], ['blue-4', 0, 62, 66, 76, 8],
-  ['pink-1', 1, 53, 100, 66, -24], ['orange-7', 1, 34, 92, 46, 36, true], ['yellow-3', 1, 72, 96, 46, -50, true],
+  ['blue-4', 1, 32, 14, 86, 20], ['pink-8', 0, 68, 16, 92, -8], ['pink-1', 1, 14, 10, 78, 12],
+  ['green-6', 1, 86, 12, 80, 30], ['red-5', 2, 50, 16, 86, -14], ['purple-1', 2, 23, 58, 88, -40],
+  ['pink-6', 0, 77, 64, 80, 14], ['yellow-1', 2, 41, 66, 88, -24], ['pink-1', 7, 60, 68, 78, 8],
+  ['pink-7', 1, 50, 104, 70, -16], ['orange-7', 1, 31, 94, 46, 36, true], ['yellow-3', 1, 70, 100, 46, -50, true],
 ];
 
 /** Bring the heap down, from over the box to where each part lies. */
