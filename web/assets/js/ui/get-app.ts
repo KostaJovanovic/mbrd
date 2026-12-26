@@ -48,7 +48,7 @@ export function fileLinks(releases: Release[]): string[] {
 /** Whether this is the website put on an iPhone's Home Screen, which is all the app there is for one. */
 export const onHomeScreen = () => typeof navigator !== 'undefined' && 'standalone' in navigator && navigator.standalone === true;
 
-const WHY = 'The app keeps every board as a file on your device, so clearing your browser can’t lose it, and it handles video faster.';
+const WHY = 'The app keeps every board as a file on your device, so clearing your browser can’t lose it, and it handles all files faster.';
 const WHY_HOME = 'On the Home Screen mbrd opens full screen, like any app, and Safari won’t delete your boards after a week without a visit.';
 
 export async function openGetApp(): Promise<void> {
@@ -58,7 +58,7 @@ export async function openGetApp(): Promise<void> {
   const hold = document.getElementById('app-hold');
   const main = document.getElementById('app-main');
   const more = document.getElementById('app-more');
-  const rest = document.getElementById('app-rest');
+  const rest = document.querySelector('#app-rest > div');
   if (!(box instanceof HTMLDialogElement) || !why || !steps || !hold || !main || !more || !rest || box.open) return;
 
   const ua = navigator.userAgent;
@@ -83,16 +83,14 @@ export async function openGetApp(): Promise<void> {
   main.replaceChildren(...links.filter((_, i) => i === first));
   rest.replaceChildren(...links.filter((_, i) => i !== first));
 
-  const show = (open: boolean) => {
-    rest.hidden = !open;
-    more.setAttribute('aria-expanded', String(open));
-  };
+  // The motion is dialog.css's, read off the attribute.
+  const show = (open: boolean) => more.setAttribute('aria-expanded', String(open));
   // With nothing to put first, the list is the answer.
   more.hidden = first < 0 && !home;
   show(more.hidden);
 
   const closed = openModal(box, (signal, close) => {
-    more.addEventListener('click', () => show(rest.hidden), { signal });
+    more.addEventListener('click', () => show(more.getAttribute('aria-expanded') !== 'true'), { signal });
     for (const a of links) a.addEventListener('click', () => close(), { signal });
     fetch(API, { signal })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))

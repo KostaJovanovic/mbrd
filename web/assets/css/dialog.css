@@ -49,10 +49,15 @@
 #ask-field { margin: 0 0 14px; }
 #ask-field[hidden] { display: none; }
 
-/* ── Get the app ── its rows are the credits' (.credits-row). */
+/* ── Get the app ── its rows, More and flowers are the credits', and the edge
+   line lies under the flowers as theirs does. */
+#app-box { padding: 0; border: 0; }
+#app-box > .credits-page { padding: 16px 18px 92px; border-radius: inherit; box-shadow: inset 0 0 0 var(--hairline) var(--panel-edge); }
+:root[data-whimsy="2"] #app-box { border: var(--hairline) solid var(--panel-edge); }
+:root[data-whimsy="2"] #app-box > .credits-page { box-shadow: none; }
 #app-more { margin-top: 8px; }
 #app-more[hidden] { display: none; }
-#app-rest > a { text-decoration: none; }
+#app-rest a { text-decoration: none; }
 #app-steps { margin: 0; padding-left: 1.4em; font-size: var(--t-body); line-height: 1.7; }
 
 /* ── Link properties ── name, then address with a Copy button. */
@@ -369,8 +374,8 @@ dialog:focus { outline: none; }
   opacity: 1;
   transition: opacity var(--dur-base) var(--ease), visibility 0s;
 }
-/* The contributors, under More: a row that opens from nothing. */
-#credits-people {
+/* The contributors, or the other downloads, under More: a row that opens from nothing. */
+#credits-people, #app-rest {
   display: grid;
   grid-template-rows: 0fr;
   margin-inline: -10px;
@@ -379,14 +384,14 @@ dialog:focus { outline: none; }
   transition: grid-template-rows var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease),
               visibility 0s var(--dur-base);
 }
-#credits[data-more] #credits-people {
+#credits[data-more] #credits-people, #app-more[aria-expanded="true"] + #app-rest {
   grid-template-rows: 1fr;
   /* Not `visible`: it goes with the card when the second covers it. */
   visibility: inherit;
   opacity: 1;
   transition: grid-template-rows var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), visibility 0s;
 }
-#credits-people > div { min-height: 0; overflow: hidden; padding-inline: 10px; }
+:is(#credits-people, #app-rest) > div { min-height: 0; overflow: hidden; padding-inline: 10px; }
 #credits-people .credits-head { margin-top: 10px; }
 #credits-people .credit-list { margin-bottom: 14px; }
 #credits-back, #credits-go { display: none; }
@@ -450,6 +455,9 @@ dialog:focus { outline: none; }
 .credits-flora :nth-child(4) { left: -26px; bottom: -46px; width: 150px; }
 .credits-flora :nth-child(5) { right: 96px; bottom: -48px; width: 140px; scale: -1 1; }
 .credits-flora :nth-child(6) { right: -26px; bottom: -52px; width: 160px; scale: -1 1; }
+#app-box .credits-flora :nth-child(1) { left: auto; right: -20px; top: -46px; width: 140px; scale: -1 1; rotate: 12deg; }
+#app-box .credits-flora :nth-child(2) { right: auto; left: -26px; top: auto; bottom: -46px; width: 150px; scale: none; rotate: none; }
+#app-box .credits-flora :nth-child(3) { left: auto; right: -26px; bottom: -52px; width: 160px; scale: -1 1; }
 .credits-scroll {
   overflow: hidden auto;
   /* Lets the flex item shrink, so the bar stays off the sheet. */

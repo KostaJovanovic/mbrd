@@ -772,6 +772,13 @@
 
 <!-- Get the app. The links, and which is first, are ui/get-app.ts's. -->
 <dialog id="app-box" aria-labelledby="app-title">
+  <div class="credits-page">
+  <!-- Pictures of the wallpaper's, as in the credits. -->
+  <div class="credits-flora" aria-hidden="true">
+    <img src="assets/img/wallpaper/white-7-1.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/pink-3-5.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/blue-3-1.avif" alt="" loading="lazy" decoding="async">
+  </div>
   <h2 id="app-title" class="sheet-title">Get the app</h2>
   <p id="app-why"></p>
   <ol id="app-steps" hidden>
@@ -782,7 +789,8 @@
   <div id="app-main" class="ask-row"></div>
   <button type="button" id="app-more" class="credits-row" aria-expanded="false" aria-controls="app-rest">More
     <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></button>
-  <div id="app-rest" hidden></div>
+  <div id="app-rest"><div></div></div>
+  </div>
 </dialog>
 
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one

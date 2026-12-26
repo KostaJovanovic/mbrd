@@ -264,7 +264,7 @@ dialog > .sheet-head { padding: 0 0 10px; }
   line-height: 1.2;
   color: var(--ink);
 }
-dialog > .sheet-title { margin-bottom: 10px; }
+:is(dialog, .credits-page) > .sheet-title { margin-bottom: 10px; }
 /* Even glyph in an even button, so it centres on whole pixels. */
 .sheet-btn {
   flex: none;
