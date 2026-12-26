@@ -6,14 +6,17 @@ import { quality } from '../quality.ts';
 import { CHANNELS, tvIsOn } from '../tv.ts';
 import { dialAt, SCREEN, setTvChannel, tuneTv, tvChannel } from '../canvas/tv.ts';
 import { clamp, reducedMotion, svgEl, uid } from '../util.ts';
-import { BALL, BAT, COURT, isWon, moveBat, newGame, play } from './tv-tennis.ts';
+import { onTouch } from '../canvas/viewport.ts';
+import { BALL, BAT, COURT, isWon, newGame, play } from './tv-tennis.ts';
 
 /** Something the dial finds. `at` is its place, in channels from the first. */
 export type Spot = { at: number, kind: string, name: string, text: string, picture: string, number: string, url?: string };
 
 const STATIONS: Spot[] = CHANNELS.map((c, i) => ({ ...c, at: i, kind: `Channel ${i + 1} · ${c.kind}`, number: String(i + 1) }));
 const TENNIS: Spot = { at: 2.5, kind: 'Between 3 and 4', name: 'Tennis', picture: '', number: '',
-  text: 'Turn the big dial to move the bat on the right. Drag the strip under the screen to leave.' };
+  text: 'Move the bat on the right with the up and down arrows. First to 9.' };
+/** With no arrows to press, as on a phone. */
+const TENNIS_ALONE: Spot = { ...TENNIS, text: 'The set plays against itself.' };
 /** Not on the strip: found by turning past the stations. */
 const HIDDEN: Spot[] = [
   { at: 0.5, kind: 'Between 1 and 2', name: 'Test card', picture: 'testcard', number: '', text: 'Nothing is on at this hour.' },
@@ -33,8 +36,8 @@ export function reception(at: number): { spot: Spot, snow: number } {
 export type TvPlay = {
   /** What is on, or null in the static between two. */
   spot(): Spot | null,
-  /** To the next station or the one before, sweeping the dial. */
-  step(by: number): void,
+  /** Straight to a station, through a blink of static. */
+  go(to: number): void,
   /** True until just after a drag ends: its click must not shut the box. */
   busy(): boolean,
   /** It has gone on or off: what moves on it may have to start. */
@@ -80,7 +83,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   const id = uid('tvp'), pic = get('.tv-pic');
   const all = svgEl('g'), roller = svgEl('g'), shown = svgEl('g', { id: `${id}s` });
   const image = svg.querySelector('image')!;
-  const snow = svgEl('image', { class: 'tv-snow', width: 500, height: 375, x: SCREEN.x - 60, y: SCREEN.y - 50,
+  const still = svgEl('image', { class: 'tv-snow', width: 500, height: 375, x: SCREEN.x - 60, y: SCREEN.y - 50,
     preserveAspectRatio: 'none', href: drawn(200, 150, () => { const v = Math.random() ** 1.4 * 235; return [v, v, v]; }) });
   const court = svgEl('g', { transform: `translate(${SCREEN.x} ${SCREEN.y})` });
   const box = (x: number, y: number, width: number, height: number, fill = '#e9efe9') => svgEl('rect', { x, y, width, height, fill });
@@ -98,7 +101,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   pic.append(all);
   all.append(roller, ...old.filter(n => n !== image), volume);
   roller.append(shown);
-  shown.append(image, court, snow);
+  shown.append(image, court, still);
 
   // A finger pulls the picture under it towards itself. The map says which way
   // each point moves, red across and green down, with grey for not at all.
@@ -116,8 +119,10 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   svg.querySelector('defs')!.append(filter);
 
   // ── What is where.
-  let at = tvChannel(), turn = 0, sound = 0.06, light = 0.65;
+  let at = tvChannel(), sound = 0.06, light = 0.65;
   let game: ReturnType<typeof newGame> | null = null;
+  /** Seconds of static left of a change made from the card. */
+  let zap = 0;
   let sweep: { from: number, to: number, t: number } | null = null;
   let last: Spot | null = STATIONS[at];
   const press = { x: 0, y: 0, on: false, by: 0, v: 0 };
@@ -132,12 +137,12 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   }
 
   function paintTune(): void {
-    const { spot, snow: much } = reception(at), now = here();
-    tuneTv(svg, { at, turn, picture: spot.picture, number: now?.number ?? '' });
+    const { spot, snow } = reception(at), much = zap > 0 ? 1 : snow, now = here();
+    tuneTv(svg, { at, picture: spot.picture, number: now?.number ?? '' });
+    still.style.display = much ? '' : 'none';
+    still.style.opacity = String(much);
     image.style.display = spot.picture && much < 1 ? '' : 'none';
     court.style.display = spot === TENNIS && much < 1 ? '' : 'none';
-    snow.style.display = much ? '' : 'none';
-    snow.style.opacity = String(much);
     if (!much) image.removeAttribute('transform');
     const dial = get('.tv-dial');
     dial.setAttribute('aria-valuenow', (at + 1).toFixed(1));
@@ -160,7 +165,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
 
   function tune(to: number): void {
     game = null;
-    turn = 0;
+    zap = 0;
     at = clamp(to, FIRST, LAST);
     paintTune();
   }
@@ -172,7 +177,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     if (off > (HIDDEN.includes(spot) ? 0.13 : 0.2)) return;
     if (off > 0.001) { sweepTo(spot.at); return; }
     at = spot.at;
-    if (spot === TENNIS) { game = newGame(); paintGame(); }
+    if (spot === TENNIS) { game = newGame(onTouch()); paintGame(); }
     // The TV on the board stands on the last station found.
     else if (STATIONS.includes(spot) && spot.at !== tvChannel()) setTvChannel(spot.at);
     paintTune();
@@ -181,20 +186,22 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   function sweepTo(to: number): void {
     if (calm) { sweep = null; tune(to); rest(); return; }
     game = null;
-    turn = 0;
     sweep = { from: at, to, t: 0 };
     wake();
   }
 
-  /** The big dial by some degrees: the bat while there is a game, else the tuning. */
-  function turnDial(by: number): void {
-    if (!game) { tune(at + by / 60); return; }
-    const was = game.you;
-    moveBat(game, was + by * 1.7);
-    turn += (game.you - was) / 1.7;
-    paintGame();
-    paintTune();
-  }
+  // The bat goes while an arrow is held, wherever the focus is.
+  const arrow = (e: KeyboardEvent) => ({ ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0);
+  addEventListener('keydown', e => {
+    const way = arrow(e);
+    if (!way || !game || !tvIsOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    game.alone = false;
+    game.push = way;
+  }, { signal, capture: true });
+  addEventListener('keyup', e => { if (game && arrow(e) === game.push) game.push = 0; }, { signal, capture: true });
+  addEventListener('blur', () => { if (game) game.push = 0; }, { signal });
 
   // ── One loop, which runs only while something moves.
   let raf = 0, then = 0, flick = 0;
@@ -210,13 +217,14 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
       tune(s.from + (s.to - s.from) * e);
       if (s.t === 1) { sweep = null; at = s.to; rest(); } else more = true;
     }
-    const much = tvIsOn() ? reception(at).snow : 0;
+    if (zap > 0) { zap -= dt; if (zap <= 0) paintTune(); else more = true; }
+    const much = !tvIsOn() ? 0 : zap > 0 ? 1 : reception(at).snow;
     if (much && !calm) {
       more = true;
       if (ms - flick > 40) {
         flick = ms;
-        snow.setAttribute('x', String(SCREEN.x - 10 - Math.random() * 130));
-        snow.setAttribute('y', String(SCREEN.y - 10 - Math.random() * 90));
+        still.setAttribute('x', String(SCREEN.x - 10 - Math.random() * 130));
+        still.setAttribute('y', String(SCREEN.y - 10 - Math.random() * 90));
         image.setAttribute('transform', `translate(${(Math.random() - 0.5) * 12 * much} 0)`);
       }
     }
@@ -303,20 +311,16 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
       if (Math.hypot(q.x - mid.x, q.y - mid.y) < 4) return;
       const now = Math.atan2(q.y - mid.y, q.x - mid.x), by = Math.atan2(Math.sin(now - was), Math.cos(now - was));
       was = now;
-      turnDial(by * 180 / Math.PI);
+      tune(at + by * 3 / Math.PI);
     };
   }, rest);
-  byWheel(dial, by => { sweep = null; turnDial(by * (game ? -0.12 : 0.05)); }, rest);
+  byWheel(dial, by => { sweep = null; tune(at + by * 0.0008); }, rest);
   byKey(dial, key => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[key];
-    if (key === 'PageUp' || key === 'PageDown') { step(key === 'PageUp' ? 1 : -1); return true; }
     if (!by) return false;
     sweep = null;
-    if (game) turnDial(-by * 14);
-    else {
-      tune(Math.round((at + by / 10) * 10) / 10);
-      if (Math.abs(reception(at).spot.at - at) < 0.01) rest();
-    }
+    tune(Math.round((at + by / 10) * 10) / 10);
+    if (Math.abs(reception(at).spot.at - at) < 0.01) rest();
     return true;
   });
   hold(strip, p => { sweep = null; tune(dialAt(p.x)); return q => tune(dialAt(q.x)); }, rest);
@@ -390,18 +394,20 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     return q => { press.x = clamp(q.x, SCREEN.x, SCREEN.x + SCREEN.w); press.y = clamp(q.y, SCREEN.y, SCREEN.y + SCREEN.h); wake(); };
   }, () => { press.on = false; wake(); });
 
-  function step(by: number): void {
-    // From where it is going, so quick presses each count.
-    const from = sweep?.to ?? at, near = Math.round(from);
-    const next = Math.abs(from - near) < 0.25 ? near + by : by > 0 ? Math.ceil(from) : Math.floor(from);
-    sweepTo((next + CHANNELS.length) % CHANNELS.length);
+  function go(to: number): void {
+    sweep = null;
+    tune(to);
+    rest();
+    if (calm || !tvIsOn()) return;
+    zap = 0.14;
+    paintTune();
   }
 
   paintLook();
   paintGame();
   paintTune();
   return {
-    spot: here, step,
+    spot: () => { const s = here(); return s === TENNIS && onTouch() ? TENNIS_ALONE : s; }, go,
     busy: () => held > 0, wake,
     stop() { life.abort(); cancelAnimationFrame(raf); clearTimeout(hush); rolling?.cancel(); },
   };

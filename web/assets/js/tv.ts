@@ -11,21 +11,22 @@ import { readPrefJSON, readPref, writePref } from './prefs.ts';
 import { isRecord } from './util.ts';
 
 /** What the TV shows. Shipped with the app: nothing is fetched. `picture` names
- *  an ad in assets/img/tv: the clip (.avif) and its still (.webp). `seconds` is
+ *  an ad in assets/img/tv: the clip (.avif), its still (.webp) and the
+ *  site's own preview picture for the card (-head.webp). `seconds` is
  *  one play of the clip. */
 export type Channel = { name: string, kind: string, text: string, url: string, picture: string, seconds: number };
 
 export const CHANNELS: readonly Channel[] = [
   { name: 'Kosta’s corner', kind: 'Ours', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
-    text: 'Photography, music, gear, and more.' },
+    text: 'A personal site made entirely for fun: photos, music, a mosaic, favourite things, and a guestbook to sign.' },
   { name: 'Links', kind: 'Ours', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
-    text: 'Links to Kosta’s projects and profiles.' },
+    text: 'Every project and profile on one page: the websites, the Analyser, the photos, the playlist and the faculty forum.' },
   { name: 'Omar Žunić', kind: 'A friend', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
-    text: 'A software engineer from Bosnia and Herzegovina.' },
+    text: 'A full-stack engineer and tech lead from Livno. Work, projects and a CV, under a mountain with its real time and weather.' },
   { name: 'Analyser', kind: 'Ours', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
-    text: 'Photos, sound, video, PDFs, documents, archives, and almost any other file. Nothing you drop ever leaves your browser.' },
+    text: 'Opens over 1,440 kinds of files, from photos and sound to 3D models, and shows what is inside them. Nothing is uploaded.' },
   { name: 'Horse Tinder', kind: 'Ours', picture: 'horse', seconds: 8.25, url: 'https://horsetinder.valjdakosta.com',
-    text: 'Tinder for horses. Find your stable relationship.' },
+    text: 'Tinder for horses. Swipe through every horse within 20 furlongs, send a whinny, and find your stable relationship.' },
 ];
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;

@@ -54,12 +54,15 @@ In the pop-up everything on the set works (`ui/tv-play.ts`):
 
 - The big dial and the strip tune it by dragging, the wheel or the arrow keys,
   with static between the stations. It holds a station that is close by itself.
-- Hidden between stations: a test card (1 and 2), tennis with the big dial as the
-  bat (3 and 4) and a fireplace (4 and 5). Between 2 and 3 there is only static.
+- Hidden between stations: a test card (1 and 2), tennis, played with the up and down
+  arrows and by itself on a phone (3 and 4), and a fireplace (4 and 5). Between 2 and 3 there is only static.
 - Sound shows a volume bar and makes no sound. Light sets the brightness.
 - White buttons: black and white, wrong colours, a rolling picture. The first two
   together make a green screen. Orange is on and off.
 - The picture bends under a finger on the glass and wobbles when let go.
+- The card has the site's own preview picture on top (`<name>-head.webp`, its
+  og:image; Horse Tinder's is its icon, widened) and a key for each channel, which
+  changes at once through a blink of static.
 
 ## The channels
 

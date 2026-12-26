@@ -1,44 +1,84 @@
 <!doctype html><meta charset="utf-8"><title>The fireplace, hidden between two stations</title><link rel="stylesheet" href="ad.css">
-<style>canvas { position: absolute; inset: 0; width: 640px; height: 480px; image-rendering: pixelated; }</style><canvas width="80" height="60"></canvas>
+<style>canvas { position: absolute; inset: 0; width: 640px; height: 480px; image-rendering: pixelated; }</style><canvas width="160" height="120"></canvas>
 <script src="ad.js"></script><script>
-// A pixel fire: heat rises, cools and drifts. Worked out whole, and its end is
-// faded into its start so that it goes round without a jump.
-const DUR = 7, W = 80, H = 60, N = DUR * 12, OVER = 24, BED = 50, g = $('canvas').getContext('2d');
-let seed = 7; const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-let heat = new Float32Array(W * H); const all = [];
-for (let n = -60; n < N + OVER; n++) {
-  for (let step = 0; step < 2; step++) {
-    const next = new Float32Array(W * H), gust = Math.sin(n / 9) * 0.35 + Math.sin(n / 3.7) * 0.2;
-    for (let x = 14; x < 66; x++) { const mid = 1 - ((x - 40) / 27) ** 2; next[BED * W + x] = mid > 0 ? Math.min(1, mid * 0.75 + rand() * 0.55) : 0; }
-    for (let y = 0; y < BED; y++) for (let x = 1; x < W - 1; x++) {
-      const from = Math.min(W - 2, Math.max(1, x + Math.round((rand() - 0.5) * 2.4 - gust)));
-      next[y * W + x] = Math.max(0, (heat[(y + 1) * W + from] * 2 + heat[(y + 1) * W + x] + heat[y * W + x] * 0.4) / 3.4 - rand() * 0.042);
-    }
-    heat = next;
-  }
-  if (n >= 0) all.push(heat);
+// A log fire in an arched brick fireplace, worked out point by point. The noise
+// repeats up the way it climbs, so the clip goes round without a jump.
+const DUR = 6, W = 160, H = 120, g = $('canvas').getContext('2d'), TAU = Math.PI * 2;
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const soft = v => v * v * (3 - 2 * v), wrap = (n, m) => ((n % m) + m) % m;
+/** Smooth noise that repeats every `p` upwards. */
+function noise(x, y, p) { const i = Math.floor(x), j = Math.floor(y), u = soft(x - i), v = soft(y - j), a = wrap(j, p), b = wrap(j + 1, p); return mix(mix(hash(i, a), hash(i + 1, a), u), mix(hash(i, b), hash(i + 1, b), u), v); }
+function cloud(x, y, p) { let s = 0, a = 0.5; for (let o = 0; o < 4; o++) { s += a * noise(x + o * 17, y, p); x *= 2; y *= 2; p *= 2; a /= 2; } return s; }
+const lerp3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
+const RAMP = [[0, [40, 6, 4]], [0.16, [122, 18, 8]], [0.34, [206, 52, 12]], [0.54, [244, 118, 22]], [0.74, [255, 190, 60]], [0.9, [255, 232, 142]], [1, [255, 250, 220]]];
+const hot = v => { v = Math.min(1, Math.max(0, v)); let i = 1; while (RAMP[i][0] < v) i++; return lerp3(RAMP[i - 1][1], RAMP[i][1], (v - RAMP[i - 1][0]) / (RAMP[i][0] - RAMP[i - 1][0])); };
+/** Each tongue: its middle, half its width, its height, and where it burns from. */
+const BACK = [[80, 15, 66, 91], [63, 10, 45, 92], [97, 11, 50, 92], [50, 6, 26, 93], [111, 6, 24, 93], [72, 8, 56, 91], [89, 8, 58, 91]], FRONT = [[69, 6, 19, 98], [92, 7, 22, 98], [80, 4, 13, 99], [57, 4, 11, 99], [104, 4, 12, 99]];
+function flame(list, x, y, t) {
+  let most = 0;
+  list.forEach(([cx, w, h, base], i) => {
+    const up = (base - y) / h; if (up < -0.12 || up > 1.25) return;
+    // It climbs a whole number of repeats in one round.
+    const climb = t / DUR * 8 * (i % 2 ? 2 : 3), n = cloud(x / 9 + i * 31, y / 15 + climb, 8), n2 = noise(x / 5 + i * 7, y / 7 + climb * 1, 8);
+    const sway = (n - 0.47) * 26 * Math.max(0, up) + Math.sin(t / DUR * TAU * 3 + i * 2 + up * 3) * 2.4 * up;
+    const wide = w * (up < 0.18 ? 0.72 + up * 1.55 : Math.pow(Math.max(0, 1 - (up - 0.18) / 0.9), 0.72));
+    const side = 1 - Math.abs(x - cx - sway) / Math.max(0.6, wide);
+    const v = side * 1.25 * (1.08 - 0.55 * up) - (n2 - 0.35) * 0.55 * up;
+    most = Math.max(most, v);
+  });
+  return most;
 }
-const RAMP = [[0, [22, 13, 14]], [0.14, [70, 16, 16]], [0.3, [160, 34, 18]], [0.48, [226, 88, 22]], [0.66, [248, 158, 36]], [0.84, [254, 220, 96]], [1, [255, 248, 208]]];
-const tone = v => { v = Math.round(Math.min(1, v) * 14) / 14; const i = Math.max(1, RAMP.findIndex(r => r[0] >= v)), [a, p] = RAMP[i - 1], [b, q] = RAMP[i]; return p.map((c, k) => mix(c, q[k], (v - a) / (b - a))); };
+/** Logs: the two ends, how thick, which is nearer. */
+const LOGS = [[46, 97, 112, 93, 6], [50, 92, 108, 98, 6], [58, 88, 100, 86.5, 5]];
+function log(x, y, t, glow) {
+  for (let i = LOGS.length - 1; i >= 0; i--) {
+    const [x1, y1, x2, y2, r] = LOGS[i], dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), a = ((x - x1) * dx + (y - y1) * dy) / len, b = (-(x - x1) * dy + (y - y1) * dx) / len;
+    // The sawn end that faces us, with its rings.
+    const end = Math.hypot((a - 1) / 0.6, b) / r;
+    if (end < 1) return lerp3([196, 128, 72], [112, 62, 34], Math.min(1, 0.35 * ((end * 3.2) % 1) + (end > 0.82 ? 0.9 : 0) + 0.15)).map(c => c * (0.62 + 0.3 * glow));
+    if (a < 0 || a > len || Math.abs(b) > r) continue;
+    const round = b / r, bark = noise(a / 5 + i * 40, b * 1.1 + i * 9, 64), crack = noise(a / 3.4 + i * 13, b / 1.7 + 30, 64);
+    let c = lerp3([30, 17, 14], [98, 56, 34], bark * (0.95 - 0.5 * Math.max(0, round)));
+    // Burning along the top and in the cracks, breathing slowly.
+    const breath = 0.5 + 0.5 * Math.sin(t / DUR * TAU * 2 + a / 6 + i), ember = Math.max(0, crack - 0.6) * 3.4 * (0.55 + 0.45 * breath) * (1 - 0.4 * Math.abs(round));
+    c = lerp3(c, hot(0.36 + ember * 0.5), Math.min(1, ember * 1.5));
+    const rim = Math.max(0, -round - 0.5) * 1.5;
+    return lerp3(c, [255, 150, 56], rim * 0.7 * glow);
+  }
+  return null;
+}
+const inArch = (x, y) => x > 27 && x < 133 && y < 104 && (y > 50 ? true : ((x - 80) / 53) ** 2 + ((y - 50) / 34) ** 2 < 1);
+const brick = (x, y, w, h, tone) => { const row = Math.floor(y / h), sx = x + (row % 2) * w / 2, col = Math.floor(sx / w), gap = y % h >= h - 1 || sx % w >= w - 1 || sx % w < 0; const v = hash(col + 50, row + 9); return gap ? tone.map(c => c * 0.34) : tone.map(c => c * (0.8 + 0.34 * v + 0.12 * (hash(x + 7, y + 3) - 0.5))); };
+const sparks = Array.from({ length: 16 }, (_, i) => ({ x: 62 + rnd(i) * 38, k: 1 + i % 3, off: rnd(i + 40), sway: 3 + rnd(i + 9) * 6, high: 40 + rnd(i + 70) * 34 }));
 function draw(t) {
-  const n = Math.round(t * 12) % N, a = all[n], b = n < OVER ? all[n + N] : null, k = n / OVER, px = g.createImageData(W, H);
-  const glow = 0.86 + 0.1 * Math.sin(n / N * 6.283 * 9) + 0.06 * Math.sin(n / N * 6.283 * 17);
+  const px = g.createImageData(W, H), T = t / DUR * TAU, glow = 0.86 + 0.07 * Math.sin(T * 5) + 0.05 * Math.sin(T * 11 + 1) + 0.04 * Math.sin(T * 17 + 2);
+  const live = sparks.map(s => { const q = (t / DUR * s.k + s.off) % 1; return [Math.round(s.x + Math.sin(q * 7 + s.off * 9) * s.sway * q), Math.round(86 - q * s.high), 1 - q]; });
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const v = b ? a[y * W + x] * k + b[y * W + x] * (1 - k) : a[y * W + x];
-    let c = tone(y <= BED ? v : 0);
-    const hearth = x < 9 || x > 70 || y < 7 || y > 54;
-    if (hearth) {
-      // Bricks, lit from the fire.
-      const row = Math.floor(y / 5), gap = y % 5 === 4 || (x + (row % 2) * 5) % 10 === 9, lit = glow * (1.15 - Math.hypot(x - 40, y - 46) / 78);
-      c = (gap ? [34, 20, 19] : [[112, 52, 38], [98, 45, 35], [122, 60, 42]][(row * 7 + Math.floor((x + (row % 2) * 5) / 10) * 5) % 3]).map(u => u * lit);
-    } else if (v < 0.1 || y > BED) c = [26, 14, 14].map((u, i) => u + [30, 9, 3][i] * glow * Math.max(0, 1 - Math.hypot(x - 40, y - 44) / 38));
-    // Three logs, with embers in their ends.
-    for (const [lx, ly, w, h] of [[17, 49, 46, 5], [24, 45, 30, 4]]) if (x >= lx && x < lx + w && y >= ly && y < ly + h && !((x === lx || x === lx + w - 1) && (y === ly || y === ly + h - 1))) {
-      const bark = (x * 7 + y * 13) % 5 < 2, hot = rnd(x * 3 + y * 91) > 0.9 - 0.12 * glow;
-      c = x < lx + 3 || x >= lx + w - 3 ? [150, 92, 52].map(u => u * glow) : hot ? [232, 96, 26] : (y === ly ? [122, 62, 34] : bark ? [54, 29, 21] : [76, 40, 27]).map(u => u * glow);
+    let c; const far = Math.hypot((x - 80) * 0.9, y - 78);
+    if (inArch(x, y)) {
+      // The back of the hearth, sooty, lit most just round the fire.
+      const lit = glow * Math.exp(-((far / 40) ** 2));
+      c = brick(x, y, 13, 6, [62, 34, 28]).map((v, k) => v * (0.24 + lit * [2.1, 1.25, 0.8][k]) + lit * [30, 8, 1][k]);
+      if (y > 98) c = lerp3([32, 22, 20], hot(0.5), Math.max(0, noise(x / 2.2, y / 1.6, 64) - 0.42) * 1.5 * glow * Math.max(0, 1 - Math.abs(x - 80) / 40));
+      const b = flame(BACK, x, y, t); if (b > 0.02) c = lerp3(c, hot(b), Math.min(1, b * 3.2));
+      const l = log(x, y, t, glow); if (l) c = l;
+      const f = flame(FRONT, x, y, t); if (f > 0.02) c = lerp3(c, hot(f * 0.95), Math.min(1, f * 2.4));
+      // The edge of the opening throws a shadow in.
+      if (!inArch(x - 2, y) || !inArch(x + 2, y) || !inArch(x, y - 2)) c = c.map(v => v * 0.55);
+    } else {
+      const lit = glow * Math.max(0, 1.16 - far / 88);
+      if (y < 13) { const grain = noise(x / 22, y * 1.3, 64); c = [116, 70, 42].map(v => v * (y === 12 ? 0.4 : y < 2 ? 0.95 : 0.62 + 0.3 * grain) * (0.42 + lit * 0.9)); }
+      else if (y >= 104) c = (y === 104 ? [206, 152, 112] : (x + (y > 111 ? 14 : 0)) % 40 === 0 || y === 111 ? [44, 36, 34] : [122, 104, 94].map(v => v * (0.86 + 0.2 * hash(x, y)))).map((v, k) => v * (0.26 + lit * [1.15, 0.8, 0.56][k]));
+      else {
+        // Bricks stood on end round the arch, then the wall.
+        const near = inArch(x - 6, y) || inArch(x + 6, y) || inArch(x, y + 7) || inArch(x - 4, y + 5) || inArch(x + 4, y + 5);
+        if (near) { const a = y > 50 ? y / 7 : Math.atan2(y - 50, x - 80) * 8.4, gap = wrap(a, 1) < 0.15; c = (gap ? [40, 22, 18] : [150, 74, 52].map(v => v * (0.8 + 0.3 * hash(Math.floor(a) + 90, x < 80 ? 1 : 2)))); } else c = brick(x, y, 15, 7, [128, 60, 44]);
+        c = c.map((v, k) => v * (0.24 + lit * [1.05, 0.82, 0.64][k]));
+      }
     }
     px.data.set([...c, 255], (y * W + x) * 4);
   }
+  for (const [x, y, k] of live) if (k > 0.12 && inArch(x, y)) px.data.set([...hot(0.4 + k * 0.5), 255], (y * W + x) * 4);
   g.putImageData(px, 0, 0);
 }
 </script>

@@ -45,8 +45,8 @@ export const dialX = (i: number) => 44 + i * 296 / (CHANNELS.length - 1);
 export const dialAt = (x: number) => (x - 44) * (CHANNELS.length - 1) / 296;
 
 /** What a TV shows that is being tuned by hand (ui/tv-play.ts): the place on the
- *  dial, how much further the big one is turned, the picture and the number on it. */
-export type Tuned = { at: number, turn: number, picture: string, number: string };
+ *  dial, the picture and the number on it. */
+export type Tuned = { at: number, picture: string, number: string };
 const tuned = new WeakMap<SVGSVGElement, Tuned>();
 export function tuneTv(svg: SVGSVGElement, to: Tuned): void {
   tuned.set(svg, to);
@@ -120,7 +120,7 @@ export function buildTv(): SVGSVGElement {
 /** Put what is on, or that nothing is, on one TV. */
 function paint(svg: SVGSVGElement): void {
   const on = tvIsOn(), now = CHANNELS[channel];
-  const { at, turn, picture, number } = tuned.get(svg) ?? { at: channel, turn: 0, picture: now.picture, number: String(channel + 1) };
+  const { at, picture, number } = tuned.get(svg) ?? { at: channel, picture: now.picture, number: String(channel + 1) };
   svg.classList.toggle('is-on', on);
   svg.setAttribute('aria-label', on ? `TV, channel ${channel + 1}: ${now.name}` : 'TV, turned off');
   // Asked for only when it is on, so a dark TV loads nothing. A still where
@@ -129,7 +129,7 @@ function paint(svg: SVGSVGElement): void {
   if (on && picture) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${picture}.${kind}`);
   svg.querySelector('.tv-number')!.textContent = number;
   svg.querySelector('.tv-needle')!.setAttribute('d', `M${dialX(at)} 299v20`);
-  svg.querySelector('.tv-tuner')!.setAttribute('transform', `rotate(${at * 60 - 120 + turn} 410 299)`);
+  svg.querySelector('.tv-tuner')!.setAttribute('transform', `rotate(${at * 60 - 120} 410 299)`);
   svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
   for (const [i, line] of [...svg.querySelectorAll('.tv-line')].entries()) line.classList.toggle('is-lit', on && String(i + 1) === number);
 }

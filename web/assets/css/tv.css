@@ -185,4 +185,7 @@
   #tv-close { width: 44px; height: 44px; }
 }
 /* Too short for a picture as well as the words. */
-@media (max-height: 420px) { #tv-head { display: none; } #tv-card #tv-kind { margin-right: 36px !important; } }
+@media (max-height: 420px) {
+  #tv-head { display: none; }
+  #tv-head:not([hidden]) ~ #tv-kind { margin-right: 36px; }
+}
