@@ -200,16 +200,16 @@ function buildPage(shell, releases, entries) {
 <meta property="og:description" content="${SHORT}">
 <meta property="og:url" content="${SITE}/patch">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="${SITE}/assets/img/og.png">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image" content="${SITE}/assets/img/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The word mbrd made of flowers, leaves and stones, on a card in the middle of a board of photos, notes and colour swatches joined by lines.">
+<meta property="og:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Patch notes - mbrd">
 <meta name="twitter:description" content="${SHORT}">
-<meta name="twitter:image" content="${SITE}/assets/img/og.png">
-<meta name="twitter:image:alt" content="The word mbrd made of flowers, leaves and stones, on a card in the middle of a board of photos, notes and colour swatches joined by lines.">
+<meta name="twitter:image" content="${SITE}/assets/img/og.jpg">
+<meta name="twitter:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 
 <!-- The crumb says where this page sits relative to the app; without it a
      crawler reads /patch as a second, unrelated root. -->
@@ -239,7 +239,7 @@ function buildPage(shell, releases, entries) {
   "description": "${SHORT}",
   "url": "${SITE}/patch",
   "mainEntityOfPage": "${SITE}/patch",
-  "image": "${SITE}/assets/img/og.png",
+  "image": "${SITE}/assets/img/og.jpg",
   "author": { "@type": "Person", "name": "valjdakosta" },
   "about": { "@type": "SoftwareApplication", "name": "mbrd", "url": "${SITE}/" }
 }
