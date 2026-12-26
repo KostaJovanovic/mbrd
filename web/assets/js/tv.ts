@@ -11,19 +11,20 @@ import { readPrefJSON, readPref, writePref } from './prefs.ts';
 import { isRecord } from './util.ts';
 
 /** What the TV shows. Shipped with the app: nothing is fetched. `picture` names
- *  an ad in assets/img/tv: the clip (.avif) and its still (.webp). */
-export type Channel = { name: string, kind: string, text: string, url: string, picture: string };
+ *  an ad in assets/img/tv: the clip (.avif) and its still (.webp). `seconds` is
+ *  one play of the clip. */
+export type Channel = { name: string, kind: string, text: string, url: string, picture: string, seconds: number };
 
 export const CHANNELS: readonly Channel[] = [
-  { name: 'Kosta’s corner', kind: 'Ours', picture: 'kosta', url: 'https://valjdakosta.com',
+  { name: 'Kosta’s corner', kind: 'Ours', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
     text: 'Photography, music, gear, and more.' },
-  { name: 'Links', kind: 'Ours', picture: 'links', url: 'https://link.valjdakosta.com',
+  { name: 'Links', kind: 'Ours', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
     text: 'Links to Kosta’s projects and profiles.' },
-  { name: 'Omar Žunić', kind: 'A friend', picture: 'omar', url: 'https://omarzunic.com/',
+  { name: 'Omar Žunić', kind: 'A friend', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
     text: 'A software engineer from Bosnia and Herzegovina.' },
-  { name: 'Analyser', kind: 'Ours', picture: 'analyser', url: 'https://analyser.valjdakosta.com',
+  { name: 'Analyser', kind: 'Ours', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
     text: 'Photos, sound, video, PDFs, documents, archives, and almost any other file. Nothing you drop ever leaves your browser.' },
-  { name: 'Horse Tinder', kind: 'Ours', picture: 'horse', url: 'https://horsetinder.valjdakosta.com',
+  { name: 'Horse Tinder', kind: 'Ours', picture: 'horse', seconds: 8.25, url: 'https://horsetinder.valjdakosta.com',
     text: 'Tinder for horses. Find your stable relationship.' },
 ];
 

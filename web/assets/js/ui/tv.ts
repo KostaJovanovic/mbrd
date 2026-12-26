@@ -1,5 +1,5 @@
 // The TV's box, and its day: the TV itself large beside a card about the
-// channel, the minute each channel gets, and the count of active use that says
+// channel, the four plays each channel gets, and the count of active use that says
 // when the TV comes on (tv.ts keeps that clock).
 
 import type { Viewport } from '../canvas/viewport.ts';
@@ -14,13 +14,15 @@ import { openModal } from './dialog.ts';
 import { openExternal } from './leaving.ts';
 import { tourActive } from './tour.ts';
 
-/** How often the clock is asked: a minute is a whole number of these. */
+/** How often active use is counted. */
 const TICK_MS = 15_000;
-const CHANNEL_MS = 60_000;
+/** How many times a channel's clip plays before the next channel. */
+const PLAYS = 4;
 /** No press, key or move for this long, and nobody is at it. */
 const AWAY_MS = 60_000;
 
 let vp: Viewport | null = null;
+/** `watched`: seconds the channel on now has been seen for. */
 let touched = 0, watched = 0;
 
 export function initTv(viewport: Viewport): void {
@@ -31,15 +33,22 @@ export function initTv(viewport: Viewport): void {
   for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown']) {
     addEventListener(type, () => { touched = Date.now(); }, opts);
   }
-  setInterval(tick, TICK_MS);
+  setInterval(countUse, TICK_MS);
+  setInterval(watch, 1000);
 }
 
-function tick(): void {
+function countUse(): void {
   if (document.visibilityState !== 'visible') return;
   if (document.hasFocus() && Date.now() - touched < AWAY_MS) tvUsed(TICK_MS);
-  if (!tvIsOn() || box()?.open || tourActive() || vp?.moving || !inView()) return;
-  watched += TICK_MS;
-  if (watched >= CHANNEL_MS) { watched = 0; setTvChannel(tvChannel() + 1); }
+}
+
+function watch(): void {
+  if (document.visibilityState !== 'visible' || !tvIsOn() || box()?.open || tourActive() || !inView()) return;
+  watched++;
+  // Not under a moving hand: it changes once the board is still.
+  if (watched < PLAYS * CHANNELS[tvChannel()].seconds || vp?.moving) return;
+  watched = 0;
+  setTvChannel(tvChannel() + 1);
 }
 
 /** Whether a TV is anywhere in the window. */

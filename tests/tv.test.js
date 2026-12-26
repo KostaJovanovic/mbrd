@@ -2,13 +2,14 @@
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const kept = new Map();
 globalThis.localStorage = {
   getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); },
 };
 
-const { arriveTv, followTvCard, setTv, setTvWanted, tvClock, tvDue, tvUsed } = await import('../web/assets/js/tv.ts');
+const { arriveTv, CHANNELS, followTvCard, setTv, setTvWanted, tvClock, tvDue, tvUsed } = await import('../web/assets/js/tv.ts');
 const { addItems, board, goTo, isDirty, loadBoard, redo, removeItems, selectAll, selection, serializeBoard, timelineAt, undo } = await import('../web/assets/js/state.ts');
 const { TV_ID, isTv } = await import('../web/assets/js/board-model.ts');
 const { hasContent } = await import('../web/assets/js/onboarding.ts');
@@ -137,4 +138,15 @@ test('the Timeline neither loses it nor moves it', () => {
   goTo(end);
   assert.equal(tv()?.x, 999);
   assert.equal(tvClock().state, 'on');
+});
+
+test('each channel says how long its clip is', () => {
+  for (const { picture, seconds } of CHANNELS) {
+    const file = readFileSync(new URL(`../web/assets/img/tv/${picture}.avif`, import.meta.url));
+    // The track's own clock: ticks a second, then its length in ticks.
+    const at = file.indexOf('mdhd') + 4, long = file[at] === 1;
+    const rate = file.readUInt32BE(at + (long ? 20 : 12));
+    const length = long ? Number(file.readBigUInt64BE(at + 24)) : file.readUInt32BE(at + 16);
+    assert.equal(length / rate, seconds, picture);
+  }
 });

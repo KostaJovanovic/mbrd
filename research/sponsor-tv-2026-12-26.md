@@ -50,9 +50,9 @@ button and a double click both open the pop-up. Dragging works as on any card.
 
 ## The channels
 
-- The channel changes every minute.
-- The minute stops while the pop-up is open, the TV is out of view or the board
-  is moving *(suggested)*.
+- It starts on a random channel. The channel changes, in order, after its clip has played four times.
+- The count stops while the pop-up is open or the TV is out of view, and the
+  channel never changes while the board is moving *(suggested)*.
 - A paid channel will say "Sponsor" on the screen *(suggested)*.
 
 **Each channel is a short silent ad, 8 to 10 seconds, round and round**, made in

@@ -11,7 +11,8 @@ export const TV_BOX = { w: 440, h: 330 };
 
 type Attrs = Record<string, string | number>;
 
-let channel = 0;
+// Any of them to begin with; from there they go round in order.
+let channel = Math.floor(Math.random() * CHANNELS.length);
 export const tvChannel = () => channel;
 
 /** Change channel, round the ends, on every TV in the page. */
