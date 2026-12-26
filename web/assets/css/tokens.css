@@ -396,6 +396,11 @@
   transition: border-radius var(--dur-palette) var(--ease) !important;
 }
 
+/* A ring's corner mark is as long as its corner is round (item-chrome.css). */
+:root.is-reshaping #world .is-reshape-seen > .ring-mark {
+  transition-property: border-radius, width, height !important;
+}
+
 /* Into Harsh the corners go quicker but still visibly travel. A fraction of
    --dur-palette, so Quality's flatten still reaches it. */
 :root.is-reshaping[data-whimsy="2"] *,

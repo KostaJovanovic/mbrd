@@ -358,7 +358,7 @@ const paletteMs = () => cssMs('--dur-palette', FADE_MS);
 let reshapeTimer = 0;
 let reshapeFrame = 0;
 
-/** The cards that ease with the interface. See reshapeCorners(). */
+/** The cards and selection rings that ease with the interface. See reshapeCorners(). */
 const SEEN = 'is-reshape-seen';
 
 /**
@@ -373,7 +373,7 @@ function reshapeCorners() {
   const world = document.getElementById('world');
   // On Mobile the Feed covers the board, so only its tiles are seen.
   const cards = world && board.layoutMode !== 'mobile' && !world.classList.contains('zoom-far')
-    ? [...world.querySelectorAll('.item')] : [];
+    ? [...world.querySelectorAll('.item, .item-ring')] : [];
   for (const el of [...cards, ...document.querySelectorAll('#mobile-feed .feed-tile')]) {
     const r = el.getBoundingClientRect();
     if (r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) el.classList.add(SEEN);
@@ -385,7 +385,7 @@ function reshapeCorners() {
   const restart = () => {
     const now = document.timeline.currentTime;
     for (const a of document.getAnimations()) {
-      if (a instanceof CSSTransition && a.transitionProperty.endsWith('radius')) a.startTime = now;
+      if (a instanceof CSSTransition && /radius$|^(width|height)$/.test(a.transitionProperty)) a.startTime = now;
     }
   };
     // Also timed from now: the class overrules every transition and a frame that
