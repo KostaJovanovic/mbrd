@@ -39,7 +39,7 @@ function parseSource(text) {
     const line = raw.trimEnd();
     let m;
     if ((m = line.match(/^## (.+)$/))) {
-      current = { name: m[1].trim(), version: '', date: '', lead: '', fold: Infinity, parts: [{ head: null, bullets: [] }] };
+      current = { name: m[1].trim(), commits: '', date: '', lead: '', fold: Infinity, parts: [{ head: null, bullets: [] }] };
       releases.push(current);
       continue;
     }
@@ -47,7 +47,7 @@ function parseSource(text) {
       if (line.trim()) throw new Error(`stray line before the first release: ${line}`);
       continue;
     }
-    if ((m = line.match(/^version:\s*(.+)$/))) { current.version = m[1].trim(); continue; }
+    if ((m = line.match(/^commits:\s*(.+)$/))) { current.commits = m[1].trim(); continue; }
     if ((m = line.match(/^date:\s*(.+)$/))) { current.date = m[1].trim(); continue; }
     if ((m = line.match(/^letters:\s*(.+)$/))) { current.letters = m[1].trim(); continue; }
     // Every part from here on goes in the drop-down.
@@ -84,7 +84,7 @@ function parseSource(text) {
   }
 
   for (const r of releases) {
-    if (!r.version) throw new Error(`"${r.name}" has no version:`);
+    if (!r.commits) throw new Error(`"${r.name}" has no commits:`);
     if (!r.date) throw new Error(`"${r.name}" has no date:`);
     if (!r.parts.some(p => p.bullets.length)) throw new Error(`"${r.name}" has no bullets`);
     if (r.fold < Infinity && !r.parts.slice(r.fold).some(p => p.bullets.length)) throw new Error(`"${r.name}" has nothing under more:`);
@@ -140,7 +140,7 @@ function buildRelease(r) {
   out.push(`<li class="pn-sec" id="${idOf(r.name)}">`);
   out.push('  <header class="pn-sec-head">');
   out.push(`    ${titleOf(r)}`);
-  out.push(`    <p class="pn-when"><span>${esc(r.version)}</span> <span>${esc(r.date)}</span></p>`);
+  out.push(`    <p class="pn-when"><span>Commit${r.commits.includes('-') ? 's' : ''} ${esc(r.commits)}</span> <span>${esc(r.date)}</span></p>`);
   out.push('  </header>');
   if (r.lead) out.push(`  <p>${inline(r.lead)}</p>`);
   const folded = r.parts.slice(r.fold).reduce((n, part) => n + part.bullets.length, 0);

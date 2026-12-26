@@ -45,10 +45,11 @@ choice that loses nothing (no `git init`, no pull, no force push), and exit
 non-zero on any failure, a push that did not happen included; the commit is
 then kept locally. An empty message becomes `v<version>`.
 
-**A version is `<big release>.0.<commit count>`**: `0.0.965`, then `1.0.966`,
-which is the 1.0 release. The count never starts again. The first number moves
-only for a big release the maintainer asks for, so never run `save.bat crown`
-(the next commit becomes `2.0.<count>`) without being told to.
+**A version is `<full>.<middle>.<commits since the last of either>`**: `0.0.965`,
+then `1.0.0`, `1.0.1`. `save.bat crown` makes the commit the next full release
+(`2.0.0`) and `save.bat middle` the next middle one (`1.1.0`). Never run either
+without being told to. The patch notes carry no versions, only the total commit
+count (`commits: 921 - 963`), which never starts again.
 
 **Never add `Co-Authored-By`, "Generated with Claude Code", or any other
 Claude/AI attribution** to a commit message or a PR description.
@@ -82,7 +83,8 @@ npm run build       # minified bundle + /collage's + the three lab bundles; this
 npm run lint        # oxlint, correctness only; adding a formatter is a regression
 npm run typecheck   # tsc -p tsconfig.json (noEmit set there), strict, every .ts under web/assets/js
 save.bat            # version stamps → build → commit → optionally push
-save.bat crown "message"         # quick-commit, and this commit becomes the next X.0
+save.bat crown "message"         # quick-commit, and this commit becomes the next X.0.0
+save.bat middle "message"        # the same, the next X.Y.0
 save.bat release    # the same, pushed, then GitHub builds Windows + Android and publishes
 save.bat release all # the same, with macOS and Linux too: four systems, ten times the minutes
 save.bat portable   # build the web bundle, then desktop/portable/; no commit

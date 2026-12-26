@@ -28,7 +28,8 @@ rem   save.bat release [all]           add + commit + push, then start a release
 rem   save.bat push / pull / portable  what the menu options of the same name do
 rem   save.bat quick "message"         add + commit + push, and never ask anything
 rem   save.bat quick-commit "message"  add + commit, and never ask anything
-rem   save.bat crown "message"         the same, and the commit is the next X.0
+rem   save.bat crown "message"         the same, and the commit is the next X.0.0
+rem   save.bat middle "message"        the same, and the commit is the next X.Y.0
 rem
 rem The two quick actions are the save above with nobody at the keyboard: an
 rem editor, an agent, a Git Bash one-liner (cmd //c "save.bat quick \"msg\"").
@@ -69,8 +70,10 @@ rem space before the & into X, and every `if "%X%"=="1"` then compares unequal.
 if /i "%ACTION%"=="commit"    (set "COMMIT_ONLY=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick"        (set "QUICK=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick-commit" (set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
-rem A crown is a quick-commit that also makes this commit the next X.0.
-if /i "%ACTION%"=="crown"        (set "CROWN=1" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
+rem Each is a quick-commit that also makes this commit a full or middle release.
+rem CROWN is the list in version.js the commit is added to, or 0.
+if /i "%ACTION%"=="crown"        (set "CROWN=RELEASE_COMMITS" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
+if /i "%ACTION%"=="middle"       (set "CROWN=MIDDLE_COMMITS" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
 rem `save.bat release` builds the two; `save.bat release all` builds all four.
 rem The second argument is read as !ARG2! (see the top of the file), because
 rem this line is parsed on every run, and in `quick` mode that argument is a
@@ -207,15 +210,15 @@ if errorlevel 1 goto stampkeepfail
 copy /y "web\sw.js" "%STAMP_SW%" >nul
 if errorlevel 1 goto stampkeepfail
 
-rem `crown`: this commit becomes the next major release, X.0. Its count is
-rem appended to RELEASE_COMMITS in version.js, which is the only list of
-rem crowned commits there is - the label below is read from it. After the
-rem copies above, so a save that fails from here puts the list back too.
-if "%CROWN%"=="1" (
-  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $m=[regex]::Match($s,'export const RELEASE_COMMITS = \[([\d, ]*)\];'); if(-not $m.Success){ exit 1 }; $l=@($m.Groups[1].Value -split ',\s*' | Where-Object { $_ }); if($l.Count -and [int]$l[-1] -ge %NEXT_COUNT%){ exit 1 }; $l+='%NEXT_COUNT%'; [IO.File]::WriteAllText($p, $s.Replace($m.Value, 'export const RELEASE_COMMITS = [' + ($l -join ', ') + '];'))"
+rem `crown` and `middle`: this commit becomes the next full or middle release.
+rem Its count is appended to that list in version.js, the only one there is -
+rem the label below is read from it. After the copies above, so a save that
+rem fails from here puts the list back too.
+if not "%CROWN%"=="0" (
+  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $m=[regex]::Match($s,'export const %CROWN% = \[([\d, ]*)\];'); if(-not $m.Success){ exit 1 }; $l=@($m.Groups[1].Value -split ',\s*' | Where-Object { $_ }); if($l.Count -and [int]$l[-1] -ge %NEXT_COUNT%){ exit 1 }; $l+='%NEXT_COUNT%'; [IO.File]::WriteAllText($p, $s.Replace($m.Value, 'export const %CROWN% = [' + ($l -join ', ') + '];'))"
   if errorlevel 1 (
     echo.
-    echo [err]  no RELEASE_COMMITS line in web/assets/js/version.js, or this commit is not past
+    echo [err]  no %CROWN% line in web/assets/js/version.js, or this commit is not past
     echo        the last one crowned - nothing crowned, nothing committed
     call :unstamp
     set SAVE_ERROR=1
@@ -235,7 +238,7 @@ if not defined VERLABEL (
   goto end
 )
 echo bump: v%VERLABEL% (commit %NEXT_COUNT%)
-if "%CROWN%"=="1" echo [ver]  crowned: commit %NEXT_COUNT% is v%VERLABEL%
+if not "%CROWN%"=="0" echo [ver]  crowned: commit %NEXT_COUNT% is v%VERLABEL%
 
 rem -Encoding UTF8 on BOTH ends is required: without it Get-Content reads these
 rem UTF-8 files as the ANSI code page and mangles every non-ASCII character a

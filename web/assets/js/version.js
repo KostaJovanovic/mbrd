@@ -1,17 +1,22 @@
 ﻿// Stamped by save.bat on every commit - do not edit these two lines by hand.
-export const COMMIT_COUNT = 967;
-export const VERSION = '1.0.967';
+export const COMMIT_COUNT = 968;
+export const VERSION = '1.0.2';
 
-// Commits crowned as major releases, ascending. `save.bat crown "message"`
-// appends the commit it makes; save.bat reads the list from here, so there is
-// no second copy of it. Keep it on one line - the crown finds it by regex.
+// Commits that are full releases (X.0.0) and middle ones (X.Y.0), ascending.
+// `save.bat crown "message"` and `save.bat middle "message"` append the commit
+// they make; save.bat reads the lists from here, so there is no second copy.
+// Keep each on one line - save.bat finds it by regex.
 export const RELEASE_COMMITS = [966];
+export const MIDDLE_COMMITS = [];
 
 /**
- * The version a commit count reads as: <big releases so far>.0.<count>. The
- * count never starts again, so 0.0.965 is followed by 1.0.966. It is semver as
- * it stands, which the installers need.
+ * The version a commit count reads as: <full>.<middle>.<commits since the last
+ * of either>. A full release starts both later numbers again, a middle one the
+ * last. It is semver as it stands, which the installers need.
  */
-export function versionLabel(n = COMMIT_COUNT, releases = RELEASE_COMMITS) {
-  return `${releases.filter(r => n >= r).length}.0.${n}`;
+export function versionLabel(n = COMMIT_COUNT, releases = RELEASE_COMMITS, middles = MIDDLE_COMMITS) {
+  const full = releases.filter(r => r <= n);
+  const start = full.at(-1) ?? 0;
+  const middle = middles.filter(r => r > start && r <= n);
+  return `${full.length}.${middle.length}.${n - (middle.at(-1) ?? start)}`;
 }
