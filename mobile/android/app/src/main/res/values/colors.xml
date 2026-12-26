@@ -2,4 +2,5 @@
 <resources>
     <!-- The app's paper, behind the word on the start screen. -->
     <color name="splash_paper">#F7F7F7</color>
+    <color name="splash_paper_dark">#171717</color>
 </resources>

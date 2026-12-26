@@ -1,5 +1,6 @@
 // Scale bar: a stick of known physical length in the corner cluster above the zoom.
-// Snaps to round lengths that fit under MAX_BAR_PX; hides when no rung fits.
+// Up only with Show ruler on. Snaps to round lengths that fit under MAX_BAR_PX;
+// hides when no rung fits.
 
 import { board, bus } from '../state.ts';
 import { el, rafThrottle } from '../util.ts';
@@ -31,7 +32,7 @@ export function initScaleBar(viewport: Viewport | null): void {
 function draw(): void {
   if (!node || !vp) return;
   const pxPerMm = vp.zoom * toUnits(1, board.settings.scale);
-  const step = scaleStep(pxPerMm, MAX_BAR_PX, board.settings.units);
+  const step = board.settings.ruler ? scaleStep(pxPerMm, MAX_BAR_PX, board.settings.units) : null;
 
   if (!step) {
     node.hidden = true;

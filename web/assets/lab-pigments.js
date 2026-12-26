@@ -104,6 +104,10 @@ var PALETTE_TOKENS = [
 ];
 var TYPOGRAPHY_TOKENS = ["--font-display", "--font-body"];
 var paletteToken = /* @__PURE__ */ new Set([...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]);
+var MOBILE_APPEARANCE_VARS = Object.freeze({
+  "--grid-alpha": "0.20",
+  "--grid-dot": "1px"
+});
 
 // web/assets/js/ui/pigments.ts
 var apart = (a, b) => {

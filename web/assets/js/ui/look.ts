@@ -59,6 +59,11 @@ const RETIRED_STACKS: Record<string, string> = {
   '"Fraunces", Georgia, serif': FRAUNCES_STACK,
 };
 
+/** Tokens whose sliders are gone, dropped so no board is stuck with a value
+ *  nothing can change. The Feed's own grid (MOBILE_APPEARANCE_VARS) stays. */
+const RETIRED_VARS = ['--sidebar-w', '--grid-alpha', '--grid-dot'];
+const FEED_VARS: Record<string, string> = MOBILE_APPEARANCE_VARS;
+
 /** Filter vars to safe-to-apply tokens. Unknown tokens are dropped, not the whole look. */
 export function safeVars(vars: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -66,6 +71,7 @@ export function safeVars(vars: unknown): Record<string, string> {
   for (const [key, value] of Object.entries(vars)) {
     if (!TOKENS.has(key) || typeof value !== 'string') continue;
     if (!SAFE_VALUE.test(value)) continue;
+    if (RETIRED_VARS.includes(key) && value !== FEED_VARS[key]) continue;
     const fns = [...value.matchAll(/([a-z][a-z0-9-]*)\s*\(/gi)].map(m => m[1].toLowerCase());
     if (fns.some(fn => !SAFE_FN.has(fn))) continue;
         // "Same as display" left the body font list; an old look carrying it reads as
@@ -83,7 +89,7 @@ export function safeVars(vars: unknown): Record<string, string> {
 // every look the app handles.
 
 import { clamp } from '../util.ts';
-import { PLAYFAIR_STACK, FRAUNCES_STACK } from '../layout-settings.ts';
+import { PLAYFAIR_STACK, FRAUNCES_STACK, MOBILE_APPEARANCE_VARS } from '../layout-settings.ts';
 export { PLAYFAIR_STACK, FRAUNCES_STACK };
 import type { Look } from './appearance-controls.ts';
 

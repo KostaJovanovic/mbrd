@@ -1,6 +1,8 @@
 # The rest of the interface, in the sidebar's language
 
-**Status: built and merged**, one commit per step of section 7. The look was approved by the maintainer on 2026-12-23, with the album
+**Status: done, 2026-12-23**, one commit per step of section 7. Some numbers moved
+in the redesign of 2026-12-25 (rows are 30px, what is on is black in Neutral):
+[`docs/look.md`](../docs/look.md) is what holds now. The look was approved by the maintainer on 2026-12-23, with the album
 art kept in the playlists. Tried first as injected CSS on the running app (v0.844)
 at Middle, Softish, Harsh and dark; section 6 says what that showed.
 

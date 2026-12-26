@@ -9,10 +9,16 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <!-- The first of the pictures the page's own boot cover then runs through
-             (tools/gen-splash.mjs). In the dark when the phone is. -->
+    <!-- The start screen: the first of the pictures the page's own boot cover then
+         runs through (tools/gen-splash.mjs). Dark when the phone is, until a board
+         has said (MbrdShell.splashScheme). -->
+    <style name="AppTheme.SplashLight" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_paper</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_word</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_word_light</item>
     </style>
+    <style name="AppTheme.SplashDark" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_paper_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_word_dark</item>
+    </style>
+    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.SplashLight" />
 </resources>

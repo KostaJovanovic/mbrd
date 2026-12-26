@@ -20,8 +20,8 @@
     --side-foot-l: calc(var(--side-l) + var(--foot-bin-w) + 12px);
     --side-foot-r: calc(var(--side-r) + var(--side-add-w) + 12px);
     --panel-inset: 12px;
-    /* Over the look's own Panel width, which is written on the element: two
-       columns of rows here. */
+    /* Two columns of rows. Over a stored look's old Panel width, which the
+       pre-paint script (index.html) writes on the element. */
     --sidebar-w: min(600px + env(safe-area-inset-left), 100vw) !important;
   }
 
@@ -220,6 +220,7 @@
      kept clear inside, so only the right edge has a line. */
   #sidebar {
     --row-h: 40px;
+    --edge-top: initial;
     inset: 0 auto var(--dock) 0;
     width: var(--sidebar-w);
     padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
@@ -240,7 +241,8 @@
     margin: 0;
     padding: 8px;
   }
-  #sidebar .side-tabs { grid-area: 1 / 1; flex-wrap: nowrap; gap: 0 12px; padding: 0 16px; }
+  /* One head row with the footer's links and the close, so no lines of their own. */
+  #sidebar .side-tabs { grid-area: 1 / 1; flex-wrap: nowrap; gap: 0 12px; padding: 0 16px; background: none; }
   #sidebar .side-tab { min-height: 48px; }
   #sidebar .side-foot {
     grid-area: 1 / 2;

@@ -466,8 +466,11 @@ export function menuButton(btn: HTMLButtonElement, open: () => void) {
   // it just opened.
   btn.addEventListener('mousedown', e => { if (e.button === 0) e.preventDefault(); });
   btn.addEventListener('click', e => {
-    // The mouse press already answered. detail 0 is the keyboard.
-    if (byMouse && e.detail !== 0) return;
+    // The mouse press already answered. detail 0 is the keyboard. Forgotten here:
+    // a click handed on by the row's label comes with no press on the button.
+    const answered = byMouse && e.detail !== 0;
+    byMouse = false;
+    if (answered) return;
     if (justDismissed(btn)) return;
     open();
   });

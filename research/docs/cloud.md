@@ -155,13 +155,14 @@ steps; the short version is a Google Cloud project with the Drive API enabled, a
 *Web application* OAuth client whose authorised origins and redirect URIs list
 every origin this app is served from (`http://localhost:6273` included, or the
 feature cannot be tried locally), each redirect URI being the origin plus
-`/oauth.html`, and a browser API key restricted to the same referrers.
+`/oauth.html`, and an API key restricted to the Drive API. Not to referrers: the
+apps send none, and a shared link would not open in them.
 
 Both identifiers are **public by construction**: the client id is in every
 authorisation URL a person can read out of their own address bar, and the API key
-is in every request the recipient's browser makes. What protects them is
-registration, not secrecy: a copy lifted from this repository is useless from any
-other host.
+is in every request the recipient's browser makes. The client id is useless from
+any other host. A lifted key can only spend the project's Drive quota on files
+that are already public.
 
 ### The apps sign in with clients of their own
 
@@ -184,16 +185,14 @@ same kind of token the popup would:
   `GOOGLE_ANDROID_CLIENT` to `true` once it exists. A debug build is signed
   with another key and needs a second Android client for that key's SHA-1.
 
-Until then an app has no Drive rows (`canSignIn()`, `googleSignInHere()` in
-`provider.ts`), and still opens a link it is sent, since the recipient needs no
-sign-in. The recipient half does need the API key to answer the app, so a key
-restricted by referrer has to allow the apps too, or be restricted to the Drive
-API instead.
+All of these exist since 2026-12-26: the desktop client, and Android clients for
+the release key and for "mbrd TEST" (`com.valjdakosta.mbrd.bench`, the debug
+key). An app without its client has no Drive rows (`canSignIn()`,
+`googleSignInHere()` in `provider.ts`), and still opens a link it is sent, since
+the recipient needs no sign-in.
 
-`tests/share.test.js` asserts that the committed state has *neither* filled in.
-If that assertion ever stands between somebody and a working deploy, it is
-inverted in the same commit that fills the file in; it is a statement about this
-repository, not about the feature.
+`tests/share.test.js` asserts that the web client id and the API key are both
+filled in or both empty.
 
 ## Adding a provider
 
@@ -247,9 +246,11 @@ account has shared, newest first, each with **Copy link** and **Stop sharing**.
 The list is read from Drive (`store.shared()`), not from a record kept here:
 a share names no parent, so it lands at the top of My Drive, and the top holds
 shares and the one `mbrd` folder. So a link shared on another machine shows
-too, and the list cannot drift from what is really up there. Stop sharing moves
-the file to the Drive trash, and the link stops working for everybody. A copy
-somebody already opened is theirs.
+too, and the list cannot drift from what is really up there. Stop sharing takes
+the public permission off the file and then moves it to the Drive trash, and the
+link stops working for everybody. The trash alone is not enough: Drive goes on
+serving a trashed file to anyone with its link. A copy somebody already opened
+is theirs.
 
 ## A dropped upload
 

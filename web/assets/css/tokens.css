@@ -134,6 +134,9 @@
   --note-2: color-mix(in srgb, var(--accent) 17%, var(--paper-card));
   --note-3: color-mix(in srgb, var(--leafy) 26%, var(--paper-card));
   --note-4: color-mix(in srgb, var(--accent-warm) 13%, var(--paper-2));
+  /* The words on them: the dark's differ from the sheet's (3c). */
+  --note-ink:   var(--ink);
+  --note-ink-2: var(--ink-2);
   /* Marker washes over a note. Translucent so ink stays readable on every
      sheet. Named: the name is what a note stores, and canvas/notes.ts builds
      `var(--note-wash-` + name + `)` from it. */
@@ -265,8 +268,9 @@
    1b. Fading between palettes.
 
    @property makes these tokens colours, so they can transition on :root and
-   everything reading them follows. --danger and the note tints are left
-   unregistered so they re-resolve against the moving ones. The board is a
+   everything reading them follows. --danger is left unregistered so it
+   re-resolves against the moving ones. The notes fade on their own: light paper
+   in both schemes, a mix with the moving sheet went through near-black. The board is a
    canvas: followFade() in ui/appearance.ts repaints it during the fade.
    Initial values are Papyrus's, though :root always overrides them.
    ========================================================= */
@@ -286,6 +290,12 @@
 @property --accent-fg  { syntax: "<color>"; inherits: true; initial-value: #fdfcfa; }
 @property --accent-text{ syntax: "<color>"; inherits: true; initial-value: #b94900; }
 @property --leafy      { syntax: "<color>"; inherits: true; initial-value: #66842b; }
+@property --note-1     { syntax: "<color>"; inherits: true; initial-value: #f6d9a8; }
+@property --note-2     { syntax: "<color>"; inherits: true; initial-value: #f1dec8; }
+@property --note-3     { syntax: "<color>"; inherits: true; initial-value: #d6ddc4; }
+@property --note-4     { syntax: "<color>"; inherits: true; initial-value: #f0e3ca; }
+@property --note-ink   { syntax: "<color>"; inherits: true; initial-value: #31261b; }
+@property --note-ink-2 { syntax: "<color>"; inherits: true; initial-value: #615141; }
 /* The docked Timeline's height, registered so it can be animated. The toggle
    plays it from ui/timeline-view.ts, not a transition here, so restoring an
    open strip on load does not slide. */
@@ -308,7 +318,13 @@
       --accent-warm var(--dur-palette) var(--ease),
       --accent-deep var(--dur-palette) var(--ease),
       --accent-text var(--dur-palette) var(--ease),
-      --leafy      var(--dur-palette) var(--ease);
+      --leafy      var(--dur-palette) var(--ease),
+      --note-1     var(--dur-palette) var(--ease),
+      --note-2     var(--dur-palette) var(--ease),
+      --note-3     var(--dur-palette) var(--ease),
+      --note-4     var(--dur-palette) var(--ease),
+      --note-ink   var(--dur-palette) var(--ease),
+      --note-ink-2 var(--dur-palette) var(--ease);
   }
 }
 
@@ -872,7 +888,14 @@
   --note-4: color-mix(in srgb, #000 8%, var(--note-stock));
 }
 /* What is printed on that paper: the item's own card, and the copies of it in the
-   viewer and the Feed. Not one with no card, whose words lie on the board. */
+   viewer and the Feed. Not one with no card, whose words lie on the board.
+   In the light too, or a switch back would fade the words from the sheet's ink. */
+:root :where(.item[data-type="note"]:not([data-bare]) :is(.card, .far-head),
+  .viewer-note-sheet, .feed-note.is-sheet, .feed-rider, .feed-notes-btn) {
+  --ink:   var(--note-ink);
+  --ink-2: var(--note-ink-2);
+  color: var(--ink);
+}
 :root[data-scheme="dark"] :is(.item[data-type="note"]:not([data-bare]) :is(.card, .far-head),
   .viewer-note-sheet, .feed-note.is-sheet, .feed-rider, .feed-notes-btn) {
   --ink:   var(--note-ink);

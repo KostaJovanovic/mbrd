@@ -254,7 +254,7 @@ bus.on('history', () => {
 });
 bus.on('board:load', () => { if (!levelSwap()) { sinceCopy = 0; nudged = false; } });
 
-/** For a Debug row, so it never asks for the permission. `persisted` is null
+/** For "Is my work saved?", so it never asks for the permission. `persisted` is null
  *  until somebody has asked. */
 export async function storageReport() {
   const est = await navigator.storage?.estimate?.().catch(() => null) || null;
@@ -266,7 +266,7 @@ export async function storageReport() {
 }
 
 /** One storage source (e.g. `idb:library`, `cache:mbrd-v263`).
- *  `what` is a machine name, not a label — the Debug row formats it. */
+ *  `what` is a machine name, not a label: it goes to the console. */
 export type StorageSlice = { what: string, bytes: number, count: number };
 
 /** Approximate bytes of a stored value: enough to tell which store is big. */

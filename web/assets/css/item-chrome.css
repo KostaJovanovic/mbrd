@@ -76,8 +76,8 @@
    Below the rule it exempts so document order wins the tie. */
 #world.zoom-far .item[data-type="fence"] .item-label:not([hidden]) { display: block; }
 
-/* Zoom rungs: detail (>= 40%), index (40-10%: kind and name, drawn by
-   .far-head), swatch (< 10%: no text). Pictures get no head, nor do text files,
+/* Zoom rungs: detail (>= 40%), index (below it: kind and name, drawn by
+   .far-head). Pictures get no head, nor do text files,
    which keep their page, only smaller. */
 #world.zoom-far .item {
   /* 14 screen px, capped at 18% of the card's height; the rest derives. */
@@ -88,8 +88,6 @@
      underneath: the top pad and one line of name. */
   --ix-head: calc(var(--ix-pad) + var(--ix-name) * 1.1);
 }
-/* Swatch rung — no label at all. */
-#world.zoom-tiny .far-head { display: none; }
 
 .far-head {
   position: absolute;
@@ -472,11 +470,6 @@
      other look late. */
   transition: none;
 }
-/* The mark must come back at swatch zoom — that is where the peek is most
-   useful (whole board, reading order visible). */
-:root.is-tour-peek #world.zoom-tiny .tour-mark:not(.is-add) { display: grid; }
-/* Gone below the zoom where on-card controls are too small to aim at. */
-#world.zoom-tiny .tour-mark { display: none; }
 
 /* ---------------------------------------------------------------------------
    A board on tour, or having its tour built, is looked at rather than worked

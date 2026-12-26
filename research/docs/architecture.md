@@ -2,8 +2,8 @@
 
 The one canonical description of the app's structure. `README.md` is for people
 using a board; `CONTRIBUTING.md` is for working on the repository;
-`research/docs/mbrd-format.md` and `research/docs/layout-settings.md` are specifications. This is
-the map.
+`research/docs/mbrd-format.md` and `research/docs/layout-settings.md` are specifications, and
+`research/docs/look.md` is how the app looks and why. This is the map.
 
 Read it before a first change, and read the header of any file you are about to
 edit: module headers here carry the *why*, often at length, and are usually
@@ -402,15 +402,15 @@ under an element. There is one `node`: a right-click and a flyout can never be
 up at once, because the capture-phase pointerdown that closes on an outside
 press fires before either could open the other.
 
-The toolbar's hover flyouts are the second caller. Three buttons on the bar had
-a choice behind them that was not on the bar (Arrange used a layout picked in
+The toolbar's hover flyouts are the second caller. Three buttons on the bar (four
+now, with Join) had a choice behind them that was not on the bar (Arrange used a layout picked in
 the settings panel, Note used a counter in `import/drop.ts` that nothing could
-address, Colour opened a picker on grey), and dwelling on one of those three now
+address, Colour opened a picker on grey), and dwelling on one of them now
 brings the choices down under it. `ui/flyout.ts` holds the timing, the anchoring
-and the three lists, and nothing else; the `FLYOUTS` table maps a `data-cmd` to
+and the lists, and nothing else; the `FLYOUTS` table maps a `data-cmd` to
 the rows it shows, so **a button with a flyout is one entry there**, and a
 button without one is a button. The press is untouched in every case: hovering
-Arrange shows the seven layouts, clicking it still rearranges. It binds only
+Arrange shows the layouts, clicking it still rearranges. It binds only
 under `(hover: hover)` and ignores `pointerType === 'touch'`, because Note and
 Colour are on the phone's tier and a tap there has to add the thing.
 
@@ -441,7 +441,7 @@ control in the panel is a row in `ui/settings-schema.ts`**, built by
 `ui/panel.ts`. A new setting is one entry there: id, tab, section, type,
 `get`/`set`, and `when` if it only applies to one layout.
 
-Three tabs (Board / Look / System), always opening on Board. `advanced: true`
+Three tabs (Board / Look / Settings, whose id is `system`), always opening on Board. `advanced: true`
 sinks a control into its section's fold; `when` is *absence*, not disabling.
 `external: true` means another module owns the behaviour and the builder only
 makes the element under the id that module looks up. `ui/appearance.ts` (whimsy,
@@ -457,14 +457,15 @@ A row's *shape* comes from `ui/controls.ts` (`field()` and `fieldStops()`) and
 not from whoever is building it. `ui/panel.ts`, `ui/appearance.ts` and
 `ui/mobile-header.ts` all call them, because the CSS pins that structure exactly
 (`.field > span` is the flex head, `.field output` the readout,
-`.field:has(select)` draws its own chevron), and a fourth site hand-building the
+`.field-picker` draws its own chevron), and a fourth site hand-building the
 three elements gets a row that is very nearly right. **A new control *type* goes
 there; a new control *instance* goes in the schema.**
 
 ### Chrome that is not in the panel
 
 `ui/toolbar.ts` is the bar that says a board is made by putting things on it:
-files, a note, a colour, a link, and the connector tool.
+files, a note, a colour, a link, stickers, and the pen where it is switched on;
+then Join and Arrange, then Find.
 Every button on it carries a `data-cmd` and this module resolves it
 against `cmds`, exactly as `ui/sidebar.ts` does for the panel; a tool is a button
 in `index.html` and an entry in `commands.ts`, and nothing here hears about it.
@@ -477,7 +478,7 @@ one-off it absorbed) and opens upward into a second tier, with the player
 stepped up to a third. The tier is wider than the handle: the handle shares its
 row with the drawer and the history pair and has to clear them, the tier has a row
 to itself and spans the whole foot, which is what pays for the words under the
-icons: all four above 360px, Files alone below it. **`#toolbar` must stay before `#nowplaying` in `index.html`:**
+icons: Files, Note and More, which holds the rest. **`#toolbar` must stay before `#nowplaying` in `index.html`:**
 the rules that move the player are general sibling combinators.
 
 That constraint now has a twin pointing the other way, and the pair is worth
@@ -495,12 +496,12 @@ is the app's only mode. See *Connections* below.
 `ui/nowplaying.ts` is the bar along the foot that comes up when a clip starts:
 the transport again, pinned to the glass, so the thing making a noise can be
 stopped by whoever is listening rather than by whoever can find its card. It
-carries **three buttons and a seek line** (open the playlist, play/pause, close),
-and that is deliberate: shuffle, previous, next, repeat and the volume slider
+carries **play/pause, the playlist, a volume, close and a seek line**, and few
+buttons is deliberate: shuffle, previous, next, repeat and the volume slider
 all sat here once, which made the bar a second copy of a transport that already
-exists in the playlist window, next to the list those buttons act on. Prev and
-next beside a name with nothing else on screen move you through something you
-cannot see. Close is not a transport control and stays; it is the only way to
+exists in the playlist window, next to the list those buttons act on. Next is
+back for a track that is in a list, and only then: beside a name with nothing
+after it, it moves you through something you cannot see. Close is not a transport control and stays; it is the only way to
 put the bar away. It keeps playing off-screen because `sounding()` in
 `canvas/items.ts` exempts the one card making a noise from the cull; removing a
 media element from the document pauses it, so before that a pan stopped the
@@ -583,9 +584,9 @@ the rule.
 because an infinite canvas can lose a thing that is saved and intact, four
 screens away at last week's zoom.
 
-`ui/idle.ts` fades the corner controls and the sidebar (never the sidebar on a
-phone) after fifteen seconds of nothing and brings them back on any sign of life;
-waking too eagerly costs nothing, being invisible when somebody reaches for a
+`ui/idle.ts` fades the controls on the glass (the corners, the toolbar, the
+timeline strip, the player) after fifteen seconds of nothing, never while the
+sidebar is open, and brings them back on any sign of life; waking too eagerly costs nothing, being invisible when somebody reaches for a
 control costs everything.
 
 `canvas/mobile-frame.ts` positions the Mobile sheet and masthead in screen space
@@ -607,12 +608,12 @@ default and is exactly what shipped before it existed, so the numbers in
 `grain` and `hires` were the last two added, and they are worth reading as a
 pair because of how they were found. Light was reported as no faster than Full
 on Android, and the reason was that the dial could not reach either of the two
-things a *moving* board actually pays for on a phone. `#grain` is a
-window-sized layer that multiply-blends with the page behind it, so it cannot
-be composited past its backdrop: repositioning it every pan frame and
-re-scaling it every zoom frame is a full-viewport repaint per frame.
+things a *moving* board actually paid for on a phone. `#grain` was a
+window-sized layer that multiply-blends with the page behind it, repainted whole
+on every frame of a pan or a zoom; the compositor carries it now
+(`canvas/grain.ts`), and the flag stayed.
 `canvas/hires.ts` swaps a zoomed-in photograph to its untouched original, which
-is ~48 MB decoded and leaves the `<img>` blank until it lands, and its
+is ~48 MB decoded (it is decoded aside first, so the card is never blank), and its
 threshold is deliberately pinned to Full's copy size at every stop, so on a
 screen at `devicePixelRatio` 3 an ordinary card crossed it at ordinary zoom and
 Light could do nothing about it. Both are off at Light now, and both are on at
@@ -628,7 +629,7 @@ work the board can afford not to do, never work the user has already done.
 
 It is stored **per device** in `localStorage`, never in the `.mbrd`: how hard
 someone else's phone should work is not a property of your board. `ui/quality.ts`
-writes the level and three flags onto `<html>`; the CSS half is in
+writes the level and four flags onto `<html>`; most of the CSS half is in
 `assets/css/quality.css`, which must stay the last stylesheet loaded, since
 `[data-quality]` and `[data-whimsy]` have identical specificity.
 
@@ -661,8 +662,8 @@ Mobile positions do not survive a mode switch on such a board, and a board with
 no fences is untouched by any of it.
 
 `layout-settings.ts` is the pure split: `splitAppearance()` / `mergeAppearance()`
-send palette and typography tokens board-wide and keep radius, density, grid ink
-and panel dimensions layout-local. Paper is Desktop-only. Adding a setting means
+send palette and typography tokens board-wide, with whimsy and the dark theme,
+and keep the corner radius and the grid layout-local. Paper is Desktop-only. Adding a setting means
 deciding which half it belongs to. `research/docs/layout-settings.md` is the reference,
 and the `.mbrd` schema keeps top-level `items`/`settings`/`arrangement`
 describing Desktop for older readers.
@@ -732,10 +733,9 @@ read `item.x/y/w/h`, the same bargain the resting tilt already strikes.
 
 `canvas/grid.ts` paints the grid in *screen* space on `#viewport`, not inside the
 transformed `#world`, which is why it stays hairline-crisp at any zoom, and why
-it repaints on every view change. Two tiers, two techniques: Softish and Middle
-are layered CSS radial gradients carrying `var()`, so a slider move restyles them
-with no repaint and a pan is one `background-position` write; Harsh is a
-`<canvas>`, because crosses are not circles. Spacing is quantised in powers of
+it repaints on every view change. It is a `<canvas>` at every level: dots at
+Softish and Middle, crosses at Harsh. Below Full quality a CSS stand-in carries
+the marks while the view moves (`holdGrid()`), and the canvas comes back at rest. Spacing is quantised in powers of
 two so zooming out never degenerates into a solid fill.
 
 ### Culling, and two memory ceilings
@@ -760,8 +760,9 @@ and both are memory ceilings rather than polish:
   swapped, because a browser gives no way to pause an `<img>`.
 
 **One detail rung.** `farZoom` and `thumbZoom` in `canvas/viewport.ts` are the
-same number: 0.4 with a mouse, 0.55 under a finger, since the same zoom factor is
-a smaller card on a phone. `tests/layout.test.js` asserts they agree.
+same number: 0.4, and 0.55 on a small touch screen, since the same zoom factor is
+a smaller card on a phone. `tests/layout.test.js` asserts they agree. Full
+quality is the exception: it keeps a photograph itself down to 20%.
 `#world.zoom-far` is the class the rung writes.
 
 **Below the rung a card stops drawing its body and draws what it is instead.**
@@ -770,14 +771,13 @@ off out there, and for most types what was left was the card's own contents
 rendered at three pixels a line, a smear of grey on every card at once, on the
 one view whose purpose is to show the shape of a board.
 
-There are three rungs, and each is a different *kind* of answer rather than the
+There are two rungs, and each is a different *kind* of answer rather than the
 same answer at a different size:
 
 | | zoom | what a card is |
 |---|---|---|
 | detail | ≥ 40% | the card, as built |
-| index | 40 – 10% | what it is, and what it is called |
-| swatch | < 10% | picture, tint or paper. no text at all |
+| index | 40 – 10%, the furthest out there is | what it is, and what it is called |
 
 **The index rung splits on one question: is there anything to look at?**
 
@@ -785,13 +785,14 @@ same answer at a different size:
   compared both for every type on 2026-12-25 and kept the label for all but this
   one. Its inner line thins with the card below 40% (`items.css`), and its name
   stops being readable, which was accepted.
-- **Nothing to look at** (link, model, embed, generic, audio without cover
-  art): the card becomes a *specimen label*: the extension in accent caps at the
+- **Nothing to look at** (link, generic, audio without cover art, a model with no
+  still): the card becomes a *specimen label*: the extension in accent caps at the
   head, a hairline under it, the name set large beneath in up to three lines. That
   is the card's own anatomy (kicker, rule, name) at the card's scale rather than
   the stylesheet's.
 - **A picture** (image, video, a sleeve, a swatch): the picture, edge to edge,
-  and nothing else. A photograph is its own name at any size, and a plate across
+  and nothing else, but for the mat a Softish photograph is printed on. A
+  photograph is its own name at any size, and a plate across
   the bottom of one is a caption on something that did not ask for one.
 - **A note**: its tint and its opening line, set large, centred in the sheet. No
   kicker and no rule: a sticky is not a specimen. A note's name *is* its first
@@ -824,8 +825,7 @@ Two things about the wiring are worth reading twice.
   tried and drew a 180-unit card's name at under seven screen pixels. So it
   multiplies by `--iz` like every other piece of item chrome, and the cost is one
   relayout that `IZ_STEP` already paid down. The cap (`--half-h`, written by
-  `placeBox()`) stops a small card wearing type taller than itself, and is also
-  the graceful end into the swatch rung.
+  `placeBox()`) stops a small card wearing type taller than itself.
 
 Audio without a sleeve is the one card that keeps something under its head: the
 play button is worth hitting from across a board, so the head takes a fixed slice
@@ -874,17 +874,12 @@ Three modules divide the work:
   on as many as `MAX_FACE_SEARCHES` allows, because by then each search is a real
   cost.
 
-  And when even that finds nothing, **the answer is still not a diagonal**. It is
-  the plain two-bend elbow, drawn through whatever is left in the way. A line
-  corner to corner scores across every card between the two ends at an angle
-  nothing else on the board is drawn at, and it reads as damage; an elbow that
-  passes *behind* a card reads as a connector, because `#web` is under the items
-  (`z-index: -2`): the line goes under the card and out the other side, which is
-  what a wire behind a photograph does. So there is no such thing as a route that
-  failed: there are routes that go round, and routes that go behind. The result
-  carries no failure flag, and the dimmed dashed fallback style, its second bulk
-  path in `canvas/web.ts` and the `.web-fallback` rule are all gone with it: a
-  state worth marking as a failure has to look like one.
+  And when even that finds nothing, **the pair is marked and not disguised**. The
+  router hands back a plain two-bend elbow with `blocked` set, and
+  `canvas/web.ts` draws a straight red dashed line between the two in its place
+  (`.web-blocked`, one path for all of them). An elbow through a card used to be
+  drawn as though it were a route; a state worth marking as a failure has to look
+  like one. `mbrd.joins()` prints each verdict.
 
   What is worth knowing is how nearly unreachable that last resort now is:
   sixteen ways out, at no clearance at all, every one of them shut. That is a
@@ -895,8 +890,8 @@ Three modules divide the work:
   `CLEARANCE` is the room the search keeps off a card: 22, with 32 the ceiling
   before two margins close the gap between neighbours a grid step apart.
 
-  **Lines still cross freely and no longer lie on top of each other.** Only
-  cards are obstacles: a crossing costs nothing and never will, since that is
+  **Lines still cross freely and no longer lie on top of each other.** Another
+  line is never an obstacle: a crossing costs nothing and never will, since that is
   what every diagram in existence does. What reads as damage is *coincidence*:
   two routes running the same corridor do not read as two lines, they read as
   one that is somehow heavier, and the second one is invisible work. So a
@@ -910,16 +905,8 @@ Three modules divide the work:
   is rerouting the whole board whenever anything moves, which is the rule that
   module exists to keep.
 
-  **And the fan at a shared face is spread across it.** Every line into a card
-  used to arrive at the *midpoint* of the face it came in by: right for the
-  only line meeting a card, wrong for the fifth, since five routes beginning at
-  one point run one corridor away from it. `routePass()` groups the segs by card
-  and face, sorts each group by where its far end sits along the spread axis so
-  the fan does not cross itself, and hands each route its slot; `anchorsFor()`
-  places the endpoint at `(index + 1) / (count + 1)` across two thirds of the
-  face. A slot that changes is a route that is owed again: a card that gains a
-  second connection moves the first one, and the first one is not otherwise
-  going anywhere, so `build()`'s watch on the two end boxes would see nothing.
+  **Every line leaves and enters at the middle of a side.** Lines sharing a face
+  were once spread across it; that is gone, and `routePass()` hands out no slots.
 
   **The shape of a route answers the whimsy axis**, through `opts.shape`; the
   router reads nothing, so `canvas/web.ts` hands it down. At Harsh the obstacle
@@ -1037,15 +1024,14 @@ two signals, because one is not enough: `onActiveConnectionMove` covers an edit,
 a reroute and a dragged card, and `vp.onChange` covers the pan `paint()`
 deliberately returns from without redrawing.
 
-**A card's drawn lean is part of its box here.** Cards rest crooked at the soft
-end (`--item-tilt` × `--tilt-max`, up to 3°) and that lean is presentational, so
+**A card's drawn lean is part of its box here.** Cards rest crooked at Softish and
+Middle (`--item-tilt` × `--tilt-max`, up to 3° and 1.5°) and that lean is presentational, so
 it is not in `item.rot`, which meant a route ended on the *untilted* box, and a
 tilted card's corners stick out past it, so a line's last few units sat under the
 picture. Invisible, until the hover lift moved the card off it and left a stub in
-the gap. `drawnTilt()` adds the tier's maximum lean to the magnitude of every
-card's rotation (never a fence, never at Harsh or on a snapped board, where
-nothing is drawn crooked), so a line may stop a hair further out than it must and
-can never stop underneath.
+the gap. `cardOf()` adds each card's own lean to its rotation, so a line stops on
+the edge that is drawn. `drawnTilt()` is the tier's most, and nothing at Harsh, on
+a snapped board or with Tilt cards off; a fence never leans.
 
 **What a line can say** is its third element: `dir`, `style`, `label`, and now
 `color` and `weight`. All five are *names* validated against closed lists in
@@ -1221,7 +1207,7 @@ Seven things about it are load-bearing and none is obvious:
   thousand units the corners travel far enough that the region visibly disagrees
   with the cards inside it, which keep their own leans. `canvas/items.ts` gives
   it no resting lean *and does not draw one from the bag*, since the
-  one-in-three-straight split is a property of the pack; `items.css` zeroes
+  one-in-three-straight split is a property of the pack; `fences.css` zeroes
   `rotate` outright, which also covers the drag lean and is how the snapped board
   says the same thing. `item.rot` is untouched; that lives in `transform`.
 - **A region can be arranged from the inside**, and that is what the canvas menu
@@ -1240,7 +1226,7 @@ Seven things about it are load-bearing and none is obvious:
   again with `barHeight()` of room added at the top, because a fence's plate lies
   across the top of its box and a block closed to a bare margin puts its first row
   under the region's own name. The second pass is what makes the measurement
-  honest: the name is set at `2.8cqi` of the region's width, so it can only be
+  honest: the name is set at `2cqi` of the region's width, so it can only be
   measured once that width is real, and `'geom'` places nodes synchronously. Both
   writes land before the commit, so it is still one undo. Only here: where a fence
   is *made*, the rectangle is one somebody drew and `fenceBox()` takes it as
@@ -1308,7 +1294,7 @@ Seven things about it are load-bearing and none is obvious:
   name plate and the resize grips take the pointer back (a descendant set to
   `auto` is hit inside a `none` ancestor); the plate is the whole of its hit area.
   It is also the one label set at the
-  *region's* size rather than a card's (`clamp(10.5px, 2.8cqi, 30.8px)`, the same
+  *region's* size rather than a card's (`clamp(10.5px, 2cqi, 24px)`, the same
   container-query trick the Desktop title card uses), the one that survives
   `#world.zoom-far` (**plate and label both**, since the label lives inside the
   plate and unhiding a child of a hidden parent buys nothing), and the one with a
@@ -1531,7 +1517,7 @@ switched on, which in this codebase is a short list by design: `RENDERERS`, a
   different object.
 
   Nothing is stroked. Phosphor draws every weight as a *filled* path, outline
-  weights included, so there is no line-weight token and `items.css` writes
+  weights included, so there is no line-weight token and `cards.css` writes
   `stroke: none` out. The paint arrives by inheritance (`fill` is the paper,
   `color` is the tint), and a path opts out with `fill="currentColor"`, which is
   the only value that still follows the tint. Inherited properties are the only
@@ -1592,11 +1578,12 @@ chip toward the drawer button.
 paper travels on a pan and scales on a zoom, because flecks that belong to the
 sheet are a fixed size *on the sheet*. Locked to the glass it reads as dirt on
 the lens; travelling but not scaling reads as a second surface with its own idea
-of how big things are. The cost is that a pinch is now a full-screen re-raster
-rather than a re-position (a pan is still one `background-position` write), and
-that a scaling grain sweeps its frequency through the grid's. The noise is
-isotropic rather than a lattice, which is what turns what would be hard moiré
-into a broad swim; a zoom-out over a Harsh board is where to check.
+of how big things are. It is a canvas wider than the window that the compositor
+carries on a pan and a zoom, redrawn only when an edge of it would show; the
+Mobile sheet's is still a CSS background. A scaling grain sweeps its frequency
+through the grid's. The noise is isotropic rather than a lattice, which is what
+turns what would be hard moiré into a broad swim, and it fades out between 40%
+and 30% zoom. Harsh has none.
 
 `canvas/model.ts` holds **one** WebGL context for the whole app and blits it into
 each card's 2D canvas; browsers cap contexts around sixteen and a panning board
@@ -1689,7 +1676,7 @@ next load. Everything in it is derived and droppable: the key carries every inpu
 that moves a pixel (the crop, the turn, the sharpness ceiling, the encoder
 quality, the model and runtime pins, a hand-bumped revision), nothing in it ever
 throws, and a miss only costs the picture being derived the way it always was.
-`clearSession()` empties it beside the other two: a cut-out is the photograph
+`clearSession()` empties it beside the other three: a cut-out is the photograph
 with its background taken off, so leaving one behind after **Clear everything**
 would be leaving the photograph.
 
@@ -1845,6 +1832,9 @@ Adding another needs an argument in the pull request.
 
 ## Look
 
+**What the app looks like, and the rules a new part has to keep, are in
+[`look.md`](look.md).** This section is the machinery under it.
+
 Every colour, radius and spacing value is a CSS custom property in `tokens.css`;
 `ui/appearance.ts` writes them onto `:root`. That module is the look *model*
 (what a look is, how it is applied, stored and derived from pictures), and
@@ -1875,6 +1865,18 @@ Neutral under it for the same wait. The board takes its colours on its own at
 `autoPaletteReady()`), and that floor is on the automatic path only; asking for
 it by name has none.
 
+**The dark theme is a flag on the look (`dark`), and its colours are never
+stored.** `ui/scheme.ts` puts `data-scheme` on `:root`; the named palettes have
+dark twins in `tokens.css`, and pigments taken from pictures or picked by hand
+get theirs from `darkSheet()` in `ui/pigments.ts` as they are shown. The file
+keeps the light ones. `localStorage` keeps both, because `index.html` has to
+paint the right one before any module runs.
+
+A palette change fades over `--dur-palette`: the colour tokens are registered
+with `@property`, so `:root` transitions them and everything that reads one
+follows. The board's canvases cannot, and `followFade()` repaints them
+meanwhile. Light to dark is a view transition where the browser has them.
+
 ### The stylesheets
 
 CSS is a set of files loaded in order from `index.html`, each covering one
@@ -1886,6 +1888,7 @@ specificity:
 | `fonts.css` | the bundled `@font-face` set |
 | `tokens.css` | every custom property |
 | `base.css` | reset, type, the page, paper, grain, the surround, the boot cover |
+| `wallpaper.css` | the cut-out photographs at the window's edges, their chooser and their editor |
 | `canvas.css` | `#viewport`, `#world`, the transform layer, the grid, the connections, item shadows, the paper outline, the Mobile sheet and masthead in screen space |
 | `items.css` | the item box itself, and the plate a filed card is printed on |
 | `ghosts.css` | the hints a brand-new board opens with |
@@ -1893,25 +1896,27 @@ specificity:
 | `media.css` | cover art, and the two players that run on a card |
 | `cards.css` | the cards whose face the app draws: notes, links, stickers, models, embeds |
 | `item-chrome.css` | what is drawn over a card rather than in it: grips, marks, the aim ring |
-| `sidebar.css` | the panel: tabs, sections, folds, `.field` and its variants |
+| `sidebar.css` | the panel, and the parts every other panel is made of: the row, the tick, the switch, the slider, the title and the close |
 | `chrome.css` | the corner, HUD readouts, the toolbar, the now-playing bar |
 | `drawer.css` | the corner dock and the drawer window (`ui/drawer.ts`), and the fly-out a deleted card plays (`canvas/exit-anim.ts`) |
 | `menu.css` | the panels that open over the board to be answered: Find, the context menu and the toolbar flyouts, the fence offer, the connection chip |
 | `library.css` | the board switcher (`ui/library.ts`) |
 | `status.css` | what the app says while it works (the drop target, the waiting strip, the toast slips), plus the global `prefers-reduced-motion` stop, which is here because its one exception is the indeterminate bar |
-| `dialog.css` | the sheets: the question dialog, the note composer, the credits roll |
+| `dialog.css` | the sheets: the questions, the note composer, Credits, Shortcuts, Board contents, Save image, Link properties, the Collage and the cut-outs |
 | `viewer.css` | the viewer (`ui/viewer.ts`) and documents read inside it (`ui/documents.ts`) |
 | `editor.css` | the text editor inside the viewer (`ui/editor/`): its bar, its find, its page |
 | `color-picker.css` | the saturation square and the hue (`ui/color-picker.ts`) |
 | `sticker-pad.css` | the drawer of shapes (`ui/sticker-window.ts`) |
 | `mobile.css` | touch, small screens, and the mobile-only rules |
 | `timeline.css` | the Timeline in both its faces: the foot strip and the sheet |
+| `clean.css` | the hidden cleaning game |
+| `landscape.css` | a phone held sideways |
 | `quality.css` | the `[data-whimsy]` and `[data-quality]` tails. **Must stay last**, because both have the same specificity as what they override and win on document order alone |
 
-Twenty-four, and that is the whole of `index.html`'s list. One more sheet
+Twenty-seven, and that is the whole of `index.html`'s list. One more sheet
 exists and is not in it, which is why it is not in the table: `patch.css`,
 which dresses the two documents, `web/patch.html` and `web/privacy.html`, in the
-sidebar's parts. `SHELL` in `web/sw.js` caches all twenty-five, since an installed
+sidebar's parts. `SHELL` in `web/sw.js` caches all twenty-eight, since an installed
 app is offline on every page it has.
 
 This was one 6,000-line `app.css` until it became the file every interface
@@ -1930,8 +1935,10 @@ Every `z-index` in the app, in one place, because the order was reconstructible
 only by opening fourteen files and each of them could only ever explain its own
 number.
 
-The field runs `1` to `90` with a `100000 !important` at the top of it, which
-looks like one axis with an outlier on the end and is not. **There are four
+The root's numbers are a ladder of tokens, `--z-chrome` (20) to `--z-splash`
+(90), at the top of `base.css` and not in `tokens.css`, so that a board file
+cannot restack the app. Beside them are a `100000 !important` and a `1000000`,
+which look like outliers on one axis and are not. **There are four
 stacking contexts, and a number only ever means something against its siblings
 inside one of them.** Two of the three seams are made by properties nobody wrote
 for the purpose: `#viewport` carries `contain: layout paint`, and `#world`
@@ -1954,15 +1961,18 @@ number is a claim about the whole screen.
 | 61 | `#fence-prompt`, the offer under a rubber band | `menu.css` |
 | 60 | `#ctx-menu`; `#drawer-ghost`; `.sticker-ghost` | `menu.css`; `drawer.css`; `sticker-pad.css` |
 | 59 | `#conn-chip`, deliberately *under* the menu, because the menu is opened from the chip and then covers it | `menu.css` |
-| 55 | `#busy`, the waiting strip | `status.css` |
 | 50 | `#toast` | `status.css` |
+| 42 to 46 | the cleaning game's bars, tools and intro; 42 is also `#pick-done`, the way out of selecting | `clean.css`; `chrome.css` |
 | 41 | `#mobile-header-edit-btn`, but only while `#sidebar.is-open` | `sidebar.css` |
 | 40 | `#sidebar`, `#header-panel`; `#library`; `.player-window`; `.sticker-window` | `sidebar.css`; `library.css`; `mobile.css`; `sticker-pad.css` |
 | 39 | `#drawer-window`, a rung *under* the panels, because the sidebar opens over the same corner and at a tie the drawer would win on document order alone (it is appended to `<body>`, the panels are written in `index.html`) | `drawer.css` |
 | 30 | `#menu-btn`, `#mobile-header-edit-btn`, `#mobile-find-btn` | `sidebar.css` |
 | 25 | `#drop-overlay` | `status.css` |
 | 24 | `#exit-layer`, the delete fly-out | `drawer.css` |
-| 20 | `#corner`, `#toolbar`, `#nowplaying`; `#drawer-dock` | `chrome.css`; `drawer.css` |
+| 22 | `#busy`, the waiting strip, under anything opened since | `status.css` |
+| 21 | `#tour`, `#tour-editor`; `#wallpaper-picker` | `chrome.css`; `wallpaper.css` |
+| 20 | `#corner`, `#toolbar`, `#pen-bar`, `#board-path`, `#nowplaying`; `#drawer-dock`; `#timeline-strip` | `chrome.css`; `drawer.css`; `timeline.css` |
+| 18, 19 | `#wallpaper` and its editor, only while a wallpaper is edited | `wallpaper.css` |
 | 2 | `#mobile-feed`, `#mobile-playlist` | `mobile.css` |
 | *auto* | `#viewport`, then `#grain`, `#wallpaper`, the grid's dots (`#grid-ink`, `#grid-hold` while the view moves), then the paper on `<body>`: document order, no number | `canvas.css`, `base.css`, `wallpaper.css` |
 
@@ -1977,22 +1987,15 @@ never children of it**. `index.html` says why, and it is not about layering: a
 surface nested inside `#viewport` would inherit `--iz` and be caught by the
 whole-board style invalidation `canvas/mobile-frame.ts` exists to avoid.
 
-One comment disagrees with this table and nothing depends on it. `base.css`
-justifies the boot cover as sitting "above the sidebar (40), the dialogs (70) and
-the toast (50)": 70 is `#search`, and a modal `<dialog>` is in the top layer and
-therefore *above* `#splash` rather than below it. Nothing opens a dialog before
-the cover is dismissed, so the arrangement is fine and only the reason given for
-it is not.
-
 **Inside `#viewport`**, sealed by `contain: layout paint`. Every number here is
 under all of the chrome, because `#viewport` itself is `auto` in the table above.
 
 | z | what | declared in |
 | --- | --- | --- |
-| 21 | `.note-toolbar.is-mobile`, the formatting bar across the top of a phone | `items.css` |
-| 6 | `.note-toolbar`, the desktop float: screen space, so it is never scaled by zoom nor clipped by the item box | `items.css` |
+| 21 | `.note-toolbar.is-mobile`, the formatting bar across the top of a phone | `cards.css` |
+| 6 | `.note-toolbar`, the desktop float: screen space, so it is never scaled by zoom nor clipped by the item box | `cards.css` |
 | 5 | `#marquee`; `#fence-ghost`: the same number for the same reason, both being board furniture the toolbar and the panels have to stay over | `canvas.css`; `menu.css` |
-| *auto* | `#world` | `canvas.css` |
+| *auto* | `#world`, and before it `#web-plane`: the fences' faces and, over them, the connection lines. A sibling that takes `#world`'s transform and not a child, because inside it the lines merged the cards they cross into one layer | `canvas.css` |
 
 The `21` is the one that looks like it is reaching for the chrome and is not: it
 cannot outrank `#toolbar` at 20 from in here, which is why the phone's note edit
@@ -2005,10 +2008,10 @@ one composited layer.
 
 | z | what | declared in |
 | --- | --- | --- |
-| 100000 `!important` | `.item[data-type="title"]` while hovered or selected, at every zoom rung except `.zoom-tiny` | `canvas.css` |
+| 1000000 | `#item-rings`, a selected card's outline and corner marks, as a twin above every card, so that nothing lying on a card covers them | `canvas.css` |
+| 100000 `!important` | `.item[data-type="title"]` while hovered or selected, above the detail rung (not under `.zoom-far`) | `canvas.css` |
 | *per item, inline* | the visual stack: `paintStack()` in `canvas/items.ts` writes each `.item` its rank, with every fence in a band below every card | `canvas/items.ts` |
 | −1 | `#item-shadows`, the shared underlay every card's shadow is painted into | `canvas.css` |
-| −2 | `#web`, the connection lines, under the items, which is why a route that cannot go around goes *behind* and still reads as a wire | `canvas.css` |
 
 **The `100000` is correct and should stay.** It is not competing with the
 chrome (it cannot, from inside two nested stacking contexts); it is competing
@@ -2021,11 +2024,12 @@ JavaScript, and an inline declaration cannot be beaten by a stylesheet any other
 way.
 
 **Inside one `.item`**: every mounted item is a stacking context of its own,
-because `paintStack()` gives it a numeric `z-index`. So these four numbers repeat
+because `paintStack()` gives it a numeric `z-index`. So these numbers repeat
 on every card on the board and never interact between two of them.
 
 | z | what | declared in |
 | --- | --- | --- |
+| 4 | `.tour-mark`, a stop's number while the tour is edited | `item-chrome.css` |
 | 3 | the title card's pen; and the controls raised over the grips: `.vbig`, `.wave`, `.vtrack`, `.card-link .card-name` | `canvas.css`; `items.css` |
 | 2 | the resize grips and corner marks | `items.css` |
 | 1 | the title card's strike-out gutter; `.far-head`; the ring drawn at `#world.zoom-far`; the flat shadow substitute under `[data-q-shadows="off"]` | `canvas.css`; `items.css`; `quality.css` |
@@ -2065,7 +2069,7 @@ and selectors do not.** Both halves of that are load-bearing:
 
 - Inheritance is what makes the set a set. `fill`, `stroke`, `stroke-width`,
   the caps and joins, `currentColor` and custom properties all reach inside, so
-  forty drawings take their weight from one declaration, and an icon is the
+  all of the drawings take their weight from one declaration, and an icon is the
   colour of the row it sits on without either knowing about the other. Every
   surface that had an opinion about size before the sprite existed still has it,
   because every one of those is an id selector and outranks `.ico`.
@@ -2169,7 +2173,7 @@ There *is* a build step now, and it is worth being exact about what that does an
 does not concede. It converts the source tree from the artifact into the input to
 one, which is the trade the bundler was bought for. It does not put anything
 between the app and the browser at runtime: nothing is fetched, nothing is
-polyfilled, `THIRD-PARTY.md` is still four fonts long, and the three
+polyfilled, the only faces are the ones `THIRD-PARTY.md` lists, and the three
 devDependencies are a linter, a typechecker and a bundler, none of which ships.
 The property a framework would take is a different one (a reconciler owning the
 DOM, a synthetic event system over the pointer pipeline, a component lifecycle

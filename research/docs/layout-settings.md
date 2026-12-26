@@ -7,14 +7,17 @@ activating the other one.
 These values cross the layout boundary:
 
 - the named palette and its color tokens;
-- whether the palette is automatic/photo-derived; and
+- whether the palette is automatic/photo-derived;
 - whimsy;
+- the dark theme;
 - typography; and
 - installed custom fonts.
 
-Radius, density, grid ink, sidebar width, grid settings, scale, units, HUD
-visibility, spacing, and arrangement remain local to the selected layout. The
-`mobileColumns` setting is stored only as a meaningful choice in the Mobile
+Radius, grid settings, scale, units, HUD visibility, spacing, and arrangement
+remain local to the selected layout. Grid strength, grid weight and panel width
+have no control any more: a value an older board stored for one is dropped when
+it is read (`RETIRED_VARS`, `ui/look.ts`), except the Feed's own fixed grid
+(`MOBILE_APPEARANCE_VARS`). The `mobileColumns` setting is stored only as a meaningful choice in the Mobile
 profile and defaults to 6. Paper and its
 controls are Desktop-only; Mobile always uses `paper: ""`, the same value
 `DEFAULT_SETTINGS` and the None option carry. `setSetting()` refuses

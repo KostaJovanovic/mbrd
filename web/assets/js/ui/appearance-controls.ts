@@ -3,11 +3,10 @@
 // ui/appearance.ts, keeping the arrow one way. `current` is a getter because
 // a board load replaces the whole look object.
 
-import { board, setSetting } from '../state.ts';
-import { appearanceControlVisible } from '../layout-settings.ts';
+import { setSetting } from '../state.ts';
 import { toHex } from '../util.ts';
 import { customFaces } from './fonts.ts';
-import { field } from './controls.ts';
+import { field, nameResets } from './controls.ts';
 import { pickColor } from './color-picker.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
@@ -74,8 +73,8 @@ export function initAppearanceControls(deps: LookDeps) {
 /** Built rows keyed by CSS token name. */
 type Row = {
   input: HTMLButtonElement | HTMLInputElement,
-  out: HTMLOutputElement,
-  label: HTMLLabelElement,
+  /** A slider's number; the other rows show theirs on the button. */
+  out: HTMLOutputElement | null,
   spec: ControlSpec,
 };
 export const inputs = new Map<string, Row>();
@@ -100,7 +99,9 @@ export function buildControls() {
   for (const c of d.CONTROLS) {
     const host = hosts[c.host];
     if (!host) continue;
-    const { label, out } = field(c.label, { out: true });
+    // An <output> before a button takes the label's click from it, and only the
+    // button's own words would answer.
+    const { label, head, out } = field(c.label, { out: c.type === 'range' });
 
     let input: HTMLButtonElement | HTMLInputElement;
     if (c.type === 'font') {
@@ -129,18 +130,21 @@ export function buildControls() {
         swatch.style.background = picked;
       });
     } else {
-      input = document.createElement('input');
-      input.type = 'range';
-      input.min = String(c.min); input.max = String(c.max); input.step = String(c.step);
-      input.addEventListener('input', () => {
-        out!.textContent = format(input.value, c);
-        d.setVar(c.var, input.value + (c.unit || ''));
+      const slider = document.createElement('input');
+      input = slider;
+      slider.type = 'range';
+      slider.min = String(c.min); slider.max = String(c.max); slider.step = String(c.step);
+      slider.addEventListener('input', () => {
+        out!.textContent = format(slider.value, c);
+        d.setVar(c.var, slider.value + (c.unit || ''));
       });
+      // To the whimsy tier's own value, which is what no override means.
+      nameResets(head, slider, 'the default', () => { d.setVar(c.var, ''); syncControls(); });
     }
 
     label.append(input);
     host.append(label);
-    inputs.set(c.var, { input, out: out!, label, spec: c });
+    inputs.set(c.var, { input, out, spec: c });
   }
   syncControls();
 }
@@ -182,28 +186,19 @@ function paintFace(btn: HTMLElement, c: FontControl, value: string) {
   name.style.fontFamily = faceOf(value) ?? '';
 }
 
-export function syncControlVisibility() {
-  for (const [name, { label }] of inputs) {
-    label.hidden = !appearanceControlVisible(name, board.layoutMode);
-  }
-}
-
 export function syncControls() {
-  syncControlVisibility();
   const computed = getComputedStyle(ROOT!);
   for (const [name, { input, out, spec }] of inputs) {
     const raw = (d.current().vars[name] ?? computed.getPropertyValue(name)).trim();
     if (spec.type === 'font') {
       // Use vars, not computed — computed resolves to a stack matching no option.
       paintFace(input, spec, d.current().vars[name] ?? '');
-      out.textContent = '';
     } else if (spec.type === 'color') {
       input.style.background = toHex(raw) || '#000000';
-      out.textContent = '';
     } else {
       const n = parseFloat(raw);
       input.value = String(Number.isFinite(n) ? n : spec.min);
-      out.textContent = format(input.value, spec);
+      if (out) out.textContent = format(input.value, spec);
     }
   }
   const whimsy = rangeInput('opt-whimsy');
