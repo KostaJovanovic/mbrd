@@ -117,6 +117,16 @@ export function buildTv(): SVGSVGElement {
   return svg;
 }
 
+const NUMBER_MS = 3000;
+const hiding = new WeakMap<SVGTextElement, ReturnType<typeof setTimeout>>();
+/** The channel's number, up for a moment when it changes or the TV comes on. */
+function showNumber(node: SVGTextElement, number: string): void {
+  if (node.dataset.now === number) return;
+  node.dataset.now = node.textContent = number;
+  clearTimeout(hiding.get(node));
+  if (number) hiding.set(node, setTimeout(() => { node.textContent = ''; }, NUMBER_MS));
+}
+
 /** Put what is on, or that nothing is, on one TV. */
 function paint(svg: SVGSVGElement): void {
   const on = tvIsOn(), now = CHANNELS[channel];
@@ -127,7 +137,7 @@ function paint(svg: SVGSVGElement): void {
   // nothing else moves, as a GIF on Light.
   const kind = quality.motion && !reducedMotion() ? 'avif' : 'webp';
   if (on && picture) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${picture}.${kind}`);
-  svg.querySelector('.tv-number')!.textContent = number;
+  showNumber(svg.querySelector<SVGTextElement>('.tv-number')!, on ? number : '');
   svg.querySelector('.tv-needle')!.setAttribute('d', `M${dialX(at)} 299v20`);
   svg.querySelector('.tv-tuner')!.setAttribute('transform', `rotate(${at * 60 - 120} 410 299)`);
   svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
