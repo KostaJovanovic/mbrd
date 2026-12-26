@@ -78,6 +78,9 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   the web: cards that stay mounted after zooming in are the main cause, then the
   shadow layers and the automatic palette, with a ranked list. Its status line
   says what is built; Android not measured.
+- `sponsor-tv-2026-12-26.md`: the design for small ads on the board, as an old
+  TV with channels: how it behaves, when it comes back, and every TV drawn for
+  it. Not built yet.
 - `patch-notes-full.md`: **an archive, not open work.** It holds every release
   at the length it was first written, internal work included. Nothing generates
   anything from it.
