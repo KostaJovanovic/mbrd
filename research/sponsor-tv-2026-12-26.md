@@ -78,8 +78,8 @@ until the first one with sound. Light quality and reduced motion show a still.
 
 1. https://valjdakosta.com: the site's own photos and their titles, in its
    normal blue; not a holiday's colours
-2. https://link.valjdakosta.com
-3. https://omarzunic.com, a friend's
+2. https://omarzunic.com, a friend's
+3. https://link.valjdakosta.com
 4. https://analyser.valjdakosta.com
 5. https://horsetinder.valjdakosta.com
 

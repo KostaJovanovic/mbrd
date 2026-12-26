@@ -19,10 +19,10 @@ export type Channel = { name: string, text: string, url: string, picture: string
 export const CHANNELS: readonly Channel[] = [
   { name: 'Kosta’s corner', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
     text: 'A personal site made entirely for fun: photos, music, a mosaic, favourite things, and a guestbook to sign.' },
-  { name: 'Links', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
-    text: 'Every project and profile on one page: the websites, the Analyser, the photos, the playlist and the faculty forum.' },
   { name: 'Omar Žunić', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
     text: 'A full-stack engineer and tech lead from Livno. Work, projects and a CV, under a mountain with its real time and weather.' },
+  { name: 'Links', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
+    text: 'Every project and profile on one page: the websites, the Analyser, the photos, the playlist and the faculty forum.' },
   { name: 'Analyser', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
     text: 'Opens over 1,440 kinds of files, from photos and sound to 3D models, and shows what is inside them. Nothing is uploaded.' },
   { name: 'Horse Tinder', picture: 'horse', seconds: 8.25, url: 'https://horsetinder.valjdakosta.com',
