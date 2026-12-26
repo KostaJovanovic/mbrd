@@ -135,7 +135,6 @@
 :root[data-whimsy="2"] #tv-card { border: var(--hairline) solid var(--panel-edge); }
 :root[data-whimsy="2"] #tv-page { box-shadow: none; }
 #tv-close { position: absolute; z-index: 1; top: 10px; right: 10px; }
-#tv-kind { margin: 0 36px 4px 0; font-size: var(--t-small); color: var(--ink-3); }
 #tv-name {
   margin: 0;
   font: var(--display-weight) 26px/1.12 var(--font-display);
@@ -155,7 +154,6 @@
 #tv-head img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #tv-head:focus-visible { border-radius: var(--leaf) var(--leaf) 0 0; outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 #tv-head[hidden] { display: none; }
-#tv-head:not([hidden]) ~ #tv-kind { margin-right: 0; }
 #tv-card:not(.is-off) #tv-close { background: var(--paper-card); color: var(--ink); }
 /* The foot: a key for each channel, as on the set, then the buttons. */
 #tv-keys { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: auto 0 12px; }
@@ -198,5 +196,5 @@
 /* Too short for a picture as well as the words. */
 @media (max-height: 420px) {
   #tv-head { display: none; }
-  #tv-head:not([hidden]) ~ #tv-kind { margin-right: 36px; }
+  #tv-name { margin-right: 36px; }
 }

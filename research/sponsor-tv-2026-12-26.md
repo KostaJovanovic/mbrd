@@ -95,8 +95,8 @@ The TV itself, enlarged, on the left, and a card of the same height on the
 right, the two centred together. On a phone the TV is on top and the rest is
 below it, scrollable.
 
-The card is about one channel at a time: its number and kind, name, a short
-text, arrows to the next and previous one, Visit and Turn off.
+The card is about one channel at a time: the site's picture, its name, a short
+text, a key for each channel, Visit and Turn off.
 
 ![On a phone](sponsor-tv-2026-12-26/d2-phone.webp)
 
@@ -112,7 +112,7 @@ text, arrows to the next and previous one, Visit and Turn off.
 
 ![Turned off](sponsor-tv-2026-12-26/d2-off.webp)
 
-A permanent off switch goes in Settings *(suggested)*.
+There is no permanent off switch: the waits are fair enough without one.
 
 ## When it comes back
 

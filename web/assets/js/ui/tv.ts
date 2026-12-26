@@ -125,9 +125,8 @@ function removeTv(): void {
 }
 
 function paintBox(): void {
-  const on = tvIsOn(), at = live?.channel() ?? tvChannel(), { name, kind, text, picture, url } = CHANNELS[at];
+  const on = tvIsOn(), at = live?.channel() ?? tvChannel(), { name, text, picture, url } = CHANNELS[at];
   el('tv-card')!.classList.toggle('is-off', !on);
-  el('tv-kind')!.textContent = `Channel ${at + 1} · ${kind}`;
   el('tv-name')!.textContent = on ? name : 'Turned off';
   el('tv-text')!.textContent = on ? text
     : tvClock().state === 'new' ? 'It comes on by itself after a while.' : 'Back in a few days.';
@@ -139,7 +138,7 @@ function paintBox(): void {
   if (on) head.querySelector('img')!.src = `assets/img/tv/${picture}-head.webp`;
   for (const [i, key] of [...el('tv-keys')!.children].entries()) key.setAttribute('aria-pressed', String(i === at));
   el('tv-power-word')!.textContent = on ? 'Turn off' : 'Turn on';
-  for (const id of ['tv-kind', 'tv-keys']) el(id)!.hidden = !on;
+  el('tv-keys')!.hidden = !on;
   el('tv-go')!.hidden = !on;
   el('tv-remove')!.hidden = on;
 }

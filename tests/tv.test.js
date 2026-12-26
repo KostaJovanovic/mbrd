@@ -9,14 +9,14 @@ globalThis.localStorage = {
   getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); },
 };
 
-const { arriveTv, CHANNELS, followTvCard, setTv, setTvWanted, tvClock, tvDue, tvUsed } = await import('../web/assets/js/tv.ts');
+const { arriveTv, CHANNELS, followTvCard, setTv, tvClock, tvDue, tvUsed } = await import('../web/assets/js/tv.ts');
 const { addItems, board, goTo, isDirty, loadBoard, redo, removeItems, selectAll, selection, serializeBoard, timelineAt, undo } = await import('../web/assets/js/state.ts');
 const { TV_ID, isTv } = await import('../web/assets/js/board-model.ts');
 const { hasContent } = await import('../web/assets/js/onboarding.ts');
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const tv = () => board.items.find(isTv);
-const open = doc => { loadBoard(doc); arriveTv(true); };
+const open = doc => { loadBoard(doc); arriveTv(); };
 const card = (id, x) => ({ id, type: 'swatch', x, y: 0, w: 128, h: 128 });
 
 followTvCard();
@@ -51,7 +51,7 @@ test('removing a dark one does not start the wait again', () => {
 test('it stands beside the cards, counts as nothing and changes nothing', () => {
   loadBoard({ items: [card('a', 0), card('b', 1000)] });
   tvUsed(25 * MIN);
-  arriveTv(true);
+  arriveTv();
   assert.ok(tv().x - tv().w / 2 > 1064, 'clear of the rightmost card');
   assert.equal(isDirty(), false);
   selectAll();
@@ -59,12 +59,6 @@ test('it stands beside the cards, counts as nothing and changes nothing', () => 
   open({});
   assert.ok(tv(), 'an empty board has it too');
   assert.equal(hasContent(), false);
-});
-
-test('it does not come on until a board is opened', () => {
-  tvUsed(25 * MIN);
-  arriveTv();
-  assert.equal(tv(), undefined);
 });
 
 test('deleting it on one board removes it from them all, and undo brings it back', () => {
@@ -111,18 +105,6 @@ test('somebody who has never had one sees a sent one dark', () => {
   open({ items: [{ id: TV_ID, type: 'tv', x: 5, y: 5, w: 320, h: 237, meta: { at: 1 } }] });
   assert.equal(tv().x, 5);
   assert.equal(tvClock().state, 'new');
-});
-
-test('the switch in Settings keeps it off whatever is due', () => {
-  setTv('on');
-  open({});
-  setTvWanted(false);
-  assert.equal(tv(), undefined);
-  assert.equal(tvClock().state, 'on', 'nobody deleted it');
-  open({});
-  assert.equal(tv(), undefined);
-  setTvWanted(true);
-  assert.ok(tv());
 });
 
 test('the Timeline neither loses it nor moves it', () => {

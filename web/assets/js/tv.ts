@@ -7,25 +7,25 @@ import { board, byId, dropIdIndex, isTv, makeItem, topZ, TV_ID } from './board-m
 import { itemBounds, latticeBox, TV_CELLS } from './geometry.ts';
 import { baseStep, placeMobileItems } from './layout.ts';
 import { notUsersBoard } from './onboarding.ts';
-import { readPrefJSON, readPref, writePref } from './prefs.ts';
+import { readPrefJSON, writePref } from './prefs.ts';
 import { isRecord } from './util.ts';
 
 /** What the TV shows. Shipped with the app: nothing is fetched. `picture` names
  *  an ad in assets/img/tv: the clip (.avif), its still (.webp) and the
  *  site's own preview picture for the card (-head.webp). `seconds` is
  *  one play of the clip. */
-export type Channel = { name: string, kind: string, text: string, url: string, picture: string, seconds: number };
+export type Channel = { name: string, text: string, url: string, picture: string, seconds: number };
 
 export const CHANNELS: readonly Channel[] = [
-  { name: 'Kosta’s corner', kind: 'Ours', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
+  { name: 'Kosta’s corner', picture: 'kosta', seconds: 9.75, url: 'https://valjdakosta.com',
     text: 'A personal site made entirely for fun: photos, music, a mosaic, favourite things, and a guestbook to sign.' },
-  { name: 'Links', kind: 'Ours', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
+  { name: 'Links', picture: 'links', seconds: 8, url: 'https://link.valjdakosta.com',
     text: 'Every project and profile on one page: the websites, the Analyser, the photos, the playlist and the faculty forum.' },
-  { name: 'Omar Žunić', kind: 'A friend', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
+  { name: 'Omar Žunić', picture: 'omar', seconds: 9, url: 'https://omarzunic.com/',
     text: 'A full-stack engineer and tech lead from Livno. Work, projects and a CV, under a mountain with its real time and weather.' },
-  { name: 'Analyser', kind: 'Ours', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
+  { name: 'Analyser', picture: 'analyser', seconds: 8, url: 'https://analyser.valjdakosta.com',
     text: 'Opens over 1,440 kinds of files, from photos and sound to 3D models, and shows what is inside them. Nothing is uploaded.' },
-  { name: 'Horse Tinder', kind: 'Ours', picture: 'horse', seconds: 8.25, url: 'https://horsetinder.valjdakosta.com',
+  { name: 'Horse Tinder', picture: 'horse', seconds: 8.25, url: 'https://horsetinder.valjdakosta.com',
     text: 'Tinder for horses. Swipe through every horse within 20 furlongs, send a whinny, and find your stable relationship.' },
 ];
 
@@ -48,7 +48,7 @@ export type TvState = 'new' | 'on' | 'off' | 'removed';
  *  start. `gone`: when it was last removed. All in ms. */
 export type TvClock = { state: TvState, since: number, used: number, gone: number };
 
-const CLOCK_KEY = 'mbrd.tv', NEVER_KEY = 'mbrd.tv.never';
+const CLOCK_KEY = 'mbrd.tv';
 const STATES: readonly string[] = ['new', 'on', 'off', 'removed'];
 
 /** Read each time: another tab keeps the same clock. */
@@ -91,16 +91,6 @@ export function setTv(state: Exclude<TvState, 'new'>, now = Date.now()): void {
   bus.emit('tv');
 }
 
-/** The switch in Settings, which keeps it away for good. */
-export const tvWanted = () => readPref(NEVER_KEY) !== '1';
-
-export function setTvWanted(on: boolean): void {
-  writePref(NEVER_KEY, on ? '0' : '1');
-  // Asked for, so it is there at once rather than when it is due.
-  if (on) setTv('on');
-  arriveTv();
-}
-
 /** Just beside these, level with their middle. */
 function beside(boxes: Iterable<{ x: number, y: number, w: number, h: number }>) {
   const step = baseStep(), w = TV_CELLS.w * step, h = TV_CELLS.h * step;
@@ -120,19 +110,19 @@ function newCard() {
 }
 
 /**
- * Set the board on screen right: the TV comes on if it is due, and is put on or
- * taken off. No commit and nothing unsaved, as the title card is seeded.
- * `opened` is a board that has just arrived.
+ * Set a board that has just been opened right: the TV comes on if it is due, and
+ * is put on or taken off. No commit and nothing unsaved, as the title card is
+ * seeded, and no event: whoever opened the board announces it whole.
  */
-export function arriveTv(opened = false, now = Date.now()): void {
+export function arriveTv(now = Date.now()): void {
   if (notUsersBoard()) return;
-  if (opened && tvWanted() && tvDue(tvClock(), now)) setTv('on');
+  if (tvDue(tvClock(), now)) setTv('on');
   const { state, gone } = tvClock();
   const here = byId(TV_ID);
   // A TV in a board filed after this device removed its own came from somebody
   // else: it stays, dark. An older one is from before the removal.
-  const theirs = opened && !!here && Number(here.meta.at) > gone;
-  const want = tvWanted() && (state === 'on' || state === 'off' || theirs);
+  const theirs = !!here && Number(here.meta.at) > gone;
+  const want = state === 'on' || state === 'off' || theirs;
   if (want === !!here) return;
   if (want) {
     board.items.push(newCard());
@@ -141,18 +131,10 @@ export function arriveTv(opened = false, now = Date.now()): void {
     selection.delete(TV_ID);
   }
   dropIdIndex();
-  // A board on its way in is announced whole, by whoever brought it.
-  if (opened) return;
-  arriving = true;
-  bus.emit('items', want ? { added: [TV_ID], removed: [] } : { added: [], removed: [TV_ID] });
-  arriving = false;
-  if (!want) bus.emit('selection');
 }
 
 /** What a deleted TV was before, for the undo that brings it back. */
 let before: TvClock | null = null;
-/** While arriveTv() says what it did, which is nobody's delete. */
-let arriving = false;
 
 /**
  * Keep the clock with the card: deleting the card removes the TV everywhere,
@@ -160,7 +142,7 @@ let arriving = false;
  */
 export function followTvCard(): void {
   bus.on('items', delta => {
-    if (!delta || arriving) return;
+    if (!delta) return;
     const here = !!byId(TV_ID);
     if (delta.removed?.includes(TV_ID) && !here) {
       before = tvClock();

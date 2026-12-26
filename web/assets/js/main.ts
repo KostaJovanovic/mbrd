@@ -520,7 +520,7 @@ bus.on('board:load', () => {
   // Same: hints seeded here, not in loadBoard().
   ensureGhostCards();
   // Beside all of it, if this is its time.
-  arriveTv(true);
+  arriveTv();
   // New board may bring its own look — flush resolved colour caches.
   forgetLookInk();
   resetItems();
@@ -690,7 +690,7 @@ const started = (async function start() {
     if (notFound) setTitle('Not found');
     ensureTitleCard();
     const ghosts = ensureGhostCards({ notFound });
-    arriveTv(true);
+    arriveTv();
     const seeded = [
       ...(isTitleHidden() ? [] : [TITLE_ID]),
       ...ghosts,
