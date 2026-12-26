@@ -131,8 +131,7 @@ const inline = s => wordmark(esc(s)
 /** A release's name; on a crowned one, its number and name as pictures in Collage letters (`letters:`). */
 const titleOf = r => (r.letters
   ? `<h2 class="pn-name pn-letters">${[[r.letters, r.letters], [r.name, idOf(r.name).slice(2)]]
-    // One picture for the light and one for the dark. Lazy, so the hidden one is never fetched.
-    .map(([said, file]) => `<span>${['', '-dark'].map(look => `<img src="assets/img/patch-${file}${look}.webp" alt="${esc(said)}" loading="lazy">`).join('')}</span>`).join(' ')}</h2>`
+    .map(([said, file]) => `<img src="assets/img/patch-${file}.webp" alt="${esc(said)}">`).join(' ')}</h2>`
   : `<h2 class="pn-name">${esc(r.name)}</h2>`);
 
 /** One release, as the article it is on the page. */

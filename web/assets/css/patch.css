@@ -198,13 +198,10 @@ body {
    twice as tall as a digit in a plain name; the name's two rows match it, and only
    the tail of the g hangs below. */
 .pn-letters { font-size: min(calc(var(--title) * 1.52), 9.8vw); white-space: nowrap; }
-.pn-letters img { width: auto; height: 1.053em; vertical-align: -.026em; }
-.pn-letters span + span img { height: 1.158em; vertical-align: -.135em; }
-/* Second in each pair: the one for the dark, with white paper cut round each letter.
-   In the picture, since Firefox draws a filter this thin as dots. */
-.pn-letters img + img,
-:root[data-scheme="dark"] .pn-letters img { display: none; }
-:root[data-scheme="dark"] .pn-letters img + img { display: inline; }
+.pn-letters img { width: auto; height: 1em; }
+.pn-letters img + img { height: 1.111em; vertical-align: -.111em; }
+/* The dark pieces would sink into the dark card, so all of them are lightened. */
+:root[data-scheme="dark"] .pn-letters img { filter: contrast(.4) brightness(1.9) saturate(2.2); }
 .pn-when {
   display: flex;
   gap: 12px;
