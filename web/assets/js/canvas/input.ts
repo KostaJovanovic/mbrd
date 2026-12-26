@@ -20,7 +20,7 @@ import { baseMs, reducedMotion, zoomMs } from './viewport.ts';
 import type { Viewport } from './viewport.ts';
 import {
   itemInRect, itemWithinRect, rotatedExtents,
-  latticeBox, latticeLow, latticePicture, cellInset, MIN_SIZE, MAX_SIZE, CARD_FLOOR_CELLS,
+  latticeBox, latticeLow, latticePicture, cellInset, MIN_SIZE, MAX_SIZE, CARD_FLOOR_CELLS, TV_CELLS,
 } from '../geometry.ts';
 import type { Box, Bounds, Point } from '../geometry.ts';
 import {
@@ -60,10 +60,10 @@ const LONG_PRESS_CONTEXT_GUARD_PX = 24;
 const GRIP_YIELD = 'button, a[href], input, .wave';
 
 // Types the three-by-two cell floor (CARD_FLOOR_CELLS) does not bind: sized by
-// content (note, text), their own aspect (title, swatch, sticker, drawing, TV), no
+// content (note, text), their own aspect (title, swatch, sticker, drawing), no
 // grips (ghost), or their own floor (fence, carryFloor). See onMove().
 const NO_GRID_FLOOR = new Set<string>([
-  'note', 'text', 'title', 'swatch', 'sticker', 'ghost', 'fence', 'drawing', 'tv',
+  'note', 'text', 'title', 'swatch', 'sticker', 'ghost', 'fence', 'drawing',
 ]);
 
 /** A geometry snapshot, typed off the function so the type does not need a
@@ -1918,6 +1918,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       const signY = c.includes('n') ? 1 : c.includes('s') ? -1 : 0;
       // XOR: shift inverts the default - except on a picture, which is always held.
       const picture = isPicture(it);
+      const tv = it.type === 'tv', least = tv ? TV_CELLS : CARD_FLOOR_CELLS;
       const locked = picture || grip.lockAspect !== shiftKey;
       // Alt: from the centre. Off the lattice, which a fixed centre cannot land
       // both edges on.
@@ -1966,12 +1967,12 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         const hand = { w, h };
         let k = Math.min(1, MAX_SIZE / Math.max(w, h));
         k = Math.max(k, MIN_SIZE / Math.min(w, h));
-        // A picture's card floor too, for the same reason: the floor further
-        // down lifts one side at a time.
-        if (picture) {
+        // A picture's and the TV's card floor too, for the same reason: the
+        // floor further down lifts one side at a time.
+        if (picture || tv) {
           const step = baseStep(), seam = 2 * insetFor(grip.snap);
-          k = Math.max(k, (CARD_FLOOR_CELLS.w * step - seam) / w,
-            (CARD_FLOOR_CELLS.h * step - seam) / h);
+          k = Math.max(k, (least.w * step - seam) / w,
+            (least.h * step - seam) / h);
         }
         w *= k;
         h *= k;
@@ -2014,8 +2015,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       if (!NO_GRID_FLOOR.has(it.type)) {
         // Less the seams, so the floor is itself a lattice size.
         const step = baseStep(), seam = 2 * insetFor(grip.snap);
-        w = Math.max(w, CARD_FLOOR_CELLS.w * step - seam);
-        h = Math.max(h, CARD_FLOOR_CELLS.h * step - seam);
+        w = Math.max(w, least.w * step - seam);
+        h = Math.max(h, least.h * step - seam);
       }
       // A player card may not be dragged below its player (embedFloor, the box
       // fitToPlayer grows it to): smaller is clipped or grows a scrollbar.

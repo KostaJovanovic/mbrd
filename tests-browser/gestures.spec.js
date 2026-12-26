@@ -4,7 +4,7 @@
 // back through window.mbrd; the input is real.
 
 import {
-  test, expect, sticker, note, item, items, view, selected, toClient, drag, frames, cmd,
+  test, expect, sticker, note, item, items, view, selected, toClient, drag, frames, cmd, boot,
 } from './harness.js';
 
 test('a dragged card moves by the pointer and comes back on one undo', async ({ app }) => {
@@ -208,6 +208,36 @@ test('a selected card grows from its corner grip', async ({ app }) => {
   expect(grown.h).toBeGreaterThan(box.h + 20);
   await cmd(app, 'undo');
   expect(await item(app, id)).toMatchObject({ w: box.w, h: box.h });
+});
+
+test('the TV comes at four tiles by three and goes no smaller', async ({ app }) => {
+  await app.evaluate(() => localStorage.setItem('mbrd.tv', '{"state":"on"}'));
+  await boot(app);
+  const tv = async () => (await items(app)).find(it => it.type === 'tv');
+  const { id, w, h } = await tv();
+  const step = await app.evaluate(() => window.mbrd.board.settings.gridStep);
+  expect({ w, h }).toEqual({ w: 4 * step, h: 3 * step });
+  for (const snap of [false, true]) {
+    await app.evaluate(on => { window.mbrd.board.settings.snap = on; }, snap);
+    const seam = snap ? 0.08 * step : 0;
+    await cmd(app, 'fit');
+    await app.waitForTimeout(800);
+    const box = await tv();
+    await app.mouse.click(...Object.values(await toClient(app, box.x, box.y)));
+    await frames(app);
+    const pull = async (grip, dx, dy) => {
+      const g = await app.locator(`.item[data-id="${id}"] > .grip[data-g="${grip}"]`).boundingBox();
+      const at = { x: g.x + g.width / 2, y: g.y + g.height / 2 };
+      await drag(app, at, { x: at.x + dx, y: at.y + dy });
+      return tv();
+    };
+    expect((await pull('nw', -120, -90)).w).toBeGreaterThan(5 * step);
+    for (const [grip, dx, dy] of [['nw', 400, 300], ['w', 300, 0], ['n', 0, 300]]) {
+      const small = await pull(grip, dx, dy);
+      expect(small.w, `${grip}, snap ${snap}`).toBeCloseTo(4 * step - seam, 0);
+      expect(small.h, `${grip}, snap ${snap}`).toBeCloseTo(3 * step - seam, 0);
+    }
+  }
 });
 
 test('arrow presses nudge a card and fold into one undo step', async ({ app }) => {

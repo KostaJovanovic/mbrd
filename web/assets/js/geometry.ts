@@ -31,6 +31,9 @@ export const MAX_SIZE = 20000;
 // items (notes, text, titles, swatches, stickers) are exempt there.
 export const CARD_FLOOR_CELLS = { w: 3, h: 2 } as const;
 
+/** The TV's size when it comes, and its floor: four cells by three. */
+export const TV_CELLS = { w: 4, h: 3 } as const;
+
 /** Inset per side so snapped items have a visible seam. 4% of step, on all four sides. */
 export const CELL_GAP = 0.04;
 

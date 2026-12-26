@@ -4,7 +4,7 @@
 
 import { bus, selection } from './board-store.ts';
 import { board, byId, dropIdIndex, isTv, makeItem, topZ, TV_ID } from './board-model.ts';
-import { itemBounds, latticeBox } from './geometry.ts';
+import { itemBounds, latticeBox, TV_CELLS } from './geometry.ts';
 import { baseStep, placeMobileItems } from './layout.ts';
 import { notUsersBoard } from './onboarding.ts';
 import { readPrefJSON, readPref, writePref } from './prefs.ts';
@@ -99,9 +99,9 @@ export function setTvWanted(on: boolean): void {
   arriveTv();
 }
 
-/** Just beside these, level with their middle: four tiles by three. */
+/** Just beside these, level with their middle. */
 function beside(boxes: Iterable<{ x: number, y: number, w: number, h: number }>) {
-  const step = baseStep(), w = 4 * step, h = 3 * step;
+  const step = baseStep(), w = TV_CELLS.w * step, h = TV_CELLS.h * step;
   const all = itemBounds(boxes);
   const at = { x: all ? all.x1 + step + w / 2 : 0, y: all ? (all.y0 + all.y1) / 2 : 0, w, h };
   return board.settings.snap ? latticeBox(at, step) : at;
