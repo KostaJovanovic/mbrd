@@ -10,27 +10,34 @@ body { background: url(site/wallpaper.jpg) 0 -60px / 640px auto; }
 .print img { display: block; width: 468px; height: 330px; object-fit: cover; } .print p { height: 74px; display: grid; place-content: center; text-align: center; font: 30px/1.05 lt; color: #445f74; }
 #lcd { font: 34px/1 vcr; color: #fff; text-shadow: 0 0 5px #000, 0 2px 0 #000; }
 #lcd i { position: absolute; width: 38px; height: 38px; border: 0 solid #fff; } #lcd b { position: absolute; font-weight: 400; }
-#dead canvas { position: absolute; } #dead p { position: absolute; left: 0; right: 0; bottom: 62px; text-align: center; font: 40px/1.35 vcr; } #dead span { background: #0000c8; color: #fff; padding: 4px 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+#dead canvas { position: absolute; }
 #card { left: 44px; right: 44px; top: 112px; height: 262px; background: #445f74; border: 6px solid #ede9e4; text-align: center; color: #f7fafc; }
-#card div { height: 88px; margin-top: 22px; } #card div span { display: inline-block; font: bold 55px/88px r20; white-space: pre; text-shadow: 3px 3px #80a4ba; }
-#card h1 { font: 400 66px/76px lt; background: #f7fafc; color: #445f74; margin: 4px 0 14px; } #card p { font: 27px/1.2 lt; }
+#card div { height: 88px; margin-top: 27px; } #card div span { display: inline-block; font: bold 55px/88px r20; white-space: pre; text-shadow: 3px 3px #80a4ba; }
+#card h1 { font: 400 66px/76px lt; background: #f7fafc; color: #445f74; margin: -1px 0 14px; } #card p { font: 27px/1.2 lt; }
 #white { inset: 0; background: #fff; } #black { inset: 0; background: #000; }
 </style>
 <body><div class="scene" id="pile"></div>
 <div class="scene live" id="live"></div>
 <div class="scene" id="lcd"><i></i><i></i><i></i><i></i><b style="left:44px;top:40px">4MP</b><b style="left:44px;bottom:40px" id="left"></b><b style="right:44px;bottom:40px" id="lock">AF</b></div>
-<div class="scene" id="dead"><canvas width="640" height="480"></canvas><p><span>the death of<br>Canon IXUS 400</span></p></div>
+<div class="scene" id="dead"><canvas width="640" height="480"></canvas></div>
 <div class="abs" id="card"><div></div><h1>valjdakosta.com</h1><p>the coolest page on the world wide web</p></div>
 <div class="abs" id="black"></div><div class="abs" id="white"></div>
 <script src="ad.js"></script><script>
-const BEAT = 1.3, DIES = 4 * BEAT, END = DIES + 1.9, DUR = 10;
-const SHOTS = [['clouds', 'pretty clouds on kopaonik', -5], ['graffiti', 'cool graffiti', 4], ['metro', 'the closest thing to a metro<br>serbia will see', -3], ['toilet', 'toilet we were caught not<br>paying the entrance fee for', 5]];
-const live = [...SHOTS.map(s => s[0]), 'flowers'].map(n => { const i = make($('#live'), 'img'); i.src = `site/s-${n}.jpg`; return i; });
+const BEAT = 1.3, DIES = 4 * BEAT, END = DIES + 1.7, DUR = 9.75;
+const SHOTS = [['diet', 'nenad’s balanced diet', -5], ['studenti', 'studenti pobeđuju', 4], ['dog', 'it’s gonna be a long bath', -3], ['graffiti', 'cool graffiti', 5]];
+const live = [...SHOTS.map(s => s[0]), 'lamp'].map(n => { const i = make($('#live'), 'img'); i.src = `site/s-${n}.jpg`; return i; });
 const prints = SHOTS.map(([n, title, turn]) => ({ e: make($('#pile'), 'div', 'print', `<img src="site/s-${n}.jpg"><p>${title}</p>`), turn }));
-const marks = [...document.querySelectorAll('#lcd i')], wave = [..."KOSTA’S CORNER"].map(c => make($('#card div'), 'span', '', c));
-const AWAY = [[-250, -170], [250, -150], [-230, 190], [260, 200]];
+const marks = [...document.querySelectorAll('#lcd i')];
+// The title waves as the site's own does (script.js, @keyframes wave): straight up
+// and down, each letter 0.15 s of a 2 s turn after the next, here in one second.
+const TURN = 1047, title = [..."KOSTA’S CORNER"];
+const wave = title.map((c, i) => {
+  const a = make($('#card div'), 'span', '', c).animate([0, -14, 0].map(y => ({ transform: `translateY(${y}px)`, easing: 'ease-in-out' })), { duration: TURN, iterations: Infinity, delay: -(title.length - 1 - i) * 0.075 * TURN });
+  a.pause(); return a;
+});
+const AWAY = [[-250, -170], [250, -150], [-216, 258], [260, 200]];
 const g = $('#dead canvas').getContext('2d'); let dead, last;
-window.ready = Promise.all([picture('site/s-death.jpg'), picture('site/s-flowers.jpg')]).then(p => { [dead, last] = p; });
+window.ready = Promise.all([picture('site/s-death.jpg'), picture('site/s-lamp.jpg')]).then(p => { [dead, last] = p; });
 function draw(t) {
   const n = Math.min(4, Math.floor(t / BEAT)), u = t - n * BEAT, dying = t >= DIES, end = t >= END, aim = !end && u < (dying ? 0.7 : 0.5);
   // Aiming: a hand that is not quite still, and the picture coming into focus.
@@ -48,13 +55,13 @@ function draw(t) {
     e.style.transform = `translate(${AWAY[i][0] * go}px, ${AWAY[i][1] * go}px) rotate(${turn * d * (1 + go * 1.5)}deg) scale(${mix(mix(1.3, 1, d), 0.62, go)})`;
   });
   // Dying: the last good picture breaks up into the one the camera really left.
-  const x = u - 0.7; show('#dead', dying && !end && x >= 0); show('#dead p', dying && !end && x > 0.4);
+  const x = u - 0.7; show('#dead', dying && !end && x >= 0);
   if (dying && !end && x >= 0) {
     const f = Math.floor(t * 12), bad = at(x, 0, 0.35);
     for (let y = 0, k = 0; y < 480; k++) { const h = 12 + Math.floor(rnd(k + f * 17) * 46), broke = rnd(k * 5 + f) < bad, off = (rnd(k * 3 + f * 7) - 0.5) * (x < 0.6 ? 240 : rnd(k + f) > 0.8 ? 90 : 0), src = broke ? dead : last; g.drawImage(src, 0, y * 1.375, 880, h * 1.375, off, y, 640, h); g.drawImage(src, 0, y * 1.375, 880, h * 1.375, off + (off > 0 ? -640 : 640), y, 640, h); y += h; }
   }
   const w = t - END; show('#card', end); $('#card').style.transform = `scale(${mix(0.4, 1, back(at(w, 0.1, 0.45)))})`;
-  wave.forEach((e, i) => { e.style.transform = `translateY(${Math.sin(w * 6 - i * 0.55) * 6}px) rotate(${Math.sin(w * 6 - i * 0.55 + 1) * 4}deg)`; });
+  wave.forEach(a => { a.currentTime = w * 1000; });
   const snap = !dying && u >= 0.5 ? Math.max(0, 1 - (u - 0.5) * 5) : 0; $('#white').style.opacity = snap * 0.45; // Soft: it blinks beside somebody's work.
   show('#black', (!dying && u >= 0.42 && u < 0.5) || (dying && !end && t > END - 0.17));
 }
