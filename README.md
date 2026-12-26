@@ -9,7 +9,7 @@ colours or any other file, and put them wherever you like.
 **[get the app](https://github.com/KostaJovanovic/mbrd/releases/latest)** for
 Windows, macOS, Linux and Android.
 
-![A board with pictures, notes, a sound and a palette](web/assets/img/screenshot-wide.png)
+![A board with photos, a video, a sound, links, a PDF, a 3D lamp, a font and a palette](.github/readme/board.jpg)
 
 ## What it does
 
@@ -28,20 +28,20 @@ Windows, macOS, Linux and Android.
 
 Press `?` in the app for the keyboard shortcuts, or `S` to search every command.
 
-**Drop a pile of photos, then put them in order.**
+**Drop a pile of files, then put them in order.**
 
-![Eighteen photos land on a board, scatter, then line up in a grid](.github/readme/drop.gif)
+![Eighteen files, photos and a video and a PDF among them, land on a board, scatter, then line up in a grid](.github/readme/drop.gif)
 
 **One board, from scrapbook to Swiss print, by day and by night.**
 
-![The same board changes from calm to scrapbook to a strict grid, then goes dark](.github/readme/looks.gif)
+![The same board changes from calm to a strict grid to a scrapbook with blue stones at the sides, then goes dark](.github/readme/looks.gif)
 
-| ![A light green board of flower photos in white frames, with crystals at the sides](.github/readme/garden.jpg) | ![A black board of night skies and buildings with sharp corners](.github/readme/night.jpg) |
+| ![A light green board of flower photos, a video, a list and a 3D jug, with crystals at the sides](.github/readme/garden.jpg) | ![A black board of night skies, buildings, a YouTube and a Spotify card and a 3D knot, with sharp corners](.github/readme/night.jpg) |
 | --- | --- |
 
 **There is always more room.**
 
-<img src=".github/readme/zoom.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred">
+<img src=".github/readme/zoom.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred cards">
 
 **And you can write in flowers.** [Collage letters](https://mbrd.valjdakosta.com/collage)
 makes a word out of flowers, leaves or stones.
@@ -92,4 +92,5 @@ Found a bug? [Open an issue](https://github.com/KostaJovanovic/mbrd/issues).
 
 [GPL-3.0-or-later](LICENSE). Fonts, icons and other borrowed parts are listed in
 [THIRD-PARTY.md](.github/THIRD-PARTY.md). The photos on the boards above are from
-[Unsplash](https://unsplash.com).
+[Unsplash](https://unsplash.com), and the jellyfish and lavender videos from Wikimedia
+Commons.
