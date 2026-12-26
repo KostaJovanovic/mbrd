@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>The fireplace, hidden between two stations</title><link rel="stylesheet" href="ad.css">
+<style>canvas { position: absolute; inset: 0; width: 640px; height: 480px; image-rendering: pixelated; }</style><canvas width="80" height="60"></canvas>
+<script src="ad.js"></script><script>
+// A pixel fire: heat rises, cools and drifts. Worked out whole, and its end is
+// faded into its start so that it goes round without a jump.
+const DUR = 7, W = 80, H = 60, N = DUR * 12, OVER = 24, BED = 50, g = $('canvas').getContext('2d');
+let seed = 7; const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+let heat = new Float32Array(W * H); const all = [];
+for (let n = -60; n < N + OVER; n++) {
+  for (let step = 0; step < 2; step++) {
+    const next = new Float32Array(W * H), gust = Math.sin(n / 9) * 0.35 + Math.sin(n / 3.7) * 0.2;
+    for (let x = 14; x < 66; x++) { const mid = 1 - ((x - 40) / 27) ** 2; next[BED * W + x] = mid > 0 ? Math.min(1, mid * 0.75 + rand() * 0.55) : 0; }
+    for (let y = 0; y < BED; y++) for (let x = 1; x < W - 1; x++) {
+      const from = Math.min(W - 2, Math.max(1, x + Math.round((rand() - 0.5) * 2.4 - gust)));
+      next[y * W + x] = Math.max(0, (heat[(y + 1) * W + from] * 2 + heat[(y + 1) * W + x] + heat[y * W + x] * 0.4) / 3.4 - rand() * 0.042);
+    }
+    heat = next;
+  }
+  if (n >= 0) all.push(heat);
+}
+const RAMP = [[0, [22, 13, 14]], [0.14, [70, 16, 16]], [0.3, [160, 34, 18]], [0.48, [226, 88, 22]], [0.66, [248, 158, 36]], [0.84, [254, 220, 96]], [1, [255, 248, 208]]];
+const tone = v => { v = Math.round(Math.min(1, v) * 14) / 14; const i = Math.max(1, RAMP.findIndex(r => r[0] >= v)), [a, p] = RAMP[i - 1], [b, q] = RAMP[i]; return p.map((c, k) => mix(c, q[k], (v - a) / (b - a))); };
+function draw(t) {
+  const n = Math.round(t * 12) % N, a = all[n], b = n < OVER ? all[n + N] : null, k = n / OVER, px = g.createImageData(W, H);
+  const glow = 0.86 + 0.1 * Math.sin(n / N * 6.283 * 9) + 0.06 * Math.sin(n / N * 6.283 * 17);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = b ? a[y * W + x] * k + b[y * W + x] * (1 - k) : a[y * W + x];
+    let c = tone(y <= BED ? v : 0);
+    const hearth = x < 9 || x > 70 || y < 7 || y > 54;
+    if (hearth) {
+      // Bricks, lit from the fire.
+      const row = Math.floor(y / 5), gap = y % 5 === 4 || (x + (row % 2) * 5) % 10 === 9, lit = glow * (1.15 - Math.hypot(x - 40, y - 46) / 78);
+      c = (gap ? [34, 20, 19] : [[112, 52, 38], [98, 45, 35], [122, 60, 42]][(row * 7 + Math.floor((x + (row % 2) * 5) / 10) * 5) % 3]).map(u => u * lit);
+    } else if (v < 0.1 || y > BED) c = [26, 14, 14].map((u, i) => u + [30, 9, 3][i] * glow * Math.max(0, 1 - Math.hypot(x - 40, y - 44) / 38));
+    // Three logs, with embers in their ends.
+    for (const [lx, ly, w, h] of [[17, 49, 46, 5], [24, 45, 30, 4]]) if (x >= lx && x < lx + w && y >= ly && y < ly + h && !((x === lx || x === lx + w - 1) && (y === ly || y === ly + h - 1))) {
+      const bark = (x * 7 + y * 13) % 5 < 2, hot = rnd(x * 3 + y * 91) > 0.9 - 0.12 * glow;
+      c = x < lx + 3 || x >= lx + w - 3 ? [150, 92, 52].map(u => u * glow) : hot ? [232, 96, 26] : (y === ly ? [122, 62, 34] : bark ? [54, 29, 21] : [76, 40, 27]).map(u => u * glow);
+    }
+    px.data.set([...c, 255], (y * W + x) * 4);
+  }
+  g.putImageData(px, 0, 0);
+}
+</script>

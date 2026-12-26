@@ -48,6 +48,19 @@ When it is due, every board has it, empty ones too, on a phone as well.
 One click selects it, and a button slides out from under it: **Look at TV**. That
 button and a double click both open the pop-up. Dragging works as on any card.
 
+## Playing with it
+
+In the pop-up everything on the set works (`ui/tv-play.ts`):
+
+- The big dial and the strip tune it by dragging, the wheel or the arrow keys,
+  with static between the stations. It holds a station that is close by itself.
+- Hidden between stations: a test card (1 and 2), tennis with the big dial as the
+  bat (3 and 4) and a fireplace (4 and 5). Between 2 and 3 there is only static.
+- Sound shows a volume bar and makes no sound. Light sets the brightness.
+- White buttons: black and white, wrong colours, a rolling picture. The first two
+  together make a green screen. Orange is on and off.
+- The picture bends under a finger on the glass and wobbles when let go.
+
 ## The channels
 
 - It starts on a random channel. The channel changes, in order, after its clip has played four times.

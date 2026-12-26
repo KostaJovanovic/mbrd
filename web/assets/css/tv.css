@@ -27,6 +27,27 @@
 :root.is-touring .item .tv .tv-light { fill: #b08a7c; }
 :root.is-touring .item .tv .is-lit { color: #a9adae; }
 
+/* Played with, in the box (ui/tv-play.ts). */
+/* On the whole drawing: Chrome does not take touch-action from a part of one. */
+.tv.is-live { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.is-live :is(.tv-dial, .tv-knob, .tv-strip, .tv-key) { outline: none; }
+.is-live :is(.tv-dial, .tv-knob) { cursor: grab; }
+.is-live .is-held { cursor: grabbing; }
+.is-live .tv-strip { cursor: ew-resize; }
+.is-live .tv-key { cursor: pointer; }
+.is-live .tv-glass { cursor: default; }
+/* The part a finger can take hold of, and the ring for the keyboard. */
+.tv-reach { fill: transparent; stroke: none; }
+.is-live :focus-visible > .tv-reach { stroke: var(--select); stroke-width: 1.5; }
+.is-live .tv-key:is(.is-in, :active) .tv-cap { transform: translateY(1px); }
+.is-live .tv-key.is-in .tv-cap { fill: #b9bdbe; }
+.tv-snow { image-rendering: pixelated; }
+.tv-score { font: 700 40px var(--font-mono); fill: #e9efe9; }
+.tv-volume { font: 700 15px var(--font-mono); fill: #9dff8a; stroke: rgb(0 0 0 / 0.62); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; opacity: 0; transition: opacity var(--dur-base) var(--ease); }
+.tv-volume.is-up { opacity: 1; transition: none; }
+.tv-volume rect { fill: #35553a; }
+.tv-volume rect.is-lit { fill: #9dff8a; }
+
 /* ── On the board ── no paper and no twin (NO_TWIN): the case is the card. */
 .item[data-type="tv"] {
   background: transparent;

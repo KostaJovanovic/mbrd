@@ -13,6 +13,7 @@ import { el, reducedMotion } from '../util.ts';
 import { openModal } from './dialog.ts';
 import { openExternal } from './leaving.ts';
 import { tourActive } from './tour.ts';
+import { playTv, type TvPlay } from './tv-play.ts';
 
 /** How often active use is counted. */
 const TICK_MS = 15_000;
@@ -22,13 +23,15 @@ const PLAYS = 4;
 const AWAY_MS = 60_000;
 
 let vp: Viewport | null = null;
+/** The TV in the box, while it is open. */
+let live: TvPlay | null = null;
 /** `watched`: seconds the channel on now has been seen for. */
 let touched = 0, watched = 0;
 
 export function initTv(viewport: Viewport): void {
   vp = viewport;
   followTvCard();
-  bus.on('tv', () => { paintTvs(); if (box()?.open) paintBox(); });
+  bus.on('tv', () => { paintTvs(); live?.wake(); if (box()?.open) paintBox(); });
   const opts = { capture: true, passive: true };
   for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown']) {
     addEventListener(type, () => { touched = Date.now(); }, opts);
@@ -68,16 +71,17 @@ export function openTv(): void {
   if (!dlg || dlg.open || typeof dlg.showModal !== 'function') return;
   const big = buildTv();
   el('tv-big')!.replaceChildren(big);
+  const power = () => { if (tvIsOn()) turnOff(big); else turnOn(big); };
+  live = playTv(big, { changed: paintBox, power });
   paintBox();
-  const go = (by: number) => () => { setTvChannel(tvChannel() + by); paintBox(); };
   void openModal(dlg, (signal, close) => {
     el('tv-close')!.addEventListener('click', close, { signal });
-    el('tv-prev')!.addEventListener('click', go(-1), { signal });
-    el('tv-next')!.addEventListener('click', go(1), { signal });
-    el('tv-go')!.addEventListener('click', () => { void openExternal(CHANNELS[tvChannel()].url); }, { signal });
-    el('tv-power')!.addEventListener('click', () => { if (tvIsOn()) turnOff(big); else setTv('on'); }, { signal });
+    el('tv-prev')!.addEventListener('click', () => live?.step(-1), { signal });
+    el('tv-next')!.addEventListener('click', () => live?.step(1), { signal });
+    el('tv-go')!.addEventListener('click', () => { const url = live?.spot()?.url; if (url) void openExternal(url); }, { signal });
+    el('tv-power')!.addEventListener('click', power, { signal });
     el('tv-remove')!.addEventListener('click', () => { close(); removeTv(); }, { signal });
-  }).then(() => { watched = 0; el('tv-big')!.replaceChildren(); });
+  }, { hold: () => !!live?.busy() }).then(() => { watched = 0; live?.stop(); live = null; el('tv-big')!.replaceChildren(); });
   // The box itself, so no button opens with a ring round it.
   dlg.focus();
 }
@@ -94,6 +98,17 @@ function turnOff(big: SVGSVGElement): void {
   ], { duration: 380, easing: 'ease-in' }).onfinish = off;
 }
 
+/** A line across the glass that opens into the picture. */
+function turnOn(big: SVGSVGElement): void {
+  setTv('on');
+  if (reducedMotion()) return;
+  big.querySelector('.tv-pic')!.animate([
+    { transform: 'scale(0.4, 0.008)', filter: 'brightness(5)' },
+    { transform: 'scale(1, 0.012)', filter: 'brightness(4)', offset: 0.35 },
+    { transform: 'none', filter: 'brightness(1)' },
+  ], { duration: 420, easing: 'ease-out' });
+}
+
 /** Off every board, with the way back a delete has. */
 function removeTv(): void {
   if (!byId(TV_ID)) return;
@@ -103,14 +118,17 @@ function removeTv(): void {
 }
 
 function paintBox(): void {
-  const on = tvIsOn(), at = tvChannel(), { name, kind, text } = CHANNELS[at];
+  const on = tvIsOn(), spot = live?.spot();
   el('tv-card')!.classList.toggle('is-off', !on);
-  el('tv-kind')!.textContent = `Channel ${at + 1} · ${kind}`;
-  el('tv-name')!.textContent = on ? name : 'Turned off';
-  el('tv-text')!.textContent = on ? text
+  el('tv-kind')!.textContent = spot?.kind ?? 'Between stations';
+  el('tv-name')!.textContent = !on ? 'Turned off' : spot?.name ?? 'Static';
+  el('tv-text')!.textContent = on ? spot?.text ?? 'Keep turning.'
     : tvClock().state === 'new' ? 'It comes on by itself after a while.' : 'Back in a few days.';
-  el('tv-count')!.textContent = `${at + 1} of ${CHANNELS.length}`;
+  el('tv-count')!.textContent = spot?.number ? `${spot.number} of ${CHANNELS.length}` : '';
   el('tv-power-word')!.textContent = on ? 'Turn off' : 'Turn on';
-  for (const id of ['tv-kind', 'tv-nav', 'tv-go']) el(id)!.hidden = !on;
+  for (const id of ['tv-kind', 'tv-nav']) el(id)!.hidden = !on;
+  el('tv-go')!.hidden = !on;
+  // Kept in its place, so nothing under the pointer moves while tuning.
+  el('tv-go')!.style.visibility = spot?.url ? '' : 'hidden';
   el('tv-remove')!.hidden = on;
 }
