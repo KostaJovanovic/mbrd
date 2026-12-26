@@ -35,20 +35,17 @@ const bulge = (x: number, y: number, w: number, h: number, b: number, r: number)
   + `Q${x + w + b} ${y + h / 2} ${x + w} ${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}`
   + `Q${x + w / 2} ${y + h + b} ${x + r} ${y + h}Q${x} ${y + h} ${x} ${y + h - r}Q${x - b} ${y + h / 2} ${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 
-const SCREEN = { x: 23, y: 23, w: 344, h: 264 };
+const SCREEN = { x: 23, y: 23, w: 344, h: 258 };
 /** The screen and a little past it, which the tube's outline cuts. */
 const OVER = { x: SCREEN.x - 10, y: SCREEN.y - 10, width: SCREEN.w + 20, height: SCREEN.h + 20 };
-const LINE_TOP = 27, LINE_GAP = 17;
 
-/** One line of the channel scale: its number, rule and ticks. */
-function scaleLine(i: number): SVGGElement {
-  const y = LINE_TOP + i * LINE_GAP;
+/** Where a channel is on the dial under the screen, as a station is on a radio's. */
+const station = (i: number) => 44 + i * 296 / (CHANNELS.length - 1);
+
+/** One channel on the dial: its long tick and its number. */
+function dialMark(i: number): SVGGElement {
   const g = svgEl('g', { class: 'tv-line' });
-  let d = `M403 ${y}H426`;
-  for (let j = 0; j < 6; j++) d += `M${403 + j * 4.5} ${y}v${(j + i * 2) % 4 ? -3 : -6}`;
-  // Five lines are drawn whatever there is to watch, and only the channels are numbered.
-  if (i < CHANNELS.length) g.append(words(397, y + 3, String(i + 1), 8, 'currentColor'));
-  g.append(svgEl('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.9 }));
+  g.append(svgEl('path', { d: `M${station(i)} 299v10`, stroke: 'currentColor', 'stroke-width': 1.2 }), words(station(i) + 7, 314, String(i + 1), 10, 'currentColor'));
   return g;
 }
 
@@ -62,7 +59,7 @@ export function buildTv(): SVGSVGElement {
   clip.append(svgEl('path', { d: bulge(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, 6, 20) }));
   const lines = svgEl('pattern', { id: `${id}l`, width: 4, height: 4, patternUnits: 'userSpaceOnUse' });
   lines.append(svgEl('rect', { width: 4, height: 1.6, fill: '#000', opacity: 0.26 }));
-  const dots = svgEl('pattern', { id: `${id}d`, x: 12.5, y: 304, width: 5, height: 5, patternUnits: 'userSpaceOnUse' });
+  const dots = svgEl('pattern', { id: `${id}d`, x: 390, y: 11, width: 5, height: 5, patternUnits: 'userSpaceOnUse' });
   dots.append(circle(2.5, 2.5, 1.35, '#6f7476'));
   const edge = svgEl('radialGradient', { id: `${id}v`, r: 0.72 });
   edge.append(svgEl('stop', { offset: 0.62, 'stop-opacity': 0 }), svgEl('stop', { offset: 1, 'stop-opacity': 0.62 }));
@@ -71,7 +68,7 @@ export function buildTv(): SVGSVGElement {
   svg.append(defs,
     // The case and the dark surround of the tube.
     rect(0, 0, 440, 330, 7, '#8f9394'), rect(0, 0, 440, 326, 7, '#c9cccd'), rect(3, 3, 434, 320, 5, 'none', { stroke: '#e8eaea' }),
-    rect(10, 10, 370, 290, 22, '#17191a'), rect(13.5, 13.5, 363, 283, 19, 'none', { stroke: '#54585a', 'stroke-width': 1.5 }),
+    rect(10, 10, 370, 284, 22, '#17191a'), rect(13.5, 13.5, 363, 277, 19, 'none', { stroke: '#54585a', 'stroke-width': 1.5 }),
     svgEl('path', { d: bulge(SCREEN.x - 7, SCREEN.y - 7, SCREEN.w + 14, SCREEN.h + 14, 6, 25), fill: '#0b0c0d' }));
 
   const glass = svgEl('g', { 'clip-path': `url(#${id}c)` });
@@ -79,12 +76,14 @@ export function buildTv(): SVGSVGElement {
   on.append(svgEl('image', { ...OVER, preserveAspectRatio: 'xMidYMid slice' }),
     svgEl('text', { class: 'tv-number', x: SCREEN.x + SCREEN.w - 20, y: SCREEN.y + 34, 'text-anchor': 'end' }), svgEl('rect', { ...OVER, fill: `url(#${id}l)` }));
   glass.append(svgEl('rect', { ...OVER, fill: '#1b211f' }), on, svgEl('rect', { ...OVER, fill: `url(#${id}v)` }),
-    svgEl('path', { d: `M${OVER.x} ${OVER.y}H183L94 297H${OVER.x}Z`, fill: '#fff', opacity: 0.05 }));
+    svgEl('path', { d: `M${OVER.x} ${OVER.y}H183L94 291H${OVER.x}Z`, fill: '#fff', opacity: 0.05 }));
 
-  // The loudspeaker, the channel scale with its needle, and the knobs.
-  svg.append(glass, rect(12.5, 304, 365, 15, 0, `url(#${id}d)`), rect(390, 10, 40, 131, 3, '#17191a'),
-    ...[0, 1, 2, 3, 4].map(scaleLine), svgEl('path', { class: 'tv-needle', stroke: '#e2401f', 'stroke-width': 1.4 }),
-    circle(410, 121, 13, '#eeefee'), circle(410, 121, 3, '#e2401f'));
+  // The loudspeaker, the dial with its needle, and the knobs.
+  let ticks = '';
+  for (let i = -3; i <= CHANNELS.length * 10 - 7; i++) ticks += `M${station(i / 10)} 299v5`;
+  svg.append(glass, rect(390, 11, 40, 130, 0, `url(#${id}d)`), rect(10, 299, 370, 20, 3, '#17191a'),
+    svgEl('path', { d: ticks, stroke: '#6f7476', 'stroke-width': 0.9 }), ...CHANNELS.map((_, i) => dialMark(i)),
+    svgEl('path', { class: 'tv-needle', stroke: '#e2401f', 'stroke-width': 2 }));
   for (const [i, turn] of [-120, -30, 40].entries()) {
     const y = 172 + i * 35;
     svg.append(words(410, y - 14, ['sound', 'tone', 'light'][i], 7, '#4a4d4e'), circle(410, y, 10, '#4e5254'), circle(410, y, 7.5, '#33363a'),
@@ -111,7 +110,7 @@ function paint(svg: SVGSVGElement): void {
   const kind = quality.motion && !reducedMotion() ? 'avif' : 'webp';
   if (on) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${now.picture}.${kind}`);
   svg.querySelector('.tv-number')!.textContent = String(channel + 1);
-  svg.querySelector('.tv-needle')!.setAttribute('d', `M${407 + channel * 3.8} 18V101`);
+  svg.querySelector('.tv-needle')!.setAttribute('d', `M${station(channel)} 299v20`);
   svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
   for (const [i, line] of [...svg.querySelectorAll('.tv-line')].entries()) line.classList.toggle('is-lit', on && i === channel);
 }

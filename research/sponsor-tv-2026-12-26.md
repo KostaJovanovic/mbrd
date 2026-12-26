@@ -15,15 +15,14 @@ decide them. Everything else is decided.
 ## The TV
 
 **D2 is the one**, without its handle and with a bigger screen: a grey
-portable, a black channel scale and one orange button. (The pictures here are
+portable, one radio dial under the screen and one orange button. (The pictures here are
 of the first drawing, with the handle.)
 
 ![D2 with its pop-up](sponsor-tv-2026-12-26/d2.webp)
 
-The channel scale follows the channel, and the orange button and the word next
-to it follow on and off. The other knobs and switches are only drawn. The scale
-keeps its five lines and numbers only the channels there are *(suggested)*. The
-channel's number is at the top right of the screen, where it covers the least.
+The needle on the dial follows the channel, and the orange button and the word next
+to it follow on and off. The other knobs and switches are only drawn. The dial
+numbers only the channels there are. The channel's number is at the top right of the screen, where it covers the least.
 
 ## One TV, on every board
 
