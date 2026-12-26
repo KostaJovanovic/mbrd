@@ -4,8 +4,11 @@
 
 :root {
   /* main.ts sizes the board's view from this, as the bar measures it. */
-  --tb-h: 32px;
-  --tb-btn-w: 46px;
+  --tb-h: 36px;
+  --tb-btn-w: 40px;
+  /* The row's height and corner, as in sidebar.css, which is not loaded here. */
+  --row-h: 30px;
+  --row-r: min(calc(var(--radius) * 0.46), 10px);
   --tb-lead: 0px;
 }
 /* The room the traffic lights take, set by trafficLightPosition in main.ts. */
@@ -26,6 +29,8 @@ body {
   overscroll-behavior: none;
 }
 
+/* The Timeline's strip at the other end of the window: the same sheet and line.
+   Equal sides keep the name in the middle of the window until they need the room. */
 #titlebar {
   position: fixed;
   top: 0;
@@ -33,14 +38,17 @@ body {
   right: 0;
   box-sizing: border-box;
   height: var(--tb-h);
-  display: flex;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
   padding-left: var(--tb-lead);
   background: var(--paper-card);
-  border-bottom: var(--hairline) solid var(--rule-2);
+  border-bottom: var(--hairline) solid var(--panel-edge);
   -webkit-app-region: drag;
   app-region: drag;
 }
+.tb-side { display: flex; align-items: stretch; }
+/* Placed, or a hidden name (below) would hand it the middle column. */
+.tb-side:last-child { grid-column: 3; justify-content: flex-end; }
 /* Unfocused, the bar recedes rather than changing shape. */
 :root:not(.win-focused) #titlebar { color: var(--ink-3); }
 /* While a menu is down the bar stops being a drag region, or a click on it
@@ -52,62 +60,74 @@ body {
 /* Full screen: main.ts gives the board the whole window. */
 :root.win-full #titlebar { display: none; }
 
-/* Dimmed so the mark is not the loudest thing on screen. */
 .tb-mark {
   flex: none;
   align-self: center;
-  margin: 0 6px 0 10px;
-  opacity: 0.75;
+  margin: 0 6px 0 12px;
 }
 .tb-mark[hidden] { display: none; }
 
+/* The button is the bar's full height, so the window's corner still presses
+   Close. What lights up is the panel's row, set in from the edges. */
 .tb-btn {
   -webkit-app-region: no-drag;
   app-region: no-drag;
   appearance: none;
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0 10px;
   border: 0;
-  border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease);
+}
+.tb-btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 1px;
+  border-radius: var(--row-r);
+  transition: background var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
-  .tb-btn:hover { background: var(--paper-2); color: var(--control-deep); }
+  .tb-btn:hover { color: var(--ink); }
+  .tb-btn:hover::before { background: var(--paper-2); }
 }
-.tb-btn:active { background: var(--paper-3); color: var(--control-deep); }
-.tb-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: -3px; }
+.tb-btn:active::before,
+.tb-menu.is-open .tb-btn::before { background: var(--paper-3); }
+.tb-btn:focus-visible { outline: 0; }
+.tb-btn:focus-visible::before { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 
-/* Shares the baseline with .tb-subject; full height so a lit title fills it. */
-.tb-menubar { flex: none; display: flex; align-items: stretch; align-self: baseline; height: 100%; }
-.tb-menu { display: flex; align-items: stretch; }
-.tb-menu.is-open .tb-menu-title { background: var(--paper-3); color: var(--control-deep); }
+.tb-menubar, .tb-menu { display: flex; align-items: stretch; }
+.tb-menu.is-open .tb-btn { color: var(--ink); }
 
-/* The board's name, on the menu titles' baseline. */
+/* The board's name. */
 .tb-subject {
-  flex: 0 1 auto;
-  align-self: baseline;
+  align-self: center;
   min-width: 0;
   padding: 0 12px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--t-tiny);
-  color: var(--ink-3);
+  color: var(--ink);
 }
+:root:not(.win-focused) .tb-subject { color: inherit; }
 /* Unsaved work. */
-.tb-subject[data-dirty]::before {
-  content: '*';
-  margin-right: 4px;
-  color: var(--accent);
+.tb-subject[data-dirty]::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  vertical-align: 1px;
 }
-/* The flexible middle is pure drag surface. */
-.tb-space { flex: 1 1 auto; min-width: 12px; }
 
 /* The Update button: a green arrow and the word, as Discord's. Green in every
    look, because it means the same thing in every look. */
@@ -128,18 +148,16 @@ body {
 .tb-update-count::after { grid-area: 1 / 1; }
 .tb-update-count::after { content: "000%"; visibility: hidden; }
 @media (hover: hover) {
-  .tb-update:not(:disabled):hover { background: var(--paper-2); color: #248049; }
-  .tb-update:disabled:hover { background: none; color: #2f9e5a; }
+  .tb-update:hover { color: #2f9e5a; }
 }
-.tb-update:not(:disabled):active { background: var(--paper-3); color: #248049; }
 .tb-update:disabled { cursor: default; }
+.tb-update:disabled::before { background: none; }
 
 /* Every answer about updates is said on this button (desktop/updates.ts):
    the arrow only on the states a press acts on. */
 .tb-update:not([data-state="available"], [data-state="manual"], [data-state="failed"]) svg { display: none; }
 /* The download fills the button from the left as it comes. */
-.tb-update[data-state="downloading"],
-.tb-update[data-state="downloading"]:hover {
+.tb-update[data-state="downloading"]::before {
   background: linear-gradient(to right,
     color-mix(in srgb, #2f9e5a 16%, transparent) calc(var(--progress, 0) * 100%),
     transparent 0);
@@ -159,23 +177,32 @@ body {
 .tb-ctl .tb-btn {
   width: var(--tb-btn-w);
   padding: 0;
-  border-left: 1px solid var(--rule);
-  color: var(--ink-2);
 }
+/* As far from the window's side as from its top. */
+.tb-ctl .tb-close { width: calc(var(--tb-btn-w) + 3px); padding-right: 3px; }
+.tb-close::before { right: 4px; }
 /* Close can lose work, so it answers in --danger, and only under the pointer. */
 @media (hover: hover) {
-  .tb-close:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .tb-close:hover { color: var(--danger); }
+  .tb-close:hover::before { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 }
-.tb-close:active { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.tb-close:active { color: var(--danger); }
+.tb-close:active::before { background: color-mix(in srgb, var(--danger) 22%, transparent); }
 
-.tb-ico { display: block; }
-/* MDL2 first: Segoe Fluent's maximise glyph has a rounded corner. Windows 11
-   still ships MDL2 beside it. */
-.tb-ico-font {
-  font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons";
-  font-size: 10px;
-  line-height: 1;
+/* The app's icon (.ico, base.css). */
+.tb-ico {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+/* Square where the look is. */
+.tb-ico rect { rx: min(var(--radius-xs), 2px); }
+.tb-ico-restore rect { rx: min(var(--radius-xs), 1px); }
 .tb-max .tb-ico-restore,
 :root.win-max .tb-max .tb-ico-max { display: none; }
 :root.win-max .tb-max .tb-ico-restore { display: block; }
@@ -209,11 +236,11 @@ body {
   left: var(--panel-side);
   box-sizing: border-box;
   width: max-content;
-  min-width: 208px;
-  padding: 5px;
+  min-width: 216px;
+  padding: 4px;
   background: var(--paper-card);
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: var(--leaf);
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: min(var(--leaf), calc(var(--row-r) + 4px + var(--hairline)));
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--shade) 30%, transparent);
   /* A fade and nothing else: the list keeps the size and place it reported. */
   transition: opacity 0.2s ease-out;
@@ -231,22 +258,20 @@ body {
   justify-content: space-between;
   gap: 24px;
   width: 100%;
-  padding: 7px 10px;
+  min-height: var(--row-h);
+  padding: 4px 8px;
   border: 0;
-  /* Concentric with the panel's corner, as .ctx-item is. */
-  border-radius: max(0px, calc(var(--leaf) - 5px));
+  border-radius: var(--row-r);
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--t-small);
+  font-size: var(--t-body);
   text-align: left;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease);
 }
 .panel-item:hover,
-.panel-item:focus-visible { background: var(--paper-2); color: var(--control-deep); outline: 0; }
-/* The size .ctx-item's kbd is. */
-.panel-key { font-size: 10px; color: var(--ink-3); }
-.panel-item:hover .panel-key,
-.panel-item:focus-visible .panel-key { color: inherit; }
-.panel-sep { height: 1px; margin: 5px 8px; background: var(--rule); }
+.panel-item:focus-visible { background: var(--paper-2); outline: 0; }
+.panel-item:active { background: var(--paper-3); }
+.panel-key { font-size: var(--t-tiny); color: var(--ink-3); }
+.panel-sep { height: 1px; margin: 4px 8px; background: var(--rule); }

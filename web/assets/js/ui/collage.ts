@@ -78,22 +78,26 @@ let coming = newSeed();
 type Origin = readonly [seed: number, i: number, kind: string];
 /**
  * All that makes a collage, kept for the next time (KEPT) and on a card on the board. `size` is the biggest
- * pieces' long side in cells in a short word, `weight` the font's. `held` is by letter: the packings a held
+ * pieces' long side in cells in a short word, `weight` the font's. With `overlap` pieces lie under others, to
+ * close the gaps between them. `held` is by letter: the packings a held
  * Shuffle stopped at, whose arrangement stays while the seed says which pictures lie in it. `picks` are the
  * ids of the cut-outs chosen by hand, which the kind PICKED is made of.
  */
 export type Recipe = {
-  word: string, seed: number, kind: string, paper: string, scraps: boolean, size: number, weight: number,
+  word: string, seed: number, kind: string, paper: string, scraps: boolean, overlap: boolean, size: number, weight: number,
   held: Readonly<Record<string, Origin>>, picks: readonly string[],
 };
 const KEPT = 'mbrd.collage', MAX_PICKS = 200;
 /** The choices as they are now. */
-const chosen: Recipe = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, size: 40, weight: 480, held: {}, picks: [] };
+const chosen: Recipe = { word: 'mbrd', seed: newSeed(), kind: MIXED, paper: MIXED, scraps: true, overlap: false, size: 40, weight: 480, held: {}, picks: [] };
 /** What makes the letters of these cut-outs and nothing else. */
 export const ofPicks = (ids: readonly string[]): Partial<Recipe> => ({ kind: PICKED, picks: ids.slice(0, MAX_PICKS), held: {} });
 
 /** The words of a text, tidied. */
 const wordsOf = (typed: string) => lettersOf(typed).trim().replace(/ +/g, ' ');
+
+/** What makes these words, as everything else is chosen now. */
+export const ofWords = (typed: string): Partial<Recipe> => ({ word: wordsOf(typed) });
 
 /** A recipe out of a file or the browser's store, where anything may be written, or null when it is none. */
 export function readRecipe(raw: unknown): Recipe | null {
@@ -109,7 +113,7 @@ export function readRecipe(raw: unknown): Recipe | null {
   });
   return {
     word, seed: whole(raw.seed, 0, 1e6, 0), kind: kindOf(raw.kind) ?? MIXED,
-    paper: raw.paper === NONE ? NONE : known(raw.paper, PAPERS) ?? MIXED, scraps: raw.scraps !== false,
+    paper: raw.paper === NONE ? NONE : known(raw.paper, PAPERS) ?? MIXED, scraps: raw.scraps !== false, overlap: raw.overlap === true,
     size: whole(raw.size, 24, 56, 40), weight: whole(raw.weight, 120, 900, 480), held: Object.fromEntries(held),
     picks: (Array.isArray(raw.picks) ? raw.picks : []).filter(isHash).slice(0, MAX_PICKS),
   };
@@ -235,11 +239,11 @@ const glyphs = new Map<string, Glyph>();
 type Made = { laid: Laid[], cut: Cutting };
 /** The letters made or being made, by all that decides one, the seed first, so typing on keeps those before. */
 const packed = new Map<string, Promise<Made | null>>();
-/** The last packing of each letter at each size and weight, for a held Shuffle to put other pictures in. */
+/** The last packing of each letter at each size and weight, overlapping or not, for a held Shuffle to put other pictures in. */
 const slots = new Map<string, { laid: Laid[], pieces: Cut[], by: Origin }>();
 /** The biggest pieces' long side in the text there is now. */
 const bigNow = () => bigFor(chosen.size, lettersNow().length);
-const slot = (char: string) => [char, bigNow(), chosen.weight].join();
+const slot = (char: string) => [char, bigNow(), chosen.weight, chosen.overlap].join();
 /** One scrap for each cut-out, `UNIT` cells long, and one paper for each shape, for when there is no time to cut every one. */
 const scrapsCut = new WeakMap<PieceBox, Path2D>(), papersCut = new WeakMap<Mask, Path2D>(), UNIT = 30;
 
@@ -483,15 +487,15 @@ const dressed = (had: { laid: Laid[], pieces: Cut[] }, i: number, pieces: Cut[])
 
 /** A letter packed as `by` says, or null when nobody waited for it. */
 async function packing(char: string, by: Origin) {
-  const [seed, i, kind] = by, { weight } = chosen, big = bigNow(), pieces = piecesFor(kind), place = slot(char);
+  const [seed, i, kind] = by, { weight, overlap } = chosen, big = bigNow(), pieces = piecesFor(kind), place = slot(char);
   const set = [kind, ...(kindFor(kind).sheets.includes(OWN) ? ownFor(kind).map(cut => cut.kind) : [])].join();
-  const key = [seed, char, i, big, weight, set].join();
+  const key = [seed, char, i, big, weight, overlap, set].join();
   let making = packed.get(key);
   if (!making) {
     const { mask, fat } = glyph(char);
     making = new Promise((done, lost) => {
       waiting.push({
-        ask: { mask, fat, set, big, seed: seed * 101 + i }, pieces,
+        ask: { mask, fat, set, big, seed: seed * 101 + i, overlap }, pieces,
         // Forgotten at once when nothing came of it, or the next to ask would wait for it.
         done: answer => { if (!answer) packed.delete(key); done(answer && { laid: answer.laid, cut: cuttingOf(answer) }); },
         lost: why => { packed.delete(key); lost(why); },
@@ -526,11 +530,13 @@ async function arrange(seed: number) {
 /** Make the word as it is chosen now, every letter shown at once. Answers the picture, or null when overtaken. */
 async function make(mount: HTMLElement): Promise<HTMLCanvasElement | null> {
   const mine = ++run;
+  // A box that is closing has no size a moment before it says so, and nothing can be drawn at none.
+  const over = () => mine !== run || !mount.clientWidth;
   if (!chosen.word) { mount.replaceChildren(); return null; }
   const from = await supplies();
-  if (mine !== run) return null;
+  if (over()) return null;
   const all = await arrange(chosen.seed);
-  if (!all || mine !== run) return null;
+  if (!all || over()) return null;
 
   const painted = async (wide: number, high: number) => {
     const { canvas, put } = easel(from, wide, high);
@@ -539,7 +545,7 @@ async function make(mount: HTMLElement): Promise<HTMLCanvasElement | null> {
       put(i, pieces, laid, paper, cut);
       if (performance.now() < until) continue;
       await turn();
-      if (mine !== run) { scrap(canvas); return null; }
+      if (over()) { scrap(canvas); return null; }
       until = performance.now() + SLICE_MS;
     }
     return canvas;
@@ -552,7 +558,7 @@ async function make(mount: HTMLElement): Promise<HTMLCanvasElement | null> {
   // On screen before the big one is begun, which in Firefox would hold it up.
   await new Promise(requestAnimationFrame);
   await turn();
-  if (mine !== run) return null;
+  if (over()) return null;
   const canvas = await painted(WIDE, WIDE);
   if (!canvas) return null;
   show(mount, canvas, true);
@@ -660,7 +666,7 @@ export function wireCollage(host: CollageHost): (recipe?: Partial<Recipe> | null
   // SAFETY: each is what index.html's #collage block, which /collage has a copy of, says it is.
   const dlg = el('collage') as HTMLDialogElement, button = (id: string) => el(id) as HTMLButtonElement;
   // SAFETY: the inputs of the same block.
-  const [word, scraps, size, weight] = ['word', 'scraps', 'size', 'weight'].map(id => el(`collage-${id}`) as HTMLInputElement);
+  const [word, scraps, overlap, size, weight] = ['word', 'scraps', 'overlap', 'size', 'weight'].map(id => el(`collage-${id}`) as HTMLInputElement);
   const well = el('collage-mount')!, note = el('collage-note')!, put = button('collage-put'), save = button('collage-save');
   let done: HTMLCanvasElement | null = null;
 
@@ -701,6 +707,7 @@ export function wireCollage(host: CollageHost): (recipe?: Partial<Recipe> | null
     word.value = chosen.word;
     note.hidden = true;
     scraps.checked = chosen.scraps;
+    overlap.checked = chosen.overlap;
     size.value = String(chosen.size);
     weight.value = String(chosen.weight);
   };
@@ -742,6 +749,7 @@ export function wireCollage(host: CollageHost): (recipe?: Partial<Recipe> | null
   const onPaper = wirePicker(button('collage-paper'), () => [[MIXED, 'Mixed'], ...Object.entries(PAPERS).map(([id, p]) => [id, p.label] as const), [NONE, 'None']],
     () => chosen.paper, value => { chosen.paper = value; redo(); });
   scraps.addEventListener('change', () => { chosen.scraps = scraps.checked; redo(); });
+  overlap.addEventListener('change', () => { chosen.overlap = overlap.checked; redo(); });
   size.addEventListener('input', () => { chosen.size = +size.value; chosen.held = {}; redo(); });
   weight.addEventListener('input', () => {
     chosen.weight = +weight.value;

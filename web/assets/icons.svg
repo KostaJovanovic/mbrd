@@ -710,6 +710,12 @@
   <rect x="5.8" y="5.8" width="7.7" height="7.7" rx="1.4"/>
 </symbol>
 
+<!-- The Collage's Overlap: two pieces, one lying partly on the other. -->
+<symbol id="i-overlap" viewBox="0 0 16 16">
+  <circle cx="6" cy="6" r="3.6"/>
+  <circle cx="10" cy="10" r="3.6"/>
+</symbol>
+
 <!-- The band, drawn the way the band is drawn, with something caught in it. -->
 <symbol id="i-select-all" viewBox="0 0 16 16">
   <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.5" stroke-dasharray="2.6 2"/>

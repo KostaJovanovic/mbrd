@@ -23,6 +23,12 @@ export const PIECES =
   FAMILIES.map(f => [f, Object.keys(PHOTOS).filter(name => name.startsWith(`${f}-`)).length]),
 )) as Readonly<Record<Family, number>>;
 
+/** What a picture is called on screen: a name several share is numbered, `Magnolia-1` up, in the order of PHOTOS. */
+export function photoName(photo: string): string {
+  const name = PHOTOS[photo][0], same = Object.keys(PHOTOS).filter(other => PHOTOS[other][0] === name);
+  return same.length > 1 ? `${name}-${same.indexOf(photo) + 1}` : name;
+}
+
 /** A pigment colourName() files under each family, well inside its band, for
  *  putting a board in a piece's colours by hand (Settings → Debug). */
 export const FAMILY_ACCENT: Readonly<Record<Family, string>> = Object.freeze({

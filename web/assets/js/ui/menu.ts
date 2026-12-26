@@ -43,6 +43,8 @@ export type MenuEntry = {
   font?: string;
   /** A quieter second line under the name, saying where the row lives - the search menu's. */
   hint?: string;
+  /** What Tab puts in the search menu's field for this row; all a row with no action does. */
+  fill?: string;
   /** Greyed readout row — shown but inert, skipped by arrow keys. */
   disabled?: boolean;
   /** a child menu, opened in place */
@@ -52,6 +54,8 @@ export type MenuEntry = {
   range?: MenuRange;
   /** a row of icon-only cells, side by side - the short card menu's top */
   bar?: MenuEntry[];
+  /** columns of plain rows, side by side - the font menus' */
+  cols?: MenuEntry[][];
   action?: () => void;
 };
 
@@ -672,7 +676,8 @@ export function contextEntries(clientX: number, clientY: number, itemId: string 
 
 /**
  * A menu with a field over it (the S box): `search` answers the rows on every
- * keystroke. No rows with a `sub`: there is no page to drill into.
+ * keystroke. No rows with a `sub`: there is no page to drill into. Hands back a
+ * way to ask again, for rows that arrive late.
  */
 export function openSearchMenu(clientX: number, clientY: number, search: (query: string) => MenuEntry[],
   { label = 'Search', placeholder = 'Search' }: { label?: string, placeholder?: string } = {}) {
@@ -680,6 +685,9 @@ export function openSearchMenu(clientX: number, clientY: number, search: (query:
   opener = focusedNow();
   byTouch = false;
   render([], clientX, clientY, { label, search: { run: search, placeholder } });
+  const input = field;
+  // Not while a row has the keyboard: a refill would take it from under it.
+  return () => { if (input && input === document.activeElement) input.dispatchEvent(new Event('input')); };
 }
 
 /** The search menu's field, while one is up. */
@@ -709,29 +717,69 @@ function buildSearch(panel: HTMLElement, spec: SearchSpec) {
   head.append(input);
   panel.append(head);
   field = input;
+  const ghost = document.createElement('div'), typed = document.createElement('span'), more = document.createElement('span');
+  ghost.className = 'ctx-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.append(typed, more);
+  head.append(ghost);
   const refill = () => {
+    tabAt = -1;
     while (head.nextSibling) head.nextSibling.remove();
     const rows = spec.run(input.value);
     fillPanel(panel, rows.length ? rows
       : [{ label: input.value.trim() ? 'Nothing by that name' : 'Type to search', icon: 'i-find', disabled: true }]);
     lightFirst();
-    panel.scrollTop = 0;
+    // The rest of what Tab would put in, where it only adds to what is typed.
+    const { value } = input, next = tabRows().find(row => row.dataset.fill !== value)?.dataset.fill ?? '';
+    typed.textContent = value;
+    more.textContent = value && next.toLowerCase().startsWith(value.toLowerCase()) ? next.slice(value.length) : '';
   };
   input.addEventListener('input', refill);
   refill();
 }
 
+/** Which of tabRows() Tab last put in the field, -1 before it has. The rows stay as they were for what was typed. */
+let tabAt = -1;
+const tabRows = () => [...node?.querySelectorAll<HTMLElement>('.ctx-item[data-fill]') ?? []];
+
+/** Tab, as a game's console has it: the first row's words go in the field, and each press after puts in the next's. */
+function tabTo(rows: HTMLElement[], at: number) {
+  tabAt = at;
+  field!.focus();
+  field!.value = rows[at].dataset.fill!;
+  // With nothing to go round, on to what comes after it.
+  if (rows.length === 1) { field!.dispatchEvent(new Event('input')); return; }
+  field!.nextElementSibling?.lastElementChild?.replaceChildren();
+  clearHot();
+  rows[at].classList.add('is-hot');
+  rows[at].scrollIntoView({ block: 'nearest' });
+}
+
 /** The search menu's keys. The field is above the first row and below the last. */
 function searchKey(e: KeyboardEvent) {
   const inField = document.activeElement === field;
+  if (e.key === 'Tab') {
+    const rows = tabRows(), n = rows.length, on = rows.findIndex(row => row === document.activeElement);
+    if (!n || (!inField && on < 0)) return;
+    e.preventDefault();
+    const step = e.shiftKey ? n - 1 : 1;
+    // The first press passes over what is typed in full already.
+    const first = rows.findIndex(row => row.dataset.fill !== field!.value);
+    if (on >= 0) tabTo(rows, on);
+    else if (tabAt >= 0) tabTo(rows, (tabAt + step) % n);
+    else if (first >= 0) tabTo(rows, e.shiftKey ? n - 1 : first);
+    return;
+  }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const rows = focusRows();
     const down = e.key === 'ArrowDown';
     const at = rows.findIndex(row => row === document.activeElement);
-    const next = inField ? (down ? 0 : rows.length - 1) : at + (down ? 1 : -1);
+    const from = inField && tabAt >= 0 ? rows.findIndex(row => row.classList.contains('is-hot')) : at;
+    const next = from < 0 ? (down ? 0 : rows.length - 1) : from + (down ? 1 : -1);
     clearHot();
-    if (next < 0 || next >= rows.length) { field!.focus(); lightFirst(); }
+    // Asked again after a Tab, or the row lit would not be the one in the field.
+    if (next < 0 || next >= rows.length) { field!.focus(); if (tabAt >= 0) field!.dispatchEvent(new Event('input')); else lightFirst(); }
     else rows[next].focus();
     return;
   }
@@ -1370,23 +1418,28 @@ function render(entries: MenuEntry[], clientX: number, clientY: number, opts: Me
 }
 
 /** Fill a panel (root or child) with entry rows. Shared so the hover submenu
- * uses the same row builder — one implementation for all menus. */
+ * uses the same row builder — one implementation for all menus. The rows scroll
+ * in a box of their own, or the scrollbar squares off the panel's corners. */
 function fillPanel(panel: HTMLElement, entries: MenuEntry[]) {
+  const rows = document.createElement('div');
+  rows.className = 'ctx-rows';
+  rows.setAttribute('role', 'presentation');
+  panel.append(rows);
   for (const entry of entries) {
     if (entry.hidden) continue;
     if (entry.sep) {
       // Rows hidden between two rules would leave them touching: one is enough,
       // and none is wanted at the top.
-      const prev = panel.lastElementChild;
+      const prev = rows.lastElementChild;
       if (!prev || prev.classList.contains('ctx-sep')) continue;
       const hr = document.createElement('div');
       hr.className = 'ctx-sep';
-      panel.append(hr);
+      rows.append(hr);
       continue;
     }
     // Slider row — stays put on drag (not in the arrow-key walk, does not close).
     if (entry.range) {
-      panel.append(rangeRow(entry));
+      rows.append(rangeRow(entry));
       continue;
     }
     // A row of icon-only buttons - the short card menu's top. Each is a row
@@ -1396,13 +1449,26 @@ function fillPanel(panel: HTMLElement, entries: MenuEntry[]) {
       bar.className = 'ctx-bar';
       bar.setAttribute('role', 'group');
       for (const cell of entry.bar) if (!cell.hidden) bar.append(rowButton(cell, entries, panel, true));
-      panel.append(bar);
+      rows.append(bar);
       continue;
     }
-    panel.append(rowButton(entry, entries, panel));
+    if (entry.cols) {
+      const cols = document.createElement('div');
+      cols.className = 'ctx-cols';
+      cols.setAttribute('role', 'presentation');
+      for (const col of entry.cols) {
+        const group = document.createElement('div');
+        group.setAttribute('role', 'group');
+        group.append(...col.map(cell => rowButton(cell, entries, panel)));
+        cols.append(group);
+      }
+      rows.append(cols);
+      continue;
+    }
+    rows.append(rowButton(entry, entries, panel));
   }
   // Nor at the foot.
-  if (panel.lastElementChild?.classList.contains('ctx-sep')) panel.lastElementChild.remove();
+  if (rows.lastElementChild?.classList.contains('ctx-sep')) rows.lastElementChild.remove();
 }
 
 /** One pressable row. `iconOnly` draws the icon alone, its name kept for the
@@ -1413,6 +1479,7 @@ function rowButton(entry: MenuEntry, entries: MenuEntry[], panel: HTMLElement, i
   btn.setAttribute('role', 'menuitem');
   btn.className = 'ctx-item';
   if (entry.danger) btn.classList.add('is-danger');
+  if (entry.fill) btn.dataset.fill = entry.fill;
   // `disabled` stops the press; arrow-key walk skips it (cannot take focus).
   if (entry.disabled) { btn.disabled = true; btn.classList.add('is-inert'); }
   if (entry.check != null) {
@@ -1488,6 +1555,13 @@ function rowButton(entry: MenuEntry, entries: MenuEntry[], panel: HTMLElement, i
       closeChild();
     });
     btn.addEventListener('click', () => {
+      // A word that wants more after it: into the field, and the menu stays.
+      if (entry.fill && !entry.action) {
+        field!.value = entry.fill;
+        field!.focus();
+        field!.dispatchEvent(new Event('input'));
+        return;
+      }
       close();
       // This branch is all action rows — sep/slider/fold/back handled above.
       entry.action!();
@@ -1628,7 +1702,8 @@ function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: Me
     node.style.maxHeight = `${Math.max(120, Math.round(room))}px`;
   }
   panelHost().append(node);
-  const { width, height } = node.getBoundingClientRect();
+  // Not getBoundingClientRect(): the entrance has already scaled that down.
+  const { offsetWidth: width, offsetHeight: height } = node;
   let x, y;
   if (opts.anchor) {
     // Clamp, not flip: a flyout on the far side of its button would close on entry.

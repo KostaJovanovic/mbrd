@@ -1,9 +1,10 @@
-// Credits sheet. Borrows #ask's dressing (same paper, hairline, radius) but
-// not dialog.ts's queue — this asks nothing and resolves nothing. Faces are
-// committed images, not fetched from GitHub. Its folds (More, and each row
-// under Made with) open and close in motion, at the whimsy level's own pace.
+// Credits: two cards in one <dialog>. Borrows #ask's dressing (same paper,
+// hairline, radius) but not dialog.ts's queue — this asks nothing and resolves
+// nothing. Faces are committed images, not fetched from GitHub. More brings up the
+// contributors and the second card by an attribute (the motion is dialog.css's);
+// each row on that card folds in motion here, at the whimsy level's own pace.
 
-import { el, readToken } from '../util.ts';
+import { el, readToken, shuffle } from '../util.ts';
 import { VERSION } from '../version.js';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 
@@ -22,6 +23,19 @@ export function openCredits(): void {
     // Click on the ::backdrop (target === dlg) closes the sheet.
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
     el('credits-close')?.addEventListener('click', () => dlg.close());
+    const more = el('credits-more'), go = el('credits-go'), back = el('credits-back');
+    const showMore = (on: boolean) => {
+      dlg.toggleAttribute('data-more', on);
+      more?.setAttribute('aria-expanded', String(on));
+    };
+    more?.addEventListener('click', () => showMore(!dlg.hasAttribute('data-more')));
+    // A narrow window has room for one card: these two swap them.
+    go?.addEventListener('click', () => { dlg.setAttribute('data-made', ''); back?.focus(); });
+    back?.addEventListener('click', () => { dlg.removeAttribute('data-made'); go?.focus(); });
+    dlg.addEventListener('close', () => { showMore(false); dlg.removeAttribute('data-made'); });
+    el('credits-title')?.addEventListener('click', e => {
+      if (e.target instanceof HTMLElement && e.target.tagName === 'I') shuffleLetter(e.target);
+    });
     // Which mbrd this is, beside its licence. The markup carries no number of
     // its own, so it can never name a version the app is not.
     const version = dlg.querySelector('.credits-version');
@@ -43,6 +57,24 @@ export function openCredits(): void {
   }
 
   if (!dlg.open) dlg.showModal();
+}
+
+/** Letters being shuffled, and the timer of each. */
+const shuffling = new WeakMap<HTMLElement, number>();
+
+/** Flick a letter of the title through its other pictures, as the boot cover does,
+ *  and leave it on the last of them. Under reduced motion it only changes. */
+function shuffleLetter(letter: HTMLElement) {
+  clearInterval(shuffling.get(letter));
+  const now = Number(letter.style.getPropertyValue('--look') || 5);
+  const looks = shuffle([0, 1, 2, 3, 4, 5].filter(look => look !== now));
+  if (reducedMotion()) looks.length = 1;
+  const next = () => {
+    letter.style.setProperty('--look', String(looks.pop()));
+    if (!looks.length) clearInterval(shuffling.get(letter));
+  };
+  shuffling.set(letter, window.setInterval(next, 70));
+  next();
 }
 
 /** A fold in motion, and which way it is going. */

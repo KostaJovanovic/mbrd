@@ -1,0 +1,11 @@
+*.mp4
+*.webm
+*.mkv
+source/photos/
+source/clips/
+shots/
+shots-rough/
+boards/
+source/made/
+rough*
+sound/

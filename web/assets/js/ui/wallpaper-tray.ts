@@ -8,7 +8,7 @@ import type { WallpaperPart } from '../board-model.ts';
 import { cutoutsNow } from '../storage/cutouts.ts';
 import { readyCutouts, smallCutouts } from './cutout-box.ts';
 import { boxPart, NEW_SIDE, stockPart, wallpaperFamily } from './wallpaper.ts';
-import { photoURL, piecesFrom, TRAY, trayOf } from './wallpaper-pieces.ts';
+import { photoName, photoURL, piecesFrom, TRAY, trayOf } from './wallpaper-pieces.ts';
 import { PHOTOS } from './wallpaper-photos.ts';
 
 /** The tab with all of one's own, and before the id of a group the tab with those. */
@@ -101,7 +101,7 @@ async function fill() {
   const mine = ++filling;
   const tiles = kind.startsWith(YOURS) ? await ownTiles()
     : piecesFrom(wallpaperFamily()).filter(photo => trayOf(photo) === kind)
-      .flatMap(photo => PHOTOS[photo][2].map((_, i) => tile(photoURL(photo, i), PHOTOS[photo][0], { photo, i: String(i) })));
+      .flatMap(photo => PHOTOS[photo][2].map((_, i) => tile(photoURL(photo, i), photoName(photo), { photo, i: String(i) })));
   if (!row || mine !== filling) return;
   row.replaceChildren(...tiles);
   seen?.disconnect();

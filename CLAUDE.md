@@ -289,7 +289,8 @@ everything at Softish**: board, menus, bars, cards and fences.
 
 **The app's serif is Vollkorn**, the sidebar's "mbrd." included. **The Collage's
 letters stay Fraunces**, on the board, the loading screen and the app icon.
-Source Serif 4, Fraunces and Playfair are choices in the font menus.
+Source Serif 4, Fraunces, Playfair, IBM Plex Sans, Unbounded and Overused
+Grotesk are choices in the font menus.
 
 ## Where a change goes
 

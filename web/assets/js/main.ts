@@ -89,7 +89,7 @@ import { initPen } from './canvas/pen.ts';
 import { initFlyouts } from './ui/flyout.ts';
 import { initPalette } from './ui/palette.ts';
 import { initStickerWindow } from './ui/sticker-window.ts';
-import { handAccent, initAppearance, matchPigment, resetLook, setWhimsy } from './ui/appearance.ts';
+import { flushLook, handAccent, initAppearance, matchPigment, resetLook, setWhimsy } from './ui/appearance.ts';
 import { markShade } from './ui/shade.ts';
 import { initFonts } from './ui/fonts.ts';
 import { initMobileHeaderEditor, isPanelOpen as isHeaderPanelOpen, closePanel as closeHeaderPanel, styleFeedMasthead } from './ui/mobile-header.ts';
@@ -112,6 +112,7 @@ import { initHud, paintZoom, paintSnap, paintTilt, paintCount } from './ui/hud.t
 import { initBoardTitle } from './ui/board-title.ts';
 import { initBoardActions, resetSave, restartApp } from './ui/board-actions.ts';
 import { initWebUpdate } from './ui/web-update.ts';
+import { closeSitePage, initSitePages } from './ui/site-page.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -199,6 +200,7 @@ bridge?.onCommand(name => {
     console.warn('[mbrd] the menu asked for a command that is not here:', name);
     return;
   }
+  if (name !== 'patchNotes') closeSitePage();
   void started.then(() => run(), () => run());
 });
 
@@ -872,6 +874,7 @@ if ('launchQueue' in window) {
     if (!files?.length) return;
     try {
       await started;
+      closeSitePage();
       await openFile(await files[0].getFile(), refForHandle(files[0]));
     } catch (err) { console.warn('[mbrd] launch file:', err); }
   });
@@ -888,11 +891,14 @@ platform.lifecycle.onOpenFiles(files => {
   void (async () => {
     try {
       await started;
+      closeSitePage();
       if (boardFile) await openFile(boardFile.file, boardFile.ref);
       if (content.length) await importFiles(content, vp.centreWorld());
     } catch (err) { console.warn('[mbrd] open file:', err); }
   })();
 });
+
+initSitePages({ flushLook, checkUpdates: () => { void cmds.checkUpdates(); } });
 
 // The phone's Back (Android, or webBack() in platform.ts): close the top layer
 // as Escape would, and answer whether anything closed. A synthetic key does not

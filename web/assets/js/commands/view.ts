@@ -3,7 +3,7 @@
 // ui/appearance.ts touches globals at import time.
 
 import { toast } from '../notify.ts';
-import { goHome, homePath } from '../page.ts';
+import { goHome } from '../page.ts';
 import {
   board, isContent, isFiltered, select, setSetting, setTagFilter, tagFilter,
   setBoardMode as selectBoardMode,
@@ -29,6 +29,7 @@ import {
 import { deleteStop, stopTourEdit, toggleTourEdit, tourEditing } from '../ui/tour-edit.ts';
 import { togglePlayerWindow } from '../ui/playlist.ts';
 import { openCredits } from '../ui/credits.ts';
+import { openSitePage } from '../ui/site-page.ts';
 import { openInventory } from '../ui/inventory.ts';
 import { removeCustomWallpaper } from '../ui/wallpaper.ts';
 import { closeWallpaperPicker, openWallpaperPicker } from '../ui/wallpaper-picker.ts';
@@ -175,6 +176,12 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       if (vp.zoomLocked || vp.isMobile) return;
       vp.viewTo(vp.pan, BASE_ZOOM, travelMs());
     },
+    /** To this many percent, where the view is. */
+    zoomTo: (percent: number) => {
+      if (vp.isMobile) return;
+      if (vp.zoomLocked) { toast(`Zoom locked at ${zoomText()}`); return; }
+      vp.viewTo(vp.pan, percent / 100 * BASE_ZOOM, travelMs());
+    },
     // Dev: paint resize grab zones (no ink of their own). Also on mbrd.debugGrips() and #grips URL.
     debugGrips: () => {
       const on = document.documentElement.toggleAttribute('data-debug-grips');
@@ -211,8 +218,7 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     wallpaperChooseStop: () => closeWallpaperPicker(),
     wallpaperRemove: () => removeCustomWallpaper(),
     timeline: () => toggleTimeline(),
-    // Same tab: the board is flushed on pagehide, and a new tab flashes the theme.
-    patchNotes: () => { location.href = homePath() + 'patch'; },
+    patchNotes: () => openSitePage('patch'),
     // No leaving question (ui/leaving.ts): the button says where it goes.
     getApp: () => { window.open(RELEASES, '_blank', 'noopener,noreferrer'); },
     checkUpdates,

@@ -1,10 +1,10 @@
-// web/ served the way the host serves it, for the headless checks: a file, or
-// 404.html with a 404, as wrangler.jsonc says. No headers, like serve.py.
+// web/ served the way the host serves it, for the headless checks: a file, a page by its bare
+// name, or 404.html with a 404, as wrangler.jsonc says. No headers, like serve.py.
 // Imported by tools/smoke.mjs; run directly (`node tools/web-server.mjs 6290`)
 // it is the browser suite's web server (tests-browser/playwright.config.js).
 
 import { createServer } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,8 @@ export function serve(port = 0) {
     if (!file.startsWith(WEB + sep) && file !== WEB) { res.writeHead(403).end(); return; }
     try { if (statSync(file).isDirectory()) file = join(file, 'index.html'); } catch { /* checked below */ }
     let status = 200;
+    // /patch is patch.html, as on the host.
+    if (!extname(file) && existsSync(`${file}.html`)) file += '.html';
     try { statSync(file); } catch { file = join(WEB, '404.html'); status = 404; }
     res.writeHead(status, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);

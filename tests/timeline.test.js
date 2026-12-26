@@ -15,6 +15,7 @@ import {
   serializeTimeline, fingerprint, registerOp, declareOp, editStep, stepEditable,
   trimmable, trimTimeline, adoptTimeline, deleteStep, deleteAhead,
 } from '../web/assets/js/timeline.ts';
+import { cellsOf } from '../web/assets/js/ui/timeline-view.ts';
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import { fresh, photo, note } from './state-fixtures.js';
 
@@ -126,6 +127,80 @@ test('an add is never folded into the move that follows it', () => {
   // A card arriving has nothing on the before side of its pair - collapsing
   // "added" into "moved" would lose the add.
   assert.deepEqual(labels(), ['Add', 'Move']);
+});
+
+test('one card dragged about is one step, whichever way each drag went', () => {
+  const [a] = addItems([photo({ x: 0, y: 0 })]);
+  // The first drag also raises the card, and a drag straight across leaves y.
+  const before = snapshotGeom([a.id]);
+  Object.assign(byId(a.id), { x: 40, y: 30, z: 9 });
+  commitGeom('Move', before, [a.id]);
+  move(a.id, 50, 0);
+  move(a.id, 0, 40);
+  assert.deepEqual(labels(), ['Add', 'Move']);
+  goTo(1);
+  assert.deepEqual([byId(a.id).x, byId(a.id).y], [0, 0]);
+  goTo(2);
+  assert.deepEqual([byId(a.id).x, byId(a.id).y, byId(a.id).z], [90, 70, 9]);
+});
+
+test('a card moved and then resized is two steps', () => {
+  const [a] = addItems([photo({ x: 0, y: 0 })]);
+  move(a.id, 10, 10);
+  for (const patch of [{ w: 400 }, { x: 20, w: 420, h: 300 }]) {
+    const before = snapshotGeom([a.id]);
+    Object.assign(byId(a.id), patch);
+    commitGeom('Resize', before, [a.id]);
+  }
+  assert.deepEqual(labels(), ['Add', 'Move', 'Resize']);
+});
+
+test('a rule run again on the same cards is one step, though some held still', () => {
+  const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 500, y: 0 })]);
+  const ids = [a.id, b.id];
+  const rule = (name, moves) => {
+    const before = snapshotGeom(ids);
+    declareOp(name, { ids });
+    for (const [id, patch] of moves) Object.assign(byId(id), patch);
+    commitGeom(name, before, ids);
+  };
+  rule('arrange', [[a.id, { x: 5, y: 5 }], [b.id, { x: 9, y: 9 }]]);
+  rule('arrange', [[b.id, { x: 90, y: 90 }]]);
+  assert.deepEqual(labels(), ['Add', 'arrange']);
+  // Left and then top keeps both: each step has one edge to change.
+  rule('align', [[a.id, { x: 1 }]]);
+  rule('align', [[a.id, { y: 1 }]]);
+  assert.deepEqual(labels(), ['Add', 'arrange', 'align', 'align']);
+});
+
+// ---------------------------------------------------------------------------
+// The strip: like steps in a row as one mark, and a date where a day starts
+// ---------------------------------------------------------------------------
+
+const NOON = new Date().setHours(12, 0, 0, 0);
+const add = (n, at = NOON, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: `${at}-${i}`, at, label: 'Add', ...extra }));
+const drawn = (...args) => cellsOf(...args).map(c =>
+  (c.kind === 'step' ? c.position : c.kind === 'day' ? 'day' : `${c.kind} ${c.from}-${c.to}`));
+
+test('three like steps in a row are one mark, two are not', () => {
+  assert.deepEqual(drawn(add(2), 0, [2], null), [1, 2]);
+  assert.deepEqual(drawn(add(3), 0, [3], null), ['run 1-3']);
+  assert.deepEqual(drawn([...add(3), { id: 'm', at: NOON, label: 'Move' }], 100, [104], null), ['run 101-103', 104]);
+});
+
+test('a run parts where the playhead stands, and opens to its steps', () => {
+  const steps = add(8);
+  assert.deepEqual(drawn(steps, 0, [6], null), ['run 1-6', 7, 8]);
+  assert.deepEqual(drawn(steps, 0, [0], null), ['run 1-8']);
+  assert.deepEqual(drawn(steps, 0, [6], steps[0].id), ['close 1-8', 1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('a named step stands alone, and a new day starts under its date', () => {
+  const named = [...add(3), { ...add(1)[0], name: 'Sent to Ana' }, ...add(3)];
+  assert.deepEqual(drawn(named, 0, [7], null), ['run 1-3', 4, 'run 5-7']);
+  const before = NOON - 864e5;
+  assert.deepEqual(drawn([...add(3, before), ...add(3)], 0, [6], null), ['day', 'run 1-3', 'day', 'run 4-6']);
+  assert.deepEqual(drawn(add(3, before), 0, [3], null), ['day', 'run 1-3'], 'an old board says when');
 });
 
 test('repeated renames of the same card collapse', () => {
@@ -405,6 +480,27 @@ test('whimsy toggled in and out of Harsh folds into one step, not two a crossing
   cross(2, true);
   assert.deepEqual(labels(), ['Add', 'Whimsy']);
   assert.equal(board.settings.snap, true);
+});
+
+test('the whimsy dialled through every level is one step, wherever it stops', () => {
+  addItems([photo({ x: 13, y: 29 }), note({ x: 307, y: 41 })]);
+  commitAppearance({ ...board.settings.appearance, whimsy: 1 });
+  addItems([photo({ x: 900, y: 0 })]);
+  let level = 1;
+  for (const next of [0, 1, 2, 1, 0, 2, 0, 1, 2]) {
+    const from = structuredClone(board.settings.appearance);
+    const crosses = (next === 2) !== (level === 2);
+    commitAppearance({ ...from, whimsy: next }, from, 'Whimsy', crosses ? [snapMove(next === 2)] : []);
+    level = next;
+  }
+  assert.deepEqual(labels(), ['Add', 'Whimsy', 'Add', 'Whimsy']);
+  goTo(3);
+  assert.deepEqual([board.settings.appearance.whimsy, board.settings.snap], [1, false]);
+  goTo(4);
+  assert.deepEqual([board.settings.appearance.whimsy, board.settings.snap], [2, true]);
+  // Dark is another switch in the same look, so it is a step of its own.
+  commitAppearance({ ...board.settings.appearance, dark: true }, undefined, 'Dark');
+  assert.equal(labels().at(-1), 'Dark');
 });
 
 test('taking back a command takes back its step', () => {

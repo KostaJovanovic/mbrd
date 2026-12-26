@@ -20,6 +20,9 @@ const COVER = {
   playfair: 'playfair-OFL.txt',
   fraunces: 'fraunces-OFL.txt',
   geist: 'geist-OFL.txt',
+  ibm: 'ibm-plex-sans-OFL.txt',
+  unbounded: 'unbounded-OFL.txt',
+  overused: 'overused-grotesk-OFL.txt',
   lora: 'lora-OFL.txt',
   piazzolla: 'piazzolla-OFL.txt',
 };

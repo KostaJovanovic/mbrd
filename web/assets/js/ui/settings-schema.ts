@@ -673,7 +673,7 @@ export const SECTIONS: Section[] = [
             : 'Whether the board on screen is kept in this browser, what would lose it, and the space it takes') },
       ] },
       { type: 'buttons', buttons: [
-        // A navigation in the same tab (patchNotes, commands/view.ts).
+        // Over the board (ui/site-page.ts).
         { cmd: 'patch-notes', label: 'Patch notes', closesPanel: true,
           title: () => 'Every version since the first. Your board is saved and waiting when you come back' },
       ] },

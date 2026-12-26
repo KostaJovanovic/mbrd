@@ -1,7 +1,8 @@
 // The timeline drawn: timeline.ts's step ledger, docked along the foot of the
 // window at every width. Its height is --dock, which #viewport and the
 // bottom-anchored furniture add to their inset. Play on the left, one mark per
-// step with a playhead and scrollbar, the rest behind a gear and right-click.
+// step or per run of like steps, with a playhead and scrollbar, the rest behind
+// a gear and right-click.
 
 import { bus } from '../board-store.ts';
 import { toast } from '../notify.ts';
@@ -32,6 +33,9 @@ let where: HTMLElement | null = null;
 let scrollBar: HTMLElement | null = null;
 let thumb: HTMLElement | null = null;
 let playButton: HTMLButtonElement | null = null;
+/** What the mark under the pointer did, and when. Made on the first one. */
+let tip: HTMLElement | null = null;
+let tipFor: HTMLElement | null = null;
 /** Whether the bar is up. */
 let open = false;
 
@@ -71,36 +75,40 @@ let cmds: TimelineCommands | null = null;
 const phone = () => typeof matchMedia === 'function' && matchMedia(`(max-width: 720px), ${SIDEWAYS}`).matches;
 
 // Each step kind's icon and past-tense words, keyed on the label commit() was
-// given. A label with a count matches on its first word. Icons are symbols in
+// given. A label with a count matches on its first word. The cards go after the
+// words, or where a % is; `alone` names no cards. Icons are symbols in
 // web/assets/icons.svg (tests/icons.test.js).
-const KINDS: Record<string, { icon: string, said: string }> = {
+type Kind = { icon: string, said: string, alone?: boolean };
+const KINDS: Record<string, Kind> = {
   'Add': { icon: 'i-plus', said: 'Added' },
   'Move': { icon: 'i-move', said: 'Moved' },
   'Nudge': { icon: 'i-move', said: 'Nudged' },
   // nudgeBoard() in ui/board-actions.ts.
-  'Nudge board': { icon: 'i-nudge', said: 'Nudged the board apart' },
+  'Nudge board': { icon: 'i-nudge', said: 'Nudged the board apart', alone: true },
   'Resize': { icon: 'i-expand', said: 'Resized' },
-  'Reset': { icon: 'i-reset-size', said: 'Reset the size of' },
+  'Reset': { icon: 'i-reset-size', said: 'Reset the size of %' },
   'Delete': { icon: 'i-delete', said: 'Deleted' },
   'Cut': { icon: 'i-delete', said: 'Cut' },
   'Restore': { icon: 'i-restore', said: 'Restored' },
-  'Empty': { icon: 'i-delete', said: 'Emptied the bin' },
+  'Empty': { icon: 'i-delete', said: 'Emptied the bin', alone: true },
   'Duplicate': { icon: 'i-duplicate', said: 'Duplicated' },
   'Paste': { icon: 'i-paste', said: 'Pasted' },
   'Rename': { icon: 'i-rename', said: 'Renamed' },
   // renameBoard() and commitHeader() in state.ts.
   'Rename board': { icon: 'i-rename', said: 'Renamed the board' },
   'Edit header': { icon: 'i-style', said: 'Restyled the header' },
-  // commitAppearance() in state.ts, from the Whimsy slider.
-  'Whimsy': { icon: 'i-style', said: 'Changed the whimsy' },
+  // commitAppearance() in state.ts, from the Whimsy slider and the Dark box.
+  'Whimsy': { icon: 'i-style', said: 'Changed the whimsy', alone: true },
+  'Dark': { icon: 'i-style', said: 'Went dark', alone: true },
+  'Light': { icon: 'i-style', said: 'Went light', alone: true },
   'Rearrange': { icon: 'i-rearrange', said: 'Rearranged' },
   'Align': { icon: 'i-align-left', said: 'Aligned' },
   'Distribute': { icon: 'i-distribute-h', said: 'Distributed' },
   // matchSizeIds() in commands.ts, from Align & distribute.
-  'Same': { icon: 'i-reset-size', said: 'Matched the size of' },
+  'Same': { icon: 'i-reset-size', said: 'Matched the size of %' },
   'Connect': { icon: 'i-connect', said: 'Joined' },
-  'Edit note': { icon: 'i-edit-text', said: 'Wrote in' },
-  'Edit connection': { icon: 'i-connect', said: 'Changed the join on' },
+  'Edit note': { icon: 'i-edit-text', said: 'Wrote in %' },
+  'Edit connection': { icon: 'i-connect', said: 'Changed a join' },
   'Remove connection': { icon: 'i-connect', said: 'Unjoined' },
   'Recolour swatch': { icon: 'i-swatch', said: 'Recoloured' },
   // setItemFaded() in state.ts, from a sticky's menu.
@@ -113,8 +121,8 @@ const KINDS: Record<string, { icon: string, said: string }> = {
   'Tag': { icon: 'i-tag', said: 'Tagged' },
   'Untag': { icon: 'i-tag', said: 'Untagged' },
   'Unstick': { icon: 'i-snap', said: 'Unstuck' },
-  'Bring': { icon: 'i-front', said: 'Brought to the front' },
-  'Send': { icon: 'i-back', said: 'Sent to the back' },
+  'Bring': { icon: 'i-front', said: 'Brought % to the front' },
+  'Send': { icon: 'i-back', said: 'Sent % to the back' },
   'Stickers': { icon: 'i-sticker', said: 'Added a sticker' },
   // replaceItem() in state.ts, from import/unpack.ts.
   'Unzip': { icon: 'i-arrow-up', said: 'Unzipped' },
@@ -123,8 +131,8 @@ const KINDS: Record<string, { icon: string, said: string }> = {
   'Optimize': { icon: 'i-shrink', said: 'Optimized' },
 };
 
-/** The one every step that is none of the above falls back to. */
-const PLAIN = { icon: 'i-pen', said: 'Changed' };
+/** The one every step that is none of the above falls back to, under its own label. */
+const PLAIN: Kind = { icon: 'i-pen', said: '' };
 
 const kindOf = (label: string) =>
   KINDS[label] || KINDS[label.split(' ')[0]] || PLAIN;
@@ -133,11 +141,73 @@ const kindOf = (label: string) =>
 // listed, since a run collapses moves of one card into one step.
 function sentenceFor(step: Step): string {
   if (step.name) return step.name;
-  const { said } = kindOf(step.label);
+  const kind = kindOf(step.label);
   const { count, name } = describeStep(step);
-  if (!count) return said;
-  if (count > 1) return `${said} ${count} cards`;
-  return name ? `${said} ${name}` : said;
+  const cards = kind.alone ? '' : count > 1 ? `${count} cards` : name;
+  if (kind === PLAIN) return cards && !/\d/.test(step.label) ? `${step.label}: ${cards}` : step.label;
+  if (kind.said.includes('%')) return kind.said.replace('%', () => cards || 'a card');
+  return cards ? `${kind.said} ${cards}` : kind.said;
+}
+
+/** What a run of like steps did: the words once, and how many times. */
+function runSentence(steps: Step[]): string {
+  const { said } = kindOf(steps[0].label);
+  return said ? `${said.replace('%', 'cards')} ${steps.length} times` : `${steps[0].label}, ${steps.length} times`;
+}
+
+/** Fewer than this are drawn one by one: a run's mark is as wide as two. */
+const MIN_RUN = 3;
+
+/** One thing on the track. Positions count from 1, as `at` does; a run's are its
+ *  first and its last. `run` is what opens it: the id of its first step. */
+export type Cell =
+  | { kind: 'day', at: number }
+  | { kind: 'step', position: number }
+  | { kind: 'run', from: number, to: number, run: string }
+  | { kind: 'close', from: number, to: number, run: string };
+
+// The track as cells: a date where a new day starts (none when it is all today),
+// and like steps in a row as one. A step with a name, a rule or a fault stands
+// alone. `stops` are positions a run may not cross, so the playhead has a gap to
+// stand in; the run in `opened` is drawn whole, step by step.
+export function cellsOf(steps: Step[], offset: number, stops: number[], opened: string | null): Cell[] {
+  const dayOf = (step: Step) => (step.at ? new Date(step.at).toDateString() : '');
+  const days = new Set(steps.map(dayOf).filter(Boolean));
+  const dated = days.size > 1 || (days.size === 1 && !days.has(new Date().toDateString()));
+  const likeness = (step: Step) => (step.name || step.broken || stepEditable(step) ? ''
+    : kindOf(step.label).said || step.label);
+  const cells: Cell[] = [];
+  let day = '';
+  for (let i = 0; i < steps.length;) {
+    const today = dayOf(steps[i]);
+    if (dated && today && today !== day) cells.push({ kind: 'day', at: steps[i].at });
+    day = today || day;
+    const like = likeness(steps[i]);
+    let end = i + 1;
+    while (like && end < steps.length && likeness(steps[end]) === like && dayOf(steps[end]) === today) end++;
+    const run = steps[i].id;
+    const open = run === opened && end - i >= MIN_RUN;
+    if (open) cells.push({ kind: 'close', from: offset + i + 1, to: offset + end, run });
+    while (i < end) {
+      const cut = open ? end : Math.min(end, ...stops.map(p => p - offset).filter(p => p > i));
+      if (!open && cut - i >= MIN_RUN) cells.push({ kind: 'run', from: offset + i + 1, to: offset + cut, run });
+      else for (let k = i; k < cut; k++) cells.push({ kind: 'step', position: offset + k + 1 });
+      i = cut;
+    }
+  }
+  return cells;
+}
+
+/** The run drawn step by step, by its first step's id. One at a time. */
+let opened: string | null = null;
+
+/** Where the playhead was when it was picked up, or null. A run keeps that gap
+ *  through the drag, so the marks hold still under the pointer. */
+let heldAt: number | null = null;
+
+function openRun(run: string | null) {
+  opened = run;
+  render();
 }
 
 export function initTimeline(commands: TimelineCommands) {
@@ -148,6 +218,7 @@ export function initTimeline(commands: TimelineCommands) {
   bus.on('readonly', refuseEdit);
   bus.on('board:load', () => {
     pause();
+    opened = null;
     if (open) render();
   });
   strip = document.getElementById('timeline-strip');
@@ -173,18 +244,37 @@ export function initTimeline(commands: TimelineCommands) {
   track?.addEventListener('click', event => {
     const dot = rowUnder(event, '.tl-step');
     // Not while Play runs, which only Pause stops.
-    if (!dot?.dataset.at || playing) return;
-    goTo(Number(dot.dataset.at));
+    if (!dot || playing) return;
+    const { at, run } = dot.dataset;
+    if (!run) { goTo(Number(at)); return; }
+    // A run opens to its steps, and its other end closes it.
+    const had = dot === document.activeElement;
+    openRun(at ? run : null);
+    if (had) track?.querySelector<HTMLElement>(`[data-run="${CSS.escape(run)}"]`)?.focus({ preventScroll: true });
   });
+  // The words at once, for a pointer and for the keyboard. A finger has none: a
+  // held press opens the menu, which starts with them.
+  track?.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'touch') showTip(rowUnder(event, '.tl-step') ?? null);
+  });
+  track?.addEventListener('pointerleave', () => showTip(null));
+  track?.addEventListener('focusin', event => {
+    const dot = rowUnder(event, '.tl-step');
+    if (dot?.matches(':focus-visible')) showTip(dot);
+  });
+  track?.addEventListener('focusout', () => showTip(null));
   track?.addEventListener('keydown', stepKeys);
   // Right-click is the app's menu everywhere on the bar: a mark's own rows, else
   // the gear's.
   strip.addEventListener('contextmenu', event => {
     event.preventDefault();
     if (playing) return;
+    showTip(null);
     const dot = rowUnder(event, '.tl-step');
     if (dot?.dataset.at) {
-      openAnchored(dot.getBoundingClientRect(), stepEntries(Number(dot.dataset.at)), { label: 'Step' });
+      const position = Number(dot.dataset.at);
+      openAnchored(dot.getBoundingClientRect(),
+        dot.dataset.run ? runEntries(dot, position) : stepEntries(position), { label: 'Step' });
       return;
     }
     const { clientX: x, clientY: y } = event;
@@ -192,7 +282,7 @@ export function initTimeline(commands: TimelineCommands) {
   });
   // A finger's pan and a trackpad's sideways swipe scroll natively, held to
   // whole steps here.
-  track?.addEventListener('scroll', () => { scrollToStep(track!.scrollLeft, false); placeMarker(); paintScroll(); }, { passive: true });
+  track?.addEventListener('scroll', () => { scrollToStep(track!.scrollLeft, false); placeMarker(); paintScroll(); placeTip(); }, { passive: true });
   wireMarker();
   wireScroll();
   new ResizeObserver(() => { writeDock(); fitView(); placeMarker(); paintScroll(); }).observe(strip);
@@ -232,6 +322,7 @@ function closeBar(slide = false) {
   if (!strip || !open) return;
   pause();
   open = false;
+  showTip(null);
   // Measured before the dock is let go: the slide goes from here to nothing.
   const h = strip.getBoundingClientRect().height;
   writeDock();
@@ -383,16 +474,33 @@ function render() {
   // An edit changes a few marks of up to four hundred, so only those are redrawn.
   const before = marks;
   marks = new Map();
+  const draw = (parts: unknown[], make: () => HTMLElement) => {
+    const key = JSON.stringify(parts);
+    marks.set(key, before.get(key) ?? make());
+  };
   const mark = (step: Step | null, position: number, label: string) => {
-    const key = JSON.stringify([position, Math.sign(position - at), label,
-      step && [whenOf(step.at), step.label, stepEditable(step), step.broken, !!step.name]]);
-    marks.set(key, before.get(key) ?? dotFor(step, position, at, label));
+    draw([position, Math.sign(position - at), label,
+      step && [whenOf(step.at), step.label, stepEditable(step), step.broken, !!step.name]],
+    () => dotFor(step, position, at, label));
   };
   // The start mark only when the start is what's shown - otherwise the
   // leftmost mark would claim to be the beginning while sitting a thousand
   // steps from its neighbour.
   if (!offset) mark(null, 0, 'Where this board started');
-  shown.forEach((step, index) => mark(step, offset + index + 1, sentenceFor(step)));
+  for (const cell of cellsOf(shown, offset, heldAt === null ? [at] : [at, heldAt], opened)) {
+    if (cell.kind === 'day') {
+      const day = DAY.format(new Date(cell.at));
+      draw(['day', cell.at, day], () => dayFor(day));
+    } else if (cell.kind === 'step') {
+      const step = steps[cell.position - 1];
+      mark(step, cell.position, sentenceFor(step));
+    } else {
+      const inside = steps.slice(cell.from - 1, cell.to);
+      const said = runSentence(inside);
+      const when = spanOf(inside);
+      draw([cell, Math.sign(cell.to - at), said, when], () => runFor(cell, inside, at, said, when));
+    }
+  }
   for (const [key, dot] of before) if (!marks.has(key)) dot.remove();
   let next = track.firstElementChild;
   for (const dot of marks.values()) {
@@ -408,15 +516,19 @@ function render() {
   fitView();
   placeMarker();
   paintScroll();
+  if (tipFor && !tipFor.isConnected) showTip(null);
 }
 
 // One mark and its gap: the scroll step. The track moves and is sized in whole
-// steps, so no mark is cut. 0 while the bar is down.
+// steps, so no mark is cut. A run and a date are two wide. 0 while the bar is down.
 function pitch(): number {
-  const dot = track?.querySelector<HTMLElement>('.tl-step');
-  if (!track || !dot?.offsetWidth) return 0;
-  return dot.offsetWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
+  if (!track?.offsetWidth) return 0;
+  const style = getComputedStyle(track);
+  return parseFloat(style.getPropertyValue('--tl-cell')) + (parseFloat(style.columnGap) || 0);
 }
+
+/** Where each thing on the track starts, from the first: whole steps. */
+const startsOf = (cells: HTMLElement[]) => cells.map(cell => cell.offsetLeft - cells[0].offsetLeft);
 
 // Scroll to the whole step nearest `left`. `hold` keeps the current step in view,
 // for every scroll the page makes; the reader's own scrolls pass false.
@@ -425,13 +537,17 @@ function scrollToStep(left: number, hold = true) {
   const p = pitch();
   if (!p) { track.scrollLeft = left; return; }
   const room = track.scrollWidth - track.clientWidth;
+  const cells = [...track.querySelectorAll<HTMLElement>('.tl-step, .tl-day')];
+  if (!cells.length) return;
+  const starts = startsOf(cells);
   let to = Math.round(left / p) * p;
-  const dot = hold ? track.querySelector<HTMLElement>('.tl-step.is-at') : null;
-  if (dot) {
-    const index = [...track.children].indexOf(dot);
-    const fits = Math.max(1, Math.round(track.clientWidth / p));
-    to = Math.max((index - fits + 1) * p, Math.min(index * p, to));
+  const at = hold ? cells.findIndex(cell => cell.classList.contains('is-at')) : -1;
+  if (at >= 0) {
+    const after = starts[at] + cells[at].offsetWidth + (p - parseFloat(getComputedStyle(track).getPropertyValue('--tl-cell')));
+    to = Math.min(starts[at], Math.max(after - Math.round(track.clientWidth / p) * p, to));
   }
+  // Never from the middle of a wide one: on to the next.
+  to = starts.find(start => start >= to) ?? to;
   to = Math.max(0, Math.min(room, to));
   if (track.scrollLeft !== to) track.scrollLeft = to;
 }
@@ -482,6 +598,15 @@ const MIN_THUMB = 24;
 function paintScroll() {
   if (!track || !scrollBar || !thumb) return;
   const room = track.scrollWidth - track.clientWidth;
+  // The view is whole steps wide, so only a two-wide mark can lie across its
+  // edge, and that one waits until there is room for all of it.
+  const cells = [...track.querySelectorAll<HTMLElement>('.tl-step, .tl-day')];
+  const starts = startsOf(cells);
+  const edges = [track.scrollLeft, track.scrollLeft + track.clientWidth];
+  cells.forEach((cell, i) => {
+    // A pixel's grace: a zoomed page scrolls to fractions.
+    cell.classList.toggle('is-cut', edges.some(edge => starts[i] < edge - 1 && starts[i] + cell.offsetWidth > edge + 1));
+  });
   scrollBar.classList.toggle('is-idle', room < 1);
   if (room < 1) return;
   const bar = scrollBar.clientWidth;
@@ -554,6 +679,7 @@ function wireMarker() {
     event.preventDefault();
     capturePointerSafely(handle, event.pointerId);
     handle.classList.add('is-dragging');
+    heldAt = timelineAt();
     let frame = 0;
     const move = (e: PointerEvent) => {
       cancelAnimationFrame(frame);
@@ -565,6 +691,8 @@ function wireMarker() {
     const up = () => {
       cancelAnimationFrame(frame);
       handle.classList.remove('is-dragging');
+      heldAt = null;
+      render();
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
@@ -580,7 +708,7 @@ function nearestStep(x: number): number | null {
   if (!track) return null;
   let best: number | null = null;
   let gap = Infinity;
-  for (const dot of track.querySelectorAll<HTMLElement>('.tl-step')) {
+  for (const dot of track.querySelectorAll<HTMLElement>('.tl-step[data-at]')) {
     const d = Math.abs(gapAfter(dot) - x);
     if (d < gap) { gap = d; best = Number(dot.dataset.at); }
   }
@@ -609,7 +737,7 @@ async function namePoint(position = timelineAt()) {
 }
 
 /**
- * What the right-click on a mark offers: go there, change its rule where it
+ * What the right-click on a mark offers, under what it did: go there, change its rule where it
  * has one, name it, delete it. The start mark is a position, not a step, so
  * it has only the first. A stale history offers nothing that changes it.
  */
@@ -618,7 +746,8 @@ function stepEntries(position: number): MenuEntry[] {
   const stale = timelineStale();
   const step = position ? timelineSteps()[position - 1] : null;
   const edits = step && !stale ? editEntries(position - 1) : [];
-  const entries: MenuEntry[] = [{
+  const entries: MenuEntry[] = [...saidEntries(
+    step ? sentenceFor(step) : 'Where this board started', step ? whenOf(step.at) : ''), {
     label: position ? 'Go to this step' : 'Go to the start',
     disabled: position === at || stale,
     action: () => { goTo(position); },
@@ -655,6 +784,23 @@ function stepEntries(position: number): MenuEntry[] {
     },
   );
   return entries;
+}
+
+/** A mark's menu starts with what it did: a finger gets no tip. */
+const saidEntries = (said: string, when: string): MenuEntry[] =>
+  [{ label: said, hint: when || undefined, disabled: true }, { sep: true }];
+
+/** A run's rows: into it, or to its end. */
+function runEntries(dot: HTMLElement, position: number): MenuEntry[] {
+  return [
+    ...saidEntries(dot.dataset.said ?? '', dot.dataset.when ?? ''),
+    { label: 'Show each step', action: () => openRun(dot.dataset.run ?? null) },
+    {
+      label: 'Go to the last one',
+      disabled: position === timelineAt() || timelineStale(),
+      action: () => { goTo(position); },
+    },
+  ];
 }
 
 // The gear's rows, also a right-click off the marks: name point, trim, delete
@@ -802,13 +948,9 @@ function dotFor(step: Step | null, position: number, at: number, label: string) 
   button.type = 'button';
   button.className = 'tl-step';
   button.dataset.at = String(position);
-  // The title is the whole of what a mark says beyond its glyph: which card,
-  // and when - the sheet that used to list the times is gone.
-  const when = step ? whenOf(step.at) : '';
-  button.title = (position === at ? `${label}  (where you are)` : label) + (when ? `  ${when}` : '');
+  say(button, label, step ? whenOf(step.at) : '');
   button.setAttribute('role', 'option');
   button.setAttribute('aria-selected', String(position === at));
-  button.setAttribute('aria-label', label);
   if (position === at) button.classList.add('is-at');
   if (position > at) button.classList.add('is-ahead');
   if (step) {
@@ -829,6 +971,77 @@ function dotFor(step: Step | null, position: number, at: number, label: string) 
   return button;
 }
 
+/** What a mark says beyond its glyph - which card, and when - for the tip, its
+ *  menu and a screen reader. */
+function say(dot: HTMLElement, said: string, when: string) {
+  dot.dataset.said = said;
+  dot.dataset.when = when;
+  dot.setAttribute('aria-label', when ? `${said}, ${when}` : said);
+}
+
+/** A run's mark, its glyph and how many; or, once it is open, what closes it. */
+function runFor(cell: Extract<Cell, { run: string }>, steps: Step[], at: number, said: string, when: string) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tl-step';
+  button.dataset.run = cell.run;
+  button.setAttribute('role', 'option');
+  const dot = document.createElement('span');
+  dot.className = 'tl-dot';
+  if (cell.kind === 'close') {
+    say(button, `Close these ${steps.length} steps`, '');
+    button.setAttribute('aria-selected', 'false');
+    dot.append(icon('i-chevron-left'));
+  } else {
+    say(button, said, when);
+    button.dataset.at = String(cell.to);
+    button.classList.add('tl-run');
+    button.classList.toggle('is-at', cell.to === at);
+    button.classList.toggle('is-ahead', cell.to > at);
+    button.setAttribute('aria-selected', String(cell.to === at));
+    dot.append(icon(kindOf(steps[0].label).icon), String(steps.length));
+  }
+  button.append(dot);
+  return button;
+}
+
+/** The date a new day starts under. */
+function dayFor(day: string) {
+  const label = document.createElement('span');
+  label.className = 'tl-day';
+  label.append(document.createElement('span'));
+  label.firstElementChild!.textContent = day;
+  return label;
+}
+
+/** The tip over a mark, or none. */
+function showTip(dot: HTMLElement | null) {
+  tipFor = dot;
+  if (!dot) { if (tip) tip.hidden = true; return; }
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.className = 'tl-tip';
+    // The mark's own label says it to a screen reader.
+    tip.setAttribute('aria-hidden', 'true');
+    tip.append(document.createElement('span'), document.createElement('span'));
+    document.body.append(tip);
+  }
+  tip.children[0].textContent = dot.dataset.said ?? '';
+  tip.children[1].textContent = dot.dataset.when ?? '';
+  tip.hidden = false;
+  placeTip();
+}
+
+/** Centred over its mark, inside the window. */
+function placeTip() {
+  if (!tip || !tipFor || !strip || tip.hidden) return;
+  const box = tipFor.getBoundingClientRect();
+  const half = tip.offsetWidth / 2;
+  const x = Math.max(half + 8, Math.min(innerWidth - half - 8, box.left + box.width / 2));
+  tip.style.left = `${Math.round(x - half)}px`;
+  tip.style.bottom = `${Math.round(innerHeight - strip.getBoundingClientRect().top + 6)}px`;
+}
+
 // icon() comes from ui/menu.ts: a local copy made an HTML-namespace <svg> that
 // drew nothing.
 
@@ -839,6 +1052,13 @@ function whenOf(stamp: number): string {
   const time = CLOCK.format(then);
   if (then.toDateString() === new Date().toDateString()) return time;
   return `${DAY.format(then)} ${time}`;
+}
+/** When a run happened: its first time to its last, on the one day it is on. */
+function spanOf(steps: Step[]): string {
+  const [first, last] = [steps[0].at, steps[steps.length - 1].at];
+  if (!first || !last) return '';
+  const end = CLOCK.format(new Date(last));
+  return CLOCK.format(new Date(first)) === end ? whenOf(first) : `${whenOf(first)} to ${end}`;
 }
 // Kept: toLocaleTimeString() builds one of these per call, and a render asks per step.
 const CLOCK = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });

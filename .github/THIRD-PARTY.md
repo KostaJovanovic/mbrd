@@ -33,6 +33,9 @@ tidied away as boilerplate.
 | Fraunces | `fraunces-latin.woff2`, `fraunces-latin-ext.woff2`, `fraunces-latin-italic.woff2`, `fraunces-latin-ext-italic.woff2` | https://github.com/undercasetype/Fraunces | SIL Open Font License 1.1 | `web/assets/fonts/fraunces-OFL.txt` |
 | Geist | `geist-latin.woff2`, `geist-latin-ext.woff2`, `geist-cyrillic.woff2` | https://github.com/vercel/geist-font | SIL Open Font License 1.1 | `web/assets/fonts/geist-OFL.txt` |
 | Geist Mono | `geist-mono-latin.woff2`, `geist-mono-cyrillic.woff2` | https://github.com/vercel/geist-font | SIL Open Font License 1.1 | `web/assets/fonts/geist-OFL.txt` |
+| IBM Plex Sans | `ibm-plex-sans-latin.woff2`, `ibm-plex-sans-latin-ext.woff2`, `ibm-plex-sans-cyrillic.woff2`, `ibm-plex-sans-latin-italic.woff2`, `ibm-plex-sans-latin-ext-italic.woff2`, `ibm-plex-sans-cyrillic-italic.woff2` | https://github.com/IBM/plex | SIL Open Font License 1.1 | `web/assets/fonts/ibm-plex-sans-OFL.txt` |
+| Unbounded | `unbounded-latin.woff2`, `unbounded-latin-ext.woff2`, `unbounded-cyrillic.woff2` | https://github.com/googlefonts/unbounded | SIL Open Font License 1.1 | `web/assets/fonts/unbounded-OFL.txt` |
+| Overused Grotesk | `overused-grotesk-latin.woff2`, `overused-grotesk-latin-ext.woff2`, `overused-grotesk-cyrillic.woff2` | https://github.com/RandomMaerks/Overused-Grotesk | SIL Open Font License 1.1 | `web/assets/fonts/overused-grotesk-OFL.txt` |
 | Lora | `lora-cyrillic.woff2`, `lora-cyrillic-italic.woff2` | https://github.com/cyrealtype/Lora-Cyrillic | SIL Open Font License 1.1 | `web/assets/fonts/lora-OFL.txt` |
 | Piazzolla | `piazzolla-cyrillic.woff2`, `piazzolla-cyrillic-italic.woff2` | https://github.com/huertatipografica/piazzolla | SIL Open Font License 1.1 | `web/assets/fonts/piazzolla-OFL.txt` |
 
@@ -262,8 +265,8 @@ of quiet, a continuous hiss for a tool at work, and each recipe's gain levelled
 to one loudness. No other number was altered.
 
 Every face here is subset to Latin and Latin Extended, or to Cyrillic (Lora and
-Piazzolla ship nothing else, and Geist, Vollkorn and Source Serif 4 ship both),
-rather than shipped whole, and that is the only change made to any of them but
+Piazzolla ship nothing else, and Geist, Vollkorn, Source Serif 4, IBM Plex Sans,
+Unbounded and Overused Grotesk ship both), rather than shipped whole, and that is the only change made to any of them but
 Vollkorn: its digits point at its own lining figures instead of its old-style
 ones, and its ascent and descent are both moved up by 0.083 em, so that capitals
 sit in the middle of a line (its licence reserves no name). All variation axes are intact,

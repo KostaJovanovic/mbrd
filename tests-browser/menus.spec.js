@@ -2,7 +2,7 @@
 // click, each of their submenus by hover, the toolbar's flyouts, and the menu
 // from the keyboard. ui/menu.ts draws all of them into #ctx-menu and #ctx-child.
 
-import { test, expect, sticker, note, toClient, frames } from './harness.js';
+import { test, expect, sticker, note, toClient, frames, cmd, items, view, selected } from './harness.js';
 
 const menu = page => page.locator('#ctx-menu[role="menu"]');
 const child = page => page.locator('#ctx-child[role="menu"]');
@@ -78,6 +78,124 @@ test('the menu for a selection of several opens', async ({ app, browserName }) =
   await app.evaluate(() => window.mbrd.cmds.selectAll());
   await rightClick(app, -200, -150);
   await walkSubmenus(app);
+  await closeMenu(app);
+});
+
+test('open and a name in the S box finds a saved board, Tab finishes it and Enter opens it', async ({ app }) => {
+  const title = () => app.locator('#board-title').inputValue();
+  const name = async text => {
+    await app.evaluate(text => {
+      const field = document.querySelector('#board-title');
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }, text);
+  };
+  await sticker(app, 0, 0);
+  await name('Kitchen ideas');
+  await cmd(app, 'new');
+  await sticker(app, 0, 0);
+  await name('Garden');
+  await cmd(app, 'palette');
+  const box = menu(app).locator('input');
+  await box.pressSequentially('open ki');
+  await expect(menu(app).locator('.ctx-item').first()).toContainText('Kitchen ideas');
+  await app.keyboard.press('Tab');
+  await expect(box).toHaveValue('open Kitchen ideas');
+  await app.keyboard.press('Enter');
+  await expect.poll(title).toBe('Kitchen ideas');
+  // The board it left is on the list, and the one on screen is not.
+  await cmd(app, 'palette');
+  await box.pressSequentially('board ');
+  await expect(menu(app).locator('.ctx-item').first()).toContainText('Garden');
+  await expect(menu(app).getByText('Kitchen ideas')).toHaveCount(0);
+});
+
+test('commands typed with their words in the S box', async ({ app }) => {
+  const box = menu(app).locator('input'), first = menu(app).locator('.ctx-item').first();
+  /** Type it at a point on the board, check the first row, and press Enter. */
+  const type = async (text, label, at = { x: 200, y: 100 }) => {
+    const p = await toClient(app, at.x, at.y);
+    await cmd(app, 'palette', p.x, p.y);
+    await box.pressSequentially(text);
+    await expect(first, text).toContainText(label);
+    await app.keyboard.press('Enter');
+    await expect(menu(app)).toBeHidden();
+    await frames(app);
+  };
+  const last = () => app.evaluate(() => { const it = window.mbrd.board.items.at(-1); return { id: it.id, type: it.type, x: it.x, y: it.y, meta: it.meta }; });
+
+  await type('note buy paint', 'buy paint');
+  const made = await last();
+  expect(made).toMatchObject({ type: 'note', meta: { text: 'buy paint' } });
+  expect(Math.hypot(made.x - 200, made.y - 100), 'at the pointer').toBeLessThan(2);
+
+  await type('tag kitchen', 'A new tag');
+  expect((await last()).meta.tags).toEqual(['kitchen']);
+  await type('#e07a3f', '#e07a3f');
+  expect(await last()).toMatchObject({ type: 'swatch', meta: { hex: '#e07a3f' } });
+  await type('tag ki', 'kitchen');
+  expect((await last()).meta.tags).toEqual(['kitchen']);
+  await type('link example.com', 'example.com');
+  expect(await last()).toMatchObject({ type: 'link', meta: { url: 'https://example.com/' } });
+
+  await type('go paint', 'buy paint');
+  expect(await selected(app)).toEqual([made.id]);
+  await type('zoom 150', '150%');
+  await expect.poll(async () => (await view(app)).zoom).toBe(1.5);
+  await type('spacing 24', '24px');
+  expect(await app.evaluate(() => window.mbrd.board.settings.spacing)).toBe(24);
+  await type('rename kitchen', 'kitchen');
+  await expect(app.locator('#board-title')).toHaveValue('kitchen');
+
+  await type('letters hello', 'hello');
+  await expect(app.locator('#collage[open] #collage-word')).toHaveValue('hello');
+  await app.locator('#collage-close').click();
+  // Nothing in hand: it says so and tags nothing.
+  await app.evaluate(() => window.mbrd.selection.clear());
+  await cmd(app, 'palette');
+  await box.pressSequentially('tag hall');
+  await expect(first).toBeDisabled();
+  await app.keyboard.press('Escape');
+
+  await type('new garden', 'garden');
+  await expect(app.locator('#board-title')).toHaveValue('garden');
+  expect((await items(app)).some(i => i.type === 'note')).toBe(false);
+});
+
+test('Tab in the S box finishes a word, then goes round what it takes', async ({ app }) => {
+  const box = menu(app).locator('input'), hot = menu(app).locator('.ctx-item.is-hot');
+  const more = menu(app).locator('.ctx-ghost > :last-child');
+  const tab = async (value, key = 'Tab') => { await app.keyboard.press(key); await expect(box).toHaveValue(value); await expect(box).toBeFocused(); };
+  await app.evaluate(() => {
+    window.mbrd.cmds.addNoteText({ x: -200, y: 0 }, 'Sofa green');
+    window.mbrd.cmds.addNoteText({ x: 200, y: 0 }, 'Sofa blue');
+  });
+  await cmd(app, 'palette');
+  await box.pressSequentially('g');
+  await expect(more).toHaveText('o ', { useInnerText: false });
+  await tab('go ');
+  // Newest first, round and round, and back.
+  await tab('go Sofa blue');
+  await tab('go Sofa green');
+  await tab('go Sofa blue');
+  await tab('go Sofa green', 'Shift+Tab');
+  await expect(hot).toContainText('Sofa green');
+  await app.keyboard.press('Enter');
+  expect(await app.evaluate(() => window.mbrd.board.items.find(i => window.mbrd.selection.has(i.id)).meta.text)).toBe('Sofa green');
+
+  // Two words begin with it: one press each.
+  await cmd(app, 'palette');
+  await box.pressSequentially('n');
+  await tab('new ');
+  await tab('note ');
+  await box.pressSequentially('milk');
+  await expect(hot).toContainText('milk');
+  await box.fill('zoom ');
+  await expect(menu(app).locator('.ctx-item').first()).toContainText('a percentage');
+  // No such word: the command's own name.
+  await box.fill('snap to');
+  await tab('Snap to grid');
   await closeMenu(app);
 });
 

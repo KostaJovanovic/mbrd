@@ -4,21 +4,17 @@
 // a board load replaces the whole look object.
 
 import { setSetting } from '../state.ts';
-import { toHex } from '../util.ts';
-import { customFaces } from './fonts.ts';
+import { readToken, toHex } from '../util.ts';
+import { defaultName, faceMenu, faceName } from './fonts.ts';
 import { field, nameResets } from './controls.ts';
 import { pickColor } from './color-picker.ts';
 import { openAnchored, menuButton } from './menu.ts';
-import type { MenuEntry } from './menu.ts';
 
 // Deferred to init time so this module imports without a browser.
 let ROOT: HTMLElement | null = null;
 
-/** A font-family stack and its display name. */
-export type FaceOption = { value: string, label: string };
-
 /** Look-tab row spec. Union because each control shape has distinct fields. */
-export type FontControl = { var: string, label: string, host: string, type: 'font', options: readonly FaceOption[] };
+export type FontControl = { var: string, label: string, host: string, type: 'font' };
 export type ColorControl = { var: string, label: string, host: string, type: 'color' };
 export type RangeControl = {
   var: string, label: string, host: string, type: 'range',
@@ -114,7 +110,11 @@ export function buildControls() {
       name.className = 'field-picker-name';
       btn.append(name);
       menuButton(btn, () => openAnchored(btn.getBoundingClientRect(),
-        faceEntries(c, btn), { label: c.label, owner: btn, focus: true }));
+        faceMenu(defaultStack(c.var), f => f.stack === (btn.dataset.value ?? ''), f => {
+          d.setVar(c.var, f.stack);
+          // setVar() repaints no control. Every one, since the body's Default can follow the display face.
+          syncControls();
+        }), { label: c.label, owner: btn, focus: true }));
       input = btn;
     } else if (c.type === 'color') {
       input = document.createElement('button');
@@ -149,41 +149,23 @@ export function buildControls() {
   syncControls();
 }
 
-/** A face as a label's font-family: '' is "let whimsy decide", which has no face to show. */
-const faceOf = (value: string) => value || undefined;
-
-/**
- * A face menu: Default on top, then every face A to Z - the board's own
- * dropped faces sorted in with the rest - each row set in its own face so the
- * list is the comparison. Typing jumps to a name (ui/menu.ts's type-ahead).
- */
-function faceEntries(c: FontControl, btn: HTMLButtonElement): MenuEntry[] {
-  const now = btn.dataset.value ?? '';
-  const [first, ...rest] = c.options;
-  const faces = [...rest, ...customFaces()].sort((a, b) => a.label.localeCompare(b.label));
-  return [first, ...faces].map(f => ({
-    label: f.label,
-    font: faceOf(f.value),
-    check: f.value === now,
-    action: () => {
-      d.setVar(c.var, f.value);
-      // setVar() repaints no control, so the button and the next menu's tick would keep the old face.
-      paintFace(btn, c, f.value);
-    },
-  }));
+/** The stack a font token has with no choice made. Only the sheet knows it, so the choice steps aside for the read. */
+function defaultStack(token: string) {
+  const { style } = ROOT!;
+  const own = style.getPropertyValue(token);
+  style.removeProperty(token);
+  const stack = readToken(token);
+  if (own) style.setProperty(token, own);
+  return stack;
 }
 
-/**
- * Write a face picker's value and its face. A value no option names - a board
- * from elsewhere - shows the first family in its stack rather than nothing.
- */
-function paintFace(btn: HTMLElement, c: FontControl, value: string) {
+/** Write a face picker's value ('' is Default) and its name, in the face `shown`. */
+function paintFace(btn: HTMLElement, value: string, shown: string) {
   btn.dataset.value = value;
   const name = btn.querySelector<HTMLElement>('.field-picker-name');
   if (!name) return;
-  const known = [...c.options, ...customFaces()].find(f => f.value === value);
-  name.textContent = known?.label ?? value.split(',')[0].replace(/["']/g, '').trim();
-  name.style.fontFamily = faceOf(value) ?? '';
+  name.textContent = value ? faceName(value) : defaultName(shown);
+  name.style.fontFamily = shown;
 }
 
 export function syncControls() {
@@ -192,7 +174,7 @@ export function syncControls() {
     const raw = (d.current().vars[name] ?? computed.getPropertyValue(name)).trim();
     if (spec.type === 'font') {
       // Use vars, not computed — computed resolves to a stack matching no option.
-      paintFace(input, spec, d.current().vars[name] ?? '');
+      paintFace(input, d.current().vars[name] ?? '', raw);
     } else if (spec.type === 'color') {
       input.style.background = toHex(raw) || '#000000';
     } else {

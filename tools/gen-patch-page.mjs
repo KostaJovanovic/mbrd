@@ -4,12 +4,16 @@
 //
 // Takes index.html's <head> and appends the changelog: a document, no bundle.
 // The pre-paint script is copied byte for byte (same CSP hash). patch.css and
-// the markup are shared with the hand-written web/privacy.html. main.ts's
-// isPatch branch is not dead: sw.js precaches this page.
+// the markup are shared with the hand-written web/privacy.html, which gets its
+// flowers from here, between two markers. main.ts's isPatch branch is not dead:
+// sw.js precaches this page.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
+import { seeded } from '../web/assets/js/ui/collage-pack.ts';
+import { shuffle } from '../web/assets/js/util.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(ROOT, 'patch-notes.md');
@@ -35,7 +39,7 @@ function parseSource(text) {
     const line = raw.trimEnd();
     let m;
     if ((m = line.match(/^## (.+)$/))) {
-      current = { name: m[1].trim(), version: '', date: '', parts: [{ head: null, bullets: [] }] };
+      current = { name: m[1].trim(), version: '', date: '', lead: '', fold: Infinity, parts: [{ head: null, bullets: [] }] };
       releases.push(current);
       continue;
     }
@@ -45,6 +49,13 @@ function parseSource(text) {
     }
     if ((m = line.match(/^version:\s*(.+)$/))) { current.version = m[1].trim(); continue; }
     if ((m = line.match(/^date:\s*(.+)$/))) { current.date = m[1].trim(); continue; }
+    if ((m = line.match(/^letters:\s*(.+)$/))) { current.letters = m[1].trim(); continue; }
+    // Every part from here on goes in the drop-down.
+    if (line === 'more:') {
+      if (current.fold < Infinity) throw new Error(`"${current.name}" has two more: lines`);
+      current.fold = current.parts.push({ head: null, bullets: [] }) - 1;
+      continue;
+    }
     if ((m = line.match(/^### (.+)$/))) {
       current.parts.push({ head: m[1].trim(), bullets: [] });
       continue;
@@ -64,6 +75,11 @@ function parseSource(text) {
       bullets.at(-1).body += ' ' + m[1].trim();
       continue;
     }
+    // Plain lines before the first bullet are the lead paragraph.
+    if (line && current.parts.length === 1 && !current.parts[0].bullets.length) {
+      current.lead += (current.lead && ' ') + line;
+      continue;
+    }
     if (line.trim()) throw new Error(`unreadable line in "${current.name}": ${line}`);
   }
 
@@ -71,6 +87,7 @@ function parseSource(text) {
     if (!r.version) throw new Error(`"${r.name}" has no version:`);
     if (!r.date) throw new Error(`"${r.name}" has no date:`);
     if (!r.parts.some(p => p.bullets.length)) throw new Error(`"${r.name}" has no bullets`);
+    if (r.fold < Infinity && !r.parts.slice(r.fold).some(p => p.bullets.length)) throw new Error(`"${r.name}" has nothing under more:`);
   }
   if (!releases.length) throw new Error('no releases found');
   return releases;
@@ -111,15 +128,27 @@ const inline = s => wordmark(esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/_([^_]+)_/g, '<em>$1</em>'));
 
+/** A release's name; on a crowned one, its number and name as pictures in Collage letters (`letters:`). */
+const titleOf = r => (r.letters
+  ? `<h2 class="pn-name pn-letters">${[[r.letters, r.letters], [r.name, idOf(r.name).slice(2)]]
+    .map(([said, file]) => `<img src="assets/img/patch-${file}.webp" alt="${esc(said)}">`).join(' ')}</h2>`
+  : `<h2 class="pn-name">${esc(r.name)}</h2>`);
+
 /** One release, as the article it is on the page. */
 function buildRelease(r) {
   const out = [];
   out.push(`<li class="pn-sec" id="${idOf(r.name)}">`);
   out.push('  <header class="pn-sec-head">');
-  out.push(`    <h2 class="pn-name">${esc(r.name)}</h2>`);
+  out.push(`    ${titleOf(r)}`);
   out.push(`    <p class="pn-when"><span>${esc(r.version)}</span> <span>${esc(r.date)}</span></p>`);
   out.push('  </header>');
-  for (const part of r.parts) {
+  if (r.lead) out.push(`  <p>${inline(r.lead)}</p>`);
+  const folded = r.parts.slice(r.fold).reduce((n, part) => n + part.bullets.length, 0);
+  for (const [i, part] of r.parts.entries()) {
+    if (i === r.fold) {
+      out.push('  <details class="pn-more">');
+      out.push(`  <summary class="pn-row">${folded} more change${folded === 1 ? '' : 's'}<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>`);
+    }
     if (!part.bullets.length) continue;
     if (part.head) out.push(`  <h3 class="pn-part">${esc(part.head)}</h3>`);
     out.push('  <ul class="pn-notes">');
@@ -130,8 +159,40 @@ function buildRelease(r) {
     }
     out.push('  </ul>');
   }
+  if (r.fold < Infinity) out.push('  </details>');
   out.push('</li>');
   return out.join('\n');
+}
+
+/** Another number scatters them another way. The same one always the same, or every save would change the page. */
+const SEED = 7;
+/** One row of ground, how many differ before they come round again, and the clear space kept round each flower. */
+const GROUND = [2560, 1440], ROWS = 4, GAP = 34;
+
+/** The Collage's flowers and leaves, each whole, strewn over the rows web/assets/patch.js lays down the page. */
+function buildFlowers() {
+  const rnd = seeded(SEED), laid = [], rows = Array.from({ length: ROWS }, () => []);
+  const deep = GROUND[1] * ROWS, throws = 4000 * ROWS;
+  let left = [];
+  // Big ones first and smaller where those leave room, each thrown until it lands clear of the rest.
+  for (let i = 0; i < throws; i++) {
+    if (!left.length) left = shuffle([...PIECE_SHEETS.flowers], rnd);
+    const long = 230 - 110 * i / throws, x = rnd() * GROUND[0], y = rnd() * deep;
+    // The last row meets the first again further down.
+    const near = laid.map(p => [Math.hypot(p.x - x, Math.min(Math.abs(p.y - y), deep - Math.abs(p.y - y))), p]);
+    if (near.some(([d, p]) => d < (p.long + long) / 2 * 0.9 + GAP)) continue;
+    // Not beside one of its own kind.
+    const about = new Set(near.filter(([d]) => d < 520).map(([, p]) => p.kind));
+    const at = left.findIndex(([kind]) => !about.has(kind.slice(0, -2)));
+    const [[name, bx, by, bw, bh]] = left.splice(Math.max(at, 0), 1);
+    laid.push({ x, y, long, kind: name.slice(0, -2) });
+    const k = long / Math.max(bw, bh), w = Math.round(bw * k), h = Math.round(bh * k);
+    rows[Math.floor(y / GROUND[1])].push(`<g transform="translate(${Math.round(x)} ${Math.round(y % GROUND[1])}) rotate(${Math.round(rnd() * 360)})">`
+      + `<svg x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" viewBox="${bx} ${by} ${bw} ${bh}">`
+      + '<image href="assets/img/collage/flowers.avif"/></svg></g>');
+  }
+  return `<div class="pn-flowers" aria-hidden="true"><div class="pn-grain"></div><div class="pn-drift"></div><template>\n${rows
+    .map(row => `<svg viewBox="0 0 ${GROUND.join(' ')}">\n${row.join('\n')}\n</svg>`).join('\n')}\n</template></div>`;
 }
 
 /**
@@ -255,14 +316,14 @@ ${loads}
      tools/gen-patch-page.mjs. There is no sidebar, no board furniture and no
      bundle: this is a document, and the only thing it takes from the app is the
      cascade above and the look that cascade is read at. -->
+${FLOWERS}
 <main class="pn">
  <div class="pn-side">
   <!-- The way back stays in the window for the whole of a page fifteen thousand
        pixels tall: in the panel beside the text, or on a phone along the top.
 
        An <a> and not a button: this is a document, and the way out of a
-       document is a link. Nothing on this page runs, so there is nothing else
-       it could have been.
+       document is a link.
 
        href="/" and not "patch/..", matching the footer: this page carries no
        <base>, and the root is the root.
@@ -283,8 +344,7 @@ ${loads}
   </nav>
   <header class="pn-head">
     <h1 class="pn-title">Patch notes</h1>
-    <p class="pn-lede">What has changed in mbrd, newest first. The things
-      worth knowing about, rather than every commit.</p>
+    <p class="pn-lede">What has changed in mbrd, newest first.</p>
     <!-- The three numbers this page can state without anybody writing them
          down: how many releases there are, how many commits they cover, and
          when it started. All counted from the source. -->
@@ -307,6 +367,7 @@ ${entries}
   </footer>
  </div>
 </main>
+<script type="module" src="assets/patch.js"></script>
 </body>
 </html>
 `;
@@ -314,6 +375,7 @@ ${entries}
 
 // ---------------------------------------------------------------------------
 
+const FLOWERS = buildFlowers();
 const releases = parseSource(readFileSync(SOURCE, 'utf8'));
 const page = buildPage(
   readFileSync(SHELL, 'utf8'),
@@ -321,5 +383,11 @@ const page = buildPage(
   releases.map(buildRelease).join('\n'),
 );
 writeFileSync(OUT, page);
+if (!process.argv[2]) {
+  const at = join(ROOT, 'web', 'privacy.html'), old = readFileSync(at, 'utf8');
+  const marked = /(<!-- Flowers: begin[^>]*-->\n)[\s\S]*(<!-- Flowers: end -->)/;
+  if (!marked.test(old)) throw new Error('web/privacy.html has lost its flower markers');
+  writeFileSync(at, old.replace(marked, (_, begin, end) => `${begin}${FLOWERS}\n${end}`));
+}
 console.log(`${releases.length} releases`);
 console.log(`  ${OUT}  ${page.length} bytes`);

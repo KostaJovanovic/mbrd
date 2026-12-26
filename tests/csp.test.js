@@ -211,7 +211,8 @@ test('frame-src is exactly the hosts canvas/embed.ts frames', () => {
   const missing = [...new Set(embedHosts)].filter(h => !framed.includes(h));
   assert.deepEqual(missing, [],
     `embed.ts frames ${missing.join(' ')} and frame-src does not allow it - the player would never load`);
-  const extra = framed.filter(h => !embedHosts.includes(h));
+  assert.ok(framed.includes("'self'"), 'ui/site-page.ts frames /patch and /privacy');
+  const extra = framed.filter(h => h !== "'self'" && !embedHosts.includes(h));
   assert.deepEqual(extra, [],
     `frame-src allows ${extra.join(' ')}, which embed.ts never frames`);
 });
@@ -303,8 +304,8 @@ test('the plugin and form surfaces are shut', () => {
     "object-src must be 'none' - there is no <object> or <embed> in this app");
   assert.deepEqual(directives.get('form-action'), ["'none'"],
     "form-action must be 'none' - there is not one <form> in web/, because there is no server");
-  assert.deepEqual(directives.get('frame-ancestors'), ["'none'"],
-    "frame-ancestors must be 'none' - a page that frames a canvas is a clickjack over somebody's work");
+  assert.deepEqual(directives.get('frame-ancestors'), ["'self'"],
+    "frame-ancestors must be 'self' alone - another site that frames a canvas is a clickjack over somebody's work");
 });
 
 test("base-uri is 'self' and not 'none', for the reason index.html gives", () => {

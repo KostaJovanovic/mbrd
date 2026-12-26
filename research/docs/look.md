@@ -156,7 +156,8 @@ names), which keeps the serif at Middle.
 - No letter-spaced capitals.
 - **The Collage's letters are Fraunces**, on the board, the loading screen and
   the app icon. Lora sets its Cyrillic.
-- Source Serif 4, Playfair and Fraunces are choices in the Display font menu.
+- Source Serif 4, Playfair, Fraunces, IBM Plex Sans, Unbounded and Overused
+  Grotesk are choices in the font menus. Display and Body offer the same faces, sans in one column and serif in the other.
   Every bundled face covers Cyrillic itself or has one behind it that does.
 
 ---

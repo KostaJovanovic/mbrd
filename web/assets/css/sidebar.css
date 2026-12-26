@@ -451,6 +451,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-weight: 500;
   /* Off the type scale: under 16 a phone zooms in on the field. */
   font-size: 16px;
+  /* Fixed, as the row names' below: the serif's own line is taller, and the
+     rows under it would move with the whimsy dial. */
+  line-height: 1.25;
   color: inherit;
   cursor: text;
   transition: border-color var(--dur-fast) var(--ease),
@@ -493,6 +496,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   min-width: 0;
   overflow-wrap: anywhere;
   text-wrap: balance;
+  line-height: calc(18 / 14);
 }
 /* i-chevron-right as a mask: the face is rewritten on every paint. */
 .field-picker::after {
@@ -620,6 +624,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin: 0;
   font-family: inherit;
   font-size: var(--t-body);
+  line-height: calc(18 / 14);
   color: inherit;
 }
 .rows .field output {

@@ -1,11 +1,11 @@
 ﻿// Stamped by save.bat on every commit - do not edit these two lines by hand.
-export const COMMIT_COUNT = 954;
-export const VERSION = '0.954';
+export const COMMIT_COUNT = 955;
+export const VERSION = '1.0';
 
 // Commits crowned as major releases, ascending. `save.bat crown "message"`
 // appends the commit it makes; save.bat reads the list from here, so there is
 // no second copy of it. Keep it on one line - the crown finds it by regex.
-export const RELEASE_COMMITS = [];
+export const RELEASE_COMMITS = [955];
 
 /**
  * The version a commit count reads as. Before the first crown, 0.<count>,

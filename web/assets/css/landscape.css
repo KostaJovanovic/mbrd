@@ -388,6 +388,8 @@
   #cutouts { padding-bottom: 14px; }
   #cutouts-grid { height: calc(100dvh - 190px); }
   #inventory { padding-bottom: 8px; }
+  /* Its cards have the padding. */
+  #credits { padding: 0; }
   /* The brush: the cut-out as high as the window, and all else beside it. */
   #cut-editor[open] {
     display: grid;

@@ -200,6 +200,7 @@ async function confirmEmptyExport(): Promise<boolean> {
 export function fileCommands() {
   return {
     new: () => newBoard(),
+    newNamed: (title: string) => newBoard({ title: cleanBoardTitle(title) }),
     // The current board goes on the shelf first, as New does.
     exampleBoard: () => newBoard(exampleBoard()),
     // Help > Take the Tour is the example board's, not this board's.

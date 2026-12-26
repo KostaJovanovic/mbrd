@@ -191,10 +191,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  /* The 2px under the content lifts it 1px: a centred word reads as low. */
   height: 100%;
   width: auto;
-  padding: 0 11px 2px;
+  padding: 0 11px;
   border: 0;
   background: none;
   color: var(--ink);

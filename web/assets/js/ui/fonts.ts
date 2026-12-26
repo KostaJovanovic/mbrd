@@ -14,6 +14,7 @@ import { PLAYFAIR_STACK, FRAUNCES_STACK } from '../layout-settings.ts';
 import { MAX_FONTS, MAX_FONT_AXES } from '../board-schema.ts';
 import type { FontAxis, FontSpec } from '../board-model.ts';
 import type { Viewport } from '../canvas/viewport.ts';
+import type { MenuEntry } from './menu.ts';
 
 // Set by initFonts(), so a dropped face can land a specimen card at view centre.
 let vp: Viewport | null = null;
@@ -32,9 +33,9 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const live = new Map<string, { face: FontFace, family: string }>();
 
 /**
- * One face the masthead menu offers: what to call it, what to store, the stack
- * to set it in - and, for the bundled ones that state them, an opening size and
- * the axes its own file declares.
+ * One face the font menus offer: what to call it, what the masthead stores, the
+ * stack to set it in (what a look stores) - and, for the bundled ones that state
+ * them, an opening size and the axes its own file declares.
  */
 type HeaderFace = {
   label: string,
@@ -44,7 +45,8 @@ type HeaderFace = {
   axes?: FontAxis[],
 };
 
-export const BUILTIN_HEADER_FACES: HeaderFace[] = [
+// Every stack ships or is a system face (offline-first), and travels in the .mbrd: under 160 chars.
+const BUILTIN_HEADER_FACES: HeaderFace[] = [
   { label: 'Default', value: '', stack: '' },
   // The bundled serifs go before the system ones: headerFontAxes() takes the first
   // name it finds in a stack, and Vollkorn's own ends in Iowan Old Style.
@@ -105,12 +107,36 @@ export const BUILTIN_HEADER_FACES: HeaderFace[] = [
     stack: '"Times New Roman", Times, serif',
   },
   {
-    label: 'Geist (sans)',
+    label: 'Geist',
     value: 'Geist',
     stack: '"Geist", system-ui, sans-serif',
         // The file's real range; keep in step with the @font-face descriptor.
     axes: [{ tag: 'wght', min: 100, default: 700, max: 900 }],
   },
+  {
+    label: 'IBM Plex Sans',
+    value: 'IBM Plex Sans',
+    stack: '"IBM Plex Sans", system-ui, sans-serif',
+    axes: [
+      { tag: 'wght', min: 100, default: 700, max: 700 },
+      { tag: 'wdth', min: 75, default: 100, max: 100 },
+    ],
+  },
+  {
+    label: 'Unbounded',
+    value: 'Unbounded',
+    stack: '"Unbounded", system-ui, sans-serif',
+    axes: [{ tag: 'wght', min: 200, default: 700, max: 900 }],
+  },
+  {
+    label: 'Overused Grotesk',
+    value: 'Overused Grotesk',
+    stack: '"Overused Grotesk", system-ui, sans-serif',
+    axes: [{ tag: 'wght', min: 200, default: 700, max: 900 }],
+  },
+  { label: 'Helvetica', value: 'Helvetica Neue', stack: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
+  // Not 'system-ui': headerFontAxes() would find that in every dropped face's stack.
+  { label: 'System sans', value: 'System sans', stack: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
 ];
 
 /**
@@ -200,29 +226,42 @@ function removeFont(hash: string) {
   syncFonts().catch(() => {});
 }
 
-/** The board's faces as menu entries: only those registered, or an entry would
- *  silently do nothing. */
-export function customFaces() {
-  return [...live.values()].map(e => e.family).sort().map(family => ({
-    label: family,
-    value: stackFor(family),
-  }));
-}
+/** The board's own faces: only those registered, or a menu row would silently do nothing. */
+const ownFaces = (): HeaderFace[] => [...live.values()]
+  .map(({ family }) => ({ label: family, value: family, stack: stackFor(family) }));
 
-/** Faces offered by the Mobile masthead, including the board's own files. */
-export function headerFontOptions() {
-  const own: HeaderFace[] = [...live.values()]
-    .sort((a, b) => a.family.localeCompare(b.family))
-    .map(({ family }) => ({
-      label: family,
-      value: family,
-      stack: stackFor(family),
-    }));
+/** A stack's name in the menus. One no face here has - a board from elsewhere - goes by its first family. */
+export const faceName = (stack: string) => [...BUILTIN_HEADER_FACES, ...ownFaces()].find(f => f.stack === stack)?.label
+  ?? stack.split(',')[0].replace(/["']/g, '').trim();
+
+/** What Default is called: with the face it falls to, `stack`. */
+export const defaultName = (stack: string) => `Default (${faceName(stack)})`;
+
+/**
+ * The rows of every font menu: Default, which falls to `fallback`, then the sans
+ * faces beside the serifs, then the board's own, whose files do not say which
+ * they are. Each part A to Z, each row in its own face, so the list is the comparison.
+ */
+export function faceMenu(fallback: string, chosen: (face: HeaderFace) => boolean,
+  pick: (face: HeaderFace) => void): MenuEntry[] {
+  const row = (face: HeaderFace): MenuEntry => ({
+    label: face.label,
+    font: face.stack,
+    check: chosen(face),
+    action: () => pick(face),
+  });
+  const rows = (faces: HeaderFace[]) => faces.sort((a, b) => a.label.localeCompare(b.label)).map(row);
+  const [first, ...faces] = BUILTIN_HEADER_FACES;
+  const isSans = (face: HeaderFace) => face.stack.endsWith('sans-serif');
   return [
-    BUILTIN_HEADER_FACES[0],
-    ...own,
-    ...BUILTIN_HEADER_FACES.slice(1),
-  ].map(face => ({ ...face, axes: face.axes?.map(axis => ({ ...axis })) }));
+    { ...row(first), label: defaultName(fallback), font: fallback },
+    { cols: [
+      [{ label: 'Sans', disabled: true }, ...rows(faces.filter(isSans))],
+      [{ label: 'Serif', disabled: true }, ...rows(faces.filter(face => !isSans(face)))],
+    ] },
+    { sep: true },
+    ...rows(ownFaces()),
+  ];
 }
 
 /** A safe CSS stack for one value stored in `board.mobileHeader.font`. */

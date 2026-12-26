@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
 import { ROOT, WEB, read } from './helpers.js';
-import { fold, flatten, score, rank, dedupe, rowKey, parsePoint } from '../web/assets/js/ui/palette-match.ts';
+import { fold, flatten, score, rank, dedupe, rowKey, parsePoint, boardQuery, boardScore, typedCommand, WORDS } from '../web/assets/js/ui/palette-match.ts';
 
 const run = () => {};
 const row = (label, path = ['Board'], weight = 2, extra = {}) =>
@@ -92,6 +92,41 @@ test('a point typed is read as x then y', () => {
   assert.deepEqual(parsePoint('go 0,0'), { x: 0, y: 0 });
   assert.equal(parsePoint('snap to grid'), null);
   assert.equal(parsePoint('100'), null);
+});
+
+test('open or board and a name asks for a saved board', () => {
+  assert.equal(boardQuery('open mood'), 'mood');
+  assert.equal(boardQuery('Board mood wall'), 'mood wall');
+  assert.equal(boardQuery('open '), '', 'every board, before a name is typed');
+  assert.equal(boardQuery('open'), null);
+  assert.equal(boardQuery('opening night'), null);
+  assert.ok(boardScore('', 'Mood wall') > 0);
+  assert.ok(boardScore('wall', 'Mood wall') > 0);
+  assert.equal(boardScore('kitchen', 'Mood wall'), 0);
+  // "open board plans": Plans answers, and a board really called that answers better.
+  assert.ok(boardScore('board plans', 'Plans') > 0);
+  assert.ok(boardScore('board plans', 'Board plans') > boardScore('board plans', 'Plans'));
+});
+
+test('a command word and what is typed after it', () => {
+  const is = (text, verb, rest) => assert.deepEqual(typedCommand(text), verb && { verb, rest }, text);
+  is('new kitchen', 'new', 'kitchen');
+  is('new board kitchen', 'new', 'kitchen');
+  is('Note Buy  paint ', 'note', 'Buy  paint');
+  is('go to sofa', 'go', 'sofa');
+  is('#E07A3F', 'colour', '#e07a3f');
+  is('#e07', 'colour', '#e07');
+  is('link example.com/a?b=c', 'link', 'example.com/a?b=c');
+  is('zoom 150%', 'zoom', '150');
+  is('spacing 24 px', 'spacing', '24');
+  is('letters hello you', 'letters', 'hello you');
+  for (const word of WORDS) assert.equal(typedCommand(`${word} 1.5`)?.verb, word);
+  // These two have a list to pick from before anything is typed.
+  is('go ', 'go', '');
+  is('tag ', 'tag', '');
+  is('go', null);
+  // Not one: no words after it, a longer word, a number or an address that is none, a colour that is a word.
+  for (const text of ['note', 'note ', 'notes for later', 'zoom to fit', 'spacing wide', 'link two cards', 'fee', '#12345']) is(text, null);
 });
 
 test('a recent row is known by its key, whatever count its label carries today', () => {

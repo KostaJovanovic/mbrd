@@ -91,6 +91,47 @@ export function parsePoint(text: string): { x: number, y: number } | null {
   return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
 }
 
+/** What is typed after "open " or "board ", as typed: the name of a saved board
+ *  to open. Null when the query is not one. */
+export function boardQuery(text: string): string | null {
+  return /^\s*(?:open|board)\s+(.*)$/i.exec(text)?.[1] ?? null;
+}
+
+/** How well a board's title answers that. "open board plans" is Plans and Board plans both. */
+export const boardScore = (typed: string, title: string): number =>
+  Math.max(score(typed, title), score(typed.replace(/^board(?:\s+|$)/i, ''), title));
+
+/** The words that take what is typed after them. */
+export const WORDS = ['new', 'note', 'go', 'link', 'tag', 'rename', 'zoom', 'spacing', 'letters'] as const;
+const WORDED = new RegExp(`^(${WORDS.join('|')})\\s+([^]*)$`, 'i');
+
+/** One of those and that text. A colour is its own command. */
+export type Typed = { verb: typeof WORDS[number] | 'colour', rest: string };
+
+/** "note buy paint", "zoom 150", "#e07a3f". Null when the query is none of these, or has nothing after the word -
+ *  but for "go " and "tag ", which there is a list for. */
+export function typedCommand(text: string): Typed | null {
+  const t = text.trim();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(t)) return { verb: 'colour', rest: t.toLowerCase() };
+  const m = WORDED.exec(text.trimStart());
+  if (!m) return null;
+  // SAFETY: the pattern matches these words and no others.
+  const verb = m[1].toLowerCase() as Typed['verb'];
+  let rest = m[2].trimEnd();
+  if (!rest && verb !== 'go' && verb !== 'tag') return null;
+  // "new board kitchen" and "go to sofa", as people say them.
+  if (verb === 'new') rest = rest.replace(/^board\s+/i, '');
+  if (verb === 'go') rest = rest.replace(/^to\s+/i, '');
+  // An address has a dot in it, or "link two cards" would be one.
+  if (verb === 'link' && !/^\S*[.:]\S*$/.test(rest)) return null;
+  if (verb === 'zoom' || verb === 'spacing') {
+    const n = /^(\d+(?:\.\d+)?)\s*(?:%|px)?$/i.exec(rest);
+    if (!n) return null;
+    rest = n[1];
+  }
+  return { verb, rest };
+}
+
 /** A word typed against one word on a row: 3 when it starts it, 1.5 inside it, else 0. */
 function against(t: string, w: string): number {
   if (w.startsWith(t)) return w.length === t.length ? 3.5 : 3;

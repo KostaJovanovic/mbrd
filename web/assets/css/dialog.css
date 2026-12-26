@@ -3,7 +3,7 @@
    (#compose) is no sheet. */
 
 /* Width overrides below tie on specificity and rely on document order. */
-#ask, #credits, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
+#ask, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
@@ -171,6 +171,18 @@ textarea.lp-url {
   .xo-preview-mount canvas { max-height: 180px; }
 }
 
+/* The patch notes or the privacy page over the board (ui/site-page.ts). Paper
+   until the page is there. */
+#site-page {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: var(--paper);
+}
+#site-page iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* On touch a dialog itself takes focus (ui/dialog.ts). */
 dialog:focus { outline: none; }
 
@@ -285,20 +297,144 @@ dialog:focus { outline: none; }
   from { transform: translateY(-10px) scale(1.06); }
 }
 
-/* Credits and shortcuts. */
-#credits, #shortcuts {
+/* Credits and shortcuts: the cards of the one, and the other itself. */
+#credits > section, #shortcuts {
   /* A container needs a width of its own; 100cqw is the column below. */
-  width: min(480px, calc(100vw - 32px));
   max-width: none;
   container-type: inline-size;
   overflow: hidden;
 }
 /* .credits-scroll scrolls, not the dialog: Chromium does not round a dialog's
    scrollbar strip. [open] is required, or a closed dialog shows from boot. */
-#credits[open], #shortcuts[open] {
+#credits > section, #shortcuts[open] {
   display: flex;
   flex-direction: column;
 }
+
+/* A bare box the size of the first card. The second hangs off its right edge, so
+   it fades in there with nothing laid out again. In the same moment both slide
+   over until the pair is in the middle, and the contributors open: one motion. */
+#credits {
+  --made-w: 400px;
+  --made-gap: 12px;
+  /* Out past its place and back, a little. */
+  --made-ease: cubic-bezier(0.22, 1.2, 0.36, 1);
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  overflow: visible;
+  transition: translate var(--dur-base) var(--ease);
+}
+:root[data-whimsy="2"] #credits { --made-ease: var(--ease); }
+#credits[open] { display: flex; flex-direction: column; }
+#credits > section { margin: 0; min-height: 0; }
+/* Isolated, or its close button would lie over the second card. */
+#credits > .credits-main { position: relative; isolation: isolate; padding: 0; border: 0; }
+#credits-made > .sheet-head { padding: 0 0 10px; }
+#credits > #credits-made {
+  position: absolute;
+  inset-block: 0;
+  left: calc(100% + var(--made-gap));
+  width: var(--made-w);
+  animation: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
+}
+#credits[data-more] {
+  translate: calc((var(--made-w) + var(--made-gap)) / -2);
+  transition-timing-function: var(--made-ease);
+}
+#credits[data-more] > #credits-made {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--dur-base) var(--ease), visibility 0s;
+}
+/* The contributors, under More: a row that opens from nothing. */
+#credits-people {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-inline: -10px;
+  visibility: hidden;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease),
+              visibility 0s var(--dur-base);
+}
+#credits[data-more] #credits-people {
+  grid-template-rows: 1fr;
+  /* Not `visible`: it goes with the card when the second covers it. */
+  visibility: inherit;
+  opacity: 1;
+  transition: grid-template-rows var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), visibility 0s;
+}
+#credits-people > div { min-height: 0; overflow: hidden; padding-inline: 10px; }
+#credits-people .credits-head { margin-top: 10px; }
+#credits-people .credit-list { margin-bottom: 14px; }
+#credits-back, #credits-go { display: none; }
+#credits-back { margin-left: -8px; }
+/* No room for two: More shows the contributors, and a row under them fades the
+   second card in over the first, which goes once covered. */
+@media (max-width: 939px) {
+  #credits[data-more] { translate: none; }
+  #credits > #credits-made { left: 0; width: 100%; }
+  #credits:not([data-made]) > #credits-made {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease), visibility 0s var(--dur-fast);
+  }
+  #credits > .credits-main { transition: visibility 0s; }
+  #credits[data-made] > .credits-main { visibility: hidden; transition-delay: var(--dur-base); }
+  #credits-back { display: grid; }
+  #credits-go { display: flex; }
+}
+/* On paper of its own, over the twigs. */
+#credits-close { position: absolute; z-index: 2; top: 14px; right: 14px; background: var(--paper-card); }
+
+/* The word stands where a title would, clear of the flowers over it. */
+#credits-title { width: min(300px, 88%); margin: 52px auto 26px; }
+/* The whole word four times over, each cut down to its letter at the gaps every
+   picture of it has. --look is which of the six it shows. */
+#credits-title i {
+  position: absolute;
+  inset: 0;
+  animation: none;
+  transform: translateY(calc(var(--look, 5) * -100% / 6));
+  clip-path: inset(0 var(--to) 0 var(--from));
+  cursor: pointer;
+}
+#credits-title :nth-child(1) { --from: 0%; --to: 65%; }
+#credits-title :nth-child(2) { --from: 35%; --to: 41.6%; }
+#credits-title :nth-child(3) { --from: 58.4%; --to: 22.95%; }
+#credits-title :nth-child(4) { --from: 77.05%; --to: 0%; }
+
+/* The first card scrolls whole, flowers and all, so words never run over them. */
+.credits-main > .credits-scroll {
+  margin: 0;
+  padding: 0;
+  background: none;
+  /* The card's edge line, under the flowers: a border would frame them off. */
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--hairline) var(--panel-edge);
+}
+/* Harsh keeps its outline whole, over the flowers. */
+:root[data-whimsy="2"] #credits > .credits-main { border: var(--hairline) solid var(--panel-edge); }
+:root[data-whimsy="2"] .credits-main > .credits-scroll { box-shadow: none; }
+.credits-scroll > .credits-page { position: relative; width: auto; padding: 24px 18px 92px; }
+.credits-page > :not(.credits-flora) { position: relative; }
+/* Flowers from the edges of the card, behind everything on it. Cut off here and not
+   by the page: that would scroll under the edge, stems and all, to a focused button. */
+.credits-flora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.credits-flora img { position: absolute; height: auto; }
+.credits-flora :nth-child(1) { left: -26px; top: -30px; width: 150px; rotate: -14deg; }
+.credits-flora :nth-child(2) { right: -20px; top: -40px; width: 160px; scale: -1 1; rotate: 12deg; }
+.credits-flora :nth-child(3) { left: 92px; bottom: -40px; width: 150px; }
+.credits-flora :nth-child(4) { left: -26px; bottom: -46px; width: 150px; }
+.credits-flora :nth-child(5) { right: 96px; bottom: -48px; width: 140px; scale: -1 1; }
+.credits-flora :nth-child(6) { right: -26px; bottom: -52px; width: 160px; scale: -1 1; }
 .credits-scroll {
   overflow: hidden auto;
   /* Lets the flex item shrink, so the bar stays off the sheet. */
@@ -397,18 +533,10 @@ dialog:focus { outline: none; }
 }
 
 /* The sidebar's row shape, reaching 10px past the words. */
-.credits-scroll > .credits-more {
-  width: calc(100cqw + 20px);
-  margin: 14px -10px 0;
-}
-.credits-more::before {
-  content: '';
-  display: block;
-  height: 1px;
-  margin: 0 10px 8px;
-  background: var(--rule);
-}
-:is(.credits-more, .credits-dep) > summary {
+.credits-scroll > .credits-deps { width: calc(100cqw + 20px); margin-inline: -10px; }
+.credits-row { width: calc(100% + 20px); margin: 0 -10px; border: 0; background: none; font: inherit; }
+#credits-more { margin-top: 12px; }
+:is(.credits-row, .credits-dep > summary) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -426,27 +554,27 @@ dialog:focus { outline: none; }
   transition: color var(--dur-fast) var(--ease),
               background var(--dur-fast) var(--ease);
 }
-:is(.credits-more, .credits-dep) > summary::-webkit-details-marker { display: none; }
+.credits-dep > summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
-  :is(.credits-more, .credits-dep) > summary:hover { background: var(--paper-2); }
+  :is(.credits-row, .credits-dep > summary):hover { background: var(--paper-2); }
 }
-:is(.credits-more, .credits-dep) > summary:active { background: var(--paper-3); }
-:is(.credits-more, .credits-dep) > summary:focus { outline: none; }
+:is(.credits-row, .credits-dep > summary):active { background: var(--paper-3); }
+:is(.credits-row, .credits-dep > summary):focus { outline: none; }
 /* Inset: a moving fold clips outside it. */
-:is(.credits-more, .credits-dep) > summary:focus-visible {
+:is(.credits-row, .credits-dep > summary):focus-visible {
   outline: var(--sel-line) solid var(--select);
   outline-offset: calc(var(--sel-line) * -1);
 }
-.credits-more .row-chevron {
+.credits-row .row-chevron {
   flex: none;
   width: 13px;
   height: 13px;
   /* The glyph stops short of its box. */
   margin-right: -3px;
   color: var(--ink-3);
-  transition: transform var(--dur-fast) var(--ease);
+  transition: transform var(--dur-base) var(--ease);
 }
-.credits-more[open] .row-chevron { transform: rotate(90deg); }
+#credits-more[aria-expanded="true"] .row-chevron { transform: rotate(90deg); }
 
 .credits-note {
   margin: 12px 0 0;
@@ -461,20 +589,26 @@ dialog:focus { outline: none; }
 }
 .credits-note a { color: var(--accent-word); }
 .credits-about { margin: -6px 0 18px; }
-/* Inset by the 10px the fold reaches out. */
 .credits-head {
-  margin: 18px 10px 0;
+  margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: calc(var(--t-body) + 2px);
   font-weight: inherit;
   color: var(--ink);
 }
-.credits-fold-list { margin: 10px 10px 0; }
+/* As a group in the shortcuts sheet is named. */
+.credits-kind {
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--ink-3);
+}
 .credits-deps {
-  margin: 6px 0 0;
+  margin-block: 2px 14px;
   padding: 0;
   list-style: none;
 }
+.credits-deps:last-child { margin-bottom: 0; }
 .credits-dep-body {
   display: flex;
   flex-wrap: wrap;
@@ -496,7 +630,8 @@ dialog:focus { outline: none; }
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
-.credits-lic {
+/* A licence, or what an inspiration was for. */
+.credits-lic, .credits-for {
   font-size: var(--t-small);
   text-align: right;
   color: var(--ink-3);
@@ -663,7 +798,7 @@ dialog:focus { outline: none; }
 .btn-row.dk-ratios button { flex: 1 1 auto; }
 
 /* ── The shortcuts sheet ── the credits' box, up to three columns. */
-#shortcuts { width: min(1160px, calc(100vw - 32px)); }
+#shortcuts { width: min(1160px, calc(100vw - 32px)); max-width: none; }
 /* Focused on opening so arrows scroll it. */
 #shortcuts .credits-scroll { outline: none; }
 #shortcuts-body { width: calc(100cqw + 28px); columns: 328px; column-gap: 12px; margin: 0 -14px; }

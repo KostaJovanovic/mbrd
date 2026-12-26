@@ -495,6 +495,11 @@ export function isDesktop(): boolean {
   return wired;
 }
 
+/** Whether Back is a plain navigation: a desktop browser. A phone's or an installed
+ *  copy's goes through webBack()'s guard entry, and an app's through its shell. */
+export const backIsNavigation = () => !isDesktop()
+  && !matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches;
+
 // Getters: callers import at module scope before setPlatform() runs.
 export const platform: Readonly<Platform> = {
   get files() { return current.files; },

@@ -13,7 +13,7 @@ import {
   setBoardMode as selectBoardMode,
   restoreTitleCard, resetTitlePosition,
   isFurniture, isRider, isFence, isLocked, setArrangement,
-  addItems,
+  addItems, renameBoard,
   snapshotGeom, applyGeom, commitGeom,
   declareOp, registerOp,
   stuckFollowers, stuckTo, stuckPlacement, fenceOf, fenceBox, baseStep,
@@ -271,6 +271,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     if (items.length) vp.fit(items, 120, travelMs());
   };
 
+  const addLinkTyped = (typed: string) => {
+    const url = linkTyped(typed);
+    if (!url) { toast('That is not an address this can open', 'error'); return; }
+    addLink(freeCentre(), url);
+  };
+
   // Opened over the wallpaper editor, the box puts what is chosen in the wallpaper there.
   const inEditor = () => document.documentElement.classList.contains('is-wallpaper-edit');
   setCutHost({
@@ -328,11 +334,9 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
         field: { placeholder: 'https://example.com', type: 'url' },
       });
       // null = cancelled or empty.
-      if (!typed) return;
-      const url = linkTyped(typed);
-      if (!url) { toast('That is not an address this can open', 'error'); return; }
-      addLink(freeCentre(), url);
+      if (typed) addLinkTyped(typed);
     },
+    addLinkTyped,
     /** The address a link card points at, or null for anything that is not a
      *  link carrying a valid http(s) URL. Guards the menu's Properties row. */
     linkURLOf: (id: string) => {
@@ -610,6 +614,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     shortcuts: () => openShortcuts(),
     // The Debug fold's row.
     collage: () => openCollage(freeCentre),
+    collageWords: (words: string) => { void openCollage(freeCentre, null, null, words); },
     // A card made there, opened there again.
     canEditCollage: (id: string) => !!collageOf(id),
     editCollage: (id: string) => { void openCollage(freeCentre, id); },
@@ -658,6 +663,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       if (!at) return;
       composeNote(() => addNote(at));
     },
+    /** A note already written, with no composer. */
+    addNoteText: (at: Point, text: string) => { addNote(at, text); },
     /** Place a sticker at a world point. Sticks to whatever it lands on via ordinary measurement. */
     addStickerAt: (shape: string, at: Point, tint?: string) => addSticker(shape, at, tint),
     /** Open the sticker picker — shape selection is the decision, unlike notes. */
@@ -708,10 +715,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     // S: every command, searched by name at the pointer (ui/palette.ts).
     palette: (x?: number, y?: number) => {
       closeSearch();
-      openPalette(x ?? vp.left + vp.cx, y ?? vp.top + vp.cy);
+      const cx = x ?? vp.left + vp.cx, cy = y ?? vp.top + vp.cy;
+      openPalette(cx, cy, vp.toWorld(cx, cy));
     },
     // Second tap on Find closes it (see open() in ui/search.ts).
     find: () => openSearch(document.querySelector('#toolbar [data-cmd="find"]')),
+    renameBoard: (title: string) => renameBoard(title),
     getSetting: (key: string) => settingsBag()[key],
     // Typed readers for UI controls — getSetting returns unknown (fine for console).
     settingOn: (key: string) => !!settingsBag()[key],

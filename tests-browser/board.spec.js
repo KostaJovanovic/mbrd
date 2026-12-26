@@ -137,7 +137,11 @@ test('zooming in lets go of the cards it leaves off screen, and zooming out brin
 
 test('an edit redraws only the marks it changed on the Timeline', async ({ app }) => {
   if (await app.locator('#timeline-strip').isHidden()) await cmd(app, 'timeline');
-  for (let k = 0; k < 4; k++) await sticker(app, k * 300, 0);
+  // Two kinds in turn, since like steps in a row share a mark.
+  for (let k = 0; k < 2; k++) {
+    await sticker(app, k * 300, 0);
+    await cmd(app, 'renameBoard', `Board ${k}`);
+  }
   const mark = n => app.locator(`.tl-step[data-at="${n}"]`);
   await mark(1).evaluate(el => { el.dataset.kept = 'yes'; });
   await sticker(app, 1500, 0);
@@ -148,6 +152,24 @@ test('an edit redraws only the marks it changed on the Timeline', async ({ app }
   await expect(mark(4)).toHaveClass(/is-at/);
   await expect(mark(5)).toHaveClass(/is-ahead/);
   expect(await app.locator('.tl-step').evaluateAll(els => els.map(el => Number(el.dataset.at)))).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
+test('like steps in a row share a mark, which says what they did and opens to them', async ({ app }) => {
+  if (await app.locator('#timeline-strip').isHidden()) await cmd(app, 'timeline');
+  for (let k = 0; k < 5; k++) await sticker(app, k * 300, 0);
+  const run = app.locator('.tl-run'), at = () => app.locator('.tl-step[data-at]').evaluateAll(els => els.map(el => Number(el.dataset.at)));
+  await expect(run).toHaveText('5');
+  expect(await at()).toEqual([0, 5]);
+  await run.hover();
+  await expect(app.locator('.tl-tip')).toContainText('Added 5 times');
+  await run.click();
+  expect(await at()).toEqual([0, 1, 2, 3, 4, 5]);
+  await app.locator('.tl-step[data-at="2"]').click();
+  await expect(app.locator('.tl-step.is-at')).toHaveAttribute('data-at', '2');
+  await app.locator('.tl-step[aria-label^="Close"]').click();
+  // The playhead parts the run: two behind it, three ahead.
+  expect(await at()).toEqual([0, 1, 2, 5]);
+  await expect(run).toHaveClass(/is-ahead/);
 });
 
 test('Rearrange with "keep cards below the title card" hangs the block under the title', async ({ app }) => {
