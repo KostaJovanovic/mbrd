@@ -4,7 +4,9 @@
 // as the box opens. Until it answers, or if it cannot, a link opens the page of
 // the latest release. Reaches document only inside openGetApp().
 
+import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 import { openModal } from './dialog.ts';
+import { photoURL } from './wallpaper-pieces.ts';
 import { setMarked } from './wordmark.ts';
 
 /** Every app's download page. desktop/updates.ts opens the same page. */
@@ -51,6 +53,43 @@ export const onHomeScreen = () => typeof navigator !== 'undefined' && 'standalon
 const WHY = 'The app keeps every board as a file on your device, so clearing your browser can’t lose it, and it handles all files faster.';
 const WHY_HOME = 'On the Home Screen mbrd opens full screen, like any app, and Safari won’t delete your boards after a week without a visit.';
 
+/** The heap a download brings down, in the order it lands: a wallpaper picture's
+ *  name and part, its middle across in percent and up in px, its width, its
+ *  turn, and whether it drifts like a leaf rather than drops. */
+const HEAP: readonly [name: string, part: number, x: number, y: number, width: number, turn: number, leaf?: boolean][] = [
+  ['blue-4', 1, 36, 14, 84, 20], ['pink-1', 7, 71, 12, 90, -30], ['pink-1', 1, 18, 8, 76, 12],
+  ['blue-4', 5, 88, 10, 80, 40], ['pink-1', 2, 53, 18, 88, -14], ['green-6', 1, 27, 54, 72, 30],
+  ['pink-6', 0, 80, 60, 80, 14], ['pink-6', 4, 44, 66, 82, -18], ['blue-4', 0, 62, 66, 76, 8],
+  ['pink-1', 1, 53, 100, 66, -24], ['orange-7', 1, 34, 92, 46, 36, true], ['yellow-3', 1, 72, 96, 46, -50, true],
+];
+
+/** Bring the heap down, from over the box to where each part lies. */
+function drop(heap: HTMLElement) {
+  const ms = baseMs(), still = reducedMotion(), hard = document.documentElement.dataset.whimsy === '2';
+  const high = heap.clientHeight;
+  [...heap.children].forEach((img, i) => {
+    const [,, , y, width, turn, leaf] = HEAP[i];
+    if (still) { img.animate({ opacity: [0, 1] }, { duration: ms }); return; }
+    const at = (across: number, up: number) => `calc(-50% + ${across}px) calc(50% - ${up}px)`;
+    const top = high - y + width;
+    const fall: Keyframe[] = leaf ? [
+      { translate: at(30, top), rotate: `${turn - 110}deg`, easing: 'ease-in-out' },
+      { translate: at(-26, top * 0.68), rotate: `${turn + 40}deg`, easing: 'ease-in-out' },
+      { translate: at(20, top * 0.34), rotate: `${turn - 34}deg`, easing: 'ease-in-out' },
+      { translate: at(0, 0), rotate: `${turn}deg` },
+    ] : [
+      { translate: at(0, top), rotate: `${turn - 150}deg`, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' },
+      // It bounces once, but not at Harsh.
+      ...(hard ? [] : [
+        { offset: 0.62, translate: at(0, 0), rotate: `${turn + 7}deg`, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+        { offset: 0.8, translate: at(0, 11), rotate: `${turn + 3}deg`, easing: 'cubic-bezier(0.6, 0, 0.8, 0.4)' },
+      ]),
+      { translate: at(0, 0), rotate: `${turn}deg` },
+    ];
+    img.animate(fall, { duration: ms * (leaf ? 6 : 3), delay: i * ms / 3, fill: 'backwards' });
+  });
+}
+
 export async function openGetApp(): Promise<void> {
   const box = document.getElementById('app-box');
   const why = document.getElementById('app-why');
@@ -59,7 +98,9 @@ export async function openGetApp(): Promise<void> {
   const main = document.getElementById('app-main');
   const more = document.getElementById('app-more');
   const rest = document.querySelector('#app-rest > div');
-  if (!(box instanceof HTMLDialogElement) || !why || !steps || !hold || !main || !more || !rest || box.open) return;
+  const heap = document.getElementById('app-heap');
+  const said = document.getElementById('app-sent');
+  if (!(box instanceof HTMLDialogElement) || !heap || !said || !why || !steps || !hold || !main || !more || !rest || box.open) return;
 
   const ua = navigator.userAgent;
   const system = systemOf(ua, navigator.maxTouchPoints);
@@ -89,9 +130,29 @@ export async function openGetApp(): Promise<void> {
   more.hidden = first < 0 && !home;
   show(more.hidden);
 
+  // Fetched now, to be there by the press.
+  heap.replaceChildren(...HEAP.map(([name, part, x, y, width, turn]) => {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = photoURL(name, part);
+    Object.assign(img.style, { left: `${x}%`, bottom: `${y}px`, width: `${width}px`, rotate: `${turn}deg` });
+    return img;
+  }));
+  const sent = () => {
+    box.setAttribute('data-sent', '');
+    said.textContent = 'Your download should begin shortly';
+    // The link in focus has gone.
+    box.tabIndex = -1;
+    box.focus();
+    drop(heap);
+  };
+
   const closed = openModal(box, (signal, close) => {
     more.addEventListener('click', () => show(more.getAttribute('aria-expanded') !== 'true'), { signal });
-    for (const a of links) a.addEventListener('click', () => close(), { signal });
+    // Capture, so the press that sends it is not the one that shuts the box.
+    box.addEventListener('click', () => { if (box.hasAttribute('data-sent')) close(); }, { signal, capture: true });
+    // One still on its way to the release page downloads nothing.
+    for (const a of links) a.addEventListener('click', () => (a.target ? close() : sent()), { signal });
     fetch(API, { signal })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(releases => fileLinks(releases).forEach((url, i) => {
@@ -103,4 +164,7 @@ export async function openGetApp(): Promise<void> {
       .catch(() => { /* the links open the release page */ });
   });
   await closed;
+  box.removeAttribute('data-sent');
+  said.textContent = '';
+  heap.replaceChildren();
 }

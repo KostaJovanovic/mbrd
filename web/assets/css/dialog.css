@@ -58,6 +58,27 @@
 #app-more { margin-top: 8px; }
 #app-more[hidden] { display: none; }
 #app-rest a { text-decoration: none; }
+/* A download pressed: the words go, flowers fall into a heap (ui/get-app.ts) and it says so. */
+#app-heap { position: absolute; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+#app-heap img { position: absolute; height: auto; translate: -50% 50%; }
+#app-box #app-sent {
+  position: absolute;
+  inset: 26px 40px auto;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 24px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease) var(--dur-base);
+}
+#app-box[data-sent] #app-sent { opacity: 1; }
+#app-box[data-sent] #app-heap { visibility: visible; }
+#app-box .credits-page > :not(.credits-flora, #app-heap, #app-sent) { transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base); }
+#app-box[data-sent] .credits-page > :not(.credits-flora, #app-heap, #app-sent) { visibility: hidden; opacity: 0; }
 #app-steps { margin: 0; padding-left: 1.4em; font-size: var(--t-body); line-height: 1.7; }
 
 /* ── Link properties ── name, then address with a Copy button. */
