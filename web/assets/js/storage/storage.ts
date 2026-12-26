@@ -31,6 +31,11 @@ import { allAssets, assetBytes, clearAssets, getAsset, putAsset, realIds, settle
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
+import {
+  isTransfer, readTransfer, packTransfer, inParts, boardPrint, settingsNow, applySettings,
+} from './transfer.ts';
+import { bringCutouts, cutoutsToMove } from './cutouts.ts';
+import { freezePrefs } from '../prefs.ts';
 // Session engine — handed deps through initSession(), never imports back.
 import {
   initSession, autosave, drainSave, clearBoardSlot,
@@ -479,9 +484,12 @@ export async function openBoard() {
 }
 
 /** The one door that replaces the board with a file. Shelves the current board
- *  before unpacking, because withFreshAssets() swaps the asset store. */
-export function openFile(file: File, ref: DocumentRef | null = null) {
-  return swapTurn(() => replaceWithFile(file, ref));
+ *  before unpacking, because withFreshAssets() swaps the asset store. A transfer
+ *  file is no board and is brought in instead, outside this turn: it ends by
+ *  switching to one, which takes a turn of its own. */
+export async function openFile(file: File, ref: DocumentRef | null = null): Promise<boolean> {
+  const opened = await swapTurn(async () => ((await isTransfer(file)) ? null : replaceWithFile(file, ref)));
+  return opened ?? bringTurn(() => bringTransfer(file, ref));
 }
 
 async function replaceWithFile(file: File, ref: DocumentRef | null) {
@@ -742,8 +750,9 @@ export function setShowItems(fn: ((ids: readonly string[]) => void) | null) { sh
  * deleted items out against TRASH_LIMIT.
  */
 export async function mergeBoardFile(file: File) {
-  const job = busy('Merging ' + file.name);
   const same = onThisBoard();
+  if (await isTransfer(file)) return openFile(file);
+  const job = busy('Merging ' + file.name);
   try {
     const { board: data } = await unpackBoard(file);
     if (!(await same())) return false;
@@ -777,7 +786,7 @@ export async function mergeBoardFile(file: File) {
  * where both do the same. Merge leads, since the drop was onto a board.
  */
 export async function openOrMergeFile(file: File) {
-  if (!hasContent()) return openFile(file);
+  if (!hasContent() || await isTransfer(file)) return openFile(file);
   const answer = await prompt({
     title: 'Two boards',
     body: `Add ${file.name} to the board you have here, or open it on its own?`,
@@ -1176,13 +1185,179 @@ export async function relocateLibraryBoard(id: string) {
 }
 
 /** File a packed board as a new one: a file in the boards folder where there is
- *  one, a shelf row holding the blob otherwise. */
-async function fileNewBoard(id: string, blob: Blob, title: string, thumb?: string | null) {
+ *  one, a shelf row holding the blob otherwise. Answers the file's path. */
+async function fileNewBoard(id: string, blob: Blob, title: string, thumb?: string | null, at?: number) {
   if (folder && platform.files.folder) {
     const ref = await platform.files.folder.create(fileNameFor(title), blob);
-    await putLibraryBoard(id, null, { title, thumb, path: ref.path });
-  } else {
-    await putLibraryBoard(id, blob, { title, thumb });
+    await putLibraryBoard(id, null, { title, thumb, at, path: ref.path });
+    return ref.path;
+  }
+  await putLibraryBoard(id, blob, { title, thumb, at });
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Everything at once, from the website to an app (storage/transfer.ts).
+// ---------------------------------------------------------------------------
+
+const some = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** Transfer all to app: every board, the cut-outs and the settings, downloaded as
+ *  one file, or as several past PART_BYTES. Nothing here is changed. */
+export async function transferAll(): Promise<boolean> {
+  if (notUsersBoard()) { toast('This board is not one of yours. Go to your board first'); return false; }
+  const job = busy('Packing everything');
+  try {
+    const open = await ensureBoardId();
+    // An untouched first board is not worth carrying.
+    if (hasContent() || await hasLibraryBoard(open)) await swapTurn(stashCurrent);
+    const boards = [];
+    let lost = 0;
+    for (const { id, title, at, thumb } of await libraryIndex()) {
+      const blob = await getLibraryBoard(id);
+      if (blob) boards.push({ id, title, at, thumb, blob });
+      else lost++;
+    }
+    const cuts = await cutoutsToMove();
+    const cutBytes = [...cuts?.pictures.values() ?? []].reduce((n, b) => n + b.size, 0);
+    const parts = inParts(boards, cutBytes);
+    const day = new Date().toISOString().slice(0, 10);
+    for (const [i, part] of parts.entries()) {
+      job.step(i, parts.length);
+      // The board on screen is the newest row, so it is in the first with the rest.
+      const blob = await packTransfer({
+        boards: part, open: i ? null : open, cuts: i ? null : cuts, settings: i ? {} : settingsNow(),
+      });
+      await saveBlob(blob, `mbrd transfer ${day}${parts.length > 1 ? ` ${i + 1} of ${parts.length}` : ''}.mbrd`);
+    }
+    toast(parts.length > 1
+      ? `Saved ${parts.length} files. Open each of them in the mbrd app`
+      : 'Saved. Open the file in the mbrd app and everything comes over');
+    if (lost) toast(`${some(lost, 'board')} could not be read, so the file is without ${lost === 1 ? 'it' : 'them'}`, 'error');
+    return true;
+  } catch (err) {
+    return isAbort(err) ? false : failed('Could not pack everything', err);
+  } finally {
+    job.end();
+  }
+}
+
+/** Which boards came from a transfer, by the id and the contents they had there:
+ *  the same file opened twice brings nothing twice, and one changed since comes
+ *  in beside the first. */
+const MOVED_KEY = 'transferred';
+const MOVED_MAX = 2000;
+type Moved = [print: string, id: string, path?: string];
+
+async function movedBoards(): Promise<Moved[]> {
+  const kept = await idbGet('kv', MOVED_KEY).catch(() => null);
+  // SAFETY: bringTransfer() is the one writer of this key, and it writes Moved[].
+  return Array.isArray(kept) ? kept as Moved[] : [];
+}
+
+/** Whether the board a transfer made is still here: its row, or its file. */
+async function stillHere([, id, path]: Moved): Promise<boolean> {
+  const row = (await libraryIndex()).find(e => e.id === id);
+  const at = row ? row.path : path;
+  return at ? platform.files.exists({ name: fileNameOf(at), path: at }) : !!row;
+}
+
+/** Two files opened at once come in one after the other. */
+const bringTurn = serial();
+
+/** A transfer file, opened. Every board is filed as a new one and nothing here is
+ *  written over; then the board that was on screen there is opened. */
+async function bringTransfer(file: File, ref: DocumentRef | null): Promise<boolean> {
+  if (!isDesktop()) {
+    toast('This file is for the mbrd app. Open it there and everything comes over');
+    return false;
+  }
+  if (isBenchBoard()) return refuseOnBench();
+  const fate = await askIfNewer(file, file.name, ref);
+  if (fate === 'stop') return false;
+  let job = busy('Reading ' + file.name);
+  try {
+    await adopted;
+    const { boards, cuts, settings, open } = await readTransfer(file);
+    job.end();
+    const wants = Object.keys(settings).length > 0;
+    const cutCount = cuts && isRecord(cuts.box) && Array.isArray(cuts.box.list) ? cuts.box.list.length : 0;
+    const held = [
+      boards.length ? some(boards.length, 'board') : '', cutCount ? some(cutCount, 'cut-out') : '', wants ? 'your settings' : '',
+    ].filter(Boolean);
+    const answer = await prompt({
+      title: 'Bring everything into mbrd?',
+      body: `This file holds ${held.length > 1 ? held.slice(0, -1).join(', ') + ' and ' : ''}${held[held.length - 1] ?? 'nothing'}. `
+        + 'Every board that is here already stays as it is.'
+        + (wants ? ' The settings here are replaced, and mbrd restarts to use them.' : ''),
+      go: 'Bring everything', keep: wants ? 'Keep my settings' : '', cancel: 'Cancel', danger: false,
+    });
+    if (answer !== 'go' && answer !== 'keep') return false;
+
+    job = busy('Bringing everything in');
+    const moved = await movedBoards();
+    const missed: string[] = [];
+    let came = 0, had = 0, opens = '';
+    for (const [i, b] of boards.entries()) {
+      job.step(i, boards.length);
+      const title = cleanBoardTitle(b.title) || 'Untitled board';
+      try {
+        if (!b.blob) throw new Error('it is not in the file');
+        const print = `${b.id}:${await boardPrint(b.blob)}`;
+        const before = moved.find(m => m[0] === print);
+        let id = before?.[1] ?? '';
+        if (before && await stillHere(before)) had++;
+        else {
+          id = b.id && !(await hasLibraryBoard(b.id)) ? b.id : uid('brd');
+          const path = await fileNewBoard(id, b.blob, title, b.thumb, b.at);
+          came++;
+          if (before) moved.splice(moved.indexOf(before), 1);
+          moved.push(path ? [print, id, path] : [print, id]);
+          // After each: stopped half way, the next try goes on from here.
+          await idbSet('kv', MOVED_KEY, moved.slice(-MOVED_MAX));
+        }
+        if (b.id && b.id === open) opens = id;
+      } catch (err) {
+        console.error('[mbrd] could not bring a board in:', err);
+        missed.push(title);
+      }
+    }
+    const cutsIn = cuts ? await bringCutouts(cuts.box, cuts.pictures) : 0;
+    job.end();
+
+    if (missed.length) {
+      await prompt({
+        title: `${some(missed.length, 'board')} did not come over`,
+        body: `${missed.slice(0, 5).join(', ')}${missed.length > 5 ? ` and ${missed.length - 5} more` : ''}. `
+          + 'Everything else is here. Nothing was removed from the website, so export '
+          + `${missed.length === 1 ? 'it' : 'them'} there and open the file here.`,
+        go: 'OK', keep: '', cancel: '', danger: false,
+      });
+    } else if (folder && ref?.path && platform.files.folder && pathKey(folderOf(ref.path)) === pathKey(folder)) {
+      // Android copies what it opens into the boards folder, where this would
+      // stand among the boards as one.
+      await platform.files.folder.trash(ref).catch(err => console.warn('[mbrd] transfer file not put away:', err));
+    }
+    // Not after "Open anyway": the board would ask the same question again.
+    if (opens && fate === 'open' && await hasLibraryBoard(opens)) await switchBoard(opens);
+    const news = [came ? some(came, 'board') : '', cutsIn ? some(cutsIn, 'cut-out') : ''].filter(Boolean).join(' and ');
+    toast((news ? `Brought in ${news}` : 'Nothing new to bring in') + (had ? `. ${some(had, 'board')} ${had === 1 ? 'was' : 'were'} here already` : ''));
+    if (answer === 'go' && wants) {
+      // A restart over a board that cannot be stored would lose its last edits.
+      if (!(await autosave())) {
+        toast('Your settings were left out, because the board here could not be saved', 'error');
+        return true;
+      }
+      applySettings(settings);
+      // Until the restart nothing may write over them, a look still waiting to be stored included.
+      freezePrefs();
+      platform.relaunch();
+    }
+    return true;
+  } catch (err) {
+    return failed('Could not bring that file in', err);
+  } finally {
+    job.end();
   }
 }
 

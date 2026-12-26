@@ -208,6 +208,20 @@ card as a plain named card, and write the file back on its next save *without*
 the gate shipped refuses the file instead, with "update mbrd". See
 `boards/<id>/` below.
 
+**The second: `transfer`** (December 2026). Not a board but everything somebody
+has on the website, in one file for the apps (`storage/transfer.ts`, made by
+*Transfer all to app*). It ends in `.mbrd` because that is the one ending the
+apps open from a double-click. Inside, beside `mimetype` and `manifest.json`:
+
+| entry | what |
+| ----- | ---- |
+| `transfer.json` | `v` (1), `boards` (`id`, `title`, `at`, `thumb` and the `file` that holds each), `open` (the id of the one on screen), `cutouts` (the box, or null) and `settings` (text by preference name; a reader takes only the names it lists itself) |
+| `packed/<n>.mbrd` | each board, whole, stored |
+| `cutouts/<key>.<ext>` | each cut-out, its small copy (`<hash>-small`) and the photo it was cut from |
+| `board.json` | an empty board. A reader looks for this file before it reads `requires`, so without it an older build says "not an mbrd board" instead of "update mbrd" |
+
+Past 700 MB of boards there is a second file, a transfer in its own right.
+
 **The title repair.** A board's name and its filename are not the same string:
 `fileNameFor()` turns spaces into underscores so the name is safe in a file
 picker. Opening a file takes `board.json`'s `title` exactly as it stands;

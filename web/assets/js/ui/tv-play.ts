@@ -4,7 +4,7 @@
 
 import { quality } from '../quality.ts';
 import { CHANNELS, tvIsOn } from '../tv.ts';
-import { dialAt, FADER, SCREEN, SET, setTvChannel, slide, tuneTv, tvChannel } from '../canvas/tv.ts';
+import { dialAt, FADER, put, say, SCREEN, SET, setTvChannel, slide, tuneTv, tvChannel } from '../canvas/tv.ts';
 import { clamp, reducedMotion, svgEl, uid } from '../util.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { BALL, BAT, COURT, isWon, newGame, play } from './tv-tennis.ts';
@@ -53,6 +53,14 @@ function drawn(w: number, h: number, at: (x: number, y: number) => [number, numb
   g.putImageData(px, 0, 0);
   return c.toDataURL();
 }
+/** The two of them, drawn the first time a box opens and kept: static, and the
+ *  map of a finger's dent. */
+let snowPic = '', dentPic = '';
+const snowHref = () => snowPic ||= drawn(200, 150, () => { const v = Math.random() ** 1.4 * 235; return [v, v, v]; });
+const dentHref = () => dentPic ||= drawn(128, 128, (x, y) => {
+  const dx = (x - 63.5) / 63.5, dy = (y - 63.5) / 63.5, r = Math.hypot(dx, dy) || 1, k = r < 1 ? Math.sin(Math.PI * r) / r * 127 : 0;
+  return [128 + dx * k, 128 + dy * k, 128];
+});
 
 /** Black and white, wrong colours, both (a green screen) or neither, times the light. */
 function colours(grey: boolean, wrong: boolean, light: number): string {
@@ -75,7 +83,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   const all = svgEl('g'), roller = svgEl('g'), shown = svgEl('g', { id: `${id}s` });
   const image = svg.querySelector('image')!;
   const still = svgEl('image', { class: 'tv-snow', width: 500, height: 375, x: SCREEN.x - 60, y: SCREEN.y - 50,
-    preserveAspectRatio: 'none', href: drawn(200, 150, () => { const v = Math.random() ** 1.4 * 235; return [v, v, v]; }) });
+    preserveAspectRatio: 'none', href: snowHref() });
   const court = svgEl('g', { transform: `translate(${SCREEN.x} ${SCREEN.y})` });
   const box = (x: number, y: number, width: number, height: number, fill = '#e9efe9') => svgEl('rect', { x, y, width, height, fill });
   const you = box(COURT.w - BAT.inset - BAT.w, 0, BAT.w, BAT.h), it = box(BAT.inset, 0, BAT.w, BAT.h), ball = box(0, 0, BALL, BALL);
@@ -102,10 +110,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   const filter = svgEl('filter', { id: `${id}f`, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB',
     x: SCREEN.x - 10, y: SCREEN.y - 10, width: SCREEN.w + 20, height: SCREEN.h + 20 });
   const matrix = svgEl('feColorMatrix', { in: 'SourceGraphic', result: 'c' });
-  const dent = svgEl('feImage', { width: BEND_R * 2, height: BEND_R * 2, preserveAspectRatio: 'none', result: 'd', href: drawn(128, 128, (x, y) => {
-    const dx = (x - 63.5) / 63.5, dy = (y - 63.5) / 63.5, r = Math.hypot(dx, dy) || 1, k = r < 1 ? Math.sin(Math.PI * r) / r * 127 : 0;
-    return [128 + dx * k, 128 + dy * k, 128];
-  }) });
+  const dent = svgEl('feImage', { width: BEND_R * 2, height: BEND_R * 2, preserveAspectRatio: 'none', result: 'd', href: dentHref() });
   const merge = svgEl('feMerge', { result: 'm' });
   merge.append(svgEl('feMergeNode', { in: 'g' }), svgEl('feMergeNode', { in: 'd' }));
   const bend = svgEl('feDisplacementMap', { in: 'c', in2: 'm', xChannelSelector: 'R', yChannelSelector: 'G', scale: 0 });
@@ -127,8 +132,8 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   function paintLook(): void {
     const b = light < 0.65 ? 0.12 + light / 0.65 * 0.88 : 1 + (light - 0.65) * 2.6;
     const plain = !keys.grey && !keys.wrong && Math.abs(b - 1) < 0.01 && !press.by && !press.v && !press.on;
-    matrix.setAttribute('values', colours(keys.grey, keys.wrong, b));
-    if (plain) all.removeAttribute('filter'); else all.setAttribute('filter', `url(#${id}f)`);
+    put(matrix, 'values', colours(keys.grey, keys.wrong, b));
+    if (plain) all.removeAttribute('filter'); else put(all, 'filter', `url(#${id}f)`);
   }
 
   function paintTune(): void {
@@ -149,15 +154,15 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
 
   function paintGame(): void {
     const g = game ?? newGame();
-    you.setAttribute('y', String(g.you - BAT.h / 2));
-    it.setAttribute('y', String(g.it - BAT.h / 2));
-    ball.setAttribute('x', String(g.x - BALL / 2));
-    ball.setAttribute('y', String(g.y - BALL / 2));
+    put(you, 'y', String(g.you - BAT.h / 2));
+    put(it, 'y', String(g.it - BAT.h / 2));
+    put(ball, 'x', String(g.x - BALL / 2));
+    put(ball, 'y', String(g.y - BALL / 2));
     ball.style.display = isWon(g) ? 'none' : '';
     hint.style.display = g.alone || played ? 'none' : '';
-    hint.setAttribute('transform', `translate(${COURT.w - BAT.inset - BAT.w - 22} ${g.you})`);
-    score[0].textContent = String(g.score.it);
-    score[1].textContent = String(g.score.you);
+    put(hint, 'transform', `translate(${COURT.w - BAT.inset - BAT.w - 22} ${g.you})`);
+    say(score[0], String(g.score.it));
+    say(score[1], String(g.score.you));
   }
 
   function tune(to: number): void {
@@ -239,13 +244,14 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
         // A loose spring, so letting go leaves the picture wobbling.
         press.v += ((goal - press.by) * 260 - press.v * 9) * dt;
         press.by += press.v * dt;
-        if (!press.on && Math.abs(press.by) < 0.004 && Math.abs(press.v) < 0.05) press.by = press.v = 0;
+        // Still, held or let go: nothing to draw until the finger moves (hold() wakes it).
+        if (Math.abs(goal - press.by) < 0.004 && Math.abs(press.v) < 0.05) { press.by = goal; press.v = 0; }
       }
-      dent.setAttribute('x', String(press.x - BEND_R));
-      dent.setAttribute('y', String(press.y - BEND_R));
-      bend.setAttribute('scale', String(-BEND * press.by));
+      put(dent, 'x', String(press.x - BEND_R));
+      put(dent, 'y', String(press.y - BEND_R));
+      put(bend, 'scale', String(-BEND * press.by));
       paintLook();
-      if (!calm && (press.on || press.by || press.v)) more = true;
+      if (press.by !== goal || press.v) more = true;
     }
     then = ms;
     if (more && !signal.aborted && !raf) raf = requestAnimationFrame(frame);

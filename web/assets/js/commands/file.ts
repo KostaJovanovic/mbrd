@@ -12,6 +12,7 @@ import {
   boardSafety, exportBoard, lastSaveFailure, newBoard,
   openBoard, packForShare, pushBoardToCloud, saveBlob, shareBoard,
   startSyncingBoard, stopSyncingBoard, storageBreakdown, storageReport, boardFolder, saveDocument,
+  transferAll,
 } from '../storage/storage.ts';
 import { shareLinkFor } from '../storage/cloud/provider.ts';
 import type { CloudFile, ShareProvider } from '../storage/cloud/provider.ts';
@@ -484,6 +485,8 @@ export function fileCommands() {
     exportSvg: () => exportPicture('svg'),
     // For Obsidian and other JSON Canvas apps.
     exportCanvas: () => exportCanvas(),
+    // Every board, the cut-outs and the settings, for the apps.
+    transferAll: () => transferAll(),
     // Dynamic import: the encoder is ~30 MB and loaded only on demand.
     optimize: () => import('../optimize/ui.ts').then(m => m.optimizeBoard()),
     discardOriginals: () => import('../optimize/ui.ts').then(m => m.discardOptimizeOriginals()),

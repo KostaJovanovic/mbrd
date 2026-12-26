@@ -340,6 +340,11 @@ export const SECTIONS: Section[] = [
         { cmd: 'export-canvas', label: 'Save as JSON Canvas', closesPanel: true,
           title: () => 'A .canvas file and its pictures, zipped, for Obsidian and other canvas apps' },
       ] },
+      // The website only: in the apps every board is a file already.
+      { type: 'buttons', advanced: true, when: () => !isDesktop(), buttons: [
+        { cmd: 'transfer-all', label: 'Transfer all to app', closesPanel: true,
+          title: () => 'One file with every board, your cut-outs and your settings. Open it in the mbrd app' },
+      ] },
       // The website only, and not once it is on an iPhone's Home Screen.
       { type: 'buttons', belowFold: true, when: () => !isDesktop() && !onHomeScreen(), buttons: [
         { cmd: 'get-app', label: 'Get the app', closesPanel: true,

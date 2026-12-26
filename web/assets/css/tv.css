@@ -58,7 +58,11 @@
 }
 .item[data-type="tv"] .item-bar { display: none; }
 .item[data-type="tv"] .item-body { overflow: visible; }
-.item[data-type="tv"] .tv { filter: drop-shadow(var(--note-shadow)); }
+/* --note-shadow with the blur doubled, which is how a drop-shadow() draws it. A
+   real drop-shadow() is worked out again for every frame of the clip. */
+.item[data-type="tv"] .tv { border-radius: 1.6% / 2.12%; box-shadow: 0 2px 12px color-mix(in srgb, var(--shade) 20%, transparent); }
+:root[data-whimsy="0"] .item[data-type="tv"] .tv { box-shadow: 0 2px 6px color-mix(in srgb, var(--shade) 16%, transparent); }
+:root:is([data-whimsy="2"], [data-quality="light"]:not([data-q-shadows]), [data-q-shadows="off"]) .item[data-type="tv"] .tv { box-shadow: none; }
 /* The ring follows the case's own corners. */
 .item-ring[data-type="tv"] { --shape-radius: 5px; }
 

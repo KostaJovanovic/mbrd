@@ -16,8 +16,9 @@ import { libraryIndex } from '../web/assets/js/storage/library.ts';
 import {
   adoptFolder, newBoard, saveDocument, compactDocument, autosave, stashCurrent,
   ensureCurrentOnShelf, switchBoard, clearAllData, setPrompt, duplicateLibraryBoard, currentBoardId,
-  openBoardVersion,
+  openBoardVersion, openFile, transferAll,
 } from '../web/assets/js/storage/storage.ts';
+import { packTransfer } from '../web/assets/js/storage/transfer.ts';
 import {
   loadBoard, markDirty, markBenchBoard, isBenchBoard, notUsersBoard,
 } from '../web/assets/js/state.ts';
@@ -100,6 +101,9 @@ test('no writer and no door touches the disk or the store', async () => {
   assert.equal(await duplicateLibraryBoard(await currentBoardId()), false, 'and copying the board on screen');
   assert.equal(await openBoardVersion({ id: 'brd-x', title: 'x', at: 1, thumb: null }, { path: 'snap\nbrd-x\n1', at: 1, size: 1 }, 'then'),
     false, 'and opening an earlier version, which would file it away');
+  assert.equal(await transferAll(), false, 'and packing everything for the app');
+  const transfer = await packTransfer({ boards: [], open: null, cuts: null, settings: {} });
+  assert.equal(await openFile(new File([transfer], 'mbrd transfer.mbrd')), false, 'and bringing it in');
 
   assert.equal(writes, 0, 'the shell was asked to write nothing');
   assert.equal(clears, 0, 'no store was cleared');

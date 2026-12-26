@@ -137,20 +137,24 @@ function showNumber(node: SVGTextElement, number: string): void {
   if (number) hiding.set(node, setTimeout(() => { node.textContent = ''; }, NUMBER_MS));
 }
 
+/** Only what differs: the same value written again still redraws the TV. */
+export const put = (node: Element, name: string, value: string) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
+export const say = (node: Element, text: string) => { if (node.textContent !== text) node.textContent = text; };
+
 /** Put what is on, or that nothing is, on one TV. */
 function paint(svg: SVGSVGElement): void {
   const on = tvIsOn(), now = CHANNELS[channel];
   const { at, picture, number } = tuned.get(svg) ?? { at: channel, picture: now.picture, number: String(channel + 1) };
   svg.classList.toggle('is-on', on);
-  svg.setAttribute('aria-label', on ? `TV, channel ${channel + 1}: ${now.name}` : 'TV, turned off');
+  put(svg, 'aria-label', on ? `TV, channel ${channel + 1}: ${now.name}` : 'TV, turned off');
   // Asked for only when it is on, so a dark TV loads nothing. A still where
   // nothing else moves, as a GIF on Light.
   const kind = quality.motion && !reducedMotion() ? 'avif' : 'webp';
-  if (on && picture) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${picture}.${kind}`);
+  if (on && picture) put(svg.querySelector('image')!, 'href', `assets/img/tv/${picture}.${kind}`);
   showNumber(svg.querySelector<SVGTextElement>('.tv-number')!, on ? number : '');
-  svg.querySelector('.tv-needle')!.setAttribute('d', `M${dialX(at)} 299v20`);
-  svg.querySelector('.tv-tuner')!.setAttribute('transform', `rotate(${at * 60 - 120} 410 299)`);
-  svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
+  put(svg.querySelector('.tv-needle')!, 'd', `M${dialX(at)} 299v20`);
+  put(svg.querySelector('.tv-tuner')!, 'transform', `rotate(${at * 60 - 120} 410 299)`);
+  say(svg.querySelector('.tv-word')!, on ? 'on' : 'off');
   for (const [i, line] of [...svg.querySelectorAll('.tv-line')].entries()) line.classList.toggle('is-lit', on && String(i + 1) === number);
 }
 

@@ -97,6 +97,46 @@ async function store({ blob, small, photo }: NewCut) {
   return { id, ...(photo && from && { photo: { id: from, x: photo.x, y: photo.y } }) };
 }
 
+/** The box and every picture it names, for the transfer file (storage/transfer.ts). Null when there is nothing in it. */
+export async function cutoutsToMove(): Promise<{ box: CutBox, pictures: Map<string, Blob> } | null> {
+  const now = await loadCutouts(), found = new Map<string, Blob>();
+  if (!now.list.length) return null;
+  const keys = [...new Set(now.list.flatMap(c => [c.id, c.id + SMALL, ...(c.photo ? [c.photo.id] : [])]))];
+  (await pictures(keys.map(key => PICTURE + key))).forEach((blob, i) => { if (blob) found.set(keys[i], blob); });
+  return { box: now, pictures: found };
+}
+
+/** Another box's cut-outs, after the ones here. One deleted here stays deleted, a group joins the one of its name,
+ *  and a picture that is not what its id says is left out. Answers how many came in. */
+export function bringCutouts(raw: unknown, from: ReadonlyMap<string, Blob>): Promise<number> {
+  const theirs = readBox(raw);
+  if (!theirs) return Promise.resolve(0);
+  const whole = async (id: string) => {
+    const blob = from.get(id);
+    return blob && await sha256(await blob.arrayBuffer()) === id ? blob : null;
+  };
+  return change(async now => {
+    const here = new Set([...now.list.map(c => c.id), ...now.gone]), came: CutOut[] = [], groups = new Map<string, string>();
+    for (const { id, group, photo, ...rest } of theirs.list) {
+      const blob = here.has(id) ? null : await whole(id), small = from.get(id + SMALL);
+      if (!blob || !small) continue;
+      const shot = photo && await whole(photo.id);
+      const pairs: [string, Blob][] = [[PICTURE + id, blob], [PICTURE + id + SMALL, small]];
+      if (photo && shot) pairs.push([PICTURE + photo.id, shot]);
+      await idbSetMany('kv', pairs);
+      const called = theirs.groups.find(g => g.id === group);
+      if (called && !groups.has(called.id)) {
+        const same = now.groups.find(g => g.name === called.name) ?? { id: uid('g').toLowerCase(), name: called.name };
+        if (!now.groups.includes(same)) now.groups.push(same);
+        groups.set(called.id, same.id);
+      }
+      came.push({ id, ...(called && { group: groups.get(called.id) }), ...rest, ...(photo && shot && { photo }) });
+    }
+    now.list.push(...came);
+    return came.length;
+  });
+}
+
 /** Put one in, first in the list, and answer its id. One already there stays where it is. */
 export function addCutout(cut: NewCut, group?: string): Promise<string> {
   return change(async now => {

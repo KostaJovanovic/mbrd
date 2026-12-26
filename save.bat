@@ -232,6 +232,13 @@ if errorlevel 1 goto stampkeepfail
 copy /y "web\sw.js" "%STAMP_SW%" >nul
 if errorlevel 1 goto stampkeepfail
 
+rem One time only. 1.0.0 was crowned at commit 966 and never went up, so the first
+rem push since is made to be 1.0.1: 1.0.0 moves to the commit before it, and the
+rem push adds no middle number. Once that is written there is no [966] to find.
+if "%CROWN%"=="MIDDLE_COMMITS" (
+  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $n=$s.Replace('export const RELEASE_COMMITS = [966];', 'export const RELEASE_COMMITS = [' + (%NEXT_COUNT% - 1) + '];'); if($n -ne $s){ [IO.File]::WriteAllText($p, $n); exit 3 }"
+  if errorlevel 3 set "CROWN=0"
+)
 rem A crown or a push: this commit becomes the next full or middle release.
 rem Its count is appended to that list in version.js, the only one there is -
 rem the label below is read from it. After the copies above, so a save that
@@ -556,7 +563,7 @@ set VERLABEL=
 for /f "delims=" %%s in ('git status --porcelain') do exit /b 0
 call :ahead
 if "%AHEAD%"=="0" exit /b 0
-for /f "delims=" %%v in ('node --input-type=module -e "import { VERSION } from './web/assets/js/version.js'; if (VERSION.endsWith('.0')) console.log(VERSION)"') do set VERLABEL=%%v
+for /f "delims=" %%v in ('node --input-type=module -e "import { VERSION } from './web/assets/js/version.js'; if (VERSION.endsWith('.0') || VERSION === '1.0.1') console.log(VERSION)"') do set VERLABEL=%%v
 exit /b 0
 
 

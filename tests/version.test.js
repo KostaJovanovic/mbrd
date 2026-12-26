@@ -23,7 +23,7 @@ test('the last number counts commits, and starts again at each full and middle r
 });
 
 test('the 1.0 release is 1.0.0, as its installers say', () => {
-  assert.equal(versionLabel(966), '1.0.0');
+  assert.equal(versionLabel(RELEASE_COMMITS[0]), '1.0.0');
 });
 
 test('the app and the installers name the same version', () => {
