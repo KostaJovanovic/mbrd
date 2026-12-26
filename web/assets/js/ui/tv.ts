@@ -73,11 +73,18 @@ export function openTv(): void {
   el('tv-big')!.replaceChildren(big);
   const power = () => { if (tvIsOn()) turnOff(big); else turnOn(big); };
   live = playTv(big, { changed: paintBox, power });
+  el('tv-keys')!.replaceChildren(...CHANNELS.map((c, i) => {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.textContent = String(i + 1);
+    key.title = c.name;
+    key.setAttribute('aria-label', `Channel ${i + 1}, ${c.name}`);
+    key.addEventListener('click', () => live?.go(i));
+    return key;
+  }));
   paintBox();
   void openModal(dlg, (signal, close) => {
     el('tv-close')!.addEventListener('click', close, { signal });
-    el('tv-prev')!.addEventListener('click', () => live?.step(-1), { signal });
-    el('tv-next')!.addEventListener('click', () => live?.step(1), { signal });
     el('tv-go')!.addEventListener('click', () => { const url = live?.spot()?.url; if (url) void openExternal(url); }, { signal });
     el('tv-power')!.addEventListener('click', power, { signal });
     el('tv-remove')!.addEventListener('click', () => { close(); removeTv(); }, { signal });
@@ -124,11 +131,13 @@ function paintBox(): void {
   el('tv-name')!.textContent = !on ? 'Turned off' : spot?.name ?? 'Static';
   el('tv-text')!.textContent = on ? spot?.text ?? 'Keep turning.'
     : tvClock().state === 'new' ? 'It comes on by itself after a while.' : 'Back in a few days.';
-  el('tv-count')!.textContent = spot?.number ? `${spot.number} of ${CHANNELS.length}` : '';
+  // SAFETY: #tv-head is an <img> in index.html.
+  const head = el('tv-head') as HTMLImageElement;
+  head.hidden = !on;
+  if (on) head.src = `assets/img/tv/${spot ? spot.picture || 'tennis' : 'snow'}-head.webp`;
+  for (const [i, key] of [...el('tv-keys')!.children].entries()) key.setAttribute('aria-pressed', String(spot?.number === String(i + 1)));
   el('tv-power-word')!.textContent = on ? 'Turn off' : 'Turn on';
-  for (const id of ['tv-kind', 'tv-nav']) el(id)!.hidden = !on;
-  el('tv-go')!.hidden = !on;
-  // Kept in its place, so nothing under the pointer moves while tuning.
-  el('tv-go')!.style.visibility = spot?.url ? '' : 'hidden';
+  for (const id of ['tv-kind', 'tv-keys']) el(id)!.hidden = !on;
+  el('tv-go')!.hidden = !on || !spot?.url;
   el('tv-remove')!.hidden = on;
 }

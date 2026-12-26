@@ -894,21 +894,14 @@
 <dialog id="tv-box" aria-labelledby="tv-name" tabindex="-1">
   <div id="tv-big"></div>
   <section id="tv-card">
+    <img id="tv-head" alt="">
     <button type="button" id="tv-close" class="sheet-btn sheet-close" aria-label="Close the TV" title="Close the TV  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
     <p id="tv-kind"></p>
     <h2 id="tv-name"></h2>
     <p id="tv-text"></p>
-    <div id="tv-nav">
-      <button type="button" id="tv-prev" class="sheet-btn" aria-label="Previous channel">
-        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
-      </button>
-      <span id="tv-count"></span>
-      <button type="button" id="tv-next" class="sheet-btn" aria-label="Next channel">
-        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg>
-      </button>
-    </div>
+    <div id="tv-keys" role="group" aria-label="Channels"></div>
     <div class="ask-row">
       <button type="button" id="tv-go" class="primary">Visit</button>
       <button type="button" id="tv-remove">Remove</button>

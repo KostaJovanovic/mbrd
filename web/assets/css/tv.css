@@ -132,12 +132,45 @@
 }
 #tv-card.is-off #tv-name { margin-right: 36px; }
 #tv-text { margin: 10px 0 16px; color: var(--ink-2); line-height: 1.5; text-wrap: pretty; }
-/* The foot: the arrows, then the buttons. */
-#tv-nav { display: flex; align-items: center; justify-content: space-between; margin: auto 0 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-#tv-nav .sheet-btn { background: var(--paper-2); color: var(--ink); }
+/* The site's own picture across the top, under the close button. */
+#tv-head {
+  flex: none;
+  display: block;
+  width: calc(100% + 36px);
+  aspect-ratio: 2.15;
+  margin: -16px -18px 14px;
+  object-fit: cover;
+  background: var(--paper-2);
+}
+#tv-head[hidden] { display: none; }
+#tv-head[src*="snow"] { image-rendering: pixelated; }
+#tv-head:not([hidden]) ~ #tv-kind { margin-right: 0; }
+#tv-card:not(.is-off) #tv-close { background: var(--paper-card); color: var(--ink); }
+/* The foot: a key for each channel, as on the set, then the buttons. */
+#tv-keys { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: auto 0 12px; }
+#tv-keys[hidden] { display: none; }
+#tv-keys button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 500 15px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-base) var(--ease-back);
+}
+@media (hover: hover) { #tv-keys button:hover { background: var(--paper-3); } }
+#tv-keys button:active { transform: scale(var(--btn-press)); }
+#tv-keys button[aria-pressed="true"] { background: var(--ink); color: var(--paper-card); }
+#tv-keys button:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: 2px; }
 #tv-box .ask-row { flex: none; }
-#tv-box .ask-row button { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
-#tv-box .ask-row button[hidden], #tv-nav[hidden] { display: none; }
+#tv-box .ask-row button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+#tv-box .ask-row button[hidden] { display: none; }
+/* Its own width beside Visit, all of it alone. */
+#tv-go:not([hidden]) ~ #tv-power { flex: none; }
 #tv-card.is-off .ask-row { margin-top: auto; }
 
 /* The TV above, the card under it with all the room that is left. */
@@ -146,7 +179,10 @@
   #tv-box[open] { flex-direction: column; gap: 12px; }
   #tv-big { width: 100%; height: auto; }
   #tv-card { flex: 0 1 auto; width: 100%; height: auto; min-height: 0; }
-  #tv-nav { margin-top: 0; }
+  #tv-keys { margin-top: 0; }
   #tv-box .ask-row button { min-height: 44px; }
-  #tv-nav .sheet-btn, #tv-close { width: 44px; height: 44px; }
+  #tv-keys button { width: 48px; height: 48px; }
+  #tv-close { width: 44px; height: 44px; }
 }
+/* Too short for a picture as well as the words. */
+@media (max-height: 420px) { #tv-head { display: none; } #tv-card #tv-kind { margin-right: 36px !important; } }

@@ -498,6 +498,14 @@ dialog > .sheet-title { margin-bottom: 10px; }
   text-wrap: balance;
   line-height: calc(18 / 14);
 }
+/* The button answers for its whole row. A press on the row's name would only
+   reach it as a click, too late to close the menu it had open. */
+.rows .field:has(> .field-picker) { position: relative; }
+.rows .field > .field-picker::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
 /* i-chevron-right as a mask: the face is rewritten on every paint. */
 .field-picker::after {
   content: '';
