@@ -10,7 +10,8 @@ import { notUsersBoard } from './onboarding.ts';
 import { readPrefJSON, readPref, writePref } from './prefs.ts';
 import { isRecord } from './util.ts';
 
-/** What the TV shows. Shipped with the app: nothing is fetched. */
+/** What the TV shows. Shipped with the app: nothing is fetched. `picture` names
+ *  an ad in assets/img/tv: the clip (.avif) and its still (.webp). */
 export type Channel = { name: string, kind: string, text: string, url: string, picture: string };
 
 export const CHANNELS: readonly Channel[] = [
@@ -98,9 +99,9 @@ export function setTvWanted(on: boolean): void {
   arriveTv();
 }
 
-/** Just beside these, level with their middle. */
+/** Just beside these, level with their middle: four tiles by three. */
 function beside(boxes: Iterable<{ x: number, y: number, w: number, h: number }>) {
-  const step = baseStep(), w = 320, h = 237;
+  const step = baseStep(), w = 4 * step, h = 3 * step;
   const all = itemBounds(boxes);
   const at = { x: all ? all.x1 + step + w / 2 : 0, y: all ? (all.y0 + all.y1) / 2 : 0, w, h };
   return board.settings.snap ? latticeBox(at, step) : at;

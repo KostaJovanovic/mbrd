@@ -55,8 +55,9 @@ button and a double click both open the pop-up. Dragging works as on any card.
   is moving *(suggested)*.
 - A paid channel will say "Sponsor" on the screen *(suggested)*.
 
-**At launch: pictures only, no clips.** So no Sound button either, until the
-first clip.
+**Each channel is a short silent ad, 8 to 9 seconds, round and round**, made in
+the look of the site it is for: not a recording of the site. No Sound button
+until the first one with sound. Light quality and reduced motion show a still.
 
 1. https://valjdakosta.com
 2. https://link.valjdakosta.com
@@ -143,9 +144,13 @@ EthicalAds is by invitation and wants 50,000 page views a month; Carbon wants
   when it comes back (`RETURN`), and putting it on a board.
 - `canvas/tv.ts`: the drawing. `ui/tv.ts`: the box, the minute per channel and
   the count of active use. `css/tv.css`. `tests/tv.test.js`.
-- A new channel is one entry in `CHANNELS` and a 640 x 480 picture in
-  `web/assets/img/tv/`. Its address also goes in `NOT_FETCHED` in
+- A new channel is one entry in `CHANNELS` and a 640 x 480 clip
+  (`.avif`) with a still of it (`.webp`) in `web/assets/img/tv/`. Its address also goes in `NOT_FETCHED` in
   `tests/csp.test.js`.
+- The ads are pages in `sponsor-tv-2026-12-26/ads/`: open one in a browser to
+  watch it, and `film.mjs` there films all five. The sites' own fonts and
+  pictures are in `ads/site/`, which is not in git.
+- It is four tiles wide and three high.
 - How it tells a sent board from one of your own: the card is stamped with the
   time every time the board is saved. A TV saved after you removed yours came
   from somebody else (or from another device of yours), and stays, dark.

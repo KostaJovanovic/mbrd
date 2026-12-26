@@ -220,7 +220,7 @@ export function defaultSize(type: string): Size {
     case 'style-tile': return { w: 256, h: 328 };
     case 'card':    return { ...SPOTLESS_SIZE };
     // As tv.ts puts it on a board.
-    case 'tv':      return { w: 320, h: 237 };
+    case 'tv':      return { w: 256, h: 192 };
     // Room for the one button above the caption plate.
     case 'archive':
     case 'folder':  return { w: 200, h: 192 };

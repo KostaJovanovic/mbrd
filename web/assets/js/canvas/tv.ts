@@ -2,8 +2,9 @@
 // in the Feed and in its own box (ui/tv.ts). Which channel is on is kept here;
 // whether it is on at all is tv.ts's.
 
+import { quality } from '../quality.ts';
 import { CHANNELS, tvIsOn } from '../tv.ts';
-import { svgEl, uid } from '../util.ts';
+import { reducedMotion, svgEl, uid } from '../util.ts';
 
 /** The drawing's own size. */
 export const TV_BOX = { w: 446, h: 330 };
@@ -54,7 +55,8 @@ function scaleLine(i: number): SVGGElement {
 /** A TV, showing what is on. paintTvs() keeps it right from then on. */
 export function buildTv(): SVGSVGElement {
   const id = uid('tv');
-  const svg = svgEl('svg', { class: 'tv', viewBox: `0 0 ${TV_BOX.w} ${TV_BOX.h}`, role: 'img' });
+  // `none`: a hair taller than drawn, so the case fills its four tiles by three.
+  const svg = svgEl('svg', { class: 'tv', viewBox: `0 0 ${TV_BOX.w} ${TV_BOX.h}`, role: 'img', preserveAspectRatio: 'none' });
 
   const defs = svgEl('defs');
   const clip = svgEl('clipPath', { id: `${id}c` });
@@ -108,8 +110,10 @@ function paint(svg: SVGSVGElement): void {
   const on = tvIsOn(), now = CHANNELS[channel];
   svg.classList.toggle('is-on', on);
   svg.setAttribute('aria-label', on ? `TV, channel ${channel + 1}: ${now.name}` : 'TV, turned off');
-  // Asked for only when it is on, so a dark TV loads nothing.
-  if (on) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${now.picture}.webp`);
+  // Asked for only when it is on, so a dark TV loads nothing. A still where
+  // nothing else moves, as a GIF on Light.
+  const kind = quality.motion && !reducedMotion() ? 'avif' : 'webp';
+  if (on) svg.querySelector('image')!.setAttribute('href', `assets/img/tv/${now.picture}.${kind}`);
   svg.querySelector('.tv-number')!.textContent = String(channel + 1);
   svg.querySelector('.tv-needle')!.setAttribute('d', `M${345 + channel * 8} 46V174`);
   svg.querySelector('.tv-word')!.textContent = on ? 'on' : 'off';
