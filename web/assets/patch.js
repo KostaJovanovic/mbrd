@@ -9,16 +9,42 @@ const strewn = [...document.querySelector('.pn-flowers template').content.childr
 const EACH = 60;   // ms from one flower coming in to the next
 const OVER = 100;  // px a flower may reach from its middle
 
+const narrow = matchMedia('(max-width: 900px)');   // patch.css: one column, so .pn is the card
+
+/** Leaves out the flowers the card covers however far the page is scrolled. */
+function thin(row) {
+  const svg = row.firstElementChild;
+  if (!svg) return;
+  const card = document.querySelector(narrow.matches ? '.pn' : '.pn-body').getBoundingClientRect();
+  const left = card.left + scrollX, top = card.top + scrollY;
+  const scale = row.offsetWidth / svg.viewBox.baseVal.width;
+  // How far down the page the slower scroll carries a flower by the end.
+  const drift = (ground.offsetHeight - innerHeight) * parseFloat(getComputedStyle(ground).getPropertyValue('--slower'));
+  for (const g of svg.children) {
+    const [at, turn] = g.transform.baseVal;
+    const w = g.firstElementChild.width.baseVal.value, h = g.firstElementChild.height.baseVal.value;
+    const cos = Math.abs(Math.cos(turn.angle * Math.PI / 180)), sin = Math.abs(Math.sin(turn.angle * Math.PI / 180));
+    const halfW = (w * cos + h * sin) / 2 * scale, halfH = (w * sin + h * cos) / 2 * scale;
+    const x = row.offsetLeft + at.matrix.e * scale, y = row.offsetTop + at.matrix.f * scale;
+    const covered = x - halfW >= left && x + halfW <= left + card.width
+      && y - halfH >= top && y + halfH + drift <= top + card.height;
+    g.style.display = covered ? 'none' : '';
+  }
+}
+
 let first = true;
 const near = new IntersectionObserver(rows => {
   for (const { target, isIntersecting } of rows) {
-    if (isIntersecting) target.append(strewn[target.dataset.n % strewn.length].cloneNode(true));
-    else target.replaceChildren();
+    if (isIntersecting) {
+      target.append(strewn[target.dataset.n % strewn.length].cloneNode(true));
+      thin(target);
+    } else target.replaceChildren();
   }
   if (!first) return;
   first = false;
   // One by one, and only those on screen take a turn. A row reached later is filled before it is seen.
   const seen = [...ground.querySelectorAll('g')].filter(g => {
+    if (g.style.display) return false;
     // Its middle, not its box: Chrome counts the whole picture each flower is cut from.
     const { e: x, f: y } = g.getScreenCTM();
     return x > -OVER && x < innerWidth + OVER && y > -OVER && y < innerHeight + OVER;
@@ -43,6 +69,7 @@ function lay() {
     near.unobserve(rows[rows.length - 1]);
     rows[rows.length - 1].remove();
   }
+  for (const row of rows) thin(row);
 }
 
 // What the scroll() timeline in patch.css does where there is one.
