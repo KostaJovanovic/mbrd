@@ -199,11 +199,15 @@ body {
    the tail of the g hangs below. */
 .pn-letters { font-size: min(calc(var(--title) * 1.52), 9.8vw); white-space: nowrap; }
 .pn-letters img { width: auto; height: 1em; }
-.pn-letters span + span img { height: 1.111em; vertical-align: -.111em; }
-/* Second in each pair: the one with white edges, for the dark. */
-.pn-letters img + img,
-:root[data-scheme="dark"] .pn-letters img { display: none; }
-:root[data-scheme="dark"] .pn-letters img + img { display: inline; }
+.pn-letters img + img { height: 1.111em; vertical-align: -.111em; }
+/* White paper cut round each letter, so it stands off the dark; thinner round the
+   name, whose letters are small enough to fill up. */
+:root[data-scheme="dark"] .pn-letters img {
+  --cut: 1.5px;
+  filter: drop-shadow(var(--cut) 0 #fff) drop-shadow(calc(var(--cut) * -1) 0 #fff)
+    drop-shadow(0 var(--cut) #fff) drop-shadow(0 calc(var(--cut) * -1) #fff);
+}
+:root[data-scheme="dark"] .pn-letters img + img { --cut: .8px; }
 .pn-when {
   display: flex;
   gap: 12px;

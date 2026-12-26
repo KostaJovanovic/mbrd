@@ -54,8 +54,7 @@ give that day the boldest codename on the page. Under its `date:` it has a line
 `letters: v1.0`, which prints the number and the codename as pictures in Collage
 letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
 `web/assets/img/`, made on /collage with no paper, no scraps, `Overlap` on, and
-one `Weight` for both. The name is set in two rows, as tall as the number. Each
-has a second picture ending in `-dark`, the same letters with the scraps on.
+one `Weight` for both. The name is set in two rows, as tall as the number.
 
 ## One group per day
 
@@ -190,7 +189,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-version: 0.921 - 1.3
+version: 0.921 - 1.4
 date: 25 December 2026
 letters: v1.0
 
