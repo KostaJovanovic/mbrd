@@ -212,10 +212,11 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   addEventListener('blur', () => { if (game) game.push = 0; }, { signal });
 
   // ── One loop, which runs only while something moves.
-  let raf = 0, then = 0, flick = 0;
+  let raf = 0, then = 0, flick = 0, nap = 0;
   function wake(): void { if (!raf && !signal.aborted) { then = 0; raf = requestAnimationFrame(frame); } }
   function frame(ms: number): void {
     raf = 0;
+    clearTimeout(nap);
     const dt = then ? Math.min(0.05, (ms - then) / 1000) : 1 / 60;
     let more = false;
     if (sweep) {
@@ -227,8 +228,8 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
     }
     if (zap > 0) { zap -= dt; if (zap <= 0) paintTune(); else more = true; }
     const much = !tvIsOn() ? 0 : zap > 0 ? 1 : reception(at).snow;
-    if (much && !calm) {
-      more = true;
+    const snowing = much > 0 && !calm;
+    if (snowing) {
       if (ms - flick > 40) {
         flick = ms;
         still.setAttribute('x', String(SCREEN.x - 10 - Math.random() * 130));
@@ -254,7 +255,10 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
       if (press.by !== goal || press.v) more = true;
     }
     then = ms;
-    if (more && !signal.aborted && !raf) raf = requestAnimationFrame(frame);
+    if (signal.aborted || raf) return;
+    if (more) raf = requestAnimationFrame(frame);
+    // Static alone jumps every 40 ms, so it sleeps through the frames between.
+    else if (snowing) nap = window.setTimeout(wake, Math.max(0, 35 - (ms - flick)));
   }
 
   // ── Hands.
@@ -434,6 +438,6 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   return {
     channel: () => last, go,
     busy: () => held > 0, wake,
-    stop() { life.abort(); cancelAnimationFrame(raf); clearTimeout(hush); rolling?.cancel(); },
+    stop() { life.abort(); cancelAnimationFrame(raf); clearTimeout(nap); clearTimeout(hush); rolling?.cancel(); },
   };
 }
