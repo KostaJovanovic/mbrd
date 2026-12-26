@@ -175,7 +175,7 @@ function locked(preload: string): WebPreferences {
 // ---------------------------------------------------------------------------
 
 /** A starting value only. The bar measures --tb-h in titlebar.css and reports it. */
-const TB_H_DEFAULT = 32;
+const TB_H_DEFAULT = 36;
 
 let mainWindow: BrowserWindow | null = null;
 let boardView: WebContentsView | null = null;
@@ -328,8 +328,8 @@ function createWindow(): BrowserWindow {
 
   if (isMac) {
     options.titleBarStyle = 'hidden';
-    // Centred in the 32px bar (--tb-h in chrome/titlebar.css).
-    options.trafficLightPosition = { x: 18, y: 10 };
+    // Centred in the 36px bar (--tb-h in chrome/titlebar.css).
+    options.trafficLightPosition = { x: 18, y: 12 };
   } else {
     // Taskbar/Alt-Tab. macOS reads the bundle icon instead.
     options.icon = iconPath();

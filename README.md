@@ -1,61 +1,101 @@
+![The word mbrd in white over a bed of colourful flowers](web/assets/img/og.jpg)
+
 # mbrd
 
-## Download
+A free, infinite mood board. Drop in pictures, video, sound, notes, links,
+colours or any other file, and put them wherever you like.
 
-**[Get the latest release](https://github.com/KostaJovanovic/mbrd/releases/latest)**
+**[Open it in your browser](https://mbrd.valjdakosta.com/)** or
+**[get the app](https://github.com/KostaJovanovic/mbrd/releases/latest)** for
+Windows, macOS, Linux and Android.
 
-| System | File | Updates |
-|---|---|---|
-| Windows | `mbrd-Windows-<version>.exe` | by themselves (the portable copy tells you) |
-| macOS | `mbrd-mac-universal-<version>.dmg` | you download the new one |
-| Linux | `mbrd-linux-x64-<version>.AppImage` | by themselves |
-| Android 7 and later | `mbrd-android-<version>.apk` | asks, then installs |
+![A board with photos, a video, a sound, links, a PDF, a 3D lamp, a font and a palette](.github/readme/first-board.jpg)
 
-Or use it in your browser at [mbrd.valjdakosta.com](https://mbrd.valjdakosta.com),
-with nothing to install. It works in Chrome, Edge, Firefox and Safari, on a
-computer or a phone.
+## What it does
 
-## What it is
+- **Takes almost any file.** Photos (HEIC and camera RAW too), video, music,
+  PDFs, Office files, fonts and twelve kinds of 3D model. What it can't draw
+  still gets a card with its name and kind.
+- **Keeps things together.** Fence cards in, join them with lines, stick notes
+  on them, or put a whole board inside another.
+- **Tidies up when asked.** Arrange, align, or nudge apart what overlaps.
+- **Remembers how you got there.** The Timeline keeps your steps and plays the
+  board back.
+- **Looks how you want.** From scrapbook to Swiss print, light or dark, with
+  colours taken from your own pictures.
+- **Works with other apps.** Opens PureRef boards and Obsidian canvases. Saves
+  as an image, PDF, SVG or Obsidian canvas.
 
-A moodboard for collecting things you like and laying them out on one canvas
-that goes on forever. Drop in pictures, video, music, 3D models, notes and
-links, move them around, group them, and keep the whole board as a single file
-you can save, send or open on another computer.
+Press `?` in the app for the keyboard shortcuts, or `S` to search every command.
 
-No account, nothing to sign up for. Your boards stay on your own device.
+**Drop a pile of files, then put them in order.**
 
-## The first time you open the app
+![Eighteen files, photos and a video and a PDF among them, land on a board, scatter, then line up in a grid](.github/readme/dropped-files.gif)
 
-The Windows installer can also set up a portable copy: one folder you can keep
-on a USB stick, with your boards inside it.
+**Every change is a step on the Timeline.** Press Play to watch the board build
+itself, or drag back to any moment.
 
-The apps are not signed with a paid certificate yet, so each system asks once:
+![A board is played back from its first card to its finished look, then the playhead is dragged back and forth](.github/readme/board-timeline.gif)
 
-- **Windows:** SmartScreen stops the first run. Click **More info**, then
-  **Run anyway**.
-- **macOS:** open it once, then go to **System Settings > Privacy & Security**
-  and click **Open Anyway**.
-- **Linux:** make the file runnable (right-click > Properties > Allow
-  executing), then open it.
-- **Android:** when Android asks, allow your browser or file manager to install
-  apps.
+**One board, from scrapbook to Swiss print, by day and by night.**
 
-## How to use it
+![The same board changes from calm to a strict grid to a scrapbook with blue stones at the sides, then goes dark](.github/readme/board-looks.gif)
 
-- **Add things** by dragging files onto the board, pasting from the clipboard,
-  or using **Add files** in the sidebar. Pasted text becomes a note.
-- **Move around** by dragging empty space. Scroll or pinch to zoom.
-- **Arrange** a board in one click: grid, masonry, spiral, by type, by date and
-  more.
-- **Group** cards by drawing a fence round them. Move the fence and everything
-  inside comes with it.
-- **Right-click** (or long-press on a phone) anything for its menu.
-- **Press S** to search for any action by name.
+| ![A light green board of flower photos, a video, a list and a 3D jug, with crystals at the sides](.github/readme/flower-board.jpg) | ![A black board of night skies, buildings, a YouTube and a Spotify card and a 3D knot, with sharp corners](.github/readme/dark-board.jpg) |
+| --- | --- |
 
-Boards save by themselves as you work. In the apps each board is a `.mbrd` file
-in `Documents/mbrd`. In the browser, use **Export** to get the file, which is
-the copy to back up or send to someone.
+**There is always more room.**
+
+<img src=".github/readme/zooming-out.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred cards">
+
+**And you can write in flowers.** [Collage letters](https://mbrd.valjdakosta.com/collage)
+makes a word out of flowers, leaves or stones.
+
+![The words flowers, autumn and stones, each made of what it says](.github/readme/collage.gif)
+
+## Your boards are yours
+
+There is no account, no tracking and no server of ours. A board is one `.mbrd`
+file with everything inside it. Rename it to `.zip` and you can read it without
+mbrd. [The format is open](research/docs/mbrd-format.md) for anyone to use.
+
+In the apps, boards are files in `Documents/mbrd`. In the browser they stay in
+the browser's storage, and clearing that deletes them, so save the ones you care
+about to a file.
+
+mbrd works offline. It goes online for updates, for a YouTube or Spotify card
+you play, for a converter if you ask it to preview a video your browser can't
+read, and for Google Drive if you connect it to share or sync a board.
+[The privacy page](https://mbrd.valjdakosta.com/privacy) has the details.
+
+## Run it yourself
+
+You need Python 3 and nothing else:
+
+```bash
+git clone https://github.com/KostaJovanovic/mbrd.git
+cd mbrd
+python tools/serve.py
+```
+
+Then open http://localhost:6273. To change the code, start with
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) and
+[how it is put together](research/docs/architecture.md).
+
+Found a bug? [Open an issue](https://github.com/KostaJovanovic/mbrd/issues).
+
+## Why it exists
+
+> One day I went to take a nap, and as I closed my eyes, a vision of this app
+> appeared. I knew I had to do it, but only after sleeping a bit first.
+> Originally made because I wanted one place (that isn't just my phone's
+> gallery) to keep all ideas for a project I had.
+
+[valjdakosta](https://valjdakosta.com)
 
 ## Licence
 
-Free software under the [GNU GPL v3 or later](LICENSE).
+[GPL-3.0-or-later](LICENSE). Fonts, icons and other borrowed parts are listed in
+[THIRD-PARTY.md](.github/THIRD-PARTY.md). The photos on the boards above are from
+[Unsplash](https://unsplash.com), and the jellyfish and lavender videos from Wikimedia
+Commons.

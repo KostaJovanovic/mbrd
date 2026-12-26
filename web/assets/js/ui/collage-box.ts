@@ -9,7 +9,7 @@ import { canvasReads } from '../canvas/surface.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { importFiles, replaceItemFile } from '../import/drop.ts';
 import type { Point } from '../geometry.ts';
-import { clearCollage, ofPicks, readRecipe, wireCollage, type Recipe } from './collage.ts';
+import { clearCollage, ofPicks, ofWords, readRecipe, wireCollage, type Recipe } from './collage.ts';
 import { holdStatus, openModal } from './dialog.ts';
 import { byId } from '../state.ts';
 
@@ -25,8 +25,9 @@ export function collageOf(id: string): Recipe | null {
 }
 
 /** Open the box, on the letters of a card when one is named, or made of the cut-outs in `picks`; those go into it when it
- *  is open already. `centre` is where a picture put on the board lands. */
-export async function openCollage(centre: () => Point, from: string | null = null, picks: readonly string[] | null = null): Promise<void> {
+ *  is open already. `centre` is where a picture put on the board lands, `words` what is in its field. */
+export async function openCollage(centre: () => Point, from: string | null = null, picks: readonly string[] | null = null,
+  words = ''): Promise<void> {
   // SAFETY: a <dialog> in index.html.
   const dlg = el('collage') as HTMLDialogElement | null;
   if (dlg?.open && picks) refresh?.(ofPicks(picks));
@@ -49,7 +50,7 @@ export async function openCollage(centre: () => Point, from: string | null = nul
   // SAFETY: an <input> in the same block.
   const word = el('collage-word') as HTMLInputElement;
   if (onTouch()) { dlg.tabIndex = -1; dlg.focus(); } else word.select();
-  refresh(from ? collageOf(from) : picks && ofPicks(picks));
+  refresh(from ? collageOf(from) : words ? ofWords(words) : picks && ofPicks(picks));
   await closed;
   letGo();
   await clearCollage();

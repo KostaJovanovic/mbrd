@@ -11,8 +11,9 @@ import { join } from 'node:path';
 
 import { WEB, read } from './helpers.js';
 import {
-  axesFromFilename, familyFor, familyFrom, fontAxes, fontIsVariable, headerFontAxes, headerFontSize,
+  axesFromFilename, faceMenu, familyFor, familyFrom, fontAxes, fontIsVariable, headerFontAxes, headerFontSize,
 } from '../web/assets/js/ui/fonts.ts';
+import { safeVars } from '../web/assets/js/ui/look.ts';
 import {
   axisStep, variationSettings,
 } from '../web/assets/js/ui/mobile-header.ts';
@@ -350,13 +351,32 @@ test('the default serif is read as Vollkorn, not as a system face further down i
   assert.deepEqual(headerFontAxes('', stack), [{ tag: 'wght', min: 400, default: 700, max: 900 }]);
 });
 
+test('a font menu sets every sans beside every serif', () => {
+  const picked = [];
+  const menu = fallback => faceMenu(fallback, face => face.value === 'Geist', face => picked.push(face.stack));
+  const [first, { cols }] = menu('"Vollkorn", "Iowan Old Style", serif');
+  // Default says what it falls to: a tier's own stack by its first family, a chosen one by its menu name.
+  assert.equal(first.label, 'Default (Vollkorn)');
+  assert.equal(menu('system-ui, -apple-system, "Segoe UI", sans-serif')[0].label, 'Default (System sans)');
+  assert.deepEqual(cols.map(col => col.map(row => row.label)), [
+    ['Sans', 'Geist', 'Helvetica', 'IBM Plex Sans', 'Overused Grotesk', 'System sans', 'Unbounded'],
+    ['Serif', 'Fraunces', 'Georgia', 'Iowan Old Style', 'Palatino', 'Playfair', 'Source Serif 4',
+      'Times New Roman', 'Vollkorn'],
+  ]);
+  assert.deepEqual(cols.flat().filter(row => row.check).map(row => row.label), ['Geist']);
+  // What a look stores has to survive the look's own filter, or the pick is lost on reload.
+  for (const row of cols.flat()) row.action?.();
+  assert.equal(picked.length, 14);
+  for (const stack of picked) assert.deepEqual(safeVars({ '--font-body': stack }), { '--font-body': stack });
+});
+
 test('only Playfair asks the masthead to open at a size of its own', () => {
   // "Playfair only" is the requirement, so the negative half matters: every
   // other face must leave the size dial alone rather than snapping it.
   assert.equal(headerFontSize('Playfair'), 15);
   for (const face of [
     'Vollkorn', 'Source Serif 4', 'Fraunces', 'Geist', 'Georgia', 'Times New Roman',
-    'Iowan Old Style', 'Palatino Linotype',
+    'Iowan Old Style', 'Palatino Linotype', 'IBM Plex Sans', 'Unbounded', 'Overused Grotesk',
   ]) assert.equal(headerFontSize(face), null, face);
   assert.equal(headerFontSize(''), null);            // Default follows the display face
   assert.equal(headerFontSize('A Dropped Face'), null);

@@ -7,7 +7,8 @@
 
   Its one inline script is index.html's pre-paint look restore, byte for byte,
   so it needs no CSP hash of its own (tests/csp.test.js). Its classes are the
-  changelog's, written by tools/gen-patch-page.mjs: rename them in both.
+  changelog's, written by tools/gen-patch-page.mjs: rename them in both. That
+  also writes the flowers, and assets/patch.js lays them down the page.
 -->
 <html lang="en">
 <head>
@@ -25,16 +26,16 @@
 <meta property="og:description" content="mbrd keeps your boards on your own computer. No account, no server of ours, no tracking.">
 <meta property="og:url" content="https://mbrd.valjdakosta.com/privacy">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://mbrd.valjdakosta.com/assets/img/og.png">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image" content="https://mbrd.valjdakosta.com/assets/img/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The mbrd wordmark on a card in the middle of a board of photos, a video, a note, a sound clip and colour swatches, joined by threads.">
+<meta property="og:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Privacy - mbrd">
 <meta name="twitter:description" content="mbrd keeps your boards on your own computer. No account, no server of ours, no tracking.">
-<meta name="twitter:image" content="https://mbrd.valjdakosta.com/assets/img/og.png">
-<meta name="twitter:image:alt" content="The mbrd wordmark on a card in the middle of a board of photos, a video, a note, a sound clip and colour swatches, joined by threads.">
+<meta name="twitter:image" content="https://mbrd.valjdakosta.com/assets/img/og.jpg">
+<meta name="twitter:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 <meta name="color-scheme" content="light">
 <link rel="stylesheet" href="assets/css/fonts.css">
 <link rel="stylesheet" href="assets/css/tokens.css">
@@ -97,7 +98,254 @@
 </script>
 </head>
 <body>
-
+<!-- Flowers: begin. Written by tools/gen-patch-page.mjs. -->
+<div class="pn-flowers" aria-hidden="true"><div class="pn-grain"></div><div class="pn-drift"></div><template>
+<svg viewBox="0 0 2560 1440">
+<g transform="translate(2186 1094) rotate(200)"><svg x="-114.5" y="-115" width="229" height="230" viewBox="677 1044 255 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(437 18) rotate(62)"><svg x="-64" y="-115" width="128" height="230" viewBox="926 1304 143 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(62 618) rotate(315)"><svg x="-79.5" y="-115" width="159" height="230" viewBox="1146 264 177 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2516 346) rotate(63)"><svg x="-20.5" y="-115" width="41" height="230" viewBox="1939 1044 46 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(756 521) rotate(246)"><svg x="-115" y="-112" width="230" height="224" viewBox="784 1564 256 249"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2465 1305) rotate(352)"><svg x="-115" y="-111.5" width="230" height="223" viewBox="1304 1564 256 248"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(392 586) rotate(103)"><svg x="-34.5" y="-115" width="69" height="230" viewBox="1590 524 77 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(7 965) rotate(271)"><svg x="-105" y="-115" width="210" height="230" viewBox="453 264 234 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1393 968) rotate(278)"><svg x="-99.5" y="-115" width="199" height="230" viewBox="1725 784 222 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(612 1179) rotate(317)"><svg x="-45.5" y="-115" width="91" height="230" viewBox="785 524 101 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(79 193) rotate(338)"><svg x="-37.5" y="-115" width="75" height="230" viewBox="243 524 84 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1326 429) rotate(214)"><svg x="-115" y="-112.5" width="230" height="225" viewBox="4 1564 256 251"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2088 718) rotate(199)"><svg x="-76" y="-114.5" width="152" height="229" viewBox="435 4 170 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1605 448) rotate(151)"><svg x="-34.5" y="-114.5" width="69" height="229" viewBox="596 1044 77 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2419 959) rotate(173)"><svg x="-63" y="-114.5" width="126" height="229" viewBox="1794 1044 141 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1952 939) rotate(117)"><svg x="-83" y="-114.5" width="166" height="229" viewBox="1155 1044 185 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(771 248) rotate(158)"><svg x="-73" y="-114.5" width="146" height="229" viewBox="161 1044 163 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(566 844) rotate(168)"><svg x="-31" y="-114.5" width="62" height="229" viewBox="545 784 69 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1506 1297) rotate(110)"><svg x="-114.5" y="-104.5" width="229" height="209" viewBox="784 2069 256 234"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1113 975) rotate(38)"><svg x="-98.5" y="-114.5" width="197" height="229" viewBox="1199 4 220 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(870 776) rotate(147)"><svg x="-114" y="-113" width="228" height="226" viewBox="1073 1304 256 253"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1998 480) rotate(78)"><svg x="-34" y="-114" width="68" height="228" viewBox="4 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1102 1382) rotate(336)"><svg x="-114" y="-109.5" width="228" height="219" viewBox="264 1819 256 246"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1016 413) rotate(242)"><svg x="-39.5" y="-114" width="79" height="228" viewBox="576 524 89 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(328 1209) rotate(84)"><svg x="-78.5" y="-114" width="157" height="228" viewBox="1545 784 176 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1133 667) rotate(71)"><svg x="-36" y="-114" width="72" height="228" viewBox="331 524 81 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1994 1297) rotate(276)"><svg x="-113.5" y="-88.5" width="227" height="177" viewBox="1044 2311 256 199"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1710 818) rotate(193)"><svg x="-78" y="-113.5" width="156" height="227" viewBox="1545 784 176 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2249 533) rotate(202)"><svg x="-113.5" y="-69.5" width="227" height="139" viewBox="264 2533 256 157"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(259 801) rotate(269)"><svg x="-113.5" y="-96" width="227" height="192" viewBox="264 2311 256 217"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(71 1240) rotate(104)"><svg x="-113.5" y="-110.5" width="227" height="221" viewBox="524 1564 256 250"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(419 261) rotate(232)"><svg x="-14.5" y="-113" width="29" height="226" viewBox="1757 1044 33 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2479 49) rotate(305)"><svg x="-113" y="-106.5" width="226" height="213" viewBox="784 1819 256 241"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1714 209) rotate(221)"><svg x="-62" y="-113" width="124" height="226" viewBox="1538 264 141 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1214 180) rotate(307)"><svg x="-20.5" y="-113" width="41" height="226" viewBox="1939 1044 46 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1720 1086) rotate(112)"><svg x="-113" y="-104.5" width="226" height="209" viewBox="264 2069 256 237"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1484 107) rotate(20)"><svg x="-26" y="-112.5" width="52" height="225" viewBox="998 1044 59 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2177 292) rotate(195)"><svg x="-112.5" y="-87.5" width="225" height="175" viewBox="1044 2311 256 199"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2550 615) rotate(69)"><svg x="-112" y="-91" width="224" height="182" viewBox="784 2311 256 208"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1904 37) rotate(238)"><svg x="-110" y="-102" width="220" height="204" viewBox="4 2069 256 238"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(191 405) rotate(140)"><svg x="-107" y="-109" width="214" height="218" viewBox="179 4 252 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(564 1417) rotate(63)"><svg x="-25" y="-108.5" width="50" height="217" viewBox="533 1044 59 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1283 1194) rotate(273)"><svg x="-108.5" y="-96.5" width="217" height="193" viewBox="1044 2069 256 228"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(919 1154) rotate(142)"><svg x="-108" y="-92" width="216" height="184" viewBox="4 2311 256 218"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1432 696) rotate(315)"><svg x="-88" y="-105" width="176" height="210" viewBox="691 264 215 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2228 1330) rotate(92)"><svg x="-71.5" y="-102" width="143" height="204" viewBox="1666 4 179 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1849 640) rotate(251)"><svg x="-27" y="-86.5" width="54" height="173" viewBox="993 524 80 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(563 413) rotate(126)"><svg x="-70" y="-80" width="140" height="160" viewBox="4 264 224 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(763 982) rotate(120)"><svg x="-24" y="-77.5" width="48" height="155" viewBox="4 1304 80 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2352 716) rotate(212)"><svg x="-40.5" y="-74.5" width="81" height="149" viewBox="768 784 139 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(403 994) rotate(2)"><svg x="-12.5" y="-74" width="25" height="148" viewBox="675 1304 43 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(658 25) rotate(41)"><svg x="-42" y="-72.5" width="84" height="145" viewBox="161 784 149 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1916 267) rotate(43)"><svg x="-68.5" y="-68.5" width="137" height="137" viewBox="677 1044 255 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(958 183) rotate(339)"><svg x="-17.5" y="-64" width="35" height="128" viewBox="1896 264 69 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(195 1066) rotate(136)"><svg x="-14" y="-61.5" width="28" height="123" viewBox="936 1044 58 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(222 57) rotate(179)"><svg x="-17" y="-61" width="34" height="122" viewBox="1969 264 72 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2225 880) rotate(105)"><svg x="-32" y="-60.5" width="64" height="121" viewBox="1399 264 135 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+</svg>
+<svg viewBox="0 0 2560 1440">
+<g transform="translate(642 1088) rotate(172)"><svg x="-81.5" y="-115" width="163" height="230" viewBox="1849 4 182 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1037 1434) rotate(264)"><svg x="-20.5" y="-115" width="41" height="230" viewBox="1707 1044 46 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(943 634) rotate(285)"><svg x="-115" y="-82" width="230" height="164" viewBox="4 2533 256 183"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2044 934) rotate(203)"><svg x="-115" y="-99" width="230" height="198" viewBox="1564 2069 256 220"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(205 13) rotate(298)"><svg x="-47" y="-115" width="94" height="230" viewBox="1543 1044 105 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1775 811) rotate(219)"><svg x="-68.5" y="-115" width="137" height="230" viewBox="4 1044 153 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(813 56) rotate(24)"><svg x="-26" y="-115" width="52" height="230" viewBox="936 1044 58 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2130 1340) rotate(50)"><svg x="-30.5" y="-115" width="61" height="230" viewBox="1287 524 68 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1850 1232) rotate(201)"><svg x="-36" y="-115" width="72" height="230" viewBox="993 524 80 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1341 822) rotate(328)"><svg x="-65.5" y="-115" width="131" height="230" viewBox="618 784 146 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2334 123) rotate(212)"><svg x="-115" y="-108" width="230" height="216" viewBox="784 1819 256 241"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(147 1133) rotate(353)"><svg x="-23" y="-115" width="46" height="230" viewBox="1652 1044 51 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(272 1340) rotate(157)"><svg x="-24.5" y="-115" width="49" height="230" viewBox="1671 524 55 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1775 45) rotate(186)"><svg x="-67" y="-115" width="134" height="230" viewBox="161 784 149 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(397 193) rotate(125)"><svg x="-114.5" y="-108" width="229" height="216" viewBox="1044 1819 256 241"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1761 338) rotate(145)"><svg x="-71" y="-114.5" width="142" height="229" viewBox="911 784 158 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1330 1095) rotate(141)"><svg x="-58" y="-114.5" width="116" height="229" viewBox="1457 524 129 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(575 1395) rotate(81)"><svg x="-53" y="-114.5" width="106" height="229" viewBox="1683 264 118 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(163 856) rotate(81)"><svg x="-114.5" y="-112.5" width="229" height="225" viewBox="1593 1304 256 252"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(250 489) rotate(336)"><svg x="-59.5" y="-114.5" width="119" height="229" viewBox="88 1304 133 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1472 1328) rotate(16)"><svg x="-114.5" y="-99" width="229" height="198" viewBox="1304 2069 256 221"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1023 178) rotate(179)"><svg x="-114.5" y="-111" width="229" height="222" viewBox="1564 1564 256 248"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(458 896) rotate(266)"><svg x="-19" y="-114.5" width="38" height="229" viewBox="675 1304 43 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2089 390) rotate(231)"><svg x="-114.5" y="-107" width="229" height="214" viewBox="1304 1819 256 239"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2513 406) rotate(91)"><svg x="-114" y="-106.5" width="228" height="213" viewBox="1564 1819 256 239"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1385 546) rotate(202)"><svg x="-30" y="-114" width="60" height="228" viewBox="604 1304 67 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1469 149) rotate(168)"><svg x="-34" y="-114" width="68" height="228" viewBox="416 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(664 621) rotate(149)"><svg x="-114" y="-88.5" width="228" height="177" viewBox="1304 2311 256 199"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1678 1039) rotate(215)"><svg x="-57.5" y="-114" width="115" height="228" viewBox="314 784 129 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2336 1141) rotate(167)"><svg x="-18" y="-114" width="36" height="228" viewBox="489 1044 40 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2257 612) rotate(40)"><svg x="-28.5" y="-113" width="57" height="226" viewBox="1077 524 65 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(821 1315) rotate(168)"><svg x="-82.5" y="-112.5" width="165" height="225" viewBox="767 4 187 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1092 988) rotate(209)"><svg x="-39" y="-112.5" width="78" height="225" viewBox="576 524 89 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2490 840) rotate(157)"><svg x="-30" y="-112" width="60" height="224" viewBox="1327 264 68 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2071 152) rotate(314)"><svg x="-112" y="-97" width="224" height="194" viewBox="1304 2069 256 221"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(5 325) rotate(353)"><svg x="-96.5" y="-112" width="193" height="224" viewBox="1199 4 220 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(800 375) rotate(317)"><svg x="-112" y="-94" width="224" height="188" viewBox="524 2311 256 215"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(386 1126) rotate(247)"><svg x="-111.5" y="-108.5" width="223" height="217" viewBox="784 1564 256 249"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(790 894) rotate(258)"><svg x="-59.5" y="-111" width="119" height="222" viewBox="1146 524 137 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1187 367) rotate(179)"><svg x="-85" y="-108.5" width="170" height="217" viewBox="722 1304 200 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1898 583) rotate(10)"><svg x="-99" y="-108.5" width="198" height="217" viewBox="1073 784 234 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1658 580) rotate(21)"><svg x="-106.5" y="-105.5" width="213" height="211" viewBox="1073 1304 256 253"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(570 359) rotate(193)"><svg x="-96" y="-103" width="192" height="206" viewBox="1423 4 239 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(18 665) rotate(110)"><svg x="-21" y="-98" width="42" height="196" viewBox="1671 524 55 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(29 1336) rotate(29)"><svg x="-31" y="-94.5" width="62" height="189" viewBox="243 524 84 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1246 1345) rotate(268)"><svg x="-93.5" y="-67" width="187" height="134" viewBox="4 2533 256 183"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1249 133) rotate(11)"><svg x="-83" y="-90.5" width="166" height="181" viewBox="453 264 234 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(438 680) rotate(184)"><svg x="-88" y="-80.5" width="176" height="161" viewBox="784 2069 256 234"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2539 1276) rotate(324)"><svg x="-44.5" y="-81" width="89" height="162" viewBox="1794 1044 141 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1134 775) rotate(211)"><svg x="-22.5" y="-79.5" width="45" height="159" viewBox="1730 524 72 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1165 596) rotate(278)"><svg x="-47.5" y="-77.5" width="95" height="155" viewBox="328 1044 157 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2492 612) rotate(136)"><svg x="-44" y="-76.5" width="88" height="153" viewBox="618 784 146 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2292 358) rotate(74)"><svg x="-75.5" y="-71.5" width="151" height="143" viewBox="524 1819 256 242"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1538 407) rotate(314)"><svg x="-22.5" y="-75.5" width="45" height="151" viewBox="1590 524 77 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1045 1216) rotate(229)"><svg x="-65" y="-74.5" width="130" height="149" viewBox="1725 784 222 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(6 73) rotate(38)"><svg x="-29.5" y="-68" width="59" height="136" viewBox="669 524 112 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2534 167) rotate(166)"><svg x="-35" y="-67.5" width="70" height="135" viewBox="88 1304 133 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1528 744) rotate(213)"><svg x="-66.5" y="-62.5" width="133" height="125" viewBox="1044 1819 256 241"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1711 1429) rotate(151)"><svg x="-44" y="-66.5" width="88" height="133" viewBox="435 4 170 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2030 1148) rotate(70)"><svg x="-42" y="-66" width="84" height="132" viewBox="161 1044 163 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(876 1074) rotate(284)"><svg x="-34" y="-65" width="68" height="130" viewBox="316 1304 134 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2251 806) rotate(186)"><svg x="-12" y="-61" width="24" height="122" viewBox="1652 1044 51 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2315 1423) rotate(97)"><svg x="-16" y="-61" width="32" height="122" viewBox="1287 524 68 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2507 1055) rotate(116)"><svg x="-60.5" y="-57" width="121" height="114" viewBox="784 1819 256 241"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2111 745) rotate(351)"><svg x="-13.5" y="-60.5" width="27" height="121" viewBox="936 1044 58 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1511 925) rotate(185)"><svg x="-14" y="-60.5" width="28" height="121" viewBox="533 1044 59 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+</svg>
+<svg viewBox="0 0 2560 1440">
+<g transform="translate(588 484) rotate(286)"><svg x="-34" y="-115" width="68" height="230" viewBox="496 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1223 148) rotate(65)"><svg x="-60" y="-115" width="120" height="230" viewBox="316 1304 134 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(749 157) rotate(280)"><svg x="-61.5" y="-115" width="123" height="230" viewBox="1146 524 137 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2495 295) rotate(157)"><svg x="-75.5" y="-115" width="151" height="230" viewBox="1806 524 168 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1118 1139) rotate(335)"><svg x="-39" y="-115" width="78" height="230" viewBox="225 1304 87 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1410 906) rotate(58)"><svg x="-40.5" y="-115" width="81" height="230" viewBox="1061 1044 90 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1946 713) rotate(261)"><svg x="-115" y="-106.5" width="230" height="213" viewBox="264 2069 256 237"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1591 543) rotate(98)"><svg x="-63.5" y="-115" width="127" height="230" viewBox="1538 264 141 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2195 173) rotate(327)"><svg x="-115" y="-93.5" width="230" height="187" viewBox="784 2311 256 208"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2370 1013) rotate(286)"><svg x="-115" y="-113" width="230" height="226" viewBox="1333 1304 256 252"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(776 1105) rotate(300)"><svg x="-15" y="-115" width="30" height="230" viewBox="1757 1044 33 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(415 1389) rotate(61)"><svg x="-32.5" y="-115" width="65" height="230" viewBox="1730 524 72 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1474 1181) rotate(61)"><svg x="-106" y="-115" width="212" height="230" viewBox="958 4 237 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1898 432) rotate(280)"><svg x="-26.5" y="-114.5" width="53" height="229" viewBox="998 1044 59 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1913 107) rotate(297)"><svg x="-31" y="-114.5" width="62" height="229" viewBox="1896 264 69 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2499 45) rotate(350)"><svg x="-42" y="-114.5" width="84" height="229" viewBox="447 784 94 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2274 483) rotate(263)"><svg x="-50" y="-114.5" width="100" height="229" viewBox="669 524 112 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(16 775) rotate(153)"><svg x="-114.5" y="-111.5" width="229" height="223" viewBox="1044 1564 256 249"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(158 435) rotate(208)"><svg x="-44.5" y="-114.5" width="89" height="229" viewBox="890 524 99 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(469 1022) rotate(264)"><svg x="-69" y="-114.5" width="138" height="229" viewBox="609 4 154 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2454 1344) rotate(124)"><svg x="-36" y="-114.5" width="72" height="229" viewBox="4 1304 80 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(825 414) rotate(223)"><svg x="-44" y="-114.5" width="88" height="229" viewBox="1441 1044 98 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2026 1023) rotate(148)"><svg x="-114.5" y="-97" width="229" height="194" viewBox="264 2311 256 217"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1787 947) rotate(104)"><svg x="-103.5" y="-114.5" width="207" height="229" viewBox="910 264 232 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(665 770) rotate(340)"><svg x="-96" y="-114" width="192" height="228" viewBox="691 264 215 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(108 1358) rotate(96)"><svg x="-30.5" y="-114" width="61" height="228" viewBox="1327 264 68 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1195 504) rotate(115)"><svg x="-104" y="-114" width="208" height="228" viewBox="1073 784 234 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(988 1389) rotate(286)"><svg x="-65" y="-114" width="130" height="228" viewBox="454 1304 146 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1660 1375) rotate(268)"><svg x="-112" y="-113.5" width="224" height="227" viewBox="179 4 252 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(482 211) rotate(66)"><svg x="-68.5" y="-113.5" width="137" height="227" viewBox="609 4 154 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(135 1063) rotate(280)"><svg x="-57" y="-113.5" width="114" height="227" viewBox="314 784 129 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1581 209) rotate(356)"><svg x="-113" y="-86.5" width="226" height="173" viewBox="1564 2311 256 195"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(3 198) rotate(56)"><svg x="-41" y="-113" width="82" height="226" viewBox="1344 1044 93 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1116 854) rotate(125)"><svg x="-38.5" y="-113" width="77" height="226" viewBox="1805 264 87 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2222 808) rotate(224)"><svg x="-101" y="-112.5" width="202" height="225" viewBox="1311 784 230 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(388 724) rotate(257)"><svg x="-56.5" y="-112" width="113" height="224" viewBox="1457 524 129 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2025 1286) rotate(295)"><svg x="-112" y="-104.5" width="224" height="209" viewBox="1564 1819 256 239"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(903 675) rotate(92)"><svg x="-38" y="-107.5" width="76" height="215" viewBox="1061 1044 90 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2476 662) rotate(49)"><svg x="-33.5" y="-106.5" width="67" height="213" viewBox="331 524 81 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1376 675) rotate(200)"><svg x="-76.5" y="-106" width="153" height="212" viewBox="1155 1044 185 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(688 1389) rotate(301)"><svg x="-105" y="-102" width="210" height="204" viewBox="1044 1564 256 249"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1629 785) rotate(286)"><svg x="-29.5" y="-99" width="59" height="198" viewBox="496 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1005 249) rotate(78)"><svg x="-83" y="-91.5" width="166" height="183" viewBox="910 264 232 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(240 189) rotate(186)"><svg x="-52" y="-86.5" width="104" height="173" viewBox="4 784 153 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(277 1221) rotate(237)"><svg x="-13" y="-83.5" width="26" height="167" viewBox="489 1044 40 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1819 1202) rotate(194)"><svg x="-54.5" y="-83" width="109" height="166" viewBox="1806 524 168 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1388 332) rotate(21)"><svg x="-24.5" y="-81" width="49" height="162" viewBox="596 1044 77 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2236 1406) rotate(295)"><svg x="-80.5" y="-74" width="161" height="148" viewBox="524 2069 256 236"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(362 499) rotate(142)"><svg x="-80" y="-62.5" width="160" height="125" viewBox="1304 2311 256 199"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(565 1234) rotate(353)"><svg x="-74" y="-72.5" width="148" height="145" viewBox="1333 1304 256 252"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(218 872) rotate(152)"><svg x="-21.5" y="-71.5" width="43" height="143" viewBox="416 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2557 840) rotate(7)"><svg x="-38" y="-71.5" width="76" height="143" viewBox="1399 264 135 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2193 1181) rotate(37)"><svg x="-69.5" y="-64.5" width="139" height="129" viewBox="1304 1819 256 239"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(913 913) rotate(244)"><svg x="-64.5" y="-62.5" width="129" height="125" viewBox="1564 1564 256 248"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2100 383) rotate(154)"><svg x="-17" y="-63.5" width="34" height="127" viewBox="545 784 69 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1660 1105) rotate(350)"><svg x="-23" y="-63.5" width="46" height="127" viewBox="447 784 94 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1292 1247) rotate(2)"><svg x="-18.5" y="-62" width="37" height="124" viewBox="4 524 76 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+</svg>
+<svg viewBox="0 0 2560 1440">
+<g transform="translate(2083 643) rotate(265)"><svg x="-84" y="-115" width="168" height="230" viewBox="767 4 187 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1686 1384) rotate(219)"><svg x="-69.5" y="-115" width="139" height="230" viewBox="84 524 155 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1885 1183) rotate(176)"><svg x="-115" y="-102.5" width="230" height="205" viewBox="1044 2069 256 228"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1819 289) rotate(191)"><svg x="-90" y="-115" width="180" height="230" viewBox="722 1304 200 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2118 142) rotate(155)"><svg x="-100.5" y="-115" width="201" height="230" viewBox="4 264 224 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(914 981) rotate(90)"><svg x="-115" y="-98" width="230" height="196" viewBox="4 2311 256 218"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(751 773) rotate(206)"><svg x="-115" y="-106" width="230" height="212" viewBox="524 2069 256 236"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2524 524) rotate(178)"><svg x="-115" y="-112" width="230" height="224" viewBox="524 1564 256 250"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1411 795) rotate(343)"><svg x="-115" y="-110.5" width="230" height="221" viewBox="4 1819 256 246"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(671 253) rotate(259)"><svg x="-76.5" y="-115" width="153" height="230" viewBox="4 4 171 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(976 226) rotate(249)"><svg x="-32.5" y="-115" width="65" height="230" viewBox="1969 264 72 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1836 823) rotate(101)"><svg x="-115" y="-87.5" width="230" height="175" viewBox="1564 2311 256 195"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1847 548) rotate(25)"><svg x="-68.5" y="-114.5" width="137" height="229" viewBox="4 784 153 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(143 982) rotate(98)"><svg x="-29" y="-114.5" width="58" height="229" viewBox="1077 524 65 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(810 1300) rotate(23)"><svg x="-114.5" y="-106.5" width="229" height="213" viewBox="4 2069 256 238"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2188 1438) rotate(192)"><svg x="-97" y="-114.5" width="194" height="229" viewBox="232 264 217 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1349 15) rotate(221)"><svg x="-114.5" y="-108.5" width="229" height="217" viewBox="524 1819 256 242"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(521 898) rotate(14)"><svg x="-80" y="-114.5" width="160" height="229" viewBox="1666 4 179 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2524 1219) rotate(120)"><svg x="-114.5" y="-112" width="229" height="224" viewBox="264 1564 256 250"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2215 384) rotate(287)"><svg x="-114.5" y="-70" width="229" height="140" viewBox="264 2533 256 157"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2379 924) rotate(190)"><svg x="-41.5" y="-114.5" width="83" height="229" viewBox="1344 1044 93 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1588 409) rotate(30)"><svg x="-114.5" y="-96" width="229" height="192" viewBox="524 2311 256 215"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(495 638) rotate(26)"><svg x="-70" y="-114.5" width="140" height="229" viewBox="328 1044 157 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1151 758) rotate(301)"><svg x="-62" y="-114.5" width="124" height="229" viewBox="768 784 139 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(475 1144) rotate(298)"><svg x="-60.5" y="-114.5" width="121" height="229" viewBox="1399 264 135 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(113 684) rotate(343)"><svg x="-102.5" y="-114" width="205" height="228" viewBox="1311 784 230 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1185 1178) rotate(312)"><svg x="-42" y="-114" width="84" height="228" viewBox="1359 524 94 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(221 437) rotate(53)"><svg x="-39" y="-114" width="78" height="228" viewBox="1805 264 87 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(82 1274) rotate(190)"><svg x="-26.5" y="-114" width="53" height="228" viewBox="533 1044 59 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1500 1061) rotate(218)"><svg x="-106" y="-113.5" width="212" height="227" viewBox="1423 4 239 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1193 488) rotate(344)"><svg x="-64.5" y="-113.5" width="129" height="227" viewBox="454 1304 146 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(757 532) rotate(77)"><svg x="-113" y="-109.5" width="226" height="219" viewBox="1304 1564 256 248"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1068 1428) rotate(230)"><svg x="-29.5" y="-113" width="59" height="226" viewBox="604 1304 67 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(11 300) rotate(193)"><svg x="-80" y="-112.5" width="160" height="225" viewBox="1849 4 182 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2176 1192) rotate(21)"><svg x="-43.5" y="-112.5" width="87" height="225" viewBox="890 524 99 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2026 969) rotate(250)"><svg x="-111" y="-109.5" width="222" height="219" viewBox="1593 1304 256 252"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(401 205) rotate(228)"><svg x="-43.5" y="-109.5" width="87" height="219" viewBox="785 524 101 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2476 254) rotate(248)"><svg x="-75.5" y="-109" width="151" height="218" viewBox="1146 264 177 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1268 241) rotate(232)"><svg x="-64.5" y="-106" width="129" height="212" viewBox="84 524 155 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2339 683) rotate(114)"><svg x="-98.5" y="-106" width="197" height="212" viewBox="958 4 237 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1627 705) rotate(319)"><svg x="-63" y="-105.5" width="126" height="211" viewBox="4 1044 153 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1410 1274) rotate(161)"><svg x="-69" y="-103.5" width="138" height="207" viewBox="4 4 171 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(692 1064) rotate(229)"><svg x="-99.5" y="-97.5" width="199" height="195" viewBox="4 1564 256 251"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(186 147) rotate(223)"><svg x="-34.5" y="-93.5" width="69" height="187" viewBox="1359 524 94 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1604 175) rotate(232)"><svg x="-91" y="-78.5" width="182" height="157" viewBox="1564 2069 256 220"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1245 967) rotate(337)"><svg x="-54.5" y="-88.5" width="109" height="177" viewBox="911 784 158 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(975 527) rotate(305)"><svg x="-35" y="-85.5" width="70" height="171" viewBox="1543 1044 105 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1400 567) rotate(41)"><svg x="-71.5" y="-84.5" width="143" height="169" viewBox="232 264 217 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(310 774) rotate(147)"><svg x="-81" y="-79.5" width="162" height="159" viewBox="264 1564 256 250"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2553 734) rotate(147)"><svg x="-13.5" y="-76" width="27" height="152" viewBox="1707 1044 46 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1848 47) rotate(279)"><svg x="-76" y="-73" width="152" height="146" viewBox="264 1819 256 246"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(258 1155) rotate(14)"><svg x="-34" y="-74" width="68" height="148" viewBox="1683 264 118 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(2022 445) rotate(60)"><svg x="-24" y="-71.5" width="48" height="143" viewBox="225 1304 87 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1694 1050) rotate(165)"><svg x="-24.5" y="-64.5" width="49" height="129" viewBox="1441 1044 98 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1311 1434) rotate(109)"><svg x="-62" y="-59.5" width="124" height="119" viewBox="4 1819 256 246"><image href="assets/img/collage/flowers.avif"/></svg></g>
+<g transform="translate(1639 907) rotate(170)"><svg x="-34.5" y="-61.5" width="69" height="123" viewBox="926 1304 143 256"><image href="assets/img/collage/flowers.avif"/></svg></g>
+</svg>
+</template></div>
+<!-- Flowers: end -->
 <main class="pn">
  <div class="pn-side">
   <!-- The way out, where /patch puts it. A link and not the app's own menu
@@ -112,7 +360,7 @@
 
   <header class="pn-head">
     <h1 class="pn-title">Privacy</h1>
-    <p class="pn-lede">What mbrd does with your things, which is nothing at all - and this is the long way of saying so.</p>
+    <p class="pn-lede">We do nothing with your things. This page gives you the details.</p>
     <!-- The changelog's tally counts releases; the only numbers this page has
          are zeroes, so it states them as the three absences it is really about,
          and the date it last changed. -->
@@ -120,7 +368,7 @@
       <span>no account</span>
       <span>no server of ours</span>
       <span>no tracking</span>
-      <span>last changed 7 October 2026</span>
+      <span>last changed 26 December 2026</span>
     </p>
   </header>
  </div>
@@ -130,85 +378,173 @@
    <li class="pn-sec">
      <header class="pn-sec-head"><h2 class="pn-name">Your things</h2></header>
      <p>
-      There is no account and no server that holds your work. On the web, mbrd
-      runs in your browser and keeps your boards in your browser's storage on
-      your own computer; saving a board writes a <code>.mbrd</code> file
-      wherever you choose to put it. In the desktop and Android apps every board
-      is a file in a folder of your own, <code>Documents/mbrd</code> unless you
-      chose another, and the app keeps a few earlier copies of each beside them,
-      in a hidden <code>.autosave</code> folder, in case a save goes wrong. On
-      the web the browser keeps a few earlier copies of a board you are working
-      on, in the same storage as the board. We collect nothing at all - no analytics,
-      no tracking pixels, no cookies, no fingerprinting, no error reporting.
-      <em>Report a problem</em> only copies some details to your clipboard and
-      opens the issues page; what you paste there is up to you.
+      mbrd has no accounts, and no server of ours holds your work. Your boards
+      are in one of these places:
+     </p>
+     <ul class="pn-notes">
+      <li><span><strong>On the web,</strong> mbrd runs in your browser and keeps
+       your boards in the browser's storage, on your own device. It also keeps a
+       few earlier copies of a board that you work on, in the same storage. When
+       you save a board, mbrd writes a <code>.mbrd</code> file to the place that
+       you choose.</span></li>
+      <li><span><strong>In the desktop and Android apps,</strong> each board is a
+       file in your own folder, <code>Documents/mbrd</code>. The app keeps a few
+       earlier copies of each board there too, in a hidden <code>.autosave</code>
+       folder, in case a save fails.</span></li>
+      <li><span><strong>In a portable copy on Windows,</strong> the boards are in
+       the copy's own folder.</span></li>
+      <li><span><strong>On Android, if you do not let the app use your files,</strong>
+       the boards are in the app's private storage.</span></li>
+     </ul>
+     <p>
+      We collect nothing: no analytics, no tracking pixels, no cookies, no
+      fingerprinting, and no error reports. <em>Report a problem</em> only copies
+      some details to your clipboard and opens the issues page. You decide what
+      you paste there.
      </p>
      <p>
-      The other half of that promise is that we have no backup of anything. On
-      the web, clearing your browser's data for this site deletes your boards,
-      and Safari deletes a site's storage by itself when you have not visited it
-      for seven days, so save anything you would be sorry to lose to a file.
+      <strong>The TV.</strong> From time to time, a small TV stands on the board.
+      It shows our own things and our friends' things. If a sponsor pays for a
+      channel, the TV says so. Its pictures come with mbrd, so it contacts
+      nobody. A page opens only if you press <em>Visit</em>. To know when to come
+      on, mbrd counts the minutes that you use it. That count stays on your
+      device. You can turn the TV off in the settings.
+     </p>
+     <p>
+      We have no backup of your boards, so save a file of each board that you do
+      not want to lose. On the web, you delete your boards if you clear your
+      browser's data for this site. Safari deletes a site's storage by itself if
+      you do not visit the site for seven days.
+     </p>
+     <p>
+      Android can make a backup of its own, if backup is on for your phone. It can
+      copy the app's settings, and any boards in the app's private storage, to
+      your Google account. It does not copy the boards in
+      <code>Documents/mbrd</code>.
      </p>
    </li>
 
    <li class="pn-sec">
      <header class="pn-sec-head"><h2 class="pn-name">The network</h2></header>
      <p>
-      This is every place mbrd reaches, and what each one sees.
+      This is each place that mbrd connects to, and what that place sees.
      </p>
+     <ul class="pn-notes">
+      <li><div>
+        <p>
+         <strong>Cloudflare, our host.</strong> Cloudflare sends you the website
+         as static files. It sees the traffic that it gets, as every web server
+         does. We added no logs of our own. An open tab also asks Cloudflare for a
+         newer version of mbrd every 15 minutes, and when you come back to the
+         tab. These requests contain nothing about your boards.
+        </p>
+      </div></li>
+      <li><div>
+        <p>
+         <strong>GitHub.</strong> The desktop and Android apps ask GitHub for a
+         newer version about one time each day. The desktop app downloads it when
+         you press <em>Update</em>. The Android app downloads it immediately,
+         unless Data Saver is on, and installs it when you press <em>Update</em>.
+        </p>
+        <p>
+         If you turn off <em>Check for updates automatically</em>, the app asks
+         only when you press <em>Check for updates</em>. These requests contain
+         nothing about your boards.
+        </p>
+      </div></li>
+      <li><div>
+        <p>
+         <strong>YouTube and Spotify.</strong> A YouTube or Spotify card contacts
+         nobody until you press play. Then it loads the player of that service.
+         The YouTube player comes from YouTube's no-cookie address. The service
+         sees the request, the same as if you opened the video or track in a tab.
+        </p>
+        <p>
+         If the card has no title yet, it also asks the service for the title, and
+         Spotify for the cover. It keeps them, so it does not ask again.
+        </p>
+      </div></li>
+      <li><div>
+        <p>
+         <strong>jsDelivr.</strong> If you add a video that mbrd cannot read by
+         itself, mbrd downloads a converter from this public code library to make
+         the preview. It tells you during the download. The converter comes to
+         your device, and your video never goes to jsDelivr.
+        </p>
+      </div></li>
+      <li><div>
+        <p>
+         <strong>Hugging Face.</strong> The first time that you remove a background
+         in the desktop app, the app downloads a better cut-out model from this
+         public model library. The model is about 220 MB. The app downloads it
+         only if your computer can run it, and then keeps it.
+        </p>
+        <p>
+         The app makes the cut-out on your own computer and never sends the
+         picture. The website and the Android app use a smaller model that comes
+         with mbrd.
+        </p>
+      </div></li>
+      <li><div>
+        <p>
+         <strong>Google Drive.</strong> mbrd uses Google Drive only if you connect
+         it, or if you open a link that somebody shared. <em>Share link</em>
+         uploads the board to your own Drive, as a file in your account, and gives
+         you a link to it. <em>Save to cloud</em> keeps a board in your Drive and
+         uploads it again after each change, so you can open it on another
+         computer.
+        </p>
+        <p>
+         You sign in with Google, and mbrd never sees your password. On the web,
+         you sign in on Google's own page. In the desktop app, you sign in through
+         your usual browser. On Android, you use your phone's account sheet.
+        </p>
+        <p>
+         Google then gives mbrd a pass that stops after about one hour. mbrd
+         forgets the pass earlier if you close the tab or the app, or if you press
+         <em>Log out</em>. With the pass, mbrd can open only the files that mbrd
+         made.
+        </p>
+        <p>
+         Your data goes from you to Google and to nobody else. It does not pass
+         through us, because we run no server. The terms that you already have with
+         Google apply to it.
+        </p>
+        <p>
+         The files stay in your Drive until you remove them. <em>Shared links</em>
+         shows what you shared. There, <em>Stop sharing</em> closes a link and moves its
+         file to your Drive trash. <em>Remove all from Drive</em> does the same for
+         everything that mbrd put there.
+        </p>
+        <p>
+         A share link works for anyone who has it, and they do not need an account.
+         Thus, the board is only as private as the people you send the link to. If
+         somebody already opened a copy, that copy stays with them.
+        </p>
+        <p>
+         When somebody opens a share link, the board comes directly from Google,
+         and Google sees that request. The link opens our website and has the
+         file's name in its address. Thus, our host sees that name, but not the
+         board.
+        </p>
+      </div></li>
+     </ul>
      <p>
-      <strong>Our host.</strong> The website is served by Cloudflare as static
-      files, and it sees the traffic that reaches it the way every web server
-      does; we have added no logging of our own on top. An open tab also asks it
-      for a newer version of the app every quarter of an hour and when you come
-      back to the tab. The desktop and Android apps instead ask GitHub, about
-      once a day, whether a newer release is out, and download it from GitHub
-      when you press Update. Turning off <em>Check for updates
-      automatically</em> stops the daily question; the app then asks only when
-      you press <em>Check for updates</em>. Those requests carry nothing about
-      your boards.
-     </p>
-     <p>
-      <strong>YouTube and Spotify.</strong> A card for a YouTube video or a
-      Spotify track asks nothing of anyone until you press play. Pressing play
-      loads their player, the YouTube one from its no-cookie host, and they
-      then see the request the way they would if you opened it in a tab. At
-      that moment the card also asks the service for its title, and Spotify for
-      its cover, if it has none yet, and keeps them so it never asks again.
-     </p>
-     <p>
-      <strong>jsDelivr.</strong> Making a preview for a video your browser
-      cannot read downloads a converter from this public code mirror, once you
-      ask for it. The converter comes to the video, never the other way round.
-     </p>
-     <p>
-      <strong>Google Drive</strong>, only once you connect it. <em>Share
-      link</em> uploads the board to your own Drive, as a file in your account,
-      and gives you a link to it. <em>Save to cloud</em> keeps a board there and
-      uploads it again after each change, so it can open on another computer. Signing in happens on
-      Google's own page. None of it passes through anything of ours - we run no
-      server and have nowhere to put it - so what leaves your computer goes from
-      you to Google and nowhere else, under whatever terms you already have with
-      them. A share link works for anyone who has it and needs no account, so it
-      is as private as the people you send it to. The files stay in your Drive
-      until you delete them there, and the permission mbrd asks for reaches only
-      the files mbrd itself made.
-     </p>
-     <p>
-      If you never play a YouTube or Spotify card and never connect Drive,
-      nothing about your boards leaves your machine.
+      If you never play a YouTube or Spotify card, never connect Drive, and have
+      no Android backup, nothing about your boards leaves your device.
      </p>
    </li>
 
    <li class="pn-sec">
      <header class="pn-sec-head"><h2 class="pn-name">The rest</h2></header>
      <p>
-      There is no account to create and nothing is gathered, so a child's data is
-      treated no differently from anybody else's - neither is collected. If any
-      of this ever stops being true, this page changes first and the date at the
-      top changes with it. mbrd is free software, and
+      We collect no data from anyone. If anything here
+      stops being true, we change this page first, and the date at the top with it.
+     </p>
+     <p>
+      mbrd is free software, and
       <a href="https://github.com/KostaJovanovic/mbrd">its source</a> is public,
-      so you do not have to take our word for any of it. Questions go to
+      so you can check all of this yourself. If you have a question, ask it on
       <a href="https://github.com/KostaJovanovic/mbrd/issues">the project's issues page</a>.
      </p>
    </li>
@@ -221,6 +557,6 @@
 
  </div>
 </main>
-
+<script type="module" src="assets/patch.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 // Orphans are reported, never offered for deletion.
 
 import {
-  board, byId, select, timelineHashes, timelinePlaying, timelineAt, timelineSteps,
+  board, byId, isTv, select, timelineHashes, timelinePlaying, timelineAt, timelineSteps,
   discardOriginals, replaceOldVersions,
 } from '../state.ts';
 import { toast } from '../notify.ts';
@@ -114,6 +114,7 @@ export function boardInventory(): Inventory {
 
   const counts = new Map<string, number>();
   for (const item of board.items) {
+    if (isTv(item)) continue;
     counts.set(item.type, (counts.get(item.type) || 0) + 1);
   }
 
@@ -160,7 +161,7 @@ export function boardInventory(): Inventory {
   return {
     kinds: [...counts].map(([type, count]) => ({ type, count }))
       .sort((a, b) => b.count - a.count || (a.type < b.type ? -1 : 1)),
-    items: board.items.length,
+    items: board.items.filter(i => !isTv(i)).length,
     binned: board.trash.length,
     bytes,
     assets: all.length,

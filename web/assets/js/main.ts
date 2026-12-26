@@ -78,6 +78,9 @@ import { initSearch } from './ui/search.ts';
 import { initColourVision } from './ui/colour-vision.ts';
 import { initAppIcon } from './ui/app-icon.ts';
 import { initIdle } from './ui/idle.ts';
+import { initTv } from './ui/tv.ts';
+import { arriveTv } from './tv.ts';
+import { TV_ID } from './board-model.ts';
 import { initBackfill } from './optimize/backfill.ts';
 import { initScaleBar } from './ui/scalebar.ts';
 import { initDrawer } from './ui/drawer.ts';
@@ -89,7 +92,7 @@ import { initPen } from './canvas/pen.ts';
 import { initFlyouts } from './ui/flyout.ts';
 import { initPalette } from './ui/palette.ts';
 import { initStickerWindow } from './ui/sticker-window.ts';
-import { handAccent, initAppearance, matchPigment, resetLook, setWhimsy } from './ui/appearance.ts';
+import { flushLook, handAccent, initAppearance, matchPigment, resetLook, setWhimsy } from './ui/appearance.ts';
 import { markShade } from './ui/shade.ts';
 import { initFonts } from './ui/fonts.ts';
 import { initMobileHeaderEditor, isPanelOpen as isHeaderPanelOpen, closePanel as closeHeaderPanel, styleFeedMasthead } from './ui/mobile-header.ts';
@@ -112,6 +115,7 @@ import { initHud, paintZoom, paintSnap, paintTilt, paintCount } from './ui/hud.t
 import { initBoardTitle } from './ui/board-title.ts';
 import { initBoardActions, resetSave, restartApp } from './ui/board-actions.ts';
 import { initWebUpdate } from './ui/web-update.ts';
+import { closeSitePage, initSitePages } from './ui/site-page.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -199,6 +203,7 @@ bridge?.onCommand(name => {
     console.warn('[mbrd] the menu asked for a command that is not here:', name);
     return;
   }
+  if (name !== 'patchNotes') closeSitePage();
   void started.then(() => run(), () => run());
 });
 
@@ -377,6 +382,7 @@ setRevealInFeed(revealInFeed);
 // Skipped on /patch: idle fade would hide the only controls on a prose page.
 // And on #bench, where a fade landing mid-scenario would be measured.
 if (!isPatch && !benchPage) initIdle(vp);
+if (!isPatch && !benchPage) initTv(vp);
 // Skipped on /patch: backfill writes to the board, which the changelog must not.
 // And on #bench: its work in the background would be in every scenario's frames.
 if (!isPatch && !benchPage) initBackfill();
@@ -513,6 +519,8 @@ bus.on('board:load', () => {
   ensureTitleCard();
   // Same: hints seeded here, not in loadBoard().
   ensureGhostCards();
+  // Beside all of it, if this is its time.
+  arriveTv(true);
   // New board may bring its own look — flush resolved colour caches.
   forgetLookInk();
   resetItems();
@@ -682,9 +690,11 @@ const started = (async function start() {
     if (notFound) setTitle('Not found');
     ensureTitleCard();
     const ghosts = ensureGhostCards({ notFound });
+    arriveTv(true);
     const seeded = [
       ...(isTitleHidden() ? [] : [TITLE_ID]),
       ...ghosts,
+      ...(byId(TV_ID) ? [TV_ID] : []),
     ];
     if (seeded.length) bus.emit('items', { added: seeded, removed: [] });
     // After seeding — mounting cards emits 'items' and would re-enter.
@@ -872,6 +882,7 @@ if ('launchQueue' in window) {
     if (!files?.length) return;
     try {
       await started;
+      closeSitePage();
       await openFile(await files[0].getFile(), refForHandle(files[0]));
     } catch (err) { console.warn('[mbrd] launch file:', err); }
   });
@@ -888,11 +899,14 @@ platform.lifecycle.onOpenFiles(files => {
   void (async () => {
     try {
       await started;
+      closeSitePage();
       if (boardFile) await openFile(boardFile.file, boardFile.ref);
       if (content.length) await importFiles(content, vp.centreWorld());
     } catch (err) { console.warn('[mbrd] open file:', err); }
   })();
 });
+
+initSitePages({ flushLook, checkUpdates: () => { void cmds.checkUpdates(); } });
 
 // The phone's Back (Android, or webBack() in platform.ts): close the top layer
 // as Escape would, and answer whether anything closed. A synthetic key does not

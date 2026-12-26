@@ -60,6 +60,9 @@ test('negatives keep their sign and their unit', () => {
   // Coordinates are signed, so this is common in the HUD.
   assert.equal(formatMm(-85), '-8.5 cm');
   assert.equal(formatMm(-MM_PER_INCH * 18, 'imperial'), '-1 ft 6 in');
+  // One that rounds to nothing has no sign to keep.
+  assert.equal(formatMm(-0.004), '0 mm');
+  assert.equal(formatMm(-0.004, 'imperial'), '0 in');
 });
 
 test('trailing zeros are dropped so a dragged readout stops jittering', () => {

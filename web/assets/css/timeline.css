@@ -15,8 +15,8 @@
   align-items: center;
   gap: 8px;
   /* The panels' side inset (sidebar.css). */
-  padding: 4px max(var(--panel-inset), env(safe-area-inset-right))
-           max(4px, env(safe-area-inset-bottom)) max(var(--panel-inset), env(safe-area-inset-left));
+  padding: 4px calc(var(--panel-inset) + env(safe-area-inset-right))
+           calc(4px + env(safe-area-inset-bottom)) calc(var(--panel-inset) + env(safe-area-inset-left));
   min-height: var(--chrome-button-h);
   border-top: var(--hairline) solid var(--panel-edge);
   background: var(--paper-card);
@@ -201,9 +201,28 @@
   cursor: pointer;
   scroll-snap-align: start;
 }
+/* A run of like steps and a date take two columns and the gap between, so the
+   track still scrolls in whole steps. */
+#timeline-strip :is(.tl-run, .tl-day) { width: calc(2 * var(--tl-cell) + var(--tl-gap)); }
+/* Across the edge of the view: not drawn until there is room for all of it. */
+#timeline-strip .is-cut > * { visibility: hidden; }
+
+/* The date a new day starts under, level with the marks. */
+#timeline-strip .tl-day {
+  position: relative;
+  flex: 0 0 auto;
+  height: calc(var(--tl-cell) + var(--tl-foot));
+  line-height: var(--tl-cell);
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--t-tiny);
+  color: var(--ink-3);
+  scroll-snap-align: start;
+}
+
 /* The baseline: a segment per step that meets its neighbours' in the gaps,
    so it scrolls with the marks. It starts and ends under the outer marks. */
-#timeline-strip .tl-step::before {
+#timeline-strip :is(.tl-step, .tl-day)::before {
   content: '';
   position: absolute;
   bottom: 0;
@@ -250,6 +269,15 @@
               transform var(--dur-fast) var(--ease);
 }
 #timeline-strip .tl-step .tl-dot .ico { width: 14px; height: 14px; }
+/* How many, beside the glyph. */
+#timeline-strip .tl-run .tl-dot {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: 4px;
+  width: calc(100% - var(--tl-cell) + var(--tl-mark));
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
 /* Hover is an ink veil, not another paper ground. */
 @media (hover: hover) {
   /* No scale: the scroller clips above its marks. */
@@ -311,6 +339,28 @@
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* What the mark under the pointer did, and when. On <body>, over the furniture. */
+.tl-tip {
+  position: fixed;
+  z-index: var(--z-status);
+  display: flex;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: min(var(--bar-in), 8px);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-1);
+  font-size: var(--t-small);
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tl-tip[hidden] { display: none; }
+.tl-tip > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.tl-tip > :last-child { flex: none; color: var(--ink-3); }
+.tl-tip > :empty { display: none; }
 
 /* Stale history: steps do not add up to the current board. */
 #timeline-strip.is-stale .tl-track { opacity: 0.4; pointer-events: none; }

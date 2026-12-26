@@ -12,8 +12,8 @@ import {
   copyItems, pasteItems, clipboardSize, canCopyItems,
   setBoardMode as selectBoardMode,
   restoreTitleCard, resetTitlePosition,
-  isFurniture, isRider, isFence, isLocked, setArrangement,
-  addItems,
+  isFurniture, isTv, isRider, isFence, isLocked, setArrangement,
+  addItems, renameBoard,
   snapshotGeom, applyGeom, commitGeom,
   declareOp, registerOp,
   stuckFollowers, stuckTo, stuckPlacement, fenceOf, fenceBox, baseStep,
@@ -47,6 +47,8 @@ import { filesFrom } from './import/drop.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
+import { openTv } from './ui/tv.ts';
+import { setTv, tvIsOn } from './tv.ts';
 import { openContextMenu, openAnchored, justDismissed, close as closeMenu } from './ui/menu.ts';
 import { tourEditing } from './ui/tour-edit.ts';
 import { tourActive } from './ui/tour.ts';
@@ -271,6 +273,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     if (items.length) vp.fit(items, 120, travelMs());
   };
 
+  const addLinkTyped = (typed: string) => {
+    const url = linkTyped(typed);
+    if (!url) { toast('That is not an address this can open', 'error'); return; }
+    addLink(freeCentre(), url);
+  };
+
   // Opened over the wallpaper editor, the box puts what is chosen in the wallpaper there.
   const inEditor = () => document.documentElement.classList.contains('is-wallpaper-edit');
   setCutHost({
@@ -328,11 +336,9 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
         field: { placeholder: 'https://example.com', type: 'url' },
       });
       // null = cancelled or empty.
-      if (!typed) return;
-      const url = linkTyped(typed);
-      if (!url) { toast('That is not an address this can open', 'error'); return; }
-      addLink(freeCentre(), url);
+      if (typed) addLinkTyped(typed);
     },
+    addLinkTyped,
     /** The address a link card points at, or null for anything that is not a
      *  link carrying a valid http(s) URL. Guards the menu's Properties row. */
     linkURLOf: (id: string) => {
@@ -423,7 +429,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
 
     // Two commands (all vs selection) so each is honest about what it touches.
     // Ghosts excluded — they are about to leave and should not get slots.
-    rearrange: () => rearrange(board.items.filter(i => i.type !== 'ghost')),
+    rearrange: () => rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i))),
     // Overlaps pushed apart, the board's shape kept - see nudgeBoard().
     nudgeBoard: () => nudgeBoard(),
     // The same, narrowed: the selection pushed apart and off everything else,
@@ -436,7 +442,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     arrangement: () => board.arrangement,
     arrangeAs: (name: string) => {
       setArrangement(name);
-      rearrange(board.items.filter(i => i.type !== 'ghost'));
+      rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i)));
     },
     // Command route so canvas/ (hint card dial) can set whimsy without importing ui/.
     setWhimsy: (level: number | string) => setWhimsy(level),
@@ -503,6 +509,10 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     restoreTitle: () => restoreTitleCard(),
     // Title card has its own context menu (no copy/duplicate; edit style, reset).
     isTitleCard: (id: string) => byId(id)?.type === 'title',
+    isTvCard: (id: string) => isTv(byId(id)),
+    lookAtTv: () => openTv(),
+    tvIsOn: () => tvIsOn(),
+    turnTv: (on: boolean) => setTv(on ? 'on' : 'off'),
     resetTitlePosition: () => resetTitlePosition(),
     // String because it comes from localStorage — setBoardMode() validates.
     setBoardMode: (mode: string | null) => selectBoardMode(mode),
@@ -610,6 +620,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     shortcuts: () => openShortcuts(),
     // The Debug fold's row.
     collage: () => openCollage(freeCentre),
+    collageWords: (words: string) => { void openCollage(freeCentre, null, null, words); },
     // A card made there, opened there again.
     canEditCollage: (id: string) => !!collageOf(id),
     editCollage: (id: string) => { void openCollage(freeCentre, id); },
@@ -658,6 +669,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       if (!at) return;
       composeNote(() => addNote(at));
     },
+    /** A note already written, with no composer. */
+    addNoteText: (at: Point, text: string) => { addNote(at, text); },
     /** Place a sticker at a world point. Sticks to whatever it lands on via ordinary measurement. */
     addStickerAt: (shape: string, at: Point, tint?: string) => addSticker(shape, at, tint),
     /** Open the sticker picker — shape selection is the decision, unlike notes. */
@@ -708,10 +721,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     // S: every command, searched by name at the pointer (ui/palette.ts).
     palette: (x?: number, y?: number) => {
       closeSearch();
-      openPalette(x ?? vp.left + vp.cx, y ?? vp.top + vp.cy);
+      const cx = x ?? vp.left + vp.cx, cy = y ?? vp.top + vp.cy;
+      openPalette(cx, cy, vp.toWorld(cx, cy));
     },
     // Second tap on Find closes it (see open() in ui/search.ts).
     find: () => openSearch(document.querySelector('#toolbar [data-cmd="find"]')),
+    renameBoard: (title: string) => renameBoard(title),
     getSetting: (key: string) => settingsBag()[key],
     // Typed readers for UI controls — getSetting returns unknown (fine for console).
     settingOn: (key: string) => !!settingsBag()[key],

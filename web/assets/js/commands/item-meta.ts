@@ -46,6 +46,14 @@ function anchor(on: boolean): void {
   toast(on ? 'Anchored. Drag it to pan the board.' : 'Unanchored');
 }
 
+/** Put on every tag typed. One undo step per tag, on purpose. */
+function tagAll(ids: string[], typed: string): void {
+  for (const raw of typed.split(',')) {
+    const tag = cleanTag(raw);
+    if (tag) setItemsTagged(ids, tag, true);
+  }
+}
+
 /** How near two cards' tops must be, in world units, to read as one row. */
 const READING_ROW = 160;
 
@@ -125,14 +133,9 @@ export function itemMetaCommands() {
         go: 'Add',
         field: { placeholder: 'kitchen, blue', maxLength: TAG_MAX * TAGS_PER_ITEM },
       });
-      if (!typed) return;
-      const ids = items.map(i => i.id);
-      // One undo step per tag, on purpose.
-      for (const raw of typed.split(',')) {
-        const tag = cleanTag(raw);
-        if (tag) setItemsTagged(ids, tag, true);
-      }
+      if (typed) tagAll(items.map(i => i.id), typed);
     },
+    tagSelection: (typed: string) => tagAll(taggable().map(i => i.id), typed),
     /** The selection as one tour stop, with a tag's eligibility. */
     addSelectionToTour: () => {
       const items = taggable();

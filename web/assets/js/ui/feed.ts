@@ -7,7 +7,7 @@ import {
   board, bus, isDefaultTitle, byId, adjustFilter, itemCrop, itemRotate, itemMatte,
   flipTransform, stuckTo, isRider, noteDisplay,
   select, selection, deselect, clearSelection, isMultiSelect, trackTitle, isFence, mobileRuns,
-  timelinePlaying, childOf, enterBoard,
+  timelinePlaying, childOf, enterBoard, isTv,
 } from '../state.ts';
 import { noteWords } from '../canvas/note-model.ts';
 import { bakeDisplayFor } from '../optimize/picture.ts';
@@ -38,6 +38,7 @@ import {
 } from '../stickers/catalogue.ts';
 import { armedSticker, disarm } from './sticker-window.ts';
 import { openViewer, canView } from './viewer.ts';
+import { openTv } from './tv.ts';
 import { openPanel as openHeaderPanel } from './mobile-header.ts';
 import { unpackItem } from '../import/unpack.ts';
 import { retryPicture } from '../import/drop.ts';
@@ -136,6 +137,9 @@ const notesOpen = new Set<string>();
 /** Bumped by layout(), so paintRiders() redraws notes whose words may have changed. */
 let riderPass = 0;
 const riderDrawn = new WeakMap<HTMLElement, string>();
+
+/** How far down the wall the TV stands, 0 to 1. Picked again for every board. */
+let tvSpot = Math.random();
 
 let cols = 2;
 /** The grid's width at the last layout, so a resize can be told from a reflow. */
@@ -346,7 +350,7 @@ export function initFeed(_commands: FeedCommands | null,
     else void unpackItem(id);
   }, true);
 
-  bus.on('board:load', () => { seenRatio.clear(); teardown(); render(); });
+  bus.on('board:load', () => { tvSpot = Math.random(); seenRatio.clear(); teardown(); render(); });
   bus.on('layout', () => (board.layoutMode === 'mobile' ? render() : teardown()));
   bus.on('lens', () => { if (board.layoutMode === 'mobile') { render(); scheduleLayout(); } });
   bus.on('items', render);
@@ -429,6 +433,12 @@ function feedRuns(ridden: Set<string>): { band: Item | null, items: Item[] }[] {
   const shown = mobileOrder(
     board.items.filter(it => !HIDDEN.has(it.type) && !canvasOnly(it) && !ridden.has(it.id)),
     { name: board.arrangement });
+  // The TV stands anywhere among them, where it stood until the next board.
+  const tv = shown.findIndex(isTv);
+  if (tv >= 0) {
+    const [it] = shown.splice(tv, 1);
+    shown.splice(Math.floor(tvSpot * (shown.length + 1)), 0, it);
+  }
   const fences = board.items.filter(isFence);
   if (!fences.length) return [{ band: null, items: shown }];
   return mobileRuns([...shown, ...fences]).filter(run => run.items.length);
@@ -461,7 +471,7 @@ function kindOf(item: Item): TileKind {
 }
 
 /** The types the Feed draws with the canvas's own renderer. See kindOf(). */
-const CARD_TYPES = new Set(['style-tile', 'font', 'model', 'generic', 'gone', 'archive', 'folder', 'card']);
+const CARD_TYPES = new Set(['style-tile', 'font', 'model', 'generic', 'gone', 'archive', 'folder', 'card', 'tv']);
 
 /** The player a link becomes, or null: embedFor, the canvas card's own test. */
 function linkEmbed(item: Item): EmbedSpec | null {
@@ -563,6 +573,7 @@ function wireOpen(t: Tile) {
   // A board card opens the board inside it, as a double-click does on the canvas.
   const child = childOf(t.item);
   if (child) { actAsButton(t.el, () => { if (!timelinePlaying()) enterBoard(child); }); return; }
+  if (isTv(t.item)) { actAsButton(t.el, openTv); return; }
   if (!OPENS.has(t.kind) || !canView(t.item.id)) return;
   actAsButton(t.el, () => openViewer(t.item.id, { thumb: t.el.getBoundingClientRect() }));
 }

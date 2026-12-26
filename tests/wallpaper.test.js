@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { customLayout, customNumber, entrance, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, kindOf, kindOfPart, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, slideShare, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
+import { customLayout, customNumber, entrance, FAMILIES, FAMILY_ACCENT, PALETTE_PIECE, PIECES, edgeShare, familyOf, kindOf, kindOfPart, nudge, wallpaperTones, phoneFit, phoneShare, PHONE_ALONG, photoName, photoURL, pieceByName, pieceFor, piecesFrom, tierSwitch, TONES, growAbout, refit, restingAt, slideShare, TRAY, trayOf } from '../web/assets/js/ui/wallpaper-pieces.ts';
 import { MAX_CUSTOM_PARTS } from '../web/assets/js/board-model.ts';
 import { PHOTOS } from '../web/assets/js/ui/wallpaper-photos.ts';
 import { PHONE } from '../web/assets/js/ui/wallpaper-phone.ts';
@@ -60,6 +60,12 @@ test('every piece has a name to be chosen by, and only real pieces can be chosen
   assert.deepEqual(Object.keys(PHOTOS).sort(), [...all].sort());
   for (const name of all) assert.ok(pieceByName(name), name);
   for (const bad of ['', 'pink', 'pink-0', 'pink-99', 'teal-1', 'pink-1x', '../pink-1']) assert.equal(pieceByName(bad), null, bad);
+});
+
+test('no two pictures are called the same on screen', () => {
+  const names = Object.keys(PHOTOS).map(photoName);
+  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(names.filter(n => n.startsWith('Magnolia')), ['Magnolia-1', 'Magnolia-2', 'Magnolia-3', 'Magnolia twigs']);
 });
 
 test('a palette starts on a piece that exists', () => {

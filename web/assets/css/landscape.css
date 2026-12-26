@@ -8,13 +8,13 @@
 
 @media (pointer: coarse) and (min-width: 601px) and (max-width: 1000px) and (min-aspect-ratio: 5/3) and (max-height: 500px) {
   :root {
-    --side-y: max(12px, env(safe-area-inset-top));
-    --side-l: max(12px, env(safe-area-inset-left));
-    --side-r: max(12px, env(safe-area-inset-right));
+    --side-y: calc(12px + env(safe-area-inset-top));
+    --side-l: calc(12px + env(safe-area-inset-left));
+    --side-r: calc(12px + env(safe-area-inset-right));
     /* What one button in a corner keeps from its end of the window. */
     --side-clear-l: calc(var(--side-l) + var(--chrome-button-w) + 12px);
     --side-clear-r: calc(var(--side-r) + var(--chrome-button-w) + 12px);
-    --side-foot: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock));
+    --side-foot: calc(12px + max(env(safe-area-inset-bottom), var(--dock)));
     --side-add-w: 96px;
     /* And what the drawer with undo, and Add, keep from the foot. */
     --side-foot-l: calc(var(--side-l) + var(--foot-bin-w) + 12px);
@@ -254,7 +254,7 @@
   }
   #sidebar .side-foot .by { display: flex; align-items: center; padding: 0 8px; }
   /* The rows run on under a home bar, and the last one scrolls clear of it. */
-  #sidebar .side-body { grid-area: 2 / 1 / 3 / -1; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #sidebar .side-body { grid-area: 2 / 1 / 3 / -1; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   /* The second column starts at a section the schema names, so a fold opening
      moves only the rows under it. */
   .side-panel { columns: 2; column-gap: 12px; }
@@ -294,7 +294,7 @@
   #wallpaper-picker,
   #nowplaying:not([hidden]) ~ #wallpaper-picker,
   #sidebar.is-open ~ #wallpaper-picker {
-    padding: 8px var(--side-r) max(8px, env(safe-area-inset-bottom)) var(--side-l);
+    padding: 8px var(--side-r) calc(8px + env(safe-area-inset-bottom)) var(--side-l);
   }
   #wallpaper-picker:not(.is-editing) {
     display: grid;
@@ -362,7 +362,7 @@
   }
   .is-list .library-more { top: 50%; }
   .is-list .library-more::before { display: none; }
-  .library-foot { padding: 2px 12px max(2px, env(safe-area-inset-bottom)); }
+  .library-foot { padding: 2px 12px calc(2px + env(safe-area-inset-bottom)); }
 
   /* ── Find, the menus and the dialogs ───────────────────────────────────── */
 
@@ -388,6 +388,8 @@
   #cutouts { padding-bottom: 14px; }
   #cutouts-grid { height: calc(100dvh - 190px); }
   #inventory { padding-bottom: 8px; }
+  /* Its cards have the padding. */
+  #credits { padding: 0; }
   /* The brush: the cut-out as high as the window, and all else beside it. */
   #cut-editor[open] {
     display: grid;
@@ -462,6 +464,7 @@
 
   #viewer:not([data-edit]) {
     --icon-button: 44px;
+    inset: 0;
     width: 100%;
     height: 100dvh;
     margin: 0;
@@ -471,10 +474,10 @@
   }
   #viewer:not([data-edit]) #viewer-head {
     gap: 4px;
-    padding: 4px max(4px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+    padding: 4px calc(4px + env(safe-area-inset-right)) 4px calc(16px + env(safe-area-inset-left));
   }
   #viewer:not([data-edit]) #viewer-body {
-    padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+    padding-inline: calc(20px + env(safe-area-inset-left)) calc(20px + env(safe-area-inset-right));
   }
   #viewer[data-page] .viewer-md { margin-inline: auto; }
   /* The picture has the whole screen, its name and its buttons over it. */
@@ -547,7 +550,7 @@
   /* Find and Replace on one row, over the page's top. */
   .ed-find {
     left: auto;
-    right: max(8px, env(safe-area-inset-right));
+    right: calc(8px + env(safe-area-inset-right));
     grid-template: "q n p x r o a s" / 170px auto 44px 44px 150px auto auto 44px;
     max-width: calc(100vw - 16px);
   }

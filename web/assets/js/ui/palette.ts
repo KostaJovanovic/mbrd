@@ -3,7 +3,8 @@
 // on-screen buttons, plus APP below for the rest. Drawn by ui/menu.ts, ranked by
 // ui/palette-match.ts. No document reach at import.
 
-import { board, selection } from '../state.ts';
+import { board, boardTags, cleanBoardTitle, cleanTag, selection } from '../state.ts';
+import type { Point } from '../geometry.ts';
 import { runCommand } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { contextEntries, openSearchMenu } from './menu.ts';
@@ -11,12 +12,17 @@ import type { MenuEntry, MenuCommands } from './menu.ts';
 import { FLYOUTS } from './flyout.ts';
 import type { FlyoutCommands } from './flyout.ts';
 import { MORE_TOOLS, iconOf, pressedOf, toolShows } from './toolbar.ts';
-import { camel } from '../util.ts';
+import { camel, clamp, whenLabel } from '../util.ts';
+import { openOtherBoard, otherBoards } from './library.ts';
+import { findCards, goToCard } from './search.ts';
+import { lettersOf } from './collage-pack.ts';
+import { linkTyped } from '../canvas/links.ts';
+import { BASE_ZOOM, MAX_ZOOM, MIN_ZOOM } from '../canvas/viewport.ts';
 import { SECTIONS, TABS, sectionVisible, controlVisible } from './settings-schema.ts';
 import type { ButtonSpec, Control, Ctx, PickerControl, RangeControl } from './settings-schema.ts';
 import { open as openSidebar } from './sidebar.ts';
 import { revealControl } from './panel.ts';
-import { dedupe, flatten, parsePoint, rank, rowKey } from './palette-match.ts';
+import { boardQuery, boardScore, dedupe, flatten, fold, parsePoint, rank, rowKey, score, typedCommand, WORDS } from './palette-match.ts';
 import type { Row } from './palette-match.ts';
 
 /** Void as ToolbarCommands has it: a command may hand back a promise, which runCommand() reads. */
@@ -25,6 +31,13 @@ type Fn = (...args: never[]) => void;
 type PaletteCommands =MenuCommands & FlyoutCommands & {
   [name: string]: Fn | undefined,
   moveTo?: (x?: number, y?: number) => void,
+  newNamed: (title: string) => void,
+  addNoteText: (at: Point, text: string) => void,
+  addLinkTyped: (typed: string) => void,
+  tagSelection: (typed: string) => void,
+  renameBoard: (title: string) => void,
+  zoomTo: (percent: number) => void,
+  collageWords: (words: string) => void,
 };
 
 let cmds: PaletteCommands | null = null;
@@ -39,16 +52,49 @@ const W = { selection: 3, here: 2, screen: 1.5, tools: 1.5, app: 1.2, settings: 
 /** Rows drawn at once. The box is for finding one thing, so it shows the best few. */
 const SHOWN = 10;
 
-/** Open the box at a point in the window: the pointer, or the middle of the board. */
-export function openPalette(clientX: number, clientY: number) {
+/** Open the box at a point in the window: the pointer, or the middle of the board. `here` is that point on the board. */
+export function openPalette(clientX: number, clientY: number, here: Point) {
   if (!cmds) return;
   const rows = dedupe(gather(clientX, clientY));
   const before = used;
-  openSearchMenu(clientX, clientY, query => {
-    const found = rank(rows, query, before, SHOWN).map(shown);
+  let boards: SavedBoard[] = [];
+  const again = openSearchMenu(clientX, clientY, query => {
+    // The menus' own tag rows would say each tag again under the typed command's.
+    const tagging = typedCommand(query)?.verb === 'tag' && cmds!.canTag();
+    const pool = tagging ? rows.filter(r => !(r.choice && r.entry.icon === 'i-tag')) : rows;
+    const found = rank(pool, query, before, SHOWN).map(shown);
     const at = board.layoutMode === 'mobile' ? null : parsePoint(query);
-    return at ? [moveRow(at), ...found.slice(0, SHOWN - 1)] : found;
+    const typed = at ? [moveRow(at)] : typedRows(query, here);
+    // A command called just what is typed is the likelier one: "new board" is not a board named "board".
+    const named = (e: MenuEntry) => typed.length > 0 && !/\s$/.test(query) && fold(e.label ?? '').startsWith(fold(query));
+    const open = boardRows(boards, query);
+    const all = [...open, ...found.filter(named), ...typed, ...found.filter(e => !named(e))];
+    const words = wordRows(query, boards.length > 0);
+    // What the word still wants is said first; a word to finish stands under what Enter runs.
+    if (words[0]?.disabled) return [...(open.length || typed.length ? [] : words), ...all].slice(0, SHOWN);
+    const out = [...all.slice(0, 1), ...words, ...all.slice(1)].slice(0, SHOWN);
+    // Tab goes round the words and what they take; with none of those, round the commands.
+    if (!query.trim() || out.some(e => e.fill)) return out;
+    return out.map(e => ({ ...e, fill: e.label?.replace(/…$/, '') }));
   }, { label: 'Every command', placeholder: 'Search every command' });
+  void otherBoards().then(list => { boards = list; again(); },
+    err => console.warn('[mbrd] could not list the boards:', err));
+}
+
+type SavedBoard = Awaited<ReturnType<typeof otherBoards>>[number];
+
+/** "open" or "board" and a name: the saved boards it fits, above the commands.
+ *  Equal ones, and all of them before a name is typed, stay newest first. */
+function boardRows(boards: SavedBoard[], query: string): MenuEntry[] {
+  const name = boardQuery(query);
+  if (name === null) return [];
+  const typed = query.slice(0, query.length - name.length);
+  return boards.map(b => ({ b, s: boardScore(name, b.title) })).filter(x => x.s > 0)
+    .sort((x, y) => y.s - x.s)
+    .map(({ b }) => ({
+      label: b.title, icon: 'i-board', hint: whenLabel(b.at), fill: typed + b.title,
+      action: () => { void openOtherBoard(b.id); },
+    }));
 }
 
 /** Two numbers typed are a point, and the first row goes there. */
@@ -57,6 +103,85 @@ function moveRow(at: { x: number, y: number }): MenuEntry {
     label: `Move to ${at.x}, ${at.y}`, icon: 'i-move', hint: 'View',
     action: () => runCommand(cmds!.moveTo?.(at.x, at.y), 'Move'),
   };
+}
+
+/** Each word that takes more, what that is, and where it does nothing. */
+const TAKES: Record<typeof WORDS[number] | 'open', { takes: string, icon: string, canvas?: true }> = {
+  new: { takes: 'a name for the board', icon: 'i-board' },
+  note: { takes: 'what it says', icon: 'i-notes' },
+  go: { takes: 'a card', icon: 'i-zoom-to' },
+  link: { takes: 'an address', icon: 'i-link' },
+  tag: { takes: 'a tag', icon: 'i-tag' },
+  rename: { takes: 'a new name', icon: 'i-rename' },
+  zoom: { takes: 'a percentage', icon: 'i-zoom-in', canvas: true },
+  spacing: { takes: 'a number of pixels', icon: 'i-spacing', canvas: true },
+  letters: { takes: 'some words', icon: 'i-edit-text' },
+  open: { takes: 'a saved board', icon: 'i-board' },
+};
+
+/** The words the query begins, for Tab to finish. With a space after one, what it takes instead. */
+function wordRows(query: string, saved: boolean): MenuEntry[] {
+  const typed = query.trimStart().toLowerCase(), start = typed.trimEnd(), whole = typed !== start;
+  if (!start) return [];
+  return ([...WORDS, 'open'] as const)
+    .filter(word => (whole ? word === start : word.startsWith(start))
+      && (word !== 'open' || saved) && !(TAKES[word].canvas && board.layoutMode === 'mobile'))
+    .map(word => ({ label: word, icon: TAKES[word].icon, hint: TAKES[word].takes, ...(whole ? { disabled: true } : { fill: `${word} ` }) }));
+}
+
+const quoted = (text: string) => `“${text}”`;
+
+/** A command with its words typed after it: "note buy paint", "zoom 150", "#e07a3f". */
+function typedRows(query: string, here: Point): MenuEntry[] {
+  const typed = typedCommand(query);
+  if (!typed) return [];
+  const { rest } = typed, c = cmds!, canvas = board.layoutMode !== 'mobile';
+  const one = (label: string, icon: string | undefined, hint: string, run: () => void, extra: MenuEntry = {}): MenuEntry[] =>
+    [{ label, icon, hint, action: () => runCommand(run(), label), ...extra }];
+  switch (typed.verb) {
+    case 'new': {
+      const name = cleanBoardTitle(rest);
+      return name ? one(`New board ${quoted(name)}`, 'i-board', 'File', () => c.newNamed(name)) : [];
+    }
+    case 'rename': {
+      const name = cleanBoardTitle(rest);
+      return name ? one(`Rename to ${quoted(name)}`, 'i-rename', 'Board', () => c.renameBoard(name)) : [];
+    }
+    case 'note': return one(`Add a note ${quoted(rest)}`, 'i-notes', 'Board', () => c.addNoteText(here, rest));
+    case 'colour': return one(`Colour ${rest}`, 'i-swatch', 'Board', () => c.addSwatchOf(rest), { swatchEnd: rest });
+    case 'link': return linkTyped(rest) ? one(`Link to ${rest}`, 'i-link', 'Board', () => c.addLinkTyped(rest)) : [];
+    case 'go': return findCards(rest).slice(0, SHOWN).map(card => ({
+      label: card.name, icon: card.icon, hint: card.where, fill: `go ${card.name}`, action: () => goToCard(card.id),
+    }));
+    case 'tag': return tagRows(rest);
+    case 'zoom': {
+      const to = clamp(Number(rest), MIN_ZOOM / BASE_ZOOM * 100, MAX_ZOOM / BASE_ZOOM * 100);
+      return canvas ? one(`Zoom to ${to}%`, 'i-zoom-in', 'View', () => c.zoomTo(to)) : [];
+    }
+    case 'spacing': {
+      const to = clamp(Math.round(Number(rest)), 0, 200);
+      return canvas ? one(`Spacing ${to}px`, 'i-spacing', 'For the next Rearrange', () => c.setSetting('spacing', to)) : [];
+    }
+    case 'letters': return lettersOf(rest).trim()
+      ? one(`Collage letters ${quoted(lettersOf(rest).trim())}`, 'i-edit-text', 'Tools', () => c.collageWords(rest)) : [];
+  }
+}
+
+/** The board's tags the words fit, then a new one of exactly those words. */
+function tagRows(typed: string): MenuEntry[] {
+  if (!cmds!.canTag()) return [{ label: 'Select the cards to tag first', icon: 'i-tag', disabled: true }];
+  const names = typed.split(',').map(cleanTag).filter(Boolean);
+  if (typed && !names.length) return [];
+  const row = (label: string, hint: string, tag: string): MenuEntry =>
+    ({ label, icon: 'i-tag', hint, fill: `tag ${tag}`, action: () => cmds!.tagSelection(tag) });
+  const all = boardTags();
+  const fits = names.length > 1 ? [] : all.map(t => ({ tag: t.tag, s: t.tag === names[0] ? Infinity : score(names[0] ?? '', t.tag) }))
+    .filter(t => t.s > 0).sort((a, b) => b.s - a.s);
+  const whole = names.join(', ');
+  return [
+    ...fits.map(({ tag }) => row(`Tag ${quoted(tag)}`, 'Selection', tag)),
+    ...(!whole || fits[0]?.s === Infinity ? [] : [row(`Tag ${quoted(whole)}`, names.length > 1 ? 'Selection' : 'A new tag', whole)]),
+  ];
 }
 
 /** A row as the menu draws it: where it lives under its name, and remembered when used. */

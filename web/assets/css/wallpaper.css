@@ -13,7 +13,7 @@
   pointer-events: none;
   /* Nothing is laid out by it: a phone's top corners start this far down, clear
      of the buttons and the scale (placeCorners(), ui/wallpaper.ts). */
-  padding-top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + 28px);
+  padding-top: calc(calc(12px + env(safe-area-inset-top)) + var(--chrome-button-h) + 28px);
 }
 
 .wp-defs { position: absolute; width: 0; height: 0; }
@@ -143,9 +143,9 @@
 #wallpaper-picker {
   position: fixed;
   z-index: var(--z-chrome-over);
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock));
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
+  left: calc(16px + env(safe-area-inset-left));
+  right: calc(16px + env(safe-area-inset-right));
   width: min(660px, 100vw - 32px);
   margin-inline: auto;
   padding: 12px 12px 8px;
@@ -171,10 +171,10 @@
   #wallpaper-picker { transform: none; }
 }
 #nowplaying:not([hidden]) ~ #wallpaper-picker {
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock) + 76px);
+  bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)) + 76px);
 }
 #sidebar.is-open ~ #wallpaper-picker {
-  left: calc(max(var(--panel-inset), env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
+  left: calc(calc(var(--panel-inset) + env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
   width: auto;
   max-width: 660px;
 }
@@ -192,8 +192,12 @@
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
-/* Firefox's bar lies over the tiles and takes no room, so there is none to give back. */
+/* Firefox's bar lies over the tiles and takes no room, and touch has none
+   (base.css), so there is none to give back. */
 @supports not selector(::-webkit-scrollbar) {
+  #wallpaper-picker .wp-grid { margin-right: 0; }
+}
+@media (pointer: coarse) {
   #wallpaper-picker .wp-grid { margin-right: 0; }
 }
 #wallpaper-picker .wp-grid button {
@@ -408,7 +412,7 @@
     right: 0;
     width: auto;
     max-width: none;
-    padding: 12px 0 max(8px, env(safe-area-inset-bottom));
+    padding: 12px 0 calc(8px + env(safe-area-inset-bottom));
     border-width: var(--hairline) 0 0;
     border-radius: var(--leaf) var(--leaf) 0 0;
   }

@@ -21,7 +21,13 @@ test('every save says which version it came from', async () => {
   assert.ok(versionParts(manifest.app), 'and in a shape the check reads');
 });
 
-test('versions order by their two numbers, not as text', () => {
+test('versions order by their numbers, not as text, and the old two-number ones still count', () => {
+  assert.equal(newerWriter('mbrd 1.0.1000', '1.0.999'), '1.0.1000');
+  assert.equal(newerWriter('mbrd 2.0.1200', '1.0.1300'), '2.0.1200');
+  assert.equal(newerWriter('mbrd 1.0.967', '1.0.967'), null);
+  assert.equal(newerWriter('mbrd 1.0.966', '1.0.967'), null);
+  assert.equal(newerWriter('mbrd 0.799', '1.0.967'), null, 'a board from before 1.0 is older');
+  assert.equal(newerWriter('mbrd 1.0', '1.0.967'), null, 'and so is one from the 1.0 release');
   assert.equal(newerWriter('mbrd 0.741', '0.740'), '0.741');
   assert.equal(newerWriter('mbrd 0.10', '0.09'), '0.10');
   assert.equal(newerWriter('mbrd 1.0', '0.999'), '1.0');
@@ -33,7 +39,7 @@ test('versions order by their two numbers, not as text', () => {
 });
 
 test('a stamp that is not a version is never newer', () => {
-  for (const app of [undefined, null, 7, '', 'mbrd', 'mbrd next', 'sketch 9.9', 'mbrd 1.2.3', { v: 2 }]) {
+  for (const app of [undefined, null, 7, '', 'mbrd', 'mbrd next', 'sketch 9.9', 'mbrd 1.2.3.4', { v: 2 }]) {
     assert.equal(newerWriter(app, '0.740'), null, String(app));
   }
 });

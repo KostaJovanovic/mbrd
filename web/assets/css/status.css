@@ -39,7 +39,7 @@
   /* Below the panels and menus: the user keeps working during an import. */
   z-index: var(--z-busy);
   /* Below the toolbar. mobile.css resets this when the bar moves to the foot. */
-  top: calc(max(14px, env(safe-area-inset-top)) + var(--toolbar-h) + 10px);
+  top: calc(calc(14px + env(safe-area-inset-top)) + var(--toolbar-h) + 10px);
   left: 50%;
   width: min(330px, calc(100vw - 28px));
   padding: 10px 14px 11px;
@@ -141,7 +141,7 @@
   position: fixed;
   z-index: var(--z-status);
   left: 50%;
-  bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--dock));
+  bottom: calc(24px + max(env(safe-area-inset-bottom), var(--dock)));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;

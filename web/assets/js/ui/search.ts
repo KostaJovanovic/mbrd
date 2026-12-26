@@ -4,7 +4,7 @@
 // The one thing kept is each picture's colours (colour words, colour-words.ts),
 // by asset hash: the bytes behind a hash never change, so neither do they.
 
-import { board, byId, isContent, itemTags, select, rolledAway, unrollFor } from '../state.ts';
+import { board, byId, isContent, isTv, itemTags, select, rolledAway, unrollFor } from '../state.ts';
 import { toast } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { travelMs } from '../canvas/viewport.ts';
@@ -292,16 +292,28 @@ function run(query: string) {
 
   const colour = colourQuery(q);
   if (colour) void readColours();
-  matched = board.items
-    .map(item => {
-      const f = fields(item);
-      return { item, f, s: score(f, q, colour) };
-    })
-    .filter(h => h.s > 0)
-    .sort((a, b) => b.s - a.s);
+  matched = matches(q, colour);
   hits = matched.slice(0, MAX_HITS);
 
   draw(q);
+}
+
+/** Every card `q` finds, best first. */
+const matches = (q: string, colour: ((hex: string) => boolean) | null): Hit[] => board.items.filter(i => !isTv(i))
+  .map(item => {
+    const f = fields(item);
+    return { item, f, s: score(f, q, colour) };
+  })
+  .filter(h => h.s > 0)
+  .sort((a, b) => b.s - a.s);
+
+/** The cards a name or words find, best first, for the S box's "go"; with nothing typed, all of them, newest first. */
+export function findCards(query: string): { id: string, name: string, icon: string, where: string }[] {
+  const q = query.trim().toLowerCase();
+  const found = q ? matches(q, null) : board.items.filter(isContent).reverse().map(item => ({ item, f: fields(item) }));
+  return found.map(({ item, f }) => ({
+    id: item.id, name: f.name || '(unnamed)', icon: TYPE_ICON[item.type] ?? 'i-paper', where: context(f, q) || kindTag(item),
+  }));
 }
 
 // --- Drawing ---
@@ -401,11 +413,14 @@ function move(step: number) {
   field!.setAttribute('aria-activedescendant', 'search-hit-' + at);
 }
 
-// Re-looks up the item; board may have changed between query and commit.
 function commit(hit: Hit | undefined) {
   if (!hit) return;
-  const id = hit.item.id;
   close();
+  goToCard(hit.item.id);
+}
+
+/** Select a card and fly to it. Looked up again: the board may have changed since the search. */
+export function goToCard(id: string) {
   const item = byId(id);
   if (!item) return;
   // A card folded away in a rolled-up fence is what was asked for, so it opens.

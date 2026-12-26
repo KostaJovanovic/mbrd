@@ -6,8 +6,8 @@
 #mobile-find-btn {
   position: fixed;
   /* Level with the toolbar and with an open panel's top. */
-  top: max(var(--panel-inset), env(safe-area-inset-top));
-  left: max(16px, env(safe-area-inset-left));
+  top: calc(var(--panel-inset) + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
   z-index: var(--z-panel);
   width: var(--chrome-button-w);
   height: var(--chrome-button-h);
@@ -37,7 +37,7 @@
 /* Top right on Mobile (paintFind, ui/mobile-header.ts); left of the pen while
    the pen is there. */
 #mobile-find-btn {
-  right: max(16px, env(safe-area-inset-right));
+  right: calc(16px + env(safe-area-inset-right));
   left: auto;
   transition: background var(--dur-fast) var(--ease),
               border-color var(--dur-fast) var(--ease),
@@ -45,7 +45,7 @@
               right var(--dur-base) var(--ease);
 }
 #mobile-header-edit-btn:not([hidden]) ~ #mobile-find-btn {
-  right: calc(max(16px, env(safe-area-inset-right)) + var(--chrome-button-w) + 8px);
+  right: calc(calc(16px + env(safe-area-inset-right)) + var(--chrome-button-w) + 8px);
 }
 #mobile-find-btn[hidden] { display: none; }
 /* Above phone width the toolbar has its own Find; below, it drops it
@@ -56,7 +56,7 @@
 #mobile-find-btn svg { width: 18px; height: 18px; color: var(--control-text); }
 /* Fades as #toolbar does: 0.3s at every whimsy tier. */
 #mobile-header-edit-btn {
-  right: max(16px, env(safe-area-inset-right));
+  right: calc(16px + env(safe-area-inset-right));
   left: auto;
   transition: background var(--dur-fast) var(--ease),
               border-color var(--dur-fast) var(--ease),
@@ -126,9 +126,9 @@
 /* Non-modal: the canvas stays interactive with the sidebar open. */
 #sidebar {
   z-index: var(--z-overlay);
-  top: max(var(--panel-inset), env(safe-area-inset-top));
-  bottom: calc(max(var(--panel-inset), env(safe-area-inset-bottom)) + var(--dock));
-  left: max(var(--panel-inset), env(safe-area-inset-left));
+  top: calc(var(--panel-inset) + env(safe-area-inset-top));
+  bottom: calc(var(--panel-inset) + max(env(safe-area-inset-bottom), var(--dock)));
+  left: calc(var(--panel-inset) + env(safe-area-inset-left));
   width: min(var(--sidebar-w), calc(100vw - 28px));
   transform: translateX(calc(-100% - 22px));
 }
@@ -138,15 +138,15 @@
 #sidebar,
 #header-panel {
   clip-path: inset(-100vmax -100vmax
-    calc(-1 * max(var(--panel-inset), env(safe-area-inset-bottom))) -100vmax);
+    calc(-1 * (var(--panel-inset) + max(0px, env(safe-area-inset-bottom) - var(--dock)))) -100vmax);
 }
 
 /* #sidebar's twin from the right. */
 #header-panel {
   z-index: var(--z-overlay);
-  top: max(var(--panel-inset), env(safe-area-inset-top));
-  bottom: calc(max(var(--panel-inset), env(safe-area-inset-bottom)) + var(--dock));
-  right: max(var(--panel-inset), env(safe-area-inset-right));
+  top: calc(var(--panel-inset) + env(safe-area-inset-top));
+  bottom: calc(var(--panel-inset) + max(env(safe-area-inset-bottom), var(--dock)));
+  right: calc(var(--panel-inset) + env(safe-area-inset-right));
   width: min(var(--sidebar-w), calc(100vw - 28px));
   transform: translateX(calc(100% + 22px));
 }
@@ -451,6 +451,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-weight: 500;
   /* Off the type scale: under 16 a phone zooms in on the field. */
   font-size: 16px;
+  /* Fixed, as the row names' below: the serif's own line is taller, and the
+     rows under it would move with the whimsy dial. */
+  line-height: 1.25;
   color: inherit;
   cursor: text;
   transition: border-color var(--dur-fast) var(--ease),
@@ -493,6 +496,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   min-width: 0;
   overflow-wrap: anywhere;
   text-wrap: balance;
+  line-height: calc(18 / 14);
 }
 /* i-chevron-right as a mask: the face is rewritten on every paint. */
 .field-picker::after {
@@ -620,6 +624,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   margin: 0;
   font-family: inherit;
   font-size: var(--t-body);
+  line-height: calc(18 / 14);
   color: inherit;
 }
 .rows .field output {

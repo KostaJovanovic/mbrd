@@ -107,6 +107,7 @@ split onto, and across two rounds of it they have taken two thirds of the file:
 | `stacking.ts` | z-order |
 | `board-schema.ts` | the `.mbrd` in both directions: every `normalize*` and `serialize*`, and `loadBoard` |
 | `onboarding.ts` | the ghost, hint and 404 cards: their ids, their geometry, and the two session latches |
+| `tv.ts` | the TV: its channels, the clock that says when it comes on, and its card, put on a board with no commit |
 | `clipboard.ts` | the internal clipboard |
 | `connections.ts` | every write to `board.connections` |
 | `trash.ts` | the drawer's contents: delete and restore, which are two directions of one door |
@@ -1811,14 +1812,18 @@ person using the app. A new one is a sentence there in the same commit:
   `optimize/` deliberately absent from `SHELL` in `web/sw.js`, so video posters
   are the single feature that degrades offline until the core has been fetched
   once. Everything there fails to "no poster", never to a broken card.
-- `storage/cloud/` talks to Google Drive, only once the person connects it:
-  Share link uploads a board, and Save to cloud keeps one there and uploads it
-  after each autosave. Sign-in is a navigation to Google's page.
+- `desktop/native/matte.ts` downloads a cut-out model from Hugging Face
+  (`matte-models.ts`, about 220 MB) at the first cut-out in the desktop app,
+  and keeps it. No picture is sent.
+- `storage/cloud/` talks to Google Drive, once the person connects it or opens
+  a share link: Share link uploads a board, and Save to cloud keeps one there
+  and uploads it after each autosave. Sign-in is a navigation to Google's page.
 - The update checks: `ui/web-update.ts` asks the site's own host for a new
   service worker every fifteen minutes and on a return to the tab;
   `desktop/updates.ts` and `MbrdUpdate.java` ask GitHub's API for the latest
-  release about once a day, and download from GitHub on Update. The daily
-  question is the panel's "Check for updates automatically", on by default,
+  release about once a day. The desktop downloads from GitHub on Update;
+  Android downloads what the daily check finds at once, unless Data Saver is on.
+  The daily question is the panel's "Check for updates automatically", on by default,
   kept per device by `platform.ts` and handed to the shell (`updates.auto`)
   at every start, since each shell's first look comes before the page is up.
 
@@ -1916,7 +1921,8 @@ specificity:
 Twenty-seven, and that is the whole of `index.html`'s list. One more sheet
 exists and is not in it, which is why it is not in the table: `patch.css`,
 which dresses the two documents, `web/patch.html` and `web/privacy.html`, in the
-sidebar's parts. `SHELL` in `web/sw.js` caches all twenty-eight, since an installed
+sidebar's parts. The app shows either over the board, in a frame
+(`ui/site-page.ts`), so the board is still up on the way back. `SHELL` in `web/sw.js` caches all twenty-eight, since an installed
 app is offline on every page it has.
 
 This was one 6,000-line `app.css` until it became the file every interface

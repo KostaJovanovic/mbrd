@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>mbrd TV mockups</title>
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,{{GEIST}}) format("woff2");font-weight:100 900}
+@font-face{font-family:Vollkorn;src:url(data:font/woff2;base64,{{VOLLKORN}}) format("woff2");font-weight:400 900}
+*{box-sizing:border-box}
+:root{--b1:url({{B1}});--b2:url({{B2}});--b3:url({{B3}});--font-sans:Geist,sans-serif;--border:#ccc}
+body{margin:0 auto;max-width:812px;padding:16px;background:#fff;color:#1c1c1c}
+h2{font:600 15px/1.3 var(--font-sans);margin:30px 0 3px;color:#1c1c1c}
+h2:first-child{margin-top:0}
+.cap{font:400 13px/1.45 var(--font-sans);color:#666;margin:0 0 10px}
+.fit{overflow:hidden;border-radius:8px}
+.win{position:relative;width:780px;height:488px;overflow:hidden;background-size:cover;font:400 13px/1.45 Geist,sans-serif}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0/.34)}
+.pair{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px}
+.tv{display:block;flex:none;overflow:visible}
+.tv .glass{cursor:pointer}
+.tv .pic text{paint-order:stroke;stroke:rgb(0 0 0/.62);stroke-width:5px;stroke-linejoin:round}
+/* the app's sheet, one theme per board */
+.sheet{--paper:#fff;--p2:#f0f0f0;--p3:#e6e6e6;--ink:#1c1c1c;--ink2:#555;--ink3:#6f6f6f;--rule:#e4e4e4;--acc:#056dff;--accfg:#fff;--edge:rgb(28 28 28/.12);--r:13px;--rr:7px;
+ position:relative;flex:none;width:236px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.soft .sheet{--paper:#f1f5ee;--p2:#e3ebdd;--p3:#d6e1ce;--ink:#1d3310;--ink2:#46583a;--ink3:#5f7053;--rule:#d3dfca;--acc:#4c7a2c;--edge:rgb(29 51 16/.14);--r:26px;--rr:14px;font-family:Vollkorn,serif;font-size:14px;padding:18px}
+.harsh .sheet{--paper:#161a1d;--p2:#262b2f;--p3:#343a3f;--ink:#eef1f3;--ink2:#b9c0c5;--ink3:#929a a0;--ink3:#929aa0;--rule:#343a3f;--acc:#2fd6a0;--accfg:#06150f;--edge:#4a5157;--r:0;--rr:0}
+.sheet h3{font-weight:500;font-size:20px;line-height:1.15;margin:0;padding-right:26px;letter-spacing:-.01em}
+.soft .sheet h3{font-size:27px;line-height:1.05;letter-spacing:0}
+.meta{color:var(--ink3);font-size:12px;margin:0 0 3px;padding-right:26px}
+.soft .meta{font-size:13px}
+.sheet p{margin:7px 0 11px;color:var(--ink2)}
+.sheet button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+.sheet svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--ink3)}
+.sheet .x{position:absolute;top:9px;right:9px;width:28px;height:28px;display:grid;place-items:center;border-radius:var(--rr)}
+.soft .sheet .x{top:14px;right:14px}
+.sheet .x:hover,.row:hover,.nav button:hover{background:var(--p2)!important}
+.sheet .go{background:var(--acc);color:var(--accfg);height:32px;border-radius:var(--rr);font-weight:500;width:100%;flex:none}
+.sheet .go.rm{background:var(--p2);color:var(--ink)}
+.rows{margin:9px -6px 0;padding-top:6px;border-top:1px solid var(--rule);flex:1;min-height:0;overflow:auto;scrollbar-width:none}
+.sheet .row{display:flex;gap:9px;align-items:center;width:100%;height:23px;padding:0 6px;border-radius:var(--rr);text-align:left}
+.row span:first-child{color:var(--ink3);width:12px;font-variant-numeric:tabular-nums}
+.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{font-size:12px;color:var(--ink3)}
+.row.on{background:var(--p3)!important}
+.foot{display:flex;gap:6px;margin-top:8px;flex:none}
+.sheet .foot button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:32px;background:var(--p2);border-radius:var(--rr)}
+.sheet .foot button:disabled{color:var(--ink3);opacity:.6;cursor:default}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:auto 0 10px;color:var(--ink2)}
+.sheet .nav button{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--p2)}
+.fill{flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.board{position:relative;height:310px;background-size:1150px auto;background-position:-484px -404px;border-radius:8px;overflow:hidden;background-image:var(--b1)}
+.board .tv{position:absolute;left:90px;top:136px;transform:rotate(.8deg);filter:drop-shadow(0 2px 3px rgb(0 0 0/.2))}
+.phones{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}
+.phone{position:relative;width:312px;height:620px;border-radius:30px;overflow:hidden;background:var(--b1) -120px -60px/1100px auto;font:400 14px/1.45 Geist,sans-serif;border:1px solid var(--border)}
+.phone .stack{position:absolute;inset:44px 12px 0;display:flex;flex-direction:column;gap:10px}
+.phone .sheet{width:100%;flex:1;min-height:0;border-radius:13px 13px 0 0;overflow:auto;scrollbar-width:none;display:block}
+.phone .go,.phone .foot button,.phone .row{height:44px!important}
+.phone .rows{overflow:visible}
+.phone .foot{margin-top:12px}
+@media(max-width:560px){.two{grid-template-columns:1fr}}
+/* the bigger card text the later rounds used */
+.sheet h3{font-size:25px;line-height:1.1}.sheet p{font-size:14.5px;line-height:1.5;margin-top:9px}.sheet .meta{font-size:12.5px}
+.soft .sheet{font-size:13.5px;padding:14px 16px}.soft .sheet h3{font-size:29px}.soft .sheet p{font-size:15.5px;line-height:1.45}
+.tv .pic.clean text{stroke:none}
+.line{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 14px;padding:22px 16px;border-radius:8px;background:#f7f7f7;justify-items:center;align-items:end}
+.line div{display:grid;gap:12px;justify-items:center;font:500 12px Geist;color:#555}
+.line .tv{filter:drop-shadow(0 0 .6px rgb(0 0 0/.55)) drop-shadow(0 2px 3px rgb(0 0 0/.2))}
+.phone .nav{margin:14px 0 12px}
+</style></head><body>
+
+{{BODY}}
+
+<script>
+const CH=[
+ {n:'mbrd',k:'Ours',img:'{{P_FLOWER}}',big:'mbrd.',serif:1,t:'Plan it, see it. Sorted. You are already here, so this one is easy.',go:'See what is new'},
+ {n:'Blanket Weather',k:'Not a real ad',img:'{{P_PUG}}',big:'Stay in.',t:'It is cold, or it will be. Either way, there is a blanket. Nobody has to know.',go:'Visit nothing'},
+ {n:'Old Glass',k:'Sponsor',img:'{{P_CAM}}',big:'OLD GLASS',clip:1,t:'Second-hand film cameras, cleaned, tested and sent with a roll of film inside.',go:'Visit Old Glass'},
+ {n:'Frog, live',k:'A friend',img:'{{P_FROG}}',big:'',clip:1,t:'A frog in a pond. It has not moved since Tuesday. We are all very proud of it.',go:'Visit the frog'},
+ {n:'Your ad here',k:'Free',img:'',big:'YOUR AD HERE',t:'This channel is empty. It could be yours, for a month at a time.',go:'Write to us'}];
+const I={x:'<path d="M4 4l8 8M12 4l-8 8"/>',vol:'<path d="M3 6h2.400L8.800 3.100v9.800L5.400 10H3z" fill="currentColor"/><path d="M11 5.600a3.400 3.400 0 0 1 0 4.800"/>',mute:'<path d="M3 6h2.400L8.800 3.100v9.800L5.400 10H3z" fill="currentColor"/><path d="M11 6.300l3 3.400M14 6.300l-3 3.400"/>',pow:'<path d="M8 2.500v5"/><path d="M4.700 4.600a4.700 4.700 0 1 0 6.600 0"/>',l:'<path d="M10 4 6 8l4 4"/>',r:'<path d="M6 4l4 4-4 4"/>'};
+const ico=k=>`<svg class="i" viewBox="0 0 16 16">${I[k]}</svg>`;
+let uid=0;
+const bulge=(x,y,w,h,b,r)=>`M${x+r} ${y}Q${x+w/2} ${y-b} ${x+w-r} ${y}Q${x+w} ${y} ${x+w} ${y+r}Q${x+w+b} ${y+h/2} ${x+w} ${y+h-r}Q${x+w} ${y+h} ${x+w-r} ${y+h}Q${x+w/2} ${y+h+b} ${x+r} ${y+h}Q${x} ${y+h} ${x} ${y+h-r}Q${x-b} ${y+h/2} ${x} ${y+r}Q${x} ${y} ${x+r} ${y}Z`;
+function screen(x,y,w,h,s,r,b=7){
+ const c=CH[s.ch],id='scr'+(++uid),p=bulge(x,y,w,h,b,r);
+ const bars=['#c9c9c9','#c5bd2e','#2cb9bd','#33b04a','#b53fb0','#c03a35','#3148b8'].map((f,i)=>`<rect x="${x-8+i*(w+16)/7}" y="${y-8}" width="${(w+16)/7+1}" height="${h+16}" fill="${f}"/>`).join('');
+ const pic=c.img?`<image href="${c.img}" x="${x-8}" y="${y-8}" width="${w+16}" height="${h+16}" preserveAspectRatio="xMidYMid slice"/>`:bars+`<rect x="${x-8}" y="${y+h/2-26}" width="${w+16}" height="52" fill="#111"/>`;
+ const cy=c.img?y+h-34:y+h/2+9;
+ const on=pic+(c.big?`<text x="${c.img?x+20:x+w/2}" y="${cy}" text-anchor="${c.img?'start':'middle'}" fill="#fff" font-family="${c.serif?'Vollkorn':'Geist'}" font-weight="700" font-size="${c.serif?46:29}">${c.big}</text>`:'')
+  +`<text x="${x+20}" y="${y+34}" fill="#9dff8a" font-family="Consolas,monospace" font-weight="700" font-size="22">${s.ch+1}</text>`
+  +(c.k==='Sponsor'?`<text x="${x+w-18}" y="${y+31}" text-anchor="end" fill="#fff" font-family="Geist" font-weight="500" font-size="14">Sponsor</text>`:'');
+ return `<defs><clipPath id="${id}"><path d="${p}"/></clipPath><pattern id="${id}l" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.600" fill="#000" opacity=".26"/></pattern>
+ <radialGradient id="${id}v" r=".72"><stop offset=".62" stop-opacity="0"/><stop offset="1" stop-opacity=".62"/></radialGradient></defs>
+ <path d="${bulge(x-7,y-7,w+14,h+14,b,r+5)}" fill="#0b0c0d"/>
+ <g class="glass" clip-path="url(#${id})"><rect x="${x-10}" y="${y-10}" width="${w+20}" height="${h+20}" fill="#1b211f"/>
+ ${s.off?'':`<g class="pic" style="transform-origin:${x+w/2}px ${y+h/2}px">${on}<rect x="${x-10}" y="${y-10}" width="${w+20}" height="${h+20}" fill="url(#${id}l)"/></g>`}
+ <rect x="${x-10}" y="${y-10}" width="${w+20}" height="${h+20}" fill="url(#${id}v)"/>
+ <path d="M${x-10} ${y-10}H${x+w*.46}L${x+w*.2} ${y+h+10}H${x-10}Z" fill="#fff" opacity="${s.off?.05:.045}"/></g>`;
+}
+const knob=(x,y,r,a,c,d)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${d}"/><circle cx="${x}" cy="${y}" r="${r-4}" fill="${c}"/><rect x="${x-2}" y="${y-r+5}" width="4" height="${r-6}" rx="2" fill="${d}" transform="rotate(${a} ${x} ${y})"/>`;
+const TV={
+ A:s=>[420,330,`<rect x="46" y="318" width="50" height="11" rx="4" fill="#121314"/><rect x="324" y="318" width="50" height="11" rx="4" fill="#121314"/>
+  <rect width="420" height="321" rx="20" fill="#1c1d1f"/><rect y="0" width="420" height="313" rx="20" fill="#303236"/><path d="M20 1.500H400" stroke="#5a5d63" stroke-width="2" stroke-linecap="round"/>
+  <rect x="14" y="14" width="302" height="285" rx="16" fill="#222326"/>
+  ${screen(32,33,266,246,s,20)}
+  <rect x="328" y="14" width="78" height="285" rx="10" fill="#27292c"/>
+  ${knob(367,54,25,s.ch*42-60,'#c9cbce','#141516')}${knob(367,116,19,s.snd?60:-120,'#c9cbce','#141516')}
+  ${Array.from({length:12},(_,i)=>`<rect x="340" y="${154+i*8}" width="54" height="3.500" rx="1.700" fill="#131415"/>`).join('')}
+  <circle cx="348" cy="274" r="4" fill="${s.off?'#4a1d1a':'#ff4a3a'}"/><rect x="362" y="266" width="32" height="16" rx="4" fill="#c9cbce"/>`],
+ B:s=>[410,330,`<path d="M112 296l-14 34h16l22-34zM298 296l14 34h-16l-22-34z" fill="#26282b"/>
+  <rect width="410" height="312" rx="92" fill="#9f2418"/><rect width="410" height="303" rx="90" fill="#d63a2a"/>
+  <rect x="31" y="25" width="348" height="230" rx="68" fill="#f1f1ee"/>
+  ${screen(56,48,298,184,s,46)}
+  ${knob(160,279,13,s.ch*42-60,'#f1f1ee','#7c1a10')}${knob(250,279,13,s.snd?60:-120,'#f1f1ee','#7c1a10')}
+  ${Array.from({length:5},(_,i)=>`<circle cx="${187+i*9}" cy="279" r="2.600" fill="#7c1a10"/>`).join('')}`],
+ C:s=>[420,330,`<rect width="420" height="330" rx="5" fill="#8d9296"/><rect width="420" height="322" rx="5" fill="#cfd3d6"/><path d="M5 1.500H415" stroke="#f3f5f6" stroke-width="2"/>
+  <rect x="16" y="16" width="388" height="256" rx="3" fill="#3a3e42"/>
+  ${screen(34,32,352,224,s,16)}
+  <text x="18" y="302" font-family="Geist" font-weight="600" font-size="15" fill="#3a3e42">mbrd</text>
+  ${[0,1,2,3,4].map(i=>`<rect x="${188+i*29}" y="286" width="24" height="20" rx="2" fill="${i===s.ch&&!s.off?'#ffd23c':'#a9afb3'}"/><text x="${200+i*29}" y="300.500" text-anchor="middle" font-family="Geist" font-weight="600" font-size="11.500" fill="#2a2d30">${i+1}</text>`).join('')}
+  <circle cx="354" cy="296" r="4" fill="${s.off?'#7c8387':'#28b463'}"/><rect x="368" y="286" width="36" height="20" rx="2" fill="#c43d32"/>`]};
+{{TVS}}
+function tv(k,s,w,h){const [W,H,b]=TV[k](s);const a=h?`height="${h}" width="${W*h/H}"`:`width="${w}" height="${H*w/W}"`;
+ return `<svg class="tv" ${a} viewBox="0 0 ${W} ${H}" role="img" aria-label="${s.off?'TV, turned off':'TV showing '+CH[s.ch].n}">${b}</svg>`}
+const rows=s=>`<div class="rows">${CH.map((c,i)=>`<button class="row ${i===s.ch?'on':''}" data-to="${i}"><span>${i+1}</span><span>${c.n}</span><small>${c.k==='Sponsor'?c.k:''}</small></button>`).join('')}</div>`;
+function card(k,s,h){
+ const c=CH[s.ch],x=`<button class="x" aria-label="Close">${ico('x')}</button>`;
+ const foot=`<div class="foot"><button data-snd ${c.clip&&!s.off?'':'disabled'}>${ico(s.snd?'vol':'mute')}Sound</button><button data-pow>${ico('pow')}Turn ${s.off?'on':'off'}</button></div>`;
+ const st=h?`style="height:${h}px"`:'';
+ if(s.off)return `<div class="sheet" ${st}>${x}<h3>Turned off</h3><p>Back in a few days.</p><button class="go rm">Remove from board</button><div class="fill"></div>${foot}</div>`;
+ const head=`<p class="meta" style="margin:0 0 3px;color:var(--ink3)">Channel ${s.ch+1} · ${c.k}</p><h3>${c.n}</h3><p>${c.t}</p>`,go=`<button class="go">${c.go}</button>`;
+ if(k==='one')return `<div class="sheet" ${st}>${x}${head}<div class="nav"><button data-to="${(s.ch+4)%5}" aria-label="Previous channel">${ico('l')}</button>${s.ch+1} of 5<button data-to="${(s.ch+1)%5}" aria-label="Next channel">${ico('r')}</button></div>${go}${foot}</div>`;
+ if(k==='guide')return `<div class="sheet" ${st}>${x}<h3>On now</h3><div class="rows">${CH.map((c,i)=>i===s.ch?`<div style="background:var(--p2);padding:7px 6px 8px;margin:2px 0"><div style="display:flex;gap:9px;font-weight:600"><span style="color:var(--acc);width:12px">${i+1}</span>${c.n}</div><p style="margin:3px 0 8px;font-size:12px;line-height:1.4">${c.t}</p>${go}</div>`:`<button class="row" data-to="${i}"><span>${i+1}</span><span>${c.n}</span><small>${c.k==='Sponsor'?c.k:''}</small></button>`).join('')}</div>${foot}</div>`;
+ return `<div class="sheet" ${st}>${x}${head}${go}${rows(s)}${foot}</div>`;
+}
+document.querySelectorAll('[data-tv]').forEach(el=>{
+ const d=el.dataset,s={ch:+d.ch,off:!!d.off,snd:false},H=352;
+ const draw=()=>{el.innerHTML=d.w?tv(d.tv,s,+d.w)+card(d.card,s):tv(d.tv,s,0,H)+card(d.card,s,H)};
+ el.addEventListener('click',e=>{
+  const to=e.target.closest('[data-to]');
+  if(to){s.ch=+to.dataset.to;s.snd=false;return draw()}
+  if(e.target.closest('[data-snd]')||(e.target.closest('.glass')&&CH[s.ch].clip&&!s.off)){s.snd=!s.snd;return draw()}
+  if(e.target.closest('[data-pow]')){
+   if(s.off){s.off=false;return draw()}
+   s.snd=false;const p=el.querySelector('.pic'),done=()=>{s.off=true;draw()};
+   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return done();
+   p.animate([{transform:'none',filter:'brightness(1)'},{transform:'scale(1,.012)',filter:'brightness(4)',offset:.5},{transform:'scale(.012,.012)',filter:'brightness(6)'}],{duration:380,easing:'ease-in'}).onfinish=done}
+ });draw()});
+document.querySelectorAll('[data-mini]').forEach(el=>{const o=el.dataset.mini==='off';el.innerHTML=tv('D2',{ch:o?1:+el.dataset.mini,off:o},172)});
+document.querySelector('.line').innerHTML={{LINE}}.map(([k,n],i)=>`<div>${tv(k,{ch:i%5},0,130)}${tv(k,{ch:i%5,off:1},0,130)}${n}</div>`).join('');
+const fit=()=>document.querySelectorAll('.fit').forEach(f=>{f.firstElementChild.style.zoom=f.clientWidth/780});
+fit();addEventListener('resize',fit);
+</script></body></html>

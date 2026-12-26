@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v952';
+const VERSION = 'mbrd-v983';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -46,6 +46,7 @@ const SHELL = [
   './assets/css/status.css',
   './assets/css/dialog.css',
   './assets/css/viewer.css',
+  './assets/css/tv.css',
   './assets/css/editor.css',
   './assets/css/color-picker.css',
   './assets/css/sticker-pad.css',
@@ -57,6 +58,7 @@ const SHELL = [
   // Stylesheets: end.
   // Document-page sheets (not in the cascade above).
   './assets/css/patch.css',
+  './assets/patch.js',
   // Chrome sprite (buttons, menus). Stickers are a separate sprite.
   './assets/icons.svg',
   './assets/stickers.svg',
@@ -112,7 +114,15 @@ const SHELL = [
   './assets/fonts/geist-latin.woff2',
   './assets/fonts/geist-latin-ext.woff2',
   './assets/fonts/geist-mono-latin.woff2',
-  // Cyrillic, about 370KB together: precached, or a board in Serbian offline
+  './assets/fonts/ibm-plex-sans-latin.woff2',
+  './assets/fonts/ibm-plex-sans-latin-ext.woff2',
+  './assets/fonts/ibm-plex-sans-latin-italic.woff2',
+  './assets/fonts/ibm-plex-sans-latin-ext-italic.woff2',
+  './assets/fonts/unbounded-latin.woff2',
+  './assets/fonts/unbounded-latin-ext.woff2',
+  './assets/fonts/overused-grotesk-latin.woff2',
+  './assets/fonts/overused-grotesk-latin-ext.woff2',
+  // Cyrillic, about 500KB together: precached, or a board in Serbian offline
   // falls back to a system face.
   './assets/fonts/vollkorn-cyrillic.woff2',
   './assets/fonts/vollkorn-cyrillic-italic.woff2',
@@ -124,6 +134,10 @@ const SHELL = [
   './assets/fonts/piazzolla-cyrillic-italic.woff2',
   './assets/fonts/geist-cyrillic.woff2',
   './assets/fonts/geist-mono-cyrillic.woff2',
+  './assets/fonts/ibm-plex-sans-cyrillic.woff2',
+  './assets/fonts/ibm-plex-sans-cyrillic-italic.woff2',
+  './assets/fonts/unbounded-cyrillic.woff2',
+  './assets/fonts/overused-grotesk-cyrillic.woff2',
 ];
 
 // cache.add(), minus the redirect flag. The host answers index.html, patch.html

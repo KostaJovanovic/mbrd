@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><title>omarzunic.com</title><link rel="stylesheet" href="ad.css">
+<style>
+@font-face { font-family: isx; src: url(site/instrument-ext.woff2) } @font-face { font-family: is; src: url(site/instrument.woff2); unicode-range: U+20-7E }
+@font-face { font-family: gx; font-weight: 100 900; src: url(site/geist-ext.woff2); unicode-range: U+100-2BA } @font-face { font-family: gs; font-weight: 100 900; src: url(site/geist.woff2) }
+canvas { position: absolute; image-rendering: pixelated; width: 640px; height: 480px; left: 0; top: 0; }
+</style>
+<canvas id="land" width="160" height="120"></canvas><canvas id="type" width="640" height="480"></canvas>
+<script src="ad.js"></script><script>
+const DUR = 9, W = 160, H = 120;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// A whole day in nine seconds: top of the sky, foot of the sky, and the light on the land.
+const DAY = [[0, '#1a0c16', '#43202c', '#6a5068', 0.42], [0.16, '#2a141a', '#c4553f', '#c98a86', 0.66], [0.32, '#4a7396', '#e8bf98', '#f4e2d2', 1], [0.55, '#3f78a8', '#a9cbd6', '#ffffff', 1.05], [0.72, '#3a1b2a', '#e2683c', '#e8a08c', 0.74], [0.86, '#241019', '#6e2c34', '#8a6480', 0.5], [1, '#1a0c16', '#43202c', '#6a5068', 0.42]];
+function light(p) { const i = DAY.findIndex(d => d[0] >= p) || 1, a = DAY[i - 1], b = DAY[i], x = at(p, a[0], b[0]); return [1, 2, 3].map(k => hex(a[k]).map((v, j) => mix(v, hex(b[k])[j], x))).concat(mix(a[4], b[4], x)); }
+const land = $('#land').getContext('2d'), type = $('#type').getContext('2d'); let hill;
+window.ready = picture('site/kamesnica.webp').then(img => { const c = document.createElement('canvas'); c.width = 210; c.height = 40; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 210, 40); hill = g.getImageData(25, 0, W, 40).data; });
+const HILL_Y = 60, GRASS_Y = 98;
+const puff = (x, y, cx, cy, s) => { let v = 0; for (let i = 0; i < 6; i++) { const dx = (x - cx - (i - 2.5) * 7 * s) / (9 * s), dy = (y - cy - (i % 2) * 3 * s) / (5 * s); v = Math.max(v, 1 - dx * dx - dy * dy); } return v; };
+function draw(t) {
+  const p = t / DUR, [top, foot, tint, lum] = light(p), d = land.createImageData(W, H), a = d.data;
+  const put = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = 255; };
+  const night = Math.max(0, 1 - Math.min(p, 1 - p) / 0.16);
+  // The sun over the mountain by day, and the moon either side of midnight.
+  const sun = at(p, 0.12, 0.8), sx = mix(8, 152, sun), sy = 70 - Math.sin(sun * Math.PI) * 52;
+  const m = at((p + 0.5) % 1, 0.27, 0.73), mx = mix(-12, 172, m), my = 66 - Math.sin(m * Math.PI) * 50;
+  for (let y = 0; y < 100; y++) for (let x = 0; x < W; x++) {
+    const b = BAYER[(y % 4) * 4 + x % 4], k = Math.min(1, (y / 78) ** 1.3), q = Math.floor(k * 9 + b) / 9; let c = top.map((v, j) => mix(v, foot[j], q));
+    if (night > 0.1 && rnd(x * 91 + y * 7) > 0.988 && rnd(x + y * 3) * (0.7 + 0.3 * Math.sin(t * 6 + x)) < night) c = [243, 230, 216];
+    if (sun > 0 && sun < 1 && (x - sx) ** 2 + (y - sy) ** 2 < 81) c = [255, 206, 96];
+    if ((x - mx) ** 2 + (y - my) ** 2 < 42) c = (x - mx + 3) ** 2 + (y - my + 2) ** 2 < 9 ? [196, 176, 168] : [243, 230, 216];
+    const cl = Math.max(puff(x, y, (t * 9 + 20) % 230 - 35, 52, 1), puff(x, y, (t * 6 + 150) % 230 - 35, 62, 0.8), puff(x, y, (t * 12 + 100) % 230 - 35, 6, 0.7));
+    if (cl > b * 0.55) c = cl > 0.35 + b * 0.5 ? tint.map((v, j) => mix(v, foot[j], 0.12)) : tint.map((v, j) => mix(v, top[j], 0.42));
+    put(x, y, c);
+  }
+  for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (hill[i + 3] < 128) continue;
+    const l = (hill[i] * 0.3 + hill[i + 1] * 0.5 + hill[i + 2] * 0.2) / 255, q = Math.floor(l * 6 + BAYER[(y % 4) * 4 + x % 4] * 0.8) / 6;
+    put(x, y + HILL_Y, tint.map((v, j) => mix([44, 26, 48][j] * lum, v * lum, Math.min(1, q * 1.15))));
+  }
+  for (let x = 0; x < W; x++) for (let y = GRASS_Y - 2; y < H; y++) put(x, y, [40 * lum, 40 * lum, 22 * lum]);
+  for (let i = 0; i < 900; i++) {
+    const row = i / 900, x = Math.floor(rnd(i) * W), y = Math.floor(GRASS_Y + 2 + row * 26), tall = 3 + Math.floor(rnd(i + 5) * 5 + row * 6), sway = Math.sin(t * 2 * Math.PI / DUR * 6 - x * 0.08 + row) * (1 + row * 2);
+    const c = [[112, 108, 44], [150, 138, 52], [84, 88, 38], [196, 176, 78]][Math.floor(rnd(i + 9) * 4)].map(v => v * lum * (0.75 + row * 0.35));
+    for (let k = 0; k < tall; k++) put(Math.round(x + sway * (k / tall) ** 2), y - k, c);
+  }
+  for (let i = 0; i < 22; i++) if (night > 0.2 && Math.sin(t * 4 + i * 2.1) > 0) put(Math.round(rnd(i + 70) * W + Math.sin(t * 1.4 + i) * 4), Math.round(92 + rnd(i + 40) * 30 + Math.cos(t * 1.4 + i * 2) * 3), [255, 226, 130]);
+  land.putImageData(d, 0, 0);
+  // The name comes and goes in grains, as it does on the site.
+  type.globalCompositeOperation = 'source-over'; type.clearRect(0, 0, 640, 480); type.fillStyle = '#fff4e8'; type.shadowColor = 'rgba(30,10,20,.75)'; type.shadowBlur = 0; type.shadowOffsetY = 4;
+  type.font = '116px is, isx'; type.fillText('Omar Žunić', 44, 158);
+  type.font = '600 34px gs, gx';
+  if (t < 5) { type.fillText('A software engineer', 48, 204); type.fillText('from Bosnia and Herzegovina.', 48, 244); } else { type.font = '600 46px gs, gx'; type.fillText('omarzunic.com', 48, 216); }
+  type.shadowColor = 'transparent';
+  const all = Math.min(at(t, 0.5, 1.5), 1 - at(t, 8.2, 8.9)), sub = Math.min(at(t, 1.4, 2), t < 5 ? 1 - at(t, 4.6, 5) : at(t, 5, 5.4), all);
+  type.globalCompositeOperation = 'destination-out';
+  if (all < 1 || sub < 1) for (let y = 0; y < 330; y += 4) for (let x = 0; x < 640; x += 4) if (rnd(x * 3.1 + y * 77) > (y < 172 ? all : sub)) type.fillRect(x, y, 4, 4);
+}
+</script>

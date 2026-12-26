@@ -1,4 +1,4 @@
-// Every source THIRD-PARTY.md names must be linked from the #credits fold, which
+// Every source THIRD-PARTY.md names must be linked from the credits' Made with card, which
 // is edited by hand and falls behind. Not the reverse.
 
 import { test } from 'node:test';
@@ -10,14 +10,13 @@ import { WEB, THIRD_PARTY, read } from './helpers.js';
 const html = read(join(WEB, 'index.html'));
 const manifest = read(THIRD_PARTY);
 
-/** The fold, and nothing else on the page: up to the sheet's end, since each
- *  block inside the fold is a <details> of its own and closes before it does. */
-const fold = html.match(/<details class="credits-more">([\s\S]*?)<\/dialog>/)?.[1] ?? '';
+/** The Made with card, and nothing else on the page. */
+const fold = html.match(/<section id="credits-made"[^>]*>([\s\S]*?)<\/dialog>/)?.[1] ?? '';
 
-test('the credits sheet has a fold that lists what ships', () => {
-  // Guards the guard: a renamed class would make every assertion below vacuous.
-  assert.ok(fold, 'no <details class="credits-more"> in index.html');
-  assert.match(fold, /<summary>/, 'the fold has no summary to open it by');
+test('the credits have a card that lists what ships', () => {
+  // Guards the guard: a renamed id would make every assertion below vacuous.
+  assert.ok(fold, 'no <section id="credits-made"> in index.html');
+  assert.match(html, /aria-controls="credits-made"/, 'no button opens the card');
   assert.match(fold, /class="credits-deps"/, 'the fold lists nothing');
 });
 

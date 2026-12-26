@@ -80,7 +80,7 @@ export function collagePage(html) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${about}">
 <meta property="og:url" content="${site}/collage">
-<meta property="og:image" content="${site}/assets/img/og.png">
+${part(/<meta property="og:image" [\s\S]*?<meta property="og:image:alt"[^>]*>/)}
 <meta name="twitter:card" content="summary_large_image">
 
 ${part(/<link rel="preload"[\s\S]*?(?=<\/head>)/).trim()}

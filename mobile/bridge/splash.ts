@@ -1,6 +1,7 @@
 // The page's half of the start screen (MbrdSplash.java): says where the boot
 // cover's word is once its picture can be drawn, and whether the board is dark,
-// which the next start screen follows. Never throws: Java gives up on its own.
+// which the clock over it and the next start screen follow. Never throws: Java
+// gives up on its own.
 
 import { call } from './native.ts';
 

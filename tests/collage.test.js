@@ -91,6 +91,26 @@ test('pieces keep off each other, stay mostly in the letter and cover most of it
   assert.ok(covered > .5, `only ${Math.round(covered * 100)}% of the letter is covered`);
 });
 
+test('with overlap the same pieces lie on top, and more under them close the gaps', () => {
+  const apart = pack(L, PIECES, 40, seeded(3)), laid = pack(L, PIECES, 40, seeded(3), true);
+  assert.ok(laid.length > apart.length);
+  assert.deepEqual(laid.slice(-apart.length), apart);
+  const seen = new Uint8Array(L.w * L.h);
+  for (const { piece: p, x, y, size, turn } of laid) {
+    const { pts } = PIECES[p];
+    let out = 0;
+    for (let k = 0; k < pts.length; k += 2) {
+      const i = Math.round(y + (pts[k] * Math.sin(turn) + pts[k + 1] * Math.cos(turn)) * size) * L.w
+        + Math.round(x + (pts[k] * Math.cos(turn) - pts[k + 1] * Math.sin(turn)) * size);
+      seen[i] = 1;
+      out += +!L.cells[i];
+    }
+    assert.ok(out / (pts.length / 2) < .3, 'and stay mostly in the letter');
+  }
+  const share = seen.reduce((n, v, i) => n + v * L.cells[i], 0) / L.cells.reduce((a, b) => a + b);
+  assert.ok(share > .95, `${Math.round(share * 100)}% of the letter is covered`);
+});
+
 test('pieces grow with the text, and the biggest there can be still pack', () => {
   assert.equal(bigFor(40, 4), 40);
   assert.ok(bigFor(40, 18) > 40 && bigFor(40, 60) > bigFor(40, 18));
@@ -101,7 +121,7 @@ test('pieces grow with the text, and the biggest there can be still pack', () =>
 });
 
 test('a recipe comes back as it was written, and a broken one comes back usable', () => {
-  const recipe = { word: 'Ko 2', seed: 77, kind: 'stones', paper: 'none', scraps: false, size: 48, weight: 720, held: { K: [5, 0, 'autumn'], o: [5, 1, 'group-g1-ab'] }, picks: ['a'.repeat(64)] };
+  const recipe = { word: 'Ko 2', seed: 77, kind: 'stones', paper: 'none', scraps: false, overlap: true, size: 48, weight: 720, held: { K: [5, 0, 'autumn'], o: [5, 1, 'group-g1-ab'] }, picks: ['a'.repeat(64)] };
   assert.deepEqual(readRecipe(JSON.parse(JSON.stringify(recipe))), recipe);
   for (const kind of ['picked', 'group-g1-ab']) assert.equal(readRecipe({ ...recipe, kind }).kind, kind);
   for (const none of [null, undefined, 'mbrd', [], {}, { word: 4 }]) assert.equal(readRecipe(none), null);
@@ -109,7 +129,7 @@ test('a recipe comes back as it was written, and a broken one comes back usable'
     word: ` a😀  b${'c'.repeat(200)}`, seed: 1e300, kind: 'constructor', paper: '__proto__', size: -4, weight: 'x',
     held: { a: [NaN, -3, 'flowers'], b: [1, 2, 'toString'], z: [1, 2, 'flowers'], c: 'no' }, picks: ['no', 4],
   }), {
-    word: `a b${'c'.repeat(75)}`, seed: 1e6, kind: 'mixed', paper: 'mixed', scraps: true, size: 24, weight: 480,
+    word: `a b${'c'.repeat(75)}`, seed: 1e6, kind: 'mixed', paper: 'mixed', scraps: true, overlap: false, size: 24, weight: 480,
     held: { a: [0, 0, 'flowers'] }, picks: [],
   });
 });

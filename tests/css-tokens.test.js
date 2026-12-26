@@ -86,9 +86,9 @@ test('every pixel gap is on the rhythm', () => {
 // (tests/appearance.test.js).
 
 /** Bare integers allowed inside #world, never compared with --z-chrome: a
- *  selected title card and the selection rings. */
+ *  selected title card or TV and the selection rings. */
 const Z_EXEMPT = [
-  /#world:not\(\.zoom-far\) \.item\[data-type="title"\]\.is-selected/,
+  /#world:not\(\.zoom-far\) \.item\[data-type="(title|tv)"\]\.is-selected/,
   /z-index: 1000000; \/\* #item-rings \*\//,
 ];
 
@@ -131,15 +131,16 @@ test('--font-serif-display is declared, and kept by the font menus rather than a
     'a rule now reads this token, so it defends itself and this test can be simplified');
 
   // Comments stripped: a paragraph about a deleted row must not pass.
-  const appearance = code(readFileSync(join(JS, 'ui', 'appearance.ts'), 'utf8'));
-  assert.match(appearance, /BUILTIN_HEADER_FACES/, 'the appearance menu no longer takes the faces from ui/fonts.ts');
+  const appearance = code(readFileSync(join(JS, 'ui', 'appearance-controls.ts'), 'utf8'));
+  assert.match(appearance, /faceMenu\(/, 'the appearance menu no longer takes the faces from ui/fonts.ts');
   assert.match(readFileSync(join(JS, 'ui', 'fonts.ts'), 'utf8'), /label: 'Playfair'/,
     'Playfair is no longer offered in the font menu - if it is gone from both, --font-serif-display may go too');
 });
 
 test('a face offered by name is a face that ships', () => {
   // A menu may only offer what an @font-face loads, or picking it falls back.
-  for (const face of ['Playfair', 'Vollkorn', 'Source Serif 4', 'Fraunces']) {
+  for (const face of ['Playfair', 'Vollkorn', 'Source Serif 4', 'Fraunces', 'IBM Plex Sans', 'Unbounded',
+    'Overused Grotesk']) {
     assert.match(sheet('fonts.css'), new RegExp(`font-family:\\s*["']?${face}`, 'i'),
       `${face} is offered in the menus but no @font-face loads it`);
   }

@@ -657,6 +657,17 @@ function card(b: BoardEntry) {
   return el;
 }
 
+/** Every board but the one on screen, newest first, for the S box (ui/palette.ts).
+ *  One whose Undo is still up is left out: it is deleted when the toast goes. */
+export async function otherBoards() {
+  return (await listBoards()).filter(b => !b.current && !pending.has(b.id))
+    .map(b => ({ id: b.id, title: titleOf(b), at: b.at }));
+}
+
+/** Open one of those. */
+export const openOtherBoard = (id: string) =>
+  guard(async () => { if (await switchBoard(id)) closeLibrary(); });
+
 async function openBoard(b: BoardEntry, el: HTMLElement) {
   await guard(async () => {
     // A large board takes a moment to unpack; the card says it heard.

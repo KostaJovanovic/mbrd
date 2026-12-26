@@ -181,12 +181,15 @@ public class MbrdShell extends Plugin {
         call.resolve();
     }
 
-    /** The board's dark or light, for the next start: Android would follow the phone's. */
+    /** The board's dark or light, for the clock over it and for the next start:
+     *  Android would follow the phone's. */
     @PluginMethod
     public void splashScheme(PluginCall call) {
         Activity activity = getActivity();
+        boolean dark = call.getBoolean("dark", false);
+        if (activity instanceof BoardActivity) activity.runOnUiThread(() -> ((BoardActivity) activity).boardDark(dark));
         if (activity != null && Build.VERSION.SDK_INT >= 31) {
-            int theme = call.getBoolean("dark", false) ? R.style.AppTheme_SplashDark : R.style.AppTheme_SplashLight;
+            int theme = dark ? R.style.AppTheme_SplashDark : R.style.AppTheme_SplashLight;
             activity.runOnUiThread(() -> activity.getSplashScreen().setSplashScreenTheme(theme));
         }
         call.resolve();

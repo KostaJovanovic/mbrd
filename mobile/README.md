@@ -103,10 +103,14 @@ The bridge also adds what a WebView lacks:
   app goes to the background and keeps the board.
 - **The pause.** A phone does not close, it pauses and may be killed after. So
   the flush the desktop runs before a close runs on the pause.
-- **The bar colour.** The status and gesture bands are black when the phone is
-  in dark mode and white in light mode (`BoardActivity.applyBars`). They used to
-  follow the page's background through a bridge call, and a flood of those
-  calls made the bars flicker.
+- **The clock and the gesture bar.** The page runs under both, and its CSS keeps
+  buttons, menus and dialogs clear of them (`--safe-top` and the rest,
+  `base.css`). A board fades to paper behind the clock. Dark or light icons
+  follow the board, by one bridge call when it changes (`splashScheme`). They
+  must not follow the page's background: a flood of those calls made the bars
+  flicker. A WebView older than 140 gives the page wrong numbers, so there both
+  are bands of their own, black or white by the phone's mode
+  (`BoardActivity.setUpInsets`).
 
 ## Routing and the CSP
 
@@ -289,7 +293,7 @@ key, so this key needs none.
 ## Versioning
 
 `tools/stamp-version.mjs` writes `versionName` (the footer's label, such as
-`0.308`) and `versionCode` (`COMMIT_COUNT`) into `android/app/build.gradle` on
+`1.0.967`) and `versionCode` (`COMMIT_COUNT`) into `android/app/build.gradle` on
 every sync. `COMMIT_COUNT` only grows, which is what Android needs for an
 update. The committed `build.gradle` can lag behind, because every sync stamps
 it again. Never set either by hand.

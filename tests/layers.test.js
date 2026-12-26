@@ -136,6 +136,8 @@ const BASE = new Set([
   'board-tree.ts',
   // No commit and no history, so not state.ts's.
   'onboarding.ts',
+  // The TV's clock and its card, added with no commit.
+  'tv.ts',
   'clipboard.ts',
   'connections.ts',
   'trash.ts',

@@ -21,8 +21,8 @@ and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-collage.
 (the same gitignored cut-outs → `web/assets/img/collage/` and
 `ui/collage-pieces.ts`, for the Collage letters pop-up; its header has the rule
 for which cut-outs may ship), `node tools/gen-og.mjs`
-(`tools/og.html` → `web/assets/img/og.png`, the link-preview card), `node
-tools/gen-screenshots.mjs` (a demo board it packs itself → the two
+(the Collage's flowers → `web/assets/img/og.jpg`, the link-preview picture), `node
+tools/gen-screenshots.mjs` (`tools/screenshot-board.mbrd`, which `research/readme-media-2026-12-26/make.mjs` packs → `.github/readme/first-board.jpg` and the two
 `screenshot-*.png` that `manifest.json` and the JSON-LD name), `node
 tools/gen-splash.mjs` (the `/collage` page's own letters → `splash-light.webp`
 and `splash-dark.webp`, the word on the boot cover, and `splash_word_light.webp`

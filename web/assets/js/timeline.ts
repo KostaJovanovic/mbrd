@@ -2,7 +2,7 @@
 // exactly) unless a step carries an `op`. Both layouts are kept apart, so one
 // history serves the Canvas and the Feed. Below state.ts — may never import it.
 
-import { board, byId, dropIdIndex, layoutSettingsOf, unmarkNoteLine } from './board-model.ts';
+import { board, byId, dropIdIndex, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
 import type { Geometry, Item, LayoutMode } from './board-model.ts';
 import { bus, selection, markDirty } from './board-store.ts';
 import { heldHashes, isRecord, uid } from './util.ts';
@@ -153,13 +153,15 @@ export function snapshot(): Snap {
   const itemOrder: string[] = [];
   const live: Keyed = {};
   for (const item of board.items) {
+    // The TV is no part of a board's history: it comes and goes by itself.
+    if (isTv(item)) continue;
     items[item.id] = JSON.stringify(placeless(item));
     live[item.id] = JSON.stringify(placeOf(item));
     itemOrder.push(item.id);
   }
   // board.layouts is the truth for the layout off screen. The live layout's
   // entry there is written only at a switch, so its places come off the cards.
-  const [stored] = keyed(board.layouts[otherOf(mode)]);
+  const [stored] = keyed(board.layouts[otherOf(mode)].filter(g => g.id !== TV_ID));
   // Keyed by the item's id, not the entry's - a TrashEntry has no id of its own.
   const trash: Keyed = {};
   const trashOrder: string[] = [];
@@ -196,12 +198,16 @@ export function restore(snap: Snap) {
   const there = snap[otherOf(mode)];
   // A card with no place in this layout yet takes the other one's, as a live
   // card does at a switch, and settle() then finds it a place here.
-  board.items = snap.itemOrder.map(id => placed(JSON.parse(snap.items[id]), here[id] ?? there[id]));
+  const tv = board.items.filter(isTv);
+  // Its live place is on the card, as every card's is.
+  const tvAt = (which: LayoutMode) => (which === mode ? tv.map(placeOf) : board.layouts[which].filter(g => g.id === TV_ID));
+  const tvPlaces = { desktop: tvAt('desktop'), mobile: tvAt('mobile') };
+  board.items = [...snap.itemOrder.map(id => placed(JSON.parse(snap.items[id]), here[id] ?? there[id])), ...tv];
   // A replay announces nothing until done, so drop byId()'s index now or an op
   // writes to an object no longer on the board.
   dropIdIndex();
-  board.layouts.desktop = Object.keys(snap.desktop).map(id => JSON.parse(snap.desktop[id]));
-  board.layouts.mobile = Object.keys(snap.mobile).map(id => JSON.parse(snap.mobile[id]));
+  board.layouts.desktop = [...Object.keys(snap.desktop).map(id => JSON.parse(snap.desktop[id])), ...tvPlaces.desktop];
+  board.layouts.mobile = [...Object.keys(snap.mobile).map(id => JSON.parse(snap.mobile[id])), ...tvPlaces.mobile];
   board.trash = snap.trashOrder.map(id => JSON.parse(snap.trash[id]));
   for (const field of REST_FIELDS) {
     if (snap.rest[field] == null) continue;
@@ -535,9 +541,8 @@ export function recordStep(label: string, before: Snap): Step | null {
 function place(
   label: string, delta: Delta, op: Step['op'] | null, after: Snap,
 ): Step | null {
-  // Collapse on rule + subject. See runKey() and opRunKey().
-  const subject = runKey(delta);
-  const run = subject && op ? opRunKey(op.name, subject) : subject;
+  // Collapse on rule + subject. See runKey().
+  const run = runKey(label, delta, op);
   const prev = steps[steps.length - 1];
   if (run && prev && prev === lastPlaced && prev.run === run) {
     prev.delta = mergeDelta(prev.delta, delta);
@@ -667,12 +672,12 @@ function layOnto(snap: Snap, delta: Delta, strict = false): Delta {
   return out;
 }
 
-/** Run key for an op step: name in front so different rules over the same cards stay separate. */
-const opRunKey = (name: string, subject: string) => `op:${name}|${subject}`;
-
-/** Merge key: same ids + same fields = one run. Different fields = separate steps. */
-function runKey(delta: Delta): string {
-  const parts: string[] = [];
+/**
+ * Merge key: same cards + same kind of change = one run. Not the raw fields: a
+ * drag straight across changes x, the next one x and y, and the first drag of a
+ * card also raises it (z), and all three are one card being moved.
+ */
+function runKey(label: string, delta: Delta, op: Step['op'] | null): string {
   const ids = new Set<string>();
   const fields = new Set<string>();
   for (const section of KEYED_SECTIONS) {
@@ -687,11 +692,31 @@ function runKey(delta: Delta): string {
       for (const field of changedFields(pair[0], pair[1])) fields.add(field);
     }
   }
+  // The whimsy puts cards on or off the grid only where it crosses Harsh, so the
+  // cards say nothing about whether it is the same dial being turned.
+  const look = delta.rest?.sharedAppearance;
+  if (look) {
+    const turned = changedFields(...look).sort();
+    return `look|${turned.includes('whimsy') ? 'whimsy' : turned.join(',')}`;
+  }
   for (const field of Object.keys(delta.rest || {})) fields.add('rest.' + field);
   if (!ids.size && !fields.size) return '';
-  parts.push([...ids].sort().join(','));
-  parts.push([...fields].sort().join(','));
-  return parts.join('|');
+  const key = (names: Iterable<string>) => [...names].sort().join(',');
+  const sized = fields.has('w') || fields.has('h');
+  // A drag the grid put back where it was still raised the card.
+  const placed = fields.has('x') || fields.has('y') || label === 'Move';
+  // What comes along with a new place, some times and not others.
+  if (sized || placed) for (const field of ['z', 'presnap', 'meta.loose']) fields.delete(field);
+  // A rule keeps x and y apart, or Align top would replace the Align left before
+  // it. Its cards are those it was given: a Rearrange leaves some where they were.
+  if (op) return `op:${op.name}|${Array.isArray(op.params.ids) ? key(op.params.ids.map(String)) : key(ids)}|${key(fields)}`;
+  if (sized || placed) {
+    for (const field of ['x', 'y', 'w', 'h']) fields.delete(field);
+    fields.add(sized ? 'size' : 'place');
+    // Coming loose from the card it was stuck to is part of the move.
+    if (fields.size === 1) for (const id of ids) if (id.startsWith('items:')) ids.delete(id);
+  }
+  return `${key(ids)}|${key(fields)}`;
 }
 
 /** Which top-level keys differ between two serialised records. */
@@ -705,7 +730,9 @@ function changedFields(before: string, after: string): string[] {
   if (!isRecord(a) || !isRecord(b)) return ['?'];
   const out: string[] = [];
   for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) out.push(key);
+    if (JSON.stringify(a[key]) === JSON.stringify(b[key])) continue;
+    const loosed = key === 'meta' && String(changedFields(JSON.stringify(a.meta ?? {}), JSON.stringify(b.meta ?? {}))) === 'loose';
+    out.push(loosed ? 'meta.loose' : key);
   }
   return out;
 }

@@ -13,6 +13,7 @@
   --ed-bar-bottom: calc(var(--ed-bar-top) + var(--ed-title-h) + var(--ed-ribbon-h));
   --ed-top: calc(var(--ed-bar-bottom) + 24px);
   --ed-status-h: 28px;
+  inset: 0;
   width: 100%;
   height: calc(100dvh - var(--kb, 0px));
   margin: 0;
@@ -246,7 +247,7 @@
   position: absolute;
   z-index: 3;
   top: calc(var(--ed-bar-bottom) + 8px);
-  right: max(16px, env(safe-area-inset-right));
+  right: calc(16px + env(safe-area-inset-right));
   max-width: calc(100% - 32px);
   display: flex;
   align-items: stretch;
@@ -294,7 +295,7 @@
   position: absolute;
   z-index: 2;
   top: var(--ed-top);
-  left: max(16px, env(safe-area-inset-left));
+  left: calc(16px + env(safe-area-inset-left));
   bottom: calc(var(--ed-status-h) + 16px);
   width: 250px;
   padding: 8px;
@@ -344,7 +345,7 @@
   justify-content: space-between;
   gap: 12px;
   height: calc(var(--ed-status-h) + env(safe-area-inset-bottom));
-  padding: 0 max(18px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(18px, env(safe-area-inset-left));
+  padding: 0 calc(18px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(18px + env(safe-area-inset-left));
   border-top: var(--hairline) solid var(--rule-2);
   background: var(--paper-card);
   color: var(--ink-2);
@@ -403,7 +404,7 @@
   box-shadow: inset 0 0 0 var(--hairline) var(--rule-2), var(--shadow-2);
   font-size: calc(var(--t-body) * var(--ed-zoom, 1));
 }
-.has-outline .ed-scroll { padding-left: calc(max(16px, env(safe-area-inset-left)) + 250px + 24px); }
+.has-outline .ed-scroll { padding-left: calc(calc(16px + env(safe-area-inset-left)) + 250px + 24px); }
 
 /* The sheet: Letter proportions, at least a page tall; name, then page. */
 .ed-sheet {
@@ -490,7 +491,7 @@
     top: 0;
     bottom: auto;
     height: calc(var(--ed-inset) + var(--ed-title-h));
-    padding: var(--ed-inset) 56px 0 max(16px, env(safe-area-inset-left));
+    padding: var(--ed-inset) 56px 0 calc(16px + env(safe-area-inset-left));
     border-top: 0;
     border-bottom: var(--hairline) solid var(--rule);
   }

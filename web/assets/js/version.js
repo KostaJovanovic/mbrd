@@ -1,23 +1,22 @@
 ﻿// Stamped by save.bat on every commit - do not edit these two lines by hand.
-export const COMMIT_COUNT = 952;
-export const VERSION = '0.952';
+export const COMMIT_COUNT = 983;
+export const VERSION = '1.0.17';
 
-// Commits crowned as major releases, ascending. `save.bat crown "message"`
-// appends the commit it makes; save.bat reads the list from here, so there is
-// no second copy of it. Keep it on one line - the crown finds it by regex.
-export const RELEASE_COMMITS = [];
+// Commits that are full releases (X.0.0), and the ones a push was made with
+// (X.Y.0), ascending. `save.bat crown "message"` appends to the first and every
+// push to the second; save.bat reads the lists from here, so there is no second
+// copy. Keep each on one line - save.bat finds it by regex.
+export const RELEASE_COMMITS = [966];
+export const MIDDLE_COMMITS = [];
 
 /**
- * The version a commit count reads as. Before the first crown, 0.<count>,
- * padded to two digits as it always was. After one, <major>.<commits since
- * it>, unpadded, so 1.5 is the fifth commit after 1.0 and its installers say
- * 1.5.0 (desktop/scripts/version.mjs) - the same number either way.
+ * The version a commit count reads as: <full>.<middle>.<commits since the last
+ * of either>. A full release starts both later numbers again, a push the last.
+ * It is semver as it stands, which the installers need.
  */
-export function versionLabel(n = COMMIT_COUNT, releases = RELEASE_COMMITS) {
-  let major = 0, base = 0;
-  for (const r of releases) {
-    if (n >= r) { major++; base = r; } else break;
-  }
-  if (major === 0) return '0.' + String(n).padStart(2, '0');
-  return major + '.' + (n - base);
+export function versionLabel(n = COMMIT_COUNT, releases = RELEASE_COMMITS, middles = MIDDLE_COMMITS) {
+  const full = releases.filter(r => r <= n);
+  const start = full.at(-1) ?? 0;
+  const middle = middles.filter(r => r > start && r <= n);
+  return `${full.length}.${middle.length}.${n - (middle.at(-1) ?? start)}`;
 }

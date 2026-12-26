@@ -89,12 +89,18 @@ const ROUNDS = [[1, 7, .85], [.8, 14, .85], [.62, 24, .85], [.46, 34, .84], [.33
 const TRIES = 800, ENOUGH = 60, LOT = 4, NEAR = 95;
 /** How many of a piece's points a try is judged by. All of them count before it lies there. */
 const GLANCE = 40;
+/**
+ * Overlap: tries for each piece put under the others, how many may fail in a row, the share of the letter
+ * that may stay bare, and how much of a piece may hang out of it.
+ */
+const UNDER = { tries: 60, fails: 12, bare: .015, out: .04 };
 
 /**
  * The points at a cut-out's edge, which are what runs into another, and one in four of those within, enough
- * to fill it. `reach` is how far from its middle it is whole all round, its long side being 1.
+ * to fill it. `reach` is how far from its middle it is whole all round, its long side being 1. `on` is its
+ * cells, in a grid one wider than GRAIN all round.
  */
-type Outline = { rim: Float32Array, core: Float32Array, reach: number };
+type Outline = { rim: Float32Array, core: Float32Array, reach: number, on: Uint8Array };
 const outlines = new WeakMap<Float32Array, Outline>();
 
 function outline(pts: Float32Array): Outline {
@@ -112,7 +118,7 @@ function outline(pts: Float32Array): Outline {
   for (let y = 1; y <= GRAIN; y++) for (let x = 1; x <= GRAIN; x++) {
     if (!on[y * W + x]) reach = Math.min(reach, Math.hypot(x - GRAIN / 2 - .5, y - GRAIN / 2 - .5));
   }
-  const made = { rim: Float32Array.from(rim), core: Float32Array.from(core), reach: reach / GRAIN };
+  const made = { rim: Float32Array.from(rim), core: Float32Array.from(core), reach: reach / GRAIN, on };
   outlines.set(pts, made);
   return made;
 }
@@ -154,8 +160,9 @@ type Settled = Laid & { inside: number, stuck: boolean, on: Int32Array };
  * hundreds of random tries where there is room, then all of them nudged and grown until they are snug.
  * A lot of tries places several: a piece going down only ever lowers the other
  * scores, so just the one on top is worked out again.
+ * With `overlap` more go under them, wherever the letter still shows. The first one answered lies lowest.
  */
-export function pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd): Laid[] {
+export function pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: Rnd, overlap = false): Laid[] {
   const { w, h, cells } = letter;
   // How many times over a cell is taken: neighbours share the hair between them.
   const taken = new Uint16Array(w * h);
@@ -170,6 +177,7 @@ export function pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: R
   const clear = new Uint8Array(w * h);
   let left = 0;
   for (let i = 0; i < cells.length; i++) if (cells[i]) free[left++] = i;
+  const whole = left;
 
   // Three hairs do for a piece up to 133 cells long, and clears() keeps that far from the grid's edge.
   const hairs = [disc(1, w), disc(2, w), disc(3, w)], block = disc(1.5, w);
@@ -299,7 +307,57 @@ export function pack(letter: Mask, pieces: readonly Piece[], big: number, rnd: R
       }
     }
   }
-  return laid.map(({ piece, x, y, size, turn }) => ({ piece, x, y, size, turn }));
+  const plain = ({ piece, x, y, size, turn }: Laid): Laid => ({ piece, x, y, size, turn });
+  if (!overlap) return laid.map(plain);
+
+  const top = laid.length, bare = cells.slice(), gaps = new Int32Array(w * h);
+  /** Mark what a piece hides, cell by cell: cover() counts the hair round it too, which is the gap to fill. */
+  const hide = ({ piece, x, y, size, turn }: Laid) => {
+    const { on } = lines[piece], W = GRAIN + 2, c = Math.cos(turn) * GRAIN / size, s = Math.sin(turn) * GRAIN / size, R = Math.ceil(size * .71);
+    for (let Y = Math.max(0, Math.floor(y) - R); Y <= Math.min(h - 1, y + R); Y++) {
+      for (let X = Math.max(0, Math.floor(x) - R); X <= Math.min(w - 1, x + R); X++) {
+        const u = Math.floor((X - x) * c + (Y - y) * s + W / 2), v = Math.floor((Y - y) * c - (X - x) * s + W / 2);
+        if (u >= 0 && v >= 0 && u < W && v < W && on[v * W + u]) bare[Y * w + X] = 0;
+      }
+    }
+  };
+  laid.forEach(hide);
+  const enough = whole * UNDER.bare;
+  for (let fails = 0; fails < UNDER.fails;) {
+    let open = 0;
+    for (let i = 0; i < bare.length; i++) if (bare[i]) gaps[open++] = i;
+    if (open <= enough) break;
+    let best: Laid | null = null, most = 0;
+    for (let t = 0; t < UNDER.tries; t++) {
+      const at = gaps[Math.floor(rnd() * open)], piece = Math.floor(rnd() * pieces.length), { pts, like } = pieces[piece];
+      const size = Math.max(big * (.3 + rnd() * .7), 6), turn = rnd() * Math.PI * 2;
+      const x = at % w + (rnd() - .5) * size * .6, y = Math.floor(at / w) + (rnd() - .5) * size * .6;
+      const c = Math.cos(turn) * size, s = Math.sin(turn) * size;
+      /** How many of its first `n` points fill a gap, or -1 when too many are out of the letter. */
+      const gain = (n: number) => {
+        let fills = 0, out = 0;
+        for (let k = 0; k < n * 2; k += 2) {
+          const X = Math.floor(x + pts[k] * c - pts[k + 1] * s + .5), Y = Math.floor(y + pts[k] * s + pts[k + 1] * c + .5);
+          if (X >= 0 && Y >= 0 && X < w && Y < h && cells[Y * w + X]) fills += bare[Y * w + X];
+          else if (++out > n * UNDER.out) return -1;
+        }
+        return fills;
+      };
+      // The slow parts only for one that may yet be the best.
+      const n = pts.length / 2, look = Math.min(n, GLANCE * 2), worth = gain(look) / look * n * size * size * like / (1 + used[piece]);
+      if (worth <= most) continue;
+      const score = worth * (1 - .75 * alike(piece, x, y));
+      if (score <= most || gain(n) < 0) continue;
+      most = score;
+      best = { piece, x, y, size, turn };
+    }
+    if (!best) { fails++; continue; }
+    fails = 0;
+    used[best.piece]++;
+    hide(best);
+    laid.push({ ...best, inside: 0, stuck: true, on: gaps });
+  }
+  return [...laid.slice(top).reverse(), ...laid.slice(0, top)].map(plain);
 }
 
 /**

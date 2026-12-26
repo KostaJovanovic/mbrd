@@ -192,6 +192,13 @@ export function editInline(field: HTMLElement, { seed, clean, commit, watch, nex
 export const readToken = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+/** The pixels a phone's clock and gesture bar take at the top and the bottom of
+ *  the window (--safe-top, base.css), for whatever script places. 0 elsewhere. */
+export const safeArea = () => ({
+  top: parseFloat(readToken('--safe-top')) || 0,
+  bottom: parseFloat(readToken('--safe-bottom')) || 0,
+});
+
 /** A CSS time token in milliseconds - CSS writes `0.24s` and `150ms` alike -
  *  or `fallback` where there is no stylesheet to read or no number in it. */
 export function cssMs(name: string, fallback: number): number {

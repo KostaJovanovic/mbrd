@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>link.valjdakosta.com</title><link rel="stylesheet" href="ad.css">
+<style>
+@font-face { font-family: gr; src: url(site/SpaceGrotesk-SemiBold.ttf) } @font-face { font-family: pf; src: url(site/PlayfairDisplay-SemiBold.ttf) }
+@font-face { font-family: gs; font-weight: 100 900; src: url(site/geist.woff2) } @font-face { font-family: gm; src: url(site/GeistMono-SemiBold.woff2) }
+@font-face { font-family: lt; src: url(site/LTRemark-Bold.otf) }
+.scene { background: #fafafa; color: #1a1a1a; --line: #c9c9c9; --dot: #d4d4d4; } .scene.dark { background: #0f0f0f; color: #ededed; --line: #444; --dot: #333; }
+canvas { position: absolute; }
+.name { position: absolute; left: 0; width: 640px; text-align: center; white-space: nowrap; font-size: 104px; line-height: 120px; top: 175px; }
+.cell { position: absolute; width: 270px; height: 138px; border: 2px solid var(--line); overflow: hidden; font: 34px/1.1 gr; padding: 16px 18px; }
+.cell > :first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cell b { position: relative; font-weight: 400; }
+.cell.lit b { visibility: hidden; }
+.end { position: absolute; left: 0; width: 640px; top: 152px; text-align: center; font: 74px/88px gr; }
+#cur { left: 0; top: 0; }
+</style>
+<div class="scene" id="light"></div><div class="scene dark" id="dark"></div>
+<svg class="abs" id="cur" width="46" height="60" viewBox="0 0 23 30"><path d="M2 2v22l5.6-5.2L11.500 28l4-1.700-4-9H19z" fill="#1a1a1a" stroke="#fff" stroke-width="1.800"/></svg>
+<script src="site/art.js"></script><script src="ad.js"></script><script>
+const DUR = 8, FONTS = [['gr', 92], ['pf', 98], ['gm', 80], ['lt', 104], ['gs', 98]];
+const CELLS = [['Personal<br>Webpage', 'kosta'], ['File<br>Analyser', 'analyser'], ['MBRD.', 'mbrd'], ['Horse<br>Tinder', '']];
+const HORSE = HorseArt.render({ coat: 'palomino', maneHex: null, marking: 'star', pattern: 'none', mane: 'long', build: 'light', accessory: 'flowers', scene: 'meadow', pose: 'side' }).replace('xMidYMax', 'xMidYMid').replace('0 0 240 240', '30 30 200 102');
+const looks = ['#light', '#dark'].map(s => {
+  const p = $(s), c = make(p, 'canvas'); c.width = 640; c.height = 480;
+  return { p, g: c.getContext('2d'), dark: s === '#dark', name: make(p, 'div', 'name', 'Kosta Kosta'),
+    cells: CELLS.map(([w, f], i) => { const e = make(p, 'div', 'cell', (f ? `<img src="site/p-${f}.png">` : HORSE) + `<b>${w}</b>`); e.style.left = 50 + i % 2 * 269 + 'px'; e.style.top = 150 + (i >> 1) * 137 + 'px'; return e; }),
+    end: make(p, 'div', 'end', 'link.<br>valjdakosta<br>.com') };
+});
+// Where the pointer goes: each card in turn, the theme button, and off.
+const PATH = [[0, 560, 420], [1.9, 520, 400], [2.7, 230, 240], [3.15, 230, 240], [3.4, 500, 240], [3.85, 500, 240], [4.1, 230, 380], [4.5, 230, 380], [4.750, 500, 380], [5.1, 500, 380], [5.500, 560, 96], [6.1, 560, 96], [7.200, 600, 400], [8, 560, 420]];
+function where(t) { const i = Math.max(0, PATH.findIndex((q, k) => k && t <= q[0]) - 1), a = PATH[i], b = PATH[i + 1], x = inOut(at(t, a[0], b[0])); return [mix(a[1], b[1], x), mix(a[2], b[2], x)]; }
+function draw(t) {
+  const [mx, my] = where(t), up = inOut(at(t, 2, 2.4)), gone = inOut(at(t, 5.9, 6.2)), endOn = t > 6.050 && t < 7.7, over = t < 5.4 && t > 2.6 ? CELLS.findIndex((_, i) => { const x = 50 + i % 2 * 269, y = 150 + (i >> 1) * 137; return mx > x && mx < x + 270 && my > y && my < y + 138; }) : -1;
+  const [font, size] = FONTS[t < 2 ? Math.floor(t * 4) % 5 : 0];
+  for (const l of looks) {
+    l.g.clearRect(0, 0, 640, 480);
+    for (let x = 16; x < 640; x += 32) for (let y = 16; y < 480; y += 32) {
+      const near = Math.max(0, 1 - Math.hypot(x - mx, y - my) / 130);
+      l.g.fillStyle = near > 0.25 ? (l.dark ? '#999' : '#8a8a8a') : (l.dark ? '#333' : '#d4d4d4'); l.g.beginPath(); l.g.arc(x, y, 2 + near * 4, 0, 7); l.g.fill();
+    }
+    const back0 = t > 7.7;
+    l.name.style.fontFamily = back0 ? 'gr' : font; l.name.style.fontSize = (back0 ? 92 : size) + 'px';
+    l.name.style.transform = back0 ? '' : `translate(${-90 * up}px, ${-134 * up}px) scale(${mix(1, 0.68, up)})`;
+    l.name.style.visibility = t < 6.050 || back0 ? 'visible' : 'hidden';
+    l.cells.forEach((e, i) => {
+      const x = out(at(t, 2.150 + i * 0.1, 2.5 + i * 0.1)); e.style.clipPath = `inset(0 ${(1 - x) * 100}% 0 0)`; e.style.visibility = t < 6.050 && t > 2.1 ? 'visible' : 'hidden';
+      e.classList.toggle('lit', i === over); e.firstChild.style.opacity = i === over ? 1 : 0;
+    });
+    l.end.style.visibility = endOn ? 'visible' : 'hidden'; l.end.style.transform = `translateY(${(1 - back(at(t, 6.050, 6.4))) * 60}px)`;
+  }
+  // Dark spreads from the button, and light comes back the same way.
+  const r = t < 7.45 ? inOut(at(t, 5.6, 6.1)) * 760 : 0, r2 = inOut(at(t, 7.45, 7.9)) * 760;
+  $('#dark').style.clipPath = `circle(${r}px at 570px 100px)`;
+  if (t >= 7.45) { $('#dark').style.clipPath = ''; $('#light').style.clipPath = `circle(${r2}px at 570px 100px)`; $('#light').style.zIndex = 1; } else { $('#light').style.clipPath = ''; $('#light').style.zIndex = ''; }
+  $('#cur').style.zIndex = 2; $('#cur').style.transform = `translate(${mx}px, ${my}px) scale(${t > 5.550 && t < 5.7 ? 0.8 : 1})`;
+}
+</script>

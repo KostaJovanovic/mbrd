@@ -45,7 +45,6 @@ async function launch(userData: string, errors: string[] = []): Promise<Electron
 // here would import Electron into the test runner.
 const BOARD_URL = 'app://mbrd/index.html';
 const BAR_URL = 'app://mbrd/__chrome/titlebar.html';
-const PATCH_URL = 'app://mbrd/patch';
 
 /** The page whose URL starts with `prefix`, once there is one. */
 async function pageAt(app: ElectronApplication, prefix: string): Promise<Page> {
@@ -155,7 +154,7 @@ test('the store is a directory of files, and the board is in it', async () => {
 test('What Changed shows the changelog in the board window, and the board comes back', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
   const app = await launch(userData);
-  let board = await ready(app);
+  const board = await ready(app);
   // Visible only: the hidden menu panel is built late.
   const windows = () => app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().filter(w => w.isVisible()).length);
@@ -171,27 +170,26 @@ test('What Changed shows the changelog in the board window, and the board comes 
 
   // Drive the command programmatically — menu rows cannot be pressed by Playwright.
   await board.evaluate(() => { window.mbrd!.cmds.patchNotes(); });
-  const notes = await pageAt(app, PATCH_URL);
+  const notes = board.frameLocator('#site-page iframe');
   // The protocol handler resolved the extensionless /patch to patch.html.
   await expect(notes.locator('h1')).toHaveText('Patch notes');
-  // In place, under the same bar: no window more than before.
+  // Over the board, under the same bar: no window more than before.
   expect(await windows(), 'no second window').toBe(before);
   await pageAt(app, BAR_URL);
 
-  // "Back to the board" (href="/"). main flushed the board before it left,
-  // so it comes back by name and with its note.
-  await notes.click('a.pn-row[href="/"]');
-  board = await ready(app);
+  // "Back to the board" (href="/"): the board never left.
+  await notes.locator('a.pn-row[href="/"]').click();
+  await expect(board.locator('#site-page')).toHaveCount(0);
   const back = await board.evaluate(() => ({
     title: window.mbrd!.board.title,
     items: window.mbrd!.board.items.length,
   }));
-  expect(back.title, 'the board came back by name').toBe('Changelog trip');
+  expect(back.title, 'the board is still the same one').toBe('Changelog trip');
   expect(back.items, 'and with its note').toBeGreaterThan(0);
 
   // A close from the changelog does not wait for a flush that nothing answers.
   await board.evaluate(() => { window.mbrd!.cmds.patchNotes(); });
-  await pageAt(app, PATCH_URL);
+  await expect(notes.locator('h1')).toHaveText('Patch notes');
   const closing = Date.now();
   await app.close();
   expect(Date.now() - closing, 'the window closed without the 10 s wait').toBeLessThan(5_000);

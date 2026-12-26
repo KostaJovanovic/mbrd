@@ -108,10 +108,12 @@
   z-index: var(--z-menu);
   min-width: 216px;
   /* dvh: vh runs under a phone's address bar. */
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px;
+  max-height: calc(100dvh - 16px - var(--safe-y));
+  /* .ctx-rows scrolls, not the panel: a scrollbar on a rounded box is drawn
+     square over its corners. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: var(--hairline) solid var(--panel-edge);
   /* The row's corner plus the gap, so the two curves run side by side. */
   border-radius: min(var(--leaf), calc(var(--row-r) + 4px + var(--hairline)));
@@ -120,6 +122,12 @@
   animation: ctx-in var(--dur-fast) var(--ease);
   -webkit-user-select: none;
   user-select: none;
+}
+.ctx-rows {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
 }
 /* Focus ring belongs on the entry, not the whole panel. */
 :is(#ctx-menu, #ctx-child):focus { outline: none; }
@@ -290,10 +298,7 @@
 
 /* The search menu (ui/palette.ts, the S box): the same panel with a field over
    its rows. A fixed width, so the panel does not jump as rows come and go. */
-#ctx-menu.is-search {
-  width: min(260px, calc(100vw - 16px));
-  padding-top: 0;
-}
+#ctx-menu.is-search { width: min(260px, calc(100vw - 16px)); }
 /* One line a row, the place after the name: a box for finding, not reading. */
 #ctx-menu.is-search .ctx-item > span {
   overflow: hidden;
@@ -304,15 +309,11 @@
   display: inline;
   margin-left: 6px;
 }
-/* Sticky, pulled over the 4px side padding so its rule runs edge to edge. */
 .ctx-search {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 -4px 4px;
+  position: relative;
+  flex: none;
   padding: 4px 4px 2px;
   border-bottom: var(--hairline) solid var(--rule);
-  background: var(--paper-card);
 }
 .ctx-search input {
   width: 100%;
@@ -325,6 +326,21 @@
   -webkit-user-select: text;
   user-select: text;
 }
+/* What Tab would add, after what is typed: the same text in the same place, the typed half unseen. */
+.ctx-ghost {
+  position: absolute;
+  inset: 4px 4px 2px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  font-family: var(--font-display);
+  font-size: var(--t-body);
+  white-space: pre;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.ctx-ghost > :first-child { visibility: hidden; }
 .ctx-search input::placeholder { color: var(--ink-3); }
 .ctx-search input:focus { outline: none; }
 .ctx-search input::-webkit-search-cancel-button { display: none; }
@@ -353,6 +369,13 @@
   height: 17px;
 }
 .ctx-bar .ctx-item.is-inert .ico { opacity: 0.45; }
+
+/* Columns of rows side by side: the font menus' sans and serif (faceMenu, ui/fonts.ts). */
+.ctx-cols {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px;
+}
 
 .ctx-sep {
   height: 1px;

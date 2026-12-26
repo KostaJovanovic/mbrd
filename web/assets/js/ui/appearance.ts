@@ -23,7 +23,6 @@ import {
 import {
   safeVars, cloneLook, sameLook, hasLook, autoOn, clampWhimsy, WHIMSY, DEFAULT_WHIMSY, DEFAULT_PALETTE,
 } from './look.ts';
-import { BUILTIN_HEADER_FACES } from './fonts.ts';
 
 import {
   initAppearanceControls, buildControls, syncControls,
@@ -39,24 +38,11 @@ const DARK_KEY = 'mbrd.appearance.dark';
 
 const HARSH = 2;
 
-
-// Display faces, the masthead's own list by stack. '' means "let whimsy decide". All stacks must be
-// shipped or system fonts (offline-first). Values travel in .mbrd — keep under 160 chars.
-const DISPLAY_FACES = BUILTIN_HEADER_FACES.map(f => ({ label: f.label, value: f.stack }));
-
-const BODY_FACES = [
-  { label: 'Default', value: '' },
-  { label: 'Geist',                value: '"Geist", system-ui, sans-serif' },
-  { label: 'System sans',          value: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-  { label: 'Helvetica',            value: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
-  { label: 'Georgia',              value: 'Georgia, "Times New Roman", serif' },
-];
-
 // Exposed controls. host = panel section: type (above fold), main, advanced.
 // Fonts survive whimsy moves (not in AXIS_TOKENS). No --paper (derived from accent).
 const CONTROLS: ControlSpec[] = [
-  { var: '--font-display', label: 'Display font', type: 'font', options: DISPLAY_FACES, host: 'type' },
-  { var: '--font-body',    label: 'Body font',    type: 'font', options: BODY_FACES,    host: 'type' },
+  { var: '--font-display', label: 'Display font', type: 'font', host: 'type' },
+  { var: '--font-body',    label: 'Body font',    type: 'font', host: 'type' },
   { var: '--accent',      label: 'Pigment',       type: 'color', host: 'main' },
   { var: '--radius',      label: 'Corner radius', type: 'range', min: 0,   max: 28,  step: 1,    unit: 'px', host: 'advanced' },
 ];
@@ -158,7 +144,13 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
     // arriving, which brings its own look with everything else on it.
     const flip = !load && (next.dark === true) !== (current.dark === true);
     current = next;
-    const paint = () => { apply(current); syncControls(); };
+    const paint = () => {
+      apply(current);
+      syncControls();
+      // /patch, /privacy and the next launch wear the stored look, so it has to
+      // be the one on screen and not the last one picked by hand.
+      storeLook(true);
+    };
     if (flip) swapScheme(paint);
     else paint();
   };
@@ -186,7 +178,7 @@ function setDark(on: boolean) {
     apply(current);
     persist();
     syncControls();
-    record(cloneLook(current), from);
+    record(cloneLook(current), from, on ? 'Dark' : 'Light');
   });
 }
 
@@ -658,7 +650,7 @@ function paintScheme() {
 }
 
 /** Write a pending preference now. The tab is going away. */
-function flushLook() {
+export function flushLook() {
   if (prefTimer) storeLook(false);
 }
 

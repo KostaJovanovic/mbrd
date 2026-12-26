@@ -133,16 +133,12 @@ public final class MbrdUpdate {
         announce.send("said", "", 0, note);
     }
 
-    private static String label(String version) {
-        return version.replaceFirst("\\.0$", "");
-    }
-
     /** Found and not downloaded: the row offers it, and a press downloads it. */
     private static void offerLater(String version, JSONObject apk) {
         waiting = apk;
         waitingVersion = version;
         announce.send("available", version, 0,
-            "mbrd " + label(version) + " is out. Press to download it. Your board is saved, then mbrd closes to install it.");
+            "mbrd " + version + " is out. Press to download it. Your board is saved, then mbrd closes to install it.");
     }
 
     /** Downloaded and checked: the row offers it, and a press installs it. */
@@ -150,7 +146,7 @@ public final class MbrdUpdate {
         readyFile = file;
         readyVersion = version;
         announce.send("ready", version, 0,
-            "mbrd " + label(version) + " is ready. Your board is saved, then mbrd closes to install it.");
+            "mbrd " + version + " is ready. Your board is saved, then mbrd closes to install it.");
     }
 
     /** Data Saver is on and the network is metered: no download in the background. */
@@ -322,7 +318,7 @@ public final class MbrdUpdate {
         // No digest, no install: the hash is what ties the file to the release.
         if (!url.startsWith("https://") || !digest.matches() || !BUSY.compareAndSet(false, true)) return;
         final String sha = digest.group(1);
-        final String note = "Downloading mbrd " + label(version) + ". mbrd closes to install it when the download is done.";
+        final String note = "Downloading mbrd " + version + ". mbrd closes to install it when the download is done.";
         announce.send("downloading", version, 0, note);
 
         NET.execute(() -> {
@@ -343,7 +339,7 @@ public final class MbrdUpdate {
             } catch (Exception e) {
                 offerLater(version, apk);
                 announce.send("failed", version, 0,
-                    "mbrd " + label(version) + " did not download or install. Press to try again.");
+                    "mbrd " + version + " did not download or install. Press to try again.");
             } finally {
                 // The session holds its own copy once written, so the cached file is spare.
                 deleteQuietly(file);

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -32,6 +33,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebViewCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
@@ -58,6 +60,8 @@ public class BoardActivity extends BridgeActivity {
     /** Whether the bars are hidden; null until first set. Calling hide/show on
      *  every configuration change makes them flicker. */
     private Boolean fullscreen = null;
+    /** Whether the board on screen is dark; null until the page says. */
+    private Boolean boardDark = null;
     /** The storage screen's (?) pop-up, while it is up. */
     private Dialog helpBox = null;
     /** Null before Android 12, whose start screen cannot be held, and on the
@@ -166,15 +170,31 @@ public class BoardActivity extends BridgeActivity {
 
     // ---- insets and the bar colour -------------------------------------------
 
-    /** FileAnalyser's: the WebView's parent is padded from the insets, keyboard
-     *  included, so the page gets an ordinary viewport. capacitor.config.json
+    /** The first WebView whose env(safe-area-inset-*) is right for the bars
+     *  (Chromium 40699457), as Capacitor's SystemBars has it. */
+    private static final int WEBVIEW_SAFE_AREA = 140;
+
+    /** Whether the page draws under the bars and keeps clear of them itself. */
+    private boolean pageUnderBars() {
+        if (bridge == null) return false;
+        PackageInfo web = WebViewCompat.getCurrentWebViewPackage(this);
+        if (web == null || web.versionName == null) return false;
+        try {
+            return Integer.parseInt(web.versionName.split("\\.")[0]) >= WEBVIEW_SAFE_AREA;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** The page runs under the clock and the gesture bar, and its CSS keeps the
+     *  buttons clear of them. On an older WebView, and on the storage screen, the
+     *  content is padded instead. The keyboard always pads. capacitor.config.json
      *  turns Capacitor's own inset handling off (SystemBars). */
     private void setUpInsets() {
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // Draw beside the camera in landscape too, so the strip that keeps
-            // the page clear of it takes the page colour, not black.
+            // Draw beside the camera in landscape too, not a black strip.
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             window.setAttributes(lp);
@@ -187,6 +207,7 @@ public class BoardActivity extends BridgeActivity {
         applyBars(getResources().getConfiguration());
 
         View decor = window.getDecorView();
+        boolean under = pageUnderBars();
         ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
             int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
             Insets sys = insets.getInsets(bars);
@@ -194,11 +215,16 @@ public class BoardActivity extends BridgeActivity {
             boolean keyboard = insets.isVisible(WindowInsetsCompat.Type.ime());
             // The content, not the decor: Android puts its start screen in the
             // decor, and padding there would shrink it and move its word.
-            findViewById(android.R.id.content)
-                .setPadding(sys.left, sys.top, sys.right, keyboard ? Math.max(ime.bottom, sys.bottom) : sys.bottom);
+            View content = findViewById(android.R.id.content);
+            int foot = keyboard ? Math.max(ime.bottom, sys.bottom) : sys.bottom;
+            if (under) content.setPadding(0, 0, 0, keyboard ? foot : 0);
+            else content.setPadding(sys.left, sys.top, sys.right, foot);
+            // What the page still has to keep clear of. Above the keyboard there
+            // is no gesture bar.
+            Insets left = under ? Insets.of(sys.left, sys.top, sys.right, keyboard ? 0 : sys.bottom) : Insets.NONE;
             // Not WindowInsetsCompat.CONSUMED: Capacitor's SystemBars notes that
             // it breaks the WebView's own inset recalculation (Chromium 461332423).
-            return new WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.NONE).build();
+            return new WindowInsetsCompat.Builder(insets).setInsets(bars, left).build();
         });
     }
 
@@ -220,11 +246,21 @@ public class BoardActivity extends BridgeActivity {
         }
     }
 
-    /** The padded bands show the window background: black or white by the phone's
-     *  mode. Not the page's colour (the flood of bridge calls made the bars
-     *  flicker), and not the decor view's background (a rotation resets it). */
+    /** From MbrdShell: the board is dark or light, which only changes with the board. */
+    void boardDark(boolean dark) {
+        if (boardDark != null && boardDark == dark) return;
+        boardDark = dark;
+        applyBars(getResources().getConfiguration());
+    }
+
+    /** The clock and the gesture bar, dark or light: by the board where it is
+     *  drawn under them, by the phone where they have bands of their own. Those
+     *  show the window background, black or white. Not the page's colour (the
+     *  flood of bridge calls made the bars flicker), and not the decor view's
+     *  background (a rotation resets it). */
     private void applyBars(Configuration config) {
         boolean dark = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        if (boardDark != null && pageUnderBars()) dark = boardDark;
         Window window = getWindow();
         // While the storage screen is up the bands take its sheet, so it is one piece.
         int bg = bridge == null ? (dark ? Palette.DARK : Palette.LIGHT).paper : (dark ? Color.BLACK : Color.WHITE);
@@ -314,6 +350,8 @@ public class BoardActivity extends BridgeActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(p.paper);
+        // Dark already: Android's own darkening made it a lighter grey than the bands.
+        if (Build.VERSION.SDK_INT >= 29) scroll.setForceDarkAllowed(false);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);

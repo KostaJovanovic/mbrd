@@ -26,9 +26,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* #grain from base.css, scrolling with the page. */
+/* As base.css has it on the board, for /privacy too. */
 body::before {
-  content: "";
+  content: '';
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: calc(var(--safe-top, 0px) * 3.2);
+  background: linear-gradient(
+    var(--paper) 14%,
+    color-mix(in srgb, var(--paper) 92%, transparent) 25%,
+    color-mix(in srgb, var(--paper) 74%, transparent) 38%,
+    color-mix(in srgb, var(--paper) 48%, transparent) 53%,
+    color-mix(in srgb, var(--paper) 24%, transparent) 68%,
+    color-mix(in srgb, var(--paper) 8%, transparent) 83%,
+    transparent);
+  pointer-events: none;
+}
+
+/* #grain from base.css, on the page. */
+.pn-grain {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -37,13 +54,42 @@ body::before {
   opacity: calc(0.8 * var(--grain));
 }
 /* Inverted in the dark, as #grain is. */
-:root[data-scheme="dark"] body::before {
+:root[data-scheme="dark"] .pn-grain {
   filter: invert(1);
   mix-blend-mode: screen;
   opacity: calc(0.6 * var(--grain));
 }
 
 .pn, .pn * { box-sizing: border-box; }
+
+/* Flowers strewn down the whole page, behind the sheets, in rows (assets/patch.js). */
+.pn-flowers {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+/* The flowers scroll slower than the page, the paper under them slower
+   still. patch.js moves both where there is no scroll() timeline, which is Firefox. */
+.pn-grain { --slower: .51; }
+.pn-drift { --slower: .405; height: 100%; opacity: .7; }
+.pn-grain, .pn-drift { will-change: transform; }
+/* Behind the check: with no timeline it would jump to its end at once. */
+@supports (animation-timeline: scroll()) {
+  .pn-grain, .pn-drift { animation: pn-drift linear both; animation-timeline: scroll(root); }
+}
+@keyframes pn-drift { to { transform: translateY(calc((100% - 100vh) * var(--slower))); } }
+@media (prefers-reduced-motion: reduce) { .pn-grain, .pn-drift { --slower: 0; } }
+.pn-drift > div {
+  --wide: max(100%, 1500px);
+  width: var(--wide);
+  margin-left: calc(50% - var(--wide) / 2);
+  aspect-ratio: 16 / 9;
+}
+/* A flower on the seam of two rows hangs over it whole. */
+.pn-drift > div > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pn-coming { animation: pn-come 600ms ease-out backwards; }
+@keyframes pn-come { from { opacity: 0; } }
 
 /* --- The two sheets --- */
 
@@ -58,7 +104,8 @@ body::before {
   align-items: start;
   justify-content: center;
   gap: var(--inset);
-  padding: max(var(--inset), env(safe-area-inset-top)) var(--inset) max(var(--inset), env(safe-area-inset-bottom));
+  /* The text begins a sixth of the way down the window. */
+  padding: calc(100svh / 6) calc(var(--inset) + var(--safe-right, 0px)) calc(var(--inset) + var(--safe-bottom, 0px)) calc(var(--inset) + var(--safe-left, 0px));
 }
 .pn-side,
 .pn-body {
@@ -67,10 +114,11 @@ body::before {
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
 }
-/* Sticky, so the way back is never scrolled off. */
+/* A quarter of the way down, and held where it starts, so it never moves. */
 .pn-side {
   position: sticky;
-  top: max(var(--inset), env(safe-area-inset-top));
+  top: 25svh;
+  margin-top: calc(25svh - 100svh / 6);
   display: flex;
   flex-direction: column;
 }
@@ -115,7 +163,8 @@ body::before {
   gap: 8px;
   min-height: var(--row);
   padding: 0 10px;
-  border-radius: min(var(--radius-sm), 8px);
+  /* The card's curve less the gap to it, so the two run side by side. */
+  border-radius: max(min(var(--radius-sm), 8px), calc(var(--leaf) - 8px - var(--hairline)));
   color: var(--ink);
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
@@ -163,6 +212,14 @@ body::before {
   gap: 2px 12px;
   margin-bottom: 12px;
 }
+/* A crowned release: its number and name, both pictures. An em here is the number,
+   twice as tall as a digit in a plain name; the name's two rows match it, and only
+   the tail of the g hangs below. */
+.pn-letters { font-size: min(calc(var(--title) * 1.52), 9.8vw); white-space: nowrap; }
+.pn-letters img { width: auto; height: 1em; }
+.pn-letters img + img { height: 1.111em; vertical-align: -.111em; }
+/* The dark pieces would sink into the dark card, so all of them are lightened. */
+:root[data-scheme="dark"] .pn-letters img { filter: contrast(.4) brightness(1.9) saturate(2.2); }
 .pn-when {
   display: flex;
   gap: 12px;
@@ -170,10 +227,6 @@ body::before {
   font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-}
-/* Softish marks its headings with the palette's highlighter. */
-:root[data-whimsy="0"] .pn-name {
-  background: linear-gradient(transparent 58%, var(--highlight) 58% 94%, transparent 94%);
 }
 
 .pn-part {
@@ -193,9 +246,34 @@ body::before {
   justify-content: space-between;
   gap: 12px;
 }
+/* A flex row has no marker of its own. */
+.pn-notes li::before {
+  content: "•";
+  content: "•" / "";
+  margin-left: 6px;
+  color: var(--ink-3);
+}
+.pn-notes li > :last-child { flex: 1; }
 .pn-notes li + li,
 .pn-sec p + p { margin-top: 12px; }
-.pn-sec > p { margin: 0; }
+.pn-sec > p,
+.pn-notes p { margin: 0; }
+.pn-sec > p + .pn-notes,
+.pn-notes + p { margin-top: 14px; }
+/* The rest of a long day. Its row's words line up with the text. */
+.pn-more { margin-top: 10px; }
+.pn-more > summary {
+  width: fit-content;
+  margin-left: -10px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pn-more > summary::-webkit-details-marker { display: none; }
+.pn-more > summary svg { width: 13px; height: 13px; }
+.pn-more[open] > summary svg { transform: rotate(90deg); }
+.pn-more > .pn-notes { margin-top: 8px; }
+.pn-more > .pn-part:first-of-type { margin-top: 10px; }
 /* Before its note in the page, so it is read out first; shown last. */
 .pn-tag {
   order: 1;
@@ -246,7 +324,7 @@ body::before {
   .pn {
     display: block;
     max-width: 700px;
-    margin: var(--inset) auto;
+    margin: calc(100svh / 6) auto calc(var(--inset) + var(--safe-bottom, 0px));
     padding: 0;
     border: var(--hairline) solid var(--rule-2);
     border-radius: var(--leaf);
@@ -264,18 +342,29 @@ body::before {
   }
   .pn-bar {
     position: sticky;
-    top: 0;
+    /* Under the clock. ui/site-page.ts hands the frame --safe-*. */
+    top: var(--safe-top, 0px);
+    z-index: 2;   /* over the fade behind the clock */
     display: flex;
     justify-content: space-between;
-    padding: max(4px, env(safe-area-inset-top)) 8px 4px;
+    padding: 4px 8px;
     background:
       linear-gradient(var(--rule), var(--rule)) 18px 100% / calc(100% - 36px) 1px no-repeat,
       var(--paper-card);
   }
-  .pn-bar::before { content: none; }
+  /* Card above the links once they stick, so no line of text runs behind the
+     clock. Before that the card's own edge cuts it off. */
+  .pn-bar::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: var(--safe-top, 0px);
+    margin: 0;
+    background: var(--paper-card);
+  }
   .pn-head { margin: 0 18px; padding: 14px 0 18px; border-bottom: 1px solid var(--rule); }
   /* An anchored release clears the sticky links. */
-  .pn-sec { scroll-margin-top: calc(var(--row) + 7px); }
+  .pn-sec { scroll-margin-top: calc(var(--row) + 7px + var(--safe-top, 0px)); }
 }
 @media (max-width: 724px) {
   .pn { --inset: 12px; margin-inline: var(--inset); }
@@ -289,5 +378,8 @@ body::before {
 }
 /* The sidebar's row under a finger (mobile.css). */
 @media (pointer: coarse) {
+  /* As base.css, which /privacy does not load. In the app's frame Chromium reads
+     the page's bar off body, by address off html. */
+  :is(html, body)::-webkit-scrollbar { display: none; }
   .pn { --row: 44px; }
 }

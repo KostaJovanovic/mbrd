@@ -1,5 +1,6 @@
 # Boards are user data, not source. Keep test boards out of the repo.
 *.mbrd
+!tools/screenshot-board.mbrd
 
 # Python
 __pycache__/

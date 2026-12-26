@@ -156,7 +156,8 @@ names), which keeps the serif at Middle.
 - No letter-spaced capitals.
 - **The Collage's letters are Fraunces**, on the board, the loading screen and
   the app icon. Lora sets its Cyrillic.
-- Source Serif 4, Playfair and Fraunces are choices in the Display font menu.
+- Source Serif 4, Playfair, Fraunces, IBM Plex Sans, Unbounded and Overused
+  Grotesk are choices in the font menus. Display and Body offer the same faces, sans in one column and serif in the other.
   Every bundled face covers Cyrillic itself or has one behind it that does.
 
 ---
@@ -289,7 +290,7 @@ is the left one mirrored. There are 78, and a board can have its own.
 
 ## The loading screen, the Collage and the icon
 
-All three are the same idea: letters made of the wallpaper's cut-outs.
+All of these are made of the wallpaper's cut-outs, most of them as letters.
 
 - **Loading screen**: "mbrd" in Collage letters that change ten times a second,
   over "Plan it, see it. Sorted.", on the board's own paper. White scraps behind
@@ -299,6 +300,8 @@ All three are the same idea: letters made of the wallpaper's cut-outs.
   Look tab, each a flower or an object over three cards; pressing the chosen one
   again goes back to the m. No shadows.
 - **Collage letters** (`/collage`, and a pop-up that shares all of its code).
+- **The link preview** (`og.jpg`, drawn by `tools/gen-og.mjs`): a bed of flowers
+  from edge to edge, with "mbrd." in white Vollkorn over it. No board and no card.
 
 `/patch` and `/privacy` wear the sidebar's parts: a panel at the left with the
 title, and one flat sheet of text beside it.

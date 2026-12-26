@@ -5,7 +5,7 @@
 
 import { el, isRecord, makeEl } from '../util.ts';
 import { bus, boardPath, boardTrail, levelSwap } from '../state.ts';
-import { isDesktop } from '../platform/platform.ts';
+import { backIsNavigation } from '../platform/platform.ts';
 
 /** Back out to `level` (0 is the top), one board at a time. */
 type LeaveTo = (level: number) => Promise<void>;
@@ -34,8 +34,7 @@ export function initBoardPath(leave: LeaveTo) {
     const button = e.target instanceof Element ? e.target.closest<HTMLElement>('button[data-level]') : null;
     if (button) void leaveTo(Number(button.dataset.level));
   });
-  tracking = !isDesktop()
-    && !matchMedia('(pointer: coarse)').matches && !matchMedia('(display-mode: standalone)').matches;
+  tracking = backIsNavigation();
   bus.on('board', paint);
   bus.on('board:load', () => {
     paint();

@@ -164,11 +164,11 @@ function areaBudget(worldW: number, worldH: number, maxEdge: number, want = 1): 
   return drawsPastArea() ? Infinity : MAX_AREA;
 }
 
-/** Everything on the board that is a thing rather than a hint to the person, a
+/** Everything on the board that is a thing rather than a hint to the person or the TV, a
  *  fence at the size it is drawn, which on the grid is past its box (fences.css). */
 const drawable = () => {
   const out = 2 * (parseFloat(readToken('--fence-out')) || 0);
-  return board.items.filter(i => i.type !== 'ghost')
+  return board.items.filter(i => i.type !== 'ghost' && i.type !== 'tv')
     .map(i => (out && i.type === 'fence' ? { ...i, w: i.w + out, h: i.h + out } : i));
 };
 

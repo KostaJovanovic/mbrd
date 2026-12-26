@@ -702,11 +702,11 @@ function readNotes(board: FileBoard, files: Map<string, Uint8Array>, prefix: str
   }
 }
 
-/** A label ("1.5") or a manifest `app` ("mbrd 0.740", older "mbrd v0.21") as
- *  two numbers, since 1.10 comes after 1.9. Null otherwise. */
-export function versionParts(label: unknown): [number, number] | null {
-  const m = typeof label === 'string' ? /^(?:mbrd\s+)?v?(\d{1,6})\.(\d{1,9})$/.exec(label.trim()) : null;
-  return m ? [Number(m[1]), Number(m[2])] : null;
+/** A label ("1.0.967") or a manifest `app` ("mbrd 1.0.967", up to 1.0 "mbrd
+ *  0.740", older "mbrd v0.21") as three numbers, a missing one 0. Null otherwise. */
+export function versionParts(label: unknown): [number, number, number] | null {
+  const m = typeof label === 'string' ? /^(?:mbrd\s+)?v?(\d{1,6})\.(\d{1,9})(?:\.(\d{1,9}))?$/.exec(label.trim()) : null;
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
 }
 
 /** The version a manifest's `app` names, when it is newer than this build's
@@ -715,8 +715,8 @@ export function newerWriter(app: unknown, ours: string = VERSION): string | null
   const them = versionParts(app);
   const us = versionParts(ours);
   if (!them || !us) return null;
-  const newer = them[0] !== us[0] ? them[0] > us[0] : them[1] > us[1];
-  return newer ? String(app).trim().replace(/^mbrd\s+v?/, '') : null;
+  const at = them.findIndex((n, i) => n !== us[i]);
+  return at >= 0 && them[at] > us[at] ? String(app).trim().replace(/^mbrd\s+v?/, '') : null;
 }
 
 /** A manifest is a few hundred bytes. Past this one is not, and is not peeked at. */

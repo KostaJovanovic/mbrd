@@ -8,7 +8,7 @@ import { serializeTimeline, docFingerprint } from './timeline.ts';
 import { clampScale, PAPERS } from './measure.ts';
 import { splitAppearance } from './layout-settings.ts';
 import {
-  board, makeItem, dedupeIds, cleanBoardTitle, cloneSettings, layoutSettingsOf, isJoinEnd,
+  board, makeItem, dedupeIds, cleanBoardTitle, cloneSettings, layoutSettingsOf, isJoinEnd, isTv,
   settingsFor, MAX_ITEMS, TRASH_LIMIT, MOBILE_COLUMNS, MOBILE_APPEARANCE_VARS,
   DEFAULT_SETTINGS, DEFAULT_MOBILE_HEADER, DEFAULT_WALLPAPER, MAX_CUSTOM_PARTS, mobileColumnCount,
   normalizeConnections, normalizeAudioOrder, normalizeTour,
@@ -465,6 +465,9 @@ export function serializeLevel() {
     const fence = fenceOf(item)?.id;
     if (fence) meta.fence = fence;
     else delete meta.fence;
+    // When it was filed, which tells a TV somebody sent from one of this
+    // device's own put away since (arriveTv() in tv.ts).
+    if (isTv(item)) meta.at = Date.now();
     return { ...item, ...(geometry || null), meta };
   };
   // The timeline's fingerprint (docFingerprint()) is over exactly what the file

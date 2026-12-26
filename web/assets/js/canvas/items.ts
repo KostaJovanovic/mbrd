@@ -20,7 +20,7 @@ import {
   buildContent, fontFamilyOf, paintStyleTileFaces, releaseImages, retitleContent,
 } from './renderers.ts';
 import {
-  addMarks, buildItem, buildRing, buildShadow, buildTitleControls, farKind, itemAccessibleName,
+  addMarks, buildItem, buildRing, buildShadow, buildTitleControls, buildLook, farKind, itemAccessibleName,
   resetTilt, restingTilt, retilt, setGrips, wantsHead, writeFit, writeAdjust, writeFenceLook, writeNoteTint,
   writeMissing, fillCaption, fitCaption,
 } from './item-dom.ts';
@@ -964,6 +964,7 @@ function build(item: Item) {
     shadows.set(item.id, twin);
   }
   if (item.type === 'title') buildTitleControls(el);
+  if (item.type === 'tv') buildLook(el);
   place(el, item);
   // Grips on paintGrips()'s terms.
   if (selection.has(item.id)) {
@@ -980,7 +981,7 @@ function build(item: Item) {
 
 /** Types with no twin in #item-shadows: the twin is a rounded box, and their
  *  silhouette is not. They cast their own shadows in CSS. */
-const NO_TWIN = new Set(['title', 'ghost', 'sticker', 'archive', 'folder', 'drawing']);
+const NO_TWIN = new Set(['title', 'ghost', 'sticker', 'archive', 'folder', 'drawing', 'tv']);
 
 /** A fence always: its twin is its face, not a shadow (buildShadow()). No shadow
  *  setting means no other twin at all, and none for a cut-out (meta.bare) or a

@@ -1,6 +1,5 @@
-// The title bar page: mark, drawn menus, board name, drag spacer and window
-// buttons. The board is a separate view below, so everything arrives through
-// mbrdChrome. A port of FileAnalyser's chrome/titlebar.js.
+// The title bar page: mark, drawn menus, board name and window buttons. The
+// board is a separate view below, so everything arrives through mbrdChrome. A port of FileAnalyser's chrome/titlebar.js.
 
 import type { ChromeBridge, MenuModel, Subject, UpdateOffer, UpdateState, WinState } from './bridge.ts';
 import { followLook } from './look.ts';
@@ -13,46 +12,26 @@ declare global {
 
 type Glyph = 'min' | 'max' | 'restore' | 'close';
 
-/* Windows' own caption glyphs (Segoe fonts) match native title bars at any DPI;
-   other systems get SVG. The codepoints are private-use and show as blanks in
-   an editor. */
-const FONT_GLYPH: Record<Glyph, string> = {
-  min: '',
-  max: '',
-  restore: '',
-  close: '',
-};
-
+/* In the 16px box of web/assets/icons.svg, whose close this is. */
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const SVG_GLYPH: Record<Glyph, [string, Record<string, string>][]> = {
-  min: [['path', { d: 'M1 6.5h10' }]],
-  max: [['rect', { x: '1.5', y: '1.5', width: '9', height: '9' }]],
+const GLYPH: Record<Glyph, [string, Record<string, string>][]> = {
+  min: [['path', { d: 'M3.5 8h9' }]],
+  max: [['rect', { x: '3.5', y: '3.5', width: '9', height: '9' }]],
   restore: [
-    ['path', { d: 'M3.5 3.5v-2h7v7h-2' }],
-    ['rect', { x: '1.5', y: '3.5', width: '7', height: '7' }],
+    ['path', { d: 'M6 3h7v7' }],
+    ['rect', { x: '3', y: '5.5', width: '7.5', height: '7.5' }],
   ],
-  close: [['path', { d: 'M2 2 10 10M10 2 2 10' }]],
+  close: [['path', { d: 'M4 4l8 8M12 4l-8 8' }]],
 };
 
 const bridge = window.mbrdChrome;
 const isMac = bridge?.platform === 'darwin';
-const useFont = bridge?.platform === 'win32';
 
 function icon(name: Glyph, extra = ''): Element {
-  if (useFont) {
-    const span = document.createElement('span');
-    span.className = `tb-ico tb-ico-font ${extra}`.trim();
-    span.setAttribute('aria-hidden', 'true');
-    span.textContent = FONT_GLYPH[name];
-    return span;
-  }
   const svg = document.createElementNS(SVG_NS, 'svg');
-  const attrs = {
-    class: `tb-ico ${extra}`.trim(), width: '12', height: '12', viewBox: '0 0 12 12',
-    'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '1',
-  };
+  const attrs = { class: `tb-ico ${extra}`.trim(), viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' };
   for (const [key, value] of Object.entries(attrs)) svg.setAttribute(key, value);
-  for (const [tag, shape] of SVG_GLYPH[name]) {
+  for (const [tag, shape] of GLYPH[name]) {
     const part = document.createElementNS(SVG_NS, tag);
     for (const [key, value] of Object.entries(shape)) part.setAttribute(key, value);
     svg.append(part);
@@ -231,8 +210,6 @@ function build(api: ChromeBridge): void {
   menubar.className = 'tb-menubar';
   const subject = document.createElement('div');
   subject.className = 'tb-subject';
-  const space = document.createElement('div');
-  space.className = 'tb-space';
 
   // macOS keeps its own three buttons, and a second set would be one too many.
   const controls = document.createElement('div');
@@ -247,7 +224,13 @@ function build(api: ChromeBridge): void {
   controls.append(minBtn, maxBtn, closeBtn);
   const update = updateButton(api);
 
-  bar.append(mark, menubar, subject, space, update, controls);
+  const left = document.createElement('div');
+  left.className = 'tb-side';
+  left.append(mark, menubar);
+  const right = document.createElement('div');
+  right.className = 'tb-side';
+  right.append(update, controls);
+  bar.append(left, subject, right);
   document.body.append(bar);
 
   // The OS maximises on double-click only when it draws the frame.

@@ -29,7 +29,7 @@
 <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 
 <!-- Open Graph / Twitter card. URLs must be absolute (scrapers resolve nothing).
-     og.png is 1200x630 (1.91:1) — the shared card size for all major platforms.
+     og.jpg is 1200x630 (1.91:1) — the shared card size for all major platforms.
      og:image:alt doubles as screen-reader text and caption on image failure. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="mbrd">
@@ -37,16 +37,16 @@
 <meta property="og:description" content="A free infinite mood board. Drop in images, video, audio or text and place them anywhere. In your browser or as an app, no account, saves as one file.">
 <meta property="og:url" content="https://mbrd.valjdakosta.com/">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://mbrd.valjdakosta.com/assets/img/og.png">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image" content="https://mbrd.valjdakosta.com/assets/img/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The mbrd wordmark on a card in the middle of a board of photos, a video, a note, a sound clip and colour swatches, joined by threads.">
+<meta property="og:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="mbrd - free infinite moodboard for web, desktop and Android">
 <meta name="twitter:description" content="A free infinite mood board. Drop in images, video, audio or text and place them anywhere. In your browser or as an app, no account, saves as one file.">
-<meta name="twitter:image" content="https://mbrd.valjdakosta.com/assets/img/og.png">
-<meta name="twitter:image:alt" content="The mbrd wordmark on a card in the middle of a board of photos, a video, a note, a sound clip and colour swatches, joined by threads.">
+<meta name="twitter:image" content="https://mbrd.valjdakosta.com/assets/img/og.jpg">
+<meta name="twitter:image:alt" content="The word mbrd in white over a bed of colourful flowers and leaves.">
 
 <!-- JSON-LD structured data. Keep in sync with the <noscript> prose below.
      SoftwareApplication (not WebSite) — carries `offers`, and price:0 puts
@@ -66,7 +66,7 @@
   "applicationSubCategory": "Moodboard",
   "operatingSystem": "Web, Windows, macOS, Linux, Android",
   "browserRequirements": "Requires JavaScript and a browser released since 2023.",
-  "image": "https://mbrd.valjdakosta.com/assets/img/og.png",
+  "image": "https://mbrd.valjdakosta.com/assets/img/og.jpg",
   "screenshot": "https://mbrd.valjdakosta.com/assets/img/screenshot-wide.png",
   "downloadUrl": "https://github.com/KostaJovanovic/mbrd/releases/latest",
   "softwareHelp": "https://github.com/KostaJovanovic/mbrd#readme",
@@ -113,6 +113,7 @@
 <link rel="stylesheet" href="assets/css/status.css">
 <link rel="stylesheet" href="assets/css/dialog.css">
 <link rel="stylesheet" href="assets/css/viewer.css">
+<link rel="stylesheet" href="assets/css/tv.css">
 <link rel="stylesheet" href="assets/css/editor.css">
 <link rel="stylesheet" href="assets/css/color-picker.css">
 <link rel="stylesheet" href="assets/css/sticker-pad.css">
@@ -889,6 +890,35 @@
   <div id="viewer-body" tabindex="-1"></div>
 </dialog>
 
+<!-- The TV, looked at (ui/tv.ts): the TV itself, and a card about what is on. -->
+<dialog id="tv-box" aria-labelledby="tv-name" tabindex="-1">
+  <div id="tv-big"></div>
+  <section id="tv-card">
+    <button type="button" id="tv-close" class="sheet-btn sheet-close" aria-label="Close the TV" title="Close the TV  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+    <p id="tv-kind"></p>
+    <h2 id="tv-name"></h2>
+    <p id="tv-text"></p>
+    <div id="tv-nav">
+      <button type="button" id="tv-prev" class="sheet-btn" aria-label="Previous channel">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
+      </button>
+      <span id="tv-count"></span>
+      <button type="button" id="tv-next" class="sheet-btn" aria-label="Next channel">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg>
+      </button>
+    </div>
+    <div class="ask-row">
+      <button type="button" id="tv-go" class="primary">Visit</button>
+      <button type="button" id="tv-remove">Remove</button>
+      <button type="button" id="tv-power">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-power"/></svg><span id="tv-power-word"></span>
+      </button>
+    </div>
+  </section>
+</dialog>
+
 <!-- Darkroom: crop, rotate, grade, background removal. Non-destructive — all
      values stored as metadata on the item, original bytes untouched. Stage
      sized by CSS, frame positioned in % by ui/darkroom.js. -->
@@ -981,19 +1011,30 @@
 <!-- Credits dialog. Static markup (ui/credits.js is just listeners). Faces are
      committed files, not GitHub URLs — no external requests, works offline. -->
 <dialog id="credits" aria-labelledby="credits-title">
-  <header class="sheet-head">
-    <h2 id="credits-title" class="sheet-title">Credits</h2>
-    <button type="button" id="credits-close" class="sheet-btn sheet-close" aria-label="Close the credits" title="Close the credits  Esc">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
-    </button>
-  </header>
-  <!-- The scroller. The sheet itself must not scroll: a scrolling <dialog>
-       reserves the scrollbar's strip inside its own border box and Chromium
-       does not round that strip, so both right corners square off once the
-       fold is open. One box in costs nothing and pins the title and Close.
+  <!-- Two cards: the people, and what mbrd is made with, which More brings up
+       beside the first (dialog.css has the motion). The dialog is a bare box. -->
+  <section class="credits-main">
+  <button type="button" id="credits-close" class="sheet-btn sheet-close" aria-label="Close the credits" title="Close the credits  Esc">
+    <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+  </button>
+  <!-- The scroller. The card itself must not scroll: Chromium does not round a
+       scrollbar's strip, and both right corners would square off.
        Its children keep their indentation — re-indenting 170 lines would bury
        every real change to this sheet in whitespace. -->
   <div class="credits-scroll">
+  <div class="credits-page">
+  <!-- Pictures of the wallpaper's: two at the top corners, four along the foot. -->
+  <div class="credits-flora" aria-hidden="true">
+    <img src="assets/img/wallpaper/pink-12-0.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/white-7-1.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/blue-5-3.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/pink-3-5.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/pink-3-3.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/blue-3-1.avif" alt="" loading="lazy" decoding="async">
+  </div>
+  <!-- The boot cover's word (base.css), standing still: once for each letter, and
+       a press on one shuffles it (ui/credits.ts). -->
+  <h2 id="credits-title" class="splash-word" aria-label="Credits"><i></i><i></i><i></i><i></i></h2>
   <ul class="credit-list">
     <li class="credit">
       <!-- Face links to same destination as the name. tabindex -1 + aria-hidden
@@ -1023,13 +1064,12 @@
     <a href="https://github.com/KostaJovanovic/mbrd" target="_blank" rel="noopener noreferrer">The source</a>
     and <a href="https://github.com/KostaJovanovic/mbrd/blob/main/.github/THIRD-PARTY.md" target="_blank" rel="noopener noreferrer">the licences of everything it carries</a>
     are on GitHub.</p>
-  <!-- The fold. <details> for free open/close state. Its links are checked
-       against THIRD-PARTY.md by tests/credits.test.js. -->
-  <details class="credits-more">
-    <summary>More
-      <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <button type="button" id="credits-more" class="credits-row" aria-expanded="false" aria-controls="credits-people credits-made">More
+    <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></button>
+  <div id="credits-people">
+  <div>
     <h3 class="credits-head">Contributors</h3>
-    <ul class="credit-list credits-fold-list">
+    <ul class="credit-list">
       <li class="credit">
         <a class="credit-face-link" href="https://omarzunic.com" tabindex="-1"
            aria-hidden="true" target="_blank" rel="noopener noreferrer">
@@ -1048,32 +1088,33 @@
         </div>
       </li>
     </ul>
-    <h3 class="credits-head">Made with</h3>
+    <!-- Only in a narrow window, where the second card has no room beside this one. -->
+    <button type="button" id="credits-go" class="credits-row" aria-controls="credits-made">Made with the help of
+      <svg class="ico row-chevron" aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></button>
+  </div>
+  </div>
+  </div>
+  </div>
+  </section>
+  <!-- Its links are checked against THIRD-PARTY.md by tests/credits.test.js. -->
+  <section id="credits-made" aria-labelledby="credits-made-title">
+  <header class="sheet-head">
+    <!-- Only where this card covers the first: a narrow window. -->
+    <button type="button" id="credits-back" class="sheet-btn" aria-label="Back to the people" title="Back to the people">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
+    </button>
+    <h2 id="credits-made-title" class="sheet-title">Made with the help of</h2>
+  </header>
+  <div class="credits-scroll">
     <!-- A row each, in the order of the names: the name, and its licence at the
          far end. A press drops what it does here, who made it and where it
          comes from. Both ways in motion - ui/credits.ts takes the toggle over.
          Every source link stays in here (tests/credits.test.js holds them
          against THIRD-PARTY.md). -->
+    <h3 class="credits-kind">The apps</h3>
     <ul class="credits-deps">
       <li><details class="credits-dep">
-        <summary>Ambient Piano <span class="credits-lic">Pixabay Content License</span></summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">i like how calm it is, clears my mind</span>
-          <span class="credits-by">leberch</span>
-          <span class="credits-src"><a href="https://pixabay.com/music/ambient-ambient-piano-595681/" target="_blank" rel="noopener noreferrer">pixabay.com</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
-        <!-- An inspiration, not a dependency: no code or data taken, so no
-             licence and no THIRD-PARTY.md entry. Vomit Draft is the other. -->
-        <summary>Andrew Zuckerman</summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">The inspiration for the wallpapers.</span>
-          <span class="credits-src"><a href="https://www.andrewzuckerman.com/" target="_blank" rel="noopener noreferrer">andrewzuckerman.com</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
-        <summary>Capacitor <span class="credits-lic">MIT</span></summary>
+        <summary>Capacitor<span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
           <span class="credits-why">The Android app&rsquo;s shell.</span>
           <span class="credits-by">Ionic</span>
@@ -1081,21 +1122,16 @@
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Cuelume <span class="credits-lic">MIT</span></summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">A few sounds, synthesised live.</span>
-          <span class="credits-by">Danila</span>
-          <span class="credits-src"><a href="https://github.com/Danilaa1/cuelume" target="_blank" rel="noopener noreferrer">github.com/Danilaa1/cuelume</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
-        <summary>Electron <span class="credits-lic">MIT</span></summary>
+        <summary>Electron<span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
           <span class="credits-why">The desktop app&rsquo;s window.</span>
           <span class="credits-by">OpenJS Foundation</span>
           <span class="credits-src"><a href="https://github.com/electron/electron" target="_blank" rel="noopener noreferrer">github.com/electron/electron</a></span>
         </div>
       </details></li>
+    </ul>
+    <h3 class="credits-kind">Opening files</h3>
+    <ul class="credits-deps">
       <li><details class="credits-dep">
         <!-- Desktop FFmpeg — GPL (separate from the browser LGPL build, ffmpeg.wasm). -->
         <summary>FFmpeg <span class="credits-lic">GPL-3.0</span></summary>
@@ -1177,30 +1213,12 @@
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>ONNX Runtime <span class="credits-lic">MIT</span></summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">Runs the background remover and the cut-out
-            editor&rsquo;s Object: the web build in a browser and on a phone, the
-            Node build in the desktop app.</span>
-          <span class="credits-by">Microsoft</span>
-          <span class="credits-src"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">github.com/microsoft/onnxruntime</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
         <summary>pdf.js <span class="credits-lic">Apache-2.0</span></summary>
         <div class="credits-dep-body">
           <span class="credits-why">Draws page one of a PDF or <code>.ai</code> as a
             card picture.</span>
           <span class="credits-by">Mozilla</span>
           <span class="credits-src"><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">github.com/mozilla/pdf.js</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
-        <summary>Phosphor Icons <span class="credits-lic">MIT</span></summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">The sticker shapes.</span>
-          <span class="credits-by">Phosphor</span>
-          <span class="credits-src"><a href="https://github.com/phosphor-icons/core" target="_blank" rel="noopener noreferrer">github.com/phosphor-icons/core</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
@@ -1213,34 +1231,34 @@
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Simple Icons <span class="credits-lic">CC0-1.0</span></summary>
+        <summary>UTIF.js <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-why">The site logos on link cards.</span>
-          <span class="credits-by">Simple Icons</span>
-          <span class="credits-src"><a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener noreferrer">github.com/simple-icons/simple-icons</a></span>
+          <span class="credits-why">Decodes TIFF, in a worker.</span>
+          <span class="credits-by">Photopea, Nodeca</span>
+          <span class="credits-src"><a href="https://github.com/photopea/UTIF.js" target="_blank" rel="noopener noreferrer">UTIF.js</a>,
+            <a href="https://github.com/nodeca/pako" target="_blank" rel="noopener noreferrer">pako</a></span>
+        </div>
+      </details></li>
+    </ul>
+    <h3 class="credits-kind">Cutting out pictures</h3>
+    <ul class="credits-deps">
+      <li><details class="credits-dep">
+        <summary>ONNX Runtime<span class="credits-lic">MIT</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-why">Runs the background remover and the cut-out
+            editor&rsquo;s Object: the web build in a browser and on a phone, the
+            Node build in the desktop app.</span>
+          <span class="credits-by">Microsoft</span>
+          <span class="credits-src"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener noreferrer">github.com/microsoft/onnxruntime</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>SlimSAM <span class="credits-lic">Apache-2.0</span></summary>
+        <summary>SlimSAM<span class="credits-lic">Apache-2.0</span></summary>
         <div class="credits-dep-body">
           <span class="credits-why">The model that finds the thing you scribble
             over in the cut-out editor.</span>
           <span class="credits-by">Zigeng Chen and others, Xenova</span>
           <span class="credits-src"><a href="https://github.com/czg1225/SlimSAM" target="_blank" rel="noopener noreferrer">github.com/czg1225/SlimSAM</a></span>
-        </div>
-      </details></li>
-      <li><details class="credits-dep">
-        <summary>Typefaces <span class="credits-lic">OFL 1.1</span></summary>
-        <div class="credits-dep-body">
-          <span class="credits-why">The typefaces, and the Cyrillic ones.</span>
-          <span class="credits-by">Friedrich Althausen, Adobe, Google Fonts, Undercase Type, Vercel, Cyreal, Huerta Tipográfica</span>
-          <span class="credits-src"><a href="https://github.com/FAlthausen/Vollkorn-Typeface" target="_blank" rel="noopener noreferrer">Vollkorn</a>,
-            <a href="https://github.com/adobe-fonts/source-serif" target="_blank" rel="noopener noreferrer">Source Serif&#160;4</a>,
-            <a href="https://github.com/googlefonts/Playfair" target="_blank" rel="noopener noreferrer">Playfair</a>,
-            <a href="https://github.com/undercasetype/Fraunces" target="_blank" rel="noopener noreferrer">Fraunces</a>,
-            <a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist and Geist&#160;Mono</a>,
-            <a href="https://github.com/cyrealtype/Lora-Cyrillic" target="_blank" rel="noopener noreferrer">Lora</a>,
-            <a href="https://github.com/huertatipografica/piazzolla" target="_blank" rel="noopener noreferrer">Piazzolla</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
@@ -1261,26 +1279,80 @@
           <span class="credits-src"><a href="https://github.com/PramaLLC/BEN2" target="_blank" rel="noopener noreferrer">BEN2</a>, <a href="https://github.com/ZhengPeng7/BiRefNet" target="_blank" rel="noopener noreferrer">BiRefNet</a></span>
         </div>
       </details></li>
+    </ul>
+    <h3 class="credits-kind">Letters and icons</h3>
+    <ul class="credits-deps">
       <li><details class="credits-dep">
-        <summary>UTIF.js <span class="credits-lic">MIT</span></summary>
+        <summary>Phosphor Icons <span class="credits-lic">MIT</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-why">Decodes TIFF, in a worker.</span>
-          <span class="credits-by">Photopea, Nodeca</span>
-          <span class="credits-src"><a href="https://github.com/photopea/UTIF.js" target="_blank" rel="noopener noreferrer">UTIF.js</a>,
-            <a href="https://github.com/nodeca/pako" target="_blank" rel="noopener noreferrer">pako</a></span>
+          <span class="credits-why">The sticker shapes.</span>
+          <span class="credits-by">Phosphor</span>
+          <span class="credits-src"><a href="https://github.com/phosphor-icons/core" target="_blank" rel="noopener noreferrer">github.com/phosphor-icons/core</a></span>
         </div>
       </details></li>
       <li><details class="credits-dep">
-        <summary>Vomit Draft</summary>
+        <summary>Simple Icons <span class="credits-lic">CC0-1.0</span></summary>
         <div class="credits-dep-body">
-          <span class="credits-why">The inspiration for the text editor&rsquo;s
-            Vomit Mode.</span>
+          <span class="credits-why">The site logos on link cards.</span>
+          <span class="credits-by">Simple Icons</span>
+          <span class="credits-src"><a href="https://github.com/simple-icons/simple-icons" target="_blank" rel="noopener noreferrer">github.com/simple-icons/simple-icons</a></span>
+        </div>
+      </details></li>
+      <li><details class="credits-dep">
+        <summary>Typefaces <span class="credits-lic">OFL 1.1</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-why">The typefaces, and the Cyrillic ones.</span>
+          <span class="credits-by">Friedrich Althausen, Adobe, Google Fonts, Undercase Type, Vercel, IBM, NaN, RandomMaerks, Cyreal, Huerta Tipográfica</span>
+          <span class="credits-src"><a href="https://github.com/FAlthausen/Vollkorn-Typeface" target="_blank" rel="noopener noreferrer">Vollkorn</a>,
+            <a href="https://github.com/adobe-fonts/source-serif" target="_blank" rel="noopener noreferrer">Source Serif&#160;4</a>,
+            <a href="https://github.com/googlefonts/Playfair" target="_blank" rel="noopener noreferrer">Playfair</a>,
+            <a href="https://github.com/undercasetype/Fraunces" target="_blank" rel="noopener noreferrer">Fraunces</a>,
+            <a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist and Geist&#160;Mono</a>,
+            <a href="https://github.com/IBM/plex" target="_blank" rel="noopener noreferrer">IBM Plex&#160;Sans</a>,
+            <a href="https://github.com/googlefonts/unbounded" target="_blank" rel="noopener noreferrer">Unbounded</a>,
+            <a href="https://github.com/RandomMaerks/Overused-Grotesk" target="_blank" rel="noopener noreferrer">Overused&#160;Grotesk</a>,
+            <a href="https://github.com/cyrealtype/Lora-Cyrillic" target="_blank" rel="noopener noreferrer">Lora</a>,
+            <a href="https://github.com/huertatipografica/piazzolla" target="_blank" rel="noopener noreferrer">Piazzolla</a></span>
+        </div>
+      </details></li>
+    </ul>
+    <h3 class="credits-kind">Sound</h3>
+    <ul class="credits-deps">
+      <li><details class="credits-dep">
+        <summary>Ambient Piano <span class="credits-lic">Pixabay Content License</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-why">i like how calm it is, clears my mind</span>
+          <span class="credits-by">leberch</span>
+          <span class="credits-src"><a href="https://pixabay.com/music/ambient-ambient-piano-595681/" target="_blank" rel="noopener noreferrer">pixabay.com</a></span>
+        </div>
+      </details></li>
+      <li><details class="credits-dep">
+        <summary>Cuelume <span class="credits-lic">MIT</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-why">A few sounds, synthesised live.</span>
+          <span class="credits-by">Danila</span>
+          <span class="credits-src"><a href="https://github.com/Danilaa1/cuelume" target="_blank" rel="noopener noreferrer">github.com/Danilaa1/cuelume</a></span>
+        </div>
+      </details></li>
+    </ul>
+    <!-- No code or data taken, so no licence and no THIRD-PARTY.md entry. -->
+    <h2 class="sheet-title">Inspiration</h2>
+    <ul class="credits-deps">
+      <li><details class="credits-dep">
+        <summary>Andrew Zuckerman <span class="credits-for">The wallpapers</span></summary>
+        <div class="credits-dep-body">
+          <span class="credits-src"><a href="https://www.andrewzuckerman.com/" target="_blank" rel="noopener noreferrer">andrewzuckerman.com</a></span>
+        </div>
+      </details></li>
+      <li><details class="credits-dep">
+        <summary>Vomit Draft <span class="credits-for">The text editor&rsquo;s Vomit Mode</span></summary>
+        <div class="credits-dep-body">
           <span class="credits-src"><a href="https://vomitdraft.com" target="_blank" rel="noopener noreferrer">vomitdraft.com</a></span>
         </div>
       </details></li>
     </ul>
-  </details>
   </div>
+  </section>
 </dialog>
 
 <!-- Inventory: what the board contains and how large it is. Shell only — body
@@ -1335,6 +1407,7 @@
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-expand"/></svg>Piece size</span><input id="collage-size" type="range" min="24" max="56" step="4"></label>
     <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-weight"/></svg>Weight</span><input id="collage-weight" type="range" min="120" max="900" step="60"></label>
     <label class="check"><input type="checkbox" id="collage-scraps"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-cut-out"/></svg>White scraps</label>
+    <label class="check"><input type="checkbox" id="collage-overlap"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-overlap"/></svg>Overlap</label>
   </div>
   <div class="ask-row">
     <button type="button" id="collage-cutouts">Your cut-outs</button>

@@ -43,7 +43,7 @@ const EDGE_COLOUR: Record<string, string> = { danger: '1', warm: '2', leaf: '4',
 const PRESET_TO_CONN: Record<string, ConnMeta['color']> = { 1: 'danger', 2: 'warm', 3: 'warm', 4: 'leaf', 5: 'accent', 6: 'accent' };
 
 /** The card types a board has that a canvas has no node for and nothing to carry. */
-const SKIPPED = new Set<string>(['title', 'ghost', 'gone']);
+const SKIPPED = new Set<string>(['title', 'ghost', 'gone', 'tv']);
 
 const round = (n: number) => Math.round(n);
 

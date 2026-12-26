@@ -39,18 +39,23 @@ that changed what the app does.
 
 ## Versioning
 
-The version is the commit count. `save.bat` stamps `COMMIT_COUNT` and `VERSION`
-into `web/assets/js/version.js` on every commit, so commit number N is version
-`0.NN`. A group carries the span of commit numbers its day covers, and the high
-end of the newest group must equal `VERSION`. The page prints that number in its
-foot straight off version.js, so the two disagreeing shows on the page itself.
-Never let them drift.
+`save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
+every commit. A version is the full release, the pushes since it and the commits
+since the last push: `0.0.965`, then `1.0.0`, `1.0.1`, and `1.1.0` for the commit
+the next push is made with. A group does not carry versions. It carries the total commit
+count, which never starts again: the span of commits its day covers, so the high
+end of the newest group equals `COMMIT_COUNT`. The page prints that count
+straight off version.js, so the two disagreeing shows on the page itself. Never
+let them drift.
 
 Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
-commit numbers promoted to a major release - `1.0`, `2.0` and so on - mirrored
-in `RELEASES` in save.bat. The list is empty for now, so every version is still
-`0.NN`. To crown one, add its commit number to both, and give that day the
-boldest codename on the page.
+commits that are full releases, and `MIDDLE_COMMITS` the ones a push was made
+with, which `save.bat` adds by itself. To crown a full release, commit with `save.bat crown "message"`, which adds the number itself, and
+give that day the boldest codename on the page. Under its `date:` it has a line
+`letters: v1.0`, which prints the number and the codename as pictures in Collage
+letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
+`web/assets/img/`, made on /collage with no paper, no scraps, `Overlap` on, and
+one `Weight` for both. The name is set in two rows, as tall as the number.
 
 ## One group per day
 
@@ -60,7 +65,7 @@ before, so work done at 5am on the 15th belongs to the 14th. Take each commit's
 time from `git log --format=%ad` and move it back nine hours to find its day.
 
 On each save, if the new commits share the top group's day, extend that group:
-move its version high end up, and add any bullets. If they open a new day, write
+move its commit high end up, and add any bullets. If they open a new day, write
 a new group above it.
 
 The days are contiguous and they cover everything. Every commit from the first
@@ -72,10 +77,10 @@ codename and a single plain line that says as much.
 ## The shape of an entry
 
 One `##` heading per day carries the codename, then two lines of metadata, a
-lead line, and the bullets:
+lead, and the bullets:
 
     ## The Viewer
-    version: 0.131 - 0.176
+    commits: 131 - 176
     date: 12 August 2026
 
     - **Open one thing as big as the window will allow.** Documents and PDFs
@@ -85,22 +90,44 @@ lead line, and the bullets:
     - [fix] **The note composer drew its sheet off to the left.** It sits under
       the card it belongs to now.
 
-`version:` is the span of commit numbers the day covers. `date:` is the single
+`commits:` is the span of commit numbers the day covers. `date:` is the single
 day the group's commits fall on, as `13 August 2026` - a group is one day, so
 the date is one date.
 
-Three things make the bullets read like the rest of the site. Keep all three.
+These make the bullets read like the rest of the site. Keep all of them.
 
-**A lead line opens every group.** One untagged bullet in bold says, in a
-sentence, what the day is for. A reader who stops there already knows whether it
-matters to them. The bullets under it are the detail.
+**A lead opens every group.** On a quiet day it is one untagged bullet in bold
+that says, in a sentence, what the day is for. A reader who stops there already
+knows whether it matters to them.
+
+**A long day folds.** Past eight bullets, the lead is a short paragraph instead,
+two or three plain sentences about what was added. Under it stand the three to
+five bullets that matter to the most people. Then a line that says `more:`, and
+every other bullet after it, which the page keeps in a drop-down:
+
+    ## The Viewer
+    commits: 131 - 176
+    date: 12 August 2026
+
+    Open one thing as big as the window will allow. Documents, PDFs and Markdown
+    open properly.
+
+    - [new] **A PDF opens page by page,** so a long one starts reading at once.
+
+    more:
+
+    ### The phone and the desk
+    - [fix] **The note composer drew its sheet off to the left.**
+
+A bullet is in one place or the other, never both.
 
 **Bold the thing each bullet is about.** The feature, the format or the part of
 the app that changed goes in `**bold**` at the front, so a reader skimming the
 bold runs reads the day as a list of what moved.
 
 **Group a busy day under `###` subheads.** Once a day touches three or four
-unrelated areas, a flat list of ten bullets is a wall. Break it into named parts
+unrelated areas, a flat list of ten bullets is a wall. Break what is under
+`more:` into named parts
 - `### The Timeline`, `### The picture viewer` - each a short run of bullets on
 one theme. A quiet day needs none.
 
@@ -154,7 +181,7 @@ back to the board.
 - Do not use an em-dash or an emoji; the whole repository is em-dash-free on
   purpose.
 - Do not leave a commit out of a day, or let the newest group disagree with
-  `VERSION` in version.js.
+  `COMMIT_COUNT` in version.js.
 - Do not hand-edit `web/patch.html`; it is generated. Write here, then run
   `node tools/gen-patch-page.mjs`.
 - Do not fill the page with work a reader cannot see. The long record, internal
@@ -162,14 +189,474 @@ back to the board.
 
 ## Releases
 
+## And then, there was something.
+commits: 921 - 963
+date: 25 December 2026
+letters: v1.0
+
+This is mbrd 1.0. It has a new look: plain greys until the board has photos to
+take its colours from, a new serif, a charcoal dark theme, and fences drawn
+again. Google Drive now works in the desktop and Android apps, the search on `S`
+does what you type, and the Timeline says what each step did.
+
+- [new] **`Neutral` is a new palette, and the one mbrd now starts in:** grey board,
+  menus and cards, blue for main buttons and links, black for whatever is on.
+  `Dynamic` stays the default and shows Neutral until the board has three
+  photos to take its colours from. Boards with a palette of their own keep it.
+- [new] **Connect Google Drive in the desktop and Android apps,** to sync boards
+  and share links as on the web.
+- [new] **Type a whole command in the search on `S`:** `note buy paint`,
+  `zoom 150`, `go sofa`, `tag kitchen`, `new kitchen` or a colour such as
+  `#e07a3f`. `open` and a name opens another of your boards, and `Tab` finishes
+  a word.
+- [new] **The Timeline says what each step did,** to which card and when, as you
+  point at it. Three or more like steps in a row become one mark with a number
+  that opens to show each, and every new day starts under its date.
+- [new] **Every font works for both `Display font` and `Body font`,** with sans
+  and serif side by side in the menu. IBM Plex Sans, Overused Grotesk and
+  Unbounded are new, and `Default` names the font it stands for.
+
+more:
+
+### The look
+- **Every panel, card and menu is redrawn to match,** with smaller shadows and
+  thinner edges. Middle is set in a plain sans, and the dark theme is charcoal
+  rather than brown, with notes still light paper and dark words.
+- [new] **The app's serif is Vollkorn,** the `mbrd.` in the sidebar included, and
+  Source Serif 4 joins the font menus.
+- [fix] **Going from dark back to light in Firefox, notes fade straight to their
+  light paper** rather than dipping to near-black on the way.
+- **The desktop app's title bar matches the rest of mbrd,** with the board's name
+  in the middle and a dot beside it while there are changes to save.
+- **`Credits` is laid out again,** with flowers and its title in Collage letters.
+  Press a letter to change it. `More` brings up what mbrd is made with.
+- [fix] **A long menu keeps its round corners while it scrolls,** and a wide one no
+  longer touches the edge of a phone's screen.
+
+### Fences and lines
+- [new] **Click a fence to pick it, then drag it from anywhere on its open
+  body,** not only by its name.
+- [new] **Connection lines go round a fence,** or into it when one of their cards
+  is inside, and show on top of it.
+- **Fences are redrawn:** a plain white sheet at Middle, stitched cloth at
+  Softish, a black line and a name tag at Harsh. Saved pictures of a board draw
+  them the same way.
+- [new] **A note lifted off the card it is joined to shows its line while you
+  hold it,** not only once it is dropped.
+- **`Nudge board` leaves fences where they are when it can.** Loose cards make
+  way, and a fence grows only when its cards have no room left.
+- [fix] **Folder and archive cards no longer cut their name in half.**
+
+### Google Drive
+- [fix] **`Stop sharing` really stops a link.** The file went to the Drive bin,
+  where anyone with the link could still open it.
+
+### The sidebar
+- [new] **Tap a slider's name to put it back** to its default. Whimsy and Quality
+  stay where you set them.
+- [new] **`Show ruler` in Look** shows the scale bar above the zoom buttons. It is
+  off until you ask for it.
+- **`Is my work saved?` is one answer:** whether the board is saved, where, and in
+  a browser how much room it takes. It replaces the storage rows in Debug.
+- **Rows have moved.** `Collage letters` is in the Board tab, `App icon` is in
+  Look, and the paper settings are in Debug. The sliders for grid strength, grid
+  weight and panel width are gone.
+- [fix] **`Clear everything` in a browser deletes your other boards too,** and its
+  pop-up says exactly what goes and what stays.
+
+### The Timeline
+- **Moving or resizing the same card again and again is one step,** where a
+  slightly different drag used to start another.
+
+### Opening the app
+- [new] **The loading screen spells mbrd in Collage letters that keep changing,**
+  ten a second. Android's own start screen shows the same word and, from Android
+  12, turns into it.
+- [faster] **The patch notes and the privacy page open over the board,** so going
+  back to it loads nothing.
+- **The patch notes and the privacy page lie over flowers,** and the privacy page
+  is rewritten to say plainly where your boards are kept and when
+  mbrd goes online.
+- **A link to mbrd shows a new picture in a chat:** a bed of flowers from edge to
+  edge with the name in white over it. A link to /collage shows it too.
+
+### Wallpaper, letters and files
+- [new] **`Overlap` in Collage letters** tucks more pieces under the others, to
+  close the gaps between them.
+- **Wallpaper pieces that touch in a photo stay together** as one piece, and the
+  grid now lies under the wallpaper. `Wallpaper opacity` in Debug sets how
+  strongly it shows.
+- **Wallpaper photos that shared a name are numbered,** as in `Magnolia-1` and
+  `Magnolia-2`.
+- [fix] **The wallpaper editor keeps a picture that arrives while you drag
+  another,** and `Delete` straight after `Ctrl+D` takes only the copy.
+- [fix] **Videos the browser cannot play show their picture again,** and round
+  and closed surfaces in IGES models are drawn whole.
+
+## Cut and Keep
+commits: 898 - 920
+date: 24 December 2026
+
+Your cut-outs get a box of their own, the same on every board, with groups, a
+smarter brush and a way back into any collage you have made. Zooming on a phone
+is far smoother, and a long round of repairs keeps more of your work safe.
+
+- [new] **`Your cut-outs` holds every cut-out you make,** the same box on every
+  board. Add pictures by button, drop, paste or `Add to cut-outs` in a picture
+  card's menu, sort them into groups you name, and turn the ones you pick into
+  letters or a wallpaper. A wallpaper holds up to 60.
+- [new] **The cut-out editor has an `Object` brush.** Scribble over a thing to
+  remove or bring back all of it, cut at its own outline. `Brush` stays for small
+  fixes, `Edge` moves the line all round, and `Rub out` is now called `Remove`.
+- [new] **A collage on the board can be changed again** with `Edit letters…` in
+  its menu, and your choices are kept after a reload.
+- [faster] **Pinching out on a phone is far smoother.** On a Galaxy S22+ it went
+  from 37 frames a second to between 81 and 90. New cards wait until the pinch
+  pauses, and until then a photo shows as a small blurred copy of itself and any
+  other card as a plain shape.
+- [fix] **Emptying the drawer or deleting earlier versions no longer destroys a
+  font or wallpaper** the board still uses.
+
+more:
+
+### Cut-outs and Collage letters
+- [new] **New cut-outs have cleaner edges.** Separate things in one photo become
+  separate cut-outs, and a picture with a clear background is kept as it is.
+- [new] **Collage letters have a `Weight` slider,** from thin to the boldest the
+  font goes, and long texts get bigger pieces.
+- [faster] **Every letter of a word or a sentence arrives at once,** several
+  times sooner, rather than one after another.
+
+### Zooming
+- [faster] **Zooming in is several times smoother on weaker phones.**
+- [fix] **Photos no longer flash white** while the board is pinched on a phone.
+- **Text files keep their own look when zoomed out:** the same page, only
+  smaller, rather than a label with the name.
+
+### Wallpaper and icon
+- [new] **Wallpaper pieces come in as what they are.** Stems swing, stones settle,
+  feathers and loose leaves drift down.
+- [fix] **No piece of a wallpaper blinks out** as another leaves or the board is
+  zoomed in.
+- **The app icon's flower m is bolder, with no paper behind it,** and fills more
+  of its tile on a phone. The browser tab wears it too.
+
+### Keeping your work
+- [fix] **Renaming a board keeps its earlier versions,** in the desktop and
+  Android apps. Allowing storage access later on a phone brings them along too.
+- [fix] **A viewing copy no longer carries what it should leave out:** the
+  history, deleted cards and full-size photos of the boards inside a board.
+- [fix] **A board card pasted into another board brings everything with it,** its
+  font, wallpaper and history pictures included.
+
+### On the board and in files
+- [fix] **Moving PNGs, GIFs and WebPs keep moving on the board,** and `Optimize`
+  no longer turns a moving PNG into a still.
+- [fix] **Cropping a card with the grid off no longer shifts it,** the Feed shows
+  an edit at once, and the wheel scrolls Find's results rather than closing them.
+- [fix] **One file that will not open no longer stops the others** opened with it
+  in the desktop app, and a dropped connection no longer keeps PDFs and
+  background removal from working until a reload.
+- [fix] **More files draw as they should:** missing curves, colours and faces in
+  IGES, Collada and large STEP models, icons for big Android packages, and covers
+  for more e-books. A broken STL no longer hangs the app.
+- [fix] **With more contrast asked for, the board behind a dialog goes dark in the
+  dark theme,** not white. On Linux, `Check for updates` says when a version is
+  not out there yet, rather than reporting a failed check.
+- **The interface makes no sounds any more,** and its experimental slider is gone
+  from Debug.
+
+## Said with Flowers
+commits: 805 - 897
+date: 23 December 2026
+
+The sidebar and every panel are redrawn as plain rows, and the app has a new
+icon made of flowers. Your words can become a scrapbook collage, the wallpaper
+comes to phones and takes pictures of your own, and a phone held sideways has a
+layout made for it. Big boards and folders of photographs stop keeping you
+waiting.
+
+- [new] **The sidebar reads like the right-click menu.** Every row is an icon, a
+  name, and its value, tick or shortcut at the right, in groups split by thin
+  lines. Sliders take the full width, and `Canvas`, `Feed` and `Playlist` are
+  one switch across it.
+- [new] **`Collage letters` turns your words into a scrapbook collage:** letters
+  of flowers, leaves and stones on badly cut paper, to put on the board or save
+  as a picture. It is in Settings, under Debug, and takes up to 80 characters,
+  with spaces, signs, Cyrillic and every European letter.
+- [new] **Wallpapers of your own.** `Add your own…` cuts the subject out of
+  one picture or several and makes a wallpaper of them, up to twenty pictures in
+  each and as many wallpapers as you like, saved in the board.
+- [new] **A phone held sideways has a layout of its own.** Every control keeps
+  the corner it has upright, so the board has the middle. Add sits under the
+  right thumb and opens the tools with their names, and the menu is one wide
+  sheet in two columns.
+- [faster] **A folder of photographs is on the board almost at once.** 459 of
+  them now take under three seconds. Each card
+  shows the small picture the camera left in the file, then sharpens as the
+  photo is read.
+
+more:
+
+### The sidebar
+- [new] **Some icons show what their row is set to.** The `Quality` needle
+  swings, the `Whimsy` face grins at Softish and goes flat at Harsh, and the
+  grid, axes, spacing, snap, tilt, connections, paper and dark theme each draw
+  their own setting.
+- **Settings that belong together sit together.** `Rearrange everything` and
+  `Nudge board` are under the layout they use, `Tilt cards` is under `Whimsy`,
+  `Pictures used` under `Palette`, `Crop photos to the grid` under `Snap to
+  grid`, and every way to send a board out is under `Export`.
+- [new] **`Shortcuts` opens as a pop-up,** from its row in Settings or the `?`
+  key: every keyboard shortcut in groups, now with the ones for writing and for
+  arranging the wallpaper.
+
+### Dialogs, panels and bars
+- **Every dialog and panel matches the sidebar:** the same title, close button
+  and corners, plain rows rather than boxes, and two even buttons at the foot of
+  a question. `Save image` and `Edit picture` put their settings beside the
+  picture.
+- **The toolbar, zoom, undo and pen bars lose their seams.** Icons are grey, the
+  button under the pointer fills in, and a line stands only between groups. The
+  document editor's ribbon and the note bar follow.
+- [new] **A sound opened in the viewer has the app's own player** rather than the
+  browser's.
+- [fix] **`Find` calls an unnamed note by its first line** rather than
+  `(unnamed)`, and each result leads with an icon for what it is.
+- **The credits are a plain list.** Each thing mbrd is made with is one row, its
+  licence at the right, and a press opens the details.
+- **The privacy page and these patch notes wear the same look:** a panel at the
+  left with the way back, and the text on one flat sheet beside it.
+
+### On the board
+- **A new board starts with its axes off,** and a circle marks its centre. `Show
+  axes` brings them back, and boards already saved keep what they had.
+- [fix] **Hint cards move with the rest between Canvas and Feed** rather than
+  vanishing and coming back.
+
+### The app icon
+- [new] **A new app icon: a letter m made of flowers,** on white paper over
+  near-black, on the desktop, on a phone and in the installed web app. The
+  desktop title bar shows the plain paper letter, and a browser tab keeps the
+  three cards, which stay readable that small.
+- [new] **`App icon` in Settings has twelve more to choose from,** a peony, an
+  acorn, a scallop shell and a feather among them, each over three cards in
+  colours picked to suit it. The choice shows in the browser tab, on the desktop
+  window and its shortcuts, and on an Android home screen. Press the chosen one
+  again to go back to the m.
+
+### Collage letters
+- [new] **Choose what the letters are made of,** the colour of the paper or none
+  at all, and the size of the pieces. `Shuffle` deals them again, and held down
+  it goes on shuffling until you let go. Scroll or pinch to look closer.
+- [new] **Your own pictures can be pieces too,** cut out as they are added. They
+  are shared with the wallpaper, so one added in either place is in both.
+- [new] **Collage letters has a page of its own at /collage,** to send to
+  somebody without a board. `Copy picture` stands in for `Put on board` there.
+- [new] **A brush puts your cut-outs right.** `Rub out` clears leftover
+  background and `Bring back` restores what was cut off, in Collage letters and
+  in the wallpaper editor, where a cut-out can also be deleted. The board now
+  keeps the photo each was cut from, so there is something to bring back.
+
+### Wallpaper
+- [new] **Phones have the wallpaper.** The photographs sit in the four corners of
+  the screen, the right side a mirror of the left, and in the Feed they lie
+  behind the title and scroll with it. The wallpaper settings and the chooser
+  are there on a phone too.
+- [new] **A GIF can join a wallpaper and keep moving.** It asks first, since
+  every frame is cut out on its own.
+- [new] **A wallpaper can be arranged by hand on a computer.** Take a picture by
+  its outline and move it, size it or turn it, with flip, duplicate, order and
+  remove beside it, and undo for each step. A tray holds the app's own flowers,
+  leaves, feathers and stones to drag in, and editing a built-in wallpaper makes
+  a copy.
+- [new] **With the chooser open, pictures go into the wallpaper:** drop or paste
+  files, or press a picture on the board. The arrow keys choose, and your own
+  wallpapers have `Edit` and `Remove` on a right-click.
+- [new] **The wallpaper gives a little as you pan.** At Full it is pulled along
+  with the board and springs back. Otherwise it no longer sways once it has come
+  in.
+- **On a phone at Full it slides away as you zoom in,** almost gone at 60% and
+  fully gone by 100%, and comes back as you zoom out.
+- **Three palettes start on a different piece:** Papyrus on a pincushion protea,
+  Tea rose on an orchid, Orca on cornflowers.
+
+### Large boards
+- **You can work while the photographs are read.** Saving waits until they are
+  in, and closing the tab before then asks first.
+- [faster] **Panning and zooming with a mouse is far smoother in Chrome, Edge and
+  the Windows app.** With 500 cards in view, a pan went from 42 frames a second
+  to 221 and a zoom from 27 to 224.
+- [faster] **Selecting, deleting, undoing and `Rearrange everything` hold a full
+  board up for much less time.** So does opening the sidebar.
+
+### On a phone
+- [faster] **A big board opens about twice as fast** in the Android app.
+- [faster] **Panning and zooming a big board is much smoother,** with or without
+  connection lines on it.
+- [fix] **Cards stay on screen through a zoom.** They could blink out or turn
+  white as a zoom began, ended or ran on.
+- [fix] **Text cards keep their text when one pinch quickly follows another,**
+  and change to their names only once the board stands still.
+- [fix] **A tour stop sits centred above the tour's bar,** on every screen, where
+  it used to sit too low.
+
+### 3D models
+- [new] **GLB and glTF models wear the colour picture that comes with them,** on
+  the card and while you turn them. Models already on a board get theirs the
+  next time they are seen.
+- [new] **A model can be slid across its card.** While turning it, drag with the
+  right button or two fingers. It stays where you leave it.
+
+### The desktop app
+- [new] **Cut-outs are cleaner.** The first one downloads a finer model, about
+  220 MB, and keeps it; the small one still works until then and offline.
+  Cut-outs made with the small model are made again.
+- [fix] **Two saves of one board take turns,** so the older can no longer land
+  last, and a save Windows refuses for a moment is tried again.
+- [fix] **A download that stalls or fills the disk stops cleanly,** app updates
+  included.
+
+## Full Bloom
+commits: 803 - 804
+date: 22 December 2026
+
+The wallpaper is a new set of pictures, and a panel lets you choose one
+yourself. Moving between boards no longer risks losing work, and a big board
+pans and zooms far faster.
+
+- [new] **78 lifelike pictures in place of the 25 drawings:** flowers, feathers,
+  leaves and stones. Each comes in a part at a time, and takes on a little of
+  the board's colours while keeping its own.
+- [new] **`Choose a picture…` in Look** opens a panel of small pictures at the
+  foot of the window and zooms the board out, so you see each one whole as you
+  try it. `Auto` goes back to the palette's pick, and `Add your own…` is there
+  too.
+- [fix] **Moving from one board to another is one step.** A rename or a save
+  made at that moment can no longer land on the wrong board.
+- [faster] **Panning and zooming in close no longer pay for the whole board.**
+  Cards left off screen are let go. With 500 cards on a PC, a frame of a pan at
+  100% went from 150 ms to 6.
+- [fix] **A second browser tab picks up the newer board** before it saves
+  anything. If both tabs were worked in, both boards are kept.
+
+more:
+
+### The wallpaper
+- **Credit where it is due:** the wallpapers are inspired by the work of Andrew
+  Zuckerman, now named in the credits.
+
+### Keeping your work
+- [fix] **A board that will not open is never written over** by the blank one
+  shown in its place.
+- [fix] **Files still being read when you open another board** are no longer
+  added to that one. A message says so.
+- [fix] **A board file changed on another computer is left alone** by the apps,
+  and the board on your screen is saved beside it as a new one.
+- [fix] **Opening the board you are already on keeps your latest edits.**
+- [fix] **What you undid stays undone after a reload.**
+- [fix] **`Ctrl+R` in the desktop app saves first.**
+- [fix] **Opening another board during a sync no longer leaves pictures out** of
+  the copy in Drive.
+- [new] **Fetching a board from Drive can be cancelled.**
+
+### Big boards
+- [faster] **Balanced pans more smoothly with a mouse.**
+- [faster] **A board with many lines no longer freezes after each move,** and
+  the Timeline keeps up with every edit and undo.
+- [faster] **The apps open a large board in about half the time:** 0.9 seconds
+  rather than 1.7 for one of 300 MB.
+- [faster] **Dropped photos come in with less work,** and the board list shows
+  without waiting for its picture of the board.
+- [fix] **A card keeps its lean** when it leaves the screen and comes back.
+- [fix] **Duplicating a photo no longer redraws the Dynamic palette.**
+
+### On the board
+- [fix] **Rearrange carries a fence's cards along with it.**
+- [fix] **New notes and links step off the card already there** rather than
+  landing exactly on top of it.
+- [fix] **A tour frames each stop above its bar,** so the caption never covers
+  the card, and a note with no name goes by its first line.
+- [fix] **Pictures in the board list show the whole board,** with no cards cut
+  off at the edges.
+- [fix] **A first visit on a phone opens close enough to read** the welcome
+  cards.
+- [fix] **Android file managers offer mbrd for a `.mbrd` file.**
+
+## Your Boards
+commits: 800 - 802
+date: 2 December 2026
+
+The board list is rebuilt. It fills the window, shows tiles or a list you can
+sort, and gives every board a menu, so renaming, duplicating and deleting work
+on a phone as well.
+
+- [new] **Tiles or a list.** The list has `Name` and `Modified` columns that
+  sort when pressed, and nine boards or more bring a search field.
+- [new] **Every board has a `⋯` button,** the one on screen included, with
+  `Rename…`, `Duplicate`, `Earlier versions…` and delete behind it. The old
+  delete cross showed only under a mouse, so a phone had no way to see it.
+- [new] **Delete acts at once and offers `Undo`** rather than asking first.
+- [new] **Several boards can go together:** hold a finger on one, or `Ctrl` or
+  `Shift` and click, then `Delete`.
+
+more:
+
+### The board list
+- [new] **It fills the window, and the whole screen on a phone.** It opens at
+  once and never changes size while it is up.
+- [new] **`Ctrl+B` opens the list on the web too,** and closes it again
+  everywhere. The arrow keys move between boards, `F2` renames one and `Delete`
+  removes it.
+- [fix] **In Firefox the board on screen has its menu,** so it can be
+  duplicated or deleted from the list.
+- **The starter boards have left the list.** The example board is still in the
+  command box and the desktop app's Help menu.
+
+### Icons
+- [fix] **Icons sit in the middle of their buttons** in Edge and Firefox, and
+  several were redrawn to be properly centred.
+
+## Short Menu
+commits: 799
+date: 8 November 2026
+
+- **A right-click on a card opens a short menu, with everything else one press
+  away.**
+- [new] **Copy, Paste, Open and Tags are a row of icons at the top,** always in
+  the same places. Under them are the few rows that kind of card is mostly
+  opened for, then `Rename` and delete at the foot.
+- [new] **`More options` turns to the full menu,** and `Shift` with a
+  right-click goes straight there.
+- [fix] **Cut and paste moves a card without leaving a copy in the bin.** Undo
+  puts it back there.
+- [fix] **A board card's picture fills its window** when you come back out of
+  that board, and shows the board's name.
+- [fix] **The path back from a board inside a board fades out** when the
+  sidebar opens over it, rather than sitting on top.
+- **`Rename` has a new icon,** a text cursor, as the old one was taken for
+  `Tags`.
+- **A new board's long name wraps** in the phone layout, as it used to.
+
+## Matching Set
+commits: 798
+date: 6 November 2026
+
+- **Two repairs: the first visit after an update, and boards kept in Drive.**
+- [fix] **The first load after an update no longer mixes two versions.** On the
+  web, the new page could run the old code once and come up broken or half
+  styled.
+- [fix] **One damaged picture in Drive no longer spoils a synced board.** It is
+  left out, where before the board's next saved file could refuse to open.
+
 ## In Step
-version: 0.794 - 0.796
+commits: 794 - 797
 date: 5 November 2026
 
 - **Nothing in the app changed.** These notes were brought up to date.
 
 ## Themed Icon
-version: 0.793
+commits: 793
 date: 4 November 2026
 
 - **On Android, the mbrd icon joins a themed home screen.**
@@ -177,7 +664,7 @@ date: 4 November 2026
   home screen's colour** rather than staying in full colour beside the rest.
 
 ## Up to Date
-version: 0.791 - 0.792
+commits: 791 - 792
 date: 30 October 2026
 
 - **These notes were brought up to date, and a slider on a phone stopped
@@ -187,17 +674,25 @@ date: 30 October 2026
   flash of the board on every whimsy change.
 
 ## Belt and Braces
-version: 0.781 - 0.790
+commits: 781 - 790
 date: 29 October 2026
 
-- **A round of repairs: boards on a phone are saved more safely, broken files
-  are turned away plainly, and four file types draw as they should.**
+A round of repairs rather than new features. Boards on a phone are saved more
+safely, broken files are turned away plainly, and four file types draw as they
+should.
 
-### On a phone
 - [fix] **A board is on the disk before the save counts as done,** so a phone
   that loses power mid-save keeps the last good copy.
 - [fix] **A backup opened from `Earlier versions` stays a backup.** Editing it
   no longer writes over it.
+- [fix] **A broken file says it is broken** rather than asking whether to lift a
+  size limit for it: 3D models, model archives and cover art whose sizes do not
+  add up.
+- [fix] **`Stop syncing` stops,** even pressed while an upload is under way.
+
+more:
+
+### On a phone
 - [fix] **The bin keeps a board for 30 days from when it was binned,** not from
   when it was last edited, so an old board no longer vanishes at once.
 - [fix] **Boards made after `Not now` come with you** when you allow the folder
@@ -211,9 +706,6 @@ date: 29 October 2026
   offer** rather than a button that does nothing.
 
 ### Opening files
-- [fix] **A broken file says it is broken** rather than asking whether to lift a
-  size limit for it: 3D models, model archives and cover art whose sizes do not
-  add up.
 - [fix] **A small file built to stall the app no longer freezes it.** PureRef
   boards, STEP models and spreadsheets each get one time allowance per file, and
   a workbook too large to show says so.
@@ -232,12 +724,11 @@ date: 29 October 2026
   away after an hour.
 - [fix] **`Optimize` checks the video encoder it downloads** and refuses any copy
   that is not the published one.
-- [fix] **`Stop syncing` stops,** even pressed while an upload is under way.
 - **Maintenance:** the browser's autosave and the cloud sync now agree on which
   of a board's files to keep, from one shared list.
 
 ## Hand Picked
-version: 0.779 - 0.780
+commits: 779 - 780
 date: 27 October 2026
 
 - **Each palette opens with a wallpaper piece of its own.**
@@ -247,7 +738,7 @@ date: 27 October 2026
   shadow in plain black on a light sheet and white on a dark one.
 
 ## Steady Dashes
-version: 0.778
+commits: 778
 date: 23 October 2026
 
 - **Hint cards hold still through a zoom, and the title card keeps its outline.**
@@ -262,7 +753,7 @@ date: 23 October 2026
   the colours of a wallpaper piece picked by hand, and back again.
 
 ## Clear Edges
-version: 0.776 - 0.777
+commits: 776 - 777
 date: 21 October 2026
 
 - **No wallpaper on a phone-shaped window.**
@@ -270,13 +761,14 @@ date: 21 October 2026
   its rows leave the panel.
 
 ## Greenhouse
-version: 0.741 - 0.775
+commits: 741 - 775
 date: 20 October 2026
 
-- **Softish gets a wallpaper, and a board from a newer mbrd asks before it
-  opens.**
+Softish gets a wallpaper: plants, stones, crystals and feathers at the edges of
+the window, in the palette's colours, or a cut-out of your own. A board made in
+a newer mbrd now asks before it opens, and the web version updates itself at a
+quiet moment.
 
-### Wallpaper graphics
 - [new] **Softish has wallpaper graphics:** plants, stones, crystals and
   feathers that come in from both edges of the window, picked by the palette's
   colour and painted in the tones of its paper, darker in dark mode. They sit
@@ -285,6 +777,21 @@ date: 20 October 2026
   into an export.
 - [new] **`Add your own...`** cuts the subject out of a picture and puts it on
   the edges, in its own colours or toned to the palette, kept in the board.
+- [new] **A board saved by a newer mbrd asks before it opens:** `Made in a
+  newer mbrd`, with `Check for updates` and `Open anyway`. `Open anyway` opens
+  it as well as this version can, and the next save makes a new file, so the
+  newer one is never written over by an older mbrd.
+- [new] **On the web a new version loads at the next quiet moment** without a
+  message first. A board that cannot be stored still says the new version is
+  waiting, with `Reload now`.
+- [faster] **Switching between light and dark starts at once** in the desktop
+  app, Chrome and Edge, where a full board held it a quarter of a second or
+  more, and the page crossfades smoothly rather than stuttering. Firefox keeps
+  its fade.
+
+more:
+
+### Wallpaper graphics
 - [new] **Middle and Harsh can wear one too.** Each tier has its own
   `Wallpaper graphics` switch in Look: on by default at Softish, off at the
   other two.
@@ -299,17 +806,10 @@ date: 20 October 2026
   board's wallpaper differs from the default.
 
 ### Opening and updating
-- [new] **A board saved by a newer mbrd asks before it opens:** `Made in a
-  newer mbrd`, with `Check for updates` and `Open anyway`. `Open anyway` opens
-  it as well as this version can, and the next save makes a new file, so the
-  newer one is never written over by an older mbrd.
 - [new] **`Check for updates` on such a board updates at once** and opens the
   board again afterwards: the desktop app downloads, installs and restarts, the
   phone installs what it finds, and the web reloads into the new version.
 - [fix] **`Check for updates` on the web checks.** It did nothing there.
-- [new] **On the web a new version loads at the next quiet moment** without a
-  message first. A board that cannot be stored still says the new version is
-  waiting, with `Reload now`.
 - [new] **The patch notes have a `Check for updates` button** beside `Back to
   the board`. It opens the board and runs the same check.
 
@@ -320,12 +820,6 @@ date: 20 October 2026
   the same line as File, Edit, View and Help.
 - [fix] **The title bar's Update button keeps one width while it downloads,** in
   every look.
-
-### Light and dark
-- [faster] **Switching between light and dark starts at once** in the desktop
-  app, Chrome and Edge, where a full board held it a quarter of a second or
-  more, and the page crossfades smoothly rather than stuttering. Firefox keeps
-  its fade.
 
 ### On a phone
 - [new] **A pinch on the controls over the board zooms the board,** not the
@@ -348,21 +842,25 @@ date: 20 October 2026
   boxed in.
 
 ## High Refresh
-version: 0.732 - 0.740
+commits: 732 - 740
 date: 17 October 2026
 
-- **Zooming on a phone stops losing pieces of the screen, and the Android app
-  runs at 120 Hz.**
+The Android app runs at 120 Hz on a screen that can, and zooming on a phone
+stops losing pieces of the board and the interface.
+
 - [faster] **The Android app asks for the screen's top refresh rate,** 120 Hz on
   a 120 Hz phone, rather than the 60 Hz Android gives it when no finger is down.
 - [fix] **The interface stops vanishing on a zoom through 20-45%.** The menu,
   the zoom pill and the bottom bar blinked out a frame at a time.
-- [fix] **The board stops blanking in strips on a zoom below 30%,** the
-  interface with it.
 - [fix] **Cards stop blinking out on a pinch back out again.**
 - [faster] **Panning a board with fences on a phone runs at full speed.** A
   fence's dashed edge was slow to draw; on a Nothing Phone (4a) a pan with two
   fences on screen missed 20-28% of frames, and now misses 2%.
+
+more:
+
+- [fix] **The board stops blanking in strips on a zoom below 30%,** the
+  interface with it.
 - [faster] **Photos sharpen to their originals once the board stops** rather
   than while it moves, as the thumbnails already did, which takes the stutter
   out of a long zoom.
@@ -374,7 +872,7 @@ date: 17 October 2026
   hand. `Back to your board` returns.
 
 ## Canvas First
-version: 0.728 - 0.731
+commits: 728 - 731
 date: 16 October 2026
 
 - **Phones open on the canvas, and the Android app's first screen looks like
@@ -388,13 +886,13 @@ date: 16 October 2026
   now`. A `(?)` beside the path says what each does.
 
 ## Caught Up
-version: 0.726 - 0.727
+commits: 726 - 727
 date: 15 October 2026
 
 - **Nothing in the app changed.** These notes were brought up to date.
 
 ## Right Names
-version: 0.706 - 0.725
+commits: 706 - 725
 date: 14 October 2026
 
 - **Settings is called Settings, and three things stop going wrong quietly.**
@@ -417,13 +915,13 @@ date: 14 October 2026
   see.
 
 ## Margins
-version: 0.705
+commits: 705
 date: 13 October 2026
 
 - **Maintenance:** comments inside the app were trimmed, with nothing to see.
 
 ## Flat Top
-version: 0.690 - 0.704
+commits: 690 - 704
 date: 9 October 2026
 
 - **`Rearrange` under the title card gets a proper top edge.**
@@ -438,37 +936,43 @@ date: 9 October 2026
 - **Maintenance:** a round of tidying inside the app, with nothing to see.
 
 ## Boards Within
-version: 0.648 - 0.689
+commits: 648 - 689
 date: 7 October 2026
 
-- **A board can hold boards of its own,** and the files of other tools come in:
-  Obsidian's canvases, PureRef's scenes, and an export that looks like the
-  board.
+A board can hold boards of its own, with a trail back up and cards that move
+between them. Obsidian's canvases and PureRef's scenes come in, a board goes out
+as an SVG, Find understands colours, and there is a colourblind mode.
 
-### Boards inside boards
 - [new] **`New board inside` makes a board within this one.** It sits on the
   board as a card showing it small, and opens on a double-click or `Enter`.
   `Up a level` (`Alt+Shift+Up`) comes back out, and each level keeps its own
   view and its own undo.
-- [new] **A trail of the boards above the one on screen,** each a button. On a
-  phone the one above sits behind an arrow, and `Back` in the browser, on a
-  phone and in the apps comes up a level.
 - [new] **Cards move between boards.** Hold a dragged card over a board card to
   send it inside, or use `Put in a new board`, `Move into` and `Move up a
   level` from its menu, each one undo. A duplicated, pasted or merged board card
   copies the boards inside it.
-- [new] **A board inside another wears the look of the one holding it** until a
-  choice in its own Look panel makes the look its own. A box puts it back.
-- **The board file can now carry boards inside it.** A copy of the app from
-  before today refuses such a file rather than opening it with pieces missing.
-
-### Bringing work in and out
 - [new] **JSON Canvas, the format Obsidian's canvases use, both ways.** A
   dropped `.canvas` comes in as notes, pictures, links, fences and connections,
   finding its files among those dropped with it, and `Save as JSON Canvas`
   writes the board out with its files in a zip.
 - [new] **PureRef files come in.** A dropped `.pur` lands as its pictures where
   PureRef had them, sized, turned, cropped and mirrored, with its text as notes.
+- [new] **Find takes colour words** - red, blue, grey, a hex code, and dark,
+  light, pastel, muted, warm and cool, alone or together - and finds the
+  swatches and pictures with that colour in them.
+
+more:
+
+### Boards inside boards
+- [new] **A trail of the boards above the one on screen,** each a button. On a
+  phone the one above sits behind an arrow, and `Back` in the browser, on a
+  phone and in the apps comes up a level.
+- [new] **A board inside another wears the look of the one holding it** until a
+  choice in its own Look panel makes the look its own. A box puts it back.
+- **The board file can now carry boards inside it.** A copy of the app from
+  before today refuses such a file rather than opening it with pieces missing.
+
+### Bringing work in and out
 - [new] **`Save SVG`:** the board as a file whose cards stay text, and sharp at
   any size, when a browser opens it.
 - [fix] **`Save image` and `Save PDF` look like the board** at every whimsy
@@ -478,9 +982,6 @@ date: 7 October 2026
   fill.
 
 ### Finding and getting around
-- [new] **Find takes colour words** - red, blue, grey, a hex code, and dark,
-  light, pastel, muted, warm and cool, alone or together - and finds the
-  swatches and pictures with that colour in them.
 - [new] **`Alt` and an arrow move to the next card that way** and say which it
   is. The plain arrows still nudge.
 - [new] **`Earlier versions` on the shelf opens an older copy of a board** as a
@@ -513,22 +1014,34 @@ date: 7 October 2026
   built today, behind `Enable drawing` in the Debug fold until they are ready.
 
 ## Front Door
-version: 0.646 - 0.647
+commits: 646 - 647
 date: 6 October 2026
 
 - **Nothing in the app changed.** The project's page on GitHub now speaks to
   people using mbrd, with where to download the apps at the top.
 
 ## Open Book
-version: 0.600 - 0.645
+commits: 600 - 645
 date: 5 October 2026
 
-- **A long evening of menus that offer the next step,** a LaTeX editor, a
-  search over every command, and a board that explains the app.
+Every command is one search away, a LaTeX file opens beside a live preview, and
+an example board explains the app with a tour of its own. The menus offer the
+next step more often, and the apps keep rolling backups of every board.
 
-### The board
 - [new] **`S` opens a search over every command** at the pointer, the
   selection's own first. `Move to a point` puts the view on an x and y.
+- [new] **A LaTeX editor:** a `.tex` opens beside a live preview, with an
+  Insert menu of snippets and `New LaTeX document` under More tools. Maths is
+  typeset there and in Markdown.
+- [new] **An example board explains the app with a tour of its own.** Help >
+  Take the Tour plays it.
+- [new] **The apps keep rolling backups of every board,** the newest ten, and
+  a board whose page crashes reloads itself and says so.
+- [new] **Delete says what it deleted, with an `Undo`.**
+
+more:
+
+### The board
 - [new] **Nudge, Fit to contents and Fence from the menus:** nudge just the
   selected cards or one fence, fit a fence to what it holds, fence a single
   card, and `Gather and fence` cards too far apart.
@@ -549,7 +1062,6 @@ date: 5 October 2026
   files offers to merge each.
 - [new] **Your boards have a right-click menu** with `Duplicate board`, and a
   web board offers to save a copy before it is deleted.
-- [new] **Delete says what it deleted, with an `Undo`.**
 - [new] **A timeline step's menu can select what it changed,** and zoom to it.
 - [fix] **A card's caption keeps its extension in view** however long the name.
 - [fix] **A scroll-wheel notch zooms at once again** rather than gliding.
@@ -572,21 +1084,14 @@ date: 5 October 2026
 - [fix] **One darkroom `Apply` is one undo step,** however much it changed.
 
 ### Text and documents
-- [new] **A LaTeX editor:** a `.tex` opens beside a live preview, with an
-  Insert menu of snippets and `New LaTeX document` under More tools. Maths is
-  typeset there and in Markdown.
 - [new] **Markdown reads Obsidian's:** wikilinks, embeds, highlights, callouts,
   tags, footnotes, properties and more, and the editor keeps them all.
 - [new] **The text editor zooms its page,** from the status bar or with
   `Ctrl`+wheel, and remembers it.
 
 ### Keeping your work
-- [new] **An example board explains the app with a tour of its own.** Help >
-  Take the Tour plays it.
 - [new] **On the web a new version loads itself at a quiet moment,** the board
   stored first.
-- [new] **The apps keep rolling backups of every board,** the newest ten, and
-  a board whose page crashes reloads itself and says so.
 - [new] **A second tab on the same board says its changes are not kept** until
   the first closes, then takes over. A failed save is tried again.
 - [new] **`Report a problem`** copies the version, browser and last errors,
@@ -597,7 +1102,7 @@ date: 5 October 2026
   source is, and the privacy page names every place the app connects to.
 
 ## Second Try
-version: 0.597 - 0.599
+commits: 597 - 599
 date: 5 October 2026
 
 - **A picture that arrived as a plain card can be tried again.**
@@ -610,50 +1115,65 @@ date: 5 October 2026
   as it was and says so. `Undo` turns it back into the plain card.
 
 ## Elbow Room
-version: 0.586 - 0.596
+commits: 586 - 596
 date: 3 October 2026
 
-- **Room to work: a board can push its cards apart, and selecting on a phone
-  stops fighting the finger.**
+A board can push its overlapping cards apart by itself, every board in the list
+has a picture, and selecting several cards on a phone stops fighting the finger.
 
-### On the board
 - [new] **`Nudge board` pushes overlapping cards apart** by as little as it
   takes and keeps the board's shape. It is on the board's right-click menu and
   beside `Rearrange everything` in the sidebar. Anchored cards stay put, stuck
   notes ride along, and a fence too small for its cards grows to hold them.
-- [new] **A click on a fence's body picks the fence.** A drag across it still
-  pans or draws a band, and with something already picked the click only puts
-  that down.
 - [new] **Every board in the list has a picture,** a board made on another
   machine, a new board and a fresh install included. The board file now carries
   its own small picture, and a copy of the app from before today simply does
   not show it.
-- [fix] **The sidebar's scrollbar stays up on every tab.**
-
-### Sharpness
-- [new] **At `Full`, pictures stay sharp down to 20% and sharpen as you zoom**
-  rather than when you let go, with a mouse or trackpad. A touch screen keeps
-  sharpening on release, so a pinch stays smooth.
-- [fix] **A photo zoomed in close no longer blinks blank** while its full-size
-  original decodes. The smaller copy stays up until the original is ready.
-
-### On a phone
 - [new] **With a card picked, holding a second one starts a group** instead of
   opening the menu, and a drag on bare board pans without dropping the group.
   Only a tap puts it down. In this mode a tap on a card's controls picks the
   card rather than playing it or following its link.
+- [new] **At `Full`, pictures stay sharp down to 20% and sharpen as you zoom**
+  rather than when you let go, with a mouse or trackpad. A touch screen keeps
+  sharpening on release, so a pinch stays smooth.
+
+more:
+
+### On the board
+- [new] **A click on a fence's body picks the fence.** A drag across it still
+  pans or draws a band, and with something already picked the click only puts
+  that down.
+- [fix] **The sidebar's scrollbar stays up on every tab.**
+
+### Sharpness
+- [fix] **A photo zoomed in close no longer blinks blank** while its full-size
+  original decodes. The smaller copy stays up until the original is ready.
+
+### On a phone
 - [faster] **The crop frame drags about twice as smoothly.**
 - [fix] **A fingertip no longer resizes a small card by accident.** Under a
   finger, the corners stop resizing below 30% zoom and the press moves the card
   instead. A mouse keeps 15%.
 
 ## Small Mercies
-version: 0.553 - 0.585
+commits: 553 - 585
 date: 2 October 2026
 
-- **Thirty small things that should already have worked.** Keys for the tools,
-  undo that says what it did, copies that survive a change of board, and files
-  you can get back out.
+Thirty small things that should already have worked: keys for the tools that had
+none, undo that says what it did, copies that survive a change of board, and
+files you can get back out.
+
+- [new] **A copy made on one board pastes on the next,** pictures and all.
+- [new] **Undo and Redo say what they just did,** beside the buttons.
+- [new] **Large changes carry an `Undo` on their message:** a cut to the bin,
+  a join, removed connections and a rearrange.
+- [new] **A card's own file can be saved,** from its menu or the viewer, under
+  the name it arrived with. On a phone it can be sent to another app.
+- [new] **Keys for the tools that had none:** `N` writes a note at the
+  pointer, `J` turns Join on and off, `L` anchors or lets go, `]` and `[` bring
+  to front and send to back, and `Ctrl+G` fences the selection.
+
+more:
 
 ### Keys
 - [new] **`Escape` during a drag puts the cards back** where they started and
@@ -661,9 +1181,6 @@ date: 2 October 2026
 - [new] **`?` opens the keyboard shortcuts.**
 - [new] **`Shift` keeps a dragged card on one line,** `Shift+F` frames the
   selection, and `1` zooms to 100%.
-- [new] **Keys for the tools that had none:** `N` writes a note at the
-  pointer, `J` turns Join on and off, `L` anchors or lets go, `]` and `[` bring
-  to front and send to back, and `Ctrl+G` fences the selection.
 - [new] **The Menu key and `Shift+F10` open the menu a right-click would.**
 - [new] **`Ctrl+F` opens Find on the board,** which now opens on your last
   search and can select every match at once with `Shift+Enter`.
@@ -678,14 +1195,10 @@ date: 2 October 2026
   selection to the card you opened the menu on. A picture keeps its shape.
 - [new] **Duplicate, copy and cut bring what goes with a card:** the notes stuck
   on it, a fence's contents, and the lines between them.
-- [new] **A copy made on one board pastes on the next,** pictures and all.
 - [new] **The viewer steps to the previous and next item** with the arrow keys,
   two buttons at its edges, or a swipe. `Enter` opens the picked card.
 
 ### Undo and messages
-- [new] **Undo and Redo say what they just did,** beside the buttons.
-- [new] **Large changes carry an `Undo` on their message:** a cut to the bin,
-  a join, removed connections and a rearrange.
 - [new] **A message that asks for something carries the button for it** -
   `Reload` on a new version, `Export`, `Connect`, `Create tour` - and stays up
   while your pointer or keyboard is on it.
@@ -693,8 +1206,6 @@ date: 2 October 2026
   them` when every new card landed off screen.
 
 ### Files and saving
-- [new] **A card's own file can be saved,** from its menu or the viewer, under
-  the name it arrived with. On a phone it can be sent to another app.
 - [new] **`Replace file…` swaps the file a card holds** and keeps the card: its
   place, width, tags and every line and tour stop that names it.
 - [new] **A card whose file is missing says so** with a dashed edge, and mends
@@ -719,29 +1230,33 @@ date: 2 October 2026
 - [fix] **Focus follows the sidebar in and out** from the keyboard.
 
 ## Paperwork
-version: 0.552
+commits: 552
 date: 30 September 2026
 
 - **Maintenance:** nothing a reader would see. The save script gained two
   quicker modes.
 
 ## In Motion
-version: 0.540 - 0.551
+commits: 540 - 551
 date: 24 September 2026
 
-- **Things move the way they should: from where they start, without swinging,
-  and not at all when you asked for less motion.**
+Things move from where they start. A picture flies out of its card, `Rearrange`
+slides the cards to their places, the Timeline slides in and out, and all of it
+holds still when you ask for less motion.
 
 - [new] **A picture opened from a card flies out of the card** rather than
   swelling from the middle of the screen.
 - [new] **`Rearrange` slides the cards to their new places** rather than
   jumping them there.
+- [fix] **Reduced motion now reaches every animation,** the document flights and
+  the zooms included.
+
+more:
+
 - [new] **The Timeline slides in and out,** and what sits along the foot of the
   window moves with it.
 - [fix] **Zoom steps pressed during a zoom add up** rather than restarting, and a
   jump to a card no longer swings outward before it lands.
-- [fix] **Reduced motion now reaches every animation,** the document flights and
-  the zooms included.
 - [fix] **A submenu stays open while the pointer cuts diagonally across the rows
   above it,** and menus opened from the keyboard no longer pop.
 - [fix] **A finger passing over a card no longer lifts it.**
@@ -751,16 +1266,31 @@ date: 24 September 2026
   on a given machine.
 
 ## No Dead Weight
-version: 0.487 - 0.539
+commits: 487 - 539
 date: 23 September 2026
 
-- **A board file stops growing on every save, and a phone keeps up with a
-  zoom.** The rest of the day went on the text editor, most of it on a phone.
+A board file stops growing on every save, and a phone keeps up with a zoom. The
+text editor fits a phone, opens and closes with its page in view, and turns a
+short document back into a sticky.
 
-### Board files
 - [fix] **Saving a board opened from its file no longer writes its pictures
   twice.** A 388 MB board opened on a phone grew to 653 MB on its first save.
   The same save now adds 53 KB.
+- [faster] **A zoom in on a phone runs at three times the frame rate,** 56
+  frames a second where it was 17, and a zoom out no longer blinks the board.
+- [fix] **A long pan no longer fills the phone's memory.** Every card the board
+  put away as it left the screen stayed in memory, and a few minutes of panning
+  held thousands of them.
+- [new] **On a phone, every tool sits in two rows at the top of the screen,**
+  clear of the keyboard, with the word count and a running session's time above
+  them. The page runs from one edge of the screen to the other.
+- [new] **A sticky that grew into a document turns back into a sticky** if you
+  cut the text back down to fit while the editor is still open. The note opens
+  with the caret where you deleted.
+
+more:
+
+### Board files
 - [fix] **The history stops leaving a dead copy of itself in the file.** It is
   kept in pieces of 500 steps, and a save rewrites only the last piece. Once
   enough of the file is dead, it is written whole again at a quiet moment:
@@ -769,15 +1299,10 @@ date: 23 September 2026
   out of date. The board itself opens whole.
 
 ### On a phone
-- [faster] **A zoom in on a phone runs at three times the frame rate,** 56
-  frames a second where it was 17, and a zoom out no longer blinks the board.
 - [fix] **Cards stop vanishing for a moment as you zoom out from far in.**
 - [faster] **A zoom out through 25% no longer stutters,** and a zoom near 35%
   no longer stalls. The photographs change to their small copies on the frame
   the zoom crosses, not after it stops.
-- [fix] **A long pan no longer fills the phone's memory.** Every card the board
-  put away as it left the screen stayed in memory, and a few minutes of panning
-  held thousands of them.
 - [faster] **The grid's dots cost a fraction of what they did** at `Softish` and
   `Middle`, so a zoom on a fast phone drops about a third fewer frames.
 - [faster] **A board opens faster at `Full` and `Balanced`.** A photograph is no
@@ -790,17 +1315,11 @@ date: 23 September 2026
 ### The text editor
 - [new] **The page rises in from below as the editor opens,** and tips and drops
   away as it closes.
-- [new] **On a phone, every tool sits in two rows at the top of the screen,**
-  clear of the keyboard, with the word count and a running session's time above
-  them. The page runs from one edge of the screen to the other.
 - [new] **A narrow window folds the ribbon rather than scrolling it.** The
   styles become one button, Vomit Mode another, and the small commands lose
   their words.
 - [new] **A document may be untitled.** Clear its name on the sheet, and the
   card reads `untitled`.
-- [new] **A sticky that grew into a document turns back into a sticky** if you
-  cut the text back down to fit while the editor is still open. The note opens
-  with the caret where you deleted.
 - [fix] **The sheet no longer jumps sideways** as a scrollbar arrives.
 - [new] **A document written back down to fit flies back into its sticky,**
   and a sticky outgrowing itself hands over to its page without a jump.
@@ -825,20 +1344,18 @@ date: 23 September 2026
   stalling on it.
 
 ## The Blank Page
-version: 0.465 - 0.486
+commits: 465 - 486
 date: 22 September 2026
 
-- **mbrd writes documents now.** A text file opens in a word processor of its
-  own, and a sticky that runs long grows into one.
+mbrd writes documents now. A text file opens in a word processor of its own, a
+sticky that runs long grows into one, screenplays have their own page, and
+_Vomit Mode_ keeps you writing forward.
 
-### The text editor
 - [new] **`Edit` opens a `.md`, `.txt` or `.fountain` in the text editor,** a
   sheet of paper on a desk across the whole window. The ribbon holds undo, the
   marks, the paragraph styles, the lists, find and replace, and an outline down
   the left. The foot counts the words. A file you open and close unchanged is
   never rewritten.
-- [new] **The name at the head of the sheet is the document's name,** and a
-  change there renames the card.
 - [new] **A sticky typed past 120 characters becomes a `.md` document** and
   grows open into the editor at the caret. Not a keystroke is lost on the way.
 - [new] **_Vomit Mode_ keeps you writing forward.** Pick a time from 5 to 60
@@ -849,6 +1366,12 @@ date: 22 September 2026
   in Courier. It types like a screenwriting tool: `int. ` starts a scene
   heading, a name in capitals is followed by dialogue, and Tab changes the
   element. The foot estimates the pages and the scenes.
+
+more:
+
+### The text editor
+- [new] **The name at the head of the sheet is the document's name,** and a
+  change there renames the card.
 - [new] **The editor has its own right-click menu.** Shift and right-click still
   gives the browser's, with its spelling suggestions.
 - [new] **A double-click still opens a document to read.** The text sits on a
@@ -865,13 +1388,13 @@ date: 22 September 2026
   tenth of the old size, small enough for WhatsApp to show it.
 
 ## Print Ready
-version: 0.439 - 0.464
+commits: 439 - 464
 date: 21 September 2026
 
-- **An exported picture is sharp enough to print, and a sticky styles its words
-  one at a time.**
+An exported picture is sharp enough to print, with the detail yours to set
+first. A sticky styles its words one at a time, and the composer shows the note
+exactly as it will land.
 
-### Exporting
 - [new] **`Save image` and `Save PDF` ask first.** Set the detail in ppi and see
   the pixel size it comes to, the JPEG quality, a margin in millimetres, and
   which of the joining lines, the sheet outline, the grid and the paper texture
@@ -880,6 +1403,16 @@ date: 21 September 2026
   2480 x 3508, and a PDF page is the board's real size. The JPEG keeps its full
   colour detail, where the browser's own encoder blurs the colour at every
   quality.
+- [new] **A sticky styles its words, not its lines.** Title, font and highlight
+  apply to the words you select, or to what you type next. The highlight is a
+  pen, with the colour at the caret under it. Copy and paste between notes
+  keeps the styles.
+- [fix] **The Android app saves its board files again.** A save failed on every
+  board from 0.0.404 on.
+
+more:
+
+### Exporting
 - [fix] **An export carries the board's own paper texture and its shadows,**
   where it had a speckle like static and no shadows at all. `Shadows` and
   `Card tilt` switch them, and a tilted card has clean edges.
@@ -887,10 +1420,6 @@ date: 21 September 2026
   box.
 
 ### Sticky notes
-- [new] **A sticky styles its words, not its lines.** Title, font and highlight
-  apply to the words you select, or to what you type next. The highlight is a
-  pen, with the colour at the caret under it. Copy and paste between notes
-  keeps the styles.
 - [new] **The composer shows the note exactly as it lands on the board,**
   magnified, with the words wrapping where they will. A new note starts larger,
   at 160px square, and its type is a step smaller.
@@ -903,8 +1432,6 @@ date: 21 September 2026
   writing.**
 
 ### On a phone
-- [fix] **The Android app saves its board files again.** A save failed on every
-  board from 0.404 on.
 - [fix] **`Check for updates` on the phone always answers.** It says it is
   checking the moment you press it, says so if the check fails, and answers
   when the update is already downloaded.
@@ -914,14 +1441,13 @@ date: 21 September 2026
   where they thinned down to the ring and vanished.
 
 ## From the Camera
-version: 0.415 - 0.438
+commits: 415 - 438
 date: 20 September 2026
 
-- **A photograph draws on the board whatever the camera saved it as.** iPhone
-  HEICs and camera RAWs are turned into pictures as they land, and the cards
-  that used to arrive grey and nameless arrive as what they are.
+A photograph draws on the board whatever the camera saved it as. iPhone HEICs
+and camera RAWs are turned into pictures as they land, with the file you dropped
+kept beside them.
 
-### Photographs
 - [new] **A `.heic` or `.heif` from an iPhone arrives as the picture.** The file
   is read here and the picture inside it decoded by the machine's own decoder,
   about a fifth of a second for a twelve-megapixel one. Where that decoder is
@@ -934,6 +1460,10 @@ date: 20 September 2026
   pixel of it when you want that.
 - [new] **The file you dropped is kept beside the picture,** untouched, and
   `Optimize` is the one thing that throws it away.
+
+more:
+
+### Photographs
 - [faster] **`Optimize` shrinks a HEIC,** where it used to count one and then
   quietly walk past it - often the largest file on a board made on a phone.
 - [fix] **`Edit picture` opens on a HEIC or a RAW from an older board,** where
@@ -953,7 +1483,7 @@ date: 20 September 2026
   straight there.
 
 ## Steady Hands
-version: 0.413 - 0.414
+commits: 413 - 414
 date: 19 September 2026
 
 - **A board on a phone stopped flickering.** Three separate faults made cards
@@ -972,7 +1502,7 @@ date: 19 September 2026
   it did.
 
 ## The Other Button
-version: 0.409 - 0.412
+commits: 409 - 412
 date: 18 September 2026
 
 - **A right-click says the same thing everywhere: do something to this.** The
@@ -994,13 +1524,13 @@ date: 18 September 2026
   held still as it does, so nothing slides half a band each way.
 
 ## Indoor Work
-version: 0.406 - 0.408
+commits: 406 - 408
 date: 17 September 2026
 
 - **Nothing a reader would notice** - a day of work inside the app.
 
 ## Files and Light
-version: 0.404 - 0.405
+commits: 404 - 405
 date: 16 September 2026
 
 - **On the phone every board became a file, and `Light` became light.**
@@ -1021,27 +1551,30 @@ date: 16 September 2026
   with its own button as well as sitting at the top of the Board tab.
 
 ## Past the Edge
-version: 0.403
+commits: 403
 date: 15 September 2026
 
-- **A drag that reaches the edge of the window carries the board with it,** and
-  the toolbar learned to change size without jumping.
+A drag that reaches the edge of the window carries the board with it, a fence
+has a menu of its own, and the toolbar changes size without jumping.
 
-### Carrying things
 - [new] **Drag a card, a band or a corner to the edge of the window and the
   board pans under it,** so a card can be carried past what the window shows. It
   starts slowly and picks up the further in you push, and a shape dragged off
   the sticker pad or a card out of the drawer pans the same way.
-- [new] **The resize grips go at 15%,** and the ring says so: from there down a
-  card is carried rather than sized, and a grip that small covered more of the
-  card than the card showed.
 - [new] **A right-click inside a fence opens the fence's own menu,** and a fence
   resized on a snapped board puts what it carries back on the grid.
-
-### The look
 - [new] **The toolbar moves between its sizes rather than snapping,** as a panel
   opens or the window narrows, each tool gliding from where it was and a word
   fading in behind the movement.
+
+more:
+
+### Carrying things
+- [new] **The resize grips go at 15%,** and the ring says so: from there down a
+  card is carried rather than sized, and a grip that small covered more of the
+  card than the card showed.
+
+### The look
 - [fix] **With animations off, nothing strobes.** The splash, the waiting bar,
   the darkroom and the player's bars each hold a frame worth holding, where a
   stopped loop used to flash.
@@ -1059,26 +1592,40 @@ date: 15 September 2026
   and their notes live. The download page it used to open is gone.
 
 ## Unpacked
-version: 0.318 - 0.402
+commits: 318 - 402
 date: 14 September 2026
 
-- **An archive drops in as one card you can open, the Timeline moved to the foot
-  of the window, and the tour, the fences and the apps' updates were reworked.**
-  The rest of the day went on a long list of rough edges.
+An archive drops in as one card you can open, and the Timeline is a bar along
+the foot of the window. Fences take colours and roll up, the tour and the Feed
+were reworked, a heavy board can be shared as a lighter copy, and the desktop
+and Android apps update themselves.
 
-### Archives and folders
 - [new] **A ZIP, TAR, 7z, RAR or `.gz` arrives as one card with an `Unzip`
   button.** A press puts what was inside on the board in a spiral round where the
   card sat, in the archive's own order, and one undo takes it back. A folder
   inside becomes a card with an `Open` button, which does the same one level down.
+- [new] **The Timeline is a bar along the foot of the window,** the way a history
+  bar sits under a CAD drawing. It takes its own room rather than covering the
+  board, starts on at a desk and off on a phone, and keeps your choice.
+- [new] **A fence can wear one of the four note colours, and roll up to its name
+  bar.** Rolled up, the cards inside are hidden and out of reach until it rolls
+  down again, and `Find` unrolls it when the card it finds is inside.
+- [new] **Cards on the Feed can be selected.** A click with Ctrl, Shift or Cmd
+  picks one, and on a phone a long press offers `Select multiple`, after which
+  each tap picks one. The menu, `Delete` and `Tags` then act on them all.
+- [new] **An `Update` button on the title bar.** The app looks once a day, and a
+  press on the button downloads the new version, counting as it goes, then
+  installs it and restarts. A macOS or portable copy opens the download page
+  instead, and `Check for updates` answers on the same button, not in a dialog.
+
+more:
+
+### Archives and folders
 - [new] **A folder dragged in from Explorer or Finder still spreads its files over
   the board,** but each folder inside it lands as one folder card rather than a
   flood of loose files.
 
 ### The Timeline
-- [new] **The Timeline is a bar along the foot of the window,** the way a history
-  bar sits under a CAD drawing. It takes its own room rather than covering the
-  board, starts on at a desk and off on a phone, and keeps your choice.
 - [new] **The bar is a row of steps with a playhead you drag,** and the board
   follows it. `Play` walks forward from where you are, the arrow keys go one step
   at a time, and a gear holds naming, trimming and `Hide timeline`. The
@@ -1111,9 +1658,6 @@ date: 14 September 2026
   takes a stop off the tour, with `Undo` on the note that says so.
 
 ### Fences
-- [new] **A fence can wear one of the four note colours, and roll up to its name
-  bar.** Rolled up, the cards inside are hidden and out of reach until it rolls
-  down again, and `Find` unrolls it when the card it finds is inside.
 - [new] **A new fence anchors itself** ten seconds after you last move it. The
   anchor and pin badges on a card are buttons now: a press on the anchor lets the
   card go, and a press on the pin lets the note come away.
@@ -1209,9 +1753,6 @@ date: 14 September 2026
   and 3D models included - and a video plays in its tile with a tap.
 - [new] **A press on the Feed's title opens the masthead editor,** and `Find`
   scrolls the Feed to what it found and rings it.
-- [new] **Cards on the Feed can be selected.** A click with Ctrl, Shift or Cmd
-  picks one, and on a phone a long press offers `Select multiple`, after which
-  each tap picks one. The menu, `Delete` and `Tags` then act on them all.
 - [new] **An audio tile on the Feed has its play button in the middle,** as a
   video tile does.
 - [new] **Notes stuck on a card ride its tile on the Feed,** where each had a
@@ -1235,10 +1776,6 @@ date: 14 September 2026
   synced board stops leaving the files it no longer uses in your Drive.
 
 ### The desktop and Android apps
-- [new] **An `Update` button on the title bar.** The app looks once a day, and a
-  press on the button downloads the new version, counting as it goes, then
-  installs it and restarts. A macOS or portable copy opens the download page
-  instead, and `Check for updates` answers on the same button, not in a dialog.
 - [new] **The Android app offers its update in a row at the top of the sidebar,**
   counting while it downloads. It looks once a day, waits when Data Saver says so,
   and opens no dialogs.
@@ -1275,13 +1812,13 @@ date: 14 September 2026
   the research notes were audited and tidied.
 
 ## Pocket Size
-version: 0.304 - 0.317
+commits: 304 - 317
 date: 13 September 2026
 
-- **mbrd is an Android app now,** the same board as the website and the desktop,
-  and on the desktop every board became a file you can see.
+mbrd is an Android app now, the same board as the website and the desktop, with
+your boards kept as files on the phone. On the desktop, too, every board became
+a file you can see.
 
-### Android
 - [new] **mbrd installs on Android 7 and later,** as an `.apk` from `/download`
   beside the desktop builds. It is the same app as the website, wrapped for a
   phone.
@@ -1291,6 +1828,13 @@ date: 13 September 2026
 - [new] **Files open in mbrd from other apps,** through Open with or Share. A board
   opens, a picture, clip, sound, PDF or text file lands as a card in the middle of
   the view, and a shared link becomes a link card.
+- [new] **Every desktop board is a file in `Documents/mbrd`.** `New` makes the file
+  at once and the board on screen is written to it as you work. The board list
+  shows the folder with an `Open folder` button, and Open and Save start there.
+
+more:
+
+### Android
 - [new] **Back closes whatever is on top** - a menu, a dialog, a panel - and with
   nothing left open it puts the app in the background with the board kept. The
   board is written away whenever the phone pauses the app.
@@ -1300,35 +1844,38 @@ date: 13 September 2026
   desktop, on Android 12 and later without a confirm screen.
 
 ### The desktop
-- [new] **Every desktop board is a file in `Documents/mbrd`.** `New` makes the file
-  at once and the board on screen is written to it as you work. The board list
-  shows the folder with an `Open folder` button, and Open and Save start there.
 - [new] **The cross on a board in that folder moves the file to the bin,** where it
   can be restored. A board kept anywhere else only leaves the list.
 - [fix] **`Cmd+Q` quits the macOS app.** It used to write the board away and then
   stop short of quitting.
 
 ## Well Connected
-version: 0.297 - 0.303
+commits: 297 - 303
 date: 12 September 2026
 
-- **The lines between cards were rebuilt, photos grew a lighter stand-in, and
-  link cards say more.** A day spent on the board's plumbing.
+The lines between cards were rebuilt, every photo keeps a lighter copy for the
+board to draw, and link cards say more about what they point at.
 
-### The lines between cards
 - [new] **Connection lines were rebuilt.** A line leaves and arrives on whichever
   side of each card is nearest, finds its way around the cards between it with
   clean right-angled bends rather than a staircase, and wears the look of the
   whimsy dial. Several lines meeting one card fan across its edge instead of
   stacking, and a line you draw by dragging keeps the curve it had under your hand.
+- [new] **Every photo keeps a lighter display copy,** about a thousand pixels on
+  its long side, which is what the board and the Feed now draw. An older board has
+  the copies filled in the first time it opens.
+- [new] **Player and brand cards say more.** A card fetches the page's own title,
+  names the Steam game or the Reddit community it points at, and shows the X logo
+  where a link leads there.
+
+more:
+
+### The lines between cards
 - [fix] **The "Cannot join" mark is gone.** The rebuilt router reaches a side of
   every card, so the round badge that used to pin over a card and announce the
   pairs it could not connect has nothing left to report.
 
 ### Photos and the Feed
-- [new] **Every photo keeps a lighter display copy,** about a thousand pixels on
-  its long side, which is what the board and the Feed now draw. An older board has
-  the copies filled in the first time it opens.
 - [new] **A card shows its full original when you zoom right in,** and drops back
   to the light copy when you zoom out - so a close look stays sharp without the
   whole board carrying full-size pictures.
@@ -1337,16 +1884,13 @@ date: 12 September 2026
   than all of them decoded at once.
 
 ### Link cards
-- [new] **Player and brand cards say more.** A card fetches the page's own title,
-  names the Steam game or the Reddit community it points at, and shows the X logo
-  where a link leads there.
 - [new] **A link card's menu leads with `Edit` and `Copy link`,** and every link
   out of the app asks once before it takes you off the board.
 - [fix] **A pasted player link arrives the right size,** at the least a player
   needs rather than the smaller default a plain link uses.
 
 ## Live Links
-version: 0.295 - 0.296
+commits: 295 - 296
 date: 11 September 2026
 
 - **A link card stopped being a title and a favicon,** and a Spotify link plays
@@ -1359,7 +1903,7 @@ date: 11 September 2026
   places rather than a column of addresses.
 
 ## Own Title Bar
-version: 0.293 - 0.294
+commits: 293 - 294
 date: 8 September 2026
 
 - **The desktop window draws its own title bar.**
@@ -1369,13 +1913,13 @@ date: 8 September 2026
   controlled English. Nothing on a board changed.
 
 ## Quiet Bump
-version: 0.292
+commits: 292
 date: 7 September 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## A Window of Its Own
-version: 0.273 - 0.291
+commits: 273 - 291
 date: 6 September 2026
 
 - **mbrd is an app you can install now.** The board in the browser is unchanged
@@ -1412,7 +1956,7 @@ date: 6 September 2026
   offered only the four kinds the app can draw.
 
 ## Off This Machine
-version: 0.271 - 0.272
+commits: 271 - 272
 date: 2 September 2026
 
 - **A board can be shared as a link, and kept in your own Google Drive.**
@@ -1424,7 +1968,7 @@ date: 2 September 2026
   for nothing else in your Drive.
 
 ## Even Edges
-version: 0.266 - 0.270
+commits: 266 - 270
 date: 31 August 2026
 
 - **A handful of repairs the audits had been carrying, and a Mobile board that
@@ -1439,25 +1983,42 @@ date: 31 August 2026
   research written up.
 
 ## Off Day
-version: 0.265
+commits: 265
 date: 28 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Odd Hours
-version: 0.264
+commits: 264
 date: 25 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Under the Hand
-version: 0.258 - 0.263
+commits: 258 - 263
 date: 22 August 2026
 
-- **Mostly a release about what the app does when you touch it:** a press that is
-  answered, a menu that leaves the way it came, a board that steps back while you
-  follow a thread across it. Two tools also stopped guessing, and the tour is
-  built somewhere else entirely.
+The app answers your touch: buttons respond to a press, menus leave the way they
+came, and the board steps back while you follow a thread across it. The tour is
+built on the board itself, `Remove background` finds the subject, and CAD files
+draw properly.
+
+- [new] **The tour is built on the board.** Every card carries a small square in
+  its corner - a number if it is at that stop, a `+` if it is not - and a bar along
+  the foot holds the order and a caption for each stop. It used to be a list in a
+  panel covering the third of the board you were picking cards from.
+- [new] **Following a card's threads steps the rest of the board back.** Hovering a
+  card used to drop every line that was not its own. The cards those lines reach
+  stay as they are and everything else goes quiet - enough to separate, not enough
+  to hide.
+- [new] **`Remove background` finds the subject,** rather than filling inwards from
+  the edges against their average colour. A card cut out this way is cut out in the
+  exported picture too.
+- [new] **CAD files draw properly.** `.iges` and `.igs` are read at all now, and
+  they and `.step` go through a real CAD kernel rather than this app's own reading
+  of their surfaces, so a curved part arrives curved.
+
+more:
 
 ### Touch and menus
 - [new] **Every button answers a press,** and a tapped one stops staying lit
@@ -1470,14 +2031,6 @@ date: 22 August 2026
   middle of the button that opened it rather than from its corner.
 
 ### The tour, and following a thread
-- [new] **The tour is built on the board.** Every card carries a small square in
-  its corner - a number if it is at that stop, a `+` if it is not - and a bar along
-  the foot holds the order and a caption for each stop. It used to be a list in a
-  panel covering the third of the board you were picking cards from.
-- [new] **Following a card's threads steps the rest of the board back.** Hovering a
-  card used to drop every line that was not its own. The cards those lines reach
-  stay as they are and everything else goes quiet - enough to separate, not enough
-  to hide.
 - [fix] **A connection finds its way around the cards between its ends,** where it
   used to settle on a side before looking and send a line behind a card.
 - [fix] **The connect tool puts itself down after a pair,** with Shift keeping it
@@ -1485,16 +2038,10 @@ date: 22 August 2026
   got stuck.
 
 ### The two tools that stopped guessing
-- [new] **`Remove background` finds the subject,** rather than filling inwards from
-  the edges against their average colour. A card cut out this way is cut out in the
-  exported picture too.
-- [new] **CAD files draw properly.** `.iges` and `.igs` are read at all now, and
-  they and `.step` go through a real CAD kernel rather than this app's own reading
-  of their surfaces, so a curved part arrives curved.
 - [fix] **A cut-out card stops growing its background back when you zoom out.**
 
 ## The Long Way Round
-version: 0.253 - 0.257
+commits: 253 - 257
 date: 18 August 2026
 
 - **A release with almost nothing new on it:** the app was read through twice for
@@ -1510,7 +2057,7 @@ date: 18 August 2026
   they open.**
 
 ## Face Up
-version: 0.242 - 0.252
+commits: 242 - 252
 date: 17 August 2026
 
 - **A release about cards that used to be blank.** A great many files that dropped
@@ -1542,33 +2089,36 @@ date: 17 August 2026
   to travel on inside the board and be written into every save afterwards.
 
 ## Fallow
-version: 0.235 - 0.241
+commits: 235 - 241
 date: 16 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Every Corner
-version: 0.206 - 0.234
+commits: 206 - 234
 date: 15 August 2026
 
-- **The app was read end to end against its own stated intentions,** and the
-  places where the two had come apart were repaired. One thing was added along the
-  way.
+Mostly repairs, after the app was read end to end. The one new thing is a
+multi-select mode for a finger.
 
-### The one new thing
 - [new] **A multi-select mode, for a finger.** While it is on, a tap on a card adds
   it to what is picked rather than replacing it, and nothing you do to the board
   underneath clears the selection. It ends from the row it was started from, from
   `Esc`, or from opening another board.
-
-### Boards that would not behave
 - [fix] **Deleting a saved board asks first,** and names it. It was one tap on a
   small glyph in the corner of a card whose whole face means Open, with no undo and
   no bin.
-- [fix] **A board that has lost one file can still be left,** where the only way out
-  had been `Clear everything`.
 - [fix] **Reloading while a board is still opening no longer writes a blank one
   over it.**
+- [fix] **PDFs draw on the live site.** The reader was fetched from another host,
+  which the site's own security rules refuse, so every PDF and `.ai` card fell back
+  to grey. It ships with mbrd now.
+
+more:
+
+### Boards that would not behave
+- [fix] **A board that has lost one file can still be left,** where the only way out
+  had been `Clear everything`.
 - [fix] **Two boards stashed at once no longer lose one of them,** and the shelf is
   capped at twenty-four.
 - [fix] **A board carrying its own colours keeps them** - the note washes, a card's
@@ -1577,9 +2127,6 @@ date: 15 August 2026
   `Saving...` for the rest of the session.
 
 ### Pictures, PDFs and notes
-- [fix] **PDFs draw on the live site.** The reader was fetched from another host,
-  which the site's own security rules refuse, so every PDF and `.ai` card fell back
-  to grey. It ships with mbrd now.
 - [fix] **A note keeps its alignment and its markers through an export and a
   re-import.**
 - [fix] **A handful of files that could stop the tab cannot any more** - a model
@@ -1587,16 +2134,27 @@ date: 15 August 2026
   pixels a side, a note with a long run of backticks.
 
 ## Every Step
-version: 0.196 - 0.205
+commits: 196 - 205
 date: 14 August 2026
 
-- **The Timeline arrived** - every change to the board as a step you can go back
-  to - and a picture opened from the board learned to zoom.
+The Timeline arrived: every change to the board is a step you can go back to. A
+picture opened from the board zooms and pans, notes take a highlighter, and a
+style tile carries the board's palette and typefaces.
 
-### The Timeline
 - [new] **The Timeline, under System, is every change to the board as a step you
   can go back to,** and it lives in the board file rather than in the tab, so it is
   still there tomorrow.
+- [new] **A picture opened from the board zooms and pans.** The zoom goes to the
+  point under the cursor rather than the middle of the window, so pointing at a face
+  keeps the face.
+- [new] **A line of a note can be drawn over with a marker,** in _four_ colours,
+  the way a highlighter is.
+- [new] **A style tile, carrying the palette, the faces and a few of the
+  pictures.** It is a live card on the board: move the dial and every tile follows.
+
+more:
+
+### The Timeline
 - [new] **A step can be given a name,** and a named step is a landmark you can find
   again months later.
 - [new] **An align, a distribute or an arrange can be changed after the fact,** and
@@ -1607,19 +2165,12 @@ date: 14 August 2026
   answer already under your thumb is to leave it out.
 
 ### The picture viewer, and what a board weighs
-- [new] **A picture opened from the board zooms and pans.** The zoom goes to the
-  point under the cursor rather than the middle of the window, so pointing at a face
-  keeps the face.
-- [new] **A line of a note can be drawn over with a marker,** in _four_ colours,
-  the way a highlighter is.
 - [new] **A crop reshapes the card it is in,** so a 16:9 slice of a square
   photograph stops being letterboxed. The area is held.
 - [new] **`Flip` and `Flop` in the darkroom,** mirroring a picture left to right or
   top to bottom.
 - [new] **`What is in this board` says where the weight went,** counting by kind and
   naming the ten heaviest files. Pressing a row travels the board to it.
-- [new] **A style tile, carrying the palette, the faces and a few of the
-  pictures.** It is a live card on the board: move the dial and every tile follows.
 - [new] **A cut-out picture can drop its card,** landing on the board as the shape
   rather than in a box.
 - [new] **The board file names its own parts,** so a `.mbrd` renamed to `.zip`
@@ -1633,7 +2184,7 @@ date: 14 August 2026
   drop, rather than two minutes into decoding it.
 
 ## On the Record
-version: 0.177 - 0.195
+commits: 177 - 195
 date: 13 August 2026
 
 - **The changelog became a page of the app,** printed the way your own board is
@@ -1649,19 +2200,24 @@ date: 13 August 2026
   language that checks itself.
 
 ## The Viewer
-version: 0.131 - 0.176
+commits: 131 - 176
 date: 12 August 2026
 
-- **Open one thing as big as the window will allow,** and the phone and the desk
-  stopped pretending to be each other. Documents, PDFs and Markdown open properly.
+Open one thing as big as the window will allow. Documents, PDFs and Markdown
+open properly, and the phone and the desk each got a layout of their own.
 
-### Open it big
 - [new] **Open one thing as big as the window will allow,** with the board waiting
   behind it.
 - [new] **Documents open properly:** Word, OpenDocument, slides, spreadsheets, CSV,
   SVG and comic archives.
 - [new] **A PDF opens page by page,** so a long one starts reading before the whole
   file has been parsed.
+- [new] **Colour, Link and Stickers moved behind a More button on the phone,** so
+  the toolbar holds what you reach for.
+
+more:
+
+### Open it big
 - [new] **Markdown is set as prose,** on the card and in the viewer.
 - [new] **A document shows the picture it already has of itself,** which most of
   these formats carry inside them.
@@ -1669,8 +2225,6 @@ date: 12 August 2026
   name, and the Feed has a right-click menu it had gone without.
 
 ### The phone and the desk
-- [new] **Colour, Link and Stickers moved behind a More button on the phone,** so
-  the toolbar holds what you reach for.
 - [new] **The Board tab was rebuilt** around one primary section and one fold, with
   a View row at the top.
 - [fix] **The note composer drew its sheet at life size, off to the left.** It sits
@@ -1685,7 +2239,7 @@ date: 12 August 2026
   and given a Content-Security-Policy. Nothing on a board changed.
 
 ## Threads and Shapes
-version: 0.129 - 0.130
+commits: 129 - 130
 date: 11 August 2026
 
 - **Draw a connection between two cards, drag a sticker onto the board, and leave a
@@ -1700,7 +2254,7 @@ date: 11 August 2026
   the tool is.
 
 ## Feed and Playlist
-version: 0.126 - 0.128
+commits: 126 - 128
 date: 10 August 2026
 
 - **The board can be read as one scrolling column, played as a playlist, and there
@@ -1717,19 +2271,19 @@ date: 10 August 2026
   format carrying a preview picture inside it.
 
 ## Slow Morning
-version: 0.124 - 0.125
+commits: 124 - 125
 date: 6 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Still Air
-version: 0.123
+commits: 123
 date: 5 August 2026
 
 - **Nothing a reader would notice** - a version bump only.
 
 ## Regions
-version: 0.119 - 0.122
+commits: 119 - 122
 date: 4 August 2026
 
 - **Fences draw a named region on the board, a colour picker chooses a pigment by
@@ -1748,7 +2302,7 @@ date: 4 August 2026
 - [fix] **Dropping a folder of more than five hundred files now says so.**
 
 ## Housekeeping
-version: 0.113 - 0.118
+commits: 113 - 118
 date: 3 August 2026
 
 - **A quiet day of repairs behind the scenes.**
@@ -1756,7 +2310,7 @@ date: 3 August 2026
   removed.
 
 ## Grain and Credit
-version: 0.108 - 0.112
+commits: 108 - 112
 date: 2 August 2026
 
 - **The paper got its tooth,** and the board grew a now-playing bar, a credits
@@ -1771,13 +2325,13 @@ date: 2 August 2026
 - [new] **A credits sheet** for the two people who made this.
 
 ## Held Breath
-version: 0.106 - 0.107
+commits: 106 - 107
 date: 1 August 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Solid Ground
-version: 0.91 - 0.105
+commits: 91 - 105
 date: 31 July 2026
 
 - **A release about the board staying smooth while it moves, and about not losing
@@ -1792,7 +2346,7 @@ date: 31 July 2026
   the next one.**
 
 ## By the Beat
-version: 0.76 - 0.90
+commits: 76 - 90
 date: 30 July 2026
 
 - **Worked on against measurements rather than impressions,** taken against the
@@ -1804,7 +2358,7 @@ date: 30 July 2026
   gone rather than as having never been there.
 
 ## Light Load
-version: 0.66 - 0.75
+commits: 66 - 75
 date: 29 July 2026
 
 - **A lighter board on a phone: less decoded, less drawn, less loaded until you
@@ -1816,13 +2370,13 @@ date: 29 July 2026
 - [new] **The Mobile foot collapses into one flush row.**
 
 ## Low Tide
-version: 0.61 - 0.65
+commits: 61 - 65
 date: 28 July 2026
 
 - **Nothing a reader would notice** - version bumps only.
 
 ## Hardening
-version: 0.52 - 0.60
+commits: 52 - 60
 date: 27 July 2026
 
 - **The boundaries where a file comes in were tightened,** so a malformed or
@@ -1837,7 +2391,7 @@ date: 27 July 2026
   licence, and a stray easter egg was removed.
 
 ## Pigment and Paper
-version: 0.48 - 0.51
+commits: 48 - 51
 date: 26 July 2026
 
 - **The palette is read off your own pictures,** and the app learned to trim a
@@ -1855,7 +2409,7 @@ date: 26 July 2026
   the moment you touch anything.
 
 ## Taking Shape
-version: 0.19 - 0.47
+commits: 19 - 47
 date: 25 July 2026
 
 - **Pictures, 3D models and a board you can hold in one hand.**
@@ -1869,7 +2423,7 @@ date: 25 July 2026
   specified and written down.
 
 ## First Light
-version: 0.00 - 0.18
+commits: 0 - 18
 date: 24 July 2026
 
 - **mbrd arrived** - an infinite freeform board in a browser tab with no account,

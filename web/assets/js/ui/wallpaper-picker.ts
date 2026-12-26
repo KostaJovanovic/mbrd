@@ -18,8 +18,7 @@ import { addToWallpaper, cardSource, chosenWallpaper, removeCustomWallpaper, set
 import { fromFiles, openCutouts } from './cutout-box.ts';
 import { ask } from './dialog.ts';
 import { openAnchored } from './menu.ts';
-import { customLayout, customNumber, photoURL, piecesFrom } from './wallpaper-pieces.ts';
-import { PHOTOS } from './wallpaper-photos.ts';
+import { customLayout, customNumber, photoName, photoURL, piecesFrom } from './wallpaper-pieces.ts';
 import { assetURL } from '../storage/assets.ts';
 import { filesFrom } from '../import/drop.ts';
 import { toast } from '../notify.ts';
@@ -263,7 +262,7 @@ function tile(name: string): HTMLButtonElement {
   img.dataset.src = photoURL(name);
   img.alt = '';
   art.append(img);
-  button.append(art, label(PHOTOS[name][0]));
+  button.append(art, label(photoName(name)));
   return button;
 }
 

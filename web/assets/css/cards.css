@@ -202,9 +202,9 @@
   box-sizing: border-box;
   z-index: var(--z-chrome-over);
   bottom: auto;
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  right: max(12px, env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
   width: auto;
   transform: none;
   flex-wrap: wrap;

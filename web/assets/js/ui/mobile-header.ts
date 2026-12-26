@@ -7,7 +7,7 @@ import {
 } from '../state.ts';
 import { clamp, el, readToken } from '../util.ts';
 import {
-  headerFontAxes, headerFontOptions, headerFontSize, headerFontStack,
+  defaultName, faceMenu, faceName, headerFontAxes, headerFontSize, headerFontStack,
   headerFontWeights,
 } from './fonts.ts';
 import { createMobileSliderFocus } from './sidebar.ts';
@@ -16,7 +16,6 @@ import { paintTitleField, wireTitleField } from './board-title.ts';
 import { registerPanel, panelShown, panelHidden } from './panel-stack.ts';
 import { open as openSearch } from './search.ts';
 import { openAnchored, menuButton } from './menu.ts';
-import type { MenuEntry } from './menu.ts';
 import type { FontAxis, MobileHeader } from '../board-model.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { SliderFocus } from './sidebar.ts';
@@ -136,7 +135,8 @@ export function initMobileHeaderEditor(vp: Viewport | null) {
   findBtn.addEventListener('click', () => openSearch(findBtn));
   // Same title field as the sidebar's — both paint from board.title on 'board'.
   wireTitleField(titleInput);
-  menuButton(fontBtn, () => openAnchored(fontBtn.getBoundingClientRect(), fontEntries(),
+  menuButton(fontBtn, () => openAnchored(fontBtn.getBoundingClientRect(),
+    faceMenu(displayStack(), face => face.value === header().font, face => changeFont(face.value)),
     { label: 'Font', owner: fontBtn, focus: true }));
   for (const dial of [sizeInput, stretchInput, leadingInput, offsetInput]) {
     dial.addEventListener('change', settle);
@@ -284,30 +284,14 @@ function resetHeader() {
   paint();
 }
 
-/**
- * The face menu, as the sidebar's face pickers draw it (ui/appearance-controls.ts):
- * Default on top, then every face A to Z, the board's dropped faces sorted in
- * with the rest, each row set in its own face.
- */
-function fontEntries(): MenuEntry[] {
-  const [first, ...rest] = headerFontOptions();
-  const now = header().font;
-  return [first, ...rest.sort((a, b) => a.label.localeCompare(b.label))].map(face => ({
-    label: face.label,
-    font: face.stack || undefined,
-    check: face.value === now,
-    action: () => changeFont(face.value),
-  }));
-}
-
 /** The picker's name, in its own face. An unknown face from a newer version
  *  shows as Default, and the board keeps it. */
 function paintFont(value: string) {
-  const face = headerFontOptions().find(f => f.value === value);
+  const stack = headerFontStack(value);
   const name = fontBtn.querySelector<HTMLElement>('.field-picker-name');
   if (!name) return;
-  name.textContent = face?.label ?? 'Default';
-  name.style.fontFamily = face?.stack ?? '';
+  name.textContent = stack ? faceName(stack) : defaultName(displayStack());
+  name.style.fontFamily = stack || displayStack();
 }
 
 function changeFont(font: string) {
