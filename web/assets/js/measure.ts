@@ -44,9 +44,9 @@ export function formatMm(mm: number, system = 'metric') {
 /** Value and unit apart, so formatSize() compares units without re-parsing
  *  ("4 ft 3 in"). */
 function partsMm(mm: number, system: string) {
-  const neg = mm < 0;
   const { value, unit } = system === 'imperial' ? imperial(Math.abs(mm)) : metric(Math.abs(mm));
-  return { value: neg ? '-' + value : value, unit };
+  // Asked of the rounded value: a hair under zero prints as "0", never "-0".
+  return { value: mm < 0 && value !== '0' ? '-' + value : value, unit };
 }
 
 function metric(mm: number) {

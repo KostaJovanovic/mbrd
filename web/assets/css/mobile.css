@@ -1178,11 +1178,18 @@
   :root { --bar-h: var(--chrome-button-h); --bar-gap: 8px; --tools-h: var(--chrome-button-h); --panel-inset: 12px; }
 
   /* The toolbar is a drawer at the foot; the tools tier floats above its
-     handle. The pen bar stands on the handle. */
+     handle. The pen bar stands on the handle, its buttons narrowing to fit. */
   #pen-bar {
     top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--dock) + var(--bar-h) + var(--bar-gap));
+    gap: 0;
+    width: max-content;
+    max-width: calc(100vw - 24px);
   }
+  #pen-bar button, .pen-inks { min-width: 0; }
+  /* Square at any width, so Softish's pressed circle is not an oval. */
+  #pen-bar button { height: auto; aspect-ratio: 1; }
+  .pen-inks { gap: 0; }
   /* A phone shows only the way up one board: a trail will not fit. */
   #board-path {
     top: calc(max(12px, env(safe-area-inset-top)) + var(--chrome-button-h) + var(--bar-gap));
