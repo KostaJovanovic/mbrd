@@ -45,9 +45,11 @@ choice that loses nothing (no `git init`, no pull, no force push), and exit
 non-zero on any failure, a push that did not happen included; the commit is
 then kept locally. An empty message becomes `v<version>`.
 
-**A version is `<full>.<middle>.<commits since the last of either>`**: `0.0.965`,
-then `1.0.0`, `1.0.1`. `save.bat crown` makes the commit the next full release
-(`2.0.0`) and `save.bat middle` the next middle one (`1.1.0`). Never run either
+**A version is `<full>.<pushes since it>.<commits since the last push>`**:
+`0.0.965`, then `1.0.0`, `1.0.1`. Every commit adds one to the last number. Every
+push through `save.bat` moves the middle one and starts the last again, so the
+commit it is made with is `1.1.0`; a plain `git push` would not.
+`save.bat crown` makes the commit the next full release (`2.0.0`): never run it
 without being told to. The patch notes carry no versions, only the total commit
 count (`commits: 921 - 963`), which never starts again.
 
@@ -82,9 +84,8 @@ npm run dev         # esbuild watch → web/assets/app.js; edit, then refresh
 npm run build       # minified bundle + /collage's + the three lab bundles; this is what ships
 npm run lint        # oxlint, correctness only; adding a formatter is a regression
 npm run typecheck   # tsc -p tsconfig.json (noEmit set there), strict, every .ts under web/assets/js
-save.bat            # version stamps → build → commit → optionally push
+save.bat            # asks whether to push → version stamps → build → commit → push
 save.bat crown "message"         # quick-commit, and this commit becomes the next X.0.0
-save.bat middle "message"        # the same, the next X.Y.0
 save.bat release    # the same, pushed, then GitHub builds Windows + Android and publishes
 save.bat release all # the same, with macOS and Linux too: four systems, ten times the minutes
 save.bat portable   # build the web bundle, then desktop/portable/; no commit
@@ -228,6 +229,9 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
   for every file the app can reach. Do not route them back in, and do not
   install a general-purpose Capacitor plugin as a shortcut. Every check lives in
   the Java plugins: a crafted file that finds an XSS can call them directly.
+- **Only the board fills the space round the clock, camera and gesture bar.**
+  Buttons, panels and windows keep their full gap below or above it: write
+  `calc(12px + env(safe-area-inset-top))`, never `max(12px, env(…))`.
 - **One test app on the maintainer's phone, and it is called "mbrd TEST".** It is
   installed as `com.valjdakosta.mbrd.bench`, over the copy before it, beside the
   real `com.valjdakosta.mbrd`. Never add a third copy under another id. The name

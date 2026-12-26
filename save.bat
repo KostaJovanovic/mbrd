@@ -22,14 +22,16 @@ rem not part of a save. It has its own menu option, `portable` (:portableonly).
 rem
 rem With no argument it shows the menu. The arguments it takes instead:
 rem
-rem   save.bat save                    add + commit, then ask before pushing
+rem   save.bat save                    ask whether to push, then add + commit
 rem   save.bat commit                  add + commit, no push
 rem   save.bat release [all]           add + commit + push, then start a release
 rem   save.bat push / pull / portable  what the menu options of the same name do
 rem   save.bat quick "message"         add + commit + push, and never ask anything
 rem   save.bat quick-commit "message"  add + commit, and never ask anything
 rem   save.bat crown "message"         the same, and the commit is the next X.0.0
-rem   save.bat middle "message"        the same, and the commit is the next X.Y.0
+rem
+rem A commit adds one to the last number of the version. A push moves the middle
+rem one and starts the last again: the commit it is made with is X.Y.0.
 rem
 rem The two quick actions are the save above with nobody at the keyboard: an
 rem editor, an agent, a Git Bash one-liner (cmd //c "save.bat quick \"msg\"").
@@ -48,6 +50,7 @@ set COMMIT_ONLY=0
 set RELEASE_MODE=0
 set "QUICK=0"
 set "CROWN=0"
+set "PUSH_ONLY=0"
 rem Which systems a release builds, passed to the workflow as `systems`. Two by
 rem default, because those are the two this machine runs and a macOS minute
 rem bills at ten times a Linux one. `save.bat release all` and menu option 7
@@ -70,10 +73,9 @@ rem space before the & into X, and every `if "%X%"=="1"` then compares unequal.
 if /i "%ACTION%"=="commit"    (set "COMMIT_ONLY=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick"        (set "QUICK=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick-commit" (set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
-rem Each is a quick-commit that also makes this commit a full or middle release.
-rem CROWN is the list in version.js the commit is added to, or 0.
+rem A crown is a quick-commit that also makes this commit a full release. CROWN is
+rem the list in version.js the commit is added to, or 0. A push sets it in :save.
 if /i "%ACTION%"=="crown"        (set "CROWN=RELEASE_COMMITS" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
-if /i "%ACTION%"=="middle"       (set "CROWN=MIDDLE_COMMITS" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
 rem `save.bat release` builds the two; `save.bat release all` builds all four.
 rem The second argument is read as !ARG2! (see the top of the file), because
 rem this line is parsed on every run, and in `quick` mode that argument is a
@@ -172,6 +174,26 @@ if defined UNMERGED (
   goto end
 )
 
+rem Asked before the stamps, because the version depends on the answer. `quick`
+rem and `push` are the answer already. No remote or no branch: no push, and the
+rem lines after the commit say so.
+set "DOPUSH=n"
+if "%COMMIT_ONLY%"=="1" goto pushasked
+if "%REMOTE%"=="" goto pushasked
+if "%BRANCH%"=="" goto pushasked
+if "%QUICK%"=="1" set "DOPUSH=y"
+if "%PUSH_ONLY%"=="1" set "DOPUSH=y"
+if "%DOPUSH%"=="y" goto pushasked
+set /p DOPUSH=push to %REMOTE%/%BRANCH% after the commit? (y/n):
+:pushasked
+if /i not "%DOPUSH%"=="y" goto pushready
+rem A release commit still here (a crown, or a push that failed) goes up as it
+rem is: another commit would move its number again.
+call :heldrelease
+if defined VERLABEL goto dopush
+set "CROWN=MIDDLE_COMMITS"
+:pushready
+
 rem The counter is the project's, not this clone's. It used to be
 rem `git rev-list --count HEAD`, which is a property of the local history: a
 rem squash, a fresh init or a shallow clone collapses it. FileAnalyser lost its
@@ -210,7 +232,7 @@ if errorlevel 1 goto stampkeepfail
 copy /y "web\sw.js" "%STAMP_SW%" >nul
 if errorlevel 1 goto stampkeepfail
 
-rem `crown` and `middle`: this commit becomes the next full or middle release.
+rem A crown or a push: this commit becomes the next full or middle release.
 rem Its count is appended to that list in version.js, the only one there is -
 rem the label below is read from it. After the copies above, so a save that
 rem fails from here puts the list back too.
@@ -238,7 +260,6 @@ if not defined VERLABEL (
   goto end
 )
 echo bump: v%VERLABEL% (commit %NEXT_COUNT%)
-if not "%CROWN%"=="0" echo [ver]  crowned: commit %NEXT_COUNT% is v%VERLABEL%
 
 rem -Encoding UTF8 on BOTH ends is required: without it Get-Content reads these
 rem UTF-8 files as the ANSI code page and mangles every non-ASCII character a
@@ -372,10 +393,6 @@ if "%REMOTE%"=="" (
 )
 
 if "%BRANCH%"=="" goto nobranch
-rem `quick` was the answer to this question.
-if "%QUICK%"=="1" goto dopush
-echo.
-set /p DOPUSH=push to %REMOTE%/%BRANCH%? (y/n):
 if /i not "%DOPUSH%"=="y" goto skipped
 
 :dopush
@@ -503,20 +520,44 @@ echo.
 set SAVE_ERROR=0
 if "%BRANCH%"=="" goto nobranch
 if "%REMOTE%"=="" goto noremote
-git push %REMOTE% %BRANCH%
-if errorlevel 1 (
-  echo.
-  echo [warn] a force push discards whatever is on %REMOTE%/%BRANCH% that you do
-  echo        not have. If anyone else has pushed, their work goes with it.
-  set /p FORCE=push failed. force push? (y/n):
-  if /i "!FORCE!"=="y" (
-    git push %REMOTE% %BRANCH% --force-with-lease
-    if errorlevel 1 set SAVE_ERROR=1
-  ) else (
-    set SAVE_ERROR=1
-  )
+call :ahead
+if "%AHEAD%"=="0" (
+  echo [git]  nothing to push
+  goto end
 )
+rem A push is a save with the answer given: it needs a commit for its version.
+rem That commit takes in whatever is not committed yet, so ask first.
+set DIRTY=
+set "TAKE=n"
+for /f "delims=" %%s in ('git status --porcelain') do set DIRTY=1
+if not defined DIRTY goto pushsave
+git status --short
+echo.
+echo [warn] these are not committed, and a push makes a commit
+set /p TAKE=commit and push them too? (y/n):
+if /i "%TAKE%"=="y" goto pushsave
+echo [git]  skipped - nothing pushed
+set SAVE_ERROR=1
 goto end
+:pushsave
+set "PUSH_ONLY=1"
+goto save
+
+rem How many commits the remote does not have, into %AHEAD%. 1 with no upstream.
+:ahead
+set AHEAD=1
+for /f %%i in ('git rev-list --count @{u}..HEAD 2^>nul') do set AHEAD=%%i
+exit /b 0
+
+rem Set %VERLABEL% when the last commit is a release that was never pushed and
+rem there is nothing else to commit. Empty otherwise.
+:heldrelease
+set VERLABEL=
+for /f "delims=" %%s in ('git status --porcelain') do exit /b 0
+call :ahead
+if "%AHEAD%"=="0" exit /b 0
+for /f "delims=" %%v in ('node --input-type=module -e "import { VERSION } from './web/assets/js/version.js'; if (VERSION.endsWith('.0')) console.log(VERSION)"') do set VERLABEL=%%v
+exit /b 0
 
 
 :pull

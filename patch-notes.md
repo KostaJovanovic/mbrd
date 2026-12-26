@@ -40,18 +40,17 @@ that changed what the app does.
 ## Versioning
 
 `save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
-every commit. A version is the full release, the middle release and the commits
-since the last of either: `0.0.965`, then `1.0.0`, `1.0.1`, and `1.1.0` at a
-middle release. A group does not carry versions. It carries the total commit
+every commit. A version is the full release, the pushes since it and the commits
+since the last push: `0.0.965`, then `1.0.0`, `1.0.1`, and `1.1.0` for the commit
+the next push is made with. A group does not carry versions. It carries the total commit
 count, which never starts again: the span of commits its day covers, so the high
 end of the newest group equals `COMMIT_COUNT`. The page prints that count
 straight off version.js, so the two disagreeing shows on the page itself. Never
 let them drift.
 
 Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
-commits that are full releases, and `MIDDLE_COMMITS` the middle ones. A middle
-one is a commit with `save.bat middle "message"`. To crown a full
-one, commit with `save.bat crown "message"`, which adds the number itself, and
+commits that are full releases, and `MIDDLE_COMMITS` the ones a push was made
+with, which `save.bat` adds by itself. To crown a full release, commit with `save.bat crown "message"`, which adds the number itself, and
 give that day the boldest codename on the page. Under its `date:` it has a line
 `letters: v1.0`, which prints the number and the codename as pictures in Collage
 letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
