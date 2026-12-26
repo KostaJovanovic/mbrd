@@ -144,7 +144,13 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
     // arriving, which brings its own look with everything else on it.
     const flip = !load && (next.dark === true) !== (current.dark === true);
     current = next;
-    const paint = () => { apply(current); syncControls(); };
+    const paint = () => {
+      apply(current);
+      syncControls();
+      // /patch, /privacy and the next launch wear the stored look, so it has to
+      // be the one on screen and not the last one picked by hand.
+      storeLook(true);
+    };
     if (flip) swapScheme(paint);
     else paint();
   };
