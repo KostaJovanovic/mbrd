@@ -48,6 +48,10 @@
 ::-webkit-scrollbar-thumb:active { background: var(--ink-2); background-clip: padding-box; }
 /* Chromium draws arrow buttons once ::-webkit-scrollbar exists; hide them. */
 ::-webkit-scrollbar-button { display: none; }
+/* None under a finger: it takes a strip of every panel and nobody drags it. */
+@media (pointer: coarse) {
+  ::-webkit-scrollbar { display: none; }
+}
 
 @supports not selector(::-webkit-scrollbar) {
   * {

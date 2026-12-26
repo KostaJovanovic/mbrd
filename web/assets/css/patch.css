@@ -349,8 +349,8 @@ body {
 }
 /* The sidebar's row under a finger (mobile.css). */
 @media (pointer: coarse) {
-  /* base.css's bar takes a strip of the page, which Android draws black. In the
-     app's frame Chromium reads the page's bar off body, by address off html. */
+  /* As base.css, which /privacy does not load. In the app's frame Chromium reads
+     the page's bar off body, by address off html. */
   :is(html, body)::-webkit-scrollbar { display: none; }
   .pn { --row: 44px; }
 }
