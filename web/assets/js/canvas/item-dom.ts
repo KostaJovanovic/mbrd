@@ -52,6 +52,7 @@ export function itemAccessibleName(item?: ItemFragment | null): string {
   const strokes = item?.type === 'drawing' && Array.isArray(item.meta?.strokes) ? item.meta.strokes.length : 0;
   // The title card's words are the board's, not an item name.
   const base = name || (said ? `Note: ${said}` : item?.type === 'title' ? 'The board’s title'
+    : item?.type === 'tv' ? 'TV'
     : item?.type === 'drawing' ? `Drawing, ${strokes} stroke${strokes === 1 ? '' : 's'}`
     : `Untitled ${TYPE_LABEL[item?.type ?? ''] || 'item'}`);
   // Part of the name, because to a keyboard user an anchor is what the card is:
@@ -68,6 +69,7 @@ const NO_HEAD = new Set([
   'fence',      // its plate and label survive the rung, at the region's size
   'title',      // the board's own name, already set large
   'ghost',      // a hint talks to the person; serializeBoard() strips them
+  'tv',         // itself at any size
   'image',      // a photograph is its own name at any size
   'video',
   'swatch',     // the hex under it is the only name it has
@@ -396,6 +398,15 @@ export function buildTitleControls(el: HTMLElement): void {
   for (const d of ['M11.5 2.5l2 2L6 12l-3 1 1-3z', 'M10 4l2 2']) nib.append(svgEl('path', { d }));
   pen.append(nib);
   el.append(pen);
+}
+
+/** The TV's button, under it while it is selected (tv.css). Clicked as the pen is. */
+export function buildLook(el: HTMLElement): void {
+  const look = document.createElement('button');
+  look.type = 'button';
+  look.className = 'item-look';
+  look.textContent = 'Look at TV';
+  el.append(look);
 }
 
 /**

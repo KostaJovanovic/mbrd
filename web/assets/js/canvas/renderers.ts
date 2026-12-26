@@ -35,6 +35,7 @@ import { meshKind } from '../mesh.ts';
 import { faceName, pixelHash, TILE_SWATCHES } from '../style-tile.ts';
 import { buildSpotlessCard, SPOTLESS_SIZE } from './spotless.ts';
 import { drawingArt } from './drawing.ts';
+import { buildTv } from './tv.ts';
 import { normalizeNoteRich, applyNoteStyle, buildNoteLine, blockRuns, markLang } from './note-model.ts';
 import type { NoteRichInput } from './note-model.ts';
 import {
@@ -218,6 +219,8 @@ export function defaultSize(type: string): Size {
     case 'font':    return { w: 200, h: 176 };
     case 'style-tile': return { w: 256, h: 328 };
     case 'card':    return { ...SPOTLESS_SIZE };
+    // As tv.ts puts it on a board.
+    case 'tv':      return { w: 320, h: 237 };
     // Room for the one button above the caption plate.
     case 'archive':
     case 'folder':  return { w: 200, h: 192 };
@@ -940,6 +943,8 @@ const RENDERERS = {
   },
 
   card: buildSpotlessCard,
+
+  tv: buildTv,
 
   /**
    * A sticker: one shape, no `.card` (so no cover). The shape goes into a

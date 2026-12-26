@@ -416,7 +416,7 @@ function keepBelow(laid: Item[], spots: Point[], limit: number) {
  */
 export function rearrange(items: Item[], options: RearrangeOptions = {}) {
   if (!items.length) return;
-  const whole = items.length === board.items.length;
+  const whole = items.length === board.items.filter(it => it.type !== 'tv').length;
   const mobile = board.layoutMode === 'mobile';
 
   // A stuck note is not laid out: it rides its host and keeps its place on it.
@@ -433,10 +433,10 @@ export function rearrange(items: Item[], options: RearrangeOptions = {}) {
     return !isRider(it) && parent != null && inSet.has(parent);
   });
   const carriedIds = new Set(carried.map(it => it.id));
-  // Locked cards, and a title the layout keeps below (titleAbove()), stay put.
+  // Locked cards, the TV and a title the layout keeps below (titleAbove()) stay put.
   // Excluded here, not by the callers, so `whole` still reads off the full list.
   const title = options.within ? null : titleAbove();
-  const stays = (it: Item) => isLocked(it) || it.id === title?.id;
+  const stays = (it: Item) => isLocked(it) || it.type === 'tv' || it.id === title?.id;
   const free = items.filter(it => !isRider(it) && !stays(it) && !carriedIds.has(it.id));
   const beforeAll = snapshotGeom(items.map(i => i.id));
   // Read before anything moves, for the slide below.
@@ -638,7 +638,7 @@ function wallsOf({ x0, y0, x1, y1 }: Bounds, gap: number): Walls {
  */
 export function nudgeBoard(scope: { ids?: string[], fence?: string } = {}) {
   if (board.layoutMode === 'mobile') { toast('The feed never overlaps'); return; }
-  const items = board.items.filter(it => it.type !== 'ghost' && !isRider(it));
+  const items = board.items.filter(it => it.type !== 'ghost' && it.type !== 'tv' && !isRider(it));
   const where = scope.fence ? 'in this fence' : scope.ids ? 'here' : 'on this board';
   if (items.length < 2) { toast(`Nothing ${where} overlaps`); return; }
   const inScope = scope.fence ? new Set(fenceFollowers([scope.fence]))

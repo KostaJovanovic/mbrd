@@ -5,11 +5,11 @@
 // `meta` is Record<string, unknown> on purpose - narrow at the use site.
 
 // `gone` = tombstone after bin purge (see trash.ts). `board` = a card that opens
-// a board inside this one (board-tree.ts).
+// a board inside this one (board-tree.ts). `tv` = the television (tv.ts).
 export type ItemType =
   | 'image' | 'video' | 'audio' | 'note' | 'link' | 'text' | 'model'
   | 'title' | 'ghost' | 'swatch' | 'sticker' | 'fence' | 'style-tile'
-  | 'font' | 'gone' | 'archive' | 'folder' | 'card' | 'drawing' | 'board' | 'generic';
+  | 'font' | 'gone' | 'archive' | 'folder' | 'card' | 'drawing' | 'board' | 'tv' | 'generic';
 
 // Second arm is the reserved link-instead-of-embed form (no local bytes).
 export type ItemAsset =
@@ -466,17 +466,21 @@ export function normalizeAudioOrder(raw: unknown, live?: Set<string> | null): st
 
 export const TITLE_ID = '__title__';
 
-// Title card and onboarding hints. Takes `unknown` so half-built items work too.
+/** One TV to a board, always under this id. */
+export const TV_ID = '__tv__';
+export const isTv = (it: unknown) => isRecord(it) && it.type === 'tv';
+
+// Title card, onboarding hints and the TV. Takes `unknown` so half-built items work too.
 export const isFurniture = (it: unknown) =>
-  isRecord(it) && (it.type === 'title' || it.type === 'ghost');
+  isRecord(it) && (it.type === 'title' || it.type === 'ghost' || it.type === 'tv');
 
 // Not furniture and not a fence.
 export const isContent = (it: unknown) =>
   isRecord(it) && !isFurniture(it) && it.type !== 'fence';
 
-// Excludes ghosts (stripped on save) and stickers (decoration, not obstacles).
+// Excludes ghosts (stripped on save), stickers (decoration, not obstacles) and the TV.
 export const isJoinEnd = (it: unknown) =>
-  isRecord(it) && it.type !== 'ghost' && it.type !== 'sticker';
+  isRecord(it) && it.type !== 'ghost' && it.type !== 'sticker' && it.type !== 'tv';
 
 // Returns '' when untitled - callers supply their own placeholder.
 export function trackTitle(it: unknown): string {

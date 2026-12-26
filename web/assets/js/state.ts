@@ -144,7 +144,7 @@ function remapRecorded(
 
 import {
   NOTE_MAX, cleanBoardTitle, mobileColumnCount, board, TITLE_ID, byId, topZ, makeItem, isContent,
-  noteNameOf, cloneSettings, layoutSettingsOf, dropIdIndex, MAX_CONNECTIONS, pairKey, normalizeAudioOrder,
+  noteNameOf, cloneSettings, layoutSettingsOf, dropIdIndex, isTv, MAX_CONNECTIONS, pairKey, normalizeAudioOrder,
   itemCrop, itemAdjust, itemFlip, itemRotate, itemMatte, itemTags, cleanTag, TAGS_PER_ITEM,
 } from './board-model.ts';
 import type { Connection, Item, ItemMeta, MobileHeader, TrashEntry } from './board-model.ts';
@@ -158,7 +158,7 @@ export {
 export {
   NOTE_SHEET_MAX, DEFAULT_MOBILE_HEADER, DEFAULT_SETTINGS, BOARD_MODES, BOARD_TITLE_MAX, MOBILE_COLUMNS,
   MOBILE_TOP_ROWS, MOBILE_MIN_ROWS, MOBILE_BOTTOM_ROWS, MOBILE_APPEARANCE_VARS, cleanBoardTitleDraft,
-  defaultBoardTitle, isDefaultTitle, isFurniture, isJoinEnd, trackTitle, CONN_DIRECTIONS, CONN_STYLES,
+  defaultBoardTitle, isDefaultTitle, isFurniture, isJoinEnd, isTv, trackTitle, CONN_DIRECTIONS, CONN_STYLES,
   isLocked, isFiltered, adjustFilter, flipTransform, itemBare, itemFaded, boardTags, TAG_MAX, MIN_CROP,
 } from './board-model.ts';
 
@@ -1376,7 +1376,8 @@ export function selectAll() {
   // Not what a rolled-up fence has folded away: Delete after Ctrl+A must not
   // take cards nobody can see.
   const rolled = rolledFences();
-  select(board.items.filter(i => !rolledAway(i, rolled)).map(i => i.id));
+  // Nor the TV, which goes from every board at once.
+  select(board.items.filter(i => !isTv(i) && !rolledAway(i, rolled)).map(i => i.id));
 }
 
 // ---------------------------------------------------------------------------

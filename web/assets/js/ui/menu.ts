@@ -119,6 +119,10 @@ export interface MenuCommands {
   toggleSetting: (key: 'snap' | 'grid') => void;
   // One card, or the selection it is part of
   isTitleCard: (id: string) => boolean;
+  isTvCard: (id: string) => boolean;
+  lookAtTv: () => void;
+  tvIsOn: () => boolean;
+  turnTv: (on: boolean) => void;
   isFenceItem: (id: string) => boolean;
   fenceTintOf: (id: string) => number;
   setFenceTint: (id: string, tint: number) => void;
@@ -567,11 +571,12 @@ export function openContextMenu(clientX: number, clientY: number, itemId: string
     close();
     opener = focusedNow();
     // No `at` — Feed drops the spatial rows that use it.
-    const full = withoutKeys(itemId
+    const tv = !!itemId && selectionSize <= 1 && cmds!.isTvCard(itemId);
+    const full = withoutKeys(tv ? tvEntries() : itemId
       ? itemEntries(itemId, selectionSize, null, true, rename, track)
       : sheetEntries(selectAll));
     // A Playlist row keeps the one menu: it has no Open, Copy or Tags to put on top.
-    const own = itemId && !track && !byShift ? shortEntries(full, itemId, selectionSize, null) : full;
+    const own = itemId && !track && !byShift && !tv ? shortEntries(full, itemId, selectionSize, null) : full;
     render(lead.length ? [...lead, { sep: true }, ...own] : own, clientX, clientY);
     return;
   }
@@ -588,6 +593,7 @@ export function openContextMenu(clientX: number, clientY: number, itemId: string
     : !itemId ? canvasEntries(at)
     // Title card gets its own short menu when it is the sole selection.
     : selectionSize <= 1 && cmds!.isTitleCard(itemId) ? titleEntries()
+    : selectionSize <= 1 && cmds!.isTvCard(itemId) ? tvEntries()
     : byShift ? itemEntries(itemId, selectionSize, at)
     : shortEntries(itemEntries(itemId, selectionSize, at), itemId, selectionSize, at);
   render(entries, clientX, clientY);
@@ -663,13 +669,15 @@ export function contextEntries(clientX: number, clientY: number, itemId: string 
   // Not opened by a finger, whatever the last menu was.
   byTouch = false;
   if (mobile) {
-    return { selection: itemId ? itemEntries(itemId, count, null, true) : [], here: sheetEntries() };
+    const tv = !!itemId && count <= 1 && cmds!.isTvCard(itemId);
+    return { selection: tv ? tvEntries() : itemId ? itemEntries(itemId, count, null, true) : [], here: sheetEntries() };
   }
   if (cmds!.inTour()) return { selection: [], here: tourEntries() };
   const at: Point = vp!.toWorld(clientX, clientY);
   const conn = cmds!.connectionUnder(at) ?? line;
   const selection = !itemId ? []
     : count <= 1 && cmds!.isTitleCard(itemId) ? titleEntries()
+    : count <= 1 && cmds!.isTvCard(itemId) ? tvEntries()
     : itemEntries(itemId, count, at);
   return { selection, here: [...(conn ? connectionEntries(conn) : []), ...canvasEntries(at)] };
 }
@@ -811,6 +819,19 @@ function titleEntries(): MenuEntry[] {
     { label: 'Zoom to it', icon: 'i-zoom-to', action: () => cmds!.zoomToSelection() },
     { sep: true },
     { label: 'Delete', icon: 'i-delete', accel: 'Del', danger: true,
+      action: () => cmds!.deleteSelection() },
+  ];
+}
+
+/** The TV's menu. No Delete while it is on: it is turned off first. The key
+ *  deletes it either way. */
+function tvEntries(): MenuEntry[] {
+  const on = cmds!.tvIsOn();
+  return [
+    { label: 'Look at TV', icon: 'i-tv', action: () => cmds!.lookAtTv() },
+    { label: on ? 'Turn off' : 'Turn on', icon: 'i-power', action: () => cmds!.turnTv(!on) },
+    { sep: true, hidden: on },
+    { label: 'Delete', icon: 'i-delete', accel: 'Del', danger: true, hidden: on,
       action: () => cmds!.deleteSelection() },
   ];
 }

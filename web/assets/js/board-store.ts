@@ -46,6 +46,8 @@ export type BusEvents = {
   // tests/layers.test.js (which reads the specifier, not the keyword).
   tour: { cards: string[], caption?: string }[],
   'tour:at': number,
+  /** The TV went on, off or away, or changed channel (tv.ts, canvas/tv.ts). */
+  tv: void,
   fonts: void,
   'fonts:add': File[],
   imported: { id: string }[],

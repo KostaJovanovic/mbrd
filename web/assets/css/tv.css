@@ -1,0 +1,131 @@
+/* The TV (canvas/tv.ts, ui/tv.ts): its card, the button under it, its Feed tile
+   and its box. The case is the same at every level, as a photo is; only the card
+   beside it follows the look. */
+
+.tv { display: block; width: 100%; height: 100%; overflow: visible; font-family: Geist, var(--font-body); font-weight: 500; }
+/* Set at the drawing's own size: Chromium otherwise leaves the words where they
+   were before the Feed scaled the tile. */
+.tv text { text-rendering: geometricPrecision; }
+.tv-pic { visibility: hidden; transform-box: fill-box; transform-origin: center; }
+.tv.is-on .tv-pic { visibility: visible; }
+.tv-number {
+  font: 700 22px var(--font-mono);
+  fill: #9dff8a;
+  stroke: rgb(0 0 0 / 0.62);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.tv-line { color: #a9adae; }
+.tv-line.is-lit { color: #ff7a45; }
+.tv-needle { visibility: hidden; }
+.tv.is-on .tv-needle { visibility: visible; }
+.tv-light { fill: #b08a7c; }
+.tv.is-on .tv-light { fill: #f0562a; }
+/* Dark while the board is being shown to somebody. */
+:root.is-touring .item .tv :is(.tv-pic, .tv-needle) { visibility: hidden; }
+:root.is-touring .item .tv .tv-light { fill: #b08a7c; }
+:root.is-touring .item .tv .is-lit { color: #a9adae; }
+
+/* ── On the board ── no paper and no twin (NO_TWIN): the case is the card. */
+.item[data-type="tv"] {
+  background: transparent;
+  --item-shadow: none;
+  --item-border: transparent;
+  box-shadow: none;
+}
+.item[data-type="tv"] .item-bar { display: none; }
+.item[data-type="tv"] .item-body { overflow: visible; }
+.item[data-type="tv"] .tv { filter: drop-shadow(var(--note-shadow)); }
+/* The ring follows the case's own corners. */
+.item-ring[data-type="tv"] { --shape-radius: 5px; }
+
+/* Look at TV: slides out from under the TV while it is selected. Sized in --iz
+   for a constant size on screen, as .item-pen. */
+.item-look {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: calc(10px * var(--iz, 1));
+  height: calc(var(--icon-button) * var(--iz, 1));
+  padding: 0 calc(12px * var(--iz, 1));
+  border: var(--board-hairline) solid var(--rule-2);
+  border-radius: calc(var(--leaf) * var(--iz, 1));
+  background: var(--paper-card);
+  color: var(--ink);
+  font: 500 calc(13px * var(--iz, 1))/1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  /* Behind the case, which it comes out from. */
+  z-index: -1;
+  transform: translate(-50%, calc(-100% - 10px * var(--iz, 1)));
+  transition: transform var(--dur-base) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.item.is-selected > .item-look { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+@media (hover: hover) { .item-look:hover { background: var(--paper-2); } }
+.item-look:focus-visible { outline: calc(var(--sel-line) * var(--iz, 1)) solid var(--select); }
+/* Over its neighbours while the button shows, as the title card with its pen. */
+#world:not(.zoom-far) .item[data-type="tv"].is-selected { z-index: 100000 !important; }
+#world.zoom-far .item-look, :root.is-touring .item-look, .item.is-dragging > .item-look { display: none; }
+
+/* ── In the Feed ── */
+.feed-tile:has(.tv) { box-shadow: none; overflow: visible; cursor: pointer; }
+
+/* ── The box ── the TV and the card at one height, centred together. */
+#tv-box {
+  --tv-h: min(430px, 100vh - 48px, (100vw - 332px) * 330 / 446);
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+#tv-box[open] { display: flex; gap: 12px; animation: ask-in var(--dur-base) var(--ease-back); }
+#tv-box::backdrop { background: color-mix(in srgb, var(--scrim) 34%, transparent); }
+#tv-big { flex: none; height: var(--tv-h); aspect-ratio: 446 / 330; }
+#tv-card {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 284px;
+  height: var(--tv-h);
+  padding: 16px 18px 18px;
+  overflow: auto;
+  scrollbar-width: none;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: var(--leaf);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+}
+#tv-close { position: absolute; top: 10px; right: 10px; }
+#tv-kind { margin: 0 36px 4px 0; font-size: var(--t-small); color: var(--ink-3); }
+#tv-name {
+  margin: 0;
+  font: var(--display-weight) 26px/1.12 var(--font-display);
+  text-wrap: balance;
+}
+#tv-card.is-off #tv-name { margin-right: 36px; }
+#tv-text { margin: 10px 0 16px; color: var(--ink-2); line-height: 1.5; text-wrap: pretty; }
+/* The foot: the arrows, then the buttons. */
+#tv-nav { display: flex; align-items: center; justify-content: space-between; margin: auto 0 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#tv-nav .sheet-btn { background: var(--paper-2); color: var(--ink); }
+#tv-box .ask-row { flex: none; }
+#tv-box .ask-row button { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#tv-box .ask-row button[hidden], #tv-nav[hidden] { display: none; }
+#tv-card.is-off .ask-row { margin-top: auto; }
+
+/* The TV above, the card under it with all the room that is left. */
+@media (max-width: 700px) {
+  #tv-box { --tv-h: calc((100vw - 28px) * 330 / 446); width: calc(100vw - 28px); height: calc(100% - 24px - var(--safe-y)); }
+  #tv-box[open] { flex-direction: column; gap: 12px; }
+  #tv-big { width: 100%; height: auto; }
+  #tv-card { flex: 0 1 auto; width: 100%; height: auto; min-height: 0; }
+  #tv-nav { margin-top: 0; }
+  #tv-box .ask-row button { min-height: 44px; }
+  #tv-nav .sheet-btn, #tv-close { width: 44px; height: 44px; }
+}

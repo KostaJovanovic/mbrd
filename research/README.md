@@ -80,7 +80,7 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   says what is built; Android not measured.
 - `sponsor-tv-2026-12-26.md`: the design for small ads on the board, as an old
   TV with channels: how it behaves, when it comes back, and every TV drawn for
-  it. Not built yet.
+  it. Built the same day; clips and sponsors' channels are still to come.
 - `patch-notes-full.md`: **an archive, not open work.** It holds every release
   at the length it was first written, internal work included. Nothing generates
   anything from it.

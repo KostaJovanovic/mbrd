@@ -15,9 +15,9 @@ export function copyHex(hex: string) {
   void copyText(hex).then(ok => { if (ok) toast(`Copied ${hex}`); });
 }
 
-/** Not the title card (singleton), nor the earned cleaning card
+/** Not the title card or the TV (singletons), nor the earned cleaning card
  *  (canvas/spotless.ts). */
-export const copyable = (i: Item) => i.type !== 'title' && i.type !== 'card';
+export const copyable = (i: Item) => i.type !== 'title' && i.type !== 'tv' && i.type !== 'card';
 
 /** Items for a copy-shaped operation, z-sorted, the uncopyable left out. */
 export function itemsIn(ids: Iterable<string>) {

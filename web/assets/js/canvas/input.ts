@@ -60,10 +60,10 @@ const LONG_PRESS_CONTEXT_GUARD_PX = 24;
 const GRIP_YIELD = 'button, a[href], input, .wave';
 
 // Types the three-by-two cell floor (CARD_FLOOR_CELLS) does not bind: sized by
-// content (note, text), their own aspect (title, swatch, sticker, drawing), no
+// content (note, text), their own aspect (title, swatch, sticker, drawing, TV), no
 // grips (ghost), or their own floor (fence, carryFloor). See onMove().
 const NO_GRID_FLOOR = new Set<string>([
-  'note', 'text', 'title', 'swatch', 'sticker', 'ghost', 'fence', 'drawing',
+  'note', 'text', 'title', 'swatch', 'sticker', 'ghost', 'fence', 'drawing', 'tv',
 ]);
 
 /** A geometry snapshot, typed off the function so the type does not need a
@@ -900,6 +900,8 @@ type InputCommands = {
   clearActiveConnection?(): boolean,
   deleteActiveConnection?(): boolean,
   editTitle?(): void,
+  /** The TV's own box (ui/tv.ts). */
+  lookAtTv?(): void,
   editTitleText?(): void,
   editFontText?(id: string): void,
   openViewer?(id: string): void,
@@ -1366,10 +1368,10 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       start: vp.toWorld(origin?.x ?? e.clientX, origin?.y ?? e.clientY),
       box: { x: it.x, y: it.y, w: it.w, h: it.h, rot: it.rot || 0 },
       holds, carried, plate,
-      // Only a picture locks its aspect by default, and Shift does not free it:
+      // Only a picture and the TV lock their aspect by default, and Shift does not free it:
       // its card is its picture's shape (picture-shape.ts). Everything else
       // locks with Shift. On the grid the pair lands on the nearest whole cells.
-      lockAspect: isPicture(it),
+      lockAspect: it.type === 'tv' || isPicture(it),
       picture: isPicture(it) ? cardRatio(it) : null,
       cells: null,
       snap,
@@ -1483,6 +1485,12 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // the widget branch, which would only select the card.
     if (!viewOnly && target?.closest('.item-pen')) {
       cmds.editTitle?.();
+      pointers.delete(e.pointerId);
+      return;
+    }
+    // The TV's button, the same way.
+    if (!viewOnly && target?.closest('.item-look')) {
+      cmds.lookAtTv?.();
       pointers.delete(e.pointerId);
       return;
     }
@@ -2368,6 +2376,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     else if (type === 'title') cmds.editTitleText?.();
     else if (type === 'font') cmds.editFontText?.(id);
     else if (type === 'board') cmds.openBoard?.(id);
+    else if (type === 'tv') cmds.lookAtTv?.();
     else cmds.openViewer?.(id);
   }
 

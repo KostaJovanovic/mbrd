@@ -78,6 +78,9 @@ import { initSearch } from './ui/search.ts';
 import { initColourVision } from './ui/colour-vision.ts';
 import { initAppIcon } from './ui/app-icon.ts';
 import { initIdle } from './ui/idle.ts';
+import { initTv } from './ui/tv.ts';
+import { arriveTv } from './tv.ts';
+import { TV_ID } from './board-model.ts';
 import { initBackfill } from './optimize/backfill.ts';
 import { initScaleBar } from './ui/scalebar.ts';
 import { initDrawer } from './ui/drawer.ts';
@@ -379,6 +382,7 @@ setRevealInFeed(revealInFeed);
 // Skipped on /patch: idle fade would hide the only controls on a prose page.
 // And on #bench, where a fade landing mid-scenario would be measured.
 if (!isPatch && !benchPage) initIdle(vp);
+if (!isPatch && !benchPage) initTv(vp);
 // Skipped on /patch: backfill writes to the board, which the changelog must not.
 // And on #bench: its work in the background would be in every scenario's frames.
 if (!isPatch && !benchPage) initBackfill();
@@ -515,6 +519,8 @@ bus.on('board:load', () => {
   ensureTitleCard();
   // Same: hints seeded here, not in loadBoard().
   ensureGhostCards();
+  // Beside all of it, if this is its time.
+  arriveTv(true);
   // New board may bring its own look — flush resolved colour caches.
   forgetLookInk();
   resetItems();
@@ -684,9 +690,11 @@ const started = (async function start() {
     if (notFound) setTitle('Not found');
     ensureTitleCard();
     const ghosts = ensureGhostCards({ notFound });
+    arriveTv(true);
     const seeded = [
       ...(isTitleHidden() ? [] : [TITLE_ID]),
       ...ghosts,
+      ...(byId(TV_ID) ? [TV_ID] : []),
     ];
     if (seeded.length) bus.emit('items', { added: seeded, removed: [] });
     // After seeding — mounting cards emits 'items' and would re-enter.

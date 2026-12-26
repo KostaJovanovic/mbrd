@@ -17,9 +17,9 @@ type Box = { x: number, y: number, w: number, h: number };
 type Stickable = Box & { id: string, rot?: number, z?: number, meta?: Record<string, unknown> };
 
 /** No sticking to furniture or fences (double move, Mobile bands); stickers may
- *  ride fences and the title card, never ghosts. */
+ *  ride fences and the title card, never ghosts or the TV, which come and go. */
 const cannotHost = (it: Item, rider: unknown) => {
-  if (isRecord(rider) && rider.type === 'sticker') return it?.type === 'ghost';
+  if (isRecord(rider) && rider.type === 'sticker') return it?.type === 'ghost' || it?.type === 'tv';
   return isFurniture(it) || isFence(it);
 };
 

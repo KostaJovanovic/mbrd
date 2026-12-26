@@ -12,7 +12,7 @@ import {
   copyItems, pasteItems, clipboardSize, canCopyItems,
   setBoardMode as selectBoardMode,
   restoreTitleCard, resetTitlePosition,
-  isFurniture, isRider, isFence, isLocked, setArrangement,
+  isFurniture, isTv, isRider, isFence, isLocked, setArrangement,
   addItems, renameBoard,
   snapshotGeom, applyGeom, commitGeom,
   declareOp, registerOp,
@@ -47,6 +47,8 @@ import { filesFrom } from './import/drop.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
+import { openTv } from './ui/tv.ts';
+import { setTv, tvIsOn } from './tv.ts';
 import { openContextMenu, openAnchored, justDismissed, close as closeMenu } from './ui/menu.ts';
 import { tourEditing } from './ui/tour-edit.ts';
 import { tourActive } from './ui/tour.ts';
@@ -427,7 +429,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
 
     // Two commands (all vs selection) so each is honest about what it touches.
     // Ghosts excluded — they are about to leave and should not get slots.
-    rearrange: () => rearrange(board.items.filter(i => i.type !== 'ghost')),
+    rearrange: () => rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i))),
     // Overlaps pushed apart, the board's shape kept - see nudgeBoard().
     nudgeBoard: () => nudgeBoard(),
     // The same, narrowed: the selection pushed apart and off everything else,
@@ -440,7 +442,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     arrangement: () => board.arrangement,
     arrangeAs: (name: string) => {
       setArrangement(name);
-      rearrange(board.items.filter(i => i.type !== 'ghost'));
+      rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i)));
     },
     // Command route so canvas/ (hint card dial) can set whimsy without importing ui/.
     setWhimsy: (level: number | string) => setWhimsy(level),
@@ -507,6 +509,10 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     restoreTitle: () => restoreTitleCard(),
     // Title card has its own context menu (no copy/duplicate; edit style, reset).
     isTitleCard: (id: string) => byId(id)?.type === 'title',
+    isTvCard: (id: string) => isTv(byId(id)),
+    lookAtTv: () => openTv(),
+    tvIsOn: () => tvIsOn(),
+    turnTv: (on: boolean) => setTv(on ? 'on' : 'off'),
     resetTitlePosition: () => resetTitlePosition(),
     // String because it comes from localStorage — setBoardMode() validates.
     setBoardMode: (mode: string | null) => selectBoardMode(mode),

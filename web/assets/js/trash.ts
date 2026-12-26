@@ -4,7 +4,7 @@
 
 import { bus, selection } from './board-store.ts';
 import { commit, dropStacks } from './history.ts';
-import { board, byId, topZ, makeItem, TRASH_LIMIT } from './board-model.ts';
+import { board, byId, isFurniture, topZ, makeItem, TRASH_LIMIT } from './board-model.ts';
 import type { Item, TrashEntry } from './board-model.ts';
 import { stuckTo, isSticky, stuckPlacement } from './sticky.ts';
 import { refenceArrivals } from './fences.ts';
@@ -198,10 +198,10 @@ export function removeItems(ids: Iterable<string>, label = 'Delete'): TrashEntry
   // Title card is hidden, not binned — it has its own restore button.
   const titleGone = removed.some(r => r.item.type === 'title');
   const wasHidden = board.titleHidden;
-  // Ghosts are dismissed, not binned. Rider copies get meta.stuckOf stamped
+  // Ghosts are dismissed, not binned, and the TV goes from every board (tv.ts). Rider copies get meta.stuckOf stamped
   // for restore; originals in `removed` are what undo splices back.
   const binned = removed
-    .filter(r => r.item.type !== 'title' && r.item.type !== 'ghost')
+    .filter(r => !isFurniture(r.item))
     .map(r => {
       const on = cascade.host.get(r.item.id);
       const item = on

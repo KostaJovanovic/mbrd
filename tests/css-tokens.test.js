@@ -86,9 +86,9 @@ test('every pixel gap is on the rhythm', () => {
 // (tests/appearance.test.js).
 
 /** Bare integers allowed inside #world, never compared with --z-chrome: a
- *  selected title card and the selection rings. */
+ *  selected title card or TV and the selection rings. */
 const Z_EXEMPT = [
-  /#world:not\(\.zoom-far\) \.item\[data-type="title"\]\.is-selected/,
+  /#world:not\(\.zoom-far\) \.item\[data-type="(title|tv)"\]\.is-selected/,
   /z-index: 1000000; \/\* #item-rings \*\//,
 ];
 

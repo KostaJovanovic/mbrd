@@ -107,6 +107,7 @@ split onto, and across two rounds of it they have taken two thirds of the file:
 | `stacking.ts` | z-order |
 | `board-schema.ts` | the `.mbrd` in both directions: every `normalize*` and `serialize*`, and `loadBoard` |
 | `onboarding.ts` | the ghost, hint and 404 cards: their ids, their geometry, and the two session latches |
+| `tv.ts` | the TV: its channels, the clock that says when it comes on, and its card, put on a board with no commit |
 | `clipboard.ts` | the internal clipboard |
 | `connections.ts` | every write to `board.connections` |
 | `trash.ts` | the drawer's contents: delete and restore, which are two directions of one door |

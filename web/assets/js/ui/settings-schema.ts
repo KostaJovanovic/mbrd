@@ -39,6 +39,7 @@ import { anyConnected, cloudProviders } from '../storage/cloud/cloud.ts';
 import { isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
 import type { UpdateOffer } from '../platform/platform.ts';
+import { tvWanted, setTvWanted } from '../tv.ts';
 
 // ---------------------------------------------------------------------------
 // What a control is
@@ -212,7 +213,7 @@ export const ICONS: Record<string, string> = {
   'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-reverse',
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
-  'opt-auto-updates': 'i-sync', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
+  'opt-auto-updates': 'i-sync', 'opt-tv': 'i-tv', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
   'debug-drawing': 'i-draw',
   'clear-data': 'i-delete',
 };
@@ -694,6 +695,9 @@ export const SECTIONS: Section[] = [
       // The once-a-day check. Per device (platform.ts).
       { id: 'opt-auto-updates', type: 'check', label: 'Check for updates automatically', when: isDesktop,
         get: () => autoUpdatesOn(), set: v => setAutoUpdates(v) },
+      // Per device (tv.ts). Off for good; on brings it back at once.
+      { id: 'opt-tv', type: 'check', label: 'TV on the board',
+        get: () => tvWanted(), set: v => setTvWanted(v) },
     ],
   },
   {

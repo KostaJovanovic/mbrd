@@ -4,7 +4,7 @@
 // The one thing kept is each picture's colours (colour words, colour-words.ts),
 // by asset hash: the bytes behind a hash never change, so neither do they.
 
-import { board, byId, isContent, itemTags, select, rolledAway, unrollFor } from '../state.ts';
+import { board, byId, isContent, isTv, itemTags, select, rolledAway, unrollFor } from '../state.ts';
 import { toast } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { travelMs } from '../canvas/viewport.ts';
@@ -299,7 +299,7 @@ function run(query: string) {
 }
 
 /** Every card `q` finds, best first. */
-const matches = (q: string, colour: ((hex: string) => boolean) | null): Hit[] => board.items
+const matches = (q: string, colour: ((hex: string) => boolean) | null): Hit[] => board.items.filter(i => !isTv(i))
   .map(item => {
     const f = fields(item);
     return { item, f, s: score(f, q, colour) };

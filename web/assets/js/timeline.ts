@@ -2,7 +2,7 @@
 // exactly) unless a step carries an `op`. Both layouts are kept apart, so one
 // history serves the Canvas and the Feed. Below state.ts — may never import it.
 
-import { board, byId, dropIdIndex, layoutSettingsOf, unmarkNoteLine } from './board-model.ts';
+import { board, byId, dropIdIndex, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
 import type { Geometry, Item, LayoutMode } from './board-model.ts';
 import { bus, selection, markDirty } from './board-store.ts';
 import { heldHashes, isRecord, uid } from './util.ts';
@@ -153,13 +153,15 @@ export function snapshot(): Snap {
   const itemOrder: string[] = [];
   const live: Keyed = {};
   for (const item of board.items) {
+    // The TV is no part of a board's history: it comes and goes by itself.
+    if (isTv(item)) continue;
     items[item.id] = JSON.stringify(placeless(item));
     live[item.id] = JSON.stringify(placeOf(item));
     itemOrder.push(item.id);
   }
   // board.layouts is the truth for the layout off screen. The live layout's
   // entry there is written only at a switch, so its places come off the cards.
-  const [stored] = keyed(board.layouts[otherOf(mode)]);
+  const [stored] = keyed(board.layouts[otherOf(mode)].filter(g => g.id !== TV_ID));
   // Keyed by the item's id, not the entry's - a TrashEntry has no id of its own.
   const trash: Keyed = {};
   const trashOrder: string[] = [];
@@ -196,12 +198,16 @@ export function restore(snap: Snap) {
   const there = snap[otherOf(mode)];
   // A card with no place in this layout yet takes the other one's, as a live
   // card does at a switch, and settle() then finds it a place here.
-  board.items = snap.itemOrder.map(id => placed(JSON.parse(snap.items[id]), here[id] ?? there[id]));
+  const tv = board.items.filter(isTv);
+  // Its live place is on the card, as every card's is.
+  const tvAt = (which: LayoutMode) => (which === mode ? tv.map(placeOf) : board.layouts[which].filter(g => g.id === TV_ID));
+  const tvPlaces = { desktop: tvAt('desktop'), mobile: tvAt('mobile') };
+  board.items = [...snap.itemOrder.map(id => placed(JSON.parse(snap.items[id]), here[id] ?? there[id])), ...tv];
   // A replay announces nothing until done, so drop byId()'s index now or an op
   // writes to an object no longer on the board.
   dropIdIndex();
-  board.layouts.desktop = Object.keys(snap.desktop).map(id => JSON.parse(snap.desktop[id]));
-  board.layouts.mobile = Object.keys(snap.mobile).map(id => JSON.parse(snap.mobile[id]));
+  board.layouts.desktop = [...Object.keys(snap.desktop).map(id => JSON.parse(snap.desktop[id])), ...tvPlaces.desktop];
+  board.layouts.mobile = [...Object.keys(snap.mobile).map(id => JSON.parse(snap.mobile[id])), ...tvPlaces.mobile];
   board.trash = snap.trashOrder.map(id => JSON.parse(snap.trash[id]));
   for (const field of REST_FIELDS) {
     if (snap.rest[field] == null) continue;
