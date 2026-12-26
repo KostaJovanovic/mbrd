@@ -21,7 +21,7 @@ import {
   isContent, itemTags, rolledAway, rolledFences, fenceFollowers, connectedTo, travelling,
 } from './state.ts';
 import { kindName } from './canvas/item-dom.ts';
-import { alignTargets, distributeTargets, matchSizeTargets, separateOverlaps, itemBounds } from './geometry.ts';
+import { alignTargets, distributeTargets, matchSizeTargets, separateOverlaps, itemBounds, TV_CELLS } from './geometry.ts';
 import { isPicture } from './canvas/picture-shape.ts';
 import { travelMs } from './canvas/viewport.ts';
 import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile, importFiles } from './import/drop.ts';
@@ -75,7 +75,8 @@ import { itemMetaCommands } from './commands/item-meta.ts';
 import { boardCommands } from './commands/boards.ts';
 import type { CommandViewport } from './commands/view.ts';
 import type { BenchOptions, BenchResult } from './perf/bench.ts';
-import type { Item, ItemMeta } from './board-model.ts';
+import { TV_ID, type Item, type ItemMeta } from './board-model.ts';
+import { notUsersBoard } from './onboarding.ts';
 import type { Point } from './arrange/arrangements.ts';
 
 /** At module scope so a half-typed code survives a rebuilt command table. */
@@ -513,6 +514,17 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     lookAtTv: () => openTv(),
     tvIsOn: () => tvIsOn(),
     turnTv: (on: boolean) => setTv(on ? 'on' : 'off'),
+    /** Debug: the TV here and on, whether or not it is due. */
+    spawnTv: () => {
+      if (notUsersBoard()) return;
+      if (byId(TV_ID)) flyTo(new Set([TV_ID]));
+      else {
+        const step = baseStep();
+        addItems([{ id: TV_ID, type: 'tv', ...freeCentre(), w: TV_CELLS.w * step, h: TV_CELLS.h * step }], 'Spawn TV', { avoidOverlap: true });
+      }
+      // After the card, whose arrival puts back the clock of a deleted one.
+      setTv('on');
+    },
     resetTitlePosition: () => resetTitlePosition(),
     // String because it comes from localStorage — setBoardMode() validates.
     setBoardMode: (mode: string | null) => selectBoardMode(mode),

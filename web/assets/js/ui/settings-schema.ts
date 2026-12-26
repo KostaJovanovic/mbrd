@@ -213,7 +213,7 @@ export const ICONS: Record<string, string> = {
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
   'opt-auto-updates': 'i-sync', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
-  'debug-drawing': 'i-draw',
+  'debug-drawing': 'i-draw', 'spawn-tv': 'i-tv',
   'clear-data': 'i-delete',
 };
 
@@ -718,6 +718,8 @@ export const SECTIONS: Section[] = [
         // Drawing is held back while unfinished (canvas/pen.ts).
         { cmd: 'debug-drawing', label: 'Enable drawing',
           pressed: () => drawingEnabled() },
+        // On at once, whatever its clock says (tv.ts).
+        { cmd: 'spawn-tv', label: 'Spawn TV', closesPanel: true },
       ] },
       // Paper. Dragging the sheet's corners is how settings.scale gets set.
       // Desktop only: setSetting() refuses the sheet keys on Mobile.
