@@ -231,8 +231,9 @@ export async function updateNow(): Promise<void> {
   await downloadAndInstall(pending);
 }
 
-/** '0.302.0' -> '0.302', the label the app shows. */
-const label = (v: string) => v.replace(/\.0$/, '');
+/** '0.302.0' -> '0.302' and '1.5.0' -> '1.005', the label the app shows (versionLabel() in version.js). */
+const label = (v: string) => v.replace(/\.0$/, '')
+  .replace(/^([1-9]\d*)\.([1-9]\d?)$/, (_, major: string, n: string) => `${major}.${n.padStart(3, '0')}`);
 
 /** True when version `a` is newer than `b`, compared number by number. */
 function newer(a: string, b: string): boolean {

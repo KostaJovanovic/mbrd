@@ -133,8 +133,11 @@ public final class MbrdUpdate {
         announce.send("said", "", 0, note);
     }
 
+    /** "0.302.0" is "0.302" and "1.5.0" is "1.005", as versionLabel() in version.js has it. */
     private static String label(String version) {
-        return version.replaceFirst("\\.0$", "");
+        String v = version.replaceFirst("\\.0$", "");
+        if (v.matches("[1-9]\\d*\\.[1-9]")) return v.replace(".", ".00");
+        return v.matches("[1-9]\\d*\\.[1-9]\\d") ? v.replace(".", ".0") : v;
     }
 
     /** Found and not downloaded: the row offers it, and a press downloads it. */

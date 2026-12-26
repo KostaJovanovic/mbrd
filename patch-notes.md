@@ -39,12 +39,13 @@ that changed what the app does.
 
 ## Versioning
 
-The version is the commit count. `save.bat` stamps `COMMIT_COUNT` and `VERSION`
-into `web/assets/js/version.js` on every commit, so commit number N is version
-`0.NN`, and after a crown the count starts again: `1.5` is the fifth commit
-after `1.0`. A group carries the span of commit numbers its day covers, and the high
-end of the newest group must equal `VERSION`. The page prints that number in its
-foot straight off version.js, so the two disagreeing shows on the page itself.
+`save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
+every commit. Until `1.0` launches, every commit is version `1.0`. After it the
+count starts again in three digits: `1.005` is the fifth commit after `1.0`.
+A group carries the span of commit numbers its day covers. Until the launch that
+is `0.` and the commit count, so the high end of the newest group is `0.963` at
+commit 963; after it, the high end equals `VERSION`. The page prints the commit
+count straight off version.js, so the two disagreeing shows on the page itself.
 Never let them drift.
 
 Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
@@ -189,7 +190,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-version: 0.921 - 1.6
+version: 0.921 - 0.963
 date: 25 December 2026
 letters: v1.0
 
