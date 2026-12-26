@@ -1,84 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>valjdakosta.com</title><link rel="stylesheet" href="ad.css">
+<!-- The site's own button, linkback.gif (88 x 31), at full size: its eight banners in
+     its order, half a second each, on its colours. -->
 <style>
-@font-face { font-family: r20; src: url(site/Redaction20-Regular.otf) } @font-face { font-family: r10; src: url(site/Redaction10-Regular.otf) }
-@font-face { font-family: lt; src: url(site/LTRemark-Regular.otf) } @font-face { font-family: ltb; src: url(site/LTRemark-Bold.otf) }
-@font-face { font-family: blast; src: url(site/BlasterFont-Demo.otf) } @font-face { font-family: vcr; src: url(site/VCR_OSD_MONO_1.001.ttf) }
-@font-face { font-family: hs; src: url(site/HumanSans-Bold.otf) } @font-face { font-family: comic; src: url(site/comic-sans.ttf) }
-body { background: url(site/wallpaper.jpg) 0 0 / 640px auto; }
-#page { left: 40px; top: 44px; width: 560px; height: 392px; background: #f7fafc; border: 5px solid #ede9e4; }
-#head { left: 0; right: 0; top: 0; height: 190px; background: #445f74; text-align: center; padding-top: 14px; }
-#head span { display: inline-block; font: bold 66px/76px r20; color: #f7fafc; text-shadow: 3px 4px 0 #00aaff; white-space: pre; letter-spacing: 2px; }
-#bar { left: 0; right: 0; top: 190px; height: 44px; background: #80a4ba; border-block: 4px solid #ede9e4; overflow: hidden; font: 26px/36px ltb; color: #fff; white-space: pre; }
-#nav b { position: absolute; font: 27px/50px ltb; height: 54px; text-align: center; background: #c8dce8; color: #22384a; border: 3px outset #f7fafc; }
-#count { right: 16px; bottom: 14px; width: 190px; font: 40px/48px vcr; background: #22384a; color: #19f0b0; text-align: center; border: 3px inset #80a4ba; }
-#count i { position: absolute; right: 200px; font: 24px/46px ltb; color: #445f74; }
-#hand { width: 58px; image-rendering: pixelated; }
-#name { left: 0; right: 0; top: 188px; height: 200px; overflow: visible; line-height: 0; text-align: center; white-space: nowrap; }
-#name span { display: inline-block; color: #22384a; font-size: 98px; line-height: 92px; vertical-align: top; height: 92px; }
-#name .com { font-size: 100px; }
-#cool { left: 0; right: 0; top: 398px; text-align: center; font: italic 31px/1.1 ltb; color: #22384a; }
-#flash { inset: 0; background: #fff; }
+body { background: linear-gradient(#a2f56e 6%, #12e0b2 38%, #00a9e0 64%, #7a80fa 94%); }
+img { position: absolute; left: 20px; top: 144px; width: 600px; }
 </style>
-<canvas class="scene" id="hands" width="640" height="480"></canvas>
-<div class="scene" id="site"><div class="abs" id="page"><div class="abs" id="head"></div><div class="abs" id="bar"></div><div id="nav"></div><div class="abs" id="count"><i>visitors</i><span></span></div></div><img class="abs" id="hand" src="site/pointer.png"></div>
-<div class="scene" id="end"><div class="abs" id="name"></div><div class="abs" id="cool">the coolest page on the world wide web</div></div>
-<div class="abs" id="flash"></div>
-<script src="ad.js"></script><script>
-const DUR = 8, SHIFTS = 8, tones = [];
-const words = ['WELCOME TO', 'MY WEBSITE!'].map(w => { const l = [...w].map(c => make($('#head'), 'span', '', c)); make($('#head'), 'br'); return l; }).flat();
-const nav = [['Photos', 14, 120], ['Mosaic', 144, 120], ['Music', 274, 110], ['Guestbook', 394, 142]].map(([w, x, wide]) => { const b = make($('#nav'), 'b', '', w); b.style.cssText = `left:${x}px;top:248px;width:${wide}px`; return b; });
-$('#bar').textContent = '*** photography *** music *** gear *** and more '.repeat(4);
-const FONTS = ['r20', 'blast', 'ltb', 'comic', 'vcr', 'hs', 'r10'];
-const name = ['valjda', 'kosta', '.com'].flatMap((w, k) => { const l = [...w].map(c => make($('#name'), 'span', k === 2 ? 'com' : '', c)); if (k === 1) make($('#name'), 'br'); return l; });
-window.ready = (async () => {
-  // The site's own banner, its letters going round the colours and the hands left alone.
-  const img = await picture('site/banner_01.webp');
-  for (let k = 0; k < SHIFTS; k++) {
-    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-    const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-    for (let i = 0; i < a.length; i += 4) {
-      const [r, gr, b] = [a[i], a[i + 1], a[i + 2]], hi = Math.max(r, gr, b), lo = Math.min(r, gr, b), s = hi - lo;
-      if (s < 60 || hi === r) continue;
-      let h = (hi === gr ? 2 + (b - r) / s : 4 + (r - gr) / s) + k * 6 / SHIFTS;
-      const f = n => { const q = (n + h) % 6; return hi - s * Math.max(0, Math.min(1, Math.min(q, 4 - q))); };
-      a[i] = f(5); a[i + 1] = f(3); a[i + 2] = f(1);
-    }
-    g.putImageData(d, 0, 0); tones.push(c);
-  }
-})();
-const g = $('#hands').getContext('2d');
-function draw(t) {
-  document.body.style.backgroundPosition = `${-t * 80}px ${-60}px`;
-  show('#hands', t < 2.7 || t >= 5.5); show('#site', t >= 2.7 && t < 5.5); show('#end', t >= 5.5);
-  if (t < 2.7) {
-    // Close up, the fingers meet; the touch lights the word.
-    const near = at(t, 0, 1) ** 2, wide = inOut(at(t, 1.15, 1.7)), z = mix(1.5, 0.56, wide), gap = (1 - near) * 130;
-    const hit = t > 1 ? Math.max(0, 1 - (t - 1) * 3) : 0, img = tones[t < 1 ? 0 : Math.floor((t - 1) * 8) % SHIFTS], cut = 592;
-    g.resetTransform(); g.clearRect(0, 0, 640, 480);
-    g.translate(320 + hit * 10 * Math.sin(t * 90), 240); g.rotate(wide * 0.04 * Math.sin((t - 1.4) * 5)); g.scale(z, z);
-    g.drawImage(img, 0, 0, cut, 400, -608 - gap, -225, cut, 400);
-    g.drawImage(img, cut, 0, 1250 - cut, 400, cut - 608 + gap, -225, 1250 - cut, 400);
-    if (hit) { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 16; i++) { const r = (i % 2 ? 24 : 190) * (1.3 - hit), a = i * Math.PI / 8 + t; g.lineTo(-16 + r * Math.cos(a), -28 + r * Math.sin(a)); } g.fill(); }
-  }
-  if (t >= 5.5) {
-    g.resetTransform(); g.clearRect(0, 0, 640, 480); g.translate(320, 110); g.rotate(0.03 * Math.sin(t * 5)); g.scale(0.46, 0.46);
-    g.drawImage(tones[Math.floor(t * 8) % SHIFTS], -625, -200);
-  }
-  const u = t - 2.7;
-  $('#page').style.transform = `scale(${mix(0.3, 1, back(at(u, 0, 0.35)))})`;
-  words.forEach((e, i) => { e.style.transform = `translateY(${Math.sin(u * 7 - i * 0.55) * 7}px) rotate(${Math.sin(u * 7 - i * 0.55 + 1) * 4}deg)`; });
-  $('#bar').style.textIndent = `${-u * 150}px`;
-  nav.forEach((b, i) => { b.style.transform = `scale(${back(at(u, 0.5 + i * 0.15, 0.7 + i * 0.15))})`; b.style.background = u > 1.9 && i === 0 ? '#19f0b0' : ''; b.style.borderStyle = u > 1.9 && u < 2.2 && i === 0 ? 'inset' : ''; });
-  $('#count span').textContent = String(Math.round(mix(1900, 2187, out(at(u, 0.4, 2.1))))).padStart(6, '0');
-  const go = inOut(at(u, 1, 1.8)); $('#hand').style.transform = `translate(${mix(560, 100, go)}px, ${mix(480, 318, go) - (u > 1.9 && u < 2.1 ? 6 : 0)}px)`;
-  const v = t - 5.5;
-  name.forEach((e, i) => {
-    const on = at(v, i * 0.045, i * 0.045 + 0.2), step = Math.min(Math.floor(v * 6), 9);
-    e.style.fontFamily = FONTS[Math.floor(rnd(i * 7 + step) * FONTS.length)];
-    e.style.transform = `translateY(${(1 - back(on)) * -260}px) rotate(${(rnd(i + step * 31) - 0.5) * 14}deg)`;
-    e.style.color = ['#22384a', '#5a5aff', '#0078c8', '#22384a', '#007a5a'][Math.floor(rnd(i * 3 + step) * 5)];
-  });
-  $('#cool').style.transform = `scale(${back(at(v, 0.9, 1.15))})`;
-  $('#flash').style.opacity = Math.max(1 - Math.abs(t - 1.02) * 9, 1 - Math.abs(t - 2.7) * 12, 1 - Math.abs(t - 5.5) * 12, 0) * 0.9;
-}
+<body><script src="ad.js"></script><script>
+const DUR = 4, faces = [1, 2, 3, 4, 5, 6, 7, 8].map(n => { const i = make(document.body, 'img'); i.src = `site/banner_0${n}.webp`; return i; });
+function draw(t) { faces.forEach((f, i) => { f.style.visibility = i === Math.floor(t * 2) ? 'visible' : 'hidden'; }); }
 </script>
