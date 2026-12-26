@@ -231,7 +231,7 @@ function settingRows(ctx: Ctx): Row[] {
     const tab = TABS.find(t => t.id === s.tab)?.label ?? '';
     const path = ['Settings', tab, s.title || s.fold || ''].filter(Boolean);
     for (const c of s.controls) {
-      if (controlVisible(c, ctx) && !c.idle?.(ctx)) out.push(...controlRows(c, path, ctx));
+      if (controlVisible(c, ctx) && !c.idle?.(ctx) && !c.repeat) out.push(...controlRows(c, path, ctx));
     }
   }
   return out;

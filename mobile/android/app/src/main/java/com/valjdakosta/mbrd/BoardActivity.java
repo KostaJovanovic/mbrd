@@ -60,6 +60,9 @@ public class BoardActivity extends BridgeActivity {
     private Boolean fullscreen = null;
     /** The storage screen's (?) pop-up, while it is up. */
     private Dialog helpBox = null;
+    /** Null before Android 12, whose start screen cannot be held, and on the
+     *  storage screen, which has no word to move to. */
+    private MbrdSplash splash = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +75,7 @@ public class BoardActivity extends BridgeActivity {
         registerPlugin(MbrdAuth.class);
         registerPlugin(MbrdBench.class);
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 31 && bridge != null) splash = new MbrdSplash(this, bridge.getWebView());
         setUpInsets();
         applyFullscreen(getResources().getConfiguration(), true);
         setUpBack();
@@ -106,6 +110,11 @@ public class BoardActivity extends BridgeActivity {
         }
         // Swap the handled intent out, so a restore does not open it twice.
         if (shell.deliver(intent)) setIntent(new Intent(Intent.ACTION_MAIN));
+    }
+
+    /** From MbrdShell: the page's boot cover can be drawn, and where its word is. */
+    void pageReady(float below, float width) {
+        if (Build.VERSION.SDK_INT >= 31 && splash != null) splash.pageReady(below, width);
     }
 
     private MbrdShell shell() {
@@ -183,7 +192,10 @@ public class BoardActivity extends BridgeActivity {
             Insets sys = insets.getInsets(bars);
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             boolean keyboard = insets.isVisible(WindowInsetsCompat.Type.ime());
-            v.setPadding(sys.left, sys.top, sys.right, keyboard ? Math.max(ime.bottom, sys.bottom) : sys.bottom);
+            // The content, not the decor: Android puts its start screen in the
+            // decor, and padding there would shrink it and move its word.
+            findViewById(android.R.id.content)
+                .setPadding(sys.left, sys.top, sys.right, keyboard ? Math.max(ime.bottom, sys.bottom) : sys.bottom);
             // Not WindowInsetsCompat.CONSUMED: Capacitor's SystemBars notes that
             // it breaks the WebView's own inset recalculation (Chromium 461332423).
             return new WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.NONE).build();

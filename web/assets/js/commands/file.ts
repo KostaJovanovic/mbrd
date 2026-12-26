@@ -20,7 +20,6 @@ import { SHARE_SITE } from '../storage/cloud/config.ts';
 import { paintPanel } from '../ui/panel.ts';
 import { connectCloud } from '../ui/cloud-connect.ts';
 import { homePath } from '../page.ts';
-import { assetBytes } from '../storage/assets.ts';
 import { openLibrary, toggleLibrary } from '../ui/library.ts';
 import { boardImage, boardPdf, boardSvg, exportSize, EXPORT_DEFAULTS } from '../ui/snapshot.ts';
 import { askExportOptions } from '../ui/export-options.ts';
@@ -71,19 +70,6 @@ async function exportPicture(kind: ExportKind): Promise<void> {
   } catch (err) {
     failed('Could not draw the board', err);
   } finally { job.end(); }
-}
-
-function storageLabel(what: string): string {
-  switch (what) {
-    case 'idb:kv': return 'session';
-    case 'idb:assets': return 'this board';
-    case 'idb:library': return 'shelf';
-    case 'idb:matte': return 'cut-outs';
-    default: break;
-  }
-  const cache = what.startsWith('cache:') ? what.slice(6) : '';
-  if (!cache) return what;
-  return cache.startsWith('mbrd-') ? 'app cache' : `cache ${cache}`;
 }
 
 // SAFETY: every caller passes a caught value, and no module here throws a literal or rejects with one.
@@ -236,51 +222,29 @@ export function fileCommands() {
       toast(copied ? 'The details are copied - paste them into the report'
         : 'The details could not be copied - they are in the console');
     },
-    boardSafe: () => {
+    // Whether the board is saved, then where: the folder in the apps, and in a
+    // browser how safe its storage is and how full. The sizes by part go to the
+    // console.
+    boardSafe: async () => {
       const { state, detail } = boardSafety();
       const failure = lastSaveFailure();
       const headline = state === 'saved' ? (isDesktop() ? 'Your work is saved' : 'Your work is saved in this browser')
         : state === 'unsaved' ? 'There are changes that are not saved'
           : 'Cannot tell whether the last changes were saved';
-      toast(detail ? `${headline} - ${detail}` : headline, state === 'unsaved' ? 'error' : undefined);
-      console.info('[mbrd] board safety:', { state, detail, lastSaveFailure: failure || null });
-    },
-    storageState: async () => {
-      // The apps keep boards as files, so the question is where they are.
+      const said = [detail ? `${headline} - ${detail}` : headline];
       if (isDesktop()) {
         const home = boardFolder();
-        toast(home ? `Boards are kept in ${home}` : 'Boards are kept inside the app');
-        console.info('[mbrd] storage:', { folder: home });
-        return;
+        said.push(home ? `Boards are kept in ${home}` : 'Boards are kept inside the app');
+      } else {
+        const { persisted, used, quota } = await storageReport();
+        // Null until a save has asked for the promise.
+        if (state === 'saved' && persisted) said.push('The browser has promised to keep it');
+        else if (state === 'saved' && persisted === false) said.push('The browser may clear it to make room, so export a file to be sure');
+        if (used != null) said.push(`mbrd uses ${formatBytes(used)}${quota ? ' of ' + formatBytes(quota) : ''}`);
       }
-      const { slices, measured, others, persisted, rest, used, quota } = await storageBreakdown();
-      const durable = persisted === null ? 'not asked yet - save once and it will be'
-        : persisted ? 'durable: the browser has promised to keep it'
-          : 'best-effort: the browser may clear it to make room';
-      const room = used == null ? '' : ` Using ${formatBytes(used)}${quota ? ' of ' + formatBytes(quota) : ''}.`;
-      const parts = slices.filter(s => s.bytes > 0).map(s => `${storageLabel(s.what)} ${formatBytes(s.bytes)}`);
-      // Show the gap between measured and reported so missing megabytes are visible.
-      if (rest != null && rest > measured * 0.1) parts.push(`elsewhere ${formatBytes(Math.max(0, rest))}`);
-      const where = parts.length ? ` ${parts.join(', ')}.` : '';
-      toast(`Storage is ${durable}.${room}${where}`);
-      console.info('[mbrd] storage:', { persisted, used, quota, measured, rest, slices, others });
-    },
-    // Dynamic import: optimize/ must not become a static dependency.
-    boardWeight: async () => {
-      const { bytes, count } = assetBytes();
-      const { planOptimize } = await import('../optimize/optimize.ts');
-      const plan = planOptimize();
-      const jobs = [...plan.pictures, ...plan.sounds, ...plan.clips];
-      const shrinkable = jobs.reduce((n, job) => n + job.size, 0);
-      const verdict = jobs.length
-        ? `${jobs.length} could be made smaller - ${formatBytes(shrinkable)} as they stand.`
-        : plan.done ? 'Nothing left to shrink.'
-          : 'Nothing here can be made smaller.';
-      const already = plan.done ? ` ${plan.done} already optimised.` : '';
-      const left = plan.skipped.length ? ` ${plan.skipped.length} left alone.` : '';
-      const where = isDesktop() ? '' : ' in this browser';
-      toast(`${count} files, ${formatBytes(bytes)}${where}. ${verdict}${already}${left}`);
-      console.info('[mbrd] board weight:', { files: count, bytes, plan });
+      toast(said.join('. '), state === 'unsaved' ? 'error' : undefined);
+      console.info('[mbrd] board safety:', { state, detail, lastSaveFailure: failure || null });
+      if (!isDesktop()) console.info('[mbrd] storage:', await storageBreakdown());
     },
     historyState: () => {
       const { undo, redo } = historyDepth();

@@ -26,7 +26,7 @@ import {
 import { BUILTIN_HEADER_FACES } from './fonts.ts';
 
 import {
-  initAppearanceControls, buildControls, syncControls, syncControlVisibility,
+  initAppearanceControls, buildControls, syncControls,
   syncPaletteMode, syncPaletteSources, wirePaletteSources,
   wireWhimsy, wirePalette, inputs,
 } from './appearance-controls.ts';
@@ -58,11 +58,7 @@ const CONTROLS: ControlSpec[] = [
   { var: '--font-display', label: 'Display font', type: 'font', options: DISPLAY_FACES, host: 'type' },
   { var: '--font-body',    label: 'Body font',    type: 'font', options: BODY_FACES,    host: 'type' },
   { var: '--accent',      label: 'Pigment',       type: 'color', host: 'main' },
-  // Floored above zero — invisible grid would be a hidden "off" switch.
-  { var: '--grid-alpha',  label: 'Grid strength', type: 'range', min: 0.04, max: 0.4, step: 0.01, host: 'advanced' },
-  { var: '--grid-dot',    label: 'Grid weight',   type: 'range', min: 0.5, max: 4,   step: 0.1,  unit: 'px', host: 'advanced' },
   { var: '--radius',      label: 'Corner radius', type: 'range', min: 0,   max: 28,  step: 1,    unit: 'px', host: 'advanced' },
-  { var: '--sidebar-w',   label: 'Panel width',   type: 'range', min: 260, max: 460, step: 4,    unit: 'px', host: 'advanced' },
 ];
 
 const HOSTS: Record<string, string> = {
@@ -170,10 +166,7 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
   // Apply on 'board:load' too — 'board' fires after consumers that need the resolved face.
   bus.on('board:load', () => syncFromBoard(true));
   // Advanced overrides are layout-local; reconcile on profile switch.
-  bus.on('layout', () => {
-    syncFromBoard();
-    syncControlVisibility();
-  });
+  bus.on('layout', () => syncFromBoard());
 }
 
 /** Set the whimsy level (0-2) as one Timeline step. Exported for cmds (canvas/ cannot import ui/). */

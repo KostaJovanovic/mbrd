@@ -63,6 +63,7 @@ APK. Nobody has tried this on a phone yet.
 | `bridge/bytes.ts`, `native.ts`, `boot.ts` | The page half of the byte channel, plugin calls and events, and the boot object |
 | `android/.../BoardActivity.java` | Registers the plugins, asks for the storage grant, and owns the insets, the bar colour, full screen in landscape, Back and incoming intents |
 | `android/.../MbrdShell.java` | Injects the bridge and installs the routing. Startup notes, share, the bar colour, incoming files, the pause, the update check |
+| `android/.../MbrdSplash.java`, `bridge/splash.ts` | Android 12 and later: the start screen's word moves onto the page's own and the page takes over. The board's dark or light is kept for the next start |
 | `android/.../MbrdWebViewClient.java` | Every request to the app origin, for the page and its service worker, with the CSP |
 | `android/.../MbrdRouter.java` | Which staged file a path names: the twin of `readPage()` in `desktop/protocol.ts` |
 | `android/.../MbrdBytes.java` | The byte channel, page to native (`window.mbrdBytes`) |

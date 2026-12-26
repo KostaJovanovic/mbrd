@@ -650,8 +650,6 @@
 /* The press: one step further into the paper than hover. */
 #nowplaying .np-qbtn:active { background: var(--paper-3); }
 #nowplaying .np-qbtn svg { width: var(--icon-glyph); height: var(--icon-glyph); }
-/* An engaged shuffle or repeat reads in the accent. */
-#nowplaying .np-qbtn[aria-pressed="true"] { color: var(--accent-text); }
 /* Next comes and goes (paintNext() in ui/nowplaying.ts); display: grid above
    beats the browser's [hidden] rule. */
 #nowplaying .np-qbtn[hidden] { display: none; }
@@ -799,9 +797,9 @@
 /* Leaving keeps the far end. */
 #tour .tour-close { margin-left: auto; }
 
-/* Idle (ui/idle.ts): the furniture fades out, slowly; it comes back quickly.
-   pointer-events goes too, so a faded control cannot be pressed. The window's
-   own title bar is not listed: it is the frame. */
+/* Idle (ui/idle.ts, never with the sidebar open): the furniture fades out,
+   slowly; it comes back quickly. pointer-events goes too, so a faded control
+   cannot be pressed. The window's own title bar is not listed: it is the frame. */
 :root.is-idle #menu-btn,
 :root.is-idle #mobile-header-edit-btn,
 :root.is-idle #mobile-find-btn,
@@ -815,15 +813,6 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity calc(var(--dur-base) * 6) var(--ease);
-}
-/* The sidebar too, hidden not closed. Not on touch: the waking tap would press
-   the row under it. */
-@media not all and (pointer: coarse) {
-  :root.is-idle #sidebar {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity calc(var(--dur-base) * 6) var(--ease);
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1140,8 +1129,8 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 #tour-editor .tour-chip:active { cursor: grabbing; }
-/* The captioned stop, in the accent of the cards' marks. */
-#tour-editor .tour-chip.is-current { background: var(--accent); color: var(--accent-fg); }
+/* The captioned stop. */
+#tour-editor .tour-chip.is-current { background: var(--control); color: var(--control-fg); }
 /* Hover --paper-2, leaving --paper-3 for the press that starts a drag. */
 @media (hover: hover) {
   #tour-editor .tour-chip:hover:not(.is-current) { background: var(--paper-2); color: var(--ink); }

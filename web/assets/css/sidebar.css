@@ -94,7 +94,7 @@
    line up on it (chrome.css, timeline.css, mobile.css). */
 :root {
   --panel-inset: 14px;
-  /* Scales with Panel width, so the three tabs stay on one line. */
+  /* Scales with the panel, so the three tabs stay on one line. */
   --side-title: min(25px, calc(var(--sidebar-w) * 0.078));
 }
 
@@ -242,7 +242,7 @@
 #header-close:active { color: var(--ink); --plate: var(--paper-3); }
 
 /* One title, icon button and close for every other sheet
-   (research/ui-redesign-2026-12-23.md). */
+   (research/docs/look.md). */
 .sheet-head {
   flex: none;
   display: flex;
@@ -299,8 +299,11 @@ dialog > .sheet-title { margin-bottom: 10px; }
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0 12px;
-  padding: 4px 16px 6px;
+  padding: 4px 16px;
+  /* A line below, as far in as the rows' own. */
+  background: linear-gradient(var(--rule), var(--rule)) 18px 100% / calc(100% - 36px) 1px no-repeat;
 }
 .side-tab {
   min-height: calc(38px * var(--density));
@@ -347,7 +350,7 @@ dialog > .sheet-title { margin-bottom: 10px; }
   background:
     var(--cover) 18px 0 / var(--col) 1px no-repeat local,
     var(--cover) 18px 100% / var(--col) 1px no-repeat local,
-    var(--edge) 18px 0 / var(--col) 1px no-repeat scroll,
+    var(--edge-top, var(--edge)) 18px 0 / var(--col) 1px no-repeat scroll,
     var(--edge) 18px 100% / var(--col) 1px no-repeat scroll;
 }
 /* Sized from the panel, so any scrollbar width ends level with the close. */
@@ -358,6 +361,8 @@ dialog > .sheet-title { margin-bottom: 10px; }
 /* Always a scrollbar, so tabs do not shift sideways; the track is drawn since
    a short tab has no thumb. */
 #sidebar .side-body { overflow: hidden scroll; }
+/* The tabs' own line is there already. Landscape has none (landscape.css). */
+#sidebar { --edge-top: none; }
 #sidebar .side-body::-webkit-scrollbar-track {
   background: var(--rule);
   background-clip: padding-box;
@@ -390,6 +395,8 @@ dialog > .sheet-title { margin-bottom: 10px; }
 .rows :is(button, .check)[hidden] { display: none; }
 /* Nested rows start under the label: 10 + icon + gap. */
 :is(.fold-body, .reveal-body) { --row-in: 34px; }
+/* One with an icon hangs it in that indent, so the labels still line up. */
+:is(.fold-body, .reveal-body) :is(.btn-row button, .check, .field):has(> .ico, > span > .ico) { --row-in: 10px; }
 :is(.btn-row button, .rows .check, .rows .field > span, .advanced > summary) > .ico {
   flex: none;
   color: var(--ink-3);
@@ -565,6 +572,16 @@ dialog > .sheet-title { margin-bottom: 10px; }
   color: var(--ink-2);
 }
 .btn-row[role="group"] button[aria-pressed="true"] { color: var(--ink); }
+/* A line under Canvas / Feed / Playlist. Not a section of its own: landscape.css
+   stands this one in the second column whole. */
+.side-sec > .btn-row[role="group"] { position: relative; margin-bottom: 17px; }
+.side-sec > .btn-row[role="group"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -9px;
+  height: 1px;
+  background: var(--rule);
+}
 
 :root {
   /* Taller under a finger (mobile.css). */
@@ -611,6 +628,9 @@ dialog > .sheet-title { margin-bottom: 10px; }
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
+/* A tap on the name puts the slider back (nameResets(), ui/controls.ts). */
+.field-reset { cursor: pointer; }
+@media (hover: hover) { .field-reset:hover { text-decoration: underline; } }
 .rows .field:has(> input[type="range"]) {
   grid-template-columns: minmax(0, 1fr);
   padding-top: 6px;

@@ -161,9 +161,6 @@ export const deviceRatio = () =>
 /** The rung with a mouse. */
 const LOD_ZOOM = 0.4 * BASE_ZOOM;
 
-/** Below it a card is picture or paper only (zoom-tiny in the CSS). */
-const SWATCH_ZOOM = 0.1 * BASE_ZOOM;
-
 /** Grips go below this: a card is carried there, not sized (zoom-no-resize).
  *  .155 so a printed "15%" is past it. */
 const RESIZE_MIN_ZOOM = 0.155 * BASE_ZOOM;
@@ -950,7 +947,6 @@ export class Viewport {
   _rungs(z: number) {
     this.world.classList.toggle('zoom-far', z < farZoom());
     this.world.classList.toggle('zoom-no-resize', z < (onTouch() ? RESIZE_MIN_ZOOM_TOUCH : RESIZE_MIN_ZOOM));
-    this.world.classList.toggle('zoom-tiny', z < SWATCH_ZOOM);
     this.world.classList.toggle('zoom-grab', z < GRAB_ZOOM);
   }
 

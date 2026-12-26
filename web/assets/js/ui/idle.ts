@@ -1,7 +1,8 @@
-// Fades corner chrome after 15 s of inactivity, and the sidebar with it except
-// on a phone (chrome.css). Any pointer, key, wheel, or viewport change wakes it.
+// Fades corner chrome after 15 s of inactivity (chrome.css), never while the
+// sidebar is open. Any pointer, key, wheel, or viewport change wakes it.
 
 import type { Viewport } from '../canvas/viewport.ts';
+import { isOpen as isSidebarOpen } from './sidebar.ts';
 
 const IDLE_MS = 15000;
 
@@ -41,6 +42,8 @@ function poke(): void {
 }
 
 function check(): void {
+  // An open sidebar counts as activity, so closing it starts a full wait.
+  if (isSidebarOpen()) last = performance.now();
   const left = IDLE_MS - (performance.now() - last);
   // Skip rearm if within one frame of the deadline.
   if (left > 16) {

@@ -6,7 +6,7 @@
 import { board } from '../state.ts';
 import { cssMs, icon, makeEl as make, readToken, reducedMotion } from '../util.ts';
 import { isPatchPage } from '../page.ts';
-import { field, fieldStops } from './controls.ts';
+import { field, fieldStops, nameResets } from './controls.ts';
 import { setMarked } from './wordmark.ts';
 import {
   ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
@@ -153,22 +153,22 @@ function buildSection(spec: Section) {
   let run: Reveal | null = null;
   // `belowFold` rows, held back until the fold is in, so they stay in view
   // under its summary whether it is open or shut.
-  const below: HTMLElement[] = [];
+  const below = document.createDocumentFragment();
   building = spec;
   for (const c of spec.controls) {
     const node = buildControl(c);
     if (!node) continue;
-    if (c.belowFold) { below.push(node); continue; }
+    const side = c.belowFold ? below : c.advanced ? foldBody(fold ??= buildFold(spec)) : el;
     if (!c.reveal) run = null;
     else if (!run) {
       const box = make('div', 'reveal-body');
       box.hidden = true;
-      el.append(box);
-      run = { box, specs: [], shown: null, running: null };
+      side.append(box);
+      run = { box, rows: [], shown: null, running: null };
       reveals.push(run);
     }
-    if (run) run.specs.push(c);
-    const host = c.advanced ? foldBody(fold ??= buildFold(spec)) : (run?.box ?? el);
+    if (run) run.rows.push({ c, node });
+    const host = run?.box ?? side;
         // A tip takes the row before it, so the (?) ends that row. Never a summary.
     const prev = host.lastElementChild;
     if (c.type === 'hint' && c.tip && prev && prev.tagName !== 'SUMMARY') {
@@ -178,7 +178,7 @@ function buildSection(spec: Section) {
   }
   building = null;
   if (fold) el.append(fold);
-  el.append(...below);
+  el.append(below);
   if (spec.id) sections.set(spec.id, el);
   return el;
 }
@@ -288,7 +288,7 @@ const foldBody = (details: HTMLDetailsElement) => details.querySelector<HTMLElem
 /** A run of `reveal` rows and their box. `shown` is null until the first paint,
  *  so a panel built open doesn't animate. */
 type Reveal = {
-  box: HTMLElement, specs: Control[], shown: boolean | null, running: Animation | null,
+  box: HTMLElement, rows: { c: Control, node: HTMLElement }[], shown: boolean | null, running: Animation | null,
 };
 const reveals: Reveal[] = [];
 
@@ -437,6 +437,15 @@ function buildRange(c: RangeControl) {
     input.addEventListener('input', () => {
       writeOut(c, input, out);
       set(+input.value);
+    });
+  }
+  const { reset } = c;
+  if (reset != null) {
+    // As a hand would move it, so an `external` row's own module hears it too.
+    nameResets(head, input, reset + (c.unit || ''), () => {
+      input.value = String(reset);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
   register(c, label, input, out);
@@ -611,7 +620,13 @@ export function paintPanel() {
   // row alone: the icon has to follow both.
   for (const { svg, live } of liveIcons) paintLead(svg, live);
     // After the rows are painted, so a box about to open measures current text.
-  for (const r of reveals) paintReveal(r, r.specs.some(s => controlVisible(s, c)));
+  for (const r of reveals) {
+    const wanted = r.rows.map(row => controlVisible(row.c, c));
+    const shown = wanted.includes(true);
+    // Left as they are in a box about to shut, or it would shut empty.
+    if (shown) r.rows.forEach((row, i) => { row.node.hidden = !wanted[i]; });
+    paintReveal(r, shown);
+  }
   for (const spec of SECTIONS) {
     const el = spec.id ? sections.get(spec.id) : null;
     if (!el) continue;

@@ -409,8 +409,19 @@ interface OwnedFile {
 /** Everything this application created and has not already thrown away. */
 const owned = () => listing<OwnedFile>('trashed = false', 'id,parents');
 
-/** Move one file to the person's Drive trash. See the note above on why not delete. */
+/** Undo publish(). A trashed file is still served to anyone with its link. */
+async function unpublish(id: string): Promise<void> {
+  const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, {
+    method: 'DELETE', headers: { Authorization: auth() },
+  });
+  // 404: it was never public.
+  if (!res.ok && res.status !== 404) throw await failure(res, 'Google Drive would not stop sharing a file');
+}
+
+/** Move one file to the person's Drive trash. See the note above on why not delete.
+ *  Unpublished first, so a failure leaves it listed and it can be tried again. */
 async function trash(id: string): Promise<void> {
+  await unpublish(id);
   const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { Authorization: auth(), 'Content-Type': 'application/json' },

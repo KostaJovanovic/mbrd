@@ -57,6 +57,8 @@ export type BoardSettings = {
   snap: boolean;
   web: boolean;
   hud: boolean;
+  /** The scale bar over the zoom buttons (ui/scalebar.ts). */
+  ruler: boolean;
   tilt: boolean;
   gridStyle: string;
   gridStep: number;
@@ -156,7 +158,7 @@ export const MAX_CUSTOM_PARTS = 60;
 import { uid, isHash, isRecord, baseName, META_HASH_KEYS } from './util.ts';
 import { MIN_SIZE, MAX_SIZE } from './geometry.ts';
 import { DEFAULT_SCALE } from './measure.ts';
-import { splitAppearance, mergeAppearance } from './layout-settings.ts';
+import { splitAppearance, mergeAppearance, MOBILE_APPEARANCE_VARS } from './layout-settings.ts';
 import type { Look } from './layout-settings.ts';
 import { bus, tagFilter } from './board-store.ts';
 
@@ -187,6 +189,7 @@ export const DEFAULT_SETTINGS: BoardSettings = {
   // Named `web` for backward compat with older builds.
   web: true,
   hud: false,
+  ruler: false,
   // Cards rest at the tier's lean. False stands them square (Look, Tilt cards).
   tilt: true,
   gridStyle: 'dots',
@@ -214,10 +217,7 @@ export const MOBILE_COLUMN_OPTIONS = [6, 8];
 export const MOBILE_TOP_ROWS = 6;
 export const MOBILE_MIN_ROWS = 25;
 export const MOBILE_BOTTOM_ROWS = 15;
-export const MOBILE_APPEARANCE_VARS = Object.freeze({
-  '--grid-alpha': '0.20',
-  '--grid-dot': '1px',
-});
+export { MOBILE_APPEARANCE_VARS };
 
 // Keeps one trailing space so typing a second word works.
 export function cleanBoardTitleDraft(value: unknown) {

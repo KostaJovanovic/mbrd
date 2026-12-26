@@ -227,7 +227,7 @@ filename supplies one and is decoded the same way.
   "title": "Kitchen",
   "view": { "pan": { "x": 0, "y": 0 }, "zoom": 1 },
   "settings": {
-    "grid": true, "axes": true, "snap": false, "hud": true,
+    "grid": true, "axes": true, "snap": false, "hud": true, "ruler": false,
     "gridStyle": "dots",
     "gridStep": 64,
     "spacing": 32,
@@ -288,6 +288,14 @@ only then, and anything but `true` reads as light, the default. The pigments in
 `vars` stay the light ones either way; the dark twins are worked out on screen.
 A reader that ignores it opens the board light. Additive, no `version` bump.
 
+`palette` is `neutral`, `papyrus`, `absinthe`, `tearose` or `orca`. **An empty or
+missing one means Papyrus**, the stylesheet's bare `:root`, as it did when every
+board without a name was one; a new board says `neutral`. `whimsy` is `0`
+(Softish), `1` (Middle, and what a missing one reads as) or `2` (Harsh). `auto`
+is `false` when the board may not take its colours from its pictures; absent
+means it may, which is the Dynamic palette. `derived` is `true` when the pigments
+in `vars` came from the pictures and not from a hand.
+
 `mobileHeader` is the typography of the board's name, shared by the Mobile
 masthead and the Desktop title card. It is **board-level** (one style for both
 layouts). Files written before it moved here carry it under `settings.mobileHeader`
@@ -317,7 +325,8 @@ unreadable reads as `12`; a count above 24 reads as `24`.
 
 `0` is the slider's stop past the top rather than a count below its bottom: 24
 is the highest number of sources the sampler reads by default, and `0` lifts
-that ceiling instead of naming a bigger number. An older reader that clamps this
+that ceiling instead of naming a bigger number. The app still stops at the newest
+120. An older reader that clamps this
 field to `[1, 24]` will read `0` as `1` and take its colours from the newest
 picture alone: a duller palette, not a broken board.
 

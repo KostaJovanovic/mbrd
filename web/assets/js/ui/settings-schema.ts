@@ -23,7 +23,11 @@ import {
 } from '../quality.ts';
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
-import { chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperOpacity } from './wallpaper.ts';
+import {
+  chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperOpacity, DEFAULT_OPACITY,
+} from './wallpaper.ts';
+import { DEFAULT_SETTINGS } from '../board-model.ts';
+import { DEFAULT_PALETTE_SOURCES } from '../board-schema.ts';
 import { customNumber, pieceByName, tierSwitch } from './wallpaper-pieces.ts';
 import { DEFAULT_WHIMSY, WHIMSY } from './look.ts';
 import {
@@ -87,8 +91,10 @@ type Common = {
   /** Shown greyed: the look in force already decides it (Tilt cards at Harsh). */
   idle?: (ctx: Ctx) => boolean,
   /** Consecutive rows carrying this share one box that slides open and shut
-   *  (slideBox(), ui/panel.ts). Their `when` should agree. */
+   *  (slideBox(), ui/panel.ts), up while any of them is wanted. */
   reveal?: boolean,
+  /** The same setting as a row in another tab: the S box lists only that one. */
+  repeat?: true,
   /** Sinks the control into its section's one fold. */
   advanced?: boolean,
   /** Drawn after the section's fold, outside it, so it shows with the fold shut. */
@@ -109,6 +115,8 @@ export type CheckControl = Common & {
 export type RangeControl = Common & {
   type: 'range', label: string,
   min?: number, max?: number, step?: number, unit?: string, value?: number,
+  /** Where a tap on the row's name puts it back. */
+  reset?: number,
   /** A dial whose stops are named underneath rather than printed as a number. */
   silent?: boolean,
   stops?: readonly string[],
@@ -177,7 +185,7 @@ const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
 }));
 
 /** The icon each row leads with, by control id, button command or `fold:` +
- *  section id. Rows inside a fold have none. */
+ *  section id. Few rows inside a fold have one. */
 export const ICONS: Record<string, string> = {
   'install-update': 'i-download',
   save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards',
@@ -185,7 +193,7 @@ export const ICONS: Record<string, string> = {
   arrangement: 'i-layout', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
   'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
-  inventory: 'i-contents', 'add-style-tile': 'i-style-tile',
+  inventory: 'i-contents', collage: 'i-cut-out', 'add-style-tile': 'i-style-tile',
   'connect-gdrive': 'i-cloud', 'cloud-sync': 'i-cloud', 'cloud-push': 'i-sync',
   'cloud-open': 'i-download', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
   'cloud-sign-out': 'i-log-out', 'fold:cloud': 'i-sliders',
@@ -195,8 +203,8 @@ export const ICONS: Record<string, string> = {
   'opt-dark': 'i-moon', 'opt-wallpaper': 'i-picture', 'wallpaper-choose': 'i-flower',
   'wallpaper-remove': 'i-close', 'opt-wallpaper-tone': 'i-swatch', 'opt-wallpaper-match': 'i-swatch',
   'fold:appearance': 'i-sliders',
-  'opt-grid': 'i-grid', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
-  'opt-web': 'i-connect', 'toggle-paper': 'i-paper',
+  'opt-grid': 'i-grid', 'opt-snap-look': 'i-snap', 'opt-axes': 'i-axes', 'opt-hud': 'i-readout',
+  'opt-ruler': 'i-ruler', 'opt-web': 'i-connect', 'toggle-paper': 'i-paper',
 
   'opt-quality': 'i-gauge', 'fold:quality': 'i-sliders',
   'opt-vision': 'i-colours', 'opt-vision-sim': 'i-eye',
@@ -205,6 +213,7 @@ export const ICONS: Record<string, string> = {
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
   'opt-auto-updates': 'i-sync', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
+  'debug-drawing': 'i-draw',
   'clear-data': 'i-delete',
 };
 
@@ -228,6 +237,7 @@ export const LIVE_ICONS: Record<string, LiveIcon> = {
   // 0 to 1 along the row's own slider.
   spacing: { state: () => board.settings.spacing / 200, part: 'i-spacing-card' },
   'opt-snap': { state: () => +board.settings.snap, swap: ['i-snap', 'i-snap-on'] },
+  'opt-snap-look': { state: () => +board.settings.snap, swap: ['i-snap', 'i-snap-on'] },
   'opt-web': { state: () => +(board.settings.web !== false), swap: ['i-connect-off', 'i-connect'] },
   'toggle-paper': { state: () => +board.settings.paperLandscape },
 };
@@ -244,6 +254,14 @@ export const TABS = [
 const desktop =(ctx: Ctx) => !ctx.mobile;
 /** The wallpaper switch the whimsy dial's current tier reads (ui/wallpaper-pieces.ts). */
 const wallpaperKey = () => tierSwitch(board.settings.appearance.whimsy ?? DEFAULT_WHIMSY);
+const wallpaperOn = () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; };
+
+/** Snap to grid is in two tabs: with Layout, and with the grid it snaps to. */
+const snapRow = (id: string): CheckControl => ({
+  id, type: 'check', label: 'Snap to grid', needsBoard: true, when: desktop,
+  get: () => !!board.settings.snap,
+  set: v => setSetting('snap', v),
+});
 
 /** The long side of the box round every item - the board's own extent. */
 function spread() {
@@ -264,8 +282,8 @@ function paperHint() {
     : '';
 }
 
-/** A sheet is up: every other row in the Paper section asks this. Never on
- *  Mobile, where setSetting refuses the sheet keys. */
+/** A sheet is up: every paper row but the button that raises it asks this. Never
+ *  on Mobile, where setSetting refuses the sheet keys. */
 const paperUp = (ctx: Ctx) => !ctx.mobile && board.settings.paperShow;
 
 /** Every section, in tab order. The builder lifts `advanced` controls into one
@@ -346,27 +364,10 @@ export const SECTIONS: Section[] = [
             ? 'Back to the canvas'
             : 'Open the board’s audio as a player') },
       ] },
-      // Two catalogues: Mobile only orders what its column packer meets. From
-      // here down rows need a board; the View row above does not, since it is
-      // how a changelog reader leaves.
-      { id: 'arrangement', type: 'picker', label: 'Layout', needsBoard: true,
-        options: ctx => (ctx.mobile ? MOBILE_ARRANGEMENTS : ARRANGEMENTS)
-          .map(a => ({ value: a.id, label: a.label })),
-        get: () => board.arrangement,
-        set: v => setArrangement(v) },
-      { type: 'buttons', needsBoard: true, when: desktop,
-        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
-          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
-            title: () => 'Push overlapping cards apart, keeping where they are' }] },
-      // Canvas only: the Feed packs at a fixed gap with no grid. Spacing is
-      // edge-to-edge world px, used by the next Rearrange.
-      { id: 'spacing', type: 'range', label: 'Spacing', needsBoard: true, when: desktop,
-        min: 0, max: 200, step: 4, unit: 'px',
-        get: () => board.settings.spacing,
-        set: v => setSetting('spacing', v) },
-      { id: 'opt-snap', type: 'check', label: 'Snap to grid', needsBoard: true, when: desktop,
-        get: () => !!board.settings.snap,
-        set: v => setSetting('snap', v) },
+      // From here down rows need a board; the View row above does not, since it
+      // is how a changelog reader leaves. Most are canvas only: the Feed packs
+      // at a fixed gap with no grid.
+      snapRow('opt-snap'),
       // On the grid only. The board's default; an item can override it.
       { id: 'opt-mediafit', type: 'check', label: 'Crop photos to the grid',
         needsBoard: true, when: ctx => desktop(ctx) && !!board.settings.snap,
@@ -377,6 +378,21 @@ export const SECTIONS: Section[] = [
         needsBoard: true, when: ctx => desktop(ctx) && !board.titleHidden,
         get: () => keepsBelowTitle(),
         set: v => setSetting('belowTitle', v ? 'on' : 'off') },
+      // Two catalogues: Mobile only orders what its column packer meets.
+      { id: 'arrangement', type: 'picker', label: 'Layout', needsBoard: true,
+        options: ctx => (ctx.mobile ? MOBILE_ARRANGEMENTS : ARRANGEMENTS)
+          .map(a => ({ value: a.id, label: a.label })),
+        get: () => board.arrangement,
+        set: v => setArrangement(v) },
+      // Edge-to-edge world px, used by the next Rearrange.
+      { id: 'spacing', type: 'range', label: 'Spacing', needsBoard: true, when: desktop,
+        min: 0, max: 200, step: 4, unit: 'px', reset: DEFAULT_SETTINGS.spacing,
+        get: () => board.settings.spacing,
+        set: v => setSetting('spacing', v) },
+      { type: 'buttons', needsBoard: true, when: desktop,
+        buttons: [{ cmd: 'rearrange', label: 'Rearrange everything', closesPanel: true },
+          { cmd: 'nudgeBoard', label: 'Nudge board', closesPanel: true,
+            title: () => 'Push overlapping cards apart, keeping where they are' }] },
     ],
   },
 
@@ -397,14 +413,14 @@ export const SECTIONS: Section[] = [
         { cmd: 'tour-edit', label: 'Create tour',
           closesPanel: true, when: () => !tourStops(),
           title: () => 'Number the cards on the board, in the order they are seen' },
-        { cmd: 'tour-start', label: 'Take the tour',
-          closesPanel: true, when: () => tourStops() > 0,
-          title: () => `${tourStops()} stops, in order` },
         // Only a starting value: ui/tour-edit writes the attribute itself, since
         // opening the editor repaints no panel.
         { cmd: 'tour-edit', label: 'Edit the tour', ariaPressed: 'false',
           closesPanel: true, when: () => tourStops() > 0,
           title: () => 'Number the cards on the board, in the order they are seen' },
+        { cmd: 'tour-start', label: 'Take the tour',
+          closesPanel: true, when: () => tourStops() > 0,
+          title: () => `${tourStops()} stops, in order` },
       ] },
       // The only way to Optimize from this panel: the sheet's footer offers it.
       { type: 'buttons', buttons: [
@@ -412,6 +428,7 @@ export const SECTIONS: Section[] = [
           title: () => 'Counts, weights and the heaviest files. A row takes you to the card' },
       ] },
       { type: 'buttons', buttons: [
+        { cmd: 'collage', label: 'Collage letters', closesPanel: true },
         { cmd: 'add-style-tile', label: 'Add style tile', closesPanel: true,
           title: () => (selectionSize()
             ? 'The palette, the faces and the cards you have selected'
@@ -485,11 +502,6 @@ export const SECTIONS: Section[] = [
         // specimen of the tier it names, set in that tier's own face.
         stopsId: 'whimsy-stop-labels',
         stops: WHIMSY },
-      // Greyed at Harsh, which stands every card square (quality.css). The Feed
-      // does not tilt.
-      { id: 'opt-tilt', type: 'check', label: 'Tilt cards', needsBoard: true, when: desktop,
-        idle: () => board.settings.appearance.whimsy === 2,
-        get: () => board.settings.tilt !== false, set: v => setSetting('tilt', v) },
       // 'dynamic' (the board's own pictures) and 'custom' are DYNAMIC and CUSTOM in
       // ui/appearance-controls.ts; tests/settings-panel.test.js holds the strings
       // together.
@@ -510,28 +522,29 @@ export const SECTIONS: Section[] = [
       // MAX_SOURCES, and stores the last stop, "Every photo", as 0.
       { id: 'opt-palette-sources', type: 'range', label: 'Pictures used', needsBoard: true,
         external: true, ownVisibility: true, fieldId: 'palette-sources-field',
-        min: 1, max: 25, step: 1, value: 12 },
+        min: 1, max: 25, step: 1, value: DEFAULT_PALETTE_SOURCES, reset: DEFAULT_PALETTE_SOURCES },
       // Saved in the board's look. Idle without color-mix() (ui/scheme.ts).
       { id: 'opt-dark', type: 'check', label: 'Dark theme', idle: () => !canDark(),
         get: () => board.settings.appearance.dark === true, set: v => setDark(v) },
       // The pieces at the window's edges (ui/wallpaper.ts): a switch per whimsy
       // tier, on by default only at Softish. This row is the current tier's.
       { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics',
-        get: () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; },
+        get: wallpaperOn,
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
-      { type: 'buttons', buttons: [
+      // The rest is about the pieces, so it slides away with them.
+      { type: 'buttons', when: wallpaperOn, reveal: true, buttons: [
         { cmd: 'wallpaper-choose', label: 'Set wallpaper' },
         { cmd: 'wallpaper-remove', label: 'Remove this one', when: () => !!customNumber(chosenWallpaper()),
           title: () => 'Back to the pieces the palette picks' },
       ] },
       // There only while one of the board's own is on.
       { id: 'opt-wallpaper-tone', type: 'check', label: 'Tone it to the palette',
-        when: () => !!customNumber(chosenWallpaper()),
+        when: () => wallpaperOn() && !!customNumber(chosenWallpaper()), reveal: true,
         get: () => board.wallpaper.tone,
         set: v => setSetting('wallpaper', { ...board.wallpaper, tone: v }) },
       // A hand-picked piece: on, the board takes its family's colours.
       { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', needsBoard: true,
-        when: () => !!pieceByName(chosenWallpaper()),
+        when: () => wallpaperOn() && !!pieceByName(chosenWallpaper()), reveal: true,
         get: () => wallpaperMatched(),
         set: v => matchWallpaper(v) },
       // The two face menus.
@@ -552,59 +565,30 @@ export const SECTIONS: Section[] = [
   {
     id: 'board-grid', tab: 'look', title: 'Board & grid', needsBoard: true, column: true,
     controls: [
-      // Canvas only.
+      // All canvas only. Tilt is greyed at Harsh, which stands every card square
+      // (quality.css).
+      { id: 'opt-tilt', type: 'check', label: 'Tilt cards', when: desktop,
+        idle: () => board.settings.appearance.whimsy === 2,
+        get: () => board.settings.tilt !== false, set: v => setSetting('tilt', v) },
       { id: 'opt-grid', type: 'check', label: 'Show grid', when: desktop,
         get: () => !!board.settings.grid, set: v => setSetting('grid', v) },
+      { ...snapRow('opt-snap-look'), repeat: true },
       { id: 'opt-axes', type: 'check', label: 'Show axes', when: desktop,
         get: () => !!board.settings.axes, set: v => setSetting('axes', v) },
       { id: 'opt-hud', type: 'check', label: 'Show readout', when: desktop,
         get: () => !!board.settings.hud, set: v => setSetting('hud', v) },
+      // ui/scalebar.ts.
+      { id: 'opt-ruler', type: 'check', label: 'Show ruler', when: desktop,
+        get: () => !!board.settings.ruler, set: v => setSetting('ruler', v) },
       // Still `settings.web` in the file: older builds read that key.
       { id: 'opt-web', type: 'check', label: 'Show connections', when: desktop,
         get: () => board.settings.web !== false, set: v => setSetting('web', v) },
     ],
   },
   {
-    // Dragging the sheet's corners is how settings.scale gets set.
-    id: 'real-size', tab: 'look', title: 'Paper', needsBoard: true,
-    controls: [
-      // Desktop only: setSetting() refuses the sheet keys on Mobile.
-      { id: 'paper-show', type: 'buttons', when: desktop, buttons: [
-        { cmd: 'toggle-paper', label: 'Show paper',
-          says: () => (board.settings.paperShow ? 'Hide paper' : 'Show paper') },
-      ] },
-      { id: 'opt-paper', type: 'picker', label: 'Paper outline', when: paperUp, reveal: true,
-        options: () => PAPERS.map(p => ({ value: p.id, label: p.label })),
-        get: () => board.settings.paper, set: v => setSetting('paper', v) },
-      { id: 'paper-orient', type: 'buttons', when: paperUp, reveal: true,
-        ariaLabel: 'Paper orientation', group: true,
-        buttons: [
-          { orient: 'portrait', label: 'Portrait',
-            pressed: () => !board.settings.paperLandscape },
-          { orient: 'landscape', label: 'Landscape',
-            pressed: () => !!board.settings.paperLandscape },
-        ] },
-      // Off by default: dragging the corners changes the whole board's scale.
-      { id: 'opt-paper-resize', type: 'check', label: 'Resize by its corners',
-        when: paperUp, reveal: true,
-        get: () => !!board.settings.paperResize, set: v => setSetting('paperResize', v) },
-      { id: 'paper-hint', type: 'hint', when: paperUp, reveal: true, text: paperHint },
-      { id: 'opt-units', type: 'picker', label: 'Units', when: paperUp, reveal: true,
-        options: () => [
-          { value: 'metric', label: 'Millimetres, centimetres, metres' },
-          { value: 'imperial', label: 'Inches and feet' },
-        ],
-        get: () => board.settings.units, set: v => setSetting('units', v) },
-      // Settings are not on the undo stack, so a lost scale needs a way back.
-      { type: 'buttons', when: paperUp, reveal: true, buttons: [
-        // Not "Reset size": the item menu's row of that name does something else.
-        { cmd: 'reset-scale', label: 'Reset scale' },
-      ] },
-      { id: 'scale-hint', type: 'hint', when: paperUp, reveal: true,
-        text: () => (board.items.length
-          ? `Everything on this board fits in ${formatLength(spread(), board.settings.scale, board.settings.units)}.`
-          : 'Drop something in, then measure the board from it.') },
-    ],
+    // ui/app-icon.ts fills the slot. Per device.
+    id: 'app-icon', tab: 'look', fold: 'App icon', foldId: 'app-icon-fold', needsBoard: true,
+    controls: [{ id: 'app-icons', type: 'slot', advanced: true }],
   },
 
   // --- System ------------------------------------------------------------
@@ -637,38 +621,25 @@ export const SECTIONS: Section[] = [
         options: () => SHARPNESS_STEPS.map(s => ({ value: String(s.px), label: s.label })),
         get: () => String(quality.sharpness),
         set: v => setQualityOverride('sharpness', +v) },
-      // A trade: fewer per frame is a smoother zoom and a slower fill-in.
-      { id: 'q-build', type: 'picker', label: 'Cards built per frame', advanced: true,
-        options: () => BUILD_STEPS.map(s => ({ value: String(s.n), label: s.label })),
-        get: () => String(quality.build),
-        set: v => setQualityOverride('build', +v) },
       { type: 'buttons', advanced: true,
         buttons: [{ cmd: 'reset-quality', label: 'Reset' }] },
     ],
   },
   {
-    // Per device (ui/colour-vision.ts). The first row adapts the interface, the
-    // second shows the board as that vision sees it.
+    // Per device (ui/colour-vision.ts). Adapts the interface; the Debug fold's
+    // "Show the board as" shows the board as that vision sees it.
     id: 'vision', tab: 'system', title: 'Colour vision',
     controls: [
       { id: 'opt-vision', type: 'picker', label: 'Colour vision',
         options: () => VISIONS.map(v => ({ value: v.value, label: v.label })),
         get: () => visionMode(), set: v => setVisionMode(v) },
-      { id: 'opt-vision-sim', type: 'picker', label: 'Show the board as',
-        options: () => VISIONS.map(v => ({ value: v.value, label: v.value ? `Seen with ${v.label.toLowerCase()}` : v.label })),
-        get: () => visionSimulated(), set: v => setVisionSimulated(v) },
     ],
   },
   {
-    // ui/app-icon.ts fills the slot. Per device.
-    id: 'app-icon', tab: 'system', fold: 'App icon', foldId: 'app-icon-fold', needsBoard: true,
-    controls: [{ id: 'app-icons', type: 'slot', advanced: true }],
-  },
-  {
-    // Per device (controls.ts). Canvas only: the Feed has one axis.
-    id: 'controls', tab: 'system', title: 'Controls', when: desktop,
+    // The wheel is per device (controls.ts) and canvas only: the Feed has one axis.
+    id: 'controls', tab: 'system', title: 'Controls',
     controls: [
-      { id: 'opt-wheel', type: 'picker', label: 'Mouse wheel',
+      { id: 'opt-wheel', type: 'picker', label: 'Mouse wheel', when: desktop,
         options: () => [
           { value: 'zoom', label: 'Zooms the board' },
           { value: 'scroll', label: 'Pans the board, Ctrl zooms' },
@@ -678,8 +649,10 @@ export const SECTIONS: Section[] = [
         ],
         get: () => wheelMode(), set: v => setWheelMode(v) },
       // A trackpad pans and pinch-zooms whatever the wheel is set to (readWheel()).
-      { id: 'opt-wheel-reverse', type: 'check', label: 'Reverse zoom direction',
+      { id: 'opt-wheel-reverse', type: 'check', label: 'Reverse zoom direction', when: desktop,
         get: () => zoomReversed(), set: v => setZoomReversed(v) },
+      // The list is a sheet of its own (ui/shortcuts.ts), too long for a panel.
+      { type: 'buttons', buttons: [{ cmd: 'shortcuts', label: 'Shortcuts', accel: '?' }] },
     ],
   },
   {
@@ -695,9 +668,9 @@ export const SECTIONS: Section[] = [
           title: () => 'Save and load the page again' },
       ] },
       { type: 'buttons', buttons: [
-        { cmd: 'board-safe', label: 'Is my work safe?',
-          title: () => (isDesktop() ? 'Whether the board on screen is written to its file'
-            : 'Whether the board on screen is kept in this browser, and what would lose it') },
+        { cmd: 'board-safe', label: 'Is my work saved?',
+          title: () => (isDesktop() ? 'Whether the board on screen is written to its file, and where boards are kept'
+            : 'Whether the board on screen is kept in this browser, what would lose it, and the space it takes') },
       ] },
       { type: 'buttons', buttons: [
         // A navigation in the same tab (patchNotes, commands/view.ts).
@@ -724,11 +697,6 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    // The list is a sheet of its own (ui/shortcuts.ts), too long for a panel.
-    id: 'keys', tab: 'system', title: 'Keyboard shortcuts',
-    controls: [{ type: 'buttons', buttons: [{ cmd: 'shortcuts', label: 'Shortcuts', accel: '?' }] }],
-  },
-  {
     // Development aids, folded and last.
     id: 'debug', tab: 'system', fold: 'Debug', foldId: 'debug-fold', needsBoard: true,
     controls: [
@@ -750,23 +718,65 @@ export const SECTIONS: Section[] = [
         // Drawing is held back while unfinished (canvas/pen.ts).
         { cmd: 'debug-drawing', label: 'Enable drawing',
           pressed: () => drawingEnabled() },
-        { cmd: 'collage', label: 'Collage letters', closesPanel: true },
       ] },
+      // Paper. Dragging the sheet's corners is how settings.scale gets set.
+      // Desktop only: setSetting() refuses the sheet keys on Mobile.
+      { id: 'paper-show', type: 'buttons', advanced: true, when: desktop, buttons: [
+        { cmd: 'toggle-paper', label: 'Show paper',
+          says: () => (board.settings.paperShow ? 'Hide paper' : 'Show paper') },
+      ] },
+      { id: 'opt-paper', type: 'picker', label: 'Paper outline', advanced: true, when: paperUp, reveal: true,
+        options: () => PAPERS.map(p => ({ value: p.id, label: p.label })),
+        get: () => board.settings.paper, set: v => setSetting('paper', v) },
+      { id: 'paper-orient', type: 'buttons', advanced: true, when: paperUp, reveal: true,
+        ariaLabel: 'Paper orientation', group: true,
+        buttons: [
+          { orient: 'portrait', label: 'Portrait',
+            pressed: () => !board.settings.paperLandscape },
+          { orient: 'landscape', label: 'Landscape',
+            pressed: () => !!board.settings.paperLandscape },
+        ] },
+      // Off by default: dragging the corners changes the whole board's scale.
+      { id: 'opt-paper-resize', type: 'check', label: 'Resize by its corners',
+        advanced: true, when: paperUp, reveal: true,
+        get: () => !!board.settings.paperResize, set: v => setSetting('paperResize', v) },
+      { id: 'paper-hint', type: 'hint', advanced: true, when: paperUp, reveal: true, text: paperHint },
+      { id: 'opt-units', type: 'picker', label: 'Units', advanced: true, when: paperUp, reveal: true,
+        options: () => [
+          { value: 'metric', label: 'Millimetres, centimetres, metres' },
+          { value: 'imperial', label: 'Inches and feet' },
+        ],
+        get: () => board.settings.units, set: v => setSetting('units', v) },
+      // Settings are not on the undo stack, so a lost scale needs a way back.
+      { type: 'buttons', advanced: true, when: paperUp, reveal: true, buttons: [
+        // Not "Reset size": the item menu's row of that name does something else.
+        { cmd: 'reset-scale', label: 'Reset scale' },
+      ] },
+      { id: 'scale-hint', type: 'hint', advanced: true, when: paperUp, reveal: true,
+        text: () => (board.items.length
+          ? `Everything on this board fits in ${formatLength(spread(), board.settings.scale, board.settings.units)}.`
+          : 'Drop something in, then measure the board from it.') },
+      // ui/colour-vision.ts, per device.
+      { id: 'opt-vision-sim', type: 'picker', label: 'Show the board as', advanced: true,
+        options: () => VISIONS.map(v => ({ value: v.value, label: v.value ? `Seen with ${v.label.toLowerCase()}` : v.label })),
+        get: () => visionSimulated(), set: v => setVisionSimulated(v) },
+      // A trade: fewer per frame is a smoother zoom and a slower fill-in. The
+      // Quality section's Reset clears it.
+      { id: 'q-build', type: 'picker', label: 'Cards built per frame', advanced: true,
+        options: () => BUILD_STEPS.map(s => ({ value: String(s.n), label: s.label })),
+        get: () => String(quality.build),
+        set: v => setQualityOverride('build', +v) },
       // To judge the palette-tinted shadows against (ui/shade.ts).
       { id: 'opt-neutral-shadows', type: 'check', label: 'Black shadows', advanced: true,
         get: () => neutralShadows(),
         set: v => setNeutralShadows(v) },
       { id: 'opt-wallpaper-opacity', type: 'range', label: 'Wallpaper opacity', advanced: true,
-        min: 0, max: 100, step: 5, unit: '%',
+        min: 0, max: 100, step: 5, unit: '%', reset: DEFAULT_OPACITY,
         get: () => wallpaperOpacity(),
         set: v => setWallpaperOpacity(v) },
-      // Readouts as buttons: the panel repaints on nothing that would keep live
-      // numbers current. Each answers in a toast and the console.
+      // A readout as a button: the panel repaints on nothing that would keep a
+      // live number current. It answers in a toast and the console.
       { type: 'buttons', advanced: true, buttons: [
-        // In the apps a board is a file, so the question is where they are.
-        { cmd: 'storage-state', label: 'Storage', when: () => !isDesktop() },
-        { cmd: 'storage-state', label: 'Boards folder', when: isDesktop },
-        { cmd: 'board-weight', label: 'What this board weighs' },
         { cmd: 'history-state', label: 'How much can be undone' },
       ] },
       // Outside the fold, so always last; three presses arm it (armClear).

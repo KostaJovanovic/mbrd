@@ -236,7 +236,9 @@ function normalizeSettings(raw: unknown, mode: LayoutMode): BoardSettings {
   // rather than two ternaries inside a literal.
   const floor = mode === 'mobile' ? MOBILE_APPEARANCE_VARS : {};
   const filed = isRecord(appearance.vars) ? appearance.vars : {};
-  const vars = { ...floor, ...filed };
+  // The floor last: it is grid values only, and a board's own are from sliders
+  // that are gone (RETIRED_VARS, ui/look.ts).
+  const vars = { ...filed, ...floor };
   // A sheet id has to be a string before it can be one of PAPERS - and anything
   // that is not one fails the same lookup it always failed, arriving at the
   // same empty string.

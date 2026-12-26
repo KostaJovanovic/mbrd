@@ -764,7 +764,9 @@
   .pl-play:hover { background: var(--accent-press); }
   .pl-shuffle:hover { background: color-mix(in srgb, var(--ink) 8%, var(--paper-3)); }
 }
-.pl-shuffle.is-on { color: var(--accent-text); }
+.pl-shuffle.is-on { color: var(--control-text); }
+/* What is on is ink in Neutral, and so is this at rest: filled, as a tick is. */
+:root[data-palette="neutral"] .pl-shuffle.is-on { background: var(--control); color: var(--control-fg); }
 .pl-play:active, .pl-shuffle:active { transform: scale(var(--btn-press)); }
 .pl-play .pl-ico, .pl-shuffle .pl-ico { display: inline-flex; }
 .pl-play svg, .pl-shuffle svg { width: 18px; height: 18px; }
@@ -873,7 +875,7 @@
 /* The bars take the number's place while it plays; over a cover they lie on it. */
 .pl-row.is-playing .pl-art.is-placeholder { color: transparent; }
 .is-placeholder > .pl-eq { background: none; }
-.is-placeholder > .pl-eq i { background: var(--accent-text); }
+.is-placeholder > .pl-eq i { background: var(--control-text); }
 .pl-main { flex: 1 1 auto; min-width: 0; }
 .pl-title {
   font-family: var(--font-body);
@@ -884,6 +886,8 @@
   text-overflow: ellipsis;
 }
 .pl-row.is-playing .pl-title { color: var(--accent-word); }
+/* Ink like the rest there, so it is told by its weight. */
+:root[data-palette="neutral"] .pl-row.is-playing .pl-title { color: var(--control-text); font-weight: 600; }
 /* Rename, in place (ui/playlist.ts renameRow). */
 .pl-row.is-renaming { cursor: default; }
 .pl-row.is-renaming .pl-title {
@@ -1077,7 +1081,7 @@
 /* :not(.pw-play): a paper wash would undo its fill. */
 .pw-btn:not(.pw-play):active { background: var(--paper-3); }
 .pw-btn:not(.pw-play):focus-visible { background: var(--paper-2); color: var(--ink); }
-.pw-btn.is-on { color: var(--accent-text); }
+.pw-btn.is-on { color: var(--control-text); }
 /* Flex, or the inline SVG rides the baseline and sits high. */
 .pw-btn .pw-ico { display: flex; }
 .pw-btn svg { display: block; width: 16px; height: 16px; }

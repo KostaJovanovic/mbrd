@@ -59,16 +59,20 @@ test('every button names a command that exists', () => {
 
 test('every row in the open has an icon, and every icon has a row', () => {
   // A row without one starts further left than its neighbours. Rows in a
-  // fold or a reveal run are set in instead, and a switch has only words.
-  const rows = new Set();
+  // fold or a reveal run are set in, so an icon there is a choice, and a
+  // switch has only words.
+  const rows = new Set(), every = new Set();
   for (const s of SECTIONS) {
     if (s.controls.some(c => c.advanced)) rows.add(`fold:${s.id}`);
     for (const c of s.controls) {
+      const keys = c.buttons ? c.buttons.map(b => b.cmd) : [c.id];
+      for (const key of keys) every.add(key);
       if (c.advanced || c.reveal || c.group || ['text', 'hint'].includes(c.type)) continue;
-      for (const key of c.buttons ? c.buttons.map(b => b.cmd) : [c.id]) rows.add(key);
+      for (const key of keys) rows.add(key);
     }
   }
-  assert.deepEqual([...rows].sort(), Object.keys(ICONS).sort());
+  assert.deepEqual([...rows].filter(key => !(key in ICONS)), [], 'rows with no icon');
+  assert.deepEqual(Object.keys(ICONS).filter(key => !rows.has(key) && !every.has(key)), [], 'icons with no row');
 });
 
 test('an icon that shows its setting has a drawing for every state', () => {
@@ -125,7 +129,8 @@ test('Mobile is shown the arrangement it has and nothing it has not', () => {
   // Without a sheet the paper rows are absent on Desktop too.
   board.settings.paperShow = true;
   for (const id of ['opt-paper', 'paper-orient', 'opt-paper-resize', 'paper-hint', 'opt-units',
-    'opt-web', 'spacing', 'opt-snap', 'opt-tilt', 'opt-grid', 'opt-axes', 'opt-hud']) {
+    'opt-web', 'spacing', 'opt-snap', 'opt-snap-look', 'opt-tilt', 'opt-grid', 'opt-axes', 'opt-hud',
+    'opt-ruler']) {
     assert.equal(controlVisible(byId(id), MOBILE), false, `${id} should be absent on Mobile`);
     assert.equal(controlVisible(byId(id), DESKTOP), true, `${id} should be present on Desktop`);
   }
@@ -182,12 +187,7 @@ test('a section that is all fold is all fold', () => {
         `${c.id || c.type} in ${s.id} would be drawn above that section's own summary`);
     }
   }
-  // Paper is a heading, not a fold: its rows are what the tab is opened for.
   assert.deepEqual(SECTIONS.filter(s => s.fold).map(s => s.id), ['app-icon', 'debug']);
-  const paper = SECTIONS.find(s => s.id === 'real-size');
-  assert.equal(paper.title, 'Paper');
-  assert.equal(paper.controls.some(c => c.advanced), false,
-    'a heading with every row folded under it is the fold it stopped being');
 });
 
 test('Clear everything is the last row of the tab, under the Debug fold', () => {
@@ -202,52 +202,52 @@ test('Clear everything is the last row of the tab, under the Debug fold', () => 
   assert.deepEqual(last.buttons.map(b => b.cmd), ['clear-data']);
 });
 
-// --- The Paper section's shape ---------------------------------------------
-// A button raises the sheet, and the rows about it are absent while it is down.
+// --- The paper rows' shape ------------------------------------------------
+// A button in Debug raises the sheet, and the rows about it are absent while it
+// is down.
 
-const paperSection = () => SECTIONS.find(s => s.id === 'real-size');
+const debugSection = () => SECTIONS.find(s => s.id === 'debug');
+
+/** The button and the run right after it. */
+const paperRows = () => {
+  const { controls } = debugSection();
+  const from = controls.findIndex(c => c.id === 'paper-show');
+  const to = controls.findIndex((c, i) => i > from && !c.reveal);
+  return controls.slice(from, to);
+};
 
 const rowName = c => c.id ?? c.buttons?.[0]?.cmd ?? c.type;
 
-test('the section is one button until there is a sheet, then all of it', () => {
-  const paper = paperSection();
+test('paper is one button until there is a sheet, then all of it', () => {
   const was = board.settings.paperShow;
-  // Everything but the button that raises the sheet - the scale half included.
-  const rows = paper.controls.filter(c => c.id !== 'paper-show');
+  const [button, ...rows] = paperRows();
+  assert.ok(rows.length > 5, 'the paper rows are not one run behind their button');
 
   board.settings.paperShow = false;
   for (const c of rows) {
     assert.equal(controlVisible(c, DESKTOP), false, `${rowName(c)} is on screen over no sheet`);
   }
-  assert.equal(controlVisible(paper.controls.find(c => c.id === 'paper-show'), DESKTOP), true,
+  assert.equal(controlVisible(button, DESKTOP), true,
     'the button that raises a sheet went down with the rows it raises');
 
   board.settings.paperShow = true;
   for (const c of rows) {
     assert.equal(controlVisible(c, DESKTOP), true, `${rowName(c)} did not come back with the sheet`);
     // Absence, not disabling.
-    assert.equal(controlEnabled(c, paper, DESKTOP), true, `${rowName(c)} came back greyed`);
+    assert.equal(controlEnabled(c, debugSection(), DESKTOP), true, `${rowName(c)} came back greyed`);
   }
   board.settings.paperShow = was;
 });
 
-test('the whole section comes down on Mobile, and nothing there misses it', () => {
+test('no paper row reaches Mobile', () => {
   // Mobile cannot raise a sheet and no Mobile surface reads settings.units.
-  const paper = paperSection();
   const was = board.settings.paperShow;
-
   for (const flag of [false, true]) {
     board.settings.paperShow = flag;
-    assert.equal(sectionVisible(paper, MOBILE), false,
-      `Paper is on screen on Mobile with paperShow ${flag}`);
-    for (const c of paper.controls) {
+    for (const c of paperRows()) {
       assert.equal(controlVisible(c, MOBILE), false, `${rowName(c)} reaches a phone`);
     }
   }
-
-  // Desktop keeps the heading with the sheet down.
-  board.settings.paperShow = false;
-  assert.equal(sectionVisible(paper, DESKTOP), true);
   board.settings.paperShow = was;
 });
 
@@ -255,30 +255,19 @@ test('the whole section comes down on Mobile, and nothing there misses it', () =
 // `reveal` rows share one box whose height slides (slideBox, ui/panel.ts).
 // Breaking a run loses the movement silently.
 
-test('every reveal run is consecutive and agrees on when it is there', () => {
+test('every reveal run can shut and stays on one side of the fold', () => {
   for (const s of SECTIONS) {
     let head = null;
     for (const c of s.controls) {
       if (!c.reveal) { head = null; continue; }
       const name = `${s.id}/${c.id ?? c.type}`;
-      // `advanced` would move the row into the fold's box.
-      assert.notEqual(c.advanced, true, `${name} is both reveal and advanced`);
       // Without a `when` the box never shuts.
       assert.equal(typeof c.when, 'function', `${name} reveals but is always there`);
-      if (!head) head = c;
-      // One predicate per run, or a row changes the height with no movement.
-      else assert.equal(c.when, head.when, `${name} does not share its run's when`);
+      head ??= c;
+      // The box goes where the run's first row does.
+      assert.equal(c.advanced, head.advanced, `${name} is not where its run is`);
     }
   }
-});
-
-test('the Paper rows are one run behind the button that raises them', () => {
-  const paper = paperSection();
-  // The button stays outside the box, or there is nothing to press.
-  assert.equal(paper.controls[0].id, 'paper-show');
-  assert.equal(paper.controls[0].reveal, undefined);
-  assert.equal(paper.controls.slice(1).every(c => c.reveal === true), true,
-    'a row after the button is outside the box and will not move with it');
 });
 
 test('the hint measures the sheet and never explains it', () => {
@@ -300,7 +289,7 @@ test('the hint measures the sheet and never explains it', () => {
 
 test('a row that depends on another sits right under it', () => {
   // Each changes with the row above it, which must be on screen.
-  for (const [id, parent] of [['opt-tilt', 'opt-whimsy'], ['opt-palette-sources', 'opt-palette'],
+  for (const [id, parent] of [['opt-palette-sources', 'opt-palette'],
     ['opt-mediafit', 'opt-snap']]) {
     const { controls } = SECTIONS.find(s => s.controls.some(c => c.id === id));
     assert.equal(controls[controls.findIndex(c => c.id === id) - 1].id, parent, id);

@@ -69,12 +69,11 @@ test('the values a look actually carries all survive', () => {
     '--paper': 'rgb(245, 238, 224)',
     '--ink-2': 'oklch(0.42 0.03 60)',
     '--radius': '13px',
-    '--grid-alpha': '0.18',
     '--density': '1.05',
     '--font-body': "'Geist', system-ui, sans-serif",
     '--shadow-1': '0 1px 2px rgba(0, 0, 0, 0.08)',
     '--ease-back': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-    '--sidebar-w': 'clamp(260px, 30%, 460px)',
+    '--leaf': 'clamp(2px, 30%, 14px)',
     '--select': 'color-mix(in srgb, #8a4b2a 60%, transparent)',
   };
   assert.deepEqual(safeVars(look), look);

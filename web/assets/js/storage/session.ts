@@ -578,6 +578,8 @@ async function storedAssets(stored: BoardLike) {
 export async function clearSession() {
   await idbClear('kv');
   await idbClear('assets');
+  // The other boards: their list went with `kv`, so nothing could open them.
+  await idbClear('library');
   // Matte cache too — a cut-out left after "clear everything" is that photo.
   await clearMatteCache();
 }
@@ -621,9 +623,11 @@ export async function clearAllData(): Promise<boolean> {
   }
   const answer = await d!.prompt({
     title: 'Clear everything?',
-    body: 'The board kept in this browser, everything in it, your cut-outs and '
-      + 'the look you set are all deleted, and mbrd starts over. Boards you '
-      + 'exported to a file are not touched.',
+    body: isDesktop()
+      ? 'All of mbrd, not just this board: its list of boards, your cut-outs '
+        + 'and every setting. Board files on this device stay.'
+      : 'All of mbrd, not just this board: every board in this browser, your '
+        + 'cut-outs and every setting. Boards exported to a file stay.',
     keep: board.items.length ? 'Export first' : '',
     cancel: 'Cancel',
     go: 'Delete it all',

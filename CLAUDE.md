@@ -343,10 +343,11 @@ Source Serif 4, Fraunces and Playfair are choices in the font menus.
   one state worth a test, because sign-in and upload both work and only the
   recipient's fetch fails, days later, with nothing to explain it.
   `canShareLink()` is the switch that keeps the rows absent rather than broken,
-  so either state is a legal checkout. The web pair ships filled (both are
-  origin-restricted and safe in the clear; the argument is in `config.ts`'s own
-  header); `GOOGLE_DESKTOP_CLIENT_ID` and its secret ship empty, which keeps
-  Drive out of the desktop app rather than broken in it. When both halves are
+  so either state is a legal checkout. The web pair, the desktop client and its
+  secret, and `GOOGLE_ANDROID_CLIENT` all ship filled, safe in the clear (the
+  argument is in `config.ts`'s own header). **The API key is restricted to the
+  Drive API and never by referrer**: the apps send none, and shared links would
+  stop opening in them. When both halves are
   present the test also checks they are the shape Google issues, which catches
   the usual paste of a client *secret* where the client id goes.
 - **A new class of asset reference** → `itemHashes()` / `timelineHashes()` **and**
@@ -475,6 +476,7 @@ explicitly**.
 ## Where the reasoning lives
 
 `research/docs/` holds the specifications:
+[`look.md`](research/docs/look.md) (read it before changing how anything looks),
 [`mbrd-format.md`](research/docs/mbrd-format.md),
 [`layout-settings.md`](research/docs/layout-settings.md),
 [`browser-support.md`](research/docs/browser-support.md),

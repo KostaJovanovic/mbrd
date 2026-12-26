@@ -6,7 +6,7 @@ rejected, rather than the outcome. The outcome is in the code.
 
 **`research/docs/` is the specification, and the rest is argument.** `docs/` is
 the current, authoritative description of what the app *is*: the architecture,
-the `.mbrd` format, the layout-settings split, the browser floor and the cloud.
+the look (`look.md`), the `.mbrd` format, the layout-settings split, the browser floor and the cloud.
 When `docs/` and the code disagree, the code wins.
 
 | directory | what it holds | is it current? |
@@ -74,13 +74,6 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
   PC, phone and the apps, why delete could not be reached, and a three-phase
   plan to make it behave like an app's. Built the same day; its "Built"
   section says where the build differs.
-- `look-2026-12-02.md`: why the app can read as AI-generated while its
-  whimsy, colour and words are deliberate and stay. The hypothesis is the stock
-  parts inside those choices (terracotta on cream, Playfair/Fraunces/Geist,
-  tracked italic capitals, the same polish everywhere, clip-art ornament), and
-  an experiment that tests each one side by side as a blind pick. Built
-  2026-12-02 in `research/look/` (the pick page, the screenshot script, the
-  options, hand-drawn sketches); waits on the maintainer's pick.
 - `performance-2026-12-23.md`: the performance audit across Windows, Android and
   the web: cards that stay mounted after zooming in are the main cause, then the
   shadow layers and the automatic palette, with a ranked list. Its status line

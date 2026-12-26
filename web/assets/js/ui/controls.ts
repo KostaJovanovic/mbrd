@@ -30,6 +30,15 @@ export function field(labelText: string, { out: wantOut = false }: { out?: boole
   return { label, head, out };
 }
 
+/** A tap on a slider's name puts the slider back. For a row built with `out`. */
+export function nameResets(head: HTMLElement, input: HTMLInputElement, to: string, reset: () => void): void {
+  const name = head.querySelector<HTMLElement>(':scope > span');
+  if (!name) return;
+  name.classList.add('field-reset');
+  name.title = `Back to ${to}`;
+  name.addEventListener('click', () => { if (!input.disabled) reset(); });
+}
+
 /** Named stops under a range track (not <datalist> — broken on custom tracks).
  * aria-hidden; screen reader gets names via aria-valuetext. `specimen` styles
  * each stop label (e.g. whimsy tiers set in their own tier). */

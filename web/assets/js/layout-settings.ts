@@ -11,6 +11,13 @@ export const PALETTE_TOKENS = [
 export const TYPOGRAPHY_TOKENS = ['--font-display', '--font-body'];
 const paletteToken = new Set([...PALETTE_TOKENS, ...TYPOGRAPHY_TOKENS]);
 
+/** The grid every Feed starts with. Here, not in board-model.ts, for ui/look.ts,
+ *  which the desktop title bar loads before its first paint. */
+export const MOBILE_APPEARANCE_VARS = Object.freeze({
+  '--grid-alpha': '0.20',
+  '--grid-dot': '1px',
+});
+
 /** The font menus' two bundled serifs without Cyrillic, with Piazzolla behind
  *  each for it. One string for the menu, the masthead and the
  *  mapping in ui/look.ts, so a board's stored choice matches its menu entry. */
@@ -35,10 +42,6 @@ export const AXIS_TOKENS = [
 
 /** Whimsy controls snap on Desktop; Mobile's grid is its own layout setting. */
 export const whimsyControlsSnap = (mode: string) => mode !== 'mobile';
-
-/** Some layout-local appearance controls still make sense on Desktop alone. */
-export const appearanceControlVisible = (name: string, mode: string) =>
-  name !== '--sidebar-w' || mode === 'desktop';
 
 /** Minimum pictures before auto-palette kicks in. Explicit Dynamic menu choice bypasses this. */
 export const AUTO_PALETTE_FLOOR = 3;

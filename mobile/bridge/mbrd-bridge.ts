@@ -9,6 +9,7 @@ import * as files from './files.ts';
 import * as lifecycle from './lifecycle.ts';
 import { call, listen } from './native.ts';
 import { installDownloads, installShare } from './share.ts';
+import { installSplash } from './splash.ts';
 import * as store from './store.ts';
 
 /** The states MbrdUpdate.java says, as platform.ts's UpdateOfferState names them. */
@@ -139,6 +140,7 @@ if (!BOOT.packaged) console.info(`[mbrd] Android shell ${BOOT.version ?? ''}, de
 installShare();
 installDownloads();
 lifecycle.installBack();
+installSplash();
 
 Object.defineProperty(window, 'mbrdDesktop', {
   value: Object.freeze(api),

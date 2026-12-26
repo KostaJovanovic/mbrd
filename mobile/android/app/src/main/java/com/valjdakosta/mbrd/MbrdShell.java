@@ -9,6 +9,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
@@ -164,6 +165,31 @@ public class MbrdShell extends Plugin {
         JSObject r = new JSObject();
         r.put("note", folder.isEmpty() ? crash : crash.isEmpty() ? folder : folder + " " + crash);
         call.resolve(r);
+    }
+
+    // ---- the start screen -----------------------------------------------------
+
+    /** Where the boot cover's word is (mobile/bridge/splash.ts, MbrdSplash). */
+    @PluginMethod
+    public void splash(PluginCall call) {
+        float below = call.getFloat("below", 0f);
+        float width = call.getFloat("width", 0f);
+        if (getActivity() instanceof BoardActivity) {
+            BoardActivity activity = (BoardActivity) getActivity();
+            activity.runOnUiThread(() -> activity.pageReady(below, width));
+        }
+        call.resolve();
+    }
+
+    /** The board's dark or light, for the next start: Android would follow the phone's. */
+    @PluginMethod
+    public void splashScheme(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity != null && Build.VERSION.SDK_INT >= 31) {
+            int theme = call.getBoolean("dark", false) ? R.style.AppTheme_SplashDark : R.style.AppTheme_SplashLight;
+            activity.runOnUiThread(() -> activity.getSplashScreen().setSplashScreenTheme(theme));
+        }
+        call.resolve();
     }
 
     // ---- incoming files and the pause ------------------------------------------

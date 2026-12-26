@@ -65,13 +65,28 @@ test('a folder listing follows every page, so board.json past the first is found
 });
 
 test('stopping a share moves the file to the trash rather than deleting it', async () => {
-  let sent = null;
+  // Drive serves a trashed file to anyone with its link, so the public
+  // permission goes first. 404 is a file that was never shared.
+  for (const unshared of [204, 404]) {
+    const sent = [];
+    globalThis.fetch = async (url, init) => {
+      sent.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
+      return init.method === 'DELETE' ? new Response(null, { status: unshared }) : new Response('{}');
+    };
+    await googleDrive.store.trash('abc');
+    assert.deepEqual(sent.map(s => s.method), ['DELETE', 'PATCH']);
+    assert.match(sent[0].url, /\/drive\/v3\/files\/abc\/permissions\/anyoneWithLink$/);
+    assert.match(sent[1].url, /\/drive\/v3\/files\/abc$/);
+    assert.deepEqual(sent[1].body, { trashed: true });
+  }
+});
+
+test('a file that could not be unshared is not trashed, so it stays listed to try again', async () => {
+  const methods = [];
   globalThis.fetch = async (url, init) => {
-    sent = { url, method: init.method, body: JSON.parse(init.body) };
-    return new Response('{}', { status: 200 });
+    methods.push(init.method);
+    return new Response('{}', { status: 403 });
   };
-  await googleDrive.store.trash('abc');
-  assert.equal(sent.method, 'PATCH');
-  assert.match(sent.url, /\/drive\/v3\/files\/abc$/);
-  assert.deepEqual(sent.body, { trashed: true });
+  await assert.rejects(googleDrive.store.trash('abc'), /would not stop sharing/);
+  assert.deepEqual(methods, ['DELETE']);
 });

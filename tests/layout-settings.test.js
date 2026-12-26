@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  appearanceControlVisible,
   autoPaletteReady,
   AUTO_PALETTE_FLOOR,
   PALETTE_TOKENS,
@@ -77,12 +76,6 @@ test('whimsy never changes the Mobile profile snap choice', () => {
   assert.equal(whimsyControlsSnap('mobile'), false);
 });
 
-test('panel width is exposed only by the Desktop appearance controls', () => {
-  assert.equal(appearanceControlVisible('--sidebar-w', 'desktop'), true);
-  assert.equal(appearanceControlVisible('--sidebar-w', 'mobile'), false);
-  assert.equal(appearanceControlVisible('--grid-alpha', 'mobile'), true);
-});
-
 test('a board colours itself at the third picture and not before', () => {
   // Or the first photo recolours a fresh board uninvited.
   assert.equal(autoPaletteReady(0, false), false);
@@ -139,8 +132,9 @@ test('new Mobile profiles use the compact grid defaults and eight spaces', () =>
   loadBoard(saved);
 
   assert.equal(board.settings.mobileColumns, 6);
-  assert.equal(board.settings.appearance.vars['--grid-alpha'], '0.31');
-  assert.equal(board.settings.appearance.vars['--grid-dot'], '2.2px');
+  // The grid's sliders are gone, so what a board saved off them is not read.
+  assert.equal(board.settings.appearance.vars['--grid-alpha'], '0.20');
+  assert.equal(board.settings.appearance.vars['--grid-dot'], '1px');
 });
 
 test('keeping cards below the title card is auto until chosen, and a choice is saved', () => {

@@ -99,8 +99,9 @@ export function matchWallpaper(on: boolean) {
 const OPACITY_KEY = 'mbrd.wallpaper-opacity';
 /** The slider's since the page was opened: the benchmark board stores nothing. */
 let opacity: number | null = null;
-/** 70 is what wallpaper.css draws them at with nothing set. */
-export const wallpaperOpacity = () => opacity ?? Number(readPref(OPACITY_KEY, '70'));
+/** What wallpaper.css draws them at with nothing set. */
+export const DEFAULT_OPACITY = 70;
+export const wallpaperOpacity = () => opacity ?? Number(readPref(OPACITY_KEY, String(DEFAULT_OPACITY)));
 const showOpacity = () => host?.style.setProperty('--wp-opacity', String(wallpaperOpacity() / 100));
 export function setWallpaperOpacity(percent: number) {
   opacity = percent;
