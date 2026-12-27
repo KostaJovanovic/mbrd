@@ -257,8 +257,8 @@ export function fileCommands() {
         weight: historyWeight() });
     },
     // Browser: keep in IDB. Desktop: write the .mbrd file.
-    save: () => isDesktop() ? exportBoard() : saveWithCooldown(),
-    saveAs: async () => { if (await confirmEmptyExport()) await exportBoard({ pickNew: true }); },
+    save: () => isDesktop() ? exportBoard({ save: true }) : saveWithCooldown(),
+    saveAs: async () => { if (await confirmEmptyExport()) await exportBoard({ pickNew: true, save: true }); },
     export: async () => { if (await confirmEmptyExport()) await exportBoard(); },
     exportAs: async () => { if (await confirmEmptyExport()) await exportBoard({ copy: true }); },
     // Hand the .mbrd to the OS share sheet; falls back to Export.

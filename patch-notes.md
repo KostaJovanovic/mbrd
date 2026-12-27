@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1036
+commits: 800 - 1037
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -347,6 +347,7 @@ more:
   command box and the desktop app's Help menu.
 
 ### Keeping your work
+- [fix] **`Ctrl+S` in the apps says the board is saved,** not exported.
 - [fix] **Emptying the drawer or deleting earlier versions no longer destroys a
   font or wallpaper** the board still uses.
 - [fix] **Moving from one board to another is one step.** A rename or a save

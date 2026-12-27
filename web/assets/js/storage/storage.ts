@@ -375,8 +375,9 @@ export async function saveBoard() {
 }
 
 /** `pickNew` forces the picker. `copy` writes a new file without binding or
- *  renaming the board, which stays unsaved. */
-export async function exportBoard({ pickNew = false, copy = false } = {}) {
+ *  renaming the board, which stays unsaved. `save` is the apps' Save, which
+ *  says "Saved" rather than "Exported". */
+export async function exportBoard({ pickNew = false, copy = false, save = false } = {}) {
   // Desktop: native dialog. Safari/Firefox: no picker, every export is a download.
   const picking = platform.files.canPick();
   try {
@@ -423,10 +424,10 @@ export async function exportBoard({ pickNew = false, copy = false } = {}) {
     // board's own file is as unsaved as it was.
     if (!copyTo && edits === gen) markDirty(false);
     sinceCopy = 0;
-    toast('Exported ' + (copyTo?.name ?? (picking && doc ? doc.name : fileNameFor(fileTitle()))));
+    toast((save ? 'Saved ' : 'Exported ') + (copyTo?.name ?? (picking && doc ? doc.name : fileNameFor(fileTitle()))));
     return true;
   } catch (err) {
-    return isAbort(err) ? false : failed('Export failed', err);
+    return isAbort(err) ? false : failed(save ? 'Save failed' : 'Export failed', err);
   }
 }
 
