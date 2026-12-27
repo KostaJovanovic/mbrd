@@ -11,7 +11,7 @@ import { googleSignInHere } from './provider.ts';
 import { platform } from '../../platform/platform.ts';
 import { readPref, removePref, writePref } from '../../prefs.ts';
 import {
-  fragmentViaPopup, nonce, recallGrant, redirectUri, rememberGrant, usable,
+  EXPIRY_MARGIN_MS, fragmentViaPopup, nonce, recallGrant, redirectUri, rememberGrant, usable,
 } from './oauth.ts';
 
 import type { CloudFile, ShareProgress, ShareProvider } from './provider.ts';
@@ -51,7 +51,20 @@ const inApp = () => platform.auth.googleClient !== 'web';
 function held(): TokenGrant | null {
   if (usable(grant)) return grant;
   grant = recallGrant('gdrive');
+  if (grant) watchEnd(grant);
   return grant;
+}
+
+let changed: (connected: boolean) => void = () => {};
+
+let ending = 0;
+
+/** A browser's token ends with nothing to renew it, so that is said as it
+ *  happens. The second is for a timer that fires early. */
+function watchEnd({ expiresAt }: TokenGrant): void {
+  clearTimeout(ending);
+  if (inApp()) return;
+  ending = setTimeout(() => { if (!held()) changed(false); }, expiresAt - EXPIRY_MARGIN_MS - Date.now() + 1000);
 }
 
 /** 8 MB chunks (must be 256 KB multiple). Big enough to minimize round trips, small enough for visible progress. */
@@ -94,13 +107,14 @@ async function signInThroughShell(how: Pick<GoogleSignIn, 'silent' | 'stale'> = 
   // Logged out while Google was answering.
   if (how.silent && !remembered()) return;
   // Google no longer knows the sign-in, so somebody has to connect again.
-  if (how.silent && !got) { removePref(ACCOUNT_KEY); return; }
+  if (how.silent && !got) { removePref(ACCOUNT_KEY); changed(false); return; }
   if (!got || typeof got.token !== 'string' || !got.token || !Number.isFinite(got.expiresIn) || got.expiresIn <= 0) {
     throw new Error('Google did not return a usable token');
   }
   grant = { token: got.token, expiresAt: Date.now() + got.expiresIn * 1000 };
   rememberGrant('gdrive', grant);
   writePref(ACCOUNT_KEY, 'app');
+  if (!how.silent) changed(true);
 }
 
 let renewing: Promise<void> | null = null;
@@ -170,10 +184,13 @@ async function signIn(): Promise<void> {
   grant = { token, expiresAt: Date.now() + seconds * 1000 };
   // sessionStorage — survives reload, dies with the tab.
   rememberGrant('gdrive', grant);
+  watchEnd(grant);
   void rememberAccount();
+  changed(true);
 }
 
 function dropGrant(): void {
+  clearTimeout(ending);
   grant = null;
   rememberGrant('gdrive', null);
 }
@@ -206,6 +223,7 @@ async function asUser(url: string, init: { method?: string, headers?: Record<str
   if (held()?.token === used) {
     dropGrant();
     if (inApp() && remembered()) await renew(used);
+    else changed(false);
   }
   return held() ? send(await token()) : res;
 }
@@ -583,6 +601,7 @@ export const googleDrive: ShareProvider = {
   canSignIn,
   signedIn,
   remembered,
+  onChange: fn => { changed = fn; },
   signIn,
   signOut,
   upload,

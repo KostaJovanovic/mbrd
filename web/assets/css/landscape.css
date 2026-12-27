@@ -163,7 +163,7 @@
   :is(#tour.is-up, #tour-editor.is-up) ~ #toast { bottom: calc(var(--side-foot) + 64px); }
 
   .toast-act { position: relative; }
-  .toast-act::before { content: ''; position: absolute; inset: -14px -10px; }
+  .toast-act::before { content: ''; position: absolute; inset: -14px -5px -14px -10px; }
 
   /* The player in one row: play, the name, the line, the rest. */
   #nowplaying {

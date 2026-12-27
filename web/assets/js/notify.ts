@@ -22,10 +22,13 @@ export type ToastAction = {
   /** Called once when the line leaves without its button pressed: the moment
    *  an Undo can no longer be asked for, and a deferred removal may happen. */
   gone?: () => void,
+  /** Up until it is pressed or closed by hand, with a close button of its own. */
+  stays?: boolean,
 };
 
 export interface Overlays {
-  toast(msg: string, kind?: ToastKind, action?: ToastAction): void;
+  /** Answers what takes the line away early. */
+  toast(msg: string, kind?: ToastKind, action?: ToastAction): (() => void) | void;
   busy(label?: string, opts?: BusyOptions): BusyJob;
 }
 
@@ -41,10 +44,10 @@ export function setOverlays(impl: Overlays | null): void {
   overlays = impl;
 }
 
-export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): void {
+export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): () => void {
   // No toast to hold the Undo: the removal it was waiting on happens now.
   if (!overlays) action?.gone?.();
-  overlays?.toast(msg, kind, action);
+  return overlays?.toast(msg, kind, action) ?? (() => {});
 }
 
 // Once-per-reason toast when a preview (PDF page, video frame, etc.) fails.

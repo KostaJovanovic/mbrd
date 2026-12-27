@@ -340,8 +340,10 @@ Picker is needed to find a board again on a second machine.
   so a timer-driven sync would fail once an hour in a way nothing could recover
   from unattended. It hangs off the `autosaved` signal instead, which already
   answers *did a person actually change something*, and when it cannot proceed
-  it **stops, latches, and says so once**. The row in the panel is how somebody
-  comes back, and pressing it is the gesture a sign-in needs anyway. The latch
+  it **stops, latches, and says so once**. When what ended is the sign-in, that
+  line is a toast with Reconnect, up as it ends (`onChange()` in
+  `cloud/provider.ts`) and until it is pressed or closed by hand. That press, or
+  the row in the panel, is the gesture a sign-in needs anyway. The latch
   lifts on the next autosave after a push lands (Sync now) or after a sign-in
   that the stop did not have (`syncResumes()` in `cloud/sync.ts`).
 - **Not a delete.** Stopping a sync leaves the Drive folder exactly where it is.

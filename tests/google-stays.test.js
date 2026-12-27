@@ -159,6 +159,51 @@ test('the website asks which account once, and names it from then on', async () 
   assert.equal([...localStorage.kept.values()].join(''), '', 'no address stays behind');
 });
 
+/** What the connection says from here on: true signed in, false ended by itself. */
+function listen() {
+  const news = [];
+  googleDrive.onChange(on => news.push(on));
+  return news;
+}
+
+test('an app says when its access was taken away, not when it is logged out', async () => {
+  shell([{ token: 'one', expiresIn: 1 }, null, { token: 'two', expiresIn: HOUR }]);
+  const news = listen();
+  await googleDrive.signIn();
+  drive();
+  await assert.rejects(googleDrive.store.list('a'));
+  await googleDrive.signIn();
+  assert.deepEqual(news, [true, false, true]);
+  googleDrive.signOut();
+  assert.deepEqual(news, [true, false, true]);
+});
+
+test('the website says when its hour ends, and when Google refuses the token', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  setPlatform(null);
+  browser('web', HOUR);
+  const news = listen();
+  // The popup is looked at every quarter second, on the same mocked clock.
+  const connect = () => { const done = googleDrive.signIn(); t.mock.timers.tick(250); return done; };
+  await connect();
+  t.mock.timers.tick(58 * 60_000);
+  assert.deepEqual(news, [true], 'not before it ends');
+  t.mock.timers.tick(2 * 60_000);
+  assert.deepEqual(news, [true, false]);
+
+  await connect();
+  drive();
+  await assert.rejects(googleDrive.store.list('a'));
+  assert.deepEqual(news, [true, false, true, false]);
+  t.mock.timers.tick(2 * HOUR * 1000);
+  assert.equal(news.length, 4, 'said once');
+
+  await connect();
+  googleDrive.signOut();
+  t.mock.timers.tick(2 * HOUR * 1000);
+  assert.equal(news.length, 5, 'a log out by hand is not news');
+});
+
 test('the desktop turns a kept refresh token into a new one, and knows a dead one', async () => {
   const req = {
     clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-x', scope: 'https://www.googleapis.com/auth/drive.file',

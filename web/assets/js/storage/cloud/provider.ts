@@ -33,6 +33,9 @@ export interface ShareProvider {
   remembered(): boolean;
   /** Open the sign-in popup. Must be from a live user gesture (browsers block otherwise). */
   signIn(): Promise<void>;
+  /** The one listener for the connection: true when somebody signs in, false when
+   *  it ends by itself. A signOut() is nobody's news. */
+  onChange(fn: (connected: boolean) => void): void;
   /** Local sign-out only — forgets the account, does not revoke the grant. */
   signOut(): void;
   /** Upload, make public, return the file id. */

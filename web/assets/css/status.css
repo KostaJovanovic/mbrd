@@ -180,6 +180,29 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+/* A line that stays covers as little of a phone's board as it can: the host's own
+   width stops at half the screen. */
+#toast:has(.is-staying) { width: max-content; }
+/* The close button of a line that stays. Its press reaches past its edge, and
+   out of the line's height, which stays one line's. */
+.toast-shut {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -4px -8px -4px 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.toast-shut::before { content: ''; position: absolute; inset: -11px -11px -11px -5px; }
+@media (hover: hover) {
+  .toast-shut:hover { color: var(--ink); }
+}
 .toast-line.is-error { border-color: var(--danger); color: var(--danger); }
 /* Colourblind mode: an error says so in a word as well as in red. */
 :root[data-cvd] .toast-line.is-error::before { content: "Error: "; font-weight: 700; }

@@ -13,7 +13,7 @@ export interface TokenGrant {
 export const REDIRECT_PATH = 'oauth.html';
 
 /** Buffer before true expiry — avoids starting an upload with a near-dead token. */
-const EXPIRY_MARGIN_MS = 60_000;
+export const EXPIRY_MARGIN_MS = 60_000;
 
 /** Whether a grant is still worth using. Null is not, which is the common case. */
 export function usable(grant: TokenGrant | null): boolean {

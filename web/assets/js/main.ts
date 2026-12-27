@@ -11,6 +11,7 @@ import { setRiskPrompt } from './consent.ts';
 import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn } from './platform/platform.ts';
 import { electronPlatform, electronStore } from './platform/electron.ts';
 import type { Bridge } from './platform/electron.ts';
+import { anyConnected, cloudProviders } from './storage/cloud/cloud.ts';
 import type { ShareProvider } from './storage/cloud/provider.ts';
 import type { SyncStop } from './storage/cloud/sync.ts';
 import { setStoreBackend } from './storage/idb.ts';
@@ -744,8 +745,32 @@ function initCloudSync() {
       // A level of the same file is the same board to the cloud.
       if (levelSwap()) return;
       syncStopped = null;
+      outClosed = false;
       // Re-read sync state for the new board and repaint the panel.
       void boardSyncState().then(() => paintPanel()).catch(() => {});
+    });
+  }
+  // The signed-out line stays until it is closed by hand or an account is back.
+  // Closed, it keeps away until the connection ends again or another board opens.
+  let outLine: (() => void) | null = null;
+  let outClosed = false;
+  const saySignedOut = () => {
+    if (outLine || outClosed) return;
+    outLine = toast('Signed out of Google Drive, so boards are not syncing', '', {
+      label: 'Reconnect',
+      stays: true,
+      // The press is the gesture a sign-in window needs. One given up on brings the line back.
+      run: () => { outLine = null; void cmds.connectGdrive().then(() => { if (!anyConnected()) saySignedOut(); }); },
+      gone: () => { outLine = null; outClosed = true; },
+    });
+  };
+  for (const provider of cloudProviders()) {
+    provider.onChange(connected => {
+      if (connected) outLine?.();
+      outClosed = false;
+      // What waited for the account goes up now.
+      if (connected) { if (syncStopped) push(); } else saySignedOut();
+      paintPanel();
     });
   }
   // Offline is a wait, not a failure: say it once and push again on `online`.
@@ -762,12 +787,7 @@ function initCloudSync() {
     let at: number | null = null;
     let provider: ShareProvider | null = null;
     const stop = () => { syncStopped = { at, signedIn: !!provider?.signedIn() }; };
-    const signedOut = () => {
-      stop();
-      // The press is the gesture a sign-in window needs, and what waited goes up after it.
-      toast('Signed out of Drive, so this board is not syncing', '',
-        { label: 'Reconnect', run: () => { void cmds.connectGdrive().then(push); } });
-    };
+    const signedOut = () => { stop(); saySignedOut(); };
     void (async () => {
       const state = await boardSyncState();
       if (!state) return;
@@ -792,7 +812,7 @@ function initCloudSync() {
       if (offline()) { waitForLine(); return; }
       console.warn('[mbrd] cloud sync stopped:', err);
       // Google stopped taking the sign-in while the push ran.
-      if (provider && !provider.signedIn()) { signedOut(); paintPanel(); return; }
+      if (provider && !provider.signedIn()) { signedOut(); return; }
       stop();
       toast('Cloud sync stopped. Press Sync now to try again', 'error');
     });

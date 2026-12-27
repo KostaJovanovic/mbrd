@@ -4,7 +4,7 @@
 // IDs are read lazily — nothing touches document at import time.
 
 import { setOverlays } from '../notify.ts';
-import { readToken } from '../util.ts';
+import { icon, readToken } from '../util.ts';
 import { fastMs, reducedMotion } from '../canvas/viewport.ts';
 import type { BusyJob, BusyOptions, ToastAction, ToastKind } from '../notify.ts';
 
@@ -17,11 +17,12 @@ const TOAST_FADE_MS = 300;
 const TOAST_MAX = 5;
 
 /** One-line status message at the foot of the screen. Newest at the bottom. */
-export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): void {
+export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): () => void {
   const host = document.getElementById('toast');
-  if (!host) { action?.gone?.(); return; }
+  if (!host) { action?.gone?.(); return () => {}; }
   const line = document.createElement('div');
   line.className = kind === 'error' ? 'toast-line is-error' : 'toast-line';
+  const away = () => retire(host, line);
   line.textContent = msg;
   if (action) {
     const btn = document.createElement('button');
@@ -36,15 +37,27 @@ export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): 
     });
     line.append(btn);
     if (action.gone) goneHooks.set(line, action.gone);
+    if (action.stays) {
+      line.classList.add('is-staying');
+      const shut = document.createElement('button');
+      shut.type = 'button';
+      shut.className = 'toast-shut';
+      shut.setAttribute('aria-label', 'Close');
+      shut.append(icon('i-close'));
+      shut.addEventListener('click', away);
+      line.append(shut);
+    }
   }
   restack(host, () => host.append(line));
   // Past the cap the oldest fade as an expiring line does, rather than vanish.
-  const live = host.querySelectorAll<HTMLElement>('.toast-line:not(.is-going)');
+  const live = host.querySelectorAll<HTMLElement>('.toast-line:not(.is-going, .is-staying)');
   for (let i = 0; i < live.length - TOAST_MAX; i++) retire(host, live[i]);
+  if (action?.stays) return away;
   // A toast with a way back stays as long as an error, to leave time to press it.
   const ms = kind === 'error' || action ? 6000 : 2600;
   if (action) holdWhileUsed(host, line, ms);
-  else setTimeout(() => retire(host, line), ms);
+  else setTimeout(away, ms);
+  return away;
 }
 
 /** After the pointer or focus leaves a held toast, how long it stays. */
