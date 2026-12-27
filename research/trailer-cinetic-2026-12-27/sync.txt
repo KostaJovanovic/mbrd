@@ -1,0 +1,17 @@
+235 onsets in 31.21 s; 70 of 70 moments have one within 35 ms (random moments: 49%)
+within 8 ms of the middle offset: 68 of 70 (random moments: 12%)
+middle offset +16 ms, 90% within 17 ms
+tempo as heard: 100.0
+cut to plan                 frame   60: picture jumps at   60 (55.4), sound  +16 ms
+cut to dial                 frame  576: picture jumps at  576 (15.0), sound  +16 ms
+cut to soft-tearose         frame  792: picture jumps at  792 (17.0), sound  +19 ms
+cut to soft-orca-dark       frame  864: picture jumps at  864 (123.8), sound  +13 ms
+cut to soft-absinthe        frame  900: picture jumps at  900 (125.0), sound  +13 ms
+cut to harsh-neutral        frame  936: picture jumps at  936 (19.9), sound  +13 ms
+cut to harsh-neutral-dark   frame  972: picture jumps at  972 (129.1), sound  +13 ms
+cut to middle-tearose-dark  frame 1008: picture jumps at 1008 (7.9), sound  +13 ms
+cut to soft-papyrus         frame 1026: picture jumps at 1026 (134.2), sound  +15 ms
+cut to middle-neutral       frame 1044: picture jumps at 1044 (17.0), sound  +16 ms
+cut to harsh-absinthe       frame 1062: picture jumps at 1062 (6.3), sound  +15 ms
+cut to soft-orca            frame 1080: picture jumps at 1080 (22.1), sound  +16 ms
+cut to sorted               frame 1152: picture jumps at 1152 (69.5), sound  +13 ms

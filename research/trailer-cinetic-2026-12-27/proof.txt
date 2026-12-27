@@ -1,0 +1,129 @@
+{
+  "file": "trailer.mp4",
+  "video_codec": "h264",
+  "fps": 60.0,
+  "frames": 1872,
+  "pixel_format": "yuv420p",
+  "colorspace": "bt709",
+  "seconds": 31.2,
+  "dimensions": [
+    1920,
+    1080
+  ],
+  "signal": {
+    "color_primaries": "bt709",
+    "color_transfer": "bt709",
+    "color_space": "bt709",
+    "color_range": "tv",
+    "sample_aspect_ratio": "1:1",
+    "field_order": "progressive"
+  },
+  "inspect": {
+    "irregular_timestamps": [],
+    "possible_doubled_frames": [],
+    "local_flashes_xy": {
+      "1330": [
+        0.562,
+        0.259
+      ],
+      "1332": [
+        0.427,
+        0.796
+      ],
+      "1333": [
+        0.552,
+        0.963
+      ]
+    },
+    "low_motion_runs": [
+      [
+        1801,
+        1871
+      ],
+      [
+        1657,
+        1691
+      ],
+      [
+        1765,
+        1799
+      ],
+      [
+        1698,
+        1727
+      ]
+    ],
+    "near_solid_runs": [],
+    "isolated_spikes": [
+      60,
+      72,
+      576,
+      611,
+      648,
+      715,
+      720,
+      792,
+      864,
+      900,
+      936,
+      972,
+      1008,
+      1026,
+      1044,
+      1062,
+      1080,
+      1152,
+      1298,
+      1511,
+      1584,
+      1590,
+      1596,
+      1602,
+      1608,
+      1614,
+      1620,
+      1626,
+      1632,
+      1638,
+      1644,
+      1650,
+      1656,
+      1692,
+      1728,
+      1764,
+      1800
+    ],
+    "largest_changes": [
+      1026,
+      972,
+      900,
+      1152,
+      60,
+      1330,
+      715,
+      648
+    ]
+  },
+  "errors": [],
+  "headers": {
+    "container": {},
+    "first_avc": {
+      "video_full_range_flag": 0,
+      "colour_primaries": 1,
+      "transfer_characteristics": 1,
+      "matrix_coefficients": 1
+    },
+    "coverage": "Partial. Inspect any missing tags independently."
+  },
+  "audio": {
+    "codec": "aac",
+    "channels": 2,
+    "rate": "48000",
+    "duration": "31.200000",
+    "offset_ms": 0.0,
+    "integrated_lufs": -14.0,
+    "true_peak_dbtp": -1.4
+  }
+}
+Editor marked 24.0 seconds of product, action or result. 6 named features. 1 review questions.
+Inspect proof\overview.png and 11 other sheet(s). Indices are in report.json.

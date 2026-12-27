@@ -1,0 +1,15 @@
+[
+  { "frame": 0, "kind": "action", "label": "The words are typed into a note", "feature": "Notes", "lead": "ui", "carry": "the note", "sample": 45, "line": "Plan it,", "readable": 40, "read_until": 216, "role": "first third of the line" },
+  { "frame": 60, "kind": "result", "label": "The note on an empty board", "feature": "Notes", "lead": "object", "carry": "the note", "motion": "pull", "sample": 66, "join": [48, 60, 72] },
+  { "frame": 144, "kind": "action", "label": "Cards land, each joined to the last, and the palette comes from the photos", "feature": "Join, Dynamic palette", "lead": "image", "carry": "the line between the cards", "motion": "travel", "sample": 300 },
+  { "frame": 504, "kind": "result", "label": "The trip ends at the second note", "feature": "Join", "lead": "object", "carry": "the note, in the middle from here on", "motion": "settle", "sample": 545, "line": "see it.", "readable": 512, "read_until": 1152, "role": "second third of the line" },
+  { "frame": 576, "kind": "action", "label": "The Whimsy dial from Softish to Harsh. and back", "feature": "Whimsy", "lead": "ui", "carry": "see it.", "motion": "slow pull", "sample": 650, "join": [570, 576, 602] },
+  { "frame": 792, "kind": "result", "label": "The same board in ten looks", "feature": "Palettes, dark theme", "lead": "image", "carry": "see it.", "motion": "slow pull", "sample": 880, "join": [780, 792, 804] },
+  { "frame": 1152, "kind": "context", "label": "The heap", "lead": "image", "carry": "see it.", "motion": "slow pull", "sample": 1240, "join": [1140, 1152, 1214] },
+  { "frame": 1296, "kind": "action", "label": "Arrange", "feature": "Arrange", "lead": "ui", "carry": "see it.", "motion": "slide", "sample": 1325 },
+  { "frame": 1352, "kind": "result", "label": "The sentence in order", "feature": "Arrange", "lead": "object", "carry": "the three notes", "motion": "push", "sample": 1450, "line": "Plan it, see it. Sorted.", "readable": 1368, "read_until": 1872, "role": "the whole line" },
+  { "frame": 1512, "kind": "action", "label": "The rest is cleared away", "lead": "object", "carry": "the three notes", "motion": "pull", "sample": 1550 },
+  { "frame": 1584, "kind": "brand", "label": "The name, in changing letters", "lead": "mark", "carry": "the three notes", "motion": "hold", "sample": 1670, "line": "mbrd", "readable": 1656, "read_until": 1872, "role": "name" },
+  { "frame": 1692, "kind": "brand", "label": "What it costs", "lead": "type", "carry": "the name", "motion": "hold", "sample": 1710, "line": "Free. No account.", "readable": 1700, "read_until": 1872, "role": "offer" },
+  { "frame": 1728, "kind": "brand", "label": "Where it is", "lead": "type", "carry": "the name", "motion": "hold", "sample": 1840, "line": "mbrd.valjdakosta.com", "readable": 1738, "read_until": 1872, "role": "address" }
+]

@@ -1,0 +1,80 @@
+[
+ {
+  "t": 1,
+  "frame": 60,
+  "type": "cut",
+  "label": "plan"
+ },
+ {
+  "t": 9.6,
+  "frame": 576,
+  "type": "cut",
+  "label": "dial"
+ },
+ {
+  "t": 13.2,
+  "frame": 792,
+  "type": "cut",
+  "label": "soft-tearose"
+ },
+ {
+  "t": 14.4,
+  "frame": 864,
+  "type": "cut",
+  "label": "soft-orca-dark"
+ },
+ {
+  "t": 15,
+  "frame": 900,
+  "type": "cut",
+  "label": "soft-absinthe"
+ },
+ {
+  "t": 15.6,
+  "frame": 936,
+  "type": "cut",
+  "label": "harsh-neutral"
+ },
+ {
+  "t": 16.2,
+  "frame": 972,
+  "type": "cut",
+  "label": "harsh-neutral-dark"
+ },
+ {
+  "t": 16.8,
+  "frame": 1008,
+  "type": "cut",
+  "label": "middle-tearose-dark"
+ },
+ {
+  "t": 17.1,
+  "frame": 1026,
+  "type": "cut",
+  "label": "soft-papyrus"
+ },
+ {
+  "t": 17.4,
+  "frame": 1044,
+  "type": "cut",
+  "label": "middle-neutral"
+ },
+ {
+  "t": 17.7,
+  "frame": 1062,
+  "type": "cut",
+  "label": "harsh-absinthe"
+ },
+ {
+  "t": 18,
+  "frame": 1080,
+  "type": "cut",
+  "label": "soft-orca"
+ },
+ {
+  "t": 19.2,
+  "frame": 1152,
+  "type": "cut",
+  "label": "sorted"
+ }
+]

@@ -17,15 +17,16 @@ export const sets = JSON.parse(readFileSync(join(HERE, 'source', 'sets.json')));
 const sizes = JSON.parse(readFileSync(join(HERE, 'source', 'photos.json')));
 let seed = 11;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-export const reseed = n => { seed = n; };
-const pick = list => list[Math.floor(rnd() * list.length)];
+export const reseed = n => { seed = n; turn.clear(); };
+/** The next name of a list, so that no two photos side by side have the same. */
+const turn = new Map(), pick = list => { const i = turn.get(list) ?? 0; turn.set(list, i + 1); return list[i % list.length]; };
 export const shuffled = list => { const a = [...list]; for (let i = a.length; i > 1;) { const j = Math.floor(rnd() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 const NAMES = {
   sea: ['Low tide', 'Cove at noon', 'Swell', 'Blue hour', 'The island', 'Salt', 'Lighthouse'], warm: ['October', 'Dry heat', 'Clay', 'Last light', 'Dunes', 'Yellow wall'],
   green: ['Moss', 'After rain', 'Understory', 'Fern', 'The path', 'Bamboo'], home: ['Kitchen table', 'Breakfast', 'The good cup', 'Window seat', 'Sunday'],
   arch: ['Facade', 'Stairwell', 'Roof line', 'Concrete', 'Glass'], night: ['Long exposure', 'North', 'After ten', 'Stars'], animals: ['Neighbour', 'Hello', 'Watching', 'Nap'],
-  travel: ['Day two', 'Old town', 'Harbour', 'Up the hill', 'Side street'], objects: ['Desk', 'Found', 'Old type', 'Tools'], flowers: ['Bloom', 'Petals', 'May', 'From the garden'],
+  travel: ['Old town', 'Harbour', 'Up the hill', 'Side street'], objects: ['Desk', 'Found', 'Old type', 'Tools'], flowers: ['Bloom', 'Petals', 'May', 'From the garden'],
   more: ['Roll one', 'Roll two', 'Contact sheet'], dusk: ['Nine pm', 'Pink sky', 'Going home'], snow: ['First snow', 'Ridge', 'White out', 'Quiet'],
 };
 
@@ -51,8 +52,8 @@ export function photo(set, id, side = 222) {
 }
 export const photos = (set, n = 99, side = 222) => sets[set].slice(0, n).map(id => photo(set, id, side));
 export const note = (text, tint = 1, w = 208, h = 176) => base('note', w, h, text.split('\n')[0].replace(/^#+ /, ''), { meta: { text, tint } });
-/** One of the film's three notes: its words as large as a note takes them, in the middle, and stuck to nothing. */
-export const hero = (text, tint, w = 160, h = 120) => base('note', w, h, text, { meta: { text: `# ${text}`, tint, stuckTo: null, rich: { font: 'sheet', size: 1.8, valign: 'middle', blocks: [{ tag: 'h1', align: 'center', text }] } } });
+/** One of the film's three notes, as the app's own note editor makes it: a title at its largest, centred, from the top. Stuck to nothing. */
+export const hero = (text, tint, w = 128, h = 84) => base('note', w, h, text, { meta: { text: `# ${text}`, tint, stuckTo: null, rich: { font: 'sheet', size: 1.8, valign: 'top', blocks: [{ tag: 'h1', align: 'center', text }] } } });
 export const swatch = (hex, w = 128, h = 148) => base('swatch', w, h, hex.toUpperCase(), { meta: { hex } });
 export const sticker = (shape, side = 84) => base('sticker', side, side, shape, { meta: { shape } });
 export const clip = (name, w = 480) => fromFile('video', join(CLIPS, `${name}.webm`), w, Math.round(w * 9 / 16), name === 'jelly' ? 'Deep water' : 'Lavender', { duration: name === 'jelly' ? 8 : 4 });
@@ -69,16 +70,16 @@ export function laid(items, name, center = { x: 0, y: 0 }, spacing = 24, { wide,
   return items;
 }
 
-export async function pack(file, { name, items, joins = [], whimsy = 1, palette = 'neutral', auto = false, dark = false, vars = {}, view = { x: 0, y: 0, zoom: 1 }, settings = {}, arrangement = 'masonry', wallpaper }) {
+export async function pack(file, { name, items, joins = [], whimsy = 1, palette = 'neutral', auto = false, dark = false, vars = {}, view = { x: 0, y: 0, zoom: 1 }, settings = {}, arrangement = 'masonry', top = [] }) {
   const used = new Map();
-  items.forEach((it, i) => { it.z = it.type === 'fence' ? -100 + i : i + 1; if (it.file) used.set(it.asset.hash, asset(it.file)); });
+  items.forEach((it, i) => { it.z = i + 1 + (top.includes(it) ? 1000 : 0); if (it.file) used.set(it.asset.hash, asset(it.file)); });
   const clean = items.map(({ file: _, ...it }) => it);
   const board = {
     title: name, view: { pan: { x: view.x, y: view.y }, zoom: view.zoom },
     settings: { grid: true, axes: false, snap: whimsy === 2, hud: false, gridStyle: 'dots', gridStep: 64, spacing: 24, web: true, ...settings,
       appearance: { palette, vars, whimsy, ...(auto ? {} : { auto: false }), ...(dark ? { dark: true } : {}) } },
     arrangement, items: clean, layouts: { desktop: clean.map(({ id, x, y, w, h, rot, z }) => ({ id, x, y, w, h, rot, z })) },
-    connections: joins, paletteSources: 24, mediaFit: 'cover', titleHidden: !items.some(i => i.type === 'title'), ...(wallpaper ? { wallpaper } : {}),
+    connections: joins, paletteSources: 24, mediaFit: 'cover', titleHidden: !items.some(i => i.type === 'title'),
   };
   const when = '2026-09-12T09:00:00.000Z';
   const zip = await writeZip([
@@ -137,4 +138,11 @@ export async function make(scenes) {
   if (!existsSync(join(MADE, 'tune.wav'))) makeTune();
   if (!existsSync(join(MADE, 'Vase.ply'))) makeShapes();
   for (const [file, spec] of Object.entries(scenes)) await pack(file, await spec());
+  // Whose pictures these are: only the ones on the film's boards.
+  const clips = JSON.parse(readFileSync(join(HERE, 'source', 'clips.json'))), used = [...files.keys()].map(f => f.split(/[\\/]/).pop()).sort();
+  writeFileSync(join(HERE, 'credits.json'), JSON.stringify({
+    photos: Object.fromEntries(used.filter(f => sizes[f]).map(f => [f, (({ photographer, page, licence }) => ({ photographer, page, licence }))(sizes[f])])),
+    clips: Object.fromEntries(clips.filter(c => used.includes(`${c.name}.webm`)).map(({ name, page, licence }) => [name, { page, licence }])),
+    made: 'The tune on the sound card (tune.wav), the 3D vase (Vase.ply), the pointer (film.mjs), the letters of the name (letters.mjs, with the app\'s own Collage page) and all of the film\'s sound (sound.py) are made by the scripts in this folder.',
+  }, null, 1) + '\n');
 }
