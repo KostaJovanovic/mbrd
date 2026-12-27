@@ -420,7 +420,9 @@
   --np-w: min(520px, 100vw - var(--foot-left) - var(--foot-right));
   box-sizing: border-box;
   width: var(--np-w);
-  left: clamp(var(--foot-left), 50vw - var(--np-w) / 2, 100vw - var(--foot-right) - var(--np-w));
+  /* Whole pixels: on a half one Firefox draws the close cross off centre, and it
+     jumps as the hover turns it. */
+  left: round(clamp(var(--foot-left), 50vw - var(--np-w) / 2, 100vw - var(--foot-right) - var(--np-w)), 1px);
   /* A grid: the play button spans both rows, name and controls over the seek
      line. */
   display: grid;
