@@ -11,9 +11,10 @@
 ;      Portable with its own folder box. An update run (/S --updated, from
 ;      updates.ts) never sees it, and neither does the elevated second copy of
 ;      the installer that UAC starts.
-;   2  the template's progress page, restyled (customPageAfterChangeDir).
+;   2  the template's progress page, restyled (customPageAfterChangeDir). All an
+;      update shows.
 ;   3  "mbrd is ready" (customFinishPage, full window), with a box that starts
-;      mbrd.
+;      mbrd. An update starts it here without asking.
 ;
 ; The template's two other pages never show. "Only for me / for everyone"
 ; always skips (customInstallMode): an install goes to this user account,
@@ -22,8 +23,8 @@
 ; electron-builder.yml): an install goes to the usual per-user folder, and the
 ; portable folder comes from page 1.
 ;
-; The template has no portable mode. Its install section always runs the
-; uninstaller of any installed copy first (an upgrade, as it sees it), then
+; The template has no portable mode. Its install section runs the uninstaller of
+; any installed copy first (an update keeps it, see customCheckAppRunning), then
 ; writes the uninstall registry keys and the shortcuts. A portable copy must do
 ; none of that, so the portable choice never reaches that section. Section 0
 ; (below) unpacks the app into the folder and writes the `portable` marker,
@@ -49,6 +50,7 @@ ManifestDPIAware true
 !define MBRD_MUTED  555555
 !define MBRD_ACCENT 056dff
 !define MUI_TEXTCOLOR ${MBRD_INK}
+!define MUI_BGCOLOR ${MBRD_BG}
 
 ; The uninstaller is compiled from this same file with BUILD_UNINSTALLER set,
 ; and it uses none of this. A variable it declares but never uses is a warning,
@@ -59,6 +61,7 @@ ManifestDPIAware true
   Var mbrdPortable
   Var mbrdPortableDir
   Var mbrdAssociate
+  Var mbrdUninstall
   Var mbrdPage
   Var mbrdRadioInstall
   Var mbrdRadioPortable
@@ -75,6 +78,10 @@ ManifestDPIAware true
     Var mbrdRunBox
   !endif
 !endif
+
+; What the template brings in by itself only without a customCheckAppRunning.
+!include "getProcessInfo.nsh"
+Var pid
 
 ; One ending for this copy: EXT opens with it, as the type CLASS called NAME.
 !macro mbrdAssociateOne EXT CLASS NAME
@@ -136,14 +143,22 @@ ManifestDPIAware true
 !macroend
 
 !macro customInit
-  ; The portable section starts switched off, so a silent run - the updater's
-  ; - installs as it always did. Page 1 switches it on when the user asks.
+  ; The portable section starts switched off, so the updater's run installs.
+  ; Page 1 switches it on when the user asks.
   SectionSetFlags 0 0
   ; The association answer from the last install, so a silent update repeats
   ; it and page 1 shows it. Ticked the first time.
   ReadRegStr $mbrdAssociate HKCU "Software\mbrd" "AssociateMbrd"
   ${if} $mbrdAssociate != "0"
     StrCpy $mbrdAssociate "1"
+  ${endif}
+  ; The app starts its update with /S, and a silent minute with mbrd gone reads
+  ; as an uninstall, so the progress page shows. An everyone-copy stays silent:
+  ; the template asks for elevation there only in a silent run.
+  ${if} ${isUpdated}
+  ${andIf} ${isForceRun}
+  ${andIf} $hasPerMachineInstallation == "0"
+    SetSilent normal
   ${endif}
 !macroend
 
@@ -153,6 +168,9 @@ ManifestDPIAware true
     !error "installer.nsh: the install section is no longer section 1 - fix the SectionSetFlags numbers"
   !endif
   !ifndef BUILD_UNINSTALLER
+    !ifndef MBRD_KEEP_HOOK | MBRD_KEPT_HOOK | MBRD_COPIED_HOOK
+      !error "installer.nsh: a hook that keeps the old version during an update was not expanded, so an update would remove mbrd first"
+    !endif
     WriteRegStr HKCU "Software\mbrd" "AssociateMbrd" "$mbrdAssociate"
     ${if} $mbrdAssociate == "1"
       !insertmacro mbrdAssociate
@@ -163,7 +181,52 @@ ManifestDPIAware true
   !endif
 !macroend
 
-; An update runs the old uninstaller first, with --updated, and the new
+; The template removes the old version before it unpacks the new one, so for a
+; minute on a slow PC there was no mbrd, and an update stopped there left none.
+; An update keeps it instead: the template finds no uninstaller to run, unpacks
+; beside the old version and copies over it. Its three hooks, in order:
+;
+; Before the uninstaller. The first line is what the template does by itself.
+!macro customCheckAppRunning
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  !insertmacro _CHECK_APP_RUNNING
+  !ifndef BUILD_UNINSTALLER
+    !define /ifndef MBRD_KEEP_HOOK
+    ${if} ${isUpdated}
+      ReadRegStr $mbrdUninstall SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+      DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    ${endif}
+  !endif
+!macroend
+
+; After it. Put back at once, so Windows Settings can still remove mbrd if the
+; update stops here. Else as the template: an uninstaller that would not start is
+; passed over, and one that failed ends the setup.
+!macro customUnInstallCheck
+  !define /ifndef MBRD_KEPT_HOOK
+  ${if} $mbrdUninstall != ""
+    WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString "$mbrdUninstall"
+  ${elseifNot} ${Errors}
+  ${andIf} $R0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0"
+    SetErrorLevel 2
+    Quit
+  ${endif}
+!macroend
+
+; After the copy. Takes away what the old version had and the new one has not.
+!macro customFiles_x64
+  !define /ifndef MBRD_COPIED_HOOK
+  ${if} ${isUpdated}
+  ${andIf} ${FileExists} "$PLUGINSDIR\7z-out\${APP_EXECUTABLE_FILENAME}"
+    nsExec::Exec '"$SYSDIR\robocopy.exe" "$PLUGINSDIR\7z-out\resources" "$INSTDIR\resources" /MIR /R:2 /W:1'
+    Pop $0
+    nsExec::Exec '"$SYSDIR\robocopy.exe" "$PLUGINSDIR\7z-out\locales" "$INSTDIR\locales" /MIR /R:2 /W:1'
+    Pop $0
+  ${endif}
+!macroend
+
+; An update to a version from before that runs this with --updated, and the
 ; installer then writes the association again from AssociateMbrd. So only a
 ; real uninstall takes it away, and the stored answer with it. The data folder
 ; stays either way: the boards are .mbrd files wherever they were saved, but the
@@ -585,6 +648,15 @@ ManifestDPIAware true
       SendMessage $1 ${PBM_SETBKCOLOR} 0 0x00F7F7F7
       ${if} $mbrdPortable == "1"
         !insertmacro MUI_HEADER_TEXT "Setting up the portable copy" "mbrd is going into $INSTDIR."
+      ${elseif} ${isUpdated}
+        !insertmacro MUI_HEADER_TEXT "Updating mbrd" "Your board is saved. mbrd opens again when this is done."
+        ; Back, Next and Cancel, none of which an update can use.
+        GetDlgItem $1 $HWNDPARENT 3
+        ShowWindow $1 ${SW_HIDE}
+        GetDlgItem $1 $HWNDPARENT 1
+        ShowWindow $1 ${SW_HIDE}
+        GetDlgItem $1 $HWNDPARENT 2
+        ShowWindow $1 ${SW_HIDE}
       ${else}
         !insertmacro MUI_HEADER_TEXT "Installing mbrd" "This takes a moment."
       ${endif}
@@ -592,7 +664,22 @@ ManifestDPIAware true
 
     ; ---- page 3: done ------------------------------------------------------------
 
+    ; Straight from the installer, and through Explorer only out of an elevated
+    ; one: Explorer can time out on a busy PC, and mbrd then stays closed.
+    Function mbrdStart
+      ${if} $installMode == "all"
+        ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+      ${else}
+        Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --updated'
+      ${endif}
+    FunctionEnd
+
     Function mbrdDoneShow
+      ; An update has nothing to ask: mbrd was open, so it opens again.
+      ${if} ${isUpdated}
+        Call mbrdStart
+        Abort
+      ${endif}
       GetDlgItem $0 $HWNDPARENT 1
       SendMessage $0 ${WM_SETTEXT} 0 "STR:Finish"
       nsDialogs::Create 1044
@@ -646,12 +733,7 @@ ManifestDPIAware true
       !ifndef HIDE_RUN_AFTER_FINISH
         ${NSD_GetState} $mbrdRunBox $0
         ${if} $0 == ${BST_CHECKED}
-          ${if} ${isUpdated}
-            StrCpy $1 "--updated"
-          ${else}
-            StrCpy $1 ""
-          ${endif}
-          ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+          ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
         ${endif}
       !endif
     FunctionEnd

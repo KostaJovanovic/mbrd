@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1039
+commits: 800 - 1040
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -374,6 +374,9 @@ more:
   220 MB, and keeps it; the small one still works until then and offline.
   Cut-outs made with the small model are made again.
 - [new] **`Show in folder` in Debug** opens the folder where the app keeps its data.
+- [fix] **An update on Windows shows its progress and keeps the old version until
+  the new one is unpacked.** mbrd used to be gone for up to a minute with nothing
+  on screen, and an update cut short left none.
 - [fix] **`Ctrl+R` saves first.**
 - [fix] **Two saves of one board take turns,** so the older can no longer land
   last, and a save Windows refuses for a moment is tried again.
