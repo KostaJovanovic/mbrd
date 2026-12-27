@@ -20,10 +20,9 @@
      Costs a layout per frame, not yet measured. */
   transition: bottom var(--dur-base) var(--ease);
 }
-/* The board is a tab stop (canvas/input.ts, walkCards): mark it only when
-   reached from the keyboard. */
+/* The board is a tab stop (canvas/input.ts, walkCards) with no ring of its own:
+   any key press drew one round the whole window. The card Tab picks has one. */
 #viewport:focus { outline: none; }
-#viewport:focus-visible { box-shadow: inset 0 0 0 var(--sel-line) var(--select); }
 /* Wherever the Timeline fades (chrome.css) the board takes its band;
    canvas/viewport.ts holds it still. Instant: the bar is still opaque. */
 :root:is(.is-idle:not(.is-replaying), .is-touring, .is-tour-edit, .is-cleaning, .is-wallpaper-edit) #viewport {

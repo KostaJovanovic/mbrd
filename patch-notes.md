@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1037
+commits: 800 - 1038
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -387,6 +387,7 @@ more:
   follows it.
 - [new] **Double-click empty board and drag to select** the cards you draw around,
   as a double tap and drag does on a phone.
+- [fix] **Pressing a key no longer draws a blue outline round the whole board.**
 - [fix] **Cards that only touch are no longer pushed apart** when something on the
   board is anchored.
 - [fix] **Rearrange carries a fence's cards along with it.**
