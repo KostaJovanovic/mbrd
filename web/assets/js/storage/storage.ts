@@ -156,28 +156,31 @@ export function setBoardThumb(fn: ThumbMaker | null | undefined) {
  * `edits` when it was taken. Emptied by every load; a door that brings a picture
  * puts it back (carryShot()).
  */
-let shot: { url: string, gen: number } | null = null;
+let shot: { url: string, gen: number, carried?: boolean } | null = null;
 let shotFiled = true;
 // Not a level change: the file's picture is the top board's, wherever one is.
 bus.on('board:load', () => { if (!levelSwap()) { shot = null; shotFiled = true; } });
 
 /** The picture a board arrived with, as the one its file already holds. */
 function carryShot(url: string | null) {
-  shot = url ? { url, gen: edits } : null;
+  shot = url ? { url, gen: edits, carried: true } : null;
   shotFiled = true;
 }
 
-/** The board's picture, drawn again only if it has changed since the last.
+/** The board's picture, drawn again only if it has changed since the last, or
+ *  if this run has not drawn it: the one it came with may be old or half drawn.
  *  A failed drawing keeps the last one: an old picture beats a blank. */
 async function takeThumb() {
   // Inside a child the screen is not the file's picture; the last one is.
-  if (!atTop() || (shot && shot.gen === edits)) return shot?.url ?? null;
+  if (!atTop() || (shot && !shot.carried && shot.gen === edits)) return shot?.url ?? null;
   // A photograph still being read would be decoded whole to be drawn this small.
   await settled();
   const gen = edits;
   const url = await makeThumb().catch(() => null);
   if (url) {
-    if (url !== shot?.url) shotFiled = false;
+    // A board only looked at is not written for a better picture, or two
+    // computers would take turns uploading it. Its next save carries it.
+    if (url !== shot?.url && !(shot?.carried && shot.gen === gen)) shotFiled = false;
     shot = { url, gen };
   }
   return shot?.url ?? null;
@@ -1930,8 +1933,10 @@ async function openBoardFile(path: string) {
   }
 }
 
-/** One board in the list: a shelf row, or a file in the folder with no row yet. */
-export type BoardEntry = LibraryEntry & { current: boolean, inFolder: boolean };
+/** One board in the list: a shelf row, or a file in the folder with no row yet.
+ *  `online` as FolderBoard's. `newer`: another computer wrote the file since the
+ *  row, so the row's picture is out of date. */
+export type BoardEntry = LibraryEntry & { current: boolean, inFolder: boolean, online?: boolean, newer?: boolean };
 
 /** Paths compared without case or slash direction. Windows and macOS match
  *  names without case, and one board listed twice is the worse mistake. */
@@ -1962,13 +1967,16 @@ export async function listBoards(): Promise<BoardEntry[]> {
       await removeLibraryBoard(row.id).catch(() => {});
       continue;
     }
-    out.push({ ...row, inFolder: within(row.path) });
+    const file = files.get(key);
+    // A row is stamped just after its own write, so a later file is not ours.
+    const newer = !!file && !row.current && file.at > row.at;
+    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, newer });
   }
   for (const [key, f] of files) {
     if (seen.has(key)) continue;
     out.push({
       id: FILE_ID + f.path, title: titleFromFileName(f.name), at: f.at, thumb: null,
-      path: f.path, current: false, inFolder: true,
+      path: f.path, current: false, inFolder: true, online: f.online,
     });
   }
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -2004,10 +2012,7 @@ export async function boardFileThumb(id: string, path: string, at = 0): Promise<
     // Gone, or not readable: the card stays blank, as it was.
   }
   fileThumbs.set(key, { at, url });
-  if (url && !id.startsWith(FILE_ID)) {
-    const row = (await libraryIndex()).find(e => e.id === id);
-    if (row && !row.thumb) await setLibraryThumb(id, url).catch(() => {});
-  }
+  if (url && !id.startsWith(FILE_ID)) await setLibraryThumb(id, url).catch(() => {});
   return url;
 }
 

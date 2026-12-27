@@ -8,14 +8,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore } from './helpers.js';
-import { fakeDesktop, HOME, at, nameOf } from './fake-desktop.js';
+import { fakeDesktop, HOME, at, nameOf, tailOf } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
-import { putLibraryBoard, getLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
+import { putLibraryBoard, getLibraryBoard, libraryIndex, removeLibraryBoard } from '../web/assets/js/storage/library.ts';
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, newBoard, saveDocument, listBoards, deleteLibraryBoard, boardFolder,
-  switchBoard, fileNameFor,
+  switchBoard, fileNameFor, boardFileThumb, refreshBoardThumb, setBoardThumb,
 } from '../web/assets/js/storage/storage.ts';
 import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard,
@@ -128,6 +128,70 @@ test('a file in the folder opens from the list, and is listed once', async () =>
   assert.equal(rows.length, 1);
   assert.equal(rows[0].current, true);
   assert.ok(!rows[0].id.startsWith('file:'), 'it has a row of its own now');
+});
+
+test('a file another computer wrote is newer than its row, and one only online says so', async () => {
+  const path = at('Synced.mbrd'), away = at('Away.mbrd');
+  const picture = tag => 'data:image/webp;base64,' + Buffer.from(`RIFF0000WEBP${tag}`).toString('base64');
+  const live = serializeBoard();
+  loadBoard({ title: 'Synced', items: [] });
+  disk.set(path, (await packBoard(serializeBoard(), { thumb: picture('new') })).blob);
+  loadBoard(live);
+  disk.set(away, new Blob(['x']));
+  await putLibraryBoard('brd-s', null, { title: 'Synced', at: 100, thumb: picture('old'), path });
+
+  const list = shell.files.folder.list;
+  const stamp = when => {
+    shell.files.folder.list = async () => {
+      const { folder, files } = await list();
+      return { folder, files: files.map(f => ({ ...f, at: f.path === path ? when : f.at, online: f.path === away })) };
+    };
+  };
+  shell.files.tail = tailOf(disk);
+  try {
+    stamp(99);
+    assert.equal((await listBoards()).find(e => e.id === 'brd-s').newer, false, 'our own write is not newer');
+    stamp(200);
+    const entries = await listBoards();
+    const synced = entries.find(e => e.id === 'brd-s');
+    assert.equal(synced.newer, true);
+    assert.equal(synced.at, 200, 'dated by the file');
+    assert.equal(entries.find(e => e.path === away).online, true);
+    assert.ok(!synced.online);
+
+    assert.equal(await boardFileThumb('brd-s', path, 200), picture('new'));
+    assert.equal((await row('brd-s')).thumb, picture('new'), 'the row takes the newer picture');
+  } finally {
+    shell.files.folder.list = list;
+    delete shell.files.tail;
+    disk.delete(path);
+    disk.delete(away);
+    await removeLibraryBoard('brd-s');
+  }
+});
+
+test('a board only looked at gets a fresh picture on its row, and its file is left alone', async () => {
+  const path = at('Looked.mbrd');
+  const picture = tag => 'data:image/webp;base64,' + Buffer.from(`RIFF0000WEBP${tag}`).toString('base64');
+  const back = (await currentRow()).id;
+  const live = serializeBoard();
+  loadBoard({ title: 'Looked', items: [] });
+  disk.set(path, (await packBoard(serializeBoard(), { thumb: picture('half drawn') })).blob);
+  loadBoard(live);
+  await putLibraryBoard('brd-l', null, { title: 'Looked', at: 100, thumb: picture('half drawn'), path });
+  setBoardThumb(async () => picture('whole'));
+  try {
+    assert.equal(await switchBoard('brd-l'), true);
+    const file = disk.get(path);
+    assert.equal(await refreshBoardThumb(), picture('whole'));
+    assert.equal((await row('brd-l')).thumb, picture('whole'));
+    assert.equal(disk.get(path), file, 'nothing written');
+  } finally {
+    setBoardThumb(null);
+    await switchBoard(back);
+    await deleteLibraryBoard('brd-l', { file: path });
+    trashed.length = 0;
+  }
 });
 
 test('the cross moves a folder board to the bin, and only takes a file elsewhere off the list', async () => {

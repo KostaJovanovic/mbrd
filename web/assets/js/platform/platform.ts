@@ -26,11 +26,13 @@ export interface PickSpec {
   mode: string;
 }
 
-/** A board file in the shell's boards folder. `at` is when it last changed. */
+/** A board file in the shell's boards folder. `at` is when it last changed.
+ *  `online`: only in OneDrive or the like, so reading any of it downloads it. */
 export interface FolderBoard {
   name: string;
   path: string;
   at: number;
+  online?: boolean;
 }
 
 /** The boards folder, where a shell keeps one, and every board is a file in it. */

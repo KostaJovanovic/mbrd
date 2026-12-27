@@ -613,7 +613,12 @@ let quietTimer = 0;
 for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'board:load'] as const) {
   bus.on(evt, () => {
     clearTimeout(quietTimer);
-    quietTimer = window.setTimeout(() => void compactDocument().catch(() => {}), QUIET_MS);
+    quietTimer = window.setTimeout(async () => {
+      // The file's picture too, or a board left open shows another computer the
+      // picture from when it was opened.
+      if (boardFolder()) await refreshBoardThumb().catch(() => {});
+      await compactDocument().catch(() => {});
+    }, QUIET_MS);
   });
 }
 

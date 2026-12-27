@@ -691,8 +691,6 @@ function paintTitle({ ctx, it, w, h, look, scale }: Paint) {
   const ch = cardHeight(it, w, h);
   ctx.save();
   cardFace(ctx, w, ch, look, scale);
-  // In a thumbnail too, unlike other text: the name is the one line that
-  // still reads at a board card's size, and the card is blank without it.
   if (!board.title) { ctx.restore(); return; }
 
   clipFace(ctx, w, ch, look, scale);
@@ -765,7 +763,7 @@ async function paintLink(p: Paint) {
   const host = hostOf(it.meta?.url) || (it.name || '').trim();
   ctx.save();
   cardFace(ctx, w, h, look, scale);
-  if (look.detail !== 'full' || !host) { ctx.restore(); return; }
+  if (!host) { ctx.restore(); return; }
   clipFace(ctx, w, h, look, scale);
   const word = host.split('.').slice(-2, -1)[0] || host;
   ctx.textAlign = 'center';
@@ -810,7 +808,6 @@ async function paintText(p: Paint) {
   const { ctx, it, w, h, look, scale } = p;
   ctx.save();
   cardFace(ctx, w, h, look, scale);
-  if (look.detail !== 'full') { ctx.restore(); return; }
   clipFace(ctx, w, h, look, scale);
   const pad = Math.min(14 * scale, Math.min(w, h) * 0.1);
   const name = (it.name || '').trim();
@@ -888,7 +885,6 @@ function paintNote({ ctx, it, w, h, look, scale }: Paint) {
   if (itemFaded(it)) ctx.globalAlpha = alpha * (parseFloat(readToken('--note-fade')) || 60) / 100;
   ctx.fill();
   ctx.globalAlpha = alpha;
-  if (look.detail !== 'full') return;
 
     // Lines as cards.css .note-rich sets them, one style a line (its first run's).
   const rich = normalizeNoteRich(isRecord(it.meta?.rich) ? it.meta.rich : null, it.meta?.text ?? noteWords(it.meta));
@@ -1522,8 +1518,8 @@ async function renderBoardCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-    // Wait for the board's own faces, or the first export uses the fallback.
-  if (detail === 'full' && document.fonts?.ready) {
+    // Wait for the board's own faces: a face still loading draws nothing at all.
+  if (document.fonts?.ready) {
     try { await document.fonts.ready; } catch { /* no font manager: the stack falls back */ }
   }
 

@@ -467,17 +467,24 @@ async function addCloudBoards(grid: HTMLElement) {
     const on = grid.querySelector(`[data-board="${CSS.escape(b.boardId)}"]`);
     // On both shelves: one card, wearing the mark. The local card is the one
     // drawn, because it has the picture and the title and this has neither.
-    if (on) { on.querySelector('.library-open')?.append(cloudMark()); continue; }
+    // Only online says more, and there is one corner.
+    if (on) {
+      if (!on.querySelector('.library-cloud')) {
+        on.querySelector('.library-open')?.append(cloudMark('i-cloud', 'Also kept in Google Drive'));
+      }
+      continue;
+    }
     grid.append(cloudCard(b));
   }
   filter();
 }
 
-/** The corner glyph that says "this one is in Drive too". */
-function cloudMark() {
+/** The corner glyph: a cloud for "in Google Drive too", one with an arrow for
+ *  "only online, not on this computer". */
+function cloudMark(glyph: 'i-cloud' | 'i-cloud-down', title: string) {
   const mark = make('span', 'library-cloud');
-  mark.title = 'Also kept in Google Drive';
-  mark.append(icon('i-cloud'));
+  mark.title = title;
+  mark.append(icon(glyph));
   return mark;
 }
 
@@ -578,8 +585,10 @@ function card(b: BoardEntry) {
   // Until there is a picture, a quiet mark rather than an empty grey box.
   thumb.append(icon('i-board'));
   if (b.thumb) showThumb(thumb, b.thumb);
-  else if (b.path) {
+  if (b.path && b.inFolder && !b.online && (!b.thumb || b.newer)) {
     // Out of the file, after the card is up: the board carries its own picture.
+    // Never out of one that is only online, or one outside the folder, which may
+    // be: reading any of it downloads it whole.
     void boardFileThumb(b.id, b.path, b.at).then(url => {
       if (url && thumb.isConnected) showThumb(thumb, url);
     }, () => {});
@@ -592,6 +601,13 @@ function card(b: BoardEntry) {
   const when = make('div', 'library-when');
   when.textContent = b.current ? 'On screen now' : whenLabel(b.at);
   open.append(thumb, label, when);
+  if (b.online) {
+    const where = /[\\/]OneDrive/i.test(b.path ?? '') ? 'OneDrive' : 'your cloud drive';
+    const said = `Only on ${where}. Opening it downloads it.`;
+    open.append(cloudMark('i-cloud-down', said));
+    // The mark lets the pointer through, so the card is what shows the words.
+    open.title = said;
+  }
   open.addEventListener('click', e => {
     if (performance.now() < quietUntil) return;
     if (selecting) { if (!b.current) togglePick(b.id); return; }

@@ -61,9 +61,9 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The folder and the boards in it, made if it is missing. Hidden files and
  *  the temp files of a write (`.mbrd-tmp`) are not boards; a stale temp file
  *  is deleted here, since nothing else ever sees it. */
-export async function list(): Promise<{ folder: string, files: (Ref & { at: number })[] }> {
+export async function list(): Promise<{ folder: string, files: (Ref & { at: number, online: boolean })[] }> {
   await mkdir(root, { recursive: true });
-  const files: (Ref & { at: number })[] = [];
+  const files: (Ref & { at: number, online: boolean })[] = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (entry.isFile() && /\.mbrd-tmp$/i.test(entry.name)) {
       const path = join(root, entry.name);
@@ -80,9 +80,12 @@ export async function list(): Promise<{ folder: string, files: (Ref & { at: numb
     if (!entry.isFile() || entry.name.startsWith('.') || !/\.mbrd$/i.test(entry.name)) continue;
     const path = join(root, entry.name);
     try {
-      const { mtimeMs } = await stat(path);
+      const { mtimeMs, size, blocks } = await stat(path);
       vouch(path);
-      files.push({ ...refOf(path), at: mtimeMs });
+      // OneDrive and iCloud keep a file that is only online at its full size with
+      // nothing on the disk. A stat does not download it; any read does.
+      const online = process.platform !== 'linux' && size > 0 && blocks === 0;
+      files.push({ ...refOf(path), at: mtimeMs, online });
     } catch {
       // Gone between the listing and the stat.
     }
