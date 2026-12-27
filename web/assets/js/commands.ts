@@ -24,8 +24,7 @@ import { kindName } from './canvas/item-dom.ts';
 import { alignTargets, distributeTargets, matchSizeTargets, separateOverlaps, itemBounds, TV_CELLS } from './geometry.ts';
 import { isPicture } from './canvas/picture-shape.ts';
 import { travelMs } from './canvas/viewport.ts';
-import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile, importFiles } from './import/drop.ts';
-import { LATEX_STARTER } from './ui/latex-doc.ts';
+import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile } from './import/drop.ts';
 import { SWATCH_DEFAULT, defaultSize } from './canvas/renderers.ts';
 import { linkURL, linkTyped } from './canvas/links.ts';
 import { youTubeId } from './canvas/embed.ts';
@@ -321,16 +320,6 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     },
     // Shortcut for the toolbar flyout's pigment swatches — no dialog needed.
     addSwatchOf: (hex: string) => addSwatch(vp.centreWorld(), hex),
-    /**
-     * A new .tex file on the board, an article ready to fill in, opened in the
-     * editor with its preview. Made through importFiles() as a dropped file is,
-     * so it is a file card like any other and saves like one.
-     */
-    newLatex: async () => {
-      const file = new File([LATEX_STARTER], 'Untitled.tex', { type: 'application/x-tex' });
-      const [made] = await importFiles([file], vp.centreWorld());
-      if (made) openViewer(made.id, { edit: true });
-    },
     /** Add a style tile card. Selection curates the picture strip; empty = largest pictures. */
     addStyleTile: () => addStyleTile(vp.centreWorld(), selection),
     // Typed link — nothing is fetched until the card is clicked.

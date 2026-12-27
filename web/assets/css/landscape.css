@@ -60,9 +60,7 @@
   }
   :root:not([data-board-mode="mobile"]) #toolbar button { flex: none; min-width: 44px; }
   :root:not([data-board-mode="mobile"]) #toolbar:not([data-fit="more"]) button { padding: 0 8px; }
-  :root:not([data-board-mode="mobile"]) #toolbar [data-desktop],
-  :root:not([data-board-mode="mobile"]) #toolbar[data-fit="full"] [data-more],
-  :root:not([data-board-mode="mobile"]) #toolbar[data-fit="most"] :is([data-cmd="add-swatch"], [data-cmd="add-link"]) { display: flex; }
+  :root:not([data-board-mode="mobile"]) #toolbar [data-desktop] { display: flex; }
 
   /* The Feed has the Add button. */
   :root[data-board-mode="mobile"] #toolbar,

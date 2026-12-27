@@ -54,27 +54,3 @@ export const LATEX_SNIPPETS: { label: string, text: string }[] = [
   { label: 'Multiple choice', text: '\\begin{choices}\n  \\choice |\n  \\CorrectChoice \n  \\choice \n\\end{choices}\n' },
   { label: 'Slide (beamer frame)', text: '\\begin{frame}{|}\n  \\begin{itemize}\n    \\item \n  \\end{itemize}\n\\end{frame}\n' },
 ];
-
-/** A new LaTeX file's first words: an article with what a problem set needs, ready to fill in. */
-export const LATEX_STARTER = [
-  '\\documentclass{article}',
-  '\\usepackage{amsmath, amssymb, amsthm}',
-  '\\usepackage{listings}',
-  '\\usepackage{algorithm, algpseudocode}',
-  '',
-  '\\newtheorem{theorem}{Theorem}',
-  '\\newcommand{\\R}{\\mathbb{R}}',
-  '',
-  '\\title{Untitled}',
-  '\\author{}',
-  '',
-  '\\begin{document}',
-  '\\maketitle',
-  '',
-  '\\section{Introduction}',
-  '',
-  '',
-  '',
-  '\\end{document}',
-  '',
-].join('\n');

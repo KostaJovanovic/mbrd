@@ -27,7 +27,6 @@ export interface ToolbarCommands {
 export const MORE_TOOLS: readonly { label: string, icon: string, cmd: string, when?: () => boolean }[] = [
   { label: 'Add a colour', icon: 'i-swatch', cmd: 'addSwatch' },
   { label: 'Add a link', icon: 'i-link', cmd: 'addLink' },
-  { label: 'New LaTeX document', icon: 'i-pen', cmd: 'newLatex' },
   { label: 'Draw', icon: 'i-draw', cmd: 'draw', when: drawingEnabled },
   { label: 'New board inside', icon: 'i-board', cmd: 'newBoard' },
   { label: 'Stickers', icon: 'i-sticker', cmd: 'stickers' },
@@ -162,9 +161,9 @@ function relay(): void {
  * breakpoint: the room moves with panels.
  */
 const FITS = ['full', 'icons', 'more'];
-/** Held sideways the words stay longer (landscape.css): Draw and Stickers go behind
- *  More, then Colour and Link, and only then the words. */
-const FITS_SIDEWAYS = ['full', 'most', 'half', 'more'];
+/** Held sideways the rarer tools are always behind More (landscape.css): words, then
+ *  icons. */
+const FITS_SIDEWAYS = ['half', 'more'];
 /** The phone's layouts, which the sheets fit: the Add handle at the foot
  *  (mobile.css), or the bar at the foot held sideways (landscape.css). */
 const PHONE = `(max-width: 700px), ${SIDEWAYS}`;
