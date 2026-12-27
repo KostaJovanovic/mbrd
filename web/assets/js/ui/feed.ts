@@ -37,6 +37,7 @@ import {
   stickerArt, stickerShape, DEFAULT_SHAPE,
 } from '../stickers/catalogue.ts';
 import { armedSticker, disarm } from './sticker-window.ts';
+import { readFacts } from './card-facts.ts';
 import { openViewer, canView } from './viewer.ts';
 import { openTv } from './tv.ts';
 import { openPanel as openHeaderPanel } from './mobile-header.ts';
@@ -430,6 +431,8 @@ export function initFeed(_commands: FeedCommands | null,
  * join the order last. Nothing here writes membership.
  */
 function feedRuns(ridden: Set<string>): { band: Item | null, items: Item[] }[] {
+  // The wall as it is known now, and again once every picture has been read.
+  void readFacts(board.items, board.arrangement)?.then(scheduleLayout);
   const shown = mobileOrder(
     board.items.filter(it => !HIDDEN.has(it.type) && !canvasOnly(it) && !ridden.has(it.id)),
     { name: board.arrangement });

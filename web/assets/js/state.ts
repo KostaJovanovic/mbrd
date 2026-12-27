@@ -4,6 +4,7 @@
 
 import { isHash, isRecord, itemHashes, META_HASH_KEYS, ORIGINAL_HASH_KEYS, uid } from './util.ts';
 import { toast } from './notify.ts';
+import { takesOrder } from './arrange/arrangements.ts';
 import { latticeBox, itemBounds } from './geometry.ts';
 import { splitAppearance, mergeAppearance } from './layout-settings.ts';
 import {
@@ -707,6 +708,12 @@ export function noteDisplay(id: string, hash: unknown) {
   const it = byId(id);
   if (!it || !isHash(hash) || it.meta?.display === hash) return;
   it.meta = { ...it.meta, display: hash };
+}
+
+/** Record what was read off a card's picture to arrange it by (ui/card-facts.ts). Quiet, as noteDisplay(). */
+export function noteFacts(id: string, facts: { tone?: [number, number, string], taken?: number }) {
+  const it = byId(id);
+  if (it) it.meta = { ...it.meta, ...facts };
 }
 
 /** What each file that landed unread turned out to be, by its stand-in id. */
@@ -1470,6 +1477,12 @@ export function setArrangement(name: string) {
   board.arrangements[board.layoutMode] = name;
   markDirty();
   bus.emit('settings', 'arrangement');
+}
+
+/** What the cards go in order by: the Desktop shape's own choice, or the Mobile order itself. */
+export function arrangedBy(): string {
+  if (board.layoutMode === 'mobile') return board.arrangement;
+  return takesOrder(board.arrangement) ? board.settings.arrangeBy : '';
 }
 
 /** The Playlist's order. Saved, off the undo stack like setArrangement, with its

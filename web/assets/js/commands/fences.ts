@@ -4,7 +4,7 @@
 
 import { toast } from '../notify.ts';
 import {
-  addItems, anchorQuietly, baseStep, board, byId, fenceAt, fenceBox, fenceFollowers, fenceOf,
+  addItems, anchorQuietly, arrangedBy, baseStep, board, byId, fenceAt, fenceBox, fenceFollowers, fenceOf,
   isFence, isFurniture, isRider, nextFenceName, select, selection, startFresh,
   isRolled, setFenceRolled, setFenceTint, commit, lastCommand, takeBack, removeItems,
 } from '../state.ts';
@@ -13,7 +13,7 @@ import type { Bounds } from '../geometry.ts';
 import type { Item } from '../board-model.ts';
 import { editItemName } from '../canvas/items.ts';
 import { openFencePrompt } from '../ui/fence-prompt.ts';
-import { rearrange } from '../ui/board-actions.ts';
+import { arrangeCards, rearrange } from '../ui/board-actions.ts';
 import { canvasOnly } from './view.ts';
 
 const fenced = (): Item[] =>
@@ -172,13 +172,16 @@ export function fenceCommands() {
       const fence = byId(id);
       if (!isFence(fence)) return;
       if (!fenceable()) return;
-      const inside = fenceFollowers([id]).map(byId).filter(it => !!it);
+      const held = new Set(fenceFollowers([id]));
+      // In the board's own order, which is what Date added reads.
+      const inside = board.items.filter(it => held.has(it.id));
       if (inside.filter(i => !isRider(i)).length < 2) {
         toast('Put two or more cards in it first');
         return;
       }
-      rearrange(inside, {
+      return arrangeCards(inside, {
         name: 'masonry',
+        by: arrangedBy(),
         within: id,
         label: 'Rearrange fence',
       });

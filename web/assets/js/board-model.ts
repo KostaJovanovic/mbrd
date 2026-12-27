@@ -64,6 +64,9 @@ export type BoardSettings = {
   gridStep: number;
   mobileColumns: number;
   spacing: number;
+  /** What Rearrange puts the cards in order by, an id from SORTS
+   *  (arrange/arrangements.ts); '' for nothing. Read through arrangedBy(). */
+  arrangeBy: string;
   /** Rearrange keeps every card below the title card: 'on', 'off', or 'auto',
    *  which is on while the title card is anchored - see keepsBelowTitle(). */
   belowTitle: string;
@@ -196,6 +199,7 @@ export const DEFAULT_SETTINGS: BoardSettings = {
   gridStep: 64,
   mobileColumns: 6, // desktop compat value; mobile overrides to 8
   spacing: 12,
+  arrangeBy: '',
   // Not a boolean, because "nobody chose" has to be told apart from either
   // answer: untouched, it follows the title card's anchor.
   belowTitle: 'auto',

@@ -130,7 +130,8 @@ export function jpegExif(b: Uint8Array): JpegExif | null {
   return plain;
 }
 
-function tiffExif(b: Uint8Array, base: number, end: number): JpegExif | null {
+/** A TIFF block's bytes, and a reader of the directories in it. Null when it is not one. */
+function tiffBlock(b: Uint8Array, base: number, end: number) {
   const size = end - base;
   if (size < 8) return null;
   const dv = new DataView(b.buffer, b.byteOffset + base, size);
@@ -153,7 +154,13 @@ function tiffExif(b: Uint8Array, base: number, end: number): JpegExif | null {
     out.next = dv.getUint32(after, le);
     return out;
   };
-  const main = directory(dv.getUint32(4, le));
+  return { dv, size, directory, main: directory(dv.getUint32(4, le)) };
+}
+
+function tiffExif(b: Uint8Array, base: number, end: number): JpegExif | null {
+  const block = tiffBlock(b, base, end);
+  if (!block) return null;
+  const { dv, size, directory, main } = block;
   const turn = main.tags.get(0x0112) ?? 1;
   if (turn < 1 || turn > 8) return null;
   const { tags } = directory(main.next);
@@ -161,6 +168,32 @@ function tiffExif(b: Uint8Array, base: number, end: number): JpegExif | null {
   const len = tags.get(0x0202) ?? 0;
   const whole = at >= 8 && len > 4 && at + len <= size && dv.getUint16(at) === 0xffd8;
   return { turn, turnAt: main.turnAt, preview: whole ? { at: base + at, len } : null };
+}
+
+/**
+ * When the camera says a photo was taken, in ms, or 0. EXIF gives the clock on
+ * the camera and no zone, so it is read as local time. Found by its mark rather
+ * than the file's own structure, which reaches a JPEG and a HEIC alike; a TIFF
+ * or a RAW starts with the block itself.
+ */
+export function takenAt(b: Uint8Array): number {
+  let base = 0;
+  if (b[0] !== b[1] || (b[0] !== 0x49 && b[0] !== 0x4d)) {
+    // "Exif" and two zeros.
+    while (base + 6 <= b.length && !(b[base] === 0x45 && u32be(b, base) === 0x45786966 && u16be(b, base + 4) === 0)) base++;
+    base += 6;
+  }
+  const block = tiffBlock(b, base, b.length);
+  if (!block) return 0;
+  const { dv, size, directory, main } = block;
+  const at = directory(main.tags.get(0x8769) ?? 0).tags.get(0x9003) ?? 0;
+  if (at < 8 || at + 19 > size) return 0;
+  const text = String.fromCharCode(...new Uint8Array(dv.buffer, dv.byteOffset + at, 19));
+  const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(text);
+  if (!m) return 0;
+  const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
+  // A camera with its clock never set writes all zeros.
+  return year && month && day ? new Date(year, month - 1, day, hour, minute, second).getTime() : 0;
 }
 
 /** How much of a file the header read takes - a JPEG's SOF can sit behind its EXIF. */

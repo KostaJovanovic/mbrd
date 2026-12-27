@@ -43,21 +43,36 @@ own `layouts.mobile.settings.spacing` keeps it.
 ## Arrangement
 
 The two layouts read from different catalogues, because they are answering
-different questions. Desktop picks a **shape**: spiral, grid rings, masonry and
-the rest of `ARRANGEMENTS`. Mobile packs a column and throws every computed
-position away, so the only thing left to choose is the **order** the packer
-meets things in: `MOBILE_ARRANGEMENTS`, which is `fit`, `free`, `date`, `type`,
-`tag`, `name` and `shuffle`.
+different questions. Desktop picks a **shape** (`ARRANGEMENTS`: spiral, grid
+rings, masonry, free, scatter) and, apart from it, what the cards go into it
+**by** (`settings.arrangeBy`, an id from `SORTS`, `''` for nothing). Mobile packs
+a column and throws every computed position away, so the only thing left to choose
+is the **order** the packer meets things in: `MOBILE_ARRANGEMENTS`, which holds
+the same sorts under the same ids, and `fit`, `free`, `name` and `shuffle`.
 
-`tag` is Desktop's with the page taken away, the way `date` and `type` are: a
-column has no blocks to put side by side, so what carries over is the grouping:
-everything with one tag together, then the next, untagged last. This paragraph
-listed six and the code has carried seven for some time; the code is right, and
-a spec that names six is a spec that will be used to argue the seventh away.
+What each sort does to a Desktop shape:
 
-`free`, `date` and `type` are deliberately the same id in both, so a board
-switched to Mobile and back keeps the setting it had. Anything else stored for
-Mobile is read through `mobileArrangement()`: `scatter` becomes `shuffle`, and
+- `colour`: a round shape becomes a colour wheel, each hue in its own slice and
+  the greys at the heart; masonry runs left to right like a rainbow.
+- `light`, `date`, `added`, `filesize`: one shape, filled in that order, which is
+  from the middle out in a round one. `date` is the day a photo was taken, else
+  its file's date. `added` is the order the board keeps its cards in, so it needs
+  nothing stored.
+- `type`, `tag`: one block per kind, each in the shape, side by side. Inside a
+  fence there is no room for that, so there they are only an order.
+
+`free` and `scatter` have no order to fill, so `arrangedBy()` (`state.ts`) answers
+`''` for them and the menu greys the choice. The stored one is kept.
+
+A picture's colour and a photo's day are read the first time something is
+arranged by them (`ui/card-facts.ts`) and then kept on the card, as `meta.tone`
+and `meta.taken`. An import that lands before its colours are read is laid out as
+if it had none; the next Rearrange puts it right.
+
+Shape and sort were one list once. A Desktop `type`, `tag` or `date` out of an
+older file is read as a shape and a sort (`splitArrangement()`): grid rings by
+type, grid rings by tag, masonry by date. Anything stored for
+Mobile that is not an order there is read through `mobileArrangement()`: `scatter` becomes `shuffle`, and
 the three that are pure geometry (spiral, grid rings, masonry) become `fit`,
 which is also what every board written before the split carries. Nothing is
 rewritten on load; the stored id stays whatever it was until the user picks

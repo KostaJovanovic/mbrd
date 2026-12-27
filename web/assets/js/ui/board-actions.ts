@@ -11,7 +11,7 @@ import {
   snapshotGeom, applyGeom, commitGeom, baseStep,
   recheckBoardGeometry, placeMobileItems,
   isRider, stuckTo, stuckPlacement, isFence, isLocked, fenceOf, fenceBox, fenceFollowers,
-  declareOp, undoAction,
+  declareOp, undoAction, arrangedBy,
   type GeomPatch,
 } from '../state.ts';
 import { latticeBox, itemBounds, pointInItem, rotatedExtents, pictureBox } from '../geometry.ts';
@@ -26,17 +26,20 @@ import { flushEditor } from './viewer.ts';
 import { getAsset } from '../storage/assets.ts';
 import { saveBoard, exportBoard, autosave, clearAllData } from '../storage/storage.ts';
 import { defaultSize, measureSize } from '../canvas/renderers.ts';
-import { arrange, blockUnder, mobileOrder } from '../arrange/arrangements.ts';
+import { arrange, blockUnder, mobileOrder, splitArrangement } from '../arrange/arrangements.ts';
 import { nudgeApart } from '../arrange/nudge.ts';
 import type { Obstacle } from '../arrange/arrangements.ts';
 import { syncBoardMode } from './board-view.ts';
+import { readFacts } from './card-facts.ts';
 import { TITLE_ID, type Item } from '../board-model.ts';
 import type { Bounds, Box, Point } from '../geometry.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { platform } from '../platform/platform.ts';
 
 type RearrangeOptions = {
+  /** A shape in place of the board's own; with no `by`, in no order. */
   name?: string;
+  by?: string;
   center?: Point;
   /** A fence to lay out inside, at the size it already is. */
   within?: string;
@@ -410,8 +413,20 @@ function keepBelow(laid: Item[], spots: Point[], limit: number) {
 }
 
 /**
+ * rearrange(), once what the cards go by has been read off their pictures: at
+ * once when it is all on them already, else a promise.
+ */
+export function arrangeCards(items: Item[], options: RearrangeOptions = {}): Promise<void> | void {
+  const reading = readFacts(items, options.by ?? arrangedBy());
+  if (!reading) { rearrange(items, options); return; }
+  // By id: a card may have gone meanwhile, or the whole board.
+  const ids = new Set(items.map(it => it.id));
+  return reading.then(() => rearrange(board.items.filter(it => ids.has(it.id)), options));
+}
+
+/**
  * Lay `items` out again. A subset relays about its own centre (not the
- * origin) and the view stays put. Options: name (layout override),
+ * origin) and the view stays put. Options: name and by (layout override),
  * center, within (fence to lay out inside, at its own size), label.
  */
 export function rearrange(items: Item[], options: RearrangeOptions = {}) {
@@ -470,9 +485,13 @@ export function rearrange(items: Item[], options: RearrangeOptions = {}) {
   const at = room ? { x: (room.x0 + room.x1) / 2, y: (room.y0 + room.y1) / 2 }
     : options.center ?? (whole ? { x: 0, y: 0 } : middleOf(free));
   const before = snapshotGeom(free.map(i => i.id));
+  const { name, by } = splitArrangement(options.name || board.arrangement,
+    options.by ?? (options.name || mobile ? '' : arrangedBy()));
   // The shuffle changes who gets which slot and the seed where the slots are,
-  // so a second press does something.
-  const order = shuffle(free.map((_, i) => i));
+  // so a second press does something. Cards that go by something keep the
+  // board's own order, which settles their ties.
+  const order = free.map((_, i) => i);
+  if (!by) shuffle(order);
 
   // On a snapped board sizes go to the lattice too, before the layout, which
   // sizes slots from w and h. Sizes only: latticeBox()'s position is the old one.
@@ -502,12 +521,12 @@ export function rearrange(items: Item[], options: RearrangeOptions = {}) {
     // rebuilt from meta.presnap.
     placed = placeMobileItems(placed, obstacles, { preserveSize: true, blockers: anchored });
   } else {
-    const name = options.name || board.arrangement;
     // Hung under the title as one block (blockUnder()); Free keeps it an obstacle.
     const block = !!title && name !== 'free';
     const avoid = block ? anchored.filter(item => item.id !== title.id) : anchored;
     const lay = (dx: number, dy: number) => arrange(laid, {
       name,
+      by,
       center: { x: at.x + dx, y: at.y + dy },
       spacing: board.settings.spacing,
       // Whole cells, so the snap below cannot round two cards into an overlap.
@@ -595,7 +614,8 @@ export function rearrange(items: Item[], options: RearrangeOptions = {}) {
   if (!options.within) {
     declareOp('arrange', {
       ids: items.map(i => i.id),
-      name: options.name || board.arrangement,
+      name,
+      by,
     });
   }
   const done = commitGeom(options.label || (whole ? 'Rearrange' : `Rearrange ${items.length} items`),

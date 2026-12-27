@@ -7,11 +7,11 @@ import { toast, busy } from '../notify.ts';
 import type { ToastAction } from '../notify.ts';
 import {
   board, bus, addItems, replaceItem, select, setItemCover, NOTE_MAX, baseStep, startSettling,
-  timelinePlaying, retypeItem, byId,
+  timelinePlaying, retypeItem, byId, arrangedBy,
 } from '../state.ts';
 import { cleanPath } from './archive.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
-import { makeByteBudget, overPixelBudget, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
+import { makeByteBudget, overPixelBudget, photoHead, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
 import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
 import type { Quick } from './fill.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
@@ -755,6 +755,7 @@ export async function importFiles(
   if (desktop) {
     const spots = arrange(drafts, {
       name,
+      by: replace ? '' : arrangedBy(),
       center: centre,
       spacing: board.settings.spacing,
       // Snapped drops need whole-cell reservations to avoid overlap after rounding.
@@ -1110,6 +1111,9 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
     // leaves this off and gets resized once it loads.
     sized: !!size.measured,
   };
+  // Kept now: Optimize shrinks the file, and its EXIF goes with it.
+  const taken = type === 'image' && !stand ? (await photoHead(file).catch(() => null))?.taken : 0;
+  if (taken) meta.taken = taken;
   // One slot: an audio card's art or a video's poster.
   if (cover) meta.cover = cover;
   else if (poster?.hash) meta.cover = poster.hash;

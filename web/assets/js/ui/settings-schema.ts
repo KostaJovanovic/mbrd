@@ -9,7 +9,7 @@ import {
 
 const selectionSize = () => selection.size;
 const tourStops = () => board.tour.length;
-import { ARRANGEMENTS, MOBILE_ARRANGEMENTS } from '../arrange/arrangements.ts';
+import { ARRANGEMENTS, MOBILE_ARRANGEMENTS, SORTS, takesOrder } from '../arrange/arrangements.ts';
 import { currentLens } from './board-view.ts';
 import { keepsBelowTitle, setMediaFit } from './board-actions.ts';
 import { timelineShown, toggleTimeline } from './timeline-view.ts';
@@ -191,7 +191,7 @@ export const ICONS: Record<string, string> = {
   'install-update': 'i-download',
   save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards',
   'fold:name': 'i-share',
-  arrangement: 'i-layout', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
+  arrangement: 'i-layout', 'arrange-by': 'i-arrange-by', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
   'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
   inventory: 'i-contents', collage: 'i-cut-out', 'add-style-tile': 'i-style-tile',
@@ -392,6 +392,11 @@ export const SECTIONS: Section[] = [
           .map(a => ({ value: a.id, label: a.label })),
         get: () => board.arrangement,
         set: v => setArrangement(v) },
+      { id: 'arrange-by', type: 'picker', label: 'Arrange by', needsBoard: true,
+        when: ctx => desktop(ctx) && takesOrder(board.arrangement),
+        options: () => SORTS.map(s => ({ value: s.id, label: s.label })),
+        get: () => board.settings.arrangeBy,
+        set: v => setSetting('arrangeBy', v) },
       // Edge-to-edge world px, used by the next Rearrange.
       { id: 'spacing', type: 'range', label: 'Spacing', needsBoard: true, when: desktop,
         min: 0, max: 200, step: 4, unit: 'px', reset: DEFAULT_SETTINGS.spacing,

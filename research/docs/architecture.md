@@ -1218,7 +1218,8 @@ Seven things about it are load-bearing and none is obvious:
   name plate is the other way in, through the item menu. It lays the contents out
   in **masonry** whatever the board's arrangement is: the board's arrangement is
   chosen for the shape of the whole, and a region is a shelf, where what you want
-  is everything visible at once with nothing wasted between. `rearrange()` takes
+  is everything visible at once with nothing wasted between. What the cards go in
+  by is still the board's own **Arrange by**. `rearrange()` takes
   it as three options (`name`, `center` (the region, not the middle of its
   contents) and `enclose`), and the last is load-bearing: the layout is bounded by
   nothing, so the region closes around the result inside the same commit, or a

@@ -1,9 +1,11 @@
 // Pure layout engine: each layout is (items, opts) => [{x, y}, ...], same order as input.
+// `name` is the shape, `by` (SORTS) what the cards go into it by.
 // `spacing` is edge-to-edge gap in world units, shared by all layouts.
 // `seed` permits variation; without one, layouts are deterministic.
 // MOBILE_ARRANGEMENTS further down are orders, not shapes: (items, opts) => items.
 
 import { cellInset, rotatedExtents } from '../geometry.ts';
+import { oklch, parseHex } from '../color.ts';
 import { hasOwn, mulberry32, shuffle } from '../util.ts';
 import { packColumns } from './columns.ts';
 
@@ -22,7 +24,9 @@ export type ArrangeItem = {
   id?: string,
   type?: string,
   name?: string,
-  meta?: { mtime?: number, tags?: unknown } | null,
+  meta?: {
+    mtime?: unknown, taken?: unknown, size?: unknown, tags?: unknown, tone?: unknown, hex?: unknown,
+  } | null,
 };
 
 /** Half-extents: rectangle plus half a gap. */
@@ -54,14 +58,39 @@ export const ARRANGEMENTS = [
   { id: 'free',    label: 'Free (no layout)' },
   { id: 'grid',    label: 'Grid rings' },
   { id: 'masonry', label: 'Masonry' },
-  { id: 'type',    label: 'Cluster by type' },
-  { id: 'tag',     label: 'Cluster by tag' },
-  { id: 'date',    label: 'By date' },
   { id: 'scatter', label: 'Random scatter' },
 ];
 
+/** What the cards go into a shape by. MOBILE_ARRANGEMENTS uses the same ids. */
+export const SORTS = [
+  { id: '',         label: 'Nothing' },
+  { id: 'colour',   label: 'Colour' },
+  { id: 'light',    label: 'Light to dark' },
+  { id: 'date',     label: 'Date taken' },
+  { id: 'added',    label: 'Date added' },
+  { id: 'type',     label: 'Type' },
+  { id: 'tag',      label: 'Tag' },
+  { id: 'filesize', label: 'File size' },
+];
+
+/** Whether a shape has an order to put cards in: Free keeps places, Scatter is chance. */
+export const takesOrder = (name: string) => name !== 'free' && name !== 'scatter';
+
+// Shape and sort were one list once: older boards and recorded steps still say these.
+const LEGACY: Record<string, { name: string, by: string }> = {
+  type: { name: 'grid', by: 'type' },
+  tag: { name: 'grid', by: 'tag' },
+  date: { name: 'masonry', by: 'date' },
+};
+
+/** A Desktop arrangement as its shape and its sort, whichever way it was stored. */
+export const splitArrangement = (name: string, by = '') =>
+  (hasOwn(LEGACY, name) ? LEGACY[name] : { name, by });
+
 export type ArrangeOpts = {
   name?: string,
+  /** An id from SORTS. Ignored by a shape with no order (takesOrder()). */
+  by?: string,
   center?: Point,
   spacing?: number,
   /** Snap lattice cell size, 0 for none. */
@@ -75,8 +104,9 @@ export type ArrangeOpts = {
   flatTop?: boolean,
 };
 
-/** ArrangeOpts with defaults filled in. */
-type Laying = ArrangeOpts & { center: Point, spacing: number };
+/** ArrangeOpts with defaults filled in. `across`: masonry fills one column after
+ *  another, so an order reads left to right. */
+type Laying = ArrangeOpts & { center: Point, spacing: number, across?: boolean };
 
 /** Items in, one position per item out, same order. */
 type Layout = (items: ArrangeItem[], o: Laying) => Point[];
@@ -116,9 +146,9 @@ export function blockUnder(
 export function arrange(items: ArrangeItem[], opts: ArrangeOpts = {}): Point[] {
   const o = { center: { x: 0, y: 0 }, spacing: 12, ...opts };
   // hasOwn guards against inherited keys from untrusted .mbrd input.
-  const asked = o.name || 'grid';
+  const { name: asked, by } = splitArrangement(o.name || 'grid', o.by);
   const name = hasOwn(LAYOUTS, asked) ? asked : 'grid';
-  const fn = LAYOUTS[name];
+  const fn = takesOrder(name) && hasOwn(SORT, by) ? sorted(name, by) : LAYOUTS[name];
   if (!items.length) return [];
   // `free` skips negation but still respects obstacles.
   if (name === 'free') {
@@ -163,9 +193,12 @@ const FREE_SHAKE = 0.5;
 /** Gutter between clusters, as a multiple of `spacing`. */
 const BLOCK_GAP = 3;
 
-/** Width-to-height target for block shapes. */
+/** Width-to-height target for masonry. */
 const MASONRY_ASPECT = 1.4;
-const PAGE_ASPECT = 1.6;
+
+/** Directions a colour wheel's card may try either side of its own, and the step between. */
+const WHEEL_TRIES = 3;
+const WHEEL_STEP = Math.PI / 36;
 
 /** Fan half-width and number of directions tried per spiral card. */
 const SPIRAL_SWEEP = Math.PI / 2;
@@ -196,32 +229,14 @@ const LAYOUTS: Record<string, Layout> = {
 
   /** Square spiral of cells, filling ring by ring outward from centre. */
   grid(items, o) {
-    // Variation: rotate the ring pattern by a quarter turn.
-    const rnd = variation(o);
-    const turn = rnd ? Math.floor(rnd() * 4) : 0;
-    const { pos } = lattice(items.map((_, n) => spin(ringCell(n), turn)), items, o.spacing);
+    const pos = lattice(ringCells(items.length, o), items, o.spacing);
     return pos.map(p => ({ x: o.center.x + p.x, y: o.center.y + p.y }));
   },
 
   /** Golden-angle phyllotaxis. Angles from the sequence, radius from slideOut(). */
   spiral(items, o) {
-    // Variation: rotate the whole spiral.
-    const rnd = variation(o);
-    const phase = rnd ? rnd() * Math.PI * 2 : 0;
-    const boxes = items.map(it => roomFor(it, o.spacing));
-    if (!o.flatTop) return about(o.center, phyllotaxis(boxes, phase, Infinity), Infinity);
-    // blockUnder() asks for the same disc again about another centre, and the
-    // centre is the last thing added.
-    const key = JSON.stringify([phase, boxes]);
-    if (lastCut.key !== key) {
-      // Cut against the disc this spiral makes, which packs looser than its cards'
-      // area suggests.
-      const whole = phyllotaxis(boxes, phase, Infinity);
-      const reach = Math.max(...whole.map(p => Math.hypot(p.x, p.y) + p.hh));
-      const cut = Math.max(FLAT_TOP * reach, tallestHalf(boxes));
-      lastCut = { key, cut, placed: phyllotaxis(boxes, phase, cut) };
-    }
-    return about(o.center, lastCut.placed, lastCut.cut);
+    const { placed, cut } = disc(items, o);
+    return about(o.center, placed, cut);
   },
 
   /** Columns, each item dropped into the currently shortest one. */
@@ -237,7 +252,9 @@ const LAYOUTS: Record<string, Layout> = {
     } else if (rnd) cols = reflow(cols, items.length, rnd);
     cols = Math.min(cols, items.length);
 
-    const { spots, height: tallest } = packColumns(items, { cols, gap: o.spacing });
+    const { spots, height: tallest } = o.across
+      ? fillColumns(items, cols, o.spacing)
+      : packColumns(items, { cols, gap: o.spacing });
 
     // Each column is as wide as its widest item.
     const widths = new Array<number>(cols).fill(0);
@@ -254,30 +271,6 @@ const LAYOUTS: Record<string, Layout> = {
       x: o.center.x + mid[p.c] - edge / 2,
       y: o.center.y + p.y - tallest / 2,
     }));
-  },
-
-  /** One block per type, blocks laid side by side in a stable order. */
-  type(items, o) {
-    return clustered(items, o, it => it.type || 'generic');
-  },
-
-  /** One block per first-alphabetical tag; untagged items form their own block. */
-  tag(items, o) {
-    return clustered(items, o, firstTag);
-  },
-
-  /** Oldest first, reading order. */
-  date(items, o) {
-    const order = dateOrder(items);
-    // Variation: reflow columns (order is always preserved).
-    const rnd = variation(o);
-    let cols = Math.max(1, Math.ceil(Math.sqrt(items.length * PAGE_ASPECT)));
-    if (rnd) cols = reflow(cols, items.length, rnd);
-    const cells = new Array<[number, number]>(items.length);
-    order.forEach((itemIndex, n) => { cells[itemIndex] = [n % cols, Math.floor(n / cols)]; });
-    const { pos, box } = lattice(cells, items, o.spacing);
-    const mx = (box.x0 + box.x1) / 2, my = (box.y0 + box.y1) / 2;
-    return pos.map(p => ({ x: o.center.x + p.x - mx, y: o.center.y + p.y - my }));
   },
 
   /** Loose scatter in a disc whose area grows with item count. */
@@ -318,13 +311,127 @@ const LAYOUTS: Record<string, Layout> = {
 /** The last flat-topped spiral, about no centre yet. */
 let lastCut: { key: string, cut: number, placed: Placed[] } = { key: '', cut: 0, placed: [] };
 
+/** The spiral's cards about no centre yet, with its flat edge at `cut`. */
+function disc(items: ArrangeItem[], o: Laying): { placed: Placed[], cut: number } {
+  // Variation: rotate the whole spiral.
+  const rnd = variation(o);
+  const phase = rnd ? rnd() * Math.PI * 2 : 0;
+  const boxes = items.map(it => roomFor(it, o.spacing));
+  if (!o.flatTop) return { placed: phyllotaxis(boxes, phase, Infinity), cut: Infinity };
+  // blockUnder() asks for the same disc again about another centre, and the
+  // centre is the last thing added.
+  const key = JSON.stringify([phase, boxes]);
+  if (lastCut.key !== key) {
+    // Cut against the disc this spiral makes, which packs looser than its cards'
+    // area suggests.
+    const whole = phyllotaxis(boxes, phase, Infinity);
+    const reach = Math.max(...whole.map(p => Math.hypot(p.x, p.y) + p.hh));
+    const cut = Math.max(FLAT_TOP * reach, tallestHalf(boxes));
+    lastCut = { key, cut, placed: phyllotaxis(boxes, phase, cut) };
+  }
+  return lastCut;
+}
+
+// --- Sorted ---
+
+/** A shape with its cards put in by something: in order, in blocks, or as a colour wheel. */
+function sorted(name: string, by: string): Layout {
+  const shape = LAYOUTS[name];
+  return (items, o) => {
+    // Inside a fence (`width`) there is no room for blocks side by side.
+    if ((by === 'type' || by === 'tag') && !o.width) {
+      return clustered(items, o, by === 'tag' ? firstTag : typeOf, shape);
+    }
+    if (by === 'colour' && name !== 'masonry') return wheel(items, o, name);
+    const order = SORT[by](items);
+    const spots = shape(order.map(i => items[i]), { ...o, across: by === 'colour' });
+    const out = new Array<Point>(items.length);
+    order.forEach((i, k) => { out[i] = spots[k]; });
+    return out;
+  };
+}
+
+/**
+ * A round shape as a colour wheel: each hue in its own slice, cards with no
+ * colour at the heart. The shape is laid as it comes, then its slots are dealt
+ * out again: the inner ones to the greys, the rest by angle.
+ */
+function wheel(items: ArrangeItem[], o: Laying, name: string): Point[] {
+  const order = SORT.colour(items);
+  const hued = order.filter(i => (toneOf(items[i])?.hue ?? -1) >= 0);
+  const plain = order.slice(hued.length);
+  /** The slots from the middle out, and the item each one goes to. */
+  const deal = (slots: Point[]) => {
+    const near = slots.map((_, k) => k)
+      .sort((a, b) => Math.hypot(slots[a].x, slots[a].y) - Math.hypot(slots[b].x, slots[b].y));
+    const round = near.slice(plain.length)
+      .sort((a, b) => Math.atan2(slots[a].y, slots[a].x) - Math.atan2(slots[b].y, slots[b].x));
+    const to = new Array<number>(slots.length);
+    plain.forEach((i, k) => { to[near[k]] = i; });
+    hued.forEach((i, k) => { to[round[k]] = i; });
+    return { near, to };
+  };
+  const out = new Array<Point>(items.length);
+
+  if (name === 'grid') {
+    const cells = ringCells(items.length, o);
+    const { to } = deal(cells.map(([x, y]) => ({ x, y })));
+    const pos = lattice(cells, to.map(i => items[i]), o.spacing);
+    to.forEach((i, k) => { out[i] = { x: o.center.x + pos[k].x, y: o.center.y + pos[k].y }; });
+    return out;
+  }
+
+  const { placed, cut } = disc(items, o);
+  const { near, to } = deal(placed);
+  const boxes = items.map(it => roomFor(it, o.spacing));
+  const laid = clearGround(boxes);
+  // Along its slot's own ray, but the radius is found again: the slot was cut to
+  // another card's size.
+  for (const k of near) {
+    const box = boxes[to[k]];
+    const a = Math.atan2(placed[k].y, placed[k].x);
+    // Past the flat edge, the ray leans down until the card clears it.
+    const down = Math.cos(a) < 0 ? 1 : -1;
+    let best: Point | null = null;
+    for (let lean = 0; !best && lean <= Math.PI; lean += WHEEL_STEP) {
+      for (let t = -WHEEL_TRIES; t <= WHEEL_TRIES; t++) {
+        const b = a + down * lean + t * WHEEL_STEP;
+        const at = slideOut({ x: Math.cos(b), y: Math.sin(b) }, box, laid);
+        if (at.y + box.hh > cut) continue;
+        if (!best || Math.hypot(at.x, at.y) < Math.hypot(best.x, best.y)) best = at;
+      }
+    }
+    // Never null: straight down always clears the cut, which stands above tallestHalf().
+    lay(laid, { ...box, x: best!.x, y: best!.y });
+  }
+  if (cut < Infinity) liftToCut(laid.placed, cut);
+  about(o.center, laid.placed, cut).forEach((p, k) => { out[to[near[k]]] = p; });
+  return out;
+}
+
+/** Columns filled one after another to an even height. Answers as packColumns() does. */
+function fillColumns(items: ArrangeItem[], cols: number, gap: number) {
+  const share = items.reduce((s, it) => s + it.h + gap, 0) / cols;
+  const heights = new Array<number>(cols).fill(0);
+  let run = 0;
+  const spots = items.map(it => {
+    const col = Math.min(cols - 1, Math.floor((run + (it.h + gap) / 2) / share));
+    const top = heights[col];
+    heights[col] += it.h + gap;
+    run += it.h + gap;
+    return { col, top };
+  });
+  return { spots, height: Math.max(...heights) - gap };
+}
+
 // --- Room ---
 
-/** Shared body of `type` and `tag`: one block per key, blocks side by side. */
+/** One block per key, each in the shape itself, blocks side by side. */
 function clustered(
   items: ArrangeItem[],
   o: Laying,
   keyOf: (it: ArrangeItem) => string,
+  shape: Layout,
 ): Point[] {
   const groups = new Map<string, number[]>();
   items.forEach((it, i) => {
@@ -337,11 +444,16 @@ function clustered(
 
   const laid = order.map(key => {
     const idx = groups.get(key)!;
-    const sub = idx.map(i => items[i]);
-    let cols = Math.max(1, Math.ceil(Math.sqrt(sub.length)));
-    if (rnd) cols = reflow(cols, sub.length, rnd);
-    const cells = sub.map((_, n): [number, number] => [n % cols, Math.floor(n / cols)]);
-    return { idx, ...lattice(cells, sub, o.spacing) };
+    const pos = shape(idx.map(i => items[i]), { ...o, center: { x: 0, y: 0 } });
+    const box: Extent = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    pos.forEach((p, n) => {
+      const { hw, hh } = roomFor(items[idx[n]], o.spacing);
+      box.x0 = Math.min(box.x0, p.x - hw);
+      box.x1 = Math.max(box.x1, p.x + hw);
+      box.y0 = Math.min(box.y0, p.y - hh);
+      box.y1 = Math.max(box.y1, p.y + hh);
+    });
+    return { idx, pos, box };
   });
   const seam = o.spacing * BLOCK_GAP;
   const width = (b: { box: Extent }) => b.box.x1 - b.box.x0;
@@ -362,9 +474,6 @@ function clustered(
   return out;
 }
 
-/** Centre per cell plus the bounding box of the whole block. */
-type Lattice = { pos: Point[], box: Extent };
-
 /**
  * Place items on integer cells with per-column widths and per-row heights.
  * Cell (0,0) is at the origin. Non-overlap is guaranteed by construction.
@@ -373,7 +482,7 @@ function lattice(
   cells: [number, number][],
   items: ArrangeItem[],
   gap: number,
-): Lattice {
+): Point[] {
   const colW = new Map<number, number>(), rowH = new Map<number, number>();
   let c0 = 0, c1 = 0, r0 = 0, r1 = 0;
   cells.forEach(([c, r], i) => {
@@ -382,20 +491,12 @@ function lattice(
     if (c < c0) c0 = c; else if (c > c1) c1 = c;
     if (r < r0) r0 = r; else if (r > r1) r1 = r;
   });
-  const [colX, xs] = track(colW, c0, c1);
-  const [rowY, ys] = track(rowH, r0, r1);
-  return {
-    pos: cells.map(([c, r]) => ({ x: colX.get(c)!, y: rowY.get(r)! })),
-    box: { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] },
-  };
+  const colX = track(colW, c0, c1), rowY = track(rowH, r0, r1);
+  return cells.map(([c, r]) => ({ x: colX.get(c)!, y: rowY.get(r)! }));
 }
 
-/** Centre per track and outer edges, walked outward from track 0. */
-function track(
-  span: Map<number, number>,
-  lo: number,
-  hi: number,
-): [Map<number, number>, [number, number]] {
+/** Centre per track, walked outward from track 0. */
+function track(span: Map<number, number>, lo: number, hi: number): Map<number, number> {
   const mid = new Map<number, number>();
   const first = span.get(0) || 0;
   let edge = -first / 2;
@@ -404,14 +505,13 @@ function track(
     mid.set(k, edge + s / 2);
     edge += s;
   }
-  const high = edge;
   edge = -first / 2;
   for (let k = -1; k >= lo; k--) {
     const s = span.get(k) || 0;
     edge -= s;
     mid.set(k, edge + s / 2);
   }
-  return [mid, [edge, high]];
+  return mid;
 }
 
 /** Half-extents including half a gap on each side. */
@@ -457,6 +557,9 @@ function lay(laid: Laid, p: Placed): void {
   for (let k = first; k <= last; k++) laid.sectors[(k + SECTORS) % SECTORS].push(p);
 }
 
+/** Boxes this little into each other only touch: rounding, not an overlap. */
+const TOUCH = 1e-6;
+
 // Slide a box along a ray from the origin to the first clear distance. Each
 // placed box bans an interval of t, and t moves past every ban, in any order.
 function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
@@ -472,7 +575,7 @@ function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
       const ay = (p.y - ry) / dir.y, by = (p.y + ry) / dir.y;
       const lo = Math.max(Math.min(ax, bx), Math.min(ay, by));
       const hi = Math.min(Math.max(ax, bx), Math.max(ay, by));
-      if (lo <= t && t < hi) { t = hi; moved = true; }
+      if (lo + TOUCH <= t && t < hi - TOUCH) { t = hi; moved = true; }
     }
   }
   return { x: dir.x * t, y: dir.y * t };
@@ -480,9 +583,69 @@ function slideOut(dir: Point, box: Box, laid: Laid, from = 0): Point {
 
 // --- Order ---
 
-/** Item indices sorted oldest-first; undated items last; ties broken by name. */
+/** A card's colour: lightness 0-1, and hue in degrees or -1 for none. */
+export type Tone = { light: number, hue: number };
+
+/** OKLCh chroma under which a flat colour is a grey (NEUTRAL_C, ui/pigments.ts). */
+const GREY_C = 0.045;
+
+/** A colour as a Tone. `hex` is a `#rrggbb`. */
+export function toneOfHex(hex: string): Tone {
+  const { L, C, h } = oklch(...parseHex(hex));
+  return { light: L, hue: C < GREY_C ? -1 : h };
+}
+
+/** A swatch's own colour, else the one read off the card (meta.tone, ui/card-facts.ts). */
+export function toneOf(it: ArrangeItem): Tone | null {
+  const { hex, tone } = it.meta ?? {};
+  if (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) return toneOfHex(hex);
+  if (!Array.isArray(tone)) return null;
+  const [light, hue]: unknown[] = tone;
+  return Number.isFinite(light) && Number.isFinite(hue) ? { light: amount(light), hue: amount(hue) } : null;
+}
+
+const typeOf = (it: ArrangeItem) => it.type || 'generic';
+
+const amount = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/** Item indices by a number, smallest first; ties keep the order they came in. */
+function ranked(items: ArrangeItem[], key: (it: ArrangeItem) => number): number[] {
+  const keys = items.map(key);
+  return keys.map((_, i) => i).sort((a, b) => keys[a] - keys[b] || a - b);
+}
+
+/** Item indices with each key's cards together, untagged ones last. */
+function gathered(items: ArrangeItem[], keyOf: (it: ArrangeItem) => string): number[] {
+  const keys = items.map(keyOf);
+  return keys.map((_, i) => i).sort((a, b) => {
+    if (keys[a] === keys[b]) return a - b;
+    if (keys[a] === UNTAGGED) return 1;
+    if (keys[b] === UNTAGGED) return -1;
+    return keys[a].localeCompare(keys[b]);
+  });
+}
+
+/** SORTS as orders: items in, their indices out. */
+const SORT: Record<string, (items: ArrangeItem[]) => number[]> = {
+  // Round the hues, then the greys light to dark, then what has no colour to read.
+  colour: items => ranked(items, it => {
+    const tone = toneOf(it);
+    if (!tone) return 1000;
+    return tone.hue >= 0 ? tone.hue : 500 - tone.light;
+  }),
+  light: items => ranked(items, it => -(toneOf(it)?.light ?? -1)),
+  date: items => dateOrder(items),
+  // The board keeps its cards in the order they were put on it.
+  added: items => items.map((_, i) => i),
+  type: items => gathered(items, typeOf),
+  tag: items => gathered(items, firstTag),
+  filesize: items => ranked(items, it => -amount(it.meta?.size)),
+};
+
+/** Item indices oldest first, by when a photo was taken or else its file's date;
+ *  undated items last; ties broken by name. */
 function dateOrder(items: ArrangeItem[]): number[] {
-  const when = (i: number) => items[i].meta?.mtime || 0;
+  const when = (i: number) => amount(items[i].meta?.taken) || amount(items[i].meta?.mtime);
   const named = (i: number) => items[i].name || '';
   return items.map((_, i) => i).sort((a, b) => {
     const ta = when(a), tb = when(b);
@@ -495,15 +658,19 @@ function dateOrder(items: ArrangeItem[]): number[] {
 
 // --- Mobile ---
 // Mobile boards are packed columns, so layouts become orders: (items, opts) =>
-// items. Shared ids (`free`, `date`, `type`) survive a Desktop/Mobile switch.
+// items. One that is also in SORTS has its id there.
 
 export const MOBILE_ARRANGEMENTS = [
   { id: 'fit', label: 'Tight fit' },    // default -- tall items first packs best
   { id: 'free', label: 'As placed' },
-  { id: 'date', label: 'By date' },
+  { id: 'colour', label: 'By colour' },
+  { id: 'light', label: 'Light to dark' },
+  { id: 'date', label: 'By date taken' },
+  { id: 'added', label: 'By date added' },
   { id: 'type', label: 'By kind' },
   { id: 'tag', label: 'By tag' },
   { id: 'name', label: 'By name' },
+  { id: 'filesize', label: 'By file size' },
   { id: 'shuffle', label: 'Shuffle' },
 ];
 
@@ -524,23 +691,19 @@ const readingOrder = <T extends ArrangeItem>(items: T[]): T[] =>
  *  gets back what it gave, typed as it gave it. */
 type Order = <T extends ArrangeItem>(items: T[], o: ArrangeOpts) => T[];
 
+const inOrder = <T extends ArrangeItem>(items: T[], by: string): T[] =>
+  SORT[by](items).map(i => items[i]);
+
 const ORDERS: Record<string, Order> = {
   free: items => readingOrder(items),
   fit: items => readingOrder(items).sort((a, b) => b.h - a.h || b.w - a.w),
-  date: items => dateOrder(items).map(i => items[i]),
-  type: items => readingOrder(items)
-    .sort((a, b) => (a.type || 'generic').localeCompare(b.type || 'generic')),
-  // Untagged items sorted last (not first) despite the sentinel's sort order.
-  tag: items => {
-    const keyed = readingOrder(items).map(it => ({ it, key: firstTag(it) }));
-    keyed.sort((a, b) => {
-      if (a.key === b.key) return 0;
-      if (a.key === UNTAGGED) return 1;
-      if (b.key === UNTAGGED) return -1;
-      return a.key.localeCompare(b.key);
-    });
-    return keyed.map(k => k.it);
-  },
+  colour: items => inOrder(items, 'colour'),
+  light: items => inOrder(items, 'light'),
+  date: items => inOrder(items, 'date'),
+  added: items => inOrder(items, 'added'),
+  filesize: items => inOrder(items, 'filesize'),
+  type: items => inOrder(readingOrder(items), 'type'),
+  tag: items => inOrder(readingOrder(items), 'tag'),
   name: items => readingOrder(items)
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true })),
   shuffle: (items, o) => {
@@ -584,6 +747,13 @@ function reflow(cols: number, n: number, rnd: () => number): number {
   return cols > 1 ? cols - 1 : Math.min(n, cols + 1);
 }
 
+
+/** The ring pattern's first `n` cells. Variation: rotate it by a quarter turn. */
+function ringCells(n: number, o: ArrangeOpts): [number, number][] {
+  const rnd = variation(o);
+  const turn = rnd ? Math.floor(rnd() * 4) : 0;
+  return Array.from({ length: n }, (_, k) => spin(ringCell(k), turn));
+}
 
 /** Rotate a cell by `turn` quarter-turns. */
 function spin([col, row]: [number, number], turn: number): [number, number] {

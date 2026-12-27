@@ -219,6 +219,11 @@
   <rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1"/>
 </symbol>
 
+<!-- Arrange by: rows put in order, longest first. -->
+<symbol id="i-arrange-by" viewBox="0 0 16 16">
+  <path d="M2.5 4h11M2.5 8h7.5M2.5 12h4"/>
+</symbol>
+
 <!-- Nudge board: two cards that touched, pushed a little apart. -->
 <symbol id="i-nudge" viewBox="0 0 16 16">
   <rect x="1.8" y="7.4" width="4.8" height="6" rx="1"/>

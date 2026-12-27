@@ -66,7 +66,7 @@ import { composeNote, editNoteInComposer } from './canvas/notes.ts';
 import { editFontText, mountedIds, seenPlaces, slideFrom } from './canvas/items.ts';
 import { editLinkProps } from './ui/link-props.ts';
 import { editTitleCard } from './ui/board-title.ts';
-import { armClear, fitFence, nudgeBoard, rearrange } from './ui/board-actions.ts';
+import { armClear, arrangeCards, fitFence, nudgeBoard, rearrange } from './ui/board-actions.ts';
 import { fileCommands } from './commands/file.ts';
 import { connectionCommands } from './commands/connections.ts';
 import { fenceCommands } from './commands/fences.ts';
@@ -239,7 +239,9 @@ function registerLayoutOps() {
   // Arrangements are pure and reproducible — re-running one yields the same positions.
   registerOp('arrange', params => {
     const items = withFenceContents(asIds(params.ids));
-    if (items.length) rearrange(items, { name: params.name ? String(params.name) : undefined });
+    if (items.length) {
+      rearrange(items, { name: params.name ? String(params.name) : undefined, by: String(params.by || '') });
+    }
   });
 }
 
@@ -258,6 +260,8 @@ function multiSelectHint() {
   toast(board.layoutMode === 'mobile' ? 'Tap cards to add them.'
     : 'Tap cards to add them. Drag a selected one to move them all.');
 }
+
+const arrangeBoard = () => arrangeCards(board.items.filter(i => i.type !== 'ghost' && !isTv(i)));
 
 /** Build the command surface. Deps injected to avoid importing ui/appearance.ts (touches DOM at import). */
 export function createCommands(vp: CommandsViewport, { resetAppearance, setWhimsy, bench }: CommandDeps) {
@@ -430,7 +434,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
 
     // Two commands (all vs selection) so each is honest about what it touches.
     // Ghosts excluded — they are about to leave and should not get slots.
-    rearrange: () => rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i))),
+    rearrange: () => arrangeBoard(),
     // Overlaps pushed apart, the board's shape kept - see nudgeBoard().
     nudgeBoard: () => nudgeBoard(),
     // The same, narrowed: the selection pushed apart and off everything else,
@@ -443,11 +447,17 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     arrangement: () => board.arrangement,
     arrangeAs: (name: string) => {
       setArrangement(name);
-      rearrange(board.items.filter(i => i.type !== 'ghost' && !isTv(i)));
+      return arrangeBoard();
+    },
+    // The same for what the cards go into the layout by.
+    sortedBy: () => board.settings.arrangeBy,
+    arrangeBy: (by: string) => {
+      setSetting('arrangeBy', by);
+      return arrangeBoard();
     },
     // Command route so canvas/ (hint card dial) can set whimsy without importing ui/.
     setWhimsy: (level: number | string) => setWhimsy(level),
-    rearrangeSelection: () => rearrange(withFenceContents(selection)),
+    rearrangeSelection: () => arrangeCards(withFenceContents(selection)),
     /** Whether Rearrange selection would do anything - the flyout greys it out. */
     hasSelection: () => selection.size > 0,
 

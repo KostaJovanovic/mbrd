@@ -4,7 +4,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { jpegExif } from '../web/assets/js/image-header.ts';
+import { jpegExif, takenAt } from '../web/assets/js/image-header.ts';
 import { resetConsent, setRiskPrompt } from '../web/assets/js/consent.ts';
 import { importFiles, MAX_FILES } from '../web/assets/js/import/drop.ts';
 import { quickPhotos } from '../web/assets/js/import/fill.ts';
@@ -61,6 +61,34 @@ test('a header that lies about itself gives up, and never reads outside its bloc
   const whole = jpeg();
   for (let n = 0; n < whole.length; n++) assert.doesNotThrow(() => jpegExif(whole.slice(0, n)), `cut at ${n}`);
   assert.equal(jpegExif(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), null);
+});
+
+/** EXIF that says only when: the main directory points at a second, that one at the text. */
+function dated(text, { le = true, sub = 26, at = 44 } = {}) {
+  const tag = (id, type, count, value) => [...u16(id, le), ...u16(type, le), ...u32(count, le), ...u32(value, le)];
+  return new Uint8Array([
+    ...(le ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42, le), ...u32(8, le),
+    ...u16(1, le), ...tag(0x8769, 4, 1, sub), ...u32(0, le),
+    ...u16(1, le), ...tag(0x9003, 2, 20, at), ...u32(0, le),
+    ...new TextEncoder().encode(text), 0,
+  ]);
+}
+const inExif = tiff => new Uint8Array([0xff, 0xd8, 0xff, 0xe1, ...u16(tiff.length + 8, false), 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff]);
+
+test('the day a photo was taken is read, and a header that lies about it says nothing', () => {
+  const when = new Date(2019, 6, 4, 18, 30, 5).getTime();
+  for (const le of [true, false]) {
+    const tiff = dated('2019:07:04 18:30:05', { le });
+    assert.equal(takenAt(tiff), when, 'a RAW, which starts with it');
+    assert.equal(takenAt(inExif(tiff)), when);
+    // A HEIC keeps the same mark further in.
+    assert.equal(takenAt(new Uint8Array([...new Array(300).fill(7), ...inExif(tiff)])), when);
+  }
+  for (const text of ['0000:00:00 00:00:00', 'last summer, I think', '']) assert.equal(takenAt(inExif(dated(text))), 0, text);
+  for (const at of [0, 4, 60, 0xfffffff0]) assert.equal(takenAt(dated('2019:07:04 18:30:05', { at })), 0, `at ${at}`);
+  assert.equal(takenAt(dated('2019:07:04 18:30:05', { sub: 0xfffffff0 })), 0);
+  const whole = inExif(dated('2019:07:04 18:30:05'));
+  for (let n = 0; n < whole.length - 1; n++) assert.equal(takenAt(whole.slice(0, n)), 0, `cut at ${n}`);
 });
 
 const file = (name, bytes, type = 'image/jpeg') => new File([bytes], name, { type });

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import {
   arrange, ARRANGEMENTS, blockUnder,
-  mobileOrder, mobileArrangement, MOBILE_ARRANGEMENTS, MOBILE_DEFAULT,
+  mobileOrder, mobileArrangement, MOBILE_ARRANGEMENTS, MOBILE_DEFAULT, SORTS, takesOrder,
 } from '../web/assets/js/arrange/arrangements.ts';
 import { latticeBox } from '../web/assets/js/geometry.ts';
 import {
@@ -372,9 +372,114 @@ test('date breaks a tie on the name, naturally', () => {
   const src = ['IMG_10', 'IMG_2', 'IMG_1'].map(name =>
     item({ id: name, name, meta: { mtime: 5000 } }));
   const out = arrange(src, { name: 'date', center: { x: 0, y: 0 }, spacing: 10 });
-  const at = name => out[src.findIndex(i => i.name === name)];
-  assert.ok(at('IMG_1').x < at('IMG_2').x, 'IMG_1 should read before IMG_2');
-  assert.ok(at('IMG_2').x < at('IMG_10').x, 'IMG_2 should read before IMG_10 - 2 is not 20');
+  const read = src.map((it, i) => ({ name: it.name, ...out[i] })).sort((a, b) => b.y - a.y || a.x - b.x);
+  assert.deepEqual(read.map(r => r.name), ['IMG_1', 'IMG_2', 'IMG_10'], '2 is not 20');
+});
+
+// ---------------------------------------------------------------------------
+// Arrange by: any shape, by anything in SORTS
+// ---------------------------------------------------------------------------
+
+/** Cards of several sizes and every kind of thing they can be sorted by. */
+const sortable = n => Array.from({ length: n }, (_, i) => item({
+  id: `s${i}`, type: ['image', 'note', 'video'][i % 3], w: 100 + (i * 37) % 160, h: 80 + (i * 53) % 140,
+  meta: {
+    mtime: 1000 + (i * 7919) % 5000, size: (i * 104729) % 9000, tags: i % 4 ? [`t${i % 3}`] : [],
+    // Every fifth card has no colour.
+    tone: [(i * 17 % 100) / 100, i % 5 ? (i * 47) % 360 : -1, 'x'],
+  },
+}));
+const ordered = ARRANGEMENTS.map(a => a.id).filter(takesOrder);
+
+for (const name of ordered) {
+  for (const { id: by } of SORTS) {
+    test(`${name} by ${by || 'nothing'} keeps every card, apart from the next`, () => {
+      const src = sortable(41), gap = 12;
+      for (const flatTop of [false, true]) {
+        const out = arrange(src, { name, by, spacing: gap, seed: 5, flatTop });
+        assert.equal(out.length, src.length);
+        for (let a = 0; a < src.length; a++) {
+          assert.ok(Number.isFinite(out[a].x) && Number.isFinite(out[a].y));
+          for (let b = a + 1; b < src.length; b++) {
+            const dx = Math.abs(out[a].x - out[b].x) - (src[a].w + src[b].w) / 2 - gap;
+            const dy = Math.abs(out[a].y - out[b].y) - (src[a].h + src[b].h) / 2 - gap;
+            assert.ok(dx >= -1e-6 || dy >= -1e-6, `${src[a].id} and ${src[b].id} are too close`);
+          }
+        }
+      }
+    });
+  }
+}
+
+test('a round shape by colour is a wheel: neighbours in hue, greys at the heart', () => {
+  // One size, so only the order can put a card out of its slice.
+  const src = sortable(60).map(it => ({ ...it, w: 100, h: 100 }));
+  for (const name of ['spiral', 'grid']) {
+    const out = arrange(src, { name, by: 'colour', seed: 3 });
+    const far = i => Math.hypot(out[i].x, out[i].y);
+    const all = src.map((_, i) => i);
+    const greys = all.filter(i => src[i].meta.tone[1] < 0), hued = all.filter(i => src[i].meta.tone[1] >= 0);
+    const mean = list => list.reduce((s, i) => s + far(i), 0) / list.length;
+    assert.ok(mean(greys) < mean(hued) / 2, `${name}: the greys are not in the middle`);
+    // Going round, the hue only ever climbs, but for the one place it starts over.
+    const round = hued.sort((a, b) => Math.atan2(-out[a].y, out[a].x) - Math.atan2(-out[b].y, out[b].x))
+      .map(i => src[i].meta.tone[1]);
+    const drops = round.filter((h, k) => h < round[(k + round.length - 1) % round.length] - 40).length;
+    assert.ok(drops <= 1, `${name}: the hues are out of order, ${drops} times`);
+  }
+});
+
+test('masonry by colour runs left to right', () => {
+  const src = sortable(40);
+  const out = arrange(src, { name: 'masonry', by: 'colour' });
+  const hued = src.map((it, i) => ({ hue: it.meta.tone[1], x: out[i].x })).filter(c => c.hue >= 0)
+    .sort((a, b) => a.hue - b.hue);
+  hued.forEach((c, k) => assert.ok(!k || c.x >= hued[k - 1].x, 'a later hue stands further left'));
+});
+
+test('a spiral by date starts in the middle, and the day it was taken beats the file\'s', () => {
+  const src = [
+    item({ id: 'copied', meta: { mtime: 9000, taken: 1 } }), item({ id: 'b', meta: { mtime: 2000 } }),
+    item({ id: 'c', meta: { mtime: 3000, taken: 0 } }), item({ id: 'none' }),
+  ];
+  const out = arrange(src, { name: 'spiral', by: 'date' });
+  assert.ok(Math.hypot(out[0].x, out[0].y) < 1e-6);
+  assert.deepEqual(mobileOrder(src, { name: 'date' }).map(i => i.id), ['copied', 'b', 'c', 'none']);
+});
+
+test('an obstacle nowhere near a layout leaves it as it is', () => {
+  // Cards one gap apart only touch. Read as an overlap, rounding threw them out
+  // of their columns on any board with an anchored card.
+  const src = sortable(40), far = [{ x: 0, y: 90000, w: 100, h: 100 }];
+  for (const name of ordered) {
+    for (const by of ['', 'colour']) {
+      const opts = { name, by, center: { x: 37, y: -213 }, seed: 1 };
+      const free = arrange(src, opts), kept = arrange(src, { ...opts, obstacles: far });
+      free.forEach((p, i) => assert.ok(Math.hypot(p.x - kept[i].x, p.y - kept[i].y) < 0.01, `${name} by ${by || 'nothing'}: ${src[i].id} moved`));
+    }
+  }
+});
+
+test('Free and Scatter have no order to go by', () => {
+  for (const name of ['free', 'scatter']) {
+    const src = sortable(9);
+    assert.deepEqual(arrange(src, { name, by: 'colour', seed: 2 }), arrange(src, { name, seed: 2 }));
+  }
+});
+
+test('type and tag stand apart in blocks, but not inside a fence', () => {
+  const src = sortable(30);
+  const spans = opts => {
+    const out = arrange(src, { name: 'spiral', by: 'type', spacing: 10, ...opts });
+    return ['image', 'note', 'video'].map(type => {
+      const of = src.flatMap((it, i) => (it.type === type ? [[out[i].x - it.w / 2, out[i].x + it.w / 2]] : []));
+      return [Math.min(...of.map(s => s[0])), Math.max(...of.map(s => s[1]))];
+    }).sort((a, b) => a[0] - b[0]);
+  };
+  const [a, b, c] = spans({});
+  assert.ok(a[1] < b[0] && b[1] < c[0], 'the blocks run into each other');
+  const [d, e] = spans({ name: 'masonry', width: 600 });
+  assert.ok(d[1] > e[0], 'a fence has no room for blocks side by side');
 });
 
 // ---------------------------------------------------------------------------

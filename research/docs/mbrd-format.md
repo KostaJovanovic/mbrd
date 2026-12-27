@@ -280,6 +280,13 @@ gives it. Harsh and a snapped board stand every card square, whatever this
 says. A reader that ignores it tilts the cards, which is a degradation, not a
 corruption.
 
+`settings.arrangeBy` is what a Desktop `arrangement` puts the cards in order by:
+`colour`, `light`, `date`, `added`, `type`, `tag` or `filesize`. Absent, empty or
+unknown means nothing. A file from before it may say `type`, `tag` or `date` as
+the `arrangement` itself; a reader takes those as `grid` by type, `grid` by tag
+and `masonry` by date. A reader that ignores the key arranges in no order, and
+moves nothing until asked. Additive, no `version` bump.
+
 `settings.gridStyle` has only ever had one value. It is kept because older
 files carry it, which is the compatibility rule at the bottom of this document
 working as intended.
@@ -426,9 +433,8 @@ settings record of its own is read at `0` rather than inheriting the top-level
 
 `layouts.mobile.arrangement` names an **order**, not a shape: the column is
 always packed the same way, so the arrangement decides only the sequence the
-packer meets items in. The values are `fit`, `free`, `date`, `type`, `name` and
-`shuffle`; `free`, `date` and `type` are the same ids the Desktop catalogue
-uses. Any other value (including the Desktop shapes an older file stored here)
+packer meets items in. The values are `fit`, `free`, `colour`, `light`, `date`,
+`added`, `type`, `tag`, `name`, `filesize` and `shuffle`. Any other value (including the Desktop shapes an older file stored here)
 is read as the nearest order (`scatter` → `shuffle`, everything else → `fit`)
 and is not rewritten on load. The
 Mobile viewport leaves a small gutter outside the side edges and suppresses the
@@ -958,6 +964,8 @@ promise 1 above,** and that is the open question at the bottom of this document.
 | `display`| `image` | An asset hash for a baked ~1024px WebP copy of the picture: the pixels a card and the Feed mount **instead of** the full original, since decoding a multi-megapixel photo for a card a few hundred pixels wide is what made a phone's Feed scroll badly. Derived and optional: made at import (`optimize/picture.ts`, `DISPLAY_SIDE`), backfilled for older boards as their photos are viewed (silently, so opening a board is not an edit), and **a reader that ignores it shows the same photograph from the original**, which is slower, not wrong. Only for a plain picture; a `crop`/`rotate`/`matte` card's copy is the *edited* one, made at display time (`canvas/display.ts`) and never stored here. The canvas swaps the original back in when a card is zoomed larger than this copy (`canvas/hires.ts`). Rides the asset walk (`itemHashes`) so it packs and syncs like any other. |
 | `source` | `image` | An asset hash for **the file that arrived**, on a card whose `asset` is a picture decoded from it: a `.heic` (`import/heif.ts`) or a camera RAW (`optimize/demosaic.ts`), turned into a WebP at import so that every part of the app (the card, the viewer, Open, Edit picture, the export) is looking at a picture rather than at a container only one reader here can open. `name`, `origName` and the sensor are all still here, so the original is one undo or one unpacking away; `ext` and `mime` describe the *decoded* file, because they describe `asset`. Rides the asset walk (`itemHashes`) so it packs and syncs like any other. **Optimize deletes it**: that is the one thing in the run that gives bytes back rather than shrinking them, and the card it leaves is an ordinary photograph. A reader that ignores this key shows the same picture and merely carries a file nothing points at. |
 | `demosaiced` | `image` | `true` on a camera RAW card whose `preview` is the sensor developed by LibRaw (the Demosaic row, `optimize/demosaic.ts`), rather than the JPEG the camera stored inside the file. `asset` is still the untouched RAW, and `thumb` and `display` are cut from the developed picture. Absent means the preview, if there is one, is the camera's own; `false` is never written. **A reader that ignores it shows the same `preview`**; the key only stops the menu offering Demosaic twice. Optimize replaces the RAW with a developed, shrunk picture and takes this key, `preview` and `display` off with it, rewriting `ext` and `mime` to the new file. This is the older of the two shapes a RAW card takes: since the import developer arrived, a RAW lands with its picture at `asset` and the sensor at `source` above, and the Demosaic row replaces that picture rather than a preview beside it. Both shapes are read. |
+| `tone`   | any with a picture, `note` | The card's colour, for arranging by it: `[light, hue, mark]`, lightness 0-1, the strongest hue in degrees (OKLCh) or -1 for none, and the first eight characters of the hash it was read off. Read the first time a board is arranged by colour or by light; another `mark` than the picture on the card means read it again. Derived, so it may be dropped. |
+| `taken`  | `image` | When the photo was taken, in ms, out of its EXIF, read as local time. `0` means it was looked for and is not there; absent means nobody looked. Kept because Optimize drops the EXIF with the original. |
 | `fit`    | `image`, `video` | This one card's fit on the grid, overriding the board-wide `mediaFit`: `"cover"` fills its cells and crops, `"contain"` fits the whole picture in. Absent means follow the board default. |
 | `crop`   | `image` | The rectangle of the picture the card shows: `{ x, y, w, h }`, four **fractions of the source** with the origin at the top left. Fractions rather than pixels so the record survives the bytes being re-encoded at another size by Optimize. Non-destructive: the asset is untouched, and the crop is applied when the display copy is made (`canvas/display.ts`). A full-frame rectangle is not a crop and carries no key. **A reader that honours only this key still gets the right region**, whatever the four below say. |
 | `rotate` | `image` | A quarter turn, clockwise: `90`, `180` or `270`. Not an arbitrary angle; straightening is a different feature. Applied **after** `crop` and before `flip`, which is what keeps `crop` in the source's own coordinates. Absent, `0` or a full turn means the way the file arrived. A quarter turn swaps the card's proportions, so it is baked into the display copy rather than applied as a transform. |

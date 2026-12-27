@@ -11,6 +11,7 @@ import {
   whimsyControlsSnap,
 } from '../web/assets/js/layout-settings.ts';
 import {
+  arrangedBy,
   board,
   loadBoard,
   setAppearance,
@@ -147,6 +148,27 @@ test('keeping cards below the title card is auto until chosen, and a choice is s
   assert.equal(board.settings.belowTitle, 'off');
   loadBoard({ items: [], settings: { belowTitle: 'sometimes' } });
   assert.equal(board.settings.belowTitle, 'auto');
+});
+
+test('what a board is arranged by is saved, and an older board keeps its own', () => {
+  setBoardMode('desktop');
+  loadBoard({ items: [] });
+  assert.equal(arrangedBy(), '');
+  setSetting('arrangeBy', 'colour');
+  loadBoard(serializeBoard());
+  assert.equal(arrangedBy(), 'colour');
+  setArrangement('scatter');
+  assert.equal(arrangedBy(), '', 'a scatter has no order');
+  loadBoard({ items: [], settings: { arrangeBy: 'smell' } });
+  assert.equal(board.settings.arrangeBy, '');
+  // Shape and sort were one list once.
+  for (const [was, name, by] of [['type', 'grid', 'type'], ['tag', 'grid', 'tag'], ['date', 'masonry', 'date']]) {
+    loadBoard({ items: [], arrangement: was });
+    assert.deepEqual([board.arrangement, board.settings.arrangeBy], [name, by], was);
+    setBoardMode('mobile');
+    assert.equal(board.arrangement, was, 'the Feed has them still');
+    setBoardMode('desktop');
+  }
 });
 
 test('Desktop and Mobile retain independent settings and local appearance', () => {

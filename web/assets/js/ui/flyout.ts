@@ -6,7 +6,7 @@
 import { openAnchored, close, setMenuCloseHook, SHEET_NAMES } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { el } from '../util.ts';
-import { ARRANGEMENTS } from '../arrange/arrangements.ts';
+import { ARRANGEMENTS, SORTS, takesOrder } from '../arrange/arrangements.ts';
 import { NOTE_TINTS } from '../canvas/note-model.ts';
 import { swatchHex } from '../canvas/renderers.ts';
 
@@ -21,6 +21,8 @@ const LINGER = 250;
 export interface FlyoutCommands {
   arrangement: () => string;
   arrangeAs: (id: string) => void;
+  sortedBy: () => string;
+  arrangeBy: (id: string) => void;
   hasSelection: () => boolean;
   rearrangeSelection: () => void;
   nudgeBoard: () => void;
@@ -185,9 +187,10 @@ function joinEntries(cmds: FlyoutCommands): MenuEntry[] {
   ];
 }
 
-/** Layout choices from ARRANGEMENTS, plus spacing slider. Desktop only (Arrange is data-desktop). */
-export function arrangeEntries(cmds: FlyoutCommands) {
-  const now = cmds.arrangement();
+/** The shapes, what the cards go into one by, and the spacing slider. Desktop only
+ *  (Arrange is data-desktop). */
+export function arrangeEntries(cmds: FlyoutCommands): MenuEntry[] {
+  const now = cmds.arrangement(), by = cmds.sortedBy();
   return [
     ...ARRANGEMENTS.map(a => ({
       label: a.label,
@@ -195,6 +198,9 @@ export function arrangeEntries(cmds: FlyoutCommands) {
       check: now === a.id,
       action: () => cmds.arrangeAs(a.id),
     })),
+    { sep: true },
+    { label: 'Arrange by', icon: 'i-arrange-by', disabled: !takesOrder(now),
+      sub: SORTS.map(s => ({ label: s.label, check: by === s.id, action: () => cmds.arrangeBy(s.id) })) },
     { sep: true },
     // Hidden when no selection — menu fits what you are holding.
     { label: 'Rearrange selection', icon: 'i-select-all',
@@ -253,7 +259,7 @@ export function colourEntries(cmds: FlyoutCommands) {
  * element: getPropertyValue gives the specified text (`color-mix(...)`), which
  * can't be stored. swatchHex() catches anything that still fails.
  */
-function tokenHex(token: string) {
+export function tokenHex(token: string) {
   const probe = document.createElement('span');
   probe.style.cssText = 'position:fixed;left:-9999px;width:0;height:0';
   probe.style.color = `var(${token})`;

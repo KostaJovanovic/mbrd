@@ -3,6 +3,7 @@
 // transforms — nothing here mutates board state. Below state.ts in the layer
 // graph (does not import it).
 
+import { SORTS, splitArrangement } from './arrange/arrangements.ts';
 import { clamp, isFamily, isHash, isRecord } from './util.ts';
 import { serializeTimeline, docFingerprint } from './timeline.ts';
 import { clampScale, PAPERS } from './measure.ts';
@@ -62,6 +63,10 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
   const desktopById = layoutMap(desktop);
   const legacyArrangement = typeof src.arrangement === 'string' && src.arrangement
     ? src.arrangement : 'spiral';
+  const desktopLocal = desktopRecord.settings
+    ? normalizeLayoutSettings(desktopRecord.settings, 'desktop', desktopSettings)
+    : layoutSettingsOf(desktopSettings);
+  const shape = splitArrangement(desktopRecord.arrangement || legacyArrangement, desktopLocal.arrangeBy);
   const rawView: { pan?: Record<string, unknown>, zoom?: unknown } = isRecord(src.view)
     ? { pan: isRecord(src.view.pan) ? src.view.pan : undefined, zoom: src.view.zoom }
     : {};
@@ -80,15 +85,13 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
     wallpaper: normalizeWallpaper(src.wallpaper),
     sharedAppearance,
     layoutSettings: {
-      desktop: desktopRecord.settings
-        ? normalizeLayoutSettings(desktopRecord.settings, 'desktop', desktopSettings)
-        : layoutSettingsOf(desktopSettings),
+      desktop: { ...desktopLocal, arrangeBy: shape.by },
       mobile: mobileRecord.settings
         ? normalizeLayoutSettings(mobileRecord.settings, 'mobile', mobileSettings)
         : layoutSettingsOf(mobileSettings),
     },
     arrangements: {
-      desktop: desktopRecord.arrangement || legacyArrangement,
+      desktop: shape.name,
       mobile: mobileRecord.arrangement || legacyArrangement,
     },
     layouts: {
@@ -260,6 +263,7 @@ function normalizeSettings(raw: unknown, mode: LayoutMode): BoardSettings {
     units: settings.units === 'imperial' ? 'imperial' : 'metric',
     belowTitle: settings.belowTitle === 'on' || settings.belowTitle === 'off'
       ? settings.belowTitle : 'auto',
+    arrangeBy: SORTS.find(s => s.id === settings.arrangeBy)?.id ?? '',
     // Always a size; `paperShow` says whether it is drawn. Older files say "no
     // sheet" with an empty `paper` and no flag, recovered here.
     paper: paperId || DEFAULT_SETTINGS.paper,

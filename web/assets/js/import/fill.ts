@@ -20,7 +20,7 @@ const HEADS_AT_ONCE = 24;
 const FEW = 6;
 
 /** A photograph that can land unread, and its size the way up it is seen. */
-export type Quick = { file: File, preview: Blob | null, w: number, h: number };
+export type Quick = { file: File, preview: Blob | null, w: number, h: number, taken: number };
 
 /** Run `job` over `list`, `n` at a time, in order. */
 async function pool<T>(list: readonly T[], n: number, job: (it: T) => Promise<void>) {
@@ -41,7 +41,7 @@ export async function quickPhotos(files: readonly File[]): Promise<Map<File, Qui
   await pool(photos, HEADS_AT_ONCE, async file => {
     const head = await photoHead(file).catch(() => null);
     const size = head && uprightSize(head);
-    if (size) out.set(file, { file, preview: head.preview, ...size });
+    if (size) out.set(file, { file, preview: head.preview, taken: head.taken, ...size });
     job.step(++done, photos.length);
   });
   job.end();
@@ -55,11 +55,12 @@ function uprightSize({ dims, turn, jpeg }: PhotoHead) {
 }
 
 /** The card of a photograph not read yet. prepareFile()'s own shape (import/drop.ts), less the copies. */
-export function quickDraft({ file, w, h }: Quick) {
+export function quickDraft({ file, w, h, taken }: Quick) {
   const meta: ItemMeta = {
     mime: file.type, ext: extOf(file.name), size: file.size, mtime: file.lastModified || 0,
     origName: file.name, sized: true,
   };
+  if (taken) meta.taken = taken;
   return { type: 'image' as const, name: file.name, x: 0, y: 0, ...fitToBox('image', w, h), meta };
 }
 

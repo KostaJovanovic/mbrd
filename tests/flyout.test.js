@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { WEB, JS, read } from './helpers.js';
 import { FLYOUTS, arrangeEntries, noteEntries, colourEntries, computedHex } from '../web/assets/js/ui/flyout.ts';
-import { ARRANGEMENTS } from '../web/assets/js/arrange/arrangements.ts';
+import { ARRANGEMENTS, SORTS } from '../web/assets/js/arrange/arrangements.ts';
 import { addNote } from '../web/assets/js/import/drop.ts';
 import { NOTE_TINTS } from '../web/assets/js/canvas/note-model.ts';
 import { fresh } from './state-fixtures.js';
@@ -47,6 +47,7 @@ test('a button with a flyout carries no title', () => {
 /** Just enough command surface for the builders, which read nothing else. */
 const stub = (over = {}) => ({
   arrangement: () => 'spiral',
+  sortedBy: () => '',
   hasSelection: () => true,
   settingNumber: () => 12,
   setSetting: () => {},
@@ -91,6 +92,19 @@ test('a board set to something the catalogue does not have ticks nothing', () =>
   // A .mbrd can be edited by hand.
   const rows = arrangeEntries(stub({ arrangement: () => 'herringbone' })).filter(e => e.check != null);
   assert.equal(rows.filter(r => r.check).length, 0);
+});
+
+test('Arrange by ticks the board\'s choice, and is greyed on a layout with no order', () => {
+  let asked = null;
+  const row = over => arrangeEntries(stub({ sortedBy: () => 'colour', arrangeBy: id => { asked = id; }, ...over }))
+    .find(e => e.label === 'Arrange by');
+  const { sub, disabled } = row();
+  assert.equal(disabled, false);
+  assert.deepEqual(sub.map(r => r.label), SORTS.map(s => s.label));
+  assert.deepEqual(sub.filter(r => r.check).map(r => r.label), ['Colour']);
+  sub.at(-1).action();
+  assert.equal(asked, SORTS.at(-1).id);
+  for (const name of ['free', 'scatter']) assert.equal(row({ arrangement: () => name }).disabled, true, name);
 });
 
 test('Rearrange selection is absent when there is no selection', () => {

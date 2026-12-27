@@ -4,7 +4,7 @@
 
 import type { Crossed } from '../consent.ts';
 import { mb } from '../consent.ts';
-import { imageDimensions, jpegExif, HEADER_BYTES } from '../image-header.ts';
+import { imageDimensions, jpegExif, takenAt, HEADER_BYTES } from '../image-header.ts';
 import type { Dimensions } from '../image-header.ts';
 
 export const IMPORT_LIMITS = {
@@ -75,9 +75,12 @@ export function pixelCrossing(file: Blob): Promise<Crossed | null> {
   return hit;
 }
 
-/** What the front of a picture file says, read once: its size as stored, and
- *  for a JPEG which way up it is and the camera's own small copy. */
-export type PhotoHead = { dims: Dimensions | null, turn: number, preview: Blob | null, jpeg: boolean };
+/** What the front of a picture file says, read once: its size as stored, when it
+ *  was taken (0 unknown), and for a JPEG which way up it is and the camera's own
+ *  small copy. */
+export type PhotoHead = {
+  dims: Dimensions | null, turn: number, preview: Blob | null, jpeg: boolean, taken: number,
+};
 
 const headMemo = new WeakMap<Blob, Promise<PhotoHead>>();
 
@@ -96,6 +99,7 @@ async function readHead(file: Blob): Promise<PhotoHead> {
     // 0: a JPEG whose EXIF cannot be read may be on its side, and nothing here can say.
     turn: exif?.turn ?? 0,
     jpeg: !!exif,
+    taken: takenAt(head),
     preview: p ? new Blob([upright(head.slice(p.at, p.at + p.len), exif.turn)], { type: 'image/jpeg' }) : null,
   };
 }
