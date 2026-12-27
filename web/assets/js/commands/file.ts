@@ -22,9 +22,9 @@ import { paintPanel } from '../ui/panel.ts';
 import { connectCloud } from '../ui/cloud-connect.ts';
 import { homePath } from '../page.ts';
 import { openLibrary, toggleLibrary } from '../ui/library.ts';
-import { boardImage, boardPdf, boardSvg, exportSize, EXPORT_DEFAULTS } from '../ui/snapshot.ts';
+import { exportSize, EXPORT_DEFAULTS } from '../ui/snapshot.ts';
+import type { ExportKind } from '../ui/snapshot.ts';
 import { askExportOptions } from '../ui/export-options.ts';
-import type { ExportKind } from '../ui/export-options.ts';
 import { saveWithCooldown } from '../ui/board-actions.ts';
 import { isDesktop, platform } from '../platform/platform.ts';
 import { exampleBoard } from '../storage/example.ts';
@@ -61,10 +61,10 @@ async function exportPicture(asked: ExportKind | null): Promise<void> {
   if (!exportSize(EXPORT_DEFAULTS)) { toast('There is nothing on the board to save yet'); return; }
   const answer = await askExportOptions(asked);
   if (!answer) return;
-  const { kind, opts } = answer;
+  const { kind } = answer;
   const job = busy('Drawing the board');
   try {
-    const blob = kind === 'pdf' ? await boardPdf(opts) : kind === 'svg' ? await boardSvg(opts) : await boardImage(opts);
+    const blob = await answer.file();
     if (!blob) { toast('There is nothing on the board to save yet'); return; }
     saveBlob(blob, boardArtefactName(kind === 'pdf' ? 'pdf' : kind === 'svg' ? 'svg' : 'jpg'));
     toast(kind === 'pdf' ? 'Saved a PDF of the board' : kind === 'svg' ? 'Saved an SVG of the board'

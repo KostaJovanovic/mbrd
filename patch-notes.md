@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 921 - 1028
+commits: 921 - 1029
 date: 25 - 27 December 2026
 letters: v1.0
 
@@ -243,8 +243,9 @@ more:
 ### Exporting and the apps
 - [new] **`Export as…` is one small box with Image, PDF and SVG,** which opens up
   into the settings of the one you pick. You can go from one to another there,
-  and each has settings of its own: a PDF can be A4, A3 or Letter. A magnifier over
-  the preview shows what `Detail` and `Quality` do to the file.
+  and each has settings of its own: a PDF can be A4, A3 or Letter. The preview is
+  the file itself, with its size under it. Click it to see it up close, and drag to
+  look around.
 - [new] **`Transfer all to app` on the website** puts every board, your cut-outs and
   your settings in one file. Open it in the app and they are all there.
 - [new] **`Get the app` is under `Export` in the Board tab,** with the download for

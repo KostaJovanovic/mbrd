@@ -3,18 +3,16 @@
 // because ask() holds one field. Reaches document only inside askExportOptions().
 
 import { board, byId, isFence, selection, travelling } from '../state.ts';
-import { animMs, clamp, makeEl, readToken, reducedMotion } from '../util.ts';
+import { animMs, clamp, formatBytes, readToken, reducedMotion } from '../util.ts';
 import { formatSize, MM_PER_INCH } from '../measure.ts';
 import {
-  EXPORT_DEFAULTS, boardCloseUp, boardPreview, boardShadows, boardTilts, closeSpot, exportSize,
+  EXPORT_DEFAULTS, boardFile, boardPreview, boardShadows, boardTilts, closeSpot, exportSize,
 } from './snapshot.ts';
-import type { ExportOpts, Spot } from './snapshot.ts';
+import type { ExportKind, ExportOpts, Spot } from './snapshot.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { openModal } from './dialog.ts';
 import { wirePicker } from './controls.ts';
 
-/** Which format was asked for. Each keeps its own options. */
-export type ExportKind = 'image' | 'pdf' | 'svg';
 const isKind = (v: unknown): v is ExportKind => v === 'image' || v === 'pdf' || v === 'svg';
 
 /** What the box can leave out, each a checkbox and an ExportOpts flag. */
@@ -33,8 +31,9 @@ const MARGIN_MAX = 200;
 /** The preview's long edge in CSS pixels, and how long typing may run before it redraws. */
 const PREVIEW_EDGE = 500;
 const SETTLE_MS = 180;
-/** How long the close-up waits for the pointer or a slider to rest. */
-const CLOSE_MS = 80;
+/** Clear pane round the whole picture, and how far a press may stray and still be a press. */
+const PREVIEW_PAD = 16;
+const DRAG_SLOP = 4;
 
 /** The PDF's pages: the board's own size, or a sheet it is fitted on (PAPERS, measure.ts). */
 const PAGES = [['', 'Fit the board'], ['a4', 'A4'], ['a3', 'A3'], ['letter', 'Letter']] as const;
@@ -116,13 +115,16 @@ function grow({ el, page, flora, kinds }: Parts): Animation {
   return run;
 }
 
+/** What Save answers: the format, and the file, made by then or not; null on an empty board. */
+type ExportAnswer = { kind: ExportKind, file: () => Promise<Blob | null> };
+
 /**
  * Ask how to export; with no `asked`, which format first. Resolves to the format
- * and its options on Save, null on any other way out - including a missing
+ * and its file on Save, null on any other way out - including a missing
  * <dialog> or no document, which is a cancel rather than a silent export at
  * defaults nobody saw.
  */
-export async function askExportOptions(asked: ExportKind | null): Promise<{ kind: ExportKind, opts: ExportOpts } | null> {
+export async function askExportOptions(asked: ExportKind | null): Promise<ExportAnswer | null> {
   if (typeof document === 'undefined') return null;
   // SAFETY: #export-opts is a static <dialog> in index.html; the showModal
   // guard below also rules out a browser with no <dialog> support.
@@ -235,85 +237,102 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     paper: kind === 'pdf' ? paper : '',
   });
 
-    // Only the page, the margin and the checkboxes redraw the preview. A redraw loads every picture,
-    // so typing settles first and a stale render is thrown away.
-  let drawn = '';
+  // Each draws every picture on the board, so typing settles first and a stale one is
+  // thrown away.
+  let drawn = '', wanted = '';
   let generation = 0;
   let timer = 0;
   // Drawing the board holds the page up, so not while the box is moving.
   let moving = true;
 
-  // The close-up over the preview: the preview is too small to show what Detail and
-  // Quality do, so this is a piece of the file itself (boardCloseUp()).
-  const loupe = makeEl('canvas', 'xo-loupe');
-  let spot: Spot | null = null, whole: HTMLCanvasElement | null = null;
-  let loupeTimer = 0, looking = false, again = false, seen = '';
-  const loupePx = () => Math.round(loupe.clientWidth * (window.devicePixelRatio || 1));
-  /** Draw into the loupe, the place and the size as shares of its side. */
-  const intoLoupe = (pic: CanvasImageSource, x: number, y: number, w: number, h: number, hard: boolean) => {
-    const px = loupe.width = loupe.height = loupePx();
-    const ctx = loupe.getContext('2d');
-    if (!ctx) return;
+  // What is shown: a quick drawing of the board, then the file itself in its place, so
+  // Detail and Quality are seen as they come out. Whole, or `near`, at its own pixels
+  // with `spot` in the middle.
+  let pic: HTMLCanvasElement | HTMLImageElement | null = null;
+  let spot: Spot | null = null, near = false;
+  let made: { key: string, file: Blob } | null = null;
+  let making: Promise<void> | null = null, again = false;
+
+  /** The size it is shown at, and where its corner is in the pane. */
+  const frame = () => {
+    const o = read(), out = exportSize(o), W = mount.clientWidth, H = mount.clientHeight;
+    if (!out) return null;
+    let w = Math.min(W - PREVIEW_PAD * 2, (H - PREVIEW_PAD * 2) * out.w / out.h);
+    // At print's detail or over, a pixel of the file for each of the screen; under it the
+    // same size, so less detail reads as less and not as a smaller picture.
+    if (near) w = Math.max(w, exportSize({ ...o, ppi: Math.max(o.ppi, EXPORT_DEFAULTS.ppi) })?.w ?? 0);
+    const h = w * out.h / out.w;
+    spot ??= closeSpot(o);
+    // Never past its own edge, and in the middle where it is smaller than the pane.
+    const hold = (at: number, size: number, room: number) =>
+      size <= room ? 0.5 : clamp(at, room / 2 / size, 1 - room / 2 / size);
+    if (near) spot = { x: hold(spot.x, w, W), y: hold(spot.y, h, H) };
+    const at = near ? spot : { x: 0.5, y: 0.5 };
+    return { w, h, left: W / 2 - at.x * w, top: H / 2 - at.y * h, W, H };
+  };
+  const place = () => {
+    const f = pic && frame();
+    if (!pic || !f) return;
+    mount.classList.toggle('is-near', near);
+    pic.style.width = `${f.w}px`;
+    pic.style.height = `${f.h}px`;
+    pic.style.left = `${f.left}px`;
+    pic.style.top = `${f.top}px`;
     // Enlarged, the file's pixels are shown as they are.
-    ctx.imageSmoothingEnabled = !hard;
-    ctx.drawImage(pic, x * px, y * px, w * px, h * px);
+    pic.classList.toggle('is-hard', near && kind !== 'svg' && pic instanceof HTMLImageElement && pic.naturalWidth < f.w);
   };
-  const look = async () => {
-    if (looking) { again = true; return; }
-    looking = true;
-    try {
-      do {
-        again = false;
-        const at = spot, mine = generation, asSvg = kind === 'svg';
-        const part = at && await boardCloseUp(read(), at, asSvg);
-        if (!part || again || at !== spot || mine !== generation) continue;
-        const url = URL.createObjectURL(part.blob), pic = new Image();
-        try {
-          pic.src = url;
-          await pic.decode();
-          if (at === spot && mine === generation) {
-            const { x, y, w, h } = part;
-            intoLoupe(pic, x, y, w, h, !asSvg && pic.naturalWidth < w * loupePx());
-          }
-        } finally { URL.revokeObjectURL(url); }
-      } while (again);
-    } catch (err) { console.error(err); } finally { looking = false; }
+  const showPic = (next: typeof pic) => {
+    const first = !pic;
+    pic = next;
+    mount.replaceChildren(...(next ? [next] : []));
+    mount.classList.remove('is-stale');
+    place();
+    if (first && next) fadeIn(next);
   };
-  const lookSoon = () => {
-    clearTimeout(loupeTimer);
-    loupeTimer = window.setTimeout(() => void look(), CLOSE_MS);
-  };
-  /** Over its spot on the preview, and until the piece is made, the preview enlarged. */
-  const placeLoupe = (rough: boolean) => {
-    if (!spot || !whole) return;
-    loupe.style.left = `${whole.offsetLeft + spot.x * whole.offsetWidth}px`;
-    loupe.style.top = `${whole.offsetTop + spot.y * whole.offsetHeight}px`;
-    const out = rough ? exportSize(read()) : null;
-    if (out) intoLoupe(whole, 0.5 - spot.x * out.w / out.close, 0.5 - spot.y * out.h / out.close, out.w / out.close, out.h / out.close, false);
+
+  /** Make the file and show it: one at a time, and the last one asked for is made. */
+  const make = async () => {
+    do {
+      again = false;
+      const key = wanted, mine = generation, img = new Image();
+      let url = '';
+      try {
+        const got = await boardFile(kind, read());
+        made = got && { key, file: got.file };
+        if (!got || mine !== generation) continue;
+        img.src = url = URL.createObjectURL(got.shown);
+        img.alt = '';
+        img.draggable = false;
+        await img.decode();
+        if (mine !== generation) continue;
+        showPic(img);
+        paint();
+      } catch (err) {
+        console.error(err);
+        if (mine === generation) mount.classList.remove('is-stale');
+      } finally { if (url) URL.revokeObjectURL(url); }
+    } while (again);
+    making = null;
   };
 
   const redraw = (o: ExportOpts) => {
-    const key = JSON.stringify([o.margin, o.web, o.sheet, o.grid, o.grain, o.tilt, o.shadows, !!o.only, o.paper]);
-    if (moving || key === drawn) return;
-    drawn = key;
+    const key = JSON.stringify([kind, o]);
+    if (moving || key === wanted) return;
+    wanted = key;
     const mine = ++generation;
+    const layout = JSON.stringify([o.margin, o.web, o.sheet, o.grid, o.grain, o.tilt, o.shadows, !!o.only, o.paper]);
     clearTimeout(timer);
-    mount.classList.add('is-stale');
-    timer = window.setTimeout(() => {
-      const edge = Math.round(PREVIEW_EDGE * Math.min(2, window.devicePixelRatio || 1));
-      boardPreview(o, edge).then(canvas => {
+    mount.classList.toggle('is-stale', layout !== drawn);
+    timer = window.setTimeout(async () => {
+      if (layout !== drawn) {
+        const edge = Math.round(PREVIEW_EDGE * Math.min(2, window.devicePixelRatio || 1));
+        const canvas = await boardPreview(o, edge).catch(err => { console.error(err); return null; });
         if (mine !== generation) return;
-        const first = !mount.childElementCount;
-        whole = canvas;
-        mount.replaceChildren(...(canvas ? [canvas, loupe] : []));
-        mount.classList.remove('is-stale');
-        if (!canvas) return;
-        spot ??= closeSpot(o);
-        placeLoupe(true);
-        lookSoon();
-        if (first) for (const n of [canvas, loupe]) fadeIn(n);
-      }, err => { console.error(err); if (mine === generation) mount.classList.remove('is-stale'); });
-    }, drawn && mount.childElementCount ? SETTLE_MS : 0);
+        drawn = layout;
+        showPic(canvas);
+      }
+      if (making) again = true; else making = make();
+    }, pic ? SETTLE_MS : 0);
   };
 
     // Says when a ceiling took the detail down, so the typed number is never
@@ -322,10 +341,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     const o = read();
     qualityOut.textContent = `${Math.round(o.quality * 100)}%`;
     redraw(o);
-    // These two show in the close-up alone.
-    const fine = `${o.ppi} ${o.quality} ${kind === 'svg'}`;
-    if (whole && fine !== seen) lookSoon();
-    seen = fine;
+    place();
     const out = exportSize(o);
     if (!out) { size.textContent = ''; caption.textContent = ''; return; }
     // An SVG has no size in pixels.
@@ -335,7 +351,10 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     const system = board.settings.units === 'imperial' ? 'imperial' : 'metric';
     // formatSize() at a scale of 1 reads its units as millimetres.
     const mm = (n: number) => n / out.ppi * MM_PER_INCH;
-    caption.textContent = `${kind === 'pdf' ? 'Page' : 'Prints at'} ${formatSize(mm(out.w), mm(out.h), 1, system)}`
+    // The last file's weight, faint until this one is made.
+    caption.classList.toggle('is-stale', made?.key !== wanted);
+    caption.textContent = (made ? `${formatBytes(made.file.size)} · ` : '')
+      + `${kind === 'pdf' ? 'Page' : 'Prints at'} ${formatSize(mm(out.w), mm(out.h), 1, system)}`
       // The cards are HTML inside the SVG: a browser draws them, a drawing program mostly does not.
       + (kind === 'svg' ? '. The cards stay text, for a browser to open' : '');
   };
@@ -356,13 +375,20 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     paperBtn.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
-  let answer: { kind: ExportKind, opts: ExportOpts } | null = null;
+  let answer: ExportAnswer | null = null;
   el.toggleAttribute('data-pick', picking);
   fill();
   const closed = openModal(el, (signal, close) => {
     const save = () => {
-      const opts = read();
-      answer = { kind, opts };
+      const opts = read(), key = JSON.stringify([kind, opts]), was = kind;
+      answer = {
+        kind,
+        // The file on show, or the one being made; never two made at once.
+        file: async () => {
+          await making;
+          return made?.key === key ? made.file : (await boardFile(was, opts))?.file ?? null;
+        },
+      };
       // The ids are this selection's; only the wish carries to the next box.
       kept[kind] = { ...opts, only: null };
       if (picked.length) wantOnly[kind] = only.checked;
@@ -391,18 +417,48 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
       save();
     }, { signal });
     // One listener for every control: each changes either the readout or nothing.
-    el.addEventListener('input', paint, { signal });
-    // The close-up goes where the pointer does. A finger drags it, or taps.
-    const point = (e: PointerEvent) => {
-      if (!whole || e.target !== whole) return;
-      const box = whole.getBoundingClientRect();
-      spot = { x: clamp((e.clientX - box.left) / box.width, 0, 1), y: clamp((e.clientY - box.top) / box.height, 0, 1) };
-      placeLoupe(true);
-      lookSoon();
+    el.addEventListener('input', e => {
+      // Near for the two that only show there, whole for what changes the page.
+      near = e.target === ppi || e.target === quality;
+      paint();
+    }, { signal });
+    // Near, it is dragged about; a press on the spot goes near and back.
+    let from: { x: number, y: number, spot: Spot, moved: boolean } | null = null;
+    mount.addEventListener('pointerdown', e => {
+      if (!pic || !spot || e.button) return;
+      from = { x: e.clientX, y: e.clientY, spot, moved: false };
+      mount.setPointerCapture(e.pointerId);
+    }, { signal });
+    mount.addEventListener('pointermove', e => {
+      if (!from || !pic) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      from.moved ||= Math.hypot(dx, dy) > DRAG_SLOP;
+      if (!near || !from.moved) return;
+      mount.classList.add('is-panning');
+      spot = { x: from.spot.x - dx / pic.offsetWidth, y: from.spot.y - dy / pic.offsetHeight };
+      place();
+    }, { signal });
+    const drop = (e: PointerEvent) => {
+      const was = from;
+      from = null;
+      mount.classList.remove('is-panning');
+      const f = was && !was.moved && e.type === 'pointerup' ? frame() : null;
+      if (!f) return;
+      near = !near;
+      const now = near && frame();
+      if (now) {
+        // What was pressed stays under the pointer.
+        const box = mount.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+        spot = {
+          x: clamp((x - f.left) / f.w, 0, 1) + (f.W / 2 - x) / now.w,
+          y: clamp((y - f.top) / f.h, 0, 1) + (f.H / 2 - y) / now.h,
+        };
+      }
+      place();
     };
-    mount.addEventListener('pointerdown', point, { signal });
-    mount.addEventListener('pointermove', point, { signal });
-    window.addEventListener('resize', () => placeLoupe(false), { signal });
+    mount.addEventListener('pointerup', drop, { signal });
+    mount.addEventListener('pointercancel', drop, { signal });
+    window.addEventListener('resize', place, { signal });
   });
   // It arrives as every pop-up does, by the sheet (ask-in, dialog.css).
   after(el.getAnimations()[0]);
@@ -411,11 +467,12 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   await closed;
   // Nothing late may land, and the picture goes with the box.
   clearTimeout(timer);
-  clearTimeout(loupeTimer);
+  again = false;
   generation++;
   for (const run of el.getAnimations({ subtree: true })) run.cancel();
   el.classList.remove('is-growing');
   mount.replaceChildren();
+  mount.classList.remove('is-near', 'is-stale', 'is-panning');
   showing = false;
   return answer;
 }
