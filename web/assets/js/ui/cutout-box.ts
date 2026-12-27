@@ -18,7 +18,7 @@ import { cutOut, keepCut, keepEdit, pickPictures, sayUncut, type Source } from '
 /** What the app and the page each do their own way. */
 export type CutHost = {
   letters(ids: readonly string[]): void;
-  /** Only where there is a board, and named by what it would do now. */
+  /** Only where there is a board, and named by what it would do now: '' where no wallpaper is drawn. */
   wallpaper?: { label(): string, use(ids: readonly string[]): Promise<void> };
   /** One was put right with the brush, and is under another id. */
   edited?(was: string, made: Edited): Promise<void>;
@@ -300,8 +300,9 @@ function mark() {
   button('all').hidden = !here.length;
   for (const id of ['group', 'delete', 'wallpaper', 'letters']) button(id).disabled = !n;
   button('edit').disabled = n !== 1;
-  button('wallpaper').hidden = !host?.wallpaper;
-  button('wallpaper').textContent = host?.wallpaper?.label() ?? '';
+  const label = host?.wallpaper?.label() ?? '';
+  button('wallpaper').hidden = !label;
+  button('wallpaper').textContent = label;
 }
 
 async function remove() {

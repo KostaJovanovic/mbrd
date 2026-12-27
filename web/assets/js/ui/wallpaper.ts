@@ -4,7 +4,7 @@
 // the paper grain. Only the one a board shows is fetched. On at Softish unless
 // turned off, off at Middle and Harsh unless turned on. The arithmetic is
 // wallpaper-pieces.ts. A phone gets some of the parts in its corners, or behind
-// the Feed's title (wallpaper-phone.ts). This reads the page, owns #wallpaper, and takes a board's
+// the Feed's title (wallpaper-phone.ts), and at Full only. This reads the page, owns #wallpaper, and takes a board's
 // own pictures in. initWallpaper() wires it; nothing touches document at import.
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
@@ -23,7 +23,7 @@ import { PHOTOS, type PhotoPart } from './wallpaper-photos.ts';
 import { PHONE, type PhoneEnd, type PhonePart } from './wallpaper-phone.ts';
 import { MAX_CUSTOM_PARTS, type Item, type Wallpaper, type WallpaperPart } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
-import { BASE_ZOOM, carried, onSmallScreen, type Viewport } from '../canvas/viewport.ts';
+import { BASE_ZOOM, carried, onSmallScreen, onTouch, type Viewport } from '../canvas/viewport.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How long a part takes to leave (.wp-side.is-leaving, wallpaper.css), and the last one's wait after the first, in seconds. */
@@ -126,7 +126,7 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   const root = document.documentElement;
   new MutationObserver(schedule).observe(root, {
     attributes: true,
-    attributeFilter: ['data-whimsy', 'data-palette', 'data-scheme', 'data-board-mode', 'style', 'class'],
+    attributeFilter: ['data-whimsy', 'data-palette', 'data-scheme', 'data-board-mode', 'data-quality', 'style', 'class'],
   });
   bus.on('settings', (key: unknown) => { if (key === 'wallpaper' || key === 'appearance') schedule(); });
   bus.on('board:load', () => { seed = ''; schedule(); });
@@ -174,11 +174,14 @@ export function phoneShaped(): boolean {
   return phoneQuery.matches;
 }
 
+/** Whether this device draws a wallpaper at its quality level: a phone does at Full only. A narrow window on a PC is no phone. */
+export const wallpaperAllowed = () => !(onTouch() && phoneShaped()) || document.documentElement.dataset.quality === 'full';
+
 /** Whether the pieces belong on screen at all: the current tier's switch is on. */
 function wanted(w: Wallpaper) {
   const root = document.documentElement;
   const key = tierSwitch(root.dataset.whimsy);
-  return !!key && w[key] && (root.dataset.boardMode !== 'mobile' || phoneShaped());
+  return wallpaperAllowed() && !!key && w[key] && (root.dataset.boardMode !== 'mobile' || phoneShaped());
 }
 
 let titleSize: ResizeObserver | null = null;

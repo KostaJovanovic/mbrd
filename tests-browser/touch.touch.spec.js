@@ -27,6 +27,25 @@ test('a phone opens on the canvas', async ({ app }) => {
   expect(await app.evaluate(() => window.mbrd.board.layoutMode)).toBe('desktop');
 });
 
+test('a phone has a wallpaper at Full only', async ({ app }) => {
+  const pieces = app.locator('#wallpaper .wp-side:not(.is-leaving) .wp-photo');
+  const level = n => app.locator('#opt-quality').evaluate((el, n) => {
+    el.value = n;
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+  }, String(n));
+  await level(2);
+  await app.locator('#opt-wallpaper').evaluate(el => el.click()); // off on a new board
+  await expect(pieces.first()).toBeAttached();
+  for (const n of [1, 0]) {
+    await level(n);
+    await expect(app.locator('#wallpaper .wp-photo')).toHaveCount(0);
+    await expect(app.locator('label:has(#opt-wallpaper)')).toHaveAttribute('hidden');
+    await level(2);
+    await expect(pieces.first()).toBeAttached();
+    await expect(app.locator('label:has(#opt-wallpaper)')).not.toHaveAttribute('hidden');
+  }
+});
+
 test.describe('the canvas on a phone', () => {
   test.beforeEach(async ({ app }) => {
     await app.evaluate(() => window.mbrd.cmds.setBoardMode('desktop'));

@@ -274,8 +274,9 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   feature doesn't exist. **It never disappears while the board is panned or
   zoomed, on a phone included**: do not hide or fade it to save frames. The
   one way off screen is its own slide past the edge as the board is zoomed in,
-  which a phone has at Full only, with the pull of a pan: almost gone at 60%,
-  fully gone by 100%. **Things that touch in one photo stay one piece**: never
+  with the pull of a pan: on a phone almost gone at 60%, fully gone by 100%.
+  **A phone has a wallpaper at Full only**, none at Balanced and Light
+  (`wallpaperAllowed()`), by the maintainer's decision of 2026-12-27. **Things that touch in one photo stay one piece**: never
   cut a wallpaper photo through its flowers, and never generate new wallpaper
   pictures unasked.
 
@@ -289,7 +290,7 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
 
 A level means the same on every device; only the starting level may depend on the
 device. Never add a drawing rule for looks that asks whether it is a phone. The
-code does not follow this everywhere yet: the decisions and the work left are in
+one exception is the wallpaper, which a phone draws at Full only. The code does not follow this everywhere yet: the decisions and the work left are in
 `research/quality-levels-and-phone-zoom-2026-12-25.md`.
 
 ## Palettes

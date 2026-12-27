@@ -24,7 +24,7 @@ import {
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
 import {
-  chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperOpacity, DEFAULT_OPACITY,
+  chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperAllowed, wallpaperOpacity, DEFAULT_OPACITY,
 } from './wallpaper.ts';
 import { DEFAULT_SETTINGS } from '../board-model.ts';
 import { DEFAULT_PALETTE_SOURCES } from '../board-schema.ts';
@@ -255,7 +255,7 @@ export const TABS = [
 const desktop =(ctx: Ctx) => !ctx.mobile;
 /** The wallpaper switch the whimsy dial's current tier reads (ui/wallpaper-pieces.ts). */
 const wallpaperKey = () => tierSwitch(board.settings.appearance.whimsy ?? DEFAULT_WHIMSY);
-const wallpaperOn = () => { const key = wallpaperKey(); return !!key && board.wallpaper[key]; };
+const wallpaperOn = () => { const key = wallpaperKey(); return wallpaperAllowed() && !!key && board.wallpaper[key]; };
 
 /** Snap to grid is in two tabs: with Layout, and with the grid it snaps to. */
 const snapRow = (id: string): CheckControl => ({
@@ -541,7 +541,7 @@ export const SECTIONS: Section[] = [
         get: () => board.settings.appearance.dark === true, set: v => setDark(v) },
       // The pieces at the window's edges (ui/wallpaper.ts): a switch per whimsy
       // tier, on by default only at Softish. This row is the current tier's.
-      { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics',
+      { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics', when: wallpaperAllowed,
         get: wallpaperOn,
         set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
       // The rest is about the pieces, so it slides away with them.
@@ -781,7 +781,7 @@ export const SECTIONS: Section[] = [
       { id: 'opt-neutral-shadows', type: 'check', label: 'Black shadows', advanced: true,
         get: () => neutralShadows(),
         set: v => setNeutralShadows(v) },
-      { id: 'opt-wallpaper-opacity', type: 'range', label: 'Wallpaper opacity', advanced: true,
+      { id: 'opt-wallpaper-opacity', type: 'range', label: 'Wallpaper opacity', advanced: true, when: wallpaperAllowed,
         min: 0, max: 100, step: 5, unit: '%', reset: DEFAULT_OPACITY,
         get: () => wallpaperOpacity(),
         set: v => setWallpaperOpacity(v) },

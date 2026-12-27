@@ -292,6 +292,7 @@ is the left one mirrored. There are 78, and a board can have its own.
   or a loose leaf drifts.
 - **It never disappears while the board is panned or zoomed.** The one way off
   screen is its own slide past the edge as the board is zoomed in.
+- **A phone has it at Full only**, not at Balanced or Light.
 - **It comes in when the Whimsy dial is let go**, not as the dial passes a level
   that has it. It leaves at once.
 - Drawn at 70%, leaning a little towards the palette's tones.
@@ -316,7 +317,7 @@ title, and one flat sheet of text beside it.
 
 ## Quality
 
-A level means the same thing on every device. What each turns off is `PRESETS` in
+A level means the same thing on every device, the wallpaper on a phone aside. What each turns off is `PRESETS` in
 `quality.ts`. What of it shows:
 
 - **Full** is the look as described here.

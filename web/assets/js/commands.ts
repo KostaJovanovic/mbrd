@@ -40,7 +40,7 @@ import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts'
 import { openShortcuts } from './ui/shortcuts.ts';
 import { collageOf, openCollage } from './ui/collage-box.ts';
 import { addCutouts, openCutouts, setCutHost } from './ui/cutout-box.ts';
-import { adoptCutouts, cardSource, cutEdited, makeWallpaper, putCutouts } from './ui/wallpaper.ts';
+import { adoptCutouts, cardSource, cutEdited, makeWallpaper, putCutouts, wallpaperAllowed } from './ui/wallpaper.ts';
 import { openWallpaperPicker } from './ui/wallpaper-picker.ts';
 import { filesFrom } from './import/drop.ts';
 import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
@@ -288,7 +288,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
   setCutHost({
     letters: ids => { void openCollage(freeCentre, null, ids); },
     wallpaper: {
-      label: () => (inEditor() ? 'Add to wallpaper' : 'Make a wallpaper'),
+      label: () => (!wallpaperAllowed() ? '' : inEditor() ? 'Add to wallpaper' : 'Make a wallpaper'),
       use: async ids => {
         if (inEditor()) { await putCutouts(ids); return; }
         await makeWallpaper(ids);
