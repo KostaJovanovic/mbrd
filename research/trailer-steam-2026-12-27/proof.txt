@@ -1,0 +1,208 @@
+{
+  "file": "trailer.mp4",
+  "video_codec": "h264",
+  "fps": 60.0,
+  "frames": 3900,
+  "pixel_format": "yuv420p",
+  "colorspace": "bt709",
+  "seconds": 65.0,
+  "dimensions": [
+    1920,
+    1080
+  ],
+  "signal": {
+    "color_primaries": "bt709",
+    "color_transfer": "bt709",
+    "color_space": "bt709",
+    "color_range": "tv",
+    "sample_aspect_ratio": "1:1",
+    "field_order": "progressive"
+  },
+  "inspect": {
+    "irregular_timestamps": [],
+    "possible_doubled_frames": [],
+    "local_flashes_xy": {
+      "2491": [
+        0.958,
+        0.685
+      ],
+      "2581": [
+        0.24,
+        0.389
+      ],
+      "2582": [
+        0.188,
+        0.352
+      ],
+      "2583": [
+        0.604,
+        0.315
+      ],
+      "2584": [
+        0.552,
+        0.296
+      ],
+      "2585": [
+        0.5,
+        0.259
+      ],
+      "2611": [
+        0.531,
+        0.944
+      ],
+      "2615": [
+        0.875,
+        0.056
+      ],
+      "2616": [
+        0.896,
+        0.815
+      ],
+      "2618": [
+        0.427,
+        0.759
+      ],
+      "2620": [
+        0.667,
+        0.889
+      ],
+      "2621": [
+        0.333,
+        0.37
+      ],
+      "2622": [
+        0.375,
+        0.204
+      ]
+    },
+    "low_motion_runs": [
+      [
+        3419,
+        3479
+      ],
+      [
+        3841,
+        3899
+      ],
+      [
+        2014,
+        2044
+      ],
+      [
+        3721,
+        3749
+      ],
+      [
+        3751,
+        3779
+      ],
+      [
+        3781,
+        3809
+      ],
+      [
+        3811,
+        3839
+      ],
+      [
+        3698,
+        3719
+      ]
+    ],
+    "near_solid_runs": [],
+    "isolated_spikes": [
+      360,
+      449,
+      569,
+      660,
+      960,
+      1080,
+      1320,
+      1560,
+      1740,
+      1860,
+      1945,
+      1953,
+      1958,
+      1970,
+      1977,
+      1984,
+      1987,
+      1995,
+      1999,
+      2005,
+      2054,
+      2058,
+      2061,
+      2066,
+      2068,
+      2073,
+      2077,
+      2085,
+      2089,
+      2093,
+      2160,
+      2280,
+      2340,
+      2400,
+      2460,
+      2520,
+      2550,
+      2580,
+      2595,
+      2610,
+      2625,
+      2640,
+      2648,
+      2649,
+      3480,
+      3486,
+      3492,
+      3498,
+      3504,
+      3510,
+      3540,
+      3570,
+      3600,
+      3630,
+      3660,
+      3690,
+      3720,
+      3750,
+      3780,
+      3810
+    ],
+    "largest_changes": [
+      660,
+      2625,
+      2160,
+      2400,
+      2460,
+      2550,
+      1860,
+      360
+    ]
+  },
+  "errors": [],
+  "headers": {
+    "container": {},
+    "first_avc": {
+      "video_full_range_flag": 0,
+      "colour_primaries": 1,
+      "transfer_characteristics": 1,
+      "matrix_coefficients": 1
+    },
+    "coverage": "Partial. Inspect any missing tags independently."
+  },
+  "audio": {
+    "codec": "aac",
+    "channels": 2,
+    "rate": "48000",
+    "duration": "65.000000",
+    "offset_ms": 0.0,
+    "integrated_lufs": -14.0,
+    "true_peak_dbtp": -1.9
+  }
+}
+Inspect proof\overview.png and 0 other sheet(s). Indices are in report.json.
+exit 0

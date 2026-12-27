@@ -1,0 +1,307 @@
+[
+ {
+  "frame": 0,
+  "t": 0.0,
+  "action": "A vast open world."
+ },
+ {
+  "frame": 146,
+  "t": 2.4333,
+  "action": "the board"
+ },
+ {
+  "frame": 162,
+  "t": 2.7,
+  "action": "This blue."
+ },
+ {
+  "frame": 192,
+  "t": 3.2,
+  "action": "But a sofa."
+ },
+ {
+  "frame": 270,
+  "t": 4.5,
+  "action": "It is a mood board."
+ },
+ {
+  "frame": 360,
+  "t": 6.0,
+  "action": "Gather everything."
+ },
+ {
+  "frame": 450,
+  "t": 7.5,
+  "action": "files land"
+ },
+ {
+  "frame": 510,
+  "t": 8.5,
+  "action": "files land"
+ },
+ {
+  "frame": 570,
+  "t": 9.5,
+  "action": "files land"
+ },
+ {
+  "frame": 660,
+  "t": 11.0,
+  "action": "Choose your fighter."
+ },
+ {
+  "frame": 735,
+  "t": 12.25,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 750,
+  "t": 12.5,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 765,
+  "t": 12.75,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 780,
+  "t": 13.0,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 795,
+  "t": 13.25,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 810,
+  "t": 13.5,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 825,
+  "t": 13.75,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 840,
+  "t": 14.0,
+  "action": "a sofa picked"
+ },
+ {
+  "frame": 960,
+  "t": 16.0,
+  "action": "the champion"
+ },
+ {
+  "frame": 1080,
+  "t": 18.0,
+  "action": "Join forces."
+ },
+ {
+  "frame": 1170,
+  "t": 19.5,
+  "action": "a line"
+ },
+ {
+  "frame": 1200,
+  "t": 20.0,
+  "action": "a line"
+ },
+ {
+  "frame": 1246,
+  "t": 20.7667,
+  "action": "all the lines"
+ },
+ {
+  "frame": 1320,
+  "t": 22.0,
+  "action": "Pick a side."
+ },
+ {
+  "frame": 1395,
+  "t": 23.25,
+  "action": "dark"
+ },
+ {
+  "frame": 1440,
+  "t": 24.0,
+  "action": "light"
+ },
+ {
+  "frame": 1485,
+  "t": 24.75,
+  "action": "dark"
+ },
+ {
+  "frame": 1560,
+  "t": 26.0,
+  "action": "Enter other worlds."
+ },
+ {
+  "frame": 1680,
+  "t": 28.0,
+  "action": "through"
+ },
+ {
+  "frame": 1740,
+  "t": 29.0,
+  "action": "through"
+ },
+ {
+  "frame": 1800,
+  "t": 30.0,
+  "action": "through"
+ },
+ {
+  "frame": 1860,
+  "t": 31.0,
+  "action": "Turn back time."
+ },
+ {
+  "frame": 2025,
+  "t": 33.75,
+  "action": "the first card"
+ },
+ {
+  "frame": 2100,
+  "t": 35.0,
+  "action": "all back"
+ },
+ {
+  "frame": 2160,
+  "t": 36.0,
+  "action": "Explore every biome."
+ },
+ {
+  "frame": 2280,
+  "t": 38.0,
+  "action": "desert"
+ },
+ {
+  "frame": 2340,
+  "t": 39.0,
+  "action": "deep"
+ },
+ {
+  "frame": 2400,
+  "t": 40.0,
+  "action": "night"
+ },
+ {
+  "frame": 2460,
+  "t": 41.0,
+  "action": "north"
+ },
+ {
+  "frame": 2490,
+  "t": 41.5,
+  "action": "city"
+ },
+ {
+  "frame": 2520,
+  "t": 42.0,
+  "action": "meadow"
+ },
+ {
+  "frame": 2550,
+  "t": 42.5,
+  "action": "locals"
+ },
+ {
+  "frame": 2580,
+  "t": 43.0,
+  "action": "paint"
+ },
+ {
+  "frame": 2595,
+  "t": 43.25,
+  "action": "choose"
+ },
+ {
+  "frame": 2610,
+  "t": 43.5,
+  "action": "order"
+ },
+ {
+  "frame": 2625,
+  "t": 43.75,
+  "action": "champion"
+ },
+ {
+  "frame": 2648,
+  "t": 44.1333,
+  "action": "The final boss."
+ },
+ {
+  "frame": 2760,
+  "t": 46.0,
+  "action": "out"
+ },
+ {
+  "frame": 2880,
+  "t": 48.0,
+  "action": "a sofa"
+ },
+ {
+  "frame": 3000,
+  "t": 50.0,
+  "action": "dark"
+ },
+ {
+  "frame": 3120,
+  "t": 52.0,
+  "action": "light"
+ },
+ {
+  "frame": 3240,
+  "t": 54.0,
+  "action": "the note"
+ },
+ {
+  "frame": 3252,
+  "t": 54.2,
+  "action": "Will it fit"
+ },
+ {
+  "frame": 3282,
+  "t": 54.7,
+  "action": "through the door?"
+ },
+ {
+  "frame": 3384,
+  "t": 56.4,
+  "action": "There is always more room."
+ },
+ {
+  "frame": 3480,
+  "t": 58.0,
+  "action": "the name"
+ },
+ {
+  "frame": 3510,
+  "t": 58.5,
+  "action": "An infinite mood board."
+ },
+ {
+  "frame": 3540,
+  "t": 59.0,
+  "action": "address"
+ },
+ {
+  "frame": 3570,
+  "t": 59.5,
+  "action": "Free. No account."
+ },
+ {
+  "frame": 3600,
+  "t": 60.0,
+  "action": "where it runs"
+ },
+ {
+  "frame": 3840,
+  "t": 64.0,
+  "action": "the last chord"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "name": "jelly",
+  "from": 22,
+  "filter": "scale=960:540",
+  "licence": "Public domain (US government, NOAA)",
+  "page": "https://commons.wikimedia.org/wiki/File:Jellyfish-_2016_Deepwater_Exploration_of_the_Marianas.webm",
+  "file": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Jellyfish-_2016_Deepwater_Exploration_of_the_Marianas.webm"
+ },
+ {
+  "name": "lavender",
+  "from": 14.6,
+  "sway": true,
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Lavender_-_17156.webm",
+  "file": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Lavender_-_17156.webm"
+ }
+]

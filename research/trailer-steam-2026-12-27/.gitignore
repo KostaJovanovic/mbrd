@@ -1,0 +1,17 @@
+*.mp4
+*.webm
+*.mkv
+*.wav
+source/photos/
+source/clips/
+source/made/
+shots/
+shots-rough/
+boards/
+look/
+proof/
+source/sofas/
+source/wide/
+source/blues/
+rough-sheet.png
+trailer-poster.png

@@ -1,0 +1,28 @@
+warn: no font found for timecodes; sheet will have none
+file        trailer.mp4
+duration    65.00s   fps 60.000   size 1920x1080   codec h264   frames 3900
+cuts        21 from events (trailer.mp4.events.json; cut 21): 6.00, 11.00, 16.00, 18.00, 22.00, 26.00, 31.00, 36.00, 38.00, 39.00, 40.00, 41.00, 41.50, 42.00, 42.50, 43.00, 43.25, 43.50, 43.75, 44.00 ...
+detected    23 by analysis; not in events: 29.00, 30.00
+shot length mean 2.95s over 22 shots
+            min 0.25s  max 14.00s
+still       56.60-58.00s (1.40s); 63.50-65.00s (1.50s)
+static-ish  longest 2.35-4.10s (1.75s, frame diff < 0.35/255; slow drift counts)
+final shot  58.00-65.00s (7.00s)   end hold ~ 1.48 s (picture unchanged for the last 89 frames)
+WARNING     end hold 1.48s > 1.40s: the last element sits resolved from 63.52s to the end. Trim: ffmpeg -i trailer.mp4 -t 64.32 -c copy trimmed.mp4  (or keep the exit moving)
+audio       aac 48000 Hz ch 2   integrated -14.0 LUFS   LRA 6.7 LU   true peak -1.9 dBFS
+files       look/sheet.jpg  cuts.txt  still.txt  mid.jpg  strips.jpg
+
+AUDIO
+  loudness   integrated -14.0 LUFS   LRA 6.7 LU   true peak -1.9 dBFS
+  audible    0.00-64.97 s of 65.00 s (100 %)   lead silence 0.00 s   tail silence 0.03 s
+  onsets     37 sound onsets (>= 8 dB jump): 2.42, 2.69, 3.19, 4.49, 5.99, 7.49, 8.09, 8.49, 9.49, 10.99, 11.30, 13.99, 16.00, 17.99, 21.01, 21.99 ...
+  cut sync   12 of 21 cuts land within +-80 ms of a sound onset (57 %; pros ~35 %; chance level with 37 onsets in 65 s is ~9 %)
+  flags      none
+GATES
+  G0 render exists              PASS  duration 65.00 s matches --expect 65.00 s; audio stream present
+  G2 no empty frame             PASS  no run of > 3 flat frames
+  G3 end card hold, CTA share   FAIL  end hold 1.48 s > 1.40 s; final shot 7.00 s = 11 % of the film (<= 25 %)
+  G1 proof readable / G4 one hero per frame: by eye on the sheet.   G5 no page chrome: node lint.mjs index.html
+MOTION
+  mean frame-to-frame luma change 4.8/255 (human-made films: median 6.8, IQR 4.4-9.8): inside the human band
+  question: is the motion spent where the story needs it, or spread evenly?

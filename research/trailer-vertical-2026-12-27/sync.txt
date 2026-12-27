@@ -1,0 +1,6 @@
+102 onsets in 18.26 s; 30 of 30 moments have one within 35 ms (random moments: 38%)
+within 8 ms of the middle offset: 30 of 30 (random moments: 8%)
+middle offset +15 ms, 90% within 17 ms
+tempo as heard: 120.3
+1095 frames; largest change between two 37.2 at 147; jumps: [272, 385, 1048]
+last frame against the first, where the film starts over: 1.34

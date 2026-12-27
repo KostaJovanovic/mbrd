@@ -1,0 +1,109 @@
+{
+ "sofas/blue.jpg": {
+  "title": "Sofa (part of a set) MET DP110975.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_(part_of_a_set)_MET_DP110975.jpg",
+  "licence": "CC0"
+ },
+ "sofas/royal.jpg": {
+  "title": "Sofa (part of a set) MET DT8613.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_(part_of_a_set)_MET_DT8613.jpg",
+  "licence": "CC0"
+ },
+ "sofas/orange.jpg": {
+  "title": "Sofa MET ADA3129.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_ADA3129.jpg",
+  "licence": "CC0"
+ },
+ "sofas/green.jpg": {
+  "title": "Sofa MET DP105064.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_DP105064.jpg",
+  "licence": "CC0"
+ },
+ "sofas/magenta.jpg": {
+  "title": "Sofa MET DP221862.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_DP221862.jpg",
+  "licence": "CC0"
+ },
+ "sofas/black.jpg": {
+  "title": "Sofa MET DP254170.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_DP254170.jpg",
+  "licence": "CC0"
+ },
+ "sofas/moss.jpg": {
+  "title": "Sofa MET DP324567.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_DP324567.jpg",
+  "licence": "CC0"
+ },
+ "sofas/yellow.jpg": {
+  "title": "Sofa MET DT4501.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_DT4501.jpg",
+  "licence": "CC0"
+ },
+ "sofas/red.jpg": {
+  "title": "Sofa MET RRP Couch Ret.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_RRP_Couch_Ret.jpg",
+  "licence": "CC0"
+ },
+ "sofas/gold.jpg": {
+  "title": "Sofa-saam 1929.8.401.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa-saam_1929.8.401.jpg",
+  "licence": "CC0"
+ },
+ "sofas/pink.jpg": {
+  "title": "Sofa-saam 1970.301.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa-saam_1970.301.jpg",
+  "licence": "CC0"
+ },
+ "sofas/rose.jpg": {
+  "title": "Sofa MET CT 33361.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_CT_33361.jpg",
+  "licence": "CC0"
+ },
+ "sofas/mint.jpg": {
+  "title": "Sofa MET 49N 242AR5.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofa_MET_49N_242AR5.jpg",
+  "licence": "CC0"
+ },
+ "wide/fjord.jpg": {
+  "photographer": "Alexey Topolyanskiy",
+  "page": "https://unsplash.com/photos/-oWyJoSqBRM",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "5000x3333"
+ },
+ "wide/peak.jpg": {
+  "photographer": "Ryan Schroeder",
+  "page": "https://unsplash.com/photos/Gg7uKdHFb_c",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "4442x2961"
+ },
+ "wide/desert.jpg": {
+  "photographer": "Drew Hays",
+  "page": "https://unsplash.com/photos/e6Fi_FBMfY0",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "3333x5000"
+ },
+ "wide/ocean.jpg": {
+  "photographer": "Tim Marshall",
+  "page": "https://unsplash.com/photos/yEOCA6oiVqg",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "5000x2813"
+ },
+ "wide/forest.jpg": {
+  "photographer": "Jason Ortego",
+  "page": "https://unsplash.com/photos/buF62ewDLcQ",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "5000x3333"
+ },
+ "wide/stars.jpg": {
+  "photographer": "Juskteez Vu",
+  "page": "https://unsplash.com/photos/TIrXot28Znc",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "2291x3450"
+ },
+ "wide/storm.jpg": {
+  "photographer": "Patrick Fore",
+  "page": "https://unsplash.com/photos/V6s1cmE39XM",
+  "licence": "Unsplash License (free commercial use, no attribution needed)",
+  "original": "5000x3333"
+ }
+}

@@ -1,0 +1,107 @@
+[
+{
+"t": 6.0,
+"type": "cut",
+"name": "gather"
+},
+{
+"t": 11.0,
+"type": "cut",
+"name": "choose"
+},
+{
+"t": 16.0,
+"type": "cut",
+"name": "champion"
+},
+{
+"t": 18.0,
+"type": "cut",
+"name": "join"
+},
+{
+"t": 22.0,
+"type": "cut",
+"name": "side"
+},
+{
+"t": 26.0,
+"type": "cut",
+"name": "worlds"
+},
+{
+"t": 31.0,
+"type": "cut",
+"name": "time"
+},
+{
+"t": 36.0,
+"type": "cut",
+"name": "woods"
+},
+{
+"t": 38.0,
+"type": "cut",
+"name": "desert"
+},
+{
+"t": 39.0,
+"type": "cut",
+"name": "deep"
+},
+{
+"t": 40.0,
+"type": "cut",
+"name": "night"
+},
+{
+"t": 41.0,
+"type": "cut",
+"name": "north"
+},
+{
+"t": 41.5,
+"type": "cut",
+"name": "city"
+},
+{
+"t": 42.0,
+"type": "cut",
+"name": "meadow"
+},
+{
+"t": 42.5,
+"type": "cut",
+"name": "locals"
+},
+{
+"t": 43.0,
+"type": "cut",
+"name": "paint"
+},
+{
+"t": 43.25,
+"type": "cut",
+"name": "choose"
+},
+{
+"t": 43.5,
+"type": "cut",
+"name": "order"
+},
+{
+"t": 43.75,
+"type": "cut",
+"name": "champion"
+},
+{
+"t": 44.0,
+"type": "cut",
+"name": "boss"
+},
+{
+"t": 58.0,
+"type": "cut",
+"name": "end"
+}
+]

@@ -1,0 +1,13 @@
+*.mp4
+*.webm
+*.mkv
+*.wav
+source/photos/
+source/clips/
+source/made/
+shots/
+shots-rough/
+boards/
+look/
+proof/
+safe.png

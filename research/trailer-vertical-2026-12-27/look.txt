@@ -1,0 +1,24 @@
+warn: no font found for timecodes; sheet will have none
+file        trailer.mp4
+duration    18.25s   fps 60.000   size 1080x1920   codec h264   frames 1095
+cuts        0 detected (scene>=0.30 | scene>=0.12+structure | pixel spike)
+shot length mean 18.25s over 1 shots
+still       0.00-0.78s (0.78s); 9.87-10.75s (0.88s); 13.00-16.75s (3.75s)
+static-ish  longest 13.20-16.75s (3.55s, frame diff < 0.35/255; slow drift counts)
+final shot  0.00-18.25s (18.25s)   end hold ~ 0.07 s (picture unchanged for the last 4 frames)
+audio       aac 48000 Hz ch 2   integrated -14.1 LUFS   LRA 5.4 LU   true peak -1.7 dBFS
+files       look/sheet.jpg  cuts.txt  still.txt  (no mid.jpg: no cuts)
+
+AUDIO
+  loudness   integrated -14.1 LUFS   LRA 5.4 LU   true peak -1.7 dBFS
+  audible    0.01-18.23 s of 18.25 s (100 %)   lead silence 0.01 s   tail silence 0.02 s
+  onsets     33 sound onsets (>= 8 dB jump): 0.74, 0.84, 1.49, 1.59, 2.24, 2.34, 2.94, 3.49, 3.75, 4.49, 5.25, 5.49, 5.88, 6.25, 6.37, 6.76 ...
+  flags      none
+GATES
+  G0 render exists              PASS  duration 18.25 s matches --expect 18.25 s; audio stream present
+  G2 no empty frame             PASS  no run of > 3 flat frames
+  G3 end card hold, CTA share   PASS  end hold 0.07 s: ends mid-motion (NOTE: fine when intended); no cuts: final-shot share not computed
+  G1 proof readable / G4 one hero per frame: by eye on the sheet.   G5 no page chrome: node lint.mjs index.html
+MOTION
+  mean frame-to-frame luma change 5.2/255 (human-made films: median 6.8, IQR 4.4-9.8): inside the human band
+  question: is the motion spent where the story needs it, or spread evenly?

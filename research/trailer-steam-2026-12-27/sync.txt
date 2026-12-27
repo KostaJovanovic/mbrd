@@ -1,0 +1,27 @@
+220 onsets in 65.00 s; 59 of 61 moments have one within 35 ms (random moments: 22%)
+within 8 ms of the middle offset: 57 of 61 (random moments: 5%)
+middle offset +16 ms, 90% within 20 ms
+  no onset at 33.75 s, the first card (nearest -150 ms)
+  no onset at 44.13 s, The final boss. (nearest -83 ms)
+tempo as heard: 119.7
+cut to gather               frame  360: picture jumps at  360 (81.4), sound  +19 ms
+cut to choose               frame  660: picture jumps at  660 (159.2), sound  +16 ms
+cut to champion             frame  960: picture jumps at  960 (51.3), sound  +21 ms
+cut to join                 frame 1080: picture jumps at 1080 (31.2), sound  +11 ms
+cut to side                 frame 1320: picture jumps at 1320 (70.0), sound  +19 ms
+cut to worlds               frame 1560: picture jumps at 1560 (64.1), sound  +19 ms
+cut to time                 frame 1860: picture jumps at 1860 (82.5), sound  +21 ms
+cut to woods                frame 2160: picture jumps at 2160 (123.3), sound  +16 ms
+cut to desert               frame 2280: picture jumps at 2280 (78.7), sound  +16 ms
+cut to deep                 frame 2340: picture jumps at 2340 (68.1), sound  +16 ms
+cut to night                frame 2400: picture jumps at 2400 (121.6), sound  +19 ms
+cut to north                frame 2460: picture jumps at 2460 (119.0), sound  +16 ms
+cut to city                 frame 2490: picture jumps at 2490 (78.0), sound  +15 ms
+cut to meadow               frame 2520: picture jumps at 2520 (83.7), sound  +13 ms
+cut to locals               frame 2550: picture jumps at 2550 (103.4), sound  +17 ms
+cut to paint                frame 2580: picture jumps at 2580 (75.5), sound  +19 ms
+cut to choose               frame 2595: picture jumps at 2595 (118.3), sound  +19 ms
+cut to order                frame 2610: picture jumps at 2610 (124.2), sound  +20 ms
+cut to champion             frame 2625: picture jumps at 2625 (144.8), sound  +21 ms
+cut to boss                 frame 2640: picture jumps at 2640 (82.5), sound  -43 ms
+cut to end                  frame 3480: picture jumps at 3480 (54.6), sound  +16 ms
