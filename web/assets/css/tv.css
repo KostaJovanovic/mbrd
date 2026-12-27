@@ -8,6 +8,9 @@
 .tv text { text-rendering: geometricPrecision; }
 .tv-pic { visibility: hidden; transform-box: fill-box; transform-origin: center; }
 .tv.is-on .tv-pic { visibility: visible; }
+/* Zoomed far out the clip holds still, as a GIF does (canvas/stills.ts). */
+.tv-still, #world.is-stilled .tv-clip { display: none; }
+#world.is-stilled .tv-still { display: inline; }
 .tv-number {
   font: 700 22px var(--font-mono);
   fill: #9dff8a;

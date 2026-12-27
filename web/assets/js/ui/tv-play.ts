@@ -81,7 +81,7 @@ export function playTv(svg: SVGSVGElement, { changed, power }: { changed: () => 
   // ── The picture: everything on it in one group, which the filter bends.
   const id = uid('tvp'), pic = get('.tv-pic');
   const all = svgEl('g'), roller = svgEl('g'), shown = svgEl('g', { id: `${id}s` });
-  const image = svg.querySelector('image')!;
+  const image = svg.querySelector<SVGImageElement>('.tv-clip')!;
   const still = svgEl('image', { class: 'tv-snow', width: 500, height: 375, x: SCREEN.x - 60, y: SCREEN.y - 50,
     preserveAspectRatio: 'none', href: snowHref() });
   const court = svgEl('g', { transform: `translate(${SCREEN.x} ${SCREEN.y})` });

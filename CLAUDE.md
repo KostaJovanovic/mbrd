@@ -45,10 +45,12 @@ choice that loses nothing (no `git init`, no pull, no force push), and exit
 non-zero on any failure, a push that did not happen included; the commit is
 then kept locally. An empty message becomes `v<version>`.
 
-**A version is `<full>.<pushes since it>.<commits since the last push>`**:
-`0.0.965`, then `1.0.0`, `1.0.1`. Every commit adds one to the last number. Every
-push through `save.bat` moves the middle one and starts the last again, so the
-commit it is made with is `1.1.0`; a plain `git push` would not.
+**A version is `<full>.<middle>.<commits since either moved>`**: `0.0.965`, then
+`1.0.0`, `1.0.1`. Every commit adds one to the last number, the one a push or a
+release makes included, and that is all an installed app needs to update. Only
+option 8 in the menu (`save.bat middle`) moves the middle one: a release for all
+four systems, as `1.1.0`. **Until the maintainer runs it everything is still
+1.0**, and new work goes into the 1.0 group of the patch notes.
 `save.bat crown` makes the commit the next full release (`2.0.0`): never run it
 without being told to. The patch notes carry no versions, only the total commit
 count (`commits: 921 - 963`), which never starts again.
@@ -88,6 +90,7 @@ save.bat            # asks whether to push → version stamps → build → comm
 save.bat crown "message"         # quick-commit, and this commit becomes the next X.0.0
 save.bat release    # the same, pushed, then GitHub builds Windows + Android and publishes
 save.bat release all # the same, with macOS and Linux too: four systems, ten times the minutes
+save.bat middle     # release all, and the version is the next X.Y.0
 save.bat portable   # build the web bundle, then desktop/portable/; no commit
 ```
 

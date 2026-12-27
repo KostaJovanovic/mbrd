@@ -2,7 +2,7 @@
 // channel, the four plays each channel gets, and the count of active use that says
 // when the TV comes on (tv.ts keeps that clock).
 
-import type { Viewport } from '../canvas/viewport.ts';
+import { farZoom, type Viewport } from '../canvas/viewport.ts';
 import { TV_ID } from '../board-model.ts';
 import { byId, removeItems, undoAction } from '../state.ts';
 import { toast } from '../notify.ts';
@@ -47,6 +47,8 @@ function countUse(): void {
 
 function watch(): void {
   if (document.visibilityState !== 'visible' || !tvIsOn() || box()?.open || tourActive() || !inView()) return;
+  // Held still when zoomed far out (tv.css), so nothing plays.
+  if (vp && vp.zoom < farZoom()) return;
   watched++;
   // Not under a moving hand: it changes once the board is still.
   if (watched < PLAYS * CHANNELS[tvChannel()].seconds || vp?.moving) return;

@@ -27,6 +27,8 @@ Milliseconds of work in each second, before and after.
 - **The static and the dent's map are drawn once** and kept, not at every opening.
 - **The clips are a third smaller**: 1458 → 978 KB, SVT-AV1 at preset 0 and 4 more crf (`film.mjs`).
   Same VMAF (a score of how close a video looks to its source); frames compared by eye as well.
+- **The clip holds still below `farZoom()`**, as GIFs do, on the channel's `.webp` (a browser copies only
+  the first frame of an animated picture, not the one showing). The channel stays too. Added 2026-12-27.
 
 ## Fine as it was
 
@@ -39,7 +41,6 @@ fetched without a TV.
 - **A layer of its own for the picture** (`will-change: opacity` on the image): another 13% off in
   software at 100%, 34% at 300%. It turns one layer into about four, and layer memory is what made
   cards flicker on phones. Film 500% to 10% on a phone first.
-- **Freezing the clip below `farZoom()`**, as GIFs are: visible, the picture stops when zoomed out.
 - **Holding the board's clip while the box is open**: halves the drawing then, but the picture behind
   the box jumps to its still.
 - **Smaller clips (480×360)**: about 80 MB less graphics memory for each clip (one takes about 180 MB,

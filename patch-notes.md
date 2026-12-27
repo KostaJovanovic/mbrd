@@ -40,17 +40,19 @@ that changed what the app does.
 ## Versioning
 
 `save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
-every commit. A version is the full release, the pushes since it and the commits
-since the last push: `0.0.965`, then `1.0.0`, `1.0.1`, and `1.1.0` for the commit
-the next push is made with. A group does not carry versions. It carries the total commit
+every commit. A version is the full release, a middle number and the commits
+since either moved: `0.0.965`, then `1.0.0`, `1.0.1`. The middle number stays 0
+until option 8 in `save.bat` makes 1.1, and until then all new work goes into the
+1.0 group, the one group that covers more than a day.
+A group does not carry versions. It carries the total commit
 count, which never starts again: the span of commits its day covers, so the high
 end of the newest group equals `COMMIT_COUNT`. The page prints that count
 straight off version.js, so the two disagreeing shows on the page itself. Never
 let them drift.
 
 Milestones are crowned, not reached. `RELEASE_COMMITS` in version.js holds the
-commits that are full releases, and `MIDDLE_COMMITS` the ones a push was made
-with, which `save.bat` adds by itself. To crown a full release, commit with `save.bat crown "message"`, which adds the number itself, and
+commits that are full releases, and `MIDDLE_COMMITS` the ones that moved the
+middle number, which `save.bat` adds by itself. To crown a full release, commit with `save.bat crown "message"`, which adds the number itself, and
 give that day the boldest codename on the page. Under its `date:` it has a line
 `letters: v1.0`, which prints the number and the codename as pictures in Collage
 letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
@@ -190,8 +192,8 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 921 - 963
-date: 25 December 2026
+commits: 921 - 1022
+date: 25 - 26 December 2026
 letters: v1.0
 
 This is mbrd 1.0. It has a new look: plain greys until the board has photos to
@@ -232,6 +234,34 @@ more:
   Press a letter to change it. `More` brings up what mbrd is made with.
 - [fix] **A long menu keeps its round corners while it scrolls,** and a wide one no
   longer touches the edge of a phone's screen.
+- **The desktop app's title bar menus open as you point at them,** and close when
+  you leave. A click keeps one open.
+- [fix] **A dropdown answers along its whole row,** and a second press closes it.
+- [fix] **A selected card's outline changes its corners together with the card**
+  when Whimsy changes.
+
+### Exporting and the apps
+- [new] **`Export as…` is one small box with Image, PDF and SVG,** which opens up
+  into the settings of the one you pick. You can go from one to another there,
+  and each keeps its own settings.
+- [new] **`Transfer all to app` on the website** puts every board, your cut-outs and
+  your settings in one file. Open it in the app and they are all there.
+- [new] **`Get the app` is under `Export` in the Board tab,** with the download for
+  the device you are on and the others under `More`. On an iPhone it says how to
+  put mbrd on the Home Screen.
+
+### On a phone
+- [new] **The Android app fills the whole screen:** the board runs under the clock,
+  the camera and the gesture bar, and every button and menu stays clear of them.
+- **No more scrollbar strips** down panels, windows, the Feed and the Playlist, and
+  the Feed runs edge to edge.
+- [fix] **The pen bar fits the screen,** so its first and last tools are not cut off.
+
+### The TV
+- [new] **An old TV comes on beside your cards once in a while,** first after 25
+  minutes of use. It plays short, silent ads for five websites, and nothing is
+  loaded from them. Turn its dial for another channel, or press `Remove` to take
+  it off every board.
 
 ### Fences and lines
 - [new] **Click a fence to pick it, then drag it from anywhere on its open
@@ -276,7 +306,7 @@ more:
   back to it loads nothing.
 - **The patch notes and the privacy page lie over flowers,** and the privacy page
   is rewritten to say plainly where your boards are kept and when
-  mbrd goes online.
+  mbrd goes online. Both are dark when the board is.
 - **A link to mbrd shows a new picture in a chat:** a bed of flowers from edge to
   edge with the name in white over it. A link to /collage shows it too.
 
@@ -288,6 +318,8 @@ more:
   strongly it shows.
 - **Wallpaper photos that shared a name are numbered,** as in `Magnolia-1` and
   `Magnolia-2`.
+- **The wallpaper comes in when you let go of the Whimsy dial,** not while you
+  drag it.
 - [fix] **The wallpaper editor keeps a picture that arrives while you drag
   another,** and `Delete` straight after `Ctrl+D` takes only the copy.
 - [fix] **Videos the browser cannot play show their picture again,** and round

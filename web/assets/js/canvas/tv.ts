@@ -91,7 +91,8 @@ export function buildTv(): SVGSVGElement {
 
   const glass = svgEl('g', { class: 'tv-glass', 'clip-path': `url(#${id}c)` });
   const on = svgEl('g', { class: 'tv-pic' });
-  on.append(svgEl('image', { ...OVER, preserveAspectRatio: 'xMidYMid slice' }),
+  // The clip, and the still tv.css shows for it on a board zoomed far out.
+  on.append(...['tv-clip', 'tv-still'].map(c => svgEl('image', { class: c, ...OVER, preserveAspectRatio: 'xMidYMid slice' })),
     svgEl('text', { class: 'tv-number', x: SCREEN.x + SCREEN.w - 20, y: SCREEN.y + 34, 'text-anchor': 'end' }), svgEl('rect', { ...OVER, fill: `url(#${id}l)` }));
   glass.append(svgEl('rect', { ...OVER, fill: '#1b211f' }), on, svgEl('rect', { ...OVER, fill: `url(#${id}v)` }),
     svgEl('path', { d: `M${OVER.x} ${OVER.y}H183L94 291H${OVER.x}Z`, fill: '#fff', opacity: 0.05 }));
@@ -150,7 +151,10 @@ function paint(svg: SVGSVGElement): void {
   // Asked for only when it is on, so a dark TV loads nothing. A still where
   // nothing else moves, as a GIF on Light.
   const kind = quality.motion && !reducedMotion() ? 'avif' : 'webp';
-  if (on && picture) put(svg.querySelector('image')!, 'href', `assets/img/tv/${picture}.${kind}`);
+  if (on && picture) {
+    put(svg.querySelector('.tv-clip')!, 'href', `assets/img/tv/${picture}.${kind}`);
+    put(svg.querySelector('.tv-still')!, 'href', `assets/img/tv/${picture}.webp`);
+  }
   showNumber(svg.querySelector<SVGTextElement>('.tv-number')!, on ? number : '');
   put(svg.querySelector('.tv-needle')!, 'd', `M${dialX(at)} 299v20`);
   put(svg.querySelector('.tv-tuner')!, 'transform', `rotate(${at * 60 - 120} 410 299)`);

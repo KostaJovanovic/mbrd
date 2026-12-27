@@ -25,13 +25,16 @@ rem
 rem   save.bat save                    ask whether to push, then add + commit
 rem   save.bat commit                  add + commit, no push
 rem   save.bat release [all]           add + commit + push, then start a release
+rem   save.bat middle                  release all, and the commit is the next X.Y.0
 rem   save.bat push / pull / portable  what the menu options of the same name do
 rem   save.bat quick "message"         add + commit + push, and never ask anything
 rem   save.bat quick-commit "message"  add + commit, and never ask anything
 rem   save.bat crown "message"         the same, and the commit is the next X.0.0
 rem
-rem A commit adds one to the last number of the version. A push moves the middle
-rem one and starts the last again: the commit it is made with is X.Y.0.
+rem A commit adds one to the last number of the version. So does a push or a
+rem release, which makes a commit of its own: that is how an installed app sees a
+rem newer one. Only option 8 (`middle`) moves the middle number, and starts the
+rem last again: the commit it is made with is X.Y.0.
 rem
 rem The two quick actions are the save above with nobody at the keyboard: an
 rem editor, an agent, a Git Bash one-liner (cmd //c "save.bat quick \"msg\"").
@@ -51,6 +54,8 @@ set RELEASE_MODE=0
 set "QUICK=0"
 set "CROWN=0"
 set "PUSH_ONLY=0"
+rem 1 for option 8: the commit of this release is the next X.Y.0.
+set "MIDDLE=0"
 rem Which systems a release builds, passed to the workflow as `systems`. Two by
 rem default, because those are the two this machine runs and a macOS minute
 rem bills at ten times a Linux one. `save.bat release all` and menu option 7
@@ -74,7 +79,7 @@ if /i "%ACTION%"=="commit"    (set "COMMIT_ONLY=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick"        (set "QUICK=1" & set "ACTION=save")
 if /i "%ACTION%"=="quick-commit" (set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
 rem A crown is a quick-commit that also makes this commit a full release. CROWN is
-rem the list in version.js the commit is added to, or 0. A push sets it in :save.
+rem the list in version.js the commit is added to, or 0. Option 8 sets it in :save.
 if /i "%ACTION%"=="crown"        (set "CROWN=RELEASE_COMMITS" & set "QUICK=1" & set "COMMIT_ONLY=1" & set "ACTION=save")
 rem `save.bat release` builds the two; `save.bat release all` builds all four.
 rem The second argument is read as !ARG2! (see the top of the file), because
@@ -82,6 +87,7 @@ rem this line is parsed on every run, and in `quick` mode that argument is a
 rem commit message whose quotes would otherwise land inside this `if`.
 if /i "%ACTION%"=="release"   (set "RELEASE_MODE=1" & set "ACTION=save")
 if "%RELEASE_MODE%"=="1" if /i "!ARG2!"=="all" (set "RELEASE_SYSTEMS=all")
+if /i "%ACTION%"=="middle"    (set "MIDDLE=1" & set "RELEASE_MODE=1" & set "RELEASE_SYSTEMS=all" & set "ACTION=save")
 if /i "%ACTION%"=="save"   goto checkrepo
 if /i "%ACTION%"=="push"    goto push
 if /i "%ACTION%"=="pull"    goto pull
@@ -98,9 +104,10 @@ echo   4  pull        pull current branch
 echo   5  push        push current branch
 echo   6  portable    build desktop\portable\, no commit
 echo   7  release-all the same as 3, with macOS and Linux as well
-echo   8  quit
+echo   8  middle      the same as 7, as the next middle version: 1.0.x becomes 1.1.0
+echo   9  quit
 echo.
-set /p CHOICE=select [1-8]:
+set /p CHOICE=select [1-9]:
 rem Quoted, for the reason the lines above the menu give.
 rem
 rem 3 and 7 differ by one workflow input. A macOS minute bills at ten times a
@@ -115,7 +122,8 @@ if "%CHOICE%"=="4" goto pull
 if "%CHOICE%"=="5" goto push
 if "%CHOICE%"=="6" goto portableonly
 if "%CHOICE%"=="7" (set "RELEASE_MODE=1" & set "RELEASE_SYSTEMS=all" & goto checkrepo)
-if "%CHOICE%"=="8" exit /b 0
+if "%CHOICE%"=="8" (set "MIDDLE=1" & set "RELEASE_MODE=1" & set "RELEASE_SYSTEMS=all" & goto checkrepo)
+if "%CHOICE%"=="9" exit /b 0
 echo [err]  invalid choice
 goto menu
 
@@ -190,8 +198,10 @@ if /i not "%DOPUSH%"=="y" goto pushready
 rem A release commit still here (a crown, or a push that failed) goes up as it
 rem is: another commit would move its number again.
 call :heldrelease
+rem Asked for the next middle version, a held 1.0.1 is not it.
+if "%MIDDLE%"=="1" if "%VERLABEL%"=="1.0.1" set "VERLABEL="
 if defined VERLABEL goto dopush
-set "CROWN=MIDDLE_COMMITS"
+if "%MIDDLE%"=="1" set "CROWN=MIDDLE_COMMITS"
 :pushready
 
 rem The counter is the project's, not this clone's. It used to be
@@ -233,13 +243,12 @@ copy /y "web\sw.js" "%STAMP_SW%" >nul
 if errorlevel 1 goto stampkeepfail
 
 rem One time only. 1.0.0 was crowned at commit 966 and never went up, so the first
-rem push since is made to be 1.0.1: 1.0.0 moves to the commit before it, and the
-rem push adds no middle number. Once that is written there is no [966] to find.
-if "%CROWN%"=="MIDDLE_COMMITS" (
-  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $n=$s.Replace('export const RELEASE_COMMITS = [966];', 'export const RELEASE_COMMITS = [' + (%NEXT_COUNT% - 1) + '];'); if($n -ne $s){ [IO.File]::WriteAllText($p, $n); exit 3 }"
-  if errorlevel 3 set "CROWN=0"
+rem push since is made to be 1.0.1: 1.0.0 moves to the commit before it. Once that
+rem is written there is no [966] to find.
+if /i "%DOPUSH%"=="y" if "%MIDDLE%"=="0" (
+  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $n=$s.Replace('export const RELEASE_COMMITS = [966];', 'export const RELEASE_COMMITS = [' + (%NEXT_COUNT% - 1) + '];'); if($n -ne $s){ [IO.File]::WriteAllText($p, $n) }"
 )
-rem A crown or a push: this commit becomes the next full or middle release.
+rem A crown or option 8: this commit becomes the next full or middle release.
 rem Its count is appended to that list in version.js, the only one there is -
 rem the label below is read from it. After the copies above, so a save that
 rem fails from here puts the list back too.
@@ -486,7 +495,7 @@ echo [git]  push skipped
 if "%RELEASE_MODE%"=="1" echo [warn] nothing was pushed, so no release was started
 goto end
 
-rem Options 3 and 7 (`release`, `release all`): start the "Release apps"
+rem Options 3, 7 and 8 (`release`, `release all`, `middle`): start the "Release apps"
 rem workflow once the push is in. It builds the systems RELEASE_SYSTEMS names
 rem on GitHub and publishes one release in KostaJovanovic/mbrd itself
 rem (.github/workflows/release.yml), with the

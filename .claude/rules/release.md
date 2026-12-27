@@ -26,7 +26,8 @@ reads are the maintainer's.
 
 **Which systems that builds is the whole cost of a release.** Option 3 and
 `save.bat release` build **Windows and Android**; option 7 and `save.bat
-release all` add macOS and Linux. A macOS minute bills at ten times a Linux
+release all` add macOS and Linux, and so does option 8 (`save.bat middle`),
+which also moves the version to the next `X.Y.0`. A macOS minute bills at ten times a Linux
 one, so the two absent systems cost more than the two present. The short run
 starts no macOS or Linux runner at all (the `systems` input shortens the
 matrix rather than skipping jobs), and its release carries two files and says
