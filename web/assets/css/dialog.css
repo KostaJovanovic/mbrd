@@ -257,6 +257,8 @@ textarea.lp-url {
   margin: 0;
 }
 .xo-preview-mount {
+  position: relative;
+  overflow: hidden;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -270,13 +272,29 @@ textarea.lp-url {
   transition: opacity var(--dur-fast) var(--ease);
 }
 .xo-preview-mount.is-stale { opacity: 0.55; }
-.xo-preview-mount canvas {
+.xo-preview-mount > canvas:not(.xo-loupe) {
   display: block;
   max-width: 100%;
   max-height: calc(var(--xo-h) - 32px);
   width: auto;
   height: auto;
   box-shadow: var(--shadow-1);
+  cursor: crosshair;
+  /* A finger drags the close-up sideways, and still scrolls the box. */
+  touch-action: pan-y;
+}
+/* A spot of the file itself, enlarged (ui/export-options.ts). */
+.xo-loupe {
+  --d: min(168px, var(--xo-h) * 0.6);
+  position: absolute;
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: 50%;
+  background: var(--paper-2);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
 }
 .xo-note {
   font-size: var(--t-small);

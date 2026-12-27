@@ -3,10 +3,12 @@
 // because ask() holds one field. Reaches document only inside askExportOptions().
 
 import { board, byId, isFence, selection, travelling } from '../state.ts';
-import { animMs, readToken, reducedMotion } from '../util.ts';
+import { animMs, clamp, makeEl, readToken, reducedMotion } from '../util.ts';
 import { formatSize, MM_PER_INCH } from '../measure.ts';
-import { EXPORT_DEFAULTS, boardPreview, boardShadows, boardTilts, exportSize } from './snapshot.ts';
-import type { ExportOpts } from './snapshot.ts';
+import {
+  EXPORT_DEFAULTS, boardCloseUp, boardPreview, boardShadows, boardTilts, closeSpot, exportSize,
+} from './snapshot.ts';
+import type { ExportOpts, Spot } from './snapshot.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { openModal } from './dialog.ts';
 import { wirePicker } from './controls.ts';
@@ -31,6 +33,8 @@ const MARGIN_MAX = 200;
 /** The preview's long edge in CSS pixels, and how long typing may run before it redraws. */
 const PREVIEW_EDGE = 500;
 const SETTLE_MS = 180;
+/** How long the close-up waits for the pointer or a slider to rest. */
+const CLOSE_MS = 80;
 
 /** The PDF's pages: the board's own size, or a sheet it is fitted on (PAPERS, measure.ts). */
 const PAGES = [['', 'Fit the board'], ['a4', 'A4'], ['a3', 'A3'], ['letter', 'Letter']] as const;
@@ -238,6 +242,56 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   let timer = 0;
   // Drawing the board holds the page up, so not while the box is moving.
   let moving = true;
+
+  // The close-up over the preview: the preview is too small to show what Detail and
+  // Quality do, so this is a piece of the file itself (boardCloseUp()).
+  const loupe = makeEl('canvas', 'xo-loupe');
+  let spot: Spot | null = null, whole: HTMLCanvasElement | null = null;
+  let loupeTimer = 0, looking = false, again = false, seen = '';
+  const loupePx = () => Math.round(loupe.clientWidth * (window.devicePixelRatio || 1));
+  /** Draw into the loupe, the place and the size as shares of its side. */
+  const intoLoupe = (pic: CanvasImageSource, x: number, y: number, w: number, h: number, hard: boolean) => {
+    const px = loupe.width = loupe.height = loupePx();
+    const ctx = loupe.getContext('2d');
+    if (!ctx) return;
+    // Enlarged, the file's pixels are shown as they are.
+    ctx.imageSmoothingEnabled = !hard;
+    ctx.drawImage(pic, x * px, y * px, w * px, h * px);
+  };
+  const look = async () => {
+    if (looking) { again = true; return; }
+    looking = true;
+    try {
+      do {
+        again = false;
+        const at = spot, mine = generation, asSvg = kind === 'svg';
+        const part = at && await boardCloseUp(read(), at, asSvg);
+        if (!part || again || at !== spot || mine !== generation) continue;
+        const url = URL.createObjectURL(part.blob), pic = new Image();
+        try {
+          pic.src = url;
+          await pic.decode();
+          if (at === spot && mine === generation) {
+            const { x, y, w, h } = part;
+            intoLoupe(pic, x, y, w, h, !asSvg && pic.naturalWidth < w * loupePx());
+          }
+        } finally { URL.revokeObjectURL(url); }
+      } while (again);
+    } catch (err) { console.error(err); } finally { looking = false; }
+  };
+  const lookSoon = () => {
+    clearTimeout(loupeTimer);
+    loupeTimer = window.setTimeout(() => void look(), CLOSE_MS);
+  };
+  /** Over its spot on the preview, and until the piece is made, the preview enlarged. */
+  const placeLoupe = (rough: boolean) => {
+    if (!spot || !whole) return;
+    loupe.style.left = `${whole.offsetLeft + spot.x * whole.offsetWidth}px`;
+    loupe.style.top = `${whole.offsetTop + spot.y * whole.offsetHeight}px`;
+    const out = rough ? exportSize(read()) : null;
+    if (out) intoLoupe(whole, 0.5 - spot.x * out.w / out.close, 0.5 - spot.y * out.h / out.close, out.w / out.close, out.h / out.close, false);
+  };
+
   const redraw = (o: ExportOpts) => {
     const key = JSON.stringify([o.margin, o.web, o.sheet, o.grid, o.grain, o.tilt, o.shadows, !!o.only, o.paper]);
     if (moving || key === drawn) return;
@@ -250,9 +304,14 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
       boardPreview(o, edge).then(canvas => {
         if (mine !== generation) return;
         const first = !mount.childElementCount;
-        mount.replaceChildren(...(canvas ? [canvas] : []));
+        whole = canvas;
+        mount.replaceChildren(...(canvas ? [canvas, loupe] : []));
         mount.classList.remove('is-stale');
-        if (first && canvas) fadeIn(canvas);
+        if (!canvas) return;
+        spot ??= closeSpot(o);
+        placeLoupe(true);
+        lookSoon();
+        if (first) for (const n of [canvas, loupe]) fadeIn(n);
       }, err => { console.error(err); if (mine === generation) mount.classList.remove('is-stale'); });
     }, drawn && mount.childElementCount ? SETTLE_MS : 0);
   };
@@ -263,6 +322,10 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     const o = read();
     qualityOut.textContent = `${Math.round(o.quality * 100)}%`;
     redraw(o);
+    // These two show in the close-up alone.
+    const fine = `${o.ppi} ${o.quality} ${kind === 'svg'}`;
+    if (whole && fine !== seen) lookSoon();
+    seen = fine;
     const out = exportSize(o);
     if (!out) { size.textContent = ''; caption.textContent = ''; return; }
     // An SVG has no size in pixels.
@@ -329,6 +392,17 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     }, { signal });
     // One listener for every control: each changes either the readout or nothing.
     el.addEventListener('input', paint, { signal });
+    // The close-up goes where the pointer does. A finger drags it, or taps.
+    const point = (e: PointerEvent) => {
+      if (!whole || e.target !== whole) return;
+      const box = whole.getBoundingClientRect();
+      spot = { x: clamp((e.clientX - box.left) / box.width, 0, 1), y: clamp((e.clientY - box.top) / box.height, 0, 1) };
+      placeLoupe(true);
+      lookSoon();
+    };
+    mount.addEventListener('pointerdown', point, { signal });
+    mount.addEventListener('pointermove', point, { signal });
+    window.addEventListener('resize', () => placeLoupe(false), { signal });
   });
   // It arrives as every pop-up does, by the sheet (ask-in, dialog.css).
   after(el.getAnimations()[0]);
@@ -337,6 +411,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   await closed;
   // Nothing late may land, and the picture goes with the box.
   clearTimeout(timer);
+  clearTimeout(loupeTimer);
   generation++;
   for (const run of el.getAnimations({ subtree: true })) run.cancel();
   el.classList.remove('is-growing');

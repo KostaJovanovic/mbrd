@@ -1393,6 +1393,9 @@ async function paintGrain(
 /** Everything about the picture that is arithmetic, settled before a canvas exists. */
 type Plan = {
   items: Item[];
+  /** The ones to draw: all of them, or for a cut those it can touch. A line needs
+   *  its cards in `items` whether they are drawn or not. */
+  shown: Item[];
   /** The items' own bounding box, before the margin. */
   b: { x0: number, y0: number, x1: number, y1: number };
   /** The clear frame around them, in world units. */
@@ -1445,7 +1448,7 @@ function planRender(detail: Detail, opts: ExportOpts, maxEdge: number, aspect = 
   const want = full ? pixelsPerUnit(opts.ppi, per) : 1;
   const scale = exportScale(worldW, worldH, maxEdge, areaBudget(worldW, worldH, maxEdge, want), want);
   return {
-    items, b, margin, scale, per,
+    items, shown: items, b, margin, scale, per,
     w: Math.max(1, Math.ceil(worldW * scale)),
     h: Math.max(1, Math.ceil(worldH * scale)),
     ppi: ppiOf(scale, per),
@@ -1463,6 +1466,61 @@ function toAspect<B extends { x0: number, y0: number, x1: number, y1: number }>(
   return { ...b, x0: b.x0 - dx, x1: b.x1 + dx, y0: b.y0 - dy, y1: b.y1 + dy };
 }
 
+/** A part of what comes out, in its pixels. */
+type Cut = { x: number, y: number, w: number, h: number };
+/** How far past its box a card can still show, in world units: its shadow. */
+const CUT_SLACK = 64;
+
+/** The plan for that part alone: the same picture at the same resolution, less of it. */
+function cutOf(plan: Plan, { x, y, w, h }: Cut): Plan {
+  const { b, margin, scale } = plan;
+  const x0 = b.x0 - margin + x / scale, y1 = b.y1 + margin - y / scale;
+  const part = { x0, y0: y1 - h / scale, x1: x0 + w / scale, y1 };
+  const cx = (part.x0 + part.x1) / 2, cy = (part.y0 + part.y1) / 2, reach = Math.hypot(w, h) / scale / 2 + CUT_SLACK;
+  return {
+    ...plan, b: part, margin: 0, w, h,
+    // By the half diagonal, which holds at any turn.
+    shown: plan.shown.filter(i => Math.max(Math.abs(i.x - cx), Math.abs(i.y - cy)) < Math.hypot(i.w, i.h) / 2 + reach),
+  };
+}
+
+/** What the close-up shows across: a centimetre of the page, or more of a very large one. */
+const CLOSE_MM = 10, CLOSE_SHARE = 1 / 40;
+const closeSide = (plan: Plan) =>
+  Math.max(CLOSE_MM * plan.per * plan.scale, Math.max(plan.w, plan.h) * CLOSE_SHARE);
+
+/** A place in the picture, 0 to 1 across and down. */
+export type Spot = { x: number, y: number };
+
+/** Where a close-up says most to begin with: in the middle of the largest picture, else the title. */
+export function closeSpot(opts: ExportOpts): Spot {
+  const plan = planRender('full', opts, MAX_EDGE);
+  const largest = (type: string) => plan?.items.filter(i => i.type === type).sort((p, q) => q.w * q.h - p.w * p.h)[0];
+  const it = largest('image') ?? largest('title');
+  if (!plan || !it) return { x: 0.5, y: 0.5 };
+  const { b, margin, scale } = plan;
+  return { x: (it.x - b.x0 + margin) * scale / plan.w, y: (b.y1 - it.y + margin) * scale / plan.h };
+}
+
+/**
+ * The export box's close-up: a square of the file itself round `at`, made as the file
+ * is, so its resolution and its quality are the file's. `x`, `y`, `w` and `h` place
+ * `blob` in that square, 0 to 1. JPEG works in blocks of eight, so the cut is on them.
+ */
+export async function boardCloseUp(opts: ExportOpts, at: Spot, asSvg: boolean) {
+  const plan = planRender('full', opts, MAX_EDGE);
+  if (!plan) return null;
+  const side = closeSide(plan), left = at.x * plan.w - side / 2, top = at.y * plan.h - side / 2;
+  const span = (from: number, end: number) => {
+    const a = Math.max(0, Math.floor(from / 8) * 8);
+    return [a, Math.min(end, Math.ceil((from + side) / 8) * 8) - a];
+  };
+  const [x, w] = span(left, plan.w), [y, h] = span(top, plan.h);
+  if (!(w > 0) || !(h > 0)) return null;
+  const blob = await (asSvg ? boardSvg : boardImage)(opts, { x, y, w, h });
+  return blob && { blob, x: (x - left) / side, y: (y - top) / side, w: w / side, h: h / side };
+}
+
 /** For the export box: pixels, dpi and whether a ceiling lowered it. */
 export function exportSize(opts: ExportOpts) {
   const plan = planRender('full', opts, MAX_EDGE);
@@ -1472,6 +1530,8 @@ export function exportSize(opts: ExportOpts) {
     w: plan.w,
     h: plan.h,
     ppi: plan.ppi,
+    /** The close-up's side, in the same pixels. */
+    close: closeSide(plan),
     // A hair of slack: `want` and `scale` are the same arithmetic when
     // nothing binds, but only to the last bit of a float.
     capped: plan.scale < want * 0.9999,
@@ -1494,11 +1554,12 @@ function layersOf(items: Item[]): [Item[], Item[]] {
  * straight.
  */
 async function renderBoardCanvas(
-  detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, aspect = 0, only?: 'ground' | 'lines',
+  detail: Detail, opts: ExportOpts, maxEdge = MAX_EDGE, aspect = 0, only?: 'ground' | 'lines', cut?: Cut,
 ) {
-  const plan = planRender(detail, opts, maxEdge, aspect);
-  if (!plan) return null;
-  const { items, b, margin, scale, w: W, h: H } = plan;
+  const whole = planRender(detail, opts, maxEdge, aspect);
+  if (!whole) return null;
+  const plan = cut ? cutOf(whole, cut) : whole;
+  const { items, shown, b, margin, scale, w: W, h: H } = plan;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -1530,7 +1591,7 @@ async function renderBoardCanvas(
     }, scale);
     paintPaper(ctx, look, project, scale);
   }
-  const [fences, cards] = layersOf(items);
+  const [fences, cards] = layersOf(shown);
   const lines = () => {
     paintWeb(ctx, look, items, project, scale);
     paintShadows(ctx, look, cards, project, scale, W, H);
@@ -1569,8 +1630,8 @@ async function renderBoardCanvas(
 }
 
 /** The board as 4:4:4 JPEG bytes (ui/jpeg.ts), with the ppi written in. */
-async function boardJpeg(opts: ExportOpts) {
-  const shot = await renderBoardCanvas('full', opts);
+async function boardJpeg(opts: ExportOpts, cut?: Cut) {
+  const shot = await renderBoardCanvas('full', opts, MAX_EDGE, 0, undefined, cut);
   const ctx = shot?.canvas.getContext('2d');
   if (!shot || !ctx) return null;
   const bytes = await encodeJpeg(ctx.getImageData(0, 0, shot.w, shot.h),
@@ -1585,8 +1646,8 @@ export async function boardPreview(opts: ExportOpts, maxEdge: number) {
 }
 
 /** The board as a JPEG blob, or null: as PNG an A4 at 300 ppi is tens of MB. */
-export async function boardImage(opts: ExportOpts) {
-  const jpeg = await boardJpeg(opts);
+export async function boardImage(opts: ExportOpts, cut?: Cut) {
+  const jpeg = await boardJpeg(opts, cut);
   return jpeg ? new Blob([jpeg.bytes], { type: 'image/jpeg' }) : null;
 }
 
@@ -1626,15 +1687,15 @@ export async function boardThumb(max = 360, aspect = 0) {
  * another over the fences, each card as markup (ui/capture.ts) or else its
  * painter's picture.
  */
-export async function boardSvg(opts: ExportOpts) {
+export async function boardSvg(opts: ExportOpts, cut?: Cut) {
   const plan = planRender('full', opts, MAX_EDGE);
-  const ground = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'ground');
-  const lines = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'lines');
+  const ground = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'ground', cut);
+  const lines = await renderBoardCanvas('full', opts, MAX_EDGE, 0, 'lines', cut);
   if (!plan || !ground || !lines) return null;
-  const { items, b, margin, scale } = plan;
+  const { shown, b, margin, scale } = cut ? cutOf(plan, cut) : plan;
   const look = readLook('full', opts);
   const worldW = ground.w / scale, worldH = ground.h / scale;
-  const [fences, rest] = layersOf(items);
+  const [fences, rest] = layersOf(shown);
   const captured = await captureCards([...fences, ...rest], scale);
   const cards: SvgCard[] = [];
   for (const it of [...fences, null, ...rest]) {
