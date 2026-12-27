@@ -62,7 +62,7 @@ export {
 
 export { bus, selection, markDirty, select, setTagFilter, commit, undo, undoAction };
 export { isDirty, clearSelection, deselect, tagFilter, isMultiSelect, setMultiSelect } from './board-store.ts';
-export { redo, historyState, historyDepth, historyWeight, lastCommand, takeBack } from './history.ts';
+export { redo, historyState, historyDepth, historyWeight, lastCommand, takeBack, asOneStep } from './history.ts';
 export type { Command };
 
 /** Forget the history, undo included. Dirty, so the next save drops the ledger. */

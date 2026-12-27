@@ -25,6 +25,8 @@ await build({
     main: join(DESKTOP, 'main.ts'),
     preload: join(DESKTOP, 'preload.ts'),
     'matte-child': join(DESKTOP, 'native', 'matte-child.ts'),
+    // And so is this: an AI app starts it, as plain Node (mcp-link.ts).
+    mcp: join(DESKTOP, 'mcp-server.ts'),
   },
   outdir: DIST,
   external: ['electron', 'sharp', 'onnxruntime-node'],

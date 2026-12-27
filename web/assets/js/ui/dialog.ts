@@ -26,13 +26,15 @@ export interface AskOptions {
   field?: AskField | null;
   /** Whether `go` is styled as danger. Defaults to true unless a field is present. */
   danger?: boolean;
+  /** Aborted, the question goes away and answers as Cancel does. */
+  signal?: AbortSignal;
 }
 
 /** The same, once the defaults have been folded in - nothing is missing here. */
-type AskSettled = Required<Omit<AskOptions, 'field' | 'danger'>>
-  & { field: AskField | null, danger?: boolean };
+type AskSettled = Required<Omit<AskOptions, 'field' | 'danger' | 'signal'>>
+  & { field: AskField | null, danger?: boolean, signal?: AbortSignal };
 
-const DEFAULTS: Omit<AskSettled, 'danger'> = { title: 'Are you sure?', body: '', go: 'Yes', cancel: 'Cancel', keep: '', field: null };
+const DEFAULTS: Omit<AskSettled, 'danger' | 'signal'> = { title: 'Are you sure?', body: '', go: 'Yes', cancel: 'Cancel', keep: '', field: null };
 
 /** Nothing is open twice: a second ask() while one is up waits for it. */
 let current: Promise<Answer | string | null> | null = null;
@@ -51,6 +53,7 @@ export async function ask(opts: AskOptions = {}): Promise<Answer | string | null
 
   // Serialise: two competing focus traps is a trap.
   while (current) await current;
+  if (opts.signal?.aborted) return opts.field ? null : 'cancel';
 
   const o = { ...DEFAULTS, ...opts };
   const done = openWith(el, o);
@@ -145,6 +148,7 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
     go.addEventListener('click', pick('go'), { signal });
     cancel.addEventListener('click', pick('cancel'), { signal });
     keep.addEventListener('click', pick('keep'), { signal });
+    o.signal?.addEventListener('abort', close, { signal });
     // Enter in the field acts as go.
     field.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); pick('go')(); }

@@ -158,6 +158,8 @@ const BASE = new Set([
   'consent.ts',
   // Under storage/, import/, canvas/ and main.ts, which all ask.
   'platform/platform.ts', 'platform/electron.ts',
+  // Imports nothing: the desktop's own programs read it too.
+  'platform/mcp-tools.ts',
 ]);
 
 /**

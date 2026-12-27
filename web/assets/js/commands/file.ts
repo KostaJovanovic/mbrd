@@ -26,7 +26,7 @@ import { exportSize, EXPORT_DEFAULTS } from '../ui/snapshot.ts';
 import type { ExportKind } from '../ui/snapshot.ts';
 import { askExportOptions } from '../ui/export-options.ts';
 import { saveWithCooldown } from '../ui/board-actions.ts';
-import { isDesktop, platform } from '../platform/platform.ts';
+import { isDesktop, mcpSwitch, platform } from '../platform/platform.ts';
 import { exampleBoard } from '../storage/example.ts';
 import { recentFaults } from '../errors.ts';
 import { VERSION } from '../version.js';
@@ -257,6 +257,10 @@ export function fileCommands() {
       toast(`${undo} back, ${redo} forward, holding ${historyWeight()} items.`);
       console.info('[mbrd] history:', { undo, redo, next: { undo: undoLabel, redo: redoLabel },
         weight: historyWeight() });
+    },
+    copyMcpSetup: async () => {
+      const copied = await copyText(mcpSwitch()?.setup ?? '');
+      toast(copied ? 'Copied. Paste it into your AI app’s MCP settings' : 'Could not reach the clipboard', copied ? '' : 'error');
     },
     openData: async () => {
       try {

@@ -9,6 +9,7 @@ import { defaultName, faceMenu, faceName } from './fonts.ts';
 import { field, nameResets } from './controls.ts';
 import { pickColor } from './color-picker.ts';
 import { openAnchored, menuButton } from './menu.ts';
+import type { MenuEntry } from './menu.ts';
 
 // Deferred to init time so this module imports without a browser.
 let ROOT: HTMLElement | null = null;
@@ -242,6 +243,38 @@ export function wireWhimsy() {
   // Live while dragged, one Timeline step on release.
   input.addEventListener('input', () => d.previewWhimsy(input.value));
   input.addEventListener('change', () => d.settleWhimsy());
+}
+
+/** Every face the font menus offer, by its name there. */
+function faces(token: string) {
+  const out = new Map<string, string>();
+  const read = (rows: MenuEntry[]) => {
+    for (const row of rows) {
+      if (row.cols) row.cols.forEach(read);
+      else if (row.label && row.font) out.set(row.label, row.font);
+    }
+  };
+  read(faceMenu(defaultStack(token), () => false, () => {}));
+  return out;
+}
+
+/** The faces, the pigment and the corners for a caller with no panel (ui/mcp.ts).
+ *  A set of '' goes back to the default. */
+export function lookRows() {
+  const computed = getComputedStyle(ROOT!);
+  return d.CONTROLS.map(c => {
+    const own = d.current().vars[c.var];
+    const set = (value: string) => { d.setVar(c.var, value); syncControls(); };
+    if (c.type === 'font') {
+      const all = faces(c.var);
+      return { id: c.var.slice(2), label: c.label, value: own ? faceName(own) : 'default', options: ['default', ...all.keys()],
+        set: (v: string) => set(all.get(v) ?? '') };
+    }
+    const raw = (own ?? computed.getPropertyValue(c.var)).trim();
+    if (c.type === 'color') return { id: 'pigment', label: c.label, value: toHex(raw) ?? raw, colour: true, set };
+    return { id: 'corner-radius', label: c.label, value: String(parseFloat(raw)), min: c.min, max: c.max,
+      set: (v: string) => set(v + (c.unit ?? '')) };
+  });
 }
 
 function format(value: string, spec: RangeControl) {

@@ -4,6 +4,7 @@
 // Each on* callback keeps only the last listener (one renderer, one boot).
 
 import { contextBridge, ipcRenderer } from 'electron';
+import type { McpAnswer, McpCall } from '../web/assets/js/platform/mcp-tools.ts';
 
 const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
@@ -83,6 +84,24 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
   bench: {
     save: (name: string, json: string) => invoke('bench:save', name, json),
     frames: null,
+  },
+
+  // AI apps' calls (mcp-link.ts), answered by the page. `ready` says it listens.
+  mcp: {
+    state: () => invoke('mcp:state'),
+    allow: (on: boolean) => invoke('mcp:allow', on),
+    onCall: (fn: (call: McpCall) => Promise<McpAnswer>) => {
+      ipcRenderer.removeAllListeners('mcp:call');
+      ipcRenderer.on('mcp:call', (_event, call: McpCall) => {
+        void fn(call).then(answer => ipcRenderer.send('mcp:answer', call.id, answer));
+      });
+      ipcRenderer.send('mcp:ready');
+    },
+    onCancel: (fn: (id: string) => void) => {
+      ipcRenderer.removeAllListeners('mcp:cancel');
+      ipcRenderer.on('mcp:cancel', (_event, id: string) => fn(id));
+    },
+    attention: () => ipcRenderer.send('mcp:attention'),
   },
 
   startupNotes: () => invoke('app:startupNotes'),

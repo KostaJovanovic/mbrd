@@ -110,6 +110,8 @@ const api: AndroidBridge = {
   }),
 
   // Where the boards are, when they are not in Documents/mbrd (plan §5.4).
+  // The way in is the desktop's (desktop/mcp-link.ts), so the switch is not shown.
+  mcp: null,
   startupNotes: () => call<{ note?: string }>('MbrdShell', 'startupNotes').then(r => r.note ?? ''),
   // A phone has no title bar to name the board in.
   setDocument: () => {},

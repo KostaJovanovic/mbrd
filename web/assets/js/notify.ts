@@ -44,7 +44,16 @@ export function setOverlays(impl: Overlays | null): void {
   overlays = impl;
 }
 
+let hear: ((msg: string, kind: ToastKind) => void) | null = null;
+
+/** Hear every toast as well, or null to stop. How an AI app's call learns what
+ *  the app said about it (ui/mcp.ts). */
+export function onToast(fn: typeof hear): void {
+  hear = fn;
+}
+
 export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): () => void {
+  hear?.(msg, kind);
   // No toast to hold the Undo: the removal it was waiting on happens now.
   if (!overlays) action?.gone?.();
   return overlays?.toast(msg, kind, action) ?? (() => {});

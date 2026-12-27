@@ -1767,6 +1767,35 @@ Every check lives on the far side of the bridge (`desktop/files.ts`,
 `MbrdFiles.java`), never in the page: a crafted file that finds an XSS can call
 the bridge directly, so the page is never trusted to name a path.
 
+### AI apps (the MCP server)
+
+The desktop app lets an AI app such as Claude work on the open board, over the
+Model Context Protocol. It is off until "Let AI apps work on boards" is turned
+on, and nothing listens before that. The path of one call:
+
+1. The AI app runs `desktop/mcp-server.ts` (`dist/mcp.js`, under mbrd's own exe
+   as plain Node) and speaks the protocol on its stdin and stdout
+   (`mcp-protocol.mts`, both the 2026-07-28 revision and the `initialize` ones
+   before it).
+2. That reads `mcp.json` in the data folder and connects to the running mbrd's
+   pipe, or starts mbrd if it is closed. The pipe's name and token are new at
+   every start.
+3. `desktop/mcp-link.ts` holds the arguments to the tool's schema and every path
+   to `mcp-paths.mts`, reads the files, and sends the call to the page.
+4. `ui/mcp.ts` runs it through the same functions a person's click runs, one
+   call at a time, so everything shows on screen. One call that edits cards is
+   one undo step (`asOneStep()` in `history.ts`).
+
+`platform/mcp-tools.ts` is the list of tools, and it imports nothing because all
+three sides read it. **An AI app may do what the app can, and what cannot be
+undone waits for a person's yes**: `approve()` in `ui/mcp.ts` asks before the bin
+or the history is emptied, a board deleted, a file written over, a person's own
+step undone or a board sent to Drive. Optimize and the two Drive removals show
+the app's own question instead. No answer in five minutes is a no.
+
+Left out on purpose: Clear everything, signing in and out of Drive, updates, and
+the switch itself. A picture at a web address is not fetched.
+
 ### `desktop/package.json`
 
 JSON has no comments, and these notes lived in its `description` until the
@@ -1835,6 +1864,8 @@ person using the app. A new one is a sentence there in the same commit:
   The daily question is the panel's "Check for updates automatically", on by default,
   kept per device by `platform.ts` and handed to the shell (`updates.auto`)
   at every start, since each shell's first look comes before the page is up.
+- An AI app the person let in (below) reads boards over a pipe on this computer
+  and may send them to its maker. mbrd itself contacts nobody for it.
 
 `ui/fonts.ts` is the counter-example: a dropped `.woff2` goes into the `.mbrd`
 as an asset rather than a face being fetched, so a board keeps its look when it

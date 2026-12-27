@@ -9,7 +9,7 @@ import {
   snapshot, recordStep, markerBack, markerForward, dropLastStep, resetTimeline,
   stepBack, stepForward, stepBackLabel, stepForwardLabel, isReplaying,
   setStackDropper, settleDrift, ledgerMoved, timelinePlaying, stepBehind, stepAhead, runMoved,
-  dropOp,
+  dropOp, sealRun, foldSteps,
 } from './timeline.ts';
 
 /** One undo entry. `step` links to the timeline ledger; `weight` drives eviction. */
@@ -110,6 +110,37 @@ export function commitFolded(
     cmd.undo = prev.undo;
   }
   return cmd;
+}
+
+/**
+ * Everything `work` commits, as one undo and one Timeline step called `label`.
+ * `first` is a command already made that belongs to it. `work` may not await: an
+ * edit by hand in between would be folded in too.
+ */
+export function asOneStep<T>(label: string, work: () => T, first: Command | null = null): T {
+  const from = first ? undoStack.lastIndexOf(first) : undoStack.length;
+  // By the entry below and not by index, which trim() moves.
+  const below = undoStack[(from < 0 ? undoStack.length : from) - 1];
+  // Or its first change folds into the step before it, which is somebody else's.
+  sealRun();
+  try {
+    return work();
+  } finally {
+    const parts = undoStack.splice(below ? undoStack.lastIndexOf(below) + 1 : 0);
+    if (parts.length > 1) {
+      undoStack.push({
+        label,
+        redo: () => { for (const cmd of parts) cmd.redo(); },
+        undo: () => { for (const cmd of [...parts].reverse()) cmd.undo(); },
+        weight: parts.reduce((sum, cmd) => sum + cmd.weight, 0),
+        step: foldSteps(new Set(parts.flatMap(cmd => cmd.step ?? [])), label),
+      });
+      historyChanged();
+    } else {
+      undoStack.push(...parts);
+    }
+    sealRun();
+  }
 }
 
 /** Opaque token for the current stack top. Compare before/after to detect whether a commit happened; takeBack() is its consumer. */

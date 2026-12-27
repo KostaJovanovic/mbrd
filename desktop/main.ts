@@ -28,6 +28,7 @@ import * as decode from './native/decode.ts';
 import * as updates from './updates.ts';
 import { iconPath, setAppIcon } from './app-icon.ts';
 import { forgetGoogle, renewGoogle, signInGoogle } from './google-login.ts';
+import * as link from './mcp-link.ts';
 
 const isMac = process.platform === 'darwin';
 
@@ -39,6 +40,11 @@ let quitting = false;
 const pending: string[] = [];
 // The start has made its window, so a later one is open-file's to make.
 let started = false;
+
+/** How mcp-server.ts starts mbrd for an AI app. */
+const FROM_MCP = '--from-mcp';
+// Until the first window is up.
+let startedByAi = process.argv.includes(FROM_MCP);
 
 // Read once at boot by the renderer; empty on ordinary runs.
 let startupNote = '';
@@ -100,6 +106,8 @@ function main(): void {
 
   // Windows/Linux: a second launch hands its argv over and quits.
   app.on('second-instance', (_event, argv, workingDirectory) => {
+    // Two AI apps can start mbrd at once, and neither takes the keys.
+    if (argv.includes(FROM_MCP)) return;
     const win = current();
     if (win) {
       if (win.isMinimized()) win.restore();
@@ -132,6 +140,14 @@ function main(): void {
     wireApp();
     wireNative();
     wireChrome();
+    link.initLink({
+      board: appContents,
+      window: current,
+      show: () => {
+        if (!current() && !quitting) createWindow();
+        else if (!boardShown) backToBoard(() => {});
+      },
+    });
     // Never shown on Windows or Linux. It is what makes the accelerators live.
     Menu.setApplicationMenu(buildMenu(menuActions));
     // The boards picked in earlier runs, before the window asks whether they exist.
@@ -352,6 +368,7 @@ function createWindow(): BrowserWindow {
   // and the window title follow the page it shows.
   view.webContents.on('did-navigate', (_event, url) => {
     boardShown = isBoardUrl(url);
+    link.pageGone();
     // A page that has gone took its update box with it.
     if (updateBox) setUpdateBox(false);
     if (boardShown && lastDocument) showDocument(lastDocument);
@@ -359,7 +376,10 @@ function createWindow(): BrowserWindow {
   view.webContents.on('page-title-updated', (_event, title) => {
     if (!boardShown) showPage(title);
   });
-  view.webContents.on('render-process-gone', (_event, details) => crashed(view.webContents, details.reason));
+  view.webContents.on('render-process-gone', (_event, details) => {
+    link.pageGone();
+    crashed(view.webContents, details.reason);
+  });
 
   // Tracked from the events: Electron on Windows fires them before
   // isFullScreen() returns the new value. Registered first, so the listeners
@@ -423,6 +443,13 @@ function createWindow(): BrowserWindow {
 
   // maximize() shows a hidden window by itself, so it waits for the reveal too.
   const reveal = () => {
+    // Started by an AI app: shown, but the keys stay with whoever has them.
+    if (startedByAi) {
+      startedByAi = false;
+      if (saved.maximized) win.once('focus', () => win.maximize());
+      win.showInactive();
+      return;
+    }
     if (saved.maximized && !win.isMaximized()) win.maximize();
     win.show();
   };
@@ -450,6 +477,7 @@ function createWindow(): BrowserWindow {
     mainWindow = null;
     boardView = null;
     chromeHooks = null;
+    link.pageGone();
   });
 
   chromeHooks = { pushState, layout };

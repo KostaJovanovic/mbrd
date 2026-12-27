@@ -8,7 +8,7 @@ import { toast } from './notify.ts';
 import { initErrors, setBoardProbe, reportCaught } from './errors.ts';
 import { setRiskPrompt } from './consent.ts';
 // The Electron adapter — window.mbrdDesktop is read only in this file.
-import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn } from './platform/platform.ts';
+import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn, setMcpSwitch } from './platform/platform.ts';
 import { electronPlatform, electronStore } from './platform/electron.ts';
 import type { Bridge } from './platform/electron.ts';
 import { anyConnected, cloudProviders } from './storage/cloud/cloud.ts';
@@ -118,6 +118,7 @@ import { initBoardActions, resetSave, restartApp } from './ui/board-actions.ts';
 import { initWebUpdate } from './ui/web-update.ts';
 import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
+import { initMcp } from './ui/mcp.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -935,6 +936,17 @@ platform.lifecycle.onOpenFiles(files => {
     } catch (err) { console.warn('[mbrd] open file:', err); }
   })();
 });
+
+// AI apps, on the desktop. Not from the benchmark, whose board is nobody's.
+const mcp = benchPage ? null : bridge?.mcp;
+if (mcp) {
+  initMcp({ link: mcp, vp, cmds, started });
+  const show = ({ on, setup }: { on: boolean, setup: string }) => {
+    setMcpSwitch({ on, setup, set: want => { void mcp.allow(want).then(show).catch(e => reportCaught(e, 'the switch for AI apps')); } });
+    paintPanel();
+  };
+  void mcp.state().then(show).catch(e => reportCaught(e, 'the switch for AI apps'));
+}
 
 initSitePages({ flushLook, checkUpdates: () => { void cmds.checkUpdates(); } });
 

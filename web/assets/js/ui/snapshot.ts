@@ -1592,6 +1592,12 @@ async function boardJpeg(opts: ExportOpts) {
   return { bytes, w: shot.w, h: shot.h, ppi: shot.ppi, page: shot.page };
 }
 
+/** Where that preview's top left corner is on the board, and its pixels to a board unit. */
+export function previewFrame(opts: ExportOpts, maxEdge: number) {
+  const plan = planRender('full', opts, maxEdge);
+  return plan && { x: plan.b.x0 - plan.margin, y: plan.b.y1 + plan.margin, scale: plan.scale };
+}
+
 /** The export box's preview: the same render held to `maxEdge`. */
 export async function boardPreview(opts: ExportOpts, maxEdge: number) {
   const shot = await renderBoardCanvas('full', opts, maxEdge);

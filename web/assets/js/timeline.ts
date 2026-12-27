@@ -803,6 +803,25 @@ export function dropLastStep(id: string | null) {
   forgetBytes();
 }
 
+/** End the run: the next step starts one of its own. */
+export function sealRun() { lastPlaced = null; }
+
+/** The steps just behind the marker named in `ids`, as one step called `label`.
+ *  Its id, or null when together they changed nothing. */
+export function foldSteps(ids: ReadonlySet<string>, label: string): string | null {
+  let from = at;
+  while (from > 0 && ids.has(steps[from - 1].id)) from -= 1;
+  if (from === at) return null;
+  const delta = steps.slice(from, at).map(step => step.delta).reduce(mergeDelta);
+  const made: Step[] = Object.keys(delta).length ? [{ id: uid('s'), at: Date.now(), label, run: '', delta }] : [];
+  steps.splice(from, at - from, ...made);
+  for (const key of checkpoints.keys()) if (key > from) checkpoints.delete(key);
+  at = from + made.length;
+  lastPlaced = null;
+  forgetBytes();
+  return made[0]?.id ?? null;
+}
+
 /**
  * Remove a step as if never done; later ones are re-laid strictly. The board
  * changes only if it was behind the marker. False on a stale history or no step.

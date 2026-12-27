@@ -348,6 +348,12 @@ Grotesk are choices in the font menus.
   module, is how the sheets address the furniture. A rename fails *silently*:
   the selector stays valid CSS and matches nothing. `tests/element-ids.test.js`
   checks both directions, the job `tests/icons.test.js` does for icon names.
+- **A tool for AI apps** (the MCP server) → an entry in `TOOLS`
+  (`platform/mcp-tools.ts`) and a handler in `ui/mcp.ts`; one that edits the board
+  also goes in `EDITS` there. **An AI app may do everything the app can, but what is
+  destructive is approved by a person**: such a tool is marked `asks` and calls
+  `approve()`, and nothing goes round it. A path it takes is checked in
+  `desktop/mcp-link.ts`, never in the page.
 - **A sound** → nowhere. The interface makes none, by the maintainer's decision.
   Only the hidden cleaning game does (`ui/clean/sound.ts`).
 - **A cloud provider** → a module under `storage/cloud/` exporting a

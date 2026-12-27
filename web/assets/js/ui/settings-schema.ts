@@ -37,7 +37,7 @@ import {
 import { canShareLink } from '../storage/cloud/provider.ts';
 import { syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
-import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates } from '../platform/platform.ts';
+import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
 import type { UpdateOffer } from '../platform/platform.ts';
 
@@ -214,7 +214,7 @@ export const ICONS: Record<string, string> = {
   'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-reverse',
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
-  'opt-auto-updates': 'i-sync', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
+  'opt-auto-updates': 'i-sync', 'opt-mcp': 'i-connect', 'copy-mcp-setup': 'i-duplicate', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
   'debug-drawing': 'i-draw', 'spawn-tv': 'i-tv',
   'clear-data': 'i-delete',
 };
@@ -705,6 +705,13 @@ export const SECTIONS: Section[] = [
       // The once-a-day check. Per device (platform.ts).
       { id: 'opt-auto-updates', type: 'check', label: 'Check for updates automatically', when: isDesktop,
         get: () => autoUpdatesOn(), set: v => setAutoUpdates(v) },
+      // Off until somebody turns it on, and kept by the shell (desktop/mcp-link.ts).
+      { id: 'opt-mcp', type: 'check', label: 'Let AI apps work on boards', when: () => !!mcpSwitch(),
+        get: () => !!mcpSwitch()?.on, set: v => mcpSwitch()?.set(v) },
+      { type: 'buttons', when: () => !!mcpSwitch()?.on, reveal: true, buttons: [
+        { cmd: 'copy-mcp-setup', label: 'Copy AI setup',
+          title: () => 'Paste it into the MCP settings of an AI app on this computer' },
+      ] },
     ],
   },
   {

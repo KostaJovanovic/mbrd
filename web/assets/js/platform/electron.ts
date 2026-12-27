@@ -8,6 +8,7 @@ import type {
   GoogleSignIn, GoogleGrant, BoardVersion, FineMatte,
 } from './platform.ts';
 import { abort, NO_FINE_MATTE } from './platform.ts';
+import type { McpAnswer, McpCall } from './mcp-tools.ts';
 // StoreBackend is not imported: platform/ sits below storage/ in the layer
 // graph, so electronStore() is checked structurally at the wiring point.
 
@@ -83,6 +84,8 @@ export interface Bridge {
     /** Drop what the shell kept of the sign-in. */
     forget(): Promise<void>;
   };
+  /** The way in for AI apps (desktop/mcp-link.ts). None on Android. */
+  mcp?: McpBridge | null;
   startupNotes(): Promise<string>;
   setDocument(state: { title: string, name: string | null, path: string | null, dirty: boolean }): void;
   relaunch(): void;
@@ -104,6 +107,16 @@ export interface Bridge {
       stop(): Promise<{ refreshHz: number, frames: { vsync: number, total: number, deadline: number }[] }>;
     } | null;
   };
+}
+
+/** AI apps' calls (ui/mcp.ts). `setup` is what a person pastes into an AI app. */
+export interface McpBridge {
+  state(): Promise<{ on: boolean, setup: string }>;
+  allow(on: boolean): Promise<{ on: boolean, setup: string }>;
+  onCall(fn: (call: McpCall) => Promise<McpAnswer>): void;
+  onCancel(fn: (id: string) => void): void;
+  /** Flash the window: a question is waiting for the person. */
+  attention(): void;
 }
 
 /** A file the main process read: bytes, name, and path. */

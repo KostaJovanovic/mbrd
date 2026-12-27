@@ -168,6 +168,13 @@ export function setAutoUpdates(on: boolean): void {
   current.updates.setAuto(on);
 }
 
+/** The desktop's switch for AI apps, held here for the panel: main.ts fills it
+ *  once the shell has said how it stands. Null where a shell has none. */
+type McpSwitch = { on: boolean, setup: string, set(on: boolean): void };
+let mcp: McpSwitch | null = null;
+export const mcpSwitch = () => mcp;
+export function setMcpSwitch(next: McpSwitch) { mcp = next; }
+
 // What the phone's updater says (MbrdUpdate.java). `available`, `ready`,
 // `downloading` (with `progress` 0 to 1) and `failed` are offers shown on the
 // sidebar's Update row, where a press downloads, installs or retries. `said` is
