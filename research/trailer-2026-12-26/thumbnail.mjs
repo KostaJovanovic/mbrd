@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serve } from '../../tools/web-server.mjs';
 import { CUTS, MADE, hues, photo, reseed, rnd, sets, shuffled } from './boards.mjs';
-import { GPU, HERE, ROOT, pointerFile, sharp, shell } from './film.mjs';
+import { GPU, HERE, ROOT, pointers, sharp, shell } from './film.mjs';
 
 const { chromium, firefox } = createRequire(join(ROOT, 'desktop', 'package.json'))('playwright');
 const OUT = join(HERE, 'thumbnails'), WORD = join(MADE, 'thumb-word.png');
@@ -60,7 +60,7 @@ const DESIGNS = {
   async sorted() {
     reseed(5);
     const mixed = shuffled(all), heap = mixed.slice(0, 70).map(it => card(it, rnd() * 1080 - 90, rnd() * 1200 - 60, 300, `rotate:${rnd() * 70 - 35}deg`));
-    const { arrow } = await pointers();
+    const { arrow } = pointers;
     return `<body class="board"><div class="half">${heap.join('')}</div><div class="tidy">${columns(Array.from({ length: 24 }, (_, i) => rainbow[Math.floor(i / 24 * rainbow.length)]), 14, 6, 226, 14, 4, [-60, -150, -20, -110])}</div>
       <b style="left:40px;top:690px;font-size:290px">Mess.</b><b style="right:36px;top:690px;font-size:290px">Sorted.</b>
       <img src="${arrow.src}" style="left:${930 - arrow.x * 420}px;top:${300 - arrow.y * 420}px;width:420px;filter:drop-shadow(0 10px 18px #0009)">`;
@@ -85,8 +85,6 @@ const DESIGNS = {
     return `<body class="night">${parts.join('')}<b style="left:0;right:0;text-align:center;top:270px;font-size:520px">mbrd.</b>`;
   },
 };
-let held;
-const pointers = async () => (held ??= { arrow: await pointerFile('C:/Windows/Cursors/Posys Cursor Black/Posy Black default.cur') });
 
 const font = readFileSync(join(ROOT, 'web', 'assets', 'fonts', 'vollkorn-latin.woff2')).toString('base64');
 const CSS = `@font-face { font-family: Vollkorn; src: url(data:font/woff2;base64,${font}); font-weight: 400 900; }

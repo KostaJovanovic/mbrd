@@ -1,7 +1,7 @@
 {
   "bpm": 100,
   "note": "Lengths are in frames, at 60 a second: a beat is 36 and a bar 144. The shots are filmed to this tempo and sound.py puts its sounds on their frames.",
-  "sheet": [2, 30, 58, 84, 118, 190, 262, 334, 440, 520, 570, 600, 660, 720, 770, 820, 880, 915, 950, 990, 1018, 1036, 1054, 1072, 1120, 1170, 1215, 1290, 1325, 1345, 1370, 1420, 1500, 1525, 1560, 1600, 1660, 1710, 1760],
+  "sheet": [2, 30, 58, 84, 118, 190, 262, 334, 440, 520, 570, 600, 660, 720, 770, 820, 880, 915, 950, 990, 1018, 1036, 1054, 1072, 1120, 1170, 1215, 1290, 1325, 1345, 1370, 1420, 1500, 1525, 1560, 1600, 1660, 1710, 1770, 1810, 1990],
   "cuts": [
     { "shot": "write", "from": 0, "frames": 60 },
     { "shot": "plan", "from": 0, "frames": 516 },
@@ -16,6 +16,6 @@
     { "shot": "middle-neutral", "from": 0, "frames": 18 },
     { "shot": "harsh-absinthe", "from": 0, "frames": 18 },
     { "shot": "soft-orca", "from": 0, "frames": 72 },
-    { "shot": "sorted", "from": 0, "frames": 720 }
+    { "shot": "sorted", "from": 0, "frames": 864 }
   ]
 }

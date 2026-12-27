@@ -105,26 +105,9 @@ const CLOCK = () => {
   window.__wait = ms => new Promise(ok => real.set(ok, ms));
 };
 
-/** A Windows pointer file's largest picture, and where in it the point is. */
-export async function pointerFile(path) {
-  const b = readFileSync(path);
-  let best = null;
-  for (let k = 0; k < b.readUInt16LE(4); k++) {
-    const at = 6 + 16 * k, size = b[at] || 256;
-    if (!best || size > best.size) best = { size, hx: b.readUInt16LE(at + 4), hy: b.readUInt16LE(at + 6), from: b.readUInt32LE(at + 12) + 40 };
-  }
-  // 32 bits a pixel, blue first, and the bottom row first.
-  const { size, hx, hy, from } = best, raw = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const s = from + ((size - 1 - y) * size + x) * 4, d = (y * size + x) * 4;
-    [raw[d], raw[d + 1], raw[d + 2], raw[d + 3]] = [b[s + 2], b[s + 1], b[s], b[s + 3]];
-  }
-  const png = await sharp(raw, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer();
-  return { src: `data:image/png;base64,${png.toString('base64')}`, x: hx / size, y: hy / size };
-}
-/** The maintainer's own pointers, as Windows has them set: Posy's Cursor Black, and its hand. */
-const CURSORS = 'C:/Windows/Cursors';
-let pointers = null;
+/** A plain arrow, drawn here: the maintainer's own pointer (Posy's) is for non-commercial use only. */
+const ARROW = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M4 3v29l7-6.5L16 37l5.5-2.4L16.7 24.4l9.6-.6z" fill="#111" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>';
+export const pointers = { arrow: { src: `data:image/svg+xml,${encodeURIComponent(ARROW)}`, x: 4 / 48, y: 3 / 48 } };
 
 /** Runs in the page once it is up: that pointer, in the top layer so that a dialog cannot cover it. */
 const POINTER = shapes => {
@@ -147,8 +130,7 @@ const POINTER = shapes => {
     if (open !== shown) { p.hidePopover(); p.showPopover(); shown = document.querySelectorAll('dialog[open], [popover]:popover-open').length; }
     p.style.transform = `translate(${x}px,${y}px)`;
     p.style.opacity = on ? '1' : '0';
-    const under = on && document.elementFromPoint(x, y), name = under && getComputedStyle(under).cursor === 'pointer' ? 'hand' : 'arrow';
-    for (const i of p.children) { i.style.visibility = i.dataset.name === name ? 'visible' : 'hidden'; i.style.transform = `scale(${press ? 0.88 : 1})`; }
+    for (const i of p.children) i.style.transform = `scale(${press ? 0.88 : 1})`;
   };
 };
 
@@ -191,7 +173,6 @@ export async function open(path = '/', { w = W, h = H, scale = SCALE * W / w, pr
     await s.until(() => !!window.mbrd?.board && window.mbrd.board.items.length > 0 && !document.getElementById('splash'));
   }
   await s.settle(30);
-  pointers ??= { arrow: await pointerFile(`${CURSORS}/Posys Cursor Black/Posy Black default.cur`), hand: await pointerFile(`${CURSORS}/Posy/Posy's Cursor/Posy hand.cur`) };
   await page.evaluate(POINTER, pointers);
   return s;
 }

@@ -332,21 +332,41 @@
  {
   "frame": 1692,
   "t": 28.2,
-  "action": "Free. No account."
+  "action": "An infinite mood board."
  },
  {
   "frame": 1728,
   "t": 28.8,
-  "action": "address"
+  "action": "Free. No account."
  },
  {
   "frame": 1764,
   "t": 29.4,
-  "action": "letters"
+  "action": "address"
  },
  {
   "frame": 1800,
   "t": 30.0,
+  "action": "letters"
+ },
+ {
+  "frame": 1836,
+  "t": 30.6,
+  "action": "letters"
+ },
+ {
+  "frame": 1872,
+  "t": 31.2,
+  "action": "letters"
+ },
+ {
+  "frame": 1908,
+  "t": 31.8,
+  "action": "letters"
+ },
+ {
+  "frame": 1944,
+  "t": 32.4,
   "action": "last letters"
  }
 ]

@@ -156,7 +156,7 @@ const SHOTS = {
     await s.page.evaluate(async letters => {
       const end = document.createElement('div');
       end.id = 'film-end';
-      end.innerHTML = `${letters.map(() => '<img>').join('')}<p>Free. No account.</p><p>mbrd.valjdakosta.com</p>`;
+      end.innerHTML = `${letters.map(() => '<img>').join('')}<p>An infinite mood board.</p><p>Free. No account.</p><p>mbrd.valjdakosta.com</p>`;
       document.body.append(end);
       [...end.querySelectorAll('img')].forEach((i, k) => { i.src = letters[k]; });
       await Promise.all([...end.querySelectorAll('img')].map(i => i.decode()));
@@ -164,8 +164,9 @@ const SHOTS = {
     await css(s, `#film-end { position: fixed; inset: 0; z-index: 80; pointer-events: none; text-align: center; font-family: var(--font-display); color: var(--ink); }
       #film-end img { position: absolute; left: 50%; top: 50px; width: 520px; margin-left: -260px; visibility: hidden; }
       #film-end p { position: absolute; left: 0; right: 0; margin: 0; opacity: 0; }
-      #film-end p:nth-of-type(1) { top: 346px; font-size: 33px; line-height: 1.2; font-weight: 600; }
-      #film-end p:nth-of-type(2) { top: 396px; font-size: 27px; line-height: 1.2; font-weight: 500; }
+      #film-end p:nth-of-type(1) { top: 334px; font-size: 33px; line-height: 1.2; font-weight: 600; }
+      #film-end p:nth-of-type(2) { top: 383px; font-size: 27px; line-height: 1.2; font-weight: 500; }
+      #film-end p:nth-of-type(3) { top: 421px; font-size: 27px; line-height: 1.2; font-weight: 500; }
       #menu-btn, #drawer-dock, #corner, #toolbar { opacity: var(--film-bars, 1) !important; transition: none !important; }`);
     await still(s, { x: 0, y: 0, zoom: 0.93 }, 90);
     await still(s, lookView(576), 60);
@@ -200,12 +201,12 @@ const SHOTS = {
       cmds.deleteSelection();
     });
     // The letters change ten times a second, as on the app's loading screen, and then a beat apart.
-    const swaps = [...Array.from({ length: 12 }, (_, i) => 432 + 6 * i), 504, 540, 576, 612, 648];
-    const bars = f => s.page.evaluate(([o, n, a, b]) => {
+    const swaps = [...Array.from({ length: 12 }, (_, i) => 432 + 6 * i), ...Array.from({ length: 9 }, (_, i) => 504 + 36 * i)];
+    const bars = f => s.page.evaluate(([o, n, ...lines]) => {
       document.documentElement.style.setProperty('--film-bars', o);
       document.querySelectorAll('#film-end img').forEach((i, k) => { i.style.visibility = k === n ? 'visible' : 'hidden'; });
-      document.querySelectorAll('#film-end p').forEach((p, k) => { const v = [a, b][k]; p.style.opacity = v; p.style.translate = `0 ${(1 - v) * 18}px`; });
-    }, [1 - clamp((f - 360) / 24), swaps.filter(at => at <= f).length ? (swaps.filter(at => at <= f).length - 1) % 6 : -1, EASE.out(clamp((f - 539) / 14)), EASE.out(clamp((f - 575) / 14))]);
+      document.querySelectorAll('#film-end p').forEach((p, k) => { const v = lines[k]; p.style.opacity = v; p.style.translate = `0 ${(1 - v) * 18}px`; });
+    }, [1 - clamp((f - 360) / 24), swaps.filter(at => at <= f).length ? (swaps.filter(at => at <= f).length - 1) % 6 : -1, ...[539, 575, 611].map(at => EASE.out(clamp((f - at) / 14)))]);
     await until(s, clock, edit.cuts.at(-1).frames + 4, cam, { also: f => bars(f - 1) }); // the clock counts from 1, the film from 0
     await s.cut();
     await s.close();

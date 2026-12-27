@@ -333,12 +333,7 @@ async function ready(s, drawn) {
 
 /** Wake a model so that a drag turns it, as its Rotate row does. */
 async function turnOn(s, id) {
-  const ok = await s.page.evaluate(id => {
-    const { cmds } = window.mbrd, name = Object.keys(cmds).find(k => /^(toggle)?(turn|rotate|spin)/i.test(k));
-    if (name) cmds[name](id);
-    return name;
-  }, id);
-  console.log('  turning with', ok);
+  await s.page.evaluate(id => { window.mbrd.cmds.rotateModel(id); }, id);
   await s.settle(620, 0);
 }
 

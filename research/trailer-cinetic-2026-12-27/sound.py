@@ -28,7 +28,7 @@ SAVE, DIAL, HEAP = 53, CUTS['dial'], CUTS['sorted']
 MIDDLE, HARSH, BACK = DIAL + 36, DIAL + 72, DIAL + 144     # where the dial changes the look
 PRESS, STAND, CLEAR = HEAP + 144, HEAP + 200, HEAP + 360   # Arrange, its cards in place, the rest cleared
 FLICKS = [HEAP + 432 + 6 * i for i in range(12)]
-LAST = [HEAP + k for k in (504, 540, 576, 612, 648)]       # the letters a beat apart: the name, "Free.", the address, ., .
+LAST = [HEAP + k for k in range(504, 793, 36)]              # the letters a beat apart: the name, its three lines, and on to the last
 WORDS = [HEAP + 216, HEAP + 252, HEAP + 288]               # the sentence, read a word to a beat
 cues = []
 def cue(f, what): cues.append({'frame': f, 't': round(f / FPS, 4), 'action': what})
@@ -139,11 +139,12 @@ PARTS = [
     (WORDS[2], 38, [57, 62, 66, 69], 2600, 1.1),                      # D: sorted
     (CLEAR, 35, [57, 59, 62, 66], 1500, .8),
     (FLICKS[0], 31, [55, 59, 62, 64], 1200, .8),
-    (LAST[0], 33, [57, 59, 62, 64], 1700, .85),
-    (LAST[1], 35, [57, 59, 62, 66], 1900, .85),
-    (LAST[2], 31, [55, 59, 62, 66], 2100, .9),
-    (LAST[3], 33, [57, 61, 62, 64], 2300, .95),
-    (LAST[4], 26, [57, 62, 66, 69, 74], 2800, 1.2),                   # home
+    *((LAST[i + j], *p) for i in (0, 4) for j, p in enumerate((       # the same four, twice
+        (33, [57, 59, 62, 64], 1700, .85),
+        (35, [57, 59, 62, 66], 1900, .85),
+        (31, [55, 59, 62, 66], 2100, .9),
+        (33, [57, 61, 62, 64], 2300, .95)))),
+    (LAST[-1], 26, [57, 62, 66, 69, 74], 2800, 1.2),                   # home
 ]
 ends = [p[0] for p in PARTS[1:]] + [TOTAL]
 HUSH = PRESS - 18                                                     # nothing, just before the press
@@ -181,7 +182,7 @@ def figure(f0, f1, how, gain):
         if s in (0, 3, 6, 8, 11, 14): add(tune, how(chord_at(f)[(0, 2, 1, 3, 2, 3)[(0, 3, 6, 8, 11, 14).index(s)]] + 12), f, gain * (1 if s % 8 == 0 else .75), .55 * np.sin(f))
 figure(144, 504, mallet, .055); figure(540, MIDDLE - 5, mallet, .07)
 figure(MIDDLE, HARSH - 2, keys, .07); figure(HARSH, BACK, wire, .09); figure(BACK + 2, C['soft-tearose'], mallet, .07)
-figure(WORDS[2] + 18, FLICKS[0], mallet, .06); figure(LAST[0], LAST[4], mallet, .065)
+figure(WORDS[2] + 18, FLICKS[0], mallet, .06); figure(LAST[0], LAST[-1], mallet, .065)
 # The dial: the look changes, and "see it." is said again in its voice.
 for f, how in ((MIDDLE, keys), (HARSH, wire), (BACK, mallet)): say(f, 'see', how, .2)
 # The looks: the same two notes on every cut.
@@ -197,9 +198,9 @@ for f, w, g, p in ((0, 'sorted', .18, -.6), (27, 'plan', .16, .6), (45, 'sorted'
 # And in order: said once, a beat to a word, and home.
 for f, w, p in zip(WORDS, ('plan', 'see', 'sorted'), (-.4, 0, .4)): say(f, w, keys, .27, 18, p); say(f, w, mallet, .16, 18, p)
 for i, n in enumerate((62, 66, 69, 74, 78)): add(tune, mallet(n), WORDS[2] + 18 + i * 4.5, .08, -.5 + .25 * i)
-say(LAST[0], 'plan', mallet, .17); say(LAST[1], 'see', mallet, .17); say(LAST[2], 'plan', keys, .18); say(LAST[3], 'see', keys, .2)
-say(LAST[4], 'sorted', keys, .3, 9); say(LAST[4], 'sorted', mallet, .18, 9)
-for i, n in enumerate((62, 66, 69, 74, 81)): add(tune, mallet(n, 1.6), LAST[4] + 9 + i * 4.5, .09, -.5 + .25 * i)
+for i in (0, 4): say(LAST[i], 'plan', mallet, .17); say(LAST[i + 1], 'see', mallet, .17); say(LAST[i + 2], 'plan', keys, .18); say(LAST[i + 3], 'see', keys, .2)
+say(LAST[-1], 'sorted', keys, .3, 9); say(LAST[-1], 'sorted', mallet, .18, 9)
+for i, n in enumerate((62, 66, 69, 74, 81)): add(tune, mallet(n, 1.6), LAST[-1] + 9 + i * 4.5, .09, -.5 + .25 * i)
 back = int(27 / FPS * SR)      # an echo three sixteenths later, on the other side
 tune[:, back:] += tune[::-1, :-back].copy() * .26 * (1 - .8 * curve([(HARSH - 1, 0), (HARSH, 1), (BACK, 1), (BACK + 1, 0)]))[:-back]
 
@@ -212,8 +213,8 @@ def beat(f0, f1, gain, back_=False, sand=.05):
         add(drums, grain(), f, sand * (1, .45, .75, .5)[s % 4], .35 * np.sin(f * .7))
 beat(144, 504, .24, False, .09); beat(504, C['soft-tearose'], .3, True, .12)
 beat(C['soft-tearose'], HEAP - 18, .38, True, .16)
-beat(WORDS[2], LAST[4], .27, True, .11)
-add(drums, kick(), LAST[4], .42); add(drums, kick(), WORDS[2], .2)
+beat(WORDS[2], LAST[-1], .27, True, .11)
+add(drums, kick(), LAST[-1], .42); add(drums, kick(), WORDS[2], .2)
 
 # --- what is seen, heard ---
 fx = bus()
@@ -252,8 +253,8 @@ for f, w, p in zip(WORDS, ('Plan it,', 'see it.', 'Sorted.'), (-.4, 0, .4)): hit
 add(fx, air(34, lambda p: past(1 - p), 700, 5200), CLEAR - 3, .13); hit(CLEAR, .22, 0, 1.5); cue(CLEAR, 'clear')
 for i in range(9): hit(CLEAR + 2 + i * 2.2, .13 * .84 ** i, .8 * np.sin(i * 2.1), .8)
 for i, f in enumerate(FLICKS): hit(f, .12 + .008 * i, .4 * np.sin(i * 1.7), .75, 1.3); cue(f, 'letters')
-for f, w in zip(LAST, ('name', 'Free. No account.', 'address', 'letters', 'last letters')): hit(f, .25, 0, 1.4); press(f, .1, .16); cue(f, w)
-add(fx, air(30, into, 500, 8000, 1.5), LAST[4] - 30, .1)
+for f, w in zip(LAST, ('name', 'An infinite mood board.', 'Free. No account.', 'address', *['letters'] * 4, 'last letters')): hit(f, .25, 0, 1.4); press(f, .1, .16); cue(f, w)
+add(fx, air(30, into, 500, 8000, 1.5), LAST[-1] - 30, .1)
 
 # --- the mix ---
 hush = curve([(0, 1), (HUSH - 14, 1), (HUSH, .02), (PRESS, .02), (PRESS + 1, 1), (TOTAL + 240, 1)])

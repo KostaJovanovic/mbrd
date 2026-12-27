@@ -1,5 +1,5 @@
-235 onsets in 31.21 s; 70 of 70 moments have one within 35 ms (random moments: 49%)
-within 8 ms of the middle offset: 68 of 70 (random moments: 12%)
+245 onsets in 33.60 s; 74 of 74 moments have one within 35 ms (random moments: 48%)
+within 8 ms of the middle offset: 72 of 74 (random moments: 11%)
 middle offset +16 ms, 90% within 17 ms
 tempo as heard: 100.0
 cut to plan                 frame   60: picture jumps at   60 (55.4), sound  +16 ms
