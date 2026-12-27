@@ -153,8 +153,7 @@ body {
 .tb-update:disabled { cursor: default; }
 .tb-update:disabled::before { background: none; }
 
-/* Every answer about updates is said on this button (desktop/updates.ts):
-   the arrow only on the states a press acts on. */
+/* The arrow only where a press gets the update. */
 .tb-update:not([data-state="available"], [data-state="manual"], [data-state="failed"]) svg { display: none; }
 /* The download fills the button from the left as it comes. */
 .tb-update[data-state="downloading"]::before {

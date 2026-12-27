@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1041
+commits: 800 - 1042
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -373,6 +373,8 @@ more:
 - [new] **Cut-outs are cleaner.** The first one downloads a finer model, about
   220 MB, and keeps it; the small one still works until then and offline.
   Cut-outs made with the small model are made again.
+- [new] **An update runs in one pop-up,** from the check through the download to the
+  restart. The title bar's `Update` button is there only while the pop-up is closed.
 - [new] **`Show in folder` in Debug** opens the folder where the app keeps its data.
 - [fix] **An update on Windows shows its progress and keeps the old version until
   the new one is unpacked.** mbrd used to be gone for up to a minute with nothing

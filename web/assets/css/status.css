@@ -199,7 +199,8 @@
 
   /* Exception: a stopped indeterminate bar reads as false progress at 38%.
      Draw it as a full dim track instead; the counting bar can stand still. */
-  #busy:not(.is-counting) #busy-fill {
+  #busy:not(.is-counting) #busy-fill,
+  #update-box[data-state="checking"] #update-fill {
     width: 100%;
     opacity: 0.4;
     animation: none;

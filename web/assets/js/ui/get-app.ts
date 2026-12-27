@@ -9,7 +9,7 @@ import { openModal } from './dialog.ts';
 import { photoURL } from './wallpaper-pieces.ts';
 import { setMarked } from './wordmark.ts';
 
-/** Every app's download page. desktop/updates.ts opens the same page. */
+/** Every app's download page. ui/update-box.ts opens the same page. */
 export const RELEASES = 'https://github.com/KostaJovanovic/mbrd/releases/latest';
 /** Not only the latest: a release can be for Windows and Android alone (save.bat release). */
 const API = 'https://api.github.com/repos/KostaJovanovic/mbrd/releases?per_page=30';

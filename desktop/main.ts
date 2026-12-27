@@ -16,7 +16,7 @@ import { registerSchemes, serveWeb, APP_CHROME, APP_INDEX, APP_ORIGIN } from './
 import { initLog, log } from './log.ts';
 import { buildMenu, menuModel, runMenuItem } from './menu.ts';
 import type { MenuActions, ViewAction } from './menu.ts';
-import type { Point, Subject, WinState } from './chrome/bridge.ts';
+import type { Point, Subject, UpdateOffer, WinState } from './chrome/bridge.ts';
 import * as store from './store.ts';
 import * as files from './files.ts';
 import * as boards from './boards.ts';
@@ -352,6 +352,8 @@ function createWindow(): BrowserWindow {
   // and the window title follow the page it shows.
   view.webContents.on('did-navigate', (_event, url) => {
     boardShown = isBoardUrl(url);
+    // A page that has gone took its update box with it.
+    if (updateBox) setUpdateBox(false);
     if (boardShown && lastDocument) showDocument(lastDocument);
   });
   view.webContents.on('page-title-updated', (_event, title) => {
@@ -436,8 +438,7 @@ function createWindow(): BrowserWindow {
     // After paint, not before: show the board first.
     updates.startUpdates({
       portable: portableCopy,
-      // The title bar's Update button.
-      announce: offer => current()?.webContents.send('chrome:update', offer),
+      announce: sayUpdate,
     });
   });
 
@@ -670,9 +671,22 @@ const menuActions: MenuActions = {
   send: runOnBoard,
   view: viewAction,
   showData,
-  // updates.ts answers on the title bar's Update button.
-  checkUpdates: () => { void updates.checkForUpdates(); },
 };
+
+/** Whether the page's update box is up (web/assets/js/ui/update-box.ts), which
+ * says everything the title bar's Update button would. */
+let updateBox = false;
+
+function sayUpdate(offer: UpdateOffer | null): void {
+  current()?.webContents.send('chrome:update', updateBox ? null : offer);
+  appContents()?.send('app:update', offer);
+}
+
+/** The box opened or closed. An opened one hears what is already known. */
+function setUpdateBox(open: boolean): void {
+  updateBox = open;
+  sayUpdate(updates.currentOffer());
+}
 
 /* Chromium keeps zoom per origin, so zooming the board zooms the bar too.
    Chrome pages report CSS pixels and bounds are window pixels, so main scales
@@ -929,14 +943,12 @@ function wireChrome(): void {
     if (!fromChrome(event)) return;
     chromeHooks?.pushState();
     event.sender.send('chrome:subject', lastSubject);
-    event.sender.send('chrome:update', updates.currentOffer());
+    event.sender.send('chrome:update', updateBox ? null : updates.currentOffer());
   });
 
-  // The Update button. updates.ts quits for the install, and the quit writes
-  // the board to its file first.
+  // The Update button. The page opens its update box and asks for the update.
   ipcMain.on('chrome:update-press', event => {
-    if (!fromChrome(event)) return;
-    updates.clickUpdate();
+    if (fromChrome(event)) runOnBoard('updateNow');
   });
 
   // The panel has drawn itself and says how big it is. Only now is it placed
@@ -1070,10 +1082,14 @@ function wireApp(): void {
     return note;
   });
 
-  // The answer goes to the title bar's Update button, so the page gets nothing back.
+  // The answer goes through sayUpdate, so the call itself brings nothing back.
   ipcMain.handle('updates:check', () => { void updates.checkForUpdates(); });
-  // Check, download and restart into the update, for a board a newer mbrd
-  // saved. The board's page only: an update restarts the app.
+  ipcMain.on('updates:box', (event, open: unknown) => {
+    if (event.sender === appContents()) setUpdateBox(open === true);
+  });
+  // Check, download and restart into the update. updates.ts quits for the
+  // install, and the quit writes the board to its file first. The board's page
+  // only: an update restarts the app.
   ipcMain.handle('updates:install', event => {
     if (event.sender === appContents()) void updates.updateNow();
   });

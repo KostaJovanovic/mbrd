@@ -65,11 +65,13 @@ export interface Bridge {
   };
   updates: {
     check(): Promise<void>;
-    /** An update the shell has for the page to offer, or null. Android's;
-     *  the desktop offers its own in the title bar and never calls this. */
+    /** What the shell's updater says, for the page to show, or null. */
     onOffer(fn: (offer: UpdateOffer | null) => void): void;
-    /** Put the offered update in place. The page has saved the board. */
+    /** Put the offered update in place. On Android the page has saved the board;
+     *  the desktop's quit saves it. */
     install(): Promise<void>;
+    /** The update box opened or closed. The desktop's alone. */
+    box?(open: boolean): void;
     /** Whether the shell's own daily check may run. Optional: a shell from
      *  before the switch has none, and keeps checking. */
     auto?(on: boolean): Promise<void>;
@@ -342,8 +344,8 @@ function electronNative(bridge: Bridge): NativePort {
   };
 }
 
-// Update port. The desktop answers on its title bar; the phone on the page, so
-// there a failed check is let through to be said.
+// Update port. A failed check is one of the desktop's answers; on the phone it is
+// let through to be said.
 function electronUpdates(bridge: Bridge): UpdatesPort {
   const phone = bridge.shell === 'capacitor';
   return {
@@ -351,6 +353,7 @@ function electronUpdates(bridge: Bridge): UpdatesPort {
     answersOnPage: phone,
     onOffer: fn => bridge.updates.onOffer(fn),
     install: () => bridge.updates.install().catch(() => {}),
+    boxOpen: open => bridge.updates.box?.(open),
     setAuto: on => { void bridge.updates.auto?.(on).catch(() => {}); },
   };
 }

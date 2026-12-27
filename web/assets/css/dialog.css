@@ -3,7 +3,7 @@
    (#compose) is no sheet. */
 
 /* Width overrides below tie on specificity and rely on document order. */
-#ask, #app-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
+#ask, #update-box, #app-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
@@ -16,13 +16,13 @@
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-#ask::backdrop, #app-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
+#ask::backdrop, #update-box::backdrop, #app-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
 #darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
   /* A tint, no blur: a blur is redone on every frame of a crop drag. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
-:is(#ask, #app-box) p {
+:is(#ask, #update-box, #app-box) p {
   margin: 0 0 18px;
   font-size: var(--t-body);
   color: var(--ink-2);
@@ -48,6 +48,25 @@
 }
 #ask-field { margin: 0 0 14px; }
 #ask-field[hidden] { display: none; }
+
+/* ── Update ── one size from the check to the restart, so nothing jumps as it
+   goes. The bar is the waiting strip's (#busy, status.css). */
+#update-box { width: 380px; }
+#update-box[open] { display: flex; flex-direction: column; min-height: 196px; }
+/* The spare height goes over the buttons, not under the title. */
+#update-title { flex: none; }
+#update-box p { margin-bottom: 14px; }
+#update-box[data-state="downloading"] p { text-align: center; }
+#update-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+#update-box:not([data-state="checking"], [data-state="downloading"], [data-state="installing"]) #update-bar { visibility: hidden; }
+#update-track { flex: 1 1 auto; overflow: hidden; height: 4px; border-radius: var(--radius-xs); background: var(--rule); }
+#update-fill { height: 100%; border-radius: inherit; background: var(--accent); }
+/* No transition: a hundred small steps restart it each time, and it falls behind the number. */
+#update-box[data-state="downloading"] #update-fill { width: calc(var(--share, 0) * 100%); }
+#update-box[data-state="checking"] #update-fill { width: 38%; animation: busy-slide 1.15s var(--ease) infinite; }
+#update-count { flex: none; min-width: 4ch; font-size: var(--t-small); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-2); }
+#update-box:not([data-state="downloading"]) #update-count { display: none; }
+#update-box .ask-row { margin-top: auto; }
 
 /* ── Get the app ── its rows, More and flowers are the credits', and the edge
    line lies under the flowers as theirs does. */

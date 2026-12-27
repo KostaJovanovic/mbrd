@@ -54,9 +54,8 @@ test('the policy lets the page ask for them', () => {
   assert.ok(policy?.[1].split(' ').includes('https://api.github.com'), 'connect-src has no https://api.github.com');
 });
 
-test('the desktop updater opens the same page', () => {
+test('the desktop updater asks about the same releases', () => {
   const updates = read(join(WEB, '..', 'desktop', 'updates.ts'));
-  assert.match(updates, /RELEASE_PAGE = `https:\/\/github\.com\/\$\{OWNER\}\/\$\{REPO\}\/releases\/latest`/);
   assert.match(updates, /const OWNER = 'KostaJovanovic';/);
   assert.match(updates, /const REPO = 'mbrd';/);
 });

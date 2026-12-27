@@ -57,14 +57,17 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     decode: (bytes: ArrayBuffer, name: string) => invoke('native:decode', bytes, name),
   },
 
-  // A request with no answer: the shell replies on the title bar's Update button.
+  // Every answer comes through onOffer, for the page's update box. The title
+  // bar's Update button says the same while that box is closed.
   updates: {
     check: () => invoke('updates:check'),
-    // The title bar's Update button offers the desktop's updates (updates.ts),
-    // so the page is never told of one. Install checks, downloads and restarts
-    // into one at once, with every answer on the button (updates.updateNow()).
-    onOffer: () => {},
+    onOffer: (fn: (offer: unknown) => void) => {
+      ipcRenderer.removeAllListeners('app:update');
+      ipcRenderer.on('app:update', (_event, offer: unknown) => fn(offer));
+    },
+    // Checks, downloads and restarts into an update at once (updates.updateNow()).
     install: () => invoke('updates:install'),
+    box: (open: boolean) => ipcRenderer.send('updates:box', open),
     // The panel's "Check for updates automatically"; Help's check runs either way.
     auto: (on: boolean) => invoke('updates:auto', on),
   },

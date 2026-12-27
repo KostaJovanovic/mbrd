@@ -1,8 +1,7 @@
-// The desktop's updates answer on the title bar's Update button, never in a
-// native dialog, and download only when somebody asks: that button, or Check
-// for updates on a board a newer mbrd saved (updateNow()), never the daily
-// check. Read as text: the updater runs in Electron's main process, which no
-// test here can start.
+// The desktop's updates answer in the page's update box, or on the title bar's
+// Update button while it is closed, never in a native dialog, and download only
+// when somebody asks (updateNow()), never by the daily check. Read as text: the
+// updater runs in Electron's main process, which no test here can start.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +12,7 @@ const DESKTOP = join(import.meta.dirname, '..', 'desktop');
 const updates = readFileSync(join(DESKTOP, 'updates.ts'), 'utf8');
 const bridge = readFileSync(join(DESKTOP, 'chrome', 'bridge.ts'), 'utf8');
 const bar = readFileSync(join(DESKTOP, 'chrome', 'titlebar.ts'), 'utf8');
+const box = readFileSync(join(DESKTOP, '..', 'web', 'assets', 'js', 'ui', 'update-box.ts'), 'utf8');
 
 /** The body of a top-level function in updates.ts, up to its closing brace at column 0. */
 function body(name) {
@@ -28,10 +28,9 @@ test('the updater opens no native dialog', () => {
 });
 
 test('only a press downloads', () => {
-  // The download starts in one place, and that place is reached from the two presses.
+  // The download starts in one place, and that place is reached from one press.
   const starts = [...updates.matchAll(/\bdownloadAndInstall\(/g)].length;
-  assert.equal(starts, 3, 'downloadAndInstall is defined once and called from the two presses');
-  assert.match(body('clickUpdate'), /downloadAndInstall\(/);
+  assert.equal(starts, 2, 'downloadAndInstall is defined once and called from updateNow alone');
   assert.match(body('updateNow'), /downloadAndInstall\(/);
   const fetches = [...updates.matchAll(/\bfetchUpdate\(/g)].length;
   assert.equal(fetches, 2, 'fetchUpdate is defined once and called once');
@@ -68,14 +67,19 @@ test('a release with no file for this system is not a failed check', () => {
   assert.match(none[1], /if \(asked\) say\(\{ state: 'absent'/);
 });
 
-test('every state the updater can say has a word on the button', () => {
+test('every state the updater can say has a word on the button and a page in the box', () => {
   const union = /export type UpdateState =([^;]+);/.exec(bridge);
   assert.ok(union, 'no UpdateState in desktop/chrome/bridge.ts');
   const states = [...union[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
   assert.ok(states.length >= 8, `only ${states.length} states read`);
   const words = /const WORDS\b[\s\S]*?= \{([\s\S]*?)\n\};/.exec(bar);
   assert.ok(words, 'no WORDS table in desktop/chrome/titlebar.ts');
-  for (const state of states) assert.match(words[1], new RegExp(`\\b${state}:`), `no word for ${state}`);
+  const pages = /const PAGES\b[\s\S]*?= \{([\s\S]*?)\n\};/.exec(box);
+  assert.ok(pages, 'no PAGES table in ui/update-box.ts');
+  for (const state of states) {
+    assert.match(words[1], new RegExp(`\\b${state}:`), `no word for ${state}`);
+    assert.match(pages[1], new RegExp(`\\b${state}:`), `no page for ${state}`);
+  }
   // And the updater says only states the type knows.
   for (const [, said] of updates.matchAll(/state: '([a-z]+)'/g)) {
     assert.ok(states.includes(said), `updates.ts says '${said}', which UpdateState does not have`);

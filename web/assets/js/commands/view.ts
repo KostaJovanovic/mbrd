@@ -27,6 +27,7 @@ import { deleteStop, stopTourEdit, toggleTourEdit, tourEditing } from '../ui/tou
 import { togglePlayerWindow } from '../ui/playlist.ts';
 import { openCredits } from '../ui/credits.ts';
 import { openGetApp } from '../ui/get-app.ts';
+import { openUpdateBox } from '../ui/update-box.ts';
 import { openSitePage } from '../ui/site-page.ts';
 import { openInventory } from '../ui/inventory.ts';
 import { removeCustomWallpaper } from '../ui/wallpaper.ts';
@@ -53,12 +54,12 @@ export function canvasOnly(message: string) {
   toast(message, '', { label: 'Switch to canvas', run: toCanvas });
 }
 
-// The desktop answers on its title bar; the phone on the page, late, so the
+// The desktop answers in the update box; the phone in a toast, late, so the
 // press is acknowledged at once there.
 async function checkUpdates() {
   if (!isDesktop()) return checkWebUpdate();
   const updates = platform.updates;
-  if (!updates.answersOnPage) return updates.check();
+  if (!updates.answersOnPage) { openUpdateBox(); return updates.check(); }
   toast('Checking for a newer version of mbrd.');
   try {
     await updates.check();
@@ -220,10 +221,11 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
     getApp: () => openGetApp(),
     checkUpdates,
     // Check, download, install and restart with no press between, for a board a
-    // newer mbrd saved (reopenAfterUpdate() in storage.ts).
+    // newer mbrd saved (reopenAfterUpdate() in storage.ts), and for the desktop
+    // title bar's Update button.
     updateNow: async () => {
       if (!isDesktop()) return updateWebNow();
-      if (!platform.updates.answersOnPage) return platform.updates.install();
+      if (!platform.updates.answersOnPage) { openUpdateBox(); return platform.updates.install(); }
       installNextOffer();
       return checkUpdates();
     },

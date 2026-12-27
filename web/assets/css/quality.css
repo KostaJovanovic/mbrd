@@ -213,7 +213,9 @@
    the dial cannot reach into those. */
 /* A stopped indeterminate bar reads as progress stuck at 38%. */
 :root[data-quality="light"]:not([data-q-anim]) #busy:not(.is-counting) #busy-fill,
-:root[data-q-anim="off"] #busy:not(.is-counting) #busy-fill {
+:root[data-q-anim="off"] #busy:not(.is-counting) #busy-fill,
+:root[data-quality="light"]:not([data-q-anim]) #update-box[data-state="checking"] #update-fill,
+:root[data-q-anim="off"] #update-box[data-state="checking"] #update-fill {
   width: 100%;
   opacity: 0.4;
   animation: none;
@@ -307,6 +309,7 @@
 /* Scrims to 78%, using --scrim: --ink is near white in the dark. */
 @media (prefers-contrast: more) {
   #ask::backdrop,
+  #update-box::backdrop,
   #app-box::backdrop,
   #credits::backdrop,
   #inventory::backdrop,

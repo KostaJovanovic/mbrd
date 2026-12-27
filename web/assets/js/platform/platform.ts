@@ -135,16 +135,20 @@ export interface NativePort {
 
 /** Update port. Plan §4 *updates*. */
 export interface UpdatesPort {
-  /** Start a check. The answer comes back through onOffer on the phone, and
-   *  on the desktop's title bar, so the promise carries nothing. */
+  /** Start a check. The answer comes back through onOffer, so the promise
+   *  carries nothing. */
   check(): Promise<void>;
-  /** True where the answer is the page's to show (Android), so the press is
-   *  acknowledged on the page before the answer arrives. */
+  /** True where the answer is a toast and the sidebar's Update row (Android),
+   *  so the press is acknowledged on the page before the answer arrives. False
+   *  on the desktop, whose answers are the update box's (ui/update-box.ts). */
   readonly answersOnPage: boolean;
-  /** What the shell's updater says for the page to show (Android), or null. */
+  /** What the shell's updater says for the page to show, or null. */
   onOffer(fn: (offer: UpdateOffer | null) => void): void;
-  /** Put the offered update in place. The caller saves the board first. */
+  /** Put the offered update in place. The phone's caller saves the board first. */
   install(): Promise<void>;
+  /** The desktop's update box opened or closed. While it is open the title bar
+   *  has no Update button, and the shell says again what it knows. */
+  boxOpen(open: boolean): void;
   /** Tell the shell whether its own daily check may run. The check on request
    *  (Help, the panel row) runs either way. */
   setAuto(on: boolean): void;
@@ -166,8 +170,9 @@ export function setAutoUpdates(on: boolean): void {
 // `downloading` (with `progress` 0 to 1) and `failed` are offers shown on the
 // sidebar's Update row, where a press downloads, installs or retries. `said` is
 // a passing answer to Check for updates, shown in a toast. `note` is the whole
-// sentence.
-export type UpdateOfferState = 'available' | 'ready' | 'downloading' | 'failed' | 'said';
+// sentence. The second line is the desktop's alone (desktop/chrome/bridge.ts).
+export type UpdateOfferState = 'available' | 'ready' | 'downloading' | 'failed' | 'said'
+  | 'checking' | 'current' | 'absent' | 'dev' | 'manual' | 'installing';
 
 export interface UpdateOffer {
   state: UpdateOfferState;
@@ -451,6 +456,7 @@ const webUpdates: UpdatesPort = {
   answersOnPage: false,
   onOffer: () => {},
   install: async () => {},
+  boxOpen: () => {},
   setAuto: () => {},
 };
 

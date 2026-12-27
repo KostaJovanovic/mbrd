@@ -115,6 +115,7 @@ import { initHud, paintZoom, paintSnap, paintTilt, paintCount } from './ui/hud.t
 import { initBoardTitle } from './ui/board-title.ts';
 import { initBoardActions, resetSave, restartApp } from './ui/board-actions.ts';
 import { initWebUpdate } from './ui/web-update.ts';
+import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
 
 // First: wire the toast overlay so every module below can report errors.
@@ -310,12 +311,13 @@ initAudio();
 bus.on('layout', () => { reseedGhostCards(); syncBoardMode(true); paintGrain(vp); });
 syncBoardMode();
 initSidebar(cmds, vp);
-// What the phone's updater says (the desktop never calls it): a sidebar row
-// (after buildPanel(), which built it) and a toast, since the row is out of sight
-// on a phone. Only a download's progress ticks are not repeated; any other
+// What the shell's updater says. On the desktop, the update box's. On the phone, a
+// sidebar row (after buildPanel(), which built it) and a toast, since the row is
+// out of sight there. Only a download's progress ticks are not repeated; any other
 // repeat answers Check for updates and must be said.
 let saidOffer = '';
 platform.updates.onOffer(offer => {
+  if (!platform.updates.answersOnPage) { paintUpdateBox(offer); return; }
   // Asked for by a board from a newer mbrd: installed now, rather than offered.
   const installNow = takeOfferInstall(offer);
   if (offer?.state === 'said') {

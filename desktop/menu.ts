@@ -23,7 +23,6 @@ export interface MenuActions {
   send(cmd: string): void;
   view(what: ViewAction): void;
   showData(): void;
-  checkUpdates(): void;
 }
 
 // A submenu row: a cmd, a view action, a main action, a role or a separator.
@@ -33,7 +32,7 @@ interface Row {
   label?: string;
   cmd?: string;
   view?: ViewAction;
-  main?: 'logs' | 'quit' | 'data' | 'updates' | 'backups';
+  main?: 'logs' | 'quit' | 'data' | 'backups';
   /** In the hidden Menu only: a role cannot run from the drawn one. */
   role?: MenuItemConstructorOptions['role'];
   accelerator?: string;
@@ -130,8 +129,8 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
       { separator: true },
       // A portable copy keeps everything beside the program. This makes that checkable.
       { id: 'help.data', label: 'Where My Data Is Stored', main: 'data' },
-      // updates.ts also checks by itself. This is the check on demand.
-      { id: 'help.updates', label: 'Check for Updates', main: 'updates' },
+      // updates.ts also checks by itself. This opens the page's update box.
+      { id: 'help.updates', label: 'Check for Updates', cmd: 'checkUpdates' },
       { separator: true },
       // Opens the log directory on disk.
       { id: 'help.logs', label: 'Show Logs', main: 'logs' },
@@ -210,7 +209,6 @@ function clickOf(row: Row, actions: MenuActions): (() => void) | undefined {
       if (dir) void mkdir(dir, { recursive: true }).then(() => shell.openPath(dir));
     };
     case 'data': return () => actions.showData();
-    case 'updates': return () => actions.checkUpdates();
     default: return undefined;
   }
 }

@@ -8,14 +8,15 @@ export interface WinState {
   focused: boolean;
 }
 
-/** What the bar's Update button says (desktop/updates.ts). `available`: a
- *  newer version this copy can install, and a press downloads it, then
- *  installs it. `downloading` counts `progress` from 0 to 1. `installing`:
- *  the app is closing into the new version. `manual`: this copy cannot
- *  replace itself (macOS, a portable copy), and a press opens the download
- *  page. `failed`: a press tries again. `checking`, `current`, `absent`
- *  (a newer version is out, with no file for this system yet) and `dev`
- *  answer Help > Check for updates, and pass. */
+/** What the page's update box says (web/assets/js/ui/update-box.ts), and the
+ *  bar's Update button while that box is closed; a press on the button opens
+ *  the box. `available`: a newer version this copy can install, and a press
+ *  downloads it, then installs it. `downloading` counts `progress` from 0 to 1.
+ *  `installing`: the app is closing into the new version. `manual`: this copy
+ *  cannot replace itself (macOS, a portable copy), and the box leads to the
+ *  download page. `failed`: a press tries again. `checking`, `current`,
+ *  `absent` (a newer version is out, with no file for this system yet) and
+ *  `dev` answer Help > Check for updates, and pass. */
 export type UpdateState =
   'available' | 'downloading' | 'installing' | 'manual' | 'failed' | 'checking' | 'current' | 'absent' | 'dev';
 
@@ -25,7 +26,7 @@ export interface UpdateOffer {
   version: string;
   /** How much has downloaded, from 0 to 1, while `downloading`. */
   progress?: number;
-  /** The button's tooltip: the whole sentence the word stands for. */
+  /** The whole sentence the word stands for: the box's text, the button's tooltip. */
   note: string;
 }
 

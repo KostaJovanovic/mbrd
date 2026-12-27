@@ -770,6 +770,20 @@
   </div>
 </dialog>
 
+<!-- The desktop app's update, from the check to the restart (ui/update-box.ts). -->
+<dialog id="update-box" aria-labelledby="update-title">
+  <h2 id="update-title" class="sheet-title"></h2>
+  <p id="update-note" role="status"></p>
+  <div id="update-bar" role="progressbar" aria-labelledby="update-title">
+    <div id="update-track"><div id="update-fill"></div></div>
+    <span id="update-count"></span>
+  </div>
+  <div class="ask-row">
+    <button type="button" id="update-close"></button>
+    <button type="button" id="update-go" class="primary"></button>
+  </div>
+</dialog>
+
 <!-- Get the app. The links, and which is first, are ui/get-app.ts's. -->
 <dialog id="app-box" aria-labelledby="app-title">
   <div class="credits-page">

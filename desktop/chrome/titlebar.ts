@@ -122,8 +122,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
 });
 
-/** The Update button, shown only while updates.ts has something to say. Every
- *  update answer appears here, never in a dialog. */
+/** The Update button, shown only while updates.ts has something to say and the
+ *  page's update box is closed. A press opens that box. */
 function updateButton(api: ChromeBridge): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -165,7 +165,7 @@ const WORDS: Record<UpdateState, (offer: UpdateOffer) => string> = {
 };
 
 /** The states in which a press does something. */
-const PRESSABLE = new Set<UpdateState>(['available', 'manual', 'failed']);
+const PRESSABLE = new Set<UpdateState>(['available', 'manual', 'failed', 'downloading']);
 
 function paintUpdate(btn: HTMLButtonElement, offer: UpdateOffer | null): void {
   btn.hidden = !offer;

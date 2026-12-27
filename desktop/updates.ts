@@ -1,9 +1,10 @@
 // Updates from the repo's releases through GitHub's API (a port of
 // FileAnalyser's desktop/updater.mjs; no electron-updater, no latest.yml). A
 // download must match GitHub's SHA-256, and a file with no digest never
-// installs. Answers go to the title bar's Update button, never a dialog.
+// installs. Answers go to the page's update box, or to the title bar's Update
+// button while that box is closed (sayUpdate in main.ts), never a native dialog.
 
-import { app, net, shell } from 'electron';
+import { app, net } from 'electron';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,8 +15,6 @@ import type { UpdateOffer } from './chrome/bridge.ts';
 // The source repo, which is public and carries the releases.
 const OWNER = 'KostaJovanovic';
 const REPO = 'mbrd';
-/** The latest release's page, which every build is downloaded from. */
-export const RELEASE_PAGE = `https://github.com/${OWNER}/${REPO}/releases/latest`;
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`;
 
 /** A release file's name ends in the version (mbrd-Windows-0.302.0.exe), so a
@@ -42,7 +41,7 @@ const STALL_MS = 60 * 1000;
 export type Kind = 'dev' | 'installer' | 'appimage' | 'manual';
 
 /** What main.ts hands over: whether this copy is portable, and where to
- *  announce an update (the title bar's button). */
+ *  announce an update. */
 export interface UpdateOptions {
   portable: boolean;
   announce: (offer: UpdateOffer | null) => void;
@@ -93,7 +92,7 @@ function say(offer: UpdateOffer, ms = 0): void {
   if (ms) passing = setTimeout(() => { passing = null; announce(offered); }, ms);
 }
 
-/** The button's state, for a title bar that loads after the answer came. */
+/** The lasting state, for a title bar or a box that comes after the answer did. */
 export const currentOffer = (): UpdateOffer | null => offered;
 
 const stampFile = () => join(app.getPath('userData'), 'update-check.json');
@@ -197,31 +196,16 @@ function tidy(path: string, recursive = false): void {
   }
 }
 
-/**
- * A press on the Update button. Nothing asks about saving: the quit writes the
- * board first (holdCloseForFlush in main.ts).
- */
-export function clickUpdate(): void {
-  if (!offered || busy) return;
-  if (offered.state === 'manual') {
-    shell.openExternal(RELEASE_PAGE).catch(err => log('warn', 'could not open the release page', { err: String(err) }));
-    return;
-  }
-  if (offered.state !== 'available' && offered.state !== 'failed') return;
-  // A failed download tries the download again. A failed check has nothing
-  // to download yet, so it checks again.
-  if (pending) void downloadAndInstall(pending);
-  else void check(true);
-}
-
 /** Help > Check for updates, and the panel row. Unlike the automatic check, it always answers. */
 export function checkForUpdates(): Promise<void> {
   return check(true);
 }
 
 /**
- * Check, download and restart with no press, for a board a newer mbrd saved;
- * the page reopens it after the restart.
+ * Update, asked for: check unless a version is already known, download and
+ * restart. The title bar's Update button, the box's, and a board a newer mbrd
+ * saved, which the page reopens after the restart. Nothing asks about saving:
+ * the quit writes the board first (holdCloseForFlush in main.ts).
  */
 export async function updateNow(): Promise<void> {
   if (ready) { install(); return; }
@@ -335,25 +319,25 @@ async function fetchUpdate(version: string, asset: Asset, onProgress: (share: nu
   ready = { version, file: target };
 }
 
-/** The press on Update: download with the button counting, then install. */
+/** The press on Update: download, counting as it goes, then install. */
 async function downloadAndInstall(want: { version: string, asset: Asset }): Promise<void> {
   busy = true;
   const v = want.version;
   const counting = (progress: number) => publish({
     state: 'downloading', version: want.version, progress,
-    note: `Downloading mbrd ${v}. mbrd saves the board and restarts into it when the download is done.`,
+    note: `mbrd ${v} is on its way.`,
   });
   counting(0);
   try {
     await fetchUpdate(want.version, want.asset, counting);
     log('info', 'an update is ready', { version: want.version });
-    publish({ state: 'installing', version: want.version, note: `Restarting into mbrd ${v}` });
+    publish({ state: 'installing', version: want.version, note: `mbrd saves the board, closes, and opens again as ${v}.` });
     install();
   } catch (err) {
     log('info', 'update download did not complete', { err: errorText(err) });
     publish({
       state: 'failed', version: want.version,
-      note: `mbrd ${v} did not download: ${errorText(err).slice(0, 200)}. Press to try again.`,
+      note: `mbrd ${v} did not download: ${errorText(err).slice(0, 200)}.`,
     });
   } finally {
     busy = false;
@@ -389,12 +373,12 @@ function runInstaller(restart: boolean): void {
 function manualHow(version: string): string {
   const out = `mbrd ${version} is out.`;
   if (process.platform === 'darwin') {
-    return `${out} Press to open the release page, then drag the new copy into Applications. Your boards and settings stay.`;
+    return `${out} Download it and drag the new copy into Applications. Your boards and settings stay.`;
   }
   if (portableCopy) {
-    return `${out} Press to open the release page, run the new Windows file, choose Portable, and pick this folder. The data folder in it keeps the shelf and the recovery store.`;
+    return `${out} Download it, run it, choose Portable, and pick this folder. The data folder in it keeps the shelf and the recovery store.`;
   }
-  return `${out} This copy cannot replace itself. Press to open the release page.`;
+  return `${out} This copy cannot replace itself, so download the new one.`;
 }
 
 async function check(manual: boolean): Promise<void> {
@@ -408,7 +392,7 @@ async function check(manual: boolean): Promise<void> {
   if (manual && offered && offered.state !== 'failed') return;
   if (manual) {
     asked = true;
-    say({ state: 'checking', version: '', note: 'Looking for a newer version' });
+    say({ state: 'checking', version: '', note: 'Looking for a newer version.' });
   }
   // A running check answers the question too, now that it has been asked.
   if (busy) return;
@@ -439,7 +423,7 @@ async function check(manual: boolean): Promise<void> {
       pending = { version: rel.version, asset };
       publish({
         state: 'available', version: rel.version,
-        note: `mbrd ${rel.version} is out. Press to download it. mbrd then saves the board and restarts into it.`,
+        note: `mbrd ${rel.version} is ready to download. mbrd then saves the board and restarts into it.`,
       });
       return;
     }
@@ -451,7 +435,7 @@ async function check(manual: boolean): Promise<void> {
     if (asked) {
       publish({
         state: 'failed', version: '',
-        note: `mbrd could not check for updates. Check the connection. ${errorText(err).slice(0, 200)}. Press to try again.`,
+        note: `mbrd could not check for updates. Check the connection. ${errorText(err).slice(0, 200)}.`,
       });
     }
   } finally {
