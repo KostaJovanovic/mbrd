@@ -671,8 +671,9 @@
 
   --dur-fast: 0.1s;
   --dur-base: 0.15s;
-  --ease:      ease;
-  --ease-back: ease;
+  /* Snappy: nearly there at once, and never past it. */
+  --ease:      cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-back: var(--ease);
   --dur-zoom:   110ms;
   --dur-travel: 220ms;
 }

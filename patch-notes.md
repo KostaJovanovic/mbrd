@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 921 - 1025
+commits: 921 - 1026
 date: 25 - 27 December 2026
 letters: v1.0
 

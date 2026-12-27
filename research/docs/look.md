@@ -50,7 +50,7 @@ how much the device draws, never what the look is: see "Quality" below.
 | resting lean, `--tilt-max` | up to 3° | up to 1.5° | none, and snap comes on |
 | hover | lifts 6px, grows 3% | lifts 3.6px, grows 1.8% | neither |
 | picked up | rises 16px, leans 2° | only grows | nothing |
-| overshoot, `--ease-back` | strong | slight | none |
+| overshoot, `--ease-back` | strong | slight | none: a snappy ease out, `--ease` |
 | `--dur-fast` / `--dur-base` | 190 / 400ms | 130 / 240ms | 100 / 150ms |
 | paper grain, `--grain` | 1.25 | 1 | 0 |
 | colour blooms, `--wash` | 1.4 | 1 | 0 |
