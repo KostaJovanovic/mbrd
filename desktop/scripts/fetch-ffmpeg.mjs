@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -59,20 +60,21 @@ const scratch = join(OUT, '.download');
 await rm(scratch, { recursive: true, force: true });
 await mkdir(scratch, { recursive: true });
 
-console.log(`fetching ${source.url}`);
-let response = await fetch(source.url, { redirect: 'follow' });
-if (!response.ok && source.fallback) {
-  console.log(`${response.status} there - fetching ${source.fallback}`);
-  response = await fetch(source.fallback, { redirect: 'follow' });
-}
-if (!response.ok) {
-  console.error(`${response.status} ${response.statusText}`);
-  process.exit(1);
-}
-const bytes = Buffer.from(await response.arrayBuffer());
-if (bytes.length < MIN_BYTES) {
-  console.error(`only ${bytes.length} bytes - that is an error page, not an encoder`);
-  process.exit(1);
+// Five tries over about two and a half minutes: these are other people's
+// servers, and one that did not answer once stopped the 1.0.1 release.
+let bytes;
+for (let wait = 10; !bytes; wait *= 2) {
+  try {
+    bytes = await download();
+  } catch (err) {
+    const why = err.cause?.message ?? err.message;
+    if (wait > 80) {
+      console.error(`${why} - giving up`);
+      process.exit(1);
+    }
+    console.log(`${why} - trying again in ${wait} s`);
+    await sleep(wait * 1000);
+  }
 }
 
 const archive = join(scratch, 'archive' + (source.url.endsWith('.zip') ? '.zip' : '.tar.xz'));
@@ -99,6 +101,20 @@ await rm(scratch, { recursive: true, force: true });
 
 const size = (await stat(target)).size;
 console.log(`ffmpeg -> ${target} (${(size / 1e6).toFixed(1)} MB)`);
+
+/** The archive's bytes, from the fallback address when the first one refuses. */
+async function download() {
+  console.log(`fetching ${source.url}`);
+  let response = await fetch(source.url, { redirect: 'follow' });
+  if (!response.ok && source.fallback) {
+    console.log(`${response.status} there - fetching ${source.fallback}`);
+    response = await fetch(source.fallback, { redirect: 'follow' });
+  }
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  const got = Buffer.from(await response.arrayBuffer());
+  if (got.length < MIN_BYTES) throw new Error(`only ${got.length} bytes - that is an error page, not an encoder`);
+  return got;
+}
 
 /** The first file under `dir` whose path matches. */
 async function find(dir, pattern) {
