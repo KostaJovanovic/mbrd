@@ -36,7 +36,7 @@ import {
 } from '../controls.ts';
 import { canShareLink } from '../storage/cloud/provider.ts';
 import { syncedNow } from '../storage/cloud/sync.ts';
-import { anyConnected, cloudProviders } from '../storage/cloud/cloud.ts';
+import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
 import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
 import type { UpdateOffer } from '../platform/platform.ts';
@@ -182,6 +182,7 @@ export type Section = {
 const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
   cmd: `connect-${p.id}`,
   label: `Connect ${p.label}`,
+  says: () => `${p.remembered() ? 'Reconnect' : 'Connect'} ${p.label}`,
   title: () => `Sign in, so boards can be kept in your own ${p.label}`,
 }));
 
@@ -493,10 +494,11 @@ export const SECTIONS: Section[] = [
         { cmd: 'cloud-purge', label: 'Remove all from Drive',
           title: () => 'Move every board and shared file mbrd has put there to your Drive trash' },
       ] },
-      // Not behind the fold: on a shared machine it is wanted urgently.
-      { type: 'buttons', when: () => anyConnected(), buttons: [
+      // Not behind the fold: on a shared machine it is wanted urgently, and also
+      // once the sign-in has run out, since the account is still remembered.
+      { type: 'buttons', when: anyRemembered, buttons: [
         { cmd: 'cloud-sign-out', label: 'Log out',
-          title: () => 'Forget the sign-in in this browser. Nothing in your Drive is touched' },
+          title: () => 'Forget the sign-in on this device. Nothing in your Drive is touched' },
       ] },
     ],
   },

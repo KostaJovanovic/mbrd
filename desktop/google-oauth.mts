@@ -28,14 +28,19 @@ export interface SignInAnswer {
   token: string;
   /** Seconds, as Google says it. */
   expiresIn: number;
+  /** The lasting pass that renew() turns into new tokens. For main alone: it
+   *  never goes to the page (google-login.ts). */
+  refresh?: string;
 }
+
+type Fetch = (url: string, init: { method: string, headers: Record<string, string>, body: string }) => Promise<{
+  ok: boolean, status: number, text(): Promise<string>,
+}>;
 
 export interface SignInDeps {
   /** Open the URL in the system browser. */
   open(url: string): Promise<void>;
-  fetch(url: string, init: { method: string, headers: Record<string, string>, body: string }): Promise<{
-    ok: boolean, status: number, text(): Promise<string>,
-  }>;
+  fetch: Fetch;
   timeoutMs?: number;
 }
 
@@ -96,7 +101,9 @@ export function readRedirect(url: URL, state: string): string | null {
 
 /** Google's token answer, or a throw. */
 export function readToken(text: string): SignInAnswer {
-  let body: { access_token?: unknown, expires_in?: unknown, error?: unknown, error_description?: unknown };
+  let body: {
+    access_token?: unknown, expires_in?: unknown, refresh_token?: unknown, error?: unknown, error_description?: unknown,
+  };
   try {
     // SAFETY: every field is typed unknown and typeof-checked below.
     body = JSON.parse(text) as typeof body;
@@ -112,7 +119,33 @@ export function readToken(text: string): SignInAnswer {
   if (typeof body.access_token !== 'string' || !body.access_token || !Number.isFinite(seconds) || seconds <= 0) {
     throw new Error('Google did not return a usable token');
   }
-  return { token: body.access_token, expiresIn: seconds };
+  const got: SignInAnswer = { token: body.access_token, expiresIn: seconds };
+  if (typeof body.refresh_token === 'string' && body.refresh_token) got.refresh = body.refresh_token;
+  return got;
+}
+
+async function askForToken(fetch: Fetch, fields: Record<string, string>): Promise<string> {
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  });
+  return res.text();
+}
+
+/** A new token from a kept refresh token, or null when Google no longer takes
+ *  it (access removed, a changed password). No connection throws. */
+export async function renew(raw: unknown, refresh: string, fetch: Fetch): Promise<SignInAnswer | null> {
+  const { clientId, clientSecret } = checkRequest(raw);
+  const text = await askForToken(fetch, {
+    refresh_token: refresh,
+    client_id: clientId,
+    client_secret: clientSecret,
+    grant_type: 'refresh_token',
+  });
+  if (/"error"\s*:\s*"invalid_grant"/.test(text)) return null;
+  const { token, expiresIn } = readToken(text);
+  return { token, expiresIn };
 }
 
 // Plain text in a bare page: no style, since the app keeps no inline style= anywhere.
@@ -166,19 +199,14 @@ async function run(req: SignInRequest, deps: SignInDeps): Promise<SignInAnswer> 
     const redirect = `http://127.0.0.1:${address.port}`;
     await deps.open(authUrl(req, redirect, state, challenge));
     const code = await arrived;
-    const res = await deps.fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id: req.clientId,
-        client_secret: req.clientSecret,
-        redirect_uri: redirect,
-        grant_type: 'authorization_code',
-        code_verifier: verifier,
-      }).toString(),
-    });
-    return readToken(await res.text());
+    return readToken(await askForToken(deps.fetch, {
+      code,
+      client_id: req.clientId,
+      client_secret: req.clientSecret,
+      redirect_uri: redirect,
+      grant_type: 'authorization_code',
+      code_verifier: verifier,
+    }));
   } finally {
     clearTimeout(timer);
     server.close();

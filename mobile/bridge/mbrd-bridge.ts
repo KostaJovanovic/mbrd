@@ -101,9 +101,12 @@ const api: AndroidBridge = {
 
   // Google Drive's sign-in, in Android's own account sheet (MbrdAuth.java).
   // Google finds the Android client by the package name and the signing key,
-  // so only the scope goes across.
+  // so the client stays here. No token is a silent request with somebody to ask.
   auth: Object.freeze({
-    google: req => call<{ token: string, expiresIn: number }>('MbrdAuth', 'google', { scope: req.scope }),
+    google: req => call<{ token: string, expiresIn: number } | undefined>('MbrdAuth', 'google',
+      { scope: req.scope, silent: req.silent === true, stale: req.stale ?? '' }).then(got => (got?.token ? got : null)),
+    // Google Play keeps the sign-in, not the app.
+    forget: async () => {},
   }),
 
   // Where the boards are, when they are not in Documents/mbrd (plan §5.4).

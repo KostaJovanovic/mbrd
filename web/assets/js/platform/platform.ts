@@ -216,8 +216,11 @@ export function takeOfferInstall(offer: UpdateOffer | null): boolean {
 export interface AuthPort {
   /** Which Google OAuth client this shell signs in with. */
   googleClient: 'web' | 'desktop' | 'android';
-  /** Sign in outside the page. The web never calls it: google.ts opens its popup. */
-  google(req: GoogleSignIn): Promise<GoogleGrant>;
+  /** Sign in outside the page. The web never calls it: google.ts opens its popup.
+   *  Null only for a `silent` request, when somebody has to sign in. */
+  google(req: GoogleSignIn): Promise<GoogleGrant | null>;
+  /** Drop what the shell kept of the sign-in. */
+  forget(): Promise<void>;
 }
 
 /** The desktop's client, and the one scope. Android sends only the scope:
@@ -226,6 +229,10 @@ export interface GoogleSignIn {
   clientId: string;
   clientSecret: string;
   scope: string;
+  /** Renew the sign-in the shell already has, and show nothing. */
+  silent?: boolean;
+  /** The token Google just refused, for Android to drop from its own cache. */
+  stale?: string;
 }
 
 export interface GoogleGrant {
@@ -463,6 +470,7 @@ const webUpdates: UpdatesPort = {
 const webAuth: AuthPort = {
   googleClient: 'web',
   google: () => Promise.reject(new Error('the page signs in through its own popup')),
+  forget: async () => {},
 };
 
 /** The page's own title, kept for a board nobody has made anything of yet. */

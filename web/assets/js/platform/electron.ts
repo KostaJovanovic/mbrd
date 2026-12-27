@@ -79,7 +79,9 @@ export interface Bridge {
   /** Google Drive's sign-in, outside the page: the system browser on the
    *  desktop (google-oauth.mts), the account sheet on Android (MbrdAuth.java). */
   auth: {
-    google(req: GoogleSignIn): Promise<GoogleGrant>;
+    google(req: GoogleSignIn): Promise<GoogleGrant | null>;
+    /** Drop what the shell kept of the sign-in. */
+    forget(): Promise<void>;
   };
   startupNotes(): Promise<string>;
   setDocument(state: { title: string, name: string | null, path: string | null, dirty: boolean }): void;
@@ -367,6 +369,7 @@ function electronAuth(bridge: Bridge): AuthPort {
       const why = err instanceof Error ? err.message : String(err);
       throw new Error(why.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''));
     }),
+    forget: () => bridge.auth.forget(),
   };
 }
 

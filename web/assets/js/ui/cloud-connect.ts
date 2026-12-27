@@ -1,9 +1,10 @@
 // Attaching a cloud account, for both the Sync section's Connect button and the
-// board switcher's. **The dialog is what makes the popup open at all**: browsers
-// block a window not opened from a live user gesture, and a press on this
-// dialog's button is the freshest one there is.
+// board switcher's. Browsers block a window not opened from a live user gesture:
+// the first time that is the press on this dialog's button, and for an account
+// this browser had before, the press that asked, with no dialog between.
 
 import { toast } from '../notify.ts';
+import { isDesktop } from '../platform/platform.ts';
 import { ask } from './dialog.ts';
 import { paintPanel } from './panel.ts';
 
@@ -21,17 +22,21 @@ export async function connectCloud(id: string): Promise<boolean> {
   if (!provider) { toast('That account is not set up in this build', 'error'); return false; }
   if (provider.signedIn()) { toast(`Already connected to ${provider.label}`); return true; }
 
-  const go = await ask({
-    title: `Connect ${provider.label}?`,
-    body: `Boards you choose are copied into your own ${provider.label} and kept up to `
-      + 'date while this tab is open, never onto a server of ours. Photographs are '
-      + 'uploaded once each, so only what changes is sent again. A sign-in window opens '
-      + 'next, and the connection lasts about an hour, or until this tab or window closes.',
-    go: 'Sign in',
-    cancel: 'Cancel',
-    danger: false,
-  });
-  if (go !== 'go') return false;
+  if (!provider.remembered()) {
+    const go = await ask({
+      title: `Connect ${provider.label}?`,
+      body: `Boards you choose are copied into your own ${provider.label} and kept up to `
+        + `date while ${isDesktop() ? 'mbrd' : 'this tab'} is open, never onto a server of ours. Photographs are `
+        + 'uploaded once each, so only what changes is sent again. A sign-in window opens '
+        + (isDesktop() ? 'next, and you stay connected until you log out.'
+          : 'next. The connection lasts about an hour, or until this tab closes, and one '
+            + 'press brings it back.'),
+      go: 'Sign in',
+      cancel: 'Cancel',
+      danger: false,
+    });
+    if (go !== 'go') return false;
+  }
   try {
     await provider.signIn();
     toast(`Connected to ${provider.label}`);

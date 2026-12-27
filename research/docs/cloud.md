@@ -125,6 +125,12 @@ holds the token in memory and keeps a copy in `sessionStorage`
 keeps the sign-in until the token expires, about an hour. Nothing writes it to
 `localStorage`, and it goes when the tab closes.
 
+What does stay in `localStorage` is the account's address (`ACCOUNT_KEY` in
+`google.ts`), asked of Drive's `about.get` after a sign-in. The next sign-in names
+it as `login_hint` in place of `prompt=select_account`, and no dialog of ours comes
+first (`remembered()`), so a reconnect is one press and a popup that comes straight
+back. Log out forgets it, and the row stays while there is an address to forget.
+
 That expiry is also why **sharing was the right first cloud feature** and sync
 was not: an expired token at share time is a sign-in prompt on a button somebody
 deliberately pressed, where at sync time it is a silent background failure.
@@ -184,6 +190,17 @@ same kind of token the popup would:
   that client by the signature, so there is no id to write: set
   `GOOGLE_ANDROID_CLIENT` to `true` once it exists. A debug build is signed
   with another key and needs a second Android client for that key's SHA-1.
+
+**The apps stay connected.** A shell can keep what a page cannot. The desktop keeps
+Google's refresh token in `google-login.bin` in the data folder, encrypted by the
+system (`safeStorage`, `desktop/google-login.ts`); it never crosses to the page.
+A Linux with no keyring keeps nothing and signs in again. On Android, Google Play
+answers `authorize()` with nobody asked, once the scope is granted. Either way
+`google.ts` asks with `silent: true` when a request finds no live token, and once
+more after a 401 (`asUser()`). Null means that somebody has to sign in, and the
+account is forgotten; a failed connection throws, and it is kept. **While the
+Google project's status is "Testing", refresh tokens end after seven days**: it has
+to be "In production" for this to hold.
 
 All of these exist since 2026-12-26: the desktop client, and Android clients for
 the release key and for "mbrd TEST" (`com.valjdakosta.mbrd.bench`, the debug

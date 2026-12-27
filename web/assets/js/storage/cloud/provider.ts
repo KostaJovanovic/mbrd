@@ -24,10 +24,16 @@ export interface ShareProvider {
   /** Whether this shell can sign in. Configured but not here opens a link it
    *  is sent, and offers no sign-in, upload or sync. */
   canSignIn(): boolean;
+  /** An account is connected. On the web, while its token lasts. In the apps,
+   *  until somebody logs out or the account takes the access away: a request
+   *  renews a token that has run out. */
   signedIn(): boolean;
+  /** This device connected an account before, so the web's signIn() needs no
+   *  question first and no choice of account. */
+  remembered(): boolean;
   /** Open the sign-in popup. Must be from a live user gesture (browsers block otherwise). */
   signIn(): Promise<void>;
-  /** Local sign-out only — drops the token, does not revoke the grant. */
+  /** Local sign-out only — forgets the account, does not revoke the grant. */
   signOut(): void;
   /** Upload, make public, return the file id. */
   upload(blob: Blob, name: string, onProgress: ShareProgress): Promise<string>;

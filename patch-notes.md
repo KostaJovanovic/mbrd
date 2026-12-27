@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1042
+commits: 800 - 1043
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -433,6 +433,9 @@ more:
 - [fix] **Folder and archive cards no longer cut their name in half.**
 
 ### Google Drive
+- [new] **The apps stay connected to Google Drive** until you log out, through
+  restarts too. Before, you had to sign in again every hour. On the web one press
+  on `Reconnect` brings the connection back.
 - [fix] **`Stop sharing` really stops a link.** The file went to the Drive bin,
   where anyone with the link could still open it.
 - [new] **Fetching a board from Drive can be cancelled.**

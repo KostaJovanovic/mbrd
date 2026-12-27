@@ -129,11 +129,13 @@ async function drive() {
   return shareProvider('gdrive');
 }
 
-/** Drive, signed in; or null, after saying so. */
-async function signedInDrive(missing = 'Connect an account first', kind: '' | 'error' = 'error') {
+/** Drive, signed in; or null, after saying so. An account this browser had
+ *  before is reconnected on the way, with this press. */
+async function signedInDrive() {
   const provider = await drive();
   if (provider?.signedIn()) return provider;
-  toast(missing, kind);
+  if (provider?.remembered()) return await connectCloud(provider.id) ? provider : null;
+  toast('Connect an account first', 'error');
   return null;
 }
 
@@ -281,16 +283,18 @@ export function fileCommands() {
       if (!provider?.canSignIn()) { toast('Sharing a link is not set up in this build', 'error'); return; }
 
       if (!provider.signedIn()) {
-        const go = await ask({
-          title: `Sign in to ${provider.label}?`,
-          body: `The board is uploaded to your own ${provider.label} and the link `
-            + 'points there. It never touches a server of ours, and whoever you send '
-            + 'it to needs no account. A sign-in window opens next.',
-          go: 'Sign in',
-          cancel: 'Cancel',
-          danger: false,
-        });
-        if (go !== 'go') return;
+        if (!provider.remembered()) {
+          const go = await ask({
+            title: `Sign in to ${provider.label}?`,
+            body: `The board is uploaded to your own ${provider.label} and the link `
+              + 'points there. It never touches a server of ours, and whoever you send '
+              + 'it to needs no account. A sign-in window opens next.',
+            go: 'Sign in',
+            cancel: 'Cancel',
+            danger: false,
+          });
+          if (go !== 'go') return;
+        }
         try {
           await provider.signIn();
         } catch (err) {
@@ -347,8 +351,14 @@ export function fileCommands() {
           id = await provider.upload(packed.blob, packed.name,
             (sent, total) => job.step(sent, total));
         } catch (err) {
-          console.error(err);
           job.end();
+          // Another try would fail the same way.
+          if (!provider.signedIn()) {
+            failed('The upload stopped', err);
+            paintPanel();
+            return;
+          }
+          console.error(err);
           const again = await ask({
             title: 'The upload stopped',
             body: `${why(err)}. What reached ${provider.label} is kept for now, `
@@ -368,9 +378,10 @@ export function fileCommands() {
       const btn = document.querySelector<HTMLElement>('[data-cmd="shared-links"]');
       // Before any await: the press that closed this menu must not reopen it.
       if (justDismissed(btn)) return;
-      const provider = await drive();
-      if (!provider?.signedIn() || !provider.store) { toast('Connect an account first', 'error'); return; }
+      const provider = await signedInDrive();
+      if (!provider) return;
       const store = provider.store;
+      if (!store) { toast(`${provider.label} cannot do that`, 'error'); return; }
 
       let files: CloudFile[];
       const job = busy(`Asking ${provider.label}`);
@@ -394,14 +405,14 @@ export function fileCommands() {
     },
     connectGdrive: async () => { await connectCloud('gdrive'); },
     cloudSignOut: async () => {
-      const provider = await signedInDrive('No account is connected', '');
-      if (!provider) return;
+      const provider = await drive();
+      if (!provider?.signedIn() && !provider?.remembered()) { toast('No account is connected'); return; }
 
       const answer = await ask({
         title: `Log out of ${provider.label}?`,
         body: 'Everything already in your Drive stays there, and boards you keep in Drive '
           + 'stay marked as kept. What stops is the sending, until you connect again. '
-          + 'This browser forgets the sign-in; your Drive account itself is untouched.',
+          + 'This device forgets the sign-in; your Drive account itself is untouched.',
         go: 'Log out',
         cancel: 'Cancel',
         danger: false,
@@ -432,6 +443,7 @@ export function fileCommands() {
       }
     },
     cloudPush: async () => {
+      if (!await signedInDrive()) return;
       await runSync({ force: false });
       paintPanel();
     },

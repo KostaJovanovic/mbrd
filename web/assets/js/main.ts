@@ -762,6 +762,12 @@ function initCloudSync() {
     let at: number | null = null;
     let provider: ShareProvider | null = null;
     const stop = () => { syncStopped = { at, signedIn: !!provider?.signedIn() }; };
+    const signedOut = () => {
+      stop();
+      // The press is the gesture a sign-in window needs, and what waited goes up after it.
+      toast('Signed out of Drive, so this board is not syncing', '',
+        { label: 'Reconnect', run: () => { void cmds.connectGdrive().then(push); } });
+    };
     void (async () => {
       const state = await boardSyncState();
       if (!state) return;
@@ -775,13 +781,7 @@ function initCloudSync() {
         syncStopped = null;
       }
       // No token: expired, or never given in this tab. Stop and say so once.
-      if (!provider?.signedIn()) {
-        stop();
-        // The press is the gesture a sign-in window needs.
-        toast('Signed out of Drive, so this board is not syncing', '',
-          { label: 'Connect', run: () => { void cmds.connectGdrive(); } });
-        return;
-      }
+      if (!provider?.signedIn()) { signedOut(); return; }
       const out = await pushBoardToCloud();
       if (out && !out.ok) {
         stop();
@@ -790,8 +790,10 @@ function initCloudSync() {
     })().catch(err => {
       // The line went down mid-push: the same wait as above, not a stop.
       if (offline()) { waitForLine(); return; }
-      stop();
       console.warn('[mbrd] cloud sync stopped:', err);
+      // Google stopped taking the sign-in while the push ran.
+      if (provider && !provider.signedIn()) { signedOut(); paintPanel(); return; }
+      stop();
       toast('Cloud sync stopped. Press Sync now to try again', 'error');
     });
   };

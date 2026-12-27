@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
   // Google Drive's sign-in, which main runs in the system browser.
   auth: {
     google: (req: unknown) => invoke('auth:google', req),
+    forget: () => invoke('auth:forget'),
   },
 
   // The benchmark (web/assets/js/perf/bench.ts): a result into bench/ in the

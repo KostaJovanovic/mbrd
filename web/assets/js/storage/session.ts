@@ -651,6 +651,7 @@ export async function clearAllData(): Promise<boolean> {
     return false;
   }
   clearPrefs();
+  await platform.auth.forget().catch(err => console.warn('[mbrd] the shell kept the Google sign-in:', err));
   // App code too — after session, since it is re-downloadable.
   await clearAppCaches();
   // Relaunch through the platform port (desktop relaunches the process).

@@ -9,12 +9,14 @@ import {
 } from './config.ts';
 import { googleSignInHere } from './provider.ts';
 import { platform } from '../../platform/platform.ts';
+import { readPref, removePref, writePref } from '../../prefs.ts';
 import {
   fragmentViaPopup, nonce, recallGrant, redirectUri, rememberGrant, usable,
 } from './oauth.ts';
 
 import type { CloudFile, ShareProgress, ShareProvider } from './provider.ts';
 import type { TokenGrant } from './oauth.ts';
+import type { GoogleSignIn } from '../../platform/platform.ts';
 
 // ---------------------------------------------------------------------------
 // The three addresses
@@ -34,6 +36,16 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 // ---------------------------------------------------------------------------
 
 let grant: TokenGrant | null = null;
+
+/** The account this device connected, kept after its token ends. On the web its
+ *  address, for signIn() to name to Google ('' when Drive did not say). In the
+ *  apps only the mark that the shell can renew. */
+const ACCOUNT_KEY = 'mbrd.cloud.gdrive.account';
+
+const remembered = () => readPref(ACCOUNT_KEY) !== null;
+
+/** The apps' shells renew a token with nobody asked; a browser cannot. */
+const inApp = () => platform.auth.googleClient !== 'web';
 
 /** Lazy recall — no browser global at import time (tests/imports.test.js). */
 function held(): TokenGrant | null {
@@ -72,40 +84,72 @@ function canSignIn(): boolean {
 }
 
 /** The apps' sign-in: the shell asks Google, and the page gets the token. */
-async function signInThroughShell(): Promise<void> {
+async function signInThroughShell(how: Pick<GoogleSignIn, 'silent' | 'stale'> = {}): Promise<void> {
   const got = await platform.auth.google({
     clientId: GOOGLE_DESKTOP_CLIENT_ID,
     clientSecret: GOOGLE_DESKTOP_CLIENT_SECRET,
     scope: SCOPE,
+    ...how,
   });
+  // Logged out while Google was answering.
+  if (how.silent && !remembered()) return;
+  // Google no longer knows the sign-in, so somebody has to connect again.
+  if (how.silent && !got) { removePref(ACCOUNT_KEY); return; }
   if (!got || typeof got.token !== 'string' || !got.token || !Number.isFinite(got.expiresIn) || got.expiresIn <= 0) {
     throw new Error('Google did not return a usable token');
   }
   grant = { token: got.token, expiresAt: Date.now() + got.expiresIn * 1000 };
   rememberGrant('gdrive', grant);
+  writePref(ACCOUNT_KEY, 'app');
+}
+
+let renewing: Promise<void> | null = null;
+
+/** The apps: a new token with nobody asked. One at a time, shared by every
+ *  request waiting. No connection throws, and the account stays connected. */
+function renew(stale?: string): Promise<void> {
+  renewing ??= signInThroughShell({ silent: true, stale }).finally(() => { renewing = null; });
+  return renewing;
 }
 
 function signedIn(): boolean {
-  return !!held();
+  return !!held() || (inApp() && remembered());
+}
+
+/** The web: whose Drive this is, for the next sign-in to name. */
+async function rememberAccount(): Promise<void> {
+  if (!remembered()) writePref(ACCOUNT_KEY, '');
+  try {
+    const res = await asUser(`${API}/drive/v3/about?fields=user(emailAddress)`);
+    // SAFETY: Drive's documented about.get reply, trimmed by `fields`; each step is checked.
+    const body = await res.json() as { user?: { emailAddress?: unknown } } | null;
+    const email = body?.user?.emailAddress;
+    if (typeof email === 'string' && remembered()) writePref(ACCOUNT_KEY, email);
+  } catch {
+    // The next sign-in asks which account, as the first did.
+  }
 }
 
 /** Open sign-in popup. Must be from a live gesture. State nonce verified on return. */
 async function signIn(): Promise<void> {
   if (!canSignIn()) throw new Error('this build has no Google application configured');
   if (held()) return;
-  if (platform.auth.googleClient !== 'web') return signInThroughShell();
+  if (inApp()) return signInThroughShell();
 
   const state = nonce();
+  const account = readPref(ACCOUNT_KEY);
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri(),
     response_type: 'token',
     scope: SCOPE,
     state,
-    // Without select_account, multi-account users get the wrong Drive silently.
-    prompt: 'select_account',
     include_granted_scopes: 'true',
   });
+  // A known account comes straight back, with nothing to press. Without either
+  // of these, multi-account users get the wrong Drive silently.
+  if (account) params.set('login_hint', account);
+  else params.set('prompt', 'select_account');
 
   const back = await fragmentViaPopup(`${AUTH_URL}?${params}`, 'mbrd-google-signin');
 
@@ -126,20 +170,44 @@ async function signIn(): Promise<void> {
   grant = { token, expiresAt: Date.now() + seconds * 1000 };
   // sessionStorage — survives reload, dies with the tab.
   rememberGrant('gdrive', grant);
+  void rememberAccount();
 }
 
-/** Clear token, session storage, and resumable sessions (they belong to the old account). */
-function signOut(): void {
+function dropGrant(): void {
   grant = null;
   rememberGrant('gdrive', null);
-  sessions.clear();
 }
 
-/** The bearer header, or a throw that says to sign in rather than a 401 later. */
-function auth(): string {
+/** Forget the account, its token and its resumable sessions. */
+function signOut(): void {
+  dropGrant();
+  removePref(ACCOUNT_KEY);
+  sessions.clear();
+  void platform.auth.forget().catch(err => console.warn('[mbrd] the shell kept the Google sign-in:', err));
+}
+
+/** A live token, renewed in the apps, or a throw that says to sign in rather
+ *  than a 401 later. */
+async function token(): Promise<string> {
+  if (!held() && inApp() && remembered()) await renew();
   const live = held();
-  if (!live) throw new Error('not signed in to Google Drive');
-  return `Bearer ${live.token}`;
+  if (!live) throw new Error('mbrd is signed out of Google Drive. Connect it again');
+  return live.token;
+}
+
+/** A request as the person signed in. A token Google refuses early (401) is
+ *  dropped, and the apps try once more with a new one. */
+async function asUser(url: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}): Promise<Response> {
+  const send = (bearer: string) => fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${bearer}` } });
+  const used = await token();
+  const res = await send(used);
+  if (res.status !== 401) return res;
+  // Unless another request has brought a new one meanwhile.
+  if (held()?.token === used) {
+    dropGrant();
+    if (inApp() && remembered()) await renew(used);
+  }
+  return held() ? send(await token()) : res;
 }
 
 /** Start a resumable session. Location header readable only because Google exposes it. */
@@ -154,10 +222,9 @@ async function beginUpload(
     : `${API}/upload/drive/v3/files?uploadType=resumable&fields=id`;
   const meta: Record<string, unknown> = { name, mimeType: type };
   if (!replacing && parent) meta.parents = [parent];
-  const res = await fetch(where, {
+  const res = await asUser(where, {
     method: replacing ? 'PATCH' : 'POST',
     headers: {
-      Authorization: auth(),
       'Content-Type': 'application/json; charset=UTF-8',
       'X-Upload-Content-Type': type,
       'X-Upload-Content-Length': String(blob.size),
@@ -281,9 +348,9 @@ async function resume(uri: string, blob: Blob, onProgress: ShareProgress): Promi
 
 /** Let anyone with the link read it. Without this the link is a sign-in wall. */
 async function publish(id: string): Promise<void> {
-  const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}/permissions`, {
+  const res = await asUser(`${API}/drive/v3/files/${encodeURIComponent(id)}/permissions`, {
     method: 'POST',
-    headers: { Authorization: auth(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role: 'reader', type: 'anyone' }),
   });
   // Workspace accounts can forbid public sharing — upload succeeded but link fails.
@@ -348,7 +415,7 @@ async function listing<T>(q: string, fields: string): Promise<T[]> {
       spaces: 'drive',
     });
     if (page) params.set('pageToken', page);
-    const res = await fetch(`${API}/drive/v3/files?${params}`, { headers: { Authorization: auth() } });
+    const res = await asUser(`${API}/drive/v3/files?${params}`);
     if (!res.ok) throw await failure(res, 'Google Drive would not list your files');
     // SAFETY: Drive's documented files.list shape, trimmed by `fields`. Both keys are optional:
     // `files` defaults to [] and a missing token ends the loop.
@@ -372,9 +439,9 @@ async function folder(name: string, parent: string | null): Promise<string> {
 
   const meta: Record<string, unknown> = { name, mimeType: FOLDER_MIME };
   if (parent) meta.parents = [parent];
-  const res = await fetch(`${API}/drive/v3/files?fields=id`, {
+  const res = await asUser(`${API}/drive/v3/files?fields=id`, {
     method: 'POST',
-    headers: { Authorization: auth(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(meta),
   });
   if (!res.ok) throw await failure(res, `Google Drive would not create the ${name} folder`);
@@ -411,8 +478,8 @@ const owned = () => listing<OwnedFile>('trashed = false', 'id,parents');
 
 /** Undo publish(). A trashed file is still served to anyone with its link. */
 async function unpublish(id: string): Promise<void> {
-  const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, {
-    method: 'DELETE', headers: { Authorization: auth() },
+  const res = await asUser(`${API}/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, {
+    method: 'DELETE',
   });
   // 404: it was never public.
   if (!res.ok && res.status !== 404) throw await failure(res, 'Google Drive would not stop sharing a file');
@@ -422,9 +489,9 @@ async function unpublish(id: string): Promise<void> {
  *  Unpublished first, so a failure leaves it listed and it can be tried again. */
 async function trash(id: string): Promise<void> {
   await unpublish(id);
-  const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}`, {
+  const res = await asUser(`${API}/drive/v3/files/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: { Authorization: auth(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ trashed: true }),
   });
   if (!res.ok) throw await failure(res, 'Google Drive would not remove a file');
@@ -504,8 +571,7 @@ async function put(
 
 /** Authenticated fetch — the owner reading their own storage (synced boards are not public). */
 async function fetchFile(id: string): Promise<Blob> {
-  const res = await fetch(`${API}/drive/v3/files/${encodeURIComponent(id)}?alt=media`,
-    { headers: { Authorization: auth() } });
+  const res = await asUser(`${API}/drive/v3/files/${encodeURIComponent(id)}?alt=media`);
   if (!res.ok) throw await failure(res, 'Google Drive would not hand back a file');
   return res.blob();
 }
@@ -516,6 +582,7 @@ export const googleDrive: ShareProvider = {
   configured,
   canSignIn,
   signedIn,
+  remembered,
   signIn,
   signOut,
   upload,

@@ -7,8 +7,8 @@ android {
         applicationId "com.valjdakosta.mbrd"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1031
-        versionName "1.0.65"
+        versionCode 1042
+        versionName "1.0.8"
         // The update feed MbrdUpdate.java reads. Empty means no update check at
         // all, and it stays empty unless the build passes -PmbrdUpdateFeed=<url>.
         // Only .github/workflows/release.yml does, so a mobile.bat build never
@@ -66,8 +66,9 @@ dependencies {
     // MbrdShell and MbrdBytes call WebViewCompat. Capacitor has it as an
     // `implementation`, which does not reach this module.
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
-    // MbrdAuth: Google's Authorization API, for Google Drive's sign-in.
-    implementation "com.google.android.gms:play-services-auth:21.3.0"
+    // MbrdAuth: Google's Authorization API, for Google Drive's sign-in. 21.4.0
+    // is the first with clearToken().
+    implementation "com.google.android.gms:play-services-auth:21.4.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     implementation project(':capacitor-cordova-android-plugins')

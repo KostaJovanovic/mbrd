@@ -24,8 +24,13 @@ export function cloudProviders(): ShareProvider[] {
   return PROVIDER_IDS.map(id => PROVIDERS[id]).filter(p => !!p && p.configured() && p.canSignIn());
 }
 
-/** Synchronous, for the settings panel; reads the grant itself, so an expired
- *  token never reads as connected. A new tab has no account. */
+/** Synchronous, for the settings panel. On the web an expired token never reads
+ *  as connected, and a new tab has no account. */
 export function anyConnected(): boolean {
   return cloudProviders().some(p => p.signedIn());
+}
+
+/** There is an account to log out of, connected right now or not. */
+export function anyRemembered(): boolean {
+  return cloudProviders().some(p => p.signedIn() || p.remembered());
 }

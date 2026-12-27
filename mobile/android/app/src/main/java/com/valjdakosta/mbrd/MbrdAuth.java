@@ -16,6 +16,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.auth.api.identity.AuthorizationClient;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
@@ -41,7 +42,8 @@ public class MbrdAuth extends Plugin {
     private static final String DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
 
     /** Google does not say how long this token lasts. Its access tokens last
-     *  an hour, and the page asks again a little before that. */
+     *  an hour, and the page asks again a little before that. One from Google's
+     *  own cache can end sooner, and the page then sends it back as `stale`. */
     private static final int EXPIRES_IN = 55 * 60;
 
     private ActivityResultLauncher<IntentSenderRequest> consent;
@@ -69,6 +71,21 @@ public class MbrdAuth extends Plugin {
         // Set before authorize() answers, or two presses both pass the check and
         // one waits forever. Every way out below clears it.
         pending = call;
+        String stale = call.getString("stale");
+        if (stale == null || stale.isEmpty()) {
+            authorize(call);
+            return;
+        }
+        // authorize() would hand the refused token out again. A failed clear
+        // still asks: the page tries once and then says so.
+        client().clearToken(ClearTokenRequest.builder().setToken(stale).build())
+            .addOnCompleteListener(done -> authorize(call));
+    }
+
+    /** `silent` never opens Google's screens: no token means that somebody has
+     *  to press Connect. */
+    private void authorize(PluginCall call) {
+        boolean silent = Boolean.TRUE.equals(call.getBoolean("silent"));
         AuthorizationRequest request = AuthorizationRequest.builder()
             .setRequestedScopes(Collections.singletonList(new Scope(DRIVE_FILE)))
             .build();
@@ -77,6 +94,11 @@ public class MbrdAuth extends Plugin {
                 if (!result.hasResolution()) {
                     pending = null;
                     answer(call, result);
+                    return;
+                }
+                if (silent) {
+                    pending = null;
+                    call.resolve();
                     return;
                 }
                 // The account has not granted the scope yet: Google's own
