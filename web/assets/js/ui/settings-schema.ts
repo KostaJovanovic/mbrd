@@ -327,10 +327,10 @@ export const SECTIONS: Section[] = [
       { type: 'buttons', advanced: true,
         when: () => typeof navigator !== 'undefined' && typeof navigator.canShare === 'function',
         buttons: [{ cmd: 'share', label: 'Send file', closesPanel: true }] },
-      // Pictures of the board: a menu of image, PDF and SVG (exportMenu(),
-      // commands/file.ts). `repeat`: the S box lists the three themselves (APP, ui/palette.ts).
+      // Pictures of the board: image, PDF or SVG, picked in the box it opens
+      // (ui/export-options.ts). `repeat`: the S box lists the three themselves (APP, ui/palette.ts).
       { type: 'buttons', advanced: true, repeat: true, buttons: [
-        { cmd: 'export-menu', label: 'Export as…', closesPanel: 'if-done' },
+        { cmd: 'export-menu', label: 'Export as…', closesPanel: true },
       ] },
       // For another app: JSON Canvas, which Obsidian reads.
       { type: 'buttons', advanced: true, buttons: [

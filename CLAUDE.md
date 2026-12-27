@@ -276,6 +276,10 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   cut a wallpaper photo through its flowers, and never generate new wallpaper
   pictures unasked.
 
+- **Flowers in a pop-up never overlap its buttons**, still or while it moves.
+  New motion follows the motion already here: the `--dur-*` and `--ease*`
+  tokens, `animMs()` (0 at Light), fades alone under reduced motion.
+
 ## Quality levels are global
 
 A level means the same on every device; only the starting level may depend on the

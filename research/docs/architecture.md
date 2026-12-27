@@ -1913,7 +1913,7 @@ specificity:
 | `menu.css` | the panels that open over the board to be answered: Find, the context menu and the toolbar flyouts, the fence offer, the connection chip |
 | `library.css` | the board switcher (`ui/library.ts`) |
 | `status.css` | what the app says while it works (the drop target, the waiting strip, the toast slips), plus the global `prefers-reduced-motion` stop, which is here because its one exception is the indeterminate bar |
-| `dialog.css` | the sheets: the questions, the note composer, Credits, Shortcuts, Board contents, Save image, Link properties, the Collage and the cut-outs |
+| `dialog.css` | the sheets: the questions, the note composer, Credits, Shortcuts, Board contents, Export as, Link properties, the Collage and the cut-outs |
 | `viewer.css` | the viewer (`ui/viewer.ts`) and documents read inside it (`ui/documents.ts`) |
 | `editor.css` | the text editor inside the viewer (`ui/editor/`): its bar, its find, its page |
 | `color-picker.css` | the saturation square and the hue (`ui/color-picker.ts`) |

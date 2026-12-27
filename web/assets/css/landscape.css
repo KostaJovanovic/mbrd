@@ -389,7 +389,11 @@
   #cutouts-grid { height: calc(100dvh - 190px); }
   #inventory { padding-bottom: 8px; }
   /* Its cards have the padding. */
-  #credits { padding: 0; }
+  :is(#credits, #export-opts) { padding: 0; }
+  #export-opts:not([data-pick]) #xo-page { padding: 14px 20px 0; }
+  /* The answers hold the foot here, and leave no room for the flowers. */
+  #xo-flora img { transition: opacity var(--dur-fast) var(--ease); }
+  #export-opts:not([data-pick]) #xo-flora :nth-child(-n + 4) { opacity: 0; }
   /* The brush: the cut-out as high as the window, and all else beside it. */
   #cut-editor[open] {
     display: grid;
@@ -416,8 +420,7 @@
   .sheet-split > :not(.rows) { order: 0; }
   .sheet-split > .rows > .ask-row { position: sticky; bottom: 0; z-index: 1; padding: 8px 0 12px; background: var(--paper-card); }
   .xo-preview { position: sticky; top: 0; align-self: start; height: calc(100dvh - 88px); }
-  .xo-preview-mount { min-height: 0; }
-  .xo-preview-mount canvas { max-height: calc(100dvh - 140px); }
+  .xo-preview-mount { --xo-h: calc(100dvh - 108px); min-height: 0; }
   #ask p { margin-bottom: 10px; }
   #ask-field { margin-bottom: 4px; }
   /* The square beside its hue and its answer. */

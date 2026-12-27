@@ -1074,6 +1074,18 @@
   <path d="M5.6 5.2h4.8M5.6 8h4.8M5.6 10.8h2.4"/>
 </symbol>
 
+<!-- Export as: a page of text, and a curve through its three points. -->
+<symbol id="i-pdf" viewBox="0 0 16 16">
+  <path d="M9.2 2.200H4.800a1.200 1.200 0 0 0-1.200 1.200v9.200a1.200 1.200 0 0 0 1.200 1.200h6.400a1.200 1.200 0 0 0 1.200-1.200V5.400z"/>
+  <path d="M9.200 2.200v3.200h3.200M6 8.400h4M6 11h2.600"/>
+</symbol>
+<symbol id="i-vector" viewBox="0 0 16 16">
+  <path d="M3.600 10.400C3.600 7 4.600 4.800 6.500 4.100M12.400 10.400C12.400 7 11.400 4.800 9.500 4.100"/>
+  <rect x="6.500" y="2.200" width="3" height="3" rx=".6"/>
+  <rect x="2.100" y="10.400" width="3" height="3" rx=".6"/>
+  <rect x="10.900" y="10.400" width="3" height="3" rx=".6"/>
+</symbol>
+
 <symbol id="i-get-app" viewBox="0 0 16 16">
   <rect x="1.8" y="2.2" width="12.4" height="9" rx="1.4"/>
   <path d="M5.4 14h5.2M8 4.4v4.2M6.2 6.9 8 8.7l1.8-1.8"/>

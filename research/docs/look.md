@@ -201,7 +201,11 @@ An outline is left only where there is nothing to fill: an empty tick box, a
 swatch, the focus ring.
 
 - **Anything with settings is a column of rows on the left and the thing it
-  changes on the right** (Save image, Edit picture).
+  changes on the right** (Export as, Edit picture).
+- **Export as grows**: a small box of three formats springs open into the
+  settings of one, by a spring per Whimsy level (`SPRINGS`,
+  `ui/export-options.ts`): very bouncy at Softish, none at Harsh. Flowers in the
+  corners of a box never touch its buttons, moving or still.
 - **Bars on the board** are the row lying down: no seams between buttons, a
   filled shape under the pointer, a thin line only between groups. An armed tool
   is `--paper-3`.

@@ -1,7 +1,7 @@
 // File commands: New, Open, Save, Export, Share, pictures, cloud sync and the
 // optimizer. No Viewport. Session policy lives in ui/board-actions.ts.
 
-import { busy, runCommand, toast } from '../notify.ts';
+import { busy, toast } from '../notify.ts';
 import { copyText, formatBytes } from '../util.ts';
 import {
   board, cleanBoardTitle, historyDepth, historyState, historyWeight,
@@ -57,10 +57,11 @@ function boardArtefactName(ext: string): string {
 }
 
 // An empty board is said before the options box opens, not after.
-async function exportPicture(kind: ExportKind): Promise<void> {
+async function exportPicture(asked: ExportKind | null): Promise<void> {
   if (!exportSize(EXPORT_DEFAULTS)) { toast('There is nothing on the board to save yet'); return; }
-  const opts = await askExportOptions(kind);
-  if (!opts) return;
+  const answer = await askExportOptions(asked);
+  if (!answer) return;
+  const { kind, opts } = answer;
   const job = busy('Drawing the board');
   try {
     const blob = kind === 'pdf' ? await boardPdf(opts) : kind === 'svg' ? await boardSvg(opts) : await boardImage(opts);
@@ -483,20 +484,8 @@ export function fileCommands() {
     exportImage: () => exportPicture('image'),
     exportPdf: () => exportPicture('pdf'),
     exportSvg: () => exportPicture('svg'),
-    // "Export as…": resolves once a format is picked, which is when the panel may close.
-    exportMenu: () => new Promise<boolean>(done => {
-      const btn = document.querySelector<HTMLElement>('#sidebar [data-cmd="export-menu"]');
-      if (justDismissed(btn)) { done(false); return; }
-      const box = btn?.getBoundingClientRect();
-      // From the desktop's File menu the row may be folded or slid away: under that menu instead.
-      const seen = !!box && box.width > 0 && box.right > 0 && box.left < innerWidth;
-      const pick = (label: string, kind: ExportKind) => ({
-        label, action: () => { done(true); runCommand(exportPicture(kind), label); },
-      });
-      openAnchored(seen ? box : { left: 0, right: 0, top: 0, bottom: 0 },
-        [pick('Image…', 'image'), pick('PDF…', 'pdf'), pick('SVG…', 'svg')],
-        { label: 'Export as', owner: seen ? btn : null, focus: true });
-    }),
+    // Asks which of the three first.
+    exportMenu: () => exportPicture(null),
     // For Obsidian and other JSON Canvas apps.
     exportCanvas: () => exportCanvas(),
     // Every board, the cut-outs and the settings, for the apps.

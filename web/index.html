@@ -845,16 +845,28 @@
   </div>
 </dialog>
 
-<!-- Export options. Asked by Save image and Save PDF before either draws;
-     filled and read by ui/export-options.js. The preview on the right is
-     the export itself, drawn small - ui/snapshot.js boardPreview(). -->
+<!-- Export as: a small box with the three formats, which grows into the settings
+     of the one picked (ui/export-options.ts). The preview on the right is
+     the export itself, drawn small - ui/snapshot.ts boardPreview(). -->
 <dialog id="export-opts" aria-labelledby="xo-title">
-  <header class="sheet-head">
-    <h2 id="xo-title" class="sheet-title">Save image</h2>
-    <button type="button" id="xo-close" class="sheet-btn sheet-close" aria-label="Close without saving" title="Close without saving  Esc">
-      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
-    </button>
-  </header>
+  <div id="xo-page">
+  <!-- The first two are the small box's, the others come with the settings. -->
+  <div id="xo-flora" class="credits-flora" aria-hidden="true">
+    <img src="assets/img/wallpaper/blue-5-3.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/yellow-1-2.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/pink-5-1.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/purple-1-2.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/green-9-5.avif" alt="" loading="lazy" decoding="async">
+  </div>
+  <h2 id="xo-title" class="sheet-title">Export as</h2>
+  <button type="button" id="xo-close" class="sheet-btn sheet-close" aria-label="Close without saving" title="Close without saving  Esc">
+    <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+  </button>
+  <div id="xo-kinds" role="group" aria-label="Format">
+    <button type="button" data-kind="image"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-picture"/></svg>Image</button>
+    <button type="button" data-kind="pdf"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-pdf"/></svg>PDF</button>
+    <button type="button" data-kind="svg"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-vector"/></svg>SVG</button>
+  </div>
   <!-- The sidebar's rows on the left, what they make on the right. -->
   <div class="sheet-split">
     <div class="rows">
@@ -893,6 +905,7 @@
       <div id="xo-preview-mount" class="xo-preview-mount"></div>
       <figcaption id="xo-preview-cap" class="xo-note"></figcaption>
     </figure>
+  </div>
   </div>
 </dialog>
 
