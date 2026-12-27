@@ -157,7 +157,7 @@ export type PressFacts = {
   /** Is it already in the selection? */
   wasSelected: boolean;
   selectionSize: number;
-  /** The second tap of a touch double tap on empty board. */
+  /** The second press of a double click or double tap on empty board. */
   doubleTapDrag: boolean;
   isMobile: boolean;
   /** A tour is running: the board is shown, not worked on, so nothing moves,
@@ -726,7 +726,7 @@ type ResizePress = {
   node: Element | null,
 };
 
-/** The second tap of a touch double-tap, waiting to become a band. */
+/** The second press of a double click or double tap, waiting to become a band. */
 type MarqueePress = {
   mode: 'press',
   intent: 'marquee',
@@ -1037,6 +1037,9 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   // `lastTitle` is for double-tap rename, not a dblclick listener, since pointer
   // capture retargets those.
   const taps: Taps = { arm: null, card: null, empty: null, lastEmpty: null, lastTitle: null };
+  /** The last double press drew a band, so the dblclick at the end of it must not
+   *  open the card it was let go over. */
+  let bandedTwice = false;
   const cancelPress = () => {
     clearTimeout(hold.timer);
     clearTimeout(hold.press);
@@ -1381,6 +1384,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   // ---- pointer pipeline -------------------------------------------------
 
   el.addEventListener('pointerdown', e => {
+    bandedTwice = false;
     // A right press pans or opens the menu (rightPress). Not in a tour, the
     // cleaning mode, or a text field, which own their right-click.
     if (e.button === 2 && e.pointerType === 'mouse' && gesture.mode === 'idle'
@@ -1459,8 +1463,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         break;
       }
     }
+    const tap = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    const plain = e.button === 0 && !(e.shiftKey || e.ctrlKey || e.metaKey);
+    // The second press of a double click or tap that began on bare board. The
+    // first may have picked the fence it is in, which this one must not carry.
+    const second = plain && isDoubleTap(taps.lastEmpty, tap);
     const id = itemIdFromEvent(target)
-      ?? (e.button === 0 && !(e.shiftKey || e.ctrlKey || e.metaKey) ? pickedFenceAt(e.clientX, e.clientY) : null);
+      ?? (plain && !second ? pickedFenceAt(e.clientX, e.clientY) : null);
     // Play on the Timeline: the four claims below all edit, so none is asked.
     const viewOnly = timelinePlaying();
     // The armed connector tool claims the press ahead of every branch, widgets
@@ -1495,7 +1504,6 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       return;
     }
     // A double tap on the title card edits its name; the first tap selects as usual.
-    const tap = { x: e.clientX, y: e.clientY, at: e.timeStamp };
     if (!viewOnly && id && byId(id)?.type === 'title') {
       if (isDoubleTap(taps.lastTitle, tap)) {
         taps.lastTitle = null;
@@ -1511,14 +1519,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // A control inside a card owns the gesture, uncaptured, or capture would
     // leave it dead. A bare <video> is not one (dragging it drags the card).
     const widget = target?.closest('audio, video[controls], input, button, a, .wave, .model-stage, [contenteditable="true"], [contenteditable="plaintext-only"]');
-    const doubleTapDrag = e.pointerType === 'touch' && !id && !widget
-      && isDoubleTap(taps.lastEmpty, tap);
-    if (e.pointerType === 'touch') {
-      if (doubleTapDrag || id || widget) taps.lastEmpty = null;
-      taps.empty = !doubleTapDrag && !id && !widget
-        ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
-        : null;
-    }
+    const doubleTapDrag = second && !id && !widget;
+    if (doubleTapDrag || id || widget) taps.lastEmpty = null;
+    taps.empty = plain && !doubleTapDrag && !id && !widget
+      ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+      : null;
     // The primary button only: right opens the tour's menu, middle pastes.
     tourClick = cmds.inTour?.() && e.button === 0 && !id && !widget
       ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
@@ -1718,7 +1723,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (taps.empty?.pointerId === e.pointerId
-        && Math.hypot(e.clientX - taps.empty.x, e.clientY - taps.empty.y) > TAP_MOVE_SLOP) {
+        && Math.hypot(e.clientX - taps.empty.x, e.clientY - taps.empty.y)
+          > (e.pointerType === 'mouse' ? DRAG_SLOP : TAP_MOVE_SLOP)) {
       taps.empty = null;
       taps.lastEmpty = null;
     }
@@ -1818,6 +1824,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
     if (gesture.mode === 'press' && gesture.intent === 'marquee') {
       if (Math.hypot(e.clientX - gesture.clientX, e.clientY - gesture.clientY) <= DRAG_SLOP) return;
+      bandedTwice = true;
       const p = vp.toWorld(e.clientX, e.clientY);
       // Additive only in the multi-select mode, where nothing on bare board
       // may drop the group - a swipe adds to it, the way Shift's band does.
@@ -2106,7 +2113,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // Deferred a task: the middle-button paste fires in the same task as this
     // pointerup, and clearing now would uncover it.
     if (e.button === 1) setTimeout(() => { midPaste.down = false; }, 0);
-    // `let`: a tap that deselects is not the first half of a double tap.
+    // `let`: a finger's tap that deselects is not the first half of a double tap.
     let tap = e.type === 'pointerup' && taps.empty?.pointerId === e.pointerId
       ? { x: taps.empty.x, y: taps.empty.y, at: e.timeStamp }
       : null;
@@ -2130,7 +2137,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     if (clearOnLift === e.pointerId) {
       clearOnLift = null;
       clearIfStill = null;
-      if (selection.size) { clearSelection(); tap = null; }
+      // A mouse's click still counts as the first of two.
+      if (selection.size) { clearSelection(); if (e.pointerType !== 'mouse') tap = null; }
     }
     // The click on a fence's body, with one finger only: a lift that ends a
     // pinch was not a click. The tap stays a first tap for double-tap-drag.
@@ -2351,6 +2359,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
   // Double click opens or edits; it never zooms.
   el.addEventListener('dblclick', e => {
+    if (bandedTwice) return;
     // A tour and its editor show the board rather than work on it: no viewer,
     // no note editor, no rename. Nor does the Timeline while it plays.
     if (cmds.inTour?.() || cmds.tourEditing?.() || timelinePlaying()) return;

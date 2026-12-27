@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1035
+commits: 800 - 1036
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -384,6 +384,8 @@ more:
 - [new] **`Arrange by` puts any layout in order:** by colour, light to dark, date
   taken, date added, type, tag or file size, on a phone too. `Rearrange fence`
   follows it.
+- [new] **Double-click empty board and drag to select** the cards you draw around,
+  as a double tap and drag does on a phone.
 - [fix] **Cards that only touch are no longer pushed apart** when something on the
   board is anchored.
 - [fix] **Rearrange carries a fence's cards along with it.**

@@ -55,6 +55,61 @@ test('a shift-drag over empty board selects what it encloses', async ({ app }) =
   expect(got).not.toContain(c);
 });
 
+test('a double click held and dragged selects what it encloses, and opens nothing', async ({ app }) => {
+  const a = await sticker(app, -250, -200);
+  const b = await sticker(app, -100, -200);
+  const c = await sticker(app, 250, -200);
+  const swipe = async (from, to) => {
+    await app.mouse.move(from.x, from.y);
+    await app.mouse.down();
+    await app.mouse.up();
+    await app.mouse.down();
+    await app.mouse.move(from.x + 40, from.y - 20, { steps: 4 });
+    await app.mouse.move(to.x, to.y, { steps: 8 });
+    await frames(app);
+    expect(await app.locator('#marquee').isVisible()).toBe(true);
+    await app.mouse.up();
+    await frames(app);
+  };
+  const before = await view(app);
+  await app.keyboard.press('Escape');
+  // Let go on b: the dblclick that ends the drag must not open it.
+  await swipe(await toClient(app, -320, -120), await toClient(app, -100, -200));
+  expect((await selected(app)).sort()).toEqual([a, b].sort());
+  expect(await app.locator('dialog[open]').count()).toBe(0);
+
+  // Again inside a fence, off its bar: the first click picks it, and it neither moves nor joins in.
+  await app.keyboard.press('Escape');
+  await cmd(app, 'selectAll');
+  await cmd(app, 'fenceSelection');
+  const fence = (await items(app)).find(it => it.type === 'fence');
+  expect(fence, 'a fence was made').toBeTruthy();
+  await app.keyboard.press('Escape');
+  await app.keyboard.press('Escape');
+  await swipe(await toClient(app, -320, -150), await toClient(app, -30, -280));
+  const got = await selected(app);
+  expect(got).toEqual(expect.arrayContaining([a, b]));
+  expect(got).not.toContain(c);
+  expect(got).not.toContain(fence.id);
+  expect(await item(app, fence.id)).toMatchObject({ x: fence.x, y: fence.y });
+  expect(await view(app)).toEqual(before);
+
+  // And with a group picked, which the first click puts down.
+  await app.keyboard.press('Escape');
+  await cmd(app, 'selectAll');
+  await swipe(await toClient(app, 320, -40), await toClient(app, 200, -220));
+  expect(await selected(app)).toEqual([c]);
+});
+
+test('two quick drags on empty board both pan', async ({ app }) => {
+  await sticker(app, 0, -150);
+  const before = await view(app);
+  const at = await toClient(app, 250, -50);
+  for (let i = 0; i < 2; i++) await drag(app, at, { x: at.x + 8, y: at.y }, { steps: 4 });
+  expect((await view(app)).x).toBeCloseTo(before.x - 16 / before.zoom, 0);
+  expect(await selected(app)).toEqual([]);
+});
+
 test('Escape clears the selection, and a click on empty board does too', async ({ app }) => {
   await sticker(app, 0, -150);
   await cmd(app, 'selectAll');
