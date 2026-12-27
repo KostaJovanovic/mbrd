@@ -479,7 +479,9 @@ one-off it absorbed) and opens upward into a second tier, with the player
 stepped up to a third. The tier is wider than the handle: the handle shares its
 row with the drawer and the history pair and has to clear them, the tier has a row
 to itself and spans the whole foot, which is what pays for the words under the
-icons: Files, Note and More, which holds the rest. **`#toolbar` must stay before `#nowplaying` in `index.html`:**
+icons: Files, Note and More, which holds the rest. Held sideways the foot has room
+for the bar itself, so a board shows it there with no handle, as many tools as fit
+by name and the rest in More; only the Feed keeps the handle. **`#toolbar` must stay before `#nowplaying` in `index.html`:**
 the rules that move the player are general sibling combinators.
 
 That constraint now has a twin pointing the other way, and the pair is worth

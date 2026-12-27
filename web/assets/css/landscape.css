@@ -1,8 +1,8 @@
 /* =========================================================
    mbrd - a phone held sideways
 
-   Everything stays in its upright corner (mobile.css); a sheet takes the whole
-   height at one end. Loaded just before quality.css, so it wins on order. The
+   Everything stays in its upright corner (mobile.css), with the toolbar along
+   the foot; a sheet takes the whole height at one end. Loaded just before quality.css, so it wins on order. The
    query is SIDEWAYS in util.ts, which the scripts ask.
    ========================================================= */
 
@@ -15,10 +15,10 @@
     --side-clear-l: calc(var(--side-l) + var(--chrome-button-w) + 12px);
     --side-clear-r: calc(var(--side-r) + var(--chrome-button-w) + 12px);
     --side-foot: calc(12px + max(env(safe-area-inset-bottom), var(--dock)));
-    --side-add-w: 96px;
-    /* And what the drawer with undo, and Add, keep from the foot. */
-    --side-foot-l: calc(var(--side-l) + var(--foot-bin-w) + 12px);
-    --side-foot-r: calc(var(--side-r) + var(--side-add-w) + 12px);
+    /* The row over the drawer, undo and the toolbar, the whole way across. */
+    --side-over: calc(var(--side-foot) + var(--bar-h) + 8px);
+    --side-foot-l: var(--side-l);
+    --side-foot-r: var(--side-r);
     --panel-inset: 12px;
     /* Two columns of rows. Over a stored look's old Panel width, which the
        pre-paint script (index.html) writes on the element. */
@@ -33,14 +33,46 @@
   /* Undo beside the drawer: the far corner is Add's. */
   #history-ctl { position: static; }
 
-  #toolbar,
+  /* On a board the foot has room for the bar itself: ui/toolbar.ts fits it between
+     undo and this end, and what it leaves out is in More. */
+  :root:not([data-board-mode="mobile"]) #toolbar {
+    left: auto;
+    right: var(--side-r);
+    max-width: calc(100vw - var(--side-l) - var(--foot-bin-w) - 12px - var(--side-r));
+    overflow: hidden;
+  }
+  :root:not([data-board-mode="mobile"]) #toolbar #toolbar-toggle { display: none; }
+  :root:not([data-board-mode="mobile"]) #toolbar-tools {
+    position: static;
+    /* At its own width, which is what the script measures. */
+    flex: none;
+    overflow: visible;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+    visibility: inherit;
+    pointer-events: inherit;
+    transform: none;
+    transition: none;
+  }
+  :root:not([data-board-mode="mobile"]) #toolbar button { flex: none; min-width: 44px; }
+  :root:not([data-board-mode="mobile"]) #toolbar:not([data-fit="more"]) button { padding: 0 8px; }
+  :root:not([data-board-mode="mobile"]) #toolbar [data-desktop],
+  :root:not([data-board-mode="mobile"]) #toolbar[data-fit="full"] [data-more],
+  :root:not([data-board-mode="mobile"]) #toolbar[data-fit="most"] :is([data-cmd="add-swatch"], [data-cmd="add-link"]) { display: flex; }
+
+  /* The Feed has the Add button. */
+  :root[data-board-mode="mobile"] #toolbar,
   :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar {
     left: auto;
     right: var(--side-r);
     width: var(--side-add-w);
   }
   /* The tools stand over their button, each with its name, in two columns. */
-  #toolbar-tools,
+  :root[data-board-mode="mobile"] #toolbar-tools,
   :root[data-board-mode="mobile"][data-feed-lens="playlist"] #toolbar-tools {
     left: auto;
     right: 0;
@@ -56,8 +88,8 @@
     transform-origin: 100% 100%;
   }
   /* Inherited, or a tool left open could be pressed under an open menu. */
-  #toolbar.is-open #toolbar-tools { visibility: inherit; pointer-events: inherit; }
-  #toolbar #toolbar-tools button {
+  :root[data-board-mode="mobile"] #toolbar.is-open #toolbar-tools { visibility: inherit; pointer-events: inherit; }
+  :root[data-board-mode="mobile"] #toolbar #toolbar-tools button {
     justify-content: flex-start;
     gap: 8px;
     width: auto;
@@ -68,30 +100,19 @@
     font-size: var(--t-body);
   }
   /* No lines between the groups in two columns, and no reach past a row. */
-  #toolbar-tools > button::before,
-  #toolbar-tools > button::after { display: none; }
+  :root[data-board-mode="mobile"] #toolbar-tools > button::before,
+  :root[data-board-mode="mobile"] #toolbar-tools > button::after { display: none; }
   /* There is room for every tool, so More keeps only what has no button. */
-  :root:not([data-board-mode="mobile"]) #toolbar :is([data-more], [data-desktop]),
   :root[data-board-mode="mobile"] #toolbar [data-more]:not([data-cmd="draw"]) { display: flex; }
   #toolbar [data-cmd="more-tools"] { order: 1; }
-
-  /* Join waiting for its two cards: its button alone stands over Add, lit, and
-     a press puts it down. */
-  :root.is-connecting #toolbar:not(.is-open) #toolbar-tools {
-    grid-template-columns: 1fr;
-    width: 100%;
-    opacity: 1;
-    visibility: inherit;
-    pointer-events: inherit;
-    transform: none;
-  }
-  :root.is-connecting #toolbar:not(.is-open) #toolbar-tools > :not([data-cmd="connect"]) { display: none; }
 
   /* The Feed's sheet runs down the middle, so what is beside it stays one
      button wide: undo over the drawer, and Add without its word. */
   :root[data-board-mode="mobile"] {
     --side-add-w: var(--chrome-button-w);
+    --side-over: var(--side-foot);
     --side-foot-l: var(--side-clear-l);
+    --side-foot-r: var(--side-clear-r);
   }
   /* Not display: none on the word, which is the button's name. */
   :root[data-board-mode="mobile"] #toolbar #toolbar-toggle { gap: 0; padding: 0; font-size: 0; }
@@ -124,9 +145,8 @@
   /* Beside the menu, which leaves the row under it to the board. */
   #board-path { top: var(--side-y); left: var(--side-clear-l); }
   #board-path button { min-width: 44px; min-height: 39px; }
-  /* Along the foot, between undo and Add. */
   #pen-bar {
-    bottom: var(--side-foot);
+    bottom: var(--side-over);
     left: var(--side-foot-l);
     right: var(--side-foot-r);
     translate: none;
@@ -139,8 +159,10 @@
   .pen-inks { flex: 0 1 220px; min-width: 0; gap: 0; margin-inline: 0; }
   .pen-inks::before, .pen-inks::after { display: none; }
   #pick-done { top: var(--side-y); }
-  #toast { bottom: calc(var(--side-foot) + 4px); }
-  :is(#pen-bar:not([hidden]), #nowplaying.is-up, #tour.is-up, #tour-editor.is-up) ~ #toast { bottom: calc(var(--side-foot) + 64px); }
+  #toast { bottom: calc(var(--side-over) + 4px); }
+  :is(#pen-bar:not([hidden]), #nowplaying.is-up) ~ #toast { bottom: calc(var(--side-over) + 64px); }
+  /* The rest is away while these are up. */
+  :is(#tour.is-up, #tour-editor.is-up) ~ #toast { bottom: calc(var(--side-foot) + 64px); }
 
   .toast-act { position: relative; }
   .toast-act::before { content: ''; position: absolute; inset: -14px -10px; }
@@ -154,7 +176,7 @@
   #nowplaying,
   #toolbar.is-open ~ #nowplaying {
     --np-w: min(600px, 100vw - var(--foot-left) - var(--foot-right));
-    bottom: var(--side-foot);
+    bottom: var(--side-over);
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr) auto;
     align-items: center;
     column-gap: 12px;

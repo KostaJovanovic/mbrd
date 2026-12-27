@@ -162,8 +162,11 @@ function relay(): void {
  * breakpoint: the room moves with panels.
  */
 const FITS = ['full', 'icons', 'more'];
+/** Held sideways the words stay longer (landscape.css): Draw and Stickers go behind
+ *  More, then Colour and Link, and only then the words. */
+const FITS_SIDEWAYS = ['full', 'most', 'half', 'more'];
 /** The phone's layouts, which the sheets fit: the Add handle at the foot
- *  (mobile.css), or in its right corner held sideways (landscape.css). */
+ *  (mobile.css), or the bar at the foot held sideways (landscape.css). */
 const PHONE = `(max-width: 700px), ${SIDEWAYS}`;
 
 let fitFrame = 0;
@@ -176,7 +179,9 @@ function scheduleFit(): void {
 function fitBar(): void {
   if (!bar || !tools) return;
   const moving = morphs.some(a => a.playState === 'running');
-  if (matchMedia(PHONE).matches) {
+  const sideways = heldSideways();
+  // The Feed keeps the Add button both ways up.
+  if (sideways ? board.layoutMode === 'mobile' : matchMedia(PHONE).matches) {
     settleFit();
     delete bar.dataset.fit;
     return;
@@ -191,7 +196,7 @@ function fitBar(): void {
   // Stopped before the measure, which has to read the layout, not a morph's frame.
   settleFit();
   const room = parseFloat(getComputedStyle(bar).maxWidth);
-  for (const fit of FITS) {
+  for (const fit of sideways ? FITS_SIDEWAYS : FITS) {
     bar.dataset.fit = fit;
     // The bar clips what does not fit, so its scroll width is what it wants.
     if (!(room > 0) || bar.scrollWidth <= room + 0.5) break;

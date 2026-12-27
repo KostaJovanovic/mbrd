@@ -721,12 +721,12 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       // Second tap closes — menu already dismissed by its own outside-press listener.
       if (justDismissed(btn)) return;
       const table: Record<string, ((...args: never[]) => void) | undefined> = cmds;
-      // Held sideways every tool with a button has it in view (landscape.css).
+      // Held sideways the bar has more of them on it (landscape.css).
       const shown = (cmd: string) => heldSideways()
-        && !!document.querySelector(`#toolbar [data-cmd="${cmd.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}"]`);
+        && !!document.querySelector(`#toolbar [data-cmd="${cmd.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}"]`)?.getClientRects().length;
       const r = btn.getBoundingClientRect();
-      // Beside the card the tools stand on there, not over it.
-      const edge = heldSideways() ? btn.parentElement!.getBoundingClientRect().left : 0;
+      // Beside the card the Feed's tools stand on there, not over it.
+      const edge = heldSideways() && isToolbarOpen() ? btn.parentElement!.getBoundingClientRect().left : 0;
       const at = edge
         ? { left: edge, right: edge, top: r.top, bottom: r.bottom, bounds: { left: 8, right: edge - 8 } }
         : r;

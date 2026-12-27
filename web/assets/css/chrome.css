@@ -178,7 +178,7 @@
   width: calc(var(--chrome-button-h) - 8px);
   padding: 0;
 }
-#toolbar[data-fit="more"] [data-more] { display: none; }
+#toolbar:is([data-fit="half"], [data-fit="more"]) [data-more] { display: none; }
 #toolbar[data-fit="more"] [data-mobile] { display: flex; }
 
 #toolbar-tools {

@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 921 - 1031
+commits: 921 - 1032
 date: 25 - 27 December 2026
 letters: v1.0
 
@@ -255,6 +255,8 @@ more:
 ### On a phone
 - [new] **The Android app fills the whole screen:** the board runs under the clock,
   the camera and the gesture bar, and every button and menu stays clear of them.
+- [new] **Held sideways, the tools are in view along the bottom** with their names,
+  where they used to be behind `Add`.
 - **No more scrollbar strips** down panels, windows, the Feed and the Playlist, and
   the Feed runs edge to edge.
 - [fix] **The pen bar fits the screen,** so its first and last tools are not cut off.

@@ -224,7 +224,8 @@ Never while the sidebar is open.
 
 **On a phone** the parts are the same at the touch size, and nothing moves.
 **Held sideways**, every control keeps the corner it has upright, so the middle
-and both sides are the board's. The menu is one wide sheet in two columns, flush
+and both sides are the board's. The foot has the toolbar itself, its tools by name
+between undo and the right corner. The menu is one wide sheet in two columns, flush
 with the top, foot and left, and the board behind it stays still
 (`landscape.css`). Columns and rails down the two ends were built and turned
 down.
