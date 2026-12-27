@@ -148,33 +148,33 @@ test('a menu opens under the pointer and closes behind it, and a click keeps it'
   const titles = bar.locator('.tb-menu-title');
   await expect(titles).toHaveCount(4, { timeout: 30_000 });
   await expect(bar.locator('html.win-focused')).toHaveCount(1);
-  const windows = () => app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows().filter(w => w.isVisible()).length);
+  // Not the window's own visibility: on Windows a closed panel stays shown, clear.
+  const open = () => panel.locator('#panel:not(.is-blank)').count();
   const away = () => bar.mouse.move(600, 10);
 
   await titles.nth(0).hover();
-  await expect.poll(windows, { message: 'pointing opens it' }).toBe(2);
+  await expect.poll(open, { message: 'pointing opens it' }).toBe(1);
   const first = await panel.locator('#panel').innerText();
   await titles.nth(1).hover();
   await expect.poll(() => panel.locator('#panel').innerText(), { message: 'the next title switches' }).not.toBe(first);
   await away();
-  await expect.poll(windows, { message: 'leaving closes it' }).toBe(1);
+  await expect.poll(open, { message: 'leaving closes it' }).toBe(0);
 
   // From the title onto the list, which is another window.
   await titles.nth(0).hover();
-  await expect.poll(windows).toBe(2);
+  await expect.poll(open).toBe(1);
   await away();
   await panel.mouse.move(40, 20);
   await bar.waitForTimeout(600);
-  expect(await windows(), 'it stays while the pointer is on the list').toBe(2);
+  expect(await open(), 'it stays while the pointer is on the list').toBe(1);
   await panel.mouse.move(-5, -5);
-  await expect.poll(windows).toBe(1);
+  await expect.poll(open).toBe(0);
 
   await titles.nth(0).click();
-  await expect.poll(windows).toBe(2);
+  await expect.poll(open).toBe(1);
   await away();
   await bar.waitForTimeout(600);
-  expect(await windows(), 'a clicked menu stays').toBe(2);
+  expect(await open(), 'a clicked menu stays').toBe(1);
 
   await app.close();
   await rm(userData, { recursive: true, force: true }).catch(() => {});

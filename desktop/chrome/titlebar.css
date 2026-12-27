@@ -105,6 +105,8 @@ body {
 
 .tb-menubar, .tb-menu { display: flex; align-items: stretch; }
 .tb-menu.is-open .tb-btn { color: var(--ink); }
+/* At once, with the menu it opens. */
+.tb-menu-title, .tb-menu-title::before { transition: none; }
 
 /* The board's name. */
 .tb-subject {
@@ -242,7 +244,7 @@ body {
   border-radius: min(var(--leaf), calc(var(--row-r) + 4px + var(--hairline)));
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--shade) 30%, transparent);
 }
-/* Drawn but clear: about to hide. */
+/* Drawn but clear: closed, or not in its place yet. */
 #panel.is-blank { opacity: 0; }
 .panel-item {
   appearance: none;
@@ -261,7 +263,6 @@ body {
   font-size: var(--t-body);
   text-align: left;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
 }
 .panel-item:hover,
 .panel-item:focus-visible { background: var(--paper-2); outline: 0; }

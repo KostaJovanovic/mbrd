@@ -93,6 +93,8 @@ export interface MenuOpen {
 export interface PanelBridge {
   platform: string;
   onMenu(fn: (open: MenuOpen) => void): void;
+  /** The window is in its place: show the menu. */
+  onShown(fn: () => void): void;
   /** The pointer came onto the panel, or left it. */
   over(over: boolean): void;
   /** The window is about to hide: draw nothing, then say so with blanked(). */

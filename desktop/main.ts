@@ -791,12 +791,25 @@ const fromPanel = (event: Sender) =>
   !!panelWin && !panelWin.isDestroyed() && event.sender === panelWin.webContents;
 const panelFocused = () => !!panelWin && !panelWin.isDestroyed() && panelWin.isFocused();
 
+/* Windows slides a window up as it is shown, and Electron cannot turn that off.
+   So there the closed panel stays shown, clear and let through by the mouse. */
+const panelStays = process.platform === 'win32';
+
 /** Hide the panel now, unless a menu was opened again while it went clear. */
 function hidePanel(): void {
   if (panelHiding) clearTimeout(panelHiding);
   panelHiding = null;
   if (panelMenuId || !panelWin || panelWin.isDestroyed()) return;
-  if (panelWin.isVisible()) panelWin.hide();
+  if (!panelStays) {
+    if (panelWin.isVisible()) panelWin.hide();
+    return;
+  }
+  panelWin.setIgnoreMouseEvents(true);
+  // Hiding would have handed the keys back.
+  if (panelWin.isFocused()) {
+    current()?.focus();
+    focusBoard();
+  }
 }
 
 /** The pointer came onto the open menu's title or list, or left it. */
@@ -806,14 +819,15 @@ function panelOver(over: boolean): void {
 }
 
 function closePanel(): void {
-  if (panelMenuId) {
+  const open = !!panelMenuId;
+  if (open) {
     panelClosedId = panelMenuId;
     panelClosedAt = Date.now();
   }
   panelMenuId = '';
   panelPinned = false;
   panelOver(false);
-  if (panelWin && !panelWin.isDestroyed() && panelWin.isVisible() && !panelHiding) {
+  if (open && panelWin && !panelWin.isDestroyed() && panelWin.isVisible() && !panelHiding) {
     panelWin.webContents.send('panel:blank');
     // Hidden anyway if the clear frame never says so.
     panelHiding = setTimeout(hidePanel, 120);
@@ -830,7 +844,7 @@ function ensurePanelWindow(): BrowserWindow | null {
     parent,
     show: false,
     frame: false,
-    // Else Windows plays its app-open zoom; the panel draws its own drop.
+    // Else Windows plays its app-open zoom.
     thickFrame: false,
     // The shadow the system casts is an app window's. The panel draws a
     // lighter one into a transparent margin instead.
@@ -862,6 +876,10 @@ function ensurePanelWindow(): BrowserWindow | null {
     panelMenuId = '';
   });
   win.loadURL(APP_CHROME + 'panel.html').catch(err => log('error', 'could not load the menu panel', err));
+  if (panelStays) {
+    win.setIgnoreMouseEvents(true);
+    win.showInactive();
+  }
   return win;
 }
 
@@ -968,7 +986,10 @@ function wireChrome(): void {
     const x = Math.min(Math.max(area.x, content.x + at.x * zoomFactor), area.x + area.width - w);
     const y = Math.min(Math.max(area.y, content.y + at.y * zoomFactor), area.y + area.height - h);
     panel.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h });
+    if (panelStays) panel.setIgnoreMouseEvents(false);
     if (!panel.isVisible()) panel.showInactive();
+    // Drawn only now, or a panel that stays shown would flash where it last was.
+    panel.webContents.send('panel:shown');
     if (panelPinned && !panel.isFocused()) panel.focus();
     chromeHooks?.pushState();
   });

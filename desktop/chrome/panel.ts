@@ -62,12 +62,13 @@ followLook();
 if (api && root) {
   api.onMenu(({ menu, at }) => {
     draw(root, menu, id => api.run(id));
-    root.classList.remove('is-blank');
     report(api, root, at);
     // Again once the fonts are in. A hidden window paints no frames, so this
     // cannot wait on requestAnimationFrame.
     document.fonts.ready.then(() => report(api, root, at)).catch(() => {});
   });
+
+  api.onShown(() => root.classList.remove('is-blank'));
 
   // A menu opened by pointing closes when the pointer leaves it (main.ts).
   document.documentElement.addEventListener('mouseenter', () => api.over(true));
