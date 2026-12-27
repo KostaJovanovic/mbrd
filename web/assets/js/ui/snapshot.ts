@@ -59,11 +59,14 @@ const MAX_EDGE = 8000;
  * settings.scale says how many world units make a millimetre.
  */
 export interface ExportOpts {
-  /** Dots per inch of real board. The export's only size control. */
+  /** Dots per inch of real board, or of the page `paper` names. */
   ppi: number;
+  /** A sheet to fit the board on, by its PAPERS id (measure.ts), turned to suit the
+   *  board; '' or absent is a page the board's own size. The PDF's alone. */
+  paper?: string;
   /** JPEG quality, 0..1 - the image and the picture inside the PDF both. */
   quality: number;
-  /** Clear board around the outermost items, in millimetres. */
+  /** Clear board around the outermost items, in millimetres of board or of `paper`. */
   margin: number;
   /** Draw the connections between cards. */
   web: boolean;
@@ -1398,9 +1401,24 @@ type Plan = {
   scale: number;
   w: number;
   h: number;
+  /** World units to a millimetre of what comes out: the board's scale, or the page's. */
+  per: number;
   /** What `scale` works out as in dots per inch - what was asked for, or less. */
   ppi: number;
+  /** The page it was fitted on, in millimetres; null when that is the board itself. */
+  page: { w: number, h: number } | null;
 };
+
+/** `w` by `h` world units fitted on a sheet, the long side along the long side: the
+ *  world units to a millimetre of it and its margin in them. Null for no such sheet.
+ *  A margin stops at a quarter of the short side, so half the sheet is board. */
+export function onPaper(w: number, h: number, paper: string, margin: number) {
+  const page = paperMm(paper, w > h);
+  if (!page) return null;
+  const edge = Math.min(Math.max(0, margin), Math.min(page.w, page.h) / 4);
+  const per = Math.max(w / (page.w - edge * 2), h / (page.h - edge * 2));
+  return { page, per, margin: edge * per };
+}
 
 /** The size and resolution these options give, without drawing; null on an empty
  *  board. */
@@ -1415,19 +1433,23 @@ function planRender(detail: Detail, opts: ExportOpts, maxEdge: number, aspect = 
   // board at its own size, shrunk to fit. An export measures both in the
   // world: a margin in millimetres of board, a scale in dots per inch of it.
   const full = detail === 'full';
-  const margin = full ? toUnits(Math.max(0, opts.margin), board.settings.scale) : MARGIN;
+  const sheet = full && opts.paper ? onPaper(found.x1 - found.x0, found.y1 - found.y0, opts.paper, opts.margin) : null;
+  const per = sheet?.per ?? board.settings.scale;
+  const margin = sheet?.margin ?? (full ? toUnits(Math.max(0, opts.margin), per) : MARGIN);
   // A picture wanted in a shape (width over height): more of the board round
   // the cards, evenly on the short side, rather than the cards stretched.
-  const b = aspect > 0 ? toAspect(found, margin, aspect) : found;
+  const shape = sheet ? sheet.page.w / sheet.page.h : aspect;
+  const b = shape > 0 ? toAspect(found, margin, shape) : found;
   const worldW = (b.x1 - b.x0) + margin * 2;
   const worldH = (b.y1 - b.y0) + margin * 2;
-  const want = full ? pixelsPerUnit(opts.ppi, board.settings.scale) : 1;
+  const want = full ? pixelsPerUnit(opts.ppi, per) : 1;
   const scale = exportScale(worldW, worldH, maxEdge, areaBudget(worldW, worldH, maxEdge, want), want);
   return {
-    items, b, margin, scale,
+    items, b, margin, scale, per,
     w: Math.max(1, Math.ceil(worldW * scale)),
     h: Math.max(1, Math.ceil(worldH * scale)),
-    ppi: ppiOf(scale, board.settings.scale),
+    ppi: ppiOf(scale, per),
+    page: sheet?.page ?? null,
   };
 }
 
@@ -1445,7 +1467,7 @@ function toAspect<B extends { x0: number, y0: number, x1: number, y1: number }>(
 export function exportSize(opts: ExportOpts) {
   const plan = planRender('full', opts, MAX_EDGE);
   if (!plan) return null;
-  const want = pixelsPerUnit(opts.ppi, board.settings.scale);
+  const want = pixelsPerUnit(opts.ppi, plan.per);
   return {
     w: plan.w,
     h: plan.h,
@@ -1543,7 +1565,7 @@ async function renderBoardCanvas(
   // Let go of the stage's pixels - a card at 300 ppi can be tens of megabytes.
   stage.width = stage.height = 0;
 
-  return { canvas, w: W, h: H, ppi: plan.ppi };
+  return { canvas, w: W, h: H, ppi: plan.ppi, page: plan.page };
 }
 
 /** The board as 4:4:4 JPEG bytes (ui/jpeg.ts), with the ppi written in. */
@@ -1553,7 +1575,7 @@ async function boardJpeg(opts: ExportOpts) {
   if (!shot || !ctx) return null;
   const bytes = await encodeJpeg(ctx.getImageData(0, 0, shot.w, shot.h),
     { quality: opts.quality * 100, ppi: shot.ppi });
-  return { bytes, w: shot.w, h: shot.h, ppi: shot.ppi };
+  return { bytes, w: shot.w, h: shot.h, ppi: shot.ppi, page: shot.page };
 }
 
 /** The export box's preview: the same render held to `maxEdge`. */
@@ -1645,7 +1667,7 @@ export async function boardSvg(opts: ExportOpts) {
 /** The board as a one-page PDF blob, or null. */
 export async function boardPdf(opts: ExportOpts) {
   const jpeg = await boardJpeg(opts);
-  return jpeg ? buildPdf(jpeg.bytes, jpeg.w, jpeg.h, jpeg.ppi) : null;
+  return jpeg ? buildPdf(jpeg.bytes, jpeg.w, jpeg.h, jpeg.ppi, jpeg.page) : null;
 }
 
 /** PostScript points to the inch - the PDF's one unit of length. */
@@ -1653,15 +1675,17 @@ const PT_PER_INCH = 72;
 
 /**
  * A one-page PDF around one JPEG (/DCTDecode, verbatim), written by hand. The
- * page is w/ppi inches. Exported for the test. The buffer type is named because a
- * BlobPart may not be over a SharedArrayBuffer.
+ * page is w/ppi inches, or `page` exactly, which a printer knows by its size.
+ * Exported for the test. The buffer type is named because a BlobPart may not be
+ * over a SharedArrayBuffer.
  */
-export function buildPdf(jpeg: Uint8Array<ArrayBuffer>, w: number, h: number, ppi: number) {
+export function buildPdf(jpeg: Uint8Array<ArrayBuffer>, w: number, h: number, ppi: number,
+  page: { w: number, h: number } | null = null) {
   // Two decimals of a point is a few thousandths of a millimetre - past it
   // the numbers are noise that some readers print in full.
-  const perPx = PT_PER_INCH / (ppi > 0 ? ppi : PT_PER_INCH);
-  const pw = +(w * perPx).toFixed(2);
-  const ph = +(h * perPx).toFixed(2);
+  const perPx = PT_PER_INCH / (ppi > 0 ? ppi : PT_PER_INCH), perMm = PT_PER_INCH / MM_PER_INCH;
+  const pw = +(page ? page.w * perMm : w * perPx).toFixed(2);
+  const ph = +(page ? page.h * perMm : h * perPx).toFixed(2);
   const enc = new TextEncoder();
   const parts: Uint8Array<ArrayBuffer>[] = [];
   let len = 0;

@@ -870,9 +870,11 @@
   <!-- The sidebar's rows on the left, what they make on the right. -->
   <div class="sheet-split">
     <div class="rows">
+      <!-- Page is the PDF's alone, and Quality is not the SVG's. -->
       <div class="side-sec">
+        <label class="field"><span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-paper"/></svg>Page</span><button type="button" id="xo-paper" class="field-picker"></button></label>
         <label class="field">
-          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-demosaic"/></svg>Detail</span>
+          <span><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-demosaic"/></svg><span id="xo-detail">Detail</span></span>
           <span class="field-num"><input id="xo-ppi" type="number" min="36" max="1200" step="1"
                  inputmode="numeric" autocomplete="off"><span>ppi</span></span>
         </label>

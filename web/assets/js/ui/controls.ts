@@ -1,8 +1,9 @@
 // Shared control-row builder for the settings panel: the label.field > head +
-// optional output the CSS expects, and the touch slider that lets a panel
-// scroll. Wiring, ids and events stay with the caller.
+// optional output the CSS expects, a pop-up's dropdown, and the touch slider that
+// lets a panel scroll. Wiring, ids and events stay with the caller.
 
-import { capturePointerSafely } from '../util.ts';
+import { capturePointerSafely, makeEl } from '../util.ts';
+import { menuButton, openAnchored } from './menu.ts';
 
 /** The pieces of a row, handed back for the caller to finish. */
 export interface Field {
@@ -37,6 +38,21 @@ export function nameResets(head: HTMLElement, input: HTMLInputElement, to: strin
   name.classList.add('field-reset');
   name.title = `Back to ${to}`;
   name.addEventListener('click', () => { if (!input.disabled) reset(); });
+}
+
+/** A dropdown in a pop-up, as the panel draws one (buildPicker, ui/panel.ts). Answers what redraws its face. */
+export function wirePicker(btn: HTMLButtonElement, options: () => readonly (readonly [value: string, label: string])[],
+  now: () => string, set: (value: string) => void) {
+  const face = () => {
+    const name = makeEl('span', 'field-picker-name');
+    name.textContent = options().find(([value]) => value === now())?.[1] ?? '';
+    btn.replaceChildren(name);
+  };
+  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), options().map(([value, label]) => ({
+    label, check: value === now(), action: () => { set(value); face(); },
+  })), { owner: btn, focus: true }));
+  face();
+  return face;
 }
 
 /** Named stops under a range track (not <datalist> — broken on custom tracks).

@@ -194,7 +194,7 @@ textarea.lp-url {
 #export-opts[data-pick] #xo-flora :nth-child(n + 3) { display: none; }
 /* Room under the rows, even with every one of them on show, for a taller one. */
 @media (min-width: 761px) and (min-height: 700px) and (pointer: fine) {
-  #xo-flora :nth-child(3) { top: calc(100% - 130px); }
+  #xo-flora :nth-child(3) { top: calc(100% - 100px); }
 }
 
 /* Three tiles, then a switch: the same three buttons. */

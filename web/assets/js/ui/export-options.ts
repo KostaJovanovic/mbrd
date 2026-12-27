@@ -9,6 +9,7 @@ import { EXPORT_DEFAULTS, boardPreview, boardShadows, boardTilts, exportSize } f
 import type { ExportOpts } from './snapshot.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { openModal } from './dialog.ts';
+import { wirePicker } from './controls.ts';
 
 /** Which format was asked for. Each keeps its own options. */
 export type ExportKind = 'image' | 'pdf' | 'svg';
@@ -30,6 +31,11 @@ const MARGIN_MAX = 200;
 /** The preview's long edge in CSS pixels, and how long typing may run before it redraws. */
 const PREVIEW_EDGE = 500;
 const SETTLE_MS = 180;
+
+/** The PDF's pages: the board's own size, or a sheet it is fitted on (PAPERS, measure.ts). */
+const PAGES = [['', 'Fit the board'], ['a4', 'A4'], ['a3', 'A3'], ['letter', 'Letter']] as const;
+/** The page the box shows, and what redraws its row once that is wired. */
+let paper = '', paperFace: (() => void) | null = null;
 
 /** The session's working copies, one per format: a picture to send and a PDF to
  *  print want different settings. */
@@ -148,7 +154,9 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   const only = input('xo-only');
   const onlyRow = document.getElementById('xo-only-row');
   const onlyLabel = document.getElementById('xo-only-label');
-  if (!page || !flora || !kinds || !size || !qualityOut || !include || !mount || !caption || !go || !cancel
+  const detail = document.getElementById('xo-detail');
+  const paperBtn = document.getElementById('xo-paper');
+  if (!detail || !(paperBtn instanceof HTMLButtonElement) || !page|| !flora || !kinds || !size || !qualityOut || !include || !mount || !caption || !go || !cancel
       || !ppi || !quality || !margin || !web || !sheet || !grid || !grain || !tilt || !shadows
       || !only || !onlyRow || !onlyLabel) return null;
   const boxes: Record<Mark, HTMLInputElement> = { web, sheet, grid, grain, tilt, shadows };
@@ -176,11 +184,12 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     tilt: boardTilts(),
     shadows: boardShadows(),
   };
-  for (const key of MARKS) {
-    // The <label> wrapping the box is the row.
-    const label = boxes[key].closest('label');
-    if (label) label.hidden = !applies[key];
-  }
+  /** The <label> wrapping a control is its row. */
+  const show = (control: HTMLElement, on: boolean) => {
+    const label = control.closest('label');
+    if (label) label.hidden = !on;
+  };
+  for (const key of MARKS) show(boxes[key], applies[key]);
   include.hidden = onlyRow.hidden && !Object.values(applies).some(Boolean);
 
   // What each format is set to in this box, so going to another and back keeps
@@ -194,6 +203,13 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     margin.value = String(now.margin);
     for (const key of MARKS) boxes[key].checked = now[key];
     only.checked = !!picked.length && onlys[kind];
+    paper = now.paper ?? '';
+    paperFace?.();
+    // What a format does not have is not offered: only the PDF is on a page, and in
+    // an SVG only the parts that are pictures have a detail, and next to no quality.
+    show(paperBtn, kind === 'pdf');
+    show(quality, kind !== 'svg');
+    detail.textContent = kind === 'svg' ? 'Picture detail' : 'Detail';
     go.textContent = kind === 'image' ? 'Save image' : `Save ${kind.toUpperCase()}`;
     for (const btn of kinds.querySelectorAll<HTMLElement>('button')) {
       btn.setAttribute('aria-pressed', String(!picking && btn.dataset.kind === kind));
@@ -212,9 +228,10 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     tilt: boxes.tilt.checked,
     shadows: boxes.shadows.checked,
     only: only.checked && picked.length ? picked : null,
+    paper: kind === 'pdf' ? paper : '',
   });
 
-    // Only margin and checkboxes redraw the preview. A redraw loads every picture,
+    // Only the page, the margin and the checkboxes redraw the preview. A redraw loads every picture,
     // so typing settles first and a stale render is thrown away.
   let drawn = '';
   let generation = 0;
@@ -222,7 +239,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   // Drawing the board holds the page up, so not while the box is moving.
   let moving = true;
   const redraw = (o: ExportOpts) => {
-    const key = JSON.stringify([o.margin, o.web, o.sheet, o.grid, o.grain, o.tilt, o.shadows, !!o.only]);
+    const key = JSON.stringify([o.margin, o.web, o.sheet, o.grid, o.grain, o.tilt, o.shadows, !!o.only, o.paper]);
     if (moving || key === drawn) return;
     drawn = key;
     const mine = ++generation;
@@ -248,8 +265,10 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     redraw(o);
     const out = exportSize(o);
     if (!out) { size.textContent = ''; caption.textContent = ''; return; }
-    const px = `${out.w} × ${out.h} px`;
-    size.textContent = out.capped ? `${px}, held to ${Math.floor(out.ppi)} ppi` : px;
+    // An SVG has no size in pixels.
+    size.textContent = [
+      kind === 'svg' ? '' : `${out.w} × ${out.h} px`, out.capped ? `held to ${Math.floor(out.ppi)} ppi` : '',
+    ].filter(Boolean).join(', ');
     const system = board.settings.units === 'imperial' ? 'imperial' : 'metric';
     // formatSize() at a scale of 1 reads its units as millimetres.
     const mm = (n: number) => n / out.ppi * MM_PER_INCH;
@@ -268,6 +287,11 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
   const settle = (to: HTMLElement | null) => {
     if (onTouch()) { el.tabIndex = -1; el.focus(); } else to?.focus({ preventScroll: true });
   };
+
+  paperFace ??= wirePicker(paperBtn, () => PAGES, () => paper, value => {
+    paper = value;
+    paperBtn.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   let answer: { kind: ExportKind, opts: ExportOpts } | null = null;
   el.toggleAttribute('data-pick', picking);

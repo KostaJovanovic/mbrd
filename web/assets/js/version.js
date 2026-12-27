@@ -1,6 +1,6 @@
 ﻿// Stamped by save.bat on every commit - do not edit these two lines by hand.
-export const COMMIT_COUNT = 1025;
-export const VERSION = '1.0.59';
+export const COMMIT_COUNT = 1026;
+export const VERSION = '1.0.60';
 
 // Commits that are full releases (X.0.0), and middle ones (X.Y.0), ascending.
 // `save.bat crown "message"` appends to the first and its option 8 to the second;

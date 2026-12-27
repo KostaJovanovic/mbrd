@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  exportScale, pixelsPerUnit, ppiOf, buildPdf, EXPORT_DEFAULTS, parseShadows,
+  exportScale, pixelsPerUnit, ppiOf, buildPdf, onPaper, EXPORT_DEFAULTS, parseShadows,
 } from '../web/assets/js/ui/snapshot.ts';
 import { DEFAULT_SCALE, paperMm, toUnits } from '../web/assets/js/measure.ts';
 
@@ -126,4 +126,21 @@ test('the PDF page is the board\'s real size, not its pixel count', () => {
     assert.match(pdf, /\/Width 2480 \/Height 3508/, 'the image keeps every pixel');
     assert.match(pdf, new RegExp(`q ${box[1]} 0 0 ${box[2]} 0 0 cm`), 'and fills the page');
   });
+});
+
+test('a board on a sheet fits inside its margin, and the sheet turns to suit it', () => {
+  for (const [w, h, margin] of [[4000, 900, 10], [900, 4000, 10], [1000, 1000, 0], [300, 200, 500]]) {
+    const { page, per, margin: edge } = onPaper(w, h, 'a4', margin);
+    assert.equal(page.w > page.h, w > h, `${w} x ${h}: the long side along the long side`);
+    const roomW = page.w * per - edge * 2, roomH = page.h * per - edge * 2;
+    assert.ok(roomW >= w - 1e-6 && roomH >= h - 1e-6, `${w} x ${h} fits`);
+    assert.ok(Math.min(roomW - w, roomH - h) < 1e-6, 'and touches on one side');
+    assert.ok(edge / per <= Math.min(margin, 52.5) + 1e-9, 'the margin is the paper’s, and leaves it half');
+  }
+  assert.equal(onPaper(1, 1, '', 0), null);
+});
+
+test('a PDF on A4 is A4 to the point, whatever its pixels round to', async () => {
+  const pdf = await buildPdf(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), 3509, 2481, 300, paperMm('a4', true)).text();
+  assert.match(pdf, /\/MediaBox \[0 0 841\.89 595\.28\]/);
 });

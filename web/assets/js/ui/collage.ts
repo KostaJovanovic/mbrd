@@ -13,7 +13,7 @@ import { surface, surfaceToBlob, type Surface } from '../canvas/surface.ts';
 import { platform } from '../platform/platform.ts';
 import { cutoutSmalls, cutoutsNow } from '../storage/cutouts.ts';
 import { addCutouts, fromFiles, openCutouts, readyCutouts, takePictures } from './cutout-box.ts';
-import { menuButton, openAnchored } from './menu.ts';
+import { wirePicker } from './controls.ts';
 import { attachZoomPan } from './zoom-pan.ts';
 import { PIECE_SHEETS, type PieceBox } from './collage-pieces.ts';
 import {
@@ -599,21 +599,6 @@ async function whirl(mount: HTMLElement) {
 // ---------------------------------------------------------------------------
 // The box
 // ---------------------------------------------------------------------------
-
-/** A dropdown as the panel draws one (buildPicker, ui/panel.ts). Answers what redraws its face. */
-function wirePicker(btn: HTMLButtonElement, options: () => readonly (readonly [value: string, label: string])[],
-  now: () => string, set: (value: string) => void) {
-  const face = () => {
-    const name = makeEl('span', 'field-picker-name');
-    name.textContent = options().find(([value]) => value === now())?.[1] ?? '';
-    btn.replaceChildren(name);
-  };
-  menuButton(btn, () => openAnchored(btn.getBoundingClientRect(), options().map(([value, label]) => ({
-    label, check: value === now(), action: () => { set(value); face(); },
-  })), { owner: btn, focus: true }));
-  face();
-  return face;
-}
 
 /** A button that does one thing pressed, and another for as long as it is held, by finger, mouse or key. */
 function wireHold(btn: HTMLButtonElement, pressed: () => void, held: () => void, letGo: () => void) {
