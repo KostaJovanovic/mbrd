@@ -1,6 +1,6 @@
-// The transfer file: every board, the cut-outs and the settings in one .mbrd, made
-// on the website and opened in an app. A ZIP of packed boards with a manifest whose
-// `requires` stops an older app (research/docs/mbrd-format.md). This is the file
+// The transfer file: every board, the cut-outs and the settings in one .mbrd_trnsfr,
+// made on the website and opened in an app. A ZIP of packed boards with a manifest
+// whose `requires` stops an older app (research/docs/mbrd-format.md). This is the file
 // alone; storage.ts makes and opens one, since it knows the shelf and the folder.
 // It is as foreign as any file: each value is held to a shape here before use.
 
@@ -15,6 +15,11 @@ import type { ZipEntry } from './zip.ts';
 
 /** The name in `requires`. A build without this file refuses it with "update mbrd". */
 export const TRANSFER = 'transfer';
+
+/** What the file ends in. looksLikeMbrd() and each app's way in (desktop/argv.mts,
+ *  files.ts, installer.nsh, electron-builder.yml, MbrdNames.java and the Android
+ *  manifest) spell it too; tests/transfer.test.js holds them to this. */
+export const TRANSFER_EXT = '.mbrd_trnsfr';
 
 /** The boards of one file, at most, and a board larger than this has a file to itself.
  *  Under LIMITS.archive (zip.ts), so opening one asks nothing. */

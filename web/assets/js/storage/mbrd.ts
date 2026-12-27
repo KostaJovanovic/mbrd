@@ -907,9 +907,10 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
   return { manifest, board, thumb: thumbnailIn(files) };
 }
 
-/** Cheap sniff so a wrong-extension drop fails with a useful message. */
+/** Cheap sniff so a wrong-extension drop fails with a useful message. A transfer
+ *  (transfer.ts) counts: openFile() tells the two apart by what is inside. */
 export function looksLikeMbrd(file: File) {
-  return /\.mbrd$/i.test(file.name) || file.type === MIME;
+  return /\.mbrd(?:_trnsfr)?$/i.test(file.name) || file.type === MIME;
 }
 
 const ALREADY_COMPRESSED = /^(image\/(?!svg|bmp|x-)|video\/|audio\/)|zip|gzip|compressed/i;

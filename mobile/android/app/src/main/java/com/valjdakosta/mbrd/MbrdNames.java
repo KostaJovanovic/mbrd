@@ -88,10 +88,18 @@ final class MbrdNames {
     /** ".mbrd" for "a.mbrd", "" when there is none. */
     static String extension(String name) {
         int dot = name.lastIndexOf('.');
-        return dot > 0 && name.length() - dot <= 10 ? name.substring(dot) : "";
+        return dot > 0 && name.length() - dot <= TRANSFER_EXT.length() ? name.substring(dot) : "";
     }
 
     private static final String BOARD_EXT = ".mbrd";
+    /** The website's Transfer all to app (storage/transfer.ts), the longest
+     *  ending known here. */
+    private static final String TRANSFER_EXT = ".mbrd_trnsfr";
+
+    static boolean isTransfer(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(TRANSFER_EXT);
+    }
+
     private static final Pattern DEVICE = Pattern.compile("^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$", Pattern.CASE_INSENSITIVE);
 
     /**

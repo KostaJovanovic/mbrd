@@ -23,6 +23,11 @@ test('an absolute board and a file URL keep their place', () => {
   assert.deepEqual(boardsIn([pathToFileURL(abs).href], cwd), [abs]);
 });
 
+test('the website\'s transfer file is taken as a board is', () => {
+  assert.deepEqual(boardsIn(['mbrd', 'mbrd transfer.mbrd_trnsfr'], cwd), [resolve(cwd, 'mbrd transfer.mbrd_trnsfr')]);
+  assert.deepEqual(boardsIn(['x.mbrd_other', 'x.mbrd-tmp'], cwd), []);
+});
+
 test('flags and other files are not boards', () => {
   assert.deepEqual(boardsIn(['--inspect', '-x.mbrd', 'notes.txt', '.', '/usr/bin/mbrd'], cwd), []);
 });

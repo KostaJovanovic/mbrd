@@ -173,7 +173,8 @@ asks again. The first run with the grant moves the private store across.
   copy of it: only which file it is and where the view was. **Save as** asks for a
   name and asks again before it replaces a file. **Open** copies a board from
   anywhere into the board folder, `name (2).mbrd` on a clash, except a board
-  already there, which opens in place. **Import** copies nothing: each picture,
+  already there, which opens in place. The website's `.mbrd_trnsfr` is copied
+  into the cache instead, and deleted after a day. **Import** copies nothing: each picture,
   clip or document is a token, and its bytes go into the store.
 - The page never names a path the plugins did not produce (`checked()` in
   `MbrdFiles`): a `.mbrd` file directly in a board folder and not hidden, so

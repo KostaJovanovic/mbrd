@@ -50,7 +50,8 @@ import java.util.concurrent.Executors;
  *
  * A file goes to the page as a token, which the bridge fetches from
  * /__mbrd/file/<token>. pickOpen copies a board from anywhere into this run's
- * folder, "name (2).mbrd" on a clash. pickImport streams the pictures, clips and
+ * folder, "name (2).mbrd" on a clash, and a transfer into the cache, since it is
+ * read once and is no board. pickImport streams the pictures, clips and
  * documents it is given and copies nothing: their bytes go into the store.
  */
 @CapacitorPlugin(name = "MbrdFiles")
@@ -117,6 +118,8 @@ public class MbrdFiles extends Plugin {
         for (File root : MbrdRoot.boardRoots()) {
             if (MbrdNames.isFolderBoard(root, file)) return file;
         }
+        // A transfer that waited for an update is asked for by a new process.
+        if (MbrdNames.isTransfer(file.getName()) && MbrdRoot.transfers().getCanonicalFile().equals(file.getParentFile())) return file;
         throw new IOException("that file was not opened by this app");
     }
 
@@ -316,18 +319,19 @@ public class MbrdFiles extends Plugin {
 
     /** The board as a file in this run's folder: itself, or the same-named file
      *  with the same bytes (so a file manager's URI does not make "(2)" on
-     *  every tap), else a copy. */
+     *  every tap), else a copy. A transfer's copy goes in the cache. */
     private static File adopt(Context ctx, Uri uri) throws IOException {
         File direct = directFile(ctx, uri);
         if (direct != null) return direct;
         String name = displayName(ctx, uri);
-        boolean named = name.toLowerCase(Locale.ROOT).endsWith(BOARD_EXT);
+        boolean transfer = MbrdNames.isTransfer(name);
+        boolean named = transfer || name.toLowerCase(Locale.ROOT).endsWith(BOARD_EXT);
         // The ZIP magic decides only for a name with no extension, as in
         // incoming(): every .zip, .docx and .apk starts with it.
         if (!named && !(MbrdNames.extension(name).isEmpty() && isZip(ctx, uri))) {
             throw new IOException(name + " is not an mbrd board");
         }
-        File dir = MbrdRoot.boards();
+        File dir = transfer ? MbrdRoot.transfers() : MbrdRoot.boards();
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         String safe = MbrdNames.safeName(name, "board" + BOARD_EXT);
@@ -417,6 +421,7 @@ public class MbrdFiles extends Plugin {
         String mime = ctx.getContentResolver().getType(uri);
         if (mime == null) mime = intentType == null ? "" : intentType;
         boolean board = name.toLowerCase(Locale.ROOT).endsWith(BOARD_EXT)
+            || MbrdNames.isTransfer(name)
             || BOARD_MIME.equals(mime)
             || (MbrdNames.extension(name).isEmpty() && isZip(ctx, uri));
         if (board) {

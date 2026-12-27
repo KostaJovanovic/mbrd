@@ -104,6 +104,18 @@ public class MbrdNamesTest {
         assertFalse(MbrdNames.isFolderBoard(root, new File("/storage/emulated/0/Documents/x.mbrd")));
     }
 
+    /** The website's transfer file keeps its ending through a clash, and is never
+     *  a board of the folder. */
+    @Test
+    public void aTransferIsNoBoard() {
+        File root = new File("/storage/emulated/0/Documents/mbrd");
+        String name = "mbrd transfer 2026-12-27.mbrd_trnsfr";
+        assertTrue(MbrdNames.isTransfer(name));
+        assertFalse(MbrdNames.isTransfer("Summer.mbrd"));
+        assertEquals(".mbrd_trnsfr", MbrdNames.extension(name));
+        assertFalse(MbrdNames.isFolderBoard(root, new File(root, name)));
+    }
+
     /** MbrdBoards' bin counts from the time in the name, which shared storage
      *  cannot refuse as it can refuse setLastModified(). */
     @Test

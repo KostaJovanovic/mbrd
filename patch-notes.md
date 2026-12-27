@@ -192,8 +192,8 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 921 - 1022
-date: 25 - 26 December 2026
+commits: 921 - 1023
+date: 25 - 27 December 2026
 letters: v1.0
 
 This is mbrd 1.0. It has a new look: plain greys until the board has photos to

@@ -71,6 +71,8 @@ export const checked = (path: unknown): string => {
 };
 
 const BOARD_FILTER = [{ name: 'mbrd board', extensions: ['mbrd'] }];
+// Open takes the website's transfer file too (storage/transfer.ts); Save never makes one.
+const OPEN_FILTER = [{ name: 'mbrd board', extensions: ['mbrd', 'mbrd_trnsfr'] }];
 
 // Friendly names for three catalogue categories.
 const OUR_WORD = new Map([
@@ -126,7 +128,7 @@ function open(win: BrowserWindow | null, options: Electron.OpenDialogOptions) {
 
 // Both board dialogs start in the boards folder (boards.ts), which main hands in.
 export async function pickOpen(win: BrowserWindow | null, home = ''): Promise<Handed | null> {
-  const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters: BOARD_FILTER };
+  const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters: OPEN_FILTER };
   if (home) options.defaultPath = home;
   const { canceled, filePaths } = await open(win, options);
   const path = filePaths[0];

@@ -56,6 +56,10 @@
                 <data android:pathPattern=".*\\..*\\.mbrd" />
                 <data android:pathPattern=".*\\..*\\..*\\.mbrd" />
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.mbrd" />
+                <data android:pathPattern=".*\\.mbrd_trnsfr" />
+                <data android:pathPattern=".*\\..*\\.mbrd_trnsfr" />
+                <data android:pathPattern=".*\\..*\\..*\\.mbrd_trnsfr" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.mbrd_trnsfr" />
             </intent-filter>
 
             <!-- "Share to mbrd": a board opens, everything else lands as cards,

@@ -7,13 +7,13 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The .mbrd files in `argv`, named in full. Flags and the executable are
- *  skipped. A Linux launcher can hand a file:// URL, since the .deb's desktop
+/** The .mbrd and .mbrd_trnsfr files in `argv`, named in full. Flags and the
+ *  executable are skipped. A Linux launcher can hand a file:// URL, since the .deb's desktop
  *  entry takes %U, so one is turned back into its path. */
 export function boardsIn(argv: readonly string[], cwd: string): string[] {
   const out: string[] = [];
   for (const arg of argv) {
-    if (arg.startsWith('-') || !/\.mbrd$/i.test(arg)) continue;
+    if (arg.startsWith('-') || !/\.mbrd(?:_trnsfr)?$/i.test(arg)) continue;
     if (!/^file:\/\//i.test(arg)) { out.push(resolve(cwd, arg)); continue; }
     try { out.push(fileURLToPath(arg)); } catch { /* not a local file: skipped */ }
   }

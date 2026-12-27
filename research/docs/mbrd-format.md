@@ -210,8 +210,9 @@ the gate shipped refuses the file instead, with "update mbrd". See
 
 **The second: `transfer`** (December 2026). Not a board but everything somebody
 has on the website, in one file for the apps (`storage/transfer.ts`, made by
-*Transfer all to app*). It ends in `.mbrd` because that is the one ending the
-apps open from a double-click. Inside, beside `mimetype` and `manifest.json`:
+*Transfer all to app*). It ends in `.mbrd_trnsfr`, so nobody takes it for a
+board; the first ones ended in `.mbrd` and still open, because a reader goes by
+`requires` and not by the name. Inside, beside `mimetype` and `manifest.json`:
 
 | entry | what |
 | ----- | ---- |

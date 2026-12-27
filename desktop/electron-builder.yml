@@ -98,6 +98,12 @@ mac:
       description: mbrd board
       mimeType: application/vnd.mbrd+zip
       role: Editor
+    # The website's Transfer all to app (web/assets/js/storage/transfer.ts).
+    - ext: mbrd_trnsfr
+      name: mbrd transfer
+      description: mbrd transfer
+      mimeType: application/vnd.mbrd.transfer+zip
+      role: Viewer
   # No Apple Developer ID yet. null makes electron-builder skip signing, and
   # scripts/after-pack.cjs signs ad-hoc instead, so macOS offers Open Anyway
   # in Privacy & Security rather than calling the app damaged. Remove both once
@@ -148,9 +154,14 @@ linux:
       name: mbrd board
       description: mbrd board
       mimeType: application/vnd.mbrd+zip
+    # A type of its own, because a type has one description and two would clash.
+    - ext: mbrd_trnsfr
+      name: mbrd transfer
+      description: mbrd transfer
+      mimeType: application/vnd.mbrd.transfer+zip
   desktop:
     entry:
-      MimeType: application/vnd.mbrd+zip
+      MimeType: application/vnd.mbrd+zip;application/vnd.mbrd.transfer+zip
 
 appImage:
   # The version in the name. updates.ts finds the AppImage by the part before it

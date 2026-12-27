@@ -7,18 +7,19 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { memoryStore } from './helpers.js';
 import { fakeDesktop, at, nameOf } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { libraryIndex, putLibraryBoard } from '../web/assets/js/storage/library.ts';
-import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
+import { looksLikeMbrd, packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   addCutout, addCutGroup, bringCutouts, cutoutPicture, cutoutsToMove, loadCutouts, removeCutouts,
 } from '../web/assets/js/storage/cutouts.ts';
 import { writeZip } from '../web/assets/js/storage/zip.ts';
-import { inParts, isTransfer, packTransfer, readTransfer } from '../web/assets/js/storage/transfer.ts';
+import { TRANSFER_EXT, inParts, isTransfer, packTransfer, readTransfer } from '../web/assets/js/storage/transfer.ts';
 import {
   adoptFolder, initStorage, mergeBoardFile, openFile, setPrompt,
 } from '../web/assets/js/storage/storage.ts';
@@ -42,7 +43,7 @@ async function packed(title, text = title) {
 }
 const moved = async (id, title, text) => ({ id, title, at: 1000, thumb: 'data:image/png;base64,AA', blob: await packed(title, text) });
 const none = { open: null, cuts: null, settings: {} };
-const fileOf = (blob, name = 'mbrd transfer.mbrd') => new File([blob], name);
+const fileOf = (blob, name = 'mbrd transfer' + TRANSFER_EXT) => new File([blob], name);
 const boardFiles = () => [...disk.keys()].map(nameOf).sort();
 const textIn = async path => (await unpackBoard(new File([disk.get(path)], nameOf(path)))).board.items[0].meta.text.replace('# ', '');
 
@@ -82,6 +83,19 @@ test('a build that does not know the file refuses it with "update mbrd"', async 
   assert.equal(await isTransfer(new Blob(['not a zip at all, only some words'])), false);
   // unpackBoard() is what every released build opens a .mbrd with.
   await assert.rejects(unpackBoard(blob), /transfer.*update mbrd/);
+});
+
+test('every app’s way in spells the ending as the website writes it', () => {
+  const android = '../mobile/android/app/src/main/';
+  for (const file of [
+    '../desktop/argv.mts', '../desktop/files.ts', '../desktop/installer.nsh', '../desktop/electron-builder.yml',
+    android + 'AndroidManifest.xml', android + 'java/com/valjdakosta/mbrd/MbrdNames.java',
+  ]) {
+    // argv.mts has the two endings in one pattern.
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8').replace('mbrd(?:_trnsfr)?', 'mbrd_trnsfr');
+    const code = text.split('\n').filter(l => !/^\s*(?:\/\/|\/?\*|;|#)/.test(l)).join('\n');
+    assert.ok(code.includes(TRANSFER_EXT.slice(1)), `${file} does not take ${TRANSFER_EXT}`);
+  }
 });
 
 let kitchen;
@@ -230,7 +244,9 @@ test('the website packs its shelf and the board on screen, and does not open the
     prefs.set('mbrd.quality', 'low');
     assert.equal(await web.transferAll(), true);
     assert.equal(saved.length, 1);
-    assert.match(link.download, /^mbrd transfer \d{4}-\d\d-\d\d\.mbrd$/);
+    assert.match(link.download, /^mbrd transfer \d{4}-\d\d-\d\d\.mbrd_trnsfr$/);
+    // No type either: that is how a file dropped on the app from Explorer arrives.
+    assert.equal(looksLikeMbrd(new File([saved[0]], link.download)), true);
     const read = await readTransfer(saved[0]);
     assert.deepEqual(read.boards.map(b => b.title), ['Here now', 'Shelved']);
     assert.equal(read.open, read.boards[0].id);

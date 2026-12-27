@@ -29,6 +29,7 @@ final class MbrdRoot {
 
     private static volatile File boards;
     private static volatile File privateBoards;
+    private static volatile File transfers;
     private static volatile boolean shared;
     private static volatile CountDownLatch ready = new CountDownLatch(0);
 
@@ -55,6 +56,11 @@ final class MbrdRoot {
      */
     static synchronized void use(Context ctx, boolean publicRoot) {
         privateBoards = new File(ctx.getFilesDir(), "mbrd");
+        transfers = new File(ctx.getCacheDir(), "transfers");
+        // A day: one can be waiting for an update, to be opened after it.
+        File[] stale = transfers.listFiles(f -> System.currentTimeMillis() - f.lastModified() > 24L * 60 * 60 * 1000);
+        if (stale != null) for (File f : stale) //noinspection ResultOfMethodCallIgnored
+            f.delete();
         shared = publicRoot;
         boards = publicRoot ? publicBoards() : privateBoards;
         File to = new File(boards, ".store");
@@ -211,6 +217,12 @@ final class MbrdRoot {
         }
         if (boards == null) throw new IllegalStateException("BoardActivity has not picked a folder yet");
         return boards;
+    }
+
+    /** Where an opened transfer is copied, up to 700 MB: the cache, which use()
+     *  empties of old ones and Android may empty when it needs the room. */
+    static File transfers() {
+        return transfers;
     }
 
     static File store() {

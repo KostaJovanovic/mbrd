@@ -76,17 +76,35 @@ ManifestDPIAware true
   !endif
 !endif
 
-; Removes .mbrd only while it still points at this copy, so neither an
+; One ending for this copy: EXT opens with it, as the type CLASS called NAME.
+!macro mbrdAssociateOne EXT CLASS NAME
+  WriteRegStr HKCU "Software\Classes\${EXT}" "" "${CLASS}"
+  WriteRegStr HKCU "Software\Classes\${CLASS}" "" "${NAME}"
+  WriteRegStr HKCU "Software\Classes\${CLASS}\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Classes\${CLASS}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+!macroend
+
+; Removes an ending only while it still points at this copy, so neither an
 ; unticked box nor an uninstall takes it away from another copy or program.
-!macro mbrdUnassociate
-  ReadRegStr $0 HKCU "Software\Classes\mbrd.board\shell\open\command" ""
+!macro mbrdUnassociateOne EXT CLASS
+  ReadRegStr $0 HKCU "Software\Classes\${CLASS}\shell\open\command" ""
   ${if} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
-    DeleteRegKey HKCU "Software\Classes\mbrd.board"
-    ReadRegStr $1 HKCU "Software\Classes\.mbrd" ""
-    ${if} $1 == "mbrd.board"
-      DeleteRegKey HKCU "Software\Classes\.mbrd"
+    DeleteRegKey HKCU "Software\Classes\${CLASS}"
+    ReadRegStr $1 HKCU "Software\Classes\${EXT}" ""
+    ${if} $1 == "${CLASS}"
+      DeleteRegKey HKCU "Software\Classes\${EXT}"
     ${endif}
   ${endif}
+!macroend
+
+; The boards, and the website's Transfer all to app.
+!macro mbrdAssociate
+  !insertmacro mbrdAssociateOne ".mbrd" "mbrd.board" "mbrd board"
+  !insertmacro mbrdAssociateOne ".mbrd_trnsfr" "mbrd.transfer" "mbrd transfer"
+!macroend
+!macro mbrdUnassociate
+  !insertmacro mbrdUnassociateOne ".mbrd" "mbrd.board"
+  !insertmacro mbrdUnassociateOne ".mbrd_trnsfr" "mbrd.transfer"
 !macroend
 
 ; SHCNE_ASSOCCHANGED, so Explorer shows the new icon and handler at once.
@@ -137,10 +155,7 @@ ManifestDPIAware true
   !ifndef BUILD_UNINSTALLER
     WriteRegStr HKCU "Software\mbrd" "AssociateMbrd" "$mbrdAssociate"
     ${if} $mbrdAssociate == "1"
-      WriteRegStr HKCU "Software\Classes\.mbrd" "" "mbrd.board"
-      WriteRegStr HKCU "Software\Classes\mbrd.board" "" "mbrd board"
-      WriteRegStr HKCU "Software\Classes\mbrd.board\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
-      WriteRegStr HKCU "Software\Classes\mbrd.board\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+      !insertmacro mbrdAssociate
     ${else}
       !insertmacro mbrdUnassociate
     ${endif}

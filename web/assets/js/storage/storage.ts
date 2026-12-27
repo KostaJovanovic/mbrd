@@ -32,7 +32,7 @@ import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
 import {
-  isTransfer, readTransfer, packTransfer, inParts, boardPrint, settingsNow, applySettings,
+  TRANSFER_EXT, isTransfer, readTransfer, packTransfer, inParts, boardPrint, settingsNow, applySettings,
 } from './transfer.ts';
 import { bringCutouts, cutoutsToMove } from './cutouts.ts';
 import { freezePrefs } from '../prefs.ts';
@@ -1228,7 +1228,7 @@ export async function transferAll(): Promise<boolean> {
       const blob = await packTransfer({
         boards: part, open: i ? null : open, cuts: i ? null : cuts, settings: i ? {} : settingsNow(),
       });
-      await saveBlob(blob, `mbrd transfer ${day}${parts.length > 1 ? ` ${i + 1} of ${parts.length}` : ''}.mbrd`);
+      await saveBlob(blob, `mbrd transfer ${day}${parts.length > 1 ? ` ${i + 1} of ${parts.length}` : ''}${TRANSFER_EXT}`);
     }
     toast(parts.length > 1
       ? `Saved ${parts.length} files. Open each of them in the mbrd app`
