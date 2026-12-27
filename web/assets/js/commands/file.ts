@@ -256,6 +256,13 @@ export function fileCommands() {
       console.info('[mbrd] history:', { undo, redo, next: { undo: undoLabel, redo: redoLabel },
         weight: historyWeight() });
     },
+    openData: async () => {
+      try {
+        await platform.files.openData?.();
+      } catch (err) {
+        failed('Could not open the folder', err);
+      }
+    },
     // Browser: keep in IDB. Desktop: write the .mbrd file.
     save: () => isDesktop() ? exportBoard({ save: true }) : saveWithCooldown(),
     saveAs: async () => { if (await confirmEmptyExport()) await exportBoard({ pickNew: true, save: true }); },

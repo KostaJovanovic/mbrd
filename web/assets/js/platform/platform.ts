@@ -51,6 +51,8 @@ export interface BoardFolder {
 export interface FilesPort {
   /** The boards folder. Null on the web, where a board lives in the browser. */
   folder: BoardFolder | null;
+  /** Desktop only: open the app's own data folder in the file manager. */
+  openData?: (() => Promise<void>) | undefined;
   /** Whether a real save-file picker exists (false on Safari/Firefox). */
   canPick(): boolean;
   pickOpen(spec: PickSpec): Promise<{ file: File, ref: DocumentRef }>;

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     exists: (path: string) => invoke('files:exists', path),
     // The shelf's "Earlier versions": the rolling copies of one board, newest first.
     versions: (path: string) => invoke('files:versions', path),
+    openData: () => invoke('files:openData'),
   },
 
   // The boards folder (boards.ts): Documents/mbrd, where every board is a file.

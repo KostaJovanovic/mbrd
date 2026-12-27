@@ -42,6 +42,9 @@ export interface Bridge {
     /** The rolling copies of one board, newest first. Optional: a shell from
      *  before them has none, and the shelf offers no earlier versions. */
     versions?(path: string): Promise<BoardVersion[]>;
+    /** Open the app's own data folder. Absent on Android, where that folder is
+     *  closed to every file manager. */
+    openData?(): Promise<void>;
   };
   /** The boards folder: desktop/boards.ts, and MbrdBoards.java on Android. */
   boards: {
@@ -212,6 +215,7 @@ function electronFolder(bridge: Bridge): BoardFolder {
 function electronFiles(bridge: Bridge): FilesPort {
   return {
     folder: electronFolder(bridge),
+    openData: bridge.files.openData,
     canPick: () => true,
 
     async pickOpen(_spec: PickSpec) {

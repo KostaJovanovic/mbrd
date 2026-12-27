@@ -715,6 +715,12 @@ function viewAction(what: ViewAction): void {
   }
 }
 
+/** Settings > Debug > Show in folder. */
+async function openData(): Promise<void> {
+  const err = await shell.openPath(app.getPath('userData'));
+  if (err) throw new Error(err);
+}
+
 /** Help > Where My Data Is Stored. A portable copy promises to leave the
  * computer as it found it, and this makes that checkable. */
 function showData(): void {
@@ -1034,6 +1040,7 @@ function wireFiles(): void {
   ipcMain.handle('files:read', (_e, path: unknown) => files.read(path));
   ipcMain.handle('files:exists', (_e, path: unknown) => files.exists(path));
   ipcMain.handle('files:versions', (_e, path: unknown) => files.versions(path));
+  ipcMain.handle('files:openData', () => openData());
   ipcMain.handle('boards:list', () => boards.list());
   ipcMain.handle('boards:create', (_e, suggested: unknown, data: unknown) => boards.create(suggested, data));
   ipcMain.handle('boards:rename', (_e, path: unknown, suggested: unknown) => boards.rename(path, suggested));

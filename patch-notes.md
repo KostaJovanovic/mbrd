@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1038
+commits: 800 - 1039
 date: 2 - 27 December 2026
 letters: v1.0
 
@@ -373,6 +373,7 @@ more:
 - [new] **Cut-outs are cleaner.** The first one downloads a finer model, about
   220 MB, and keeps it; the small one still works until then and offline.
   Cut-outs made with the small model are made again.
+- [new] **`Show in folder` in Debug** opens the folder where the app keeps its data.
 - [fix] **`Ctrl+R` saves first.**
 - [fix] **Two saves of one board take turns,** so the older can no longer land
   last, and a save Windows refuses for a moment is tried again.

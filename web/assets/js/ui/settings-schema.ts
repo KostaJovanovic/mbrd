@@ -37,7 +37,7 @@ import {
 import { canShareLink } from '../storage/cloud/provider.ts';
 import { syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, cloudProviders } from '../storage/cloud/cloud.ts';
-import { isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates } from '../platform/platform.ts';
+import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
 import type { UpdateOffer } from '../platform/platform.ts';
 
@@ -789,6 +789,10 @@ export const SECTIONS: Section[] = [
       // live number current. It answers in a toast and the console.
       { type: 'buttons', advanced: true, buttons: [
         { cmd: 'history-state', label: 'How much can be undone' },
+      ] },
+      { type: 'buttons', advanced: true, when: () => !!platform.files.openData, buttons: [
+        { cmd: 'open-data', label: 'Show in folder',
+          title: () => 'Open the folder where this app keeps its data' },
       ] },
       // Outside the fold, so always last; three presses arm it (armClear).
       { type: 'buttons', belowFold: true, buttons: [
