@@ -233,19 +233,14 @@
   pointer-events: none;
 }
 
-/* Stand in for #grid-ink and #axis-ink while the view moves (holdGrid() in
+/* Stands in for #grid-ink and #axis-ink while the view moves (holdGrid() in
    canvas/grid.ts). Deliberately not composited - see there. */
 #grid-hold {
   position: fixed;
   pointer-events: none;
-}
-#axis-hold {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
   overflow: hidden;
 }
-#axis-hold > i { position: absolute; left: 0; top: 0; }
+#grid-hold > i { position: absolute; left: 0; top: 0; }
 /* As #viewport, which they are not in (mobile.css). */
 :root[data-board-mode="mobile"] :is(#grid-ink, #grid-hold) { visibility: hidden; }
 
@@ -320,12 +315,12 @@
   white-space: nowrap;
 }
 
-/* World axes in screen space, device-pixel-snapped. See canvas/grid.ts. */
+/* World axes in screen space, device-pixel-snapped. canvas/grid.ts writes the
+   size: #viewport's, which the docked Timeline shortens. */
 #axis-ink {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  left: 0;
+  top: 0;
   pointer-events: none;
 }
 

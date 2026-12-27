@@ -184,26 +184,24 @@ export function paintGrid(vp: Viewport) {
 
 // The held grid. A canvas is a composited layer, and under a moving board
 // (_pin() in viewport.ts) that splits it into a layer per card, which runs a
-// phone out of tile memory. So during a gesture the canvases come off, a <div>
-// carries the grid as SVG tiles (no viewBox, so marks never stretch) and another
-// the axes as two bars, each where its canvas is: the wallpaper lies between.
+// phone out of tile memory. So during a gesture the canvases come off and a <div>
+// in their place carries the grid as SVG tiles (no viewBox, so marks never
+// stretch) and the axes as two bars.
 // Screen-sized and outside #world on purpose: inside it, marks fill
 // every tile of the pinned layer. Below Full quality only.
 
 /** The stand-in while a gesture is on; null when none is up. */
 let held: {
   node: HTMLElement;
-  axes: HTMLElement;
   bars: HTMLElement[];
 } | null = null;
 
 function holdGrid(vp: Viewport) {
   if (held) return;
   const grid = ensureCanvas(vp.el), axis = ensureAxisCanvas(vp.el);
-  const node = document.createElement('div'), axes = document.createElement('div');
+  const node = document.createElement('div');
   node.id = 'grid-hold';
-  axes.id = 'axis-hold';
-  for (const div of [node, axes]) div.setAttribute('aria-hidden', 'true');
+  node.setAttribute('aria-hidden', 'true');
   if (board.settings.grid) {
     // Majors first, so they paint on top - as paintGrid() lists them.
     const ink = gridInk();
@@ -218,16 +216,15 @@ function holdGrid(vp: Viewport) {
       bar.style.width = across ? '100%' : `${AXIS_PX}px`;
       bar.style.height = across ? `${AXIS_PX}px` : '100%';
       bar.style.background = gridInk().axis;
-      axes.append(bar);
+      node.append(bar);
       bars.push(bar);
       // Cancelled in releaseGrid().
       carried(bar);
     }
   }
   grid.after(node);
-  axis.after(axes);
   grid.style.display = axis.style.display = 'none';
-  held = { node, axes, bars };
+  held = { node, bars };
 }
 
 /** Lay the stand-in on this frame's view: its box, its tiles' size and offset, the two bars. */
@@ -257,7 +254,6 @@ function releaseGrid(vp: Viewport) {
   // A paused animation is never let go of by itself, and holds its bar with it.
   for (const bar of held?.bars ?? []) for (const hold of bar.getAnimations()) hold.cancel();
   held?.node.remove();
-  held?.axes.remove();
   held = null;
   ensureCanvas(vp.el).style.display = ensureAxisCanvas(vp.el).style.display = '';
   // The canvases still hold the frame the gesture started from.
@@ -310,7 +306,11 @@ function paintAxes(vp: Viewport) {
   const W = canvas.width, H = canvas.height;
 
   // Resize blanks the bitmap; null = "not drawn" (negative rows are valid positions)
-  if (axisWas.w !== W || axisWas.h !== H) axisWas = { x: null, y: null, t: 0, w: W, h: H };
+  if (axisWas.w !== W || axisWas.h !== H) {
+    axisWas = { x: null, y: null, t: 0, w: W, h: H };
+    canvas.style.width = `${vp.width}px`;
+    canvas.style.height = `${vp.height}px`;
+  }
   // Clear to whole pixel — fractional clearRect leaves ghost stripes
   if (axisWas.y !== null) ctx.clearRect(0, Math.floor(axisWas.y), W, Math.ceil(Number(axisWas.t)) + 1);
   if (axisWas.x !== null) ctx.clearRect(Math.floor(axisWas.x), 0, Math.ceil(Number(axisWas.t)) + 1, H);
@@ -341,12 +341,10 @@ function makeInkCanvas(id: string): InkCanvas {
 }
 
 function ensureAxisCanvas(el: HTMLElement): InkCanvas {
-  let canvas = el.querySelector<InkCanvas>(':scope > #axis-ink');
+  let canvas = el.parentElement!.querySelector<InkCanvas>(':scope > #axis-ink');
   if (!canvas) {
     canvas = makeInkCanvas('axis-ink');
-    // Insert before #world so axes sit under items
-    const world = el.querySelector(':scope > #world');
-    if (world) el.insertBefore(canvas, world); else el.append(canvas);
+    ensureCanvas(el).after(canvas);
     axisWas = { x: -1, y: -1, w: 0, h: 0 };
   }
   return canvas;

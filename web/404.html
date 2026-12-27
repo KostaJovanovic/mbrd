@@ -253,6 +253,10 @@
 <!-- Grid lattice. Drawn, not tiled — see canvas/grid.js. Outside #viewport, to
      be under the wallpaper while the cards are over it. -->
 <canvas id="grid-ink" aria-hidden="true"></canvas>
+<!-- World axes, under the wallpaper too. Canvas, not 1px divs — a CSS px is not
+     always one device pixel, so a div axis can round to 0 and blink out during
+     pan. Separate from the grid (grid leaves out the mark where they cross). -->
+<canvas id="axis-ink" aria-hidden="true"></canvas>
 
 <!-- The pieces at the window's edges at Softish (ui/wallpaper.ts). Before
      #grain, so the grain prints over them as it does over the paper. -->
@@ -270,12 +274,8 @@
   <div id="mobile-surround" aria-hidden="true"></div>
   <!-- Mobile sheet. Positioned by canvas/mobile-frame.js. -->
   <div id="mobile-board-frame" aria-hidden="true"></div>
-  <!-- Paper overlay: under the axes. See canvas/paper.js. -->
+  <!-- Paper overlay. See canvas/paper.js. -->
   <div id="paper" hidden aria-hidden="true"><span id="paper-label"></span></div>
-  <!-- World axes. Canvas, not 1px divs — a CSS px is not always one device
-       pixel, so a div axis can round to 0 and blink out during pan. Separate
-       from the grid (grid leaves out the mark where they cross). -->
-  <canvas id="axis-ink" aria-hidden="true"></canvas>
   <!-- Mobile masthead: board name in a 3:2 band above the strip edge. h2 (not
        h1) because it is a document name, not the app name, and is empty until
        a board loads. -->

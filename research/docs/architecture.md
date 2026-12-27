@@ -1989,7 +1989,7 @@ number is a claim about the whole screen.
 | 20 | `#corner`, `#toolbar`, `#pen-bar`, `#board-path`, `#nowplaying`; `#drawer-dock`; `#timeline-strip` | `chrome.css`; `drawer.css`; `timeline.css` |
 | 18, 19 | `#wallpaper` and its editor, only while a wallpaper is edited | `wallpaper.css` |
 | 2 | `#mobile-feed`, `#mobile-playlist` | `mobile.css` |
-| *auto* | `#viewport`, then `#grain`, `#wallpaper`, the grid's dots (`#grid-ink`, `#grid-hold` while the view moves), then the paper on `<body>`: document order, no number | `canvas.css`, `base.css`, `wallpaper.css` |
+| *auto* | `#viewport`, then `#grain`, `#wallpaper`, the axes (`#axis-ink`) and the grid's dots (`#grid-ink`), or `#grid-hold` for both while the view moves, then the paper on `<body>`: document order, no number | `canvas.css`, `base.css`, `wallpaper.css` |
 
 Three of those are worth reading as decisions rather than as numbers. **59, 60,
 61 are one conversation**: the connection chip is below the context menu because
