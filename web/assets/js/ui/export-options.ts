@@ -10,7 +10,7 @@ import type { ExportOpts } from './snapshot.ts';
 import { onTouch } from '../canvas/viewport.ts';
 import { openModal } from './dialog.ts';
 
-/** Which of the three buttons asked. Each keeps its own options. */
+/** Which format was asked for. Each keeps its own options. */
 export type ExportKind = 'image' | 'pdf' | 'svg';
 
 /** What the box can leave out, each a checkbox and an ExportOpts flag. */

@@ -327,13 +327,10 @@ export const SECTIONS: Section[] = [
       { type: 'buttons', advanced: true,
         when: () => typeof navigator !== 'undefined' && typeof navigator.canShare === 'function',
         buttons: [{ cmd: 'share', label: 'Send file', closesPanel: true }] },
-      // Pictures of the board (exportPicture(), commands/file.ts). The ellipsis
-      // is the box each opens first (ui/export-options.ts).
-      { type: 'buttons', advanced: true, buttons: [
-        { cmd: 'export-image', label: 'Save image…', closesPanel: true },
-        { cmd: 'export-pdf', label: 'Save PDF…', closesPanel: true },
-        { cmd: 'export-svg', label: 'Save SVG…', closesPanel: true,
-          title: () => 'The board as an SVG whose cards stay text, sharp at any size in a browser' },
+      // Pictures of the board: a menu of image, PDF and SVG (exportMenu(),
+      // commands/file.ts). `repeat`: the S box lists the three themselves (APP, ui/palette.ts).
+      { type: 'buttons', advanced: true, repeat: true, buttons: [
+        { cmd: 'export-menu', label: 'Export as…', closesPanel: 'if-done' },
       ] },
       // For another app: JSON Canvas, which Obsidian reads.
       { type: 'buttons', advanced: true, buttons: [

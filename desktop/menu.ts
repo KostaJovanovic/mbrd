@@ -54,9 +54,8 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
       { separator: true },
       // No accelerator: a copy is a deliberate act.
       { id: 'file.exportAs', label: 'Export a Copy…', cmd: 'exportAs' },
-      { id: 'file.exportImage', label: 'Export as Picture…', cmd: 'exportImage' },
-      { id: 'file.exportPdf', label: 'Export as PDF…', cmd: 'exportPdf' },
-      { id: 'file.exportSvg', label: 'Export as SVG…', cmd: 'exportSvg' },
+      // The board opens the list of formats itself: the drawn menu has no submenus.
+      { id: 'file.exportMenu', label: 'Export as…', cmd: 'exportMenu' },
       { id: 'file.exportCanvas', label: 'Export as JSON Canvas…', cmd: 'exportCanvas' },
       { separator: true },
       { id: 'file.addFiles', label: 'Add Files…', cmd: 'addFiles' },

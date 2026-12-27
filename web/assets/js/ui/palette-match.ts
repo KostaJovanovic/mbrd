@@ -66,7 +66,7 @@ const ALSO: Record<string, string[]> = {
   image: ['picture'], photo: ['picture'], img: ['picture'], pic: ['picture'],
   zoom: ['zoom', 'fit'], home: ['0 0', 'recentre'], reset: ['reset'],
   go: ['move'], goto: ['move'], jump: ['move'], position: ['move'], coordinates: ['move'], camera: ['move', 'zoom'],
-  download: ['save', 'export'], export: ['export', 'save'], print: ['pdf'],
+  download: ['save', 'export'], save: ['save', 'export'], export: ['export', 'save'], print: ['pdf'],
   share: ['share', 'send'], send: ['send', 'share'], clone: ['duplicate'], copy: ['copy', 'duplicate'],
   search: ['find'], label: ['label', 'tag'], tags: ['tag'],
   hide: ['roll up', 'hide'], collapse: ['roll up'], fold: ['roll up'], expand: ['roll down'],
