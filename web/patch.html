@@ -454,8 +454,8 @@
          down: how many releases there are, how many commits they cover, and
          when it started. All counted from the source. -->
     <p class="pn-tally">
-      <span>73 releases</span>
-      <span>1033 commits</span>
+      <span>69 releases</span>
+      <span>1034 commits</span>
       <span>since 24 July 2026</span>
     </p>
   </header>
@@ -466,9 +466,9 @@
 <li class="pn-sec" id="r-and-then-there-was-something">
   <header class="pn-sec-head">
     <h2 class="pn-name pn-letters"><img src="assets/img/patch-v1.0.webp" alt="v1.0"> <img src="assets/img/patch-and-then-there-was-something.webp" alt="And then, there was something."></h2>
-    <p class="pn-when"><span>Commits 921 - 1033</span> <span>25 - 27 December 2026</span></p>
+    <p class="pn-when"><span>Commits 800 - 1035</span> <span>2 - 27 December 2026</span></p>
   </header>
-  <p>This is <span class="wm">mbrd</span> 1.0. It has a new look: plain greys until the board has photos to take its colours from, a new serif, a charcoal dark theme, and fences drawn again. Google Drive now works in the desktop and Android apps, the search on <code>S</code> does what you type, and the Timeline says what each step did.</p>
+  <p>This is <span class="wm">mbrd</span> 1.0. It has a new look: plain greys until the board has photos to take its colours from, a new serif, a charcoal dark theme, and fences drawn again. The sidebar and the board list are rebuilt, your words can become a scrapbook collage, and the wallpaper is made of photographs, your own included. Google Drive now works in the desktop and Android apps, the search on <code>S</code> does what you type, and the Timeline says what each step did. Big boards and phones are far faster, and a long round of repairs keeps more of your work safe.</p>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong><code>Neutral</code> is a new palette, and the one <span class="wm">mbrd</span> now starts in:</strong> grey board, menus and cards, blue for main buttons and links, black for whatever is on. <code>Dynamic</code> stays the default and shows Neutral until the board has three photos to take its colours from. Boards with a palette of their own keep it.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Connect Google Drive in the desktop and Android apps,</strong> to sync boards and share links as on the web.</span></li>
@@ -477,14 +477,26 @@
     <li><span class="pn-tag">New</span> <span><strong>Every font works for both <code>Display font</code> and <code>Body font</code>,</strong> with sans and serif side by side in the menu. IBM Plex Sans, Overused Grotesk and Unbounded are new, and <code>Default</code> names the font it stands for.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">40 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row">140 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">The look</h3>
   <ul class="pn-notes">
     <li><span><strong>Every panel, card and menu is redrawn to match,</strong> with smaller shadows and thinner edges. Middle is set in a plain sans, and the dark theme is charcoal rather than brown, with notes still light paper and dark words.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The app's serif is Vollkorn,</strong> the <code>mbrd.</code> in the sidebar included, and Source Serif 4 joins the font menus.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Going from dark back to light in Firefox, notes fade straight to their light paper</strong> rather than dipping to near-black on the way.</span></li>
     <li><span><strong>The desktop app's title bar matches the rest of <span class="wm">mbrd</span>,</strong> with the board's name in the middle and a dot beside it while there are changes to save.</span></li>
-    <li><span><strong><code>Credits</code> is laid out again,</strong> with flowers and its title in Collage letters. Press a letter to change it. <code>More</code> brings up what <span class="wm">mbrd</span> is made with.</span></li>
+    <li><span><strong>At Harsh everything moves fast and then settles,</strong> with no bounce.</span></li>
+    <li><span><strong>The patch notes and the privacy page wear the same look:</strong> a panel at the left with the way back, and the text on one flat sheet beside it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Icons sit in the middle of their buttons</strong> in Edge and Firefox, and several were redrawn to be properly centred.</span></li>
+  </ul>
+  <h3 class="pn-part">Dialogs, menus and bars</h3>
+  <ul class="pn-notes">
+    <li><span><strong>Every dialog and panel matches the sidebar:</strong> the same title, close button and corners, plain rows rather than boxes, and two even buttons at the foot of a question. <code>Export as&hellip;</code> and <code>Edit picture</code> put their settings beside the picture.</span></li>
+    <li><span><strong>The toolbar, zoom, undo and pen bars lose their seams.</strong> Icons are grey, the button under the pointer fills in, and a line stands only between groups. The document editor's ribbon and the note bar follow.</span></li>
+    <li><span><strong><code>Credits</code> is laid out again,</strong> with flowers and its title in Collage letters. Press a letter to change it. <code>More</code> brings up what <span class="wm">mbrd</span> is made with, one row each with its licence at the right, and a press opens the details.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sound opened in the viewer has the app's own player</strong> rather than the browser's.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Find</code> calls an unnamed note by its first line</strong> rather than <code>(unnamed)</code>, and each result leads with an icon for what it is.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>With more contrast asked for, the board behind a dialog goes dark in the dark theme,</strong> not white.</span></li>
+    <li><span><strong>The interface makes no sounds any more,</strong> and its experimental slider is gone from Debug.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A long menu keeps its round corners while it scrolls,</strong> and a wide one no longer touches the edge of a phone's screen.</span></li>
     <li><span><strong>The desktop app's title bar menus open as you point at them,</strong> and close when you leave. A click keeps one open.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A dropdown answers along its whole row,</strong> and a second press closes it.</span></li>
@@ -499,9 +511,78 @@
   <h3 class="pn-part">On a phone</h3>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>The Android app fills the whole screen:</strong> the board runs under the clock, the camera and the gesture bar, and every button and menu stays clear of them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Held sideways, the tools are in view along the bottom</strong> with their names, where they used to be behind <code>Add</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A phone held sideways has a layout of its own.</strong> Every control keeps the corner it has upright, the tools are in view along the bottom with their names, and the menu is one wide sheet in two columns.</span></li>
     <li><span><strong>No more scrollbar strips</strong> down panels, windows, the Feed and the Playlist, and the Feed runs edge to edge.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Pinching out is far smoother.</strong> On a Galaxy S22+ it went from 37 frames a second to between 81 and 90. New cards wait until the pinch pauses, and until then a photo shows as a small blurred copy of itself and any other card as a plain shape.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Zooming in is several times smoother on weaker phones.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A big board opens about twice as fast</strong> in the Android app.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming a big board is much smoother,</strong> with or without connection lines on it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards stay on screen through a zoom.</strong> They could blink out or turn white as a zoom began, ended or ran on.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Photos no longer flash white</strong> while the board is pinched.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Text cards keep their text when one pinch quickly follows another.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>The pen bar fits the screen,</strong> so its first and last tools are not cut off.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A first visit opens close enough to read</strong> the welcome cards.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Android file managers offer <span class="wm">mbrd</span> for a <code>.mbrd</code> file.</strong></span></li>
+  </ul>
+  <h3 class="pn-part">Big boards</h3>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">Faster</span> <span><strong>A folder of photographs is on the board almost at once.</strong> 459 of them now take under three seconds. Each card shows the small picture the camera left in the file, then sharpens as the photo is read.</span></li>
+    <li><span><strong>You can work while the photographs are read.</strong> Saving waits until they are in, and closing the tab before then asks first.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming with a mouse is far smoother in Chrome, Edge and the Windows app.</strong> With 500 cards in view, a pan went from 42 frames a second to 221 and a zoom from 27 to 224.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming in close no longer pay for the whole board.</strong> Cards left off screen are let go. With 500 cards on a PC, a frame of a pan at 100% went from 150 ms to 6.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Balanced pans more smoothly with a mouse.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Selecting, deleting, undoing and <code>Rearrange everything</code> hold a full board up for much less time.</strong> So does opening the sidebar.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A board with many lines no longer freezes after each move,</strong> and the Timeline keeps up with every edit and undo.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>The apps open a large board in about half the time:</strong> 0.9 seconds rather than 1.7 for one of 300 MB.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Dropped photos come in with less work,</strong> and the board list shows without waiting for its picture of the board.</span></li>
+  </ul>
+  <h3 class="pn-part">Your boards</h3>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>The board list is tiles or a list.</strong> The list has <code>Name</code> and <code>Modified</code> columns that sort when pressed, and nine boards or more bring a search field.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every board has a <code>⋯</code> button,</strong> the one on screen included, with <code>Rename&hellip;</code>, <code>Duplicate</code>, <code>Earlier versions&hellip;</code> and delete behind it. The old delete cross showed only under a mouse, so a phone had no way to see it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Delete acts at once and offers <code>Undo</code></strong> rather than asking first.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Several boards can go together:</strong> hold a finger on one, or <code>Ctrl</code> or <code>Shift</code> and click, then <code>Delete</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The list fills the window, and the whole screen on a phone.</strong> It opens at once and never changes size while it is up.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Ctrl+B</code> opens the list on the web too,</strong> and closes it again everywhere. The arrow keys move between boards, <code>F2</code> renames one and <code>Delete</code> removes it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>In Firefox the board on screen has its menu,</strong> so it can be duplicated or deleted from the list.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Pictures in the board list show the whole board,</strong> with no cards cut off at the edges.</span></li>
+    <li><span><strong>The starter boards have left the list.</strong> The example board is still in the command box and the desktop app's Help menu.</span></li>
+  </ul>
+  <h3 class="pn-part">Keeping your work</h3>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">Fix</span> <span><strong>Emptying the drawer or deleting earlier versions no longer destroys a font or wallpaper</strong> the board still uses.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Moving from one board to another is one step.</strong> A rename or a save made at that moment can no longer land on the wrong board.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A second browser tab picks up the newer board</strong> before it saves anything. If both tabs were worked in, both boards are kept.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board that will not open is never written over</strong> by the blank one shown in its place.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Files still being read when you open another board</strong> are no longer added to that one. A message says so.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board file changed on another computer is left alone</strong> by the apps, and the board on your screen is saved beside it as a new one.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Opening the board you are already on keeps your latest edits.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>What you undid stays undone after a reload.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Renaming a board keeps its earlier versions,</strong> in the desktop and Android apps. Allowing storage access later on a phone brings them along too.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A viewing copy no longer carries what it should leave out:</strong> the history, deleted cards and full-size photos of the boards inside a board.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board card pasted into another board brings everything with it,</strong> its font, wallpaper and history pictures included.</span></li>
+  </ul>
+  <h3 class="pn-part">The desktop app</h3>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>Cut-outs are cleaner.</strong> The first one downloads a finer model, about 220 MB, and keeps it; the small one still works until then and offline. Cut-outs made with the small model are made again.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Ctrl+R</code> saves first.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Two saves of one board take turns,</strong> so the older can no longer land last, and a save Windows refuses for a moment is tried again.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A download that stalls or fills the disk stops cleanly,</strong> app updates included.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>On Linux, <code>Check for updates</code> says when a version is not out there yet,</strong> rather than reporting a failed check.</span></li>
+  </ul>
+  <h3 class="pn-part">On the board</h3>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong><code>Arrange by</code> puts any layout in order:</strong> by colour, light to dark, date taken, date added, type, tag or file size, on a phone too. <code>Rearrange fence</code> follows it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards that only touch are no longer pushed apart</strong> when something on the board is anchored.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Rearrange carries a fence's cards along with it.</strong></span></li>
+    <li><span><strong>Text files keep their own look when zoomed out:</strong> the same page, only smaller, rather than a label with the name.</span></li>
+    <li><span><strong>A new board starts with its axes off,</strong> and a circle marks its centre. <code>Show axes</code> brings them back, and boards already saved keep what they had.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>New notes and links step off the card already there</strong> rather than landing exactly on top of it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Hint cards move with the rest between Canvas and Feed</strong> rather than vanishing and coming back.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A card keeps its lean</strong> when it leaves the screen and comes back.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cropping a card with the grid off no longer shifts it,</strong> the Feed shows an edit at once, and the wheel scrolls Find's results rather than closing them.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Duplicating a photo no longer redraws the Dynamic palette.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A tour frames each stop centred above its bar,</strong> on every screen, so the caption never covers the card, and a note with no name goes by its first line.</span></li>
   </ul>
   <h3 class="pn-part">The TV</h3>
   <ul class="pn-notes">
@@ -519,13 +600,19 @@
   <h3 class="pn-part">Google Drive</h3>
   <ul class="pn-notes">
     <li><span class="pn-tag">Fix</span> <span><strong><code>Stop sharing</code> really stops a link.</strong> The file went to the Drive bin, where anyone with the link could still open it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Fetching a board from Drive can be cancelled.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Opening another board during a sync no longer leaves pictures out</strong> of the copy in Drive.</span></li>
   </ul>
   <h3 class="pn-part">The sidebar</h3>
   <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>The sidebar reads like the right-click menu.</strong> Every row is an icon, a name, and its value, tick or shortcut at the right, in groups split by thin lines. Sliders take the full width, and <code>Canvas</code>, <code>Feed</code> and <code>Playlist</code> are one switch across it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Some icons show what their row is set to.</strong> The <code>Quality</code> needle swings, the <code>Whimsy</code> face grins at Softish and goes flat at Harsh, and the grid, axes, spacing, snap, tilt, connections, paper and dark theme each draw their own setting.</span></li>
+    <li><span><strong>Settings that belong together sit together.</strong> <code>Rearrange everything</code> and <code>Nudge board</code> are under the layout they use, <code>Tilt cards</code> is under <code>Whimsy</code>, <code>Pictures used</code> under <code>Palette</code>, <code>Crop photos to the grid</code> under <code>Snap to grid</code>, and every way to send a board out is under <code>Export</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Shortcuts</code> opens as a pop-up,</strong> from its row in Settings or the <code>?</code> key: every keyboard shortcut in groups, now with the ones for writing and for arranging the wallpaper.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Tap a slider's name to put it back</strong> to its default. Whimsy and Quality stay where you set them.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Show ruler</code> in Look</strong> shows the scale bar above the zoom buttons. It is off until you ask for it.</span></li>
     <li><span><strong><code>Is my work saved?</code> is one answer:</strong> whether the board is saved, where, and in a browser how much room it takes. It replaces the storage rows in Debug.</span></li>
-    <li><span><strong>Rows have moved.</strong> <code>Collage letters</code> is in the Board tab, <code>App icon</code> is in Look, and the paper settings are in Debug. The sliders for grid strength, grid weight and panel width are gone.</span></li>
+    <li><span><strong>The paper settings have moved to Debug,</strong> and the sliders for grid strength, grid weight and panel width are gone.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong><code>Clear everything</code> in a browser deletes your other boards too,</strong> and its pop-up says exactly what goes and what stays.</span></li>
   </ul>
   <h3 class="pn-part">The Timeline</h3>
@@ -539,225 +626,54 @@
     <li><span><strong>The patch notes and the privacy page lie over flowers,</strong> and the privacy page is rewritten to say plainly where your boards are kept and when <span class="wm">mbrd</span> goes online. Both are dark when the board is.</span></li>
     <li><span><strong>A link to <span class="wm">mbrd</span> shows a new picture in a chat:</strong> a bed of flowers from edge to edge with the name in white over it. A link to /collage shows it too.</span></li>
   </ul>
-  <h3 class="pn-part">Wallpaper, letters and files</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Overlap</code> in Collage letters</strong> tucks more pieces under the others, to close the gaps between them.</span></li>
-    <li><span><strong>Wallpaper pieces that touch in a photo stay together</strong> as one piece, and the grid now lies under the wallpaper. <code>Wallpaper opacity</code> in Debug sets how strongly it shows.</span></li>
-    <li><span><strong>Wallpaper photos that shared a name are numbered,</strong> as in <code>Magnolia-1</code> and <code>Magnolia-2</code>.</span></li>
-    <li><span><strong>The wallpaper comes in when you let go of the Whimsy dial,</strong> not while you drag it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The wallpaper editor keeps a picture that arrives while you drag another,</strong> and <code>Delete</code> straight after <code>Ctrl+D</code> takes only the copy.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Videos the browser cannot play show their picture again,</strong> and round and closed surfaces in IGES models are drawn whole.</span></li>
-  </ul>
-  </details>
-</li>
-<li class="pn-sec" id="r-cut-and-keep">
-  <header class="pn-sec-head">
-    <h2 class="pn-name">Cut and Keep</h2>
-    <p class="pn-when"><span>Commits 898 - 920</span> <span>24 December 2026</span></p>
-  </header>
-  <p>Your cut-outs get a box of their own, the same on every board, with groups, a smarter brush and a way back into any collage you have made. Zooming on a phone is far smoother, and a long round of repairs keeps more of your work safe.</p>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Your cut-outs</code> holds every cut-out you make,</strong> the same box on every board. Add pictures by button, drop, paste or <code>Add to cut-outs</code> in a picture card's menu, sort them into groups you name, and turn the ones you pick into letters or a wallpaper. A wallpaper holds up to 60.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The cut-out editor has an <code>Object</code> brush.</strong> Scribble over a thing to remove or bring back all of it, cut at its own outline. <code>Brush</code> stays for small fixes, <code>Edge</code> moves the line all round, and <code>Rub out</code> is now called <code>Remove</code>.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A collage on the board can be changed again</strong> with <code>Edit letters&hellip;</code> in its menu, and your choices are kept after a reload.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Pinching out on a phone is far smoother.</strong> On a Galaxy S22+ it went from 37 frames a second to between 81 and 90. New cards wait until the pinch pauses, and until then a photo shows as a small blurred copy of itself and any other card as a plain shape.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Emptying the drawer or deleting earlier versions no longer destroys a font or wallpaper</strong> the board still uses.</span></li>
-  </ul>
-  <details class="pn-more">
-  <summary class="pn-row">18 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Cut-outs and Collage letters</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>New cut-outs have cleaner edges.</strong> Separate things in one photo become separate cut-outs, and a picture with a clear background is kept as it is.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Collage letters have a <code>Weight</code> slider,</strong> from thin to the boldest the font goes, and long texts get bigger pieces.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Every letter of a word or a sentence arrives at once,</strong> several times sooner, rather than one after another.</span></li>
-  </ul>
-  <h3 class="pn-part">Zooming</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong>Zooming in is several times smoother on weaker phones.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Photos no longer flash white</strong> while the board is pinched on a phone.</span></li>
-    <li><span><strong>Text files keep their own look when zoomed out:</strong> the same page, only smaller, rather than a label with the name.</span></li>
-  </ul>
-  <h3 class="pn-part">Wallpaper and icon</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Wallpaper pieces come in as what they are.</strong> Stems swing, stones settle, feathers and loose leaves drift down.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>No piece of a wallpaper blinks out</strong> as another leaves or the board is zoomed in.</span></li>
-    <li><span><strong>The app icon's flower m is bolder, with no paper behind it,</strong> and fills more of its tile on a phone. The browser tab wears it too.</span></li>
-  </ul>
-  <h3 class="pn-part">Keeping your work</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Renaming a board keeps its earlier versions,</strong> in the desktop and Android apps. Allowing storage access later on a phone brings them along too.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A viewing copy no longer carries what it should leave out:</strong> the history, deleted cards and full-size photos of the boards inside a board.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board card pasted into another board brings everything with it,</strong> its font, wallpaper and history pictures included.</span></li>
-  </ul>
-  <h3 class="pn-part">On the board and in files</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Moving PNGs, GIFs and WebPs keep moving on the board,</strong> and <code>Optimize</code> no longer turns a moving PNG into a still.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cropping a card with the grid off no longer shifts it,</strong> the Feed shows an edit at once, and the wheel scrolls Find's results rather than closing them.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>One file that will not open no longer stops the others</strong> opened with it in the desktop app, and a dropped connection no longer keeps PDFs and background removal from working until a reload.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>More files draw as they should:</strong> missing curves, colours and faces in IGES, Collada and large STEP models, icons for big Android packages, and covers for more e-books. A broken STL no longer hangs the app.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>With more contrast asked for, the board behind a dialog goes dark in the dark theme,</strong> not white. On Linux, <code>Check for updates</code> says when a version is not out there yet, rather than reporting a failed check.</span></li>
-    <li><span><strong>The interface makes no sounds any more,</strong> and its experimental slider is gone from Debug.</span></li>
-  </ul>
-  </details>
-</li>
-<li class="pn-sec" id="r-said-with-flowers">
-  <header class="pn-sec-head">
-    <h2 class="pn-name">Said with Flowers</h2>
-    <p class="pn-when"><span>Commits 805 - 897</span> <span>23 December 2026</span></p>
-  </header>
-  <p>The sidebar and every panel are redrawn as plain rows, and the app has a new icon made of flowers. Your words can become a scrapbook collage, the wallpaper comes to phones and takes pictures of your own, and a phone held sideways has a layout made for it. Big boards and folders of photographs stop keeping you waiting.</p>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The sidebar reads like the right-click menu.</strong> Every row is an icon, a name, and its value, tick or shortcut at the right, in groups split by thin lines. Sliders take the full width, and <code>Canvas</code>, <code>Feed</code> and <code>Playlist</code> are one switch across it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Collage letters</code> turns your words into a scrapbook collage:</strong> letters of flowers, leaves and stones on badly cut paper, to put on the board or save as a picture. It is in Settings, under Debug, and takes up to 80 characters, with spaces, signs, Cyrillic and every European letter.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Wallpapers of your own.</strong> <code>Add your own&hellip;</code> cuts the subject out of one picture or several and makes a wallpaper of them, up to twenty pictures in each and as many wallpapers as you like, saved in the board.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A phone held sideways has a layout of its own.</strong> Every control keeps the corner it has upright, so the board has the middle. Add sits under the right thumb and opens the tools with their names, and the menu is one wide sheet in two columns.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A folder of photographs is on the board almost at once.</strong> 459 of them now take under three seconds. Each card shows the small picture the camera left in the file, then sharpens as the photo is read.</span></li>
-  </ul>
-  <details class="pn-more">
-  <summary class="pn-row">37 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">The sidebar</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Some icons show what their row is set to.</strong> The <code>Quality</code> needle swings, the <code>Whimsy</code> face grins at Softish and goes flat at Harsh, and the grid, axes, spacing, snap, tilt, connections, paper and dark theme each draw their own setting.</span></li>
-    <li><span><strong>Settings that belong together sit together.</strong> <code>Rearrange everything</code> and <code>Nudge board</code> are under the layout they use, <code>Tilt cards</code> is under <code>Whimsy</code>, <code>Pictures used</code> under <code>Palette</code>, <code>Crop photos to the grid</code> under <code>Snap to grid</code>, and every way to send a board out is under <code>Export</code>.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Shortcuts</code> opens as a pop-up,</strong> from its row in Settings or the <code>?</code> key: every keyboard shortcut in groups, now with the ones for writing and for arranging the wallpaper.</span></li>
-  </ul>
-  <h3 class="pn-part">Dialogs, panels and bars</h3>
-  <ul class="pn-notes">
-    <li><span><strong>Every dialog and panel matches the sidebar:</strong> the same title, close button and corners, plain rows rather than boxes, and two even buttons at the foot of a question. <code>Save image</code> and <code>Edit picture</code> put their settings beside the picture.</span></li>
-    <li><span><strong>The toolbar, zoom, undo and pen bars lose their seams.</strong> Icons are grey, the button under the pointer fills in, and a line stands only between groups. The document editor's ribbon and the note bar follow.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sound opened in the viewer has the app's own player</strong> rather than the browser's.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Find</code> calls an unnamed note by its first line</strong> rather than <code>(unnamed)</code>, and each result leads with an icon for what it is.</span></li>
-    <li><span><strong>The credits are a plain list.</strong> Each thing <span class="wm">mbrd</span> is made with is one row, its licence at the right, and a press opens the details.</span></li>
-    <li><span><strong>The privacy page and these patch notes wear the same look:</strong> a panel at the left with the way back, and the text on one flat sheet beside it.</span></li>
-  </ul>
-  <h3 class="pn-part">On the board</h3>
-  <ul class="pn-notes">
-    <li><span><strong>A new board starts with its axes off,</strong> and a circle marks its centre. <code>Show axes</code> brings them back, and boards already saved keep what they had.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Hint cards move with the rest between Canvas and Feed</strong> rather than vanishing and coming back.</span></li>
-  </ul>
   <h3 class="pn-part">The app icon</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A new app icon: a letter m made of flowers,</strong> on white paper over near-black, on the desktop, on a phone and in the installed web app. The desktop title bar shows the plain paper letter, and a browser tab keeps the three cards, which stay readable that small.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>App icon</code> in Settings has twelve more to choose from,</strong> a peony, an acorn, a scallop shell and a feather among them, each over three cards in colours picked to suit it. The choice shows in the browser tab, on the desktop window and its shortcuts, and on an Android home screen. Press the chosen one again to go back to the m.</span></li>
-  </ul>
-  <h3 class="pn-part">Collage letters</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Choose what the letters are made of,</strong> the colour of the paper or none at all, and the size of the pieces. <code>Shuffle</code> deals them again, and held down it goes on shuffling until you let go. Scroll or pinch to look closer.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Your own pictures can be pieces too,</strong> cut out as they are added. They are shared with the wallpaper, so one added in either place is in both.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Collage letters has a page of its own at /collage,</strong> to send to somebody without a board. <code>Copy picture</code> stands in for <code>Put on board</code> there.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A brush puts your cut-outs right.</strong> <code>Rub out</code> clears leftover background and <code>Bring back</code> restores what was cut off, in Collage letters and in the wallpaper editor, where a cut-out can also be deleted. The board now keeps the photo each was cut from, so there is something to bring back.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A new app icon: a bold letter m made of flowers,</strong> each with a white cut-out edge, over near-black. It is on the desktop and in its title bar, on a phone, in the installed web app and in the browser tab.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>App icon</code> in Look has twelve more to choose from,</strong> a peony, an acorn, a scallop shell and a feather among them, each over three cards in colours picked to suit it. The choice shows in the browser tab, on the desktop window and its shortcuts, and on an Android home screen. Press the chosen one again to go back to the m.</span></li>
   </ul>
   <h3 class="pn-part">Wallpaper</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Phones have the wallpaper.</strong> The photographs sit in the four corners of the screen, the right side a mirror of the left, and in the Feed they lie behind the title and scroll with it. The wallpaper settings and the chooser are there on a phone too.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>78 lifelike pictures in place of the 25 drawings:</strong> flowers, feathers, leaves and stones. Each comes in a part at a time, and takes on a little of the board's colours while keeping its own.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Choose a picture&hellip;</code> in Look</strong> opens a panel of small pictures at the foot of the window and zooms the board out, so you see each one whole as you try it. <code>Auto</code> goes back to the palette's pick, and <code>Add your own&hellip;</code> is there too.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Wallpapers of your own.</strong> <code>Add your own&hellip;</code> cuts the subject out of one picture or several and makes a wallpaper of them, up to 60 pictures in each and as many wallpapers as you like, saved in the board.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A GIF can join a wallpaper and keep moving.</strong> It asks first, since every frame is cut out on its own.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A wallpaper can be arranged by hand on a computer.</strong> Take a picture by its outline and move it, size it or turn it, with flip, duplicate, order and remove beside it, and undo for each step. A tray holds the app's own flowers, leaves, feathers and stones to drag in, and editing a built-in wallpaper makes a copy.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>With the chooser open, pictures go into the wallpaper:</strong> drop or paste files, or press a picture on the board. The arrow keys choose, and your own wallpapers have <code>Edit</code> and <code>Remove</code> on a right-click.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Phones have the wallpaper at Full.</strong> The photographs sit in the four corners of the screen, the right side a mirror of the left, and in the Feed they lie behind the title and scroll with it. The wallpaper settings and the chooser are there too. As you zoom in it slides away, almost gone at 60% and fully gone by 100%, and comes back as you zoom out.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The wallpaper gives a little as you pan.</strong> At Full it is pulled along with the board and springs back. Otherwise it no longer sways once it has come in.</span></li>
-    <li><span><strong>On a phone at Full it slides away as you zoom in,</strong> almost gone at 60% and fully gone by 100%, and comes back as you zoom out.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Wallpaper pieces come in as what they are.</strong> Stems swing, stones settle, feathers and loose leaves drift down.</span></li>
+    <li><span><strong>Wallpaper pieces that touch in a photo stay together</strong> as one piece, and the grid now lies under the wallpaper. <code>Wallpaper opacity</code> in Debug sets how strongly it shows.</span></li>
+    <li><span><strong>Wallpaper photos that shared a name are numbered,</strong> as in <code>Magnolia-1</code> and <code>Magnolia-2</code>.</span></li>
+    <li><span><strong>The wallpaper comes in when you let go of the Whimsy dial,</strong> not while you drag it.</span></li>
     <li><span><strong>Three palettes start on a different piece:</strong> Papyrus on a pincushion protea, Tea rose on an orchid, Orca on cornflowers.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>No piece of a wallpaper blinks out</strong> as another leaves or the board is zoomed in.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The wallpaper editor keeps a picture that arrives while you drag another,</strong> and <code>Delete</code> straight after <code>Ctrl+D</code> takes only the copy.</span></li>
+    <li><span><strong>Credit where it is due:</strong> the wallpapers are inspired by the work of Andrew Zuckerman, now named in the credits.</span></li>
   </ul>
-  <h3 class="pn-part">Large boards</h3>
+  <h3 class="pn-part">Collage letters and cut-outs</h3>
   <ul class="pn-notes">
-    <li><span><strong>You can work while the photographs are read.</strong> Saving waits until they are in, and closing the tab before then asks first.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming with a mouse is far smoother in Chrome, Edge and the Windows app.</strong> With 500 cards in view, a pan went from 42 frames a second to 221 and a zoom from 27 to 224.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Selecting, deleting, undoing and <code>Rearrange everything</code> hold a full board up for much less time.</strong> So does opening the sidebar.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Collage letters</code> turns your words into a scrapbook collage:</strong> letters of flowers, leaves and stones on badly cut paper, to put on the board or save as a picture. It is in the Board tab, and takes up to 80 characters, with spaces, signs, Cyrillic and every European letter.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Choose what the letters are made of,</strong> the colour of the paper or none at all, and the size of the pieces. <code>Shuffle</code> deals them again, and held down it goes on shuffling until you let go. Scroll or pinch to look closer.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Collage letters have a <code>Weight</code> slider,</strong> from thin to the boldest the font goes, and long texts get bigger pieces.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Overlap</code> in Collage letters</strong> tucks more pieces under the others, to close the gaps between them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A collage on the board can be changed again</strong> with <code>Edit letters&hellip;</code> in its menu, and your choices are kept after a reload.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Collage letters has a page of its own at /collage,</strong> to send to somebody without a board. <code>Copy picture</code> stands in for <code>Put on board</code> there.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Every letter of a word or a sentence arrives at once,</strong> several times sooner, rather than one after another.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Your cut-outs</code> holds every cut-out you make,</strong> the same box on every board. Add pictures by button, drop, paste or <code>Add to cut-outs</code> in a picture card's menu, sort them into groups you name, and turn the ones you pick into letters or a wallpaper.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Your own pictures can be pieces too,</strong> cut out as they are added. They are shared with the wallpaper, so one added in either place is in both.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A brush puts your cut-outs right.</strong> <code>Remove</code> clears leftover background and <code>Bring back</code> restores what was cut off, in Collage letters and in the wallpaper editor, where a cut-out can also be deleted. The board now keeps the photo each was cut from, so there is something to bring back.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The cut-out editor has an <code>Object</code> brush.</strong> Scribble over a thing to remove or bring back all of it, cut at its own outline. <code>Brush</code> stays for small fixes, and <code>Edge</code> moves the line all round.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>New cut-outs have cleaner edges.</strong> Separate things in one photo become separate cut-outs, and a picture with a clear background is kept as it is.</span></li>
   </ul>
-  <h3 class="pn-part">On a phone</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong>A big board opens about twice as fast</strong> in the Android app.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming a big board is much smoother,</strong> with or without connection lines on it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cards stay on screen through a zoom.</strong> They could blink out or turn white as a zoom began, ended or ran on.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Text cards keep their text when one pinch quickly follows another,</strong> and change to their names only once the board stands still.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A tour stop sits centred above the tour's bar,</strong> on every screen, where it used to sit too low.</span></li>
-  </ul>
-  <h3 class="pn-part">3D models</h3>
+  <h3 class="pn-part">Files and 3D models</h3>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>GLB and glTF models wear the colour picture that comes with them,</strong> on the card and while you turn them. Models already on a board get theirs the next time they are seen.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A model can be slid across its card.</strong> While turning it, drag with the right button or two fingers. It stays where you leave it.</span></li>
-  </ul>
-  <h3 class="pn-part">The desktop app</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Cut-outs are cleaner.</strong> The first one downloads a finer model, about 220 MB, and keeps it; the small one still works until then and offline. Cut-outs made with the small model are made again.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Two saves of one board take turns,</strong> so the older can no longer land last, and a save Windows refuses for a moment is tried again.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A download that stalls or fills the disk stops cleanly,</strong> app updates included.</span></li>
-  </ul>
-  </details>
-</li>
-<li class="pn-sec" id="r-full-bloom">
-  <header class="pn-sec-head">
-    <h2 class="pn-name">Full Bloom</h2>
-    <p class="pn-when"><span>Commits 803 - 804</span> <span>22 December 2026</span></p>
-  </header>
-  <p>The wallpaper is a new set of pictures, and a panel lets you choose one yourself. Moving between boards no longer risks losing work, and a big board pans and zooms far faster.</p>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>78 lifelike pictures in place of the 25 drawings:</strong> flowers, feathers, leaves and stones. Each comes in a part at a time, and takes on a little of the board's colours while keeping its own.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Choose a picture&hellip;</code> in Look</strong> opens a panel of small pictures at the foot of the window and zooms the board out, so you see each one whole as you try it. <code>Auto</code> goes back to the palette's pick, and <code>Add your own&hellip;</code> is there too.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Moving from one board to another is one step.</strong> A rename or a save made at that moment can no longer land on the wrong board.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming in close no longer pay for the whole board.</strong> Cards left off screen are let go. With 500 cards on a PC, a frame of a pan at 100% went from 150 ms to 6.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A second browser tab picks up the newer board</strong> before it saves anything. If both tabs were worked in, both boards are kept.</span></li>
-  </ul>
-  <details class="pn-more">
-  <summary class="pn-row">21 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">The wallpaper</h3>
-  <ul class="pn-notes">
-    <li><span><strong>Credit where it is due:</strong> the wallpapers are inspired by the work of Andrew Zuckerman, now named in the credits.</span></li>
-  </ul>
-  <h3 class="pn-part">Keeping your work</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A board that will not open is never written over</strong> by the blank one shown in its place.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Files still being read when you open another board</strong> are no longer added to that one. A message says so.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board file changed on another computer is left alone</strong> by the apps, and the board on your screen is saved beside it as a new one.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Opening the board you are already on keeps your latest edits.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>What you undid stays undone after a reload.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Ctrl+R</code> in the desktop app saves first.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Opening another board during a sync no longer leaves pictures out</strong> of the copy in Drive.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Fetching a board from Drive can be cancelled.</strong></span></li>
-  </ul>
-  <h3 class="pn-part">Big boards</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong>Balanced pans more smoothly with a mouse.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A board with many lines no longer freezes after each move,</strong> and the Timeline keeps up with every edit and undo.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>The apps open a large board in about half the time:</strong> 0.9 seconds rather than 1.7 for one of 300 MB.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Dropped photos come in with less work,</strong> and the board list shows without waiting for its picture of the board.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A card keeps its lean</strong> when it leaves the screen and comes back.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Duplicating a photo no longer redraws the Dynamic palette.</strong></span></li>
-  </ul>
-  <h3 class="pn-part">On the board</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Rearrange carries a fence's cards along with it.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>New notes and links step off the card already there</strong> rather than landing exactly on top of it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A tour frames each stop above its bar,</strong> so the caption never covers the card, and a note with no name goes by its first line.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Pictures in the board list show the whole board,</strong> with no cards cut off at the edges.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A first visit on a phone opens close enough to read</strong> the welcome cards.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Android file managers offer <span class="wm">mbrd</span> for a <code>.mbrd</code> file.</strong></span></li>
-  </ul>
-  </details>
-</li>
-<li class="pn-sec" id="r-your-boards">
-  <header class="pn-sec-head">
-    <h2 class="pn-name">Your Boards</h2>
-    <p class="pn-when"><span>Commits 800 - 802</span> <span>2 December 2026</span></p>
-  </header>
-  <p>The board list is rebuilt. It fills the window, shows tiles or a list you can sort, and gives every board a menu, so renaming, duplicating and deleting work on a phone as well.</p>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Tiles or a list.</strong> The list has <code>Name</code> and <code>Modified</code> columns that sort when pressed, and nine boards or more bring a search field.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every board has a <code>⋯</code> button,</strong> the one on screen included, with <code>Rename&hellip;</code>, <code>Duplicate</code>, <code>Earlier versions&hellip;</code> and delete behind it. The old delete cross showed only under a mouse, so a phone had no way to see it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Delete acts at once and offers <code>Undo</code></strong> rather than asking first.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Several boards can go together:</strong> hold a finger on one, or <code>Ctrl</code> or <code>Shift</code> and click, then <code>Delete</code>.</span></li>
-  </ul>
-  <details class="pn-more">
-  <summary class="pn-row">5 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">The board list</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>It fills the window, and the whole screen on a phone.</strong> It opens at once and never changes size while it is up.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Ctrl+B</code> opens the list on the web too,</strong> and closes it again everywhere. The arrow keys move between boards, <code>F2</code> renames one and <code>Delete</code> removes it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>In Firefox the board on screen has its menu,</strong> so it can be duplicated or deleted from the list.</span></li>
-    <li><span><strong>The starter boards have left the list.</strong> The example board is still in the command box and the desktop app's Help menu.</span></li>
-  </ul>
-  <h3 class="pn-part">Icons</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Icons sit in the middle of their buttons</strong> in Edge and Firefox, and several were redrawn to be properly centred.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Moving PNGs, GIFs and WebPs keep moving on the board,</strong> and <code>Optimize</code> no longer turns a moving PNG into a still.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>One file that will not open no longer stops the others</strong> opened with it in the desktop app, and a dropped connection no longer keeps PDFs and background removal from working until a reload.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>More files draw as they should:</strong> missing curves, colours and faces in IGES, Collada and large STEP models, icons for big Android packages, and covers for more e-books. A broken STL no longer hangs the app.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Videos the browser cannot play show their picture again,</strong> and round and closed surfaces in IGES models are drawn whole.</span></li>
+    <li><span><strong><code>New LaTeX document</code> is gone from the tools.</strong> LaTeX files you add still open and can be edited as before.</span></li>
   </ul>
   </details>
 </li>
