@@ -1,7 +1,6 @@
 // The export box: three formats in a small box, which grows into the settings of
 // the one picked. Held for the session only. Its own <dialog> (#export-opts)
-// because ask() holds one field. How springy its motion is follows Whimsy.
-// Reaches document only inside askExportOptions().
+// because ask() holds one field. Reaches document only inside askExportOptions().
 
 import { board, byId, isFence, selection, travelling } from '../state.ts';
 import { animMs, readToken, reducedMotion } from '../util.ts';
@@ -55,56 +54,24 @@ function numberIn(field: HTMLInputElement, min: number, max: number, was: number
 
 // --- The motion ---
 
-/** A spring per Whimsy level: how fast it calms, how fast it swings, and how
- *  many --dur-base it is given. Harsh does not swing. */
-export const SPRINGS: Record<string, readonly [calm: number, swing: number, beats: number]> = {
-  0: [5.6, 17, 3.2], 1: [6, 9, 2.8], 2: [8, 0, 1.6],
-};
-const spring = () => SPRINGS[document.documentElement.dataset.whimsy ?? '1'] ?? SPRINGS[1];
-
-/** Where a spring let go at 0 is on its way to 1, `t` from 0 to 1. Past 1 while it overshoots. */
-export function springAt(t: number, calm: number, swing: number): number {
-  const wave = swing ? Math.cos(swing * t) + calm / swing * Math.sin(swing * t) : 1 + calm * t;
-  // The last factor lands it on 1 exactly.
-  return 1 - Math.exp(-calm * t) * wave * (1 - t ** 3);
-}
-
-/** Run frames along the spring. Sampled here, since `linear()` easing is newer than the oldest engine. */
-function sprung(el: Element, at: (s: number, t: number) => Keyframe, { delay = 0, slower = 1 } = {}): Animation {
-  const [calm, swing, beats] = spring();
-  const frames = Array.from({ length: 61 }, (_, i) => at(springAt(i / 60, calm, swing * slower), i / 60));
-  return el.animate(frames, { duration: animMs() * beats, delay, fill: 'backwards' });
-}
-
-/** Come up into place, each a little after the one before. */
-function rise(els: Iterable<Element>, from: number, by: (s: number) => string) {
-  [...els].forEach((el, i) => sprung(el,
-    (s, t) => ({ opacity: Math.min(1, t * 6), transform: by(s) }), { delay: animMs() * (from + i * 0.16) }));
-}
-/** A flower sways past its place and dips as it does, since higher is where the buttons are. */
-const flower = (s: number) => `translateY(${Math.abs(1 - s) * 70}%) rotate(${(s - 1) * 26}deg)`;
-/** Less than the gap under the buttons, so they do not start on the flowers either. */
-const row = (s: number) => `translateY(${(1 - s) * 10}px)`;
+/** Fade in from nothing to whatever the sheet says, `late` beats of --dur-base from now. */
+const fadeIn = (el: Element, late = 0) => el.animate([{ opacity: 0, offset: 0 }],
+  { duration: animMs(), delay: animMs() * late, easing: readToken('--ease') || 'ease', fill: 'backwards' });
 
 type Parts = { el: HTMLDialogElement, page: HTMLElement, flora: HTMLElement, kinds: HTMLElement };
 
-/** The box arriving, small or already grown. */
-function arrive({ el, flora }: Parts): Animation {
-  if (reducedMotion()) return el.animate({ opacity: [0, 1] }, { duration: animMs() });
-  rise(flora.children, 0.5, flower);
-  const from = el.hasAttribute('data-pick') ? 0.6 : 0.86;
-  return sprung(el, (s, t) => ({ opacity: Math.min(1, t * 8), transform: `scale(${from + (1 - from) * s})` }));
-}
-
 /**
- * The small box growing into the big one, out from the middle. The box and its
- * flowers take each size in between; the page inside has its last size from the
- * start and only follows the edges once they are past it, so its rows never
+ * The small box growing into the big one, out from the middle, on --ease as a fold
+ * opens: nothing goes past its place. The box and its flowers take each size in
+ * between; the page inside has its last size from the start, so its rows never
  * reflow on the way.
  */
 function grow({ el, page, flora, kinds }: Parts): Animation {
   const tiles = [...kinds.children].filter(n => n instanceof HTMLElement);
-  const place = (n: HTMLElement) => ({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight });
+  // On the page, not in the row of them, which moves up beside the title.
+  const place = (n: HTMLElement) => ({
+    x: kinds.offsetLeft + n.offsetLeft, y: kinds.offsetTop + n.offsetTop, w: n.offsetWidth, h: n.offsetHeight,
+  });
   const measure = () => ({ w: el.offsetWidth, h: el.offsetHeight, inner: page.offsetHeight, tiles: tiles.map(place) });
   const was = measure();
   el.removeAttribute('data-pick');
@@ -114,45 +81,29 @@ function grow({ el, page, flora, kinds }: Parts): Animation {
   el.scrollTop = 0;
 
   const edge = el.offsetWidth - el.clientWidth;
-  const wide = (s: number) => Math.min(innerWidth, was.w + (now.w - was.w) * s);
-  const high = (s: number) => Math.min(innerHeight, was.h + (now.h - was.h) * s);
-  // A touch slower down than across, so it wobbles like jelly rather than zooms.
-  const slower = 0.86;
+  const move = (n: Element, from: Keyframe, to: Keyframe, beats = 1) =>
+    n.animate([from, to], { duration: animMs() * beats, easing: readToken('--ease') || 'ease' });
+  const box = (w: number, h: number) => ({ width: `${w}px`, height: `${h}px` });
   el.classList.add('is-growing');
-  const across = sprung(el, s => ({ width: `${wide(s)}px` }));
-  sprung(el, s => ({ height: `${high(s)}px` }), { slower });
-  sprung(flora, s => ({ width: `${wide(s) - edge}px` }));
-  // Once down they stay down: a box springing back short crops them rather than lifts them
-  // to the buttons. Harsh never swings them past early, so there they go down ahead of the edge.
-  const lead = spring()[1] ? 1 : 1.25;
-  let landed = false;
-  sprung(flora, s => {
-    landed ||= s * lead >= 1;
-    return { height: `${was.inner + (now.inner - was.inner) * (landed ? Math.max(1, s) : s * lead)}px` };
-  }, { slower });
-  let out = false;
-  sprung(page, s => { out ||= s >= 1; return { width: `${(out ? wide(s) : now.w) - edge}px` }; });
-  let down = false;
-  sprung(page, s => { down ||= s >= 1; return { height: `${now.inner + (down ? high(s) - now.h : 0)}px` }; }, { slower });
+  const run = move(el, box(was.w, was.h), box(now.w, now.h));
+  move(flora, { width: `${was.w - edge}px` }, { width: `${now.w - edge}px` });
+  // Down ahead of the edge, to be past the buttons before those show.
+  move(flora, { height: `${was.inner}px` }, { height: `${now.inner}px` }, 0.7);
+  move(page, box(now.w - edge, now.inner), box(now.w - edge, now.inner));
 
   // The tiles shrink into the switch; the margins keep what they take from the grid.
   tiles.forEach((tile, i) => {
     const a = was.tiles[i], b = now.tiles[i];
-    sprung(tile, s => {
-      const size = Math.min(s, 1.08);
-      const w = a.w + (b.w - a.w) * size, h = a.h + (b.h - a.h) * size;
-      return {
-        width: `${w}px`, height: `${h}px`, marginRight: `${b.w - w}px`, marginBottom: `${b.h - h}px`,
-        paddingTop: `${Math.max(0, 48 * (1 - s))}px`,
-        translate: `${(a.x - b.x) * (1 - s)}px ${(a.y - b.y) * (1 - s)}px`,
-      };
-    });
+    move(tile, {
+      ...box(a.w, a.h), marginRight: `${b.w - a.w}px`, marginBottom: `${b.h - a.h}px`,
+      paddingTop: '48px', translate: `${a.x - b.x}px ${a.y - b.y}px`,
+    }, { ...box(b.w, b.h), marginRight: '0px', marginBottom: '0px', paddingTop: '0px', translate: '0px 0px' });
   });
-  rise([...flora.children].slice(2), 0.35, flower);
-  // The buttons last, once the flowers have gone by.
-  rise(['.side-sec:not([hidden])', '.xo-preview', '.ask-row'].flatMap(part => [...page.querySelectorAll(part)]), 0.45, row);
-  across.finished.then(() => el.classList.remove('is-growing'), () => {});
-  return across;
+  // The rows and the new flowers last, once the first two have gone by the buttons.
+  for (const part of [...flora.children].slice(2)) fadeIn(part, 0.5);
+  for (const part of page.querySelectorAll('.sheet-split')) fadeIn(part, 0.5);
+  run.finished.then(() => el.classList.remove('is-growing'), () => {});
+  return run;
 }
 
 /**
@@ -284,7 +235,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
         const first = !mount.childElementCount;
         mount.replaceChildren(...(canvas ? [canvas] : []));
         mount.classList.remove('is-stale');
-        if (first && canvas && !reducedMotion()) rise([canvas], 0, n => `scale(${0.8 + 0.2 * n})`);
+        if (first && canvas) fadeIn(canvas);
       }, err => { console.error(err); if (mine === generation) mount.classList.remove('is-stale'); });
     }, drawn && mount.childElementCount ? SETTLE_MS : 0);
   };
@@ -307,10 +258,10 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
       + (kind === 'svg' ? '. The cards stay text, for a browser to open' : '');
   };
   /** Hold the preview until this has run, then draw it. */
-  const after = (run: Animation) => {
+  const after = (run: Animation | undefined) => {
     moving = true;
     // Cancelled is another run taking over, or the box closing.
-    run.finished.then(() => { moving = false; paint(); }, () => {});
+    Promise.resolve(run?.finished).then(() => { moving = false; paint(); }, () => {});
   };
   // Touch: focus the dialog, not a field, so the keyboard does not spring
   // up before a tap. Desktop: Save, since the defaults are the usual answer.
@@ -355,7 +306,8 @@ export async function askExportOptions(asked: ExportKind | null): Promise<{ kind
     // One listener for every control: each changes either the readout or nothing.
     el.addEventListener('input', paint, { signal });
   });
-  after(arrive(parts));
+  // It arrives as every pop-up does, by the sheet (ask-in, dialog.css).
+  after(el.getAnimations()[0]);
   paint();
   settle(asked ? go : kinds.querySelector('button'));
   await closed;

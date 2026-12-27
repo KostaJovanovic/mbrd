@@ -147,14 +147,13 @@ textarea.lp-url {
 
 /* ── Export options ──────────────────────────────────────────────────────── */
 /* One box, two sizes: with [data-pick] the three formats alone, without it the
-   settings of one. The script does all its moving, grow() in ui/export-options.ts. */
+   settings of one. It grows from one to the other in grow(), ui/export-options.ts. */
 #export-opts {
   --xo-w: 880px;
   width: min(var(--xo-w), calc(100vw - 32px));
   max-width: none;
   padding: 0;
   border: 0;
-  animation: none;
 }
 #export-opts[data-pick] { --xo-w: 400px; }
 #export-opts.is-growing { overflow: hidden; max-height: none; }
@@ -173,7 +172,8 @@ textarea.lp-url {
 #export-opts[data-pick] #xo-page { grid-template: "title close" auto "kinds kinds" auto / 1fr auto; }
 #export-opts[data-pick] .sheet-split { display: none; }
 #xo-page > :not(#xo-flora) { position: relative; }
-#xo-title { grid-area: title; margin: 0; }
+/* Over the tiles, which pass it on their way up beside it. */
+#xo-title { grid-area: title; z-index: 1; margin: 0; }
 #xo-close { grid-area: close; }
 #xo-kinds { grid-area: kinds; }
 #xo-page > .sheet-split { grid-area: split; align-self: stretch; }
@@ -184,13 +184,13 @@ textarea.lp-url {
 :root[data-whimsy="2"] #export-opts { border: var(--hairline) solid var(--panel-edge); }
 :root[data-whimsy="2"] #xo-flora { box-shadow: none; }
 /* `top` is how much of each shows: --bloom at most. */
-#xo-flora img { top: calc(100% - var(--bloom)); right: auto; bottom: auto; rotate: none; transform-origin: 50% 100%; }
+#xo-flora img { top: calc(100% - var(--bloom)); right: auto; bottom: auto; rotate: none; }
 #xo-flora :nth-child(1) { left: -22px; width: 132px; }
 #xo-flora :nth-child(2) { left: auto; right: -24px; width: 138px; scale: -1 1; }
 #xo-flora :nth-child(3) { left: 124px; width: 104px; }
 #xo-flora :nth-child(4) { left: auto; right: 100px; top: calc(100% - 44px); width: 120px; scale: -1 1; }
 /* Hangs beside the close button. */
-#xo-flora :nth-child(5) { left: auto; right: 56px; top: -62px; width: 116px; rotate: 172deg; transform-origin: 50% 50%; }
+#xo-flora :nth-child(5) { left: auto; right: 56px; top: -62px; width: 116px; rotate: 172deg; }
 #export-opts[data-pick] #xo-flora :nth-child(n + 3) { display: none; }
 /* Room under the rows, even with every one of them on show, for a taller one. */
 @media (min-width: 761px) and (min-height: 700px) and (pointer: fine) {

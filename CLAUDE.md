@@ -280,8 +280,10 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   pictures unasked.
 
 - **Flowers in a pop-up never overlap its buttons**, still or while it moves.
-  New motion follows the motion already here: the `--dur-*` and `--ease*`
-  tokens, `animMs()` (0 at Light), fades alone under reduced motion.
+- **New motion looks like the motion already here, never a spring or a bounce of
+  its own**: the `--dur-*` and `--ease*` tokens, `animMs()` (0 at Light), fades
+  alone under reduced motion. What grows or slides takes `--ease`, which never
+  overshoots. Find a like thing in the app and move as it does.
 
 ## Quality levels are global
 
