@@ -26,13 +26,14 @@ export async function hand(file: Picked): Promise<HandedFile> {
 }
 
 export async function pickOpen(): Promise<HandedFile | null> {
-  const r = await call<{ file?: Picked }>('MbrdFiles', 'pickOpen');
-  return r.file ? hand(r.file) : null;
+  // A cancel resolves nothing at all, here and in pickSave().
+  const r = await call<{ file?: Picked } | undefined>('MbrdFiles', 'pickOpen');
+  return r?.file ? hand(r.file) : null;
 }
 
 export async function pickSave(suggested: string): Promise<{ name: string, path: string } | null> {
-  const r = await call<{ name?: string, path?: string }>('MbrdFiles', 'pickSave', { suggested });
-  return r.name && r.path ? { name: r.name, path: r.path } : null;
+  const r = await call<{ name?: string, path?: string } | undefined>('MbrdFiles', 'pickSave', { suggested });
+  return r?.name && r.path ? { name: r.name, path: r.path } : null;
 }
 
 /** One file after another, so a dozen clips are not all in flight at once. */

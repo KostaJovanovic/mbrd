@@ -68,3 +68,19 @@ test('the Android bridge is the version of the desktop bridge it copies', { skip
   assert.equal(android[1], desktop[1]);
   assert.match(read(BRIDGE), /^\s*shell: 'capacitor',/m, "the Android bridge does not say shell: 'capacitor'");
 });
+
+test('an empty answer from the shell is null, not an error', { skip }, async () => {
+  // What a cancelled picker resolves, and a rename of a board outside the folder.
+  globalThis.window = { fetch, Capacitor: { nativePromise: async () => undefined } };
+  globalThis.MBRD_BOOT = {};
+  try {
+    const files = await import('../mobile/bridge/files.ts');
+    const boards = await import('../mobile/bridge/boards.ts');
+    assert.equal(await files.pickOpen(), null);
+    assert.equal(await files.pickSave('a.mbrd'), null);
+    assert.equal(await boards.rename('/x/a.mbrd', 'b'), null);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.MBRD_BOOT;
+  }
+});

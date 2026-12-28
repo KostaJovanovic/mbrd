@@ -215,7 +215,11 @@ final class MbrdRoot {
         File[] values = kv.listFiles(f -> f.isFile() && !f.getName().endsWith(".tmp"));
         if (values == null) return;
         for (File value : values) {
-            byte[] raw = java.nio.file.Files.readAllBytes(value.toPath());
+            // java.nio.file.Files is API 26, and Android 7 is 24.
+            byte[] raw = new byte[(int) value.length()];
+            try (InputStream in = new FileInputStream(value)) {
+                if (fill(in, raw) != raw.length) throw new IOException("could not read " + value.getName());
+            }
             byte[] out = MbrdNames.repath(raw, moved);
             if (out == raw) continue;
             File tmp = new File(value.getPath() + ".tmp");

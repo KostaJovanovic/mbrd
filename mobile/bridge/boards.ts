@@ -12,8 +12,9 @@ interface Ref {
   path: string;
 }
 
-const refOf = (r: { name?: unknown, path?: unknown }): Ref | null =>
-  typeof r.name === 'string' && typeof r.path === 'string' && r.path ? { name: r.name, path: r.path } : null;
+/** Null for an empty answer, which rename() gives for a board outside the folder. */
+const refOf = (r?: { name?: unknown, path?: unknown }): Ref | null =>
+  typeof r?.name === 'string' && typeof r.path === 'string' && r.path ? { name: r.name, path: r.path } : null;
 
 export async function list(): Promise<FolderListing> {
   const r = await call<{ folder?: unknown, blind?: unknown, files?: { name?: unknown, path?: unknown, at?: unknown }[] }>('MbrdBoards', 'list');
@@ -40,7 +41,7 @@ export async function create(suggested: string, data: ArrayBuffer | Blob): Promi
 
 /** Null for a board outside the folder, which keeps its name. */
 export async function rename(path: string, suggested: string): Promise<Ref | null> {
-  return refOf(await call<{ name?: unknown, path?: unknown }>('MbrdBoards', 'rename', { path, suggested }));
+  return refOf(await call<{ name?: unknown, path?: unknown } | undefined>('MbrdBoards', 'rename', { path, suggested }));
 }
 
 export async function trash(path: string): Promise<void> {
