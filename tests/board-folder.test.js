@@ -21,6 +21,7 @@ import {
 import { exampleBoard } from '../web/assets/js/storage/example.ts';
 import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard, addItems, defaultBoardTitle, leaveNotFoundBoard,
+  setNoteContent,
 } from '../web/assets/js/state.ts';
 
 /** path -> Blob. What the shell's disk holds. */
@@ -126,7 +127,12 @@ test('the example board is saved with the first thing added to it, under a new b
   assert.equal(disk.size, files, 'its own cards moved about are not something new');
   assert.equal(board.title, 'Example board');
 
-  addItems([{ type: 'note', meta: { text: 'mine' } }]);
+  const [note] = addItems([{ type: 'note', meta: { text: '' } }]);
+  assert.equal(await saveDocument(), true);
+  assert.equal(disk.size, files, 'a note still being written may be discarded');
+  assert.equal(board.title, 'Example board');
+
+  setNoteContent(note.id, undefined, 'mine');
   assert.equal(board.title, defaultBoardTitle());
   assert.equal(await saveDocument(), true);
   assert.equal(disk.size, files + 1);

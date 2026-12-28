@@ -141,8 +141,8 @@ title bar page, `portable/data/`) are in `desktop/CLAUDE.md`.
 **A board with nothing on it is never saved**, in the apps or on the web: no
 file, no row in the board list, no session. Nor is the example board until
 something new is added to it, and then it takes the name any new board gets
-(`defaultBoardTitle()`). The title card, the hints and the TV are nothing; a
-fence is something. A new way to store a board asks `nothingToKeep()`
+(`defaultBoardTitle()`). The title card, the hints, the TV and a note with no
+words are nothing; a fence is something. A new way to store a board asks `nothingToKeep()`
 (`storage/storage.ts`) first. A board that has a file or a row already goes on
 saving when it is emptied, or what was deleted would come back.
 

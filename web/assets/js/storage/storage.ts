@@ -240,9 +240,11 @@ bus.on('items', reportDocument);
 // ---------------------------------------------------------------------------
 
 /** Something of the person's own is on the board or in its bin: a fence counts,
- *  the title card, the hints, the TV and the example's cards do not. */
+ *  the title card, the hints, the TV and the example's cards do not. Nor does a
+ *  note with no words: it is one still being written, which may be discarded. */
 const hasOwn = () => !atTop()
-  || [...board.items, ...board.trash.map(t => t.item)].some(it => !isFurniture(it) && !isExampleId(it.id));
+  || [...board.items, ...board.trash.map(t => t.item)].some(it => !isFurniture(it) && !isExampleId(it.id)
+    && !(it.type === 'note' && !String(it.meta.text ?? '').trim()));
 
 /**
  * An empty board, or the example as it came, is never stored: no file, no shelf
@@ -262,12 +264,15 @@ export async function notKeptYet() {
 /** The example board is on screen and nothing was added to it yet. */
 let example = false;
 bus.on('board:load', () => { if (!levelSwap()) example = board.title === EXAMPLE_TITLE && !hasOwn(); });
-bus.on('items', () => {
-  if (!example || !hasOwn()) return;
-  example = false;
-  // Only the name it came with: one the person gave it stays.
-  if (board.title === EXAMPLE_TITLE) setFileTitle(defaultBoardTitle());
-});
+// 'item' for a new note, which is something once its words are in it.
+for (const evt of ['items', 'item'] as const) {
+  bus.on(evt, () => {
+    if (!example || !hasOwn()) return;
+    example = false;
+    // Only the name it came with: one the person gave it stays.
+    if (board.title === EXAMPLE_TITLE) setFileTitle(defaultBoardTitle());
+  });
+}
 
 /** Ask for durable storage, once: WebKit may evict best-effort origins. The
  *  answer affects the receipt, never whether the save succeeded. */
