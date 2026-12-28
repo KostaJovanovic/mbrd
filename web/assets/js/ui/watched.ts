@@ -56,7 +56,9 @@ const drain = (boardId: string, fence: string) => inTurn(async () => {
     const { files, later } = await watched.take(boardId, fence);
     if (files.length && await here()) {
       const at = byId(fence)!;
-      const items = await importFiles(files, { x: at.x, y: at.y });
+      // Another board opened as a file landed: its card was saved, and took() never said so.
+      const news = files.filter(f => !board.items.some(it => it.meta.origName === f.name && it.meta.mtime === f.lastModified));
+      const items = await importFiles(news, { x: at.x, y: at.y });
       if (!(await here())) return;
       settle(fence, items);
       // Not saved, they are taken again next time rather than lost.

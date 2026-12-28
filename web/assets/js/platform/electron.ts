@@ -145,7 +145,7 @@ export interface OutsideBridge {
 
 /** WatchedPort, with bytes for files. */
 export type WatchedBridge = Omit<WatchedPort, 'take'> & {
-  take(board: string, fence: string): Promise<{ files: NamedBytes[], later: boolean }>;
+  take(board: string, fence: string): Promise<{ files: (NamedBytes & { mtime: number })[], later: boolean }>;
 };
 
 /** A file the main process read: bytes, name, and path. */
@@ -443,7 +443,7 @@ function electronWatched(watched: WatchedBridge | null | undefined): WatchedPort
     ...watched,
     take: async (board, fence) => {
       const { files, later } = await watched.take(board, fence);
-      return { files: files.map(f => new File([f.data], f.name)), later };
+      return { files: files.map(f => new File([f.data], f.name, { lastModified: f.mtime })), later };
     },
   } : null;
 }

@@ -21,7 +21,8 @@ declare global {
   interface Window {
     mbrd?: {
       board: { title: string, items: Card[] };
-      cmds: Record<string, (...given: string[]) => string | null | void>;
+      cmds: Record<string, (...given: string[]) => string | null | void>
+        & { addStickerAt: (shape: string, at: { x: number, y: number }) => void };
     };
   }
   /** In the main process: what was dragged out, and what was opened elsewhere. */
@@ -80,11 +81,11 @@ test('a board written on one run comes back on the next', async () => {
     // Title is in board.json — surviving a relaunch proves the store round trip.
     await page.evaluate(() => {
       window.mbrd!.board.title = 'Smoke test board';
-      window.mbrd!.cmds.addNote();
     });
+    await stick(page);
 
     const noted = await page.evaluate(() => window.mbrd!.board.items.length);
-    expect(noted, 'a note was added').toBeGreaterThan(0);
+    expect(noted, 'a card was added').toBeGreaterThan(0);
 
     // Close (not kill) — tests the flush-before-close handler in main.
     await app.close();
@@ -189,7 +190,7 @@ test('the store is a directory of files, and the board is in it', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
   const app = await launch(userData);
   const page = await ready(app);
-  await page.evaluate(() => { window.mbrd!.cmds.addNote(); });
+  await stick(page);
   await app.close();
 
   const session = await stat(join(userData, 'store', 'kv', 'session'));
@@ -271,6 +272,8 @@ const named = (page: Page) => page.evaluate(() => window.mbrd!.board.title);
 const run = (page: Page, cmd: string, ...args: string[]) =>
   page.evaluate(({ cmd, args }) => { window.mbrd!.cmds[cmd](...args); }, { cmd, args });
 const rename = (page: Page, title: string) => run(page, 'renameBoard', title);
+/** Something on the board, without which it gets no file. */
+const stick = (page: Page) => page.evaluate(() => { window.mbrd!.cmds.addStickerAt('star', { x: 0, y: -200 }); });
 const filesIn = async (userData: string) =>
   (await readdir(join(userData, 'boards'))).filter(n => n.endsWith('.mbrd')).sort();
 
@@ -280,6 +283,7 @@ test('a second window has a board of its own, and one board is never in both', a
     const app = await launch(userData);
     const first = await ready(app);
     await rename(first, 'First');
+    await stick(first);
     await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd']);
 
     await first.evaluate(() => { window.mbrd!.cmds.newWindow(); });
@@ -288,7 +292,7 @@ test('a second window has a board of its own, and one board is never in both', a
     await second.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
     expect(await named(second), 'a new board, not the one on screen').not.toBe('First');
     await rename(second, 'Second');
-    await second.evaluate(() => { window.mbrd!.cmds.addNote(); });
+    await stick(second);
     await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd']);
     expect(await named(first), 'the first window kept its own').toBe('First');
 
@@ -325,13 +329,14 @@ test('a second window has a board of its own, and one board is never in both', a
     const third = boards(app).find(p => p !== first && p !== second)!;
     await third.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
     await rename(third, 'Third');
+    await stick(third);
     await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd', 'Third.mbrd']);
     await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.getTitle().includes('Third'))!.close(); });
     await expect.poll(pages).toBe(2);
     await rm(join(userData, 'boards', 'Third.mbrd'));
 
     // Both boards are written when the app quits, and neither over the other.
-    await second.evaluate(() => { window.mbrd!.cmds.addNote(); });
+    await stick(second);
     const counts = [await first.evaluate(() => window.mbrd!.board.items.length), await second.evaluate(() => window.mbrd!.board.items.length)];
     await app.close();
     expect(await filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd']);
@@ -430,6 +435,12 @@ test('a card goes out as a file, and comes back changed from another program', a
   const [back] = await cards(page, 'image');
   expect([back.x, back.y]).toEqual([card.x, card.y]);
 
+  // Elsewhere the system opens it with no program of ours to stand in for.
+  if (process.platform !== 'win32') {
+    await app.close();
+    await rm(userData, { recursive: true, force: true }).catch(() => {});
+    return;
+  }
   await run(page, 'openOutside', card.id);
   await expect.poll(async () => (await seen()).open).toContain('OpenAs_RunDLL ');
   const path = (await seen()).open.split('OpenAs_RunDLL ')[1];
@@ -478,23 +489,28 @@ test('a fence takes the new files of the folder it watches, those from while it 
   // The board is saved with it before the file counts as taken.
   await expect.poll(async () => readFile(join(userData, 'watched-folders.json'), 'utf8')).toContain('new one.png');
   const blue = await picture(page, 'blue', 300);
+  await run(page, 'renameBoard', 'Watcher');
+  await expect.poll(() => filesIn(userData)).toEqual(['Watcher.mbrd']);
   await app.close();
 
   await writeFile(join(folder, 'while closed.png'), blue);
   app = await launch(userData);
   page = await ready(app);
-  await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(3);
-  await expect.poll(inside).toBe(true);
-
-  // Another board and back in one window: the folder and an edited card catch up.
-  await run(page, 'renameBoard', 'Watcher');
-  await expect.poll(() => filesIn(userData)).toEqual(['Watcher.mbrd']);
-  await page.evaluate(() => { window.mbrd!.cmds.new(); });
+  // Another board the moment it lands, and back in one window: the folder and an
+  // edited card catch up, and what landed is not brought again.
+  await page.waitForFunction(() => {
+    if (window.mbrd!.board.items.filter(i => i.type === 'image').length < 3) return false;
+    window.mbrd!.cmds.new();
+    return true;
+  }, undefined, { timeout: 20_000 });
   await expect.poll(async () => (await names()).length).toBe(0);
   await writeFile(join(folder, 'while away.png'), await picture(page, 'white', 300));
   await page.evaluate(() => { window.mbrd!.cmds.library(); });
   await page.locator('.library-card', { hasText: 'Watcher' }).locator('.library-open').click();
   await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(4);
+  await expect.poll(async () => readFile(join(userData, 'watched-folders.json'), 'utf8')).toContain('while away.png');
+  expect(await names()).toHaveLength(4);
+  await expect.poll(inside).toBe(true);
   expect(await page.evaluate(id => window.mbrd!.cmds.watchedFolder(id), fence.id)).toBe('shots');
   await app.close();
   await rm(userData, { recursive: true, force: true }).catch(() => {});

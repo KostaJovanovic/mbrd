@@ -110,7 +110,7 @@ async function whole(path: string): Promise<number> {
 
 /** The next new files of a fence. `later` when some are still being written. */
 export async function takeWatched(board: unknown, fence: unknown):
-Promise<{ files: { name: string, data: ArrayBuffer }[], later: boolean }> {
+Promise<{ files: { name: string, data: ArrayBuffer, mtime: number }[], later: boolean }> {
   const watched = find(board, fence);
   if (!watched) return { files: [], later: false };
   let here: string[];
@@ -119,14 +119,16 @@ Promise<{ files: { name: string, data: ArrayBuffer }[], later: boolean }> {
   watched.seen = seen;
   const next = news.slice(0, BATCH);
   const sizes = await Promise.all(next.map(name => whole(join(watched.folder, name))));
-  const files: { name: string, data: ArrayBuffer }[] = [];
+  const files: { name: string, data: ArrayBuffer, mtime: number }[] = [];
   let bytes = 0, later = false;
   for (const [i, name] of next.entries()) {
     if (!sizes[i]) { later = true; continue; }
     if (files.length && bytes + sizes[i] > BATCH_BYTES) break;
     try {
+      const path = join(watched.folder, name);
+      const mtime = Math.trunc((await stat(path)).mtimeMs);
       // Copy: `.buffer` of a pooled Buffer holds other data too.
-      files.push({ name, data: new Uint8Array(await readFile(join(watched.folder, name))).buffer });
+      files.push({ name, data: new Uint8Array(await readFile(path)).buffer, mtime });
       bytes += sizes[i];
     } catch {
       later = true;
