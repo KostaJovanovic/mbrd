@@ -94,14 +94,17 @@ type Setting = {
 const named = (names: readonly string[]) => Object.fromEntries(names.map(n => [n, n]));
 const YES_NO = { true: 'on', false: 'off' };
 
-/** Every setting on show in the panel but the AI switch itself, which is the person's. */
+/** The person's alone: the AI switch itself, and the folder, which opens a dialog. */
+const PERSONS = new Set(['opt-mcp', 'opt-board-folder']);
+
+/** Every other setting on show in the panel. */
 function settings(): Setting[] {
   const ctx = { mobile: board.layoutMode === 'mobile', patch: false };
   const rows: Setting[] = [];
   for (const section of SECTIONS) {
     if (!sectionVisible(section, ctx)) continue;
     for (const c of section.controls) {
-      if (!c.id || c.repeat || c.id === 'opt-mcp' || !controlVisible(c, ctx) || !controlEnabled(c, section, ctx)) continue;
+      if (!c.id || c.repeat || PERSONS.has(c.id) ||!controlVisible(c, ctx) || !controlEnabled(c, section, ctx)) continue;
       const { id } = c;
       if (c.type === 'range' && id === 'opt-whimsy') {
         rows.push({ id, label: c.label, value: WHIMSY[board.settings.appearance.whimsy ?? 1], options: named(WHIMSY), set: v => d.cmds.setWhimsy(WHIMSY.indexOf(v)) });

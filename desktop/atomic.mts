@@ -3,7 +3,7 @@
 // the rename and lose the bytes, and the only copy of a board opens as zeros.
 // Pure Node with no `app`, like format.mts, so the root suite runs it.
 
-import { open, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { cp, open, readdir, rename, rm, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -56,6 +56,42 @@ async function moveOver(tmp: string, target: string): Promise<void> {
       if (process.platform !== 'win32' || ms > 160 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw err;
     }
     await wait(ms);
+  }
+}
+
+/** Move a file or a folder to a free path, on another disk too. */
+export async function moveTo(from: string, to: string): Promise<void> {
+  try {
+    await moveOver(from, to);
+  } catch (err) {
+    if (!(err instanceof Error && 'code' in err && err.code === 'EXDEV')) throw err;
+    await copyAway(from, to);
+  }
+}
+
+/** The move no rename can make: the old copy goes only once the new one is
+ *  whole and on the disk. */
+export async function copyAway(from: string, to: string): Promise<void> {
+  const tmp = `${to}.mbrd-tmp`;
+  const isFile = (await stat(from)).isFile();
+  try {
+    await cp(from, tmp, { recursive: true, preserveTimestamps: true });
+    if (isFile) {
+      const handle = await open(tmp, 'r+');
+      try { await handle.sync(); } finally { await handle.close(); }
+    }
+    await moveOver(tmp, to);
+  } catch (err) {
+    await rm(tmp, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+  await syncFolder(dirname(to));
+  try {
+    await rm(from, { recursive: true });
+  } catch (err) {
+    // Held open by something: one board and not two, so the old one stays.
+    if (isFile) await unlink(to).catch(() => {});
+    throw err;
   }
 }
 

@@ -131,6 +131,11 @@ function main(): void {
         + 'your boards in ' + boardsFolder + ' and its settings in ' + app.getPath('userData') + '.';
       log('warn', 'portable fallback', { note: startupNote });
     }
+    if (boards.lostFolder()) {
+      startupNote += (startupNote && ' ') + 'Your boards folder, ' + boards.lostFolder()
+        + ', cannot be found, so for this run new boards go to ' + boardsFolder + '.';
+      log('warn', 'the picked boards folder is missing', { path: boards.lostFolder() });
+    }
     // Beside the boards, where somebody looks for an older copy. The dot keeps
     // it out of the folder's listing (boards.ts).
     files.setBackupDir(join(boardsFolder, '.autosave'));
@@ -1107,6 +1112,8 @@ function wireFiles(): void {
   ipcMain.handle('boards:rename', (_e, path: unknown, suggested: unknown) => boards.rename(path, suggested));
   ipcMain.handle('boards:trash', (_e, path: unknown) => boards.trash(path));
   ipcMain.handle('boards:reveal', () => boards.reveal());
+  ipcMain.handle('boards:place', (_e, toStandard: unknown) => boards.place(current(), toStandard));
+  ipcMain.handle('boards:bring', (_e, path: unknown) => boards.bring(path));
   ipcMain.handle('bench:save', (_e, name: unknown, json: unknown) => boards.saveBench(name, json));
 }
 

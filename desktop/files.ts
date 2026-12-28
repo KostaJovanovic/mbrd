@@ -7,7 +7,7 @@
 
 import { dialog, BrowserWindow } from 'electron';
 import { readFile, readdir, stat, access, open as openFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { writeAtomic } from './atomic.mts';
 import { folderFor, keepBackup } from './backups.mts';
 import { openTrust } from './trust.mts';
@@ -33,7 +33,7 @@ export interface Handed {
 const known = new Set<string>();
 /** The boards picked in earlier runs. Null until loadTrust(). */
 let kept: Trust | null = null;
-/** Whether a path is a board directly in the boards folder (boards.ts). */
+/** Whether a path is a board directly in the boards folder, or in an earlier one (boards.ts). */
 let inBoardsFolder: (path: string) => boolean = () => false;
 
 /** For this run only: a path main produced for its own reasons. */
@@ -122,7 +122,7 @@ async function hand(path: string): Promise<Handed> {
 }
 
 /** Modal when there is a window: on macOS a sheet cannot get lost behind it. */
-function open(win: BrowserWindow | null, options: Electron.OpenDialogOptions) {
+export function open(win: BrowserWindow | null, options: Electron.OpenDialogOptions) {
   return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
 }
 
@@ -205,11 +205,17 @@ export function setBackupDir(dir: string): void {
 /** For Help > Show Backups. Empty before main has set it. */
 export const backupFolder = (): string => backupDir;
 
+/** A board in a boards folder keeps its copies there, an earlier folder's too;
+ *  a file elsewhere keeps them in today's. */
+export const backupsOf = (target: string): string =>
+  (inBoardsFolder(target) ? join(dirname(target), '.autosave') : backupDir);
+
 /** A copy of the file as it is, before a save changes it (backups.mts). Never blocks the save. */
 async function backup(target: string): Promise<void> {
-  if (!backupDir) return;
+  const dir = backupsOf(target);
+  if (!dir) return;
   try {
-    const copy = await keepBackup(target, backupDir);
+    const copy = await keepBackup(target, dir);
     if (copy) log('info', 'kept a backup', { copy });
   } catch (err) {
     log('warn', 'could not keep a backup', { target, err: String(err) });
@@ -232,8 +238,9 @@ const readOnly = new Set<string>();
 /** A board's rolling copies (backups.mts), newest first; read-only. */
 export async function versions(path: unknown): Promise<Version[]> {
   const target = checked(path);
-  if (!backupDir) return [];
-  const folder = folderFor(backupDir, target);
+  const dir = backupsOf(target);
+  if (!dir) return [];
+  const folder = folderFor(dir, target);
   let names: string[];
   try {
     names = (await readdir(folder)).filter(n => n.endsWith('.mbrd'));

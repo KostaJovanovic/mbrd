@@ -6,11 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { STALE_TMP_MS, sweepTemps, writeAtomic } from '../desktop/atomic.mts';
+import { copyAway, STALE_TMP_MS, sweepTemps, writeAtomic } from '../desktop/atomic.mts';
 
 const DESKTOP = join(import.meta.dirname, '..', 'desktop');
 
@@ -130,6 +130,31 @@ test('a temp file a dead write left is deleted, and a live one is not', async ()
     utimesSync(join(dir, 'key.1.tmp'), old, old);
     assert.deepEqual(await sweepTemps(dir, '.tmp', Date.now()), ['key.1.tmp']);
     assert.deepEqual(readdirSync(dir).sort(), ['key', 'key.2.tmp']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a move to another disk leaves one whole copy, and a failed one leaves the old', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-atomic-'));
+  try {
+    const from = join(dir, 'a.mbrd'), to = join(dir, 'b.mbrd');
+    writeFileSync(from, 'board');
+    const old = new Date(2020, 0, 1);
+    utimesSync(from, old, old);
+    await copyAway(from, to);
+    assert.deepEqual(readdirSync(dir), ['b.mbrd']);
+    assert.equal(readFileSync(to, 'utf8'), 'board');
+    assert.equal(statSync(to).mtimeMs, old.getTime(), 'the same age as before');
+
+    mkdirSync(join(dir, 'copies'));
+    writeFileSync(join(dir, 'copies', 'one'), '1');
+    await assert.rejects(copyAway(to, join(dir, 'copies')), 'a file cannot replace a folder');
+    assert.equal(readFileSync(to, 'utf8'), 'board');
+    assert.deepEqual(readdirSync(dir).sort(), ['b.mbrd', 'copies'], 'and no half copy is left');
+
+    await copyAway(join(dir, 'copies'), join(dir, 'moved'));
+    assert.deepEqual(readdirSync(join(dir, 'moved')), ['one'], 'a folder goes with what is in it');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

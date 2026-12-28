@@ -1737,7 +1737,8 @@ which.
   scheme with `web/_headers`' policy on every answer, keeps the store as a
   folder of files, and runs a real ffmpeg. No board lives inside the app:
   every board is a `.mbrd` file, and the ones the app makes are in the boards
-  folder, `Documents/mbrd` (`desktop/boards.ts`). New makes the file at once,
+  folder, `Documents/mbrd` or the one picked in Settings (`desktop/boards.ts`,
+  which lists the folders used before too). New makes the file at once,
   the autosave writes the edits to it (`writeToFile()` in `storage/session.ts`),
   adding only what changed, a rename renames it, and the first start moves
   the shelf's packed boards into it (`adoptFolder()` in `storage/storage.ts`).

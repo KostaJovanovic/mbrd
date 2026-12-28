@@ -35,10 +35,20 @@ export interface FolderBoard {
   online?: boolean;
 }
 
+/** The boards folder and its boards. The desktop also names the `standard` one,
+ *  for no choice made, and in `folders` every folder the files are from: this
+ *  one and those used before it. */
+export interface FolderListing {
+  folder: string;
+  files: FolderBoard[];
+  standard?: string;
+  folders?: string[];
+}
+
 /** The boards folder, where a shell keeps one, and every board is a file in it. */
 export interface BoardFolder {
-  /** The folder and its boards. Null where the shell keeps no folder. */
-  list(): Promise<{ folder: string, files: FolderBoard[] } | null>;
+  /** Null where the shell keeps no folder. */
+  list(): Promise<FolderListing | null>;
   /** A new board file, under the first free name like `suggested`. */
   create(suggested: string, blob: Blob): Promise<DocumentRef>;
   /** Rename a board in the folder. Null for a file elsewhere, which keeps its name. */
@@ -47,6 +57,11 @@ export interface BoardFolder {
   trash(ref: DocumentRef): Promise<void>;
   /** Open the folder in the system's file manager. */
   reveal(): Promise<void>;
+  /** Desktop only: use the standard folder, or ask for another. False when
+   *  nothing changed. The boards stay where they are. */
+  place?: ((toStandard: boolean) => Promise<boolean>) | undefined;
+  /** Desktop only: move a board from a folder used before into this one. */
+  bring?: ((ref: DocumentRef) => Promise<DocumentRef>) | undefined;
 }
 
 /** File I/O port. Plan §4 *files*. */
@@ -174,6 +189,12 @@ type McpSwitch = { on: boolean, setup: string, set(on: boolean): void };
 let mcp: McpSwitch | null = null;
 export const mcpSwitch = () => mcp;
 export function setMcpSwitch(next: McpSwitch) { mcp = next; }
+
+/** The desktop's boards folder, held here for the panel in the same way. */
+type FolderSwitch = { folder: string, standard: string, set(toStandard: boolean): void };
+let folders: FolderSwitch | null = null;
+export const folderSwitch = () => folders;
+export function setFolderSwitch(next: FolderSwitch) { folders = next; }
 
 // What the phone's updater says (MbrdUpdate.java). `available`, `ready`,
 // `downloading` (with `progress` 0 to 1) and `failed` are offers shown on the

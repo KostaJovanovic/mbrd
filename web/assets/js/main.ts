@@ -8,7 +8,7 @@ import { toast } from './notify.ts';
 import { initErrors, setBoardProbe, reportCaught } from './errors.ts';
 import { setRiskPrompt } from './consent.ts';
 // The Electron adapter — window.mbrdDesktop is read only in this file.
-import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn, setMcpSwitch } from './platform/platform.ts';
+import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn, setMcpSwitch, setFolderSwitch } from './platform/platform.ts';
 import { electronPlatform, electronStore } from './platform/electron.ts';
 import type { Bridge } from './platform/electron.ts';
 import { anyConnected, cloudProviders } from './storage/cloud/cloud.ts';
@@ -56,7 +56,7 @@ import {
   initStorage, restoreSession, restoreFailed, openFile, autosave, setPrompt, setBoardThumb,
   suspendCache, resetSessionLatches, failHandover, boardSafety, openSharedBoard,
   boardSyncState, pushBoardToCloud, adoptFolder, saveDocument, compactDocument,
-  refreshBoardThumb, boardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
+  refreshBoardThumb, boardFolder, standardFolder, changeBoardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
 } from './storage/storage.ts';
 import { looksLikeMbrd } from './storage/mbrd.ts';
 import { boardThumb, CARD_ASPECT } from './ui/snapshot.ts';
@@ -674,6 +674,15 @@ const onFirstContent = () => {
   });
 };
 
+/** Settings > Boards folder, as it stands. Again after a change, or after a
+ *  picker that was closed, whose row has already moved to what was pressed. */
+function showFolder() {
+  const folder = boardFolder(), standard = standardFolder();
+  if (!folder || !standard) return;
+  setFolderSwitch({ folder, standard, set: toStandard => { void changeBoardFolder(toStandard).then(showFolder); } });
+  paintPanel();
+}
+
 const started = (async function start() {
   // Suspend writes for not-found, patch and bench pages — a board that is not
   // the user's must never autosave over the stored one.
@@ -685,7 +694,7 @@ const started = (async function start() {
   // The desktop's boards folder: every board a file, moved there on the first
   // start. Not awaited, and every write and shelving waits for it. Before the
   // share link below, which shelves. Does nothing on the web.
-  if (!notTheirs) void adoptFolder();
+  if (!notTheirs) void adoptFolder().then(showFolder);
   // First blank session never calls loadBoard(), so seed the title card here.
   if (isPatch) {
     // Named so the panel's Board tab has something to show.

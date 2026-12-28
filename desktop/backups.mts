@@ -2,9 +2,10 @@
 // guard a torn save, not a whole save of something wrong. Plain node:fs, so the
 // tests run it as is.
 
-import { copyFile, mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
+import { moveTo } from './atomic.mts';
 
 /** A save every few seconds would otherwise copy the board every few seconds. */
 export const INTERVAL_MS = 15 * 60 * 1000;
@@ -53,17 +54,19 @@ export async function keepBackup(target: string, dir: string, now = Date.now()):
   return copy;
 }
 
-/** Rename a folder, or do nothing when there is none by that name. */
-const moveIfThere = (from: string, to: string) => rename(from, to).catch((err: NodeJS.ErrnoException) => {
+/** Move a folder, or do nothing when there is none by that name. */
+const moveIfThere = (from: string, to: string) => moveTo(from, to).catch((err: NodeJS.ErrnoException) => {
   if (err.code !== 'ENOENT') throw err;
 });
 
 /**
- * The backups follow a renamed board. Any already under the new name are a
- * deleted board's and are set aside, or prune() would count them as this one's.
+ * The backups follow a renamed board, and one moved to a folder that keeps them
+ * in `into`. Any already under the new name are a deleted board's and are set
+ * aside, or prune() would count them as this one's.
  */
-export async function moveBackups(from: string, to: string, dir: string, now = Date.now()): Promise<void> {
-  const folder = folderFor(dir, to);
+export async function moveBackups(from: string, to: string, dir: string, now = Date.now(), into = dir): Promise<void> {
+  if (into !== dir) await mkdir(into, { recursive: true });
+  const folder = folderFor(into, to);
   await moveIfThere(folder, `${folder}-${now}`);
   await moveIfThere(folderFor(dir, from), folder);
 }

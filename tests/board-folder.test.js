@@ -15,7 +15,7 @@ import { putLibraryBoard, getLibraryBoard, libraryIndex, removeLibraryBoard } fr
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, newBoard, saveDocument, listBoards, deleteLibraryBoard, boardFolder,
-  switchBoard, fileNameFor, boardFileThumb, refreshBoardThumb, setBoardThumb,
+  switchBoard, fileNameFor, changeBoardFolder, setPrompt, boardFileThumb, refreshBoardThumb, setBoardThumb,
 } from '../web/assets/js/storage/storage.ts';
 import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard,
@@ -191,6 +191,50 @@ test('a board only looked at gets a fresh picture on its row, and its file is le
     await switchBoard(back);
     await deleteLibraryBoard('brd-l', { file: path });
     trashed.length = 0;
+  }
+});
+
+test('another folder: the boards left behind stay on the list, and the ones moved keep their rows', async () => {
+  const NEW = 'D:\\';
+  const { list } = shell.files.folder;
+  const before = await listBoards();
+  let answer = 'keep', stuck = '';
+  shell.files.folder.list = async () => ({
+    folder: NEW, standard: HOME, folders: [NEW, HOME],
+    files: [...disk.keys()].filter(p => p.startsWith(NEW) || p.startsWith(HOME + '/')).map(p => ({ name: nameOf(p), path: p, at: 1 })),
+  });
+  shell.files.folder.place = async () => true;
+  shell.files.folder.bring = async ref => {
+    if (ref.path === stuck) throw new Error('in use');
+    const path = NEW + nameOf(ref.path);
+    disk.set(path, disk.get(ref.path));
+    disk.delete(ref.path);
+    return { name: nameOf(path), path };
+  };
+  setPrompt(async () => answer);
+  try {
+    await changeBoardFolder(false);
+    assert.equal(boardFolder(), NEW);
+    const left = await listBoards();
+    assert.deepEqual(left.map(e => e.path).sort(), before.map(e => e.path).sort(), 'nothing left the list');
+    assert.ok(left.filter(e => e.path.startsWith(HOME)).every(e => e.inFolder), 'and they are still boards of ours');
+
+    answer = 'go';
+    stuck = at('Summer.mbrd');
+    const mine = await currentRow();
+    await changeBoardFolder(false);
+    assert.equal((await currentRow()).path, NEW + nameOf(mine.path), 'the board on screen went with its file');
+    assert.equal((await currentRow()).at, mine.at, 'and is no newer for it');
+    assert.equal((await row('brd-a')).path, stuck, 'one that would not move keeps its place');
+    assert.equal((await listBoards()).length, before.length);
+    markDirty();
+    assert.equal(await saveDocument(), true);
+    assert.equal(disk.has(mine.path), false, 'a save goes to the new file, not the old one');
+  } finally {
+    setPrompt(null);
+    delete shell.files.folder.place;
+    delete shell.files.folder.bring;
+    shell.files.folder.list = list;
   }
 });
 

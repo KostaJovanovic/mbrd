@@ -4,7 +4,7 @@
 
 import type {
   Platform, FilesPort, LifecyclePort, NativePort, UpdatesPort, UpdateOffer, AuthPort,
-  DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderBoard,
+  DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderListing,
   GoogleSignIn, GoogleGrant, BoardVersion, FineMatte,
 } from './platform.ts';
 import { abort, NO_FINE_MATTE } from './platform.ts';
@@ -49,12 +49,15 @@ export interface Bridge {
   };
   /** The boards folder: desktop/boards.ts, and MbrdBoards.java on Android. */
   boards: {
-    list(): Promise<{ folder: string, files: FolderBoard[] } | null>;
+    list(): Promise<FolderListing | null>;
     /** A Blob as for files.write(). */
     create(suggested: string, data: ArrayBuffer | Blob): Promise<{ name: string, path: string }>;
     rename(path: string, suggested: string): Promise<{ name: string, path: string } | null>;
     trash(path: string): Promise<void>;
     reveal(): Promise<void>;
+    /** Settings > Boards folder. Absent on Android. */
+    place?(toStandard: boolean): Promise<boolean>;
+    bring?(path: string): Promise<{ name: string, path: string }>;
   };
   native: {
     can(): Promise<{ transcode: boolean, matte: boolean }>;
@@ -213,7 +216,13 @@ const bytesOf = async (bridge: Bridge, blob: Blob) =>
   bridge.shell === 'capacitor' ? blob : blob.arrayBuffer();
 
 function electronFolder(bridge: Bridge): BoardFolder {
+  const { place, bring } = bridge.boards;
   return {
+    place,
+    bring: bring && (async ref => {
+      if (!ref.path) throw abort('That document has no file');
+      return refOf(await bring(ref.path));
+    }),
     list: () => bridge.boards.list(),
     create: async (suggested, blob) =>
       refOf(await bridge.boards.create(suggested, await bytesOf(bridge, blob))),

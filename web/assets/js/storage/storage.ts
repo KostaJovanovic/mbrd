@@ -6,7 +6,7 @@ import { uid, isRecord, serial } from '../util.ts';
 import { toast, busy } from '../notify.ts';
 // Platform abstraction — browser vs desktop file handling.
 import { platform, isDesktop, fileNameOf } from '../platform/platform.ts';
-import type { BoardVersion, DocumentRef, PickSpec } from '../platform/platform.ts';
+import type { BoardVersion, DocumentRef, FolderBoard, PickSpec } from '../platform/platform.ts';
 import { idbGet, idbSet, idbDel, idbKeys, idbGetMany } from './idb.ts';
 import type { StoreName } from './idb.ts';
 import {
@@ -1533,6 +1533,10 @@ let folder: string | null = null;
 /** Where the boards are, for the board list's Open folder. Null on the web. */
 export const boardFolder = () => folder;
 
+/** Where they are when no folder was picked. Null where none can be (Android). */
+let standard: string | null = null;
+export const standardFolder = () => standard;
+
 /** A file in the folder with no shelf row is listed under this id. */
 const FILE_ID = 'file:';
 
@@ -1823,6 +1827,7 @@ export function adoptFolder(): Promise<void> {
     const listing = await port.list();
     if (!listing) return;
     folder = listing.folder;
+    standard = listing.standard ?? null;
     const id = await ensureBoardId();
     const rows = await libraryIndex();
     // The board on screen, back at its file. A file that has gone since is
@@ -1873,6 +1878,77 @@ export function adoptFolder(): Promise<void> {
     toast('Could not open the boards folder: ' + detailOf(err), 'error');
   });
   return adopted;
+}
+
+/** Settings > Boards folder: the standard one, or one the person picks. The
+ *  boards already made move there only on a yes; left, they stay on the list. */
+export async function changeBoardFolder(toStandard: boolean): Promise<void> {
+  await adopted;
+  const port = platform.files.folder;
+  if (!folder || !port?.place || !port.bring) return;
+  try {
+    if (!(await port.place(toStandard))) return;
+    const listing = await port.list();
+    if (!listing) return;
+    folder = listing.folder;
+    const home = pathKey(folder);
+    const left = listing.files.filter(f => pathKey(folderOf(f.path)) !== home);
+    if (!left.length) { toast(`Boards are now kept in ${folder}`); return; }
+    const online = left.filter(f => f.online).length;
+    const from = [...new Set(left.map(f => folderOf(f.path)))].join(' and ');
+    const one = left.length === 1;
+    const answer = await prompt({
+      title: one ? 'Move your board there too?' : `Move your ${left.length} boards there too?`,
+      body: `New boards go to ${folder}. ${one ? 'The one you have is' : 'The ones you have are'} in ${from}. `
+        + `Left there, ${one ? 'it stays on the board list and opens' : 'they stay on the board list and open'} as before.`
+        + (online ? ` Only online now, and downloaded first if moved: ${online}.` : ''),
+      go: one ? 'Move it' : 'Move them',
+      keep: one ? 'Leave it there' : 'Leave them there',
+      cancel: '',
+      danger: false,
+    });
+    if (answer === 'go') await bringBoards(left, port.bring);
+  } catch (err) {
+    failed('Could not change the boards folder', err);
+  }
+}
+
+async function bringBoards(files: FolderBoard[], bring: (ref: DocumentRef) => Promise<DocumentRef>) {
+  const job = busy('Moving your boards');
+  let moved = 0;
+  let mine = false;
+  try {
+    for (const [i, file] of files.entries()) {
+      job.step(i, files.length);
+      const key = pathKey(file.path);
+      try {
+        // In turn, so no save writes the old file while it moves.
+        await inTurn(async () => {
+          const to = await bring({ name: file.name, path: file.path });
+          if (doc?.path && pathKey(doc.path) === key) {
+            doc = to;
+            fileLayout = null;
+            if (to.path && seen) seen = { path: to.path, size: seen.size };
+            mine = true;
+            reportDocument();
+          }
+          for (const row of await libraryIndex()) {
+            if (row.path && pathKey(row.path) === key) await setLibraryTitle(row.id, row.title, to.path);
+          }
+        });
+        moved++;
+      } catch (err) {
+        console.error('[mbrd] could not move a board to the new folder:', err);
+      }
+    }
+  } finally {
+    job.end();
+  }
+  // The next start reopens the board by the path the autosave notes.
+  if (mine) await autosave().catch(() => {});
+  if (moved) toast(`Moved ${moved} board${moved === 1 ? '' : 's'} to ${folder}`);
+  const stuck = files.length - moved;
+  if (stuck) toast(`${stuck} board${stuck === 1 ? '' : 's'} could not be moved and stayed where ${stuck === 1 ? 'it was' : 'they were'}`, 'error');
 }
 
 /** Boot, in the apps: the last board, read from its file. */
@@ -1938,9 +2014,10 @@ async function openBoardFile(path: string) {
  *  row, so the row's picture is out of date. */
 export type BoardEntry = LibraryEntry & { current: boolean, inFolder: boolean, online?: boolean, newer?: boolean };
 
-/** Paths compared without case or slash direction. Windows and macOS match
- *  names without case, and one board listed twice is the worse mistake. */
-const pathKey = (path: string) => path.replace(/\\/g, '/').toLowerCase();
+/** Paths compared without case, slash direction or the slash a drive ends in.
+ *  Windows and macOS match names without case, and one board listed twice is
+ *  the worse mistake. */
+const pathKey = (path: string) => path.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
 const folderOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')));
 
 /**
@@ -1952,8 +2029,8 @@ export async function listBoards(): Promise<BoardEntry[]> {
   const rows = await listLibrary();
   const listing = folder ? await platform.files.folder?.list().catch(() => null) : null;
   if (!listing) return rows.map(r => ({ ...r, inFolder: false }));
-  const home = pathKey(listing.folder);
-  const within = (path: string) => pathKey(folderOf(path)) === home;
+  const homes = new Set((listing.folders ?? [listing.folder]).map(pathKey));
+  const within = (path: string) => homes.has(pathKey(folderOf(path)));
   const files = new Map(listing.files.map(f => [pathKey(f.path), f]));
   const seen = new Set<string>();
   const out: BoardEntry[] = [];

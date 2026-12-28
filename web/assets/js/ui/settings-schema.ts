@@ -37,7 +37,7 @@ import {
 import { canShareLink } from '../storage/cloud/provider.ts';
 import { syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
-import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch } from '../platform/platform.ts';
+import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch, folderSwitch } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
 import type { UpdateOffer } from '../platform/platform.ts';
 
@@ -214,7 +214,7 @@ export const ICONS: Record<string, string> = {
   'opt-wheel': 'i-mouse', 'opt-wheel-reverse': 'i-reverse',
   restart: 'i-reload', 'board-safe': 'i-shield', 'patch-notes': 'i-notes',
   'report-problem': 'i-flag', 'get-app': 'i-get-app', 'check-updates': 'i-download',
-  'opt-auto-updates': 'i-sync', 'opt-mcp': 'i-connect', 'copy-mcp-setup': 'i-duplicate', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
+  'opt-auto-updates': 'i-sync', 'opt-board-folder': 'i-folder', 'opt-mcp': 'i-connect', 'copy-mcp-setup': 'i-duplicate', shortcuts: 'i-keyboard', 'fold:debug': 'i-bug',
   'debug-drawing': 'i-draw', 'spawn-tv': 'i-tv',
   'clear-data': 'i-delete',
 };
@@ -264,6 +264,20 @@ const snapRow = (id: string): CheckControl => ({
   get: () => !!board.settings.snap,
   set: v => setSetting('snap', v),
 });
+
+/** The end of a folder's path, which is what fits the row: Documents\mbrd. */
+const folderName = (path: string) => (path.match(/[^\\/]+[\\/]?/g) ?? []).slice(-2).join('');
+
+/** The standard folder, the one picked if there is one, and the way to pick. */
+function folderOptions(): Option[] {
+  const now = folderSwitch();
+  if (!now) return [];
+  return [
+    { value: 'standard', label: folderName(now.standard) },
+    ...(now.folder === now.standard ? [] : [{ value: 'picked', label: folderName(now.folder) }]),
+    { value: 'pick', label: 'Choose a folder…' },
+  ];
+}
 
 /** The long side of the box round every item - the board's own extent. */
 function spread() {
@@ -687,6 +701,11 @@ export const SECTIONS: Section[] = [
           title: () => (isDesktop() ? 'Whether the board on screen is written to its file, and where boards are kept'
             : 'Whether the board on screen is kept in this browser, what would lose it, and the space it takes') },
       ] },
+      // Kept by the shell (desktop/boards.ts).
+      { id: 'opt-board-folder', type: 'picker', label: 'Boards folder', when: () => !!folderSwitch(),
+        options: folderOptions,
+        get: () => (folderSwitch()?.folder === folderSwitch()?.standard ? 'standard' : 'picked'),
+        set: v => { if (v !== 'picked') folderSwitch()?.set(v === 'standard'); } },
       { type: 'buttons', buttons: [
         // Over the board (ui/site-page.ts).
         { cmd: 'patch-notes', label: 'Patch notes', closesPanel: true,

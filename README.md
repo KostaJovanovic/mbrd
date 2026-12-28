@@ -59,7 +59,8 @@ There is no account, no tracking and no server of ours. A board is one `.mbrd`
 file with everything inside it. Rename it to `.zip` and you can read it without
 mbrd. [The format is open](research/docs/mbrd-format.md) for anyone to use.
 
-In the apps, boards are files in `Documents/mbrd`. In the browser they stay in
+In the apps, boards are files in `Documents/mbrd`, and the desktop app can use
+another folder (Settings > Boards folder). In the browser they stay in
 the browser's storage, and clearing that deletes them, so save the ones you care
 about to a file.
 

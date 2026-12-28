@@ -39,13 +39,16 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     openData: () => invoke('files:openData'),
   },
 
-  // The boards folder (boards.ts): Documents/mbrd, where every board is a file.
+  // The boards folder (boards.ts): Documents/mbrd or the one picked in Settings,
+  // where every board is a file.
   boards: {
     list: () => invoke('boards:list'),
     create: (suggested: string, data: ArrayBuffer) => invoke('boards:create', suggested, data),
     rename: (path: string, suggested: string) => invoke('boards:rename', path, suggested),
     trash: (path: string) => invoke('boards:trash', path),
     reveal: () => invoke('boards:reveal'),
+    place: (toStandard: boolean) => invoke('boards:place', toStandard),
+    bring: (path: string) => invoke('boards:bring', path),
   },
 
   native: {
