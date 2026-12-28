@@ -1,14 +1,13 @@
 // Cloud sync against a fake CloudStore. Two properties matter most:
 //   - a re-sync uploads board.json and nothing else, or a video board re-uploads
 //     hundreds of megabytes silently;
-//   - a remote nobody here wrote is a conflict, not an overwrite: there is no
-//     merge.
+//   - a remote nobody here wrote is a conflict, not an overwrite.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  adoptedRow, pullBoard, pushBoard, readCard, remoteBoards, syncResumes,
+  adoptedRow, cloudVersions, pullBoard, pushBoard, readCard, remoteBoards, syncResumes,
 } from '../web/assets/js/storage/cloud/sync.ts';
 import { getAsset, putAsset, clearAssets } from '../web/assets/js/storage/assets.ts';
 import { item, realHash } from './helpers.js';
@@ -37,10 +36,14 @@ function fakeStore() {
       files.set(id, { id, name, parent, folder: true, modifiedTime: stamp() });
       return id;
     },
-    async list(folder) {
-      return [...files.values()]
+    async list(folder, inTrash = false) {
+      return [...(inTrash ? binned : files).values()]
         .filter(f => f.parent === folder)
         .map(({ id, name, modifiedTime }) => ({ id, name, modifiedTime }));
+    },
+    async copy(id, folder, name) {
+      const to = `x${nextId++}`;
+      files.set(to, { id: to, name, parent: folder, blob: files.get(id).blob, modifiedTime: new Date().toISOString() });
     },
     async find(names) {
       return [...files.values()].filter(f => names.includes(f.name))
@@ -58,18 +61,20 @@ function fakeStore() {
       return id;
     },
     async fetch(id) {
-      const f = files.get(id);
+      const f = files.get(id) ?? binned.get(id);
       if (!f) throw new Error('no such file');
       return f.blob;
     },
     async trash(id) {
       if (!files.has(id)) throw new Error('no such file');
       trashed.push(files.get(id).name);
+      binned.set(id, files.get(id));
       files.delete(id);
     },
   };
   /** The names moved to the trash, in order. */
   const trashed = [];
+  const binned = new Map();
 
   return {
     provider: { id: 'gdrive', label: 'Google Drive', store },
@@ -345,6 +350,179 @@ test('a conflict says whether anything here is unsent', async () => {
   // A row from before the key: nobody knows, so a person is asked.
   const { sent: _, ...old } = first.row;
   assert.equal((await pushBoard(drive.provider, 'brd1', boardWith([]), { known: old })).sent, false);
+});
+
+test('a board written elsewhere while the pictures go up is a conflict, not overwritten', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  const realPut = drive.provider.store.put;
+  drive.provider.store.put = async (...args) => {
+    if (args[1].endsWith('.png')) drive.touchBoard(first.row.folder);
+    return realPut(...args);
+  };
+  const out = await pushBoard(drive.provider, 'brd1', boardWith([await stubAsset('one')]), { known: first.row });
+  assert.equal(out.conflict, true);
+  assert.equal(drive.writes('board.json'), 1);
+});
+
+test('a board first sent from two devices at once is a conflict for the slower one', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const realPut = drive.provider.store.put;
+  let theirs = null;
+  drive.provider.store.put = async (...args) => {
+    if (args[1].endsWith('.png') && !theirs) {
+      theirs = pushBoard(drive.provider, 'brd1', boardWith([]));
+      await theirs;
+    }
+    return realPut(...args);
+  };
+  const out = await pushBoard(drive.provider, 'brd1', boardWith([await stubAsset('one')]));
+  assert.equal((await theirs).ok, true);
+  assert.equal(out.conflict, true);
+  assert.equal(drive.writes('board.json'), 1);
+});
+
+// ---------------------------------------------------------------------------
+// Several pictures at once
+// ---------------------------------------------------------------------------
+
+test('four pictures go up at once, and no more', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const hashes = [];
+  for (let i = 0; i < 9; i++) hashes.push(await stubAsset(`p${i}`));
+  let now = 0, most = 0;
+  const realPut = drive.provider.store.put;
+  drive.provider.store.put = async (...args) => {
+    most = Math.max(most, ++now);
+    await new Promise(r => setTimeout(r, 2));
+    now--;
+    return realPut(...args);
+  };
+  const out = await pushBoard(drive.provider, 'brd1', boardWith(hashes));
+  assert.equal(out.uploaded, 9);
+  assert.equal(most, 4);
+});
+
+test('a picture that fails ends the push only after the ones beside it, with no board written', async () => {
+  // Thrown while they run, a retry would send them again next to themselves.
+  clearAssets();
+  const drive = fakeStore();
+  const hashes = [];
+  for (let i = 0; i < 9; i++) hashes.push(await stubAsset(`p${i}`));
+  let running = 0, started = 0;
+  const realPut = drive.provider.store.put;
+  drive.provider.store.put = async (...args) => {
+    if (++started === 1) throw new Error('offline');
+    running++;
+    await new Promise(r => setTimeout(r, 5));
+    running--;
+    return realPut(...args);
+  };
+  await assert.rejects(() => pushBoard(drive.provider, 'brd1', boardWith(hashes)), /offline/);
+  assert.equal(running, 0);
+  assert.equal(started, 4, 'none started after the failure');
+  assert.equal(drive.writes('board.json'), 0);
+});
+
+test('a push told to give way leaves the board unwritten, and goes on from there', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const hashes = [];
+  for (let i = 0; i < 6; i++) hashes.push(await stubAsset(`p${i}`));
+  let sent = 0;
+  await assert.rejects(
+    () => pushBoard(drive.provider, 'brd1', boardWith(hashes), { stop: () => sent > 0, onProgress: () => { sent++; } }),
+    { name: 'AbortError' });
+  assert.equal(drive.writes('board.json'), 0);
+  const out = await pushBoard(drive.provider, 'brd1', boardWith(hashes));
+  assert.ok(out.ok && out.uploaded < 6);
+});
+
+// ---------------------------------------------------------------------------
+// Earlier versions
+// ---------------------------------------------------------------------------
+
+/** Give board.json a time, and the row that saw it. */
+function writtenAt(drive, row, ms) {
+  const f = [...drive.files.values()].find(x => x.name === 'board.json');
+  const modifiedTime = new Date(ms).toISOString();
+  drive.files.set(f.id, { ...f, modifiedTime });
+  return { ...row, seen: modifiedTime };
+}
+const HOUR = 3600e3;
+
+test('the board replaced is kept once an hour while it is edited', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  let { row } = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  const start = Date.now() - 50 * 60e3;
+  for (const minutes of [0, 10, 20, 49]) {
+    const known = writtenAt(drive, row, start + minutes * 60e3);
+    ({ row } = await pushBoard(drive.provider, 'brd1', boardWith([]), { known }));
+  }
+  assert.deepEqual((await cloudVersions(drive.provider, row.folder)).map(v => v.at), [start]);
+});
+
+test('a board overwritten by hand is kept, however young', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const { row } = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  writtenAt(drive, row, Date.now() - 2000);
+  await pushBoard(drive.provider, 'brd1', boardWith([]), { force: true });
+  writtenAt(drive, row, Date.now() - 1000);
+  await pushBoard(drive.provider, 'brd1', boardWith([]), { force: true });
+  assert.equal((await cloudVersions(drive.provider, row.folder)).length, 2);
+});
+
+test('versions thin out to one a day, and none is kept past a month', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const { row } = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  const at = days => noon.getTime() - days * 24 * HOUR;
+  const times = [at(3), at(3) - HOUR, at(5), at(31)];
+  for (const t of times) {
+    const modifiedTime = new Date(t).toISOString();
+    const id = await drive.provider.store.put(row.folder, `version ${modifiedTime}.json`, new Blob(['{}']), null);
+    drive.files.set(id, { ...drive.files.get(id), modifiedTime });
+  }
+  const known = writtenAt(drive, row, Date.now() - 1000);
+  await pushBoard(drive.provider, 'brd1', boardWith([]), { known });
+  assert.deepEqual((await cloudVersions(drive.provider, row.folder)).map(v => v.at).slice(1), [at(3), at(5)]);
+});
+
+test('an earlier version comes back with a picture that is in the trash by now', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const a = await stubAsset('one');
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([a]));
+  // A version of the board with the picture, and the picture swept.
+  const second = await pushBoard(drive.provider, 'brd1', boardWith([]), { known: first.row });
+  assert.deepEqual(drive.trashed, [`${a}.png`]);
+  const [v] = await cloudVersions(drive.provider, second.row.folder);
+  clearAssets();
+  const [remote] = await remoteBoards(drive.provider);
+  const { board } = await pullBoard(drive.provider, remote, { version: v.id });
+  assert.equal(board.items.length, 1);
+  assert.equal(await getAsset(a).blob.text(), 'one');
+});
+
+test('a version that cannot be kept does not stop the push', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  drive.provider.store.copy = async () => { throw new Error('rate limited'); };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.ok((await pushBoard(drive.provider, 'brd1', boardWith([]), { known: first.row })).ok);
+  } finally {
+    console.warn = warn;
+  }
 });
 
 test('a board deleted from Drive elsewhere is not sent again', async () => {

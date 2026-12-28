@@ -12,7 +12,7 @@ import {
 } from '../storage/storage.ts';
 import type { BoardEntry } from '../storage/storage.ts';
 import { platform, fileNameOf, isDesktop } from '../platform/platform.ts';
-import { bus, cleanBoardTitle, fileTitle, BOARD_TITLE_MAX } from '../state.ts';
+import { cleanBoardTitle, fileTitle, BOARD_TITLE_MAX } from '../state.ts';
 import { toast } from '../notify.ts';
 import { formatBytes, icon, makeEl as make, markClosed, whenLabel } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
@@ -70,7 +70,7 @@ export function toggleLibrary() {
   else void openLibrary();
 }
 
-function closeLibrary() {
+export function closeLibrary() {
   if (!root) return;
   const held = root.contains(document.activeElement);
   root.remove();
@@ -772,8 +772,7 @@ async function leaveOut(b: BoardEntry, out: boolean) {
   const there = inDrive.has(b.id);
   await leaveOutOfCloud(b, out);
   if (!out) {
-    toast(b.current ? `"${titleOf(b)}" is kept in Google Drive` : `"${titleOf(b)}" goes to Google Drive the next time you open it`);
-    if (b.current) bus.emit('cloud:look');
+    toast(`"${titleOf(b)}" is kept in Google Drive again`);
   } else {
     toast(`"${titleOf(b)}" is left out of Google Drive${there ? '. The copy already there stays' : ''}`);
   }
@@ -909,7 +908,7 @@ async function showVersions(b: BoardEntry, at: MenuAnchor) {
   }
   openAnchored(at, list.map(v => ({
     label: stampOf(v.at),
-    hint: `${whenLabel(v.at)}, ${formatBytes(v.size)}`,
+    hint: `${whenLabel(v.at)}, ${v.cloud ? 'in Google Drive' : formatBytes(v.size)}`,
     action: () => guard(async () => {
       if (await openBoardVersion(b, v, stampOf(v.at))) closeLibrary();
     }),

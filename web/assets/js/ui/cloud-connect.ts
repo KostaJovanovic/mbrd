@@ -27,7 +27,7 @@ export async function connectCloud(id: string): Promise<boolean> {
   if (!provider.remembered()) {
     const go = await ask({
       title: `Keep all your boards in ${provider.label}?`,
-      body: `Each board is copied into your own ${provider.label} the next time you open it, and kept up to `
+      body: `Your boards are copied into your own ${provider.label}, one after another, and kept up to `
         + `date while ${isDesktop() ? 'mbrd' : 'this tab'} is open, never onto a server of ours. You can leave `
         + 'a board out from its menu on the board list. A sign-in window opens '
         + (isDesktop() ? 'next, and you stay connected until you log out.'

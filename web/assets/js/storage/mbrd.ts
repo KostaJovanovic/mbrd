@@ -749,16 +749,20 @@ const VERIFY_ALONE = 16 * 2 ** 20;
 /**
  * Read a .mbrd, registering its assets. `owned`: a Blob nothing else can change
  * (read by the shell), whose pictures stay slices of it; never a picked or
- * dropped File.
+ * dropped File. `into`: for a board read in the background, whose assets go
+ * there and not into the registry, and which asks nothing: past a ceiling it
+ * throws.
  */
-export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boolean } = {}) {
+export async function unpackBoard(
+  blob: Blob, { owned = false, into }: { owned?: boolean, into?: Map<string, Asset> } = {},
+) {
   // Read, and if oversized, ask the user and retry with `lift`. Keyed by name
   // + size so a declined board does not re-prompt in the same session.
   const name = blobName(blob, 'This board');
   const read = async (lifted: boolean) => owned
     ? readZipBlob(blob, { lift: lifted, keep: assetType })
     : { files: await readZip(blob, { lift: lifted }), blobs: new Map<string, Blob>() };
-  const { files, blobs } = await withLift(read, consentKey(blob), name, 'Open it');
+  const { files, blobs } = await (into ? read(false) : withLift(read, consentKey(blob), name, 'Open it'));
 
   // A leading `mimetype` entry names another ZIP format (EPUB, ODF), refused.
   // Without it (older or rezipped boards) the contents decide.
@@ -898,7 +902,9 @@ export async function unpackBoard(blob: Blob, { owned = false }: { owned?: boole
     // A slice of an owned archive is kept as it is. Bytes are copied out of
     // the archive buffer: subarrays keep the whole ZIP alive.
     const kept = data instanceof Blob ? data : new Blob([bytes.slice()], { type: mimeFor(ext) });
-    putAsset(hash, kept, { ext, mime: mimeFor(ext) });
+    const mime = mimeFor(ext);
+    if (into) into.set(hash, { blob: kept, url: null, mime, ext, size: kept.size, name: '' });
+    else putAsset(hash, kept, { ext, mime });
   };
   const sizeOf = (d: Uint8Array | Blob) => (d instanceof Blob ? d.size : d.length);
   const all = [...assets], big = (e: typeof all[number]) => sizeOf(e[1].data) > VERIFY_ALONE;

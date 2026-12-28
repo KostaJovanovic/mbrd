@@ -118,8 +118,8 @@ const api: AndroidBridge = {
   outside: null,
   watched: null,
   startupNotes: () => call<{ note?: string }>('MbrdShell', 'startupNotes').then(r => r.note ?? ''),
-  // A phone has no title bar to name the board in.
-  setDocument: () => {},
+  // A phone has no title bar to name the board in. Its home screen has "Last board".
+  setDocument: lifecycle.setDocument,
   relaunch: () => location.reload(),
   // Settings > App icon: MbrdIcon.java swaps the launcher's entry.
   appIcon: (id: string) => call<void>('MbrdShell', 'appIcon', { id }),

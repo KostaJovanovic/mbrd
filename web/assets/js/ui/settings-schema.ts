@@ -7,7 +7,6 @@ import {
   board, bus, setSetting, setArrangement, selection, atTop, followsLook, setFollowsLook, isBenchBoard,
 } from '../state.ts';
 
-import { toast } from '../notify.ts';
 
 const selectionSize = () => selection.size;
 const tourStops = () => board.tour.length;
@@ -37,7 +36,7 @@ import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
 } from '../controls.ts';
 import { canShareLink } from '../storage/cloud/provider.ts';
-import { keepAll, setKeepAll, syncedNow } from '../storage/cloud/sync.ts';
+import { keepAll, setKeepAll, shelfProgress, syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
 import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch, folderSwitch } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
@@ -496,9 +495,12 @@ export const SECTIONS: Section[] = [
         get: keepAll,
         set: v => {
           setKeepAll(v);
-          if (!v) return;
-          toast('Each board goes to Google Drive the next time you open it');
-          bus.emit('cloud:look');
+          if (v) bus.emit('cloud:look');
+        } },
+      { id: 'cloud-shelf', type: 'hint', when: () => anyConnected() && !!shelfProgress(),
+        text: () => {
+          const { at, total } = shelfProgress() ?? { at: 0, total: 0 };
+          return `Sending your boards: ${at} of ${total}`;
         } },
       // A shared link is a separate copy, the board as it was when sent. Shared
       // links opens a menu over the panel, so the panel stays open.

@@ -65,6 +65,12 @@ test('new cards take free room in the fence, which grows only when it is full', 
   }
 });
 
+test('many cards in a narrow fence do not make a strip', () => {
+  const { fence } = roomInFence({ x0: 0, x1: 200, y0: 0, y1: 200 }, [], [], Array.from({ length: 45 }, () => ({ w: 180, h: 130 })), 10);
+  const shape = (fence.y1 - fence.y0) / (fence.x1 - fence.x0);
+  assert.ok(shape > 0.5 && shape < 2, `about square, not ${shape}`);
+});
+
 test('a card wider than the fence is made to fit', () => {
   const { cards, fence } = roomInFence({ x0: 0, x1: 100, y0: 0, y1: 100 }, [], [], [{ w: 400, h: 200 }], 10);
   assert.deepEqual([cards[0].w, cards[0].h], [100, 50]);

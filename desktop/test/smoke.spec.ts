@@ -317,6 +317,19 @@ test('a second window has a board of its own, and one board is never in both', a
       BrowserWindow.getFocusedWindow()?.getTitle() ?? '')).toContain('Second');
     expect(await named(first)).toBe('First');
 
+    // A closed window's page goes with it, and its microphone and sound.
+    const pages = () => app.evaluate(({ webContents }, url) =>
+      webContents.getAllWebContents().filter(wc => wc.getURL().startsWith(url)).length, BOARD_URL);
+    await first.evaluate(() => { window.mbrd!.cmds.newWindow(); });
+    await expect.poll(pages, { timeout: 60_000 }).toBe(3);
+    const third = boards(app).find(p => p !== first && p !== second)!;
+    await third.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
+    await rename(third, 'Third');
+    await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd', 'Third.mbrd']);
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.getTitle().includes('Third'))!.close(); });
+    await expect.poll(pages).toBe(2);
+    await rm(join(userData, 'boards', 'Third.mbrd'));
+
     // Both boards are written when the app quits, and neither over the other.
     await second.evaluate(() => { window.mbrd!.cmds.addNote(); });
     const counts = [await first.evaluate(() => window.mbrd!.board.items.length), await second.evaluate(() => window.mbrd!.board.items.length)];
@@ -366,11 +379,12 @@ const picture = (page: Page, colour: string, side = 64) => page.evaluate(async (
   return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
 }, [colour, String(side)]).then(bytes => Buffer.from(bytes));
 
-/** Drop files on the board, as a drop from a folder does. */
+/** Drop files on the board, as a drop from a folder does. Off the middle, where a
+ *  first run's hint cards lie and would take the press. */
 const drop = (page: Page, name: string, file: Buffer) => page.evaluate(({ name, bytes }) => {
   const data = new DataTransfer();
   data.items.add(new File([new Uint8Array(bytes)], name));
-  const at = { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true, dataTransfer: data };
+  const at = { clientX: innerWidth * 0.2, clientY: innerHeight * 0.6, bubbles: true, cancelable: true, dataTransfer: data };
   document.getElementById('viewport')!.dispatchEvent(new DragEvent('drop', at));
 }, { name, bytes: [...file] });
 
@@ -471,6 +485,17 @@ test('a fence takes the new files of the folder it watches, those from while it 
   page = await ready(app);
   await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(3);
   await expect.poll(inside).toBe(true);
+
+  // Another board and back in one window: the folder and an edited card catch up.
+  await run(page, 'renameBoard', 'Watcher');
+  await expect.poll(() => filesIn(userData)).toEqual(['Watcher.mbrd']);
+  await page.evaluate(() => { window.mbrd!.cmds.new(); });
+  await expect.poll(async () => (await names()).length).toBe(0);
+  await writeFile(join(folder, 'while away.png'), await picture(page, 'white', 300));
+  await page.evaluate(() => { window.mbrd!.cmds.library(); });
+  await page.locator('.library-card', { hasText: 'Watcher' }).locator('.library-open').click();
+  await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(4);
+  expect(await page.evaluate(id => window.mbrd!.cmds.watchedFolder(id), fence.id)).toBe('shots');
   await app.close();
   await rm(userData, { recursive: true, force: true }).catch(() => {});
 });

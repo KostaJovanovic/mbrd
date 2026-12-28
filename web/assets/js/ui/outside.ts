@@ -66,6 +66,10 @@ export function initOutside(): void {
   const { outside } = platform;
   if (!outside) return;
   outside.onEdited(edit => { void take(edit); });
-  const ask = async () => { for (const edit of await outside.waiting(await currentBoardId())) await take(edit); };
+  const ask = async () => {
+    // A board's id is set just after 'board:load', in the same turn (storage.ts).
+    await null;
+    for (const edit of await outside.waiting(await currentBoardId())) await take(edit);
+  };
   bus.on('board:load', () => { void ask().catch(err => console.warn('[mbrd] could not ask for edited files:', err)); });
 }

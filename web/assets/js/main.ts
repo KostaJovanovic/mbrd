@@ -59,7 +59,7 @@ import { unpackItem } from './import/unpack.ts';
 import {
   initStorage, restoreSession, restoreFailed, openFile, autosave, setPrompt, setBoardThumb,
   suspendCache, resetSessionLatches, failHandover, boardSafety, openSharedBoard,
-  boardSyncState, pushBoardToCloud, startsSyncing, takeCloudCopy, isRefresh, currentBoardId, adoptFolder, saveDocument, compactDocument,
+  boardSyncState, combineCloudCopy, pushBoardToCloud, pushShelf, startsSyncing, takeCloudCopy, isRefresh, currentBoardId, adoptFolder, saveDocument, compactDocument,
   refreshBoardThumb, boardFolder, standardFolder, changeBoardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
 } from './storage/storage.ts';
 import { looksLikeMbrd } from './storage/mbrd.ts';
@@ -122,6 +122,7 @@ import { initBoardActions, resetSave, restartApp } from './ui/board-actions.ts';
 import { initWebUpdate } from './ui/web-update.ts';
 import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
+import { closeLibrary } from './ui/library.ts';
 import { initMcp } from './ui/mcp.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
@@ -213,6 +214,8 @@ bridge?.onCommand(name => {
     return;
   }
   if (name !== 'patchNotes') closeSitePage();
+  // Written on the board, which the list of boards covers.
+  if (name === 'addNote') closeLibrary();
   void started.then(() => run(), () => run());
 });
 
@@ -754,6 +757,8 @@ const started = (async function start() {
 
 /** A person away this long may have been at another device: see comeBack(). */
 const AWAY_MS = 60_000;
+/** From a look at this board's copy to sending the boards that are not on screen. */
+const SHELF_AFTER_MS = 5000;
 
 /**
  * Push to cloud on autosave, and look for a newer copy as a board opens and as
@@ -822,6 +827,21 @@ function initCloudSync() {
     toast('Offline. This board will sync when the connection is back');
     addEventListener('online', () => { waiting = false; look(); }, { once: true });
   };
+  // Another device's edits replace cards, so they wait for a drag to end and for
+  // whatever is being typed or open over the board.
+  let pressed = false, settling = false;
+  addEventListener('pointerdown', () => { pressed = true; }, { capture: true, passive: true });
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    addEventListener(type, () => { pressed = false; }, { capture: true, passive: true });
+  }
+  const handsOff = async () => {
+    const busy = () => {
+      const at = document.activeElement;
+      return pressed || !!document.querySelector('dialog[open]') || (at instanceof HTMLElement
+        && (at.isContentEditable || at.matches('input:not([type=checkbox], [type=range]), textarea')));
+    };
+    while (busy()) await new Promise(r => { setTimeout(r, 500); });
+  };
   /** `check`: nobody edited, so a board with nothing unsent is only looked up. */
   const push = (check = false) => {
     let at: number | null = null;
@@ -846,13 +866,22 @@ function initCloudSync() {
       // No token: expired, or never given in this tab. Stop and say so once.
       if (!provider?.signedIn()) { signedOut(); return; }
       const out = await pushBoardToCloud({ check });
-      if (!out || out.ok) { if (out && !state) paintPanel(); return; }
+      if (!out || out.ok) {
+        // Answered from Sync now, and not from the line itself.
+        if (out) askLine?.();
+        if (out && !state) paintPanel();
+        return;
+      }
       if ('gone' in out) { sayCloudGone(); paintPanel(); return; }
-      if (out.sent) {
-        // Words still being typed are an edit like any other, and count as unsent.
-        flushNoteEdit();
-        await flushEditor();
-        if (await takeCloudCopy(out.remote)) return;
+      // One at a time, and never under a hand: the pushes meanwhile see the same.
+      if (settling) return;
+      settling = true;
+      try {
+        await handsOff();
+        if (out.sent && await takeCloudCopy(out.remote)) return;
+        if (await combineCloudCopy(out.remote, handsOff)) { push(); return; }
+      } finally {
+        settling = false;
       }
       // Another board has come up meanwhile, and its own look follows.
       if (await currentBoardId() !== out.remote.boardId) return;
@@ -868,7 +897,20 @@ function initCloudSync() {
       toast('Cloud sync stopped. Press Sync now to try again', 'error');
     });
   };
-  const look = () => push(true);
+  // The other boards wait until this one has had its turn, and for a connection
+  // that is not paid for by the megabyte.
+  let shelfSoon = 0;
+  const sendOthers = () => {
+    clearTimeout(shelfSoon);
+    shelfSoon = window.setTimeout(() => {
+      // SAFETY: not in the DOM types; both keys are only compared, and absent off Chromium.
+      const line = (navigator as { connection?: { saveData?: boolean, type?: string } }).connection;
+      if (line?.saveData || line?.type === 'cellular') return;
+      pushShelf().catch(err => console.warn('[mbrd] the other boards were not sent to the cloud:', err));
+    }, SHELF_AFTER_MS);
+  };
+  bus.on('cloud:shelf', () => paintPanel());
+  const look = () => { push(true); sendOthers(); };
   bus.on('autosaved', () => push());
   bus.on('cloud:look', look);
   // Coming back, by whatever says so first: a window left in front on one device
@@ -991,6 +1033,7 @@ platform.lifecycle.onOpenFiles(files => {
     try {
       await started;
       closeSitePage();
+      closeLibrary();
       // With a board that did not open, the rest is not put on the one on screen:
       // on Android it was shared to that board by name.
       if (boardFile && !(await openFile(boardFile.file, boardFile.ref))) return;

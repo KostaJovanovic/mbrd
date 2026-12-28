@@ -4,7 +4,7 @@
 
 import type { HandedFile } from '../../web/assets/js/platform/electron.ts';
 import { hand, type Picked } from './files.ts';
-import { listen } from './native.ts';
+import { call, listen } from './native.ts';
 
 /** What MbrdShell.deliver() sends: files by token, or the text of a share. */
 interface Delivery {
@@ -43,8 +43,32 @@ export function onOpenFiles(fn: (files: HandedFile[]) => void): void {
 /** A command from a row of the app icon (MbrdShell.fromHome), retained as "open" is. */
 export function onCommand(fn: (cmd: string) => void): void {
   listen('MbrdShell', 'command', data => {
-    if (typeof data === 'object' && data !== null && 'name' in data && typeof data.name === 'string') fn(data.name);
+    if (typeof data !== 'object' || data === null || !('name' in data) || typeof data.name !== 'string') return;
+    const { name } = data;
+    const go = () => { fn(name); keyboardSoon(); };
+    void call('MbrdShell', 'focus').then(go, go);
   });
+}
+
+/** Raise the keyboard once the note is being typed in: the app may still be
+ *  starting, and with no touch Android does not raise it. */
+function keyboardSoon(): void {
+  const until = Date.now() + 15_000;
+  const timer = setInterval(() => {
+    const at = document.activeElement;
+    const typing = at instanceof HTMLTextAreaElement || (at instanceof HTMLElement && at.isContentEditable);
+    if (typing) void call('MbrdShell', 'keyboard');
+    if (typing || Date.now() > until) clearInterval(timer);
+  }, 100);
+}
+
+let shown: string | null = null;
+
+/** Told at every change to a board, and passed on only for another file. */
+export function setDocument({ path }: { path: string | null }): void {
+  if (path === shown) return;
+  shown = path;
+  void call('MbrdShell', 'document', { path: path ?? '' }).catch(() => {});
 }
 
 /** A phone does not close, it pauses (MbrdShell.handleOnPause), and may be

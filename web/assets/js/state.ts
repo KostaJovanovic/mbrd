@@ -50,7 +50,8 @@ import {
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
 export { boardPath, atTop, levelSwap };
-import { adoptTimeline, rewriteRecorded, docFingerprint } from './timeline.ts';
+import { adoptTimeline, rewriteRecorded, docFingerprint, layDelta } from './timeline.ts';
+import type { Combined } from './combine.ts';
 
 export {
   timelinePlaying, setTimelinePlaying,
@@ -1552,6 +1553,32 @@ export function mergeBoard(plan: MergePlan, label = 'Merge board', boards: unkno
   };
   commit(label, write, undo, items.length);
   return items.length;
+}
+
+/**
+ * Lay another device's edits onto the top board (combine.ts), as one undoable
+ * step. False when there were none.
+ */
+export function layCombined({ delta, wallpaper, extra, boards }: Combined, label = 'Changes from another device'): boolean {
+  const ids = Object.keys(boards);
+  if (!Object.keys(delta).length && !wallpaper && !extra && !ids.length) return false;
+  const was = { wallpaper: board.wallpaper, extra: board.extra, boards: ids.map(id => [id, childDoc(id)] as const) };
+  const put = (to: typeof delta, look = wallpaper, more = extra) => {
+    if (more) board.extra = more;
+    const back = layDelta(to);
+    if (look) setSetting('wallpaper', look);
+    return back;
+  };
+  let back: typeof delta = {};
+  commit(label, () => {
+    for (const id of ids) putChild(id, boards[id]);
+    back = put(delta);
+  }, () => {
+    // One that is new stays in the tree with no card naming it, and is not saved.
+    for (const [id, doc] of was.boards) if (doc) putChild(id, doc);
+    put(back, wallpaper && was.wallpaper, extra && was.extra);
+  }, Object.keys(delta.items?.changed ?? {}).length);
+  return true;
 }
 
 export function setTitle(title: unknown) {

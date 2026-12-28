@@ -571,6 +571,8 @@ function createWindow(another?: { path: string }): BrowserWindow {
     if (panelWin && !panelWin.isDestroyed() && (panelHost === shell || !shells.length)) panelWin.destroy();
     link.pageGone(board);
     watched.stopWatching(board);
+    // A view's page outlives its window: a sound played on, a microphone stayed open.
+    if (!board.isDestroyed()) board.close();
   });
 
   shell.pushState = pushState;

@@ -1,12 +1,13 @@
 package com.valjdakosta.mbrd;
 
 import android.Manifest;
-import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -23,6 +24,8 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -64,8 +67,6 @@ public class BoardActivity extends BridgeActivity {
     private Boolean fullscreen = null;
     /** Whether the board on screen is dark; null until the page says. */
     private Boolean boardDark = null;
-    /** The storage screen's (?) pop-up, while it is up. */
-    private Dialog helpBox = null;
     /** Null before Android 12, whose start screen cannot be held, and on the
      *  storage screen, which has no word to move to. */
     private MbrdSplash splash = null;
@@ -104,6 +105,15 @@ public class BoardActivity extends BridgeActivity {
         }
         MbrdRoot.use(this, granted);
         super.load();
+    }
+
+    /** BridgeActivity drops a result that comes while there is no bridge: a photo,
+     *  when Android ended the app behind the camera and the storage screen is up.
+     *  The registry keeps it for the bridge the answer builds. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (bridge != null) super.onActivityResult(requestCode, resultCode, data);
+        else getActivityResultRegistry().dispatchResult(requestCode, resultCode, data);
     }
 
     /** Also runs for the launch intent: BridgeActivity.load() calls it once. */
@@ -161,12 +171,8 @@ public class BoardActivity extends BridgeActivity {
         // uiMode is in configChanges, so the phone going dark lands here too.
         applyBars(newConfig);
         applyFullscreen(newConfig, false);
-        // The storage screen is drawn for one scheme and one width: draw it again,
-        // and close its pop-up, which was drawn for the old one.
-        if (bridge == null) {
-            if (helpBox != null) helpBox.dismiss();
-            explain();
-        }
+        // The storage screen is drawn for one scheme and one width: draw it again.
+        if (bridge == null) explain();
     }
 
     @Override
@@ -361,9 +367,6 @@ public class BoardActivity extends BridgeActivity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(p.paper);
-        // Dark already: Android's own darkening made it a lighter grey than the bands.
-        if (Build.VERSION.SDK_INT >= 29) scroll.setForceDarkAllowed(false);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -378,98 +381,92 @@ public class BoardActivity extends BridgeActivity {
         int screen = getResources().getDisplayMetrics().widthPixels - pad * 2;
         page.addView(col, new LinearLayout.LayoutParams(Math.min(screen, dp(420)), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // Broken by hand: left to wrap, "files" sat alone on the second line.
-        TextView title = text("Keep your boards\nas files", 30, p.ink, Typeface.create("sans-serif", Typeface.NORMAL));
-        title.setLineSpacing(0, 1.05f);
-        col.addView(title, gap(0, 14));
+        // The start screen's word, cut out of the empty square round it (tools/gen-splash.mjs).
+        BitmapFactory.Options whole = new BitmapFactory.Options();
+        whole.inScaled = false;
+        Bitmap square = BitmapFactory.decodeResource(getResources(), dark ? R.drawable.splash_word_dark : R.drawable.splash_word_light, whole);
+        ImageView word = new ImageView(this);
+        word.setImageBitmap(Bitmap.createBitmap(square, 211, 466, 730, 224));
+        int wide = Math.min(screen, dp(300));
+        LinearLayout.LayoutParams wordLp = new LinearLayout.LayoutParams(wide, wide * 224 / 730);
+        wordLp.bottomMargin = dp(28);
+        col.addView(word, wordLp);
 
+        Typeface sans = Typeface.create("sans-serif", Typeface.NORMAL);
+        col.addView(text("Allow file access?", 25, p.ink, sans), gap(10));
         TextView body = text(
-            "Each board is saved as its own file, so it shows in Files and stays when the app is uninstalled.",
-            16, p.ink2, Typeface.create("sans-serif", Typeface.NORMAL)
-        );
+            "Your boards will be saved in Documents/mbrd and stay there even if you uninstall the app.", 16, p.ink2, sans);
         body.setLineSpacing(dp(3), 1f);
-        col.addView(body, gap(0, 20));
+        col.addView(body, gap(24));
 
-        // The folder as a path, with a (?) for how the two buttons work.
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView path = text("Documents / mbrd", 15, p.ink, Typeface.MONOSPACE);
-        path.setPadding(dp(16), dp(14), dp(16), dp(14));
-        path.setBackground(rounded(p.card, p.rule, dp(12)));
-        row.addView(path, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Button ask = button("?", p.ink2, Color.TRANSPARENT, p.ink);
-        ask.setBackground(new RippleDrawable(
-            ColorStateList.valueOf((p.ink & 0x00FFFFFF) | 0x24000000), rounded(p.card, p.rule, dp(999)), null));
-        ask.setPadding(0, 0, 0, 0);
-        ask.setContentDescription("How this works");
-        ask.setOnClickListener(v -> help(p));
-        LinearLayout.LayoutParams askLp = new LinearLayout.LayoutParams(dp(48), dp(48));
-        askLp.leftMargin = dp(10);
-        row.addView(ask, askLp);
-        col.addView(row, gap(0, 32));
-
-        Button allow = button("Allow access", p.paper, p.ink, p.paper);
-        allow.setOnClickListener(v -> allow());
-        col.addView(allow, gap(dp(52), 8));
-
-        Button later = button("Not now", p.ink2, Color.TRANSPARENT, p.ink);
+        // The foot of the app's own dialogs: two equal halves, the action on the right.
+        LinearLayout foot = new LinearLayout(this);
+        foot.setBaselineAligned(false);
+        Button later = button("Not now", p.ink, p.fill);
         later.setOnClickListener(v -> {
             notNow = true;
             recreate();
         });
-        col.addView(later, gap(dp(48), 0));
+        Button allow = button("Allow", Color.WHITE, Palette.ACCENT);
+        allow.setOnClickListener(v -> allow());
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        left.setMarginEnd(dp(8));
+        foot.addView(later, left);
+        foot.addView(allow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        col.addView(foot, gap(0));
 
-        setContentView(scroll);
+        // Two of the wallpaper's peonies (pink-3), in the corners behind the page.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(p.paper);
+        // Dark already: Android's own darkening made it a lighter grey than the bands.
+        if (Build.VERSION.SDK_INT >= 29) root.setForceDarkAllowed(false);
+        ImageView low = flower(R.drawable.flower_foot);
+        FrameLayout.LayoutParams lowLp = new FrameLayout.LayoutParams(dp(254), dp(232), Gravity.BOTTOM | Gravity.LEFT);
+        lowLp.leftMargin = -dp(78);
+        root.addView(low, lowLp);
+        ImageView high = flower(R.drawable.flower_top);
+        high.setScaleX(-1);
+        FrameLayout.LayoutParams highLp = new FrameLayout.LayoutParams(dp(174), dp(106), Gravity.TOP | Gravity.RIGHT);
+        highLp.rightMargin = -dp(78);
+        highLp.topMargin = dp(55);
+        root.addView(high, highLp);
+        root.addView(scroll);
+        // Never against the words or the buttons: the low one shrinks to its room, and either goes without it.
+        low.setPivotX(dp(78));
+        low.setPivotY(dp(232));
+        col.addOnLayoutChangeListener((v, l, top, r, bottom, ol, ot, or, ob) -> {
+            float fit = Math.min(1f, (page.getHeight() - bottom - dp(16)) / (float) dp(232));
+            low.setScaleX(fit);
+            low.setScaleY(fit);
+            low.setVisibility(fit < 0.5f ? View.INVISIBLE : View.VISIBLE);
+            high.setVisibility(top < dp(55 + 106 + 16) ? View.INVISIBLE : View.VISIBLE);
+        });
+
+        setContentView(root);
     }
 
-    /** The (?) pop-up: what Allow and Not now each do, on a card of the screen's own paper. */
-    private void help(Palette p) {
-        if (helpBox != null && helpBox.isShowing()) return;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(24), dp(24), dp(16));
-        box.setBackground(rounded(p.paper, p.rule, dp(20)));
-
-        box.addView(text("How this works", 20, p.ink, Typeface.create("sans-serif", Typeface.NORMAL)), gap(0, 12));
-        Typeface sans = Typeface.create("sans-serif", Typeface.NORMAL);
-        TextView allow = text("Allow opens Android's All files access page. Turn mbrd on there, then switch back to mbrd.", 15, p.ink2, sans);
-        allow.setLineSpacing(dp(2), 1f);
-        box.addView(allow, gap(0, 10));
-        TextView later = text("Not now keeps your boards inside the app until the next start, which asks again.", 15, p.ink2, sans);
-        later.setLineSpacing(dp(2), 1f);
-        box.addView(later, gap(0, 16));
-
-        Dialog dialog = new Dialog(this);
-        Button ok = button("Got it", p.ink, Color.TRANSPARENT, p.ink);
-        ok.setOnClickListener(v -> dialog.dismiss());
-        box.addView(ok, gap(dp(44), 0));
-
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(box);
-        Window w = dialog.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(48), dp(380));
-            w.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-        }
-        helpBox = dialog;
-        dialog.show();
+    private ImageView flower(int picture) {
+        ImageView view = new ImageView(this);
+        view.setImageResource(picture);
+        view.setVisibility(View.INVISIBLE);
+        return view;
     }
 
     /** tokens.css's default palette, light and dark. */
     private enum Palette {
-        LIGHT(PAPER, 0xFFFFFFFF, INK, 0xFF555555, 0xFFE6E6E6),
-        DARK(0xFF171717, 0xFF212121, 0xFFEDEDED, 0xFFBDBDBD, 0xFF464646);
+        LIGHT(PAPER, 0xFFE6E6E6, INK, 0xFF555555),
+        DARK(0xFF171717, 0xFF313131, 0xFFEDEDED, 0xFFBDBDBD);
 
-        final int paper, card, ink, ink2, rule;
+        /** The main button, the same in both. */
+        static final int ACCENT = 0xFF056DFF;
 
-        Palette(int paper, int card, int ink, int ink2, int rule) {
+        final int paper, fill, ink, ink2;
+
+        Palette(int paper, int fill, int ink, int ink2) {
             this.paper = paper;
-            this.card = card;
+            this.fill = fill;
             this.ink = ink;
             this.ink2 = ink2;
-            this.rule = rule;
         }
     }
 
@@ -482,8 +479,8 @@ public class BoardActivity extends BridgeActivity {
         return view;
     }
 
-    /** A pill with a ripple, without Material's caps, tint or raised shadow. */
-    private Button button(String label, int fg, int bg, int ripple) {
+    /** The app's dialog button with a ripple, without Material's caps, tint or raised shadow. */
+    private Button button(String label, int fg, int bg) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
@@ -491,34 +488,22 @@ public class BoardActivity extends BridgeActivity {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setStateListAnimator(null);
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
+        // A least height, not a fixed one: large system text wraps to two lines.
+        b.setMinHeight(dp(48));
         b.setBackgroundTintList(null);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(dp(999));
-        mask.setColor(Color.WHITE);
         GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(dp(999));
+        fill.setCornerRadius(dp(12));
         fill.setColor(bg);
-        int wash = (ripple & 0x00FFFFFF) | 0x24000000;
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(wash), fill, mask));
+        int wash = (fg & 0x00FFFFFF) | 0x24000000;
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(wash), fill, null));
+        b.setPadding(dp(12), dp(8), dp(12), dp(8));
         return b;
     }
 
-    private GradientDrawable rounded(int fill, int stroke, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setStroke(Math.max(1, dp(1)), stroke);
-        d.setCornerRadius(radius);
-        return d;
-    }
-
-    /** Full width, `height` px (0 for wrap), and `belowDp` of space under it. */
-    private LinearLayout.LayoutParams gap(int height, int belowDp) {
+    /** Full width, with `belowDp` of space under it. */
+    private LinearLayout.LayoutParams gap(int belowDp) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            height > 0 ? height : LinearLayout.LayoutParams.WRAP_CONTENT
-        );
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(belowDp);
         return lp;
     }

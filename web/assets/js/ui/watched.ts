@@ -19,7 +19,11 @@ import { serial } from '../util.ts';
 /** The folder's name for each fence of the board on screen that watches one. */
 const folders = new Map<string, string>();
 
-export const watchedFolder = (fence: string) => folders.get(fence) ?? null;
+/** Cut to what a menu row holds. */
+export const watchedFolder = (fence: string) => {
+  const name = folders.get(fence);
+  return name && name.length > 32 ? name.slice(0, 31) + '…' : name ?? null;
+};
 export const canWatchFolder = (id: string) => !!platform.watched && isFence(byId(id)) && !notUsersBoard();
 
 export async function watchFolder(fence: string): Promise<void> {
@@ -95,6 +99,8 @@ export function initWatched(): void {
   watched.onNew(({ board: id, fence }) => { void drain(id, fence).catch(err => reportCaught(err, 'the watched folder')); });
   const start = async () => {
     folders.clear();
+    // A board's id is set just after 'board:load', in the same turn (storage.ts).
+    await null;
     if (notUsersBoard()) return;
     const id = await currentBoardId();
     const list = await watched.start(id);

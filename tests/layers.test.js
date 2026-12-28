@@ -125,6 +125,7 @@ const BASE = new Set([
   'arrange/columns.ts',
   'arrange/nudge.ts',
   'merge.ts',
+  'combine.ts',
   'stickers/catalogue.ts',
   // The floor under state.ts; none may import it back.
   'board-store.ts', 'board-model.ts', 'history.ts', 'sticky.ts', 'layout.ts', 'stacking.ts',

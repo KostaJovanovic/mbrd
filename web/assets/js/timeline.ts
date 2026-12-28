@@ -3,7 +3,7 @@
 // history serves the Canvas and the Feed. Below state.ts — may never import it.
 
 import { board, byId, dropIdIndex, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
-import type { Geometry, Item, LayoutMode } from './board-model.ts';
+import type { Board, Geometry, Item, LayoutMode } from './board-model.ts';
 import { bus, selection, markDirty } from './board-store.ts';
 import { heldHashes, isRecord, uid } from './util.ts';
 
@@ -19,7 +19,7 @@ type Keyed = Record<string, string>;
  * kept per layout in `desktop` and `mobile`, not in `items`, so one history
  * replays on both.
  */
-type Snap = {
+export type Snap = {
   items: Keyed,
   itemOrder: string[],
   desktop: Keyed,
@@ -183,6 +183,21 @@ export function snapshot(): Snap {
     trash,
     trashOrder,
     rest,
+  };
+}
+
+/** A board out of normalizeBoard() as a snapshot, for combine.ts to compare. */
+export function snapshotOf(doc: Omit<Board, 'settings' | 'arrangement' | 'layoutMode'>): Snap {
+  const cards = doc.items.filter(it => !isTv(it));
+  const places = (mode: LayoutMode) => keyed(doc.layouts[mode].filter(g => g.id !== TV_ID))[0];
+  return {
+    items: Object.fromEntries(cards.map(it => [it.id, JSON.stringify(placeless(it))])),
+    itemOrder: cards.map(it => it.id),
+    desktop: places('desktop'),
+    mobile: places('mobile'),
+    trash: Object.fromEntries(doc.trash.map(entry => [entry.item.id, JSON.stringify(entry)])),
+    trashOrder: doc.trash.map(entry => entry.item.id),
+    rest: Object.fromEntries(REST_FIELDS.map(field => [field, JSON.stringify(doc[field])])),
   };
 }
 
@@ -996,6 +1011,24 @@ function announce() {
   bus.emit('connections');
   bus.emit('trash');
   bus.emit('board');
+}
+
+/** Lay a difference made elsewhere (combine.ts) onto the live board. Answers the
+ *  way back, which is laid the same way. For inside a commit(). */
+export function layDelta(delta: Delta): Delta {
+  const snap = snapshot();
+  const made = layOnto(snap, delta, true);
+  restore(snap);
+  announce();
+  const back: Delta = {};
+  for (const section of KEYED_SECTIONS) {
+    const part = made[section];
+    if (!part) continue;
+    back[section] = { changed: Object.fromEntries(Object.entries(part.changed).map(([id, [was, now]]) => [id, [now, was]])) };
+    if (part.order) back[section].order = [part.order[1], part.order[0]];
+  }
+  if (made.rest) back.rest = Object.fromEntries(Object.entries(made.rest).map(([field, [was, now]]) => [field, [now, was]]));
+  return back;
 }
 
 /** Step back via replay (undo after refresh, when the session stack is empty). */

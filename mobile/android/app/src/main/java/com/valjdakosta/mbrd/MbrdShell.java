@@ -10,6 +10,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.view.ViewTreeObserver;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
@@ -84,7 +86,8 @@ public class MbrdShell extends Plugin {
             payload.put("files", new JSArray().put(MbrdFiles.photo(photo)));
             notifyListeners("open", payload, true);
         });
-        bridge.getWebView().setWebChromeClient(camera);
+        // Once Capacitor is done: it sets a client of its own after the plugins load.
+        bridge.getWebView().post(() -> bridge.getWebView().setWebChromeClient(camera));
         MbrdHome.redraw(ctx);
         // A stale service worker's requests skip the WebView client: route them
         // the same. capacitor.config.json turns resolveServiceWorkerRequests
@@ -291,6 +294,49 @@ public class MbrdShell extends Plugin {
             payload.put("files", new JSArray().put(file));
             notifyListeners("open", payload, true);
         });
+    }
+
+    /** setDocument() in the bridge: the file of the board on screen, for "Last board". */
+    @PluginMethod
+    public void document(PluginCall call) {
+        MbrdHome.opened(getContext(), new File(call.getString("path", "")).getName());
+        call.resolve();
+    }
+
+    /** The page takes Android's focus, which it lacks until it is touched. Before a
+     *  note opens and not after: the page's own focus moves on as it arrives, and
+     *  a note that loses it closes. */
+    @PluginMethod
+    public void focus(PluginCall call) {
+        bridge.getWebView().post(() -> {
+            bridge.getWebView().requestFocus();
+            call.resolve();
+        });
+    }
+
+    /** The keyboard, for a note the page opened with no touch on it: Android
+     *  raises it by itself only after one. */
+    @PluginMethod
+    public void keyboard(PluginCall call) {
+        WebView view = bridge.getWebView();
+        view.post(() -> raiseKeyboard(view));
+        call.resolve();
+    }
+
+    private static void raiseKeyboard(WebView view) {
+        if (!view.hasWindowFocus()) {
+            // Still coming to the front, and refused until it is there.
+            view.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+                @Override
+                public void onWindowFocusChanged(boolean on) {
+                    if (!on) return;
+                    view.getViewTreeObserver().removeOnWindowFocusChangeListener(this);
+                    view.post(() -> raiseKeyboard(view));
+                }
+            });
+            return;
+        }
+        view.getContext().getSystemService(InputMethodManager.class).showSoftInput(view, 0);
     }
 
     private JSObject boardNamed(String name) {

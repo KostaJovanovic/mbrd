@@ -39,6 +39,8 @@ export type BusEvents = {
   autosaved: void,
   /** Look at the cloud now: for a newer copy, and for what is unsent (main.ts). */
   'cloud:look': void,
+  /** The boards sent in the background moved on, began or ended (storage.ts). */
+  'cloud:shelf': void,
   /** The browser refused a write and stopped keeping the board, or resumed. */
   'save:refused': boolean,
   filter: void,

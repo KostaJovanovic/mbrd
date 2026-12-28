@@ -469,8 +469,17 @@ async function folder(name: string, parent: string | null): Promise<string> {
   return made.id;
 }
 
-const list = (folderId: string) =>
-  query(`${quoted(folderId)} in parents and trashed = false`);
+const list = (folderId: string, trashed = false) =>
+  query(`${quoted(folderId)} in parents and trashed = ${trashed}`);
+
+async function copy(id: string, folderId: string, name: string): Promise<void> {
+  const res = await asUser(`${API}/drive/v3/files/${encodeURIComponent(id)}/copy?fields=id`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, parents: [folderId], modifiedTime: new Date().toISOString() }),
+  });
+  if (!res.ok) throw await failure(res, 'Google Drive would not copy a file');
+}
 
 async function find(names: readonly string[]): Promise<(CloudFile & { folder: string })[]> {
   const files = await listing<CloudFile & { parents?: string[] }>(
@@ -613,5 +622,5 @@ export const googleDrive: ShareProvider = {
   signOut,
   upload,
   download,
-  store: { folder, list, find, put, fetch: fetchFile, trash, shared, purge },
+  store: { folder, list, find, put, copy, fetch: fetchFile, trash, shared, purge },
 };

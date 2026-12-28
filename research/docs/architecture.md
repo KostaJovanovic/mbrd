@@ -1894,7 +1894,8 @@ person using the app. A new one is a sentence there in the same commit:
 - `storage/cloud/` talks to Google Drive, once the person connects it or opens
   a share link: Share link uploads a board, and Save to cloud, or Keep all
   boards in Drive, keeps one there, uploads it after each autosave and looks for a
-  newer copy when it is opened or come back to. Sign-in is a navigation to Google's page.
+  newer copy when it is opened or come back to. With all kept, the boards that are
+  not open are uploaded too, in the background. Sign-in is a navigation to Google's page.
 - The update checks: `ui/web-update.ts` asks the site's own host for a new
   service worker every fifteen minutes and on a return to the tab;
   `desktop/updates.ts` and `MbrdUpdate.java` ask GitHub's API for the latest

@@ -211,7 +211,7 @@ const tools: Record<string, Tool> = {
   },
   list_versions: async args => {
     const list = await boardVersions(await boardAt(as<{ id?: string }>(args).id));
-    return { versions: list.map(v => ({ version: String(v.at), saved: new Date(v.at).toISOString(), bytes: v.size })) };
+    return { versions: list.map(v => ({ version: String(v.at), saved: new Date(v.at).toISOString(), ...(v.cloud ? { in: 'Google Drive' } : { bytes: v.size }) })) };
   },
   delete_board: async (args, _call, signal) => {
     const b = await boardAt(as<{ id: string }>(args).id);

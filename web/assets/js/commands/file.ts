@@ -9,7 +9,7 @@ import {
 import { ask } from '../ui/dialog.ts';
 import { hasContent } from '../onboarding.ts';
 import {
-  boardSafety, exportBoard, lastSaveFailure, newBoard,
+  askedTurn, boardSafety, combineCloudCopy, exportBoard, lastSaveFailure, newBoard,
   openBoard, packForShare, pushBoardToCloud, saveBlob, shareBoard,
   startSyncingBoard, stopSyncingBoard, takeCloudCopy, storageBreakdown, storageReport, boardFolder, saveDocument,
   transferAll,
@@ -29,6 +29,8 @@ import { askExportOptions } from '../ui/export-options.ts';
 import { saveWithCooldown } from '../ui/board-actions.ts';
 import { isDesktop, mcpSwitch, platform } from '../platform/platform.ts';
 import { exampleBoard } from '../storage/example.ts';
+import { flushNoteEdit } from '../canvas/notes.ts';
+import { flushEditor } from '../ui/viewer.ts';
 import { recentFaults } from '../errors.ts';
 import { VERSION } from '../version.js';
 import { ISSUES } from './view.ts';
@@ -89,7 +91,8 @@ export function sayCloudGone(): void {
     { label: 'Put it back', run: () => { void runSync({ start: true }); } });
 }
 
-// A conflict (another machine wrote since) is asked about: there is no merge.
+// A conflict (another machine wrote since) is asked about only where the two
+// cannot be combined.
 async function runSync({ force = false, start = false } = {}): Promise<void> {
   const job = busy('Syncing to Google Drive');
   try {
@@ -107,6 +110,10 @@ async function runSync({ force = false, start = false } = {}): Promise<void> {
     if ('gone' in out) { sayCloudGone(); return; }
     // Nothing here that is not up there already.
     if (out.sent && await takeCloudCopy(out.remote)) return;
+    if (await combineCloudCopy(out.remote, async () => { flushNoteEdit(); await flushEditor(); })) {
+      await runSync({ start });
+      return;
+    }
     const answer = await ask({
       title: 'Which copy do you want to keep?',
       body: `The copy in Google Drive was changed on ${new Date(out.theirs).toLocaleString()} `
@@ -487,8 +494,12 @@ export function fileCommands() {
       // Before, or an edit meanwhile sends a board straight back.
       setKeepAll(false);
       try {
-        const gone = await store.purge((done, total) => job.step(done, total));
-        await forgetAllSyncs();
+        // In turn with the pushes, or one under way puts its board back.
+        const gone = await askedTurn(async () => {
+          const removed = await store.purge((done, total) => job.step(done, total));
+          await forgetAllSyncs();
+          return removed;
+        });
         toast(gone
           ? `Removed ${gone} item${gone === 1 ? '' : 's'} from ${provider.label}. They are in your Drive trash`
           : `There was nothing of mbrd's in ${provider.label}`);

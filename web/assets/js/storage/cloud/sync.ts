@@ -1,10 +1,12 @@
 // Cloud sync to the user's Drive folder: content-addressed assets upload once,
-// board.json each time. No merge; conflicts by Drive's modifiedTime against the
-// last seen, kept in a local `kv` row.
+// board.json each time, with copies of the older ones beside it. Conflicts by
+// Drive's modifiedTime against the last seen, kept in a local `kv` row; the
+// board last in step is kept too, for combining (timeline.ts, combine()).
 
-import { idbGet, idbSet } from '../idb.ts';
+import { idbDel, idbGet, idbKeys, idbSet } from '../idb.ts';
 import { getAsset, putAsset } from '../assets.ts';
 import { boardAssetHashes, mimeFor } from '../mbrd.ts';
+import { lanes } from '../zip.ts';
 import { acrossTabs, isHash, isRecord, serial } from '../../util.ts';
 import { sha256 } from '../../crypto.ts';
 import { readPref, readPrefJSON, writePref } from '../../prefs.ts';
@@ -22,8 +24,15 @@ const BOARD_FILE = 'board.json';
 /** The board's title and picture beside it, for another device's board list. */
 const CARD_FILE = 'card.json';
 
+/** An earlier board.json, named for when Drive says it was written. */
+const VERSION_FILE = /^version (\d{4}-\d\d-\d\dT[\d:.]+Z)\.json$/;
+const versionName = (at: string) => `version ${at}.json`;
+
 /** Where the per-board bookkeeping lives in `kv`. */
 const SYNC_KEY = 'cloud-sync';
+
+/** And the board as it last was on both sides, one entry each. */
+const BASE_KEY = 'cloud-base:';
 
 /** What this browser remembers about one board's life in the cloud. */
 export interface BoardSync {
@@ -33,7 +42,7 @@ export interface BoardSync {
   file: string | null;
   /** modifiedTime from Drive after our last write. Mismatch = conflict. */
   seen: string | null;
-  /** Local push timestamp, for "synced 3m ago". */
+  /** When the last push began, by this device's clock. */
   at: number;
   /** Every edit made here is in the copy up there, so a newer one may replace
    *  this board unasked. Absent on a row from before the key: not known, so no. */
@@ -94,6 +103,14 @@ export function noteCurrentSync(row: BoardSync | null): void {
   current = row;
 }
 
+/** Which of the boards sent in the background is on its way, and of how many
+ *  (storage.ts, sendShelf()). Null while none is. */
+let shelf: { at: number, total: number } | null = null;
+export const shelfProgress = () => shelf;
+export function noteShelf(now: { at: number, total: number } | null): void {
+  shelf = now;
+}
+
 const queue = serial();
 /** One change to the table at a time, in every tab and window: each reads it
  *  whole and writes it back. */
@@ -140,12 +157,31 @@ export function syncResumes(stop: SyncStop, at: number | null, signedIn: boolean
 /** Stop syncing — clears the row but leaves the remote folder. Purge is a separate action. */
 export async function forgetSync(boardId: string): Promise<void> {
   await writeSyncRow(boardId, null);
+  await idbDel('kv', BASE_KEY + boardId);
 }
 
 /** Clear all sync bookkeeping. Must run after the remote purge — this table is the recovery record. */
 export async function forgetAllSyncs(): Promise<void> {
   await inTurn(() => idbSet('kv', SYNC_KEY, {}));
   noteCurrentSync(null);
+  for (const key of await idbKeys('kv')) {
+    if (typeof key === 'string' && key.startsWith(BASE_KEY)) await idbDel('kv', key);
+  }
+}
+
+/** Keep the board the two sides now share. Without its history, which can weigh
+ *  more than the board. A failure costs only the combining. */
+export async function writeBase(boardId: string, seen: string | null, board: PackedBoard): Promise<void> {
+  const { timeline: _, ...doc } = board;
+  await idbSet('kv', BASE_KEY + boardId, { seen, board: doc })
+    .catch(err => console.warn('[mbrd] could not keep the board to combine from:', err));
+}
+
+/** The board as it was at `seen`, or null when that is not what was kept. */
+export async function baseFor(boardId: string, seen: string | null): Promise<PackedBoard | null> {
+  const kept = await idbGet('kv', BASE_KEY + boardId).catch(() => null);
+  // SAFETY: only writeBase() writes this key, and the caller normalises the board.
+  return isRecord(kept) && seen && kept.seen === seen && isRecord(kept.board) ? kept.board as PackedBoard : null;
 }
 
 /** `<hash>.<ext>`, which is exactly the .mbrd archive's convention minus its slug. */
@@ -180,6 +216,11 @@ export type PushOptions = {
   /** Only look: a board with nothing unsent is not uploaded again. */
   check?: boolean,
   card?: BoardCard | null,
+  /** Where the pictures are, for a board that is not the one on screen. */
+  held?: (hash: string) => Asset | undefined,
+  /** Asked before each picture: true throws an AbortError, with board.json not
+   *  written. What went up stays for the next try. */
+  stop?: () => boolean,
 };
 
 /** Push result. Row returned (not written) to keep this testable without a browser. */
@@ -199,6 +240,29 @@ function storeOf(provider: ShareProvider) {
   return store;
 }
 
+/** Pictures sent at once. Most are small, and each is two or three requests. */
+const UPLOADS = 4;
+
+/** Write card.json if it changed since `known`; its hash, for the row. */
+async function putCard(store: CloudStore, folder: string, listing: CloudFile[], card: BoardCard | null, known: BoardSync | null) {
+  if (!card) return known?.card;
+  const text = JSON.stringify(card);
+  const sum = await sha256(new TextEncoder().encode(text));
+  if (sum !== known?.card) {
+    await store.put(folder, CARD_FILE, new Blob([text], { type: 'application/json' }), listing.find(f => f.name === CARD_FILE)?.id ?? null);
+  }
+  return sum;
+}
+
+/** The title and picture alone, for a board sent before there was a card. Its new
+ *  row, or null when the board up there is not the one `known` saw. */
+export async function pushCard(provider: ShareProvider, known: BoardSync, card: BoardCard): Promise<BoardSync | null> {
+  const store = storeOf(provider);
+  const listing = await store.list(known.folder);
+  if (listing.find(f => f.name === BOARD_FILE)?.modifiedTime !== known.seen) return null;
+  return { ...known, card: await putCard(store, known.folder, listing, card, known) };
+}
+
 /**
  * Upload missing assets then board.json (last, so a partial push leaves a
  * complete older board). `force` skips conflict check (user said overwrite).
@@ -207,9 +271,14 @@ export async function pushBoard(
   provider: ShareProvider,
   boardId: string,
   data: PackedBoard,
-  { known = null, force = false, onProgress = noProgress, check = false, card = null }: PushOptions = {},
+  {
+    known = null, force = false, onProgress = noProgress, check = false, card = null, held: find = getAsset, stop,
+  }: PushOptions = {},
 ): Promise<SyncOutcome> {
   const store = storeOf(provider);
+  // When the board was as it is sent, not when it lands: what is filed on the
+  // shelf after this is newer than the copy up there (needsSending()).
+  const at = Date.now();
 
   // The pictures themselves, before anything is awaited: opening another board
   // while this runs empties the registry, and a board.json sent without its
@@ -217,7 +286,7 @@ export async function pushBoard(
   // this board too, and is skipped.
   const want = boardAssetHashes(data);
   const held = [...want].flatMap(hash => {
-    const asset = getAsset(hash);
+    const asset = find(hash);
     return asset ? [{ hash, asset }] : [];
   });
 
@@ -230,38 +299,50 @@ export async function pushBoard(
   const remote = byName.get(BOARD_FILE) ?? null;
 
   // Conflict: modifiedTime differs from what we last saw (or never pushed from here).
-  if (!force && remote && remote.modifiedTime !== known?.seen) {
-    return {
-      ok: false, conflict: true, theirs: remote.modifiedTime, sent: !!known?.sent,
-      remote: { boardId, folder, modifiedTime: remote.modifiedTime },
-    };
-  }
+  const conflict = (theirs: CloudFile): SyncOutcome => ({
+    ok: false, conflict: true, theirs: theirs.modifiedTime, sent: !!known?.sent,
+    remote: { boardId, folder, modifiedTime: theirs.modifiedTime },
+  });
+  if (!force && remote && remote.modifiedTime !== known?.seen) return conflict(remote);
   // Never made again unasked, or one device brings back what another deleted.
   if (!force && !remote && known?.seen) return { ok: false, gone: true };
 
   // The card goes before the board: a failure past board.json reads as somebody
   // else's edit at the next push.
-  const cardText = card && JSON.stringify(card);
-  const cardSum = cardText ? await sha256(new TextEncoder().encode(cardText)) : known?.card;
-  const putCard = async () => {
-    if (!cardText || cardSum === known?.card) return;
-    await store.put(folder, CARD_FILE, new Blob([cardText], { type: 'application/json' }), byName.get(CARD_FILE)?.id ?? null);
-  };
   if (check && known?.sent) {
-    await putCard();
-    return { ok: true, uploaded: 0, removed: 0, row: { ...known, card: cardSum } };
+    return { ok: true, uploaded: 0, removed: 0, row: { ...known, card: await putCard(store, folder, listing, card, known) } };
   }
 
   const missing = held.filter(({ hash, asset }) => !byName.has(assetName(hash, asset.ext)));
 
   // Progress in files, not bytes — each upload is separate.
   const total = missing.length + 1;
-  let done = 0;
-  for (const { hash, asset } of missing) {
-    await store.put(folder, assetName(hash, asset.ext), asset.blob, null);
-    onProgress(++done, total);
+  let done = 0, stopped = false;
+  const errors: unknown[] = [];
+  // Never rejects: a failure is thrown once the others in flight have ended, or
+  // a retry would send those a second time beside them.
+  await lanes(missing, UPLOADS, async ({ hash, asset }) => {
+    if (errors.length || (stopped ||= !!stop?.())) return;
+    try {
+      await store.put(folder, assetName(hash, asset.ext), asset.blob, null);
+      onProgress(++done, total);
+    } catch (err) {
+      errors.push(err);
+    }
+  });
+  if (errors.length) throw errors[0];
+  if (stopped) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+  const cardSum = await putCard(store, folder, listing, card, known);
+  if (remote) await keepVersion(store, folder, listing, remote, force);
+
+  // Looked at again: the pictures can take minutes, and another device may have
+  // written the board in them. Drive has no write that is refused for that, so a
+  // write in the moment between this and the next line still gets by.
+  if (!force) {
+    const now = (await store.list(folder)).find(f => f.name === BOARD_FILE);
+    if (now && now.modifiedTime !== remote?.modifiedTime) return conflict(now);
+    if (!now && remote) return { ok: false, gone: true };
   }
-  await putCard();
 
   const json = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const file = await store.put(folder, BOARD_FILE, json, remote?.id ?? null);
@@ -270,13 +351,14 @@ export async function pushBoard(
   // Read back modifiedTime from Drive's clock — guessing would trigger false conflicts.
   const listed = await store.list(folder);
   const after = listed.find(f => f.name === BOARD_FILE);
+  await thinVersions(store, listed);
   const removed = await sweep(store, listed, want);
   return {
     ok: true,
     uploaded: missing.length,
     removed,
     row: {
-      provider: provider.id, folder, file, seen: after?.modifiedTime ?? null, at: Date.now(), sent: true, card: cardSum,
+      provider: provider.id, folder, file, seen: after?.modifiedTime ?? null, at, sent: true, card: cardSum,
     },
   };
 }
@@ -305,6 +387,62 @@ async function sweep(store: CloudStore, listing: CloudFile[], want: Set<string>)
     }
   }
   return removed;
+}
+
+// ---------------------------------------------------------------------------
+// Earlier versions. Files of our own and not Drive's revisions: Drive keeps a
+// hundred of those, which a board being edited goes through in an hour.
+// ---------------------------------------------------------------------------
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** As long as Drive keeps a trashed picture, which an old version may need. */
+const VERSIONS_MS = 30 * DAY_MS;
+
+/** An earlier board.json up there. `at` is when it was written, `kept` when it
+ *  was replaced: a board left alone for a year is a version for a month too. */
+export interface CloudVersion {
+  id: string;
+  at: number;
+  kept: number;
+}
+
+const versionsIn = (listing: CloudFile[]): CloudVersion[] => listing.flatMap(({ id, name, modifiedTime }) => {
+  const at = Date.parse(VERSION_FILE.exec(name)?.[1] ?? '');
+  return Number.isNaN(at) ? [] : [{ id, at, kept: Date.parse(modifiedTime) }];
+}).sort((a, b) => b.at - a.at);
+
+/** Set aside the board.json about to be replaced: one an hour while the board is
+ *  being edited, the one it was left at, and any that is another device's. */
+async function keepVersion(store: CloudStore, folder: string, listing: CloudFile[], remote: CloudFile, force: boolean) {
+  const at = Date.parse(remote.modifiedTime);
+  const last = versionsIn(listing)[0]?.at ?? 0;
+  if (last === at || !(force || at - last >= HOUR_MS || Date.now() - at > HOUR_MS)) return;
+  try {
+    await store.copy(remote.id, folder, versionName(remote.modifiedTime));
+  } catch (err) {
+    console.warn('[mbrd] could not keep the earlier version in the cloud:', err);
+  }
+}
+
+/** All of the last day, then the last of each day, and none past a month. */
+async function thinVersions(store: CloudStore, listing: CloudFile[]) {
+  const now = Date.now();
+  const days = new Set<string>();
+  for (const { id, at, kept } of versionsIn(listing)) {
+    const day = new Date(at).toDateString();
+    if (now - kept < VERSIONS_MS && (now - kept < DAY_MS || !days.has(day))) { days.add(day); continue; }
+    try {
+      await store.trash(id);
+    } catch (err) {
+      console.warn('[mbrd] could not clear an old version out of the cloud:', err);
+    }
+  }
+}
+
+/** The earlier versions of a board in `folder`, newest first. */
+export async function cloudVersions(provider: ShareProvider, folder: string): Promise<CloudVersion[]> {
+  return versionsIn(await storeOf(provider).list(folder));
 }
 
 /** A board found in the cloud, before anything has been fetched of it. */
@@ -357,6 +495,16 @@ export async function readCard(provider: ShareProvider, { card }: RemoteBoard): 
   return read;
 }
 
+type PullOptions = {
+  onProgress?: SyncProgress,
+  reuse?: Map<string, Asset> | null,
+  /** The file id of an earlier version, for that instead of the board. */
+  version?: string | null,
+  /** What is downloaded goes here and not into the registry, whose sweep would
+   *  drop pictures no card on the board names yet. */
+  into?: Map<string, Asset> | null,
+};
+
 /**
  * board.json, then every asset not already held, registered before returning so
  * loadBoard() never mounts empty frames. All or it throws.
@@ -364,13 +512,12 @@ export async function readCard(provider: ShareProvider, { card }: RemoteBoard): 
 export async function pullBoard(
   provider: ShareProvider,
   remote: RemoteBoard,
-  { onProgress = noProgress, reuse = null }:
-    { onProgress?: SyncProgress, reuse?: Map<string, Asset> | null } = {},
+  { onProgress = noProgress, reuse = null, version = null, into = null }: PullOptions = {},
 ): Promise<{ board: PackedBoard, seen: string }> {
   const store = storeOf(provider);
   const listing = await store.list(remote.folder);
-  const boardFile = listing.find(f => f.name === BOARD_FILE);
-  if (!boardFile) throw new Error('that board is not in the cloud any more');
+  const boardFile = listing.find(f => (version ? f.id === version : f.name === BOARD_FILE));
+  if (!boardFile) throw new Error(version ? 'that version is not in the cloud any more' : 'that board is not in the cloud any more');
 
   const text = await (await store.fetch(boardFile.id)).text();
   // Parsed here and validated nowhere: normalizeBoard() is the thing that holds
@@ -398,9 +545,17 @@ export async function pullBoard(
 
   const wanted = [...boardAssetHashes(board)].filter(hash => !getAsset(hash));
   const byHash = new Map<string, CloudFile>();
-  for (const file of listing) {
-    const parsed = hashOf(file.name);
-    if (parsed) byHash.set(parsed.hash, file);
+  const index = (files: CloudFile[]) => {
+    for (const file of files) {
+      const parsed = hashOf(file.name);
+      if (parsed) byHash.set(parsed.hash, file);
+    }
+  };
+  index(listing);
+  // A picture taken off the board since is in the account's trash for a month,
+  // and can be read from there.
+  if (version && wanted.some(hash => !byHash.has(hash))) {
+    index([...await store.list(remote.folder, true), ...listing]);
   }
 
   let done = 0;
@@ -419,7 +574,9 @@ export async function pullBoard(
       console.warn(`[mbrd] ${file.name} in the cloud does not hold the bytes its name claims, so it was left out`);
       continue;
     }
-    putAsset(hash, blob, { ext, mime: mimeFor(ext) || blob.type });
+    const kept = { ext, mime: mimeFor(ext) || blob.type, name: '' };
+    if (into) into.set(hash, { blob, url: null, size: blob.size, ...kept });
+    else putAsset(hash, blob, kept);
     onProgress(++done, wanted.length);
   }
 

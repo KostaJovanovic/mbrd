@@ -304,6 +304,7 @@ mbrd/                      one folder, made once
   <board id>/              one folder per synced board
     board.json             the board, minus its bytes. Small.
     card.json              its title and picture, for another device's board list
+    version <time>.json    an earlier board.json, by when Drive says it was written
     <sha-256>.<ext>        one file per asset, written once and never again
 ```
 
@@ -342,9 +343,25 @@ Connecting asks which: **Keep all boards**, or **Only boards I pick**, which is 
 board at a time with Save to cloud. The switch is `Keep all boards in Drive` in the
 Sync section. Nobody who was connected before it existed was switched on.
 
-- **A board goes up the next time it is opened** or edited, once there is something
-  on it (`startsSyncing()`). Boards never opened are not sent: the push reads the
-  board on screen.
+- **The board on screen goes up by itself** once there is something on it
+  (`startsSyncing()`).
+- **The others go up in the background**, one at a time (`pushShelf()` in
+  `storage/storage.ts`), five seconds after a look at the open board. They are the
+  boards never sent (with every board kept), those left with something unsent, and
+  those sent before there was a `card.json`, for their title and picture alone. The
+  Sync section says "Sending your boards: 12 of 40" while it runs.
+  - It gives way: anything the person asks of Drive goes first, from the next
+    picture on (`askedTurn()`, `stop` in `PushOptions`).
+  - It never asks and never settles anything. A board that is different up there,
+    past a size ceiling or not readable waits until it is opened.
+  - It reads a board into a map of its own (`into` in `unpackBoard()`), never into
+    the registry of the board on screen.
+  - Not over a mobile connection, with Data Saver on, or for a file that is itself
+    only in another cloud (`online`).
+  - With nothing to send it asks Drive nothing.
+- **One boards folder shared by two computers** (in OneDrive, say) with every board
+  kept on both puts each board in Drive twice: a board's id is each device's own,
+  not in the file.
 - **A board can be left out**, from its menu in the board list or with the Sync
   section's `Leave this board out`. Its copy in Drive stays. A copy made of it
   (Duplicate, an earlier version) is left out too (`copyId()`), so a private board
@@ -368,20 +385,59 @@ the edit, not at the save, and true when a push has landed with no edit since.
   (`takeCloudCopy()`). It stays the same board, in the same file and at the same
   view. `sent` is asked again after input is held, so an edit made during the look
   is not lost.
-- **Newer there, and unsent edits here:** a message with `Choose…`, and then
-  `Use the Drive copy` or `Keep this one`. The Drive copy, chosen, first files what
-  was here as a board of its own, "<title> (before Drive)".
+- **Newer there, and unsent edits here:** the two are combined (below).
+- **Where they cannot be:** a message with `Choose…`, and then `Use the Drive copy`
+  or `Keep this one`. The Drive copy, chosen, first files what was here as a board of
+  its own, "<title> (before Drive)". This one, chosen, leaves the other as an earlier
+  version in Drive.
 
 **The row is written only once the pulled board is stored.** A row that says "this
 device holds the newer copy" over an old file would push the old board over the
 newer one at the next start. `tests/cloud-board.test.js` holds that.
 
+## Edits from two devices, together
+
+`combine()` in `combine.ts` compares both copies with the board both devices last
+had, which each device keeps in `kv` as `cloud-base:<board id>` (without its history,
+and only trusted while its `seen` is the row's). What only the other device changed is
+laid on the board here as one undo step (`layCombined()`), and the next push sends the
+result.
+
+- **Per card.** Its content and its place are two things, so a card moved there and
+  rewritten here takes both. The same one of the two changed on both is a question.
+  So are a card deleted on one and changed on the other, two new titles, and two
+  changes to the tour, the board's own wallpapers or a board inside this one.
+- **Not questions:** settings go key by key, and one set on both stays as it is here;
+  lines are a set of pairs; the playlist takes both. What a device works out by itself
+  (`DERIVED`: thumbnails, tones, waveforms) and which card is on top are no edits.
+- **The Feed's places come from one side**, since it is one packed wall: theirs only
+  if nothing was moved here. A card that arrives without a place is found one.
+- **Never under a hand:** by itself it waits until nothing is dragged, typed or open
+  over the board (`handsOff()` in `main.ts`). Taking a newer copy waits the same way.
+- The steps the other device took are not in the history here, only their result.
+- Only at the top level, not while the Timeline plays, and not without the kept board,
+  as for one last synced before 2026-12-28 until its next sync. Then a person is asked.
+
+## Earlier versions
+
+Before `board.json` is replaced, Drive copies it (`CloudStore.copy()`) to
+`version <time>.json`: once an hour while the board is edited, the one it was left at
+for more than an hour, and any that a `force` overwrites. All of the last day are kept,
+then the last of each day, for 30 days (`thinVersions()`). Not Drive's own revisions:
+it keeps a hundred of those, which a board being edited goes through in an hour.
+
+They are listed with the local ones under Earlier versions, and one opens as a new
+board. A picture taken off the board since is read from the Drive trash, which keeps it
+for those same 30 days (`list(folder, true)`), unless the person emptied it: then the
+card comes back without its picture.
+
 ## What it is not
 
-- **Not a merge.** Item positions are absolute and there is no CRDT, so two
+- **Not a live merge.** Item positions are absolute and there is no CRDT, so two
   machines that both moved the same photograph have no correct answer. What this
-  does is *notice* (the `modifiedTime` Drive reports against the one we last saw)
-  and hand the question to a person. Unsent work is never replaced silently.
+  does is *notice* (the `modifiedTime` Drive reports against the one we last saw),
+  combine what does not touch, and hand the rest to a person. Unsent work is never
+  replaced silently.
 - **Not a daemon.** Browser-only OAuth gives an hour-long token with no safe way
   to hold a refresh token, and a popup cannot be reopened without a user gesture,
   so a timer-driven sync would fail once an hour in a way nothing could recover
@@ -410,7 +466,8 @@ has written some assets and left the previous `board.json` in place, so the
 remote is a complete *older* board rather than a newer one with holes in it. The
 orphaned assets cost storage and nothing else, and the next successful push
 adopts them for free because they are named by their content.
-`tests/sync.test.js` asserts the order.
+`tests/sync.test.js` asserts the order. The assets themselves go four at a time, and a
+push that fails ends only when the ones in flight have.
 
 **Assets the board stopped naming go last of all.** Once `board.json` has
 landed, `sweep()` moves to the Drive trash every asset in the folder that
@@ -435,6 +492,11 @@ since. Two cases produce one:
   second machine opening its own local copy. Overwriting silently is exactly what
   the check exists to prevent, so a first push onto an occupied folder is a
   conflict too.
+
+**It is asked twice**: before the assets, and again just before `board.json`, since the
+assets can take minutes. Drive has no write that is refused when the file has moved on,
+so two devices writing within the same second can still miss each other. In one browser
+a lock per board keeps two tabs from it.
 
 `force` is what a caller passes once a person has been asked and said overwrite,
 and it re-establishes the baseline: a force that did not move `seen` would

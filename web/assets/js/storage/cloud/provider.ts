@@ -58,12 +58,16 @@ export interface CloudFile {
 export interface CloudStore {
   /** Find or create a named folder. Returns its id. */
   folder(name: string, parent: string | null): Promise<string>;
-  /** List a folder's contents. Caller diffs against local state. */
-  list(folder: string): Promise<CloudFile[]>;
+  /** List a folder's contents. Caller diffs against local state. `trashed` lists
+   *  what was moved to the trash instead, still readable by fetch(). */
+  list(folder: string, trashed?: boolean): Promise<CloudFile[]>;
   /** Every file under any of these names, in whichever folder, in one question. */
   find(names: readonly string[]): Promise<(CloudFile & { folder: string })[]>;
   /** Write or replace a file. Returns its id. */
   put(folder: string, name: string, blob: Blob, replacing: string | null): Promise<string>;
+  /** A file again under another name, stamped now, without the bytes coming
+   *  through here. */
+  copy(id: string, folder: string, name: string): Promise<void>;
   /** Read a file back (authenticated, unlike download). */
   fetch(id: string): Promise<Blob>;
   /** Move one file to the account's trash, where the person can still get it back. */

@@ -15,14 +15,22 @@ export function roomInFence(
   fence: Bounds, inside: readonly Bounds[], outside: readonly Bounds[], cards: readonly Size[], gap: number,
 ): { cards: Box[], fence: Bounds } {
   const down = place(fence, inside, cards, gap, 'down');
-  if (!outside.some(o => meet(down.fence, o, 0) && !meet(fence, o, 0))) return down;
-  const right = place(fence, inside, cards, gap, 'right');
-  return outside.some(o => meet(right.fence, o, 0) && !meet(fence, o, 0)) ? down : right;
+  // Wide enough to end up about square: many cards in a narrow fence made a strip.
+  const area = [...inside.map(b => ({ w: b.x1 - b.x0, h: b.y1 - b.y0 })), ...cards].reduce((sum, c) => sum + (c.w + gap) * (c.h + gap), 0);
+  const side = Math.sqrt(area);
+  const tries = [
+    side > fence.x1 - fence.x0 && down.fence.y0 < fence.y0 ? place(fence, inside, cards, gap, 'down', side) : down,
+    down, place(fence, inside, cards, gap, 'right'),
+  ];
+  return tries.find(t => !outside.some(o => meet(t.fence, o, 0) && !meet(fence, o, 0))) ?? down;
 }
 
-function place(fence: Bounds, inside: readonly Bounds[], cards: readonly Size[], gap: number, grow: 'down' | 'right') {
+function place(
+  fence: Bounds, inside: readonly Bounds[], cards: readonly Size[], gap: number, grow: 'down' | 'right',
+  wide = fence.x1 - fence.x0,
+) {
   const taken = [...inside];
-  const wide = fence.x1 - fence.x0, high = fence.y1 - fence.y0;
+  const high = fence.y1 - fence.y0;
   const grown = { ...fence };
   const out: Box[] = [];
   for (const card of cards) {
@@ -37,7 +45,7 @@ function place(fence: Bounds, inside: readonly Bounds[], cards: readonly Size[],
       .find(b => b.x1 <= x1 + 0.01 && b.y0 >= y0 - 0.01 && !taken.some(t => meet(b, t, gap - 0.01)));
     // In the fence as it is by now, or else past its edge, where the last spot is always free.
     const b = freeIn(grown.x1, grown.y0)
-      ?? (grow === 'down' ? freeIn(grown.x1, -Infinity) : freeIn(Infinity, grown.y0))!;
+      ?? (grow === 'down' ? freeIn(fence.x0 + wide, -Infinity) : freeIn(Infinity, grown.y0))!;
     taken.push(b);
     grown.x1 = Math.max(grown.x1, b.x1);
     grown.y0 = Math.min(grown.y0, b.y0);

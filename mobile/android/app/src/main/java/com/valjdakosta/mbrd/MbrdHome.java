@@ -44,6 +44,7 @@ final class MbrdHome {
     static final String BOARD = "board";
     /** What a widget shows. Left out of Android's backup: ids are this phone's. */
     static final String PREFS = "mbrd-home";
+    private static final String OPEN = "open";
 
     private static final String TAG = "MbrdHome";
     /** A recent board's row is named by its file. */
@@ -99,7 +100,12 @@ final class MbrdHome {
         return MbrdRoot.granted(ctx) ? MbrdRoot.publicBoards() : new File(ctx.getFilesDir(), "mbrd");
     }
 
-    /** The boards in the folder, the one written last first. */
+    /** The board on screen, by file name: the last one, whatever was written since. */
+    static void opened(Context ctx, String name) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(OPEN, name).apply();
+    }
+
+    /** The boards in the folder: the one opened last, then by when they were written. */
     static List<File> recent(Context ctx) {
         File dir = folder(ctx);
         File[] found = dir.listFiles(f -> f.isFile() && MbrdNames.isFolderBoard(dir, f));
@@ -107,8 +113,9 @@ final class MbrdHome {
         // Read once: a time that moves during the sort makes it throw.
         long[] at = new long[found.length];
         Integer[] order = new Integer[found.length];
+        String open = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(OPEN, "");
         for (int i = 0; i < found.length; i++) {
-            at[i] = found[i].lastModified();
+            at[i] = found[i].getName().equals(open) ? Long.MAX_VALUE : found[i].lastModified();
             order[i] = i;
         }
         Arrays.sort(order, (a, b) -> Long.compare(at[b], at[a]));
@@ -117,8 +124,9 @@ final class MbrdHome {
         return out;
     }
 
+    /** Its file writes a space as "_" (fileNameFor() in storage/mbrd.ts). */
     static String title(File board) {
-        return board.getName().replaceAll("(?i)\\.mbrd$", "");
+        return board.getName().replaceAll("(?i)\\.mbrd$", "").replace('_', ' ');
     }
 
     /** The board's own picture out of its file, at most `side` across, or null. */
