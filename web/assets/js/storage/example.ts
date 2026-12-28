@@ -121,7 +121,7 @@ export function exampleBoard() {
       { cards: ['ex-red-5-2', 'ex-pink-1-7', 'ex-pink-6-2', 'ex-white-3-2'],
         caption: 'An example board, and a tour of it. Drag the empty space to move about, scroll or pinch to zoom.' },
       { cards: ['ex-orange-6-0', 'ex-orange-7-7', 'ex-yellow-3-0', 'ex-brown-2-0', 'ex-brown-3-2', 'ex-brown-2-1', 'ex-orange-5-6'],
-        caption: 'Drop in pictures, video, music, PDFs or 3D models. A fence keeps things together: click its name, drag, and all of it comes.' },
+        caption: 'Drop in pictures, video, music or PDFs. A fence keeps things together: pick it by its name, then drag.' },
       { cards: ['ex-october'],
         caption: 'Double-click a note to write in it. Right-click anything to see what else it can do.' },
       { cards: ['ex-pink-2-0', 'ex-green-5-2', 'ex-yellow-4-3', 'ex-green-6-2', 'ex-pink', 'ex-green', 'ex-yellow', 'ex-sage'],
