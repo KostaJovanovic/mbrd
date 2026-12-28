@@ -5,12 +5,14 @@
      does not. -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="mbrd/.store/" />
         <exclude domain="file" path="update/" />
         <exclude domain="sharedpref" path="mbrd-update.xml" />
         <exclude domain="sharedpref" path="mbrd-home.xml" />
         <exclude domain="root" path="app_webview/" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="mbrd/.store/" />
         <exclude domain="file" path="update/" />
         <exclude domain="sharedpref" path="mbrd-update.xml" />
         <exclude domain="sharedpref" path="mbrd-home.xml" />

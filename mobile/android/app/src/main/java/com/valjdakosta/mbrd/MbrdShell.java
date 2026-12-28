@@ -167,10 +167,13 @@ public class MbrdShell extends Plugin {
 
     // ---- startup notes --------------------------------------------------------
 
-    /** The desktop's startupNote: names the folder after "Not now". */
+    /** The desktop's startupNote: names the folder after "Not now", and says
+     *  where the boards of an earlier install are. */
     @PluginMethod
     public void startupNotes(PluginCall call) {
-        String folder = MbrdRoot.isPublic()
+        String folder = MbrdRoot.cameBack()
+            ? "Had mbrd before? Press Find old boards in the board list to get your boards back."
+            : MbrdRoot.isPublic()
             ? ""
             : "mbrd is keeping your boards in " + MbrdRoot.boards().getPath() + ", inside the app, "
                 + "so an uninstall would remove them. Allow file access at the next start to keep them in Documents/mbrd.";

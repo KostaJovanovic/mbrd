@@ -242,7 +242,7 @@ public class MbrdFiles extends Plugin {
         wrap.addView(field);
         AlertDialog dialog = new AlertDialog.Builder(activity)
             .setTitle("Save as")
-            .setMessage(MbrdRoot.isPublic() ? "In Documents/mbrd" : "In the app's own folder")
+            .setMessage(MbrdRoot.isPublic() ? "In Documents/" + dir.getName() : "In the app's own folder")
             .setView(wrap)
             .setPositiveButton("Save", (d, w) -> chosen(call, dir, field.getText().toString(), suggested))
             .setNegativeButton("Cancel", (d, w) -> call.resolve())
@@ -261,6 +261,9 @@ public class MbrdFiles extends Plugin {
         // The kind of file stays what the page asked for: a board stays .mbrd.
         String ext = MbrdNames.extension(suggested);
         if (!ext.isEmpty() && !name.toLowerCase(Locale.ROOT).endsWith(ext.toLowerCase(Locale.ROOT))) name += ext;
+        // An earlier install's file: this one cannot replace it, so take the next name.
+        File taken = new File(dir, name);
+        if (taken.exists() && !taken.canRead()) name = MbrdNames.freeName(dir, name);
         File file = new File(dir, name);
         if (!file.exists()) {
             saved(call, file);
@@ -320,7 +323,7 @@ public class MbrdFiles extends Plugin {
     /** The board as a file in this run's folder: itself, or the same-named file
      *  with the same bytes (so a file manager's URI does not make "(2)" on
      *  every tap), else a copy. A transfer's copy goes in the cache. */
-    private static File adopt(Context ctx, Uri uri) throws IOException {
+    static File adopt(Context ctx, Uri uri) throws IOException {
         File direct = directFile(ctx, uri);
         if (direct != null) return direct;
         String name = displayName(ctx, uri);
@@ -336,20 +339,7 @@ public class MbrdFiles extends Plugin {
         dir.mkdirs();
         String safe = MbrdNames.safeName(name, "board" + BOARD_EXT);
         if (!named) safe += BOARD_EXT;
-        // Hidden and ending in -tmp, so the folder's list never shows it.
-        File tmp = new File(dir, "." + UUID.randomUUID() + ".mbrd-tmp");
-        try (InputStream in = ctx.getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(tmp)) {
-            if (in == null) throw new IOException("could not read " + name);
-            byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            // On the disk before the rename, as MbrdBytes' "end".
-            out.getFD().sync();
-        } catch (IOException e) {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
-            throw e;
-        }
+        File tmp = copyIn(ctx, uri, dir, name);
         File same = new File(dir, safe);
         if (MbrdRoot.sameBytes(same, tmp)) {
             //noinspection ResultOfMethodCallIgnored
@@ -370,6 +360,25 @@ public class MbrdFiles extends Plugin {
         return dest.getCanonicalFile();
     }
 
+    /** A document's bytes in a temp file in `dir`, to be renamed or deleted. */
+    static File copyIn(Context ctx, Uri uri, File dir, String name) throws IOException {
+        // Hidden and ending in -tmp, so the folder's list never shows it.
+        File tmp = new File(dir, "." + UUID.randomUUID() + ".mbrd-tmp");
+        try (InputStream in = ctx.getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) throw new IOException("could not read " + name);
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            // On the disk before the rename, as MbrdBytes' "end".
+            out.getFD().sync();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            throw e;
+        }
+        return tmp;
+    }
+
     /** A document the system picker found in this run's folder, as a path, so
      *  opening a board from Documents/mbrd/ does not make "(2)" of it. */
     @SuppressWarnings("deprecation")
@@ -381,7 +390,8 @@ public class MbrdFiles extends Plugin {
         try {
             File file = new File(Environment.getExternalStorageDirectory(), id.substring("primary:".length())).getCanonicalFile();
             File root = MbrdRoot.boards().getCanonicalFile();
-            return file.isFile() && MbrdNames.isFolderBoard(root, file) ? file : null;
+            // Not one an earlier install made: only the picker's own URI reads it.
+            return file.isFile() && file.canRead() && MbrdNames.isFolderBoard(root, file) ? file : null;
         } catch (IOException e) {
             return null;
         }
@@ -574,7 +584,9 @@ public class MbrdFiles extends Plugin {
     public void exists(PluginCall call) {
         boolean there;
         try {
-            there = checked(call.getString("path")).isFile();
+            // canRead(): an earlier install's board is there and closed to this one.
+            File file = checked(call.getString("path"));
+            there = file.isFile() && file.canRead();
         } catch (IOException e) {
             there = false;
         }

@@ -18,10 +18,13 @@ import java.util.concurrent.CountDownLatch;
 
 /**
  * Where the boards and the store live for this run. Desktop twin: userData, and
- * the fallback from a read-only portable folder, in desktop/main.ts. With the
- * storage grant it is Documents/mbrd/, the store in .store/ inside it, so both
- * survive an uninstall. Without it ("Not now") it is the app's private files
- * folder, which an uninstall removes. BoardActivity picks one before the bridge.
+ * the fallback from a read-only portable folder, in desktop/main.ts. The boards
+ * are in Documents/mbrd/, which survives an uninstall. Android 11 and later need
+ * no grant for that, but show this install only the files it made itself: so the
+ * store is private there, where no file of an earlier install blocks its names,
+ * and MbrdBoards.find() brings older boards back. Before Android 11 the folder
+ * needs the write permission and holds the store too, and without it ("Not now")
+ * both are private. BoardActivity picks one before the bridge.
  */
 final class MbrdRoot {
 
@@ -29,30 +32,47 @@ final class MbrdRoot {
 
     private static volatile File boards;
     private static volatile File privateBoards;
+    private static volatile File store;
     private static volatile File transfers;
     private static volatile boolean shared;
+    private static volatile boolean cameBack;
     private static volatile CountDownLatch ready = new CountDownLatch(0);
+
+    /** Android 11 and later: an app's own files in Documents need no grant. */
+    private static final boolean SCOPED = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
 
     private MbrdRoot() {}
 
-    /** All files access on Android 11 and later, the write permission before. */
+    /** Whether the boards can be in Documents: always on Android 11 and later,
+     *  with the write permission before. */
     static boolean granted(Context ctx) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return Environment.isExternalStorageManager();
-        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        return SCOPED || ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Whether Documents/mbrd may hold boards this install cannot see. Not for
+     *  whoever allowed All files access when mbrd still asked for it. */
+    static boolean blind() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager();
+    }
+
+    /** A first run that found the folder there already: mbrd was here before. */
+    static boolean cameBack() {
+        return cameBack;
     }
 
     @SuppressWarnings("deprecation")
-    static File publicBoards() {
-        // Deprecated for apps without all files access, which is exactly when
-        // this is not used.
-        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "mbrd");
+    static File publicBoards(Context ctx) {
+        // Deprecated in favour of pickers, and still right for an app's own files.
+        // A test build has another id, and must not write among the real boards.
+        String name = "com.valjdakosta.mbrd".equals(ctx.getPackageName()) ? "mbrd" : "mbrd TEST";
+        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), name);
     }
 
     /**
-     * Pick this run's folder. When the grant has arrived, the private store
-     * moves to Documents/mbrd/ once (when that has no store yet), and every
-     * board a "Not now" run saved privately moves with it, on a thread of its
-     * own: every read of the root waits for it.
+     * Pick this run's folders. A store on the wrong side of the rule above moves
+     * across once (when the right side has none yet), and every board saved
+     * privately moves to Documents/mbrd/, on a thread of its own: every read of
+     * the root waits for it.
      */
     static synchronized void use(Context ctx, boolean publicRoot) {
         privateBoards = new File(ctx.getFilesDir(), "mbrd");
@@ -62,10 +82,12 @@ final class MbrdRoot {
         if (stale != null) for (File f : stale) //noinspection ResultOfMethodCallIgnored
             f.delete();
         shared = publicRoot;
-        boards = publicRoot ? publicBoards() : privateBoards;
-        File to = new File(boards, ".store");
-        File from = new File(privateBoards, ".store");
+        boards = publicRoot ? publicBoards(ctx) : privateBoards;
+        File to = new File(SCOPED ? privateBoards : boards, ".store");
+        File from = new File(SCOPED ? boards : privateBoards, ".store");
+        store = to;
         boolean moveStore = publicRoot && holdsValues(from) && !holdsValues(to);
+        cameBack = blind() && !moveStore && !to.exists() && boards.isDirectory();
         if (!moveStore && !(publicRoot && privateBoardFiles().length > 0)) {
             //noinspection ResultOfMethodCallIgnored
             to.mkdirs();
@@ -77,7 +99,7 @@ final class MbrdRoot {
             () -> {
                 try {
                     if (moveStore) move(from, to);
-                    if (shared) moveBoards(to);
+                    moveBoards(store);
                 } finally {
                     latch.countDown();
                 }
@@ -100,6 +122,8 @@ final class MbrdRoot {
      */
     private static void moveBoards(File store) {
         java.util.Map<String, String> moved = new java.util.LinkedHashMap<>();
+        //noinspection ResultOfMethodCallIgnored
+        boards.mkdirs();
         for (File board : privateBoardFiles()) {
             try {
                 File from = board.getCanonicalFile();
@@ -116,6 +140,9 @@ final class MbrdRoot {
                             throw e;
                         }
                         if (!tmp.renameTo(dest)) throw new IOException("could not write " + dest.getName());
+                        // The time the board list shows and sorts by.
+                        //noinspection ResultOfMethodCallIgnored
+                        dest.setLastModified(from.lastModified());
                     }
                 }
                 moved.put(from.getPath(), dest.getCanonicalPath());
@@ -156,9 +183,10 @@ final class MbrdRoot {
         throw new IOException("the boards folder has too many boards named " + board.getName());
     }
 
-    /** Whether two files hold the same bytes. */
+    /** Whether two files hold the same bytes. No for one an earlier install made,
+     *  which is there and cannot be read. */
     static boolean sameBytes(File a, File b) throws IOException {
-        if (!a.isFile() || !b.isFile() || a.length() != b.length()) return false;
+        if (!a.isFile() || !b.isFile() || a.length() != b.length() || !a.canRead() || !b.canRead()) return false;
         try (InputStream x = new FileInputStream(a); InputStream y = new FileInputStream(b)) {
             byte[] p = new byte[1 << 16];
             byte[] q = new byte[1 << 16];
@@ -231,7 +259,9 @@ final class MbrdRoot {
     }
 
     static File store() {
-        return new File(boards(), ".store");
+        // Waits for a move, which can change the store.
+        boards();
+        return store;
     }
 
     /** True when the boards are in Documents/mbrd/. */
@@ -262,8 +292,8 @@ final class MbrdRoot {
         return false;
     }
 
-    /** Copy beside the target, rename into place, then delete the private copy.
-     *  A failure leaves the private store as it was, and the next run tries again. */
+    /** Copy beside the target, rename into place, then delete the old copy. A
+     *  failure uses the old store for this run, and the next run tries again. */
     private static void move(File from, File to) {
         File staging = new File(to.getParentFile(), ".store.moving");
         try {
@@ -275,12 +305,9 @@ final class MbrdRoot {
             deleteTree(from);
             Logger.info(TAG, "moved the store into " + to);
         } catch (IOException e) {
-            Logger.error(TAG, "could not move the store into Documents/mbrd, so it stays private this run", e);
+            Logger.error(TAG, "could not move the store, so it stays in " + from + " this run", e);
             deleteTree(staging);
-            //noinspection ResultOfMethodCallIgnored
-            to.mkdirs();
-            boards = privateBoards;
-            shared = false;
+            store = from;
         }
     }
 

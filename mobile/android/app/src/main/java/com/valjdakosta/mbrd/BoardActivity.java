@@ -1,7 +1,6 @@
 package com.valjdakosta.mbrd;
 
 import android.Manifest;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
@@ -13,10 +12,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
@@ -60,8 +57,6 @@ public class BoardActivity extends BridgeActivity {
 
     /** "Not now", for the rest of this process. The next launch asks again. */
     private static boolean notNow = false;
-    /** True while Android's All files access page is open. */
-    private boolean inSettings = false;
     /** Whether the bars are hidden; null until first set. Calling hide/show on
      *  every configuration change makes them flicker. */
     private Boolean fullscreen = null;
@@ -155,12 +150,6 @@ public class BoardActivity extends BridgeActivity {
         // Coming back from another app can bring the bars back, so this one
         // applies the decision even when it has not changed.
         applyFullscreen(getResources().getConfiguration(), true);
-        if (inSettings && bridge == null) {
-            inSettings = false;
-            // Back from Android's page. Without the grant the screen stays, and
-            // Not now is still there.
-            if (MbrdRoot.granted(this)) recreate();
-        }
     }
 
     /** The manifest handles orientation changes itself (configChanges), so the
@@ -339,28 +328,9 @@ public class BoardActivity extends BridgeActivity {
 
     // ---- the storage screen ---------------------------------------------------
 
-    private void allow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            inSettings = true;
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
-            } catch (ActivityNotFoundException e) {
-                try {
-                    // Some makers leave out the per-app page. This one lists every app.
-                    startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                } catch (ActivityNotFoundException e2) {
-                    inSettings = false;
-                    notNow = true;
-                    recreate();
-                }
-            }
-        } else {
-            ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, ASK_STORAGE);
-        }
-    }
-
-    /** The explanation screen, in the app's palette (tokens.css). No WebView yet,
-     *  so system faces stand in for the woff2 ones. */
+    /** The explanation screen, in the app's palette (tokens.css). Android 10 and
+     *  older only: later ones need no grant (MbrdRoot). No WebView yet, so system
+     *  faces stand in for the woff2 ones. */
     private void explain() {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         Palette p = dark ? Palette.DARK : Palette.LIGHT;
@@ -408,7 +378,8 @@ public class BoardActivity extends BridgeActivity {
             recreate();
         });
         Button allow = button("Allow", Color.WHITE, Palette.ACCENT);
-        allow.setOnClickListener(v -> allow());
+        allow.setOnClickListener(v ->
+            ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, ASK_STORAGE));
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         left.setMarginEnd(dp(8));
         foot.addView(later, left);

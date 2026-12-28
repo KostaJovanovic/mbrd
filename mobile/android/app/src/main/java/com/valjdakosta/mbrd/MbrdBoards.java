@@ -1,19 +1,27 @@
 package com.valjdakosta.mbrd;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -94,6 +102,7 @@ public class MbrdBoards extends Plugin {
             JSObject r = new JSObject();
             r.put("folder", dir.getPath());
             r.put("files", files);
+            r.put("blind", MbrdRoot.blind());
             call.resolve(r);
         } catch (IOException e) {
             call.reject(e.getMessage());
@@ -169,18 +178,123 @@ public class MbrdBoards extends Plugin {
             call.reject("the boards are in the app's own folder, which no file manager can open");
             return;
         }
-        Uri uri = DocumentsContract.buildDocumentUri(
-            "com.android.externalstorage.documents",
-            "primary:" + Environment.DIRECTORY_DOCUMENTS + "/mbrd"
-        );
         Intent intent = new Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+            .setDataAndType(DocumentsContract.buildDocumentUri(STORAGE, folderId()), DocumentsContract.Document.MIME_TYPE_DIR)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             getActivity().startActivity(intent);
             call.resolve();
         } catch (ActivityNotFoundException e) {
             call.reject("no file manager on this phone opens a folder");
+        }
+    }
+
+    // ---- boards this install did not make --------------------------------------
+
+    private static final String STORAGE = "com.android.externalstorage.documents";
+
+    /** The public folder, as Android's file provider names it. */
+    private static String folderId() {
+        return "primary:" + Environment.DIRECTORY_DOCUMENTS + "/" + MbrdRoot.boards().getName();
+    }
+
+    /** Android 11 and later hide boards from before a reinstall, or from a PC,
+     *  until the person picks their folder. Resolves { found, failed }, or {}
+     *  when nothing was picked. */
+    @PluginMethod
+    public void find(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(STORAGE, folderId()));
+        try {
+            startActivityForResult(call, intent, "findDone");
+        } catch (ActivityNotFoundException e) {
+            call.reject("this phone has no folder picker");
+        }
+    }
+
+    @ActivityCallback
+    private void findDone(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri tree = result.getResultCode() == Activity.RESULT_OK && result.getData() != null ? result.getData().getData() : null;
+        if (tree == null) {
+            call.resolve();
+            return;
+        }
+        Context ctx = getContext();
+        new Thread(() -> {
+            try {
+                call.resolve(bringBack(ctx, tree));
+                MbrdHome.changed(ctx);
+            } catch (IOException | RuntimeException e) {
+                call.reject(e.getMessage());
+            }
+        }, "mbrd-find").start();
+    }
+
+    private static JSObject bringBack(Context ctx, Uri tree) throws IOException {
+        String root = DocumentsContract.getTreeDocumentId(tree);
+        boolean ours = STORAGE.equals(tree.getAuthority()) && folderId().equals(root);
+        File dir = folder();
+        List<Object[]> boards = new ArrayList<>();
+        String[] columns = {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_SIZE,
+        };
+        try (Cursor c = ctx.getContentResolver().query(
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, root), columns, null, null, null)) {
+            if (c == null) throw new IOException("could not read that folder");
+            while (c.moveToNext()) {
+                String name = c.getString(1);
+                if (name == null || !MbrdNames.isFolderBoard(dir, new File(dir, name))) continue;
+                // One of this install's is on the list already.
+                if (ours && new File(dir, name).canRead()) continue;
+                boards.add(new Object[] { DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)), name, c.getLong(2), c.getLong(3) });
+            }
+        }
+        int found = 0;
+        for (Object[] b : boards) {
+            try {
+                if (ours) takeOver(ctx, (Uri) b[0], new File(dir, (String) b[1]), (long) b[2], (long) b[3]);
+                else MbrdFiles.adopt(ctx, (Uri) b[0]);
+                found++;
+            } catch (IOException | RuntimeException e) {
+                Logger.warn(TAG, "could not bring back " + b[1] + ": " + e.getMessage());
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("found", found);
+        r.put("failed", boards.size() - found);
+        return r;
+    }
+
+    /** Makes a board in the folder this install's own: a copy of it takes its
+     *  name. The old file is only renamed until the copy has landed, so a run
+     *  that dies midway leaves it there, to be found again. */
+    private static void takeOver(Context ctx, Uri old, File board, long at, long size) throws IOException {
+        ContentResolver files = ctx.getContentResolver();
+        File copy = MbrdFiles.copyIn(ctx, old, board.getParentFile(), board.getName());
+        try {
+            if (copy.length() != size) throw new IOException("the copy came out short");
+            Uri aside;
+            synchronized (NAMES) {
+                aside = DocumentsContract.renameDocument(files, old, "old " + board.getName());
+                if (aside == null) throw new IOException("the old file could not be renamed");
+                if (!copy.renameTo(board)) {
+                    DocumentsContract.renameDocument(files, aside, board.getName());
+                    throw new IOException("the copy could not take its name");
+                }
+            }
+            // The time the board list sorts by.
+            //noinspection ResultOfMethodCallIgnored
+            board.setLastModified(at);
+            try {
+                DocumentsContract.deleteDocument(files, aside);
+            } catch (IOException | RuntimeException e) {
+                Logger.warn(TAG, "the old copy of " + board.getName() + " stays: " + e.getMessage());
+            }
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            copy.delete();
         }
     }
 

@@ -4,7 +4,7 @@
 
 import type {
   Platform, FilesPort, LifecyclePort, NativePort, UpdatesPort, UpdateOffer, AuthPort,
-  DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderListing,
+  DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderListing, FoundBoards,
   GoogleSignIn, GoogleGrant, BoardVersion, FineMatte, WindowsPort,
   OutsidePort, OutsideEdit, WatchedPort,
 } from './platform.ts';
@@ -59,6 +59,8 @@ export interface Bridge {
     /** Settings > Boards folder. Absent on Android. */
     place?(toStandard: boolean): Promise<boolean>;
     bring?(path: string): Promise<{ name: string, path: string }>;
+    /** Android only. */
+    find?(): Promise<FoundBoards | null>;
   };
   native: {
     can(): Promise<{ transcode: boolean, matte: boolean }>;
@@ -240,9 +242,10 @@ const bytesOf = async (bridge: Bridge, blob: Blob) =>
   bridge.shell === 'capacitor' ? blob : blob.arrayBuffer();
 
 function electronFolder(bridge: Bridge): BoardFolder {
-  const { place, bring } = bridge.boards;
+  const { place, bring, find } = bridge.boards;
   return {
     place,
+    find,
     bring: bring && (async ref => {
       if (!ref.path) throw abort('That document has no file');
       return refOf(await bring(ref.path));

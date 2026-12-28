@@ -6,7 +6,7 @@
 
 import {
   listBoards, switchBoard, newBoard, deleteLibraryBoard, ensureCurrentOnShelf,
-  openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder,
+  openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder, mayHideBoards, findOldBoards,
   refreshBoardThumb, boardFileThumb, duplicateLibraryBoard, saveLibraryCopy,
   boardVersions, openBoardVersion, renameLibraryBoard, openWindow, deleteCloudBoard, leaveOutOfCloud,
 } from '../storage/storage.ts';
@@ -572,6 +572,13 @@ function foot() {
     open.title = home;
     open.addEventListener('click', () => { void revealBoardFolder(); });
     bar.append(open);
+  }
+  if (mayHideBoards()) {
+    const find = make('button');
+    find.type = 'button';
+    find.append(icon('i-find'), document.createTextNode('Find old boards'));
+    find.addEventListener('click', () => { void findOldBoards().then(more => { if (more) return render(); }); });
+    bar.append(find);
   }
   void (async () => {
     const mine = renderToken;

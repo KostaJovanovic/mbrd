@@ -61,13 +61,14 @@ const api: AndroidBridge = {
     versions: files.versions,
   }),
 
-  // The boards folder, MbrdRoot's: Documents/mbrd with the storage grant.
+  // The boards folder, MbrdRoot's: Documents/mbrd.
   boards: Object.freeze({
     list: boards.list,
     create: boards.create,
     rename: boards.rename,
     trash: boards.trash,
     reveal: boards.reveal,
+    find: boards.find,
   }),
 
   native: Object.freeze({

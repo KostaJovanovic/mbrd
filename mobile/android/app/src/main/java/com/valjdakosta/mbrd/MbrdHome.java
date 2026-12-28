@@ -97,7 +97,7 @@ final class MbrdHome {
      *  with no BoardActivity to have picked one. */
     static File folder(Context ctx) {
         if (MbrdRoot.picked()) return MbrdRoot.boards();
-        return MbrdRoot.granted(ctx) ? MbrdRoot.publicBoards() : new File(ctx.getFilesDir(), "mbrd");
+        return MbrdRoot.granted(ctx) ? MbrdRoot.publicBoards(ctx) :new File(ctx.getFilesDir(), "mbrd");
     }
 
     /** The board on screen, by file name: the last one, whatever was written since. */

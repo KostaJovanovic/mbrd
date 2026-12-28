@@ -16,6 +16,7 @@ import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, newBoard, saveDocument, listBoards, deleteLibraryBoard, boardFolder,
   switchBoard, fileNameFor, changeBoardFolder, setPrompt, boardFileThumb, refreshBoardThumb, setBoardThumb,
+  mayHideBoards, findOldBoards,
 } from '../web/assets/js/storage/storage.ts';
 import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard,
@@ -50,6 +51,21 @@ before(() => {
 });
 
 after(() => { setPlatform(null); setStoreBackend(null); });
+
+test('boards the shell cannot list come back through find, and a closed picker changes nothing', async () => {
+  const folder = shell.files.folder;
+  assert.equal(mayHideBoards(), false);
+  assert.equal(await findOldBoards(), false, 'a shell with no find');
+  folder.find = async () => null;
+  assert.equal(await findOldBoards(), false, 'nothing picked');
+  folder.find = async () => ({ found: 0, failed: 2 });
+  assert.equal(await findOldBoards(), false, 'none could be read');
+  folder.find = async () => ({ found: 1, failed: 0 });
+  assert.equal(await findOldBoards(), true);
+  folder.find = async () => { throw new Error('no picker'); };
+  assert.equal(await findOldBoards(), false);
+  delete folder.find;
+});
 
 test('the first start moves the packed boards into the folder, and gives the board on screen a file', async () => {
   await putLibraryBoard('brd-a', await packed('Summer'), { title: 'Summer', at: 5, thumb: 'data:a' });

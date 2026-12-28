@@ -148,7 +148,11 @@ would read as every board deleted. The autosave (`session.ts`) writes the board 
 (`saveDocument()` in `storage/storage.ts`), and the store keeps only which file
 that is and where the view was, never a copy of the board.
 Android keeps the same folder through `MbrdBoards.java`: `MbrdRoot`'s, which
-is `Documents/mbrd` with the storage grant, and its bin is `.trash/` inside it.
+is `Documents/mbrd`, and its bin is `.trash/` inside it. **Android 11 and later
+ask for no permission, and hide from the app every file this install did not
+make**: `exists()` says yes to one, `canRead()` no, so test `canRead()` before
+counting on a board there. A test build keeps its own folder,
+`Documents/mbrd TEST`.
 
 **While editing, run the test files the change touches; the whole suite once,
 before a commit.** Run anything over a minute (phone runs, filming, picture

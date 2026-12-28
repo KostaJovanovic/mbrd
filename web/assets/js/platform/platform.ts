@@ -37,12 +37,14 @@ export interface FolderBoard {
 
 /** The boards folder and its boards. The desktop also names the `standard` one,
  *  for no choice made, and in `folders` every folder the files are from: this
- *  one and those used before it. */
+ *  one and those used before it. `blind`: Android 11 and later, where boards from
+ *  an earlier install or from a PC are left out of `files` until find(). */
 export interface FolderListing {
   folder: string;
   files: FolderBoard[];
   standard?: string;
   folders?: string[];
+  blind?: boolean;
 }
 
 /** The boards folder, where a shell keeps one, and every board is a file in it. */
@@ -62,6 +64,14 @@ export interface BoardFolder {
   place?: ((toStandard: boolean) => Promise<boolean>) | undefined;
   /** Desktop only: move a board from a folder used before into this one. */
   bring?: ((ref: DocumentRef) => Promise<DocumentRef>) | undefined;
+  /** Android only: ask for the folder, and take in the boards a `blind` listing
+   *  leaves out. Null when nothing was picked. */
+  find?: (() => Promise<FoundBoards | null>) | undefined;
+}
+
+export interface FoundBoards {
+  found: number;
+  failed: number;
 }
 
 /** File I/O port. Plan §4 *files*. */

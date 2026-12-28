@@ -1746,7 +1746,8 @@ which.
   view was, and a start reopens the file (`readZipBlob()` in `storage/zip.ts`).
 - **Android** (`mobile/`, Capacitor) serves a staged copy of `web/` from
   `https://app/` with the same policy, and keeps the boards the same way in
-  `Documents/mbrd/` (`MbrdBoards.java`) when the user allows it.
+  `Documents/mbrd/` (`MbrdBoards.java`), with no permission on Android 11 and
+  later.
   `mobile/README.md` is its map.
 
 Both shells put **one object** in the page before any script runs:

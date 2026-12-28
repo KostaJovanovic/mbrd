@@ -1851,6 +1851,10 @@ export const boardFolder = () => folder;
 let standard: string | null = null;
 export const standardFolder = () => standard;
 
+/** Whether the folder may hold boards the shell cannot list (FolderListing.blind). */
+let blind = false;
+export const mayHideBoards = () => blind;
+
 /** A file in the folder with no shelf row is listed under this id. */
 const FILE_ID = 'file:';
 
@@ -2142,6 +2146,7 @@ export function adoptFolder(): Promise<void> {
     if (!listing) return;
     folder = listing.folder;
     standard = listing.standard ?? null;
+    blind = listing.blind ?? false;
     const id = await ensureBoardId();
     const rows = await libraryIndex();
     // The board on screen, back at its file. A file that has gone since is
@@ -2423,6 +2428,26 @@ export async function boardFileThumb(id: string, path: string, at = 0): Promise<
   fileThumbs.set(key, { at, url });
   if (url && !id.startsWith(FILE_ID)) await setLibraryThumb(id, url).catch(() => {});
   return url;
+}
+
+/** The board list's Find old boards: the ones from before a reinstall, or copied
+ *  in from a PC. True when the list has more boards than before. */
+export async function findOldBoards(): Promise<boolean> {
+  const job = busy('Looking for your boards');
+  try {
+    const got = await platform.files.folder?.find?.();
+    if (!got) return false;
+    const { found, failed: left } = got;
+    if (left) toast(`${left} board${left === 1 ? '' : 's'} could not be brought back, and ${left === 1 ? 'is' : 'are'} still in the folder.`, 'error');
+    if (found) toast(`Brought back ${found} board${found === 1 ? '' : 's'}`);
+    else if (!left) toast('No other boards in that folder');
+    return found > 0;
+  } catch (err) {
+    failed('Could not look for your boards', err);
+    return false;
+  } finally {
+    job.end();
+  }
 }
 
 /** Open the boards folder in the file manager. */

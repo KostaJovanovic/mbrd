@@ -61,7 +61,7 @@ APK. Nobody has tried this on a phone yet.
 | `bridge/lifecycle.ts` | What the desktop's main process sends the page: opened files, the pause, Back, the bar colour |
 | `bridge/share.ts` | `navigator.share` and download links, which the WebView lacks |
 | `bridge/bytes.ts`, `native.ts`, `boot.ts` | The page half of the byte channel, plugin calls and events, and the boot object |
-| `android/.../BoardActivity.java` | Registers the plugins, asks for the storage grant, and owns the insets, the bar colour, full screen in landscape, Back and incoming intents |
+| `android/.../BoardActivity.java` | Registers the plugins, asks for the storage grant on Android 10 and older, and owns the insets, the bar colour, full screen in landscape, Back and incoming intents |
 | `android/.../MbrdShell.java` | Injects the bridge and installs the routing. Startup notes, share, the bar colour, incoming files, the pause, the update check |
 | `android/.../MbrdSplash.java`, `bridge/splash.ts` | Android 12 and later: the start screen's word moves onto the page's own and the page takes over. The board's dark or light is kept for the next start |
 | `android/.../MbrdWebViewClient.java` | Every request to the app origin, for the page and its service worker, with the CSP |
@@ -157,18 +157,34 @@ and a rename. The page encodes each value with `desktop/format.mts` and native
 keeps the bytes as they come, so a store folder copied from a phone reads on the
 desktop.
 
-With the storage grant, the boards live in `Documents/mbrd/` and the store in
-`Documents/mbrd/.store/`, so both survive an uninstall and the boards show in
-Files. The grant is All files access on Android 11 and later, and the write
-permission before that. Before the bridge loads, `BoardActivity` shows a screen
-that says why, with Allow and Not now. Not now keeps everything in the app's
+The boards live in `Documents/mbrd/`, so they survive an uninstall and show in
+Files. A build with another app id keeps them in `Documents/mbrd TEST/`.
+
+**Android 11 and later ask for nothing.** An app may keep its own files in
+Documents, but it sees only the files this install made. A board from before a
+reinstall, or copied in from a PC, is left out of a folder's listing:
+`exists()` is true for it, `canRead()` is false, and it cannot be replaced,
+renamed or deleted. So:
+
+- The store is in the app's private folder, where no old file blocks a name. The
+  first run after an update moves it there from `Documents/mbrd/.store/`.
+- **Find old boards**, at the foot of the board list (`MbrdBoards.find`), asks
+  for the folder in Android's picker and makes each such board this install's
+  own. A first run that finds the folder there already says so in a note. The
+  earlier versions of those boards in `.autosave/` are not taken over.
+- All files access is still in the manifest for whoever allowed it before. They
+  see every file, and the button is not shown to them.
+
+**Android 10 and older need the write permission.** Before the bridge loads,
+`BoardActivity` shows a screen that says why, with Allow and Not now. With it the
+store is in `Documents/mbrd/.store/`. Not now keeps everything in the app's
 private folder for that run, a note on the board says where, and the next start
 asks again. The first run with the grant moves the private store across.
 
 ## Files
 
 - **Every board is a file in the board folder**, as on the desktop
-  (`MbrdBoards`, `desktop/boards.ts`'s five calls): the board list reads the
+  (`MbrdBoards`, `desktop/boards.ts`'s five calls and `find`): the board list reads the
   folder, New makes a file, a rename renames it, and Delete moves it to
   `.trash/` inside the folder, which keeps it 30 days. The autosave writes the
   board on screen to its file a few seconds after an edit and when the app

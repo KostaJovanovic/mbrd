@@ -2,14 +2,16 @@
 <!-- Android's own backup, Android 6 to 11 (fullBackupContent in the manifest);
      data_extraction_rules.xml is the same for 12 and later. Excludes only, so
      everything else is kept: the boards in files/mbrd when the app has no
-     storage grant, and its preferences. Boards in Documents/mbrd are the
-     user's own files and outside any app backup.
-     Left out: a downloaded update, stale on any other phone; the update
+     storage grant (Android 10 and older), and its preferences. Boards in
+     Documents/mbrd are the user's own files and outside any app backup.
+     Left out: the store, whose board list names files a new install cannot
+     open until it finds them (MbrdBoards.find); a downloaded update, stale on any other phone; the update
      check's state, so a restored copy looks again; which board each widget
      shows, by an id only this phone has (MbrdWidget); and the WebView's storage,
      a cache that alone could pass the 25 MB a backup is allowed, which would
      lose the backup whole. -->
 <full-backup-content>
+    <exclude domain="file" path="mbrd/.store/" />
     <exclude domain="file" path="update/" />
     <exclude domain="sharedpref" path="mbrd-update.xml" />
     <exclude domain="sharedpref" path="mbrd-home.xml" />
