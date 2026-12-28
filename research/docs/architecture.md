@@ -750,6 +750,10 @@ screen) or discarded. Which items are near the screen is answered by
 O(all items) per view change, redone every frame of a zoom. **Assume an item's
 node may not be in the DOM; `ensureMounted(id)` is the way in.**
 
+New nodes are built a few a frame, the nearest to the middle of the view first.
+As a board opens they fade in in that order (`openItems()`), each once its picture
+can be drawn and none before a nearer one.
+
 Culling bounds how many nodes exist; two more modules bound what each one costs,
 and both are memory ceilings rather than polish:
 

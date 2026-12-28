@@ -16,6 +16,30 @@ test('a left drag on open board pans', async ({ app }) => {
   expect(after.y).toBeCloseTo(before.y + 30 / before.zoom, 0);
 });
 
+test('a board that opens fades in from the middle out', async ({ app }) => {
+  const cards = await app.evaluate(async () => {
+    const seen = new Map();
+    void window.mbrd.cmds.exampleBoard();
+    const until = performance.now() + 20_000;
+    while (seen.size < 50 && performance.now() < until) {
+      await new Promise(requestAnimationFrame);
+      for (const el of document.querySelectorAll('#world .item[data-id^="ex-"]')) {
+        if (!seen.has(el.dataset.id) && Number(getComputedStyle(el).opacity) > 0.5) seen.set(el.dataset.id, performance.now());
+      }
+    }
+    const { pan } = window.mbrd.vp;
+    return window.mbrd.board.items.filter(i => seen.has(i.id))
+      .map(i => ({ far: Math.hypot(i.x - pan.x, i.y - pan.y), at: seen.get(i.id) }))
+      .sort((a, b) => a.far - b.far);
+  });
+  expect(cards.length).toBeGreaterThanOrEqual(50);
+  const mean = list => list.reduce((sum, c) => sum + c.at, 0) / list.length;
+  const quarter = Math.floor(cards.length / 4);
+  expect(mean(cards.slice(0, quarter))).toBeLessThan(mean(cards.slice(-quarter)) - 50);
+  await expect.poll(() => app.evaluate(() => [...document.querySelectorAll('#world .item')]
+    .filter(el => el.getAnimations().length || getComputedStyle(el).opacity === '0').length)).toBe(0);
+});
+
 test('with snapping on, a drop moves a card by whole cells', async ({ app }) => {
   await app.evaluate(() => window.mbrd.cmds.setSetting('snap', true));
   const id = await note(app, 0, -150, 'snap');

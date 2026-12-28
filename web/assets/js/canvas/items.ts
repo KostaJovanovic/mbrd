@@ -8,7 +8,7 @@ import {
   isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling,
 } from '../state.ts';
 import { quality } from '../quality.ts';
-import { editInline, icon, readToken, toHex } from '../util.ts';
+import { animMs, editInline, icon, readToken, toHex } from '../util.ts';
 import { copyHex } from '../clipboard.ts';
 import { itemRadius, rotatedExtents } from '../geometry.ts';
 import type { Bounds } from '../geometry.ts';
@@ -722,6 +722,81 @@ function enterAdded(ids: readonly string[]) {
   }
 }
 
+/** A board is opening: what is built now fades in, the middle of the view first. */
+let opening = false;
+/** Cards built since the last enterOpened(), and whether one is on its way. */
+let opened: string[] = [];
+let entering = false;
+/** When the middle's fade began. A card that is late moves it, and so the rest. */
+let wave = 0;
+/** Settles as the last card so far starts to fade: none goes before a nearer one. */
+let turn = Promise.resolve();
+/** Every fade of this opening, each paused until its turn. */
+let fades: Animation[] = [];
+
+/** How much later the corners of the view start than its middle, in fades. */
+const SPREAD = 1.5;
+
+/** Fade the board in: as it loads, and again when the splash leaves, for what was
+ *  built under it. */
+export function openItems() {
+  for (const fade of fades) fade.cancel();
+  fades = [];
+  turn = Promise.resolve();
+  opening = true;
+  wave = performance.now();
+  noteOpened(...nodes.keys());
+}
+
+/** In a microtask, since a board is framed only after its first cards are built. */
+function noteOpened(...ids: string[]) {
+  opened.push(...ids);
+  if (entering) return;
+  entering = true;
+  queueMicrotask(enterOpened);
+}
+
+function enterOpened() {
+  const ids = opened;
+  opened = [];
+  entering = false;
+  if (!catchUp) opening = false;
+  const ms = quality.anim ? animMs() : 0;
+  if (!ms) return;
+  const hold = (...els: (Element | null | undefined)[]) => {
+    const held = els.flatMap(el => el?.animate?.([{ opacity: 0, offset: 0 }],
+      { duration: ms, easing: readToken('--ease') || 'ease-out', fill: 'backwards' }) ?? []);
+    for (const fade of held) fade.pause();
+    fades.push(...held);
+    return held;
+  };
+  const start = (held: Animation[], late: number) => {
+    if (!held.some(fade => fade.playState === 'paused')) return;   // another board opened
+    const wait = wave + late * ms * SPREAD - performance.now();
+    if (wait < 0) wave -= wait;
+    for (const fade of held) {
+      fade.effect?.updateTiming({ delay: Math.max(0, wait) });
+      fade.play();
+    }
+  };
+  const v = vp!.visibleRect(0);
+  const x = (v.x0 + v.x1) / 2, y = (v.y0 + v.y1) / 2;
+  const reach = Math.hypot(v.x1 - x, v.y1 - y);
+  const cards = ids.flatMap(id => {
+    const item = byId(id), el = nodes.get(id);
+    return item && el && touches(item, v) ? [{ id, el, late: Math.min(1, Math.hypot(item.x - x, item.y - y) / reach) }] : [];
+  }).sort((a, b) => a.late - b.late);
+  for (const { id, el, late } of cards) {
+    const held = hold(el, shadows.get(id));
+    // Not before its picture can be drawn, or the photo pops in on its own after.
+    const pic = pictureOf(el), drawn = pic && whenDrawn(pic);
+    turn = turn.then(() => drawn).then(() => start(held, late));
+  }
+  // The lines last, with cards at both their ends.
+  const lines = hold(faceLayerEl?.querySelector('#web'));
+  turn = turn.then(() => start(lines, 1));
+}
+
 /** Milliseconds a frame may spend building cards while the view moves, on top
  *  of the quality.build count: twelve cards took 30ms on a Galaxy S10. */
 const BUILD_MS = 4;
@@ -783,23 +858,35 @@ const arriving = new Map<string, HTMLElement>();
  * at most, for a picture that is missing or still being cut out.
  */
 function arrive(id: string, el: HTMLElement) {
-  const pics = [...el.querySelectorAll<HTMLImageElement>('.item-body img')];
-  const far = worldEl?.classList.contains('is-thumbs');
-  const pic = pics.find(p => p.src && p.classList.contains('still') === far) ?? pics[0];
+  const pic = pictureOf(el);
   if (!pic) return;
   arriving.set(id, el);
   el.classList.add('is-arriving');
-  const show = () => {
+  void whenDrawn(pic).then(() => {
     if (arriving.get(id) !== el) return;
     arriving.delete(id);
+    el.classList.remove('is-arriving');
+    // The last one, and every card is built: the drawing under them can go.
+    if (!arriving.size && syncedRect && !catchUp) hidePlaceholders();
+  });
+}
+
+/** The picture a card shows at this zoom, if it has one. */
+function pictureOf(el: HTMLElement) {
+  const pics = [...el.querySelectorAll<HTMLImageElement>('.item-body img')];
+  const far = worldEl?.classList.contains('is-thumbs');
+  return pics.find(p => p.src && p.classList.contains('still') === far) ?? pics[0];
+}
+
+/** Settles once a picture can be drawn, or after a second without it. */
+const whenDrawn = (pic: HTMLImageElement) => new Promise<void>(done => {
+  const show = () => {
     // Drawn with its card and not a frame after: see swap() in hires.ts.
     pic.decoding = 'sync';
     // decode() answers up to 50ms before the load event that marks a thumbnail,
     // and until marked the card shows its big picture, not drawn yet.
     if (pic.dataset.thumb === '' && pic.complete && pic.naturalWidth) pic.classList.add('is-ready');
-    el.classList.remove('is-arriving');
-    // The last one, and every card is built: the drawing under them can go.
-    if (!arriving.size && syncedRect && !catchUp) hidePlaceholders();
+    done();
   };
   // decode() fails when a sharper copy takes the first one's place, which has
   // loaded by then or fires these.
@@ -809,7 +896,7 @@ function arrive(id: string, el: HTMLElement) {
     pic.addEventListener('error', show, { once: true });
   });
   setTimeout(show, 1000);
-}
+});
 
 /** The view moved. Re-mount only if the screen has left what we last covered. */
 function syncView() {
@@ -843,6 +930,7 @@ export function sync(restack = true, viewPath = false) {
   // The mount pass visits only cells near the viewport, the detach pass only
   // what is mounted.
   const onScreen = new Set<string>();
+  const fresh: Item[] = [];
   for (const id of spatial.queryRect(r)) {
     const item = byId(id);
     if (!item) continue;
@@ -851,25 +939,31 @@ export function sync(restack = true, viewPath = false) {
     if (!touches(item, r)) continue;   // in a shared cell, but its box misses the screen
     onScreen.add(id);
     const el = nodes.get(id);
-    // Only a new node is rationed; re-attaching a detached one is one append.
-    if (!el) {
-      // A pinch out builds nothing until it pauses: the maintainer's call, a
-      // smooth zoom over a filled edge. A wheel's notches still fill in as they
-      // go. With no covered rect the settling frame comes back for these.
-      // Until then a stand-in is where each one goes (placeholders.ts).
-      if (viewPath && vp!.pinchingOut) { syncedRect = null; continue; }
-      if (built >= quality.build || (built && performance.now() - started > BUILD_MS)) { owed = true; continue; }
-      built++;
-    }
-    const node = el || build(item);
-    if (!el) {
-      // A node built without a restack takes its rank from the last one.
-      node.style.zIndex = String(stackIndex.get(id) ?? 0);
-      if (placeholdersUp()) arrive(id, node);
-    }
-    if (!node.isConnected) worldEl.append(node);
+    if (!el) { fresh.push(item); continue; }
+    if (!el.isConnected) worldEl.append(el);
     hangTwin(id);
   }
+  // From the middle out: the index gives them by its cells, left to right.
+  const x = (r.x0 + r.x1) / 2, y = (r.y0 + r.y1) / 2;
+  const off = (i: Item) => (i.x - x) ** 2 + (i.y - y) ** 2;
+  // Only a new node is rationed; re-attaching a detached one is one append.
+  for (const item of fresh.sort((a, b) => off(a) - off(b))) {
+    // A pinch out builds nothing until it pauses: the maintainer's call, a
+    // smooth zoom over a filled edge. A wheel's notches still fill in as they
+    // go. With no covered rect the settling frame comes back for these.
+    // Until then a stand-in is where each one goes (placeholders.ts).
+    if (viewPath && vp!.pinchingOut) { syncedRect = null; break; }
+    if (built >= quality.build || (built && performance.now() - started > BUILD_MS)) { owed = true; break; }
+    built++;
+    const node = build(item);
+    // A node built without a restack takes its rank from the last one.
+    node.style.zIndex = String(stackIndex.get(item.id) ?? 0);
+    if (placeholdersUp()) arrive(item.id, node);
+    worldEl.append(node);
+    hangTwin(item.id);
+  }
+  // The view moved on before the rest was built: what a pan brings later just shows.
+  if (!owed && !entering) opening = false;
   if (!syncedRect) showPlaceholders(vp!, unbuilt);
   else if (!owed && !arriving.size) hidePlaceholders();
   // The title card stays mounted whatever the pan, so ui/mobile-header.ts can
@@ -1000,6 +1094,7 @@ function build(item: Item) {
   if (cleanOut(item.id)) mark(item.id, 'is-clean-out', true, el);
   applyTourMark(el, item.id);
   if (spot?.has(item.id)) mark(item.id, 'is-spot', true, el);
+  if (opening) noteOpened(item.id);
   return el;
 }
 

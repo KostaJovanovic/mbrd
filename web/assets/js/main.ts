@@ -45,7 +45,7 @@ import { initClean, dealSong } from './ui/clean/clean.ts';
 import { initPaper } from './canvas/paper.ts';
 import { initMobileFrame } from './canvas/mobile-frame.ts';
 import { repaintGround, forgetLookInk } from './canvas/ground.ts';
-import { initItems, resetItems, setUnpack, setRetryPicture, setSpotlessSong } from './canvas/items.ts';
+import { initItems, openItems, resetItems, setUnpack, setRetryPicture, setSpotlessSong } from './canvas/items.ts';
 import { resetModels } from './canvas/model.ts';
 import { initWeb, joinDump } from './canvas/web.ts';
 import { initGhosts } from './canvas/ghosts.ts';
@@ -537,6 +537,7 @@ bus.on('board:load', () => {
   // New board may bring its own look — flush resolved colour caches.
   forgetLookInk();
   resetItems();
+  openItems();
   // Old board's asset hashes are gone.
   resetModels();
   syncBoardMode();
@@ -989,6 +990,7 @@ function dismissSplash() {
   if (location.hash.includes('load')) return;
   requestAnimationFrame(() => {
     splash.classList.add('is-done');
+    openItems();
     const drop = () => splash.remove();
     splash.addEventListener('animationend', drop, { once: true });
     setTimeout(drop, 1200);

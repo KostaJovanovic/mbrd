@@ -192,7 +192,7 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1064
+commits: 800 - 1065
 date: 2 - 28 December 2026
 letters: v1.0
 
@@ -439,6 +439,8 @@ more:
   follows it.
 - [new] **Double-click empty board and drag to select** the cards you draw around,
   as a double tap and drag does on a phone.
+- [new] **Cards fade in from the middle out as a board opens,** each with its picture
+  ready, rather than popping in from left to right.
 - [new] **Record a voice note** from the microphone, with `Voice note` under `Files`.
 - [new] **Copying a photo copies the picture itself,** so it pastes into other apps.
 - [fix] **The pin and anchor badges stay one size while you zoom,** and the outline
