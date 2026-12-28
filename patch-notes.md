@@ -192,24 +192,26 @@ back to the board.
 ## Releases
 
 ## And then, there was something.
-commits: 800 - 1044
-date: 2 - 27 December 2026
+commits: 800 - 1064
+date: 2 - 28 December 2026
 letters: v1.0
 
 This is mbrd 1.0. It has a new look: plain greys until the board has photos to
 take its colours from, a new serif, a charcoal dark theme, and fences drawn
 again. The sidebar and the board list are rebuilt, your words can become a
 scrapbook collage, and the wallpaper is made of photographs, your own included.
-Google Drive now works in the desktop and Android apps, the search on `S` does
-what you type, and the Timeline says what each step did. Big boards and phones
-are far faster, and a long round of repairs keeps more of your work safe.
+Google Drive now works in the desktop and Android apps and can keep every board,
+the search on `S` does what you type, and the Timeline says what each step did.
+Big boards and phones are far faster, and a long round of repairs keeps more of
+your work safe.
 
 - [new] **`Neutral` is a new palette, and the one mbrd now starts in:** grey board,
   menus and cards, blue for main buttons and links, black for whatever is on.
   `Dynamic` stays the default and shows Neutral until the board has three
   photos to take its colours from. Boards with a palette of their own keep it.
 - [new] **Connect Google Drive in the desktop and Android apps,** to sync boards
-  and share links as on the web.
+  and share links as on the web. `Keep all boards in Drive` sends every board by
+  itself, and edits made on two devices are put together.
 - [new] **Type a whole command in the search on `S`:** `note buy paint`,
   `zoom 150`, `go sofa`, `tag kitchen`, `new kitchen` or a colour such as
   `#e07a3f`. `open` and a name opens another of your boards, and `Tab` finishes
@@ -238,6 +240,8 @@ more:
   with the way back, and the text on one flat sheet beside it.
 - [fix] **Icons sit in the middle of their buttons** in Edge and Firefox, and
   several were redrawn to be properly centred.
+- [fix] **Choosing a wallpaper can be undone,** and so can its switch and its tone.
+- [fix] **The axis lines go behind the wallpaper,** as the grid's dots do.
 
 ### Dialogs, menus and bars
 - **Every dialog and panel matches the sidebar:** the same title, close button
@@ -265,6 +269,8 @@ more:
 - [fix] **A dropdown answers along its whole row,** and a second press closes it.
 - [fix] **A selected card's outline changes its corners together with the card**
   when Whimsy changes.
+- [fix] **The player's close cross stays centred in Firefox** and no longer jumps
+  under the pointer.
 
 ### Exporting and the apps
 - [new] **`Export as…` is one small box with Image, PDF and SVG,** which opens up
@@ -284,6 +290,16 @@ more:
 - [new] **A phone held sideways has a layout of its own.** Every control keeps
   the corner it has upright, the tools are in view along the bottom with their
   names, and the menu is one wide sheet in two columns.
+- [new] **Take a photo straight onto the board.** `Files` now has `Camera` and
+  `Photos`.
+- [new] **A board can sit on your Android home screen** as a widget that shows its
+  picture. Hold the app's icon for `New note`, `Take photo` and `Last board`.
+- [new] **Share to one board on Android.** The share sheet lists your latest
+  boards, on Android 10 and later.
+- [new] **mbrd no longer asks for access to all your files** on Android 11 and
+  later. Boards are saved in `Documents/mbrd` from the first start. `Find old
+  boards`, in the board list, brings back boards from before a reinstall or copied
+  in from a PC.
 - **No more scrollbar strips** down panels, windows, the Feed and the Playlist, and
   the Feed runs edge to edge.
 - [faster] **Pinching out is far smoother.** On a Galaxy S22+ it went from 37
@@ -301,6 +317,8 @@ more:
 - [fix] **The pen bar fits the screen,** so its first and last tools are not cut off.
 - [fix] **A first visit opens close enough to read** the welcome cards.
 - [fix] **Android file managers offer mbrd for a `.mbrd` file.**
+- [fix] **Cancelling `Open` or `Save As` on Android no longer shows an error,** and
+  neither does renaming a board kept outside the boards folder.
 
 ### Big boards
 - [faster] **A folder of photographs is on the board almost at once.** 459 of
@@ -342,9 +360,14 @@ more:
 - [fix] **In Firefox the board on screen has its menu,** so it can be
   duplicated or deleted from the list.
 - [fix] **Pictures in the board list show the whole board,** with no cards cut
-  off at the edges.
+  off at the edges. They show links, notes and text too, and keep up with a board
+  edited on another computer.
 - **The starter boards have left the list.** The example board is still in the
   command box and the desktop app's Help menu.
+- **The example board is new:** a page of pressed flowers with autumn finds, stones
+  and labelled stems, and a tour that explains the app as it goes.
+- **An empty board is no longer saved,** and neither is the example board until you
+  add something to it.
 
 ### Keeping your work
 - [fix] **`Ctrl+S` in the apps says the board is saved,** not exported.
@@ -376,6 +399,29 @@ more:
 - [new] **An update runs in one pop-up,** from the check through the download to the
   restart. The title bar's `Update` button is there only while the pop-up is closed.
 - [new] **`Show in folder` in Debug** opens the folder where the app keeps its data.
+- [new] **An AI app such as Claude can work on your boards,** once you turn on `Let
+  AI apps work on boards` in Settings. Each change is one undo step, and what cannot
+  be undone waits for your yes. On the web, an AI built into the browser can do much
+  the same.
+- [new] **Keep your boards in any folder.** `Boards folder` in Settings starts at
+  `Documents/mbrd`, and picking another asks whether to move the boards you have.
+- [new] **Open several boards at once,** each in a window of its own: `Ctrl+Shift+N`,
+  or `Open in new window` in the board list.
+- [new] **Keep a board over your other work.** The View menu has `Stay on Top`,
+  `See-through` at three strengths, and `Click Through`, which sends clicks to what
+  is under the window. Linux has no see-through.
+- [new] **A fence can watch a folder.** Right-click it and pick `Watch a folder…`, and
+  new files in that folder land in the fence.
+- [new] **`Open in another app…` on a card** opens its file in a program of yours, and
+  what you save there comes back to the card.
+- [new] **Drag a card out of the window** to drop its file in a folder or another app.
+- [new] **Your last boards are on the app's icon:** right-click it in the Windows
+  taskbar or the Mac's Dock.
+- [faster] **The title bar's menus appear at once on Windows,** with no slide or fade.
+- [fix] **The board list no longer downloads boards that are only in OneDrive.** They
+  carry a cloud with an arrow, and download when you open them.
+- [fix] **The portable app opens while an installed mbrd is running.**
+- [fix] **Pictures added with `Add files` can be cut out and cropped at once.**
 - [fix] **An update on Windows shows its progress and keeps the old version until
   the new one is unpacked.** mbrd used to be gone for up to a minute with nothing
   on screen, and an update cut short left none.
@@ -393,6 +439,13 @@ more:
   follows it.
 - [new] **Double-click empty board and drag to select** the cards you draw around,
   as a double tap and drag does on a phone.
+- [new] **Record a voice note** from the microphone, with `Voice note` under `Files`.
+- [new] **Copying a photo copies the picture itself,** so it pastes into other apps.
+- [fix] **The pin and anchor badges stay one size while you zoom,** and the outline
+  no longer runs across them.
+- [fix] **A pinned note dropped somewhere else is loose for ten seconds again,** so
+  you can still move it before it sticks.
+- [fix] **A cut-out has no faint box round it** when zoomed far out.
 - [fix] **Pressing a key no longer draws a blue outline round the whole board.**
 - [fix] **Cards that only touch are no longer pushed apart** when something on the
   board is anchored.
@@ -433,6 +486,16 @@ more:
 - [fix] **Folder and archive cards no longer cut their name in half.**
 
 ### Google Drive
+- [new] **Every board can be kept in Drive,** not only the ones you pick. They are
+  sent in the background, one after another, and wait while a phone is on mobile
+  data. `Leave out of Google Drive` in a board's menu keeps that one here.
+- [new] **Boards in Drive show their name and picture** in the board list on your
+  other devices.
+- [new] **Edits made on two devices are put together.** You are asked which copy to
+  keep only when the same thing was changed on both.
+- [new] **Earlier versions are kept in Drive for 30 days.** They are under `Earlier
+  versions…` in the board list, and one opens as a copy.
+- [faster] **Pictures go up four at a time.**
 - [new] **The apps stay connected to Google Drive** until you log out, through
   restarts too. Before, you had to sign in again every hour. On the web one press
   on `Reconnect` brings the connection back.

@@ -455,7 +455,7 @@
          when it started. All counted from the source. -->
     <p class="pn-tally">
       <span>69 releases</span>
-      <span>1063 commits</span>
+      <span>1064 commits</span>
       <span>since 24 July 2026</span>
     </p>
   </header>
@@ -466,18 +466,18 @@
 <li class="pn-sec" id="r-and-then-there-was-something">
   <header class="pn-sec-head">
     <h2 class="pn-name pn-letters"><img src="assets/img/patch-v1.0.webp" alt="v1.0"> <img src="assets/img/patch-and-then-there-was-something.webp" alt="And then, there was something."></h2>
-    <p class="pn-when"><span>Commits 800 - 1044</span> <span>2 - 27 December 2026</span></p>
+    <p class="pn-when"><span>Commits 800 - 1064</span> <span>2 - 28 December 2026</span></p>
   </header>
-  <p>This is <span class="wm">mbrd</span> 1.0. It has a new look: plain greys until the board has photos to take its colours from, a new serif, a charcoal dark theme, and fences drawn again. The sidebar and the board list are rebuilt, your words can become a scrapbook collage, and the wallpaper is made of photographs, your own included. Google Drive now works in the desktop and Android apps, the search on <code>S</code> does what you type, and the Timeline says what each step did. Big boards and phones are far faster, and a long round of repairs keeps more of your work safe.</p>
+  <p>This is <span class="wm">mbrd</span> 1.0. It has a new look: plain greys until the board has photos to take its colours from, a new serif, a charcoal dark theme, and fences drawn again. The sidebar and the board list are rebuilt, your words can become a scrapbook collage, and the wallpaper is made of photographs, your own included. Google Drive now works in the desktop and Android apps and can keep every board, the search on <code>S</code> does what you type, and the Timeline says what each step did. Big boards and phones are far faster, and a long round of repairs keeps more of your work safe.</p>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong><code>Neutral</code> is a new palette, and the one <span class="wm">mbrd</span> now starts in:</strong> grey board, menus and cards, blue for main buttons and links, black for whatever is on. <code>Dynamic</code> stays the default and shows Neutral until the board has three photos to take its colours from. Boards with a palette of their own keep it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Connect Google Drive in the desktop and Android apps,</strong> to sync boards and share links as on the web.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Connect Google Drive in the desktop and Android apps,</strong> to sync boards and share links as on the web. <code>Keep all boards in Drive</code> sends every board by itself, and edits made on two devices are put together.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Type a whole command in the search on <code>S</code>:</strong> <code>note buy paint</code>, <code>zoom 150</code>, <code>go sofa</code>, <code>tag kitchen</code>, <code>new kitchen</code> or a colour such as <code>#e07a3f</code>. <code>open</code> and a name opens another of your boards, and <code>Tab</code> finishes a word.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The Timeline says what each step did,</strong> to which card and when, as you point at it. Three or more like steps in a row become one mark with a number that opens to show each, and every new day starts under its date.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Every font works for both <code>Display font</code> and <code>Body font</code>,</strong> with sans and serif side by side in the menu. IBM Plex Sans, Overused Grotesk and Unbounded are new, and <code>Default</code> names the font it stands for.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">148 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row">180 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">The look</h3>
   <ul class="pn-notes">
     <li><span><strong>Every panel, card and menu is redrawn to match,</strong> with smaller shadows and thinner edges. Middle is set in a plain sans, and the dark theme is charcoal rather than brown, with notes still light paper and dark words.</span></li>
@@ -487,6 +487,8 @@
     <li><span><strong>At Harsh everything moves fast and then settles,</strong> with no bounce.</span></li>
     <li><span><strong>The patch notes and the privacy page wear the same look:</strong> a panel at the left with the way back, and the text on one flat sheet beside it.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Icons sit in the middle of their buttons</strong> in Edge and Firefox, and several were redrawn to be properly centred.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Choosing a wallpaper can be undone,</strong> and so can its switch and its tone.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The axis lines go behind the wallpaper,</strong> as the grid's dots do.</span></li>
   </ul>
   <h3 class="pn-part">Dialogs, menus and bars</h3>
   <ul class="pn-notes">
@@ -501,6 +503,7 @@
     <li><span><strong>The desktop app's title bar menus open as you point at them,</strong> and close when you leave. A click keeps one open.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A dropdown answers along its whole row,</strong> and a second press closes it.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A selected card's outline changes its corners together with the card</strong> when Whimsy changes.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The player's close cross stays centred in Firefox</strong> and no longer jumps under the pointer.</span></li>
   </ul>
   <h3 class="pn-part">Exporting and the apps</h3>
   <ul class="pn-notes">
@@ -512,6 +515,10 @@
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>The Android app fills the whole screen:</strong> the board runs under the clock, the camera and the gesture bar, and every button and menu stays clear of them.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A phone held sideways has a layout of its own.</strong> Every control keeps the corner it has upright, the tools are in view along the bottom with their names, and the menu is one wide sheet in two columns.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Take a photo straight onto the board.</strong> <code>Files</code> now has <code>Camera</code> and <code>Photos</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A board can sit on your Android home screen</strong> as a widget that shows its picture. Hold the app's icon for <code>New note</code>, <code>Take photo</code> and <code>Last board</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Share to one board on Android.</strong> The share sheet lists your latest boards, on Android 10 and later.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> no longer asks for access to all your files</strong> on Android 11 and later. Boards are saved in <code>Documents/mbrd</code> from the first start. <code>Find old boards</code>, in the board list, brings back boards from before a reinstall or copied in from a PC.</span></li>
     <li><span><strong>No more scrollbar strips</strong> down panels, windows, the Feed and the Playlist, and the Feed runs edge to edge.</span></li>
     <li><span class="pn-tag">Faster</span> <span><strong>Pinching out is far smoother.</strong> On a Galaxy S22+ it went from 37 frames a second to between 81 and 90. New cards wait until the pinch pauses, and until then a photo shows as a small blurred copy of itself and any other card as a plain shape.</span></li>
     <li><span class="pn-tag">Faster</span> <span><strong>Zooming in is several times smoother on weaker phones.</strong></span></li>
@@ -523,6 +530,7 @@
     <li><span class="pn-tag">Fix</span> <span><strong>The pen bar fits the screen,</strong> so its first and last tools are not cut off.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A first visit opens close enough to read</strong> the welcome cards.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Android file managers offer <span class="wm">mbrd</span> for a <code>.mbrd</code> file.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cancelling <code>Open</code> or <code>Save As</code> on Android no longer shows an error,</strong> and neither does renaming a board kept outside the boards folder.</span></li>
   </ul>
   <h3 class="pn-part">Big boards</h3>
   <ul class="pn-notes">
@@ -545,8 +553,10 @@
     <li><span class="pn-tag">New</span> <span><strong>The list fills the window, and the whole screen on a phone.</strong> It opens at once and never changes size while it is up.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Ctrl+B</code> opens the list on the web too,</strong> and closes it again everywhere. The arrow keys move between boards, <code>F2</code> renames one and <code>Delete</code> removes it.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>In Firefox the board on screen has its menu,</strong> so it can be duplicated or deleted from the list.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Pictures in the board list show the whole board,</strong> with no cards cut off at the edges.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Pictures in the board list show the whole board,</strong> with no cards cut off at the edges. They show links, notes and text too, and keep up with a board edited on another computer.</span></li>
     <li><span><strong>The starter boards have left the list.</strong> The example board is still in the command box and the desktop app's Help menu.</span></li>
+    <li><span><strong>The example board is new:</strong> a page of pressed flowers with autumn finds, stones and labelled stems, and a tour that explains the app as it goes.</span></li>
+    <li><span><strong>An empty board is no longer saved,</strong> and neither is the example board until you add something to it.</span></li>
   </ul>
   <h3 class="pn-part">Keeping your work</h3>
   <ul class="pn-notes">
@@ -568,6 +578,18 @@
     <li><span class="pn-tag">New</span> <span><strong>Cut-outs are cleaner.</strong> The first one downloads a finer model, about 220 MB, and keeps it; the small one still works until then and offline. Cut-outs made with the small model are made again.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>An update runs in one pop-up,</strong> from the check through the download to the restart. The title bar's <code>Update</code> button is there only while the pop-up is closed.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Show in folder</code> in Debug</strong> opens the folder where the app keeps its data.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>An AI app such as Claude can work on your boards,</strong> once you turn on <code>Let AI apps work on boards</code> in Settings. Each change is one undo step, and what cannot be undone waits for your yes. On the web, an AI built into the browser can do much the same.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Keep your boards in any folder.</strong> <code>Boards folder</code> in Settings starts at <code>Documents/mbrd</code>, and picking another asks whether to move the boards you have.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Open several boards at once,</strong> each in a window of its own: <code>Ctrl+Shift+N</code>, or <code>Open in new window</code> in the board list.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Keep a board over your other work.</strong> The View menu has <code>Stay on Top</code>, <code>See-through</code> at three strengths, and <code>Click Through</code>, which sends clicks to what is under the window. Linux has no see-through.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A fence can watch a folder.</strong> Right-click it and pick <code>Watch a folder&hellip;</code>, and new files in that folder land in the fence.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Open in another app&hellip;</code> on a card</strong> opens its file in a program of yours, and what you save there comes back to the card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Drag a card out of the window</strong> to drop its file in a folder or another app.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Your last boards are on the app's icon:</strong> right-click it in the Windows taskbar or the Mac's Dock.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>The title bar's menus appear at once on Windows,</strong> with no slide or fade.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The board list no longer downloads boards that are only in OneDrive.</strong> They carry a cloud with an arrow, and download when you open them.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The portable app opens while an installed <span class="wm">mbrd</span> is running.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Pictures added with <code>Add files</code> can be cut out and cropped at once.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>An update on Windows shows its progress and keeps the old version until the new one is unpacked.</strong> <span class="wm">mbrd</span> used to be gone for up to a minute with nothing on screen, and an update cut short left none.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong><code>Ctrl+R</code> saves first.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Two saves of one board take turns,</strong> so the older can no longer land last, and a save Windows refuses for a moment is tried again.</span></li>
@@ -578,6 +600,11 @@
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong><code>Arrange by</code> puts any layout in order:</strong> by colour, light to dark, date taken, date added, type, tag or file size, on a phone too. <code>Rearrange fence</code> follows it.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Double-click empty board and drag to select</strong> the cards you draw around, as a double tap and drag does on a phone.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Record a voice note</strong> from the microphone, with <code>Voice note</code> under <code>Files</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Copying a photo copies the picture itself,</strong> so it pastes into other apps.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The pin and anchor badges stay one size while you zoom,</strong> and the outline no longer runs across them.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A pinned note dropped somewhere else is loose for ten seconds again,</strong> so you can still move it before it sticks.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A cut-out has no faint box round it</strong> when zoomed far out.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Pressing a key no longer draws a blue outline round the whole board.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Cards that only touch are no longer pushed apart</strong> when something on the board is anchored.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Rearrange carries a fence's cards along with it.</strong></span></li>
@@ -605,6 +632,11 @@
   </ul>
   <h3 class="pn-part">Google Drive</h3>
   <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>Every board can be kept in Drive,</strong> not only the ones you pick. They are sent in the background, one after another, and wait while a phone is on mobile data. <code>Leave out of Google Drive</code> in a board's menu keeps that one here.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Boards in Drive show their name and picture</strong> in the board list on your other devices.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Edits made on two devices are put together.</strong> You are asked which copy to keep only when the same thing was changed on both.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Earlier versions are kept in Drive for 30 days.</strong> They are under <code>Earlier versions&hellip;</code> in the board list, and one opens as a copy.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Pictures go up four at a time.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>The apps stay connected to Google Drive</strong> until you log out, through restarts too. Before, you had to sign in again every hour. On the web one press on <code>Reconnect</code> brings the connection back.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A message says when Google Drive signs you out,</strong> and stays until you press <code>Reconnect</code> or close it.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong><code>Stop sharing</code> really stops a link.</strong> The file went to the Drive bin, where anyone with the link could still open it.</span></li>
