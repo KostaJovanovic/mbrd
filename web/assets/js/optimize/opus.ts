@@ -19,6 +19,8 @@ export type OpusOptions = {
   coverW?: number,
   coverH?: number,
   tags?: TagPair[] | null,
+  /** Keep the result whatever its size: a recording is re-encoded for its length. */
+  always?: boolean,
 };
 
 /** Opus's own rate. Everything is resampled to it on the way in. */
@@ -63,7 +65,7 @@ export const opusAvailable = () =>
 // no audio, or not smaller). `cover` is embedded as the front cover.
 export async function toOpus(
   blob: Blob | null | undefined,
-  { kbps = OPUS_KBPS, cover = null, coverW = 0, coverH = 0, tags = null }: OpusOptions = {},
+  { kbps = OPUS_KBPS, cover = null, coverW = 0, coverH = 0, tags = null, always = false }: OpusOptions = {},
 ): Promise<OpusResult | null> {
   if (!opusAvailable() || !blob || !blob.size || blob.size > MAX_INPUT) return null;
 
@@ -102,7 +104,7 @@ export async function toOpus(
   });
 
   const out = new Blob([ogg], { type: 'audio/ogg' });
-  if (out.size >= blob.size * (1 - WORTH_IT)) return null;
+  if (!always && out.size >= blob.size * (1 - WORTH_IT)) return null;
   return { blob: out };
 }
 

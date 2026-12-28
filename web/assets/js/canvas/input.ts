@@ -951,6 +951,11 @@ type InputCommands = {
   cleanKey?(key: string): boolean,
   cleanSpace?(down: boolean): void,
   cleanEscape?(): boolean,
+  // A copied picture on the system clipboard (ui/copy-picture.ts).
+  copyPicture?(ids: Iterable<string>): void,
+  pictureCopied?(): boolean,
+  isCopiedPicture?(file: Blob): Promise<boolean>,
+  addPasted?(file: File, at: Point): void,
 };
 
 export function initInput(vp: Viewport, cmds: InputCommands): void {
@@ -2781,10 +2786,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     if (!text) return;
     e.preventDefault();
     e.clipboardData?.setData('text/plain', text);
+    cmds.copyPicture?.(selection);
   });
 
   addEventListener('cut', e => {
     if (!canClip(e) || timelinePlaying()) return;
+    // Before the cut, while the card is still on the board to be read.
+    cmds.copyPicture?.(selection);
     const text = cutItems(selection);
     if (!text) return;
     e.preventDefault();
@@ -2800,11 +2808,24 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     const files = e.clipboardData?.files;
     // Ours wins only if the system clipboard still carries our receipt, or is
     // empty (a browser that refused the write). Anything else is newer.
-    if (!clipboardHasOurs(text) && (files?.length || text.trim())) return;
+    const paste = (at: Point | null) => {
+      const copies = pasteItems(at);
+      if (copies.length) select(copies.map(i => i.id));
+    };
+    if (!clipboardHasOurs(text) && (files?.length || text.trim())) {
+      // A picture alone may be the one the copied card put there, which only its
+      // pixels can say. If not, it is new and lands as a pasted file does.
+      const file = files?.length === 1 && !text.trim() ? files[0] : null;
+      if (!file || !cmds.pictureCopied?.()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const at = pasteAt(), landing = hover ? vp.toWorld(hover.x, hover.y) : vp.centreWorld();
+      void cmds.isCopiedPicture?.(file).then(ours => { if (ours) paste(at); else cmds.addPasted?.(file, landing); });
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
-    const copies = pasteItems(pasteAt());
-    if (copies.length) select(copies.map(i => i.id));
+    paste(pasteAt());
   });
 
   /** Under the cursor if there is one. Else null, meaning beside the original,

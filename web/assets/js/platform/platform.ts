@@ -411,6 +411,8 @@ function viaInput(spec: PickSpec) {
     const prevAccept = input.accept;
     input.accept = spec.accept;
     input.multiple = false;
+    // Left by a cancelled Camera, it would open the camera for a board.
+    input.removeAttribute('capture');
     // import/drop.ts stands down on a mode it does not own.
     input.dataset.mode = spec.mode;
 

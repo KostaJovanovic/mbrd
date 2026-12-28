@@ -1113,6 +1113,14 @@
   <circle cx="10.4" cy="10" r="3.8"/>
 </symbol>
 
+<symbol id="i-mic" viewBox="0 0 16 16">
+  <rect x="5.8" y="1.8" width="4.4" height="7.6" rx="2.2"/>
+  <path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/>
+</symbol>
+<symbol id="i-camera" viewBox="0 0 16 16">
+  <path d="M3.4 4.7h1.9l1-1.7h3.4l1 1.7h1.9a1.4 1.4 0 0 1 1.4 1.4v5.5a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 11.6V6.1a1.4 1.4 0 0 1 1.4-1.4z"/>
+  <circle cx="8" cy="8.7" r="2.3"/>
+</symbol>
 <symbol id="i-tv" viewBox="0 0 16 16">
   <rect x="2" y="5" width="12" height="8.5" rx="1.4"/>
   <path d="M5.3 2.2 8 5l2.7-2.8M10.4 5v8.5"/>

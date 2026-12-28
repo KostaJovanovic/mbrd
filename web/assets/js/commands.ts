@@ -24,7 +24,9 @@ import { kindName } from './canvas/item-dom.ts';
 import { alignTargets, distributeTargets, matchSizeTargets, separateOverlaps, itemBounds, TV_CELLS } from './geometry.ts';
 import { isPicture } from './canvas/picture-shape.ts';
 import { travelMs } from './canvas/viewport.ts';
-import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile } from './import/drop.ts';
+import { pickFiles, addNote, addSwatch, addLink, addSticker, addStyleTile, importFiles, pickPhotos, takePhoto } from './import/drop.ts';
+import { recordVoiceNote } from './ui/voice-note.ts';
+import { copyPicture, isCopiedPicture, pictureCopied } from './ui/copy-picture.ts';
 import { SWATCH_DEFAULT, defaultSize } from './canvas/renderers.ts';
 import { linkURL, linkTyped } from './canvas/links.ts';
 import { youTubeId } from './canvas/embed.ts';
@@ -43,7 +45,7 @@ import { addCutouts, openCutouts, setCutHost } from './ui/cutout-box.ts';
 import { adoptCutouts, cardSource, cutEdited, makeWallpaper, putCutouts, wallpaperAllowed } from './ui/wallpaper.ts';
 import { openWallpaperPicker } from './ui/wallpaper-picker.ts';
 import { filesFrom } from './import/drop.ts';
-import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed } from './ui/toolbar.ts';
+import { closeToolbar, isOpen as isToolbarOpen, isArmed as isConnectorArmed, MORE_TOOLS, setArmed, setOpen as setToolbarOpen } from './ui/toolbar.ts';
 import { drawingEnabled, penState, setPen, combinable, combineDrawings } from './canvas/pen.ts';
 import { openPalette } from './ui/palette.ts';
 import { openTv } from './ui/tv.ts';
@@ -308,6 +310,14 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     ...fileCommands(),
 
     addFiles: () => pickFiles(),
+    // The Files tool's other rows (ui/flyout.ts). On a phone they are chosen over
+    // the open bar, which goes with the choice.
+    addPhotos: () => { setToolbarOpen(false); pickPhotos(); },
+    takePhoto: () => { setToolbarOpen(false); takePhoto(); },
+    addVoiceNote: () => {
+      setToolbarOpen(false);
+      return recordVoiceNote(file => { void importFiles([file], freeCentre()); });
+    },
     // composeNote() — item is real from the first keystroke; cancelling takes it
     // back. `tint` from the toolbar flyout; omitted cycles NOTE_TINTS.
     addNote: (tint?: number) => composeNote(
@@ -663,8 +673,14 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     // Internal clipboard always filled; system write may be refused silently.
     copy: () => {
       const text = copyItems(selection);
-      if (text) void copyText(text);
+      if (!text) return;
+      void copyText(text);
+      copyPicture(selection);
     },
+    copyPicture,
+    pictureCopied,
+    isCopiedPicture,
+    addPasted: (file: File, at: Point) => { void importFiles([file], at); },
     // null = Feed (no cursor point); pasteItems() places beside the original.
     paste: (at: Point | null) => {
       const copies = pasteItems(at);

@@ -353,10 +353,13 @@ export async function noteToFile(id: string, markdown: string, opening = false):
 let pickedFor: string | null = null;
 
 /** Attributes are set every time, since a cancelled picker leaves them as they were. */
-function openPicker(mode: 'content' | 'replace' | 'cover', id: string | null, accept = '') {
+function openPicker(mode: 'content' | 'replace' | 'cover', id: string | null, accept = '', camera = false) {
   const input = fileInput();
   input.accept = accept;
-  input.multiple = mode === 'content';
+  input.multiple = mode === 'content' && !camera;
+  // A phone opens its camera in place of its files (MbrdChromeClient.java in the app).
+  if (camera) input.setAttribute('capture', 'environment');
+  else input.removeAttribute('capture');
   input.dataset.mode = mode;
   pickedFor = id;
   input.click();
@@ -365,6 +368,16 @@ function openPicker(mode: 'content' | 'replace' | 'cover', id: string | null, ac
 /** Open OS file picker for content. */
 export function pickFiles() {
   openPicker('content', null);
+}
+
+/** A phone's own photo picker. */
+export function pickPhotos() {
+  openPicker('content', null, 'image/*,video/*');
+}
+
+/** A phone's camera; what it takes lands as a card. */
+export function takePhoto() {
+  openPicker('content', null, 'image/*', true);
 }
 
 /** Choose the file a card should hold instead of its own. See replaceItemFile(). */

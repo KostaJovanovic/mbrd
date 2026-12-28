@@ -1130,6 +1130,37 @@ function drawFitted(
   ctx.drawImage(src, sx0 + (sw0 - sw) / 2, sy0 + (sh0 - sh) / 2, sw, sh, -w / 2, -h / 2, w, h);
 }
 
+/** Long edge of a picture handed to another app: encoding a bigger PNG takes seconds. */
+const CARD_PICTURE_MAX = 4096;
+
+/** A picture card's picture on its own, as the card shows it (crop, turn, mirror,
+ *  grade, cut-out) but at the file's own size. Null when it cannot be drawn. */
+export async function cardPicture(it: Item): Promise<HTMLCanvasElement | null> {
+  const raw = await loadImage(assetURL(pixelHash(it) ?? ''));
+  const img = raw && await prepare(it, raw);
+  if (!img) return null;
+  const crop = img.cropped ? null : itemCrop(it);
+  const pw = img.iw * (crop?.w ?? 1), ph = img.ih * (crop?.h ?? 1);
+  const scale = Math.min(1, CARD_PICTURE_MAX / Math.max(pw, ph));
+  const w = Math.max(1, Math.round(pw * scale)), h = Math.max(1, Math.round(ph * scale));
+  const rot = itemRotate(it) ?? 0;
+  const quarter = rot === 90 || rot === 270;
+  const canvas = document.createElement('canvas');
+  canvas.width = quarter ? h : w;
+  canvas.height = quarter ? w : h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  // Mirror outside the turn, as paintMedia() composes them.
+  const flip = itemFlip(it);
+  if (flip) ctx.scale(flip.x ? -1 : 1, flip.y ? -1 : 1);
+  ctx.rotate(rot * Math.PI / 180);
+  ctx.filter = adjustFilter(it) ?? 'none';
+  drawFitted(ctx, img, it, w, h, 'cover');
+  return canvas;
+}
+
 /** Wrapped lines, centred by default; `at` gives a top-left and a line budget. */
 function wrapText(
   ctx: CanvasRenderingContext2D, text: string, maxWidth: number, lineHeight: number,

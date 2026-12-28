@@ -9,7 +9,8 @@ import { toast, runCommand } from '../notify.ts';
 import { setConnectPick } from '../canvas/items.ts';
 // Draft line from the picked card — same state as the ring.
 import { setDraftFrom } from '../canvas/web.ts';
-import { openAnchored } from './menu.ts';
+import { onTouch } from '../canvas/viewport.ts';
+import { openAnchored, justDismissed } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { openFlyout } from './flyout.ts';
 import { drawingEnabled, onPen } from '../canvas/pen.ts';
@@ -54,6 +55,11 @@ export function initToolbar(cmds: ToolbarCommands): void {
     // SAFETY: the listener is on #toolbar, and a click is dispatched at an element under it.
     const btn = (e.target as Element).closest<HTMLElement>('[data-cmd]');
     if (!btn) return;
+    // A finger's press on Files opens its choices, since it cannot hover for them.
+    if (btn.dataset.cmd === 'add-files' && onTouch()) {
+      if (!justDismissed(btn)) openFlyout(btn);
+      return;
+    }
     const fn = cmds[camel(btn.dataset.cmd!)];
     if (!fn) return;
     runCommand(fn(), btn.getAttribute('aria-label') || (btn.textContent || '').trim() || 'That');

@@ -9,6 +9,7 @@ import {
 } from '../state.ts';
 import type { Command } from '../state.ts';
 import { copyItems } from '../clipboard.ts';
+import { copyPicture } from './copy-picture.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { attachZoomPan, cssEase, DRAG_SLOP, give } from './zoom-pan.ts';
@@ -900,7 +901,9 @@ function viewerEntries(id: string): MenuEntry[] {
       label: 'Copy',
       action: () => {
         const text = copyItems([id]);
-        if (text) void copyText(text);
+        if (!text) return;
+        void copyText(text);
+        copyPicture([id]);
       },
     },
     { sep: true },

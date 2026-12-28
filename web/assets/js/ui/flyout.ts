@@ -9,6 +9,7 @@ import { el } from '../util.ts';
 import { ARRANGEMENTS, SORTS, takesOrder } from '../arrange/arrangements.ts';
 import { NOTE_TINTS } from '../canvas/note-model.ts';
 import { swatchHex } from '../canvas/renderers.ts';
+import { onTouch } from '../canvas/viewport.ts';
 
 /** Hover dwell before opening. Prevents accidental opens while crossing the bar. */
 const DWELL = 180;
@@ -39,6 +40,10 @@ export interface FlyoutCommands {
   addNote: (tint: number) => void;
   addSwatch: () => void;
   addSwatchOf: (hex: string) => void;
+  addFiles: () => void;
+  addPhotos: () => void;
+  takePhoto: () => void;
+  addVoiceNote: () => void;
 }
 
 let cmds: FlyoutCommands | null = null;
@@ -51,6 +56,7 @@ let closeTimer = 0;
 /** data-cmd → entry builder. Builders are pure (take cmds) for testability. */
 export const FLYOUTS: Record<string, (cmds: FlyoutCommands) => MenuEntry[]> = {
   rearrange: arrangeEntries,
+  'add-files': fileEntries,
   'add-note': noteEntries,
   'add-swatch': colourEntries,
   connect: joinEntries,
@@ -163,12 +169,25 @@ function open(btn: HTMLElement, focus: boolean, delay = 0, instant = false) {
     bounds: { left: barBox.left, right: barBox.right },
   };
   const label = btn.querySelector('span')?.textContent?.trim() || 'Menu';
-  openAnchored(rect, FLYOUTS[btn.dataset.cmd!](cmds!), { label, focus, instant });
+  openAnchored(rect, FLYOUTS[btn.dataset.cmd!](cmds!), { label, focus, instant, owner: btn });
   openFor = btn;
   btn.setAttribute('aria-expanded', 'true');
 }
 
 // --- The three lists ---
+
+/** What the Files tool can bring in. A finger has no hover, so its press opens
+ *  this too (ui/toolbar.ts), with the phone's own camera and photos in it. */
+export function fileEntries(cmds: FlyoutCommands): MenuEntry[] {
+  const phone = onTouch();
+  return [
+    { label: 'Photos', icon: 'i-pictures', hidden: !phone, action: () => cmds.addPhotos() },
+    { label: 'Camera', icon: 'i-camera', hidden: !phone, action: () => cmds.takePhoto() },
+    { label: 'Add files', icon: 'i-plus', hidden: phone, action: () => cmds.addFiles() },
+    { label: 'Voice note', icon: 'i-mic', action: () => cmds.addVoiceNote() },
+    { label: 'All files', icon: 'i-folder', hidden: !phone, action: () => cmds.addFiles() },
+  ];
+}
 
 /** The Join tool's one-shot rows, each only when it has something to act on. */
 function joinEntries(cmds: FlyoutCommands): MenuEntry[] {
