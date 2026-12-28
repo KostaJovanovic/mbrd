@@ -44,9 +44,6 @@ let seed = '';
 let queued = 0;
 /** Counts refreshes, so one that awaited a fetch does not undo a newer one. */
 let gen = 0;
-/** A Whimsy dial is in the hand. A picture leaves as it passes a level without
- *  one, and comes in once it is let go. */
-let dialing = false;
 
 /** One piece chosen by hand over the palette's pick, as `pink-1` or the
  *  board's own as `custom-1`, or '' for the palette's: from the chooser (ui/wallpaper-picker.ts), and the board's, in
@@ -138,12 +135,6 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
       if (!panel.classList.contains('is-open')) setTimeout(schedule, slideOutMs(panel));
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
   }
-  // Capture, so the level the dial sets is never painted first. A pointer let go
-  // where it started sends no change, and the arrow keys send no pointer.
-  addEventListener('input', e => { if (e.target instanceof Element && e.target.matches('#opt-whimsy, .ghost-dial input')) dialing = true; }, true);
-  for (const end of ['change', 'pointerup', 'pointercancel']) {
-    addEventListener(end, () => { if (dialing) { dialing = false; schedule(); } }, true);
-  }
   addEventListener('resize', () => { placeParts(); placeSides(true); }, { passive: true });
   // A phone's corners move at Full only, so they go back to their places on leaving it.
   new MutationObserver(() => placeSides(true)).observe(root, { attributes: true, attributeFilter: ['data-quality'] });
@@ -220,7 +211,7 @@ async function refresh() {
     if (mine !== gen) return;
     // A phone's corners are picked by where the parts lie, so a move there is another picture.
     const key = `${group}:${own.map(p => p.asset).join()}${onPhone ? JSON.stringify(own) : ''}`;
-    if (key === shown || dialing || held()) return;
+    if (key === shown || held()) return;
     const parts = await customPhoto(key, own, w.tone, onPhone);
     if (mine !== gen) return;
     swap(parts ? key : '', parts, on);
@@ -232,7 +223,7 @@ async function refresh() {
   const chosen = pieceByName(chosenWallpaper()) ?? paletteDefault() ?? { family: tones.family, n: pieceFor(seed, tones.family) };
   const name = `${chosen.family}-${chosen.n}`;
   const key = name + where;
-  if (key === shown || dialing || held()) return;
+  if (key === shown || held()) return;
   const parts = await (onPhone ? phonePhoto(key, name) : photo(name));
   if (mine === gen) swap(parts ? key : '', parts, on);
 }

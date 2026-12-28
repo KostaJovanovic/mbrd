@@ -293,8 +293,6 @@ is the left one mirrored. There are 78, and a board can have its own.
 - **It never disappears while the board is panned or zoomed.** The one way off
   screen is its own slide past the edge as the board is zoomed in.
 - **A phone has it at Full only**, not at Balanced or Light.
-- **It comes in when the Whimsy dial is let go**, not as the dial passes a level
-  that has it. It leaves at once.
 - Drawn at 70%, leaning a little towards the palette's tones.
 
 ## The loading screen, the Collage and the icon
