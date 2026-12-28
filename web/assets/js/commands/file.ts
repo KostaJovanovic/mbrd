@@ -3,6 +3,7 @@
 
 import { busy, toast } from '../notify.ts';
 import { copyText, formatBytes } from '../util.ts';
+import { sha256 } from '../crypto.ts';
 import {
   board, cleanBoardTitle, historyDepth, historyState, historyWeight,
 } from '../state.ts';
@@ -35,6 +36,7 @@ import { recentFaults } from '../errors.ts';
 import { VERSION } from '../version.js';
 import { ISSUES } from './view.ts';
 import { startTour } from '../ui/tour.ts';
+import { stockFile } from '../ui/wallpaper.ts';
 import { exportCanvas } from '../import/canvas-file.ts';
 
 /** A bug report's details. No board content, names or paths: they can be private. */
@@ -223,15 +225,40 @@ async function confirmEmptyExport(): Promise<boolean> {
   return answer === 'go';
 }
 
+/** The example board, its pictures read first. False when it did not open. */
+async function openExample(): Promise<boolean> {
+  const seed = exampleBoard();
+  const pictures = new Map<string, File>();
+  const job = busy('Opening the example board');
+  try {
+    await Promise.all(seed.items.map(async it => {
+      if (it.type !== 'image') return;
+      // `ex-pink-1-7` is part 7 of the wallpaper photo pink-1.
+      const cut = it.id.lastIndexOf('-');
+      const file = await stockFile(it.id.slice('ex-'.length, cut), Number(it.id.slice(cut + 1)));
+      const hash = await sha256(await file.arrayBuffer());
+      pictures.set(hash, file);
+      it.asset = { hash };
+    }));
+  } catch (err) {
+    console.warn('[mbrd] the example board did not load:', err);
+    toast('The pictures of the example board could not be loaded', 'error');
+    return false;
+  } finally {
+    job.end();
+  }
+  return newBoard(seed, pictures);
+}
+
 export function fileCommands() {
   return {
     new: () => newBoard(),
     newNamed: (title: string) => newBoard({ title: cleanBoardTitle(title) }),
     // The current board goes on the shelf first, as New does.
-    exampleBoard: () => newBoard(exampleBoard()),
+    exampleBoard: () => openExample(),
     // Help > Take the Tour is the example board's, not this board's.
     appTour: async () => {
-      if (await newBoard(exampleBoard())) requestAnimationFrame(() => { startTour(); });
+      if (await openExample()) requestAnimationFrame(() => { startTour(); });
     },
     open: () => openBoard(),
     // Saved first: installing closes the app.

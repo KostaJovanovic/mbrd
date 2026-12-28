@@ -430,12 +430,18 @@ export function placed(own: readonly WallpaperPart[], shapes: readonly number[])
 /** The parts put as an edit in hand has them, the board not told yet; with none given, back as the board has them. */
 export const previewOwnWallpaper = (parts: readonly WallpaperPart[] = customParts(board.wallpaper.piece ?? '')) => { relay(ownShown, parts); };
 
-/** One of the app's own cut-outs as a part of a board's wallpaper: its bytes go with the board. */
-export async function stockPart(photo: string, i: number): Promise<WallpaperPart> {
+/** One of the app's own cut-outs as a file. */
+export async function stockFile(photo: string, i: number): Promise<File> {
   const res = await fetch(photoURL(photo, i));
   if (!res.ok) throw new Error(`${photo}-${i}: ${res.status}`);
+  return new File([await res.blob()], `${photo}-${i}.avif`, { type: 'image/avif' });
+}
+
+/** One of them as a part of a board's wallpaper: its bytes go with the board. */
+export async function stockPart(photo: string, i: number): Promise<WallpaperPart> {
+  const file = await stockFile(photo, i);
   const [x, y, w] = PHOTOS[photo][2][i];
-  return { asset: await addFile(new File([await res.blob()], `${photo}-${i}.avif`, { type: 'image/avif' })), at: [x, y, w, 0], stock: true, from: `${photo}-${i}` };
+  return { asset: await addFile(file), at: [x, y, w, 0], stock: true, from: `${photo}-${i}` };
 }
 
 /** A built-in wallpaper made the board's own to be edited: the record before and after, and the one it was. Until something

@@ -2,7 +2,7 @@
 // owns the file handle; the browser's own copy is session.ts, which gets what
 // it needs through initSession() at the foot and never imports back.
 
-import { acrossTabs, uid, isRecord, serial } from '../util.ts';
+import { acrossTabs, extOf, uid, isRecord, serial } from '../util.ts';
 import { isContent, isFurniture } from '../board-model.ts';
 import { EXAMPLE_TITLE, isExampleId } from './example.ts';
 import { toast, busy } from '../notify.ts';
@@ -263,7 +263,7 @@ export async function notKeptYet() {
 
 /** The example board is on screen and nothing was added to it yet. */
 let example = false;
-bus.on('board:load', () => { if (!levelSwap()) example = board.title === EXAMPLE_TITLE && !hasOwn(); });
+bus.on('board:load', () => { if (!levelSwap()) example = board.items.some(it => isExampleId(it.id)) && !hasOwn(); });
 // 'item' for a new note, which is something once its words are in it.
 for (const evt of ['items', 'item'] as const) {
   bus.on(evt, () => {
@@ -1199,12 +1199,13 @@ function refuseOnBench() {
   return false;
 }
 
-/** `seed` is a board.json to start from instead of an empty one: the example board. */
-export function newBoard(seed?: Record<string, unknown>) {
-  return swapTurn(() => replaceWithNew(seed));
+/** `seed` is a board.json to start from instead of an empty one: the example
+ *  board. `pictures` are the files its cards name, by content hash. */
+export function newBoard(seed?: Record<string, unknown>, pictures?: ReadonlyMap<string, File>) {
+  return swapTurn(() => replaceWithNew(seed, pictures));
 }
 
-async function replaceWithNew(seed?: Record<string, unknown>) {
+async function replaceWithNew(seed?: Record<string, unknown>, pictures?: ReadonlyMap<string, File>) {
   // A not-found board is not the visitor's: New here would clear their session
   // slot and file the blank message under their board's id.
   if (isNotFoundBoard()) {
@@ -1216,7 +1217,7 @@ async function replaceWithNew(seed?: Record<string, unknown>) {
   // other order files an empty board and the one on screen is gone.
   if (!(await shelveCurrent())) return false;
   // In turn with the file writes, as withFreshAssets() is and for its reasons.
-  await inTurn(() => startFresh(seed));
+  await inTurn(() => startFresh(seed, pictures));
   // Only warned on failure: the new board's first autosave overwrites the slot.
   try { await clearBoardSlot(); }
   catch (err) { console.warn('[mbrd] could not clear the old session:', err); }
@@ -1230,8 +1231,9 @@ async function replaceWithNew(seed?: Record<string, unknown>) {
 
 /** The new board itself, for replaceWithNew(): no await between the pictures
  *  going, `doc`, the id and the board changing. */
-function startFresh(seed?: Record<string, unknown>): Promise<void> {
+function startFresh(seed?: Record<string, unknown>, pictures: ReadonlyMap<string, File> = new Map()): Promise<void> {
   clearAssets();
+  for (const [hash, file] of pictures) putAsset(hash, file, { ext: extOf(file.name), name: file.name });
   doc = null;
   created = null;
   // A new id, or the next stash overwrites the row of the board just filed.

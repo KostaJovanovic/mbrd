@@ -18,7 +18,7 @@ import {
   switchBoard, fileNameFor, changeBoardFolder, setPrompt, boardFileThumb, refreshBoardThumb, setBoardThumb,
   mayHideBoards, findOldBoards, ensureCurrentOnShelf,
 } from '../web/assets/js/storage/storage.ts';
-import { exampleBoard } from '../web/assets/js/storage/example.ts';
+import { EXAMPLE_TITLE, exampleBoard } from '../web/assets/js/storage/example.ts';
 import {
   loadBoard, board, markDirty, setTitle, isDirty, serializeBoard, addItems, defaultBoardTitle, leaveNotFoundBoard,
   setNoteContent,
@@ -121,16 +121,16 @@ test('the example board is saved with the first thing added to it, under a new b
   const back = (await currentRow()).id;
   const files = disk.size;
   assert.equal(await newBoard(exampleBoard()), true);
-  board.items.find(i => i.id === 'ex-welcome').x += 50;
+  board.items.find(i => i.id === 'ex-october').x += 50;
   markDirty();
   assert.equal(await saveDocument(), true);
   assert.equal(disk.size, files, 'its own cards moved about are not something new');
-  assert.equal(board.title, 'Example board');
+  assert.equal(board.title, EXAMPLE_TITLE);
 
   const [note] = addItems([{ type: 'note', meta: { text: '' } }]);
   assert.equal(await saveDocument(), true);
   assert.equal(disk.size, files, 'a note still being written may be discarded');
-  assert.equal(board.title, 'Example board');
+  assert.equal(board.title, EXAMPLE_TITLE);
 
   setNoteContent(note.id, undefined, 'mine');
   assert.equal(board.title, defaultBoardTitle());

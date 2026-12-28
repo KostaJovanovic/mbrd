@@ -700,7 +700,5 @@
 }
 /* No hover ring: it would draw the empty rectangle. Selection keeps its ring. */
 .item[data-bare]:hover { box-shadow: none; }
-/* Far-zoom edge off for the same reason. */
-#world.zoom-far .item[data-bare]::after { box-shadow: none; }
 /* No caption, except while editing: F2 renames in this label. */
 .item[data-bare]:not(.is-editing) .item-bar { display: none; }
