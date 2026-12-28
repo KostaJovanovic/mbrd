@@ -20,15 +20,9 @@ let queue: Promise<unknown> = Promise.resolve();
 
 // File path, not app:// — onnxruntime-node reads paths, not protocol URLs.
 function modelPath(): string | null {
-  const roots = app.isPackaged
-    ? [join(process.resourcesPath, 'u2netp'), join(app.getAppPath(), 'web', 'assets', 'vendor', 'u2netp')]
-    : [join(app.getAppPath(), '..', 'web', 'assets', 'vendor', 'u2netp'),
-       join(app.getAppPath(), 'web', 'assets', 'vendor', 'u2netp')];
-  for (const root of roots) {
-    const path = join(root, 'u2netp.onnx');
-    if (existsSync(path)) return path;
-  }
-  return null;
+  const root = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), '..');
+  const path = join(root, 'web', 'assets', 'vendor', 'u2netp', 'u2netp.onnx');
+  return existsSync(path) ? path : null;
 }
 
 // Null is final — missing model or broken runtime does not get better on retry.

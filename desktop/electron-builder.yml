@@ -26,6 +26,12 @@ files:
   # add to this one, it packs the whole desktop folder beside it, portable/data too.
   - '!**/node_modules/onnxruntime-node/bin/napi-v6/!(${platform})/**'
   - '!**/node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/arm64/**'
+  # Its WebGPU compiler and, on Linux, its NVIDIA files, which matte.ts never asks
+  # for: it runs on DirectML, CoreML or the processor.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/x64/{dxcompiler,dxil}.dll'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_*.so'
+  # sharp for Alpine Linux, where Electron does not run.
+  - '!**/node_modules/@img/sharp-*linuxmusl-*/**'
 
 # Beside the app and not inside the asar: ffmpeg is run and onnxruntime reads its
 # model by path, and the protocol handler finds web/ as `../web` from app.asar
@@ -46,9 +52,6 @@ extraResources:
   - from: resources/ffmpeg
     to: ffmpeg
     filter: ['**/*']
-  - from: ../web/assets/vendor/u2netp
-    to: u2netp
-    filter: ['*.onnx']
 
 # The native modules keep their .node binaries outside the archive. Without
 # this they cannot be dlopen'd - electron-builder detects most of these on its
