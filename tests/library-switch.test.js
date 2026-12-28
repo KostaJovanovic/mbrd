@@ -45,6 +45,7 @@ test('a switch to the oldest row of a full shelf opens it', async () => {
   for (let i = 0; i < 23; i++) {
     await putLibraryBoard(`filler-${i}`, new Blob(['x']), { title: `f${i}`, at: later + i });
   }
+  addItems([{ type: 'note', name: 'other', meta: { text: 'other' } }]);
   // What the board list does before it draws: a 25th row, and no trim.
   await ensureCurrentOnShelf();
   assert.equal((await libraryIndex()).length, 25);

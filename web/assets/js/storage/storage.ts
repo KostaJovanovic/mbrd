@@ -3,7 +3,8 @@
 // it needs through initSession() at the foot and never imports back.
 
 import { acrossTabs, uid, isRecord, serial } from '../util.ts';
-import { isContent } from '../board-model.ts';
+import { isContent, isFurniture } from '../board-model.ts';
+import { EXAMPLE_TITLE, isExampleId } from './example.ts';
 import { toast, busy } from '../notify.ts';
 // Platform abstraction — browser vs desktop file handling.
 import { platform, isDesktop, fileNameOf } from '../platform/platform.ts';
@@ -238,6 +239,36 @@ bus.on('items', reportDocument);
 // Save
 // ---------------------------------------------------------------------------
 
+/** Something of the person's own is on the board or in its bin: a fence counts,
+ *  the title card, the hints, the TV and the example's cards do not. */
+const hasOwn = () => !atTop()
+  || [...board.items, ...board.trash.map(t => t.item)].some(it => !isFurniture(it) && !isExampleId(it.id));
+
+/**
+ * An empty board, or the example as it came, is never stored: no file, no shelf
+ * row, no session. One that is stored already goes on saving, or what was
+ * deleted from it would be back at the next start.
+ */
+async function nothingToKeep() {
+  return !hasOwn() && !doc?.path && !(await hasLibraryBoard(await ensureBoardId()));
+}
+
+/** nothingToKeep(), for the interface. */
+export async function notKeptYet() {
+  await adopted;
+  return nothingToKeep();
+}
+
+/** The example board is on screen and nothing was added to it yet. */
+let example = false;
+bus.on('board:load', () => { if (!levelSwap()) example = board.title === EXAMPLE_TITLE && !hasOwn(); });
+bus.on('items', () => {
+  if (!example || !hasOwn()) return;
+  example = false;
+  // Only the name it came with: one the person gave it stays.
+  if (board.title === EXAMPLE_TITLE) setFileTitle(defaultBoardTitle());
+});
+
 /** Ask for durable storage, once: WebKit may evict best-effort origins. The
  *  answer affects the receipt, never whether the save succeeded. */
 let persistent: boolean | null = null;   // null: not asked yet; else the engine's answer
@@ -264,7 +295,7 @@ let nudged = false;
 bus.on('history', () => {
   if (isDesktop() || notUsersBoard()) return;
   void ensurePersistence();
-  if (++sinceCopy < NUDGE_EDITS || nudged || !hasContent()) return;
+  if (++sinceCopy < NUDGE_EDITS || nudged || !hasContent() || !hasOwn()) return;
   nudged = true;
   toast('This board is kept only in this browser - save a copy as a file to keep it safe', '',
     { label: 'Save a copy', run: () => { void exportBoard(); } });
@@ -614,7 +645,7 @@ export async function boardSyncState() {
 /** Whether a board with no copy up there gets one by itself: every board is
  *  kept, this one is not left out, and there is something on it. */
 export async function startsSyncing() {
-  return keepAll() && !notUsersBoard() && hasContent() && !isLeftOut(await ensureBoardId());
+  return keepAll() && !notUsersBoard() && hasContent() && hasOwn() &&!isLeftOut(await ensureBoardId());
 }
 
 /** Edits this run by board id, for whether a push sent all of them. */
@@ -1186,7 +1217,8 @@ async function replaceWithNew(seed?: Record<string, unknown>) {
   catch (err) { console.warn('[mbrd] could not clear the old session:', err); }
   // The latches (full quota, lost asset) belonged to the board just closed.
   resetSessionLatches();
-  // On the desktop the new board is a file at once, in the boards folder.
+  // In the apps a seed with something of its own on it is a file at once. An
+  // empty board gets its file with the first thing put on it.
   if (folder) await saveDocument();
   return true;
 }
@@ -1242,11 +1274,11 @@ export async function stashCurrent() {
   // The id is the user's board's, and the board on screen is not: filing it
   // would put the benchmark's pictures over their row. Nothing to file.
   if (isBenchBoard()) return id;
+  // The wait is for adoptFolder(), which sets `folder`.
+  if (await notKeptYet()) return id;
   // Into the file too: saveDocument() below writes it there.
   const thumb = await takeThumb();
   // With a boards folder the file is written first, so the row is a pointer.
-  // The wait is for adoptFolder(), which sets `folder`.
-  await adopted;
   if (folder && !(await saveDocument())) throw new Error('the board could not be written to its file');
   // Asked again: a file changed elsewhere made this a new board (writeDocument()).
   id = await ensureBoardId();
@@ -1350,7 +1382,8 @@ async function shelveCurrent(opening = '') {
   // with nothing of theirs filed.
   if (isBenchBoard()) return refuseOnBench();
   if (!(await askBeforeLeaving())) return false;
-  if (!(await askBeforeEvicting(opening))) return false;
+  // A board that is not filed takes no room.
+  if (!(await notKeptYet()) && !(await askBeforeEvicting(opening))) return false;
   // Past the questions, and before the board is read to be filed: swapTurn()
   // takes it back. Set by hand nowhere else.
   swapHeld = true;
@@ -1375,7 +1408,7 @@ async function shelveCurrent(opening = '') {
 }
 
 /** Give the board on screen a shelf row if it has none, so "Your boards" lists
- *  it. Called by the library before it draws. */
+ *  it, unless there is nothing on it to keep. Called by the library before it draws. */
 export async function ensureCurrentOnShelf() {
   const id = await ensureBoardId();
   if (isBenchBoard()) return id;
@@ -1967,7 +2000,7 @@ async function fileRow() {
 }
 
 /** Write the board to its file, making it first if needed. Quiet on success.
- *  True when the file holds the board. */
+ *  True when the file holds the board, or there is nothing on it to keep. */
 export async function saveDocument(): Promise<boolean> {
   await adopted;
   return writeDocument();
@@ -2058,9 +2091,15 @@ function writeDocument(): Promise<boolean> {
   return inTurn(async () => {
     // A clean board is written for a picture its file does not hold yet.
     if (doc?.path && !isDirty() && shotFiled) return true;
+    let gen = edits;
+    if (await nothingToKeep()) {
+      // Nothing is waiting to be saved, so the window shows no unsaved mark.
+      if (edits === gen) markDirty(false);
+      return true;
+    }
     // Photographs that landed unread have no ids to write down yet (import/fill.ts).
     await settled();
-    const gen = edits;
+    gen = edits;
     try {
       // A board a picture short still goes to its file, as it goes to the
       // shelf. Refusing would stop the file hearing about every later edit.
@@ -2487,6 +2526,7 @@ export function initStorage() {
     filePath: () => doc?.path ?? null,
     settled: () => adopted,
     saveFile: () => saveDocument(),
+    nothingToKeep,
     reopen: reopenFile,
     boardId: ensureBoardId,
     adoptBoardId: async id => { if (id !== boardId) await setCurrentBoardId(id); },

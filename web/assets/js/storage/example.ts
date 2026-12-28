@@ -11,10 +11,16 @@ const note = (id: string, x: number, y: number, text: string, tint: number) =>
 const swatch = (id: string, x: number, hex: string) =>
   ({ id, type: 'swatch', x, y: -160 - DOWN, w: 96, h: 96, rot: 0, name: hex.toUpperCase(), asset: null, meta: { hex } });
 
+/** Its name until something is added to it, which gives it a new board's name. */
+export const EXAMPLE_TITLE = 'Example board';
+
+/** Whether a card came with the example board, moved and rewritten or not. */
+export const isExampleId = (id: string) => EXAMPLE_IDS.has(id);
+
 /** A fresh copy each time, since loadBoard() takes ownership of what it is given. */
 export function exampleBoard() {
   return {
-    title: 'Example board',
+    title: EXAMPLE_TITLE,
     items: [
       { id: 'ex-fence', type: 'fence', x: 0, y: 176 - DOWN, w: 1344, h: 352, rot: 0, name: 'Start here',
         asset: null, meta: {} },
@@ -50,3 +56,5 @@ export function exampleBoard() {
     ],
   };
 }
+
+const EXAMPLE_IDS = new Set(exampleBoard().items.map(it => it.id));

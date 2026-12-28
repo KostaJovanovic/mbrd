@@ -1,6 +1,6 @@
 // The desktop's boards folder, driven through storage.ts with a fake shell
 // whose disk is a Map. No board stays inside the app: the first start moves the
-// packed boards into the folder, New makes a file at once, an edit reaches the
+// packed boards into the folder, an empty board has no file, an edit reaches the
 // file, a rename renames it, and the board list is the shelf plus the folder.
 // The tests run in order and share one folder, as one run of the app would.
 
@@ -16,10 +16,11 @@ import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, newBoard, saveDocument, listBoards, deleteLibraryBoard, boardFolder,
   switchBoard, fileNameFor, changeBoardFolder, setPrompt, boardFileThumb, refreshBoardThumb, setBoardThumb,
-  mayHideBoards, findOldBoards,
+  mayHideBoards, findOldBoards, ensureCurrentOnShelf,
 } from '../web/assets/js/storage/storage.ts';
+import { exampleBoard } from '../web/assets/js/storage/example.ts';
 import {
-  loadBoard, board, markDirty, setTitle, isDirty, serializeBoard,
+  loadBoard, board, markDirty, setTitle, isDirty, serializeBoard, addItems, defaultBoardTitle, leaveNotFoundBoard,
 } from '../web/assets/js/state.ts';
 
 /** path -> Blob. What the shell's disk holds. */
@@ -47,7 +48,8 @@ const currentRow = async () => (await listBoards()).find(e => e.current);
 before(() => {
   setStoreBackend(memoryStore());
   setPlatform(shell);
-  loadBoard({ title: 'On screen', items: [] });
+  loadBoard({ title: 'On screen', items: [{ id: 'n1', type: 'note', meta: { text: 'here' } }] });
+  leaveNotFoundBoard();
 });
 
 after(() => { setPlatform(null); setStoreBackend(null); });
@@ -87,14 +89,53 @@ test('the first start moves the packed boards into the folder, and gives the boa
   assert.equal(await titleIn(mine.path), 'On screen');
 });
 
-test('New makes a file at once, and keeps the list of boards', async () => {
+test('an empty board is not saved, and the first thing on it makes its file', async () => {
   const before = (await libraryIndex()).length;
+  const files = disk.size;
   assert.equal(await newBoard(), true);
+  markDirty();
+  assert.equal(await saveDocument(), true);
+  assert.equal(isDirty(), false, 'nothing is waiting to be saved');
+  assert.equal(await newBoard(), true, 'left empty for another');
+  await ensureCurrentOnShelf();
+  assert.equal(disk.size, files);
+  assert.equal((await libraryIndex()).length, before);
+
+  addItems([{ type: 'fence', x: 0, y: 0, w: 300, h: 200 }]);
+  assert.equal(await saveDocument(), true);
   const path = at(fileNameFor(board.title));
-  assert.ok(disk.has(path), 'the new board is a file before anything is on it');
-  assert.equal((await libraryIndex()).length, before + 1,
-    'every row is still there, and the new board has one');
+  assert.ok(disk.has(path), 'a fence is something');
+  assert.equal((await libraryIndex()).length, before + 1);
   assert.equal((await currentRow()).path, path);
+
+  // Emptied, bin and all, it goes on saving, or the fence would be back.
+  const was = disk.get(path);
+  board.items = [];
+  markDirty();
+  assert.equal(await saveDocument(), true);
+  assert.notEqual(disk.get(path), was);
+});
+
+test('the example board is saved with the first thing added to it, under a new board\'s name', async () => {
+  const back = (await currentRow()).id;
+  const files = disk.size;
+  assert.equal(await newBoard(exampleBoard()), true);
+  board.items.find(i => i.id === 'ex-welcome').x += 50;
+  markDirty();
+  assert.equal(await saveDocument(), true);
+  assert.equal(disk.size, files, 'its own cards moved about are not something new');
+  assert.equal(board.title, 'Example board');
+
+  addItems([{ type: 'note', meta: { text: 'mine' } }]);
+  assert.equal(board.title, defaultBoardTitle());
+  assert.equal(await saveDocument(), true);
+  assert.equal(disk.size, files + 1);
+  const { id, path } = await currentRow();
+  assert.equal(await titleIn(path), defaultBoardTitle());
+
+  await switchBoard(back);
+  await deleteLibraryBoard(id, { file: path });
+  trashed.length = 0;
 });
 
 test('an edit reaches the file, and the dirty mark comes off', async () => {

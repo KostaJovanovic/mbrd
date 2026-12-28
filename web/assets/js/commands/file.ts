@@ -9,7 +9,7 @@ import {
 import { ask } from '../ui/dialog.ts';
 import { hasContent } from '../onboarding.ts';
 import {
-  askedTurn, boardSafety, combineCloudCopy, exportBoard, lastSaveFailure, newBoard,
+  askedTurn, boardSafety, combineCloudCopy, exportBoard, lastSaveFailure, newBoard, notKeptYet,
   openBoard, packForShare, pushBoardToCloud, saveBlob, shareBoard,
   startSyncingBoard, stopSyncingBoard, takeCloudCopy, storageBreakdown, storageReport, boardFolder, saveDocument,
   transferAll,
@@ -206,6 +206,8 @@ async function stopSharing(provider: ShareProvider, file: CloudFile): Promise<vo
   }
 }
 
+const NOT_KEPT = 'This board is saved once you add something to it';
+
 // The short-circuit is load-bearing: ask() returns 'cancel' with no document.
 async function confirmEmptyExport(): Promise<boolean> {
   if (hasContent()) return true;
@@ -251,6 +253,7 @@ export function fileCommands() {
     // browser how safe its storage is and how full. The sizes by part go to the
     // console.
     boardSafe: async () => {
+      if (await notKeptYet()) { toast(NOT_KEPT); return; }
       const { state, detail } = boardSafety();
       const failure = lastSaveFailure();
       const headline = state === 'saved' ? (isDesktop() ? 'Your work is saved' : 'Your work is saved in this browser')
@@ -290,7 +293,13 @@ export function fileCommands() {
       }
     },
     // Browser: keep in IDB. Desktop: write the .mbrd file.
-    save: () => isDesktop() ? exportBoard({ save: true }) : saveWithCooldown(),
+    save: async () => {
+      if (await notKeptYet()) { toast(NOT_KEPT); return; }
+      if (!isDesktop()) { await saveWithCooldown(); return; }
+      // Its file first, or a board made a moment ago would ask where to go.
+      await saveDocument();
+      await exportBoard({ save: true });
+    },
     saveAs: async () => { if (await confirmEmptyExport()) await exportBoard({ pickNew: true, save: true }); },
     export: async () => { if (await confirmEmptyExport()) await exportBoard(); },
     exportAs: async () => { if (await confirmEmptyExport()) await exportBoard({ copy: true }); },

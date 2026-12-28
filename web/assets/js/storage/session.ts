@@ -39,6 +39,9 @@ export interface SessionDeps {
   settled?: () => Promise<void>;
   /** Write the board to its file (saveDocument()). */
   saveFile?: () => Promise<boolean>;
+  /** An empty board or the untouched example, which is never stored. Both shells
+   *  of the app and the web. */
+  nothingToKeep?: () => Promise<boolean>;
   /** Boot: open the board file the last run was on. */
   reopen?: (path: string) => Promise<boolean>;
   /** The shelf id of the board on screen, stored with each snapshot. */
@@ -238,8 +241,11 @@ async function autosaveTick() {
   const announce = isDirty() && !quiet;
   quiet = false;
   const ok = await autosave().catch(() => false);
-  if (ok && announce) bus.emit('autosaved');
+  if (ok && announce && !unkept) bus.emit('autosaved');
 }
+
+/** The last save had nothing to keep, so there is no saving to announce. */
+let unkept = false;
 
 // Cooldown between background autosaves — bursts of edits coalesce into one
 // write. Explicit Save (Ctrl+S) and pagehide bypass this.
@@ -332,12 +338,24 @@ async function writeSnapshot() {
   await d!.settled?.();
   // Nor before the photographs a drop landed unread have their ids (import/fill.ts).
   await settled();
+  // The first thing on a new board makes its file. Refused, the store below
+  // keeps the board instead.
+  if (!d!.fileBacked?.()) await d!.saveFile?.();
   if (d!.fileBacked?.()) return writeToFile();
   if (!(await claimSlot())) {
     lastFailure = OTHER_TAB;
     return false;
   }
   try {
+    unkept = !!(await d!.nothingToKeep?.());
+    if (unkept) {
+      // Out of the store as well, or what was on the board would be back.
+      await idbDel('kv', SESSION_KEY);
+      await idbClear('assets');
+      lastFailure = '';
+      failures = 0;
+      return true;
+    }
     // Read before the serialise, so no await falls between the id and the board.
     const boardId = await d!.boardId?.();
     // Serialise once — snapshot and asset set must describe the same board.

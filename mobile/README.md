@@ -185,7 +185,8 @@ asks again. The first run with the grant moves the private store across.
 
 - **Every board is a file in the board folder**, as on the desktop
   (`MbrdBoards`, `desktop/boards.ts`'s five calls and `find`): the board list reads the
-  folder, New makes a file, a rename renames it, and Delete moves it to
+  folder, the first thing put on a new board makes its file (an empty board is
+  never saved), a rename renames it, and Delete moves it to
   `.trash/` inside the folder, which keeps it 30 days. The autosave writes the
   board on screen to its file a few seconds after an edit and when the app
   pauses, adding only what changed (the `append` target), and the store keeps no

@@ -468,6 +468,7 @@ test('in the boards folder a newer copy goes into the same file, and is not trus
   const write = shell.files.write;
   shell.files.write = async (...args) => { if (full) throw new Error('disk full'); return write(...args); };
   setPlatform(shell);
+  addItems([{ type: 'note', meta: { text: 'here' } }]);
   await adoptFolder();
   await startSyncingBoard();
   const files = [...disk.keys()];

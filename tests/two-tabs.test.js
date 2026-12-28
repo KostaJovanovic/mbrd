@@ -9,7 +9,7 @@ import { memoryStore, item } from './helpers.js';
 import { setStoreBackend, idbGet, idbSet } from '../web/assets/js/storage/idb.ts';
 import { getLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
 import { unpackBoard } from '../web/assets/js/storage/mbrd.ts';
-import { board, loadBoard, addItems, leaveNotFoundBoard } from '../web/assets/js/state.ts';
+import { board, loadBoard, addItems, leaveNotFoundBoard, setTitle } from '../web/assets/js/state.ts';
 import {
   initStorage, autosave, restoreSession, restoreFailed, newBoard, currentBoardId, lastSaveFailure,
 } from '../web/assets/js/storage/storage.ts';
@@ -35,7 +35,8 @@ const slotOf = (title, texts, boardId) => ({
 });
 /** The notes' words; a load gives a first line its heading mark. */
 const notes = b => b.items.filter(i => i.type === 'note').map(i => i.meta.text.replace(/^# /, ''));
-const settle = () => new Promise(r => setTimeout(r, 30));
+/** Long enough for the run's first packed board, which is the slow one. */
+const settle = () => new Promise(r => setTimeout(r, 200));
 
 before(() => {
   store = memoryStore();
@@ -87,6 +88,20 @@ test('the slot freed with nothing done here: the newer board comes on screen', a
   await settle();
   assert.equal(board.title, 'Newer');
   assert.deepEqual(notes(board), ['one', 'mine', 'and later']);
+});
+
+test('an emptied board leaves the store, and a new one is stored with the first thing on it', async () => {
+  assert.equal(await newBoard(), true);
+  addItems([{ type: 'note', meta: { text: 'gone soon' } }]);
+  assert.equal(await autosave(), true);
+  assert.ok(await idbGet('kv', 'session'));
+  board.items = [];
+  setTitle('Emptied');
+  assert.equal(await autosave(), true);
+  assert.equal(await idbGet('kv', 'session') ?? null, null, 'or the note would be back at the next start');
+  addItems([{ type: 'note', meta: { text: 'kept' } }]);
+  assert.equal(await autosave(), true);
+  assert.deepEqual(notes((await idbGet('kv', 'session')).board), ['kept']);
 });
 
 test('a store that cannot be read is not written over', async () => {
