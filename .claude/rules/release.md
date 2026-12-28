@@ -3,6 +3,8 @@ paths:
   - ".github/workflows/**"
   - "save.bat"
   - "desktop/updates.ts"
+  - "desktop/update.nsi"
+  - "desktop/scripts/*update*.mjs"
   - "desktop/electron-builder.yml"
   - "**/MbrdUpdate.java"
 ---
@@ -23,6 +25,18 @@ read GitHub's API and find their file by the part of its name before the version
 (`desktop/updates.ts`, `MbrdUpdate.java`), so **a release file's name is a
 contract**, which `tests/desktop-package.test.js` holds. The secrets the workflow
 reads are the maintainer's.
+
+**Windows also gets two small updates**, `mbrd-Windows-update-<version>-<hash>.exe`,
+built by `desktop/scripts/small-updates.mjs` from `desktop/update.nsi`: the app's
+code and pages without the heavy folders of `web/`, and the same with the
+pictures, fonts and sounds. The hash covers everything the file leaves out
+(`scripts/update-parts.mjs`), and an installed copy with the same hash in its
+`resources/web/update-parts.json` takes it, whatever version it is on. A new
+Electron, ffmpeg or native module, or any edit to `electron-builder.yml`,
+`installer.nsh` or the icon, changes both hashes, and that release is a full
+download. So is the next try after a small update that did not take.
+**Never turn on Electron's asar integrity fuse**: a small update keeps the old
+`mbrd.exe`, which holds the old hash of `app.asar`, and mbrd would not start.
 
 **Which systems that builds is the whole cost of a release.** Option 3 and
 `save.bat release` build **Windows and Android**; option 7 and `save.bat

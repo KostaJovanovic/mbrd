@@ -20,6 +20,12 @@ files:
   - dist/**
   - icons/*.ico
   - icons/icon.png
+  # onnxruntime-node carries every system's binaries, 220 MB of them for the
+  # others. ${platform} is the machine that builds, and each system builds on its
+  # own. Never move these under win:, mac: or linux: - a files: list there does not
+  # add to this one, it packs the whole desktop folder beside it, portable/data too.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/!(${platform})/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/arm64/**'
 
 # Beside the app and not inside the asar: ffmpeg is run and onnxruntime reads its
 # model by path, and the protocol handler finds web/ as `../web` from app.asar
@@ -75,8 +81,8 @@ nsis:
   createStartMenuShortcut: true
   # The Install-or-Portable page, and the branch that skips the registry.
   include: installer.nsh
-  # No .blockmap. updates.ts downloads the whole installer, which is simpler
-  # than a patch and keeps the release to one Windows file.
+  # No .blockmap. updates.ts takes a small update of our own when one fits
+  # (scripts/small-updates.mjs), and this whole installer when none does.
   differentialPackage: false
   # The version is in the name, as in FileAnalyser's. updates.ts finds its file
   # in the latest release by the part before the version (INSTALLER_ASSET), so
@@ -192,6 +198,7 @@ deb:
 # git remote and writing those files anyway.
 publish: null
 
-# macOS only: an ad-hoc signature, because there is no Apple certificate yet.
+# Windows: the small updates' fingerprints. macOS: an ad-hoc signature, because
+# there is no Apple certificate yet.
 # See the file, and `mac.identity` above.
 afterPack: ./scripts/after-pack.cjs

@@ -1,8 +1,10 @@
 // Updates from the repo's releases through GitHub's API (a port of
 // FileAnalyser's desktop/updater.mjs; no electron-updater, no latest.yml). A
 // download must match GitHub's SHA-256, and a file with no digest never
-// installs. Answers go to the page's update box, or to the title bar's Update
-// button while that box is closed (sayUpdate in main.ts), never a native dialog.
+// installs. Windows takes a small update when one fits (small-update.mts), else
+// the full installer. Answers go to the page's update box, or to the title bar's
+// Update button while that box is closed (sayUpdate in main.ts), never a native
+// dialog.
 
 import { app, net } from 'electron';
 import { spawn } from 'node:child_process';
@@ -10,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { log } from './log.ts';
+import { SMALL_ASSET, smallUpdate } from './small-update.mts';
 import type { UpdateOffer } from './chrome/bridge.ts';
 
 // The source repo, which is public and carries the releases.
@@ -64,7 +67,7 @@ let asked = false;
 /** The newer release this copy can install, found by the last check. */
 let pending: { version: string, asset: Asset } | null = null;
 /** A downloaded update waiting to take over, or null. */
-let ready: { version: string, file: string } | null = null;
+let ready: { version: string, file: string, small: boolean } | null = null;
 /** The installer was started, so quitting must not start it twice. */
 let launched = false;
 /** The press on Update asked for this quit, so the new version starts after it. */
@@ -106,6 +109,25 @@ function autoCheck(): boolean {
     return JSON.parse(readFileSync(autoFile(), 'utf8'))?.on !== false;
   } catch {
     return true;
+  }
+}
+
+/** The version a small update was last started for. */
+const smallFile = () => join(app.getPath('userData'), 'update-small.json');
+
+/** The small update that fits this copy. None for an everyone-copy, whose folder
+ *  needs the full installer's elevation, nor when one was already run for this
+ *  version: mbrd is still the old one, so it failed, and the full installer is next. */
+function findSmall(rel: Release): Asset | undefined {
+  const mine = process.env.LOCALAPPDATA;
+  if (!mine || !app.getPath('exe').toLowerCase().startsWith(mine.toLowerCase() + '\\')) return undefined;
+  try {
+    if (existsSync(smallFile()) && JSON.parse(readFileSync(smallFile(), 'utf8'))?.version === rel.version) return undefined;
+    const parts: unknown = JSON.parse(readFileSync(join(process.resourcesPath, 'web', 'update-parts.json'), 'utf8'));
+    return smallUpdate(rel.assets, rel.version, parts);
+  } catch (err) {
+    log('info', 'no small update', { err: errorText(err) });
+    return undefined;
   }
 }
 
@@ -300,12 +322,12 @@ export async function download(asset: Asset, dest: string, onProgress: (share: n
 }
 
 /** Fetch the update for a self-updating copy, and leave it ready to take over.
- *  `asset.name` matched ASSET's pattern, so it carries no path separator. */
+ *  `asset.name` matched ASSET's pattern or SMALL_ASSET, so it carries no path separator. */
 async function fetchUpdate(version: string, asset: Asset, onProgress: (share: number) => void): Promise<void> {
   if (kind === 'installer') {
     const file = join(downloadDir(), asset.name);
     await download(asset, file, onProgress);
-    ready = { version, file };
+    ready = { version, file, small: SMALL_ASSET.test(asset.name) };
     return;
   }
   // Beside the running AppImage, so the rename stays on one disk. Linux lets a
@@ -316,7 +338,7 @@ async function fetchUpdate(version: string, asset: Asset, onProgress: (share: nu
   await download(asset, next, onProgress);
   chmodSync(next, 0o755);
   renameSync(next, target);
-  ready = { version, file: target };
+  ready = { version, file: target, small: false };
 }
 
 /** The press on Update: download, counting as it goes, then install. */
@@ -363,8 +385,17 @@ function runInstaller(restart: boolean): void {
   launched = true;
   const args = ['/S', '--updated'];
   if (restart) args.push('--force-run');
-  log('info', 'running the update installer', { version: ready.version, restart });
-  spawn(ready.file, args, { detached: true, stdio: 'ignore' })
+  // What update.nsi reads. The full installer takes the arguments instead.
+  const env = { ...process.env, MBRD_DIR: dirname(app.getPath('exe')), MBRD_RESTART: restart ? '1' : '' };
+  if (ready.small) {
+    try {
+      writeFileSync(smallFile(), JSON.stringify({ version: ready.version }));
+    } catch (err) {
+      log('warn', 'could not note the small update', { err: errorText(err) });
+    }
+  }
+  log('info', 'running the update installer', { version: ready.version, restart, small: ready.small });
+  spawn(ready.file, args, { detached: true, stdio: 'ignore', env })
     .on('error', err => log('error', 'the update installer did not start', { err: String(err) }))
     .unref();
 }
@@ -410,7 +441,8 @@ async function check(manual: boolean): Promise<void> {
     }
     if (kind === 'installer' || kind === 'appimage') {
       const want = ASSET[kind];
-      const asset = rel.assets.find(a => want.match.test(a.name));
+      const small = kind === 'installer' ? findSmall(rel) : undefined;
+      const asset = small ?? rel.assets.find(a => want.match.test(a.name));
       if (!asset) {
         // Not a failed check: a release is often Windows and Android only.
         log('info', 'the release has no ' + want.name, { version: rel.version });

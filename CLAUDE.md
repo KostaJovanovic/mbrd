@@ -107,6 +107,9 @@ public**, and **a release file's name is a contract** the updaters find their
 file by, which `tests/desktop-package.test.js` holds. The workflow's mechanics
 are in `.claude/rules/release.md`.
 
+**The desktop app stays on Electron**, not a system webview (Tauri, WebView2), by
+the maintainer's decision of 2026-12-28.
+
 The desktop shell is a **second package** under `desktop/` with its own
 `node_modules`, and needs its own `npm install` before any of this:
 

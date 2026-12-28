@@ -10,6 +10,8 @@
 # system, and two for Linux:
 #   windows  mbrd-Windows-<version>.exe         installs, or unpacks a portable
 #                                               copy (desktop/installer.nsh)
+#            mbrd-Windows-update-<version>-<hash>.exe  two of them, a few MB each,
+#                                               only for the updater
 #   macos    mbrd-mac-universal-<version>.dmg   Apple silicon and Intel
 #   linux    mbrd-linux-x64-<version>.AppImage  runs anywhere, updates itself
 #            mbrd-linux-x64-<version>.deb       Debian and Ubuntu, opens .mbrd
@@ -280,6 +282,12 @@ jobs:
             exit 1
           fi
 
+      # Two installers of a few megabytes, for a copy that already has the parts
+      # they leave out (desktop/scripts/small-updates.mjs). No other system has one.
+      - name: Build the small updates
+        if: matrix.platform == 'win32'
+        run: node scripts/small-updates.mjs
+
       # Straight into the draft, not into artifact storage. The files per
       # system, by extension: nothing else in out/ ships. nullglob so an
       # extension this system does not build expands to nothing rather than to
@@ -467,7 +475,7 @@ jobs:
           # that says which two systems this one is for - and a macOS copy is
           # sent to this page by its own update check, so it is read.
           cat > notes.md <<EOF
-          Every mbrd app, in one place. Pick the file for your system.
+          Every mbrd app, in one place. Pick the file for your system. The mbrd-Windows-update files are for the app's own updates, not for you to download.
 
           | System | Download | Updates |
           |---|---|---|
