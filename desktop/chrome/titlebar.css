@@ -267,5 +267,14 @@ body {
 .panel-item:hover,
 .panel-item:focus-visible { background: var(--paper-2); outline: 0; }
 .panel-item:active { background: var(--paper-3); }
-.panel-key { font-size: var(--t-tiny); color: var(--ink-3); }
+.panel-key { display: flex; align-items: center; gap: 8px; font-size: var(--t-tiny); color: var(--ink-3); }
+.panel-tick {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .panel-sep { height: 1px; margin: 4px 8px; background: var(--rule); }

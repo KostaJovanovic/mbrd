@@ -26,6 +26,7 @@ import { frameOnScreen } from '../canvas/poster.ts';
 import { canEdit, canView, openViewer, openViewerAmong } from '../ui/viewer.ts';
 import { canEditPicture, openDarkroom } from '../ui/darkroom.ts';
 import { resetSize } from '../ui/board-actions.ts';
+import { canOpenOutside, dragOut, openOutside } from '../ui/outside.ts';
 import { isAbort, saveBlob } from '../storage/storage.ts';
 import { isDesktop } from '../platform/platform.ts';
 
@@ -288,6 +289,14 @@ export function itemMetaCommands() {
         toast(`Could not send ${own.name}: ${err instanceof Error ? err.message : String(err)}`, 'error');
       }
     },
+
+    // The desktop's: the file in another program, or carried out of the window.
+    canOpenOutside: (id: string) => canOpenOutside(ownFile(id)),
+    openOutside: (id: string) => {
+      const own = ownFile(id);
+      if (own) void openOutside(id, own);
+    },
+    dragOut: (ids: readonly string[]) => dragOut(ids.flatMap(id => ownFile(id) ?? [])),
 
     // Develop a RAW at full size; the importer only develops at half.
     canDemosaic: (id: string) => {

@@ -472,6 +472,13 @@ async function folder(name: string, parent: string | null): Promise<string> {
 const list = (folderId: string) =>
   query(`${quoted(folderId)} in parents and trashed = false`);
 
+async function find(names: readonly string[]): Promise<(CloudFile & { folder: string })[]> {
+  const files = await listing<CloudFile & { parents?: string[] }>(
+    `(${names.map(name => `name = ${quoted(name)}`).join(' or ')}) and trashed = false`,
+    'id,name,modifiedTime,parents');
+  return files.map(({ parents, ...file }) => ({ ...file, folder: parents?.[0] ?? '' }));
+}
+
 /** Shared links: upload() names no parent, so they sit at the top of My Drive
  *  beside the mbrd folder. Read from Drive, so other machines' show too. */
 async function shared(): Promise<CloudFile[]> {
@@ -606,5 +613,5 @@ export const googleDrive: ShareProvider = {
   signOut,
   upload,
   download,
-  store: { folder, list, put, fetch: fetchFile, trash, shared, purge },
+  store: { folder, list, find, put, fetch: fetchFile, trash, shared, purge },
 };

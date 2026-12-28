@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { derivedFile } from '../web/assets/js/storage/assets.ts';
+import { addFile, derivedFile, getAsset, holdFile } from '../web/assets/js/storage/assets.ts';
 
 const blob = type => new Blob([new Uint8Array(8)], { type });
 
@@ -38,4 +38,14 @@ test('an upper-case type is normalised rather than trusted', () => {
   const shouty = derivedFile(blob('IMAGE/PNG'), 'thumb');
   assert.equal(shouty.type, 'image/png');
   assert.equal(shouty.name, 'thumb.png');
+});
+
+test('a file that came with no type is typed by its name, or a picture gets no cut-out', async () => {
+  // The desktop shell and an AI app hand over bytes and a name.
+  const bare = (name, bytes) => new File([new Uint8Array(bytes)], name);
+  for (const hash of [await addFile(bare('a.JPG', [1])), holdFile(bare('b.jpg', [2]))]) {
+    assert.equal(getAsset(hash).mime, 'image/jpeg');
+    assert.equal(getAsset(hash).blob.type, 'image/jpeg');
+  }
+  assert.equal(getAsset(await addFile(new File([new Uint8Array([3])], 'c.jpg', { type: 'image/png' }))).mime, 'image/png');
 });

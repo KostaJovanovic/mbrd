@@ -49,6 +49,8 @@ import com.getcapacitor.PluginHandle;
 public class BoardActivity extends BridgeActivity {
 
     private static final int ASK_STORAGE = 7001;
+    /** Saved state: the intent it was started with has been acted on. */
+    private static final String TAKEN = "mbrd.intent.taken";
     // manifest.json's paper and the app's ink.
     private static final int PAPER = 0xFFF7F7F7;
     private static final int INK = 0xFF1C1C1C;
@@ -78,6 +80,9 @@ public class BoardActivity extends BridgeActivity {
         registerPlugin(MbrdBoards.class);
         registerPlugin(MbrdAuth.class);
         registerPlugin(MbrdBench.class);
+        // Android starts an app it ended with the intent it first had: a second
+        // "Take photo" as the first photo comes back, or a share landing twice.
+        if (savedInstanceState != null && savedInstanceState.getBoolean(TAKEN)) setIntent(new Intent(Intent.ACTION_MAIN));
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 31 && bridge != null) splash = new MbrdSplash(this, bridge.getWebView());
         setUpInsets();
@@ -114,6 +119,13 @@ public class BoardActivity extends BridgeActivity {
         }
         // Swap the handled intent out, so a restore does not open it twice.
         if (shell.deliver(intent)) setIntent(new Intent(Intent.ACTION_MAIN));
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // The storage screen has no bridge, and still owes its intent to one.
+        outState.putBoolean(TAKEN, bridge != null);
     }
 
     /** From MbrdShell: the page's boot cover can be drawn, and where its word is. */

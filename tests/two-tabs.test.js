@@ -20,7 +20,9 @@ let release = null;
 Object.defineProperty(globalThis.navigator, 'locks', {
   configurable: true,
   value: {
-    request: async (_name, a, b) => {
+    request: async (name, a, b) => {
+      // Only the slot is the other tab's; a change to the shelf takes its turn at once.
+      if (name !== 'mbrd-session') return a();
       if (typeof a === 'function') { release = a; return undefined; }
       return b(null);   // ifAvailable, and the other tab has it
     },

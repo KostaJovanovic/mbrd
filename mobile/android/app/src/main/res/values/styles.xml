@@ -21,4 +21,10 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_word_dark</item>
     </style>
     <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.SplashLight" />
+
+    <!-- Only its question shows, over the home screen (MbrdWidgetPick). -->
+    <style name="AppTheme.Ask" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

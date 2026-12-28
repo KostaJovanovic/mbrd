@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-  addItems, removeItems, restoreItems, byId, board, setBoardMode, setSetting, undo,
+  addItems, removeItems, restoreItems, byId, board, bus, setBoardMode, setSetting, undo,
   stuckTo, stuckFollowers, isRider, isSticky, isPinned, dragRoot,
   serializeBoard, loadBoard, snapshotGeom, applyGeom, commitGeom, unstickItems,
   resettle, ensureTitleCard, TITLE_ID,
@@ -346,6 +346,21 @@ test('a drop restarts the window rather than topping it up', () => {
     assert.equal(isPinned(byId(star.id)), false);
   });
   later(SETTLE_MS + 1, () => assert.equal(isPinned(byId(star.id)), false, 'still inside the new window'));
+});
+
+test('a pinned item dropped elsewhere is loose by the time the drop is painted', () => {
+  // canvas/items.ts draws the pin badge on 'geom', and nothing draws it again.
+  addItems([photo({ x: 0, y: 0, w: 400, h: 400 })]);
+  const [star] = addItems([sticker({ x: 0, y: 0 })]);
+  assert.equal(isPinned(byId(star.id)), true);
+
+  const before = snapshotGeom([star.id]);
+  applyGeom([{ ...before[0], x: 20 }]);
+  let painted = null;
+  const off = bus.on('geom', () => { painted = isPinned(byId(star.id)); });
+  commitGeom('Move', before, [star.id]);
+  off();
+  assert.equal(painted, false);
 });
 
 test('Unstick reaches an item that has not set yet', () => {

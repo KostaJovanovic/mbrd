@@ -11,11 +11,12 @@ import { hasContent } from '../onboarding.ts';
 import {
   boardSafety, exportBoard, lastSaveFailure, newBoard,
   openBoard, packForShare, pushBoardToCloud, saveBlob, shareBoard,
-  startSyncingBoard, stopSyncingBoard, storageBreakdown, storageReport, boardFolder, saveDocument,
+  startSyncingBoard, stopSyncingBoard, takeCloudCopy, storageBreakdown, storageReport, boardFolder, saveDocument,
   transferAll,
 } from '../storage/storage.ts';
 import { shareLinkFor } from '../storage/cloud/provider.ts';
 import type { CloudFile, ShareProvider } from '../storage/cloud/provider.ts';
+import { forgetAllSyncs, keepAll, setKeepAll } from '../storage/cloud/sync.ts';
 import { justDismissed, openAnchored } from '../ui/menu.ts';
 import { SHARE_SITE } from '../storage/cloud/config.ts';
 import { paintPanel } from '../ui/panel.ts';
@@ -82,14 +83,18 @@ function failed(what: string, err: unknown): void {
   toast(`${what}: ${why(err)}`, 'error');
 }
 
+/** A synced board whose copy is not in Drive any more: said, never sent again unasked. */
+export function sayCloudGone(): void {
+  toast('This board was deleted from Google Drive, so it is kept only here now', '',
+    { label: 'Put it back', run: () => { void runSync({ start: true }); } });
+}
+
 // A conflict (another machine wrote since) is asked about: there is no merge.
-async function runSync({ force }: { force: boolean }): Promise<void> {
+async function runSync({ force = false, start = false } = {}): Promise<void> {
   const job = busy('Syncing to Google Drive');
   try {
-    const out = await pushBoardToCloud({
-      force,
-      onProgress: (done, total) => job.step(done, total),
-    });
+    const how = { force, onProgress: (done: number, total: number) => job.step(done, total) };
+    const out = await (start ? startSyncingBoard(how) : pushBoardToCloud(how));
     // Stopped while this waited its turn: nothing to send it to.
     if (!out) return;
     if (out.ok) {
@@ -99,19 +104,27 @@ async function runSync({ force }: { force: boolean }): Promise<void> {
       return;
     }
     job.end();
+    if ('gone' in out) { sayCloudGone(); return; }
+    // Nothing here that is not up there already.
+    if (out.sent && await takeCloudCopy(out.remote)) return;
     const answer = await ask({
-      title: 'This board changed somewhere else',
-      body: `The copy in Drive was written on ${new Date(out.theirs).toLocaleString()}, `
-        + 'which was not from this machine. There is no way to merge two boards (item '
-        + 'positions are absolute), so this is a choice between the two copies.',
-      go: 'Overwrite the cloud copy',
-      cancel: 'Leave it alone',
-      danger: true,
+      title: 'Which copy do you want to keep?',
+      body: `The copy in Google Drive was changed on ${new Date(out.theirs).toLocaleString()} `
+        + 'on another device, and this one is different. If you use the Drive copy, this one '
+        + 'stays in your boards as a separate board. If you keep this one, it replaces the Drive copy.',
+      go: 'Use the Drive copy',
+      keep: 'Keep this one',
+      cancel: 'Not now',
+      danger: false,
     });
-    if (answer === 'go') await runSync({ force: true });
+    if (answer === 'go') await takeCloudCopy(out.remote, { asked: true });
+    if (answer === 'keep') await runSync({ force: true, start });
   } catch (err) {
     failed('Could not sync', err);
-  } finally { job.end(); }
+  } finally {
+    job.end();
+    paintPanel();
+  }
 }
 
 // ~1 min on a typical upstream — warn, but do not refuse.
@@ -428,28 +441,10 @@ export function fileCommands() {
     },
     cloudSync: async () => {
       if (!await confirmEmptyExport()) return;
-      const provider = await signedInDrive();
-      if (!provider) return;
-
-      const job = busy(`Copying the board to ${provider.label}`);
-      try {
-        const out = await startSyncingBoard(provider.id);
-        if (!out.ok) {
-          toast('A copy of this board is already in Drive. Open it from the cloud instead', 'error');
-          return;
-        }
-        toast(`Kept in ${provider.label}: ${out.uploaded} file${out.uploaded === 1 ? '' : 's'} sent`);
-      } catch (err) {
-        failed('Could not copy the board', err);
-      } finally {
-        job.end();
-        paintPanel();
-      }
+      if (await signedInDrive()) await runSync({ start: true });
     },
     cloudPush: async () => {
-      if (!await signedInDrive()) return;
-      await runSync({ force: false });
-      paintPanel();
+      if (await signedInDrive()) await runSync();
     },
     cloudStop: async () => {
       const answer = await ask({
@@ -479,6 +474,7 @@ export function fileCommands() {
         body: 'Every board this app has put in your Drive goes to your Drive trash: the '
           + 'synced copies and the files behind any links you have shared, which stop '
           + 'working. Boards stay on this machine and nothing on screen is touched. '
+          + (keepAll() ? 'Keeping all boards in Drive is turned off. ' : '')
           + 'Nothing else in your Drive can be reached: this app only ever sees what it '
           + 'made itself. Trashed files stay recoverable for thirty days.',
         go: 'Remove them',
@@ -488,9 +484,10 @@ export function fileCommands() {
       if (answer !== 'go') return;
 
       const job = busy(`Clearing ${provider.label}`);
+      // Before, or an edit meanwhile sends a board straight back.
+      setKeepAll(false);
       try {
         const gone = await store.purge((done, total) => job.step(done, total));
-        const { forgetAllSyncs } = await import('../storage/cloud/sync.ts');
         await forgetAllSyncs();
         toast(gone
           ? `Removed ${gone} item${gone === 1 ? '' : 's'} from ${provider.label}. They are in your Drive trash`

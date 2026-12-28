@@ -39,6 +39,23 @@ final class MbrdIcon {
             boolean icon = a.name.equals(DEFAULT) || a.name.startsWith(CHOICE);
             if (icon && !a.name.equals(wanted)) put(ctx, pm, a.name, false);
         }
+        MbrdHome.redraw(ctx);
+    }
+
+    /** The launcher entry that is on: Android shows an icon's rows (MbrdHome) on that one only. */
+    static ComponentName entry(Context ctx) {
+        ComponentName fallback = new ComponentName(ctx.getPackageName(), DEFAULT);
+        try {
+            // Without MATCH_DISABLED_COMPONENTS only the one that is on is listed.
+            ActivityInfo[] on = ctx.getPackageManager()
+                .getPackageInfo(ctx.getPackageName(), PackageManager.GET_ACTIVITIES).activities;
+            if (on != null) for (ActivityInfo a : on) {
+                if (a.name.startsWith(CHOICE)) return new ComponentName(ctx.getPackageName(), a.name);
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            // This app is installed: it is running.
+        }
+        return fallback;
     }
 
     private static void put(Context ctx, PackageManager pm, String name, boolean on) {

@@ -311,6 +311,17 @@ export function serial() {
   };
 }
 
+/** Runs work with no other tab, or window of the desktop app, doing the work of
+ *  the same name: for a value in the store that is read, changed and written. */
+export function acrossTabs<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return work();
+  return new Promise((done, lost) => {
+    // Held until the work is over, whichever way that goes.
+    locks.request(name, () => work().then(done, lost)).catch(lost);
+  });
+}
+
 /** A vendored module, loaded once. A failure is retried from a changed URL:
  *  Chromium caches a failed import(). */
 export function lazyModule<T>(url: () => string, setUp: (mod: any) => T): () => Promise<T> {

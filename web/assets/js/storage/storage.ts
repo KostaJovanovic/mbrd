@@ -18,7 +18,7 @@ import type { LibraryEntry } from './library.ts';
 import {
   board, serializeBoard, loadBoard, markDirty, isDirty, bus, mergeBoard, byId, select,
   defaultBoardTitle, isNotFoundBoard, isBenchBoard, notUsersBoard, hasContent, isDefaultTitle,
-  fileTitle, setFileTitle, atTop, levelSwap, renameBoard, cleanBoardTitle,
+  fileTitle, setFileTitle, atTop, levelSwap, renameBoard, cleanBoardTitle, historyDepth,
 } from '../state.ts';
 import { normalizeBoard } from '../board-schema.ts';
 import { planMerge } from '../merge.ts';
@@ -43,14 +43,20 @@ import {
   resetSessionLatches,
 } from './session.ts';
 import type { PromptOptions } from './session.ts';
-import type { ShareProvider } from './cloud/provider.ts';
-import type { PushOptions } from './cloud/sync.ts';
+import { PROVIDER_IDS } from './cloud/provider.ts';
+import {
+  adoptedRow, forgetSync, isLeftOut, keepAll, noteCurrentSync, noteUnsent, pullBoard, pushBoard, setLeftOut, syncedNow,
+  syncFor, writeSyncRow,
+} from './cloud/sync.ts';
+import type { RemoteBoard } from './cloud/sync.ts';
 
 /** Dialog answer: one of the button names, or null. */
 export type Prompt = (opts: PromptOptions) => Promise<string | null>;
 
 /** Extract error message for toasts. */
-const detailOf = (err: unknown) => String(isRecord(err) ? err.message : undefined);
+const detailOf = (err: unknown) => String(isRecord(err) ? err.message : undefined)
+  // What Electron puts before the shell's own words.
+  .replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
 
 /** The one throw every picker and share sheet makes when it is dismissed. */
 export const isAbort = (err: unknown) => isRecord(err) && err.name === 'AbortError';
@@ -508,6 +514,8 @@ async function replaceWithFile(file: File, ref: DocumentRef | null) {
         return true;
       }
     }
+    // Two windows on one file would write over each other.
+    if (ref?.path && await platform.windows?.show(ref.path)) return true;
     const fate = await askIfNewer(file, file.name, ref);
     if (fate === 'stop') return false;
     let copy = fate === 'copy';
@@ -531,7 +539,8 @@ async function replaceWithFile(file: File, ref: DocumentRef | null) {
         // A file already on the shelf keeps its row; a copy gets its own.
         // Found before the load: nothing may be awaited between the board, its
         // file and its id changing.
-        const id = (copy ? undefined : await rowForFile(ref)) ?? uid('brd');
+        const row = await rowForFile(ref);
+        const id = copy || !row ? copyId(row) : row;
         loadBoard({ ...data, title: titleForOpenedBoard(data.title, file.name, manifest.app) });
         carryShot(thumb);
         // A copy has no file, so the next save makes one rather than writing this.
@@ -594,29 +603,54 @@ export const currentBoardId = () => ensureBoardId();
 /** Whether this board is kept in the cloud; also updates the synchronous mirror
  *  syncedNow() (cloud/sync.ts). */
 export async function boardSyncState() {
-  const { syncFor, noteCurrentSync } = await import('./cloud/sync.ts');
   const row = await syncFor(await ensureBoardId());
   noteCurrentSync(row);
   return row;
 }
+
+/** Whether a board with no copy up there gets one by itself: every board is
+ *  kept, this one is not left out, and there is something on it. */
+export async function startsSyncing() {
+  return keepAll() && !notUsersBoard() && hasContent() && !isLeftOut(await ensureBoardId());
+}
+
+/** Edits this run by board id, for whether a push sent all of them. */
+const changes = new Map<string, number>();
+function noteChanged() {
+  if (notUsersBoard() || !boardId) return;
+  changes.set(boardId, (changes.get(boardId) ?? 0) + 1);
+  void noteUnsent(boardId).catch(err => console.warn('[mbrd] could not note an unsent edit:', err));
+}
+// At the edit, not at the save: a tab closed in between still stores it. Empty
+// stacks are a board arriving (clearHistory()), and what is no step, a setting,
+// is heard at the autosave.
+bus.on('history', () => { const { undo, redo } = historyDepth(); if (undo || redo) noteChanged(); });
+bus.on('autosaved', noteChanged);
+
+type PushAsk = {
+  force?: boolean,
+  /** Asked for by hand: it starts a board that has no copy up there. */
+  start?: boolean,
+  /** Only look for a newer copy, and send what is unsent. */
+  check?: boolean,
+  onProgress?: (done: number, total: number) => void,
+};
 
 /**
  * Push the board on screen. The row is written only after the push lands, and
  * never on a conflict. `force` only after a person said overwrite. One push at
  * a time: two that overlap both pass the conflict check and one wins silently.
  */
-export function pushBoardToCloud(
-  { force = false, onProgress }:
-    { force?: boolean, onProgress?: (done: number, total: number) => void } = {},
-) {
+export function pushBoardToCloud(how: PushAsk = {}) {
   // A plain push that is still waiting will serialise the board when it
   // starts, so a second one behind it would only upload the same board again.
-  if (!force && !onProgress && waitingPush) return waitingPush;
+  const plain = !how.force && !how.start && !how.onProgress;
+  if (plain && waitingPush) return waitingPush;
   const run: ReturnType<typeof pushOnce> = cloudTurn(() => {
     if (waitingPush === run) waitingPush = null;
-    return pushOnce(force, onProgress);
+    return pushOnce(how);
   });
-  if (!force && !onProgress) waitingPush = run;
+  if (plain && !how.check) waitingPush = run;
   return run;
 }
 
@@ -625,51 +659,101 @@ const cloudTurn = serial();
 /** A plain push queued behind another and not started yet, for sharing. */
 let waitingPush: ReturnType<typeof pushOnce> | null = null;
 
-/** Null with no sync row: a push queued behind a Stop must not upload and write
- *  the row back. */
-async function pushOnce(force: boolean, onProgress?: (done: number, total: number) => void) {
+/** The provider a board goes to, signed in, or a throw that says why not. */
+async function cloudFor(providerId: string) {
   const { shareProvider } = await import('./cloud/cloud.ts');
-  const { syncFor } = await import('./cloud/sync.ts');
-  const id = await ensureBoardId();
-  const known = await syncFor(id);
-  if (!known) return null;
-  const provider = shareProvider(known.provider);
+  const provider = shareProvider(providerId);
   if (!provider) throw new Error('that cloud account is not available in this build');
   if (!provider.signedIn()) throw new Error(`sign in to ${provider.label} first`);
-  return pushAndFile(provider, id, { known, force, onProgress });
+  return provider;
 }
 
-/** Push the board on screen, then write its sync row: after the push lands, and
- *  never on a conflict, so the next attempt asks the same question again. */
-async function pushAndFile(provider: ShareProvider, id: string, opts: PushOptions) {
-  const { pushBoard, writeSyncRow, noteCurrentSync } = await import('./cloud/sync.ts');
-  await settled();
-  const out = await pushBoard(provider, id, await realIds(serializeBoard()), opts);
+/** The board's title and picture, for the other devices' lists. Drawn only for
+ *  a board that has no picture yet. */
+async function cardOf(id: string) {
+  const thumb = shot?.url ?? (await libraryIndex()).find(e => e.id === id)?.thumb ?? await takeThumb();
+  return { title: fileTitle(), thumb };
+}
+
+/** Null for a board that is not to be kept: a push queued behind a Stop must not
+ *  upload and write the row back. */
+async function pushOnce({ force, start, check, onProgress }: PushAsk) {
+  if (notUsersBoard()) return null;
+  // Behind any board still arriving, and read together: a swap in between would
+  // send one board under another's id.
+  const it = await oneDoor(async () => {
+    const id = await ensureBoardId();
+    const known = await syncFor(id);
+    if (!known && !start && !(await startsSyncing())) return null;
+    const card = await cardOf(id);
+    await settled();
+    const was = changes.get(id);
+    return { id, known, card, was, data: await realIds(serializeBoard()) };
+  });
+  if (!it) return null;
+  const { id, known, card } = it;
+  const provider = await cloudFor(known?.provider ?? PROVIDER_IDS[0]);
+  const out = await pushBoard(provider, id, it.data, { known, force, check, card, onProgress });
+  // Only once it landed, and never on a conflict, so the next asks again.
   if (out.ok) {
-    await writeSyncRow(id, out.row);
-    noteCurrentSync(out.row);
+    const row = { ...out.row, sent: out.row.sent && changes.get(id) === it.was };
+    await writeSyncRow(id, row);
+    if (id === boardId) noteCurrentSync(row);
+  } else if ('gone' in out) {
+    await dropSync(id);
   }
   return out;
 }
 
-/** What is already up there stays. In turn with the pushes, or one in flight
- *  lands after it and writes the row back. */
+/** What is already up there stays. With every board kept, this one is left out,
+ *  or its next edit would send it again. */
+async function dropSync(id: string) {
+  if (keepAll()) setLeftOut(id, true);
+  await forgetSync(id);
+  if (id === boardId) noteCurrentSync(null);
+}
+
+/** Keep the board on screen up there from now on, one left out before included. */
+export async function startSyncingBoard(how: PushAsk = {}) {
+  setLeftOut(await ensureBoardId(), false);
+  return pushBoardToCloud({ ...how, start: true });
+}
+
+/** In turn with the pushes, or one in flight lands after it and writes the row
+ *  back. */
 export function stopSyncingBoard(): Promise<void> {
   // Queued before anything is awaited, so a push asked for after it waits behind it.
+  return cloudTurn(async () => dropSync(await ensureBoardId()));
+}
+
+/** Leave a board on the list out of Drive, or let it in again: it goes up the
+ *  next time it is opened. */
+export async function leaveOutOfCloud(b: LibraryEntry, out: boolean) {
+  let id = b.id;
+  // A file with no row yet gets one, or opening it would give it an id not left out.
+  if (id.startsWith(FILE_ID)) {
+    id = uid('brd');
+    await putLibraryBoard(id, null, { title: b.title, at: b.at, thumb: b.thumb, path: b.path });
+  }
+  setLeftOut(id, out);
+  if (out) await cloudTurn(() => dropSync(id));
+}
+
+/** Move a board's copy up there to the trash. In turn with the pushes, as a
+ *  Stop is. */
+export function deleteCloudBoard(id: string, cloudFolder: string): Promise<void> {
   return cloudTurn(async () => {
-    const { forgetSync, noteCurrentSync } = await import('./cloud/sync.ts');
-    await forgetSync(await ensureBoardId());
-    noteCurrentSync(null);
+    const { store } = await cloudFor(PROVIDER_IDS[0]);
+    await store?.trash(cloudFolder);
+    await forgetSync(id);
   });
 }
 
-/** Writes the row (the push reads its provider), then pushes. A first push that
- *  fails leaves no row. */
-export async function startSyncingBoard(providerId: string) {
-  const { shareProvider } = await import('./cloud/cloud.ts');
-  const provider = shareProvider(providerId);
-  if (!provider) throw new Error('that cloud account is not available in this build');
-  return cloudTurn(async () => pushAndFile(provider, await ensureBoardId(), { known: null }));
+/** An id for a copy of a board, left out of the cloud as the board itself is. */
+function copyId(from: string | null | undefined) {
+  const id = uid('brd');
+  if (from && isLeftOut(from)) setLeftOut(id, true);
+  return id;
 }
 
 /**
@@ -677,14 +761,33 @@ export async function startSyncingBoard(providerId: string) {
  * The pull is inside the transaction: pullBoard() registers what it downloads
  * through putAsset(), into the store that must survive.
  */
-export function openCloudBoard(remote: { boardId: string, folder: string, modifiedTime: string }) {
+export function openCloudBoard(remote: RemoteBoard) {
   return swapTurn(() => replaceWithCloud(remote));
 }
 
-async function replaceWithCloud(remote: { boardId: string, folder: string, modifiedTime: string }) {
+/**
+ * The newer copy of the board on screen, taken in its place: the same board, in
+ * the same file. Unasked only while nothing here is unsent. `asked` after a
+ * person chose it, and what was here is then kept as a board of its own.
+ */
+export function takeCloudCopy(remote: RemoteBoard, { asked = false } = {}) {
+  return swapTurn(async () => (boardId === remote.boardId ? replaceWithCloud(remote, asked ? 'keep' : 'unless-edited') : false));
+}
+
+/** True while such a copy loads: the same board, so the view stays where it is. */
+let refreshing = false;
+export const isRefresh = () => refreshing;
+
+/** What was on screen, beside the board that replaces it. */
+async function keepBeside(id: string) {
+  const blob = doc?.path ? await platform.files.read(doc) : await getLibraryBoard(id);
+  if (!blob) throw new Error('what is here could not be kept first');
+  await fileNewBoard(copyId(id), blob, `${fileTitle()} (before Drive)`, shot?.url);
+}
+
+async function replaceWithCloud(remote: RemoteBoard, over?: 'keep' | 'unless-edited') {
   const { shareProvider } = await import('./cloud/cloud.ts');
-  const { pullBoard, adoptedRow, writeSyncRow, noteCurrentSync } = await import('./cloud/sync.ts');
-  const provider = shareProvider('gdrive');
+  const provider = shareProvider(PROVIDER_IDS[0]);
   if (!provider) throw new Error('that cloud account is not available in this build');
 
   try {
@@ -699,6 +802,10 @@ async function replaceWithCloud(remote: { boardId: string, folder: string, modif
     const job = busy('Fetching the board', { onCancel: () => stop() });
     let pulledAt: string | null = null;
     try {
+      // Asked here, with no more edits let in: one made since the look is unsent.
+      // And a file changed elsewhere has made this another board (writeDocument()).
+      if (over && (boardId !== remote.boardId || (over === 'unless-edited' && !syncedNow()?.sent))) return false;
+      if (over === 'keep') await keepBeside(remote.boardId);
       await withFreshAssets(async stash => {
         const pulled = await Promise.race([stopped, pullBoard(provider, remote, {
           onProgress: (done, total) => job.step(done, total),
@@ -708,7 +815,9 @@ async function replaceWithCloud(remote: { boardId: string, folder: string, modif
         pulledAt = pulled.seen;
         // Raw: loadBoard() normalises, and a second pass reads a normalised
         // board as a file with no settings, look or timeline.
-        loadBoard(pulled.board);
+        refreshing = !!over;
+        try { loadBoard(pulled.board); } finally { refreshing = false; }
+        if (over) return;
         doc = null;
         created = null;
         // Take the remote's id: the cloud folder is named for it.
@@ -721,19 +830,17 @@ async function replaceWithCloud(remote: { boardId: string, folder: string, modif
       // Failed or not: the board that stayed has to go on saving too.
       resetSessionLatches();
     }
-    // Only once the board is on screen: a failed load must not record a current
-    // copy, or the next push overwrites the remote.
-    if (pulledAt) {
+    // Stored first: a file of its own in the boards folder, as every board has in
+    // the apps, or the browser's slot. The row says this device holds that copy,
+    // and an older board read back under it would be pushed over the newer one.
+    if (over && folder) markDirty();
+    const kept = await (folder ? saveDocument() : autosave()).catch(() => false);
+    if (pulledAt && kept) {
       const row = adoptedRow(provider, remote, pulledAt);
-      // In turn with the pushes, which read and write the same table.
-      await cloudTurn(async () => {
-        await writeSyncRow(remote.boardId, row);
-        noteCurrentSync(row);
-      });
+      await writeSyncRow(remote.boardId, row);
+      if (boardId === remote.boardId) noteCurrentSync(row);
     }
-    // A file of its own in the boards folder, as every board has on the desktop.
-    if (folder) await saveDocument();
-    toast('Opened the cloud copy');
+    toast(over ? 'Updated from ' + provider.label : 'Opened the cloud copy');
     return true;
   } catch (err) {
     // An abort is Stop on the busy strip.
@@ -1121,6 +1228,8 @@ async function replaceWithRow(id: string) {
       row?.path ? { name: fileNameOf(row.path), path: row.path } : null;
     let file: File;
     if (ref) {
+      // In another window: that one comes forward, and the board here stays.
+      if (row?.path && await platform.windows?.show(row.path)) return true;
       // A moved file says so plainly; the row stays, and Locate repairs it.
       if (!(await platform.files.exists(ref))) {
         // The repair on the message itself, and the board opened once it is found.
@@ -1150,7 +1259,7 @@ async function replaceWithRow(id: string) {
       // renames and writes whatever `doc` names.
       doc = copy ? null : ref;
       seen = seenAs(doc, file);
-      const idKept = setCurrentBoardId(copy ? uid('brd') : id);
+      const idKept = setCurrentBoardId(copy ? copyId(id) : id);
       reportDocument();
       // The row's name wins: renames, "copy" and version dates are written on
       // the row only. Dirty, so the next write puts it in the file.
@@ -1379,7 +1488,7 @@ export async function duplicateLibraryBoard(id: string) {
     const title = `${row?.title || (path ? titleFromFileName(fileNameOf(path)) : 'Untitled board')} copy`;
     const blob = path ? await platform.files.read({ name: fileNameOf(path), path }) : await getLibraryBoard(id);
     if (!blob) { toast('That board has nothing on the shelf to copy', 'error'); return false; }
-    await fileNewBoard(uid('brd'), blob, title, row?.thumb);
+    await fileNewBoard(copyId(id), blob, title, row?.thumb);
     toast(`Made ${title}`);
     return true;
   } catch (err) {
@@ -1495,7 +1604,7 @@ export async function openBoardVersion(b: BoardEntry, v: BoardVersion, when: str
       : await getSnapshot(v.path);
     if (!blob) { toast('That earlier version has gone', 'error'); return false; }
     const title = `${b.title || 'Untitled board'} (${when})`;
-    const id = uid('brd');
+    const id = copyId(b.id);
     await fileNewBoard(id, blob, title, b.thumb);
     return await switchBoard(id);
   } catch (err) {
@@ -1756,7 +1865,7 @@ function writeDocument(): Promise<boolean> {
           // a new one beside it, made below.
           const theirs = doc.name;
           doc = null;
-          const idKept = setCurrentBoardId(uid('brd'));
+          const idKept = setCurrentBoardId(copyId(boardId));
           toast(`${theirs} was changed by another program or computer. That file is left as it is, `
             + 'and the board here is saved as a new one beside it', 'error');
           await idKept;
@@ -1965,7 +2074,14 @@ async function reopenFile(path: string): Promise<boolean> {
     // A newer mbrd may have saved it. Opened as a copy or not at all, this run
     // must leave its row.
     const fate = await askIfNewer(file, ref.name, ref);
-    if (fate !== 'open') await setCurrentBoardId(uid('brd'));
+    if (fate !== 'open') await setCurrentBoardId(copyId(await rowForFile(ref)));
+    // The id kept in the store may be another window's board's: only one that no
+    // row has taken can be this file's.
+    else {
+      const id = await rowForFile(ref);
+      if (id) await setCurrentBoardId(id);
+      else if (await hasLibraryBoard(await ensureBoardId())) await setCurrentBoardId(uid('brd'));
+    }
     if (fate === 'stop') return false;
     let copy = fate === 'copy';
     await withFreshAssets(async () => {
@@ -1973,7 +2089,7 @@ async function reopenFile(path: string): Promise<boolean> {
       loadBoard(data);
       if (!copy && newerWriter(manifest.app)) {
         copy = true;
-        await setCurrentBoardId(uid('brd'));
+        await setCurrentBoardId(copyId(await ensureBoardId()));
         toast(copyNote(ref.name, manifest.app));
       }
       carryShot(thumb);
@@ -1995,6 +2111,13 @@ async function reopenFile(path: string): Promise<boolean> {
   }
 }
 
+/** Another window, on a board file or on a new board. Not before this window's
+ *  start has moved its boards into the folder, or the two would do it at once. */
+export async function openWindow(path?: string): Promise<void> {
+  await adopted;
+  await platform.windows?.open(path);
+}
+
 /** Open a board in the folder that has no shelf row yet. */
 async function openBoardFile(path: string) {
   const ref: DocumentRef = { name: fileNameOf(path), path };
@@ -2011,8 +2134,10 @@ async function openBoardFile(path: string) {
 
 /** One board in the list: a shelf row, or a file in the folder with no row yet.
  *  `online` as FolderBoard's. `newer`: another computer wrote the file since the
- *  row, so the row's picture is out of date. */
-export type BoardEntry = LibraryEntry & { current: boolean, inFolder: boolean, online?: boolean, newer?: boolean };
+ *  row, so the row's picture is out of date. `elsewhere`: on screen in another window. */
+export type BoardEntry = LibraryEntry & {
+  current: boolean, inFolder: boolean, online?: boolean, newer?: boolean, elsewhere?: boolean,
+};
 
 /** Paths compared without case, slash direction or the slash a drive ends in.
  *  Windows and macOS match names without case, and one board listed twice is
@@ -2032,6 +2157,7 @@ export async function listBoards(): Promise<BoardEntry[]> {
   const homes = new Set((listing.folders ?? [listing.folder]).map(pathKey));
   const within = (path: string) => homes.has(pathKey(folderOf(path)));
   const files = new Map(listing.files.map(f => [pathKey(f.path), f]));
+  const others = new Set((await platform.windows?.others() ?? []).map(pathKey));
   const seen = new Set<string>();
   const out: BoardEntry[] = [];
   for (const row of rows) {
@@ -2040,20 +2166,21 @@ export async function listBoards(): Promise<BoardEntry[]> {
     // Two rows for one file, from before a reopen found its row: the newer one.
     if (seen.has(key)) continue;
     seen.add(key);
-    if (within(row.path) && !files.has(key) && !row.current) {
+    const elsewhere = others.has(key);
+    if (within(row.path) && !files.has(key) && !row.current && !elsewhere) {
       await removeLibraryBoard(row.id).catch(() => {});
       continue;
     }
     const file = files.get(key);
     // A row is stamped just after its own write, so a later file is not ours.
     const newer = !!file && !row.current && file.at > row.at;
-    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, newer });
+    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, newer, elsewhere });
   }
   for (const [key, f] of files) {
     if (seen.has(key)) continue;
     out.push({
       id: FILE_ID + f.path, title: titleFromFileName(f.name), at: f.at, thumb: null,
-      path: f.path, current: false, inFolder: true, online: f.online,
+      path: f.path, current: false, inFolder: true, online: f.online, elsewhere: others.has(key),
     });
   }
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));

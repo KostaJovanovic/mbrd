@@ -3,4 +3,7 @@
     <!-- The app's paper, behind the word on the start screen. -->
     <color name="splash_paper">#F7F7F7</color>
     <color name="splash_paper_dark">#171717</color>
+    <!-- The widget of a board with no picture yet: tokens.css's card and ink. -->
+    <color name="widget_paper">#FFFFFF</color>
+    <color name="widget_ink">#1C1C1C</color>
 </resources>

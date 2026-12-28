@@ -207,6 +207,29 @@ function showPin(el: HTMLElement, why: 'is-pinned' | 'is-pin-sel', on: boolean) 
   el.append(btn);
 }
 
+/** What holdBadges() has written on, to be cleared when the view rests. */
+const heldBadges = new Set<HTMLElement>();
+
+/** Keep the corner badges one size on screen while the board is zoomed: --iz is
+ *  written only when the view settles. The rings too, for the gap they leave. */
+function holdBadges() {
+  const k = vp!.moving ? 1 / (vp!.zoom * vp!._iz) : 1;
+  if (Math.abs(k - 1) < 0.001) {
+    for (const el of heldBadges) el.style.removeProperty('--badge-k');
+    heldBadges.clear();
+    return;
+  }
+  for (const id of lastHoverId ? [...selection, lastHoverId] : selection) {
+    const el = nodes.get(id);
+    if (!el || !(el.hasAttribute('data-locked') || el.matches('.is-pinned, .is-pin-sel'))) continue;
+    for (const part of [...el.querySelectorAll<HTMLElement>(':scope > .item-badge'), rings.get(id)]) {
+      if (!part) continue;
+      part.style.setProperty('--badge-k', k.toFixed(4));
+      heldBadges.add(part);
+    }
+  }
+}
+
 /** An item's box in the cull index: the circumscribed square, matching sync()'s
  *  precise test, so a turned card is never dropped early. */
 const cullBox = (item: Item) => {
@@ -362,6 +385,7 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   vp.onChange(() => {
     if (!vp!.moving) { refreshRings(); gripsNear(); }
     else for (const ring of rings.values()) oweMarks(ring);
+    holdBadges();
     if (!cullProfile.on) { syncView(); placePlaceholders(vp!); resnap(); return; }
     const t = performance.now();
     syncView();

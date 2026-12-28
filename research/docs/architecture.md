@@ -1768,6 +1768,29 @@ Every check lives on the far side of the bridge (`desktop/files.ts`,
 `MbrdFiles.java`), never in the page: a crafted file that finds an XSS can call
 the bridge directly, so the page is never trusted to name a path.
 
+### What only the desktop does
+
+- **Windows.** Each window is a `Shell` in `desktop/main.ts`, with its own board,
+  bar and unsaved state, and `shells[0]` is the one used last. A board is open in
+  one window at most: opening it again brings its window forward, and renaming,
+  moving, binning or saving over it from another window is refused. The windows
+  share one store, so a list kept there is changed under `acrossTabs()`
+  (`util.ts`), as two browser tabs do it, and a page asks `windows.mine()` which
+  board is its own before it reads the session.
+- **Stay on top, see-through, click through** (`desktop/float.ts`). None is kept
+  for the next start. A window that lets clicks through cannot be clicked to
+  bring it back, so it is only let through once a system-wide shortcut to undo it
+  is registered.
+- **Cards and other programs** (`desktop/outside.ts`). A card dragged out, or
+  opened elsewhere, is a copy in `outside/` in the data folder, kept for a week.
+  The folder of an opened one is watched, and a save there replaces the card's
+  file (`ui/outside.ts`). A save made while mbrd is closed is not brought in.
+- **Watched folders** (`desktop/watched.ts`) are kept in `watched-folders.json` in
+  the data folder, by board and fence. They are not in the `.mbrd` file, because a
+  path means nothing on another computer.
+- **Recent boards** on the taskbar icon or the Dock (`desktop/recent.ts`), for an
+  installed copy only.
+
 ### AI apps (the MCP server)
 
 The desktop app lets an AI app such as Claude work on the open board, over the
@@ -1796,6 +1819,20 @@ the app's own question instead. No answer in five minutes is a no.
 
 Left out on purpose: Clear everything, signing in and out of Drive, updates, and
 the switch itself. A picture at a web address is not fetched.
+
+**On the website the same tools go to an AI built into the browser** (WebMCP,
+`platform/webmcp.ts`), registered as the page loads and with no switch, by the
+maintainer's decision of 2026-12-28: the browser is what lets its AI in. The
+calls run through `ui/mcp.ts` too, so the same ones wait for a yes. A page cannot
+read a file by its path, so the arguments that name one are taken off, and `look`
+is left out, because WebMCP cannot hand over a picture yet. The shells never
+register them.
+
+`web/.well-known/` tells agents what is here: `ai-catalog.json`, linked from the
+home page's `Link` header, and one skill, `agent-skills/mbrd/SKILL.md`. An edit to
+the skill needs its new sha256 in `agent-skills/index.json`
+(`tests/agent-files.test.js`). There is no API catalog, MCP server card or DNS-AID
+record, because mbrd has no online API or agent for them to name.
 
 ### `desktop/package.json`
 
@@ -1855,8 +1892,9 @@ person using the app. A new one is a sentence there in the same commit:
   (`matte-models.ts`, about 220 MB) at the first cut-out in the desktop app,
   and keeps it. No picture is sent.
 - `storage/cloud/` talks to Google Drive, once the person connects it or opens
-  a share link: Share link uploads a board, and Save to cloud keeps one there
-  and uploads it after each autosave. Sign-in is a navigation to Google's page.
+  a share link: Share link uploads a board, and Save to cloud, or Keep all
+  boards in Drive, keeps one there, uploads it after each autosave and looks for a
+  newer copy when it is opened or come back to. Sign-in is a navigation to Google's page.
 - The update checks: `ui/web-update.ts` asks the site's own host for a new
   service worker every fifteen minutes and on a return to the tab;
   `desktop/updates.ts` and `MbrdUpdate.java` ask GitHub's API for the latest

@@ -4,8 +4,9 @@
 
 import { appendZip, lanes, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
-import { getAsset, putAsset, realIds } from './assets.ts';
+import { getAsset, mimeFor, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
+export { mimeFor } from './assets.ts';
 import { fromBase64, toBase64 } from '../bytes.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
@@ -926,22 +927,4 @@ function shouldCompress(mime: string, ext: string) {
   if (SELF_COMPRESSED_EXT.has(lower)) return false;
   if (mime && ALREADY_COMPRESSED.test(mime)) return false;
   return true;
-}
-
-// MIME rebuilt from extension on unpack — ZIP does not carry MIME types.
-const MIME_BY_EXT: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
-  webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon',
-  svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic',
-  mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
-  ogv: 'video/ogg', mkv: 'video/x-matroska',
-  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg',
-  flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac', opus: 'audio/opus',
-  txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json',
-  xml: 'application/xml', html: 'text/html', css: 'text/css', js: 'text/javascript',
-  pdf: 'application/pdf', zip: 'application/zip',
-};
-
-export function mimeFor(ext: string) {
-  return MIME_BY_EXT[(ext || '').toLowerCase()] || '';
 }

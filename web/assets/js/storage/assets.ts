@@ -44,6 +44,31 @@ export function assetURL(hash: string): string | null {
 /** assetURL() for a hash read off a board, which may be anything. */
 export const urlOf = (hash: unknown): string | null => (typeof hash === 'string' ? assetURL(hash) : null);
 
+// For a file that came with no type: out of a ZIP, or from the desktop shell.
+const MIME_BY_EXT: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon',
+  svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic',
+  mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+  ogv: 'video/ogg', mkv: 'video/x-matroska',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg',
+  flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac', opus: 'audio/opus',
+  txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json',
+  xml: 'application/xml', html: 'text/html', css: 'text/css', js: 'text/javascript',
+  pdf: 'application/pdf', zip: 'application/zip',
+};
+
+export function mimeFor(ext: string) {
+  return MIME_BY_EXT[(ext || '').toLowerCase()] || '';
+}
+
+/** The file with a type, without which no small, cropped or cut-out copy is made
+ *  of a picture. slice() relabels it without copying bytes. */
+const typed = (file: File): Blob => {
+  const mime = file.type || mimeFor(extOf(file.name));
+  return mime === file.type ? file : file.slice(0, file.size, mime);
+};
+
 // Register a blob under a known hash (used by .mbrd unpack).
 export function putAsset(id: string, blob: Blob, meta: AssetMeta = {}): Asset {
   // A clipboard may still name the stand-in a file was held under.
@@ -82,7 +107,7 @@ const real = (id: string) => (known.size ? known.get(id) ?? id : id);
 export function holdFile(file: File, preview: Blob | null = null): string {
   const id = HELD + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');
   held.set(id, { preview: preview && URL.createObjectURL(preview) });
-  putAsset(id, file, { mime: file.type, ext: extOf(file.name), name: file.name });
+  putAsset(id, typed(file), { ext: extOf(file.name), name: file.name });
   return id;
 }
 
@@ -132,15 +157,7 @@ export async function addFile(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
   const hash = await sha256(buf);
   if (!store.has(hash)) {
-    const ext = extOf(file.name);
-    // SVG blob URLs need an explicit MIME or <img> will not render them.
-    const mime = file.type || (ext === 'svg' ? 'image/svg+xml' : '');
-    // slice() relabels the MIME without copying bytes (unlike new Blob([buf])).
-    putAsset(hash, mime === file.type ? file : file.slice(0, file.size, mime), {
-      mime,
-      ext,
-      name: file.name,
-    });
+    putAsset(hash, typed(file), { ext: extOf(file.name), name: file.name });
   }
   return hash;
 }

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the FileProvider may hand out: only the folder MbrdShell.share()
-     stages a shared file in. Wider paths would let the provider name any
-     file on shared storage or in the cache. -->
+<!-- What the FileProvider may hand out: the folder MbrdShell.share() stages a
+     shared file in, and the one the camera app writes a photo into
+     (MbrdChromeClient). Wider paths would let the provider name any file on
+     shared storage or in the cache. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="share" path="mbrd-share/" />
+    <cache-path name="camera" path="mbrd-camera/" />
 </paths>

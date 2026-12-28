@@ -24,7 +24,8 @@ files:
 # Beside the app and not inside the asar: ffmpeg is run and onnxruntime reads its
 # model by path, and the protocol handler finds web/ as `../web` from app.asar
 # (extraFiles would put it one level higher). `_headers` must be in the copy: the
-# handler reads the CSP from it. Left out: the benches, sw.js and the source map.
+# handler reads the CSP from it. Left out: the benches, sw.js, the source map
+# and .well-known, which is the website's word to AI agents.
 extraResources:
   - from: ../web
     to: web
@@ -34,6 +35,8 @@ extraResources:
       - '!assets/lab-*.js'
       - '!assets/app.js.map'
       - '!sw.js'
+      - '!.well-known'
+      - '!.well-known/**'
   - from: resources/ffmpeg
     to: ffmpeg
     filter: ['**/*']
@@ -87,6 +90,10 @@ mac:
       arch: universal
   icon: icons/icon.icns
   category: public.app-category.graphics-design
+  # What macOS says when it asks for the microphone. Without it a voice note
+  # closes the app instead of asking.
+  extendInfo:
+    NSMicrophoneUsageDescription: mbrd records voice notes for your board.
   # .mbrd belongs to this app on macOS, where the bundle declares it. Under
   # mac: and not at the top level, because electron-builder hands a top-level
   # list to every platform, and on Windows installer.nsh registers .mbrd itself,

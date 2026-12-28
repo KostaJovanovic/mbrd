@@ -432,6 +432,20 @@ public class MbrdFiles extends Plugin {
         return described(withExtension(name, mime), "", token(new Handed(null, uri)));
     }
 
+    /** A board in this run's folder, by the name MbrdHome gave a row or a widget.
+     *  Null when it has gone, or is no such board. */
+    static JSObject folderBoard(String name) throws IOException {
+        File dir = MbrdRoot.boards().getCanonicalFile();
+        File file = new File(dir, name).getCanonicalFile();
+        if (!MbrdNames.isFolderBoard(dir, file) || !file.isFile()) return null;
+        return fileResult(file).getJSObject("file");
+    }
+
+    /** A photo just taken (MbrdChromeClient). No path: it is no board to save to. */
+    static JSObject photo(File file) {
+        return described(file.getName(), "", token(new Handed(file, null)));
+    }
+
     /** import/drop.ts sorts a file by its extension, and a gallery can hand
      *  over a name with none. */
     private static String withExtension(String name, String mime) {

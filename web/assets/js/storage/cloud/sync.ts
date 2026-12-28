@@ -5,8 +5,9 @@
 import { idbGet, idbSet } from '../idb.ts';
 import { getAsset, putAsset } from '../assets.ts';
 import { boardAssetHashes, mimeFor } from '../mbrd.ts';
-import { isHash } from '../../util.ts';
+import { acrossTabs, isHash, isRecord, serial } from '../../util.ts';
 import { sha256 } from '../../crypto.ts';
+import { readPref, readPrefJSON, writePref } from '../../prefs.ts';
 
 import type { Asset } from '../assets.ts';
 import type { PackedBoard } from '../mbrd.ts';
@@ -17,6 +18,9 @@ const APP_FOLDER = 'mbrd';
 
 /** The board itself, inside its folder. One name, read from two directions. */
 const BOARD_FILE = 'board.json';
+
+/** The board's title and picture beside it, for another device's board list. */
+const CARD_FILE = 'card.json';
 
 /** Where the per-board bookkeeping lives in `kv`. */
 const SYNC_KEY = 'cloud-sync';
@@ -31,9 +35,36 @@ export interface BoardSync {
   seen: string | null;
   /** Local push timestamp, for "synced 3m ago". */
   at: number;
+  /** Every edit made here is in the copy up there, so a newer one may replace
+   *  this board unasked. Absent on a row from before the key: not known, so no. */
+  sent?: boolean;
+  /** Hash of the card.json last written, so it is sent only when it changes. */
+  card?: string;
 }
 
 type SyncTable = Record<string, BoardSync>;
+
+// ---------------------------------------------------------------------------
+// Which boards are kept: each one asked for, or all of them but those left out.
+// Preferences of this device, like the sign-in, and read synchronously.
+// ---------------------------------------------------------------------------
+
+const ALL_KEY = 'mbrd.cloud.all';
+const OUT_KEY = 'mbrd.cloud.out';
+
+export const keepAll = () => readPref(ALL_KEY) === '1';
+export const setKeepAll = (on: boolean) => writePref(ALL_KEY, on ? '1' : '0');
+
+const outList = (): unknown[] => {
+  const kept = readPrefJSON(OUT_KEY);
+  return Array.isArray(kept) ? kept : [];
+};
+export const isLeftOut = (boardId: string) => outList().includes(boardId);
+export function setLeftOut(boardId: string, out: boolean): void {
+  if (isLeftOut(boardId) === out) return;
+  const rest = outList().filter(id => id !== boardId);
+  writePref(OUT_KEY, JSON.stringify(out ? [...rest, boardId] : rest));
+}
 
 /** Everything this browser knows about synced boards. Never throws. */
 export async function syncTable(): Promise<SyncTable> {
@@ -63,12 +94,32 @@ export function noteCurrentSync(row: BoardSync | null): void {
   current = row;
 }
 
+const queue = serial();
+/** One change to the table at a time, in every tab and window: each reads it
+ *  whole and writes it back. */
+const inTurn = <T>(work: () => Promise<T>) => queue(() => acrossTabs('mbrd-cloud-sync', work));
+
 /** Write a sync row. Called after the board is on screen — a failed load must not leave a stale row. */
-export async function writeSyncRow(boardId: string, row: BoardSync | null): Promise<void> {
-  const table = await syncTable();
-  if (row) table[boardId] = row;
-  else delete table[boardId];
-  await idbSet('kv', SYNC_KEY, table);
+export function writeSyncRow(boardId: string, row: BoardSync | null): Promise<void> {
+  return inTurn(async () => {
+    const table = await syncTable();
+    if (row) table[boardId] = row;
+    else delete table[boardId];
+    await idbSet('kv', SYNC_KEY, table);
+  });
+}
+
+/** An edit to the board on screen. The mirror at once, for a pull about to
+ *  replace the board; the row behind it, for the next start. */
+export async function noteUnsent(boardId: string): Promise<void> {
+  if (current && !current.sent) return;
+  if (current) current = { ...current, sent: false };
+  await inTurn(async () => {
+    const table = await syncTable();
+    if (!table[boardId]?.sent) return;
+    table[boardId] = { ...table[boardId], sent: false };
+    await idbSet('kv', SYNC_KEY, table);
+  });
 }
 
 /** What the automatic push saw when it stopped: the row's push stamp and the sign-in. */
@@ -82,7 +133,7 @@ export interface SyncStop {
  * gesture: a push that landed since (Sync now, or Sync off and on) moves the
  * row's `at`, and a sign-in that the stop did not have is a reconnect.
  */
-export function syncResumes(stop: SyncStop, at: number, signedIn: boolean): boolean {
+export function syncResumes(stop: SyncStop, at: number | null, signedIn: boolean): boolean {
   return at !== stop.at || (signedIn && !stop.signedIn);
 }
 
@@ -93,7 +144,7 @@ export async function forgetSync(boardId: string): Promise<void> {
 
 /** Clear all sync bookkeeping. Must run after the remote purge — this table is the recovery record. */
 export async function forgetAllSyncs(): Promise<void> {
-  await idbSet('kv', SYNC_KEY, {});
+  await inTurn(() => idbSet('kv', SYNC_KEY, {}));
   noteCurrentSync(null);
 }
 
@@ -118,14 +169,28 @@ export interface SyncProgress {
 
 const noProgress: SyncProgress = () => {};
 
-export type PushOptions = { known?: BoardSync | null, force?: boolean, onProgress?: SyncProgress };
+/** How a board looks on another device's list. `thumb` is a data URL. */
+export interface BoardCard {
+  title: string;
+  thumb: string | null;
+}
+
+export type PushOptions = {
+  known?: BoardSync | null, force?: boolean, onProgress?: SyncProgress,
+  /** Only look: a board with nothing unsent is not uploaded again. */
+  check?: boolean,
+  card?: BoardCard | null,
+};
 
 /** Push result. Row returned (not written) to keep this testable without a browser. */
 export type SyncOutcome =
   /** `removed` counts old assets the board no longer names, moved to the trash. */
   | { ok: true, uploaded: number, removed: number, row: BoardSync }
-  /** Remote was modified by another machine. Caller asks user, then retries with `force`. */
-  | { ok: false, conflict: true, theirs: string };
+  /** Remote was modified by another machine. With nothing unsent here the caller
+   *  takes it; else it asks, and `force` overwrites. */
+  | { ok: false, conflict: true, theirs: string, remote: RemoteBoard, sent: boolean }
+  /** Kept there before and gone since: deleted from another device, or by hand. */
+  | { ok: false, gone: true };
 
 /** Unwrap provider.store or throw naming the service. */
 function storeOf(provider: ShareProvider) {
@@ -142,7 +207,7 @@ export async function pushBoard(
   provider: ShareProvider,
   boardId: string,
   data: PackedBoard,
-  { known = null, force = false, onProgress = noProgress }: PushOptions = {},
+  { known = null, force = false, onProgress = noProgress, check = false, card = null }: PushOptions = {},
 ): Promise<SyncOutcome> {
   const store = storeOf(provider);
 
@@ -166,7 +231,25 @@ export async function pushBoard(
 
   // Conflict: modifiedTime differs from what we last saw (or never pushed from here).
   if (!force && remote && remote.modifiedTime !== known?.seen) {
-    return { ok: false, conflict: true, theirs: remote.modifiedTime };
+    return {
+      ok: false, conflict: true, theirs: remote.modifiedTime, sent: !!known?.sent,
+      remote: { boardId, folder, modifiedTime: remote.modifiedTime },
+    };
+  }
+  // Never made again unasked, or one device brings back what another deleted.
+  if (!force && !remote && known?.seen) return { ok: false, gone: true };
+
+  // The card goes before the board: a failure past board.json reads as somebody
+  // else's edit at the next push.
+  const cardText = card && JSON.stringify(card);
+  const cardSum = cardText ? await sha256(new TextEncoder().encode(cardText)) : known?.card;
+  const putCard = async () => {
+    if (!cardText || cardSum === known?.card) return;
+    await store.put(folder, CARD_FILE, new Blob([cardText], { type: 'application/json' }), byName.get(CARD_FILE)?.id ?? null);
+  };
+  if (check && known?.sent) {
+    await putCard();
+    return { ok: true, uploaded: 0, removed: 0, row: { ...known, card: cardSum } };
   }
 
   const missing = held.filter(({ hash, asset }) => !byName.has(assetName(hash, asset.ext)));
@@ -178,6 +261,7 @@ export async function pushBoard(
     await store.put(folder, assetName(hash, asset.ext), asset.blob, null);
     onProgress(++done, total);
   }
+  await putCard();
 
   const json = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const file = await store.put(folder, BOARD_FILE, json, remote?.id ?? null);
@@ -191,7 +275,9 @@ export async function pushBoard(
     ok: true,
     uploaded: missing.length,
     removed,
-    row: { provider: provider.id, folder, file, seen: after?.modifiedTime ?? null, at: Date.now() },
+    row: {
+      provider: provider.id, folder, file, seen: after?.modifiedTime ?? null, at: Date.now(), sent: true, card: cardSum,
+    },
   };
 }
 
@@ -226,22 +312,49 @@ export interface RemoteBoard {
   boardId: string;
   folder: string;
   modifiedTime: string;
+  /** Its card.json, for readCard(). None on a board last sent before there was one. */
+  card?: CloudFile;
 }
 
-/** Every synced board, from the folder listing, so a second machine finds them. */
+/** Every synced board, newest first, so a second machine finds them. */
 export async function remoteBoards(provider: ShareProvider): Promise<RemoteBoard[]> {
   const store = storeOf(provider);
   const root = await store.folder(APP_FOLDER, null);
-  const folders = await store.list(root);
-  const out: RemoteBoard[] = [];
-  for (const folder of folders) {
-    const inside = await store.list(folder.id);
-    const board = inside.find(f => f.name === BOARD_FILE);
+  // Two questions however many boards there are, not one for each.
+  const [folders, files] = await Promise.all([store.list(root), store.find([BOARD_FILE, CARD_FILE])]);
+  const at = (name: string) => new Map(files.filter(f => f.name === name).map(f => [f.folder, f]));
+  const boards = at(BOARD_FILE), cards = at(CARD_FILE);
+  const out = folders.flatMap(({ id, name }): RemoteBoard[] => {
+    const board = boards.get(id);
     // A folder with no board.json is a push that died before its last step, or
     // a folder somebody made by hand. Not an error and not a board.
-    if (board) out.push({ boardId: folder.name, folder: folder.id, modifiedTime: board.modifiedTime });
+    return board ? [{ boardId: name, folder: id, modifiedTime: board.modifiedTime, card: cards.get(id) }] : [];
+  });
+  return out.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
+}
+
+/** Cards read this run, by file id, so the list fetches each once until it changes. */
+const cardsRead = new Map<string, { at: string, card: BoardCard | null }>();
+const CARD_MAX = 2 * 1024 * 1024;
+
+/** A board's title and picture without the board. Null when it has none to read. */
+export async function readCard(provider: ShareProvider, { card }: RemoteBoard): Promise<BoardCard | null> {
+  if (!card) return null;
+  const known = cardsRead.get(card.id);
+  if (known?.at === card.modifiedTime) return known.card;
+  const blob = await storeOf(provider).fetch(card.id);
+  let read: BoardCard | null = null;
+  try {
+    const said: unknown = blob.size <= CARD_MAX ? JSON.parse(await blob.text()) : null;
+    if (isRecord(said) && typeof said.title === 'string') {
+      const { title, thumb } = said;
+      read = { title, thumb: typeof thumb === 'string' && /^data:image\/(?:png|jpeg|webp|avif);base64,/.test(thumb) ? thumb : null };
+    }
+  } catch {
+    // Not JSON: a card without words, as for a board that has none.
   }
-  return out;
+  cardsRead.set(card.id, { at: card.modifiedTime, card: read });
+  return read;
 }
 
 /**
@@ -315,5 +428,5 @@ export async function pullBoard(
 
 /** The row a freshly pulled board should be filed under, once it has loaded. */
 export function adoptedRow(provider: ShareProvider, remote: RemoteBoard, seen: string): BoardSync {
-  return { provider: provider.id, folder: remote.folder, file: null, seen, at: Date.now() };
+  return { provider: provider.id, folder: remote.folder, file: null, seen, at: Date.now(), sent: true };
 }

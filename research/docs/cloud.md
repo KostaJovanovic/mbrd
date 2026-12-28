@@ -303,8 +303,15 @@ was paid for by the share link, which is why it exists at all.*
 mbrd/                      one folder, made once
   <board id>/              one folder per synced board
     board.json             the board, minus its bytes. Small.
+    card.json              its title and picture, for another device's board list
     <sha-256>.<ext>        one file per asset, written once and never again
 ```
+
+`card.json` is written before `board.json`, and only when it changed. The board
+list reads it instead of the board. A board last sent before 2026-12-28 has none
+and shows as "From Google Drive" until it is sent again. The list asks Drive three
+questions however many boards there are (`remoteBoards()`, through
+`CloudStore.find()`), and then one for each card it has not read yet.
 
 **A re-sync uploads `board.json` and nothing else.** The asset store is already
 content-addressed, so a file named by the SHA-256 of its own contents can only
@@ -329,12 +336,52 @@ this application created**. A listing is not a search of somebody's Drive that w
 then filter; it is a search that cannot see anything else. That is also why no
 Picker is needed to find a board again on a second machine.
 
+## Every board, or the ones asked for
+
+Connecting asks which: **Keep all boards**, or **Only boards I pick**, which is a
+board at a time with Save to cloud. The switch is `Keep all boards in Drive` in the
+Sync section. Nobody who was connected before it existed was switched on.
+
+- **A board goes up the next time it is opened** or edited, once there is something
+  on it (`startsSyncing()`). Boards never opened are not sent: the push reads the
+  board on screen.
+- **A board can be left out**, from its menu in the board list or with the Sync
+  section's `Leave this board out`. Its copy in Drive stays. A copy made of it
+  (Duplicate, an earlier version) is left out too (`copyId()`), so a private board
+  does not reach Drive under another name.
+- The switch and the list of boards left out are preferences of the device
+  (`mbrd.cloud.all`, `mbrd.cloud.out`), like the sign-in.
+- **Remove all from Drive turns the switch off**, or the next edit would send a
+  board straight back.
+
+## A newer copy
+
+A synced board is looked up when it opens, when an account connects, and when
+somebody comes back to it after a minute away (`comeBack()` in `main.ts`). That
+last one is heard from the pointer and the keyboard as well as from `focus`: a
+window left in front while another device was used gets no focus event.
+
+`BoardSync.sent` says whether every edit made here is up there. It goes false at
+the edit, not at the save, and true when a push has landed with no edit since.
+
+- **Newer there, nothing unsent here:** the copy is taken at once
+  (`takeCloudCopy()`). It stays the same board, in the same file and at the same
+  view. `sent` is asked again after input is held, so an edit made during the look
+  is not lost.
+- **Newer there, and unsent edits here:** a message with `Choose…`, and then
+  `Use the Drive copy` or `Keep this one`. The Drive copy, chosen, first files what
+  was here as a board of its own, "<title> (before Drive)".
+
+**The row is written only once the pulled board is stored.** A row that says "this
+device holds the newer copy" over an old file would push the old board over the
+newer one at the next start. `tests/cloud-board.test.js` holds that.
+
 ## What it is not
 
 - **Not a merge.** Item positions are absolute and there is no CRDT, so two
   machines that both moved the same photograph have no correct answer. What this
   does is *notice* (the `modifiedTime` Drive reports against the one we last saw)
-  and hand the question to a person. Last writer wins, but never silently.
+  and hand the question to a person. Unsent work is never replaced silently.
 - **Not a daemon.** Browser-only OAuth gives an hour-long token with no safe way
   to hold a refresh token, and a popup cannot be reopened without a user gesture,
   so a timer-driven sync would fail once an hour in a way nothing could recover
@@ -350,6 +397,11 @@ Picker is needed to find a board again on a second machine.
   "Stop keeping this in sync" and "delete my board out of my Drive" are two
   different sentences, and a button that quietly meant both would be the worst
   kind of data loss: the kind where the app was technically told to do it.
+  Deleting a board that is in Drive asks: `Delete there too` or `Only on this
+  device`. The folder goes to the Drive trash. **Another device keeps its board**
+  and does not send it back: its next push finds a `board.json` it once saw gone
+  (`gone` in `SyncOutcome`), stops syncing that board and says so, with `Put it
+  back`. A delete an AI app asks for leaves the Drive copy.
 
 ## The ordering that is the durability guarantee
 
@@ -390,7 +442,7 @@ conflict forever. Nothing in the automatic path may pass it.
 
 ## Where the bookkeeping lives
 
-One `kv` row, `cloud-sync`: board id → `{ provider, folder, file, seen, at }`.
+One `kv` row, `cloud-sync`: board id → `{ provider, folder, file, seen, at, sent, card }`.
 Local to this browser **on purpose**: it is a record of this machine's
 relationship with the remote, not a property of the board, so it must not travel
 inside a `.mbrd`. A board file carrying somebody's Drive folder id would leak it

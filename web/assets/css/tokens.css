@@ -186,7 +186,7 @@
      that is only rounded takes this token, not 50%. */
   /* Not 999px: corners ease between tiers (1c), and 999px would sit still then
      snap. 26px is half the tallest pill (Play/Shuffle, 52px); raise it for a
-     taller one. On the board it is written times --iz (.item-badge). */
+     taller one. */
   --radius-pill: 26px;
   /* Gap between a card's edge and its inner rule. The rule's own radius is
      --radius minus this, so the two curves stay concentric. */

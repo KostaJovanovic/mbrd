@@ -799,11 +799,12 @@ export function commitGeom(
     }
   }
   const move = (snap: GeomSnap[]) => {
+    // Only what was put down starts settling (sticky.ts); undo too. Before the
+    // 'geom' it is painted on, or a note pinned until now keeps its pin.
+    if (driven) startSettling(driven);
     applyGeom(snap);
     if (!driven) return;
     restick(driven);
-    // Only what was put down starts settling (sticky.ts); undo too.
-    startSettling(driven);
     // And a new fence moved into place waits another ten seconds to anchor.
     nudgeFresh(driven);
     refence(driven);

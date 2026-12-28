@@ -7,13 +7,18 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { memoryStore } from './helpers.js';
+import { fakeDesktop } from './fake-desktop.js';
+import { setPlatform } from '../web/assets/js/platform/platform.ts';
+import { unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { googleDrive } from '../web/assets/js/storage/cloud/google.ts';
-import { board, loadBoard, serializeBoard, leaveNotFoundBoard } from '../web/assets/js/state.ts';
+import { addItems, board, loadBoard, serializeBoard, leaveNotFoundBoard } from '../web/assets/js/state.ts';
 import {
-  openCloudBoard, pushBoardToCloud, stopSyncingBoard, currentBoardId,
+  openCloudBoard, pushBoardToCloud, stopSyncingBoard, currentBoardId, initStorage, startSyncingBoard, takeCloudCopy,
+  deleteCloudBoard, duplicateLibraryBoard, listLibrary, switchBoard, newBoard, leaveOutOfCloud,
+  adoptFolder,
 } from '../web/assets/js/storage/storage.ts';
-import { syncFor } from '../web/assets/js/storage/cloud/sync.ts';
+import { isLeftOut, remoteBoards, setKeepAll, syncFor } from '../web/assets/js/storage/cloud/sync.ts';
 
 /** A folder tree in a Map. `gate`, when set, holds every list() until opened. */
 function fakeStore() {
@@ -37,6 +42,10 @@ function fakeStore() {
       return [...files.values()].filter(f => f.parent === folder)
         .map(({ id, name, modifiedTime }) => ({ id, name, modifiedTime }));
     },
+    async find(names) {
+      return [...files.values()].filter(f => names.includes(f.name))
+        .map(({ id, name, modifiedTime, parent }) => ({ id, name, modifiedTime, folder: parent }));
+    },
     async put(folder, name, blob, replacing) {
       const id = replacing && files.has(replacing) ? replacing : `f${next++}`;
       files.set(id, { id, name, parent: folder, blob, modifiedTime: stamp() });
@@ -51,8 +60,22 @@ function fakeStore() {
 const saved = { store: googleDrive.store, signedIn: googleDrive.signedIn };
 let drive;
 
+/** This device's preferences, for the switch and the boards left out. */
+const prefs = new Map();
+
 before(() => {
   setStoreBackend(memoryStore());
+  globalThis.localStorage = {
+    getItem: key => prefs.get(key) ?? null,
+    setItem: (key, value) => { prefs.set(key, value); },
+    removeItem: key => { prefs.delete(key); },
+  };
+  // Without its intervals and timers, which would hold the runner open.
+  const { setInterval, setTimeout } = globalThis;
+  globalThis.setInterval = () => 0;
+  initStorage();
+  globalThis.setInterval = setInterval;
+  globalThis.setTimeout = (...args) => { const t = setTimeout(...args); if (args[1] > 100) t.unref(); return t; };
   drive = fakeStore();
   googleDrive.store = drive;
   googleDrive.signedIn = () => true;
@@ -127,4 +150,158 @@ test('Stop pressed during a push is not undone by the push landing', async () =>
   await stopped;
   assert.equal(await queued, null, 'a push behind the Stop sends nothing');
   assert.equal(await syncFor(await currentBoardId()), null, 'the row came back');
+});
+
+// ---------------------------------------------------------------------------
+// Another device. Its edit is a board.json written over ours, with one more note.
+// ---------------------------------------------------------------------------
+
+const note = text => addItems([{ type: 'note', name: text, meta: { text } }]);
+const names = () => board.items.filter(i => i.type === 'note').map(i => i.name).sort();
+const boardFile = folder => [...drive.files.values()].find(f => f.parent === folder && f.name === 'board.json');
+
+async function editedElsewhere(text) {
+  const { folder } = await syncFor(await currentBoardId());
+  const file = boardFile(folder);
+  const data = JSON.parse(await file.blob.text());
+  data.items.push({ id: `their-${text}`, type: 'note', name: text, x: 900, y: 900, w: 200, h: 100, meta: { text } });
+  await drive.put(folder, 'board.json', new Blob([JSON.stringify(data)]), file.id);
+}
+
+test('a newer copy is taken while nothing here is unsent, and stays the same board', async () => {
+  // The copy the Stop above left could be anybody's, so it is a question first.
+  assert.equal((await startSyncingBoard()).conflict, true);
+  assert.equal((await startSyncingBoard({ force: true })).ok, true);
+  const id = await currentBoardId();
+  const shelf = (await listLibrary()).length;
+  await editedElsewhere('from the phone');
+
+  const out = await pushBoardToCloud({ check: true });
+  assert.equal(out.sent, true);
+  assert.equal(await takeCloudCopy(out.remote), true);
+  assert.ok(names().includes('from the phone'));
+  assert.equal(await currentBoardId(), id);
+  assert.ok((await listLibrary()).length <= shelf + 1, 'no second board was made');
+  // And the two agree again, so the next look is quiet.
+  assert.equal((await pushBoardToCloud({ check: true })).ok, true);
+});
+
+test('an unsent edit is never replaced unasked, one made after the look included', async () => {
+  await editedElsewhere('theirs');
+  const out = await pushBoardToCloud({ check: true });
+  assert.equal(out.sent, true);
+  note('mine');
+  assert.equal(await takeCloudCopy(out.remote), false);
+  assert.ok(names().includes('mine'));
+  assert.equal(names().includes('theirs'), false);
+  // Written down too, for a start after this one.
+  await new Promise(r => setTimeout(r, 5));
+  assert.equal((await syncFor(await currentBoardId())).sent, false);
+  assert.equal((await pushBoardToCloud()).sent, false, 'so a person is asked');
+});
+
+test('the Drive copy, chosen, leaves what was here as a board of its own', async () => {
+  const out = await pushBoardToCloud();
+  const title = board.title;
+  assert.equal(await takeCloudCopy(out.remote, { asked: true }), true);
+  assert.ok(names().includes('theirs'));
+  assert.equal(names().includes('mine'), false);
+  const kept = (await listLibrary()).find(e => e.title === `${title} (before Drive)`);
+  const here = await currentBoardId();
+  assert.equal(await switchBoard(kept.id), true);
+  assert.ok(names().includes('mine'));
+  await switchBoard(here);
+});
+
+test('an edit made while a push runs is still unsent after it', async () => {
+  let open;
+  drive.gate = new Promise(resolve => { open = resolve; });
+  const before = drive.lists;
+  const push = pushBoardToCloud();
+  while (drive.lists === before) await new Promise(r => setTimeout(r, 1));
+  note('too late for this one');
+  drive.gate = null;
+  open();
+  assert.equal((await push).ok, true);
+  assert.equal((await syncFor(await currentBoardId())).sent, false);
+});
+
+// ---------------------------------------------------------------------------
+// Every board, and the ones left out
+// ---------------------------------------------------------------------------
+
+test('with every board kept, a board goes up by itself once it has something on it', async () => {
+  setKeepAll(true);
+  await newBoard();
+  assert.equal(await pushBoardToCloud(), null, 'an empty board is not sent');
+  note('first');
+  assert.equal((await pushBoardToCloud()).ok, true);
+  assert.ok(await syncFor(await currentBoardId()));
+});
+
+test('a board left out stays out, and so does a copy of it', async () => {
+  const id = await currentBoardId();
+  await stopSyncingBoard();
+  note('private');
+  assert.equal(await pushBoardToCloud(), null);
+
+  const was = new Set((await listLibrary()).map(e => e.id));
+  await duplicateLibraryBoard(id);
+  const copy = (await listLibrary()).find(e => !was.has(e.id) && e.id !== id);
+  assert.equal(isLeftOut(copy.id), true);
+
+  await leaveOutOfCloud({ id, title: '', at: 0, thumb: null }, false);
+  assert.ok(await pushBoardToCloud(), 'let in again, it is looked at again');
+});
+
+test('a board deleted from Drive on another device is left out here, not sent back', async () => {
+  // The copy the Stop left is newer than anything this device remembers.
+  await startSyncingBoard({ force: true });
+  const id = await currentBoardId();
+  const { folder } = await syncFor(id);
+  for (const f of [...drive.files.values()]) if (f.parent === folder || f.id === folder) drive.files.delete(f.id);
+  assert.deepEqual(await pushBoardToCloud(), { ok: false, gone: true });
+  note('still editing');
+  assert.equal(await pushBoardToCloud(), null);
+  assert.equal((await remoteBoards(googleDrive)).some(b => b.boardId === id), false);
+});
+
+test('in the boards folder a newer copy goes into the same file, and is not trusted until it is written', async () => {
+  const disk = new Map();
+  let full = false;
+  const shell = fakeDesktop(disk);
+  const write = shell.files.write;
+  shell.files.write = async (...args) => { if (full) throw new Error('disk full'); return write(...args); };
+  setPlatform(shell);
+  await adoptFolder();
+  await startSyncingBoard();
+  const files = [...disk.keys()];
+
+  await editedElsewhere('to the file');
+  let out = await pushBoardToCloud({ check: true });
+  full = true;
+  const { error, warn } = console;
+  console.error = console.warn = () => {};
+  await takeCloudCopy(out.remote);
+  Object.assign(console, { error, warn });
+  assert.notEqual((await syncFor(await currentBoardId())).seen, out.theirs,
+    'the old file, read back at the next start, would be pushed over the newer copy');
+
+  full = false;
+  out = await pushBoardToCloud({ check: true });
+  assert.equal(await takeCloudCopy(out.remote), true);
+  assert.deepEqual([...disk.keys()], files, 'no second file');
+  const { path } = (await listLibrary()).find(e => e.current);
+  const read = await unpackBoard(new File([disk.get(path)], 'b.mbrd'));
+  assert.ok(read.board.items.some(i => i.name === 'to the file'));
+  setPlatform(null);
+});
+
+test('deleting the copy in Drive takes it off the list and forgets it', async () => {
+  await startSyncingBoard();
+  const id = await currentBoardId();
+  await deleteCloudBoard(id, (await syncFor(id)).folder);
+  assert.equal(await syncFor(id), null);
+  assert.equal((await remoteBoards(googleDrive)).some(b => b.boardId === id), false);
+  setKeepAll(false);
 });

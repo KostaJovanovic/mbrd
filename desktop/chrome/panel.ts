@@ -18,6 +18,16 @@ const api = window.mbrdPanel;
 const isMac = api?.platform === 'darwin';
 const root = document.getElementById('panel');
 
+/** The app's own tick (i-check in web/assets/icons.svg). */
+function tick(): SVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('panel-tick');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '/assets/icons.svg#i-check');
+  svg.append(use);
+  return svg;
+}
+
 function draw(list: HTMLElement, menu: MenuModel, run: (id: string) => void): void {
   list.textContent = '';
   for (const item of menu.items) {
@@ -36,6 +46,11 @@ function draw(list: HTMLElement, menu: MenuModel, run: (id: string) => void): vo
     const key = document.createElement('span');
     key.className = 'panel-key';
     key.textContent = accelLabel(item.accel, isMac);
+    if (item.on) {
+      row.setAttribute('role', 'menuitemcheckbox');
+      row.setAttribute('aria-checked', 'true');
+      key.append(tick());
+    }
     row.append(label, key);
     row.addEventListener('click', () => run(item.id));
     list.append(row);

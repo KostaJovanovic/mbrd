@@ -118,7 +118,11 @@ public class MbrdBoards extends Plugin {
                 // same file here, and is still a rename, as on the desktop.
                 if (to.getName().equals(from.getName())) to = from;
                 else if (!from.renameTo(to)) throw new IOException("could not rename " + from.getName());
-                else moveBackups(from, to, dir);
+                else {
+                    moveBackups(from, to, dir);
+                    MbrdWidget.renamed(getContext(), from.getName(), to.getName());
+                    MbrdHome.changed(getContext());
+                }
             }
             call.resolve(ref(to));
         } catch (IOException e) {
@@ -150,6 +154,7 @@ public class MbrdBoards extends Plugin {
                 File to = new File(bin, MbrdNames.freeName(bin, MbrdNames.binName(System.currentTimeMillis(), file.getName())));
                 if (!file.renameTo(to)) throw new IOException("could not move " + file.getName() + " to the bin");
             }
+            MbrdHome.changed(getContext());
             call.resolve();
         } catch (IOException e) {
             call.reject(e.getMessage());

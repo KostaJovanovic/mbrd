@@ -45,6 +45,32 @@ test('arrows choose in the wallpaper chooser', async ({ app }) => {
   expect(await chosen(app)).toBe(names[2 * row + 1]);
 });
 
+test('undo takes back a chosen wallpaper and its switch, colours included', async ({ app }) => {
+  const now = () => app.evaluate(() => {
+    const { piece, middle } = window.mbrd.board.wallpaper;
+    return { piece, middle, accent: window.mbrd.board.settings.appearance.vars['--accent'] };
+  });
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  const tile = name => app.locator(`#wallpaper-picker .wp-grid button[data-piece="${name}"]`);
+  const start = await now();
+  await tile('blue-1').click();
+  await app.evaluate(() => document.getElementById('opt-wallpaper-match').click());
+  const blue = await now();
+  expect(blue.piece).toBe('blue-1');
+  expect(blue.accent).toBeTruthy();
+  await tile('green-1').click();
+  const green = await now();
+  expect(green.accent).not.toBe(blue.accent);
+
+  await app.evaluate(() => window.mbrd.cmds.undo());
+  expect(await now()).toEqual(blue);
+  await app.evaluate(() => window.mbrd.cmds.redo());
+  expect(await now()).toEqual(green);
+  await app.evaluate(() => { window.mbrd.cmds.undo(); window.mbrd.cmds.undo(); });
+  expect((await now()).piece).toBe(start.piece);
+  expect((await now()).middle).toBe(start.middle);
+});
+
 /** Pictures of one shape on a plain ground, which the model can cut out, as files to upload. */
 const pictures = (page, n) => page.evaluate(async n => {
   const out = [];
@@ -109,6 +135,11 @@ test('cut-outs become wallpapers only when asked, and outlive them', async ({ ap
   expect([await chosen(app), await customs(app)]).toEqual(['custom-2', [[1, 2], [2, 1]]]);
   await app.keyboard.press('Escape');
 
+  // The three chosen since, each a step of its own, and then the one that was added.
+  for (const back of ['orange-1', 'custom-1', 'custom-2']) {
+    await app.evaluate(() => window.mbrd.cmds.undo());
+    expect([await chosen(app), await customs(app)]).toEqual([back, [[1, 2], [2, 1]]]);
+  }
   await app.evaluate(() => window.mbrd.cmds.undo());
   expect(await customs(app)).toEqual([[1, 2]]);
   // The button at the foot is there only for one of the board's own.

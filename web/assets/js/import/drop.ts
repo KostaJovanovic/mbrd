@@ -14,6 +14,7 @@ import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { makeByteBudget, overPixelBudget, photoHead, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
 import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
 import type { Quick } from './fill.ts';
+import { isDraggedOut } from './outside.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
 import {
   classify, defaultSize, measureSize, fitToBox, linkDraft, isRetryable, swatchHex, SWATCH_DEFAULT,
@@ -220,6 +221,7 @@ export function initDrop(vp: DropViewport) {
       const walk = busy('Reading the drop');
       const same = onThisBoard();
       const incoming = await filesFrom(e.dataTransfer).finally(() => walk.end());
+      if (isDraggedOut(incoming.files)) return;
       if (!(await same())) return;
       await importFiles([...incoming.files, ...incoming.folders], at, {
         avoidOverlap: incoming.fromFolder,
@@ -412,11 +414,18 @@ const KEPT_META = ['tags', 'locked', 'fit'] as const;
  * fit and relations (retypeItem()); the height follows the new shape. Kept key
  * by key on purpose: a rotation or crop belonged to the old picture. With
  * `collage` it is the same letters made anew (ui/collage-box.ts), so the tilt,
- * a bare card and a name given by hand stay too.
+ * a bare card and a name given by hand stay too. `edited` is the card's own file
+ * saved by another program (ui/outside.ts): name and tilt stay, and with the
+ * same number of pixels so does what was done to the picture here. Answers the
+ * card's new id.
  */
-export async function replaceItemFile(id: string, file: File, { retry = false, collage }: { retry?: boolean, collage?: unknown } = {}) {
-  if (!byId(id)) return;
+export async function replaceItemFile(
+  id: string, file: File, { retry = false, collage, edited = false }: { retry?: boolean, collage?: unknown, edited?: boolean } = {},
+): Promise<string | undefined> {
+  const was = byId(id);
+  if (!was) return;
   if (!(await pixelsAllowed(file))) return;
+  const sameSize = edited && was.type === 'image' && await sameNatural(was.asset?.hash, file);
   const missing = missingHashes();
   let draft: Draft;
   try {
@@ -443,21 +452,42 @@ export async function replaceItemFile(id: string, file: File, { retry = false, c
     toast(`Still no picture for ${card.name || file.name} - this browser cannot draw it`);
     return;
   }
+  // Saved as something that cannot be drawn: the picture the card has is better.
+  if (edited && card.type === 'image' && draft.type !== 'image') {
+    toast(`${file.name} was saved, but it cannot be drawn, so the card keeps its picture`, 'error');
+    return;
+  }
   const { x: _x, y: _y, ...rest } = draft;
   const meta: ItemMeta = { ...rest.meta };
-  for (const key of KEPT_META) if (key in card.meta) meta[key] = structuredClone(card.meta[key]);
+  for (const key of sameSize ? [...KEPT_META, ...PICTURE_META] : KEPT_META) if (key in card.meta) meta[key] = structuredClone(card.meta[key]);
   if (collage) {
     meta.collage = collage;
     // Off as well as on: a cut-out arrives with no card.
     if ('bare' in card.meta) meta.bare = card.meta.bare; else delete meta.bare;
   }
   const w = card.w;
-  const h = rest.w > 0 && rest.h > 0 ? Math.round(w * rest.h / rest.w) : card.h;
+  const h = !sameSize && rest.w > 0 && rest.h > 0 ? Math.round(w * rest.h / rest.w) : card.h;
   // A retry is the same file, so a rename still stands.
-  const name = retry || (collage && card.name !== card.meta.origName) ? card.name : rest.name;
-  const rot = collage ? card.rot : 0;
-  if (!retypeItem(id, { ...rest, name, w, h, rot, meta }, retry ? 'Retry picture' : collage ? 'Edit letters' : 'Replace file')) return;
-  toast(retry ? `Made a picture for ${card.name || file.name}` : collage ? 'Card updated' : `Replaced with ${file.name}`);
+  const name = retry || edited || (collage && card.name !== card.meta.origName) ? card.name : rest.name;
+  const rot = collage || edited ? card.rot : 0;
+  const made = retypeItem(id, { ...rest, name, w, h, rot, meta },
+    retry ? 'Retry picture' : collage ? 'Edit letters' : edited ? 'Edit in another app' : 'Replace file');
+  if (!made) return;
+  toast(retry ? `Made a picture for ${card.name || file.name}` : collage ? 'Card updated'
+    : edited ? `${card.name || file.name} is as you saved it` : `Replaced with ${file.name}`);
+  return made.id;
+}
+
+/** What was done to a picture here, which a file of other proportions would undo. */
+const PICTURE_META = ['crop', 'flip', 'rotate', 'adjust', 'matte'] as const;
+
+/** Whether a new file has exactly as many pixels each way as the picture under `hash`. */
+async function sameNatural(hash: string | undefined, file: File) {
+  const old = getAsset(hash)?.blob;
+  if (!old) return false;
+  const [a, b] = await Promise.all([new File([old], file.name, { type: old.type }), file]
+    .map(f => measureSize('image', f).then(s => s.natural, () => undefined)));
+  return !!a && !!b && a.w === b.w && a.h === b.h;
 }
 
 /** Cards being retried now. A second press while the first is reading does nothing. */

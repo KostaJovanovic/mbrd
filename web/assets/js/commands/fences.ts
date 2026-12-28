@@ -14,6 +14,7 @@ import type { Item } from '../board-model.ts';
 import { editItemName } from '../canvas/items.ts';
 import { openFencePrompt } from '../ui/fence-prompt.ts';
 import { arrangeCards, rearrange } from '../ui/board-actions.ts';
+import { canWatchFolder, stopWatchingFolder, watchFolder, watchedFolder } from '../ui/watched.ts';
 import { canvasOnly } from './view.ts';
 
 const fenced = (): Item[] =>
@@ -114,6 +115,10 @@ export function fenceCommands() {
       drawFence(null);
     },
     gatherAndFence: () => gatherAndFence(),
+    canWatchFolder,
+    watchedFolder,
+    watchFolder: (id: string) => { void watchFolder(id); },
+    stopWatchingFolder: (id: string) => { void stopWatchingFolder(id); },
 
     // Ctrl+Shift+G: remove the fence round each picked card, leaving what was
     // in it where it was and picked.

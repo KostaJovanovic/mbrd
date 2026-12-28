@@ -5,11 +5,12 @@
 // once. tests/desktop-menu.test.js checks every cmd name here against createCommands().
 
 import { app, Menu, shell } from 'electron';
-import type { MenuItemConstructorOptions } from 'electron';
+import type { BrowserWindow, MenuItemConstructorOptions } from 'electron';
 import type { MenuItem, MenuModel } from './chrome/bridge.ts';
 import { mkdir } from 'node:fs/promises';
 import { logDir } from './log.ts';
 import { backupFolder } from './files.ts';
+import { floatOf } from './float.ts';
 
 const isMac = process.platform === 'darwin';
 
@@ -45,6 +46,7 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
     label: '&File',
     rows: [
       { id: 'file.new', label: 'New Board', cmd: 'new', accelerator: 'CmdOrCtrl+N' },
+      { id: 'file.window', label: 'New Window', cmd: 'newWindow', accelerator: 'CmdOrCtrl+Shift+N' },
       { id: 'file.open', label: 'Open…', cmd: 'open', accelerator: 'CmdOrCtrl+O' },
       { id: 'file.boards', label: 'Boards…', cmd: 'library', accelerator: 'CmdOrCtrl+B' },
       { separator: true },
@@ -107,6 +109,15 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
       { separator: true },
       { id: 'view.fullScreen', label: 'Full Screen', view: 'fullScreen', accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11' },
       { separator: true },
+      // The window over other work (float.ts). Linux has no window opacity.
+      { id: 'view.onTop', label: 'Stay on Top', cmd: 'stayOnTop' },
+      ...(process.platform === 'linux' ? [] : [
+        { id: 'view.clear25', label: 'See-through 25%', cmd: 'seeThrough25' },
+        { id: 'view.clear50', label: 'See-through 50%', cmd: 'seeThrough50' },
+        { id: 'view.clear75', label: 'See-through 75%', cmd: 'seeThrough75' },
+      ]),
+      { id: 'view.through', label: 'Click Through', cmd: 'clickThrough' },
+      { separator: true },
       // Reload picks up the last build from disk, and the recovery store means
       // the board survives it.
       { id: 'view.reload', label: 'Reload', view: 'reload', accelerator: 'CmdOrCtrl+R' },
@@ -141,12 +152,25 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
   },
 ];
 
+/** The rows that are ticked for this window. */
+function ticks(win: BrowserWindow | null): Set<string> {
+  const on = new Set<string>();
+  if (!win) return on;
+  const { onTop, clear, through } = floatOf(win);
+  if (onTop) on.add('view.onTop');
+  if (clear) on.add(`view.clear${clear}`);
+  if (through) on.add('view.through');
+  return on;
+}
+
 /** The real Menu. Never shown on Windows or Linux, where the window has no
- * frame to drop it from, but setting it is what makes the accelerators live. */
-export function buildMenu(actions: MenuActions): Menu {
+ * frame to drop it from, but setting it is what makes the accelerators live.
+ * macOS shows it, so main sets it again for another window or another tick. */
+export function buildMenu(actions: MenuActions, win: BrowserWindow | null): Menu {
+  const on = ticks(win);
   const template: MenuItemConstructorOptions[] = MENU.map(section => ({
     label: section.label,
-    submenu: section.rows.map(row => toItem(row, actions)),
+    submenu: section.rows.map(row => toItem(row, actions, on)),
   }));
 
   // macOS needs an app menu first or File disappears.
@@ -157,7 +181,8 @@ export function buildMenu(actions: MenuActions): Menu {
 
 /** The same table as plain data, for the title bar to draw. No function crosses
  * the IPC boundary: a click comes back as an id. */
-export function menuModel(): MenuModel[] {
+export function menuModel(win: BrowserWindow | null): MenuModel[] {
+  const on = ticks(win);
   return MENU.map(section => {
     const items: MenuItem[] = [];
     for (const row of section.rows) {
@@ -168,7 +193,7 @@ export function menuModel(): MenuModel[] {
         continue;
       }
       if (!row.id || row.role) continue;
-      items.push({ id: row.id, label: plain(row.label ?? ''), accel: row.accelerator ?? '' });
+      items.push({ id: row.id, label: plain(row.label ?? ''), accel: row.accelerator ?? '', on: on.has(row.id) });
     }
     const last = items.at(-1);
     if (last && 'separator' in last) items.pop();
@@ -186,10 +211,11 @@ export function runMenuItem(id: string, actions: MenuActions): void {
 /** '&File' -> 'File'. The ampersand marks the Alt key for the hidden Menu. */
 const plain = (label: string) => label.replace(/&(?=\S)/g, '');
 
-function toItem(row: Row, actions: MenuActions): MenuItemConstructorOptions {
+function toItem(row: Row, actions: MenuActions, on: Set<string>): MenuItemConstructorOptions {
   if (row.separator) return { type: 'separator' };
   if (row.role) return { label: row.label, role: row.role };
-  return { label: row.label, accelerator: row.accelerator, click: clickOf(row, actions) };
+  const item: MenuItemConstructorOptions = { label: row.label, accelerator: row.accelerator, click: clickOf(row, actions) };
+  return row.id && on.has(row.id) ? { ...item, type: 'checkbox', checked: true } : item;
 }
 
 /** What a row does. The one place that says so. */

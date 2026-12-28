@@ -60,6 +60,8 @@ export interface CloudStore {
   folder(name: string, parent: string | null): Promise<string>;
   /** List a folder's contents. Caller diffs against local state. */
   list(folder: string): Promise<CloudFile[]>;
+  /** Every file under any of these names, in whichever folder, in one question. */
+  find(names: readonly string[]): Promise<(CloudFile & { folder: string })[]>;
   /** Write or replace a file. Returns its id. */
   put(folder: string, name: string, blob: Blob, replacing: string | null): Promise<string>;
   /** Read a file back (authenticated, unlike download). */

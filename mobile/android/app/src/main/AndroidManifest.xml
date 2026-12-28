@@ -96,6 +96,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_peony"
@@ -109,6 +110,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_protea"
@@ -122,6 +124,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_white_peony"
@@ -135,6 +138,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_open_magnolia"
@@ -148,6 +152,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_red_berries"
@@ -161,6 +166,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_hydrangea"
@@ -174,6 +180,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_lavender"
@@ -187,6 +194,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_scallop"
@@ -200,6 +208,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_turban"
@@ -213,6 +222,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_acorn"
@@ -226,6 +236,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_fiddlehead"
@@ -239,6 +250,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
         <activity-alias
             android:name=".Icon_feather"
@@ -252,11 +264,31 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/share_targets" />
         </activity-alias>
 
         <!-- MbrdUpdate's install session reports here. Not exported: only the
              PendingIntent the session was committed with can reach it. -->
         <receiver android:name=".MbrdUpdate$InstallStatus" android:exported="false" />
+
+        <!-- The widget, and the question of which board it shows. Both exported,
+             since the launcher and the system start them. -->
+        <receiver android:name=".MbrdWidget" android:exported="true" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/board_widget" />
+        </receiver>
+        <activity
+            android:name=".MbrdWidgetPick"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/AppTheme.Ask">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -272,6 +304,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- MbrdUpdate asks whether the network is metered, for Data Saver. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- A voice note (ui/voice-note.ts). Asked for at the first one, and Capacitor
+         asks for both together. No CAMERA: MbrdChromeClient uses the camera app,
+         which Android would refuse if this asked for that and was denied. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Boards and the store in Documents/mbrd/ (plan §5.4). Android 7 to 10: -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Android 11 and later. A Play build must drop it (plan §1 #27). -->

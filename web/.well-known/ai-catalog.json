@@ -1,0 +1,22 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "mbrd",
+    "identifier": "mbrd.valjdakosta.com"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:mbrd.valjdakosta.com:mbrd:skill",
+      "displayName": "mbrd moodboards",
+      "description": "How to build, read and tidy moodboards in mbrd, in the browser or in the desktop app.",
+      "type": "application/agent-skills+md",
+      "url": "https://mbrd.valjdakosta.com/.well-known/agent-skills/mbrd/SKILL.md",
+      "representativeQueries": [
+        "make a moodboard for a living room in warm colours",
+        "tidy the cards on my mbrd board",
+        "add these links and notes to my moodboard",
+        "free moodboard that an AI can work on"
+      ]
+    }
+  ]
+}

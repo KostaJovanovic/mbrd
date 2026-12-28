@@ -61,13 +61,20 @@ const customParts = (name: string) => (board.wallpaper.customs.find(c => c.n ===
 /** The 'settings' event this sends is what repaints. A board coloured to match
  *  its piece follows it to the next one, and back to its own colours with none. */
 export function setChosenWallpaper(name: string) {
-  const next = pieceByName(name);
-  // Colours first: the setting's event is what repaints the panel, and its
-  // switch reads the colours against the new piece.
-  if (wallpaperMatched()) pigment?.match(next ? FAMILY_ACCENT[next.family] : null);
+  const was = board.wallpaper;
   // Choosing one is wanting to see it: the tier's switch goes on with it.
   const key = tierSwitch(document.documentElement.dataset.whimsy);
-  setSetting('wallpaper', { ...board.wallpaper, piece: next || customParts(name).length ? name : null, ...(key && { [key]: true }) });
+  const next = { ...was, piece: pieceByName(name) || customParts(name).length ? name : null, ...(key && { [key]: true }) };
+  if (sameWallpaper(was, next)) return;
+  const matched = wallpaperMatched();
+  const put = (to: Wallpaper) => {
+    // Colours first: the setting's event is what repaints the panel, and its
+    // switch reads the colours against the new piece.
+    const piece = pieceByName(to.piece ?? '');
+    if (matched || wallpaperMatched()) pigment?.match(piece ? FAMILY_ACCENT[piece.family] : null);
+    setSetting('wallpaper', to);
+  };
+  commit('Choose wallpaper', () => put(next), () => put(was));
 }
 
 /** The family the board's colours ask for, which the chooser opens on. */

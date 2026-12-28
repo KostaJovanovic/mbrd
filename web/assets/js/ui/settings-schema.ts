@@ -4,8 +4,10 @@
 // `advanced` → inside the section fold. `external` → another module wires it.
 
 import {
-  board, setSetting, setArrangement, selection, atTop, followsLook, setFollowsLook, isBenchBoard,
+  board, bus, setSetting, setArrangement, selection, atTop, followsLook, setFollowsLook, isBenchBoard,
 } from '../state.ts';
+
+import { toast } from '../notify.ts';
 
 const selectionSize = () => selection.size;
 const tourStops = () => board.tour.length;
@@ -24,7 +26,7 @@ import {
 import { drawingEnabled } from '../canvas/pen.ts';
 import { neutralShadows, setNeutralShadows } from './shade.ts';
 import {
-  chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaperOpacity, wallpaperAllowed, wallpaperOpacity, DEFAULT_OPACITY,
+  chosenWallpaper, wallpaperMatched, matchWallpaper, setWallpaper, setWallpaperOpacity, wallpaperAllowed, wallpaperOpacity, DEFAULT_OPACITY,
 } from './wallpaper.ts';
 import { DEFAULT_SETTINGS } from '../board-model.ts';
 import { DEFAULT_PALETTE_SOURCES } from '../board-schema.ts';
@@ -35,7 +37,7 @@ import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
 } from '../controls.ts';
 import { canShareLink } from '../storage/cloud/provider.ts';
-import { syncedNow } from '../storage/cloud/sync.ts';
+import { keepAll, setKeepAll, syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
 import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch, folderSwitch } from '../platform/platform.ts';
 import { VISIONS, visionMode, visionSimulated, setVisionMode, setVisionSimulated } from './colour-vision.ts';
@@ -196,7 +198,7 @@ export const ICONS: Record<string, string> = {
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
   'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
   inventory: 'i-contents', collage: 'i-cut-out', 'add-style-tile': 'i-style-tile',
-  'connect-gdrive': 'i-cloud', 'cloud-sync': 'i-cloud', 'cloud-push': 'i-sync',
+  'connect-gdrive': 'i-cloud', 'cloud-sync': 'i-cloud', 'cloud-push': 'i-sync', 'opt-cloud-all': 'i-boards',
   'cloud-open': 'i-download', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
   'cloud-sign-out': 'i-log-out', 'fold:cloud': 'i-sliders',
 
@@ -489,6 +491,15 @@ export const SECTIONS: Section[] = [
         { cmd: 'cloud-open', label: 'Load from cloud',
           title: () => 'Open a board this app has put in your account, from any machine' },
       ] },
+      // One board is left out from its menu in the board list, or below while open.
+      { id: 'opt-cloud-all', type: 'check', label: 'Keep all boards in Drive', when: anyConnected,
+        get: keepAll,
+        set: v => {
+          setKeepAll(v);
+          if (!v) return;
+          toast('Each board goes to Google Drive the next time you open it');
+          bus.emit('cloud:look');
+        } },
       // A shared link is a separate copy, the board as it was when sent. Shared
       // links opens a menu over the panel, so the panel stays open.
       { type: 'buttons', when: () => anyConnected(), buttons: [
@@ -499,7 +510,7 @@ export const SECTIONS: Section[] = [
       ] },
       // Leaves the stored copy where it is. See forgetSync().
       { type: 'buttons', advanced: true, when: () => anyConnected() && !!syncedNow(), buttons: [
-        { cmd: 'cloud-stop', label: 'Stop syncing',
+        { cmd: 'cloud-stop', label: 'Stop syncing', says: () => (keepAll() ? 'Leave this board out' : 'Stop syncing'),
           title: () => 'Leaves the stored copy where it is; nothing is removed' },
       ] },
       // Guarded on the account, not this board: it clears every board and shared
@@ -559,7 +570,7 @@ export const SECTIONS: Section[] = [
       // tier, on by default only at Softish. This row is the current tier's.
       { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics', when: wallpaperAllowed,
         get: wallpaperOn,
-        set: v => { const key = wallpaperKey(); if (key) setSetting('wallpaper', { ...board.wallpaper, [key]: v }); } },
+        set: v => { const key = wallpaperKey(); if (key) setWallpaper({ ...board.wallpaper, [key]: v }, v ? 'Wallpaper on' : 'Wallpaper off'); } },
       // The rest is about the pieces, so it slides away with them.
       { type: 'buttons', when: wallpaperOn, reveal: true, buttons: [
         { cmd: 'wallpaper-choose', label: 'Set wallpaper' },
@@ -570,7 +581,7 @@ export const SECTIONS: Section[] = [
       { id: 'opt-wallpaper-tone', type: 'check', label: 'Tone it to the palette',
         when: () => wallpaperOn() && !!customNumber(chosenWallpaper()), reveal: true,
         get: () => board.wallpaper.tone,
-        set: v => setSetting('wallpaper', { ...board.wallpaper, tone: v }) },
+        set: v => setWallpaper({ ...board.wallpaper, tone: v }, 'Tone wallpaper') },
       // A hand-picked piece: on, the board takes its family's colours.
       { id: 'opt-wallpaper-match', type: 'check', label: 'Colour the board to match', needsBoard: true,
         when: () => wallpaperOn() && !!pieceByName(chosenWallpaper()), reveal: true,

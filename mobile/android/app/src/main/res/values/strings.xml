@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">mbrd</string>
     <string name="title_activity_main">mbrd</string>
+    <string name="widget_name">Board</string>
+    <string name="widget_description">One board\'s picture. Tap it to open the board.</string>
 </resources>

@@ -215,18 +215,24 @@
    takes the anchor off, or releases the pin for ten seconds. */
 .item-badge {
   position: absolute;
-  top:   calc(var(--sel-edge) * -1 - 10px * var(--iz));
-  right: calc(var(--sel-edge) * -1 - 10px * var(--iz));
-  width:  calc(30px * var(--iz));
-  height: calc(30px * var(--iz));
+  /* Its middle 5px in from the ring's corner. In screen pixels throughout and
+     brought to size and place by transforms: lengths times --iz are rounded to
+     whole pixels before the zoom, so at 400% it changed size and moved. */
+  top: -15px;
+  right: -15px;
+  width: 30px;
+  height: 30px;
+  --out: calc(var(--sel-edge) - 5px * var(--iz));
+  translate: var(--out) calc(-1 * var(--out));
+  /* --iz waits for the view to settle: holdBadges() (canvas/items.ts) makes up
+     the difference while the board is being zoomed. */
+  scale: calc(var(--iz) * var(--badge-k, 1));
   box-sizing: border-box;
   display: none;
   place-items: center;
   padding: 0;
-  /* --board-hairline, not --hairline: this box is inside the world transform. */
-  border: var(--board-hairline) solid var(--rule-2);
-  /* Times --iz: --radius-pill is a real length (tokens.css). */
-  border-radius: calc(var(--radius-pill) * var(--iz));
+  border: var(--hairline) solid var(--rule-2);
+  border-radius: var(--radius-pill);
   background: var(--paper-card);
   color: var(--ink-2);
   cursor: pointer;
@@ -241,10 +247,10 @@
   .item-badge:hover { color: var(--accent-text); border-color: var(--accent-text); }
 }
 .item-badge:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: 1px; }
-#world.zoom-far .item-badge { display: none; }
 /* Grips go at 15% (RESIZE_MIN_ZOOM, viewport.ts); this rule is the whole
-   refusal. A dashed ring says it moves but does not stretch. */
-#world.zoom-no-resize :is(.grip, .ring-mark) { display: none; }
+   refusal. A dashed ring says it moves but does not stretch. The badges go with
+   them: smaller than that, one would cover its card. */
+#world.zoom-no-resize :is(.grip, .ring-mark, .item-badge) { display: none; }
 #world.zoom-no-resize .item-ring::before { border-style: dashed; }
 
 /* The corner mark, in #item-rings (canvas.css) so no card covers it; the grip

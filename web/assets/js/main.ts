@@ -11,8 +11,12 @@ import { setRiskPrompt } from './consent.ts';
 import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOfferInstall, autoUpdatesOn, setMcpSwitch, setFolderSwitch } from './platform/platform.ts';
 import { electronPlatform, electronStore } from './platform/electron.ts';
 import type { Bridge } from './platform/electron.ts';
+import { webMcpLink } from './platform/webmcp.ts';
 import { anyConnected, cloudProviders } from './storage/cloud/cloud.ts';
+import { PROVIDER_IDS } from './storage/cloud/provider.ts';
 import type { ShareProvider } from './storage/cloud/provider.ts';
+import { syncedNow } from './storage/cloud/sync.ts';
+import { sayCloudGone } from './commands/file.ts';
 import type { SyncStop } from './storage/cloud/sync.ts';
 import { setStoreBackend } from './storage/idb.ts';
 import { initOverlays } from './ui/overlays.ts';
@@ -55,7 +59,7 @@ import { unpackItem } from './import/unpack.ts';
 import {
   initStorage, restoreSession, restoreFailed, openFile, autosave, setPrompt, setBoardThumb,
   suspendCache, resetSessionLatches, failHandover, boardSafety, openSharedBoard,
-  boardSyncState, pushBoardToCloud, adoptFolder, saveDocument, compactDocument,
+  boardSyncState, pushBoardToCloud, startsSyncing, takeCloudCopy, isRefresh, currentBoardId, adoptFolder, saveDocument, compactDocument,
   refreshBoardThumb, boardFolder, standardFolder, changeBoardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
 } from './storage/storage.ts';
 import { looksLikeMbrd } from './storage/mbrd.ts';
@@ -119,6 +123,8 @@ import { initWebUpdate } from './ui/web-update.ts';
 import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
 import { initMcp } from './ui/mcp.ts';
+import { initOutside } from './ui/outside.ts';
+import { initWatched } from './ui/watched.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -535,7 +541,7 @@ bus.on('board:load', () => {
   // Coming back out of a child lands where the level was left; going in, or
   // opening anything, frames the board.
   if (levelSwap() === 'out') vp.setView(board.view.pan, board.view.zoom);
-  else openingView();
+  else if (!isRefresh()) openingView();
   el('hud')!.hidden = !board.settings.hud;
   paintSnap();
   paintTilt();
@@ -617,8 +623,10 @@ for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'board
     quietTimer = window.setTimeout(async () => {
       // The file's picture too, or a board left open shows another computer the
       // picture from when it was opened.
-      if (boardFolder()) await refreshBoardThumb().catch(() => {});
+      if (boardFolder() || syncedNow()) await refreshBoardThumb().catch(() => {});
       await compactDocument().catch(() => {});
+      // And in Drive, for the lists of the other devices.
+      if (syncedNow()) bus.emit('cloud:look');
     }, QUIET_MS);
   });
 }
@@ -744,8 +752,12 @@ const started = (async function start() {
   warnMissingCapabilities();
 })();
 
+/** A person away this long may have been at another device: see comeBack(). */
+const AWAY_MS = 60_000;
+
 /**
- * Push to cloud on autosave. Stops on any failure (expired token, network,
+ * Push to cloud on autosave, and look for a newer copy as a board opens and as
+ * somebody comes back to it. Stops on any failure (expired token, network,
  * conflict) and tells the user once — retry needs a gesture anyway. Being
  * offline is the exception: it waits for the connection instead.
  * Latch is per-board, cleared on board:load / board:new, and by the gesture:
@@ -761,10 +773,22 @@ function initCloudSync() {
       if (levelSwap()) return;
       syncStopped = null;
       outClosed = false;
+      askLine?.();
       // Re-read sync state for the new board and repaint the panel.
       void boardSyncState().then(() => paintPanel()).catch(() => {});
+      look();
     });
   }
+  // The question about two copies, up until it is answered or the board goes.
+  let askLine: (() => void) | null = null;
+  const sayChanged = () => {
+    askLine?.();
+    askLine = toast('This board was changed on another device, and here too', 'error', {
+      label: 'Choose…', stays: true,
+      run: () => { askLine = null; void cmds.cloudPush(); },
+      gone: () => { askLine = null; },
+    });
+  };
   // The signed-out line stays until it is closed by hand or an account is back.
   // Closed, it keeps away until the connection ends again or another board opens.
   let outLine: (() => void) | null = null;
@@ -783,8 +807,8 @@ function initCloudSync() {
     provider.onChange(connected => {
       if (connected) outLine?.();
       outClosed = false;
-      // What waited for the account goes up now.
-      if (connected) { if (syncStopped) push(); } else saySignedOut();
+      // What waited for the account goes up now, and what is newer comes down.
+      if (connected) look(); else saySignedOut();
       paintPanel();
     });
   }
@@ -796,20 +820,24 @@ function initCloudSync() {
     if (waiting) return;
     waiting = true;
     toast('Offline. This board will sync when the connection is back');
-    addEventListener('online', () => { waiting = false; push(); }, { once: true });
+    addEventListener('online', () => { waiting = false; look(); }, { once: true });
   };
-  const push = () => {
+  /** `check`: nobody edited, so a board with nothing unsent is only looked up. */
+  const push = (check = false) => {
     let at: number | null = null;
     let provider: ShareProvider | null = null;
     const stop = () => { syncStopped = { at, signedIn: !!provider?.signedIn() }; };
     const signedOut = () => { stop(); saySignedOut(); };
     void (async () => {
       const state = await boardSyncState();
-      if (!state) return;
-      if (offline()) { waitForLine(); return; }
-      at = state.at;
+      if (!state && !(await startsSyncing())) return;
+      // Opening a board offline is no news: its next edit says it.
+      if (offline()) { if (!check) waitForLine(); return; }
+      at = state?.at ?? null;
       const { shareProvider } = await import('./storage/cloud/cloud.ts');
-      provider = shareProvider(state.provider);
+      provider = shareProvider(state?.provider ?? PROVIDER_IDS[0]);
+      // Logged out on purpose: said only when an edit to a synced board stays here.
+      if (!provider?.signedIn() && !provider?.remembered() && (check || !state)) return;
       if (syncStopped) {
         const { syncResumes } = await import('./storage/cloud/sync.ts');
         if (!syncResumes(syncStopped, at, !!provider?.signedIn())) return;
@@ -817,11 +845,19 @@ function initCloudSync() {
       }
       // No token: expired, or never given in this tab. Stop and say so once.
       if (!provider?.signedIn()) { signedOut(); return; }
-      const out = await pushBoardToCloud();
-      if (out && !out.ok) {
-        stop();
-        toast('This board changed somewhere else. Press Sync now to sort it out', 'error');
+      const out = await pushBoardToCloud({ check });
+      if (!out || out.ok) { if (out && !state) paintPanel(); return; }
+      if ('gone' in out) { sayCloudGone(); paintPanel(); return; }
+      if (out.sent) {
+        // Words still being typed are an edit like any other, and count as unsent.
+        flushNoteEdit();
+        await flushEditor();
+        if (await takeCloudCopy(out.remote)) return;
       }
+      // Another board has come up meanwhile, and its own look follows.
+      if (await currentBoardId() !== out.remote.boardId) return;
+      stop();
+      sayChanged();
     })().catch(err => {
       // The line went down mid-push: the same wait as above, not a stop.
       if (offline()) { waitForLine(); return; }
@@ -832,7 +868,22 @@ function initCloudSync() {
       toast('Cloud sync stopped. Press Sync now to try again', 'error');
     });
   };
-  bus.on('autosaved', push);
+  const look = () => push(true);
+  bus.on('autosaved', () => push());
+  bus.on('cloud:look', look);
+  // Coming back, by whatever says so first: a window left in front on one device
+  // while the other was used gets no focus event, only a hand on it again.
+  let here = Date.now();
+  const comeBack = () => {
+    if (document.visibilityState !== 'visible') return;
+    const away = Date.now() - here;
+    here = Date.now();
+    if (away > AWAY_MS) look();
+  };
+  for (const type of ['focus', 'visibilitychange', 'pointermove', 'pointerdown', 'keydown'] as const) {
+    addEventListener(type, comeBack, { capture: true, passive: true });
+  }
+  look();
 }
 
 /**
@@ -940,11 +991,18 @@ platform.lifecycle.onOpenFiles(files => {
     try {
       await started;
       closeSitePage();
-      if (boardFile) await openFile(boardFile.file, boardFile.ref);
+      // With a board that did not open, the rest is not put on the one on screen:
+      // on Android it was shared to that board by name.
+      if (boardFile && !(await openFile(boardFile.file, boardFile.ref))) return;
       if (content.length) await importFiles(content, vp.centreWorld());
     } catch (err) { console.warn('[mbrd] open file:', err); }
   })();
 });
+
+// What other programs saved into a card's file, on the desktop.
+initOutside();
+// And the folders its fences watch. After the start, which finds the board's id.
+void started.then(initWatched);
 
 // AI apps, on the desktop. Not from the benchmark, whose board is nobody's.
 const mcp = benchPage ? null : bridge?.mcp;
@@ -956,6 +1014,9 @@ if (mcp) {
   };
   void mcp.state().then(show).catch(e => reportCaught(e, 'the switch for AI apps'));
 }
+// And on the web, the AI built into the browser, where there is one.
+const webMcp = bridge || benchPage ? null : webMcpLink();
+if (webMcp) initMcp({ link: webMcp, vp, cmds, started });
 
 initSitePages({ flushLook, checkUpdates: () => { void cmds.checkUpdates(); } });
 

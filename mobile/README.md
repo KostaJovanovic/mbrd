@@ -71,6 +71,9 @@ APK. Nobody has tried this on a phone yet.
 | `android/.../MbrdNames.java` | The store's file names, byte for byte the desktop's |
 | `android/.../MbrdRoot.java` | Where the boards and the store live for this run |
 | `android/.../MbrdFiles.java` | Save, Open, Import, and the files other apps hand in |
+| `android/.../MbrdChromeClient.java` | The page's file input: the camera or the phone's photo picker when it asks for pictures |
+| `android/.../MbrdHome.java` | The app icon's rows, the recent boards in the share sheet, and when they and the widgets are drawn |
+| `android/.../MbrdWidget.java`, `MbrdWidgetPick.java` | The home screen widget, and the question of which board it shows |
 | `android/.../MbrdUpdate.java` | Release builds only: the update from the releases of `KostaJovanovic/mbrd` |
 
 ## The bridge
@@ -184,6 +187,26 @@ asks again. The first run with the grant moves the private store across.
   clips, sound, PDF and text, `content://` only. A board opens, every other file
   lands as a card at the centre of the view, and a shared link becomes a link
   card. An intent that arrives before the page listens waits for it.
+- **A share can go to one board.** The share sheet lists the four boards written
+  last (`MbrdHome`, Android 10 and later, with two boards or more). That board
+  opens, and the share lands on it. Sharing to mbrd itself lands on the open one.
+
+## The camera, the microphone and the home screen
+
+- **Photos and Camera** in the Files menu are the page's file input, and
+  `MbrdChromeClient` opens Android's photo picker or its camera app for them.
+  Neither needs a permission. Do not declare `CAMERA`: Android refuses the camera
+  app to an app that declares it and was denied.
+- **A photo survives the app.** Android often ends an app behind the camera. The
+  file's place is kept in `mbrd-home`, and a photo no page is waiting for lands
+  on the board.
+- **A voice note** asks for the microphone at the first one (`RECORD_AUDIO`).
+- **The app icon's rows** are New note, Take photo and Last board. They belong to
+  the launcher entry that is on, so `MbrdIcon` has them set again when it changes
+  the icon, and every alias in the manifest carries `share_targets.xml`.
+- **A widget** keeps its board by file name, and follows a rename. Its picture is
+  the `thumbnail.webp` in the board's file. It is drawn again a second after a
+  board is written, once the app is no longer in front.
 
 ## Native FFmpeg
 
@@ -206,7 +229,9 @@ bridge:
   scheme, the live-reload server included. Nothing here uses them, and they
   would give any page script a reader for every file the app can reach.
 - Incoming intents: `content://` only, and never a URI on the app's own
-  providers. The FileProvider hands out only the share folder in the cache.
+  providers. The FileProvider hands out only the share folder and the camera's,
+  both in the cache. A row or a widget's intent can come from any app, so it
+  names a board in the folder by file name, and which of two things to do.
 - No general-purpose Capacitor plugin is installed: `package.json` has
   `@capacitor/android` and `@capacitor/core` and nothing else.
 

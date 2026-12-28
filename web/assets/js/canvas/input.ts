@@ -41,6 +41,12 @@ import { isDesktop } from '../platform/platform.ts';
 import { DEFAULT_WHEEL, wheelPrefs } from '../controls.ts';
 import type { WheelPrefs } from '../controls.ts';
 
+/** How far past the window a dragged card goes before its file leaves. Nearer,
+ *  the drag still pans the board (edge-pan.ts), and the title bar is that near. */
+const LEAVE_PX = 60;
+const pastWindow = (e: PointerEvent) =>
+  Math.max(-e.clientX, -e.clientY, e.clientX - innerWidth, e.clientY - innerHeight) > LEAVE_PX;
+
 const DRAG_SLOP = 3;      // screen px before a press becomes a drag
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 28;
@@ -953,6 +959,7 @@ type InputCommands = {
   cleanEscape?(): boolean,
   // A copied picture on the system clipboard (ui/copy-picture.ts).
   copyPicture?(ids: Iterable<string>): void,
+  dragOut?(ids: readonly string[]): boolean,
   pictureCopied?(): boolean,
   isCopiedPicture?(file: Blob): Promise<boolean>,
   addPasted?(file: File, at: Point): void,
@@ -1842,6 +1849,16 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       drawMarquee(band);
       applyMarquee(band);
       followEdge(e);
+      return;
+    }
+
+    // Well past the window's edge, a card's file goes on as the system's own drag.
+    // Its cards go back, and no lift arrives here: the system has the pointer.
+    if (gesture.mode === 'move' && gesture.moved && e.pointerType === 'mouse' && pastWindow(e)
+      && cmds.dragOut?.(gesture.moving)) {
+      abortGesture();
+      pointers.delete(e.pointerId);
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       return;
     }
 

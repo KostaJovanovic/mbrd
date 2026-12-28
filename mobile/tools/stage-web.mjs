@@ -15,8 +15,9 @@ const OUT = join(MOBILE, 'www');
 const ASSETS = join(MOBILE, 'android', 'app', 'src', 'main', 'assets');
 
 /** The `extraResources` filter of desktop/electron-builder.yml: no benches, web
- * updater (sw.js) or source map. Paths are '/'-separated, relative to web/. */
+ * updater (sw.js), source map or .well-known. Paths are '/'-separated, relative to web/. */
 function excluded(rel) {
+  if (rel.split('/')[0] === '.well-known') return true;
   if (!rel.includes('/')) return /^lab.*\.html$/.test(rel) || rel === 'sw.js';
   return /^assets\/lab-[^/]*\.js$/.test(rel) || rel === 'assets/app.js.map';
 }

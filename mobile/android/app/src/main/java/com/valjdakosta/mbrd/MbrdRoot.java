@@ -208,6 +208,11 @@ final class MbrdRoot {
         }
     }
 
+    /** False in a process no BoardActivity has started, such as a widget's. */
+    static boolean picked() {
+        return boards != null;
+    }
+
     /** This run's folder for boards: Documents/mbrd/ or the private one. */
     static File boards() {
         try {

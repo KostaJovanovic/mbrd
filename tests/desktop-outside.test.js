@@ -1,0 +1,72 @@
+// Card files outside the desktop app: their names, which kinds may be opened,
+// which files a watched folder brings, and the room made for them in the fence.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { distinct, plainFile } from '../desktop/outside-names.mts';
+import { fresh, readWatches } from '../desktop/watched-list.mts';
+import { isDraggedOut, noteDraggedOut, opensOutside } from '../web/assets/js/import/outside.ts';
+import { roomInFence } from '../web/assets/js/arrange/fence-room.ts';
+
+test('a file name from the page never leaves its folder', () => {
+  assert.equal(plainFile('..\\..\\Start Menu\\a.png'), 'a.png');
+  assert.equal(plainFile('/etc/passwd'), 'passwd');
+  assert.equal(plainFile('..'), 'file');
+  assert.equal(plainFile(null), 'file');
+  assert.equal(plainFile('con.png'), '_con.png');
+  assert.equal(plainFile('a:b*?.png'), 'ab.png');
+  const long = plainFile('x'.repeat(400) + '.jpeg');
+  assert.ok(long.endsWith('.jpeg') && long.length < 140);
+  assert.deepEqual(distinct(['a.png', 'A.png', 'b', 'a.png']), ['a.png', 'A (2).png', 'b', 'a (3).png']);
+});
+
+test('nothing that runs is opened in another program', () => {
+  for (const ext of ['exe', 'bat', 'cmd', 'js', 'ps1', 'lnk', 'scr', 'msi', 'py', 'sh', 'reg', 'html', 'chm', 'docm', 'xlsm', 'url', '', '__proto__']) {
+    assert.equal(opensOutside(ext), false, ext);
+  }
+  for (const ext of ['png', 'jpg', 'psd', 'svg', 'mp4', 'wav', 'pdf', 'docx', 'txt', 'blend']) {
+    assert.equal(opensOutside(ext), true, ext);
+  }
+});
+
+test('a drag brought back is known, and another drop is not', () => {
+  noteDraggedOut([{ name: 'a.png', size: 3 }]);
+  assert.equal(isDraggedOut([{ name: 'a.png', size: 3 }]), true);
+  assert.equal(isDraggedOut([{ name: 'a.png', size: 4 }]), false);
+  assert.equal(isDraggedOut([]), false);
+});
+
+test('a watched folder brings what it has not brought, once', () => {
+  assert.deepEqual(fresh(['a', 'b'], ['b', 'c']), { news: ['c'], seen: ['b'] });
+  assert.deepEqual(readWatches('nonsense'), []);
+  assert.deepEqual(readWatches('[{"board":"b","fence":"f","folder":"/x","seen":["a",1]},{"board":1}]'),
+    [{ board: 'b', fence: 'f', folder: '/x', seen: ['a'] }]);
+});
+
+const box = c => ({ x0: c.x - c.w / 2, x1: c.x + c.w / 2, y0: c.y - c.h / 2, y1: c.y + c.h / 2 });
+const apart = (a, b) => a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+const holds = (f, c) => c.x0 >= f.x0 - 0.1 && c.x1 <= f.x1 + 0.1 && c.y0 >= f.y0 - 0.1 && c.y1 <= f.y1 + 0.1;
+
+test('new cards take free room in the fence, which grows only when it is full', () => {
+  const fence = { x0: 0, x1: 400, y0: 0, y1: 300 };
+  const there = [{ x0: 0, x1: 190, y0: 160, y1: 300 }];
+  const one = roomInFence(fence, there, [], [{ w: 190, h: 140 }], 10);
+  assert.deepEqual(one.fence, fence);
+  assert.deepEqual(box(one.cards[0]), { x0: 200, x1: 390, y0: 160, y1: 300 });
+
+  const cards = Array.from({ length: 9 }, () => ({ w: 180, h: 130 }));
+  for (const outside of [[], [{ x0: 0, x1: 400, y0: -500, y1: -50 }]]) {
+    const many = roomInFence(fence, there, outside, cards, 10);
+    const all = [...there, ...many.cards.map(box)];
+    all.forEach((a, i) => all.slice(i + 1).forEach(b => assert.ok(apart(a, b), 'no card on another')));
+    for (const c of all) assert.ok(holds(many.fence, c), 'every card is in the fence');
+    for (const o of outside) assert.ok(apart(many.fence, o), 'and no other card is taken in');
+  }
+});
+
+test('a card wider than the fence is made to fit', () => {
+  const { cards, fence } = roomInFence({ x0: 0, x1: 100, y0: 0, y1: 100 }, [], [], [{ w: 400, h: 200 }], 10);
+  assert.deepEqual([cards[0].w, cards[0].h], [100, 50]);
+  assert.deepEqual(fence, { x0: 0, x1: 100, y0: 0, y1: 100 });
+});

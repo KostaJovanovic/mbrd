@@ -158,6 +158,7 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                     done.getFD().sync();
                     tail = null;
                     done.close();
+                    MbrdHome.changed(context);
                     return OK;
                 }
                 if (createAs != null) {
@@ -170,11 +171,13 @@ final class MbrdBytes implements WebViewCompat.WebMessageListener {
                     }
                     target = null;
                     createAs = null;
+                    MbrdHome.changed(context);
                     return MbrdBoards.ref(made).put("ok", true).toString();
                 }
                 if (dest != null && !target.renameTo(dest)) throw new IOException("could not write " + dest.getName());
                 target = null;
                 dest = null;
+                MbrdHome.changed(context);
                 return OK;
             case "abort":
                 reset();

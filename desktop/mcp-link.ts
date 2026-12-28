@@ -23,7 +23,10 @@ import type { McpAnswer, McpCall } from '../web/assets/js/platform/mcp-tools.ts'
 export type LinkState = { on: boolean, pipe: string, token: string, command: string, args: string[] };
 
 type Shell = {
+  /** The one board AI apps work on. */
   board: () => WebContents | null,
+  /** Whether this is a board's page, in any window. */
+  isBoard: (contents: WebContents) => boolean,
   window: () => BrowserWindow | null,
   /** Bring the board up: a window where there is none, and the board in place of /patch. */
   show: () => void,
@@ -224,12 +227,16 @@ async function save({ name, data }: { name: string, data: ArrayBuffer }, to: { p
 
 /** How long the board has to come up. */
 const PAGE_MS = 60_000;
-let ready = false;
+/** The boards that listen. Each window's says so, for when the one before it closes. */
+const ready = new WeakSet<WebContents>();
+/** The board that has what is in `asked`. */
+let working: WebContents | null = null;
 let waiting: (() => void)[] = [];
 
 function pageReady(): Promise<void> {
   shell.show();
-  if (ready) return Promise.resolve();
+  const board = shell.board();
+  if (board && ready.has(board)) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const late = setTimeout(() => reject(new Error('mbrd did not come up in time. Try again.')), PAGE_MS);
     waiting.push(() => { clearTimeout(late); resolve(); });
@@ -242,13 +249,15 @@ async function ask(call: McpCall): Promise<McpAnswer> {
   if (!board) throw new Error('mbrd was closed.');
   return new Promise(resolve => {
     asked.set(call.id, resolve);
+    working = board;
     board.send('mcp:call', call);
   });
 }
 
 /** The page is going or gone: what it was asked will not be answered. */
-export function pageGone(): void {
-  ready = false;
+export function pageGone(board: WebContents): void {
+  ready.delete(board);
+  if (board !== working) return;
   for (const settle of asked.values()) settle(refusal('mbrd reloaded before it finished. Look at the board before trying again.'));
   asked.clear();
 }
@@ -257,15 +266,16 @@ export function initLink(given: Shell): void {
   shell = given;
   const fromBoard = (event: IpcMainEvent | IpcMainInvokeEvent) => event.sender === shell.board();
   const say = () => ({ on: !!server, setup: setup() });
-  ipcMain.handle('mcp:state', event => (fromBoard(event) ? say() : null));
+  // The switch is in every window's settings.
+  ipcMain.handle('mcp:state', event => (shell.isBoard(event.sender) ? say() : null));
   ipcMain.handle('mcp:allow', (event, on: unknown) => {
-    if (!fromBoard(event) || typeof on !== 'boolean') return null;
+    if (!shell.isBoard(event.sender) || typeof on !== 'boolean') return null;
     allow(on);
     return say();
   });
   ipcMain.on('mcp:ready', event => {
+    if (shell.isBoard(event.sender)) ready.add(event.sender);
     if (!fromBoard(event)) return;
-    ready = true;
     for (const go of waiting) go();
     waiting = [];
   });

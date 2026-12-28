@@ -69,6 +69,7 @@ import { editLinkProps } from './ui/link-props.ts';
 import { editTitleCard } from './ui/board-title.ts';
 import { armClear, arrangeCards, fitFence, nudgeBoard, rearrange } from './ui/board-actions.ts';
 import { fileCommands } from './commands/file.ts';
+import { windowCommands } from './commands/windows.ts';
 import { connectionCommands } from './commands/connections.ts';
 import { fenceCommands } from './commands/fences.ts';
 import { viewCommands, canvasOnly } from './commands/view.ts';
@@ -308,6 +309,7 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
 
   const cmds = {
     ...fileCommands(),
+    ...windowCommands(),
 
     addFiles: () => pickFiles(),
     // The Files tool's other rows (ui/flyout.ts). On a phone they are chosen over

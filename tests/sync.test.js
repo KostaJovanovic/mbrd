@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  adoptedRow, pullBoard, pushBoard, remoteBoards, syncResumes,
+  adoptedRow, pullBoard, pushBoard, readCard, remoteBoards, syncResumes,
 } from '../web/assets/js/storage/cloud/sync.ts';
 import { getAsset, putAsset, clearAssets } from '../web/assets/js/storage/assets.ts';
 import { item, realHash } from './helpers.js';
@@ -41,6 +41,10 @@ function fakeStore() {
       return [...files.values()]
         .filter(f => f.parent === folder)
         .map(({ id, name, modifiedTime }) => ({ id, name, modifiedTime }));
+    },
+    async find(names) {
+      return [...files.values()].filter(f => names.includes(f.name))
+        .map(({ id, name, modifiedTime, parent }) => ({ id, name, modifiedTime, folder: parent }));
     },
     async put(folder, name, blob, replacing) {
       writes.set(name, (writes.get(name) || 0) + 1);
@@ -325,6 +329,95 @@ test('a board already up there that this machine has never pushed is a conflict'
   const fresh = await pushBoard(drive.provider, 'brd1', boardWith([a]), { known: null });
   assert.equal(fresh.ok, false);
   assert.equal(fresh.conflict, true);
+});
+
+test('a conflict says whether anything here is unsent', async () => {
+  // What decides between taking the newer copy and asking.
+  clearAssets();
+  const drive = fakeStore();
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  drive.touchBoard(first.row.folder);
+  const sent = await pushBoard(drive.provider, 'brd1', boardWith([]), { known: first.row });
+  assert.equal(sent.sent, true);
+  assert.equal(sent.remote.boardId, 'brd1');
+  const unsent = await pushBoard(drive.provider, 'brd1', boardWith([]), { known: { ...first.row, sent: false } });
+  assert.equal(unsent.sent, false);
+  // A row from before the key: nobody knows, so a person is asked.
+  const { sent: _, ...old } = first.row;
+  assert.equal((await pushBoard(drive.provider, 'brd1', boardWith([]), { known: old })).sent, false);
+});
+
+test('a board deleted from Drive elsewhere is not sent again', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  for (const f of drive.files.values()) if (f.parent === first.row.folder) drive.files.delete(f.id);
+  const out = await pushBoard(drive.provider, 'brd1', boardWith([]), { known: first.row });
+  assert.deepEqual(out, { ok: false, gone: true });
+  assert.equal(drive.writes('board.json'), 1);
+});
+
+test('a look uploads nothing while nothing is unsent, and everything once something is', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]));
+  const look = await pushBoard(drive.provider, 'brd1', boardWith([]), { known: first.row, check: true });
+  assert.ok(look.ok);
+  assert.equal(drive.writes('board.json'), 1);
+  await pushBoard(drive.provider, 'brd1', boardWith([]), { known: { ...first.row, sent: false }, check: true });
+  assert.equal(drive.writes('board.json'), 2);
+});
+
+// ---------------------------------------------------------------------------
+// The card: a title and a picture for the lists of the other devices
+// ---------------------------------------------------------------------------
+
+test('a title and picture are sent when they change, and read back without the board', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const card = { title: 'Holiday', thumb: 'data:image/webp;base64,AAAA' };
+  const first = await pushBoard(drive.provider, 'brd1', boardWith([]), { card });
+  const second = await pushBoard(drive.provider, 'brd1', boardWith([]), { card, known: first.row });
+  assert.equal(drive.writes('card.json'), 1, 'the same card is not sent twice');
+  await pushBoard(drive.provider, 'brd1', boardWith([]), {
+    card: { ...card, title: 'Trip' }, known: second.row, check: true,
+  });
+  assert.equal(drive.writes('card.json'), 2, 'a look sends a new one');
+  assert.equal(drive.writes('board.json'), 2, 'and not the board with it');
+
+  const [remote] = await remoteBoards(drive.provider);
+  assert.deepEqual(await readCard(drive.provider, remote), { ...card, title: 'Trip' });
+});
+
+test('a card that is broken, or names a picture elsewhere, shows no picture', async () => {
+  clearAssets();
+  for (const [text, want] of [
+    ['not json', null],
+    ['{"title":5}', null],
+    ['{"title":"A","thumb":"https://example.com/x.png"}', { title: 'A', thumb: null }],
+    ['{"title":"A","thumb":"data:image/svg+xml;base64,AAAA"}', { title: 'A', thumb: null }],
+  ]) {
+    const drive = fakeStore();
+    const { row } = await pushBoard(drive.provider, 'brd1', boardWith([]));
+    // The read is kept by file id, which every fake Drive counts from 1.
+    const id = await drive.provider.store.put(row.folder, 'card.json', new Blob([text]), null);
+    const card = { id: `${id} ${text}`, name: 'card.json', modifiedTime: 'T' };
+    drive.files.set(card.id, { ...drive.files.get(id), ...card });
+    assert.deepEqual(await readCard(drive.provider, { boardId: 'brd1', folder: row.folder, modifiedTime: 'T', card }), want);
+  }
+});
+
+test('the list of boards costs the same number of questions however many there are', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  for (const id of ['brd1', 'brd2', 'brd3']) await pushBoard(drive.provider, id, boardWith([]));
+  let asked = 0;
+  for (const name of ['folder', 'list', 'find']) {
+    const real = drive.provider.store[name];
+    drive.provider.store[name] = (...args) => { asked++; return real(...args); };
+  }
+  assert.deepEqual((await remoteBoards(drive.provider)).map(b => b.boardId), ['brd3', 'brd2', 'brd1']);
+  assert.equal(asked, 3);
 });
 
 // ---------------------------------------------------------------------------

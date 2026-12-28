@@ -157,7 +157,7 @@ const BASE = new Set([
   // Asks through setRiskPrompt().
   'consent.ts',
   // Under storage/, import/, canvas/ and main.ts, which all ask.
-  'platform/platform.ts', 'platform/electron.ts',
+  'platform/platform.ts', 'platform/electron.ts', 'platform/webmcp.ts',
   // Imports nothing: the desktop's own programs read it too.
   'platform/mcp-tools.ts',
 ]);

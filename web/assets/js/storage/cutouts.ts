@@ -5,7 +5,7 @@
 // a board that uses one carries its own copy. No DOM and no board.
 
 import { sha256 } from '../crypto.ts';
-import { isHash, isRecord, uid } from '../util.ts';
+import { acrossTabs, isHash, isRecord, uid } from '../util.ts';
 import { idbDelMany, idbGet, idbGetMany, idbKeys, idbSet, idbSetMany } from './idb.ts';
 
 /** `flip` is how it lies on the left edge of the window, `photo` what it was cut from and where in that its corner lay. */
@@ -62,11 +62,7 @@ function change<T>(how: (box: CutBox) => T | Promise<T>): Promise<T> {
     box = next;
     return out;
   };
-  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  const mine = last.then((): Promise<T> => (locks ? new Promise((done, lost) => {
-    // Held until the change is over, whichever way that goes.
-    locks.request('mbrd-cutouts', () => run().then(done, lost)).catch(lost);
-  }) : run()));
+  const mine = last.then(() => acrossTabs('mbrd-cutouts', run));
   last = mine.catch(() => {});
   return mine;
 }

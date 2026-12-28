@@ -5,6 +5,7 @@
 
 import { toast } from '../notify.ts';
 import { isDesktop } from '../platform/platform.ts';
+import { keepAll, setKeepAll } from '../storage/cloud/sync.ts';
 import { ask } from './dialog.ts';
 import { paintPanel } from './panel.ts';
 
@@ -22,26 +23,31 @@ export async function connectCloud(id: string): Promise<boolean> {
   if (!provider) { toast('That account is not set up in this build', 'error'); return false; }
   if (provider.signedIn()) { toast(`Already connected to ${provider.label}`); return true; }
 
+  const before = keepAll();
   if (!provider.remembered()) {
     const go = await ask({
-      title: `Connect ${provider.label}?`,
-      body: `Boards you choose are copied into your own ${provider.label} and kept up to `
-        + `date while ${isDesktop() ? 'mbrd' : 'this tab'} is open, never onto a server of ours. Photographs are `
-        + 'uploaded once each, so only what changes is sent again. A sign-in window opens '
+      title: `Keep all your boards in ${provider.label}?`,
+      body: `Each board is copied into your own ${provider.label} the next time you open it, and kept up to `
+        + `date while ${isDesktop() ? 'mbrd' : 'this tab'} is open, never onto a server of ours. You can leave `
+        + 'a board out from its menu on the board list. A sign-in window opens '
         + (isDesktop() ? 'next, and you stay connected until you log out.'
           : 'next. The connection lasts about an hour, or until this tab closes, and one '
             + 'press brings it back.'),
-      go: 'Sign in',
+      go: 'Keep all boards',
+      keep: 'Only boards I pick',
       cancel: 'Cancel',
       danger: false,
     });
-    if (go !== 'go') return false;
+    if (go === 'cancel') return false;
+    // Before the sign-in, whose news sends the board on screen.
+    setKeepAll(go === 'go');
   }
   try {
     await provider.signIn();
     toast(`Connected to ${provider.label}`);
     return true;
   } catch (err) {
+    setKeepAll(before);
     console.error(err);
     // SAFETY: the value came out of a catch and what this app throws is an
     // Error. A thrown string reads `undefined` here rather than throwing, which

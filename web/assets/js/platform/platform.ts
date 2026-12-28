@@ -281,6 +281,61 @@ export interface DocumentState {
   owned?: boolean;
 }
 
+/** The desktop's board windows, each with a page and a board of its own. */
+export interface WindowsPort {
+  /** What this window starts on: the file it had before a reload, or none.
+   *  `blank`: it then starts a new board, never the one of the last run. */
+  mine(): Promise<{ path: string | null, blank: boolean }>;
+  /** Open another, on a board's file or on a new board. */
+  open(path?: string): Promise<void>;
+  /** Bring forward the other window that has this file. False when none has. */
+  show(path: string): Promise<boolean>;
+  /** The files the other windows have. */
+  others(): Promise<string[]>;
+  // This window over other work (desktop/float.ts). Each turns itself on or off,
+  // and answers how it stands.
+  onTop(): Promise<boolean | null>;
+  /** 25, 50 or 75 percent. The one it has already makes it solid. */
+  seeThrough(percent: number): Promise<number | null>;
+  /** The Electron accelerator that ends it, '' once it is off, or null when it
+   *  could not be turned on, since no key would turn it off. */
+  clickThrough(): Promise<string | null>;
+}
+
+/** A card's file saved by another program. `items` are the ids the card has had. */
+export interface OutsideEdit { id: string, board: string, items: string[] }
+
+type NamedBlob = { name: string, blob: Blob };
+
+/** Card files outside the app (desktop/outside.ts). */
+export interface OutsidePort {
+  /** Go on with the drag under way as the system's, with these files. */
+  drag(files: NamedBlob[]): Promise<void>;
+  /** Ask which program, and open the file in it. */
+  open(card: { board: string, item: string }, file: NamedBlob): Promise<void>;
+  onEdited(fn: (edit: OutsideEdit) => void): void;
+  /** The edits not taken yet for this board. */
+  waiting(board: string): Promise<OutsideEdit[]>;
+  /** The file as saved. Null when it was taken already. */
+  take(id: string): Promise<File | null>;
+  /** The card that took it has this id now. */
+  follow(id: string, item: string): Promise<void>;
+}
+
+/** Folders that fences watch (desktop/watched.ts). A board and a fence are ids. */
+export interface WatchedPort {
+  /** Ask for a folder. Its name, or null when none was picked. */
+  pick(board: string, fence: string): Promise<string | null>;
+  stop(board: string, fence: string): Promise<void>;
+  /** This board is on screen: watch for it, and answer its fences' folders. */
+  start(board: string): Promise<{ fence: string, folder: string }[]>;
+  onNew(fn: (at: { board: string, fence: string }) => void): void;
+  /** The next new files. `later`: some are still being written. */
+  take(board: string, fence: string): Promise<{ files: File[], later: boolean }>;
+  /** These are on the board, and the board is saved. */
+  took(board: string, fence: string, names: string[]): Promise<void>;
+}
+
 /** The whole of what a shell answers. */
 export interface Platform {
   files: FilesPort;
@@ -288,6 +343,10 @@ export interface Platform {
   native: NativePort;
   updates: UpdatesPort;
   auth: AuthPort;
+  /** Null on the web and on Android. */
+  windows: WindowsPort | null;
+  outside: OutsidePort | null;
+  watched: WatchedPort | null;
   /** Tell the shell what is on screen. On the web, the tab's title. */
   setDocument(state: DocumentState): void;
   /** Reload on web; relaunch the process on desktop. */
@@ -522,6 +581,9 @@ const web: Platform = {
   native: webNative,
   updates: webUpdates,
   auth: webAuth,
+  windows: null,
+  outside: null,
+  watched: null,
   setDocument: webSetDocument,
   relaunch: () => { location.reload(); },
   setIcon: () => {},
@@ -555,6 +617,9 @@ export const platform: Readonly<Platform> = {
   get native() { return current.native; },
   get updates() { return current.updates; },
   get auth() { return current.auth; },
+  get windows() { return current.windows; },
+  get outside() { return current.outside; },
+  get watched() { return current.watched; },
   setDocument(state) { current.setDocument(state); },
   relaunch() { current.relaunch(); },
   setIcon(id) { current.setIcon(id); },

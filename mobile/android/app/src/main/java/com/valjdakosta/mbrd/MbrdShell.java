@@ -15,6 +15,7 @@ import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import androidx.core.content.IntentCompat;
 import androidx.webkit.WebViewCompat;
@@ -57,6 +58,8 @@ public class MbrdShell extends Plugin {
 
     private static final Pattern MIME = Pattern.compile("^[a-z0-9.+-]+/[a-z0-9.+-]+$", Pattern.CASE_INSENSITIVE);
 
+    private MbrdChromeClient camera;
+
     @Override
     public void load() {
         Context ctx = getContext();
@@ -76,6 +79,13 @@ public class MbrdShell extends Plugin {
 
         MbrdWebViewClient client = new MbrdWebViewClient(bridge, new MbrdRouter(ctx.getAssets()), ctx);
         bridge.setWebViewClient(client);
+        camera = new MbrdChromeClient(bridge, photo -> {
+            JSObject payload = new JSObject();
+            payload.put("files", new JSArray().put(MbrdFiles.photo(photo)));
+            notifyListeners("open", payload, true);
+        });
+        bridge.getWebView().setWebChromeClient(camera);
+        MbrdHome.redraw(ctx);
         // A stale service worker's requests skip the WebView client: route them
         // the same. capacitor.config.json turns resolveServiceWorkerRequests
         // off, or loadWebView() replaces this.
@@ -209,6 +219,11 @@ public class MbrdShell extends Plugin {
         String action = intent.getAction();
         List<Uri> uris = new ArrayList<>();
         String text = null;
+        if (MbrdHome.ACTION.equals(action)) {
+            fromHome(intent);
+            return true;
+        }
+        String board = MbrdHome.sharedTo(intent);
         if (Intent.ACTION_VIEW.equals(action)) {
             uris.add(intent.getData());
         } else if (Intent.ACTION_SEND.equals(action)) {
@@ -233,6 +248,10 @@ public class MbrdShell extends Plugin {
         String type = intent.getType();
         INCOMING.execute(() -> {
             JSArray files = new JSArray();
+            // First, so the page opens it and then adds the rest to it.
+            JSObject to = board == null ? null : boardNamed(board);
+            if (to != null) files.put(to);
+            else if (board != null) say("That board is gone, so this went to the open one");
             for (Uri uri : content) {
                 try {
                     files.put(MbrdFiles.incoming(ctx, uri, type));
@@ -247,6 +266,45 @@ public class MbrdShell extends Plugin {
             notifyListeners("open", payload, true);
         });
         return true;
+    }
+
+    /** A row of the app icon or a widget (MbrdHome). Any app can send one, so
+     *  each word is matched and the board has to be one in the folder. */
+    private void fromHome(Intent intent) {
+        String what = intent.getStringExtra(MbrdHome.DO);
+        if ("photo".equals(what)) {
+            camera.takePhoto();
+        } else if ("note".equals(what)) {
+            JSObject command = new JSObject();
+            command.put("name", "addNote");
+            notifyListeners("command", command, true);
+        }
+        String board = intent.getStringExtra(MbrdHome.BOARD);
+        if (board == null) return;
+        INCOMING.execute(() -> {
+            JSObject file = boardNamed(board);
+            if (file == null) {
+                say("That board is gone");
+                return;
+            }
+            JSObject payload = new JSObject();
+            payload.put("files", new JSArray().put(file));
+            notifyListeners("open", payload, true);
+        });
+    }
+
+    private JSObject boardNamed(String name) {
+        try {
+            return MbrdFiles.folderBoard(name);
+        } catch (IOException e) {
+            Logger.warn(getLogTag(), "could not find a board: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private void say(String words) {
+        Activity activity = getActivity();
+        if (activity != null) activity.runOnUiThread(() -> Toast.makeText(activity, words, Toast.LENGTH_LONG).show());
     }
 
     /**
@@ -267,8 +325,13 @@ public class MbrdShell extends Plugin {
     @Override
     protected void handleOnPause() {
         notifyListeners("pause", new JSObject());
+        MbrdHome.front(getContext(), false);
     }
 
+    @Override
+    protected void handleOnResume() {
+        MbrdHome.front(getContext(), true);
+    }
 
     // ---- updates --------------------------------------------------------------
 

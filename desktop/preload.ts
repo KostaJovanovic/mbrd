@@ -107,6 +107,43 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     attention: () => ipcRenderer.send('mcp:attention'),
   },
 
+  // The board windows (main.ts).
+  windows: {
+    mine: () => invoke('windows:mine'),
+    open: (path?: string) => invoke('windows:open', path),
+    show: (path: string) => invoke('windows:show', path),
+    others: () => invoke('windows:others'),
+    onTop: () => invoke('windows:onTop'),
+    seeThrough: (percent: number) => invoke('windows:seeThrough', percent),
+    clickThrough: () => invoke('windows:clickThrough'),
+  },
+
+  // A card's file dragged out, or open in another program (outside.ts).
+  outside: {
+    drag: (files: unknown) => invoke('outside:drag', files),
+    open: (card: unknown, file: unknown) => invoke('outside:open', card, file),
+    onEdited: (fn: (edit: unknown) => void) => {
+      ipcRenderer.removeAllListeners('outside:edited');
+      ipcRenderer.on('outside:edited', (_event, edit: unknown) => fn(edit));
+    },
+    waiting: (board: string) => invoke('outside:waiting', board),
+    take: (id: string) => invoke('outside:take', id),
+    follow: (id: string, item: string) => invoke('outside:follow', id, item),
+  },
+
+  // The folders that fences watch (watched.ts).
+  watched: {
+    pick: (board: string, fence: string) => invoke('watched:pick', board, fence),
+    stop: (board: string, fence: string) => invoke('watched:stop', board, fence),
+    start: (board: string) => invoke('watched:start', board),
+    onNew: (fn: (at: unknown) => void) => {
+      ipcRenderer.removeAllListeners('watched:new');
+      ipcRenderer.on('watched:new', (_event, at: unknown) => fn(at));
+    },
+    take: (board: string, fence: string) => invoke('watched:take', board, fence),
+    took: (board: string, fence: string, names: string[]) => invoke('watched:took', board, fence, names),
+  },
+
   startupNotes: () => invoke('app:startupNotes'),
 
   setDocument: (state: unknown) => ipcRenderer.send('app:document', state),

@@ -6,22 +6,26 @@
 
 import { test, expect, _electron as electron } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename as rename_, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // __dirname not import.meta.url: package is CJS (preload cannot be ESM).
 const DESKTOP = resolve(__dirname, '..');
 
+/** What these tests read of an item. */
+type Card = { id: string, type: string, name: string, x: number, y: number, w: number, h: number, meta: Record<string, unknown>, asset: { hash?: string } | null };
+
 /** The subset of window.mbrd this file drives (board + cmds). */
 declare global {
   interface Window {
     mbrd?: {
-      board: { title: string, items: unknown[] };
-      // void: commands are pressed for effect, return is not read.
-      cmds: Record<string, () => void>;
+      board: { title: string, items: Card[] };
+      cmds: Record<string, (...given: string[]) => string | null | void>;
     };
   }
+  /** In the main process: what was dragged out, and what was opened elsewhere. */
+  var seen: { drag: string[], open: string };
 }
 
 /** Fresh userData per run so the test and real boards never mix. */
@@ -256,6 +260,217 @@ test('the panel offers Check for updates, and not Get the app', async () => {
   expect(rows.check, 'Check for updates is in the panel').toBe(true);
   expect(rows.get, 'Get the app is not').toBe(false);
 
+  await app.close();
+  await rm(userData, { recursive: true, force: true }).catch(() => {});
+});
+
+/** The board pages, in the order their windows were made. */
+const boards = (app: ElectronApplication) => app.windows().filter(p => p.url().startsWith(BOARD_URL));
+const named = (page: Page) => page.evaluate(() => window.mbrd!.board.title);
+/** A command with what it takes. */
+const run = (page: Page, cmd: string, ...args: string[]) =>
+  page.evaluate(({ cmd, args }) => { window.mbrd!.cmds[cmd](...args); }, { cmd, args });
+const rename = (page: Page, title: string) => run(page, 'renameBoard', title);
+const filesIn = async (userData: string) =>
+  (await readdir(join(userData, 'boards'))).filter(n => n.endsWith('.mbrd')).sort();
+
+test('a second window has a board of its own, and one board is never in both', async () => {
+  const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
+  try {
+    const app = await launch(userData);
+    const first = await ready(app);
+    await rename(first, 'First');
+    await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd']);
+
+    await first.evaluate(() => { window.mbrd!.cmds.newWindow(); });
+    await expect.poll(() => boards(app).length, { timeout: 60_000 }).toBe(2);
+    const second = boards(app).find(p => p !== first)!;
+    await second.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
+    expect(await named(second), 'a new board, not the one on screen').not.toBe('First');
+    await rename(second, 'Second');
+    await second.evaluate(() => { window.mbrd!.cmds.addNote(); });
+    await expect.poll(() => filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd']);
+    expect(await named(first), 'the first window kept its own').toBe('First');
+
+    // The store's record is one for both windows, and names the last to save.
+    const reload = async (page: Page) => {
+      const loaded = page.waitForEvent('load');
+      await app.evaluate(({ webContents }, url) => {
+        // Flushed first, as Ctrl+R does (reloadBoard() in main.ts).
+        for (const wc of webContents.getAllWebContents()) if (wc.getURL() === url) wc.send('app:close-requested');
+      }, page.url());
+      await page.evaluate(() => { location.reload(); });
+      await loaded;
+      await page.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
+    };
+    await reload(first);
+    expect(await named(first), 'each window comes back to its own board').toBe('First');
+    await reload(second);
+    expect(await named(second)).toBe('Second');
+
+    // Asked for in the first window, the second one's board stays where it is.
+    await first.evaluate(() => { window.mbrd!.cmds.library(); });
+    const card = first.locator('.library-card', { hasText: 'Second' });
+    await expect(card.locator('.library-when')).toHaveText('In another window');
+    await card.locator('.library-open').click();
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getFocusedWindow()?.getTitle() ?? '')).toContain('Second');
+    expect(await named(first)).toBe('First');
+
+    // Both boards are written when the app quits, and neither over the other.
+    await second.evaluate(() => { window.mbrd!.cmds.addNote(); });
+    const counts = [await first.evaluate(() => window.mbrd!.board.items.length), await second.evaluate(() => window.mbrd!.board.items.length)];
+    await app.close();
+    expect(await filesIn(userData)).toEqual(['First.mbrd', 'Second.mbrd']);
+
+    const again = await launch(userData);
+    const page = await ready(again);
+    const title = await named(page);
+    expect(['First', 'Second']).toContain(title);
+    expect(await page.evaluate(() => window.mbrd!.board.items.length)).toBe(counts[title === 'First' ? 0 : 1]);
+    await again.close();
+  } finally {
+    await rm(userData, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test('Stay on Top, See-through and Click Through turn on and off', async () => {
+  const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
+  const app = await launch(userData);
+  const page = await ready(app);
+  const state = () => app.evaluate(({ BrowserWindow, globalShortcut }) => {
+    const win = BrowserWindow.getAllWindows().find(w => w.getTitle().endsWith('- mbrd'))!;
+    return { top: win.isAlwaysOnTop(), opacity: win.getOpacity(), wayBack: ['CmdOrCtrl+Alt+M', 'CmdOrCtrl+Alt+Shift+M'].some(k => globalShortcut.isRegistered(k)) };
+  });
+  await run(page, 'stayOnTop');
+  await expect.poll(state).toEqual({ top: true, opacity: 1, wayBack: false });
+  await run(page, 'stayOnTop');
+  await run(page, 'seeThrough50');
+  await expect.poll(state).toEqual({ top: false, opacity: 0.5, wayBack: false });
+  await run(page, 'clickThrough');
+  // Over the others, or the first click would put it behind what was clicked.
+  await expect.poll(state).toEqual({ top: true, opacity: 0.5, wayBack: true });
+  await run(page, 'clickThrough');
+  await run(page, 'seeThrough50');
+  await expect.poll(state).toEqual({ top: false, opacity: 1, wayBack: false });
+  await app.close();
+  await rm(userData, { recursive: true, force: true }).catch(() => {});
+});
+
+/** A 2 by 2 picture of one colour, as a file's bytes. */
+const picture = (page: Page, colour: string, side = 64) => page.evaluate(async ([c, n]) => {
+  const canvas = new OffscreenCanvas(Number(n), Number(n));
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = String(c);
+  ctx.fillRect(0, 0, Number(n), Number(n));
+  return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+}, [colour, String(side)]).then(bytes => Buffer.from(bytes));
+
+/** Drop files on the board, as a drop from a folder does. */
+const drop = (page: Page, name: string, file: Buffer) => page.evaluate(({ name, bytes }) => {
+  const data = new DataTransfer();
+  data.items.add(new File([new Uint8Array(bytes)], name));
+  const at = { clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true, dataTransfer: data };
+  document.getElementById('viewport')!.dispatchEvent(new DragEvent('drop', at));
+}, { name, bytes: [...file] });
+
+const cards = (page: Page, type: string) => page.evaluate(t =>
+  window.mbrd!.board.items.filter(i => i.type === t).map(i => structuredClone(i)), type);
+
+test('a card goes out as a file, and comes back changed from another program', async () => {
+  const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
+  const app = await launch(userData);
+  const page = await ready(app);
+  // Neither the system's drag nor its Open with box can be driven from here.
+  await app.evaluate(({ webContents }) => {
+    const seen: typeof globalThis.seen = { drag: [], open: '' };
+    globalThis.seen = seen;
+    for (const wc of webContents.getAllWebContents()) {
+      wc.startDrag = ({ files, icon }) => { if (!icon || typeof icon === 'string' || icon.isEmpty()) throw new Error('no icon'); seen.drag = files ?? []; };
+    }
+    const child = process.getBuiltinModule('node:child_process');
+    // SAFETY: outside.ts only listens on what spawn gives back.
+    child.spawn = ((_cmd: string, args: string[]) => { seen.open = args.join(' '); return { on: () => {} }; }) as never;
+  });
+  const seen = () => app.evaluate(() => globalThis.seen);
+  const red = await picture(page, 'red');
+  await drop(page, 'Red one.png', red);
+  // A photograph lands before it is read, and has no file to give until it is.
+  await expect.poll(async () => !!(await cards(page, 'image'))[0]?.asset?.hash).toBe(true);
+  const [card] = await cards(page, 'image');
+
+  // Dragged by its middle to past the window's left edge, and the card is back where it was.
+  const node = page.locator(`.item[data-id="${card.id}"]`);
+  await expect.poll(() => node.evaluate(el => el.getAnimations({ subtree: true }).length), { message: 'it has landed' }).toBe(0);
+  const box = (await node.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (const x of [200, 40, -30]) await page.mouse.move(x, 300);
+  expect((await seen()).drag, 'near the edge it is still a move').toHaveLength(0);
+  await page.mouse.move(-120, 300);
+  await expect.poll(async () => (await seen()).drag.length).toBe(1);
+  const [out] = (await seen()).drag;
+  expect(out.endsWith('Red one.png')).toBe(true);
+  expect((await readFile(out)).equals(red), 'the file is the card’s own').toBe(true);
+  await page.mouse.up();
+  const [back] = await cards(page, 'image');
+  expect([back.x, back.y]).toEqual([card.x, card.y]);
+
+  await run(page, 'openOutside', card.id);
+  await expect.poll(async () => (await seen()).open).toContain('OpenAs_RunDLL ');
+  const path = (await seen()).open.split('OpenAs_RunDLL ')[1];
+  // Twice, since the card is a new one after the first; and as programs save, by a rename.
+  for (const colour of ['lime', 'blue']) {
+    const [was] = await cards(page, 'image');
+    await writeFile(path + '.tmp', await picture(page, colour));
+    await rename_(path + '.tmp', path);
+    await expect.poll(async () => (await cards(page, 'image'))[0].asset?.hash).not.toBe(was.asset?.hash);
+    const [now] = await cards(page, 'image');
+    expect({ x: now.x, y: now.y, w: now.w, h: now.h, name: now.name }).toEqual({ x: was.x, y: was.y, w: was.w, h: was.h, name: was.name });
+  }
+  expect(await cards(page, 'image')).toHaveLength(1);
+  await app.close();
+  await rm(userData, { recursive: true, force: true }).catch(() => {});
+});
+
+test('a fence takes the new files of the folder it watches, those from while it was closed too', async () => {
+  const userData = await mkdtemp(join(tmpdir(), 'mbrd-smoke-'));
+  const folder = join(userData, 'shots');
+  await mkdir(folder);
+  let app = await launch(userData);
+  let page = await ready(app);
+  const red = await picture(page, 'red', 300);
+  await writeFile(join(folder, 'old.png'), red);
+  await drop(page, 'mine.png', red);
+  await expect.poll(async () => (await cards(page, 'image')).length).toBe(1);
+  await page.evaluate(() => { window.mbrd!.cmds.selectAll(); window.mbrd!.cmds.fenceSelection(); });
+  await expect.poll(async () => (await cards(page, 'fence')).length).toBe(1);
+  const [fence] = await cards(page, 'fence');
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+  }, folder);
+  await run(page, 'watchFolder', fence.id);
+  await expect.poll(() => page.evaluate(id => window.mbrd!.cmds.watchedFolder(id), fence.id)).toBe('shots');
+
+  const names = async () => (await cards(page, 'image')).map(c => c.name).sort();
+  const inside = async () => {
+    const [f] = await cards(page, 'fence');
+    return (await cards(page, 'image')).every(c => Math.abs(c.x - f.x) <= f.w / 2 && Math.abs(c.y - f.y) <= f.h / 2);
+  };
+  await writeFile(join(folder, 'new one.png'), await picture(page, 'lime', 300));
+  await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(2);
+  expect((await names()).some(n => n.startsWith('old')), 'what was there already stays there').toBe(false);
+  await expect.poll(inside).toBe(true);
+  // The board is saved with it before the file counts as taken.
+  await expect.poll(async () => readFile(join(userData, 'watched-folders.json'), 'utf8')).toContain('new one.png');
+  const blue = await picture(page, 'blue', 300);
+  await app.close();
+
+  await writeFile(join(folder, 'while closed.png'), blue);
+  app = await launch(userData);
+  page = await ready(app);
+  await expect.poll(async () => (await names()).length, { timeout: 20_000 }).toBe(3);
+  await expect.poll(inside).toBe(true);
   await app.close();
   await rm(userData, { recursive: true, force: true }).catch(() => {});
 });

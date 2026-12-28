@@ -41,6 +41,8 @@ export interface MenuEntry {
   label: string;
   /** An Electron accelerator string, or '' for none. */
   accel: string;
+  /** Ticked. */
+  on: boolean;
 }
 
 export interface MenuSeparator {

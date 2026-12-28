@@ -40,6 +40,13 @@ export function onOpenFiles(fn: (files: HandedFile[]) => void): void {
   });
 }
 
+/** A command from a row of the app icon (MbrdShell.fromHome), retained as "open" is. */
+export function onCommand(fn: (cmd: string) => void): void {
+  listen('MbrdShell', 'command', data => {
+    if (typeof data === 'object' && data !== null && 'name' in data && typeof data.name === 'string') fn(data.name);
+  });
+}
+
 /** A phone does not close, it pauses (MbrdShell.handleOnPause), and may be
  *  killed after. So the flush the desktop runs before a close runs here. */
 export function onClose(fn: () => Promise<void>): void {

@@ -1,4 +1,4 @@
-// The shell. One window, one board, Electron defaults with nothing loosened.
+// The shell. One board a window, Electron defaults with nothing loosened.
 // contextIsolation + sandbox + no nodeIntegration. A renderer cannot name a
 // path; every path comes from a dialog, argv, open-file, or the boards folder
 // (files.ts), and never from what the page stored.
@@ -29,6 +29,10 @@ import * as updates from './updates.ts';
 import { iconPath, setAppIcon } from './app-icon.ts';
 import { forgetGoogle, renewGoogle, signInGoogle } from './google-login.ts';
 import * as link from './mcp-link.ts';
+import * as float from './float.ts';
+import * as recent from './recent.ts';
+import * as outside from './outside.ts';
+import * as watched from './watched.ts';
 
 const isMac = process.platform === 'darwin';
 
@@ -50,7 +54,6 @@ let startedByAi = process.argv.includes(FROM_MCP);
 let startupNote = '';
 // Why the board reloaded by itself, read once by the reload. See crashed().
 let crashNote = '';
-let lastCrash = -Infinity;
 
 // The `portable` marker is beside the exe. updates.ts never runs an installer
 // over a portable copy, which would put a second copy somewhere else.
@@ -91,7 +94,6 @@ function claimPortableData(): void {
 const APP_ID = 'com.valjdakosta.mbrd';
 
 function main(): void {
-  claimPortableData();
   registerSchemes();
   if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
@@ -108,11 +110,8 @@ function main(): void {
   app.on('second-instance', (_event, argv, workingDirectory) => {
     // Two AI apps can start mbrd at once, and neither takes the keys.
     if (argv.includes(FROM_MCP)) return;
-    const win = current();
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    const shell = front();
+    if (shell) raise(shell);
     handOver(boardsIn(argv, workingDirectory));
   });
 
@@ -139,22 +138,33 @@ function main(): void {
     // Beside the boards, where somebody looks for an older copy. The dot keeps
     // it out of the folder's listing (boards.ts).
     files.setBackupDir(join(boardsFolder, '.autosave'));
+    recent.initRecent(portableCopy);
     serveWeb();
     wireStore();
     wireFiles();
     wireApp();
     wireNative();
     wireChrome();
+    // An AI app works in the window open longest, whichever one the person uses
+    // meanwhile: a second call must not land on another board.
+    const eldest = () => shells.reduce<Shell | null>((a, b) => (a && a.id < b.id ? a : b), null);
     link.initLink({
-      board: appContents,
-      window: current,
+      board: () => eldest()?.board ?? null,
+      isBoard: contents => shells.some(s => s.board === contents),
+      window: () => eldest()?.win ?? null,
       show: () => {
-        if (!current() && !quitting) createWindow();
-        else if (!boardShown) backToBoard(() => {});
+        const shell = eldest();
+        if (!shell) { if (!quitting) createWindow(); }
+        else if (!shell.boardShown) backToBoard(shell, () => {});
       },
     });
     // Never shown on Windows or Linux. It is what makes the accelerators live.
-    Menu.setApplicationMenu(buildMenu(menuActions));
+    setMenu();
+    float.onWayBack(win => {
+      setMenu();
+      const shell = shells.find(s => s.win === win);
+      if (shell) raise(shell);
+    });
     // The boards picked in earlier runs, before the window asks whether they exist.
     await files.loadTrust(join(app.getPath('userData'), 'trusted-files.json'));
     // Not awaited: leftover .trash- directories are harmless.
@@ -198,29 +208,74 @@ function locked(preload: string): WebPreferences {
 /** A starting value only. The bar measures --tb-h in titlebar.css and reports it. */
 const TB_H_DEFAULT = 36;
 
-let mainWindow: BrowserWindow | null = null;
-let boardView: WebContentsView | null = null;
-/** What the bar last showed, sent again when the bar reloads or loads late. */
-let lastSubject: Subject = { title: '', dirty: false };
-/** Whether the board view shows the board. It shows /patch in its place too. */
-let boardShown = true;
-/** What the board last reported, shown again when it comes back from /patch. */
-let lastDocument: unknown = null;
-/** Set by createWindow. The IPC below lives at module scope, so `activate`
- * making a second window cannot stack a second set of listeners. */
-let chromeHooks: { pushState(): void, layout(): void } | null = null;
+/** One board window, and what its two pages last said. */
+interface Shell {
+  /** Counts up, so the lowest is the window open longest. */
+  id: number;
+  win: BrowserWindow;
+  /** Kept beside `win`: a closed window no longer answers for its contents. */
+  bar: WebContents;
+  board: WebContents;
+  /** Opened by New Window with no board named: it starts a new one, and never
+   * the board of the last run. */
+  blank: boolean;
+  /** The board's file, which no other window may open. */
+  path: string;
+  /** The board's page has loaded, so it can be handed files. */
+  loaded: boolean;
+  /** What the bar last showed, sent again when the bar reloads or loads late. */
+  subject: Subject;
+  /** Whether the board view shows the board. It shows /patch in its place too. */
+  boardShown: boolean;
+  /** What the board last reported, shown again when it comes back from /patch. */
+  document: unknown;
+  /** Whether the page's update box is up (web/assets/js/ui/update-box.ts), which
+   * says everything the title bar's Update button would. */
+  updateBox: boolean;
+  reloading: boolean;
+  /** Jobs waiting for the board to load again, or null when none is loading. */
+  returning: (() => void)[] | null;
+  crashedAt: number;
+  pushState(): void;
+  layout(): void;
+}
 
-// The board window. Not the menu panel.
-const current = (): BrowserWindow | null =>
-  mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+/** Every board window, the one used last first. The menu panel is not one. */
+const shells: Shell[] = [];
+let made = 0;
 
-/** The board's web contents. Everything that talks to the page talks to this:
- * current().webContents is the title bar. */
-const appContents = (): WebContents | null =>
-  boardView && !boardView.webContents.isDestroyed() ? boardView.webContents : null;
+const front = (): Shell | null => shells[0] ?? null;
+const current = (): BrowserWindow | null => front()?.win ?? null;
+
+type Sender = IpcMainEvent | IpcMainInvokeEvent;
+/** The window whose board sent this, or whose title bar did. */
+const boardOf = (event: Sender) => shells.find(s => s.board === event.sender);
+const barOf = (event: Sender) => shells.find(s => s.bar === event.sender);
+
+function toFront(shell: Shell): void {
+  const at = shells.indexOf(shell);
+  if (at > 0) shells.unshift(...shells.splice(at, 1));
+}
+
+function raise(shell: Shell): void {
+  if (shell.win.isMinimized()) shell.win.restore();
+  shell.win.focus();
+}
+
+// Windows and macOS match names without case, so two spellings name one file.
+const fold = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase());
+
+/** The window, other than `mine`, that has this file on screen. */
+const showing = (path: unknown, mine?: Shell) =>
+  (typeof path === 'string' && path ? shells.find(s => s !== mine && fold(s.path) === fold(path)) : undefined);
+
+/** A board another window writes keeps its file and its name while it is there. */
+function refuseIfShown(event: Sender, path: unknown): void {
+  if (showing(path, boardOf(event))) throw new Error('it is open in another window');
+}
 
 /** Give the keys back to the board after the bar or a menu took them. */
-const focusBoard = () => appContents()?.focus();
+const focusBoard = () => front()?.board.focus();
 
 // ---------------------------------------------------------------------------
 // Window size and place, in userData/window-state.json, so a portable copy
@@ -294,15 +349,15 @@ const CRASH_LOOP_MS = 30_000;
  * The board's renderer died (usually out of memory): reload it from its file and
  * autosave instead of leaving a blank window, and say what happened.
  */
-function crashed(contents: WebContents, reason: string): void {
+function crashed(from: Shell, reason: string): void {
+  const contents = from.board;
   log('error', 'board renderer gone', { reason });
   // A quit or a closing window takes the renderer down on purpose.
   if (quitting || reason === 'clean-exit' || contents.isDestroyed()) return;
   const now = Date.now();
-  const looping = now - lastCrash < CRASH_LOOP_MS;
-  lastCrash = now;
+  const looping = now - from.crashedAt < CRASH_LOOP_MS;
+  from.crashedAt = now;
   if (looping) {
-    const win = current();
     const options: MessageBoxOptions = {
       type: 'error',
       message: 'The board keeps stopping',
@@ -311,7 +366,7 @@ function crashed(contents: WebContents, reason: string): void {
       buttons: ['Reload', 'Quit'],
       defaultId: 0,
     };
-    void (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)).then(({ response }) => {
+    void dialog.showMessageBox(from.win, options).then(({ response }) => {
       if (response === 0 && !contents.isDestroyed()) contents.reload();
       else app.quit();
     });
@@ -323,8 +378,19 @@ function crashed(contents: WebContents, reason: string): void {
   contents.reload();
 }
 
-function createWindow(): BrowserWindow {
-  const saved = readState();
+/** A second window's place: the one it came from, a bar's height down and across. */
+function beside(win: BrowserWindow): WindowState {
+  const { x, y, width, height } = win.getNormalBounds();
+  const at = { x: x + TB_H_DEFAULT, y: y + TB_H_DEFAULT };
+  const size = { width, height, maximized: false };
+  return onScreen(at.x, at.y) ? { ...size, ...at } : size;
+}
+
+/** `another` is a window beside the ones there are, on the board at `path` or on
+ *  a new one. Without it the window opens the board of the last run. */
+function createWindow(another?: { path: string }): BrowserWindow {
+  const from = another && current();
+  const saved = from ? beside(from) : readState();
   const options: BrowserWindowConstructorOptions = {
     width: saved.width ?? 1280,
     height: saved.height ?? 840,
@@ -357,33 +423,50 @@ function createWindow(): BrowserWindow {
   }
 
   const win = new BrowserWindow(options);
-  mainWindow = win;
   guardChrome(win.webContents);
 
   // The board, with the board's preload.
   const view = new WebContentsView({ webPreferences: locked(join(__dirname, 'preload.js')) });
   view.setBackgroundColor('#000000');
   win.contentView.addChildView(view);
-  boardView = view;
-  boardShown = true;
-  lastDocument = null;
-  guardBoard(view.webContents);
+  const board = view.webContents;
+  const shell: Shell = {
+    id: ++made,
+    win,
+    bar: win.webContents,
+    board,
+    blank: !!another && !another.path,
+    path: another?.path ?? '',
+    loaded: false,
+    subject: { title: '', dirty: false },
+    boardShown: true,
+    document: null,
+    updateBox: false,
+    reloading: false,
+    returning: null,
+    crashedAt: -Infinity,
+    // Both need the state below, and are set once it exists.
+    pushState: () => {},
+    layout: () => {},
+  };
+  shells.unshift(shell);
+  guardBoard(shell);
 
   // The view shows /patch in the board's place, under the same bar. The bar
   // and the window title follow the page it shows.
-  view.webContents.on('did-navigate', (_event, url) => {
-    boardShown = isBoardUrl(url);
-    link.pageGone();
+  board.on('did-navigate', (_event, url) => {
+    shell.boardShown = isBoardUrl(url);
+    link.pageGone(board);
     // A page that has gone took its update box with it.
-    if (updateBox) setUpdateBox(false);
-    if (boardShown && lastDocument) showDocument(lastDocument);
+    if (shell.updateBox) setUpdateBox(shell, false);
+    if (shell.boardShown && shell.document) showDocument(shell, shell.document);
   });
-  view.webContents.on('page-title-updated', (_event, title) => {
-    if (!boardShown) showPage(title);
+  board.on('page-title-updated', (_event, title) => {
+    if (!shell.boardShown) showPage(shell, title);
   });
-  view.webContents.on('render-process-gone', (_event, details) => {
-    link.pageGone();
-    crashed(view.webContents, details.reason);
+  board.on('render-process-gone', (_event, details) => {
+    link.pageGone(board);
+    crashed(shell, details.reason);
   });
 
   // Tracked from the events: Electron on Windows fires them before
@@ -425,7 +508,7 @@ function createWindow(): BrowserWindow {
       fullScreen,
       // An open menu is a window of its own and takes the focus. Without this
       // the bar would recede exactly while it is in use.
-      focused: win.isFocused() || panelFocused(),
+      focused: win.isFocused() || (panelHost === shell && panelFocused()),
     };
     win.webContents.send('chrome:state', state);
   };
@@ -433,6 +516,11 @@ function createWindow(): BrowserWindow {
   win.on('unmaximize', pushState);
   win.on('enter-full-screen', pushState);
   win.on('leave-full-screen', pushState);
+  win.on('focus', () => {
+    toFront(shell);
+    // The one menu that is shown, whose ticks are this window's.
+    if (isMac) setMenu();
+  });
   win.on('focus', pushState);
   win.on('blur', pushState);
 
@@ -460,11 +548,12 @@ function createWindow(): BrowserWindow {
   };
 
   // Show on the board's first paint, not the bar's, to avoid an empty window.
-  view.webContents.once('did-finish-load', () => {
+  board.once('did-finish-load', () => {
+    shell.loaded = true;
     layout();
     reveal();
     // Built now, hidden, so the first menu opens as fast as every other.
-    ensurePanelWindow();
+    ensurePanelWindow(shell);
     // Deliver any files the OS handed over before the window existed.
     void deliver();
     // After paint, not before: show the board first.
@@ -474,21 +563,21 @@ function createWindow(): BrowserWindow {
     });
   });
 
-  holdCloseForFlush(win, view.webContents);
+  holdCloseForFlush(shell);
   win.on('closed', () => {
-    // The hidden panel is a window too, and would keep window-all-closed from firing.
-    if (panelWin && !panelWin.isDestroyed()) panelWin.destroy();
-    if (mainWindow !== win) return;
-    mainWindow = null;
-    boardView = null;
-    chromeHooks = null;
-    link.pageGone();
+    shells.splice(shells.indexOf(shell), 1);
+    // The hidden panel is a window too, and would keep window-all-closed from
+    // firing. It goes with the window it hangs from, and the next menu makes it again.
+    if (panelWin && !panelWin.isDestroyed() && (panelHost === shell || !shells.length)) panelWin.destroy();
+    link.pageGone(board);
+    watched.stopWatching(board);
   });
 
-  chromeHooks = { pushState, layout };
+  shell.pushState = pushState;
+  shell.layout = layout;
   layout();
   win.loadURL(APP_CHROME + 'titlebar.html').catch(err => log('error', 'could not load the title bar', err));
-  view.webContents.loadURL(APP_INDEX).catch(err => log('error', 'could not load the app', err));
+  board.loadURL(APP_INDEX).catch(err => log('error', 'could not load the app', err));
   // A load that never finishes must not leave an invisible window behind.
   setTimeout(() => {
     if (!win.isDestroyed() && !win.isVisible()) reveal();
@@ -516,7 +605,8 @@ function logConsole(wc: WebContents, who: string): void {
 }
 
 /** The board's contents. The rules the window's contents had before the split. */
-function guardBoard(wc: WebContents): void {
+function guardBoard(shell: Shell): void {
+  const wc = shell.board;
   wc.setWindowOpenHandler(openOutside);
 
   // The board leaves only for a page of its own site (/patch). main loads each
@@ -534,7 +624,7 @@ function guardBoard(wc: WebContents): void {
       if (wc.isDestroyed()) return;
       wc.loadURL(target).catch(err => log('error', 'could not load a page', { url: target, err: String(err) }));
     };
-    if (boardShown) void flushBoard(wc).then(go);
+    if (shell.boardShown) void flushBoard(wc).then(go);
     else go();
   });
 
@@ -545,7 +635,7 @@ function guardBoard(wc: WebContents): void {
       const reload = input.key.toLowerCase() === 'r' && (input.control || input.meta);
       if (input.type !== 'keyDown' || !reload || input.alt || input.shift) return;
       event.preventDefault();
-      reloadBoard(wc);
+      reloadBoard(shell);
     });
   }
 
@@ -602,25 +692,26 @@ function flushBoard(board: WebContents): Promise<void> {
 
 /** Flush, then reload: a bare reload() loses work since the last autosave. Not
  * for crash recovery, where the page cannot answer. */
-let reloading = false;
-function reloadBoard(wc: WebContents): void {
-  if (!boardShown) { wc.reload(); return; }
-  if (reloading) return;
-  reloading = true;
+function reloadBoard(shell: Shell): void {
+  const wc = shell.board;
+  if (!shell.boardShown) { wc.reload(); return; }
+  if (shell.reloading) return;
+  shell.reloading = true;
   void flushBoard(wc).then(() => {
-    reloading = false;
+    shell.reloading = false;
     if (!wc.isDestroyed()) wc.reload();
   });
 }
 
 // Hold the window's close until the board finishes flushing.
-function holdCloseForFlush(win: BrowserWindow, board: WebContents): void {
+function holdCloseForFlush(shell: Shell): void {
+  const { win, board } = shell;
   let flushed = false;
   let flushing = false;
   win.on('close', event => {
     // Nothing to flush: the board is gone, or /patch is in its place, which
     // saved it on the way out and has no page script to answer.
-    if (flushed || board.isDestroyed() || !boardShown) return;
+    if (flushed || board.isDestroyed() || !shell.boardShown) return;
     event.preventDefault();
     if (flushing) return;
     flushing = true;
@@ -637,52 +728,48 @@ function holdCloseForFlush(win: BrowserWindow, board: WebContents): void {
   });
 }
 
-/** Jobs waiting for the board to load again, or null when none is loading. */
-let returning: (() => void)[] | null = null;
-
 /** Bring the board back in place of /patch, then run `then`. A load already
  * under way takes the new job too. */
-function backToBoard(then: () => void): void {
-  const wc = appContents();
-  if (!wc) return;
-  if (returning) {
-    returning.push(then);
+function backToBoard(shell: Shell, then: () => void): void {
+  const wc = shell.board;
+  if (shell.returning) {
+    shell.returning.push(then);
     return;
   }
   const jobs = [then];
-  returning = jobs;
+  shell.returning = jobs;
   const loaded = () => {
-    returning = null;
+    shell.returning = null;
     for (const job of jobs) job();
   };
   wc.once('did-finish-load', loaded);
   wc.loadURL(APP_INDEX).catch(err => {
     wc.removeListener('did-finish-load', loaded);
-    returning = null;
+    shell.returning = null;
     log('error', 'could not load the app', err);
   });
 }
 
 /** A menu row that acts on the board; /patch is swapped back first. patchNotes
  * needs nothing there. */
-function runOnBoard(cmd: string): void {
-  if (boardShown) {
-    appContents()?.send('app:command', cmd);
+function runOnBoard(cmd: string, shell = front()): void {
+  if (!shell) return;
+  if (shell.boardShown) {
+    shell.board.send('app:command', cmd);
     return;
   }
   if (cmd === 'patchNotes') return;
-  backToBoard(() => appContents()?.send('app:command', cmd));
+  backToBoard(shell, () => shell.board.send('app:command', cmd));
 }
 
 /** The window title and the bar's subject for a page in the board's place:
  * its own <title>, less the " - mbrd" every page of the site ends with. */
-function showPage(title: string): void {
-  const win = current();
-  if (!win) return;
+function showPage(shell: Shell, title: string): void {
+  const { win } = shell;
   const name = title.replace(/ - mbrd$/, '') || 'mbrd';
   win.setTitle(`${name} - mbrd`);
-  lastSubject = { title: name, dirty: false };
-  win.webContents.send('chrome:subject', lastSubject);
+  shell.subject = { title: name, dirty: false };
+  shell.bar.send('chrome:subject', shell.subject);
   if (!isMac) return;
   win.setRepresentedFilename('');
   win.setDocumentEdited(false);
@@ -701,27 +788,30 @@ function safeProtocol(url: string): string {
 // ---------------------------------------------------------------------------
 
 const menuActions: MenuActions = {
-  send: runOnBoard,
+  send: cmd => runOnBoard(cmd),
   view: viewAction,
   showData,
 };
 
-/** Whether the page's update box is up (web/assets/js/ui/update-box.ts), which
- * says everything the title bar's Update button would. */
-let updateBox = false;
+const setMenu = () => Menu.setApplicationMenu(buildMenu(menuActions, current()));
 
 function sayUpdate(offer: UpdateOffer | null): void {
-  current()?.webContents.send('chrome:update', updateBox ? null : offer);
-  appContents()?.send('app:update', offer);
+  for (const shell of shells) sayUpdateTo(shell, offer);
+}
+
+function sayUpdateTo(shell: Shell, offer: UpdateOffer | null): void {
+  shell.bar.send('chrome:update', shell.updateBox ? null : offer);
+  shell.board.send('app:update', offer);
 }
 
 /** The box opened or closed. An opened one hears what is already known. */
-function setUpdateBox(open: boolean): void {
-  updateBox = open;
-  sayUpdate(updates.currentOffer());
+function setUpdateBox(shell: Shell, open: boolean): void {
+  shell.updateBox = open;
+  sayUpdateTo(shell, updates.currentOffer());
 }
 
-/* Chromium keeps zoom per origin, so zooming the board zooms the bar too.
+/* Chromium keeps zoom per origin, so zooming the board zooms the bar too, and
+   every other window with it.
    Chrome pages report CSS pixels and bounds are window pixels, so main scales
    them by 1.2^level (read back from the bar, the factor lags a step). */
 let zoomFactor = 1;
@@ -736,21 +826,21 @@ function applyBarHeight(): void {
   const h = Math.max(1, Math.ceil(tbCssHeight * zoomFactor));
   if (h === tbHeight) return;
   tbHeight = h;
-  chromeHooks?.layout();
+  for (const shell of shells) shell.layout();
 }
 
 /** The rows that were roles, run against the board's view. */
 function viewAction(what: ViewAction): void {
-  const win = current();
-  const wc = appContents();
-  if (!win || !wc) return;
+  const shell = front();
+  if (!shell) return;
+  const { win, board: wc } = shell;
   const setZoom = (level: number) => {
     wc.setZoomLevel(level);
     zoomFactor = 1.2 ** level;
     applyBarHeight();
   };
   switch (what) {
-    case 'reload': reloadBoard(wc); break;
+    case 'reload': reloadBoard(shell); break;
     case 'devTools': wc.toggleDevTools(); break;
     // Half a level a step, as Electron's zoom roles do.
     case 'zoomIn': setZoom(Math.min(9, wc.getZoomLevel() + 0.5)); break;
@@ -798,12 +888,11 @@ function showData(): void {
 // reaching the store.
 // ---------------------------------------------------------------------------
 
-type Sender = IpcMainEvent | IpcMainInvokeEvent;
-const fromChrome = (event: Sender) => event.sender === current()?.webContents;
-
 /* Each open menu is its own small window: drawn in the bar's page it would sit
-   under the board's child view. One window, reused. */
+   under the board's child view. One window, reused, by every board window. */
 let panelWin: BrowserWindow | null = null;
+/** The window the panel hangs from: the last one to open a menu. */
+let panelHost: Shell | null = null;
 let panelMenuId = '';
 /* Clicking the open menu's title blurs the panel (closing it) and then asks to
    reopen it, so a re-open just after closing is dropped. */
@@ -840,8 +929,8 @@ function hidePanel(): void {
   panelWin.setIgnoreMouseEvents(true);
   // Hiding would have handed the keys back.
   if (panelWin.isFocused()) {
-    current()?.focus();
-    focusBoard();
+    panelHost?.win.focus();
+    panelHost?.board.focus();
   }
 }
 
@@ -865,16 +954,22 @@ function closePanel(): void {
     // Hidden anyway if the clear frame never says so.
     panelHiding = setTimeout(hidePanel, 120);
   }
-  current()?.webContents.send('chrome:menu-closed');
+  if (panelHost && !panelHost.bar.isDestroyed()) panelHost.bar.send('chrome:menu-closed');
 }
 
-function ensurePanelWindow(): BrowserWindow | null {
-  const parent = current();
-  if (!parent) return null;
-  if (panelWin && !panelWin.isDestroyed()) return panelWin;
+function ensurePanelWindow(host: Shell): BrowserWindow {
+  if (panelWin && !panelWin.isDestroyed()) {
+    if (panelHost !== host) {
+      closePanel();
+      panelWin.setParentWindow(host.win);
+      panelHost = host;
+    }
+    return panelWin;
+  }
+  panelHost = host;
   const win = new BrowserWindow({
     // Keeps it above the window it belongs to.
-    parent,
+    parent: host.win,
     show: false,
     frame: false,
     // Else Windows plays its app-open zoom.
@@ -901,11 +996,12 @@ function ensurePanelWindow(): BrowserWindow | null {
   // A click anywhere else, the bar, the board or another app, closes it.
   win.on('blur', () => {
     closePanel();
-    chromeHooks?.pushState();
+    panelHost?.pushState();
   });
   win.on('closed', () => {
     if (panelWin !== win) return;
     panelWin = null;
+    panelHost = null;
     panelMenuId = '';
   });
   win.loadURL(APP_CHROME + 'panel.html').catch(err => log('error', 'could not load the menu panel', err));
@@ -918,14 +1014,15 @@ function ensurePanelWindow(): BrowserWindow | null {
 
 function wireChrome(): void {
   ipcMain.handle('chrome:win', (event, action: unknown) => {
-    const win = current();
-    if (!win || !fromChrome(event)) return;
+    const shell = barOf(event);
+    if (!shell) return;
+    const { win } = shell;
     if (action === 'minimize') {
       win.minimize();
     } else if (action === 'maximize') {
       if (win.isMaximized()) win.unmaximize();
       else win.maximize();
-      focusBoard();
+      shell.board.focus();
     } else if (action === 'close') {
       // close() not destroy(), so holdCloseForFlush still applies.
       win.close();
@@ -933,14 +1030,18 @@ function wireChrome(): void {
   });
 
   // The menu as data. The bar draws it, and a click comes back as an id.
-  ipcMain.handle('chrome:menu-model', event => (fromChrome(event) ? menuModel() : []));
+  ipcMain.handle('chrome:menu-model', event => {
+    const shell = barOf(event);
+    return shell ? menuModel(shell.win) : [];
+  });
 
   // The title's box arrives in the bar's own coordinates. Only main knows
   // where the window is, so the panel is placed when it reports its size.
   ipcMain.on('chrome:menu-open', (event, req: { id?: unknown, x?: unknown, y?: unknown, click?: unknown } | null) => {
-    if (!fromChrome(event)) return;
+    const shell = barOf(event);
+    if (!shell) return;
     const id = String(req?.id ?? '');
-    const menu = menuModel().find(m => m.id === id);
+    const menu = menuModel(shell.win).find(m => m.id === id);
     if (!menu) return;
     const click = req?.click === true;
     if (click && id !== panelMenuId && id === panelClosedId && Date.now() - panelClosedAt < 250) {
@@ -949,8 +1050,7 @@ function wireChrome(): void {
       event.sender.send('chrome:menu-closed');
       return;
     }
-    const panel = ensurePanelWindow();
-    if (!panel) return;
+    const panel = ensurePanelWindow(shell);
     panelMenuId = id;
     panelPinned ||= click;
     panelOver(true);
@@ -965,23 +1065,25 @@ function wireChrome(): void {
   });
 
   ipcMain.on('chrome:menu-over', (event, over: unknown) => {
-    if (fromChrome(event)) panelOver(over === true);
+    const shell = barOf(event);
+    if (shell && shell === panelHost) panelOver(over === true);
   });
   ipcMain.on('panel:over', (event, over: unknown) => {
     if (fromPanel(event)) panelOver(over === true);
   });
 
   ipcMain.on('chrome:menu-close', event => {
-    if (!fromChrome(event)) return;
+    const shell = barOf(event);
+    if (!shell) return;
     closePanel();
-    focusBoard();
+    shell.board.focus();
   });
 
   // The bar's height from --tb-h, measured, so the number is written once.
   // Arrives on load and again on a resize or a font change. Zero in full
   // screen, where the bar hides, and ignored then.
   ipcMain.on('chrome:height', (event, px: unknown) => {
-    if (!fromChrome(event)) return;
+    if (!barOf(event)) return;
     const h = Math.round(Number(px) || 0);
     if (h <= 0) return;
     tbCssHeight = h;
@@ -991,21 +1093,23 @@ function wireChrome(): void {
   // The bar loads before the board and asks, rather than being sent a state
   // before it can listen.
   ipcMain.on('chrome:ready', event => {
-    if (!fromChrome(event)) return;
-    chromeHooks?.pushState();
-    event.sender.send('chrome:subject', lastSubject);
-    event.sender.send('chrome:update', updateBox ? null : updates.currentOffer());
+    const shell = barOf(event);
+    if (!shell) return;
+    shell.pushState();
+    event.sender.send('chrome:subject', shell.subject);
+    event.sender.send('chrome:update', shell.updateBox ? null : updates.currentOffer());
   });
 
   // The Update button. The page opens its update box and asks for the update.
   ipcMain.on('chrome:update-press', event => {
-    if (fromChrome(event)) runOnBoard('updateNow');
+    const shell = barOf(event);
+    if (shell) runOnBoard('updateNow', shell);
   });
 
   // The panel has drawn itself and says how big it is. Only now is it placed
   // and shown, so it never flashes at the wrong size or place.
   ipcMain.on('panel:size', (event, size: { w?: unknown, h?: unknown, at?: { x?: unknown, y?: unknown } } | null) => {
-    const parent = current();
+    const parent = panelHost?.win;
     const panel = panelWin;
     if (!fromPanel(event) || !panelMenuId || !parent || !panel) return;
     // The size is in the panel's CSS pixels and the point in the bar's, and
@@ -1024,7 +1128,7 @@ function wireChrome(): void {
     // Drawn only now, or a panel that stays shown would flash where it last was.
     panel.webContents.send('panel:shown');
     if (panelPinned && !panel.isFocused()) panel.focus();
-    chromeHooks?.pushState();
+    panelHost?.pushState();
   });
 
   ipcMain.on('panel:blanked', event => {
@@ -1033,6 +1137,8 @@ function wireChrome(): void {
 
   ipcMain.on('panel:run', (event, id: unknown) => {
     if (!fromPanel(event)) return;
+    // A menu opened by pointing leaves the other window in front.
+    if (panelHost) toFront(panelHost);
     closePanel();
     focusBoard();
     // Looked up in the table, not trusted: the id comes from a renderer.
@@ -1042,7 +1148,7 @@ function wireChrome(): void {
   ipcMain.on('panel:close', event => {
     if (!fromPanel(event)) return;
     closePanel();
-    focusBoard();
+    panelHost?.board.focus();
   });
 }
 
@@ -1058,21 +1164,22 @@ function handOver(paths: string[]): void {
 }
 
 async function deliver(): Promise<void> {
-  const board = appContents();
-  if (!board || !pending.length) return;
+  const shell = front();
+  // A window still loading asks again once it has.
+  if (!shell?.loaded || !pending.length) return;
   // /patch in the board's place: the board comes back first. The page waits
   // for its own start-up before it opens anything.
-  if (!boardShown) {
-    backToBoard(() => void deliver());
+  if (!shell.boardShown) {
+    backToBoard(shell, () => void deliver());
     return;
   }
   const paths = pending.splice(0, pending.length);
   try {
     // OS-provided paths are as trusted as dialog results.
     for (const path of paths) files.vouchPicked(path);
-    const handed = await files.handAll(current(), paths);
+    const handed = await files.handAll(shell.win, paths);
     if (!handed.length) return;
-    board.send('app:open-files', handed);
+    shell.board.send('app:open-files', handed);
     log('info', 'handed over', { paths });
   } catch (err) {
     log('error', 'could not open a file the OS handed over', { paths, err: String(err) });
@@ -1096,10 +1203,14 @@ function wireStore(): void {
 }
 
 function wireFiles(): void {
-  ipcMain.handle('files:pickOpen', () => files.pickOpen(current(), boards.folder()));
-  ipcMain.handle('files:pickSave', (_e, suggested: unknown) =>
-    files.pickSave(current(), suggested, boards.folder()));
-  ipcMain.handle('files:pickImport', () => files.pickImport(current()));
+  const over = (event: Sender) => boardOf(event)?.win ?? current();
+  ipcMain.handle('files:pickOpen', event => files.pickOpen(over(event), boards.folder()));
+  ipcMain.handle('files:pickSave', async (event, suggested: unknown) => {
+    const ref = await files.pickSave(over(event), suggested, boards.folder());
+    if (ref) refuseIfShown(event, ref.path);
+    return ref;
+  });
+  ipcMain.handle('files:pickImport', event => files.pickImport(over(event)));
   ipcMain.handle('files:write', (_e, path: unknown, data: unknown) => files.write(path, data));
   ipcMain.handle('files:append', (_e, path: unknown, data: unknown, at: unknown) => files.append(path, data, at));
   ipcMain.handle('files:tail', (_e, path: unknown, length: unknown) => files.tail(path, length));
@@ -1109,27 +1220,96 @@ function wireFiles(): void {
   ipcMain.handle('files:openData', () => openData());
   ipcMain.handle('boards:list', () => boards.list());
   ipcMain.handle('boards:create', (_e, suggested: unknown, data: unknown) => boards.create(suggested, data));
-  ipcMain.handle('boards:rename', (_e, path: unknown, suggested: unknown) => boards.rename(path, suggested));
-  ipcMain.handle('boards:trash', (_e, path: unknown) => boards.trash(path));
+  ipcMain.handle('boards:rename', (event, path: unknown, suggested: unknown) => {
+    refuseIfShown(event, path);
+    return boards.rename(path, suggested);
+  });
+  ipcMain.handle('boards:trash', (event, path: unknown) => {
+    refuseIfShown(event, path);
+    return boards.trash(path);
+  });
   ipcMain.handle('boards:reveal', () => boards.reveal());
-  ipcMain.handle('boards:place', (_e, toStandard: unknown) => boards.place(current(), toStandard));
-  ipcMain.handle('boards:bring', (_e, path: unknown) => boards.bring(path));
-  ipcMain.handle('bench:save', (_e, name: unknown, json: unknown) => boards.saveBench(name, json));
+  ipcMain.handle('boards:place', (event, toStandard: unknown) => boards.place(over(event), toStandard));
+  ipcMain.handle('boards:bring', (event, path: unknown) => {
+    refuseIfShown(event, path);
+    return boards.bring(path);
+  });
+  // A card's file outside the app. Only a board asks.
+  const asker = (event: Sender): Shell => {
+    const shell = boardOf(event);
+    if (!shell) throw new Error('only a board asks for that');
+    return shell;
+  };
+  ipcMain.handle('outside:drag', (event, sent: unknown) => outside.dragOut(asker(event).board, sent));
+  ipcMain.handle('outside:open', (event, card: unknown, file: unknown) => outside.openOutside(asker(event).win, card, file));
+  ipcMain.handle('outside:waiting', (event, board: unknown) => asker(event) && outside.waitingFor(board));
+  ipcMain.handle('outside:take', (event, id: unknown) => asker(event) && outside.takeEdited(id));
+  ipcMain.handle('outside:follow', (event, id: unknown, item: unknown) => { asker(event); outside.followCard(id, item); });
+  outside.onEdited(edit => { for (const shell of shells) shell.board.send('outside:edited', edit); });
+  void outside.sweepOutside();
+  ipcMain.handle('watched:pick', (event, board: unknown, fence: unknown) =>
+    watched.pickWatched(asker(event).win, event.sender, board, fence));
+  ipcMain.handle('watched:stop', (event, board: unknown, fence: unknown) =>
+    asker(event) && watched.forgetWatched(event.sender, board, fence));
+  ipcMain.handle('watched:start', (event, board: unknown) => watched.startWatching(asker(event).board, board));
+  ipcMain.handle('watched:take', (event, board: unknown, fence: unknown) => asker(event) && watched.takeWatched(board, fence));
+  ipcMain.handle('watched:took', (event, board: unknown, fence: unknown, names: unknown) =>
+    asker(event) && watched.tookWatched(board, fence, names));
+  ipcMain.handle('bench:save',(_e, name: unknown, json: unknown) => boards.saveBench(name, json));
 }
 
 function wireApp(): void {
-  // clearAllData() asks for a fresh start; here that means a new process.
-  ipcMain.on('app:relaunch', event => {
-    if (event.sender !== appContents()) return;
+  // clearAllData() asks for a fresh start; here that means a new process. The
+  // other windows' boards are written first: exit() asks nobody.
+  ipcMain.on('app:relaunch', async event => {
+    const asking = boardOf(event);
+    if (!asking) return;
     log('info', 'relaunching');
+    recent.forgetRecent();
+    await Promise.all(shells.filter(s => s !== asking && s.boardShown).map(s => flushBoard(s.board)));
     app.relaunch();
     app.exit(0);
   });
 
   // Window title, the bar's subject, the macOS proxy icon and the dirty dot.
   ipcMain.on('app:document', (event, state: unknown) => {
-    if (event.sender === appContents()) showDocument(state);
+    const shell = boardOf(event);
+    if (shell) showDocument(shell, state);
   });
+
+  // Which board this window starts on: its own again after a reload, a new one,
+  // or, for the only window, whichever the last run closed on.
+  ipcMain.handle('windows:mine', event => {
+    const shell = boardOf(event);
+    return { path: shell?.path || null, blank: !!shell?.blank || shells.length > 1 };
+  });
+  // Another window, on a board's file or on a new board.
+  ipcMain.handle('windows:open', async (_event, path: unknown) => {
+    const shown = showing(path);
+    if (shown) { raise(shown); return; }
+    createWindow({ path: path == null ? '' : files.checked(path) });
+  });
+  // The board is on screen in another window: that window comes forward.
+  ipcMain.handle('windows:show', (event, path: unknown) => {
+    const shown = showing(path, boardOf(event));
+    if (shown) raise(shown);
+    return !!shown;
+  });
+  ipcMain.handle('windows:others', event =>
+    shells.filter(s => s.board !== event.sender && s.path).map(s => s.path));
+
+  // The window over other work (float.ts).
+  const floating = <T>(event: Sender, change: (win: BrowserWindow) => T): T | null => {
+    const shell = boardOf(event);
+    if (!shell) return null;
+    const now = change(shell.win);
+    if (isMac) setMenu();
+    return now;
+  };
+  ipcMain.handle('windows:onTop', event => floating(event, float.toggleOnTop));
+  ipcMain.handle('windows:seeThrough', (event, percent: unknown) =>
+    (percent === 25 || percent === 50 || percent === 75 ? floating(event, win => float.setClear(win, percent)) : null));
+  ipcMain.handle('windows:clickThrough', event => floating(event, float.toggleThrough));
 
   // Startup messages (e.g. portable fallback), read once at boot.
   ipcMain.handle('app:startupNotes', () => {
@@ -1141,13 +1321,14 @@ function wireApp(): void {
   // The answer goes through sayUpdate, so the call itself brings nothing back.
   ipcMain.handle('updates:check', () => { void updates.checkForUpdates(); });
   ipcMain.on('updates:box', (event, open: unknown) => {
-    if (event.sender === appContents()) setUpdateBox(open === true);
+    const shell = boardOf(event);
+    if (shell) setUpdateBox(shell, open === true);
   });
   // Check, download and restart into the update. updates.ts quits for the
   // install, and the quit writes the board to its file first. The board's page
   // only: an update restarts the app.
   ipcMain.handle('updates:install', event => {
-    if (event.sender === appContents()) void updates.updateNow();
+    if (boardOf(event)) void updates.updateNow();
   });
   // The panel's switch for the daily check. Only a boolean is heard, so a
   // malformed call changes nothing.
@@ -1157,21 +1338,22 @@ function wireApp(): void {
 
   // The icon chosen in Settings. The id is checked against the files there.
   ipcMain.handle('app:icon', (_event, id: unknown) => {
-    if (typeof id === 'string') setAppIcon(id, current());
+    if (typeof id === 'string') setAppIcon(id, shells.map(s => s.win));
   });
 
   // Google Drive's sign-in, in the system browser, or with nobody asked for a
   // `silent` one (google-login.ts). The board comes forward again when the
   // browser hands the answer back.
   ipcMain.handle('auth:google', async (event, req: unknown) => {
-    if (event.sender !== appContents()) throw new Error('only the board signs in');
+    const shell = boardOf(event);
+    if (!shell) throw new Error('only the board signs in');
     if (req && typeof req === 'object' && 'silent' in req && req.silent === true) return renewGoogle(req);
     const got = await signInGoogle(req);
-    current()?.focus();
+    if (!shell.win.isDestroyed()) shell.win.focus();
     return got;
   });
   ipcMain.handle('auth:forget', async event => {
-    if (event.sender === appContents()) await forgetGoogle();
+    if (boardOf(event)) await forgetGoogle();
   });
 }
 
@@ -1197,10 +1379,10 @@ function wireNative(): void {
     bytes instanceof ArrayBuffer && typeof name === 'string' ? decode.decode(bytes, name) : null);
 }
 
-function showDocument(state: unknown): void {
-  const win = current();
-  if (!win || !state || typeof state !== 'object') return;
-  lastDocument = state;
+function showDocument(shell: Shell, state: unknown): void {
+  if (!state || typeof state !== 'object') return;
+  const { win } = shell;
+  shell.document = state;
   // SAFETY: a non-null object, and every field is typed unknown and checked below.
   const { title, name, path, dirty } = state as {
     title?: unknown, name?: unknown, path?: unknown, dirty?: unknown,
@@ -1212,9 +1394,16 @@ function showDocument(state: unknown): void {
   const mark = dirty === true ? '* ' : '';
   win.setTitle(mark + (file ? `${file} - ${board}` : board) + ' - mbrd');
 
+  // Kept while a board has no file: every load says so for a moment, and a
+  // crash just then has to find the board again.
+  if (typeof path === 'string' && path) {
+    shell.path = path;
+    recent.noteRecent(path, board);
+  }
+
   // The bar names the board and marks unsaved work.
-  lastSubject = { title: board, dirty: dirty === true };
-  win.webContents.send('chrome:subject', lastSubject);
+  shell.subject = { title: board, dirty: dirty === true };
+  shell.bar.send('chrome:subject', shell.subject);
 
   if (!isMac) return;
   // macOS proxy icon and document-edited dot.
@@ -1223,7 +1412,9 @@ function showDocument(state: unknown): void {
 }
 
 // Two copies would be two writers over one recovery store. Keep last, so every
-// declaration above is set before main() runs.
+// declaration above is set before main() runs. The lock is per data folder, so
+// a portable copy takes its own first and opens beside an installed one.
+claimPortableData();
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

@@ -62,7 +62,7 @@ test('main trusts no path from the page\'s store, and only the board relaunches'
   const files = readFileSync(join(DESKTOP, 'files.ts'), 'utf8');
   assert.doesNotMatch(main, /library-index/);
   assert.match(main, /files\.loadTrust\(join\(app\.getPath\('userData'\), 'trusted-files\.json'\)\)/);
-  assert.match(main, /ipcMain\.on\('app:relaunch', event => \{\s*if \(event\.sender !== appContents\(\)\) return;/);
+  assert.match(main, /ipcMain\.on\('app:relaunch', async event => \{\s*const asking = boardOf\(event\);\s*if \(!asking\) return;/);
   // An imported picture is read, and never becomes a path the page can write.
   const hand = /async function hand\([\s\S]*?\n\}/.exec(files)[0];
   assert.doesNotMatch(hand, /vouch/);

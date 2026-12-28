@@ -109,6 +109,10 @@ export interface MenuCommands {
   nudgeSelection: () => void;
   nudgeFence: (id: string) => void;
   fitFence: (id: string) => void;
+  canWatchFolder: (id: string) => boolean;
+  watchedFolder: (id: string) => string | null;
+  watchFolder: (id: string) => void;
+  stopWatchingFolder: (id: string) => void;
   rearrangeFence: (id: string) => void;
   // The touch multi-select mode: whether it is on, and the one way in or out.
   multiSelect: () => boolean;
@@ -167,6 +171,8 @@ export interface MenuCommands {
   selectJoined: (id: string) => void;
   canSaveItemFile: (id: string) => boolean;
   saveItemFile: (id: string) => void;
+  canOpenOutside: (id: string) => boolean;
+  openOutside: (id: string) => void;
   canSendItemFile: (id: string) => boolean;
   sendItemFile: (id: string) => void;
   canReplaceItemFile: (id: string) => boolean;
@@ -1015,6 +1021,10 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     short({ label: 'Fit to contents', icon: 'i-fence',
       hidden: mobile || many || !cmds!.isFenceItem(id),
       action: () => cmds!.fitFence(id) }),
+    // The desktop's: new files in a folder land in this fence.
+    { label: fenceItem && cmds!.watchedFolder(id) ? `Stop watching ${cmds!.watchedFolder(id)}` : 'Watch a folder…',
+      icon: 'i-folder', hidden: !fenceItem || !cmds!.canWatchFolder(id),
+      action: () => (cmds!.watchedFolder(id) ? cmds!.stopWatchingFolder(id) : cmds!.watchFolder(id)) },
     // Mirrored pair — a fence folds down to its name bar, its cards out of sight.
     short({ label: 'Roll up', icon: 'i-arrow-up', hidden: !fenceItem || rolled,
       action: () => cmds!.setFenceRolled(id, true) }),
@@ -1055,6 +1065,8 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
     { sep: true },
     { label: 'Save the file', icon: 'i-download', hidden: many || !cmds!.canSaveItemFile(id),
       action: () => cmds!.saveItemFile(id) },
+    { label: 'Open in another app…', icon: 'i-log-out', hidden: many || !cmds!.canOpenOutside(id),
+      action: () => cmds!.openOutside(id) },
     { label: 'Send the file', icon: 'i-share', hidden: many || !cmds!.canSendItemFile(id),
       action: () => cmds!.sendItemFile(id) },
     // On a card whose file is gone the same picker finds it again (import/drop.ts).

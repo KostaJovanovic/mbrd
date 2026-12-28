@@ -23,8 +23,13 @@ test('Ctrl+R and View > Reload save the board before they reload it', () => {
   assert.match(fn[0], /flushBoard\(wc\)\.then\([\s\S]*wc\.reload\(\)/);
   const bare = [...main.matchAll(/\bwc\.reload\(\)/g)].length;
   assert.equal(bare, 2, 'wc.reload() belongs in reloadBoard only (one for /patch, one after the flush)');
-  assert.match(main, /reloadBoard\(wc\);\n {4}\}\);/);
-  assert.match(main, /case 'reload': reloadBoard\(wc\)/);
+  assert.match(main, /reloadBoard\(shell\);\n {4}\}\);/);
+  assert.match(main, /case 'reload': reloadBoard\(shell\)/);
+});
+
+test('a portable copy takes its data folder before the one-copy lock, which is per folder', () => {
+  const claim = main.indexOf('\nclaimPortableData();');
+  assert.ok(claim > 0 && claim < main.indexOf('app.requestSingleInstanceLock()'));
 });
 
 test('the portable fallback note names the boards folder chooseFolder() picked', () => {

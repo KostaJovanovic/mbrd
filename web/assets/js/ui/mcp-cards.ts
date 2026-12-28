@@ -304,19 +304,11 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
     const own = board.arrangement === 'free' ? 'grid' : board.arrangement;
     lay(blocks, near, args.layout ?? own, obstacles).forEach((at, k) => put(blocks[k], at));
 
-    // The cards with no file, in the order they were asked for.
-    const under = Math.min(0, ...board.items.map(it => it.z || 0)) - 1;
     const fresh = outer.filter(i => !made.has(i) && spots.has(i));
-    addItems(fresh.map(i => ({
-      ...(cards[i].fence
-        ? { type: 'fence', name: nextFenceName(), z: under, meta: cards[i].tint ? { tint: cards[i].tint } : {} }
-        : drafts.get(i)),
-      ...spots.get(i),
-      ...(cards[i].name?.trim() && { name: cards[i].name!.trim() }),
-    }))).forEach((it, k) => made.set(fresh[k], it));
 
-    // The ones that landed already move to their places.
-    const waiting = [...made].filter(([i]) => !fresh.includes(i) && spots.has(i));
+    // The ones that landed already move to their places, before a new note can
+    // stick to one where it landed.
+    const waiting = [...made].filter(([i]) => spots.has(i));
     const before = snapshotGeom(waiting.map(([, it]) => it.id));
     applyGeom(waiting.map(([i, it]) => {
       const box = spots.get(i)!;
@@ -325,7 +317,17 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
     commitGeom('Place cards', before, waiting.map(([, it]) => it.id));
     for (const [i, it] of waiting) if (cards[i].name?.trim()) renameItem(it.id, cards[i].name);
 
-    const boxOf = (it: Item) => itemBounds([it]);
+    // The cards with no file, in the order they were asked for.
+    const under = Math.min(0, ...board.items.map(it => it.z || 0)) - 1;
+    addItems(fresh.map(i => ({
+      ...(cards[i].fence
+        ? { type: 'fence', name: nextFenceName(), z: under, meta: cards[i].tint ? { tint: cards[i].tint } : {} }
+        : drafts.get(i)),
+      ...spots.get(i),
+      ...(cards[i].name?.trim() && { name: cards[i].name!.trim() }),
+    }))).forEach((it, k) => made.set(fresh[k], it));
+
+    const boxOf =(it: Item) => itemBounds([it]);
     for (const [id, boxes] of grown) {
       const box = fenceBox(boxOf(byId(id)!), itemBounds(boxes), step);
       const was = snapshotGeom([id]);

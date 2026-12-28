@@ -1,5 +1,6 @@
 // An AI app's calls, run on the board (the Model Context Protocol; the tools are
-// platform/mcp-tools.ts, the way in is desktop/mcp-link.ts). One call at a time, and what
+// platform/mcp-tools.ts, the way in is desktop/mcp-link.ts, and platform/webmcp.ts for
+// an AI built into the browser). One call at a time, and what
 // cannot be undone waits for a person's yes in approve(), here and nowhere else.
 
 import { onToast } from '../notify.ts';
@@ -17,6 +18,7 @@ import {
   openFile, packForShare, renameLibraryBoard, saveDocument, switchBoard,
 } from '../storage/storage.ts';
 import type { BoardEntry } from '../storage/storage.ts';
+import { syncFor } from '../storage/cloud/sync.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { createCommands } from '../commands.ts';
 import { arrangeCards, fitFence, nudgeBoard } from './board-actions.ts';
@@ -32,7 +34,7 @@ import { addCards, cardsIn, connectCards, hexOf, keepingSelection, updateCards, 
 import { cardOf, facts, look, readBoard, readCard, Refusal, text } from './mcp-read.ts';
 import type { McpAnswer, McpCall, McpContent } from '../platform/mcp-tools.ts';
 
-type Deps = { link: McpBridge, vp: Viewport, cmds: ReturnType<typeof createCommands>, started: Promise<unknown> };
+type Deps = { link: Pick<McpBridge, 'onCall' | 'onCancel' | 'attention'>, vp: Viewport, cmds: ReturnType<typeof createCommands>, started: Promise<unknown> };
 /** What a tool answers with: facts for the AI, or content already made. */
 type Reply = Record<string, unknown> | McpContent[] | { file: { name: string, blob: Blob } };
 type Tool = (args: McpCall['args'], call: McpCall, signal: AbortSignal) => Reply | Promise<Reply>;
@@ -214,7 +216,8 @@ const tools: Record<string, Tool> = {
   delete_board: async (args, _call, signal) => {
     const b = await boardAt(as<{ id: string }>(args).id);
     if (b.current) throw new Refusal('That is the board that is open. Open another one first.');
-    await approve(`delete “${b.title || 'Untitled board'}”`, b.inFolder ? 'Its file goes to the recycle bin.' : 'It is taken off the list of boards.', 'Delete', signal);
+    await approve(`delete “${b.title || 'Untitled board'}”`, (b.inFolder ? 'Its file goes to the recycle bin.' : 'It is taken off the list of boards.')
+      + (await syncFor(b.id) ? ' Its copy in Google Drive stays.' : ''), 'Delete', signal);
     must(await deleteLibraryBoard(b.id, { file: b.inFolder ? b.path : '' }), 'The board was not deleted.');
     return { deleted: b.title };
   },

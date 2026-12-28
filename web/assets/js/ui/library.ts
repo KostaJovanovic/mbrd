@@ -8,11 +8,11 @@ import {
   listBoards, switchBoard, newBoard, deleteLibraryBoard, ensureCurrentOnShelf,
   openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder,
   refreshBoardThumb, boardFileThumb, duplicateLibraryBoard, saveLibraryCopy,
-  boardVersions, openBoardVersion, renameLibraryBoard,
+  boardVersions, openBoardVersion, renameLibraryBoard, openWindow, deleteCloudBoard, leaveOutOfCloud,
 } from '../storage/storage.ts';
 import type { BoardEntry } from '../storage/storage.ts';
 import { platform, fileNameOf, isDesktop } from '../platform/platform.ts';
-import { fileTitle, BOARD_TITLE_MAX } from '../state.ts';
+import { bus, cleanBoardTitle, fileTitle, BOARD_TITLE_MAX } from '../state.ts';
 import { toast } from '../notify.ts';
 import { formatBytes, icon, makeEl as make, markClosed, whenLabel } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
@@ -20,7 +20,9 @@ import { ask } from './dialog.ts';
 import { isMenuOpen, menuButton, openAnchored } from './menu.ts';
 import type { MenuAnchor } from './menu.ts';
 import { connectCloud } from './cloud-connect.ts';
+import { isLeftOut, keepAll, readCard, remoteBoards, syncFor } from '../storage/cloud/sync.ts';
 import type { RemoteBoard } from '../storage/cloud/sync.ts';
+import type { ShareProvider } from '../storage/cloud/provider.ts';
 
 let root: HTMLDivElement | null = null;
 let opener: HTMLElement | null = null;
@@ -112,12 +114,12 @@ function onKey(e: KeyboardEvent) {
     if (MOVES.has(e.key)) { e.preventDefault(); step(card, e.key); return; }
     if (b && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
-      if (selecting && picked.size) removeCards(pickedEntries());
+      if (selecting && picked.size) void removeCards(pickedEntries());
       else if (b.current) void guard(() => deleteCurrent(b));
-      else removeCards([b]);
+      else void removeCards([b]);
       return;
     }
-    if (b && e.key === 'F2') { e.preventDefault(); void rename(b); return; }
+    if (b && e.key === 'F2') { e.preventDefault(); if (!b.elsewhere) void rename(b); return; }
   }
   // Manual tab trap: not a <dialog>, because a modal one sits in the top layer
   // over #toast, and the Undo has to show above the list.
@@ -446,13 +448,16 @@ async function connectedProvider() {
   return provider?.signedIn() ? provider : null;
 }
 
+/** The boards Drive last said it has, and the folder of each. */
+const inDrive = new Map<string, string>();
+
 async function addCloudBoards(grid: HTMLElement) {
   const mine = renderToken;
   let boards: RemoteBoard[];
+  let provider: Awaited<ReturnType<typeof connectedProvider>>;
   try {
-    const provider = await connectedProvider();
+    provider = await connectedProvider();
     if (!provider) return;
-    const { remoteBoards } = await import('../storage/cloud/sync.ts');
     boards = await remoteBoards(provider);
   } catch (err) {
     // Said to the console and not to the person: the boards they asked to see
@@ -462,7 +467,9 @@ async function addCloudBoards(grid: HTMLElement) {
   }
   if (mine !== renderToken || !grid.isConnected) return;
 
+  inDrive.clear();
   for (const b of boards) {
+    inDrive.set(b.boardId, b.folder);
     if (pending.has(b.boardId)) continue;
     const on = grid.querySelector(`[data-board="${CSS.escape(b.boardId)}"]`);
     // On both shelves: one card, wearing the mark. The local card is the one
@@ -474,7 +481,7 @@ async function addCloudBoards(grid: HTMLElement) {
       }
       continue;
     }
-    grid.append(cloudCard(b));
+    grid.append(cloudCard(provider, b));
   }
   filter();
 }
@@ -488,9 +495,9 @@ function cloudMark(glyph: 'i-cloud' | 'i-cloud-down', title: string) {
   return mark;
 }
 
-/** A board only in Drive: no picture or title, which live inside the packed
- *  board. */
-function cloudCard(b: RemoteBoard) {
+/** A board only in Drive. Its picture and title come after the card, and one last
+ *  sent before they were kept has neither. */
+function cloudCard(provider: ShareProvider, b: RemoteBoard) {
   const el = make('div', 'library-card is-cloud');
   el.dataset.board = b.boardId;
 
@@ -506,11 +513,51 @@ function cloudCard(b: RemoteBoard) {
   const when = make('div', 'library-when');
   when.textContent = whenLabel(Date.parse(b.modifiedTime) || 0);
   open.append(thumb, label, when);
-  open.addEventListener('click', () => guard(async () => {
-    if (await openCloudBoard(b)) closeLibrary();
-  }));
-  el.append(open);
+  const openIt = () => guard(async () => { if (await openCloudBoard(b)) closeLibrary(); });
+  open.addEventListener('click', openIt);
+  void readCard(provider, b).then(said => {
+    if (!said || !el.isConnected) return;
+    if (said.thumb) showThumb(thumb, said.thumb);
+    if (!cleanBoardTitle(said.title)) return;
+    name.textContent = cleanBoardTitle(said.title);
+    open.append(cloudMark('i-cloud-down', 'Only in Google Drive. Opening it downloads it.'));
+    filter();
+  }, err => console.warn('[mbrd] no title for a board in Drive:', err));
+
+  const more = make('button', 'library-more');
+  more.type = 'button';
+  more.tabIndex = -1;
+  more.setAttribute('aria-label', 'More for this board');
+  more.title = 'Delete…';
+  more.append(icon('i-more'));
+  const menu = (at: MenuAnchor, owner: Element | null, focus = false) => openAnchored(at, [
+    { label: 'Open', icon: 'i-expand', action: () => { void openIt(); } },
+    { sep: true },
+    { label: 'Delete from Google Drive', icon: 'i-delete', danger: true,
+      action: () => guard(() => deleteCloudCard(b, name.textContent ?? '')) },
+  ], { label: name.textContent ?? '', owner, focus });
+  menuButton(more, () => menu(more.getBoundingClientRect(), more));
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    // The Menu key sends a contextmenu at 0,0, as on the other cards.
+    const keyed = !e.clientX && !e.clientY;
+    menu(keyed ? more.getBoundingClientRect()
+      : { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }, null, keyed);
+  });
+  el.append(open, more);
   return el;
+}
+
+/** Asked rather than undone: this may be the only copy, and Drive's trash has it. */
+async function deleteCloudCard(b: RemoteBoard, title: string) {
+  const answer = await ask({
+    title: `Delete "${title}" from Google Drive?`,
+    body: 'It is not on this device. It goes to your Drive trash, where you can still get it back.',
+    go: 'Delete',
+  });
+  if (answer !== 'go') return;
+  await deleteFromDrive(b.boardId, b.folder);
+  await render();
 }
 
 /** The foot: the boards folder where a shell keeps one, and the one unprompted
@@ -599,7 +646,7 @@ function card(b: BoardEntry) {
   const label = make('div', 'library-label');
   label.append(name);
   const when = make('div', 'library-when');
-  when.textContent = b.current ? 'On screen now' : whenLabel(b.at);
+  when.textContent = b.current ? 'On screen now' : b.elsewhere ? 'In another window' : whenLabel(b.at);
   open.append(thumb, label, when);
   if (b.online) {
     const where = /[\\/]OneDrive/i.test(b.path ?? '') ? 'OneDrive' : 'your cloud drive';
@@ -697,8 +744,11 @@ async function openBoard(b: BoardEntry, el: HTMLElement) {
 function cardMenu(b: BoardEntry, el: HTMLElement, at: MenuAnchor, owner: Element | null, focus = false) {
   const q = removal(b);
   openAnchored(at, [
-    { label: 'Open', icon: 'i-expand', hidden: !!b.current, action: () => { void openBoard(b, el); } },
-    { label: 'Rename…', icon: 'i-rename', accel: 'F2', action: () => { void rename(b); } },
+    { label: b.elsewhere ? 'Go to its window' : 'Open', icon: 'i-expand', hidden: !!b.current, action: () => { void openBoard(b, el); } },
+    { label: 'Open in new window', icon: 'i-boards',hidden: !!b.current || !!b.elsewhere || !b.path || !platform.windows,
+      action: () => guard(async () => { await openWindow(b.path); closeLibrary(); }) },
+    // The window that has it writes its file, so it is renamed and binned there.
+    { label: 'Rename…', icon: 'i-rename', accel: 'F2', hidden: !!b.elsewhere, action: () => { void rename(b); } },
     { label: 'Duplicate', icon: 'i-duplicate',
       action: () => guard(async () => { if (await duplicateLibraryBoard(b.id)) await render(); }) },
     // The web's shelf is the board's only copy; this is the way to keep one
@@ -706,13 +756,28 @@ function cardMenu(b: BoardEntry, el: HTMLElement, at: MenuAnchor, owner: Element
     { label: 'Download a copy', icon: 'i-download', hidden: !!b.path || !!b.current,
       action: () => guard(async () => { await saveLibraryCopy(b.id); }) },
     { label: 'Earlier versions…', icon: 'i-restore', action: () => { void showVersions(b, at); } },
-    { label: 'Select', icon: 'i-check', hidden: !!b.current, action: () => startSelect(b.id) },
+    { label: 'Select', icon: 'i-check', hidden: !!b.current || !!b.elsewhere, action: () => startSelect(b.id) },
+    { label: isLeftOut(b.id) ? 'Keep in Google Drive' : 'Leave out of Google Drive', icon: 'i-cloud', hidden: !keepAll(),
+      action: () => guard(() => leaveOut(b, !isLeftOut(b.id))) },
     { sep: true },
-    b.current
+    b.elsewhere ? { label: q.label, hint: 'Close its window first', icon: 'i-delete', disabled: true } : b.current
       ? { label: q.label, hint: 'Opens another board first', icon: 'i-delete', danger: q.danger,
         action: () => guard(() => deleteCurrent(b)) }
       : { label: q.label, icon: 'i-delete', danger: q.danger, action: () => removeCards([b]) },
   ], { label: titleOf(b), owner, focus });
+}
+
+/** With every board kept in Drive: this one not, or again. */
+async function leaveOut(b: BoardEntry, out: boolean) {
+  const there = inDrive.has(b.id);
+  await leaveOutOfCloud(b, out);
+  if (!out) {
+    toast(b.current ? `"${titleOf(b)}" is kept in Google Drive` : `"${titleOf(b)}" goes to Google Drive the next time you open it`);
+    if (b.current) bus.emit('cloud:look');
+  } else {
+    toast(`"${titleOf(b)}" is left out of Google Drive${there ? '. The copy already there stays' : ''}`);
+  }
+  await render();
 }
 
 async function rename(b: BoardEntry) {
@@ -729,8 +794,11 @@ async function rename(b: BoardEntry) {
  * Take boards off the list at once, with Undo. The real delete waits for the
  * toast to go, so a page closed meanwhile keeps the board.
  */
-function removeCards(list: BoardEntry[]) {
-  const going = list.filter(b => !b.current && !pending.has(b.id));
+async function removeCards(list: BoardEntry[], asked?: DriveFate) {
+  const fate = asked ?? await driveFate(list);
+  if (!fate) return;
+  // After the question: one of them may have been opened or deleted meanwhile.
+  const going = list.filter(b => !b.current && !b.elsewhere && !pending.has(b.id));
   if (!going.length) return;
   const next = nextCard(going);
   for (const b of going) {
@@ -745,11 +813,40 @@ function removeCards(list: BoardEntry[]) {
   const q = removal(going[0]);
   // Some to the bin and some only off the list: neither's words fit them all.
   const many = going.every(b => removal(b).many === q.many) ? q.many : 'Removed {n} boards';
-  toast(going.length === 1 ? q.done : many.replace('{n}', String(going.length)), '', {
+  const done = going.length === 1 ? q.done : many.replace('{n}', String(going.length));
+  toast(done + (fate.copies.size ? ', and from Google Drive' : ''), '', {
     label: 'Undo',
     run: () => { for (const b of going) pending.delete(b.id); void render(); },
-    gone: () => { void commit(going); },
+    gone: () => { void commit(going, fate); },
   });
+}
+
+/** What becomes of the copies in Drive: the folders to delete with the boards,
+ *  by board id, and whether any copy stays and is a card of its own then. */
+type DriveFate = { copies: Map<string, string>, stays: boolean };
+
+/** Asked of boards that are in Drive too, or they would come back on this list
+ *  as Drive's. Null when the person thought better of it. */
+async function driveFate(list: BoardEntry[]): Promise<DriveFate | null> {
+  const copies = new Map<string, string>();
+  const provider = await connectedProvider().catch(() => null);
+  for (const b of provider ? list : []) {
+    // Only taken off the list, and its file is kept: so is the copy.
+    if (!removal(b).danger) continue;
+    const at = (await syncFor(b.id))?.folder ?? inDrive.get(b.id);
+    if (at) copies.set(b.id, at);
+  }
+  if (!copies.size) return { copies, stays: false };
+  const one = copies.size === 1;
+  const named = one ? `"${titleOf(list.find(b => copies.has(b.id))!)}"` : `${copies.size} boards`;
+  const answer = await ask({
+    title: `Delete ${named} from Google Drive too?`,
+    body: `${one ? 'The copy there goes' : 'The copies there go'} to your Drive trash. Your other devices keep the boards they have. `
+      + `Left in Drive, ${one ? 'it stays' : 'they stay'} on this list, to be opened again.`,
+    go: 'Delete there too', keep: 'Only on this device', cancel: 'Cancel',
+  });
+  if (answer === 'cancel') return null;
+  return answer === 'go' ? { copies, stays: false } : { copies: new Map(), stays: true };
 }
 
 /** The card to land on once these have gone: the next one, or the one before. */
@@ -762,26 +859,40 @@ function nextCard(going: BoardEntry[]) {
 }
 
 /** Do the deletes an Undo was not asked for. */
-async function commit(list: BoardEntry[]) {
+async function commit(list: BoardEntry[], { copies, stays }: DriveFate) {
   let failed = false;
   for (const b of list) {
     if (!pending.has(b.id)) continue;
+    const copy = copies.get(b.id);
     const ok = await deleteLibraryBoard(b.id, { file: b.inFolder ? b.path : '' })
+      .then(async gone => { if (gone && copy) await deleteFromDrive(b.id, copy); return gone; })
       .catch(err => { console.error(err); return false; });
     pending.delete(b.id);
     if (!ok) failed = true;
   }
-  // A board that could not go comes back, under the error deleteLibraryBoard() gave.
-  if (failed) void render();
+  // A board that could not go comes back, under the error deleteLibraryBoard()
+  // gave, and one left in Drive as Drive's.
+  if (failed || stays) void render();
+}
+
+async function deleteFromDrive(id: string, copy: string) {
+  try {
+    await deleteCloudBoard(id, copy);
+  } catch (err) {
+    console.error(err);
+    toast('Could not delete the copy in Google Drive', 'error');
+  }
 }
 
 /** The board on screen is left first (for another, or a new one), then deleted
  *  like any other. */
 async function deleteCurrent(b: BoardEntry) {
-  const other = (await listBoards()).find(o => !o.current && !pending.has(o.id));
+  const fate = await driveFate([b]);
+  if (!fate) return;
+  const other = (await listBoards()).find(o => !o.current && !o.elsewhere && !pending.has(o.id));
   const left = other ? await switchBoard(other.id) : await newBoard();
   if (!left) return;
-  removeCards([{ ...b, current: false }]);
+  await removeCards([{ ...b, current: false }], fate);
   await render();
 }
 

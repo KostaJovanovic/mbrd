@@ -5,7 +5,8 @@
 import type {
   Platform, FilesPort, LifecyclePort, NativePort, UpdatesPort, UpdateOffer, AuthPort,
   DocumentRef, OpenedFile, PickSpec, TranscodeOpts, BoardFolder, FolderListing,
-  GoogleSignIn, GoogleGrant, BoardVersion, FineMatte,
+  GoogleSignIn, GoogleGrant, BoardVersion, FineMatte, WindowsPort,
+  OutsidePort, OutsideEdit, WatchedPort,
 } from './platform.ts';
 import { abort, NO_FINE_MATTE } from './platform.ts';
 import type { McpAnswer, McpCall } from './mcp-tools.ts';
@@ -89,6 +90,12 @@ export interface Bridge {
   };
   /** The way in for AI apps (desktop/mcp-link.ts). None on Android. */
   mcp?: McpBridge | null;
+  /** The board windows (desktop/main.ts). None on Android. */
+  windows?: WindowsPort | null;
+  /** Card files outside the app (desktop/outside.ts). None on Android. */
+  outside?: OutsideBridge | null;
+  /** Folders that fences watch (desktop/watched.ts). None on Android. */
+  watched?: WatchedBridge | null;
   startupNotes(): Promise<string>;
   setDocument(state: { title: string, name: string | null, path: string | null, dirty: boolean }): void;
   relaunch(): void;
@@ -121,6 +128,23 @@ export interface McpBridge {
   /** Flash the window: a question is waiting for the person. */
   attention(): void;
 }
+
+type NamedBytes = { name: string, data: ArrayBuffer };
+
+/** OutsidePort, with the bytes Electron's IPC can carry. */
+export interface OutsideBridge {
+  drag(files: NamedBytes[]): Promise<void>;
+  open(card: { board: string, item: string }, file: NamedBytes): Promise<void>;
+  onEdited(fn: (edit: OutsideEdit) => void): void;
+  waiting(board: string): Promise<OutsideEdit[]>;
+  take(id: string): Promise<NamedBytes | null>;
+  follow(id: string, item: string): Promise<void>;
+}
+
+/** WatchedPort, with bytes for files. */
+export type WatchedBridge = Omit<WatchedPort, 'take'> & {
+  take(board: string, fence: string): Promise<{ files: NamedBytes[], later: boolean }>;
+};
 
 /** A file the main process read: bytes, name, and path. */
 export interface HandedFile {
@@ -395,6 +419,32 @@ function electronAuth(bridge: Bridge): AuthPort {
   };
 }
 
+function electronOutside(outside: OutsideBridge | null | undefined): OutsidePort | null {
+  if (!outside) return null;
+  const bytes = async ({ name, blob }: { name: string, blob: Blob }) => ({ name, data: await blob.arrayBuffer() });
+  return {
+    drag: async files => outside.drag(await Promise.all(files.map(bytes))),
+    open: async (card, file) => outside.open(card, await bytes(file)),
+    onEdited: fn => outside.onEdited(fn),
+    waiting: board => outside.waiting(board),
+    take: async id => {
+      const got = await outside.take(id);
+      return got && new File([got.data], got.name);
+    },
+    follow: (id, item) => outside.follow(id, item),
+  };
+}
+
+function electronWatched(watched: WatchedBridge | null | undefined): WatchedPort | null {
+  return watched ? {
+    ...watched,
+    take: async (board, fence) => {
+      const { files, later } = await watched.take(board, fence);
+      return { files: files.map(f => new File([f.data], f.name)), later };
+    },
+  } : null;
+}
+
 /** Assemble all ports from a bridge. Called once from main.ts. */
 export function electronPlatform(bridge: Bridge): Platform {
   return {
@@ -403,6 +453,9 @@ export function electronPlatform(bridge: Bridge): Platform {
     native: electronNative(bridge),
     updates: electronUpdates(bridge),
     auth: electronAuth(bridge),
+    windows: bridge.windows ?? null,
+    outside: electronOutside(bridge.outside),
+    watched: electronWatched(bridge.watched),
     setDocument: state => bridge.setDocument({
       title: state.title,
       name: state.ref?.name ?? null,

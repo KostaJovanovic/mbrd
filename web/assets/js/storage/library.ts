@@ -3,7 +3,7 @@
 // orchestrates.
 
 import { idbGet, idbSet, idbDel, idbKeys, idbDelMany } from './idb.ts';
-import { serial } from '../util.ts';
+import { acrossTabs, serial } from '../util.ts';
 
 const STORE = 'library';
 const INDEX_KEY = 'library-index';
@@ -95,9 +95,10 @@ export async function setLibraryTitle(id: string, title: string, path?: string) 
   });
 }
 
-/** Index writes, one at a time, each caller handed its own outcome; one failed
- *  stash does not wedge the shelf for the session. */
-const inTurn = serial();
+const queue = serial();
+/** Index writes, one at a time in every tab and window, each caller handed its
+ *  own outcome; one failed stash does not wedge the shelf for the session. */
+const inTurn = <T>(work: () => Promise<T>) => queue(() => acrossTabs('mbrd-library', work));
 
 /** Orphan blobs and snapshots of gone boards (keys only). Run after a shelving,
  *  when the board just filed has its row. */

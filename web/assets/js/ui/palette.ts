@@ -6,7 +6,7 @@
 import { board, boardTags, cleanBoardTitle, cleanTag, selection } from '../state.ts';
 import type { Point } from '../geometry.ts';
 import { runCommand } from '../notify.ts';
-import { isDesktop } from '../platform/platform.ts';
+import { isDesktop, platform } from '../platform/platform.ts';
 import { contextEntries, openSearchMenu } from './menu.ts';
 import type { MenuEntry, MenuCommands } from './menu.ts';
 import { FLYOUTS } from './flyout.ts';
@@ -306,6 +306,10 @@ function slider(label: string, input: HTMLInputElement, path: string[], weight: 
   } }, path, weight);
 }
 
+const hasWindows = () => !!platform.windows;
+/** Linux has no window opacity. */
+const canSeeThrough = () => hasWindows() && !/Linux/.test(navigator.platform);
+
 /**
  * The commands no menu, tool or panel row reaches: a key's, or the desktop
  * menu bar's. tests/palette.test.js holds every row of that bar to being
@@ -327,6 +331,12 @@ const APP: readonly {
     when: () => board.layoutMode !== 'mobile' },
   { place: 'View', label: 'Move to a point…', cmd: 'moveTo', icon: 'i-move',
     when: () => board.layoutMode !== 'mobile' },
+  { place: 'View', label: 'Stay on top', cmd: 'stayOnTop', icon: 'i-front', when: hasWindows },
+  { place: 'View', label: 'See-through 25%', cmd: 'seeThrough25', icon: 'i-low-opacity', when: canSeeThrough },
+  { place: 'View', label: 'See-through 50%', cmd: 'seeThrough50', icon: 'i-low-opacity', when: canSeeThrough },
+  { place: 'View', label: 'See-through 75%', cmd: 'seeThrough75', icon: 'i-low-opacity', when: canSeeThrough },
+  { place: 'View', label: 'Click through', cmd: 'clickThrough', icon: 'i-mouse', when: hasWindows },
+  { place: 'File', label: 'New window', cmd: 'newWindow', icon: 'i-boards', accel: 'Ctrl Shift N', when: hasWindows },
   { place: 'File', label: 'Export a copy…', cmd: 'exportAs', icon: 'i-download', when: isDesktop },
   { place: 'File', label: 'Export as image…', cmd: 'exportImage' },
   { place: 'File', label: 'Export as PDF…', cmd: 'exportPdf' },

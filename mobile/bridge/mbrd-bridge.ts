@@ -112,6 +112,11 @@ const api: AndroidBridge = {
   // Where the boards are, when they are not in Documents/mbrd (plan §5.4).
   // The way in is the desktop's (desktop/mcp-link.ts), so the switch is not shown.
   mcp: null,
+  // One board on screen at a time.
+  windows: null,
+  // Save and share do this on a phone.
+  outside: null,
+  watched: null,
   startupNotes: () => call<{ note?: string }>('MbrdShell', 'startupNotes').then(r => r.note ?? ''),
   // A phone has no title bar to name the board in.
   setDocument: () => {},
@@ -122,8 +127,8 @@ const api: AndroidBridge = {
   onClose: lifecycle.onClose,
   // "Open with" and "Share to".
   onOpenFiles: lifecycle.onOpenFiles,
-  // The desktop's menu sends commands. A phone has no menu of its own.
-  onCommand: () => {},
+  // The app icon's "New note" (MbrdHome.java), as the desktop's menu sends its rows.
+  onCommand: lifecycle.onCommand,
   onBack: lifecycle.onBack,
   // The benchmark (web/assets/js/perf/bench.ts, MbrdBench.java): a result into
   // bench/ in the boards folder, and the window's own frame timings.

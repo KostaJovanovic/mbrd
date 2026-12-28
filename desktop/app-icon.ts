@@ -38,8 +38,8 @@ export function iconPath(): string {
     ?? join(__dirname, '..', 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 }
 
-/** The page's choice. `win` is absent on macOS with no window open. */
-export function setAppIcon(id: string, win: BrowserWindow | null): void {
+/** The page's choice, worn by every window. */
+export function setAppIcon(id: string, wins: BrowserWindow[]): void {
   const file = chosenFile(id);
   if (id !== chosen()) {
     try {
@@ -48,7 +48,7 @@ export function setAppIcon(id: string, win: BrowserWindow | null): void {
       log('warn', 'could not note the app icon', err);
     }
     if (process.platform === 'darwin') app.dock?.setIcon(iconPath());
-    else win?.setIcon(iconPath());
+    else for (const win of wins) win.setIcon(iconPath());
   }
   // At every start and not only on a change: an update writes the shortcuts again.
   if (process.platform === 'win32' && app.isPackaged) {

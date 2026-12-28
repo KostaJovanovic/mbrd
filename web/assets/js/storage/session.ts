@@ -481,6 +481,16 @@ export async function restoreSession() {
   try {
     // Comes back as `unknown` — narrowed one key at a time.
     const session = await idbGet('kv', SESSION_KEY);
+    // The record is one for all the desktop's windows, and says where the last
+    // of them to save was. So a window asks the shell for its own board first.
+    const mine = await platform.windows?.mine().catch(() => null);
+    if (mine?.path && d?.reopen) {
+      return await restoreFile(mine.path, isRecord(session) && session.file === mine.path ? session.view : null);
+    }
+    if (mine?.blank) {
+      await d?.adoptBoardId?.(uid('brd'));
+      return false;
+    }
     if (!isRecord(session)) return false;
     if (typeof session.file === 'string' && d?.reopen) return await restoreFile(session.file, session.view);
     const stored = session.board;
@@ -675,6 +685,9 @@ export function initSessionStorage() {
   // (not during live drag), throttled to the 5s cooldown.
   bus.on('history', requestAutosave);
   // A board load is not an edit — suppress the first autosave announcement.
+  // The first edit is one, though, and its save is announced: an arriving board
+  // clears its history before it says it has loaded.
+  bus.on('history', () => { quiet = false; });
   bus.on('board:load', hushNextSave);
   bus.on('board:new', hushNextSave);
   // No standing beforeunload guard — autosave + pagehide flush already persist
