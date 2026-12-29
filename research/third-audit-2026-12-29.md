@@ -23,8 +23,13 @@ then what ten new readers found (the commit after it). One line per ID is in the
 
 ## Not checked
 
-No phone (sharing a link, notes in the background, memory with a large video), no real Drive
-(two accounts were switched against a pretend one), no camera raw files. The styles were checked
+The phone was checked on 2026-12-30 (Galaxy S10, "mbrd TEST"): a link shared in becomes a card, a
+note being typed is kept when Android kills the app, YouTube and Spotify play from the bar, and a
+391 MB video goes in, saves and plays. Two faults found there are fixed: the bar could start
+faded out, and a bad link from another app closed mbrd. Opening that board takes the page to
+about 1 GB until its memory is cleaned (310 MB after).
+
+No real Drive (two accounts were switched against a pretend one), no camera raw files. The styles were checked
 by script, not read. The browser suite passes in WebKit on Windows but for the tests that need
 AVIF, `OffscreenCanvas` or `ImageDecoder`, which that build has not got.
 

@@ -140,7 +140,7 @@ public class MbrdFiles extends Plugin {
             }
             if (in == null) return MbrdWebViewClient.status(404);
             return new WebResourceResponse("application/octet-stream", null, 200, "OK", MbrdWebViewClient.noStore(), in);
-        } catch (IOException | SecurityException e) {
+        } catch (IOException | RuntimeException e) {
             return MbrdWebViewClient.status(404);
         }
     }
@@ -310,7 +310,7 @@ public class MbrdFiles extends Plugin {
         IO.execute(() -> {
             try {
                 call.resolve(fileResult(adopt(ctx, uri)));
-            } catch (IOException | SecurityException e) {
+            } catch (IOException | RuntimeException e) {
                 call.reject(e.getMessage());
             }
         });
@@ -397,7 +397,7 @@ public class MbrdFiles extends Plugin {
         try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
             byte[] head = new byte[4];
             return in != null && in.read(head) == 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4;
-        } catch (IOException | SecurityException e) {
+        } catch (IOException | RuntimeException e) {
             return false;
         }
     }

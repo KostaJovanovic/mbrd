@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ROOT, WEB, JS, read, walk, code as stripped } from './helpers.js';
-import { parsePolicy } from '../desktop/csp.mts';
+import { COUNTER, parsePolicy } from '../desktop/csp.mts';
 
 const HEADERS = join(WEB, '_headers');
 /** The policy as stage-web.mjs hands it to the Android shell. Gitignored. */
@@ -179,12 +179,12 @@ test('nothing in web/ writes a style attribute', () => {
     `these write a style attribute, which style-src will refuse: ${offenders.join(', ')}`);
 });
 
-test('script-src allows nothing but self and those hashes', () => {
+test('script-src allows nothing but self, those hashes and the visitor count', () => {
   const sources = directives.get('script-src') ?? [];
   assert.ok(sources.includes("'self'"), 'script-src has no self - assets/app.js would not load');
   const rest = sources.filter(s => s !== "'self'" && !s.startsWith("'sha"));
-  assert.deepEqual(rest, [],
-    `script-src has grown a source: ${rest.join(' ')} - a host here is a place an injected <script> can come from`);
+  assert.deepEqual(rest, [COUNTER],
+    `script-src has other sources than the count: ${rest.join(' ')} - a host here is a place an injected <script> can come from`);
 });
 
 test("no directive allows 'unsafe-inline' for script", () => {
@@ -375,9 +375,11 @@ test('the exempted paths are the workers the app actually spawns', () => {
 
 test('csp.mts, which the desktop and Android enforce from, reads what this file reads', () => {
   // Two parsers of one file: this test's own, and the shells'. A disagreement
-  // is a policy the tests pass and the apps do not send.
+  // is a policy the tests pass and the apps do not send. The one difference
+  // meant is the website's visitor count, which the apps do not load.
   const shells = parsePolicy(read(HEADERS));
-  assert.equal(shells.value, policy);
+  assert.equal(shells.value, policy.replace(` ${COUNTER}`, ''));
+  assert.doesNotMatch(shells.value, /cloudflareinsights/);
   assert.deepEqual([...shells.exempt].sort(), [...spawnedWorkers()].sort());
 });
 

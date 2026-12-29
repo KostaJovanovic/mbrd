@@ -2,6 +2,7 @@
 // sidebar is open. Any pointer, key, wheel, or viewport change wakes it.
 
 import type { Viewport } from '../canvas/viewport.ts';
+import { onNowPlaying } from '../canvas/audio.ts';
 import { isOpen as isSidebarOpen } from './sidebar.ts';
 
 const IDLE_MS = 15000;
@@ -22,6 +23,13 @@ export function initIdle(vp: Viewport | null): void {
   // while its box grows does not: that is the band the Timeline gives up when this
   // goes idle (canvas.css), and counting it would wake the page as it slept.
   vp?.onChange?.(v => { if (!v.holding) poke(); });
+  // A touch inside YouTube's or Spotify's frame never arrives here: what it did does.
+  onNowPlaying(now => {
+    if (!now || now.el instanceof HTMLMediaElement) return;
+    poke();
+    now.el.addEventListener('play', poke);
+    now.el.addEventListener('pause', poke);
+  });
   // Returning from a background tab resets the timer, not instant-fades.
   addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') poke();

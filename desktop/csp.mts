@@ -10,6 +10,9 @@ export interface Policy {
   exempt: string[];
 }
 
+/** Cloudflare Web Analytics, which the host adds to the website's pages (web/_headers). */
+export const COUNTER = 'https://static.cloudflareinsights.com';
+
 /** An empty `value` means the text has no `/*` policy. The caller reports it. */
 export function parsePolicy(text: string): Policy {
   let value = '';
@@ -23,7 +26,8 @@ export function parsePolicy(text: string): Policy {
     const removal = /^!\s*Content-Security-Policy$/i.exec(line);
     if (removal) { exempt.push(rule); continue; }
     const header = /^Content-Security-Policy:\s*(.+)$/i.exec(line);
-    if (header && rule === '/*') value = header[1].trim();
+    // Without the website's visitor count: the apps load no script from the network.
+    if (header && rule === '/*') value = header[1].trim().replace(` ${COUNTER}`, '');
   }
   return { value, exempt };
 }

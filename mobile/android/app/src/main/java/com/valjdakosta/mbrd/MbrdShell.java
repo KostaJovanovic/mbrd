@@ -261,7 +261,8 @@ public class MbrdShell extends Plugin {
             for (Uri uri : content) {
                 try {
                     files.put(MbrdFiles.incoming(ctx, uri, type));
-                } catch (IOException | SecurityException e) {
+                } catch (IOException | RuntimeException e) {
+                    // Another app's provider throws what it likes, and uncaught it closes this one.
                     Logger.warn(getLogTag(), "could not take a shared file: " + e.getMessage());
                 }
             }
