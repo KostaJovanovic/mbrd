@@ -326,6 +326,8 @@ test('a second window has a board of its own, and one board is never in both', a
       webContents.getAllWebContents().filter(wc => wc.getURL().startsWith(url)).length, BOARD_URL);
     await first.evaluate(() => { window.mbrd!.cmds.newWindow(); });
     await expect.poll(pages, { timeout: 60_000 }).toBe(3);
+    // Playwright hears of the page a moment after Electron has it.
+    await expect.poll(() => boards(app).length, { timeout: 60_000 }).toBe(3);
     const third = boards(app).find(p => p !== first && p !== second)!;
     await third.waitForFunction(() => (window.mbrd?.board.items.length ?? 0) > 0, undefined, { timeout: 60_000 });
     await rename(third, 'Third');

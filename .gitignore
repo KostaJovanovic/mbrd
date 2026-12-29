@@ -42,6 +42,8 @@ desktop/test-results/
 desktop/playwright-report/
 # The browser suite's traces and downloads (tests-browser/playwright.config.js).
 test-results/
+# A scratch test: save.bat adds every file, and one of these failed CI's lint.
+tmp-*.spec.*
 
 # The portable copy. `npm run portable` writes it: the unpacked application plus
 # the `portable` marker installer.nsh's Portable branch writes, which is the

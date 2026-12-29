@@ -5,11 +5,19 @@ then what ten new readers found (the commit after it). One line per ID is in the
 
 ## Left, needs a decision or a look
 
-- **A9-3**: Earlier versions are empty after the boards folder is moved or a USB stick gets
-  another letter.
-- **A9-8, A9-9**: the installer lets a portable copy go into `Documents\mbrd`, and makes a
-  second copy inside a portable folder that was renamed.
-- **D17**: a board whose only originals are HEIC or RAW still answers "no originals" to an AI app.
+- **Memory on a phone**: a 391 MB asset takes the page to about 1 GB as its board opens. The check
+  of its name reads it whole and `crypto.subtle` copies that. Hashing it in slices with the app's
+  own SHA-256 would keep it flat, at 52 MB/s against 856 on a Galaxy S10: about 7 s more.
+
+## Settled on 30 December
+
+- **A9-3**: a board in the boards folder keeps its copies under its file name, not its whole path.
+  `settleBackups()` (`desktop/backups.mts`) renames the old ones once. Not found again: old copies
+  of a folder that moved before this and has had new copies made since.
+- **A9-8, A9-9**: the installer refuses a folder with boards in it, and updates a portable folder
+  whatever its name. Run with the real installer on a hidden desktop.
+- **D17**: only the words changed. A HEIC or RAW behind a picture is not an original Optimize kept,
+  and the answer and the tool now say so.
 
 ## Settled the same day, after the maintainer's answers
 

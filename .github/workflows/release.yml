@@ -171,7 +171,7 @@ jobs:
           else
             # The source commit: publishing makes the tag there, which is what
             # ties the release to its source. A draft creates no tag until then.
-            gh release create "$tag" -R "$repo" --draft --title "mbrd $VERSION"--notes "Building." --target "$GITHUB_SHA"
+            gh release create "$tag" -R "$repo" --draft --title "mbrd $VERSION" --notes "Building." --target "$GITHUB_SHA"
             echo "opened $tag as a draft"
           fi
 
