@@ -2564,21 +2564,26 @@ const fileThumbs = new Map<string, { at: number, url: string | null }>();
  *  write puts it beside the directory; appends can leave it further back. */
 const THUMB_REACH = 4 * 1024 * 1024;
 
-/** A card's picture from the end of its file, kept on its row if it has one. */
-export async function boardFileThumb(id: string, path: string, at = 0): Promise<string | null> {
-  const tail = platform.files.tail;
-  if (!tail) return null;
-  const key = pathKey(path);
+/** A card's picture from the end of its file, or of the board kept in the browser
+ *  when it has no path. Kept on its row if it has one. */
+export async function boardFileThumb(id: string, path = '', at = 0): Promise<string | null> {
+  const fileTail = platform.files.tail;
+  if (path && !fileTail) return null;
+  const key = path ? pathKey(path) : id;
   const known = fileThumbs.get(key);
   if (known && known.at === at) return known.url;
   const ref: DocumentRef = { name: fileNameOf(path), path };
   let url: string | null = null;
   try {
-    let read = await tail(ref, TAIL_READ);
+    const kept = path ? null : await getLibraryBoard(id);
+    const tail = async (n: number) => (kept
+      ? { size: kept.size, bytes: new Uint8Array(await kept.slice(-n).arrayBuffer()) }
+      : path && fileTail ? fileTail(ref, n) : { size: 0, bytes: new Uint8Array() });
+    let read = await tail(TAIL_READ);
     let found = thumbnailFromTail(read.bytes, read.size);
     // Read again at most twice: once to reach the directory, once the picture.
     for (let i = 0; i < 2 && typeof found === 'number' && found <= THUMB_REACH; i++) {
-      read = await tail(ref, found);
+      read = await tail(found);
       found = thumbnailFromTail(read.bytes, read.size);
     }
     url = typeof found === 'string' ? found : null;

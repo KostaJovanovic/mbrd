@@ -138,6 +138,19 @@ test('boards on no list move too, for somebody the first version sent on without
   await page.waitForURL(NEW, { timeout: 40_000 });
   await booted(page);
   expect(await notes(page), 'the board that came is on screen').toEqual([first]);
+  // The list it was on had its picture too; the board carries its own.
+  await cmd(page, 'new');
+  await page.evaluate(() => new Promise(ok => {
+    const open = indexedDB.open('mbrd');
+    open.onsuccess = () => {
+      const kv = open.result.transaction('kv', 'readwrite').objectStore('kv');
+      const list = kv.get('library-index');
+      list.onsuccess = () => { kv.put(list.result.map(row => ({ ...row, thumb: null })), 'library-index'); };
+      kv.transaction.oncomplete = () => { open.result.close(); ok(); };
+    };
+  }));
+  await cmd(page, 'library');
+  await expect(page.locator('#library .library-card:not(.is-current) .library-thumb img')).toHaveCount(1);
 });
 
 test('a board the new address cannot take keeps the person at the old one', async ({ sites }) => {

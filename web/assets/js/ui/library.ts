@@ -647,8 +647,8 @@ function card(b: BoardEntry) {
   // Until there is a picture, a quiet mark rather than an empty grey box.
   thumb.append(icon('i-board'));
   if (b.thumb) showThumb(thumb, b.thumb);
-  if (b.path && b.inFolder && !b.online && (!b.thumb || b.newer)) {
-    // Out of the file, after the card is up: the board carries its own picture.
+  if (b.path ? b.inFolder && !b.online && (!b.thumb || b.newer) : !b.thumb) {
+    // Out of the board, after the card is up: it carries its own picture.
     // Never out of one that is only online, or one outside the folder, which may
     // be: reading any of it downloads it whole.
     void boardFileThumb(b.id, b.path, b.at).then(url => {
