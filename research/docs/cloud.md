@@ -385,6 +385,14 @@ somebody comes back to it after a minute away (`comeBack()` in `main.ts`). That
 last one is heard from the pointer and the keyboard as well as from `focus`: a
 window left in front while another device was used gets no focus event.
 
+**The rows are kept per account**, by Drive's own id for it (`permissionId`, asked
+once per token in `learnAccount()`, kept in `mbrd.cloud.who`). A folder id means
+nothing in another account, where every board would read as deleted. After a switch
+the board list is the new account's boards and those on this device, and the first
+account's rows wait for it to come back. One that changed meanwhile is unsent in
+every other account (`markUnsent()`). Rows from before are claimed by the account
+whose Drive has their folder (`noteAccount()`).
+
 `BoardSync.sent` says whether every edit made here is up there. It goes false at
 the edit, not at the save, and true when a push has landed with no edit since.
 

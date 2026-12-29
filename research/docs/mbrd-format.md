@@ -816,9 +816,10 @@ consulted when the *next* step is recorded, in the session that records it.
 **`fingerprint` is taken over `items` and `trash` as this file carries them**,
 not over the live board, because a board written out and read back is not the
 same object: coordinates round, absent keys take defaults, layouts are
-recomputed. `peaks`, `was` and `wasCover` are left out of it wherever they are,
-because the packer moves or drops them; builds up to 1.0.38 counted them, and a
-reader accepts that signature too. A history that has not seen one of the
+recomputed. `was` and `wasCover` are left out of it, because the packer drops
+them, and `peaks` counts as the last key of its `meta`, where a reader puts the
+readings back: a build up to 1.0.41, which signs the document as it reads it,
+gets the same answer. A history that has not seen one of the
 board's cards is written with the word `foreign` here, which matches nothing,
 or the next save would sign the old steps as good. On load, a timeline whose fingerprint does not match the document it
 arrived in is marked stale and shown as unusable rather than believed. The

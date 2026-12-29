@@ -559,8 +559,9 @@ function withoutPeaks(boardData: PackedBoard, waveforms: Map<string, number[]>) 
     const hash = item.asset?.hash;
     const sidecar = !!hash && waveforms.has(hash);
     // The optimiser's originals stay in the browser for undo and are not
-    // packed, so `was` must not name them in the file.
-    const drop = 'was' in item.meta || 'wasCover' in item.meta;
+    // packed, so `was` must not name them in the file. Readings that stay go last,
+    // as docFingerprint() signs them.
+    const drop = 'was' in item.meta || 'wasCover' in item.meta || 'peaks' in item.meta;
     if (!drop && !sidecar) return item;
     const { peaks, was, wasCover, ...meta } = item.meta;
     // Only the readings that were actually written to a sidecar come out; a

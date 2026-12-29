@@ -14,7 +14,7 @@ let realStorage;
 beforeEach(() => {
   realFetch = globalThis.fetch;
   realStorage = globalThis.sessionStorage;
-  const grant = JSON.stringify({ token: 't', expiresAt: Date.now() + 3600e3 });
+  const grant = JSON.stringify({ token: 't', who: 'me', expiresAt: Date.now() + 3600e3 });
   globalThis.sessionStorage = {
     getItem: key => (key === 'mbrd.cloud.gdrive' ? grant : null),
     setItem() {},

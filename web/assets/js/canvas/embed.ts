@@ -7,6 +7,7 @@ import { byId, snapshotGeom, applyGeom, commitGeom } from '../state.ts';
 import type { Item } from '../board-model.ts';
 import { hasOwn, svgEl } from '../util.ts';
 import { BRANDS } from './brands.ts';
+import { followEmbed } from './embed-player.ts';
 import { bareHost } from './links.ts';
 
 export type EmbedSpec = {
@@ -101,7 +102,8 @@ export function embedFor(u: URL | null | undefined): EmbedSpec | null {
     const start = youTubeStart(u);
     return {
       provider: 'youtube',
-      src: `https://www.youtube-nocookie.com/embed/${yt}${start ? `?start=${start}` : ''}`,
+      // enablejsapi: it answers embed-player.ts.
+      src: `https://www.youtube-nocookie.com/embed/${yt}?enablejsapi=1${start ? `&start=${start}` : ''}`,
       page: `https://www.youtube.com/watch?v=${yt}${start ? `&t=${start}s` : ''}`,
       title: 'YouTube video player',
       label: 'Watch here',
@@ -172,7 +174,7 @@ export function embedOffer(
     for (const el of [...card.children]) {
       if (!el.classList.contains('embed-title')) el.remove();
     }
-    card.append(frameFor(spec));
+    card.append(frameFor(spec, item));
     fitToPlayer(item.id, spec);
     onPlay();
   });
@@ -202,7 +204,8 @@ function fitToPlayer(itemId: string, spec: EmbedSpec) {
   commitGeom('Fit the player', before);
 }
 
-export function frameFor(spec: EmbedSpec): HTMLIFrameElement {
+/** `start`: it plays by itself, for a frame too small for its own play button. */
+export function frameFor(spec: EmbedSpec, item: Item, start = false): HTMLIFrameElement {
   const frame = document.createElement('iframe');
   frame.className = 'embed-frame';
   frame.dataset.provider = spec.provider;
@@ -212,13 +215,14 @@ export function frameFor(spec: EmbedSpec): HTMLIFrameElement {
   // YouTube rejects a referrer-less embed (error 153), so it gets the bare
   // origin, never the path or hash. Spotify keeps no-referrer.
   frame.referrerPolicy = spec.provider === 'youtube' ? 'origin' : 'no-referrer';
-  frame.allow = spec.allow;
+  frame.allow = start ? `${spec.allow}; autoplay` : spec.allow;
   frame.allowFullscreen = true;
   // allow-same-origin is the frame's origin, not ours, and neither player starts
   // without it. allow-popups: the player's own outbound link, which mbrd cannot
   // guard and would otherwise be a dead click.
   frame.setAttribute('sandbox',
     'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
+  followEmbed(frame, spec.provider === 'youtube', item, start);
   return frame;
 }
 

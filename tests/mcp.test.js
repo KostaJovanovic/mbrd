@@ -247,7 +247,7 @@ function askedPerson(t, press, cmds = {}) {
     createElement: () => ({}), querySelectorAll: () => [], documentElement: { style: {}, dataset: {} },
   };
   let call;
-  initMcp({ link: { onCall: fn => { call = fn; }, onCancel() {}, attention() {} }, vp: {}, cmds, started: Promise.resolve() });
+  initMcp({ link: { onCall: fn => { call = fn; }, onCancel() {}, attention() {} }, vp: { centreWorld: () => ({ x: 0, y: 0 }) }, cmds, started: Promise.resolve() });
   let id = 0;
   return { asked, run: (tool, args, more) => call({ id: String(++id), tool, args, files: {}, ...more }) };
 }
@@ -332,6 +332,23 @@ test('a change by hand after an AI\'s does not become the AI\'s to undo', async 
   commit('Clear the tour', () => setTour([]), () => {});
   assert.equal((await run('undo', {})).isError, true);
   assert.equal(asked.length, 1);
+});
+
+test('what a person does while a call reads files stays theirs', async t => {
+  loadBoard({ title: 'Both', items: [] });
+  const { asked, run } = askedPerson(t, 'ask-cancel');
+  const call = run('add_cards', { cards: [{ document: 'words', name: 'By the AI', x: 0, y: 0 }] });
+  // The file is still being read.
+  await Promise.resolve();
+  addItems([{ type: 'note', w: 160, h: 160, x: 900, y: 0, meta: { text: 'mine' } }], 'Add note');
+  assert.ok(!(await call).isError);
+  const { steps } = JSON.parse((await run('read_history', {})).content[0].text);
+  assert.deepEqual(steps.map(s => !!s.by_ai), [true, false], 'one step of each, the newest first');
+  assert.ok(!(await run('undo', {})).isError, 'its own it takes back unasked');
+  assert.equal(asked.length, 0);
+  assert.equal((await run('undo', {})).isError, true);
+  assert.equal(asked.length, 1);
+  assert.ok(board.items.some(it => it.meta.text === 'mine'));
 });
 
 test('go_to_step refuses a history that does not match the board', async t => {

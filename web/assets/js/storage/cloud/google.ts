@@ -14,6 +14,8 @@ import {
   EXPIRY_MARGIN_MS, fragmentViaPopup, nonce, recallGrant, redirectUri, rememberGrant, usable,
 } from './oauth.ts';
 
+import { APP_FOLDER, cloudAccount, noteAccount } from './sync.ts';
+
 import type { CloudFile, ShareProgress, ShareProvider } from './provider.ts';
 import type { TokenGrant } from './oauth.ts';
 import type { GoogleSignIn } from '../../platform/platform.ts';
@@ -49,9 +51,12 @@ const inApp = () => platform.auth.googleClient !== 'web';
 
 /** Lazy recall — no browser global at import time (tests/imports.test.js). */
 function held(): TokenGrant | null {
-  if (usable(grant)) return grant;
-  grant = recallGrant('gdrive');
-  if (grant) watchEnd(grant);
+  if (!usable(grant)) {
+    grant = recallGrant('gdrive');
+    if (grant) watchEnd(grant);
+  }
+  // Another tab signed in to another account, and the sync rows read are now that one's.
+  if (grant?.who && cloudAccount() && grant.who !== cloudAccount()) dropGrant();
   return grant;
 }
 
@@ -113,8 +118,10 @@ async function signInThroughShell(how: Pick<GoogleSignIn, 'silent' | 'stale'> = 
   }
   grant = { token: got.token, expiresAt: Date.now() + got.expiresIn * 1000 };
   rememberGrant('gdrive', grant);
+  if (how.silent) return;
+  await learnOrDrop();
   writePref(ACCOUNT_KEY, 'app');
-  if (!how.silent) changed(true);
+  changed(true);
 }
 
 let renewing: Promise<void> | null = null;
@@ -130,18 +137,30 @@ function signedIn(): boolean {
   return !!held() || (inApp() && remembered());
 }
 
-/** The web: whose Drive this is, for the next sign-in to name. */
-async function rememberAccount(): Promise<void> {
-  if (!remembered()) writePref(ACCOUNT_KEY, '');
+let learning = false;
+
+/** Whose Drive the token opens: the id the sync rows go by (noteAccount()), and
+ *  on the web the address for the next sign-in to name. */
+async function learnAccount(): Promise<void> {
+  learning = true;
   try {
-    const res = await asUser(`${API}/drive/v3/about?fields=user(emailAddress)`);
+    const res = await asUser(`${API}/drive/v3/about?fields=user(permissionId,emailAddress)`);
+    if (!res.ok) throw await failure(res, 'Google Drive would not say whose it is');
     // SAFETY: Drive's documented about.get reply, trimmed by `fields`; each step is checked.
-    const body = await res.json() as { user?: { emailAddress?: unknown } } | null;
-    const email = body?.user?.emailAddress;
-    if (typeof email === 'string' && remembered()) writePref(ACCOUNT_KEY, email);
-  } catch {
-    // The next sign-in asks which account, as the first did.
+    const { user } = await res.json() as { user?: { permissionId?: unknown, emailAddress?: unknown } };
+    const who = user?.permissionId;
+    if (typeof who !== 'string' || !/^\w+$/.test(who)) throw new Error('Google Drive did not say whose it is');
+    await noteAccount(who, async () => new Set((await list(await folder(APP_FOLDER, null))).map(f => f.id)));
+    if (grant) rememberGrant('gdrive', grant = { ...grant, who });
+    if (!inApp()) writePref(ACCOUNT_KEY, typeof user?.emailAddress === 'string' ? user.emailAddress : '');
+  } finally {
+    learning = false;
   }
+}
+
+/** A sign-in that cannot say whose it is would read another account's rows. */
+async function learnOrDrop(): Promise<void> {
+  try { await learnAccount(); } catch (err) { dropGrant(); throw err; }
 }
 
 /** Open sign-in popup. Must be from a live gesture. State nonce verified on return. */
@@ -185,7 +204,7 @@ async function signIn(): Promise<void> {
   // sessionStorage — survives reload, dies with the tab.
   rememberGrant('gdrive', grant);
   watchEnd(grant);
-  void rememberAccount();
+  await learnOrDrop();
   changed(true);
 }
 
@@ -207,6 +226,8 @@ function signOut(): void {
  *  than a 401 later. */
 async function token(): Promise<string> {
   if (!held() && inApp() && remembered()) await renew();
+  // A renewed token, or one from before the account was asked for.
+  if (held() && !held()?.who && !learning) await learnAccount();
   const live = held();
   if (!live) throw new Error('mbrd is signed out of Google Drive. Connect it again');
   return live.token;

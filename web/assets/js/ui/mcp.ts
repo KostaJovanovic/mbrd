@@ -7,7 +7,7 @@ import { onToast } from '../notify.ts';
 import {
   asOneStep, atTop, board, boardPath, byId, canTour, childOf, cleanBoardTitle, commit, deleteTimeline, emptyTrash,
   fenceFollowers, fileTitle, goTo, isFence, lastCommand, lostToMakeRoom, moveIntoBoard, moveUpLevel, notUsersBoard, putInNewBoard, redo, removeItems,
-  renameItem, restoreItems, sealRun, select, setBoardMode, setSetting, setTour, timelineAt, timelinePlaying, timelineStale, timelineSteps, undo,
+  renameItem, restoreItems, select, setBoardMode, setSetting, setTour, timelineAt, timelinePlaying, timelineStale, timelineSteps, undo,
 } from '../state.ts';
 import { plural } from '../util.ts';
 import type { TourStop } from '../board-model.ts';
@@ -30,7 +30,7 @@ import { paintPanel } from './panel.ts';
 import { controlEnabled, controlVisible, SECTIONS, sectionVisible } from './settings-schema.ts';
 import { closeSitePage } from './site-page.ts';
 import { boardFile, EXPORT_DEFAULTS } from './snapshot.ts';
-import { addCards, cardsIn, connectCards, hexOf, keepingSelection, updateCards, withSelection } from './mcp-cards.ts';
+import { addCards, byAi, cardsIn, claimLast, connectCards, hexOf, keepingSelection, own, updateCards, withSelection } from './mcp-cards.ts';
 import { cardOf, facts, look, readBoard, readCard, Refusal, text } from './mcp-read.ts';
 import type { McpAnswer, McpCall, McpContent } from '../platform/mcp-tools.ts';
 
@@ -79,8 +79,6 @@ async function askedByApp(run: () => void | Promise<void>, signal: AbortSignal) 
   if (unanswered && late.aborted) throw new Refusal('Nobody answered within 5 minutes, so nothing was changed.');
 }
 
-/** Timeline steps an AI made: taking back any other needs a yes. */
-const own = new Set<string>();
 const EDITS = new Set(['add_cards', 'update_cards', 'delete_cards', 'restore_cards', 'empty_bin', 'extract_colours', 'arrange_cards',
   'connect_cards', 'set_tour', 'move_to_board', 'change_settings', 'rename_board']);
 
@@ -177,7 +175,7 @@ async function changeSetting({ id, value }: { id: string, value: string }, signa
       throw err;
     }
   }
-  row.set(next);
+  byAi(() => row.set(next));
   return '';
 }
 
@@ -231,6 +229,7 @@ const tools: Record<string, Tool> = {
     const a = as<{ title: string, id?: string }>(args);
     const b = await boardAt(a.id);
     must(await renameLibraryBoard(b, a.title), 'The board was not renamed.');
+    claimLast();
     // Its file is renamed behind it: until then the list has the file as another board.
     if (b.current) await saveDocument();
     return { title: cleanBoardTitle(a.title) };
@@ -487,13 +486,9 @@ async function run(call: McpCall, signal: AbortSignal): Promise<McpAnswer> {
     if (notUsersBoard() && call.tool !== 'list_boards') throw new Refusal('The page on screen is one of mbrd’s own, not a board. The person has to go back to their board first.');
     if (timelinePlaying()) throw new Refusal('The board’s history is playing, so nothing can be changed now. Try again in a moment.');
     if (!ELSEWHERE.has(call.tool)) canvas();
-    const was = new Set(timelineSteps().map(s => s.id));
-    const reply = await tools[call.tool](call.args, call, signal);
-    if (EDITS.has(call.tool)) {
-      for (const s of timelineSteps()) if (!was.has(s.id)) own.add(s.id);
-      // Or the person's next change of the same thing joins this step, and is the AI's to undo.
-      sealRun();
-    }
+    const work = () => tools[call.tool](call.args, call, signal);
+    const reply = await (EDITS.has(call.tool) ? byAi(work) : work());
+    if (EDITS.has(call.tool)) claimLast();
     if (Array.isArray(reply)) return { content: [...reply, ...heard()] };
     if ('file' in reply) {
       // SAFETY: `file` is export_board's alone, and always this.

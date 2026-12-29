@@ -5,23 +5,31 @@ then what ten new readers found (the commit after it). One line per ID is in the
 
 ## Left, needs a decision or a look
 
-- **A4-5**: after signing in with ANOTHER Google account, boards kept in Drive read as "deleted
-  from Google Drive". Needs the account written in each stored row, a choice for old rows, and
-  a look at what real Drive answers.
-- **A6-13**: on the Feed a playing Spotify, SoundCloud or YouTube card stops once it is two
-  screens away. A playing video does not.
 - **A9-3**: Earlier versions are empty after the boards folder is moved or a USB stick gets
   another letter.
 - **A9-8, A9-9**: the installer lets a portable copy go into `Documents\mbrd`, and makes a
   second copy inside a portable folder that was renamed.
-- **N8, second half**: what a person does WHILE an AI call runs still counts as the AI's.
 - **D17**: a board whose only originals are HEIC or RAW still answers "no originals" to an AI app.
+
+## Settled the same day, after the maintainer's answers
+
+- **A4-5**: the sync rows are kept per Google account (`noteAccount()`, `storage/cloud/sync.ts`).
+- **A6-13**: YouTube and Spotify are in the now-playing bar, with pause and a seek line
+  (`canvas/embed-player.ts`), and play on out of view. Two older faults went with it: the first
+  press on the Feed lost the player as its title came in, and YouTube never played in the
+  desktop app (error 153: `app://` sends no Referer).
+- **N8, second half**: a step is the AI's only when its own code made it (`byAi()`, `claimLast()`).
+- **C6**: an older mbrd opens a new file with its Timeline, optimised pictures and audio included.
 
 ## Not checked
 
-No phone (sharing a link, notes in the background, memory with a large video), no real Drive,
-the desktop app was not started (the new "could not be saved" question, windows, watched
-folders), no Safari, no camera raw files. The styles were checked by script, not read.
+No phone (sharing a link, notes in the background, memory with a large video), no real Drive
+(two accounts were switched against a pretend one), no camera raw files. The styles were checked
+by script, not read. The browser suite passes in WebKit on Windows but for the tests that need
+AVIF, `OffscreenCanvas` or `ImageDecoder`, which that build has not got.
+
+Two desktop smoke tests fail now and then: the menu one (on `4d53f3df` as well) and the card
+dragged out as a file (4 of 28 runs, none of 15 on `4d53f3df`). The second's cause is not known.
 
 
 ## Round one, fixer A

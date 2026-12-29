@@ -1174,7 +1174,7 @@ const VIEWS: Record<string, View> = {
       const wrap = document.createElement('div');
       wrap.className = 'viewer-embed';
       wrap.dataset.provider = spec.provider;
-      wrap.append(frameFor(spec));
+      wrap.append(frameFor(spec, item));
       host.append(wrap);
       // The player is asking the provider now, so the card may as well learn its title.
       enrichEmbedCard(item);

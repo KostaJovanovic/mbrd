@@ -4,7 +4,7 @@
 // Path traversal is checked after resolve(); nothing outside web/ is served,
 // except the title bar's pages under /__chrome/, from an allow-list.
 
-import { app, protocol } from 'electron';
+import { app, protocol, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
@@ -45,6 +45,11 @@ export function serveWeb(): void {
   const root = webRoot();
   const policy = readPolicy(root);
   log('info', 'serving web/', { root, exemptions: policy.exempt.length });
+
+  // YouTube plays only for a page that says where it is (error 153), and Chromium
+  // sends no Referer from app://. The website's own, as a visitor there sends.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/embed/*'] },
+    ({ requestHeaders }, go) => go({ requestHeaders: { ...requestHeaders, Referer: 'https://mbrd.valjdakosta.com/' } }));
 
   protocol.handle('app', async request => {
     const url = new URL(request.url);

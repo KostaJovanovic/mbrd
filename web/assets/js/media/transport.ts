@@ -81,7 +81,7 @@ export const PAUSE_ICON =
 // (import/containers.ts) and wins: for a bare .aac the engine guesses from the
 // first frame's bitrate and can be far out. Only `duration` is wrong, so
 // positions need no correction. `stated` is unknown: it comes from item meta.
-export function trackLength(sound: HTMLMediaElement, stated: unknown): number {
+export function trackLength(sound: Pick<HTMLMediaElement, 'duration'>, stated: unknown): number {
   if (typeof stated === 'number' && Number.isFinite(stated) && stated > 0) return stated;
   const engine = sound.duration;
   return Number.isFinite(engine) && engine > 0 ? engine : 0;

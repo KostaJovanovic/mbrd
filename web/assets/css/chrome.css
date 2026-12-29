@@ -628,6 +628,7 @@
 }
 #nowplaying .np-volume svg { width: var(--icon-glyph); height: var(--icon-glyph); color: var(--ink-3); }
 #nowplaying .np-volume input { width: 68px; }
+#nowplaying .np-volume[hidden] { display: none; }
 
 /* The quiet round buttons, rounded like .sheet-btn (sidebar.css). */
 #nowplaying .np-qbtn {

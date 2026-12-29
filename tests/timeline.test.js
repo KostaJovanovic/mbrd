@@ -16,7 +16,7 @@ import {
   trimmable, trimTimeline, adoptTimeline, deleteStep, deleteAhead,
 } from '../web/assets/js/timeline.ts';
 import { cellsOf } from '../web/assets/js/ui/timeline-view.ts';
-import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
+import { packBoard, unpackBoard, withoutOriginals } from '../web/assets/js/storage/mbrd.ts';
 import { putAsset } from '../web/assets/js/storage/assets.ts';
 import { realHash } from './helpers.js';
 import { fresh, photo, note } from './state-fixtures.js';
@@ -608,7 +608,7 @@ test('a history that is locked for good can be used this session, and started ag
   assert.equal(byId('unseen').x, 950);
 });
 
-/** docFingerprint() as builds up to 1.0.38 signed a board: every key of `meta`. */
+/** docFingerprint() as builds up to 1.0.41 signed a board: `meta` as it stands. */
 function oldSign(doc) {
   let h = 0x811c9dc5;
   for (const c of JSON.stringify(doc.items) + JSON.stringify(doc.trash)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
@@ -631,7 +631,12 @@ test('an optimised picture and measured audio reopen with the Timeline', async (
     { type: 'audio', w: 200, h: 60, asset: await bytes('song', 'audio/mpeg', 'mp3'), meta: { peaks, duration: 3 } },
   ]);
   move(a.id, 40, 0);
-  loadBoard(await viaFile(serializeBoard()));
+  const doc = serializeBoard();
+  // A build up to 1.0.41 signs the document as it reads it, off a file or Drive.
+  for (const read of [await viaFile(doc), JSON.parse(JSON.stringify(withoutOriginals(doc)))]) {
+    assert.equal(oldSign(structuredClone(read)).timeline.fingerprint, read.timeline.fingerprint, 'an older mbrd is not locked out');
+  }
+  loadBoard(await viaFile(doc));
   assert.equal(timelineStale(), false);
   goTo(1);
   assert.equal(byId(a.id).x, 0);
@@ -644,7 +649,6 @@ test('a file signed the old way opens with its Timeline', async () => {
   ]);
   move(a.id, 40, 0);
   const old = oldSign(JSON.parse(JSON.stringify(serializeBoard())));
-  assert.notEqual(old.timeline.fingerprint, serializeBoard().timeline.fingerprint, 'the readings are signed no more');
   loadBoard(await viaFile(old));
   assert.equal(timelineStale(), false);
   assert.equal(undo(), true);

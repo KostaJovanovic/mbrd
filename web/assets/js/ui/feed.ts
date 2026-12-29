@@ -368,7 +368,7 @@ export function initFeed(_commands: FeedCommands | null,
     const read = !!t && 'unread' in t.el.dataset && heldPreview(t.item.asset?.hash) === null;
     // Or what it shows has changed: an edit, a new name. Either way it is built
     // again. Not a clip on screen: that would stop it.
-    if (t && (read || (!t.video && t.drawn !== drawnOf(t.item)))) {
+    if (t && (read || (!t.video && !hasPlayer(t) && t.drawn !== drawnOf(t.item)))) {
       dropTile(t);
       tiles.delete(id);
       cullWindow();
@@ -912,13 +912,17 @@ function fillLink(t: Tile) {
  *  running player. */
 function mountEmbed(t: Tile, spec: EmbedSpec) {
   if (t.el.querySelector('.embed-frame')) return;
-  const frame = frameFor(spec);
+  const frame = frameFor(spec, t.item, true);
   frame.classList.add('feed-embed-frame');
   t.el.replaceChildren(frame);
   // On play if missing, the same hook the canvas card uses - so a title
   // fetched on either surface shows on both.
   enrichEmbedCard(t.item);
 }
+
+/** Whether its YouTube or Spotify player is in, for the address the card still has. */
+const hasPlayer = (t: Tile) =>
+  !!t.el.querySelector('.embed-frame') && t.embed?.src === linkEmbed(t.item)?.src;
 
 function fillSwatch(t: Tile) {
   const block = div('feed-swatch');
@@ -1374,11 +1378,11 @@ function cullWindow(reposition = false) {
     if (reposition || !had) placeTile(t, s.box);
   }
   // Everything mounted but outside the window goes - unless it is the clip that
-  // is playing, which is kept and simply repositioned from its slot.
+  // is playing or a pressed player, kept and simply repositioned from its slot.
   for (const [id, t] of tiles) {
     if (wanted.has(id)) continue;
     const s = slotById.get(id);
-    if (s && t.video && t.video === npEl) { placeTile(t, s.box); continue; }
+    if (s && ((t.video && t.video === npEl) || hasPlayer(t))) { placeTile(t, s.box); continue; }
     // No slot at all is a card gone from the wall (a delete), not a cull.
     dropTile(t, !s);
     tiles.delete(id);
@@ -1466,7 +1470,7 @@ function scheduleMasthead() {
 // ---------------------------------------------------------------------------
 
 function dropTile(t: Tile, leave = false) {
-  if (t.video) { releasePlayers(t.el); t.video = null; }
+  if (t.video || t.embed) { releasePlayers(t.el); t.video = null; }
   copyObs?.unobserve(t.el);
   cardObs?.unobserve(t.el);
   copyJobs.delete(t.el);

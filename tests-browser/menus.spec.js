@@ -220,8 +220,8 @@ test('the keyboard stays with the list of boards through its menus and a delete'
   const cards = app.locator('#library .library-card'), n = await cards.count();
   const open = i => cards.nth(i).locator('.library-open');
   await open(n - 2).focus();
-  // A driven Firefox sends the key and never the contextmenu a real one makes of it.
-  if (browserName === 'firefox') await open(n - 2).dispatchEvent('contextmenu', { clientX: 0, clientY: 0 });
+  // A driven Firefox or WebKit sends the key and never the contextmenu a real one makes of it.
+  if (browserName !== 'chromium') await open(n - 2).dispatchEvent('contextmenu', { clientX: 0, clientY: 0 });
   else await app.keyboard.press('Shift+F10');
   await expect(menu(app)).toBeVisible();
   await app.keyboard.press('Escape');

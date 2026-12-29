@@ -1,6 +1,6 @@
 // Now-playing bar along the foot, so whatever is making noise can always be
-// stopped. Not a second player: it drives the card's own <audio>/<video>, and
-// publishes the track to navigator.mediaSession.
+// stopped. Not a second player: it drives the card's own <audio>, <video>
+// or player in a frame, and publishes the track to navigator.mediaSession.
 
 import {
   nowPlaying, onNowPlaying, clearNowPlaying,
@@ -18,7 +18,7 @@ import { togglePlayerWindow, isPlayerWindowOpen } from './playlist.ts';
 import { openAnchored } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { baseName, clamp, markClosed, str } from '../util.ts';
-import type { NowPlaying } from '../canvas/audio.ts';
+import type { NowPlaying, Player } from '../canvas/audio.ts';
 import type { Item } from '../board-model.ts';
 
 // Taken once in initNowPlaying(); read with `!` on paths reached only after it.
@@ -54,7 +54,7 @@ const NEXT_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="tru
 
 /** The transport currently in the bar, and the way to take it back apart. */
 let shown: Item | null = null;      // the item it was built for
-let boundEl: HTMLMediaElement | null = null;   // and the element it is driving
+let boundEl: Player | null = null;   // and the element it is driving
 let abort: AbortController | null = null;      // its listeners on the <audio>
 
 /** The exit in flight: the function that calls it off, or 0. */
@@ -199,7 +199,7 @@ function publishTrack(item: Item | null) {
 }
 
 /** Play state and position, so the lock screen's line and button agree with the bar. */
-function publishState(sound: HTMLMediaElement, dur: number) {
+function publishState(sound: Player, dur: number) {
   const ms = session();
   if (!ms) return;
   ms.playbackState = sound.paused ? 'paused' : 'playing';
@@ -234,8 +234,10 @@ function show(current: NowPlaying | null) {
 
   bind(current.el);
   sayTrack(current.item);
-  // A video is not in the playlist, so a way there from its bar leads nowhere.
-  listBtn!.hidden = current.item.type === 'video';
+  // Only a sound is in the playlist, so a way there from another bar leads nowhere.
+  listBtn!.hidden = current.item.type !== 'audio';
+  const slider = volume?.closest<HTMLElement>('.np-volume');
+  if (slider) slider.hidden = !!current.el.fixedVolume;
   paintNext();
   raise();
   // The bar was display:none until raise(), where the line had zero width;
@@ -250,7 +252,7 @@ function sizeWave() { sizeSeekWave(lineEl!, waveSvg, wavePathEl); }
  * Drive the bar off one element. A frame loop moves the fill while playing
  * (timeupdate is only 4 a second); events cover a seek or a stall.
  */
-function bind(sound: HTMLMediaElement) {
+function bind(sound: Player) {
   abort = new AbortController();
   const signal = abort.signal;
 
@@ -375,7 +377,7 @@ function menuEntries(): MenuEntry[] {
     { sep: true },
     {
       label: muted ? 'Unmute' : 'Mute',
-      hidden: volumeLocked(),
+      hidden: volumeLocked() || !!sound?.fixedVolume,
       action: () => {
         if (muted) {
           setVolume(mutedFrom || sliderToVolume(0.77));
@@ -476,7 +478,7 @@ function teardown() {
 
 /** What to call it: the title tag, else the name without its extension. */
 function name(item: Item): string {
-  const title = str(item.meta?.trackTitle)
+  const title = str(item.meta?.trackTitle) || str(item.meta?.title)
     || (item.name ? baseName(item.name) || item.name : (item.type === 'video' ? 'Video' : 'Audio'));
   const artist = str(item.meta?.artist);
   return artist ? `${title} - ${artist}` : title;

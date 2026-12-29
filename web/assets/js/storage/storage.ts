@@ -48,7 +48,7 @@ import {
 import type { PromptOptions } from './session.ts';
 import { PROVIDER_IDS } from './cloud/provider.ts';
 import {
-  adoptedRow, baseFor, cloudVersions, forgetSync, isLeftOut, keepAll, noteCurrentSync, noteShelf, noteUnsent, pullBoard,
+  adoptedRow, baseFor, cloudAccount, cloudVersions, forgetSync, isLeftOut, keepAll, noteCurrentSync, noteShelf, noteUnsent, pullBoard,
   pushBoard, pushCard, remoteBoards, setLeftOut, syncedNow, syncFor, syncTable, writeBase, writeSyncRow,
 } from './cloud/sync.ts';
 import type { BoardSync, RemoteBoard } from './cloud/sync.ts';
@@ -800,8 +800,9 @@ function shelfStep(at: number, total: number) {
 }
 
 /** Boards not tried again this run: unreadable, too big to open unasked, or
- *  different up there, which is settled when they are opened. */
+ *  different up there, which is settled when they are opened. In one account. */
 const unsendable = new Set<string>();
+let unsendableIn = '';
 
 function needsSending(b: BoardEntry, known: BoardSync | undefined) {
   // `online`: reading the file would download it.
@@ -825,6 +826,7 @@ async function sendShelf() {
   const provider = shareProvider(PROVIDER_IDS[0]);
   const online = () => !!provider?.signedIn() && !(typeof navigator !== 'undefined' && navigator.onLine === false);
   if (!provider || !online()) return;
+  if (unsendableIn !== cloudAccount()) { unsendableIn = cloudAccount(); unsendable.clear(); }
   const table = await syncTable();
   const wants = (await listBoards()).filter(b => needsSending(b, table[b.id]));
   if (!wants.length) return;

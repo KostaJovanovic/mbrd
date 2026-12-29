@@ -13,6 +13,14 @@ export const expect = base.expect;
 const IGNORED = /AudioContext|audio device|ERR_NO_BUFFER_SPACE/i;
 
 export const test = base.test.extend({
+  // A private window of WebKit keeps no files in IndexedDB, and Playwright's own
+  // contexts are private: there, a profile on the disk.
+  context: async ({ context, browserName, playwright, viewport, baseURL }, use, info) => {
+    if (browserName !== 'webkit') return use(context);
+    const kept = await playwright.webkit.launchPersistentContext(info.outputPath('profile'), { viewport, baseURL });
+    await use(kept);
+    await kept.close();
+  },
   app: async ({ page }, use) => {
     const problems = [];
     page.on('console', m => {

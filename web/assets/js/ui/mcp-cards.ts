@@ -5,7 +5,7 @@
 import {
   addConnections, addItems, anchorQuietly, applyGeom, areConnected, asOneStep, baseStep, board, bus, byId,
   canMakeChild, clearSelection, commitGeom, fenceBox, fenceFollowers, isFence, isJoinEnd, isLocked, isRider, itemTags, lastCommand,
-  lowerSelection, newChildBoard, nextFenceName, NOTE_SHEET_MAX, raiseSelection, renameItem, select, selection, setFenceRolled,
+  lowerSelection, newChildBoard, nextFenceName, NOTE_SHEET_MAX, raiseSelection, renameItem, sealRun, select, selection, setFenceRolled,
   setFenceTint, setFontText, setItemAdjust, setItemBare, setItemCover, setItemCrop, setItemFaded, setItemFit, setItemFlip,
   setItemMatte, setItemRotate, setItemsLocked, setItemsTagged, setItemText, setItemUpAxis, setLinkURL, setNoteContent,
   setNoteTint, setSetting, setStickerTint, setSwatchHex, snapshotGeom, toggleConnection, travelling, unstickItems,
@@ -37,6 +37,43 @@ type Place = { x?: number, y?: number, w?: number, h?: number, rotation?: number
 type NoteStyle = { font?: string, size?: number, align?: string, valign?: string, highlight?: string };
 type LineArgs = { label?: string, arrow?: string, style?: string, color?: string, weight?: string };
 export type LineTo = LineArgs & { from: string, to: string };
+
+/** Timeline steps an AI made: taking back any other needs a yes. */
+export const own = new Set<string>();
+
+/** Steps made in this turn of the browser, and all steps seen: a change that joined
+ *  one of those is in somebody's step from before. */
+const fresh = new Set<string>();
+const seen = new Set<string>();
+bus.on('history', () => {
+  const step = lastCommand()?.step;
+  if (!step || seen.has(step)) return;
+  seen.add(step);
+  if (!fresh.size) setTimeout(() => fresh.clear());
+  fresh.add(step);
+});
+
+// A person goes on working while a call reads files, so a step is the AI's only by
+// one of these two. Sealed on both sides, or a change of the same thing by the one
+// joins the other's step.
+
+/** Everything `work` commits before it waits is the AI's. */
+export function byAi<T>(work: () => T): T {
+  sealRun();
+  fresh.clear();
+  try { return work(); } finally {
+    for (const step of fresh) own.add(step);
+    sealRun();
+  }
+}
+
+/** What was awaited ended with one commit, and that is the AI's. Called before
+ *  anything else is awaited. */
+export function claimLast() {
+  const step = lastCommand()?.step;
+  if (step && fresh.has(step)) own.add(step);
+  sealRun();
+}
 
 const CARD_KINDS = ['text', 'url', 'hex', 'sticker', 'path', 'document', 'board', 'fence'] as const;
 
@@ -210,7 +247,7 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
     return file ? [{ i, file }] : [];
   });
   if (sources.length) {
-    const off = bus.on('imported', () => { const cmd = lastCommand(); if (cmd) landed.push(cmd); });
+    const off = bus.on('imported', () => { const cmd = lastCommand(); if (cmd) landed.push(cmd); claimLast(); });
     let items: Item[] = [];
     try { await keepingSelection(async () => { items = await importFiles(sources.map(s => s.file), near); }); } finally { off(); }
     await stay();
@@ -415,15 +452,20 @@ export async function updateCards({ cards }: { cards: Change[] }, files: Files) 
     if (c.path !== undefined) {
       const was = new Set(board.items.map(it => it.id));
       await replaceItemFile(c.id, given(files, c.path));
+      claimLast();
       await stay();
       const now = byId(c.id) ? c.id : board.items.find(it => !was.has(it.id))?.id;
       if (now) ids.set(c.id, now);
     }
-    if (c.cover_path !== undefined) await applyCover(c.id, given(files, c.cover_path));
+    if (c.cover_path !== undefined) {
+      await applyCover(c.id, given(files, c.cover_path));
+      claimLast();
+    }
     const it = byId(ids.get(c.id)!);
     if (c.text === undefined || !it) continue;
     if (it.type === 'note' && c.text.length > NOTE_SHEET_MAX) {
       const now = await noteToFile(it.id, c.text, true);
+      claimLast();
       if (now) ids.set(c.id, now);
     } else if (it.type === 'text') {
       words.set(it.id, await addFile(new File([c.text], String(it.meta.origName ?? `${it.name}.${it.meta.ext}`), { type: 'text/plain' })));

@@ -71,7 +71,7 @@ test('the now-playing bar rebinds when the element changes under one track', () 
   const s = src('ui/nowplaying.ts');
   assert.match(s, /if \(current\.item === shown && current\.el === boundEl\) return;/,
     'show() compares only the item again');
-  assert.match(s, /let boundEl: HTMLMediaElement \| null = null;/,
+  assert.match(s, /let boundEl: Player \| null = null;/,
     'the bar no longer records which element it is driving');
   assert.match(s, /boundEl = null;/, 'teardown() leaves boundEl set');
 });

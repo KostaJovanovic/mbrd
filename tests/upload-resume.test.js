@@ -21,7 +21,7 @@ beforeEach(() => {
   // The retry waits add up to half a minute.
   globalThis.setTimeout = fn => { queueMicrotask(fn); return 0; };
   // A signed-in tab: the grant the provider recalls from sessionStorage.
-  const grant = JSON.stringify({ token: 't', expiresAt: Date.now() + 3600e3 });
+  const grant = JSON.stringify({ token: 't', who: 'me', expiresAt: Date.now() + 3600e3 });
   globalThis.sessionStorage = {
     getItem: key => (key === 'mbrd.cloud.gdrive' ? grant : null),
     setItem() {},

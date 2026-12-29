@@ -29,7 +29,13 @@ beforeEach(() => {
   put('sessionStorage', shelf());
 });
 
+/** The token in hand is spent. */
+const hoursPass = () => { const now = Date.now(); Date.now = () => now + 2 * HOUR * 1000; };
+
+const realNow = Date.now;
+
 afterEach(() => {
+  Date.now = realNow;
   googleDrive.signOut();
   setPlatform(null);
   for (const [name, was] of saved) {
@@ -52,24 +58,32 @@ function shell(grants) {
     },
     forget: async () => { seen.forgot++; },
   } });
+  put('fetch', async url => whose(url));
   return seen;
 }
+
+/** Drive's about.get, asked once for each token. */
+const whose = (url, who = '111') => {
+  assert.match(url, /\/drive\/v3\/about\?fields=user\(permissionId,emailAddress\)$/);
+  return new Response(JSON.stringify({ user: { permissionId: who, emailAddress: 'someone@example.com' } }));
+};
 
 /** Drive's files.list, taking only the tokens in `good`. */
 function drive(...good) {
   const used = [];
-  put('fetch', async (_url, init) => {
+  put('fetch', async (url, init) => {
     const token = init.headers.Authorization.replace('Bearer ', '');
-    used.push(token);
+    if (url.includes('/about?') && good.includes(token)) return whose(url);
+    if (!url.includes('/about?')) used.push(token);
     return new Response(JSON.stringify({ files: [] }), { status: good.includes(token) ? 200 : 401 });
   });
   return used;
 }
 
 test('an app renews a token that has run out, once, with nobody asked', async () => {
-  // Under the minute's margin, so the first token is spent as it arrives.
-  const { asked } = shell([{ token: 'one', expiresIn: 1 }, { token: 'two', expiresIn: HOUR }]);
+  const { asked } = shell([{ token: 'one', expiresIn: HOUR }, { token: 'two', expiresIn: HOUR }]);
   await googleDrive.signIn();
+  hoursPass();
   assert.ok(googleDrive.signedIn(), 'still connected with the token spent');
   const used = drive('two');
   await Promise.all([googleDrive.store.list('a'), googleDrive.store.list('b')]);
@@ -78,8 +92,9 @@ test('an app renews a token that has run out, once, with nobody asked', async ()
 });
 
 test('an app stays connected through a restart and a lost connection', async () => {
-  shell([{ token: 'one', expiresIn: 1 }, new Error('net::ERR_INTERNET_DISCONNECTED'), { token: 'two', expiresIn: HOUR }]);
+  shell([{ token: 'one', expiresIn: HOUR }, new Error('net::ERR_INTERNET_DISCONNECTED'), { token: 'two', expiresIn: HOUR }]);
   await googleDrive.signIn();
+  hoursPass();
   put('sessionStorage', shelf());
   drive('two');
   await assert.rejects(googleDrive.store.list('a'), /DISCONNECTED/);
@@ -88,8 +103,9 @@ test('an app stays connected through a restart and a lost connection', async () 
 });
 
 test('an app whose access was taken away says to connect again', async () => {
-  shell([{ token: 'one', expiresIn: 1 }, null]);
+  shell([{ token: 'one', expiresIn: HOUR }, null]);
   await googleDrive.signIn();
+  hoursPass();
   drive();
   await assert.rejects(googleDrive.store.list('a'), /signed out of Google Drive/);
   assert.equal(googleDrive.signedIn(), false);
@@ -98,15 +114,17 @@ test('an app whose access was taken away says to connect again', async () => {
 
 test('a token Google refuses early is replaced, and a second refusal is said', async () => {
   const { asked } = shell([
-    { token: 'one', expiresIn: HOUR }, { token: 'two', expiresIn: HOUR }, { token: 'three', expiresIn: HOUR }]);
+    { token: 'one', expiresIn: HOUR }, { token: 'two', expiresIn: HOUR }, { token: 'three', expiresIn: HOUR },
+    { token: 'four', expiresIn: HOUR }, { token: 'five', expiresIn: HOUR }]);
   await googleDrive.signIn();
   const first = drive('two');
   await googleDrive.store.list('a');
   assert.deepEqual(first, ['one', 'two']);
   assert.equal(asked[1].stale, 'one');
   const second = drive();
-  await assert.rejects(googleDrive.store.list('a'), /would not list/);
-  assert.deepEqual(second, ['two', 'three'], 'tried once more, not for ever');
+  await assert.rejects(googleDrive.store.list('a'), /401/);
+  assert.deepEqual(second, ['two']);
+  assert.equal(asked.length, 4, 'a new token is asked whose it is, and not for ever');
 });
 
 test('logging out of an app forgets the sign-in on both sides', async () => {
@@ -127,10 +145,7 @@ function browser(token, expiresIn) {
     const hash = `#${new URLSearchParams({ state: asked.get('state'), access_token: token, expires_in: String(expiresIn) })}`;
     return { closed: false, close() {}, location: { href: 'https://mbrd.test/oauth.html' + hash, hash, search: '' } };
   } });
-  put('fetch', async url => {
-    assert.match(url, /\/drive\/v3\/about\?fields=user\(emailAddress\)$/);
-    return new Response(JSON.stringify({ user: { emailAddress: 'someone@example.com' } }));
-  });
+  put('fetch', async url => whose(url));
   return opened;
 }
 
@@ -156,7 +171,23 @@ test('the website asks which account once, and names it from then on', async () 
   }
   googleDrive.signOut();
   assert.equal(googleDrive.remembered(), false);
-  assert.equal([...localStorage.kept.values()].join(''), '', 'no address stays behind');
+  assert.equal([...localStorage.kept.values()].join(''), '111', 'no address stays behind, only whose the kept boards are');
+});
+
+test('a tab lets go of its account once another tab has signed in to a different one', async () => {
+  setPlatform(null);
+  browser('web', HOUR);
+  await googleDrive.signIn();
+  assert.ok(googleDrive.signedIn());
+  localStorage.setItem('mbrd.cloud.who', '222');
+  assert.equal(googleDrive.signedIn(), false);
+});
+
+test('a sign-in that does not say whose Drive it is does not connect', async () => {
+  shell([{ token: 'one', expiresIn: HOUR }]);
+  put('fetch', async () => new Response('{"user":{}}'));
+  await assert.rejects(googleDrive.signIn(), /whose it is/);
+  assert.equal(googleDrive.signedIn(), false);
 });
 
 /** What the connection says from here on: true signed in, false ended by itself. */
@@ -167,11 +198,13 @@ function listen() {
 }
 
 test('an app says when its access was taken away, not when it is logged out', async () => {
-  shell([{ token: 'one', expiresIn: 1 }, null, { token: 'two', expiresIn: HOUR }]);
+  shell([{ token: 'one', expiresIn: HOUR }, null, { token: 'two', expiresIn: HOUR }]);
   const news = listen();
   await googleDrive.signIn();
+  hoursPass();
   drive();
   await assert.rejects(googleDrive.store.list('a'));
+  put('fetch', async url => whose(url));
   await googleDrive.signIn();
   assert.deepEqual(news, [true, false, true]);
   googleDrive.signOut();
@@ -198,6 +231,7 @@ test('the website says when its hour ends, and when Google refuses the token', a
   t.mock.timers.tick(2 * HOUR * 1000);
   assert.equal(news.length, 4, 'said once');
 
+  put('fetch', async url => whose(url));
   await connect();
   googleDrive.signOut();
   t.mock.timers.tick(2 * HOUR * 1000);

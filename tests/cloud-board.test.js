@@ -23,7 +23,7 @@ import {
   deleteCloudBoard, duplicateLibraryBoard, listLibrary, switchBoard, newBoard, leaveOutOfCloud,
   adoptFolder,
 } from '../web/assets/js/storage/storage.ts';
-import { isLeftOut, readCard, remoteBoards, setKeepAll, shelfProgress, syncFor } from '../web/assets/js/storage/cloud/sync.ts';
+import { isLeftOut, noteAccount, readCard, remoteBoards, setKeepAll, shelfProgress, syncFor } from '../web/assets/js/storage/cloud/sync.ts';
 
 /** A folder tree in a Map. `gate`, when set, holds every list() until opened. */
 function fakeStore() {
@@ -570,4 +570,35 @@ test('deleting the copy in Drive takes it off the list and forgets it', async ()
   assert.equal(await syncFor(id), null);
   assert.equal((await remoteBoards(googleDrive)).some(b => b.boardId === id), false);
   setKeepAll(false);
+});
+
+test('another account has boards of its own, and the first one\'s are kept for when it is back', async () => {
+  const sign = who => noteAccount(who, async () => new Set((await drive.list(await drive.folder('mbrd', null))).map(f => f.id)));
+  const first = drive;
+  await newBoard();
+  note('kept in the first');
+  assert.equal((await startSyncingBoard()).ok, true);
+  const id = await currentBoardId();
+  const row = await syncFor(id);
+  assert.equal(row.sent, true);
+
+  // The rows so far name no account. The one whose Drive has the folder takes them.
+  await sign('111');
+  assert.deepEqual(await syncFor(id), row);
+
+  const here = (await listBoards()).map(b => b.id);
+  drive = googleDrive.store = fakeStore();
+  await sign('222');
+  assert.equal(await syncFor(id), null);
+  assert.equal(await pushBoardToCloud(), null, 'nothing goes to it unasked, and nothing reads as deleted');
+  assert.equal(isLeftOut(id), false);
+  assert.deepEqual(await remoteBoards(googleDrive), []);
+  assert.deepEqual((await listBoards()).map(b => b.id), here, 'the boards on this device stay on the list');
+  note('written meanwhile');
+  await new Promise(r => setTimeout(r, 5));
+
+  drive = googleDrive.store = first;
+  await sign('111');
+  assert.deepEqual(await syncFor(id), { ...row, sent: false }, 'or a newer copy would replace what was written');
+  assert.equal((await pushBoardToCloud()).ok, true);
 });

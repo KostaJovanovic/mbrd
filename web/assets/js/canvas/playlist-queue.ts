@@ -63,7 +63,7 @@ export function onQueue(fn: () => void): () => void {
 function notifyQueue(): void { queueWatchers.emit('queue'); }
 
 /** Whether `el` is the element the queue is currently driving (shared or a card's). */
-export const isQueuePlayer = (el: unknown): boolean => !!queuePlayerEl && el === queuePlayerEl;
+export const isQueuePlayer = (el: unknown): el is HTMLMediaElement => !!queuePlayerEl && el === queuePlayerEl;
 
 /** Shuffle mode, repeat mode, and whether the queue is the current sound. */
 export function queueState(): QueueSnapshot {
@@ -87,7 +87,9 @@ export function queueState(): QueueSnapshot {
 function playerFor(item: Item): HTMLMediaElement {
   for (const el of registeredPlayers()) {
     // By id: a Timeline step gives the board new item objects and keeps the card.
-    if (el !== player && ownerOf(el)?.id === item.id) return el;
+    if (el === player || ownerOf(el)?.id !== item.id) continue;
+    // SAFETY: a track's card has an <audio>; only a link's player is no element.
+    return el as HTMLMediaElement;
   }
   return ensurePlayer();
 }
@@ -128,7 +130,7 @@ function queueRefused(this: HTMLMediaElement): void {
 
 // Registered at load, not wired from main.ts: without it endedBound keeps a
 // destroyed element alive.
-onPlayerReleased((el: HTMLMediaElement) => {
+onPlayerReleased(el => {
   if (endedBound === el) bindEnded(null);
   if (queuePlayerEl === el) queuePlayerEl = null;
 });

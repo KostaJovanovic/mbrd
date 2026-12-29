@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import {
   youTubeId, spotifyRef, embedFor, iframeURL,
 } from '../web/assets/js/canvas/embed.ts';
+import { followEmbed, spotifySaid, youTubeSaid } from '../web/assets/js/canvas/embed-player.ts';
+import { nowPlaying, registeredPlayers, releasePlayers } from '../web/assets/js/canvas/audio.ts';
 import { linkURL } from '../web/assets/js/canvas/links.ts';
 
 const id = s => youTubeId(new URL(s));
@@ -38,13 +40,13 @@ test('www, m and music are the same site; nothing else is', () => {
 
 test('a timestamp on the link becomes the start of the player, bounded', () => {
   const src = s => embedFor(new URL(s)).src;
-  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=90'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90');
-  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90');
-  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1h0m5s'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=3605');
-  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=90'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&start=90');
+  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&start=90');
+  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1h0m5s'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&start=3605');
+  assert.equal(src('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1');
   // Only digits reach the src, and nothing past a day.
-  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=90%26autoplay%3D1'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
-  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=999999'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=90%26autoplay%3D1'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1');
+  assert.equal(src('https://youtu.be/dQw4w9WgXcQ?t=999999'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1');
   assert.equal(embedFor(new URL('https://youtu.be/dQw4w9WgXcQ?t=42')).page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s');
 });
 
@@ -145,7 +147,7 @@ test('a player is described the same way whoever provides it', () => {
   // default player is the one this card is built around.
   assert.equal(spot.src, `https://open.spotify.com/embed/track/${TRACK}`);
   assert.equal(spot.page, `https://open.spotify.com/track/${TRACK}`);
-  assert.equal(yt.src, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(yt.src, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1');
 });
 
 test('a track asks for the compact player and a playlist for the tall one', () => {
@@ -212,4 +214,54 @@ test('the embed module fetches nothing at import time', async () => {
   }
   // The frame's origin is the no-cookie one, spelt out rather than built.
   assert.ok(src.includes('https://www.youtube-nocookie.com/embed/'));
+});
+
+test('what a player says of itself is read, and anything else is nothing', () => {
+  const tube = info => youTubeSaid(JSON.stringify({ event: 'infoDelivery', info }));
+  assert.deepEqual(tube({ playerState: 1, currentTime: 4.5, duration: 1344 }), { playing: true, at: 4.5, length: 1344, rate: undefined });
+  assert.equal(tube({ playerState: 3 }).playing, true, 'buffering is not a pause');
+  assert.equal(tube({ playerState: 2 }).playing, false);
+  assert.equal('playing' in tube({ currentTime: 'soon', duration: -1 }), false);
+  assert.equal(tube({ currentTime: 'soon' }).at, undefined);
+  assert.equal(youTubeSaid('not json'), null);
+  assert.equal(youTubeSaid({ info: { playerState: 1 } }), null, 'theirs is always text');
+
+  const song = payload => spotifySaid({ type: 'playback_update', payload });
+  assert.deepEqual(song({ isPaused: false, position: 3074, duration: 29713 }), { playing: true, at: 3.074, length: 29.713 });
+  assert.equal(song({ isPaused: true, position: 0, duration: 0 }).length, undefined, 'not known yet');
+  assert.deepEqual(spotifySaid({ type: 'ready' }), {});
+  assert.equal(spotifySaid('ready'), null);
+});
+
+test('a playing frame is the clip the bar drives, one at a time, until it is let go', t => {
+  const page = new EventTarget(), was = {};
+  for (const [name, value] of [['addEventListener', page.addEventListener.bind(page)], ['window', globalThis]]) {
+    was[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+  }
+  t.after(() => { for (const name in was) if (was[name]) Object.defineProperty(globalThis, name, was[name]); else delete globalThis[name]; });
+  const frame = src => ({ src, contentWindow: { sent: [], postMessage(m) { this.sent.push(typeof m === 'string' ? JSON.parse(m) : m); } } });
+  const says = (f, data, origin = new URL(f.src).origin) =>
+    page.dispatchEvent(Object.assign(new Event('message'), { data, origin, source: f.contentWindow }));
+  const tube = frame('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1'), song = frame('https://open.spotify.com/embed/track/x');
+  followEmbed(tube, true, { id: 'tube', type: 'link', meta: {} }, false);
+  followEmbed(song, false, { id: 'song', type: 'link', meta: {} }, false);
+  t.after(() => releasePlayers({ querySelectorAll: () => [tube, song] }));
+
+  const plays = JSON.stringify({ event: 'infoDelivery', info: { playerState: 1, currentTime: 65, duration: 100 } });
+  says(tube, plays, 'https://evil.test');
+  assert.equal(nowPlaying(), null, 'only the player\'s own page is heard');
+  says(tube, plays);
+  assert.equal(nowPlaying().item.id, 'tube');
+  assert.ok(nowPlaying().el.currentTime >= 65);
+
+  says(song, { type: 'playback_update', payload: { isPaused: false, position: 1000, duration: 30000 } });
+  assert.equal(nowPlaying().item.id, 'song');
+  const asked = tube.contentWindow.sent.map(m => m.func);
+  assert.equal(asked.at(-1), 'pauseVideo');
+  assert.ok(!asked.includes('seekTo'), 'a long video keeps its place');
+
+  releasePlayers({ querySelectorAll: () => [song] });
+  assert.equal(nowPlaying(), null);
+  assert.equal([...registeredPlayers()].length, 1);
 });

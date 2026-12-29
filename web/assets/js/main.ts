@@ -817,7 +817,8 @@ function initCloudSync() {
       outClosed = false;
       // What waited for the account goes up now, and what is newer comes down.
       if (connected) look(); else saySignedOut();
-      paintPanel();
+      // Asked again: another account may not keep this board.
+      void boardSyncState().finally(paintPanel);
     });
   }
   // Offline is a wait, not a failure: say it once and push again on `online`.

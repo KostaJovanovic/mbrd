@@ -16,7 +16,7 @@ import type { PackedBoard } from '../mbrd.ts';
 import type { CloudFile, CloudStore, ShareProvider } from './provider.ts';
 
 /** The one folder in the person's Drive that everything else sits under. */
-const APP_FOLDER = 'mbrd';
+export const APP_FOLDER = 'mbrd';
 
 /** The board itself, inside its folder. One name, read from two directions. */
 const BOARD_FILE = 'board.json';
@@ -75,11 +75,56 @@ export function setLeftOut(boardId: string, out: boolean): void {
   writePref(OUT_KEY, JSON.stringify(out ? [...rest, boardId] : rest));
 }
 
-/** Everything this browser knows about synced boards. Never throws. */
-export async function syncTable(): Promise<SyncTable> {
+/** Whose Drive the rows are for, by Drive's own id for the account. Kept after a
+ *  log out, so the boards stay marked until somebody else signs in. */
+const WHO_KEY = 'mbrd.cloud.who';
+export const cloudAccount = () => readPref(WHO_KEY) ?? '';
+
+/** A row's key: the account, then the board. A folder id means nothing in another
+ *  account, where the board would read as deleted. A row from before 1.0.44 is
+ *  under the board's id alone, until noteAccount() finds whose it is. */
+const rowKey = (boardId: string) => (cloudAccount() ? `${cloudAccount()} ${boardId}` : boardId);
+const unclaimed = (key: string) => !key.includes(' ');
+
+/** The rows of every account. Never throws. */
+async function allRows(): Promise<SyncTable> {
   const raw = await idbGet('kv', SYNC_KEY).catch(() => null);
-  // SAFETY: only writeSyncRow() and forgetAllSyncs() write this key; syncFor() field-checks each row.
+  // SAFETY: only this module writes this key; syncFor() field-checks each row.
   return (raw && typeof raw === 'object' ? raw as SyncTable : {});
+}
+
+/** Everything this browser knows about the boards synced to this account. Never throws. */
+export async function syncTable(): Promise<SyncTable> {
+  const mine = rowKey('');
+  return Object.fromEntries(Object.entries(await allRows())
+    .filter(([key]) => (mine ? key.startsWith(mine) : unclaimed(key)))
+    .map(([key, row]) => [key.slice(mine.length), row]));
+}
+
+/** A board that changed is unsent in every account but `except`: back in that one,
+ *  its newer copy would else replace the board unasked. True when a row moved. */
+function markUnsent(table: SyncTable, boardId: string, except = ''): boolean {
+  const stale = Object.keys(table).filter(key =>
+    key !== except && table[key]?.sent && (key === boardId || key.endsWith(` ${boardId}`)));
+  for (const key of stale) table[key] = { ...table[key], sent: false };
+  return stale.length > 0;
+}
+
+/** Signed in as `who`. `folders` asks that Drive for its board folders, for the
+ *  rows that do not say whose they are. */
+export async function noteAccount(who: string, folders: () => Promise<Set<string>>): Promise<void> {
+  const mine = Object.keys(await allRows()).some(unclaimed) ? await folders() : null;
+  writePref(WHO_KEY, who);
+  if (!mine) return;
+  await inTurn(async () => {
+    const table = await allRows();
+    for (const [key, row] of Object.entries(table)) {
+      if (!unclaimed(key) || !mine.has(row.folder)) continue;
+      delete table[key];
+      table[rowKey(key)] ??= row;
+    }
+    await idbSet('kv', SYNC_KEY, table);
+  });
 }
 
 /** What is known about one board, or null. Field-checked, because it is storage. */
@@ -119,9 +164,12 @@ const inTurn = <T>(work: () => Promise<T>) => queue(() => acrossTabs('mbrd-cloud
 /** Write a sync row. Called after the board is on screen — a failed load must not leave a stale row. */
 export function writeSyncRow(boardId: string, row: BoardSync | null): Promise<void> {
   return inTurn(async () => {
-    const table = await syncTable();
-    if (row) table[boardId] = row;
-    else delete table[boardId];
+    const table = await allRows();
+    const key = rowKey(boardId);
+    if (row) {
+      table[key] = row;
+      markUnsent(table, boardId, key);
+    } else delete table[key];
     await idbSet('kv', SYNC_KEY, table);
   });
 }
@@ -132,10 +180,8 @@ export async function noteUnsent(boardId: string): Promise<void> {
   if (current && !current.sent) return;
   if (current) current = { ...current, sent: false };
   await inTurn(async () => {
-    const table = await syncTable();
-    if (!table[boardId]?.sent) return;
-    table[boardId] = { ...table[boardId], sent: false };
-    await idbSet('kv', SYNC_KEY, table);
+    const table = await allRows();
+    if (markUnsent(table, boardId)) await idbSet('kv', SYNC_KEY, table);
   });
 }
 
@@ -160,9 +206,13 @@ export async function forgetSync(boardId: string): Promise<void> {
   await idbDel('kv', BASE_KEY + boardId);
 }
 
-/** Clear all sync bookkeeping. Must run after the remote purge — this table is the recovery record. */
+/** Clear this account's sync bookkeeping. Must run after the remote purge — this table is the recovery record. */
 export async function forgetAllSyncs(): Promise<void> {
-  await inTurn(() => idbSet('kv', SYNC_KEY, {}));
+  await inTurn(async () => {
+    const table = await allRows();
+    for (const boardId of Object.keys(await syncTable())) delete table[rowKey(boardId)];
+    await idbSet('kv', SYNC_KEY, table);
+  });
   noteCurrentSync(null);
   for (const key of await idbKeys('kv')) {
     if (typeof key === 'string' && key.startsWith(BASE_KEY)) await idbDel('kv', key);

@@ -7,6 +7,8 @@ export interface TokenGrant {
   token: string;
   /** Epoch milliseconds. */
   expiresAt: number;
+  /** The provider's id for the account it opens, once asked. */
+  who?: string;
 }
 
 /** The page every provider redirects back to. Same origin, and carries no script. */
@@ -48,12 +50,13 @@ export function recallGrant(provider: string): TokenGrant | null {
   }
   if (!raw) return null;
   try {
-    // SAFETY: both fields are typed unknown and typeof-checked below, so a malformed entry
+    // SAFETY: every field is typed unknown and typeof-checked below, so a malformed entry
     // falls out as null. A null parse throws into the catch.
-    const parsed = JSON.parse(raw) as { token?: unknown, expiresAt?: unknown };
+    const parsed = JSON.parse(raw) as { token?: unknown, expiresAt?: unknown, who?: unknown };
     if (typeof parsed.token !== 'string' || !parsed.token) return null;
     if (typeof parsed.expiresAt !== 'number' || !Number.isFinite(parsed.expiresAt)) return null;
-    const grant = { token: parsed.token, expiresAt: parsed.expiresAt };
+    const grant: TokenGrant = { token: parsed.token, expiresAt: parsed.expiresAt };
+    if (typeof parsed.who === 'string' && parsed.who) grant.who = parsed.who;
     if (!usable(grant)) {
       rememberGrant(provider, null);
       return null;

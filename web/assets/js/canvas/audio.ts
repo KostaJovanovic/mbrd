@@ -7,7 +7,10 @@ import { readPref, writePref } from '../prefs.ts';
 import { reportPlayError } from '../media/transport.ts';
 import type { Item } from '../board-model.ts';
 
-export type Player = HTMLMediaElement;
+/** A clip's own element, or what stands for a player in a frame (embed-player.ts). */
+export type Player = EventTarget
+  & Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'duration' | 'volume' | 'playbackRate' | 'play' | 'pause'>
+  & { keepsPlace?: boolean, fixedVolume?: boolean, release?(): void };
 
 export type NowPlaying = { el: Player; item: Item };
 
@@ -18,6 +21,8 @@ let volume = DEFAULT_VOLUME;
 const players = new Set<Player>();
 // Weak so a deleted card's element is not kept alive by this map.
 const owners = new WeakMap<Player, Item>();
+/** The frame a player that is no element sits in. */
+const frames = new WeakMap<Element, Player>();
 
 // `released` is told when an element is destroyed — the queue drops its
 // references through it. A throwing watcher is reported, not fatal to the rest.
@@ -120,7 +125,8 @@ function readVolume() {
 }
 
 // Survives culling (detach+reattach) but not destruction — see releasePlayers.
-export function registerPlayer(el: Player, item: Item | null = null): void {
+export function registerPlayer(el: Player, item: Item | null = null, frame?: Element): void {
+  if (frame) frames.set(frame, el);
   el.volume = volume;
   players.add(el);
   if (item) owners.set(el, item);
@@ -129,7 +135,9 @@ export function registerPlayer(el: Player, item: Item | null = null): void {
   el.addEventListener('play', () => {
     for (const other of players) {
       // Yielding clip rewinds — this is a player, not bookmarks.
-      if (other !== el && !other.paused) { other.pause(); other.currentTime = 0; }
+      if (other === el || other.paused) continue;
+      other.pause();
+      if (!other.keepsPlace) other.currentTime = 0;
     }
     const owner = owners.get(el);
     if (owner) setNowPlaying({ el, item: owner });
@@ -138,8 +146,11 @@ export function registerPlayer(el: Player, item: Item | null = null): void {
 
 // Tears down every player inside a card being destroyed.
 export function releasePlayers(root: Element): void {
-  for (const el of root.querySelectorAll<Player>('audio, video')) {
+  for (const node of root.querySelectorAll<HTMLMediaElement | HTMLIFrameElement>('audio, video, iframe')) {
+    const el: Player | null = frames.get(node) ?? ('pause' in node ? node : null);
+    if (!el) continue;
     el.pause();
+    el.release?.();
     players.delete(el);
     owners.delete(el);
     if (current?.el === el) setNowPlaying(null);

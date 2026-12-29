@@ -1263,13 +1263,16 @@ export function fingerprint(snap: Snap = snapshot()): string {
 
 /** Hash of the *stored* document (items + trash), not the live board.
  *  A save/load round-trip changes the live object, so hashing it would always disagree.
- *  `whole` counts the keys the packer moves or leaves out, as builds before 1.0.39
- *  signed a board; only read. */
-export function docFingerprint(doc: unknown, whole = false): string {
+ *  As the packer (withoutPeaks(), storage/mbrd.ts) and the reader leave it: the
+ *  optimiser's originals gone and `peaks` last, so a build that signs the document
+ *  as it reads it gets the same answer. `asIs` is that build's way; only read. */
+export function docFingerprint(doc: unknown, asIs = false): string {
   if (!isRecord(doc)) return '';
-  // withoutPeaks() in storage/mbrd.ts.
-  const packed = (key: string, value: unknown) =>
-    (!whole && (key === 'peaks' || key === 'was' || key === 'wasCover') ? undefined : value);
+  const packed = (_key: string, value: unknown) => {
+    if (asIs || !isRecord(value) || !isRecord(value.meta)) return value;
+    const { peaks, was: _was, wasCover: _wasCover, ...meta } = value.meta;
+    return { ...value, meta: peaks ? { ...meta, peaks } : meta };
+  };
   return hashText(JSON.stringify(doc.items ?? [], packed), JSON.stringify(doc.trash ?? [], packed));
 }
 
