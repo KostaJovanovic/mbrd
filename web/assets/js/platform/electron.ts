@@ -105,7 +105,8 @@ export interface Bridge {
   /** Wear this app icon, sent at every start and on a change. Optional: a
    *  shell from before the choice has none, and keeps its own. */
   appIcon?(id: string): Promise<void>;
-  onClose(fn: () => Promise<void>): void;
+  /** Answers whether the board is saved. `staying`: a phone's pause. */
+  onClose(fn: (staying?: boolean) => Promise<boolean>): void;
   onOpenFiles(fn: (files: HandedFile[]) => void): void;
   onCommand(fn: (cmd: string) => void): void;
   /** Set by the Android shell, whose Back button asks `fn` first. */
@@ -324,12 +325,13 @@ function electronFiles(bridge: Bridge): FilesPort {
 function electronLifecycle(bridge: Bridge): LifecyclePort {
   return {
     onCloseRequested(fn) {
-      // Main holds the close until this resolves; a throw still lets it close.
-      bridge.onClose(async () => {
+      // Main holds the close until this resolves, and asks first at false.
+      bridge.onClose(async staying => {
         try {
-          await fn();
+          return await fn(staying);
         } catch (err) {
           console.warn('[mbrd] close handler:', err);
+          return false;
         }
       });
     },

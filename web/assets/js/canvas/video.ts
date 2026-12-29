@@ -34,6 +34,7 @@ export function buildVideoPlayer(item: Item, video: HTMLVideoElement): HTMLEleme
     if (!video.src && video.dataset.src) video.src = video.dataset.src;
     if (!video.paused) { video.pause(); return; }
     video.play().catch(err => {
+      if (err?.name === 'AbortError') return;   // paused before it began
       toast(err && err.name === 'NotAllowedError'
         ? 'Your browser blocked playback. Allow media for this site'
         : 'Could not play this video');

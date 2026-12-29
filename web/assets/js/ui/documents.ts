@@ -657,9 +657,7 @@ function odfBlocks(root: Element, host: HTMLElement, entries: Entries, urls: str
           const rows: (string | null)[][] = [];
           for (const tr of byLocal(child, 'table-row')) {
             if (drawn.cells.left <= 0) break;
-            rows.push([...tr.children]
-              .filter(c => c.localName === 'table-cell')
-              .map(odfWords));
+            rows.push(odfCells(tr).map(cellWords));
           }
           into.append(tableOf(rows, drawn.cells));
           break;
@@ -672,6 +670,10 @@ function odfBlocks(root: Element, host: HTMLElement, entries: Entries, urls: str
   };
   walk(root, host);
 }
+
+/** A row's cells, those a merged one lies over included: left out, the rest of the row moves under the wrong heading. */
+const odfCells = (tr: Element) => [...tr.children].filter(c => /^(covered-)?table-cell$/.test(c.localName));
+const cellWords = (c: Element) => (c.localName === 'table-cell' ? odfWords(c) : '');
 
 /** A spreadsheet is the same content.xml, and its tables are the whole of it. */
 async function odfSheets(blob: Blob) {
@@ -690,12 +692,12 @@ async function odfSheets(blob: Blob) {
     for (const tr of byLocal(table, 'table-row')) {
       if (rows.length > MAX_BLOCKS || built > budget.left) break;
       const cells: (string | null)[] = [];
-      for (const c of [...tr.children].filter(x => x.localName === 'table-cell')) {
+      for (const c of odfCells(tr)) {
         // ODF collapses identical cells into one with a repeat count, which
         // a trailing empty run can claim is in the thousands - capped here,
         // and the row at 4096 as the xlsx one is.
         const repeat = Math.min(64, Number(c.getAttribute('table:number-columns-repeated') || 1) || 1);
-        const words = odfWords(c);
+        const words = cellWords(c);
         for (let i = 0; i < repeat && cells.length <= 4096; i++) cells.push(words);
       }
       // Trailing empties, which every ODF sheet has a great many of.

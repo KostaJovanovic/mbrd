@@ -144,6 +144,18 @@ test('a shelf write after a failed one still writes', async () => {
   assert.equal(await hasLibraryBoard('brd-b'), false, 'a removal after the failure also runs');
 });
 
+test('a full store that refuses the list keeps the board a row already had', async () => {
+  await putLibraryBoard('brd-1', blobOf('first'), { title: 'a', at: 1 });
+  const set = store.set;
+  store.set = async (s, k, v) => { if (s === 'kv') throw new Error('QuotaExceededError'); return set(s, k, v); };
+  await assert.rejects(putLibraryBoard('brd-1', blobOf('second'), { title: 'a', at: 2 }));
+  await assert.rejects(putLibraryBoard('brd-1', null, { title: 'a', at: 2, path: '/tmp/a.mbrd' }));
+  await assert.rejects(putLibraryBoard('brd-2', blobOf('new'), { title: 'b', at: 3 }));
+  store.set = set;
+  assert.equal(await (await getLibraryBoard('brd-1')).text(), 'second');
+  assert.equal(await getLibraryBoard('brd-2'), null, 'one with no row is not left behind');
+});
+
 test('a failed trim does not stop the next write', async () => {
   const delMany = store.delMany;
   store.delMany = async () => { throw new Error('broken'); };
@@ -164,6 +176,15 @@ test('the trim spares the board about to be opened', async () => {
   assert.equal(await trimLibrary(1, 'oldest'), 1);
   assert.deepEqual((await libraryIndex()).map(e => e.id), ['newest', 'oldest']);
   assert.ok(await getLibraryBoard('oldest'));
+});
+
+test('the trim takes no board that was not agreed to, except one that is a file', async () => {
+  await putLibraryBoard('old', blobOf('a'), { title: 'a', at: 1 });
+  await putLibraryBoard('path', null, { title: 'b', at: 2, path: '/tmp/b.mbrd' });
+  await putLibraryBoard('agreed', blobOf('c'), { title: 'c', at: 3 });
+  await putLibraryBoard('new', blobOf('d'), { title: 'd', at: 4 });
+  assert.equal(await trimLibrary(1, '', new Set(['agreed'])), 2);
+  assert.deepEqual((await libraryIndex()).map(e => e.id), ['new', 'old']);
 });
 
 test('trimming the shelf drops path rows by age like any other', async () => {

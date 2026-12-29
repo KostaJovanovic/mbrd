@@ -123,8 +123,10 @@ export interface OpenedFile {
 
 /** Close/quit and file-open events. Plan §4 *lifecycle*. */
 export interface LifecyclePort {
-  /** Register a flush to run before the app goes away. Desktop awaits it. */
-  onCloseRequested(fn: () => Promise<void> | void): void;
+  /** Register a flush to run before the app goes away. The desktop awaits it,
+   *  and asks before closing when it answers false: the board is not saved.
+   *  `staying`: only put in the background, so nothing on screen may close. */
+  onCloseRequested(fn: (staying?: boolean) => Promise<boolean>): void;
   /** A shell only: files opened via argv, double-click, a second launch, or
    *  Android's "Open with" and "Share to". */
   onOpenFiles(fn: (files: OpenedFile[]) => void): void;
@@ -514,7 +516,7 @@ const webLifecycle: LifecyclePort = {
     // Both: visibilitychange is reliable on phones; pagehide on desktop close.
     addEventListener('pagehide', () => { void fn(); });
     addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void fn();
+      if (document.visibilityState === 'hidden') void fn(true);
     });
   },
   onOpenFiles: () => {},

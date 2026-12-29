@@ -78,6 +78,22 @@ test('a new board is Dynamic, in Neutral until it has three pictures', async ({ 
   expect(await look()).toEqual(['dynamic', 'neutral']);
   await drop('teal');
   await expect.poll(look).toEqual(['dynamic', 'pictures']);
+
+  // Pictures still being read when another palette is picked do not colour that one.
+  await app.evaluate(() => {
+    const read = createImageBitmap;
+    window.reads = 0;
+    window.createImageBitmap = async (...given) => {
+      await new Promise(resolve => { setTimeout(resolve, 700); });
+      try { return await read(...given); } finally { window.reads++; }
+    };
+  });
+  await pick('Neutral');
+  await pick('Dynamic');
+  await pick('Papyrus');
+  await expect.poll(() => app.evaluate(() => window.reads)).toBe(3);
+  await app.waitForTimeout(300);
+  expect(await look()).toEqual(['papyrus', 'papyrus']);
 });
 
 test('Ctrl+Z still undoes after a tick or a slider in the panel', async ({ app }) => {

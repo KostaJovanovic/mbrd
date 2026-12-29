@@ -119,15 +119,35 @@ export function childIdsOf(doc: { items?: unknown, trash?: unknown }): string[] 
   return out;
 }
 
-/** The docs a board card reaches from `root`, bin included: what a save keeps. */
+/** The ids the cards in a history name: Redo, or a trip on the Timeline, brings
+ *  such a card back, and needs its board. Its copies of the bin are left out,
+ *  or an emptied bin would keep its boards (emptyTrash()). */
+function recordedChildIds(timeline: unknown): string[] {
+  if (!isRecord(timeline)) return [];
+  const texts: unknown[] = isRecord(timeline.base) && isRecord(timeline.base.items)
+    ? Object.values(timeline.base.items) : [];
+  for (const step of Array.isArray(timeline.steps) ? timeline.steps : []) {
+    const part = isRecord(step) && isRecord(step.delta) ? step.delta.items : null;
+    if (isRecord(part) && isRecord(part.changed)) texts.push(...Object.values(part.changed).flat());
+  }
+  const items: unknown[] = [];
+  for (const text of texts) {
+    // Asked first: a history holds thousands of cards, and few are boards.
+    if (typeof text !== 'string' || !text.includes('"type":"board"')) continue;
+    try { items.push(JSON.parse(text)); } catch { /* a card no replay can read either */ }
+  }
+  return childIdsOf({ items });
+}
+
+/** The docs a board card reaches from `root`, bin and history included: what a save keeps. */
 export function reachable(root: BoardDoc, docs: Record<string, BoardDoc>): Record<string, BoardDoc> {
   const out: Record<string, BoardDoc> = {};
-  const queue = childIdsOf(root);
+  const queue = [...childIdsOf(root), ...recordedChildIds(root.timeline)];
   for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
     const doc = docs[id];
     if (!doc || id in out) continue;
     out[id] = doc;
-    queue.push(...childIdsOf(doc));
+    queue.push(...childIdsOf(doc), ...recordedChildIds(doc.timeline));
   }
   return out;
 }
@@ -178,6 +198,8 @@ export function cloneChild(id: string, from: Docs | null = null, seen = new Set<
   if (!doc || seen.has(id) || children.size >= MAX_CHILD_BOARDS) return null;
   seen.add(id);
   const copy = structuredClone(doc);
+  // The boards under it get new ids, and its history would still name the old ones.
+  if (childIdsOf(copy).length || recordedChildIds(copy.timeline).length) delete copy.timeline;
   for (const raw of docItems(copy)) {
     if (raw.type !== 'board' || !isRecord(raw.meta)) continue;
     const under = raw.meta.board;

@@ -75,7 +75,7 @@ function isTiff(h: Uint8Array) {
 
 // TIFF field types, in bytes. Only the two that carry offsets and counts here
 // matter; anything else is read for its size and otherwise ignored.
-const TYPE_BYTES: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
+const TYPE_BYTES: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 };
 
 async function fromTiff(file: Blob, lift = false): Promise<Blob | null> {
   const head = await bytes(file, 0, 8);
@@ -132,6 +132,12 @@ async function fromTiff(file: Blob, lift = false): Promise<Blob | null> {
     if (next) queue.push(next);
     const sub = tags.get(0x014a);
     if (sub && sub.count === 1) { const o = scalar(sub); if (o) queue.push(o); }
+    // Several are a list elsewhere in the file: the usual layout of a DNG or NEF.
+    else if (sub && TYPE_BYTES[sub.type] === 4) {
+      const list = await bytes(file, dv.getUint32(sub.valueOff, le), Math.min(sub.count, MAX_IFDS) * 4);
+      const at32 = new DataView(list.buffer, list.byteOffset, list.byteLength);
+      for (let i = 0; i + 4 <= list.length; i += 4) queue.push(at32.getUint32(i, le));
+    }
 
     // Candidate A - a JPEGInterchangeFormat / -Length pair pointing at a JPEG.
     const jOff = scalar(tags.get(0x0201));

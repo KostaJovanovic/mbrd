@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   board, addItems, removeItems, restoreItems, emptyTrash, undo, redo, byId,
   setBoardMode, setSetting, recheckBoardGeometry, lastCommand, takeBack,
-  snapshotGeom, commitGeom, bus,
+  snapshotGeom, commitGeom, bus, asOneStep, historyDepth, renameItem, setItemsTagged,
 } from '../web/assets/js/state.ts';
 import { TRASH_LIMIT } from '../web/assets/js/board-model.ts';
 import { fresh, photo } from './state-fixtures.js';
@@ -25,6 +25,16 @@ test('adding items puts them on the board and can be undone', () => {
   assert.equal(board.items.length, 0);
   assert.ok(redo());
   assert.equal(byId(a.id).id, a.id);
+});
+
+test('a group of more changes than undo keeps is still taken back whole', () => {
+  addItems(Array.from({ length: 150 }, (_, i) => photo({ x: i * 400 })));
+  asOneStep('Change 150 cards', () => {
+    for (const { id } of board.items) { renameItem(id, 'new'); setItemsTagged([id], 't', true); }
+  });
+  assert.deepEqual(historyDepth(), { undo: 2, redo: 0 });
+  undo();
+  assert.equal(board.items.filter(i => i.name === 'new' || i.meta.tags).length, 0);
 });
 
 test('undo with nothing to undo is a no-op, not an error', () => {

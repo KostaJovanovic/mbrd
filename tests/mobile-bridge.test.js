@@ -84,3 +84,18 @@ test('an empty answer from the shell is null, not an error', { skip }, async () 
     delete globalThis.MBRD_BOOT;
   }
 });
+
+test('a shared link is a link card, and shared words are kept', { skip }, async () => {
+  const { sharedText } = await import('../mobile/bridge/shared-text.ts');
+  const linkOf = text => /URL=(.*)\r/.exec(sharedText(text).body)?.[1];
+  assert.equal(linkOf(' https://x.test/p?a=1 \n'), 'https://x.test/p?a=1');
+  assert.equal(sharedText('https://x.test/p').name, 'Shared link.url');
+  for (const gap of ['\n', ' ']) {
+    assert.equal(linkOf(`Two eggs and/or three${gap}https://x.test/p`), 'https://x.test/p');
+    assert.equal(sharedText(`Two eggs and/or three${gap}https://x.test/p`).name, 'Two eggs and or three.url');
+  }
+  for (const words of ['Two eggs. From https://x.test/p. Enjoy', 'One\nTwo\nhttps://x.test/p', `${'long '.repeat(30)}https://x.test/p`,
+    'https://a.test https://b.test', 'no link']) {
+    assert.deepEqual(sharedText(words), { name: 'Shared text.txt', body: words });
+  }
+});

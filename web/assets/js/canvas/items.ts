@@ -1116,8 +1116,10 @@ function wantsTwin(item: Item): boolean {
     && !(item.type === 'note' && item.meta?.faded === true);
 }
 
-/** Put an item's twin in its layer, if it has one and it is not there. */
+/** Put an item's twin in its layer, if it has one and it is not there, and the
+ *  ring of a selected card that was away when the rings were last painted. */
 function hangTwin(id: string) {
+  if (ringLayerEl && selection.has(id) && !rings.has(id)) paintRing(id);
   const twin = shadows.get(id);
   if (!twin || twin.isConnected) return;
   const face = isFence(byId(id));
@@ -1193,6 +1195,17 @@ function landRead(id: string, el: HTMLElement, body: Element, item: Item) {
   pic.addEventListener('error', land, { once: true });
 }
 
+/** Cards that changed while they were typed in. */
+const heldBack = new WeakSet<Element>();
+
+/** The typing is over: draw what rebuild() held back. */
+export function endTyping(id: string) {
+  const el = nodes.get(id);
+  if (!el) return;
+  el.classList.remove('is-editing');
+  if (heldBack.delete(el)) rebuild(id);
+}
+
 /** Rebuild one item's content in place (note edits, renames). */
 function rebuild(id: string) {
   const el = nodes.get(id);
@@ -1200,8 +1213,11 @@ function rebuild(id: string) {
   if (!el || !item) return;
   drawnFrom.set(el, item);
   const body = el.querySelector('.item-body')!;
+  // Being typed in: the words are in these very nodes, so they wait for the end.
+  const typing = el.classList.contains('is-editing');
+  if (typing) heldBack.add(el);
   // A playing clip or open player keeps its body unless what it plays changed.
-  if (sounding(body) && drawnSource.get(el) === sourceOf(item)) {
+  else if (sounding(body) && drawnSource.get(el) === sourceOf(item)) {
     retitleContent(body, item);
   } else {
     // Release the old content before replacing it, as discard() does.
@@ -1223,7 +1239,7 @@ function rebuild(id: string) {
   paintRing(id);   // reads the lock and roll written above
   // The caption is patched in place, so the bar's handle keeps keyboard focus.
   const label = el.querySelector<HTMLElement>('.item-bar > .item-label');
-  if (label) fillCaption(label, item);
+  if (label && !typing) fillCaption(label, item);
   // The headline too: a note's name changes on every edit.
   const head = el.querySelector<HTMLElement>(':scope > .far-head');
   if (head) {

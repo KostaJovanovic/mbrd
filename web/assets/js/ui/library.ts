@@ -90,8 +90,9 @@ export function closeLibrary() {
 function onKey(e: KeyboardEvent) {
   if (!root) return;
   // Something above the list has the keyboard: a question (delete, rename) or
-  // a menu. Each answers its own Escape and Tab, and the list stays.
-  if (isMenuOpen() || document.querySelector('dialog[open]')) return;
+  // a menu. Each answers its own Escape and Tab, and the list stays. A menu that
+  // has just closed on this Escape is no longer open, so its mark is asked too.
+  if (e.defaultPrevented || isMenuOpen() || document.querySelector('dialog[open]')) return;
   const target = e.target instanceof HTMLElement ? e.target : null;
   if (e.key === 'Escape') {
     e.stopPropagation();
@@ -125,14 +126,21 @@ function onKey(e: KeyboardEvent) {
   // over #toast, and the Undo has to show above the list.
   if (e.key !== 'Tab') return;
   const stops = [...root.querySelectorAll<HTMLElement>(
-    'button:not(:disabled):not([tabindex="-1"]), [href], input:not(:disabled), '
+    // a[href]: an icon's <use> has an href too, and was the last stop.
+    'button:not(:disabled):not([tabindex="-1"]), a[href], input:not(:disabled), '
     + '[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
   if (!stops.length) return;
-  const first = stops[0], last = stops[stops.length - 1];
-  const on = document.activeElement;
-  if (!root.contains(on)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
-  if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); return; }
-  if (e.shiftKey && on === first) { e.preventDefault(); last.focus(); }
+  const inside = stops.length;
+  // The Undo of what was just deleted is in the toast, outside the list: stops after its last.
+  stops.push(...document.querySelectorAll<HTMLElement>('#toast .toast-line:not(.is-going) button'));
+  // SAFETY: only compared, and -1 is the answer for anything else.
+  const at = stops.indexOf(document.activeElement as HTMLElement);
+  // A stop the browser would skip to by itself, inside the list, is left to it.
+  if (at < 0 && root.contains(document.activeElement)) return;
+  const to = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+  if (at >= 0 && at < inside && to < inside && Math.abs(to - at) === 1) return;
+  e.preventDefault();
+  stops[to].focus();
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -678,7 +686,7 @@ function card(b: BoardEntry) {
   more.setAttribute('aria-label', `More for ${titleOf(b)}`);
   more.title = 'Rename, duplicate, delete…';
   more.append(icon('i-more'));
-  menuButton(more, () => cardMenu(b, el, more.getBoundingClientRect(), more));
+  menuButton(more, () => cardMenu(b, el, more.getBoundingClientRect(), more, true));
 
   const check = make('span', 'library-check');
   check.setAttribute('aria-hidden', 'true');
@@ -807,6 +815,8 @@ async function removeCards(list: BoardEntry[], asked?: DriveFate) {
   const going = list.filter(b => !b.current && !b.elsewhere && !pending.has(b.id));
   if (!going.length) return;
   const next = nextCard(going);
+  // Asked before the cards go, which drops the focus of the one that had it.
+  const held = !!root?.contains(document.activeElement);
   for (const b of going) {
     pending.set(b.id, b);
     // Gone at once: no exit animation and no slide, the way a file list does it.
@@ -814,8 +824,7 @@ async function removeCards(list: BoardEntry[], asked?: DriveFate) {
   }
   if (selecting) endSelect();
   filter();
-  if (next && root?.contains(document.activeElement)) rove(next, true);
-  else if (next) rove(next);
+  if (next) rove(next, held);
   const q = removal(going[0]);
   // Some to the bin and some only off the list: neither's words fit them all.
   const many = going.every(b => removal(b).many === q.many) ? q.many : 'Removed {n} boards';
@@ -919,7 +928,7 @@ async function showVersions(b: BoardEntry, at: MenuAnchor) {
     action: () => guard(async () => {
       if (await openBoardVersion(b, v, stampOf(v.at))) closeLibrary();
     }),
-  })), { label: `Earlier versions of ${titleOf(b)}` });
+  })), { label: `Earlier versions of ${titleOf(b)}`, focus: true });
 }
 
 /** "7 Oct 14.05": short, and with no colon, since it goes into a file name. */

@@ -39,7 +39,7 @@ import { removeItems } from './trash.ts';
 
 export {
   removeItems, restoreItems, emptyTrash, setAssetPurge, freezeClip, clipHomeId,
-  stuckHostId, isKeepsake,
+  stuckHostId, isKeepsake, lostToMakeRoom,
 } from './trash.ts';
 import { bus, selection, markDirty, resetDirty, select, setTagFilter, resetMultiSelect } from './board-store.ts';
 import { commit, commitFolded, undo, clearHistory, dropStacks, undoAction } from './history.ts';
@@ -56,7 +56,7 @@ import type { Combined } from './combine.ts';
 export {
   timelinePlaying, setTimelinePlaying,
   timelineSteps, timelineAt, timelineStale, timelineHashes, goTo,
-  nameStep, declareOp, registerOp, editStep, stepEditable,
+  nameStep, declareOp, registerOp, editStep, stepEditable, sealRun,
   timelineBytes, trimmable, trimTimeline, TRIM_BYTES, TRIM_DAYS, deleteStep, deleteAhead,
   deleteStepUndoably, stepCards, serializeTimeline, describeStep,
 } from './timeline.ts';
@@ -70,6 +70,7 @@ export type { Command };
 export function deleteTimeline() {
   clearHistory();
   markDirty();
+  bus.emit('timeline');
 }
 
 /**
@@ -1674,7 +1675,9 @@ export function enterBoard(id: string): boolean {
   looksAbove.push(structuredClone(board.settings.appearance));
   pushLevel(id, serializeLevel());
   swapping('in', () => {
-    loadLevel(named ? { ...doc, title: named } : doc, true);
+    loadLevel(doc, true);
+    // After its history is in, which then takes the name into its past too.
+    if (named && named !== board.title) setTitle(named);
     // After the load, which announces itself, as one more 'settings' that the
     // panel and the stylesheet already answer.
     if (followsLook()) wearLook(looksAbove[looksAbove.length - 1]);

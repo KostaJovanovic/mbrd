@@ -24,7 +24,7 @@ import { linkURL } from '../canvas/links.ts';
 import { iframeURL, embedFor } from '../canvas/embed.ts';
 import { arrange, mobileOrder } from '../arrange/arrangements.ts';
 import { coverArt, mayHaveArt } from './artwork.ts';
-import { mediaFacts } from './containers.ts';
+import { isSourceCode, mediaFacts } from './containers.ts';
 import { embeddedPreview, NOT_PORTABLE, PORTABLE_MIN_EDGE } from './preview.ts';
 import { heifPicture } from './heif.ts';
 import { HEIC_EXTS, RAW_EXTS } from './formats.ts';
@@ -546,6 +546,16 @@ export async function applyCover(id: string, file: File) {
   toast('Picture set');
 }
 
+/** A drop less the files `gone` names, those in its folders too. A folder emptied by it goes. */
+function without(files: Incoming[], gone: (f: File) => boolean): Incoming[] {
+  return files.flatMap((f): Incoming[] => {
+    if (isFile(f)) return gone(f) ? [] : [f];
+    if (!('entries' in f)) return [f];
+    const entries = f.entries.filter(e => !gone(e.file));
+    return entries.length || !f.entries.length ? [{ ...f, entries }] : [];
+  });
+}
+
 /** Files into items around `centre`. A lone .mbrd opens as a board. */
 export async function importFiles(
   incoming: Incoming[],
@@ -568,17 +578,18 @@ export async function importFiles(
   // A .mbrd or a JSON Canvas is a board, not content; the rest of a canvas
   // drop is read as its files. Not out of an archive: Unzip wants cards here.
   const canvases = replace ? [] : files.filter((f): f is File => isFile(f) && looksLikeCanvas(f));
-  if (canvases.length) {
-    const others = files.filter((f): f is File => isFile(f) && !looksLikeCanvas(f));
-    for (const c of canvases) await importCanvas(c, others);
-    return [];
-  }
   // A PureRef file is a board of pictures; whatever came with it lands as usual.
   const purs = replace ? [] : files.filter((f): f is File => isFile(f) && looksLikePur(f));
-  if (purs.length) {
+  /** The boards of this drop, and the files a canvas took. */
+  const landed = new Set<File>([...canvases, ...purs]);
+  if (landed.size) {
+    const beside = files.flatMap(f => isFile(f) ? { file: f, path: f.webkitRelativePath || f.name }
+      : 'entries' in f ? f.entries.map(e => ({ file: e.file, path: `${f.name}/${e.path}` })) : [])
+      .filter(c => !looksLikeCanvas(c.file));
+    for (const c of canvases) for (const used of await importCanvas(c, beside)) landed.add(used);
     for (const p of purs) await importPur(p);
-    files = files.filter(f => !isFile(f) || !purs.includes(f));
-    if (!files.length) return [];
+    files = without(files, f => landed.has(f));
+    if (!files.length || !(await same())) return [];
   }
   const sole = files.length === 1 ? files[0] : null;
   if (!replace && sole && isFile(sole) && looksLikeMbrd(sole)) {
@@ -620,7 +631,12 @@ export async function importFiles(
     if (!keepAll && files.length > MAX_FILES) files = files.slice(0, MAX_FILES);
     if (keepAll) {
       trimmed = false;
-      if (truncated && whole) files = (await whole()).filter(f => f && (!isFile(f) || f.size > 0 || f.type));
+      if (truncated && whole) {
+        // Another walk hands out new File objects for the same files.
+        const known = new Set([...landed].map(f => `${fileKey(f)}:${f.lastModified}`));
+        files = without((await whole()).filter(f => f && (!isFile(f) || f.size > 0 || f.type)),
+          f => known.has(`${fileKey(f)}:${f.lastModified}`));
+      }
     }
   }
 
@@ -1057,7 +1073,7 @@ async function prepareFile(file: File, stats = { undecodable: 0 }): Promise<Draf
       return { ...draft, name: stem || draft.name, x: 0, y: 0 };
     }
   }
-  let type = classify(file);
+  let type = await isSourceCode(file) ? 'text' : classify(file);
   // A document's picture, drawn in its place (see STAND_INS). The original stays
   // asset.hash and this becomes meta.preview; none found, it is a named card.
   const stand = await standIn(file);

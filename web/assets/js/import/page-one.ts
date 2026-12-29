@@ -3,6 +3,7 @@
 // engine: one face, default styles, tables as rows, no headers or floats.
 
 import { surface, surfaceToPicture } from '../canvas/surface.ts';
+import { overPixelBudget } from './budget.ts';
 import { openContainer } from './document.ts';
 import { isOversize } from '../consent.ts';
 import {
@@ -229,11 +230,13 @@ function paragraph(p: Element, entries: Entries, rels: Rels, pictures: boolean):
 }
 
 /** The text under a node, in order. A run's tab or break reads as a space;
- * a tab under `w:tabs` is a tab stop, not text. */
+ * a tab under `w:tabs` is a tab stop, not text. A text box is written twice,
+ * the second time under `mc:Fallback` for old readers. */
 function textOf(node: Element): string {
   let text = '';
   for (const el of node.getElementsByTagNameNS('*', '*')) {
     const name = el.localName;
+    if (!['t', 'br', 'cr', 'tab'].includes(name) || el.closest('Fallback')) continue;
     if (name === 't') text += el.textContent || '';
     else if (name === 'br' || name === 'cr') text += ' ';
     else if (name === 'tab' && el.parentElement?.localName === 'r') text += ' ';
@@ -339,7 +342,9 @@ async function draw(blocks: Block[], page: Page): Promise<{ blob: Blob, w: numbe
       if (!piece.bytes) continue;
       // Undecodable pictures (WMF/EMF) are skipped: a hole beats no page.
       try {
-        const bmp = await createImageBitmap(new Blob([piece.bytes]));
+        const picture = new Blob([piece.bytes]);
+        if (await overPixelBudget(picture)) continue;
+        const bmp = await createImageBitmap(picture);
         ctx.drawImage(bmp, piece.x * scale, piece.y * scale, piece.w * scale, piece.h * scale);
         bmp.close?.();
       } catch { /* one picture short is still a page */ }

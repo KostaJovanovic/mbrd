@@ -48,11 +48,10 @@ export async function putLibraryBoard(
   // Serialised: two stashes would race the index and orphan a blob (two stores,
   // so no one transaction). sweepLibrary() clears a half-finished write.
   return inTurn(async () => {
-    // null blob = path row (file-backed). Delete the old blob — leaving it
-    // would create the two-copy divergence this design exists to avoid.
     if (blob) await idbSet(STORE, id, blob);
-    else await idbDel(STORE, id).catch(() => {});
-    const rest = (await libraryIndex()).filter(e => e.id !== id);
+    const list = await libraryIndex();
+    const rest = list.filter(e => e.id !== id);
+    const isNew = rest.length === list.length;
     // Default `at` to now, not 0 — 0 is 1970 and sinks the row to the bottom
     // of the shelf forever.
     const entry: LibraryEntry = {
@@ -65,10 +64,15 @@ export async function putLibraryBoard(
     try {
       await writeIndex(rest);
     } catch (err) {
-      // A blob with no row is a permanent leak — clean it up on failure.
-      await idbDel(STORE, id).catch(() => {});
+      // A blob with no row is a permanent leak — clean it up on failure. One
+      // whose row is there from before is that board's only copy.
+      if (blob && isNew) await idbDel(STORE, id).catch(() => {});
       throw err;
     }
+    // null blob = path row (file-backed). Delete the old blob, once the row says
+    // where the file is — leaving it would create the two-copy divergence this
+    // design exists to avoid.
+    if (!blob) await idbDel(STORE, id).catch(() => {});
   });
 }
 
@@ -206,12 +210,14 @@ export async function wouldTrim(filing: string, spare = '', keep = SHELF_MAX) {
 
 /** Drop oldest boards past the ceiling. Separate from put so filing and
  *  eviction are distinct operations. `spare` is the board about to be opened:
- *  it is often the oldest row, and evicting it would lose its only copy. */
-export async function trimLibrary(keep = SHELF_MAX, spare = '') {
+ *  it is often the oldest row, and evicting it would lose its only copy.
+ *  `agreed`: the only boards that may go with their only copy, when given. */
+export async function trimLibrary(keep = SHELF_MAX, spare = '', agreed: ReadonlySet<string> | null = null) {
   // One index read/write instead of removeLibraryBoard() per row.
   return inTurn(async () => {
     const index = await libraryIndex();          // newest first
-    const drop = index.slice(Math.max(0, keep)).filter(e => e.id !== spare);
+    const drop = index.slice(Math.max(0, keep))
+      .filter(e => e.id !== spare && (!agreed || !!e.path || agreed.has(e.id)));
     if (!drop.length) return 0;
     const gone = new Set(drop.map(e => e.id));
     await idbDelMany(STORE, drop.map(e => e.id));

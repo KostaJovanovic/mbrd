@@ -92,6 +92,10 @@ if /i "%ACTION%"=="save"   goto checkrepo
 if /i "%ACTION%"=="push"    goto push
 if /i "%ACTION%"=="pull"    goto pull
 if /i "%ACTION%"=="portable" goto portableonly
+rem A mistyped action is an error, not the menu: a script has nobody to answer
+rem it, and would go round it for ever.
+if not "%ACTION%"=="" echo [err]  there is no action "%ACTION%"
+if not "%ACTION%"=="" exit /b 1
 
 :menu
 echo.

@@ -10,7 +10,7 @@ import {
 import { ask } from '../ui/dialog.ts';
 import { hasContent } from '../onboarding.ts';
 import {
-  askedTurn, boardSafety, combineCloudCopy, exportBoard, lastSaveFailure, newBoard, notKeptYet,
+  askedTurn, boardSafety, combineCloudCopy, exportBoard, isAbort, lastSaveFailure, newBoard, notKeptYet,
   openBoard, packForShare, pushBoardToCloud, saveBlob, shareBoard,
   startSyncingBoard, stopSyncingBoard, takeCloudCopy, storageBreakdown, storageReport, boardFolder, saveDocument,
   transferAll,
@@ -71,11 +71,12 @@ async function exportPicture(asked: ExportKind | null): Promise<void> {
   try {
     const blob = await answer.file();
     if (!blob) { toast('There is nothing on the board to save yet'); return; }
-    saveBlob(blob, boardArtefactName(kind === 'pdf' ? 'pdf' : kind === 'svg' ? 'svg' : 'jpg'));
+    await saveBlob(blob, boardArtefactName(kind === 'pdf' ? 'pdf' : kind === 'svg' ? 'svg' : 'jpg'));
     toast(kind === 'pdf' ? 'Saved a PDF of the board' : kind === 'svg' ? 'Saved an SVG of the board'
       : 'Saved a picture of the board');
   } catch (err) {
-    failed('Could not draw the board', err);
+    if (isAbort(err)) return;
+    failed('Could not save the picture', err);
   } finally { job.end(); }
 }
 

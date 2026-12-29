@@ -19,7 +19,7 @@ import { putLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, saveDocument, listBoards, switchBoard, openFile, newBoard, mergeBoardFile,
-  onThisBoard, initStorage, restoreSession, currentBoardId, packForShare,
+  onThisBoard, initStorage, restoreSession, currentBoardId, packForShare, saveBeforeLeaving,
 } from '../web/assets/js/storage/storage.ts';
 import { addFile, getAsset } from '../web/assets/js/storage/assets.ts';
 import { loadBoard, board, markDirty, addItems, bus } from '../web/assets/js/state.ts';
@@ -186,9 +186,34 @@ test('a dropped picture deleted from its folder is still in the board, before th
     await rm(join(dir, 'late.png'));
     assert.equal(await picture((await packForShare({ history: true })).blob, late), 'gone after it');
     assert.equal(await getAsset(late).blob.text(), 'gone after it', 'and what reads it next has it too');
+
+    // And when the save after it has to leave the file that holds the bytes.
+    const both = await drop('both.png', 'gone, and the board changed elsewhere');
+    assert.equal(await saveDocument(), true);
+    await rm(join(dir, 'both.png'));
+    const theirs = await currentPath();
+    disk.set(theirs, new Blob([disk.get(theirs), 'more']));
+    note('mine');
+    assert.equal(await saveDocument(), true, 'the board goes to a new file, picture and all');
+    assert.equal(await picture(disk.get(await currentPath()), both), 'gone, and the board changed elsewhere');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('leaving says false only when the last changes are nowhere', async () => {
+  const write = shell.files.write;
+  assert.equal(await saveBeforeLeaving(), true, 'nothing waiting');
+  shell.files.write = async () => { throw new Error('the disk is full'); };
+  try {
+    assert.equal(await saveBeforeLeaving(), true, 'still nothing waiting');
+    note('typed before the close');
+    assert.equal(await saveBeforeLeaving(), false);
+  } finally {
+    shell.files.write = write;
+  }
+  assert.equal(await saveBeforeLeaving(), true);
+  assert.ok(notesIn(await inFile(await currentPath())).includes('typed before the close'));
 });
 
 test('a board that will not reopen is not written over by the blank one', async () => {

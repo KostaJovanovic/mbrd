@@ -374,7 +374,8 @@ let ownShown = '', ownAs = '';
  * is not the one on screen, or has a picture that is not.
  */
 function relay(group: string, own: readonly WallpaperPart[]): boolean {
-  if (!ownShown || ownShown !== group) return false;
+  // No parts: a built-in one was chosen with the editor up, and comes in by itself.
+  if (!ownShown || ownShown !== group || !own.length) return false;
   const as = JSON.stringify(own);
   if (as === ownAs) return true;
   const keys = keysOf(own);

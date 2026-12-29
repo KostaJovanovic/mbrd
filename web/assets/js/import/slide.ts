@@ -3,6 +3,7 @@
 // EMU (12700/pt), font sizes in hundredths of a point.
 
 import { surface, surfaceToPicture, type Surface } from '../canvas/surface.ts';
+import { overPixelBudget } from './budget.ts';
 import { openContainer } from './document.ts';
 import { wrap } from './page-one.ts';
 import { isOversize } from '../consent.ts';
@@ -304,7 +305,9 @@ async function draw(
       images++;
       // Undecodable pictures (WMF/EMF) skipped — hole beats no slide.
       try {
-        const bmp = await createImageBitmap(new Blob([piece.bytes]));
+        const picture = new Blob([piece.bytes]);
+        if (await overPixelBudget(picture)) continue;
+        const bmp = await createImageBitmap(picture);
         ctx.drawImage(bmp, x, y, pw, ph);
         bmp.close?.();
       } catch { /* one picture short is still a slide */ }

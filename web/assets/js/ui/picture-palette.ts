@@ -118,12 +118,14 @@ export async function recolourFromBoard(
     return false;
   }
 
+  const look = d.current(), { auto, palette } = look;
   const pixels = await samplePixels(urls, sourceCount());
+  // Another board, or another palette picked, while they were read.
+  if (d.current() !== look || look.auto !== auto || look.palette !== palette) return false;
   console.info(`[mbrd] palette: ${hashes.length} picture${hashes.length === 1 ? '' : 's'} on the board, ${pixels.length} read`);
   if (!pixels.length) return failed(`Could not read ${urls.length === 1 ? 'the picture' : 'any of the pictures'} on the board`);
 
-  const current = d.current();
-  const vars = extractPalette(pixels, { tier: current.whimsy });
+  const vars = extractPalette(pixels, { tier: look.whimsy });
   if (!vars) return failed('No colour to take from these pictures');
   lastFailure = null;
   const hueOf = (c: string) => Math.round(oklch(...parseHex(c)).h);
@@ -131,7 +133,7 @@ export async function recolourFromBoard(
     + `accent ${vars['--accent']} (hue ${hueOf(vars['--accent'])}), `
     + `wash ${vars['--leafy']} (hue ${hueOf(vars['--leafy'])})`);
   // Skip if hues unchanged — avoids marking the board dirty for nothing.
-  const moved = Object.entries(vars).some(([k, v]) => current.vars[k] !== v);
+  const moved = Object.entries(vars).some(([k, v]) => look.vars[k] !== v);
   if (moved) d.setPigments(vars);
   if (!silent) toast('Palette taken from the pictures');
   return true;

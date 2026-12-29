@@ -1,6 +1,8 @@
-// Jobs for one decode worker: spawned on the first job and kept, many in flight,
-// answered out of order by id. A job past `ms` ends the worker, since every
-// later one queues behind it; the next job spawns a fresh one.
+// Jobs for one decode worker: spawned on the first job and kept. One job is
+// posted at a time, so `ms` times its own decode and not the queue's. A job past
+// it ends the worker, and the next job spawns a fresh one.
+
+import { serial } from '../util.ts';
 
 export type WorkerReply = {
   id: number, blob?: Blob, error?: string,
@@ -35,7 +37,8 @@ export function workerJobs(url: string, ms: number) {
     return w;
   }
 
-  return (job: { bytes: ArrayBuffer, lift?: boolean }): Promise<WorkerReply> => {
+  const inTurn = serial();
+  return (job: { bytes: ArrayBuffer, lift?: boolean }): Promise<WorkerReply> => inTurn(() => {
     const w = ensureWorker();
     const id = nextId++;
     return new Promise<WorkerReply>((resolve, reject) => {
@@ -52,5 +55,5 @@ export function workerJobs(url: string, ms: number) {
       // Transferred, not copied: a scan can be hundreds of MB.
       w.postMessage({ id, ...job }, [job.bytes]);
     });
-  };
+  });
 }

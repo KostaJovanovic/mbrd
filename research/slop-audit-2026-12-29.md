@@ -1,7 +1,7 @@
 # Second audit: bugs, slop, tests, tools and speed, 29 December 2026
 
-**Status: open.** Built: one speed fix (C7) and four tooling fixes. Every bug below is
-still in the app.
+**Status: carried out** the same day, but for the few left in `third-audit-2026-12-29.md`. Bugs below were
+in the app when this was written.
 
 The 25 December audit read each file once. This one checked the 139 commits since, then
 four agents read the app again without seeing the first audit's conclusions, and one more

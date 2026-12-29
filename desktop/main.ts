@@ -606,6 +606,7 @@ function logConsole(wc: WebContents, who: string): void {
 function guardBoard(shell: Shell): void {
   const wc = shell.board;
   wc.setWindowOpenHandler(openOutside);
+  let wasLoaded = false;
 
   // The board leaves only for itself. main loads it, and flushes the board
   // first: it saves when main asks, not on pagehide.
@@ -613,18 +614,24 @@ function guardBoard(shell: Shell): void {
     event.preventDefault();
     if (!isBoardUrl(url)) {
       log('warn', 'refused a navigation', { url });
+      // did-start-navigation came first, and this page stays.
+      shell.loaded = wasLoaded;
+      void deliver();
       return;
     }
     // One address for the board, the one the smoke test and the page expect.
     const target = APP_INDEX + url.slice(url.search(/[?#]|$/));
-    void flushBoard(wc).then(() => {
+    void mayLeave(shell, 'Leave anyway').then(yes => {
       if (wc.isDestroyed()) return;
+      if (!yes) { shell.loaded = wasLoaded; void deliver(); return; }
       wc.loadURL(target).catch(err => log('error', 'could not load a page', { url: target, err: String(err) }));
     });
   });
   // Files the OS hands over from here on wait for the next page.
   wc.on('did-start-navigation', details => {
-    if (details.isMainFrame && !details.isSameDocument) shell.loaded = false;
+    if (!details.isMainFrame || details.isSameDocument) return;
+    wasLoaded = shell.loaded;
+    shell.loaded = false;
   });
 
   // Ctrl+R before the page sees it; preventDefault also stops the menu's own
@@ -669,28 +676,45 @@ function isBoardUrl(url: string): boolean {
 }
 
 /** Ask the board to save and wait, a minute at most (a save waits for a just
- * dropped folder to be read; a silent page must not block a close). */
-function flushBoard(board: WebContents): Promise<void> {
+ * dropped folder to be read; a silent page must not block a close). False only
+ * when the page says its changes did not save. */
+function flushBoard(board: WebContents): Promise<boolean> {
   // A crashed page has nothing to save and never answers.
-  if (board.isCrashed()) return Promise.resolve();
+  if (board.isCrashed()) return Promise.resolve(true);
   return new Promise(resolve => {
-    const done = () => {
+    const done = (saved: boolean) => {
       clearTimeout(timer);
       ipcMain.removeListener('app:close-now', onFlushed);
-      board.removeListener('render-process-gone', done);
-      resolve();
+      board.removeListener('render-process-gone', onGone);
+      resolve(saved);
     };
-    const onFlushed = (event: IpcMainEvent) => {
-      if (event.sender === board) done();
+    const onGone = () => done(true);
+    const onFlushed = (event: IpcMainEvent, saved: unknown) => {
+      if (event.sender === board) done(saved !== false);
     };
     const timer = setTimeout(() => {
       log('warn', 'the page did not finish flushing in 60s; going on anyway');
-      done();
+      done(true);
     }, 60_000);
     ipcMain.on('app:close-now', onFlushed);
-    board.once('render-process-gone', done);
+    board.once('render-process-gone', onGone);
     board.send('app:close-requested');
   });
+}
+
+/** Save the board, then whether it may go. Asked only when the save failed. */
+async function mayLeave({ win, board }: Shell, go: string): Promise<boolean> {
+  if (await flushBoard(board) || win.isDestroyed()) return true;
+  log('warn', 'the last save failed, so the person is asked');
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning',
+    message: 'This board could not be saved',
+    detail: 'Your latest changes will be lost.',
+    buttons: ['Keep it open', go],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  return response === 1;
 }
 
 /** Flush, then reload: a bare reload() loses work since the last autosave. Not
@@ -701,9 +725,12 @@ function reloadBoard(shell: Shell): void {
   shell.reloading = true;
   // A file the OS hands over during the flush waits for the next page.
   shell.loaded = false;
-  void flushBoard(wc).then(() => {
+  void mayLeave(shell, 'Reload anyway').then(yes => {
     shell.reloading = false;
-    if (!wc.isDestroyed()) wc.reload();
+    if (wc.isDestroyed()) return;
+    if (yes) { wc.reload(); return; }
+    shell.loaded = true;
+    void deliver();
   });
 }
 
@@ -720,7 +747,13 @@ function holdCloseForFlush(shell: Shell): void {
     flushing = true;
     log('info', 'close held for the flush', { quitting });
     closePanel();
-    void flushBoard(board).then(() => {
+    void mayLeave(shell, 'Close anyway').then(yes => {
+      flushing = false;
+      if (!yes) {
+        // The quit that asked for this close is off as well.
+        quitting = false;
+        return;
+      }
       flushed = true;
       log('info', 'flushed, closing', { quitting });
       // close() not destroy(): the handler stands aside once flushed is set.
@@ -1238,6 +1271,8 @@ function wireApp(): void {
     const shell = boardOf(event);
     // Another window may have opened it since this one left it.
     const path = shell?.path && !showing(shell.path, shell) ? shell.path : null;
+    // Then it is that window's to rename and delete, and this one opens nothing.
+    if (shell && !path) shell.shown = '';
     return { path, blank: !!shell?.blank || shells.length > 1 };
   });
   // Another window, on a board's file or on a new board.

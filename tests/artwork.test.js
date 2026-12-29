@@ -9,7 +9,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { coverArt, mayHaveArt, streamDuration } from '../web/assets/js/import/artwork.ts';
+import { audioTags, coverArt, mayHaveArt, streamDuration } from '../web/assets/js/import/artwork.ts';
+import { opusHead, opusTags, pager } from '../web/assets/js/optimize/opus.ts';
 import { be32 } from './helpers.js';
 
 // ---------------------------------------------------------------------------
@@ -46,6 +47,9 @@ function mp3({ major = 3, mime = 'image/jpeg', pic = JPEG, desc = '', enc = 0, t
     [0xff, 0xfb, 0x90, 0x00],       // where the audio would start
   );
 }
+
+/** An ID3v2.3 tag around frames already written. */
+const id3Of = frames => Buffer.concat([bytes('ID3', [3, 0, 0], syncsafe(frames.length)), frames]);
 
 /** Insert the 0x00 that unsynchronisation puts after every 0xFF. */
 function unsync(b) {
@@ -211,6 +215,45 @@ test('an MP4 with no covr yields nothing', async () => {
 // ---------------------------------------------------------------------------
 // Refusing
 // ---------------------------------------------------------------------------
+
+test('Optimize can carry the tags and the cover of an Ogg, a WAV, an AIFF and an oversized ID3 tag', async () => {
+  // A cover long enough to spill the comments over several pages.
+  const pic = bytes(PNG, new Uint8Array(200_000));
+  const block = bytes(be32(3), be32(9), 'image/png', be32(0), be32(0), be32(0), be32(0), be32(0), be32(pic.length), pic);
+  const ogg = head => {
+    const out = pager();
+    out.packet(opusHead(2), 0); out.page();
+    out.packet(bytes(head, opusTags([['ARTIST', 'Somebody']], Buffer.from(block).toString('base64')).subarray(8)), 0);
+    out.page(true);
+    return out.done();
+  };
+  for (const head of ['OpusTags', '\x03vorbis']) {
+    const file = audio(ogg(head), 'song.ogg');
+    assert.deepEqual(await audioTags(file), [['ARTIST', 'Somebody']], head);
+    assert.equal((await coverArt(file)).size, pic.length);
+  }
+
+  const le = n => be32(n).reverse();
+  const id3 = id3Of(bytes('TIT2', be32(6), [0, 0], '\0Title'));
+  const info = bytes('INFO', 'IART', le(8), 'Someone\0', 'INAM', le(3), [0x43, 0xe9, 0], [0]);
+  const wav = (...chunks) => audio(bytes('RIFF', le(0), 'WAVE', 'data', le(3), [1, 2, 3, 0], ...chunks), 'a.wav');
+  assert.deepEqual(await audioTags(wav('LIST', le(info.length), info)), [['ARTIST', 'Someone'], ['TITLE', 'C\u00e9']]);
+  assert.deepEqual(await audioTags(wav('id3 ', le(id3.length), id3)), [['TITLE', 'Title']]);
+  assert.deepEqual(await audioTags(audio(bytes('FORM', be32(0), 'AIFF', 'ID3 ', be32(id3.length), id3), 'a.aiff')), [['TITLE', 'Title']]);
+
+  const big = 13 << 20;
+  const art = Buffer.concat([bytes('APIC', be32(big), [0, 0], [0], 'image/jpeg', [0, 3, 0], JPEG), Buffer.alloc(big - 14 - JPEG.length)]);
+  const mp3 = new Blob([id3Of(Buffer.concat([bytes('TIT2', be32(6), [0, 0], '\0Title'), art]))]);
+  assert.deepEqual(await audioTags(mp3, true), [['TITLE', 'Title']]);
+  assert.equal((await coverArt(mp3, true)).type, 'image/jpeg');
+});
+
+test('an Ogg cut short or a chunk past the end of a WAV is no tags, not a hang', async () => {
+  const cut = pager();
+  cut.packet(opusHead(2), 0); cut.page();
+  assert.deepEqual(await audioTags(new Blob([cut.done()])), []);
+  assert.deepEqual(await audioTags(new Blob([bytes('RIFF', be32(0), 'WAVE', 'LIST', [255, 255, 255, 255], 'INFO', 'IART', [255, 255, 255, 255])])), []);
+});
 
 test('nothing at all is not an error', async () => {
   // Every path answers null rather than throwing - most audio carries no art,

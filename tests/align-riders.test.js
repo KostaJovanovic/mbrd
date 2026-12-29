@@ -62,8 +62,9 @@ test('a rearranged fence carries its anchored card', () => {
   commands().rearrangeSelection();
   const fen = byId(f.id), card = byId(held.id);
   assert.notEqual(fen.x, 3000, 'the fence was laid out');
-  assert.equal(card.x - fen.x, 100);
-  assert.equal(card.y - fen.y, 100);
+  // The layout is random, so the subtraction can miss by a rounding error.
+  assert.ok(Math.abs(card.x - fen.x - 100) < 1e-6);
+  assert.ok(Math.abs(card.y - fen.y - 100) < 1e-6);
 });
 
 test('an anchored card is an edge to align to, and stays put', () => {

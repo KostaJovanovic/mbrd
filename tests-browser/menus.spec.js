@@ -211,6 +211,71 @@ test('Tab in the S box finishes a word, then goes round what it takes', async ({
   await closeMenu(app);
 });
 
+test('the keyboard stays with the list of boards through its menus and a delete', async ({ app, browserName }) => {
+  for (let i = 0; i < 3; i++) {
+    await sticker(app, 0, 0);
+    await cmd(app, 'new');
+  }
+  await cmd(app, 'library');
+  const cards = app.locator('#library .library-card'), n = await cards.count();
+  const open = i => cards.nth(i).locator('.library-open');
+  await open(n - 2).focus();
+  // A driven Firefox sends the key and never the contextmenu a real one makes of it.
+  if (browserName === 'firefox') await open(n - 2).dispatchEvent('contextmenu', { clientX: 0, clientY: 0 });
+  else await app.keyboard.press('Shift+F10');
+  await expect(menu(app)).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(menu(app)).toBeHidden();
+  await expect(app.locator('#library')).toBeVisible();
+  // Its button opens one the arrows walk.
+  await cards.nth(n - 2).locator('[aria-haspopup="menu"], .library-more').first().focus();
+  await app.keyboard.press('Enter');
+  await app.keyboard.press('ArrowDown');
+  await expect(menu(app).locator(':focus')).toHaveCount(1);
+  await app.keyboard.press('Escape');
+
+  await open(n - 2).focus();
+  await app.keyboard.press('Delete');
+  await expect(cards).toHaveCount(n - 1);
+  await expect(open(n - 2)).toBeFocused();
+  // Undo is off the list, and a stop of it.
+  await app.keyboard.press('Tab');
+  for (let i = 0; i < 40 && !(await app.evaluate(() => !!document.activeElement.closest('#toast'))); i++) await app.keyboard.press('Tab');
+  await app.keyboard.press('Enter');
+  await expect(cards).toHaveCount(n);
+});
+
+test('in Find, Enter presses the button that has the focus', async ({ app }) => {
+  await note(app, -200, -150, 'leaf one');
+  await note(app, 200, -150, 'leaf two');
+  await cmd(app, 'find');
+  await app.keyboard.type('leaf');
+  await app.locator('#search .search-all button').focus();
+  await app.keyboard.press('Enter');
+  expect(await selected(app)).toHaveLength(2);
+});
+
+test('the tour editor keeps the focus on a stop that is pressed', async ({ app }) => {
+  await note(app, 0, -150, 'stop');
+  await cmd(app, 'selectAll');
+  await app.evaluate(() => document.querySelector('[data-cmd="tour-edit"]').click());
+  await app.locator('.tour-add').focus();
+  await app.keyboard.press('Enter');
+  await expect(app.locator('.tour-add')).toBeFocused();
+  await app.locator('.tour-chip').first().focus();
+  await app.keyboard.press('Enter');
+  await expect(app.locator('.tour-chip').first()).toBeFocused();
+});
+
+test('a sticker is pinned from the keyboard, and not picked up', async ({ app }) => {
+  await cmd(app, 'stickers');
+  const tile = app.locator('.sticker-tile').first(), name = await tile.getAttribute('data-shape');
+  await tile.locator('.sticker-fav').focus();
+  await app.keyboard.press('Enter');
+  await expect(app.locator(`.sticker-tile.is-favourite[data-shape="${name}"]`)).toHaveCount(1);
+  await expect(app.locator('html')).not.toHaveClass(/sticker-arming/);
+});
+
 test('Shift+F10 opens the menu for the selected card', async ({ app }) => {
   const at = await toClient(app, 0, -150);
   await note(app, 0, -150, 'keys');

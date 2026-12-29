@@ -246,18 +246,23 @@ export async function resetSize() {
     h = Math.round(h);
     // A note's floor is its own text, at the proposed width.
     if (it.type === 'note') h = Math.max(h, noteFloor(it.id, w));
-    return board.settings.snap ? latticeBox({ ...it, w, h }, step) : { w, h };
+    const own = board.settings.snap ? latticeBox({ ...it, w, h }, step) : { w, h };
+    return { id: it.id, w: own.w, h: own.h };
   }));
 
+  // By id: a card may have been deleted while the files were read.
+  const sizes = new Map(sized.map(s => [s.id, s]));
   const before = snapshotGeom(items.map(i => i.id));
+  if (!before.length) return;
+  const after = before.map(g => ({ ...g, ...sizes.get(g.id) }));
   // Tested before applying, so no empty undo step; said, so it does not look broken.
-  if (before.every((g, i) => g.w === sized[i].w && g.h === sized[i].h)) {
-    toast(items.length === 1 ? 'That is already its own size' : 'Those are already their own size');
+  if (before.every((g, i) => g.w === after[i].w && g.h === after[i].h)) {
+    toast(before.length === 1 ? 'That is already its own size' : 'Those are already their own size');
     return;
   }
-  applyGeom(before.map((g, i) => ({ ...g, w: sized[i].w, h: sized[i].h })));
-  commitGeom(items.length === 1 ? 'Reset size' : `Reset ${items.length} sizes`,
-    before, items.map(i => i.id));
+  applyGeom(after);
+  commitGeom(before.length === 1 ? 'Reset size' : `Reset ${before.length} sizes`,
+    before, before.map(g => g.id));
 }
 
 /** The board-wide Fill switch: a picture on the grid crops to its cells or fits inside. Changes no box. */

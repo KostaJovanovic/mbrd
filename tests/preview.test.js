@@ -76,6 +76,20 @@ function goodTiff(len = 4096) {
 // The path that works
 // ---------------------------------------------------------------------------
 
+test('the large picture of a raw file listing several SubIFDs is found, not its thumbnail', async () => {
+  const art = new Uint8Array(200_000);
+  const dv = new DataView(art.buffer);
+  const at = tiff([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]).payloadAt;
+  // The two offsets, the second SubIFD (the first is past the file), the thumbnail and the picture.
+  dv.setUint32(0, 9_999_999, true);
+  dv.setUint32(4, at + 100, true);
+  art.set(tiff([[JPEG_OFFSET, LONG, 1, at + 5000], [JPEG_LENGTH, LONG, 1, 150_000]]).bytes.subarray(8), 100);
+  art.set(jpeg(2000), 1000);
+  art.set(jpeg(150_000), 5000);
+  const raw = tiff([[JPEG_OFFSET, LONG, 1, at + 1000], [JPEG_LENGTH, LONG, 1, 2000], [0x014a, LONG, 2, at]], art);
+  assert.equal((await embeddedPreview(raw.blob)).size, 150_000);
+});
+
 test('a camera JPEG behind an offset/length pair is found and returned', async () => {
   const found = await embeddedPreview(goodTiff().blob);
   assert.ok(found, 'the ordinary fixture must work, or every refusal below is meaningless');

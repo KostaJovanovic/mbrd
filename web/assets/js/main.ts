@@ -59,12 +59,12 @@ import { unpackItem } from './import/unpack.ts';
 import {
   initStorage, restoreSession, restoreFailed, openFile, autosave, setPrompt, setBoardThumb,
   suspendCache, resetSessionLatches, failHandover, boardSafety, openSharedBoard,
-  boardSyncState, combineCloudCopy, pushBoardToCloud, pushShelf, startsSyncing, takeCloudCopy, isRefresh, currentBoardId, adoptFolder, saveDocument, compactDocument,
-  refreshBoardThumb, boardFolder, standardFolder, changeBoardFolder, setShowItems, setUpdateNow, reopenAfterUpdate,
+  boardSyncState, combineCloudCopy, pushBoardToCloud, pushShelf, startsSyncing, takeCloudCopy, isRefresh, currentBoardId, adoptFolder, saveBeforeLeaving, compactDocument,
+  refreshBoardThumb, boardFolder, standardFolder, changeBoardFolder, setFlushEdits, setShowItems, setUpdateNow, reopenAfterUpdate,
 } from './storage/storage.ts';
 import { looksLikeMbrd } from './storage/mbrd.ts';
 import { boardThumb, CARD_ASPECT } from './ui/snapshot.ts';
-import { flushNoteEdit, growNote, setNoteMenu, setNoteOverflow, fitsNote, unfileNote } from './canvas/notes.ts';
+import { flushNoteEdit, growNote, keepNoteEdit, setNoteMenu, setNoteOverflow, fitsNote, unfileNote } from './canvas/notes.ts';
 import type { NoteEntrance } from './canvas/notes.ts';
 import { setMarkdownRenderer, setEmbedEnrich } from './canvas/renderers.ts';
 import { enrichEmbed } from './canvas/embed-meta.ts';
@@ -206,7 +206,11 @@ const benchView = initBenchView({
 // older shell naming a command this build removed.
 // After start(), as a handed-over file waits: a row pressed on /patch brings
 // the board back, and its command must not land on a board a restore replaces.
+/** What the menu may still do over the cleaning game, whose board is frozen
+ *  (canvas/input.ts holds its keys the same way): leave it, save, or look after the window. */
+const OVER_CLEANING = new Set(['new', 'newWindow', 'open', 'save', 'saveAs', 'stayOnTop', 'clickThrough', 'checkUpdates']);
 bridge?.onCommand(name => {
+  if (cmds.cleanActive() && !OVER_CLEANING.has(name)) return;
   // SAFETY: runtime typeof check before calling.
   const run = (cmds as Record<string, unknown>)[name];
   if (typeof run !== 'function') {
@@ -444,6 +448,8 @@ setImportRevealer({
 });
 // A merge's receipt flies to the merged block the same way.
 setShowItems(ids => cmds.zoomToItems(ids));
+// Words being typed go down before their board is filed for another.
+setFlushEdits(async () => { flushNoteEdit(); await flushEditor(); });
 // A board from a newer mbrd offers Check for updates, which updates at once
 // and reopens the board after the restart (reopenAfterUpdate() at start).
 setUpdateNow(() => { void cmds.updateNow(); });
@@ -601,19 +607,15 @@ if (location.hash.includes('grips')) cmds.debugGrips();
 // Wired through lifecycle port so the desktop can await the flush before quit.
 let sessionReady = false;
 const markSessionReady = () => { sessionReady = true; };
-const flushEdits = async () => {
-  if (!sessionReady) return;
-  flushNoteEdit();
+const flushEdits = async (staying = false) => {
+  if (!sessionReady) return true;
+  if (staying) keepNoteEdit(); else flushNoteEdit();
   // A document open in the editor, written into the board before the board is.
   await flushEditor();
-  await autosave().catch(() => {});
-  // The board's picture as it is leaving, into its file, so the board list
-  // shows it next time. Apps only: a browser tab hides on every tab switch.
-  if (boardFolder()) await refreshBoardThumb().catch(() => {});
-  // The board's file too, on a desktop with a boards folder. A no-op elsewhere.
-  await saveDocument().catch(() => {});
+  const saved = await saveBeforeLeaving();
   // Going away is the quietest moment there is: see compactDocument().
   await compactDocument().catch(() => {});
+  return saved;
 };
 platform.lifecycle.onCloseRequested(flushEdits);
 

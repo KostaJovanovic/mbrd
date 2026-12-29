@@ -6,9 +6,8 @@
 import {
   byId, itemAdjust, itemCrop, itemFlip, itemMatte, itemRotate,
   setItemAdjust, setItemCrop, setItemFlip, setItemMatte, setItemRotate, MIN_CROP,
-  isLocked, snapshotGeom, applyGeom, commitGeom, commit, lastCommand, takeBack,
+  isLocked, snapshotGeom, applyGeom, commitGeom, asOneStep,
 } from '../state.ts';
-import type { Command } from '../state.ts';
 import { assetURL } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
 import { cutout, matteAvailable } from '../canvas/matte.ts';
@@ -589,42 +588,17 @@ function apply() {
   const was = itemCrop(byId(id)) || { ...FULL };
   const wasTurn = itemRotate(byId(id)) || 0;
   const full = rect.x <= 0 && rect.y <= 0 && rect.w >= 1 && rect.h >= 1;
-  asOneStep('Edit picture', [
-    () => setItemCrop(id, full ? null : rect),
-    () => setItemRotate(id, turn || null),
-        // Turn too: a quarter turn reshapes the card without touching `rect`.
-    () => { if (was.w !== rect.w || was.h !== rect.h || wasTurn !== turn) refitCard(id); },
-    () => setItemAdjust(id, GRADE.every(k => grade[k] === 1) ? null : grade),
+  asOneStep('Edit picture', () => {
+    setItemCrop(id, full ? null : rect);
+    setItemRotate(id, turn || null);
+    // Turn too: a quarter turn reshapes the card without touching `rect`.
+    if (was.w !== rect.w || was.h !== rect.h || wasTurn !== turn) refitCard(id);
+    setItemAdjust(id, GRADE.every(k => grade[k] === 1) ? null : grade);
     // Null rather than two falses, so flip-and-flip-again leaves no key.
-    () => setItemFlip(id, flip.x || flip.y ? flip : null),
-    () => setItemMatte(id, matte),
-  ]);
+    setItemFlip(id, flip.x || flip.y ? flip : null);
+    setItemMatte(id, matte);
+  });
   dlg!.close();
-}
-
-/**
- * Run each write, then fold their entries into one. A single entry keeps its own
- * label; more are taken back top first and committed together (as foldCopy() in
- * canvas/input.ts).
- */
-function asOneStep(label: string, writes: (() => void)[]) {
-  const made: Command[] = [];
-  for (const write of writes) {
-    const was = lastCommand();
-    write();
-    const now = lastCommand();
-    if (now && now !== was) made.push(now);
-  }
-  if (made.length < 2) return;
-  for (const cmd of [...made].reverse()) {
-    // Something else on top: leave the entries as they are rather than fold
-    // around it.
-    if (!takeBack(cmd)) return;
-  }
-  commit(label,
-    () => { for (const cmd of made) cmd.redo(); },
-    () => { for (const cmd of [...made].reverse()) cmd.undo(); },
-    made.reduce((sum, cmd) => sum + cmd.weight, 0));
 }
 
 /**

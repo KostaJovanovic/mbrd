@@ -97,7 +97,69 @@ test('code straight under an item survives an edit of the item', () => {
   assert.equal(out(insertText(doc, at(2, 5), at(2, 5), '!').doc), src.replace('inner', 'inner!'));
   const typed = text => out(insertText(md(text), at(1, 1), at(1, 1), '!').doc);
   assert.equal(typed('- a\n    - b\n      ```\n      x\n      ```\n    - c\n'), '- a\n    - b!\n      ```\n      x\n      ```\n    - c\n');
-  assert.equal(typed('- a\n- b\n# Head\n'), '- a\n- b!\n\n# Head\n', 'a heading under a list is not words of the item');
+  assert.equal(typed('- a\n- b\n# Head\n'), '- a\n- b!\n# Head\n', 'a heading under a list is not words of the item');
+});
+
+// Ordinary files, with what an edit used to rewrite on the lines round it.
+const REAL = [
+  'Intro line:\n- one\n## Head\n- [ ] do it\n***\n- see\n| a | b |\n|---|---|\n| 1 | 2 |\n',
+  'See https://en.wikipedia.org/wiki/Foo_(bar) and\nhttps://x.io/?f=*.js~~a <kbd data-k="a_">K</kbd> now.\n',
+  '- item\n\n  Second paragraph of *item*\n  on two lines.\n- two\n\n1. a\n\n   Then restart.\n2. two\n',
+  '1.  wide marker\n    and its words\n1.  same number\n    * star\n\n*   *Emphasis* here\n    and __here__\n',
+  'Title\n===\n\n## Closed ##\n\n>tight quote\nlazy line\n\n__Bold__ and *it*, \\* kept\n',
+  '- [X] big\n- [-] dropped\n- [`code`][ref] label\n\n[ref]: https://x.io\n',
+  '# T\r\n\r\npara\r\n- one\r\n- two\r\nlast\n',
+  '\n\nBlank lines above\n**words**\n1. straight under\n',
+];
+
+test('changing one word changes that word, and every other byte stays', () => {
+  for (const src of [...REAL, ...CORPUS]) {
+    const doc = md(src);
+    assert.equal(out(doc), src);
+    doc.blocks.forEach((b, n) => {
+      let o = 0;
+      for (const r of b.runs ?? []) {
+        const m = !r.raw && !r.code && !/https?:|</.test(r.text) && /[a-z]{2}/i.exec(r.text);
+        const p = m && at(n, o + m.index + 1);
+        if (m) assert.equal(out(insertText(doc, p, p, 'ZQ').doc).replace('ZQ', ''), src, `${JSON.stringify(src)} at ${n}:${p.o}`);
+        o += r.text.length;
+      }
+    });
+  }
+});
+
+test('a bare address and a tag keep their characters when the words beside them change', () => {
+  const doc = md(REAL[1]);
+  const end = at(0, blockText(doc.blocks[0]).length);
+  assert.equal(out(insertText(doc, end, end, ' More_*').doc), REAL[1].replace('now.', 'now. More\\_\\*'));
+  assert.equal(serializeRuns([{ text: 'at https://x.io/a_b_ and <a x="_y_">' }]), 'at https://x.io/a_b_ and <a x="\\_y\\_">');
+});
+
+test('an edit in code keeps all of its opening line, and a tick only its box', () => {
+  const src = '```js title="a b.js" {1,3}\nlet a;\n```\n\n- [ ] do\n## Head\n';
+  const doc = md(src);
+  assert.equal(out(insertText(doc, at(0, 0), at(0, 0), '!').doc), src.replace('let', '!let'));
+  assert.equal(out(toggleTask(doc, 1)), src.replace('[ ]', '[x]'));
+});
+
+test('a paragraph split inside a list item stays in the item', () => {
+  const doc = md('- item\n\n  One two.\n- next\n');
+  assert.equal(out(splitBlock(doc, at(1, 4), at(1, 4)).doc), '- item\n\n  One \n\n  two.\n- next\n');
+});
+
+test('typing over a whole line leaves the block after it alone', () => {
+  const after = (rest, words = 'New') => out(insertText(md('Old line.\n\n' + rest), at(0, 0), at(1, 0), words).doc);
+  for (const rest of ['## Title\n\nbody\n', '| a |\n|---|\n\nbody\n', '---\n\nbody\n', 'plain\n']) {
+    assert.equal(after(rest), 'New\n\n' + rest);
+  }
+  const doc = md('Old line.\n\n## Title\n');
+  assert.equal(out(deleteRange(doc, at(0, 0), at(1, 0)).doc), '## Title\n', 'the lines go whole');
+  assert.equal(out(deleteRange(doc, at(0, 3), at(1, 0)).doc), 'Old\n\n## Title\n');
+  assert.equal(out(deleteRange(doc, at(0, 9), at(1, 0)).doc), 'Old line.Title\n', 'only the break: a join');
+  assert.equal(out(setHeading(doc, at(0, 0), at(1, 0), 1).doc), '# Old line.\n\n## Title\n');
+  assert.equal(out(sliceDoc(doc, at(0, 0), at(1, 0))), 'Old line.');
+  assert.equal(out(deleteRange(parsePlain('a\nb\n'), at(0, 0), at(1, 0)).doc), 'b\n');
+  assert.equal(out(insertText(parsePlain('a\nb\n'), at(0, 0), at(1, 0), 'x').doc), 'x\nb\n');
 });
 
 test('a list item holding a formula or a comment keeps its lines', () => {

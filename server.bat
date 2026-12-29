@@ -14,8 +14,8 @@ rem tell what had happened. A launcher may clean up after itself; it may not
 rem clean up after other people.
 rem
 rem The test is "a python process whose command line mentions this repo's
-rem serve.py". Anything else is reported and left alone, and the server below
-rem then fails to bind and says so.
+rem serve.py". Anything else is reported and left alone. Windows lets both
+rem listen on the port, so close one of them if the wrong page comes up.
 powershell -NoProfile -Command ^
   "$mine = '%~dp0tools\serve.py'.Replace('\\','\');" ^
   "Get-NetTCPConnection -LocalPort %PORT% -State Listen -ErrorAction SilentlyContinue |" ^
@@ -52,5 +52,6 @@ start "" "http://localhost:%PORT%"
 rem tools\serve.py serves web/, answers an unknown address with index.html under
 rem a 404 status (the app is its own 404 page), and prints a scannable QR for the
 rem Network URL at startup (LOCAL_IP passed in so it doesn't have to guess).
-python tools\serve.py %PORT% %LOCAL_IP%
+rem By its full path: that is what the check at the top knows it by.
+python "%~dp0tools\serve.py" %PORT% %LOCAL_IP%
 pause

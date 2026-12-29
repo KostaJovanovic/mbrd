@@ -157,13 +157,13 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     ipcRenderer.on('app:command', (_event, cmd: string) => fn(cmd));
   },
 
-  onClose: (fn: () => Promise<void>) => {
+  onClose: (fn: () => Promise<boolean>) => {
     // Answered on its own channel: main holds a prevented close, no invoke.
     ipcRenderer.removeAllListeners('app:close-requested');
     ipcRenderer.on('app:close-requested', () => {
-      // Settled either way: a failed flush must not leave a window that cannot
-      // be shut (main also has a ceiling).
-      fn().then(() => ipcRenderer.send('app:close-now'), () => ipcRenderer.send('app:close-now'));
+      // Answered either way, and false makes main ask: a failed flush must not
+      // leave a window that cannot be shut (main also has a ceiling).
+      fn().then(saved => ipcRenderer.send('app:close-now', saved), () => ipcRenderer.send('app:close-now', false));
     });
   },
 

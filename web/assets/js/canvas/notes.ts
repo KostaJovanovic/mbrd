@@ -5,9 +5,9 @@
 
 import {
   byId, bus, markDirty, setNoteContent, retypeItem, board, NOTE_SHEET_MAX,
-  lastCommand, takeBack, removeItems,
+  asOneStep, lastCommand, takeBack, removeItems,
 } from '../state.ts';
-import { nodeFor, onViewChange, refreshRings, screenBoxOf, viewportClientRect } from './items.ts';
+import { endTyping, nodeFor, onViewChange, refreshRings, screenBoxOf, viewportClientRect } from './items.ts';
 import { onNarrowScreen, travelMs } from './viewport.ts';
 import { heldSideways, icon, makeEditable, markClosed, readToken, safeArea } from '../util.ts';
 import { rotatedExtents } from '../geometry.ts';
@@ -869,6 +869,17 @@ export function editNote(
   /** Every listener added for this edit, taken off together by finish(). */
   const off = new AbortController();
   const until = { signal: off.signal };
+  /** What keep() wrote: taken back at the end, which then writes or cancels as if it had not. */
+  let kept: ReturnType<typeof lastCommand> = null;
+  /** The words so far into the note, the writing going on. */
+  function keep() {
+    if (done) return;
+    takeBack(kept);
+    const rich = linesRich(read().lines.map(l => tidyRuns(l)), align);
+    const was = lastCommand();
+    asOneStep('Edit note', () => setNoteContent(id, rich, flattenNoteRich(rich)));
+    kept = lastCommand() === was ? null : lastCommand();
+  }
   function finish(discard = false, open?: NoteOpen) {
     if (done) return;
     done = true;
@@ -880,15 +891,20 @@ export function editNote(
     wrap.contentEditable = 'false';
     counter.remove();
     toolbar.el.remove();
-    node.classList.remove('is-editing');
+    const lines = read().lines.map(l => tidyRuns(l));
     if (discard) {
       // The column was written in place, and the next edit reads it.
       align = alignWas;
       render(opened);
+    }
+    const back = takeBack(kept);
+    endTyping(id);
+    if (discard) {
+      // Something else was committed on top of what keep() wrote.
+      if (kept && !back) { const was = linesRich(opened, align); setNoteContent(id, was, flattenNoteRich(was)); }
       onDone?.(null);
       return;
     }
-    const lines = read().lines.map(l => tidyRuns(l));
     const rich = linesRich(lines, align);
     const text = flattenNoteRich(rich);
     // linkify replaces the item — nothing left to write, but onDone still fires.
@@ -921,7 +937,7 @@ export function editNote(
   wrap.addEventListener('focusout', onFocusOut, until);
   document.addEventListener('pointerdown', onDocPointerDown, { capture: true, ...until });
   document.addEventListener('selectionchange', onSelect, until);
-  editing = { id, finish };
+  editing = { id, finish, keep };
 
   // What the note said when opened. Only an edit converts: an old note already
   // over the sheet limit, opened and closed unchanged, stays a note.
@@ -1392,7 +1408,7 @@ const EDIT_W = 320;
 const EDIT_ZOOM_MAX = 2.25;
 
 /** The open editor, if any. Only one at a time — opening another fires focusout. */
-let editing: { id: string; finish: (discard?: boolean) => void } | null = null;
+let editing: { id: string; finish: (discard?: boolean) => void; keep: () => void } | null = null;
 
 /**
  * Commit any open note edit synchronously. Called from pagehide — an autosave
@@ -1402,6 +1418,11 @@ export function flushNoteEdit() {
   if (!editing) return false;
   editing.finish();
   return true;
+}
+
+/** The same for an app only put in the background: the editor stays open. */
+export function keepNoteEdit() {
+  editing?.keep();
 }
 
 /** A note that is only a URL becomes a link card, one undo step. Only on

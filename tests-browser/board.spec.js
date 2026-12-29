@@ -3,7 +3,7 @@
 // come back as they were, and Rearrange keeps the cards under the title card.
 
 import {
-  test, expect, sticker, note, item, items, view, selected, toClient, drag, frames, settle, cmd,
+  test, expect, added, sticker, note, item, items, view, selected, toClient, drag, frames, settle, cmd,
 } from './harness.js';
 
 test('a left drag on open board pans', async ({ app }) => {
@@ -76,6 +76,85 @@ test('a cancelled note edit leaves the card, and what the next Save stores, as t
     await expect(sheet).toHaveText('hello');
     expect(await text()).toBe('# hello');
   }
+});
+
+test('a note being written is saved when the app goes to the background, and stays open', async ({ app }) => {
+  const texts = () => app.evaluate(() => window.mbrd.board.items.filter(i => i.type === 'note').map(i => i.meta.text));
+  const away = async () => {
+    await app.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      delete document.visibilityState;
+    });
+    await frames(app);
+    await expect(app.locator('#compose[open]')).toHaveCount(1);
+  };
+  const open = () => app.evaluate(() => window.mbrd.cmds.addNoteAt({ x: 0, y: -150 }));
+  await open();
+  await app.locator('#compose[open]').waitFor();
+  await away();
+  await app.keyboard.type('half');
+  await away();
+  expect(await texts()).toEqual(['# half']);
+  await app.keyboard.type(' done');
+  await away();
+  // A change of the note from elsewhere leaves the words being typed alone.
+  await app.evaluate(() => window.mbrd.bus.emit('item', window.mbrd.board.items.find(i => i.type === 'note').id));
+  await app.keyboard.type(' now');
+  await app.locator('#compose-go').click();
+  await app.waitForFunction(() => !document.querySelector('#compose[open]'));
+  expect(await texts()).toEqual(['# half done now']);
+  await expect(app.locator('#world .item[data-type="note"] .note-rich')).toHaveText('half done now');
+  // One step back is the note as it landed, blank: the saves in between left none.
+  await cmd(app, 'undo');
+  await cmd(app, 'undo');
+  expect(await texts()).toEqual([]);
+
+  await open();
+  await app.locator('#compose[open]').waitFor();
+  await app.keyboard.type('never mind');
+  await away();
+  await app.locator('#compose-cancel').click();
+  await app.waitForFunction(() => !document.querySelector('#compose[open]'));
+  expect(await texts()).toEqual([]);
+  expect(await app.evaluate(() => window.mbrd.board.trash.length)).toBe(0);
+});
+
+test('a name being typed outlives a change of its card', async ({ app }) => {
+  const [id] = (await added(app, () => cmd(app, 'addSwatchOf', '#336699'))).filter(id => !id.startsWith('__'));
+  await app.waitForFunction(() => !document.querySelector('#world .item[data-id^="__ghost"]'));
+  await app.keyboard.press('F2');
+  const label = app.locator(`#world .item[data-id="${id}"].is-editing .item-label`);
+  await label.waitFor();
+  await app.keyboard.type('typed');
+  await app.evaluate(id => window.mbrd.bus.emit('item', id), id);
+  await app.keyboard.type(' whole');
+  await app.keyboard.press('Enter');
+  expect(await app.evaluate(id => window.mbrd.board.items.find(i => i.id === id).name, id)).toBe('typed whole');
+});
+
+test('selected cards that come back on screen have their outlines', async ({ app }) => {
+  await cmd(app, 'exampleBoard');
+  await cmd(app, 'fit');
+  await cmd(app, 'selectAll');
+  await settle(app);
+  const { zoom } = await view(app);
+  await app.evaluate(() => window.mbrd.vp.setView({ x: 0, y: 0 }, 4));
+  const count = () => app.evaluate(() => ({
+    cards: document.querySelectorAll('#world > .item.is-selected').length,
+    rings: document.querySelectorAll('#item-rings .item-ring').length,
+  }));
+  await expect.poll(async () => (await count()).cards).toBeLessThan(30);
+  // A pinch out builds nothing until it stops, and then no view frame follows.
+  await app.evaluate(async zoom => {
+    const { vp } = window.mbrd;
+    for (let k = 1; k <= 6; k++) { vp.pinchTo(640, 400, 4 + (zoom - 4) * k / 6); await new Promise(requestAnimationFrame); }
+    vp.settleZoom(640, 400);
+  }, zoom);
+  await expect.poll(async () => (await count()).cards).toBeGreaterThan(50);
+  await frames(app, 10);
+  const { cards, rings } = await count();
+  expect(rings).toBeGreaterThanOrEqual(cards);
 });
 
 test('Escape closes the menu first and keeps the selection, then clears it', async ({ app }) => {

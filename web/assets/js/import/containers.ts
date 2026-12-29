@@ -29,6 +29,12 @@ const MAX_ELEMENTS = 4096;
 const MAX_FRAMES = 4_000_000;
 const MAX_SECONDS = 10 * 24 * 3600;
 
+/** TypeScript and MPEG transport streams share .ts and .mts, and a system calls
+ *  both video. Source has no zero byte, and a stream's first table has several. */
+export async function isSourceCode(file: File): Promise<boolean> {
+  return /\.m?ts$/i.test(file.name) && !(await bytes(file, 0, 4096)).includes(0);
+}
+
 // Identify by magic bytes; ext only needed for AC-3/DTS (sync word too short).
 export async function mediaFacts(file: Blob, ext = ''): Promise<MediaFacts | null> {
   try {

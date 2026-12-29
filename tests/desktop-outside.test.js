@@ -13,6 +13,11 @@ import { distinct, plainFile } from '../desktop/outside-names.mts';
 import { fresh, readable, readWatches } from '../desktop/watched-list.mts';
 import { isDraggedOut, noteDraggedOut, opensOutside } from '../web/assets/js/import/outside.ts';
 import { roomInFence } from '../web/assets/js/arrange/fence-room.ts';
+import { initOutside } from '../web/assets/js/ui/outside.ts';
+import { setPlatform } from '../web/assets/js/platform/platform.ts';
+import { currentBoardId } from '../web/assets/js/storage/storage.ts';
+import { getAsset } from '../web/assets/js/storage/assets.ts';
+import { addItems, byId } from '../web/assets/js/state.ts';
 
 test('a file name from the page never leaves its folder', () => {
   assert.equal(plainFile('..\\..\\Start Menu\\a.png'), 'a.png');
@@ -112,4 +117,32 @@ test('a card wider than the fence is made to fit', () => {
   const { cards, fence } = roomInFence({ x0: 0, x1: 100, y0: 0, y1: 100 }, [], [], [{ w: 400, h: 200 }], 10);
   assert.deepEqual([cards[0].w, cards[0].h], [100, 50]);
   assert.deepEqual(fence, { x0: 0, x1: 100, y0: 0, y1: 100 });
+});
+
+test('a second save from the other app, made while the first is being put in, is put in too', async t => {
+  t.after(() => setPlatform(null));
+  const [card] = addItems([{ type: 'text', name: 'words.txt', w: 200, h: 200, meta: {} }]);
+  const saves = ['first'];
+  const edit = { id: 'e', board: await currentBoardId(), items: [card.id] };
+  let tell, ended;
+  const done = new Promise(ok => { ended = ok; });
+  setPlatform({
+    setDocument() {},
+    outside: {
+      onEdited: fn => { tell = fn; },
+      waiting: async () => (saves.length ? [edit] : []),
+      async take() {
+        const words = saves.pop();
+        // The other app saves again just after this was read.
+        if (words === 'first') setImmediate(() => { saves.push('second'); tell(edit); });
+        await new Promise(ok => setTimeout(ok, 20));
+        return new File([words], 'words.txt', { type: 'text/plain' });
+      },
+      async follow(_id, now) { edit.items.push(now); if (edit.items.length === 3) ended(); },
+    },
+  });
+  initOutside();
+  tell(edit);
+  await done;
+  assert.equal(await getAsset(byId(edit.items.at(-1)).asset.hash).blob.text(), 'second');
 });

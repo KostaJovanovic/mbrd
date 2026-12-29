@@ -656,6 +656,8 @@ function orbit(stage: HTMLCanvasElement, view: View, paint: () => void) {
     down.set(e.pointerId, { x: e.clientX, y: e.clientY, right, still: right });
     capturePointerSafely(stage, e.pointerId);
     stage.classList.add('is-turning');
+    // On the window: a pinch or the pen takes the capture, and its lift never comes here.
+    for (const type of ENDS) addEventListener(type, stop, true);
   });
 
   stage.addEventListener('pointermove', e => {
@@ -679,11 +681,12 @@ function orbit(stage: HTMLCanvasElement, view: View, paint: () => void) {
 
   const stop = (e: PointerEvent) => {
     down.delete(e.pointerId);
-    if (!down.size) stage.classList.remove('is-turning');
+    if (down.size) return;
+    stage.classList.remove('is-turning');
+    for (const type of ENDS) removeEventListener(type, stop, true);
   };
-  stage.addEventListener('pointerup', stop);
-  stage.addEventListener('pointercancel', stop);
 }
+const ENDS = ['pointerup', 'pointercancel'] as const;
 
 // Cached layout box + 2d context per stage. Layout box, not client rect —
 // cards are tilted and getBoundingClientRect returns the wrong shape.

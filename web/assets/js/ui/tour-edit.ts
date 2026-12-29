@@ -258,6 +258,19 @@ function readCaret(): Caret | null {
   return { start: el.selectionStart ?? 0, end: el.selectionEnd ?? 0 };
 }
 
+/** What focuses, once the bar is rebuilt, the button in the place of the one that has the keyboard now. */
+function heldButton(bar: HTMLElement): (() => void) | null {
+  const on = document.activeElement;
+  if (!(on instanceof HTMLButtonElement) || !bar.contains(on)) return null;
+  const alike = () => [...bar.getElementsByClassName(on.classList[0])];
+  const n = alike().indexOf(on);
+  return () => {
+    const now = alike();
+    const to = now[Math.min(n, now.length - 1)];
+    if (to instanceof HTMLElement) to.focus({ preventScroll: true });
+  };
+}
+
 // The whole bar rebuilt; a few chips make a diff not worth it. Must not steal
 // focus from a caption being typed: captions commit on `change`, and a repaint
 // restores the caret (readCaret).
@@ -276,6 +289,7 @@ function paint() {
   if (!editing) { shut(); return; }
 
   const caret = readCaret();
+  const refocus = caret ? null : heldButton(host);
   // A long tour scrolls its chips; a press selects and repaints, which would
   // put the block back at its start and the pressed chip maybe out of sight.
   const scroll = host.querySelector('.tour-chips')?.scrollTop ?? 0;
@@ -294,6 +308,7 @@ function paint() {
     cap?.focus();
     cap?.setSelectionRange(caret.start, caret.end);
   }
+  refocus?.();
   // A frame between unhide and the class, or there's nothing to transition from.
   requestAnimationFrame(() => { if (editing) host?.classList.add('is-up'); });
 }

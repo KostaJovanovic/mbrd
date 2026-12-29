@@ -93,14 +93,25 @@ export function openModal(
   });
 }
 
+/** The boxes holding the strip and the toasts, the last one with them, and their place in the page. */
+const holders: HTMLDialogElement[] = [];
+let seat: Comment | null = null;
+
 /** The waiting strip and the toasts, in a box while it is up: outside it they are under
- *  the backdrop, Cancel and Undo out of reach. Answers what puts them back. */
+ *  the backdrop, Cancel and Undo out of reach. Answers what puts them back, in any order:
+ *  a box that opens another as it closes lets go only after that one holds them. */
 export function holdStatus(dlg: HTMLDialogElement): () => void {
   // Both are in index.html, and in the copy at /collage.
-  const seat = document.createComment(''), status = [document.getElementById('busy')!, document.getElementById('toast')!];
-  status[0].before(seat);
+  const status = [document.getElementById('busy')!, document.getElementById('toast')!];
+  if (!seat) status[0].before(seat = document.createComment(''));
+  holders.push(dlg);
   dlg.append(...status);
-  return () => seat.replaceWith(...status);
+  return () => {
+    holders.splice(holders.indexOf(dlg), 1);
+    const last = holders[holders.length - 1];
+    if (!last) { seat?.replaceWith(...status); seat = null; }
+    else if (status[0].parentNode !== last) last.append(...status);
+  };
 }
 
 async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | string | null> {

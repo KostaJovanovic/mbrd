@@ -32,8 +32,13 @@ const WEIGHT_LIMIT = 50000;
 /** What the undo stack currently holds on to, kept as a running total. */
 let heldWeight = 0;
 
-/** Drop the oldest entries until both limits are satisfied. */
+/** Groups being made (asOneStep()). */
+let grouping = 0;
+
+/** Drop the oldest entries until both limits are satisfied. Not inside a group,
+ *  or a long one loses its own first changes. */
 function trim() {
+  if (grouping) return;
   while (undoStack.length > HISTORY_LIMIT ||
          (heldWeight > WEIGHT_LIMIT && undoStack.length > 1)) {
     // Never down to zero — one heavy entry is still worth keeping.
@@ -114,18 +119,22 @@ export function commitFolded(
 
 /**
  * Everything `work` commits, as one undo and one Timeline step called `label`.
- * `first` is a command already made that belongs to it. `work` may not await: an
- * edit by hand in between would be folded in too.
+ * `made` are commands already made that belong to it, taken in back to the first
+ * that is not one of them. `work` may not await: an edit by hand in between would
+ * be folded in too.
  */
-export function asOneStep<T>(label: string, work: () => T, first: Command | null = null): T {
-  const from = first ? undoStack.lastIndexOf(first) : undoStack.length;
-  // By the entry below and not by index, which trim() moves.
-  const below = undoStack[(from < 0 ? undoStack.length : from) - 1];
+export function asOneStep<T>(label: string, work: () => T, made: readonly Command[] = []): T {
+  let from = undoStack.length;
+  while (from > 0 && made.includes(undoStack[from - 1])) from -= 1;
+  // By the entry below and not by index, which a takeBack() may move.
+  const below = undoStack[from - 1];
   // Or its first change folds into the step before it, which is somebody else's.
   sealRun();
+  grouping++;
   try {
     return work();
   } finally {
+    grouping--;
     const parts = undoStack.splice(below ? undoStack.lastIndexOf(below) + 1 : 0);
     if (parts.length > 1) {
       undoStack.push({
@@ -139,6 +148,7 @@ export function asOneStep<T>(label: string, work: () => T, first: Command | null
     } else {
       undoStack.push(...parts);
     }
+    trim();
     sealRun();
   }
 }

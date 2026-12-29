@@ -11,6 +11,9 @@ import { addFile, forgetAssets, getAsset } from '../web/assets/js/storage/assets
 import {
   addItems, addConnections, areConnected, board, undo, setBoardMode, isDirty, markDirty,
 } from '../web/assets/js/state.ts';
+import { exportCanvas } from '../web/assets/js/import/canvas-file.ts';
+import { readZip } from '../web/assets/js/storage/zip.ts';
+import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { fresh, photo } from './state-fixtures.js';
 
 beforeEach(() => {
@@ -41,6 +44,47 @@ test('the card keeps its place, width, tags, anchor and lines, and holds the new
   undo();
   assert.ok(board.items.some(i => i.id === card.id), 'one undo brings the old card back');
   assert.ok(areConnected(card.id, other.id));
+});
+
+test('a canvas dropped with its vault folder finds its files there, and the rest of the drop lands too', async () => {
+  const png = name => new File([`the picture ${name}`], name, { type: 'image/png' });
+  const node = (id, file) => ({ id, type: 'file', file, x: 0, y: 0, width: 100, height: 100 });
+  const canvas = new File([JSON.stringify({ nodes: [node('a', 'attachments/pic.png'), node('b', 'top.png')], edges: [] })], 'Plan.canvas');
+  await importFiles([
+    canvas, png('top.png'), new File(['words'], 'other.txt', { type: 'text/plain' }),
+    { name: 'attachments', entries: [{ path: 'pic.png', file: png('pic.png') }] },
+    { name: 'more', entries: [{ path: 'deep/one.png', file: png('one.png') }] },
+  ], { x: 0, y: 0 });
+  assert.deepEqual(board.items.map(i => `${i.type} ${i.name}`).sort(),
+    ['folder more', 'image pic.png', 'image top.png', 'text other.txt']);
+});
+
+test('TypeScript is text and a transport stream is a video, though both are .ts', async () => {
+  const stream = new Uint8Array(188 * 4);
+  const camera = new Uint8Array(192 * 4);
+  for (let i = 0; i < 4; i++) { stream[i * 188] = 0x47; camera[i * 192 + 4] = 0x47; }
+  await importFiles([
+    new File(['export const one = 1;\n'.repeat(40)], 'app.ts', { type: 'video/vnd.dlna.mpeg-tts' }),
+    new File(['x'], 'tiny.mts'),
+    new File([stream], 'film.ts', { type: 'video/mp2t' }), new File([camera], 'clip.mts'),
+  ], { x: 0, y: 0 });
+  assert.deepEqual(board.items.map(i => `${i.type} ${i.name}`).sort(),
+    ['text app.ts', 'text tiny.mts', 'video clip.mts', 'video film.ts']);
+});
+
+test('a renamed card leaves for a canvas with the extension its file has', async () => {
+  const add = async (name, file, type = 'image') => addItems([{ type, w: 90, h: 90, name, asset: { hash: await addFile(new File([file], file)) } }]);
+  await add('Beach', 'IMG_1.jpg');
+  await add('v1.2', 'IMG_2.png');
+  await add('Kept.JPG', 'IMG_3.jpg');
+  // Shrunk by Optimize: the name still says what kind of file it is.
+  await add('Small.jpg', 'IMG_4.webp');
+  await add('Report', 'r.docx', 'generic');
+  let zip = null;
+  setPlatform({ files: { write: async (_ref, blob) => { zip = blob; } }, isDesktop: false });
+  try { assert.equal(await exportCanvas(), true); } finally { setPlatform(null); }
+  const names = [...(await readZip(new Uint8Array(await zip.arrayBuffer()))).keys()].map(n => n.split('/').pop());
+  for (const n of ['Beach.jpg', 'v1.2.png', 'Kept.JPG', 'Small.jpg', 'Report.docx']) assert.ok(names.includes(n), `${n} in ${names}`);
 });
 
 test('a collage carries its recipe, and made anew it keeps its tilt, its bare card and a name given by hand', async () => {

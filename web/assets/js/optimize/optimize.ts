@@ -197,6 +197,8 @@ function mediaKind({ mime, ext, type, isCover }: {
 }): MediaKind | null {
   if (/^image\//i.test(mime) || SVG_EXTS.has(ext) || PHOTO_EXTS.has(ext)) return 'image';
   if (ext && AUDIO_EXTS.has(ext)) return 'audio';
+  // A .ts can be TypeScript, which only the card knows.
+  if (type === 'text' && !isCover) return null;
   if (ext && VIDEO_EXTS.has(ext)) return 'video';
   if (/^audio\//i.test(mime)) return 'audio';
   if (/^video\//i.test(mime)) return 'video';
@@ -507,10 +509,11 @@ const inTurn = serial();
 // A track's tags, and its cover shrunk. JPEG rather than WebP, because some
 // players will not draw a WebP from a comment header.
 async function carried(asset: Asset) {
-  // Both read the same blob independently, so they run together.
+  // Both read the same blob independently, so they run together. Lifted: a cover
+  // past the ceiling was said yes to when the file came in, and is shrunk here.
   const [tags, art] = await Promise.all([
-    audioTags(asset.blob).catch(() => []),
-    coverArt(asset.blob).catch(() => null),
+    audioTags(asset.blob, true).catch(() => []),
+    coverArt(asset.blob, true).catch(() => null),
   ]);
   if (!art) return { tags };
   const small = await shrinkPicture(art, {

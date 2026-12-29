@@ -11,6 +11,7 @@ import { fakeDesktop } from './fake-desktop.js';
 import { setPlatform } from '../web/assets/js/platform/platform.ts';
 import { unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import { idbSet, setStoreBackend } from '../web/assets/js/storage/idb.ts';
+import { putLibraryBoard, removeLibraryBoard } from '../web/assets/js/storage/library.ts';
 import { googleDrive } from '../web/assets/js/storage/cloud/google.ts';
 import {
   addItems, board, bus, byId, loadBoard, serializeBoard, setNoteContent, setTitle, leaveNotFoundBoard,
@@ -119,7 +120,12 @@ test('a board opened from the cloud keeps its settings and arrangement', async (
   assert.deepEqual(got.layouts, sent.layouts);
 });
 
-test('a push waits for the push before it, and a waiting push is shared', async () => {
+/** For the tests that wait on the gate. One that never gets there fails, and lets go of it for the rest. */
+const GATED = { timeout: 10_000 };
+const ungate = t => t.after(() => { drive.gate = null; });
+
+test('a push waits for the push before it, and a waiting push is shared', GATED, async t => {
+  ungate(t);
   // The board the test above opened, which it filed as synced.
   assert.equal(board.title, 'Remote');
   let open;
@@ -142,7 +148,8 @@ test('a push waits for the push before it, and a waiting push is shared', async 
   assert.equal(b.ok, true, 'the second push saw the first as a conflict');
 });
 
-test('Stop pressed during a push is not undone by the push landing', async () => {
+test('Stop pressed during a push is not undone by the push landing', GATED, async t => {
+  ungate(t);
   // Neither the push in flight nor one queued may write the row back.
   assert.ok(await syncFor(await currentBoardId()), 'the board above is synced');
   let open;
@@ -221,7 +228,8 @@ test('the Drive copy, chosen, leaves what was here as a board of its own', async
   await switchBoard(here);
 });
 
-test('an edit made while a push runs is still unsent after it', async () => {
+test('an edit made while a push runs is still unsent after it', GATED, async t => {
+  ungate(t);
   let open;
   drive.gate = new Promise(resolve => { open = resolve; });
   const before = drive.lists;
@@ -449,6 +457,53 @@ test('the board on screen goes before the ones on the shelf', async () => {
   assert.equal(names.filter(n => n.endsWith('.png')).length, 9);
 });
 
+test('a board another tab filed since is not sent from here', async () => {
+  // Both tabs read one row, so what the other one sent reads as seen in this one.
+  await startSyncingBoard();
+  const id = await currentBoardId();
+  const { folder } = await syncFor(id);
+  note('stale, and edited');
+  const stamp = boardFile(folder).modifiedTime;
+  await putLibraryBoard(id, new Blob(['theirs']), { title: 'Theirs', at: Date.now() + 1000 });
+  assert.equal(await pushBoardToCloud(), null);
+  assert.equal(boardFile(folder).modifiedTime, stamp);
+  await removeLibraryBoard(id);
+  assert.equal((await pushBoardToCloud()).ok, true);
+});
+
+test('one tab at a time sends a board, and one at a time the shelf', GATED, async t => {
+  const id = await currentBoardId();
+  const chains = new Map();
+  const locks = {
+    request: (name, a, b) => {
+      // The session slot, which this tab has.
+      if (b) { b({}); return Promise.resolve(); }
+      const run = (chains.get(name) ?? Promise.resolve()).then(a);
+      chains.set(name, run.catch(() => {}));
+      return run;
+    },
+  };
+  const was = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks');
+  Object.defineProperty(globalThis.navigator, 'locks', { configurable: true, value: locks });
+  t.after(() => {
+    if (was) Object.defineProperty(globalThis.navigator, 'locks', was);
+    else delete globalThis.navigator.locks;
+  });
+  for (const [name, send] of [['mbrd-cloud-board-' + id, () => pushBoardToCloud()], ['mbrd-cloud-shelf', pushShelf]]) {
+    let open;
+    void locks.request(name, () => new Promise(resolve => { open = resolve; }));
+    await new Promise(r => setTimeout(r, 1));
+    const lists = drive.lists;
+    let done = false;
+    const sent = send().then(() => { done = true; });
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(done, false, `${name} did not wait for the other tab`);
+    assert.equal(drive.lists, lists);
+    open();
+    await sent;
+  }
+});
+
 test('one board that cannot be read does not stop the others', async () => {
   const bad = await boardNamed('Broken');
   const good = await boardNamed('Whole');
@@ -490,6 +545,8 @@ test('in the boards folder a newer copy goes into the same file, and is not trus
   const { path } = (await listLibrary()).find(e => e.current);
   const read = await unpackBoard(new File([disk.get(path)], 'b.mbrd'));
   assert.ok(read.board.items.some(i => i.name === 'to the file'));
+  // Its row is the app's, which on the web would read as another tab's.
+  await removeLibraryBoard(await currentBoardId());
   setPlatform(null);
 });
 

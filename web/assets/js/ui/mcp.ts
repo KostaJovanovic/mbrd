@@ -6,11 +6,10 @@
 import { onToast } from '../notify.ts';
 import {
   asOneStep, atTop, board, boardPath, byId, canTour, childOf, cleanBoardTitle, commit, deleteTimeline, emptyTrash,
-  fenceFollowers, fileTitle, goTo, isFence, lastCommand, moveIntoBoard, moveUpLevel, notUsersBoard, putInNewBoard, redo, removeItems,
-  renameItem, restoreItems, select, setBoardMode, setSetting, setTour, timelineAt, timelinePlaying, timelineSteps, undo,
+  fenceFollowers, fileTitle, goTo, isFence, lastCommand, lostToMakeRoom, moveIntoBoard, moveUpLevel, notUsersBoard, putInNewBoard, redo, removeItems,
+  renameItem, restoreItems, sealRun, select, setBoardMode, setSetting, setTour, timelineAt, timelinePlaying, timelineStale, timelineSteps, undo,
 } from '../state.ts';
 import { plural } from '../util.ts';
-import { TRASH_LIMIT } from '../board-model.ts';
 import type { TourStop } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import type { McpBridge } from '../platform/electron.ts';
@@ -184,6 +183,9 @@ async function changeSetting({ id, value }: { id: string, value: string }, signa
 
 // --- The tools ---
 
+/** Opening it would bring that window forward and leave this board here. */
+const ELSEWHERE_WINDOW = 'That board is open in another mbrd window. The person has to close it there first.';
+
 const EXPORTS = { jpg: 'image', pdf: 'pdf', svg: 'svg' } as const;
 
 const tools: Record<string, Tool> = {
@@ -205,6 +207,7 @@ const tools: Record<string, Tool> = {
         await keepingSelection(async () => { must(await mergeBoardFile(file), 'That board was not added.'); });
         return { added: board.items.filter(it => !was.has(it.id)).map(facts) };
       }
+      if (f.path && (await listBoards()).some(b => b.elsewhere && b.path === f.path)) throw new Refusal(ELSEWHERE_WINDOW);
       must(await openFile(file, f.path ? { name: f.name, path: f.path } : null), 'That board was not opened.');
       return opened();
     }
@@ -215,6 +218,7 @@ const tools: Record<string, Tool> = {
       // No colon: the words go into a file name.
       must(await openBoardVersion(b, v, new Date(v.at).toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')), 'That version was not opened.');
     } else if (!b.current) {
+      if (b.elsewhere) throw new Refusal(ELSEWHERE_WINDOW);
       must(await switchBoard(b.id), 'That board was not opened.');
     }
     return opened();
@@ -262,7 +266,7 @@ const tools: Record<string, Tool> = {
   delete_cards: async (args, _call, signal) => {
     const ids = every(as<{ ids: string[] }>(args).ids);
     // The bin holds so many, and the oldest go for good to make room.
-    const lost = board.trash.length + ids.length - TRASH_LIMIT;
+    const lost = lostToMakeRoom(ids);
     if (lost > 0) {
       await approve(`delete ${plural(ids.length, 'card')}`,
         `The bin is almost full, so ${lost === 1 ? 'the oldest card in it is' : `the ${lost} oldest cards in it are`} deleted for good to make room.`, 'Delete', signal);
@@ -419,6 +423,7 @@ const tools: Record<string, Tool> = {
   go_to_step: args => {
     const { step } = as<{ step: number }>(args);
     if (step > timelineSteps().length) throw new Refusal(`The history has ${timelineSteps().length} steps.`);
+    if (timelineStale()) throw new Refusal('This history does not match the board, so going back could lose cards. The board stays as it is.');
     goTo(step);
     return { stands_at: timelineAt() };
   },
@@ -484,7 +489,11 @@ async function run(call: McpCall, signal: AbortSignal): Promise<McpAnswer> {
     if (!ELSEWHERE.has(call.tool)) canvas();
     const was = new Set(timelineSteps().map(s => s.id));
     const reply = await tools[call.tool](call.args, call, signal);
-    if (EDITS.has(call.tool)) for (const s of timelineSteps()) if (!was.has(s.id)) own.add(s.id);
+    if (EDITS.has(call.tool)) {
+      for (const s of timelineSteps()) if (!was.has(s.id)) own.add(s.id);
+      // Or the person's next change of the same thing joins this step, and is the AI's to undo.
+      sealRun();
+    }
     if (Array.isArray(reply)) return { content: [...reply, ...heard()] };
     if ('file' in reply) {
       // SAFETY: `file` is export_board's alone, and always this.

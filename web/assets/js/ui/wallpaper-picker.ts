@@ -229,7 +229,11 @@ export function openWallpaperPicker() {
 export function closeWallpaperPicker(back = true): boolean {
   if (!isOpen() || !panel || !vp) return false;
   // Escape steps out of the editor first; anything else shuts both.
-  if (closeWallpaperEditor() && back) return true;
+  if (closeWallpaperEditor()) {
+    if (back) return true;
+    // The first may only have let go of a piece in hand.
+    while (closeWallpaperEditor()) ;
+  }
   const held = document.activeElement;
   if (held instanceof HTMLElement && panel.contains(held)) held.blur();
   panel.classList.remove('is-up');
@@ -286,7 +290,8 @@ function drawCustoms() {
       const { parts: at } = customLayout(imgs.map(img => img.naturalWidth / img.naturalHeight || 1), parts);
       imgs.forEach((img, i) => Object.assign(img.style, { left: `${at[i][0] / 6}%`, top: `${at[i][1] / 10}%`, width: `${at[i][2] / 6}%`, height: `${at[i][3] / 10}%`, rotate: `${parts[i].at?.[3] ?? 0}deg`, scale: parts[i].flip ? '-1 1' : '' }));
     });
-    sheet.append(...imgs.reverse());
+    // A copy: turned round in place, each picture would get the place of another.
+    sheet.append(...[...imgs].reverse());
     art.append(sheet);
     button.append(art, label(`Custom ${n}`));
     return button;

@@ -5,7 +5,7 @@
 
 import { unwrap } from './markdown.ts';
 import {
-  runsText, splitBlock, blockLen, ordered, samePos, isText, insertText, insertBlocks, deleteRange, cutRuns, tidy,
+  runsText, splitBlock, blockLen, ordered, samePos, isText, insertText, insertBlocks, deleteRange, cutRuns, tidy, reach, CAPS,
 } from './model.ts';
 import type { Block, Doc, Edit, Pos, Run, SceneEl, Screen } from './model.ts';
 
@@ -46,8 +46,6 @@ export const ELEMENTS: readonly { el: SceneEl, label: string, key?: string }[] =
   { el: 'lyric', label: 'Lyric' },
 ];
 
-/** Elements written in capitals: what is typed into one is capitalised as it goes. */
-export const CAPS: ReadonlySet<SceneEl> = new Set<SceneEl>(['scene', 'character', 'transition']);
 const SPEECH: ReadonlySet<SceneEl> = new Set<SceneEl>(['paren', 'dialogue']);
 
 export function sp(el: SceneEl, text = '', before: string[] = [''], extra: { dual?: boolean, level?: number } = {}): Screen {
@@ -240,7 +238,7 @@ function retypeLine(doc: Doc, n: number, el: SceneEl): Doc {
 
 /** Every line in the selection made an `el`. A line made a parenthetical gets its brackets, the caret inside them. */
 export function setElement(doc: Doc, from: Pos, to: Pos, el: SceneEl): Edit {
-  const [a, z] = ordered(from, to);
+  const [a, z] = reach(doc, from, to);
   let next = doc;
   for (let n = a.b; n <= z.b; n++) next = retypeLine(next, n, el);
   const was = doc.blocks[a.b];
@@ -302,7 +300,7 @@ export function screenEnter(doc: Doc, from: Pos, to: Pos, soft: boolean): Edit {
  */
 export function pasteFountain(doc: Doc, from: Pos, to: Pos, text: string): Edit {
   if (!text.trim()) return insertText(doc, from, to, text);
-  const cut = deleteRange(doc, from, to);
+  const cut = deleteRange(doc, ...reach(doc, from, to));
   const at = cut.from;
   const b = cut.doc.blocks[at.b];
   // The blank line in front keeps `Word: ...` from being read as a title page, which only a script's first line opens.

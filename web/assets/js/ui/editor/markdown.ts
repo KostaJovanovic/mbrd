@@ -6,7 +6,7 @@ import {
   inlineTokens, ATX, RULE, FENCE, ITEM_FENCE,QUOTE, BULLET, SETEXT, TABLE_RULE, TASK, opensBlock, commentEnd, mathEnd,
 } from '../markdown.ts';
 import { oversize } from '../../consent.ts';
-import { para, runsLen, runsText, blockText, tidy, toLevel } from './model.ts';
+import { para, runsLen, runsText, blockText, isText, sameRuns, tidy, toLevel } from './model.ts';
 import type { Block, Doc, ListItem, ListKind, Marks, Pos, Run } from './model.ts';
 
 /** The lines each block was read from. Absent for a block an edit made. */
@@ -90,9 +90,10 @@ export function inlineRuns(src: string, marks: Marks = {}): Run[] {
       case 'tag':
       case 'url':
       case 'html':
-      case 'reflink':
         out.push({ ...marks, text: t.src });
         break;
+      // The same, unless its label has markup, which an edit beside it would escape.
+      case 'reflink': out.push({ ...marks, text: t.src, raw: /[`*_~=\\!]/.test(t.src) }); break;
     }
   }
   return tidy(out);
@@ -101,7 +102,9 @@ export function inlineRuns(src: string, marks: Marks = {}): Run[] {
 /** A Markdown file as a document. Anything not modelled becomes a raw block, kept byte for byte. */
 export function parseMarkdown(src: string): Doc {
   const { text, eol, bom } = unwrap(src);
-  const lines = text.split('\n');
+  const file = text.split('\n');
+  // The rules are read without the stray \r of a file with mixed line endings.
+  const lines = file.map(l => l.replace(/\r$/, ''));
   const n = lines.length;
   const blocks: Block[] = [];
   let before: string[] = [];
@@ -126,7 +129,7 @@ export function parseMarkdown(src: string): Doc {
   let i = 0;
   while (i < n) {
     const line = lines[i];
-    if (!line.trim()) { before.push(line); i++; continue; }
+    if (!line.trim()) { before.push(file[i]); i++; continue; }
     let block: Block;
     let end = i + 1;
     const fence = FENCE.exec(line);
@@ -228,7 +231,8 @@ export function parseMarkdown(src: string): Doc {
     }
     before = [];
     if (block.kind !== 'li' && !isItemCode(block)) levels = [];
-    SOURCE.set(block, lines.slice(i, end));
+    block.was = block;
+    SOURCE.set(block, file.slice(i, end));
     PREV.set(block, prev);
     LINE.set(block, i);
     blocks.push(block);
@@ -253,7 +257,7 @@ export function parsePlain(src: string): Doc {
 /** Where one level of a list sits: its indent, the marker's width, and the last number. */
 type Level = { indent: number, width: number, num: number, list: ListKind };
 
-/** The document as text: kept blocks as their own lines, edited ones in the plainest spelling. */
+/** The document as text: kept blocks as their own lines, edited ones too where their words are the same. */
 export function serializeDoc(doc: Doc): string {
   const bom = doc.bom ? '﻿' : '';
   if (doc.plain) return bom + doc.blocks.map(blockText).join(doc.eol);
@@ -264,13 +268,13 @@ export function serializeDoc(doc: Doc): string {
     const src = SOURCE.get(b);
     // An emptied paragraph is not a thing Markdown can hold.
     if (!src && b.kind === 'p' && !runsLen(b.runs)) continue;
+    const inPlace = !!b.was && PREV.get(b.was) === (prev && (prev.was ?? prev));
     let lines: string[];
-    if (b.kind === 'li') lines = itemLines(b, src, lists, siblingIndent(doc.blocks, n, b.depth));
+    if (b.kind === 'li') lines = itemLines(b, src ?? (inPlace ? keptLines(b, false) : null), lists, siblingIndent(doc.blocks, n, b.depth));
     else {
       if (!isItemCode(b)) lists.length = 0;
-      lines = src ?? blockLines(b);
+      lines = src ?? keptLines(b, prev?.kind === 'li') ?? blockLines(b);
     }
-    const inPlace = !!src && PREV.get(b) === prev && (!prev || SOURCE.has(prev));
     let before = b.before;
     if (!prev) before = inPlace ? before : [];
     else if (!inPlace && !before.length && needsBlank(prev, b)) before = [''];
@@ -284,6 +288,100 @@ export function serializeDoc(doc: Doc): string {
 /** Whether two blocks written with no blank line between them would read back as one. */
 const needsBlank = (prev: Block, next: Block) =>
   !((prev.kind === 'li' || isItemCode(prev)) && (next.kind === 'li' || isItemCode(next))) && prev.kind !== 'h' && prev.kind !== 'rule' && prev.kind !== 'code';
+
+/** What stands before the words on line `k` of a block in its file: indent, marker, box. */
+function leadOf(b: Block, line: string, k: number): string {
+  if (b.kind === 'quote') return /^ {0,3}> ?|^/.exec(line)![0];
+  if (b.kind === 'h') return /^ {0,3}#{1,6}\s+|^\s*/.exec(line)![0];
+  if (b.kind === 'li' && !k) return /^ *(?:[-*+]|\d{1,9}[.)])\s+/.exec(line)![0] + (b.list === 'task' ? /\[[^\]]\]\s+/.exec(line)![0] : '');
+  return b.kind === 'code' ? '' : /^\s*/.exec(line)![0];
+}
+
+/** The words of a block, line by line, as they are written after leadOf(). */
+function wordLines(b: Block): string[] {
+  if (b.kind === 'code') return b.text ? b.text.split('\n') : [];
+  if (!isText(b)) return [];
+  const words = serializeRuns(b.runs);
+  return b.kind === 'h' ? [words.replaceAll('\n', ' ')] : words.split('\n');
+}
+
+/** Words written over a line of the file. A line of a list or a heading takes marks its first word cannot be read as. */
+function safeWords(b: Block, words: string, k: number): string {
+  if (b.kind === 'code') return words;
+  if (b.kind === 'h') return words.replace(/#$/, '\\#');
+  if (b.kind === 'li' && !k) return b.list !== 'task' && TASK.test(words + ' ') ? '\\' + words : words;
+  return escapeLineStart(words, b.kind === 'p' && !k);
+}
+
+/** `old` with the one stretch where `was` and `now` differ put into it: the word it is in, else all between two
+ *  spaces. Null when neither is in `old` just once, as when the file spells it another way. */
+function patched(old: string, was: string, now: string): string | null {
+  let a = 0, z = 0;
+  while (a < was.length && a < now.length && was[a] === now[a]) a++;
+  while (z < was.length - a && z < now.length - a && was[was.length - 1 - z] === now[now.length - 1 - z]) z++;
+  for (const inside of [isWord, (c: string) => !isSpace(c)]) {
+    while (a && inside(was[a - 1])) a--;
+    while (z && inside(was[was.length - z])) z--;
+    const from = was.slice(a, was.length - z);
+    const at = old.indexOf(from);
+    if (from && at >= 0 && at === old.lastIndexOf(from)) return old.slice(0, at) + now.slice(a, now.length - z) + old.slice(at + from.length);
+  }
+  return null;
+}
+
+/**
+ * An edited block on the lines its file had: those whose words are the same stay
+ * byte for byte, and the others keep their indent and marker. Null when it is a
+ * block of another kind now, or would not read back as itself. `inItem` when it
+ * stands right under a list item, where four spaces are not code.
+ */
+function keptLines(b: Block, inItem: boolean): string[] | null {
+  const was = b.was;
+  const src = was && SOURCE.get(was);
+  if (!src || b.kind !== was.kind || !(isText(b) || b.kind === 'code')) return null;
+  if (b.kind === 'h' && was.kind === 'h' && b.level !== was.level) return null;
+  if (b.kind === 'li' && was.kind === 'li' && (b.list !== was.list || b.depth !== was.depth)) return null;
+  const head = b.kind === 'code' ? 1 : 0;
+  const underlined = b.kind === 'h' && !ATX.test(src[0]) ? 1 : 0;
+  const file = src.slice(head, src.length - (head || underlined));
+  const old = wordLines(was), now = wordLines(b);
+  if (old.length !== file.length) return null;
+  let same = 0, foot = 0;
+  while (same < old.length && same < now.length && old[same] === now[same]) same++;
+  while (foot < old.length - same && foot < now.length - same && old[old.length - 1 - foot] === now[now.length - 1 - foot]) foot++;
+  const build = (patch: boolean) => [
+    ...src.slice(0, head),
+    ...now.map((words, k) => {
+      if (k < same) return file[k];
+      if (k >= now.length - foot) return file[k - now.length + old.length];
+      const line = now.length === old.length ? file[k] : k ? undefined : file[0];
+      const end = line?.endsWith('\r') ? '\r' : '';
+      const bare = line?.replace(/\r$/, '');
+      // A new line in the block starts where its second one does.
+      const lead = bare !== undefined ? leadOf(was, bare, k)
+        : file[1] !== undefined ? leadOf(was, file[1], 1)
+        : b.kind === 'quote' ? '> ' : b.kind === 'li' ? ' '.repeat(leadOf({ ...b, list: 'bullet' }, file[0], 0).length) : leadOf(was, file[0], 0);
+      const kept = patch && bare !== undefined ? patched(bare.slice(lead.length), old[k], words) : null;
+      return lead + (kept ?? safeWords(b, words, k)) + end;
+    }),
+    ...src.slice(src.length - (head || underlined)),
+  ];
+  for (const patch of [true, false]) {
+    const lines = build(patch);
+    if (b.kind === 'li' && was.kind === 'li' && b.checked !== was.checked) lines[0] = lines[0].replace(/\[[^\]]\]/, b.checked ? '[x]' : '[ ]');
+    const { blocks } = parseMarkdown([...(inItem ? ['- x', ''] : []), ...lines].join('\n'));
+    if (blocks.length === (inItem ? 2 : 1) && sameBlock(blocks[blocks.length - 1], b)) return lines;
+  }
+  return null;
+}
+
+/** Whether a block just read is the one that was written. A list's depth is its place, not its lines. */
+function sameBlock(x: Block, y: Block): boolean {
+  if (x.kind === 'code') return y.kind === 'code' && x.text === y.text && x.lang === y.lang;
+  if (x.kind === 'li' && y.kind === 'li' && (x.list !== y.list || x.checked !== y.checked)) return false;
+  if (x.kind === 'h' && y.kind === 'h' && x.level !== y.level) return false;
+  return isText(x) && isText(y) && x.kind === y.kind && sameRuns(x.runs, y.runs);
+}
 
 function blockLines(b: Exclude<Block, ListItem>): string[] {
   switch (b.kind) {
@@ -322,12 +420,12 @@ function siblingIndent(blocks: Block[], n: number, depth: number): number | unde
 }
 
 /** One list item, and where its level stands for the items after it. `next` is siblingIndent(). */
-function itemLines(b: ListItem, src: string[] | undefined, lists: Level[], next: number | undefined): string[] {
+function itemLines(b: ListItem, src: string[] | null, lists: Level[], next: number | undefined): string[] {
   const record = (level: Level) => {
     lists[b.depth] = level;
     lists.length = b.depth + 1;
   };
-  const first = src?.[0] ?? '';
+  const first = (src?.[0] ?? '').replace(/\r$/, '');
   const m = src ? BULLET.exec(first) ?? NUMBERED.exec(first) : null;
   if (src && m) {
     const words = m[m.length - 1];
@@ -507,6 +605,12 @@ export function serializeRuns(input: Run[]): string {
   return out;
 }
 
+/** A web address, up to the next space, or an HTML tag. */
+const BARE = /https?:\/\/[^\s<>]+|<\/?[A-Za-z][^<>]*>/g;
+/** Whether a stretch of words is read as the words it is, with no mark in it. */
+const readsBare = (s: string) =>
+  inlineTokens(s).map(t => (t.kind === 'text' ? t.text : t.kind === 'url' || t.kind === 'html' ? t.src : '')).join('') === s;
+
 /**
  * Plain words made safe to write as Markdown, escaping only what would otherwise
  * be read as markup. `rest` is the source written after them, or null inside a
@@ -514,7 +618,12 @@ export function serializeRuns(input: Run[]): string {
  */
 function escapeText(s: string, prev: string | undefined, next: string | undefined, rest: string | null): string {
   let out = '';
+  // Inside an address or a tag nothing is escaped: the \ would be part of it.
+  const whole = new Map<number, string>();
+  for (const m of s.matchAll(BARE)) if (readsBare(m[0]) && (rest !== null || !/[[\]]/.test(m[0]))) whole.set(m.index, m[0]);
   for (let k = 0; k < s.length; k++) {
+    const kept = whole.get(k);
+    if (kept) { out += kept; k += kept.length - 1; continue; }
     const c = s[k];
     const p = k ? s[k - 1] : prev;
     const n = k + 1 < s.length ? s[k + 1] : next;

@@ -94,7 +94,12 @@ async function readColours() {
   } finally {
     reading = false;
   }
-  if (field) run(field.value);
+  if (!field) return;
+  const lit = hits[at]?.item.id;
+  run(field.value);
+  // The arrows may have been down the list meanwhile.
+  const i = hits.findIndex(h => h.item.id === lit);
+  if (i > 0) move(i);
 }
 
 type Hit = { item: Item, f: Fields, s: number };
@@ -139,6 +144,8 @@ export function initSearch(viewport: Viewport, reveal: ((id: string) => boolean)
     }
     if (!node) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); markClosed(e); close(); return; }
+    // Tabbed to a row, or out of the box: the keys are what has the focus.
+    if (e.target !== field && e.target instanceof Element && e.target.closest('button, a, input, select, textarea, [contenteditable]')) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       e.stopPropagation();

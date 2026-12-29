@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
@@ -21,11 +22,46 @@ test('Ctrl+R and View > Reload save the board before they reload it', () => {
   // The page saves when main asks, not on pagehide.
   const fn = /function reloadBoard\([\s\S]*?\n\}/.exec(main);
   assert.ok(fn, 'no reloadBoard');
-  assert.match(fn[0], /flushBoard\(wc\)\.then\([\s\S]*wc\.reload\(\)/);
+  assert.match(fn[0], /mayLeave\(shell, [\s\S]*wc\.reload\(\)/);
   const bare = [...main.matchAll(/\bwc\.reload\(\)/g)].length;
   assert.equal(bare, 1, 'wc.reload() belongs in reloadBoard only, after the flush');
   assert.match(main, /reloadBoard\(shell\);\n {4}\}\);/);
   assert.match(main, /case 'reload': reloadBoard\(shell\)/);
+});
+
+test('a close asks only when the page says its last save failed', async () => {
+  const source = [/function flushBoard\([\s\S]*?\n\}/, /async function mayLeave\([\s\S]*?\n\}/, /function holdCloseForFlush\([\s\S]*?\n\}/]
+    .map(part => part.exec(main)?.[0] ?? assert.fail(`no ${part}`)).join('\n');
+  // `page` answers the flush; `person` is the button pressed.
+  const close = async ({ page, person = 0, crashed = false }) => {
+    const ipcMain = new EventEmitter();
+    const board = Object.assign(new EventEmitter(), {
+      isCrashed: () => crashed, isDestroyed: () => false,
+      send() { page(ipcMain, board); },
+    });
+    const seen = { asked: 0, closed: 0 };
+    const win = Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      close() {
+        let held = false;
+        win.emit('close', { preventDefault() { held = true; } });
+        if (!held) seen.closed++;
+      },
+    });
+    const dialog = { showMessageBox: async () => { seen.asked++; return { response: person }; } };
+    new Function('ipcMain', 'dialog', 'log', 'closePanel', 'app', 'quitting',
+      `${stripTypeScriptTypes(source)}\nreturn holdCloseForFlush;`)(ipcMain, dialog, () => {}, () => {}, {}, false)({ win, board });
+    win.close();
+    await new Promise(done => setTimeout(done));
+    return { ...seen, win };
+  };
+  const says = saved => (ipc, board) => ipc.emit('app:close-now', { sender: board }, saved);
+  const plain = ({ asked, closed }) => ({ asked, closed });
+  assert.deepEqual(plain(await close({ page: says(true) })), { asked: 0, closed: 1 });
+  assert.deepEqual(plain(await close({ page: says(false), person: 1 })), { asked: 1, closed: 1 });
+  assert.deepEqual(plain(await close({ page: says(false), person: 0 })), { asked: 1, closed: 0 });
+  assert.deepEqual(plain(await close({ page: () => {}, crashed: true })), { asked: 0, closed: 1 });
+  assert.deepEqual(plain(await close({ page: (_ipc, board) => board.emit('render-process-gone') })), { asked: 0, closed: 1 });
 });
 
 test('a window lets go of a board it left, and not of one it is loading', () => {
@@ -46,6 +82,15 @@ test('a window lets go of a board it left, and not of one it is loading', () => 
   a.shown = null;
   showDocument(a, { title: 'Untitled board', path: null });
   assert.equal(showing('/Trip.mbrd', b), a);
+});
+
+test('a refused link leaves the page loaded, and a taken board belongs to one window', () => {
+  // A refused navigation still starts, so files the OS hands over would wait for ever.
+  const refused = /if \(!isBoardUrl\(url\)\) \{[\s\S]*?\n {4}\}/.exec(main)?.[0] ?? '';
+  assert.match(refused, /shell\.loaded = wasLoaded;\s*void deliver\(\);/);
+  // Reloaded, a window claims its last board only if no other window took it.
+  const mine = /ipcMain\.handle\('windows:mine',[\s\S]*?\n {2}\}\);/.exec(main)?.[0] ?? '';
+  assert.match(mine, /if \(shell && !path\) shell\.shown = '';/);
 });
 
 test('the other windows are written before a wipe, never after it', () => {

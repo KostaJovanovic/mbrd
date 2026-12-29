@@ -30,7 +30,7 @@ import { VERSION } from '../version.js';
 import type { PackedBoard } from './mbrd.ts';
 import { layoutFromTail, deadBytes } from './zip.ts';
 import type { ZipLayout } from './zip.ts';
-import { allAssets, assetBytes, clearAssets, getAsset, letGo, putAsset, realIds, setMender, settled } from './assets.ts';
+import { allAssets, assetBytes, clearAssets, getAsset, letGo, mendAssets, putAsset, realIds, setMender, settled } from './assets.ts';
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
@@ -79,6 +79,12 @@ const createdIn = (manifest: { created?: unknown }) =>
 let prompt: Prompt = async () => 'cancel';
 export function setPrompt(fn: Prompt | null | undefined) {
   prompt = typeof fn === 'function' ? fn : async () => 'cancel';
+}
+
+/** Put words still being typed on the board, before it is filed. Injected, as prompt() is. */
+let flushEdits: () => Promise<void> = async () => {};
+export function setFlushEdits(fn: (() => Promise<void>) | null) {
+  flushEdits = fn ?? (async () => {});
 }
 
 /** Update now, for the newer-board question. Injected (commands sit above storage). */
@@ -206,6 +212,18 @@ export async function refreshBoardThumb() {
   await setLibraryThumb(id, url).catch(() => {});
   if (folder && !shotFiled) await saveDocument();
   return url;
+}
+
+/** The save before the app goes away. False when the last changes are nowhere,
+ *  which a desktop asks about before it closes. */
+export async function saveBeforeLeaving(): Promise<boolean> {
+  const kept = await autosave().catch(() => false);
+  // The board's picture as it is leaving, into its file, so the board list
+  // shows it next time. Apps only: a browser tab hides on every tab switch.
+  if (folder) await refreshBoardThumb().catch(() => {});
+  // The board's file too, on a desktop with a boards folder. A no-op elsewhere.
+  const filed = await saveDocument().catch(() => false);
+  return kept || (!!folder && filed) || !isDirty() || notUsersBoard();
 }
 
 /** File picker spec for .mbrd. Two accept lists because iOS UTI resolution
@@ -743,6 +761,12 @@ async function pushOnce({ force, start, check, onProgress }: PushAsk) {
     // Again, now that no other tab is sending it.
     const known = await syncFor(id);
     if (it.known && !known) return null;
+    // The row is the other tab's as much as this one's, so what that tab sent
+    // reads as seen here, and the older board here would go over it.
+    if (await otherTabFiled(id)) {
+      if (onProgress) toast('This board is open or was changed in another tab, and that one sends it to Drive', 'error');
+      return null;
+    }
     const out = await pushBoard(provider, id, it.data, { known, force, check, card, onProgress });
     // Only once it landed, and never on a conflict, so the next asks again.
     if (out.ok) await landed(id, out.row, it.was, it.data);
@@ -1368,11 +1392,13 @@ function ago(at: number) {
 /**
  * The shelf is full and filing this board would delete one whose only copy is
  * there: ask first. Before the writer comes down, so Cancel leaves it saving.
+ * Answers the ids that may go, or null for a cancel.
  */
-async function askBeforeEvicting(opening: string) {
+async function askBeforeEvicting(opening: string): Promise<Set<string> | null> {
   const id = await ensureBoardId();
   const doomed = await wouldTrim(id, opening).catch(() => []);
-  if (!doomed.length) return true;
+  const agreed = new Set(doomed.map(e => e.id));
+  if (!doomed.length) return agreed;
   const named = doomed.map(e => `"${e.title}" (last filed ${ago(e.at)})`).join(', ');
   const one = doomed.length === 1;
   const answer = await prompt({
@@ -1384,8 +1410,8 @@ async function askBeforeEvicting(opening: string) {
     cancel: 'Cancel',
     danger: true,
   });
-  if (answer === 'go') return true;
-  if (answer !== 'keep') return false;
+  if (answer === 'go') return agreed;
+  if (answer !== 'keep') return null;
   for (const row of doomed) {
     const blob = await getLibraryBoard(row.id).catch(() => null);
     if (!blob) continue;
@@ -1395,10 +1421,10 @@ async function askBeforeEvicting(opening: string) {
       // A dismissed picker is a "not yet", so nothing is deleted and the board
       // on screen stays where it is.
       if (!isAbort(err)) toast('Could not save ' + row.title + ': ' + detailOf(err), 'error');
-      return false;
+      return null;
     }
   }
-  return true;
+  return agreed;
 }
 
 /**
@@ -1414,19 +1440,22 @@ async function shelveCurrent(opening = '') {
   // with nothing of theirs filed.
   if (isBenchBoard()) return refuseOnBench();
   if (!(await askBeforeLeaving())) return false;
-  // A board that is not filed takes no room.
-  if (!(await notKeptYet()) && !(await askBeforeEvicting(opening))) return false;
+  // A board that is not filed takes no room, so nothing goes for it.
+  const agreed = await notKeptYet() ? new Set<string>() : await askBeforeEvicting(opening);
+  if (!agreed) return false;
   // Past the questions, and before the board is read to be filed: swapTurn()
   // takes it back. Set by hand nowhere else.
   swapHeld = true;
   bus.emit('board:swap', true);
   suspendCache();
   await drainSave();
+  // An AI app or the system can open a board while a document is being typed in.
+  await flushEdits().catch(err => console.warn('[mbrd] what was being typed could not be written down:', err));
   try {
     await stashCurrent();
     // A failed eviction must not fail the stash. `opening` is spared, or a
     // switch to the oldest row would evict its target.
-    await trimLibrary(undefined, opening).catch(err => console.warn('[mbrd] shelf not trimmed:', err));
+    await trimLibrary(undefined, opening, agreed).catch(err => console.warn('[mbrd] shelf not trimmed:', err));
     await sweepLibrary().catch(() => {});
     return true;
   } catch (err) {
@@ -1989,7 +2018,7 @@ async function refuseIfChanged(ref: DocumentRef) {
 /** Bumped by every change the file should hear about, so a write that ran
  *  while somebody kept working does not mark the newer work as written. */
 let edits = 0;
-for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash'] as const) {
+for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'tour', 'audioOrder', 'timeline'] as const) {
   bus.on(evt, () => { edits++; });
 }
 
@@ -2142,6 +2171,8 @@ function writeDocument(): Promise<boolean> {
           // Both are kept: that file and its row as they are, and this board as
           // a new one beside it, made below.
           const theirs = doc.name;
+          // While `doc` still names the file that may hold a gone picture's bytes.
+          await mendAssets().catch(() => false);
           doc = null;
           const idKept = setCurrentBoardId(copyId(boardId));
           toast(`${theirs} was changed by another program or computer. That file is left as it is, `

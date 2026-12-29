@@ -97,6 +97,8 @@ export function flyOut(el: HTMLElement | null | undefined, zoom = 1): void {
   // A zero-size box on the card's centre, so the keyframes pivot about it.
   const wrap = document.createElement('div');
   wrap.className = 'exit-anim exit-' + kind;
+  // Or a button on the card leaving takes the press meant for what is under it.
+  wrap.inert = true;
   // cancelExit() finds the ghost by this.
   if (el.dataset.id) wrap.dataset.id = el.dataset.id;
   wrap.style.position = 'fixed';

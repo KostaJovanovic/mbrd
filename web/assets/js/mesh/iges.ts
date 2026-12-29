@@ -4,7 +4,7 @@
 
 import {
   MeshError, MeshBuild, type Mesh, type Place, addFacets, applyPlace, clamp01, composePlace,
-  diagonal, grow, newBox,
+  diagonal, grow, newBox, turnBy,
 } from './shared.ts';
 import {
   type Curve, type Facet, type Frame, type Loop, type Surface, type Vec,
@@ -183,7 +183,7 @@ function assemble(db: Db): Mesh {
     const s = surfaceOf(db, e.id, scaleHint);
     if (!s) continue;
     if (++faces > MAX_FACES) throw new MeshError('This IGES file has more faces than a drawing has');
-    addFacets(build, gridFacets(s.surface, s.u0, s.u1, s.v0, s.v1, scaleHint), colourOf(db, e), matrixOf(db, e, 0));
+    addFacets(build, gridFacets(s.surface, s.u0, s.u1, s.v0, s.v1, scaleHint), colourOf(db, e), null);
   }
 
   if (!build.count) throw new MeshError('This IGES file has no surfaces this can draw');
@@ -213,11 +213,22 @@ function modelSize(db: Db) {
 
 type SurfaceInfo = { surface: Surface; u0: number; u1: number; v0: number; v1: number };
 
-function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInfo | null {
-  if (depth > MAX_FOLLOW) return null;
+/** With its own placement applied, as curveOf() does: a face trims it in model space. */
+function surfaceOf(db: Db, id: number, scaleHint: number): SurfaceInfo | null {
   const e = db.get(id);
-  if (!e) return null;
+  const info = e && rawSurface(db, e, scaleHint);
+  const place = info && matrixOf(db, e, 0);
+  if (!info || !place) return info ?? null;
+  const s = info.surface;
+  return { ...info, surface: {
+    ...s,
+    at: (u, v) => applyPlace(place, s.at(u, v)),
+    uv: p => s.uv(unapply(place, p)),
+    normalAt: (u, v) => turnBy(place, s.normalAt(u, v)),
+  } };
+}
 
+function rawSurface(db: Db, e: Entity, scaleHint: number): SurfaceInfo | null {
   switch (e.type) {
     case RATIONAL_SPLINE_SURFACE: return splineSurfaceOf(e);
     case PLANE: {
@@ -250,7 +261,7 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
     case TABULATED_CYLINDER: {
       // A curve dragged to a point. The direction and length come out of the
       // difference between that point and the curve's own start.
-      const c = curveOf(db, pointer(e, 0), scaleHint, depth + 1);
+      const c = curveOf(db, pointer(e, 0), scaleHint);
       if (!c) return null;
       const tip: Vec = [numAt(e, 1), numAt(e, 2), numAt(e, 3)];
       const base = c.curve.at(c.domain[0]);
@@ -264,7 +275,7 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
     }
     case SURFACE_OF_REVOLUTION: {
       const axis = db.get(pointer(e, 0));
-      const c = curveOf(db, pointer(e, 1), scaleHint, depth + 1);
+      const c = curveOf(db, pointer(e, 1), scaleHint);
       if (!axis || !c || axis.type !== LINE) return null;
       const o: Vec = [numAt(axis, 0), numAt(axis, 1), numAt(axis, 2)];
       const dir = unit(sub([numAt(axis, 3), numAt(axis, 4), numAt(axis, 5)], o));
@@ -278,8 +289,8 @@ function surfaceOf(db: Db, id: number, scaleHint: number, depth = 0): SurfaceInf
     case RULED_SURFACE: {
       // Ruled surface between two curves. Read as an extrusion of the first along the
       // offset to the second: exact for parallel copies, an approximation otherwise.
-      const a = curveOf(db, pointer(e, 0), scaleHint, depth + 1);
-      const b = curveOf(db, pointer(e, 1), scaleHint, depth + 1);
+      const a = curveOf(db, pointer(e, 0), scaleHint);
+      const b = curveOf(db, pointer(e, 1), scaleHint);
       if (!a || !b) return null;
       const along = sub(b.curve.at(b.domain[0]), a.curve.at(a.domain[0]));
       const len = length(along);

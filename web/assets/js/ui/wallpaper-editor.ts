@@ -94,7 +94,12 @@ export function initWallpaperEditor(chooser: HTMLElement) {
 async function ready(): Promise<boolean> {
   if (!wallpaperUp()) setChosenWallpaper(chosenWallpaper());
   for (let n = 0; n < 60 && panel?.classList.contains('is-up') && !phoneShaped(); n++) {
-    if (await ownTheWallpaper()) return true;
+    if (await ownTheWallpaper()) {
+      // The chooser was shut while the pictures came: the editor over nothing has no way out.
+      if (panel.classList.contains('is-up')) return true;
+      letGoOfCopy();
+      return false;
+    }
     await new Promise(resolve => { setTimeout(resolve, 50); });
   }
   return false;

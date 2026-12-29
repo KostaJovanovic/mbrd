@@ -7,13 +7,13 @@ import {
   insertText, deleteRange, splitBlock, joinBackward, joinForward, toggleMark, hasMark, setHeading,
   toggleList, indent, toggleTask, blockShortcut, fenceShortcut, inlineShortcut, insertBlocks, sliceDoc,
   findAll, replaceMatch, replaceAll, wordCount, marksAt, sameRuns, tidy, isText, isAtom, blockLen,
-  blockText, ordered, samePos, cmpPos, clampPos, para, withRoom, outlineOf, MATCH_MAX, toLevel,
+  blockText, ordered, samePos, cmpPos, clampPos, para, withRoom, outlineOf, MATCH_MAX, toLevel, CAPS,
 } from './model.ts';
 import type { Block, Doc, Edit, ListKind, Level, MarkKey, Marks, Match, OutlineEntry, Pos, Run, SceneEl } from './model.ts';
 import { parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
 import {
   parseFountain, serializeFountain, pasteFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
-  screenStats, ELEMENTS, CAPS,
+  screenStats, ELEMENTS,
 } from './fountain.ts';
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
 import { ask } from '../dialog.ts';
@@ -772,7 +772,8 @@ export function mountEditor(opts: EditorOptions): Editor {
     else if (screen && e.key === 'Tab' && !mod && !e.altKey) {
       const now = elementAt();
       if (now) element(cycleElement(now, e.shiftKey));
-    } else if (screen && mod && e.altKey && /^Digit[1-8]$/.test(e.code)) {
+      // AltGr says Ctrl+Alt on Windows, and types the [ # ~ of many keyboards.
+    } else if (screen && mod && e.altKey && !e.getModifierState('AltGraph') && /^Digit[1-8]$/.test(e.code)) {
       // Ctrl+Alt, not Ctrl alone: a browser keeps Ctrl+1 to 8 for its tabs.
       const pick = ELEMENTS.find(x => x.key === e.code.slice(5));
       if (pick) element(pick.el);
@@ -1512,8 +1513,14 @@ export function mountEditor(opts: EditorOptions): Editor {
   const replaceOne = () => {
     const m = matches[current];
     if (!m) return;
-    apply({ ...replaceMatch(doc, m, rep.value) }, 'replace');
+    const made = replaceMatch(doc, m, rep.value);
+    if (!apply(made, 'replace')) return;
     runFind(true);
+    // Past the new words, which may hold the search word too.
+    const next = matches.findIndex(x => cmpPos({ b: x.b, o: x.from }, made.from) >= 0);
+    if (matches.length) current = Math.max(0, next);
+    paintTally();
+    paintMatches();
     show(matches[current]);
   };
 

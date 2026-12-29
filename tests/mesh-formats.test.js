@@ -1145,6 +1145,22 @@ test('an IGES arc runs from its start to its end, not round the whole circle', (
   near(Math.max(...pts.map(p => p[1])), 9, 'the top of the half disc', 0.1);
 });
 
+test('an IGES surface keeps its own placement, alone and under a trimmed surface', () => {
+  const patch = { type: 128, transform: 3, params: [1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 10, 0, 0, 1, 0, 1] };
+  const move = { type: 124, params: [1, 0, 0, 1000, 0, 1, 0, 0, 0, 0, 1, 0] };
+  const arc = { type: 100, transform: 3, params: [0, 5, 5, 9, 5, 1, 5] };
+  const cases = [
+    ['alone', [], 0, 10], ['whole', [{ type: 144, params: [1, 0, 0, 0] }], 0, 10],
+    ['cut by a curve', [arc, { type: 144, params: [1, 1, 0, 5] }], 1, 9],
+  ];
+  for (const [name, more, from, to] of cases) {
+    const { min, max } = parseMesh('iges', buf(igesFile([patch, move, ...more])), 'y').bounds;
+    near(min[0], 1000 + from, `${name}, from`, 0.1);
+    near(max[0], 1000 + to, `${name}, to`, 0.1);
+  }
+});
+
 test('an IGES colour pointer is written negative, and is followed', () => {
   const patch = { type: 128, colour: -3, params: [1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1,
     0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 10, 0, 0, 1, 0, 1] };

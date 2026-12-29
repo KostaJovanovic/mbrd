@@ -37,11 +37,19 @@ export function dragOut(files: OwnFile[]): boolean {
 
 /** Edits being read into their cards, so that one is not taken twice. */
 const taking = new Set<string>();
+/** Those saved once more meanwhile. */
+const again = new Set<string>();
+
+/** What was saved while its board was not on screen, or while it was being taken. */
+async function ask(): Promise<void> {
+  for (const edit of await platform.outside?.waiting(await currentBoardId()) ?? []) await take(edit);
+}
 
 /** Put a saved file in its card, if that card is on screen. Left waiting
  *  otherwise: every board that comes on screen asks again. */
 async function take({ id, board, items }: OutsideEdit): Promise<void> {
-  if (timelinePlaying() || taking.has(id) || board !== await currentBoardId()) return;
+  if (taking.has(id)) { again.add(id); return; }
+  if (timelinePlaying() || board !== await currentBoardId()) return;
   // The newest that is there: an undo brings back an earlier one.
   const item = [...items].reverse().find(i => byId(i));
   if (!item) return;
@@ -59,6 +67,7 @@ async function take({ id, board, items }: OutsideEdit): Promise<void> {
     job.end();
     taking.delete(id);
   }
+  if (again.delete(id)) await ask();
 }
 
 /** Called once by main.ts, once the first board is up. */
@@ -66,10 +75,6 @@ export function initOutside(): void {
   const { outside } = platform;
   if (!outside) return;
   outside.onEdited(edit => { void take(edit); });
-  const ask = async () => {
-    // A board's id is set just after 'board:load', in the same turn (storage.ts).
-    await null;
-    for (const edit of await outside.waiting(await currentBoardId())) await take(edit);
-  };
-  bus.on('board:load', () => { void ask().catch(err => console.warn('[mbrd] could not ask for edited files:', err)); });
+  // A board's id is set just after 'board:load', in the same turn (storage.ts).
+  bus.on('board:load', () => { void Promise.resolve().then(ask).catch(err => console.warn('[mbrd] could not ask for edited files:', err)); });
 }

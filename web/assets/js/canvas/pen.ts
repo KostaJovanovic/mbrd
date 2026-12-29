@@ -2,7 +2,7 @@
 // where it lands. canvas/input.ts owns the gesture, so there is one pointer
 // pipeline; strokes.ts is the arithmetic.
 
-import { addItems, board, byId, isLocked, removeItems, replaceItems, setDrawings } from '../state.ts';
+import { addItems, board, byId, isLocked, removeItems, replaceItems, rolledAway, rolledFences, setDrawings } from '../state.ts';
 import type { Item } from '../board-model.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { rotatedExtents } from '../geometry.ts';
@@ -246,8 +246,10 @@ function erase(a: { x: number, y: number }, b: { x: number, y: number }) {
   if (!live) return;
   const r = live.width / 2;
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(r, 0.5)));
+  const rolled = rolledFences();
   for (const it of board.items) {
-    if (it.type !== 'drawing' || isLocked(it)) continue;
+    // One folded away in a rolled-up fence is out of sight, so out of reach.
+    if (it.type !== 'drawing' || isLocked(it) || rolledAway(it, rolled)) continue;
     const { hw, hh } = rotatedExtents(it);
     const x0 = Math.min(a.x, b.x) - r, x1 = Math.max(a.x, b.x) + r;
     const y0 = Math.min(a.y, b.y) - r, y1 = Math.max(a.y, b.y) + r;

@@ -203,13 +203,14 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
   // Files first: reading them is the one part that waits, and it answers in cards.
   const made = new Map<number, Item>();
   const missed: string[] = [];
-  let landed: Command | null = null;
+  // Photographs land apart from the rest, so there can be two, and an edit by hand between.
+  const landed: Command[] = [];
   const sources = cards.flatMap((c, i) => {
     const file = sourceOf(c, files);
     return file ? [{ i, file }] : [];
   });
   if (sources.length) {
-    const off = bus.on('imported', () => { landed ??= lastCommand(); });
+    const off = bus.on('imported', () => { const cmd = lastCommand(); if (cmd) landed.push(cmd); });
     let items: Item[] = [];
     try { await keepingSelection(async () => { items = await importFiles(sources.map(s => s.file), near); }); } finally { off(); }
     await stay();

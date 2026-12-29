@@ -46,12 +46,21 @@ export function openSitePage(name: SitePage) {
   const frame = makeEl('iframe');
   frame.title = TITLES[name];
   frame.src = address;
+  // Its document is there well before its fonts are: a press on "Back" in between would open the board in the frame.
+  let heard: Document | null = null;
+  const listen = () => {
+    const doc = frame.contentDocument;
+    if (!doc || doc === heard || doc.URL === 'about:blank') return;
+    heard = doc;
+    doc.addEventListener('click', onPageClick);
+    doc.addEventListener('keydown', e => { if (e.key === 'Escape') { markClosed(e); closeSitePage(); } });
+  };
+  const watch = () => { listen(); if (!heard && open === dlg) requestAnimationFrame(watch); };
   frame.addEventListener('load', () => {
     const doc = frame.contentDocument;
     // Not the page: offline, or a host that will not have it framed. By address, then.
     if (!doc?.querySelector('.pn')) { location.href = address; return; }
-    doc.addEventListener('click', onPageClick);
-    doc.addEventListener('keydown', e => { if (e.key === 'Escape') { markClosed(e); closeSitePage(); } });
+    listen();
     // A frame is told of no safe area, so it takes this window's.
     const fit = () => {
       for (const side of ['--safe-top', '--safe-right', '--safe-bottom', '--safe-left']) {
@@ -74,6 +83,7 @@ export function openSitePage(name: SitePage) {
   document.body.append(dlg);
   open = dlg;
   dlg.showModal();
+  watch();
   if (backIsNavigation()) {
     // Spread, so ui/board-path.ts still reads the board's level off the entry.
     history.pushState({ ...history.state, mbrdPage: true }, '');

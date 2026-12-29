@@ -341,6 +341,43 @@ test('a built-in wallpaper is edited as a copy, and is itself again when nothing
   expect(await chosen(app)).toBe('orange-1');
 });
 
+test('a chooser shut before the editor is ready opens no editor, and a built-in one chosen in it is no error', async ({ app }) => {
+  const tile = name => app.locator(`#wallpaper-picker [data-piece="${name}"]`).evaluate(t => t.click());
+  const onEdges = name => expect(app.locator(`#wallpaper .wp-side:not(.is-leaving) .wp-photo[src*="${name}"]`).first()).toBeAttached();
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+  await tile('orange-1');
+  await onEdges('orange-1');
+  await app.evaluate(() => {
+    document.querySelector('#wallpaper-picker .wp-edit').click();
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  await expect(app.locator('#wallpaper-picker')).toBeHidden();
+  await app.waitForTimeout(500); // the pictures' own fetch, which used to end in the editor
+  await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
+  expect(await customs(app)).toEqual([]);
+
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await expect(app.locator('#wallpaper-picker')).toHaveClass(/is-up/);
+  await app.locator('#wallpaper-picker .wp-edit').click();
+  await expect(app.locator('#wallpaper-editor > div:first-child button').first()).toBeAttached();
+  await tile('blue-1');
+  await onEdges('blue-1');
+  await expect(app.locator('#wallpaper-editor')).toHaveCount(0);
+});
+
+test('the toasts are back on the page after letters are made from the box', async ({ app }) => {
+  test.setTimeout(120_000);
+  await app.evaluate(() => window.mbrd.cmds.wallpaperChoose());
+  await app.locator('#wallpaper-picker .wp-box').click();
+  await add(app, await pictures(app, 1));
+  await expect(cuts(app)).toHaveCount(1, { timeout: 60_000 });
+  await app.locator('#cutouts-letters').click();
+  await expect(app.locator('#collage #toast')).toHaveCount(1);
+  await app.keyboard.press('Escape');
+  await expect(app.locator('body > #toast')).toHaveCount(1);
+});
+
 test('a right-click in the editor has a menu for the picture, and one for the empty board', async ({ app }) => {
   test.setTimeout(120_000);
   await edit(app, 2);
@@ -448,7 +485,7 @@ test('a picture that comes in while another is dragged is put in once that is le
     await expect(app.locator('#wallpaper-editor > div:first-child button')).toHaveCount(was.length + 1);
     expect(await customs(app)).toEqual([[1, was.length + 1]]);
     const now = (await parts(app)).find(p => p.asset === asset), before = was.find(p => p.asset === asset);
-    if (moves) expect(now.at).toBeTruthy(); else expect(now.at).toEqual(before.at);
+    if (moves) expect(now.at).not.toEqual(before.at); else expect(now.at).toEqual(before.at);
   }
 });
 

@@ -6,6 +6,15 @@ import { test, expect } from './harness.js';
 const mark = page => page.evaluate(() => { window.__sameLoad = true; });
 const same = page => page.evaluate(() => window.__sameLoad === true && !document.getElementById('splash'));
 
+test('Back works before the page has all of its fonts', async ({ app }) => {
+  await app.route('**/*.woff2', () => {}); // never answered, so the frame never says it has loaded
+  await mark(app);
+  await app.evaluate(() => document.querySelector('.side-foot a[href="patch"]').click());
+  await app.frameLocator('#site-page iframe').locator('.pn-row[href="/"]').click();
+  await expect(app.locator('#site-page')).toHaveCount(0);
+  expect(await same(app)).toBe(true);
+});
+
 for (const [name, title] of [['patch', 'Patch notes'], ['privacy', 'Privacy']]) {
   test(`${name}: every way back keeps the board`, async ({ app }) => {
     await mark(app);

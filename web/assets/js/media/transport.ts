@@ -97,6 +97,8 @@ export function clock(secs: number): string {
 
 /** Toast for a rejected play() — almost always the browser blocking autoplay, not a broken file. */
 export function reportPlayError(err: { name?: string } | null | undefined): void {
+  // Paused or given another file before it began: nothing went wrong.
+  if (err?.name === 'AbortError') return;
   toast(err && err.name === 'NotAllowedError'
     ? 'Your browser blocked playback. Allow audio for this site'
     : 'Could not play this file');

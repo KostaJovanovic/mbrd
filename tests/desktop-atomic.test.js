@@ -117,7 +117,7 @@ test('every board and store write goes through writeAtomic', () => {
   for (const file of ['files.ts', 'boards.ts', 'store.ts']) {
     const src = readFileSync(join(DESKTOP, file), 'utf8');
     assert.match(src, /import \{[^}]*\bwriteAtomic \} from '\.\/atomic\.mts';/, file);
-    assert.doesNotMatch(src, /\bwriteFile\(/, `${file} writes a file without the flush`);
+    assert.doesNotMatch(src, /\b(writeFile(Sync)?|createWriteStream)\(/,`${file} writes a file without the flush`);
   }
 });
 

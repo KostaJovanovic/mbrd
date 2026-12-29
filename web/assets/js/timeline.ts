@@ -46,6 +46,9 @@ export type Delta = {
   rest?: Record<string, [string, string]>,
 };
 
+/** A rule, and the layout it was run in: run again in the other, it would place that one's cards. */
+type Op = { name: string, params: Record<string, unknown>, mode: LayoutMode };
+
 /** One thing that was done, as data. */
 export type Step = {
   id: string,
@@ -59,7 +62,7 @@ export type Step = {
   broken?: boolean,
   /** The rule (name + params) for editable steps. Sealed steps have only `delta`;
    *  an op step also carries *why*, so changing a param re-runs the computation. */
-  op?: { name: string, params: Record<string, unknown> },
+  op?: Op,
   delta: Delta,
 };
 
@@ -495,14 +498,15 @@ export function registerOp(name: string, run: OpRunner) {
   OPS.set(name, run);
 }
 
-/** Whether a step can be edited, which is to say whether its rule is runnable. */
-export const stepEditable = (step: Step) => !!step.op && OPS.has(step.op.name);
+/** Whether a step can be edited, which is to say whether its rule is runnable here. */
+export const stepEditable = (step: Step) =>
+  !!step.op && step.op.mode === board.layoutMode && OPS.has(step.op.name);
 
 /** Op for the next commit. Narrow window: cleared on every recordStep(), committed or not. */
-let pendingOp: { name: string, params: Record<string, unknown> } | null = null;
+let pendingOp: Op | null = null;
 
 export function declareOp(name: string, params: Record<string, unknown>) {
-  pendingOp = { name, params };
+  pendingOp = { name, params, mode: board.layoutMode };
 }
 
 /** Withdraw a declaration whose change recorded nothing, or the next step
@@ -750,7 +754,7 @@ function runKey(label: string, delta: Delta, op: Step['op'] | null): string {
   if (sized || placed) for (const field of ['z', 'presnap', 'meta.loose']) fields.delete(field);
   // A rule keeps x and y apart, or Align top would replace the Align left before
   // it. Its cards are those it was given: a Rearrange leaves some where they were.
-  if (op) return `op:${op.name}|${Array.isArray(op.params.ids) ? key(op.params.ids.map(String)) : key(ids)}|${key(fields)}`;
+  if (op) return `op:${op.name}|${op.mode}|${Array.isArray(op.params.ids) ? key(op.params.ids.map(String)) : key(ids)}|${key(fields)}`;
   if (sized || placed) {
     for (const field of ['x', 'y', 'w', 'h']) fields.delete(field);
     fields.add(sized ? 'size' : 'place');
@@ -916,6 +920,14 @@ export function deleteStepUndoably(index: number): (() => boolean) | null {
   };
 }
 
+/** The steps changed and the board did not, which no board event says to a save.
+ *  Before 'history', which asks for that save. */
+function ledgerChanged() {
+  markDirty();
+  bus.emit('timeline');
+  bus.emit('history');
+}
+
 /** Delete every step past the marker; returns how many. */
 export function deleteAhead(): number {
   if (stale || at >= steps.length) return 0;
@@ -925,8 +937,7 @@ export function deleteAhead(): number {
   // Redo would run a step that is gone. Undo goes too: the dropper takes both.
   dropStacks?.();
   forgetBytes();
-  markDirty();
-  bus.emit('history');
+  ledgerChanged();
   return went;
 }
 
@@ -969,7 +980,7 @@ export function trimTimeline(now = Date.now()): number {
   const count = trimmable(now);
   if (count <= 0) return 0;
   foldOldest(count);
-  bus.emit('history');
+  ledgerChanged();
   return count;
 }
 
@@ -1096,7 +1107,7 @@ export function goTo(target: number): boolean {
 export function editStep(index: number, params: Record<string, unknown>): boolean {
   const step = steps[index];
   if (!step || !stepEditable(step)) return false;
-  step.op = { name: step.op!.name, params: { ...step.op!.params, ...params } };
+  step.op = { ...step.op!, params:{ ...step.op!.params, ...params } };
   rebuildFrom(index);
   return true;
 }
@@ -1162,7 +1173,7 @@ export function nameStep(name: unknown, index = at - 1): boolean {
   const trimmed = name.trim().slice(0, 120);
   if (trimmed) step.name = trimmed;
   else delete step.name;
-  bus.emit('history');
+  ledgerChanged();
   return true;
 }
 

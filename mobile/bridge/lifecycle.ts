@@ -5,6 +5,7 @@
 import type { HandedFile } from '../../web/assets/js/platform/electron.ts';
 import { hand, type Picked } from './files.ts';
 import { call, listen } from './native.ts';
+import { sharedText } from './shared-text.ts';
 
 /** What MbrdShell.deliver() sends: files by token, or the text of a share. */
 interface Delivery {
@@ -12,12 +13,9 @@ interface Delivery {
   text?: string;
 }
 
-/** Shared text as a file. A link becomes a Windows internet shortcut, which
- *  import/drop.ts turns into a link card. Other text stays text. */
 function textFile(text: string): HandedFile {
-  const url = /https?:\/\/\S+/i.exec(text)?.[0];
-  const body = url ? `[InternetShortcut]\r\nURL=${url}\r\n` : text;
-  return { name: url ? 'Shared link.url' : 'Shared text.txt', path: '', data: new TextEncoder().encode(body).buffer };
+  const { name, body } = sharedText(text);
+  return { name, path: '', data: new TextEncoder().encode(body).buffer };
 }
 
 /** MbrdShell retains the event until this listens (a cold start). */
@@ -73,8 +71,8 @@ export function setDocument({ path }: { path: string | null }): void {
 
 /** A phone does not close, it pauses (MbrdShell.handleOnPause), and may be
  *  killed after. So the flush the desktop runs before a close runs here. */
-export function onClose(fn: () => Promise<void>): void {
-  listen('MbrdShell', 'pause', () => { void fn(); });
+export function onClose(fn: (staying: boolean) => Promise<boolean>): void {
+  listen('MbrdShell', 'pause', () => { void fn(true); });
 }
 
 let back: (() => boolean) | null = null;

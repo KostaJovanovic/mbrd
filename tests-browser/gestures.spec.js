@@ -44,6 +44,22 @@ test('Alt-drag leaves the card and drops a copy, undone in one step', async ({ a
   expect((await items(app)).length).toBe(before);
 });
 
+test('an undo in the middle of an Alt-drag takes the copy only', async ({ app }) => {
+  const id = await sticker(app, -100, -150);
+  const other = await sticker(app, 250, -150);
+  const at = await toClient(app, -100, -150);
+  await app.keyboard.down('Alt');
+  await app.mouse.move(at.x, at.y);
+  await app.mouse.down();
+  await app.mouse.move(at.x + 150, at.y, { steps: 6 });
+  await cmd(app, 'undo');
+  await app.mouse.move(at.x + 180, at.y, { steps: 3 });
+  await app.mouse.up();
+  await app.keyboard.up('Alt');
+  await frames(app);
+  expect((await items(app)).filter(it => it.type === 'sticker').map(it => it.id)).toEqual([id, other]);
+});
+
 test('a shift-drag over empty board selects what it encloses', async ({ app }) => {
   const a = await sticker(app, -250, -200);
   const b = await sticker(app, -100, -200);

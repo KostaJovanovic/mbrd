@@ -20,10 +20,14 @@ import { cloudProviders } from '../web/assets/js/storage/cloud/cloud.ts';
 import { keepAll, setKeepAll } from '../web/assets/js/storage/cloud/sync.ts';
 import { ARRANGEMENTS, SORTS } from '../web/assets/js/arrange/arrangements.ts';
 import { STICKERS } from '../web/assets/js/stickers/catalogue.ts';
-import { connMeta } from '../web/assets/js/board-model.ts';
+import { connMeta, TRASH_LIMIT } from '../web/assets/js/board-model.ts';
+import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
+import { libraryIndex, putLibraryBoard } from '../web/assets/js/storage/library.ts';
+import { memoryStore } from './helpers.js';
 import { lineMeta } from '../web/assets/js/ui/mcp-cards.ts';
 import {
   addItems, asOneStep, board, loadBoard, redo, renameItem, timelineSteps, undo, addConnections, lastCommand,
+  commit, serializeBoard, setTour, timelineStale,
 } from '../web/assets/js/state.ts';
 
 const META = 'io.modelcontextprotocol/';
@@ -216,7 +220,7 @@ test('an AI app can name a picture, and nothing hidden, foreign or secret', asyn
 });
 
 /** The page's half with a person who presses `press` at every question. */
-function askedPerson(t, press) {
+function askedPerson(t, press, cmds = {}) {
   const asked = [], elements = new Map();
   const element = id => {
     if (!elements.has(id)) {
@@ -243,9 +247,9 @@ function askedPerson(t, press) {
     createElement: () => ({}), querySelectorAll: () => [], documentElement: { style: {}, dataset: {} },
   };
   let call;
-  initMcp({ link: { onCall: fn => { call = fn; }, onCancel() {}, attention() {} }, vp: {}, cmds: {}, started: Promise.resolve() });
+  initMcp({ link: { onCall: fn => { call = fn; }, onCancel() {}, attention() {} }, vp: {}, cmds, started: Promise.resolve() });
   let id = 0;
-  return { asked, run: (tool, args) => call({ id: String(++id), tool, args, files: {} }) };
+  return { asked, run: (tool, args, more) => call({ id: String(++id), tool, args, files: {}, ...more }) };
 }
 
 test('turning on "Keep all boards in Drive" waits for the person', async t => {
@@ -281,6 +285,67 @@ test('the question before an undo says how many steps it takes back', async t =>
   assert.equal(board.items.filter(it => it.type === 'note').length, 0);
 });
 
+test('every question to the person is asked, and a no changes nothing', async t => {
+  setStoreBackend(memoryStore());
+  t.after(() => setStoreBackend(null));
+  await putLibraryBoard('brd-other', new Blob(['x']), { title: 'Other', at: 1 });
+  const note = (id, x = 0) => ({ id, type: 'note', x, y: 0, w: 160, h: 160, z: 2, meta: { text: id } });
+  const held = Array.from({ length: TRASH_LIMIT - 1 }, (_, i) => ({ item: note(`old${i}`), at: i }));
+  const add = () => addItems([{ type: 'note', w: 160, h: 160, x: 0, y: 900, meta: { text: 'mine' } }], 'Add note');
+  const cases = [
+    { tool: 'delete_board', args: { id: 'brd-other' }, says: /delete “Other”/ },
+    // One picture, and the two notes stuck to it go with it.
+    { tool: 'delete_cards', args: { ids: ['host'] }, says: /the 2 oldest cards in it are deleted for good/,
+      doc: { items: [{ ...note('host'), type: 'image', w: 900, h: 900, z: 1, meta: {} }, note('a', -200), note('b', 200)], trash: held } },
+    { tool: 'empty_bin', args: {}, says: /empty the bin/, doc: { items: [], trash: held } },
+    { tool: 'undo', args: {}, says: /undo your work/, before: add },
+    { tool: 'delete_history', args: {}, says: /history/, before: add },
+    { tool: 'export_board', args: { format: 'mbrd', path: '/old.mbrd' }, exists: true, says: /write over a file/ },
+    { tool: 'cloud', args: { action: 'share_link' }, says: /share this board/ },
+    { tool: 'cloud', args: { action: 'sync' }, says: /send this board to Google Drive/ },
+    { tool: 'cloud', args: { action: 'sync_now' }, says: /send this board to Google Drive/ },
+  ];
+  const source = await readFile(new URL('../web/assets/js/ui/mcp.ts', import.meta.url), 'utf8');
+  // sync and sync_now share one question, and "Keep all boards in Drive" has a test of its own.
+  assert.equal(source.match(/\bapprove\('|\bapprove\(`/g).length, cases.length, 'a question with no case here');
+  for (const { tool, args, says, doc, before, exists } of cases) {
+    loadBoard({ title: 'Mine', items: [], ...doc });
+    before?.();
+    const did = [];
+    const { asked, run } = askedPerson(t, 'ask-cancel', new Proxy({}, { get: (_, name) => async () => { did.push(name); } }));
+    const state = async () => JSON.stringify([serializeBoard(), await libraryIndex()]);
+    const was = await state();
+    const answer = await run(tool, args, { exists });
+    assert.equal(asked.length, 1, `${tool} did not ask`);
+    assert.match(asked[0], says);
+    assert.equal(answer.isError, true, tool);
+    assert.equal(await state(), was, `${tool} changed something`);
+    assert.deepEqual(did, [], tool);
+    assert.equal(answer.file, undefined);
+  }
+});
+
+test('a change by hand after an AI\'s does not become the AI\'s to undo', async t => {
+  loadBoard({ title: 'Tour', items: [{ id: 'a', type: 'note', x: 0, y: 0, w: 160, h: 160, z: 1, meta: { text: 'a' } }] });
+  const { asked, run } = askedPerson(t, 'ask-cancel');
+  assert.ok(!(await run('set_tour', { stops: [{ cards: ['a'] }] })).isError);
+  commit('Clear the tour', () => setTour([]), () => {});
+  assert.equal((await run('undo', {})).isError, true);
+  assert.equal(asked.length, 1);
+});
+
+test('go_to_step refuses a history that does not match the board', async t => {
+  loadBoard({ title: 'Stale', items: [] });
+  addItems([{ type: 'note', w: 160, h: 160, x: 0, y: 0, meta: { text: 'known' } }], 'Add note');
+  const doc = serializeBoard();
+  doc.items = [...doc.items, { ...doc.items.find(it => it.type === 'note'), id: 'unseen', x: 900 }];
+  loadBoard(doc);
+  assert.equal(timelineStale(), true);
+  const { run } = askedPerson(t, 'ask-cancel');
+  assert.match((await run('go_to_step', { step: 0 })).content[0].text, /does not match/);
+  assert.ok(board.items.some(it => it.id === 'unseen'));
+});
+
 test('one call is one undo step and one step of the history', () => {
   loadBoard({ title: 'One step', items: [] });
   addItems([{ type: 'note', w: 160, h: 160, x: 0, y: 0, meta: { text: 'mine' } }], 'Add note');
@@ -307,7 +372,18 @@ test('one call is one undo step and one step of the history', () => {
 
   // A command that landed before the work began is taken in, and one before it is not.
   const landed = (addItems([{ type: 'note', w: 160, h: 160, x: 0, y: 900, meta: { text: 'file' } }]), lastCommand());
-  asOneStep('AI: add 1 card', () => renameItem(board.items.at(-1).id, 'from a file'), landed);
+  asOneStep('AI: add 1 card', () => renameItem(board.items.at(-1).id, 'from a file'), [landed]);
+  undo();
+  assert.equal(JSON.stringify(board.items), after);
+  // Two of them with an edit by hand between: only what is above the edit is taken in.
+  const land = text => (addItems([{ type: 'note', w: 160, h: 160, x: 0, y: 900, meta: { text } }]), lastCommand());
+  const photos = land('photographs');
+  renameItem(mine, 'by hand');
+  asOneStep('AI: add 2 cards', () => renameItem(board.items.at(-1).id, 'from a file'), [photos, land('the rest')]);
+  undo();
+  assert.equal(board.items.find(it => it.id === mine).name, 'by hand', 'the person\'s edit went with the AI\'s');
+  assert.ok(board.items.some(it => it.meta.text === 'photographs'));
+  undo();
   undo();
   assert.equal(JSON.stringify(board.items), after);
   // Nothing done is nothing recorded.

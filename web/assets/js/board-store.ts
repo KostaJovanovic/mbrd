@@ -28,6 +28,9 @@ export type BusEvents = {
   'trash:full': void,
   'trash:purged': { items: number, bytes: number },
   history: void,
+  /** The Timeline was changed and the board was not: a step named, some folded in
+   *  or deleted. For the saves, which count the board's own events. */
+  timeline: void,
   /** An undo or redo ran, and what it was (history.ts) - for ui/hud.ts to say. */
   'history:moved': { undo: boolean, label: string },
   /** Select these cards and bring them into view - main.ts answers it, for a

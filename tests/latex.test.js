@@ -242,6 +242,10 @@ test('a picture comes from the board when the option finds it, and is named when
   assert.match(f.textContent, /missing/);
 });
 
+test('a NUL in the file is not taken for a listing, which would be read for ever', async () => {
+  for (const mark of ['V', 'v', 'V0', 'v0']) assert.match((await render(`hello \u0000${mark} world`)).textContent, /hello .* world/);
+});
+
 test('anything at all reads without throwing', async () => {
   for (const src of [undefined, null, 42, '', '\\', '{', '}', '\\begin{', '\\end{document}', '$', '$$', '\\[', '\\verb', '\\begin{tabular}', '%'.repeat(10), '\\newcommand', '\\def\\x']) {
     await render(src);

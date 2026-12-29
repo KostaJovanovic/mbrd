@@ -8,7 +8,7 @@ import {
   board, addItems, removeItems, restoreItems, renameItem, undo, redo, byId,
   setBoardMode, snapshotGeom, commitGeom, lastCommand, takeBack, loadBoard,
   historyDepth, historyState, renameBoard, commitHeader, setSetting, commitAppearance,
-  serializeBoard, snapMove,
+  serializeBoard, snapMove, deleteTimeline,
 } from '../web/assets/js/state.ts';
 import {
   timelineSteps, timelineAt, timelineStale, timelineHashes, replayTo, goTo,
@@ -590,6 +590,24 @@ test('Undo does not take away a card the history never saw', () => {
   assert.ok(byId('unseen'));
 });
 
+test('a history that is locked for good can be used this session, and started again', () => {
+  openForeign();
+  move('unseen', 50, 0);
+  assert.equal(byId('unseen').x, 950);
+  assert.equal(undo(), true, 'what was done since the open can be taken back');
+  assert.equal(byId('unseen').x, 900);
+  assert.equal(redo(), true);
+  // Delete timeline, the one row the menu keeps for it.
+  deleteTimeline();
+  assert.equal(timelineStale(), false);
+  move('unseen', 50, 0);
+  loadBoard(JSON.parse(JSON.stringify(serializeBoard())));
+  assert.equal(timelineStale(), false);
+  assert.equal(timelineSteps().length, 1);
+  assert.equal(undo(), true);
+  assert.equal(byId('unseen').x, 950);
+});
+
 /** docFingerprint() as builds up to 1.0.38 signed a board: every key of `meta`. */
 function oldSign(doc) {
   let h = 0x811c9dc5;
@@ -752,6 +770,24 @@ function nudgeTo(id, to) {
   item.x = to;
   commitGeom('Nudge', before, [id]);
 }
+
+test('a rule is run again only in the layout it was run in', () => {
+  const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 500, y: 300 })]);
+  shiftTo(a.id, 1000);
+  const index = timelineSteps().length - 1;
+  setBoardMode('mobile');
+  assert.equal(stepEditable(timelineSteps()[index]), false);
+  assert.equal(editStep(index, { to: -50 }), false);
+  // A rule here does not fold into the one from the canvas, and editing it
+  // lays the canvas one as it was.
+  shiftTo(a.id, 40);
+  shiftTo(b.id, 30);
+  assert.equal(timelineSteps().length, index + 3);
+  assert.equal(editStep(index + 1, { to: 60 }), true);
+  setBoardMode('desktop');
+  assert.equal(byId(a.id).x, 1000);
+  assert.equal(stepEditable(timelineSteps()[index]), true);
+});
 
 test('a step that carries a rule says so', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);

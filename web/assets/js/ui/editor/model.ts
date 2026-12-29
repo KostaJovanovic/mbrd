@@ -30,8 +30,9 @@ export type Level = 1 | 2 | 3 | 4 | 5 | 6;
 /** A count of `#` as a heading level, held to the six there are. */
 export const toLevel = (n: number): Level => (n <= 1 ? 1 : n >= 6 ? 6 : n === 2 ? 2 : n === 3 ? 3 : n === 4 ? 4 : 5);
 
-/** `before` is the blank lines above a block in its file, kept so an untouched stretch keeps its spacing. */
-type Base = { before: string[] };
+/** `before` is the blank lines above a block in its file, kept so an untouched stretch keeps its spacing.
+ *  `was` is the block as its file had it, so an edited one keeps the lines nobody touched (markdown.ts). */
+type Base = { before: string[], was?: Block };
 type Para= Base & { kind: 'p', runs: Run[] };
 export type Heading = Base & { kind: 'h', level: Level, runs: Run[] };
 export type ListItem = Base & {
@@ -45,6 +46,8 @@ export type Quote = Base & { kind: 'quote', runs: Run[] };
 /** A screenplay's elements (fountain.ts). A page break is a rule. */
 export type SceneEl = 'scene' | 'action' | 'character' | 'paren' | 'dialogue' | 'transition'
   | 'centered' | 'lyric' | 'section' | 'synopsis' | 'note';
+/** Elements written in capitals: what is typed into one is capitalised as it goes. */
+export const CAPS: ReadonlySet<SceneEl> = new Set<SceneEl>(['scene', 'character', 'transition']);
 /** One line of a screenplay. `dual` is a character speaking beside the one before; `level` a section's depth. */
 export type Screen = Base & { kind: 'sp', el: SceneEl, dual: boolean, level: number, runs: Run[] };
 type TextBlock = Para | Heading | ListItem | Quote | Screen;
@@ -271,7 +274,7 @@ const beforeAfter = (prev: Block | undefined, next: Block): string[] =>
  */
 export function insertText(doc: Doc, from: Pos, to: Pos, text: string, marks?: Marks): Edit {
   if (doc.plain && text.includes('\n')) {
-    let e = deleteRange(doc, from, to);
+    let e = deleteRange(doc, ...reach(doc, from, to));
     const lines = text.split('\n');
     lines.forEach((line, n) => {
       if (n) e = splitBlock(e.doc, e.from, e.from);
@@ -279,10 +282,11 @@ export function insertText(doc: Doc, from: Pos, to: Pos, text: string, marks?: M
     });
     return e;
   }
-  const cut = deleteRange(doc, from, to);
+  if (!text) return deleteRange(doc, from, to);
+  const cut = deleteRange(doc, ...reach(doc, from, to));
   const at = cut.from;
   const b = cut.doc.blocks[at.b];
-  if (!text || !b) return cut;
+  if (!b) return cut;
   if (b.kind === 'code') {
     const next = { ...b, text: b.text.slice(0, at.o) + text + b.text.slice(at.o) };
     return caret(splice(cut.doc, at.b, 1, next), { b: at.b, o: at.o + text.length });
@@ -298,12 +302,34 @@ export function insertText(doc: Doc, from: Pos, to: Pos, text: string, marks?: M
   return caret(splice(cut.doc, at.b, 1, next), { b: at.b, o: at.o + text.length });
 }
 
+/**
+ * The range in reading order, without a block it only touches the start of: a
+ * triple click and Shift+Down select up to there, and mean the lines above.
+ * Words joined on to from the middle of a line are the exception.
+ */
+export function reach(doc: Doc, p: Pos, q: Pos): [Pos, Pos] {
+  const [a, z] = ordered(p, q);
+  const A = doc.blocks[a.b], Z = doc.blocks[z.b];
+  if (z.o || z.b === a.b || !A || !Z) return [a, z];
+  const joins = a.o > 0 && (Z.kind === 'p' || (Z.kind === 'sp' && A.kind === 'sp' && Z.el === A.el));
+  return [a, joins ? z : { b: z.b - 1, o: blockLen(doc.blocks[z.b - 1]) }];
+}
+
 /** Everything between two positions removed. Blocks the range swallows whole go. */
 export function deleteRange(doc: Doc, p: Pos, q: Pos): Edit {
-  const [a, z] = ordered(p, q);
-  if (samePos(a, z)) return caret(doc, a);
-  const A = doc.blocks[a.b], Z = doc.blocks[z.b];
-  if (!A || !Z) return caret(doc, a);
+  const [a, end] = ordered(p, q);
+  if (samePos(a, end)) return caret(doc, a);
+  const A = doc.blocks[a.b], next = doc.blocks[end.b];
+  if (!A || !next) return caret(doc, a);
+  if (!a.o && !end.o && !isAtom(next)) {
+    // Whole lines: they go, and the block after them stays as it is.
+    const kept = next.before.length || !A.before.length ? next : { ...next, before: A.before };
+    return caret(splice(doc, a.b, end.b - a.b + 1, kept), a);
+  }
+  // Only the line break before a block is a wish to join it.
+  const short = reach(doc, a, end)[1];
+  const z = samePos(a, short) ? end : short;
+  const Z = doc.blocks[z.b];
   if (a.b === z.b) {
     if (isAtom(A)) return caret(doc, a);
     const [head] = cutRuns(contentOf(A), a.o);
@@ -341,7 +367,7 @@ export function deleteRange(doc: Doc, p: Pos, q: Pos): Edit {
  * item or quote is where a list or a quote ends, so Enter there steps out of it.
  */
 export function splitBlock(doc: Doc, from: Pos, to: Pos): Edit {
-  const cut = deleteRange(doc, from, to);
+  const cut = deleteRange(doc, ...reach(doc, from, to));
   const at = cut.from;
   const d = cut.doc;
   const b = d.blocks[at.b];
@@ -413,7 +439,7 @@ export function joinForward(doc: Doc, at: Pos): Edit | null {
  * into the middle of a line should read.
  */
 export function insertBlocks(doc: Doc, from: Pos, to: Pos, piece: Block[]): Edit {
-  const cut = deleteRange(doc, from, to);
+  const cut = deleteRange(doc, ...reach(doc, from, to));
   const at = cut.from;
   const d = cut.doc;
   const b = d.blocks[at.b];
@@ -449,7 +475,7 @@ export function insertBlocks(doc: Doc, from: Pos, to: Pos, piece: Block[]): Edit
  * Part of one block is its words, without the heading or item they came from.
  */
 export function sliceDoc(doc: Doc, from: Pos, to: Pos): Doc {
-  const [a, z] = ordered(from, to);
+  const [a, z] = reach(doc, from, to);
   const blocks: Block[] = [];
   for (const n of blocksIn(a, z)) {
     const b = doc.blocks[n];
@@ -511,7 +537,7 @@ export function toggleMark(doc: Doc, from: Pos, to: Pos, key: MarkKey): Edit {
 
 /** Every text block in the selection passed through `fn`. */
 function mapBlocks(doc: Doc, from: Pos, to: Pos, fn: (b: TextBlock) => TextBlock): Edit {
-  const [a, z] = ordered(from, to);
+  const [a, z] = reach(doc, from, to);
   const blocks = doc.blocks.slice();
   for (const n of blocksIn(a, z)) {
     const b = blocks[n];
@@ -521,7 +547,7 @@ function mapBlocks(doc: Doc, from: Pos, to: Pos, fn: (b: TextBlock) => TextBlock
 }
 
 const textBlocksIn = (doc: Doc, from: Pos, to: Pos) => {
-  const [a, z] = ordered(from, to);
+  const [a, z] = reach(doc, from, to);
   return blocksIn(a, z).map(n => doc.blocks[n]).filter(isText);
 };
 
@@ -537,7 +563,7 @@ export function toggleList(doc: Doc, from: Pos, to: Pos, list: ListKind): Edit {
   if (doc.plain) return { doc, from, to };
   const all = textBlocksIn(doc, from, to).every(b => b.kind === 'li' && b.list === list);
   const out = mapBlocks(doc, from, to, b => retype(b, all ? { kind: 'p' } : { kind: 'li', list }));
-  const [a, z] = ordered(from, to);
+  const [a, z] = reach(doc, from, to);
   return { ...out, doc: tightenLists(out.doc, a.b, z.b + 1) };
 }
 
@@ -715,8 +741,10 @@ export function findAll(doc: Doc, query: string): Match[] {
 }
 
 /** One match replaced, in the look of its first character. */
-export function replaceMatch(doc: Doc, m: Match, text: string): Edit {
+export function replaceMatch(doc: Doc, m: Match, words: string): Edit {
   const b = doc.blocks[m.b];
+  // A name or a scene heading stays in capitals, as it does while it is typed.
+  const text = b.kind === 'sp' && CAPS.has(b.el) ? words.toUpperCase() : words;
   const look = isText(b) ? marksOf(sliceRuns(b.runs, m.from, m.to)[0] ?? {}) : undefined;
   return insertText(doc, { b: m.b, o: m.from }, { b: m.b, o: m.to }, text, look);
 }

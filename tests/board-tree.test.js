@@ -13,7 +13,8 @@ import {
   board, loadBoard, serializeBoard, enterBoard, leaveBoard, fileTitle, setFileTitle,
   isDirty, markDirty, renameBoard, undo, newChildBoard, childOf, childFace,
   duplicateItems, copyItems, pasteItems, moveIntoBoard, moveUpLevel, putInNewBoard,
-  setAppearance, followsLook, setFollowsLook, claimLook,
+  setAppearance, followsLook, setFollowsLook, claimLook, addItems, removeItems, renameItem, emptyTrash,
+  redo, goTo, deleteTimeline, timelineSteps, timelineStale,
 } from '../web/assets/js/state.ts';
 
 const doc = (title, items = []) => ({ title, items, trash: [] });
@@ -140,6 +141,8 @@ test('a new board inside is one step, and a save leaves out a child whose card w
   leaveBoard();
   undo();
   assert.equal(board.items.some(i => i.type === 'board'), false);
+  assert.deepEqual(Object.keys(serializeBoard().boards), [id], 'Redo can still bring its card back');
+  deleteTimeline();
   assert.equal('boards' in serializeBoard(), false);
   assert.equal(childOf({ type: 'image', meta: { board: id } }), null, 'only a board card opens a board');
 });
@@ -148,6 +151,63 @@ const note = (id, x = 0, y = 0) => ({
   id, type: 'note', name: id, x, y, w: 120, h: 100, meta: { text: id },
 });
 const names = () => board.items.filter(i => i.type !== 'title').map(i => i.name).sort();
+const reopen = () => loadBoard(JSON.parse(JSON.stringify(serializeBoard())));
+
+test('a board inside whose card was undone is whole again after a reopen and Redo', () => {
+  loadBoard({ title: 'Kitchen', items: [] });
+  const id = childOf(newChildBoard({ x: 0, y: 0 }));
+  enterBoard(id);
+  addItems([note('kept')]);
+  leaveBoard();
+  undo();
+  reopen();
+  assert.equal(redo(), true);
+  assert.deepEqual(childFace(childOf(board.items.find(i => i.type === 'board'))), { thumb: null, count: 1 });
+});
+
+test('a board inside goes with an emptied bin, history or not', () => {
+  loadBoard({ title: 'Kitchen', items: [] });
+  const made = newChildBoard({ x: 0, y: 0 });
+  removeItems([made.id]);
+  assert.deepEqual(Object.keys(serializeBoard().boards), [childOf(made)]);
+  emptyTrash();
+  assert.equal('boards' in serializeBoard(), false);
+  undo();
+  assert.deepEqual(Object.keys(serializeBoard().boards), [childOf(made)], 'and is back with its entry');
+});
+
+test('a card renamed from above renames the past of its board too', () => {
+  loadBoard({ title: 'Kitchen', items: [] });
+  const made = newChildBoard({ x: 0, y: 0 });
+  const id = childOf(made);
+  enterBoard(id);
+  addItems([note('n')]);
+  leaveBoard();
+  renameItem(made.id, 'Holiday');
+  enterBoard(id);
+  assert.equal(board.title, 'Holiday');
+  goTo(0);
+  goTo(1);
+  assert.equal(board.title, 'Holiday');
+  leaveBoard();
+  assert.equal(board.items.find(i => i.type === 'board').name, 'Holiday');
+});
+
+test('a copied board starts a history of its own when that names other boards', () => {
+  loadBoard({ title: 'Kitchen', items: [] });
+  const made = newChildBoard({ x: 0, y: 0 });
+  enterBoard(childOf(made));
+  newChildBoard({ x: 0, y: 0 });
+  leaveBoard();
+  const [copy] = duplicateItems([made.id]);
+  enterBoard(childOf(copy));
+  assert.equal(timelineStale(), false);
+  assert.equal(timelineSteps().length, 0);
+  leaveBoard();
+  enterBoard(childOf(made));
+  assert.equal(timelineSteps().length, 1, 'the first one keeps its own');
+  leaveBoard();
+});
 
 test('a board card copied is a board copied, every level down', () => {
   loadBoard({

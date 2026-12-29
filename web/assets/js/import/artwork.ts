@@ -1,4 +1,4 @@
-// Audio cover art, tags and duration from ID3v2, MP4 atoms and FLAC blocks, all
+// Audio cover art, tags and duration from ID3v2, MP4, FLAC, Ogg and WAV, all
 // through Blob.slice(). Every path returns null on failure.
 
 import { extOf } from '../util.ts';
@@ -31,10 +31,12 @@ const MAX_ATOMS = 4096;
 /** Extract the embedded cover art as a File, or null. */
 export async function coverArt(file: Blob, lift = false): Promise<File | null> {
   try {
+    file = await id3Chunk(file) ?? file;
     const head = await bytes(file, 0, 16);
     const data = isID3(head) ? await id3Art(file, head, lift)
                : isFLAC(head) ? await flacArt(file, lift)
                : isMP4(head) ? await mp4Art(file, lift)
+               : isOgg(head) ? oggArt(await oggTags(file))
                : null;
     if (!data || !data.length) return null;
     if (!lift && data.length > MAX_ART) throw oversize('cover-art', artTooBig(data.length));
@@ -55,12 +57,15 @@ export const mayHaveArt = (name: string) =>
   ['mp3', 'm4a', 'm4b', 'mp4', 'aac', 'alac', 'flac'].includes(extOf(name));
 
 /** Tags as Vorbis pairs - Vorbis keys because Opus writes Vorbis comment headers. */
-export async function audioTags(file: Blob): Promise<TagPair[]> {
+export async function audioTags(file: Blob, lift = false): Promise<TagPair[]> {
   try {
+    file = await id3Chunk(file) ?? file;
     const head = await bytes(file, 0, 16);
-    const pairs = isID3(head) ? await id3Tags(file, head)
+    const pairs = isID3(head) ? await id3Tags(file, head, lift)
                 : isFLAC(head) ? await flacTags(file)
                 : isMP4(head) ? await mp4Tags(file)
+                : isOgg(head) ? await oggTags(file)
+                : isWave(head) ? await wavTags(file)
                 : null;
     return clean(pairs);
   } catch {
@@ -78,7 +83,7 @@ function clean(pairs: TagPair[] | null): TagPair[] {
   for (const [key, value] of pairs || []) {
     const k = String(key || '').toUpperCase();
     // '=' is the Vorbis separator; keys must be ASCII printable per spec.
-    if (!/^[A-Z0-9_-]{1,32}$/.test(k) || seen.has(k)) continue;
+    if (!/^[A-Z0-9_-]{1,32}$/.test(k) || k === PICTURE_KEY || seen.has(k)) continue;
     const v = String(value || '').replace(/\0/g, '').trim().slice(0, MAX_TAG);
     if (!v) continue;
     seen.add(k);
@@ -200,9 +205,9 @@ const ID3_TAGS: Record<string, string> = {
   TDRC: 'DATE', TYER: 'DATE', TYE: 'DATE',
 };
 
-async function id3Tags(file: Blob, head: Bytes): Promise<TagPair[]> {
+async function id3Tags(file: Blob, head: Bytes, lift: boolean): Promise<TagPair[]> {
   // Oversized tag → no tags (not worth asking about for just a title).
-  const tag = await id3Body(file, head).catch(err => {
+  const tag = await id3Body(file, head, lift).catch(err => {
     if (isOversize(err)) return null;
     throw err;
   });
@@ -338,6 +343,97 @@ function readFlacPicture(b: Bytes): Bytes | null {
   const dataLen = be32(b, at); at += 4;
   if (at + dataLen > b.length) return null;
   return b.subarray(at, at + dataLen);
+}
+
+// ---------------------------------------------------------------------------
+// Ogg  -  .ogg, .opus: the comments are the stream's second packet
+// ---------------------------------------------------------------------------
+
+const isOgg = (h: Bytes) => ascii(h, 0, 4) === 'OggS';
+
+/** Where a Vorbis comment keeps a picture: a FLAC picture block, in base64. */
+const PICTURE_KEY = 'METADATA_BLOCK_PICTURE';
+
+async function oggTags(file: Blob): Promise<TagPair[]> {
+  const parts: Bytes[] = [];
+  let at = 0, packet = 0, stream = -1;
+  for (let n = 0; n < MAX_ATOMS; n++) {
+    const head = await bytes(file, at, 27 + 255);
+    if (head.length < 28 || !isOgg(head)) return [];
+    const laces = head.subarray(27, 27 + head[26]);
+    const size = laces.reduce((sum, v) => sum + v, 0);
+    const body = await bytes(file, at + 27 + laces.length, size);
+    at += 27 + laces.length + size;
+    // Another stream's page can stand between.
+    if (stream < 0) stream = le32(head, 14);
+    if (le32(head, 14) !== stream) continue;
+    let from = 0, end = 0;
+    for (const lace of laces) {
+      end += lace;
+      if (lace === 255) continue;                  // the packet goes on
+      if (packet++ === 1) {
+        const all = new Uint8Array(await new Blob([...parts, body.subarray(from, end)]).arrayBuffer());
+        return readVorbis(all.subarray(ascii(all, 0, 8) === 'OpusTags' ? 8 : ascii(all, 1, 6) === 'vorbis' ? 7 : 4));
+      }
+      from = end;
+    }
+    if (packet === 1) parts.push(body.subarray(from));
+  }
+  return [];
+}
+
+function oggArt(pairs: TagPair[]): Bytes | null {
+  const block = pairs.find(([key]) => key.toUpperCase() === PICTURE_KEY)?.[1];
+  return block ? readFlacPicture(Uint8Array.from(atob(block), c => c.charCodeAt(0))) : null;
+}
+
+// ---------------------------------------------------------------------------
+// WAV and AIFF  -  an ID3 tag in a chunk of its own, or a WAV's LIST INFO
+// ---------------------------------------------------------------------------
+
+const isWave = (h: Bytes) => ascii(h, 0, 4) === 'RIFF' && ascii(h, 8, 4) === 'WAVE';
+const isAiff = (h: Bytes) => ascii(h, 0, 4) === 'FORM' && /^AIF[FC]$/.test(ascii(h, 8, 4));
+
+/** The body of the first chunk `is` answers yes to, asked with its 12 first bytes. */
+async function chunkOf(file: Blob, big: boolean, is: (head: Bytes) => boolean): Promise<Blob | null> {
+  let at = 12;
+  for (let n = 0; n < MAX_ATOMS; n++) {
+    const head = await bytes(file, at, 12);
+    if (head.length < 8) return null;
+    const size = (big ? be32 : le32)(head, 4);
+    if (is(head)) return file.slice(at + 8, at + 8 + size);
+    at += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+async function id3Chunk(file: Blob): Promise<Blob | null> {
+  const head = await bytes(file, 0, 12);
+  return isWave(head) || isAiff(head)
+    ? chunkOf(file, isAiff(head), h => ascii(h, 0, 4).toUpperCase() === 'ID3 ') : null;
+}
+
+const WAV_TAGS: Record<string, string> = {
+  INAM: 'TITLE', IART: 'ARTIST', IPRD: 'ALBUM', ICRD: 'DATE', IGNR: 'GENRE', ITRK: 'TRACKNUMBER',
+};
+
+async function wavTags(file: Blob): Promise<TagPair[]> {
+  const list = await chunkOf(file, false, h => ascii(h, 0, 4) === 'LIST' && ascii(h, 8, 4) === 'INFO');
+  const b = list ? await bytes(list, 4, MAX_COMMENT) : new Uint8Array(0);
+  const out: TagPair[] = [];
+  for (let at = 0; at + 8 <= b.length;) {
+    const key = WAV_TAGS[ascii(b, at, 4)];
+    const len = le32(b, at + 4);
+    const text = b.subarray(at + 8, at + 8 + len);
+    // Windows writes these in its own code page, and other tools in UTF-8.
+    if (key) out.push([key, new TextDecoder(isUtf8(text) ? 'utf-8' : 'windows-1252').decode(text)]);
+    at += 8 + len + (len & 1);
+  }
+  return out;
+}
+
+function isUtf8(b: Bytes): boolean {
+  try { new TextDecoder('utf-8', { fatal: true }).decode(b); return true; } catch { return false; }
 }
 
 // ---------------------------------------------------------------------------

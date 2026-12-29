@@ -700,8 +700,10 @@ export async function clearAllData(): Promise<boolean> {
 export function initSessionStorage() {
   // 'trash': emptying the bin needs a gen bump or purged items come back.
   // 'view': not dirty, but must be snapshotted so the board reopens where left.
+  // 'tour', 'audioOrder', 'timeline': nothing else says these, and on a board
+  // that is dirty already markDirty() emits nothing.
   // `as const` so typos are caught at compile time.
-  for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'view'] as const) {
+  for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'view', 'tour', 'audioOrder', 'timeline'] as const) {
     bus.on(evt, noteChange);
   }
   setInterval(requestAutosave, AUTOSAVE_MS);

@@ -13,7 +13,7 @@ import { cardlessHashes, heldHashes, isRecord, extOf } from './util.ts';
 // emptyTrash() rewrites the ledger's copies via this.
 import { rewriteRecorded, timelineHashes } from './timeline.ts';
 import { clippedItems } from './clipboard.ts';
-import { docItems, otherLevels } from './board-tree.ts';
+import { childIdsOf, docItems, otherLevels } from './board-tree.ts';
 
 /** A cleaning card (canvas/spotless.ts) cannot be made again: it is not counted
  *  against TRASH_LIMIT, evicted or emptied. */
@@ -182,6 +182,14 @@ export function freezeClip(
             bus.emit('selection'); bus.emit('trash'); });
   announceLimit(evicted);
   return picture;
+}
+
+/** How many cards the bin would let go of for good if removeItems() took these. */
+export function lostToMakeRoom(ids: Iterable<string>): number {
+  const going = new Set([...ids, ...riderCascade(ids).ids]);
+  const binned = board.items.filter(it => going.has(it.id) && !isFurniture(it));
+  const held = [...board.trash.map(t => t.item), ...binned].filter(it => !isKeepsake(it)).length;
+  return Math.max(0, held - TRASH_LIMIT);
 }
 
 /** Bin these, one undo step. Answers the bin entries made, which a cut keeps
@@ -430,7 +438,16 @@ export function emptyTrash() {
   board.trash = stones;
 
   // 4. Rewrite ledger copies — without this, steps still claim the purged bytes.
-  rewriteRecorded(item => (purged(item) ? tombstoneRecord(item, weigh(item)) : null));
+  //    A board card loses its board there too, or the file would keep that for
+  //    good (reachable() in board-tree.ts). Undo has it back out of `stones`.
+  const standing = childIdsOf({ items: board.items });
+  const emptied = new Set(childIdsOf({ items: going.map(entry => entry.item) }).filter(id => !standing.includes(id)));
+  rewriteRecorded(item => {
+    if (purged(item)) return tombstoneRecord(item, weigh(item));
+    if (!childIdsOf({ items: [item] }).some(id => emptied.has(id))) return null;
+    const { board: _, ...meta } = isRecord(item.meta) ? item.meta : {};
+    return { ...item, meta };
+  });
 
   commit('Empty trash',
     // The keepsakes stay, in the order they were in. Undo puts the rest back

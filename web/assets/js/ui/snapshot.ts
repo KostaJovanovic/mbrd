@@ -7,6 +7,7 @@
 import { extOf, formatBytes, isRecord, readToken, str } from '../util.ts';
 import {
   board, adjustFilter, itemCrop, itemFaded, itemFlip, itemRotate, itemMatte, childOf, childFace,
+  isRolled, rolledAway, rolledFences,
 } from '../state.ts';
 import { itemBounds, PRINT_MAT, PRINT_CHIN } from '../geometry.ts';
 import { assetURL, getAsset } from '../storage/assets.ts';
@@ -170,11 +171,13 @@ function areaBudget(worldW: number, worldH: number, maxEdge: number, want = 1): 
   return drawsPastArea() ? Infinity : MAX_AREA;
 }
 
-/** Everything on the board that is a thing rather than a hint to the person or the TV, a
- *  fence at the size it is drawn, which on the grid is past its box (fences.css). */
+/** Everything on the board that is a thing rather than a hint to the person or the TV, and
+ *  not hidden in a rolled-up fence; a fence at the size it is drawn, which on the grid is
+ *  past its box (fences.css). */
 const drawable = () => {
   const out = 2 * (parseFloat(readToken('--fence-out')) || 0);
-  return board.items.filter(i => i.type !== 'ghost' && i.type !== 'tv')
+  const rolled = rolledFences();
+  return board.items.filter(i => i.type !== 'ghost' && i.type !== 'tv' && !rolledAway(i, rolled))
     .map(i => (out && i.type === 'fence' ? { ...i, w: i.w + out, h: i.h + out } : i));
 };
 
@@ -836,16 +839,21 @@ async function paintText(p: Paint) {
 }
 
 /** A fence: its face and its name along the top, a black tag at Harsh, as
- *  fences.css draws them. The cloth's weave and stitching are left out. */
+ *  fences.css draws them. The cloth's weave and stitching are left out. Rolled up,
+ *  only the bar its name is on. */
 function paintFence({ ctx, it, w, h, look, scale }: Paint) {
   const tier = document.documentElement.dataset.whimsy;
   const tint = Number(it.meta?.tint) || 0;
   ctx.save();
   ctx.fillStyle = readToken(tint ? `--fence-${tint}` : '--fence') || look.card;
-  const r = look.radius * (tier === '0' ? 1 : 1.4) * scale;
-  roundRect(ctx, -w / 2, -h / 2, w, h, Math.min(r, w / 2, h / 2));
+  const rolled = isRolled(it);
+  // The label's clamp(), in world units.
+  const size = Math.min(24, Math.max(10.5, it.w * 0.02)) * scale;
+  const tall = rolled ? Math.min(h, Math.max(22 * scale, size * 2.5)) : h;
+  const r = look.radius * (tier === '0' || rolled ? 1 : 1.4) * scale;
+  roundRect(ctx, -w / 2, -h / 2, w, tall, Math.min(r, w / 2, tall / 2));
   ctx.fill();
-  if (tier === '2') {
+  if (tier === '2' || rolled) {
     ctx.strokeStyle = look.border;
     ctx.lineWidth = Math.max(1, scale);
     ctx.stroke();
@@ -853,15 +861,15 @@ function paintFence({ ctx, it, w, h, look, scale }: Paint) {
 
   const name = (it.name || '').slice(0, 80);
   if (name && look.detail === 'full') {
-    // The label's clamp(), in world units.
-    const size = Math.min(24, Math.max(10.5, it.w * 0.02)) * scale;
     ctx.font = `500 ${size}px ${look.body}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     const tag = tier === '2';
-    const inset = size * (tag ? 0.7 : tier === '0' ? 1.3 : 1);
+    // Clear of the stitching, which a rolled one has none of.
+    const sewn = tier === '0' && !rolled;
+    const inset = size * (tag ? 0.7 : sewn ? 1.3 : 1);
     const room = w - inset * 2;
-    const mid = -h / 2 + size * (tag ? 1 : tier === '0' ? 1.68 : 1.38);
+    const mid = -h / 2 + size * (tag ? 1 : sewn ? 1.68 : 1.38);
     if (tag) {
       ctx.fillStyle = look.ink;
       ctx.fillRect(-w / 2, -h / 2, Math.min(ctx.measureText(name).width, room) + inset * 2, size * 2);

@@ -70,7 +70,8 @@ export function renderLatex(src: unknown, opts: LatexOptions = {}): DocumentFrag
     enumDepth: 0,
   };
   defaultTheorems(st);
-  const text = stripComments(takeVerbatim(String(src ?? '').replace(/\r\n?/g, '\n'), st));
+  // A NUL is the marker takeVerbatim() leaves: one of the file's own, never closed, would be read for ever.
+  const text = stripComments(takeVerbatim(String(src ?? '').replaceAll('\u0000', '').replace(/\r\n?/g, '\n'), st));
   const begin = text.indexOf('\\begin{document}');
   const end = text.lastIndexOf('\\end{document}');
   const preamble = begin >= 0 ? text.slice(0, begin) : '';

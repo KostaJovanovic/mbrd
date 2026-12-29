@@ -14,7 +14,10 @@ setStoreBackend(store);
 // autosave() never writes twice.
 const { initSession, initSessionStorage, autosave, lastSaveFailure, resetSessionLatches } =
   await import('../web/assets/js/storage/session.ts');
-const { loadBoard, addItems, removeItems, board, setBoardMode } =
+const {
+  loadBoard, addItems, removeItems, board, setBoardMode, renameItem, setTour, setAudioOrder, nameStep, goTo,
+  deleteAhead, deleteTimeline, timelineSteps, trimTimeline,
+} =
   await import('../web/assets/js/state.ts');
 const { addFile, getAsset, putAsset, clearAssets } = await import('../web/assets/js/storage/assets.ts');
 
@@ -71,6 +74,40 @@ test('a binned optimised item keeps its original bytes through the sweep', async
   assert.equal(await autosave(), true, 'the save after the delete still completes');
   assert.ok(store.stores.get('assets').has(ORIGINAL),
     'the bin was walked for meta.was, so the original survived the sweep');
+});
+
+test('a tour, a playlist order and a change to the history alone are saved', async () => {
+  const slot = () => store.stores.get('kv').get('session').board;
+  const [a, b] = addItems([
+    { type: 'note', w: 100, h: 100, meta: { text: 'a' } }, { type: 'note', w: 100, h: 100, meta: { text: 'b' } },
+  ]);
+  renameItem(a.id, 'A');
+  // On the web a board stays dirty after a save, so markDirty() alone says nothing.
+  assert.equal(await autosave(), true);
+
+  setTour([{ cards: [a.id] }]);
+  await autosave();
+  assert.equal(slot().tour.length, 1);
+  setAudioOrder([b.id]);
+  await autosave();
+  assert.deepEqual(slot().audioOrder, [b.id]);
+  nameStep('Keep me');
+  await autosave();
+  assert.equal(slot().timeline.steps[1].name, 'Keep me');
+  goTo(1);
+  await autosave();
+  deleteAhead();
+  await autosave();
+  assert.equal(slot().timeline.steps.length, 1);
+  timelineSteps()[0].at = 1;
+  assert.equal(trimTimeline(), 1);
+  await autosave();
+  assert.equal('timeline' in slot(), false);
+  renameItem(a.id, 'Again');
+  await autosave();
+  deleteTimeline();
+  await autosave();
+  assert.equal('timeline' in slot(), false);
 });
 
 test('what a drop holds in memory goes once the browser has the board', async () => {

@@ -807,7 +807,7 @@ the app did.
 
 `run` is what says whether two steps were one: the ids that changed and which of
 their fields, and (for a step carrying a rule) the rule's name in front of
-them, as `op:arrange|desktop:k3f,desktop:p81|x,y`. So cycling an arrangement to
+them, as `op:arrange|desktop|desktop:k3f,desktop:p81|x,y`, its layout after the name. So cycling an arrangement to
 see which one looks right is one step holding the board before the first press
 and the arrangement settled on at the last, while an align and an arrange over
 the same cards stay two. A reader can ignore the field entirely: it is only ever
@@ -1057,7 +1057,9 @@ in a directory of its own:
 so a path never grows with the depth and every child is one hop from the root.
 Which board holds which is said only by the board cards - an item of type
 `board` whose `meta.board` is the id - so the tree cannot disagree with itself.
-`<id>` is `[A-Za-z0-9_-]{1,64}`; any other directory name is not read.
+`<id>` is `[A-Za-z0-9_-]{1,64}`; any other directory name is not read. A child whose
+card is only in the history (`timeline`) is written too, so that going back shows
+it whole. It goes when the step or the history does.
 
 **Limits**, written down rather than argued later: **200 children** a file and
 **8 levels** deep. Past either the app offers no way to make more; a file

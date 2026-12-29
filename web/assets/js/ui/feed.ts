@@ -379,6 +379,8 @@ export function initFeed(_commands: FeedCommands | null,
     // A note's sheet, which its menu can now change after the fact.
     const sheet = t?.kind === 'note' ? t.el.querySelector<HTMLElement>('.feed-note') : null;
     if (sheet) { sheet.style.background = ''; paintNoteSheet(sheet, t!.item); }
+    // A stuck note has no tile: it is drawn on its host's, by a layout.
+    if (!t && [...riders.values()].some(notes => notes.some(n => n.id === id))) scheduleLayout();
     relayoutIfReshaped(id);
   });
   bus.on('settings', key => {

@@ -1439,6 +1439,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       taps.card = null;
       // A pinch is a zoom, and a zoom is not an answer about what is selected.
       clearOnLift = null;
+      fenceIfStill = null;
       abortGesture();
       // Captured, or its lift over other chrome never reaches endPointer(), the
       // id leaks in `pointers`, and every later tap pinches.
@@ -1931,7 +1932,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     }
 
     if (gesture.mode === 'resize') {
-      // The card may leave the board mid-gesture: commit what was done and let go.
+      // The card may leave the board mid-gesture: put the rest back and let go.
       const grip = gesture;
       const it = byId(grip.id);
       if (!it) { abortGesture(); return; }
@@ -2262,8 +2263,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         // Before the commit, so undo restores the unstuck flag. Only on a moved
         // gesture, so a click cannot re-pin a loose note.
         resettle(gesture.driven);
-        commitGeom('Move', gesture.before, gesture.driven);
-        foldCopy(gesture);
+        foldCopy(gesture, commitGeom('Move', gesture.before, gesture.driven));
       }
       if (gesture.mode === 'resize') commitGeom('Resize', gesture.before, gesture.driven);
     } else if (gesture.mode === 'move' || gesture.mode === 'resize') {
@@ -2293,13 +2293,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
   /** An Alt+drag's copy and move as one undo step: both withdrawn and
    *  committed again together. */
-  function foldCopy(drag: MoveGesture) {
+  function foldCopy(drag: MoveGesture, moved: Command | null) {
     const made = drag.copied;
     if (!made) return;
-    const moved = lastCommand();
     // Let go where it was picked up: no move, so no copy either - a card
-    // stacked exactly on its twin is one nobody could see to delete.
-    if (!moved || moved === made) {
+    // stacked exactly on its twin is one nobody could see to delete. Nor a move
+    // of copies an undo took away mid-drag, when nothing is left to take back.
+    if (!moved) {
       takeBack(made);
       select([...selection].filter(id => !!byId(id)));
       return;
@@ -2536,6 +2536,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
     if (e.code === 'Space' && !spaceDown) {
       // With a track loaded Space plays/pauses; otherwise it is hold-to-pan.
+      // Once a press: held, it would go on and off.
+      if (e.repeat) { e.preventDefault(); return; }
       if (cmds.playPause?.()) { e.preventDefault(); return; }
       spaceDown = true;
       setPanCursor();

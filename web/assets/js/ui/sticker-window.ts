@@ -204,7 +204,8 @@ function tile(entry: Sticker, inFavourites: boolean) {
 
   el.addEventListener('pointerdown', e => startTileDrag(e, entry));
   el.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
+    // The star's own keys bubble through here.
+    if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     arm(entry);
   });

@@ -11,7 +11,7 @@ import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { putLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
 import { board, loadBoard, addItems, leaveNotFoundBoard } from '../web/assets/js/state.ts';
 import {
-  newBoard, listLibrary, ensureCurrentOnShelf, switchBoard, initStorage, autosave, restoreSession,
+  newBoard, listLibrary, ensureCurrentOnShelf, switchBoard, initStorage, autosave, restoreSession, setPrompt,
 } from '../web/assets/js/storage/storage.ts';
 
 let store;
@@ -72,4 +72,17 @@ test('a reload after a switch whose slot write never landed keeps each board und
   assert.equal(board.title, 'Target');
   const current = (await listLibrary()).find(e => e.current);
   assert.equal(current.id, here.id, 'the restored board took the id of the board switched to');
+});
+
+test('leaving a board that is not kept takes nothing off an over-full shelf unasked', async () => {
+  setPrompt(async () => 'go');
+  assert.equal(await newBoard(), true);
+  setPrompt(null);
+  await putLibraryBoard('oldest', new Blob(['x']), { title: 'Oldest', at: 1 });
+  await putLibraryBoard('older', new Blob(['x']), { title: 'Older', at: 2 });
+  const before = (await libraryIndex()).map(e => e.id);
+  assert.ok(before.length > 24);
+  // An empty board is on screen: nothing is filed, so no question is asked.
+  assert.equal(await newBoard(), true);
+  assert.deepEqual((await libraryIndex()).map(e => e.id), before);
 });

@@ -54,6 +54,8 @@ test.describe('the canvas on a phone', () => {
   });
 
   test('one finger on empty board pans', async ({ app }) => {
+    // A card, so the hint cards leave: their buttons take a press.
+    await sticker(app, 0, 0);
     const touch = await fingers(app);
     const before = await view(app);
     const from = { x: 200, y: 600 };

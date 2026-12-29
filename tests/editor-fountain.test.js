@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { insertText, deleteRange, outlineOf, wordCount } from '../web/assets/js/ui/editor/model.ts';
+import { insertText, deleteRange, outlineOf, wordCount, replaceAll } from '../web/assets/js/ui/editor/model.ts';
 import {
   parseFountain, serializeFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
   nextElement, screenStats, sp, pasteFountain,
@@ -187,6 +187,27 @@ test('fountain: Tab cycles the element, and a line made a name is capitalised', 
   const p = setElement(doc, at(1, 0), at(1, 0), 'paren');
   assert.equal(words(p.doc.blocks[1]), '(mara)');
   assert.deepEqual(p.from, at(1, 1));
+});
+
+test('fountain: changing one word leaves every other line, and what each line is', () => {
+  const src = SCRIPT + '\n\n!INT. NOT A SCENE\n\n@McCLANE\nYippee\n\n> THE END <\n\n[[ a note ]]\n\nBANG!\n\n=== \n\n> smash into\n';
+  const doc = parseFountain(src);
+  doc.blocks.forEach((b, n) => {
+    if (b.kind !== 'sp') return;
+    // At a space, so no marker (`INT.`, `TO:`, a bracket) is broken by it.
+    const p = at(n, Math.max(0, words(b).lastIndexOf(' ')));
+    const next = insertText(doc, p, p, 'ZQ').doc;
+    const text = serializeFountain(next);
+    const lines = text.split('\n'), was = src.split('\n');
+    assert.equal(lines.length, was.length);
+    assert.deepEqual(lines.filter((l, k) => l !== was[k]).map(l => l.includes('ZQ')), [true]);
+    assert.deepEqual(els(parseFountain(text)), els(doc));
+  });
+});
+
+test('fountain: a name replaced stays in capitals', () => {
+  const doc = parseFountain('JOHN\nI am John.\n');
+  assert.equal(serializeFountain(replaceAll(doc, 'john', 'Mark').doc), 'MARK\nI am Mark.\n');
 });
 
 test('fountain: Ctrl+D sets a speech beside the one before it', () => {
