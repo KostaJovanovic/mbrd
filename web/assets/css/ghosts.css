@@ -87,24 +87,35 @@
 button.ghost-key {
   /* Takes the pointer back from .item-body, as .ghost-go does. */
   pointer-events: auto;
+  position: relative;
+  isolation: isolate;
   margin: 0 -8px;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ghost-ink);
   font: inherit;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
 }
 button.ghost-key .ico { opacity: 1; }
-button.ghost-key:active { background: color-mix(in srgb, var(--ink) 12%, transparent); }
-@media (hover: hover) {
-  button.ghost-key:hover:not(:active) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+/* The wash and the ring stop short of the row, so two rows never touch, while
+   the press still has the whole line. */
+button.ghost-key::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease);
 }
-button.ghost-key:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+button.ghost-key:active::before { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+@media (hover: hover) {
+  button.ghost-key:hover:not(:active)::before { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+}
+button.ghost-key:focus-visible { outline: none; }
+button.ghost-key:focus-visible::before { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* From far out a card is a block, and a press on it is a press on the board. */
 #world.zoom-far button.ghost-key { pointer-events: none; }
 
