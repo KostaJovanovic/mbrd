@@ -1672,8 +1672,8 @@ durable artefact is always the `.mbrd` the user saved.
 `bringTransfer()` in `storage/storage.ts` is what an app does with it: `openFile()`
 asks first whether a file is one, files every board in it as a new one, and
 writes over nothing. The website's move to mbrd.app hands the same files from a
-page at the old address to one at the new (`ui/moving.ts`, off until `MOVING` in
-`storage/cloud/config.ts` is on).
+page at the old address to one at the new (`ui/moving.ts`, switched by `MOVING`
+in `storage/cloud/config.ts`).
 
 One thing in it is not recovery and is in no board's file: `storage/cutouts.ts`, the box
 of one's own cut-outs, which every board on this device shares. It is in `kv`

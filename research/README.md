@@ -44,6 +44,8 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
 
 ## Current
 
+- `multiplayer-2026-12-30.md`: the plan for several people on one board at once,
+  hosted by the owner's machine, peer to peer. Not yet built.
 - `todo-2026-09-14.md`: **the list of open work.** Audited on 2026-09-14,
   trimmed on 2026-09-15 and checked against the code on 2026-12-26: should be
   done, checks still owed, needs the maintainer (with the phone design calls P7

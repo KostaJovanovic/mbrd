@@ -316,6 +316,29 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   alone under reduced motion. What grows or slides takes `--ease`, which never
   overshoots. Find a like thing in the app and move as it does.
 
+## Boards edited together (planned, not built)
+
+The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
+2026-12-30:
+
+- **The first version is multiplayer hosted by the owner's machine**, peer to
+  peer: the board and its files are stored there, and that copy is the only
+  truth. No Google Drive and no other cloud in it.
+- **No board and no file is ever stored on the maintainer's Cloudflare**, for
+  privacy, cost and responsibility.
+- **Joining is a click on the link and one pop-up**, with no account and no
+  drive. The link opens in the apps or on the web.
+- **The owner is the admin and may do anything.** Each card is quietly tagged
+  with who added it, and only that person or the owner may delete it for good.
+  People may lock their own cards.
+- **Only the owner adds a file over 50 MB.** Anybody else's waits for the owner
+  to approve or deny it in a toast.
+- **Several people type in one text at once**, as in Google Docs, never one at a
+  time. **A guest keeps no copy** of the board after leaving.
+- One small program on the maintainer's Cloudflare may introduce the browsers to
+  each other. Nothing of a board goes through it.
+- **Lag is unacceptable**: a person's own edit never waits for the network.
+
 ## Quality levels are global
 
 A level means the same on every device; only the starting level may depend on the
