@@ -579,7 +579,8 @@ Var pid
 
     ; The portable folder always ends in \mbrd, as the template's folder page
     ; made sure of: picking D:\ puts the copy in D:\mbrd, not loose in the root
-    ; of the drive. In and out: the stack.
+    ; of the drive. A folder that is a portable copy already is the one to update,
+    ; whatever it is called by now. In and out: the stack.
     Function mbrdFolder
       Exch $R0
       Push $R1
@@ -592,6 +593,7 @@ Var pid
         ${endif}
       ${GetFileName} $R0 $R1
       ${if} $R1 != "${APP_FILENAME}"
+      ${andIfNot} ${FileExists} "$R0\portable"
         StrCpy $R0 "$R0\${APP_FILENAME}"
       ${endif}
       Pop $R1
@@ -613,6 +615,15 @@ Var pid
         Push $1
         Call mbrdFolder
         Pop $mbrdPortableDir
+        ; Not among boards, which would go with it when it is deleted. The
+        ; first is where an installed mbrd keeps them, even with none yet.
+        ${ifNot} ${FileExists} "$mbrdPortableDir\portable"
+          ${if} $mbrdPortableDir == "$DOCUMENTS\mbrd"
+          ${orIf} ${FileExists} "$mbrdPortableDir\*.mbrd"
+            MessageBox MB_OK|MB_ICONEXCLAMATION "mbrd keeps boards in $mbrdPortableDir, and deleting the portable copy would delete them too. Choose another folder."
+            Abort
+          ${endif}
+        ${endif}
         StrCpy $mbrdPortable "1"
         SectionSetFlags 0 1 ; 1 = SF_SELECTED
         SectionSetFlags 1 0

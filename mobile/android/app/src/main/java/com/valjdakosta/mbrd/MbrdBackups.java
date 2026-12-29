@@ -90,7 +90,8 @@ final class MbrdBackups {
         if (from.isDirectory() && !from.renameTo(to)) throw new IOException("could not rename " + from.getName());
     }
 
-    /** The board's name and a hash of its path, as desktop/backups.mts's folderFor(). */
+    /** The board's name and a hash of its path. desktop/backups.mts hashes the name
+     *  alone, for a boards folder that moves; this one never does. */
     static File folderFor(File dir, File board) {
         String name = board.getName().replaceAll("(?i)\\.mbrd$", "").replaceAll("[^\\p{L}\\p{N} _-]+", "").trim();
         if (name.length() > 40) name = name.substring(0, 40);

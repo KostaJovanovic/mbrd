@@ -8,7 +8,7 @@ import { dialog, BrowserWindow } from 'electron';
 import { readFile, readdir, stat, access, open as openFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { writeAtomic } from './atomic.mts';
-import { folderFor, keepBackup } from './backups.mts';
+import { folderFor, keepBackup, settleBackups } from './backups.mts';
 import { openTrust } from './trust.mts';
 import type { Trust } from './trust.mts';
 import { log } from './log.ts';
@@ -186,6 +186,7 @@ export async function versions(path: unknown): Promise<Version[]> {
   const target = checked(path);
   const dir = backupsOf(target);
   if (!dir) return [];
+  await settleBackups(dir);
   const folder = folderFor(dir, target);
   let names: string[];
   try {

@@ -3,9 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { keepBackup, folderFor, moveBackups, INTERVAL_MS, KEEP } from '../desktop/backups.mts';
+import { keepBackup, folderFor, moveBackups, settleBackups, INTERVAL_MS, KEEP } from '../desktop/backups.mts';
 
 async function scratch(body) {
   const dir = await mkdtemp(join(tmpdir(), 'mbrd-backups-'));
@@ -84,6 +85,56 @@ test('a renamed board takes its copies along, and a deleted board keeps its own'
 
 test('a board with no copies yet renames without them', () => scratch(async dir => {
   await moveBackups(join(dir, 'a.mbrd'), join(dir, 'b.mbrd'), join(dir, 'backups'));
+}));
+
+/** As v1.0.48 and earlier named a board's folder. */
+const oldFolder = (into, path, name) => join(into, `${name}-${createHash('sha256').update(path).digest('hex').slice(0, 8)}`);
+
+test('a boards folder that moves keeps its copies', () => scratch(async dir => {
+  const [was, now] = ['one', 'two'].map(n => join(dir, n));
+  await mkdir(was);
+  await writeFile(join(was, 'Kitchen.mbrd'), 'mine');
+  await keepBackup(join(was, 'Kitchen.mbrd'), join(was, '.autosave'), 1000);
+  await rename(was, now);
+  assert.equal((await readdir(folderFor(join(now, '.autosave'), join(now, 'Kitchen.mbrd')))).length, 1);
+}));
+
+test('copies kept under the whole path are found again, moved or not', () => scratch(async dir => {
+  for (const [home, past] of [['still', 'still'], ['moved', 'gone']]) {
+    const at = join(dir, home), into = join(at, '.autosave');
+    const old = n => oldFolder(into, join(dir, past, `${n}.mbrd`), n);
+    for (const n of ['Kitchen', 'Bath']) {
+      await mkdir(old(n), { recursive: true });
+      await writeFile(join(at, `${n}.mbrd`), n);
+      await writeFile(join(old(n), '2026-01-01T00-00-00-000Z.mbrd'), n);
+    }
+    // Two that fit by name: nobody can say whose they are, so both stay.
+    await mkdir(oldFolder(into, '/elsewhere/Bath.mbrd', 'Bath'));
+    await settleBackups(into);
+    assert.equal((await readdir(folderFor(into, join(at, 'Kitchen.mbrd')))).length, 1, home);
+    const bath = await readdir(folderFor(into, join(at, 'Bath.mbrd'))).catch(() => []);
+    assert.equal(bath.length, home === 'still' ? 1 : 0, home);
+  }
+}));
+
+test('another folder\'s board of the same name is left its copies', () => scratch(async dir => {
+  const into = join(dir, '.autosave');
+  const theirs = oldFolder(into, '/elsewhere/Bath.mbrd', 'Bath');
+  await mkdir(theirs, { recursive: true });
+  await mkdir(oldFolder(into, join(dir, 'Kitchen.mbrd'), 'Kitchen'));
+  for (const n of ['Kitchen', 'Bath']) await writeFile(join(dir, `${n}.mbrd`), n);
+  await settleBackups(into);
+  assert.deepEqual(await readdir(theirs), []);
+}));
+
+test('a board renamed before anything else takes its old-named copies along', () => scratch(async dir => {
+  const into = join(dir, '.autosave');
+  const [from, to] = ['Kitchen.mbrd', 'Bath.mbrd'].map(n => join(dir, n));
+  await mkdir(oldFolder(into, from, 'Kitchen'), { recursive: true });
+  await writeFile(join(oldFolder(into, from, 'Kitchen'), 'a.mbrd'), 'mine');
+  await writeFile(to, 'mine');
+  await moveBackups(from, to, into, 3000);
+  assert.deepEqual(await readdir(folderFor(into, to)), ['a.mbrd']);
 }));
 
 test('two boards with one name keep apart', () => {

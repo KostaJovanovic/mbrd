@@ -4,7 +4,7 @@
 
 import { copyFile, mkdir, readdir, stat, unlink, utimes } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { moveTo, sweepTemps } from './atomic.mts';
 
 /** A save every few seconds would otherwise copy the board every few seconds. */
@@ -14,12 +14,48 @@ export const KEEP = 10;
 export const BUDGET_BYTES = 2 * 1024 ** 3;
 const MIN_KEEP = 2;
 
+const plain = (target: string) => basename(target).replace(/\.mbrd$/i, '').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 40) || 'board';
+const named = (target: string, key: string) => `${plain(target)}-${createHash('sha256').update(key).digest('hex').slice(0, 8)}`;
+
 /** One folder per board file: its name, and a hash of its path so two boards
- *  named alike in different folders keep apart. */
-export function folderFor(dir: string, target: string): string {
-  const name = basename(target).replace(/\.mbrd$/i, '').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 40) || 'board';
-  const tag = createHash('sha256').update(target).digest('hex').slice(0, 8);
-  return join(dir, `${name}-${tag}`);
+ *  named alike in different folders keep apart. Of its file name alone where
+ *  `dir` is beside it, so a boards folder that moves takes the copies along. */
+export const folderFor = (dir: string, target: string): string =>
+  join(dir, named(target, dirname(dir) === dirname(target) ? basename(target) : target));
+
+const settled = new Map<string, Promise<void>>();
+
+/**
+ * Up to v1.0.48 a boards folder's copies were under the whole path too. Give
+ * those the name they have now, once a run and before `dir` is used. When none
+ * fits a board by today's path the folder has moved since, and a board takes the
+ * one folder that has its name. `gone` is a board that has just left.
+ */
+export function settleBackups(dir: string, gone = ''): Promise<void> {
+  let done = settled.get(dir);
+  if (!done) settled.set(dir, done = settle(dir, gone).catch(() => {}));
+  return done;
+}
+
+async function settle(dir: string, gone: string): Promise<void> {
+  const kept = new Set(await readdir(dir));
+  const home = dirname(dir);
+  const boards = (await readdir(home)).filter(n => /\.mbrd$/i.test(n)).map(n => join(home, n));
+  if (gone && dirname(gone) === home && !boards.includes(gone)) boards.push(gone);
+  const give = async (from: string, board: string) => {
+    if (!kept.has(from)) return false;
+    const to = folderFor(dir, board);
+    if (!kept.has(basename(to))) await moveIfThere(join(dir, from), to).catch(() => {});
+    return true;
+  };
+  let inPlace = boards.some(b => kept.has(basename(folderFor(dir, b))));
+  for (const b of boards) if (await give(named(b, b), b)) inPlace = true;
+  if (inPlace) return;
+  for (const b of boards) {
+    const stem = `${plain(b)}-`;
+    const like = [...kept].filter(n => n.startsWith(stem) && /^[0-9a-f]{8}$/.test(n.slice(stem.length)));
+    if (like.length === 1 && boards.filter(o => plain(o) === plain(b)).length === 1) await give(like[0], b);
+  }
 }
 
 /** A file name that sorts by time and is legal on every system. */
@@ -39,6 +75,7 @@ export async function keepBackup(target: string, dir: string, now = Date.now()):
     return null;
   }
   if (size === 0) return null;
+  await settleBackups(dir);
   const folder = folderFor(dir, target);
   await mkdir(folder, { recursive: true });
   const names = (await readdir(folder)).filter(n => n.endsWith('.mbrd')).sort();
@@ -71,6 +108,8 @@ const moveIfThere = (from: string, to: string) => moveTo(from, to).catch((err: N
  * aside, or prune() would count them as this one's.
  */
 export async function moveBackups(from: string, to: string, dir: string, now = Date.now(), into = dir): Promise<void> {
+  await settleBackups(dir, from);
+  await settleBackups(into);
   if (into !== dir) await mkdir(into, { recursive: true });
   const folder = folderFor(into, to);
   await moveIfThere(folder, `${folder}-${now}`);
