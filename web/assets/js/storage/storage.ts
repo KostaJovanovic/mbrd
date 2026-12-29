@@ -1721,9 +1721,12 @@ export function receiveEverything(file: Blob): Promise<number> {
     const { boards, cuts, settings, open } = await readTransfer(file);
     const { missed, opens } = await fileMoved({ boards, open }, () => {});
     if (cuts) await bringCutouts(cuts.box, cuts.pictures);
-    if (opens) await switchBoard(opens);
+    // An empty board was on screen there, and is not carried: the newest instead, or
+    // the new address opens blank, as if nothing had come.
+    const show = opens || (fresh && (await libraryIndex())[0]?.id) || '';
+    if (show) await switchBoard(show);
     // False for an empty board, which is never stored, too.
-    if (opens && !(await autosave())) throw new Error('the board could not be stored');
+    if (show && !(await autosave())) throw new Error('the board could not be stored');
     if (fresh) {
       applySettings(settings);
       // The page is about to be left, and nothing may write over them until then.

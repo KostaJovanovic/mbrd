@@ -3,10 +3,12 @@
 // orchestrates.
 
 import { idbGet, idbSet, idbDel, idbKeys, idbDelMany } from './idb.ts';
-import { acrossTabs, serial } from '../util.ts';
+import { acrossTabs, isRecord, serial } from '../util.ts';
+import { readZipEntry } from './zip.ts';
 
 const STORE = 'library';
 const INDEX_KEY = 'library-index';
+const BOARD_DOC_MAX = 256 * 1024 ** 2;
 
 /** One shelf entry. `thumb` is a data URL (goes straight into <img> src). */
 export type LibraryEntry = {
@@ -25,11 +27,34 @@ export type LibraryEntry = {
 /** Shelf index, newest first. Stored in kv — the switcher never unpacks a board. */
 export async function libraryIndex(): Promise<LibraryEntry[]> {
   const list = await idbGet('kv', INDEX_KEY);
-  if (!Array.isArray(list)) return [];
   // SAFETY: writeIndex() in this module is the one writer of this key, and it takes
-  // LibraryEntry[]. Array.isArray above is the shape check.
-  const rows = list as LibraryEntry[];
+  // LibraryEntry[]. Array.isArray is the shape check.
+  const rows = Array.isArray(list) ? list as LibraryEntry[] : await lostRows();
   return [...rows].sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+
+/** The rows of an index that is missing, from the boards themselves: without one
+ *  they were on no list, and the next sweep deleted them. Kept by the next write.
+ *  A board with only snapshots counts too, but not the one on screen, which has
+ *  some before it is ever filed. */
+async function lostRows(): Promise<LibraryEntry[]> {
+  const keys = (await idbKeys(STORE)).filter(k => typeof k === 'string');
+  if (!keys.length) return [];
+  const open = await idbGet('kv', 'current-board');
+  const ids = new Set(keys.map(k => snapshotBoard(k) ?? k).filter(id => id !== open || keys.includes(id)));
+  return Promise.all([...ids].map(async id => ({
+    id, title: await titleInside(await getLibraryBoard(id)), at: (await snapshotKeys(id))[0]?.at || Date.now(), thumb: null,
+  })));
+}
+
+/** The name a packed board carries. One that cannot be read is still listed. */
+async function titleInside(blob: Blob | null): Promise<string> {
+  try {
+    const bytes = blob && await readZipEntry(blob, 'board.json', BOARD_DOC_MAX);
+    const doc: unknown = bytes && JSON.parse(new TextDecoder().decode(bytes));
+    if (isRecord(doc) && typeof doc.title === 'string' && doc.title) return doc.title;
+  } catch { /* listed all the same */ }
+  return 'Recovered board';
 }
 
 async function writeIndex(list: LibraryEntry[]) {
@@ -48,8 +73,9 @@ export async function putLibraryBoard(
   // Serialised: two stashes would race the index and orphan a blob (two stores,
   // so no one transaction). sweepLibrary() clears a half-finished write.
   return inTurn(async () => {
-    if (blob) await idbSet(STORE, id, blob);
+    // Before the blob: with no index yet, the blob would count as a row.
     const list = await libraryIndex();
+    if (blob) await idbSet(STORE, id, blob);
     const rest = list.filter(e => e.id !== id);
     const isNew = rest.length === list.length;
     // Default `at` to now, not 0 — 0 is 1970 and sinks the row to the bottom
@@ -123,11 +149,18 @@ export async function sweepLibrary() {
   });
 }
 
-/** The packed blob for a board, or null if the shelf has no such id. */
+/** The packed blob for a board, or null if the shelf has no such id. A row from
+ *  lostRows() may have no blob of its own: its newest snapshot is the board. */
 export async function getLibraryBoard(id: string): Promise<Blob | null> {
   // SAFETY: putLibraryBoard() is the one writer of this store, and it writes only Blobs.
   // The caller opens the blob as a zip, so a hand-edited value is refused there.
-  return ((await idbGet(STORE, id)) || null) as Blob | null;
+  const blob = ((await idbGet(STORE, id)) || null) as Blob | null;
+  if (blob) return blob;
+  const row = await idbGet('kv', INDEX_KEY);
+  // A path row's board is its file, and never an older copy.
+  if (Array.isArray(row) && row.some(e => e.id === id && e.path)) return null;
+  const [newest] = await snapshotKeys(id);
+  return newest ? getSnapshot(newest.key) : null;
 }
 
 /** Take a board off the shelf - its blob, its snapshots and its index row. */

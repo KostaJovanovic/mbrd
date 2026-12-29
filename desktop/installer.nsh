@@ -593,8 +593,10 @@ Var pid
         ${endif}
       ${GetFileName} $R0 $R1
       ${if} $R1 != "${APP_FILENAME}"
-      ${andIfNot} ${FileExists} "$R0\portable"
-        StrCpy $R0 "$R0\${APP_FILENAME}"
+        ${ifNot} ${FileExists} "$R0\portable"
+        ${orIfNot} ${FileExists} "$R0\${APP_EXECUTABLE_FILENAME}"
+          StrCpy $R0 "$R0\${APP_FILENAME}"
+        ${endif}
       ${endif}
       Pop $R1
       Exch $R0
@@ -618,6 +620,7 @@ Var pid
         ; Not among boards, which would go with it when it is deleted. The
         ; first is where an installed mbrd keeps them, even with none yet.
         ${ifNot} ${FileExists} "$mbrdPortableDir\portable"
+        ${orIfNot} ${FileExists} "$mbrdPortableDir\${APP_EXECUTABLE_FILENAME}"
           ${if} $mbrdPortableDir == "$DOCUMENTS\mbrd"
           ${orIf} ${FileExists} "$mbrdPortableDir\*.mbrd"
             MessageBox MB_OK|MB_ICONEXCLAMATION "mbrd keeps boards in $mbrdPortableDir, and deleting the portable copy would delete them too. Choose another folder."

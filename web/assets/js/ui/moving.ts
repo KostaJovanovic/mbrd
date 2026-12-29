@@ -13,7 +13,9 @@ import { MOVING, OLD_SITE, SHARE_SITE } from '../storage/cloud/config.ts';
 import { nothingStored, receiveEverything, sendEverything } from '../storage/storage.ts';
 
 const OLD = new URL(OLD_SITE).origin, NEW = new URL(SHARE_SITE).origin;
-const MOVED_KEY = 'mbrd.moved';
+/** Not `mbrd.moved`: the first version set that with boards left behind. Those people
+ *  are asked again, and a board that did come is not brought twice. */
+const MOVED_KEY = 'mbrd.movedAll';
 const ARRIVE = '#arrive', STAY = '#stay';
 /** The new page loads the whole app before it answers. */
 const READY_MS = 60_000;
@@ -55,12 +57,13 @@ async function move() {
   const job = busy('Moving your boards to mbrd.app');
   try {
     await answerOf(there, 'ready', READY_MS);
-    let left = 0;
-    left += await sendEverything(async blob => {
+    let missed = 0;
+    const unread = await sendEverything(async blob => {
       const done = answerOf(there, 'done');
       there.postMessage({ mbrd: 'part', blob }, NEW);
-      left += Number((await done).missed) || 0;
+      missed += Number((await done).missed) || 0;
     });
+    const left = missed + unread;
     if (left) {
       toast(`${some(left, 'board')} could not be moved and ${left === 1 ? 'is' : 'are'} still here. The rest is at mbrd.app`, 'error',
         { label: 'Go to mbrd.app', run: leave });
@@ -90,13 +93,19 @@ function answerOf(there: Window, word: string, ms = 0): Promise<Record<string, u
     addEventListener('message', e => {
       if (e.origin !== NEW || e.source !== there || !isRecord(e.data)) return;
       if (e.data.mbrd === 'failed') stop(new Error('the new address could not store them'));
+      else if (e.data.mbrd === 'ready' && word !== 'ready') stop(new Error('the new tab was reloaded half way'));
       else if (e.data.mbrd === word) { stop(); resolve(e.data); }
     }, { signal: life.signal });
   });
 }
 
+let arriving = false;
+/** Boards are coming in here: a reload now would drop them half way. */
+export const boardsArriving = () => arriving;
+
 /** The new page's side. Only the old address is heard, and only from the page that opened this one. */
 function receive(opener: Window) {
+  arriving = true;
   const say = (word: string, more = {}) => opener.postMessage({ mbrd: word, ...more }, OLD);
   busy('Bringing your boards over');
   addEventListener('message', e => {

@@ -114,6 +114,52 @@ test('every board and the settings move, and the old address keeps its own', asy
   expect(await shelf(page), 'the same boards, under the same ids').toEqual(came);
 });
 
+test('boards on no list move too, for somebody the first version sent on without them', async ({ sites }) => {
+  const page = await sites.newPage();
+  const { first, second } = await twoBoards(page);
+  await page.goto(OLD + '#stay');
+  await booted(page);
+  // The board on screen is emptied, its cards in the bin, and the list is gone.
+  await page.evaluate(id => { window.mbrd.selection.add(id); }, second);
+  await cmd(page, 'deleteSelection');
+  await expect.poll(async () => (await stored(page, 'kv', 'get', 'session'))?.board?.items?.some(i => i.id === second), { timeout: 30_000 }).toBeFalsy();
+  await page.goto(OLD + 'robots.txt');
+  await page.evaluate(() => new Promise(ok => {
+    localStorage.setItem('mbrd.moved', '1');
+    const open = indexedDB.open('mbrd');
+    open.onsuccess = () => {
+      const t = open.result.transaction('kv', 'readwrite');
+      t.objectStore('kv').delete('library-index');
+      t.oncomplete = () => { open.result.close(); ok(); };
+    };
+  }));
+  await page.goto(OLD);
+  await page.locator('#ask[open] #ask-go').click();
+  await page.waitForURL(NEW, { timeout: 40_000 });
+  await booted(page);
+  expect(await notes(page), 'the board that came is on screen').toEqual([first]);
+});
+
+test('a board the new address cannot take keeps the person at the old one', async ({ sites }) => {
+  const page = await sites.newPage();
+  await twoBoards(page);
+  await page.goto(OLD + 'robots.txt');
+  const [id] = await shelf(page);
+  await page.evaluate(id => new Promise(ok => {
+    const open = indexedDB.open('mbrd');
+    open.onsuccess = () => {
+      const t = open.result.transaction('library', 'readwrite');
+      t.objectStore('library').put(new Blob(['not a board']), id);
+      t.oncomplete = () => { open.result.close(); ok(); };
+    };
+  }), id);
+  await page.goto(OLD);
+  await page.locator('#ask[open] #ask-go').click();
+  await expect(page.locator('#toast')).toContainText('could not be moved', { timeout: 40_000 });
+  expect(new URL(page.url()).origin + '/').toBe(OLD);
+  expect(await page.evaluate(() => localStorage.getItem('mbrd.movedAll'))).toBe(null);
+});
+
 test('Not now, and a new tab closed half way, leave everything where it is', async ({ sites }) => {
   const page = await sites.newPage();
   const { second } = await twoBoards(page);

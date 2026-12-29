@@ -168,7 +168,7 @@ export async function discardOptimizeOriginals() {
   }
   const held = originalsHeld();
   if (!held) {
-    toast('There are no originals to discard');
+    toast('There are no originals from an earlier Optimize');
     return;
   }
   const answer = await ask({

@@ -10,6 +10,7 @@ import {
   libraryIndex, putLibraryBoard, getLibraryBoard, removeLibraryBoard,
   hasLibraryBoard, sweepLibrary, trimLibrary, wouldTrim, setLibraryTitle,
 } from '../web/assets/js/storage/library.ts';
+import { writeZip } from '../web/assets/js/storage/zip.ts';
 import { whenLabel } from '../web/assets/js/util.ts';
 
 let store;
@@ -61,6 +62,25 @@ test('a board filed while the sweep looks for orphans keeps its bytes', async ()
   } finally {
     Object.defineProperty(globalThis, 'navigator', was);
   }
+});
+
+test('boards whose list is missing are listed again, and no sweep deletes them', async () => {
+  const packed = title => writeZip([{ name: 'board.json', data: new TextEncoder().encode(JSON.stringify({ title, items: [] })) }]);
+  await store.set('library', 'brd-a', await packed('Kept'));
+  await store.set('library', 'snap\nbrd-b\n7', await packed('Older'));
+  await store.set('library', 'snap\nbrd-b\n9', await packed('Newest'));
+  // On screen and never filed: its snapshots alone do not put it on the list.
+  await store.set('kv', 'current-board', 'brd-open');
+  await store.set('library', 'snap\nbrd-open\n5', await packed('On screen'));
+  assert.deepEqual((await libraryIndex()).map(e => [e.id, e.title]), [['brd-a', 'Kept'], ['brd-b', 'Newest']]);
+  assert.equal(await getLibraryBoard('brd-b'), await store.get('library', 'snap\nbrd-b\n9'));
+
+  // Filing another board writes the list, with these on it.
+  await putLibraryBoard('brd-new', blobOf('packed'), { title: 'New' });
+  await sweepLibrary();
+  assert.deepEqual((await libraryIndex()).map(e => e.id).sort(), ['brd-a', 'brd-b', 'brd-new']);
+  assert.ok(await getLibraryBoard('brd-a'));
+  assert.ok(await getLibraryBoard('brd-b'));
 });
 
 test('a path row stores no blob at all', async () => {

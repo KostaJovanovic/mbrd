@@ -326,7 +326,7 @@ export const TOOLS: readonly Tool[] = [
     }, { required: ['format'] }),
   tool('optimize_board', 'Optimize the board',
     'Shrink the board\'s pictures, sounds and videos. mbrd tells the person what it would do.',
-    { discard_originals: yes('Throw away the full-size originals an earlier run kept') }, { asks: true }),
+    { discard_originals: yes('Throw away the full-size originals an earlier run kept. The HEIC or RAW file behind a picture is not one of them') }, { asks: true }),
   tool('cloud', 'Google Drive',
     'Use the person\'s own Google Drive. share_link uploads a copy and puts a link on their clipboard. sync keeps the board there, sync_now sends what changed, stop_sync stops, and remove_all takes everything of mbrd\'s out of it.',
     { action: oneOf('What to do', ['share_link', 'sync', 'sync_now', 'stop_sync', 'remove_all']) },

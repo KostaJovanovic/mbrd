@@ -124,7 +124,7 @@ import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
 import { closeLibrary } from './ui/library.ts';
 import { initMcp } from './ui/mcp.ts';
-import { initMoving, leftForNewSite } from './ui/moving.ts';
+import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
 
@@ -1094,6 +1094,6 @@ platform.lifecycle.onBack(() => {
 if (!isDesktop()) {
   initWebUpdate({
     restart: opts => restartApp(opts),
-    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying()),
+    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving()),
   });
 }
