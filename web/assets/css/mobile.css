@@ -147,8 +147,7 @@
   box-shadow: var(--item-shadow);
   content-visibility: auto;
 }
-/* A fence's name across the wall, over its cards (feedRuns() in ui/feed.ts).
-   The caption rule of the fence on the canvas (fences.css), laid flat. */
+/* A fence's name across the wall, over its cards (feedRuns() in ui/feed.ts). */
 .feed-band {
   position: absolute;
   top: 0;

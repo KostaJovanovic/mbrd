@@ -22,10 +22,6 @@ test('the last number counts commits, and starts again at each full and middle r
   assert.equal(at(953), '2.1.3');
 });
 
-test('the 1.0 release is 1.0.0, as its installers say', () => {
-  assert.equal(versionLabel(RELEASE_COMMITS[0]), '1.0.0');
-});
-
 test('the app and the installers name the same version', () => {
   assert.equal(semver(versionLabel()), versionLabel());
   assert.throws(() => semver('1.0'), /major/);

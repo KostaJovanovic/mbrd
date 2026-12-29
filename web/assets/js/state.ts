@@ -50,7 +50,7 @@ import {
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
 export { boardPath, atTop, levelSwap };
-import { adoptTimeline, rewriteRecorded, docFingerprint, layDelta } from './timeline.ts';
+import { adoptTimeline, rewriteRecorded, docFingerprint, FOREIGN, layDelta } from './timeline.ts';
 import type { Combined } from './combine.ts';
 
 export {
@@ -578,7 +578,8 @@ export function retypeItem(
   if (!old) return null;
   const item = makeItem({ x: old.x, y: old.y, rot: old.rot, z: old.z, ...next });
   const swap = (out: Item, into: Item) => {
-    const at = board.items.indexOf(out);
+    // By id: a combined edit from another device replaces the objects.
+    const at = board.items.findIndex(it => it.id === out.id);
     if (at < 0) return;
     board.items.splice(at, 1, into);
     if (selection.delete(out.id)) selection.add(into.id);
@@ -761,7 +762,9 @@ export function fillRecorded() {
   rewriteRecorded(rec => { const next = { ...rec }; return fillCard(next) ? next : null; });
   for (const doc of otherLevels()) {
     // The history there vouches for these very cards - see docFingerprint().
-    if (fillDeep(doc) && isRecord(doc.timeline)) doc.timeline.fingerprint = docFingerprint(doc);
+    if (fillDeep(doc) && isRecord(doc.timeline) && doc.timeline.fingerprint !== FOREIGN) {
+      doc.timeline.fingerprint = docFingerprint(doc);
+    }
   }
   fillDeep(clippedItems());
   fillDeep(clippedBoards());

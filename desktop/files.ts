@@ -2,8 +2,7 @@
 // A renderer cannot name a path. Every path here comes from a dialog, argv,
 // open-file, trust.mts's file, or the boards folder (boards.ts); a rolling copy
 // versions() listed may be read and never written. Anything else,
-// a path the page stored included, is refused. An imported picture is read once
-// and never becomes a path the page can write.
+// a path the page stored included, is refused.
 
 import { dialog, BrowserWindow } from 'electron';
 import { readFile, readdir, stat, access, open as openFile } from 'node:fs/promises';
@@ -12,10 +11,6 @@ import { writeAtomic } from './atomic.mts';
 import { folderFor, keepBackup } from './backups.mts';
 import { openTrust } from './trust.mts';
 import type { Trust } from './trust.mts';
-import {
-  CATEGORIES, FAMILIES, EXT_FAMILY,
-  PHOTO_EXTS, AUDIO_EXTS, VIDEO_EXTS, DOC_EXTS, SVG_EXTS,
-} from '../web/assets/js/import/formats.ts';
 import { log } from './log.ts';
 
 export interface Ref {
@@ -74,44 +69,6 @@ const BOARD_FILTER = [{ name: 'mbrd board', extensions: ['mbrd'] }];
 // Open takes the website's transfer file too (storage/transfer.ts); Save never makes one.
 const OPEN_FILTER = [{ name: 'mbrd board', extensions: ['mbrd', 'mbrd_trnsfr'] }];
 
-// Friendly names for three catalogue categories.
-const OUR_WORD = new Map([
-  ['images', 'Pictures'],
-  ['audio', 'Sound'],
-  ['video', 'Clips'],
-]);
-
-// Extensions that the app renders, grouped by category. Wider than the catalogue
-// alone (includes aliases like .tif, .jpe that have no family entry).
-const RENDERED = new Map([
-  ['images', [PHOTO_EXTS, SVG_EXTS]],
-  ['audio', [AUDIO_EXTS]],
-  ['video', [VIDEO_EXTS]],
-  ['documents', [DOC_EXTS]],
-]);
-
-// Build file-picker filters from the generated catalogue (import/formats.ts).
-function importFilters() {
-  const groups = new Map<string, Set<string>>();
-  for (const key of Object.keys(CATEGORIES)) {
-    groups.set(key, new Set<string>(RENDERED.get(key)?.flatMap(s => [...s])));
-  }
-  // A family names its category; the table addresses families by index.
-  for (const [ext, family] of Object.entries(EXT_FAMILY)) {
-    groups.get(FAMILIES[family].category)?.add(ext);
-  }
-  const named = [...groups].map(([key, exts]) => ({
-    name: OUR_WORD.get(key) ?? CATEGORIES[key],
-    extensions: [...exts].sort(),
-  }));
-  return [
-    // First, so it is the one the dialog opens on - as the four sets' union was.
-    { name: 'Everything mbrd knows', extensions: [...new Set(named.flatMap(g => g.extensions))].sort() },
-    ...named,
-    { name: 'All files', extensions: ['*'] },
-  ];
-}
-
 /** Read a file into what the renderer can make a File out of. */
 async function hand(path: string): Promise<Handed> {
   const raw = await readFile(path);
@@ -151,21 +108,10 @@ export async function pickSave(win: BrowserWindow | null, suggested: unknown, ho
   return { name: basename(filePath), path: filePath };
 }
 
-export async function pickImport(win: BrowserWindow | null): Promise<Handed[]> {
-  const { canceled, filePaths } = await open(win, {
-    properties: ['openFile', 'multiSelections'],
-    filters: importFilters(),
-  });
-  if (canceled) return [];
-  return handAll(win, filePaths, hand);
-}
-
 /** Read each file on its own: one that will not open, moved or past the 2 GB
  *  Node reads at once, is named to the user, and the others open all the same. */
-export async function handAll(
-  win: BrowserWindow | null, paths: string[], one: (path: string) => Promise<Handed> = read,
-): Promise<Handed[]> {
-  const results = await Promise.allSettled(paths.map(one));
+export async function handAll(win: BrowserWindow | null, paths: string[]): Promise<Handed[]> {
+  const results = await Promise.allSettled(paths.map(read));
   const handed: Handed[] = [];
   const failed: string[] = [];
   results.forEach((r, i) => {

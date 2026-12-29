@@ -16,7 +16,7 @@ const { initSession, initSessionStorage, autosave, lastSaveFailure, resetSession
   await import('../web/assets/js/storage/session.ts');
 const { loadBoard, addItems, removeItems, board, setBoardMode } =
   await import('../web/assets/js/state.ts');
-const { putAsset, clearAssets } = await import('../web/assets/js/storage/assets.ts');
+const { addFile, getAsset, putAsset, clearAssets } = await import('../web/assets/js/storage/assets.ts');
 
 initSession({
   fileName: () => null,
@@ -71,6 +71,15 @@ test('a binned optimised item keeps its original bytes through the sweep', async
   assert.equal(await autosave(), true, 'the save after the delete still completes');
   assert.ok(store.stores.get('assets').has(ORIGINAL),
     'the bin was walked for meta.was, so the original survived the sweep');
+});
+
+test('what a drop holds in memory goes once the browser has the board', async () => {
+  const hash = await addFile(new File(['pixels'], 'p.png', { type: 'image/png' }));
+  assert.ok(getAsset(hash).disk);
+  addItems([{ type: 'image', w: 200, h: 200, name: 'p.png', asset: { hash } }]);
+  assert.equal(await autosave(), true);
+  assert.equal(getAsset(hash).blob, store.stores.get('assets').get(hash).blob);
+  assert.equal(getAsset(hash).disk, undefined);
 });
 
 test('a missing file nobody can name is still reported as a count', async () => {

@@ -190,6 +190,8 @@ function assemble(roots: Node[]): Mesh {
   const models = new Map<number, Place>();
   // child id -> parent id
   const parent = new Map<number, number>();
+  // Every owner of a child: a geometry shared by several models is drawn in each.
+  const owners = new Map<number, Set<number>>();
   let up: 'y' | 'z' | null = null;
   const budget: Budget = { left: CAPS.elem * PARSE_ELEMENTS };
 
@@ -205,14 +207,25 @@ function assemble(roots: Node[]): Mesh {
       // "OO" = object-to-object. "OP" is object-to-property (not transform-relevant).
       const child = Number(node.props[1]);
       const owner = Number(node.props[2]);
-      if (Number.isFinite(child) && Number.isFinite(owner)) parent.set(child, owner);
+      if (Number.isFinite(child) && Number.isFinite(owner)) {
+        parent.set(child, owner);
+        const all = owners.get(child);
+        if (all) all.add(owner); else owners.set(child, new Set([owner]));
+      }
     }
     for (const kid of node.kids) walk(kid);
   };
   for (const root of roots) walk(root);
 
   const build = new MeshBuild();
-  for (const [id, geom] of geoms) addGeometry(build, geom, chain(id, parent, models));
+  for (const [id, geom] of geoms) {
+    const placed = [...owners.get(id) ?? []].filter(owner => models.has(owner));
+    // Copies are paid for like arrays: one that draws no triangle still costs its walk.
+    const copies = geom.polys.length * (placed.length - 1);
+    if (copies > budget.left) throw oversize('mesh-triangles', tooManyInTotal());
+    if (copies > 0) budget.left -= copies;
+    for (const at of placed.length ? placed : [parent.get(id)]) addGeometry(build, geom, chain(at, parent, models));
+  }
   if (!build.count) throw new MeshError('This FBX has no geometry in it');
   const mesh = build.done();
   mesh.upAxis = up;
@@ -221,10 +234,9 @@ function assemble(roots: Node[]): Mesh {
 
 const idOf = (node: Node) => Number(node.props[0]);
 
-// Walk the parent chain to compose the full world transform.
-function chain(id: number, parent: Map<number, number>, models: Map<number, Place>): Place {
+// Walk the parent chain up from `at` to compose the full world transform.
+function chain(at: number | undefined, parent: Map<number, number>, models: Map<number, Place>): Place {
   let out = SAME_PLACE;
-  let at = parent.get(id);
   for (let step = 0; at !== undefined && step < MAX_CHAIN; step++) {
     const m = models.get(at);
     if (m) out = composePlace(m, out);

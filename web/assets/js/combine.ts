@@ -26,9 +26,10 @@ class Clash extends Error {}
  *  no edit, and no reason to ask. */
 const DERIVED = ['thumb', 'display', 'tone', 'taken', 'peaks', 'stuckTo', 'fence', 'presnap'];
 
-/** As text that does not depend on the order the keys were set in. */
+/** As text that does not depend on the order the keys were set in, nor on the
+ *  originals a device keeps for its Undo (withoutOriginals() in storage/mbrd.ts). */
 const canon = (value: unknown) => JSON.stringify(value, (_key, v: unknown) => (isRecord(v)
-  ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+  ? Object.fromEntries(Object.entries(v).filter(([key]) => key !== 'was' && key !== 'wasCover').sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
 const without = (record: unknown, keys: readonly string[]) =>
   (isRecord(record) ? Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key))) : record);

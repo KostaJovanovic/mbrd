@@ -2,7 +2,7 @@
 // exactly) unless a step carries an `op`. Both layouts are kept apart, so one
 // history serves the Canvas and the Feed. Below state.ts — may never import it.
 
-import { board, byId, dropIdIndex, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
+import { board, byId, dropIdIndex, isFurniture, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
 import type { Board, Geometry, Item, LayoutMode } from './board-model.ts';
 import { bus, selection, markDirty } from './board-store.ts';
 import { heldHashes, isRecord, uid } from './util.ts';
@@ -202,15 +202,18 @@ export function snapshotOf(doc: Omit<Board, 'settings' | 'arrangement' | 'layout
 }
 
 /** restore()'s half that layout.ts does: live settings and every card's live
- *  place. Injected, since layout.ts reaches this module through history.ts. */
-let settle: (() => void) | null = null;
-export function setSettle(fn: (() => void) | null) { settle = fn; }
+ *  place. It is told which cards stand elsewhere than before and what their boxes
+ *  were. Injected, since layout.ts reaches this module through history.ts. */
+type Settle = (moved: Item[], was: Item[]) => void;
+let settle: Settle | null = null;
+export function setSettle(fn: Settle | null) { settle = fn; }
 
 /** Put a snapshot back on the board, wholesale, in the layout on screen. */
 export function restore(snap: Snap) {
   const mode = board.layoutMode;
   const here = snap[mode];
   const there = snap[otherOf(mode)];
+  const was = new Map(board.items.map(it => [it.id, it]));
   // A card with no place in this layout yet takes the other one's, as a live
   // card does at a switch, and settle() then finds it a place here.
   const tv = board.items.filter(isTv);
@@ -230,7 +233,11 @@ export function restore(snap: Snap) {
     const live: RestBag = board;
     live[field] = JSON.parse(snap.rest[field]);
   }
-  settle?.();
+  const moved = board.items.filter(it => {
+    const old = was.get(it.id);
+    return !old || PLACE_KEYS.some(key => old[key] !== it[key]);
+  });
+  settle?.(moved, moved.flatMap(it => was.get(it.id) ?? []));
 }
 
 function keyedDelta(before: Keyed, after: Keyed,
@@ -347,6 +354,9 @@ let checkpoints = new Map<number, Snap>();
 /** Whether the steps still describe the board they claim to. See fingerprint(). */
 let stale = false;
 
+/** Stale, and the board has a card the steps never saw: saving does not make it good. */
+let foreign = false;
+
 /** Steps ahead that undo stepped over, which a new step replaces. Those past
  *  them were reached on the Timeline and are kept (recordStep()). */
 let undone = 0;
@@ -395,6 +405,20 @@ function mergeText(held: string, from: string, to: string): string {
   }
 }
 
+/** mergeText() for a place: all or nothing, and only where the card still stood
+ *  at `from`. A save during a drag sees the half-way place as drift, and it must
+ *  not reach a past where the card was somewhere else. */
+function mergePlace(held: string, from: string, to: string): string {
+  try {
+    const [h, f, t]: unknown[] = [JSON.parse(held), JSON.parse(from), JSON.parse(to)];
+    if (!isRecord(h) || !isRecord(f) || !isRecord(t)) return held;
+    return changedFields(from, to).every(key => JSON.stringify(h[key]) === JSON.stringify(f[key]))
+      ? JSON.stringify(mergeChanged(h, f, t)) : held;
+  } catch {
+    return held;
+  }
+}
+
 const KEYED_SECTIONS = ['items', 'desktop', 'mobile', 'trash'] as const;
 
 /** Write what the board did outside the ledger into every stored board. */
@@ -415,6 +439,7 @@ function absorbDrift(live: Snap = snapshot()) {
   for (const section of KEYED_SECTIONS) {
     const part = drift[section];
     if (!part) continue;
+    const merge = section === 'desktop' || section === 'mobile' ? mergePlace : mergeText;
     for (const id of Object.keys(part.changed)) {
       const [from, to] = part.changed[id];
       // A change to a card that exists on both sides. An add or a removal
@@ -422,7 +447,7 @@ function absorbDrift(live: Snap = snapshot()) {
       if (from == null || to == null) continue;
       for (const snap of stored) {
         const held = snap[section][id];
-        if (held != null) snap[section][id] = mergeText(held, from, to);
+        if (held != null) snap[section][id] = merge(held, from, to);
       }
       // A step that brings the card into being, or back, writes it whole.
       for (const step of steps) {
@@ -430,8 +455,8 @@ function absorbDrift(live: Snap = snapshot()) {
         const pair = changed?.[id];
         if (!changed || !pair || (pair[0] != null && pair[1] != null)) continue;
         changed[id] = [
-          pair[0] == null ? null : mergeText(pair[0], from, to),
-          pair[1] == null ? null : mergeText(pair[1], from, to),
+          pair[0] == null ? null : merge(pair[0], from, to),
+          pair[1] == null ? null : merge(pair[1], from, to),
         ];
       }
     }
@@ -518,6 +543,7 @@ export function resetTimeline() {
   synced = base;
   checkpoints = new Map();
   stale = false;
+  foreign = false;
   undone = 0;
   lastPlaced = null;
   forgetBytes();
@@ -1033,7 +1059,7 @@ export function layDelta(delta: Delta): Delta {
 
 /** Step back via replay (undo after refresh, when the session stack is empty). */
 export function stepBack(): boolean {
-  if (at <= 0) return false;
+  if (stale || at <= 0) return false;
   replayTo(at - 1);
   // Undo, though by replay: an edit from here replaces this step, as it
   // would after the closure undo.
@@ -1043,7 +1069,7 @@ export function stepBack(): boolean {
 }
 
 export function stepForward(): boolean {
-  if (at >= steps.length) return false;
+  if (stale || at >= steps.length) return false;
   replayTo(at + 1);
   undone = Math.max(0, undone - 1);
   announce();
@@ -1141,8 +1167,8 @@ export function nameStep(name: unknown, index = at - 1): boolean {
 }
 
 /** What stepping either way would be, by name, or null for nothing there. */
-export const stepBackLabel = () => (at > 0 ? steps[at - 1].label : null);
-export const stepForwardLabel = () => (at < steps.length ? steps[at].label : null);
+export const stepBackLabel = () => (!stale && at > 0 ? steps[at - 1].label : null);
+export const stepForwardLabel = () => (!stale && at < steps.length ? steps[at].label : null);
 
 /** What a step touched: how many cards, and what to call the first of them. */
 export type StepSubject = { count: number, name: string };
@@ -1225,10 +1251,29 @@ export function fingerprint(snap: Snap = snapshot()): string {
 }
 
 /** Hash of the *stored* document (items + trash), not the live board.
- *  A save/load round-trip changes the live object, so hashing it would always disagree. */
-export function docFingerprint(doc: unknown): string {
+ *  A save/load round-trip changes the live object, so hashing it would always disagree.
+ *  `whole` counts the keys the packer moves or leaves out, as builds before 1.0.39
+ *  signed a board; only read. */
+export function docFingerprint(doc: unknown, whole = false): string {
   if (!isRecord(doc)) return '';
-  return hashText(JSON.stringify(doc.items ?? []), JSON.stringify(doc.trash ?? []));
+  // withoutPeaks() in storage/mbrd.ts.
+  const packed = (key: string, value: unknown) =>
+    (!whole && (key === 'peaks' || key === 'was' || key === 'wasCover') ? undefined : value);
+  return hashText(JSON.stringify(doc.items ?? [], packed), JSON.stringify(doc.trash ?? [], packed));
+}
+
+/** The fingerprint of a history that has not seen the board's cards. Matches none. */
+export const FOREIGN = 'foreign';
+
+/** Whether the board has a card the steps up to the marker do not end with. */
+function unseenCards(): boolean {
+  const snap = copySnap(base);
+  try {
+    for (const step of steps.slice(0, at)) layOnto(snap, step.delta);
+  } catch {
+    return true;
+  }
+  return board.items.some(it => !isFurniture(it) && entryOf(snap.items, it.id) == null);
 }
 
 // ---------------------------------------------------------------------------
@@ -1247,7 +1292,9 @@ export function serializeTimeline(fingerprintOf = '') {
     version: LEDGER_VERSION,
     base,
     at,
-    fingerprint: fingerprintOf,
+    // A fresh signature over old steps would let Undo take away a card they
+    // never saw, once the board is reopened.
+    fingerprint: foreign ? FOREIGN : fingerprintOf,
     steps: steps.map(step => {
       // Absent key ≠ undefined — tests compare structurally.
       const out: SerializedStep = {
@@ -1326,7 +1373,9 @@ export function adoptTimeline(raw: unknown, doc?: unknown) {
     : steps.length;
   // Against the document, not the live board. No fingerprint = pre-check file, trusted.
   const claimed = typeof raw.fingerprint === 'string' ? raw.fingerprint : '';
-  stale = truncated || (!!claimed && doc !== undefined && claimed !== docFingerprint(doc));
+  stale = truncated || (!!claimed && doc !== undefined
+    && claimed !== docFingerprint(doc) && claimed !== docFingerprint(doc, true));
+  foreign = stale && (claimed === FOREIGN || unseenCards());
   synced = snapshot();
 }
 

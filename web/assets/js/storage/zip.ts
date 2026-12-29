@@ -447,6 +447,16 @@ function lastEOCD(view: DataView, from: number, to: number) {
   return -1;
 }
 
+/** The last end record at or before `from` whose directory ends right at it, or
+ *  -1. A stored file that is a ZIP itself carries an end record too, but its
+ *  offsets count from its own start. `base` is where the view sits in the file. */
+function lastOwnEOCD(view: DataView, from: number, base = 0) {
+  for (let i = lastEOCD(view, from, 0); i >= 0; i = lastEOCD(view, i - 1, 0)) {
+    if (view.getUint32(i + 16, true) + view.getUint32(i + 12, true) === base + i) return i;
+  }
+  return -1;
+}
+
 /** Inflate, then check length (the cap cannot catch a short entry) and CRC: a
  *  silently corrupted photograph is worse than a refused one. */
 async function entryBytes(raw: Bytes, method: number, usize: number, crc: number, name: string): Promise<Bytes> {
@@ -542,7 +552,8 @@ export async function readZip(
 }
 
 /** A ZIP Blob's end record, and a reader over its bytes: all a ZIP needs read
- *  before its directory. Null with no end record within a comment's reach. */
+ *  before its directory. Null with no end record of its own within a comment's
+ *  reach. */
 async function blobEnd(blob: Blob) {
   const size = blob.size;
   if (size < 22) throw new Error('Not a ZIP archive (too short to hold a directory)');
@@ -551,7 +562,7 @@ async function blobEnd(blob: Blob) {
   const tailFrom = Math.max(0, size - 0xffff - 22);
   const tail = await read(tailFrom, size);
   const tv = new DataView(tail.buffer);
-  const eocd = lastEOCD(tv, tail.length - 22, 0);
+  const eocd = lastOwnEOCD(tv, tail.length - 22, tailFrom);
   if (eocd < 0) return null;
   return {
     size, read, at: tailFrom + eocd,
@@ -683,10 +694,14 @@ export async function readZipEntry(blob: Blob, name: string, cap: number): Promi
 /**
  * The end record, searched backwards; the caller validates its offsets, since
  * compressed data can spell the signature. An append that died leaves the last
- * good record further back than a comment reaches, so the whole file is
- * searched then, taking only a record whose directory signature checks out.
+ * good record further back than a comment reaches, and a ZIP the append was
+ * storing may stand after it, so the archive's own record is looked for first,
+ * in the whole file. With none (another program's archive, bytes in front of
+ * it), any whose directory signature checks out.
  */
 function findEOCD(view: DataView, size: number) {
+  const own = lastOwnEOCD(view, size - 22);
+  if (own >= 0) return own;
   const min = Math.max(0, size - 0xffff - 22);
   const near = lastEOCD(view, size - 22, min);
   if (near >= 0) return near;

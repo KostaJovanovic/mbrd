@@ -105,7 +105,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
-      label: ${{ steps.v.outputs.label }}
       desktop: ${{ steps.m.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
@@ -156,7 +155,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.v.outputs.version }}
-          LABEL: ${{ steps.v.outputs.label }}
         run: |
           set -euo pipefail
           repo=${{ github.repository }}
@@ -173,7 +171,7 @@ jobs:
           else
             # The source commit: publishing makes the tag there, which is what
             # ties the release to its source. A draft creates no tag until then.
-            gh release create "$tag" -R "$repo" --draft --title "mbrd $LABEL" --notes "Building." --target "$GITHUB_SHA"
+            gh release create "$tag" -R "$repo" --draft --title "mbrd $VERSION"--notes "Building." --target "$GITHUB_SHA"
             echo "opened $tag as a draft"
           fi
 
@@ -463,7 +461,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
-          LABEL: ${{ needs.version.outputs.label }}
           SYSTEMS: ${{ inputs.systems }}
         run: |
           set -euo pipefail
@@ -529,4 +526,4 @@ jobs:
           # app can see this version. Harmless on a release that is already
           # out, which is what a second run on the same version reaches.
           gh release edit "$tag" -R "$repo" \
-            --title "mbrd $LABEL" --notes-file notes.md --draft=false --latest
+            --title "mbrd $VERSION" --notes-file notes.md --draft=false --latest

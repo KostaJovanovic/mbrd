@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
 import { WEB, JS, read, code } from './helpers.js';
+import { nowPlaying, registerPlayer } from '../web/assets/js/canvas/audio.ts';
+import { clearQueue, playTrack, queueNext, setQueue } from '../web/assets/js/canvas/playlist-queue.ts';
 import { clock, trackLength } from '../web/assets/js/media/transport.ts';
+import { putAsset } from '../web/assets/js/storage/assets.ts';
 
 const src = rel => code(read(join(JS, rel)));
 const sheet = name => read(join(WEB, 'assets', 'css', name)).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -71,6 +74,43 @@ test('the now-playing bar rebinds when the element changes under one track', () 
   assert.match(s, /let boundEl: HTMLMediaElement \| null = null;/,
     'the bar no longer records which element it is driving');
   assert.match(s, /boundEl = null;/, 'teardown() leaves boundEl set');
+});
+
+/** An audio card with its own <audio>, as far as the queue looks at it. */
+function track(id) {
+  const item = { id, type: 'audio', meta: {}, asset: { hash: id.repeat(32) } };
+  putAsset(item.asset.hash, new Blob([id]));
+  const el = Object.assign(new EventTarget(), {
+    src: 'blob:x', dataset: {}, paused: true, currentTime: 0, error: null,
+    async play() { this.paused = false; this.dispatchEvent(new Event('play')); },
+    pause() { this.paused = true; },
+  });
+  registerPlayer(el, item);
+  return { item, el };
+}
+
+test('a card plays after the Timeline has given the board new items', t => {
+  t.after(clearQueue);
+  const [a, b] = [track('a1'), track('b1')];
+  setQueue([a.item, b.item].map(it => ({ ...it })));
+  playTrack(b.item, 'board');
+  assert.equal(b.el.paused, false);
+  assert.equal(nowPlaying().el, b.el);
+});
+
+test('Next steps over a card that failed as it was built', t => {
+  t.after(clearQueue);
+  const [a, b, c] = [track('a2'), track('b2'), track('c2')];
+  b.el.error = { code: 4 };
+  setQueue([a.item, b.item, c.item]);
+  playTrack(a.item);
+  queueNext();
+  assert.deepEqual([a, b, c].map(x => x.el.paused), [true, true, false]);
+  // The last one failing too, the one before does not go on sounding.
+  c.el.error = { code: 4 };
+  playTrack(a.item);
+  queueNext();
+  assert.deepEqual([a, b, c].map(x => x.el.paused), [true, true, true]);
 });
 
 test('a frozen GIF gives its blob back when the card is discarded', () => {

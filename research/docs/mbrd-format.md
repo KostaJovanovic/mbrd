@@ -816,7 +816,11 @@ consulted when the *next* step is recorded, in the session that records it.
 **`fingerprint` is taken over `items` and `trash` as this file carries them**,
 not over the live board, because a board written out and read back is not the
 same object: coordinates round, absent keys take defaults, layouts are
-recomputed. On load, a timeline whose fingerprint does not match the document it
+recomputed. `peaks`, `was` and `wasCover` are left out of it wherever they are,
+because the packer moves or drops them; builds up to 1.0.38 counted them, and a
+reader accepts that signature too. A history that has not seen one of the
+board's cards is written with the word `foreign` here, which matches nothing,
+or the next save would sign the old steps as good. On load, a timeline whose fingerprint does not match the document it
 arrived in is marked stale and shown as unusable rather than believed. The
 failure this guards is specific: an older build opens the file, drops the key it
 does not understand, writes the board back edited, and it comes here again. A
@@ -1087,7 +1091,9 @@ First line becomes an `# ` heading, the rest is the body.
   to its note.
 - Separated by **two** dashes, which appear nowhere else in either half.
 - **The `.md` outranks `board.json`.** Edit one of these files by hand, rezip,
-  and the board opens with your edit. That is the point of writing them.
+  and the board opens with your edit. That is the point of writing them. A file
+  that is still exactly what `board.json`'s text writes was not edited, and is
+  skipped: it cannot carry the note's font, size or alignment.
 - A note whose id is not filename-safe simply does not get a `.md`. Its text is
   still in `board.json`; nothing is lost but the convenience copy.
 

@@ -28,6 +28,9 @@ let editing = false;
  */
 let current = -1;
 
+/** The caption field is storing its words, which nothing else in the bar shows. */
+let captioning = false;
+
 /**
  * A chip being pressed or dragged, or null. One at a time, like every gesture
  * in the app. Positions are viewport boxes measured once at the lift, when the
@@ -90,7 +93,7 @@ export function initTourEdit() {
   // Every way the bar can go stale: `tour` (the list), `items` (a card
   // deleted/restored under it), `selection` (Add button + hint line, the
   // noisiest - hence the early return in paint() when the mode is off).
-  bus.on('tour', paint);
+  bus.on('tour', () => { if (!captioning) paint(); });
   bus.on('items', paint);
   bus.on('selection', paint);
   bus.on('board:load', () => {
@@ -404,8 +407,12 @@ function captionField(i: number, name: number): HTMLElement {
   cap.setAttribute('aria-label', `What is said at stop ${i + 1} of ${board.tour.length}`);
   cap.autocomplete = 'off';
   cap.spellcheck = false;
-  // On `change`, not `input` - see paint().
-  cap.addEventListener('change', () => setTourCaption(i, cap.value));
+  // On `change`, not `input` - see paint(). The press that ends the typing is what
+  // fires it: a bar rebuilt then would take the button from under that press.
+  cap.addEventListener('change', () => {
+    captioning = true;
+    try { setTourCaption(i, cap.value); } finally { captioning = false; }
+  });
   wrap.append(cap);
   return wrap;
 }

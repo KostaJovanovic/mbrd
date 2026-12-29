@@ -27,7 +27,7 @@ import type { Item } from '../board-model.ts';
 type FileRole ='source' | 'main' | 'display' | 'still' | 'other';
 
 /** What is keeping a file alive. Null is an orphan: nothing is. */
-export type Holder = 'field' | 'drawer' | 'timeline';
+type Holder = 'field' | 'drawer' | 'timeline';
 
 /** One asset, as this sheet talks about it. */
 export type InventoryAsset = {

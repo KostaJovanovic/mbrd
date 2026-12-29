@@ -21,9 +21,9 @@ export function readRecent(text: string): Recent[] {
 }
 
 /** `list` with `board` first, or the same list when it is already there as it is.
- *  Windows and macOS match names without case, so two spellings are one board. */
-export function noted(list: Recent[], board: Recent, caseless: boolean): Recent[] {
+ *  Windows and macOS, the only two with the list, match names without case, so
+ *  two spellings are one board. */
+export function noted(list: Recent[], board: Recent): Recent[] {
   if (list[0]?.path === board.path && list[0].title === board.title) return list;
-  const key = (path: string) => (caseless ? path.toLowerCase() : path);
-  return [board, ...list.filter(r => key(r.path) !== key(board.path))].slice(0, RECENT_MAX);
+  return [board, ...list.filter(r => r.path.toLowerCase() !== board.path.toLowerCase())].slice(0, RECENT_MAX);
 }

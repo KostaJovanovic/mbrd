@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 
 import { memoryStore, item } from './helpers.js';
 import { setStoreBackend, idbGet, idbSet } from '../web/assets/js/storage/idb.ts';
-import { getLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.ts';
-import { unpackBoard } from '../web/assets/js/storage/mbrd.ts';
+import { getLibraryBoard, libraryIndex, putLibraryBoard, removeLibraryBoard } from '../web/assets/js/storage/library.ts';
+import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import { board, loadBoard, addItems, leaveNotFoundBoard, setTitle } from '../web/assets/js/state.ts';
 import {
   initStorage, autosave, restoreSession, restoreFailed, newBoard, currentBoardId, lastSaveFailure,
@@ -63,6 +63,45 @@ test('New in a tab that does not have the slot leaves the other tab\'s board in 
   await idbSet('kv', 'session', slot);
   assert.equal(await newBoard(), true);
   assert.equal(await idbGet('kv', 'session'), slot);
+});
+
+/** This tab opens board `id` from the store; the other one works on it and leaves
+ *  it, which files it. The slot is then the other tab's next board. */
+async function leftByTheOther(id) {
+  await idbSet('kv', 'session', slotOf('Both', ['old'], id));
+  assert.equal(await restoreSession(), true);
+  await new Promise(r => setTimeout(r, 5));
+  const { blob } = await packBoard({ ...slotOf('Both', ['old', 'an hour of work'], id).board, trash: [], settings: {} });
+  await putLibraryBoard(id, blob, { title: 'Both', at: Date.now() });
+  await idbSet('kv', 'session', slotOf('Next', ['b'], 'brd-next'));
+}
+const shelved = async id => notes((await unpackBoard(await getLibraryBoard(id))).board);
+
+test('leaving an old copy of a board does not file it over what the other tab filed', async () => {
+  await leftByTheOther('brd-old');
+  assert.equal(await newBoard(), true);
+  assert.deepEqual(await shelved('brd-old'), ['old', 'an hour of work']);
+  assert.equal((await libraryIndex()).length, 1, 'and it is not filed beside it either');
+
+  // With work done here as well, both are kept.
+  await leftByTheOther('brd-old2');
+  addItems([{ type: 'note', meta: { text: 'here' } }]);
+  assert.equal(await newBoard(), true);
+  assert.deepEqual(await shelved('brd-old2'), ['old', 'an hour of work']);
+  const beside = (await libraryIndex()).find(e => !e.id.startsWith('brd-old'));
+  assert.deepEqual(await shelved(beside.id), ['old', 'here']);
+  for (const row of await libraryIndex()) await removeLibraryBoard(row.id);
+});
+
+test('nor over the board the other tab still has open', async () => {
+  await idbSet('kv', 'session', slotOf('Open', ['old'], 'brd-open'));
+  assert.equal(await restoreSession(), true);
+  addItems([{ type: 'note', meta: { text: 'here' } }]);
+  assert.equal(await newBoard(), true);
+  const rows = await libraryIndex();
+  assert.equal(rows.length, 1);
+  assert.notEqual(rows[0].id, 'brd-open', 'filed under it, the other tab would write over it');
+  await removeLibraryBoard(rows[0].id);
 });
 
 test('the slot freed with work done here: the other tab\'s board goes on the shelf, and this one is saved', async () => {

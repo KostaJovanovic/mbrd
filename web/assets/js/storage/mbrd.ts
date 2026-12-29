@@ -4,9 +4,8 @@
 
 import { appendZip, lanes, layoutFromTail, readZip, readZipBlob, readZipEntry, writeZip, writeZipLayout } from './zip.ts';
 import type { ZipEntry, ZipLayout } from './zip.ts';
-import { getAsset, mimeFor, putAsset, realIds } from './assets.ts';
+import { getAsset, mendAssets, mimeFor, putAsset, realIds } from './assets.ts';
 import type { Asset } from './assets.ts';
-export { mimeFor } from './assets.ts';
 import { fromBase64, toBase64 } from '../bytes.ts';
 import { sha256 } from '../crypto.ts';
 // Aliased — this module has its own fileKey() and nameOf().
@@ -134,11 +133,21 @@ export function boardAssetHashes(boardData: PackedBoard): Set<string> {
   return new Set([...boardHashes(boardData)].filter(isHash));
 }
 
+/** Once more when a dropped file it reads has gone and its bytes were got back. */
+async function mending<T>(pack: () => Promise<T>): Promise<T> {
+  try {
+    return await pack();
+  } catch (err) {
+    if (!(await mendAssets())) throw err;
+    return pack();
+  }
+}
+
 /** A .mbrd of the board and only the assets it still references. */
-export async function packBoard(boardData: PackedBoard, opts: PackOptions = {}) {
+export const packBoard = (boardData: PackedBoard, opts: PackOptions = {}) => mending(async () => {
   const { entries, manifest, now } = await boardEntries(boardData, opts);
   return { blob: await writeZip(entries, { date: now, mime: MIME }), manifest };
-}
+});
 
 /**
  * A save to the board's own file: whole, or with `prior` only the changed tail
@@ -146,9 +155,9 @@ export async function packBoard(boardData: PackedBoard, opts: PackOptions = {}) 
  * by name (it carries the hash), the rest by checksum. Written whole once more
  * than half would be dead.
  */
-export async function packBoardFile(
+export const packBoardFile = (
   boardData: PackedBoard, { prior = null, ...opts }: PackOptions & { prior?: ZipLayout | null } = {},
-) {
+) => mending(async () => {
   const { entries, manifest, now } = await boardEntries(boardData, opts);
   const zip = { date: now, mime: MIME };
   if (prior) {
@@ -157,7 +166,7 @@ export async function packBoardFile(
   }
   const { blob, layout } = await writeZipLayout(entries, zip);
   return { blob, manifest, layout, appended: false };
-}
+});
 
 /**
  * Keep the name the file already holds each asset under. The slug in it is not
@@ -344,7 +353,7 @@ async function boardEntries(
   for (const { prefix, data } of levels) {
     for (const item of [...data.items, ...(data.trash || []).map(t => t.item)]) {
       if (item.type !== 'note' || !SAFE_ID.test(item.id)) continue;
-      entries.push({ name: prefix + noteFile(item), data: enc.encode(noteMarkdown(item)), compress: true });
+      entries.push({ name: prefix + noteFile(item), data: enc.encode(noteMarkdown(noteTextOf(item))), compress: true });
     }
   }
 
@@ -493,16 +502,15 @@ function noteFile(item: Item) {
 
 /** First line as heading, rest as body. Skips `# ` prefix when the line
  *  already has one (rich notes store their own markers). */
-function noteMarkdown(item: Item) {
-  const [title, ...rest] = noteTextOf(item).split('\n');
+function noteMarkdown(text: string) {
+  const [title, ...rest] = text.split('\n');
   const head = title.trim();
   const marker = /^#+\s/.test(head) ? '' : '# ';
   const body = rest.join('\n').trim();
   return (head ? marker + head + '\n' : '') + (body ? '\n' + body + '\n' : '');
 }
 
-/** Parse a note sidecar, tolerantly. The `# ` marker is kept, or a round trip
- *  rebuilds the rich blocks and loses alignment and wash. */
+/** Parse an edited note sidecar, tolerantly. The `# ` marker is kept. */
 function parseNote(text: string) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const title = (lines.shift() || '').trim();
@@ -563,6 +571,14 @@ function withoutPeaks(boardData: PackedBoard, waveforms: Map<string, number[]>) 
   const out = { ...boardData, items: boardData.items.map(strip) };
   if (boardData.trash) out.trash = boardData.trash.map(t => ({ ...t, item: strip(t.item) }));
   return out;
+}
+
+/** A board, and those inside it, not naming the optimiser's originals: for the
+ *  cloud, which holds their bytes only while a step names them. */
+export function withoutOriginals(data: PackedBoard): PackedBoard {
+  const out = withoutPeaks(data, new Map());
+  const children = childrenOf(data).map(([id, doc]) => [id, withoutPeaks(doc, new Map())]);
+  return children.length ? { ...out, boards: { ...data.boards, ...Object.fromEntries(children) } } : out;
 }
 
 const waveformFile = (hash: string) => `${WAVES_DIR}${hash}.json`;
@@ -682,7 +698,7 @@ function* allItems(board: FileBoard): Generator<FileItem> {
   for (const t of board.trash || []) if (isRecord(t) && isRecord(t.item)) yield t.item;
 }
 
-/** Note sidecars outrank board.json. Keyed by item id from the filename, in
+/** Note sidecars somebody edited outrank board.json. Keyed by item id from the filename, in
  *  the board's own notes/ - `prefix` is its directory, empty for the top. */
 function readNotes(board: FileBoard, files: Map<string, Uint8Array>, prefix: string) {
   const notes = new Map<unknown, FileItem>();
@@ -691,7 +707,11 @@ function readNotes(board: FileBoard, files: Map<string, Uint8Array>, prefix: str
     const id = noteId(name, prefix);
     const item = id && notes.get(id);
     if (!item) continue;
-    const text = parseNote(dec.decode(bytes));
+    const md = dec.decode(bytes);
+    const held = isRecord(item.meta) ? item.meta.text : null;
+    // Nobody edited it: board.json has the words exactly, and with their style.
+    if (typeof held === 'string' && md === noteMarkdown(held)) continue;
+    const text = parseNote(md);
     const meta: Record<string, unknown> = { ...(isRecord(item.meta) ? item.meta : null), text };
     item.meta = meta;
     // Rich blocks that disagree with the sidecar text are re-derived, or the
@@ -744,7 +764,7 @@ function assetType(name: string) {
 }
 
 /** A file past this is verified with nothing else in memory beside it. */
-const VERIFY_ALONE = 16 * 2 ** 20;
+export const VERIFY_ALONE = 16 * 2 ** 20;
 
 /**
  * Read a .mbrd, registering its assets. `owned`: a Blob nothing else can change

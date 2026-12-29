@@ -12,6 +12,7 @@ import type { FSWatcher } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { iconPath } from './app-icon.ts';
+import { lastChange } from './atomic.mts';
 import { log } from './log.ts';
 import { distinct, extOf, plainFile } from './outside-names.mts';
 import { opensOutside } from '../web/assets/js/import/outside.ts';
@@ -28,7 +29,7 @@ export async function sweepOutside(): Promise<void> {
   for (const name of await readdir(root()).catch(() => [])) {
     const path = join(root(), name);
     try {
-      if (Date.now() - (await stat(path)).mtimeMs > KEEP_MS) await rm(path, { recursive: true, force: true });
+      if (Date.now() - await lastChange(path) > KEEP_MS) await rm(path, { recursive: true, force: true });
     } catch (err) {
       log('warn', 'could not delete a file kept for another program', { path, err: String(err) });
     }
@@ -90,6 +91,8 @@ interface Edited {
   path: string;
   /** The contents the card has. */
   hash: string;
+  /** The contents handed to the page, the card's only once followCard() says so. */
+  sent: string;
   /** Saved over there, and not in the card yet. */
   changed: boolean;
   watcher: FSWatcher | null;
@@ -120,7 +123,7 @@ export async function openOutside(win: BrowserWindow, card: unknown, file: unkno
   }
   const [path] = await lay([sent]);
   const edit: Edited = {
-    id: randomUUID(), board, items: [item], name: sent.name, path, hash, changed: false, watcher: null,
+    id: randomUUID(), board, items: [item], name: sent.name, path, hash, sent: hash, changed: false, watcher: null,
   };
   if (before) { before.watcher?.close(); opened.delete(before.id); }
   opened.set(edit.id, edit);
@@ -163,7 +166,8 @@ export async function takeEdited(id: unknown): Promise<{ name: string, data: Arr
   if (!edit?.changed) return null;
   const raw = await readFile(edit.path);
   edit.changed = false;
-  edit.hash = hashOf(raw);
+  edit.sent = hashOf(raw);
+  if (edit.sent === edit.hash) return null;
   // Copy: `.buffer` of a pooled Buffer holds other data too.
   return { name: edit.name, data: new Uint8Array(raw).buffer };
 }
@@ -171,7 +175,9 @@ export async function takeEdited(id: unknown): Promise<{ name: string, data: Arr
 /** The card took the file, and is this one now. */
 export function followCard(id: unknown, item: unknown): void {
   const edit = opened.get(String(id));
-  if (edit && typeof item === 'string') edit.items.push(item);
+  if (!edit || typeof item !== 'string') return;
+  edit.items.push(item);
+  edit.hash = edit.sent;
 }
 
 /** Ask which program. The system's default for a picture is mostly a viewer. */

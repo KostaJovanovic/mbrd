@@ -7,6 +7,7 @@ import { busy, toast } from '../notify.ts';
 import { extOf } from '../util.ts';
 import { addFile, assetURL, derivedFile, holdFile, settleFile, settled } from '../storage/assets.ts';
 import { guardWhile } from '../storage/session.ts';
+import { lanes } from '../storage/zip.ts';
 import { makeThumb, shrinkPicture, DISPLAY_SIDE } from '../optimize/picture.ts';
 import { classify, fitToBox, noteDecoded, noteNaturalSize } from '../canvas/renderers.ts';
 import { photoHead, IMPORT_LIMITS } from './budget.ts';
@@ -22,14 +23,6 @@ const FEW = 6;
 /** A photograph that can land unread, and its size the way up it is seen. */
 export type Quick = { file: File, preview: Blob | null, w: number, h: number, taken: number };
 
-/** Run `job` over `list`, `n` at a time, in order. */
-async function pool<T>(list: readonly T[], n: number, job: (it: T) => Promise<void>) {
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
-    while (next < list.length) await job(list[next++]);
-  }));
-}
-
 /** JPEGs that can land unread: header gives size and turn, inside every
  *  ceiling. None for a small drop. */
 export async function quickPhotos(files: readonly File[]): Promise<Map<File, Quick>> {
@@ -38,7 +31,7 @@ export async function quickPhotos(files: readonly File[]): Promise<Map<File, Qui
   if (photos.length <= FEW) return out;
   const job = busy(`Checking ${photos.length} files`);
   let done = 0;
-  await pool(photos, HEADS_AT_ONCE, async file => {
+  await lanes(photos, HEADS_AT_ONCE, async file => {
     const head = await photoHead(file).catch(() => null);
     const size = head && uprightSize(head);
     if (size) out.set(file, { file, preview: head.preview, taken: head.taken, ...size });
@@ -83,7 +76,7 @@ export async function fillPhotos(held: readonly { id: string, photo: Quick }[]) 
   const failed: string[] = [];
   let done = 0;
   let undecodable = 0;
-  await pool(held, atOnce(), async ({ id, photo }) => {
+  await lanes(held, atOnce(), async ({ id, photo }) => {
     let hash: string | null = null;
     const meta: Record<string, unknown> = {};
     try {

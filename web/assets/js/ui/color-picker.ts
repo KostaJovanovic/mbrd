@@ -40,10 +40,10 @@ function hsvToHex(h: number, s: number, v: number): string {
     .join('');
 }
 
-/** `#rrggbb` or `#rgb` to HSV, or null: a half-typed hex is normal, and grey would
- *  fight the typing. */
+/** `#rrggbb` or `#rgb` to HSV, the `#` left out or not, or null: a half-typed hex is
+ *  normal, and grey would fight the typing. */
 function hexToHsv(raw: unknown): Hsv | null {
-  const s = String(raw ?? '').trim().toLowerCase();
+  const s = '#' + String(raw ?? '').trim().toLowerCase().replace(/^#/, '');
   const full = /^#[0-9a-f]{6}$/.test(s) ? s
     : /^#[0-9a-f]{3}$/.test(s) ? '#' + s.slice(1).replace(/./g, c => c + c)
       : null;

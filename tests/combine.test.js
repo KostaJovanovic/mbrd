@@ -6,7 +6,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  board, addItems, addConnections, removeItems, setTitle, renameBoard, setSetting, setNoteContent, setBoardMode, setItemThumb,
+  board, addItems, addConnections, removeItems, setTitle, renameBoard, setSetting, setNoteContent, setBoardMode, setItemThumb, retypeItem, renameItem,
   setAppearance, undo, redo, byId, loadBoard, serializeBoard, layCombined, commitGeom, snapshotGeom, applyGeom,
 } from '../web/assets/js/state.ts';
 import { combine } from '../web/assets/js/combine.ts';
@@ -83,6 +83,18 @@ test('a card moved there and rewritten here takes both', () => {
   assert.equal(byId(b).meta.text, 'mine');
 });
 
+test('a card turned into another kind is turned back after a combine', () => {
+  const [, note] = two();
+  const file = retypeItem(note, { type: 'text', name: 'a.md' });
+  const base = copy(), theirs = copy();
+  theirs.items.find(it => it.id === file.id).name = 'theirs.md';
+  assert.equal(layCombined(combine(base, copy(), theirs)), true);
+  undo();
+  undo();
+  assert.ok(byId(note), 'the note is back');
+  assert.equal(byId(file.id), undefined);
+});
+
 test('the same card changed on both is left to a person', () => {
   const [a, b] = two();
   assert.equal(apart(() => setNoteContent(b, null, 'theirs'), () => setNoteContent(b, null, 'mine')), null);
@@ -121,6 +133,11 @@ test('what a device works out for itself is no edit', () => {
   const both = apart(() => setItemThumb(a, 'a'.repeat(64)), () => setItemThumb(a, 'b'.repeat(64)));
   assert.ok(both);
   assert.equal(layCombined(both), false);
+  // Nor is an original kept for Undo, which the shared copy does not name.
+  const edited = apart(() => renameItem(a, 'theirs'), () => { byId(a).meta.was = 'c'.repeat(64); });
+  assert.ok(edited);
+  layCombined(edited);
+  assert.equal(byId(a).name, 'theirs');
 });
 
 test('lines from both are kept, and settings key by key', () => {

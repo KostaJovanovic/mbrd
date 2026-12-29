@@ -17,6 +17,8 @@ import {
 } from '../web/assets/js/timeline.ts';
 import { cellsOf } from '../web/assets/js/ui/timeline-view.ts';
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
+import { putAsset } from '../web/assets/js/storage/assets.ts';
+import { realHash } from './helpers.js';
 import { fresh, photo, note } from './state-fixtures.js';
 
 beforeEach(() => {
@@ -564,6 +566,80 @@ test('a timeline that does not describe its board is marked stale', () => {
   doc.items[0].x = 999;
   loadBoard(doc);
   assert.equal(timelineStale(), true);
+});
+
+/** A board saved, changed by something that kept its history as it was, and opened. */
+function openForeign() {
+  const [a] = addItems([photo({ x: 0, y: 0 })]);
+  move(a.id, 40, 0);
+  const doc = JSON.parse(JSON.stringify(serializeBoard()));
+  doc.items.push({ ...doc.items[0], id: 'unseen', x: 900 });
+  loadBoard(doc);
+}
+
+test('Undo does not take away a card the history never saw', () => {
+  openForeign();
+  assert.equal(timelineStale(), true);
+  assert.deepEqual(historyState(), { undo: null, redo: null });
+  assert.equal(undo(), false);
+  assert.ok(byId('unseen'));
+  // Nor after a save and a reopen, which used to sign the old steps again.
+  loadBoard(JSON.parse(JSON.stringify(serializeBoard())));
+  assert.equal(timelineStale(), true);
+  assert.equal(undo(), false);
+  assert.ok(byId('unseen'));
+});
+
+/** docFingerprint() as builds up to 1.0.38 signed a board: every key of `meta`. */
+function oldSign(doc) {
+  let h = 0x811c9dc5;
+  for (const c of JSON.stringify(doc.items) + JSON.stringify(doc.trash)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  doc.timeline.fingerprint = h.toString(16);
+  return doc;
+}
+
+const bytes = async (text, type, ext) => {
+  const hash = await realHash(new TextEncoder().encode(text));
+  putAsset(hash, new Blob([text], { type }), { ext, mime: type, name: `${text}.${ext}` });
+  return { hash };
+};
+const viaFile = async doc => (await unpackBoard((await packBoard(doc)).blob)).board;
+
+test('an optimised picture and measured audio reopen with the Timeline', async () => {
+  const peaks = Array(64).fill(0.5);
+  const [a] = addItems([
+    photo({ x: 0, y: 0, asset: await bytes('small', 'image/webp', 'webp'), meta: { was: 'b'.repeat(64) } }),
+    // Readings that came before the length: a file gives them back after it.
+    { type: 'audio', w: 200, h: 60, asset: await bytes('song', 'audio/mpeg', 'mp3'), meta: { peaks, duration: 3 } },
+  ]);
+  move(a.id, 40, 0);
+  loadBoard(await viaFile(serializeBoard()));
+  assert.equal(timelineStale(), false);
+  goTo(1);
+  assert.equal(byId(a.id).x, 0);
+});
+
+test('a file signed the old way opens with its Timeline', async () => {
+  const [a] = addItems([
+    photo({ x: 0, y: 0, asset: await bytes('small', 'image/webp', 'webp') }),
+    { type: 'audio', w: 200, h: 60, asset: await bytes('song', 'audio/mpeg', 'mp3'), meta: { duration: 3, peaks: Array(64).fill(0.5) } },
+  ]);
+  move(a.id, 40, 0);
+  const old = oldSign(JSON.parse(JSON.stringify(serializeBoard())));
+  assert.notEqual(old.timeline.fingerprint, serializeBoard().timeline.fingerprint, 'the readings are signed no more');
+  loadBoard(await viaFile(old));
+  assert.equal(timelineStale(), false);
+  assert.equal(undo(), true);
+  assert.equal(byId(a.id).x, 0);
+});
+
+test('an old file with an optimised picture is locked once, as before, and not for good', async () => {
+  const [a] = addItems([photo({ x: 0, y: 0, asset: await bytes('small', 'image/webp', 'webp'), meta: { was: 'b'.repeat(64) } })]);
+  move(a.id, 40, 0);
+  loadBoard(await viaFile(oldSign(JSON.parse(JSON.stringify(serializeBoard())))));
+  assert.equal(timelineStale(), true, 'its signature names what the file does not carry');
+  loadBoard(await viaFile(serializeBoard()));
+  assert.equal(timelineStale(), false);
 });
 
 // A stored `base` that is not a snapshot must refuse the whole ledger:

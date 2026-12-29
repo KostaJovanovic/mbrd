@@ -1,7 +1,6 @@
 package com.valjdakosta.mbrd;
 
 import android.app.Activity;
-import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -29,11 +28,9 @@ import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Save, Open and Import. Desktop twin: desktop/files.ts, and its rule: the page
+ * Save and Open. Desktop twin: desktop/files.ts, and its rule: the page
  * never names a path this side did not produce. Here that is a .mbrd file
  * directly in one of MbrdRoot's folders (never a hidden one, so never the
  * store or the bin), or one this plugin handed out. checked() is that rule, for
@@ -51,8 +48,7 @@ import java.util.concurrent.Executors;
  * A file goes to the page as a token, which the bridge fetches from
  * /__mbrd/file/<token>. pickOpen copies a board from anywhere into this run's
  * folder, "name (2).mbrd" on a clash, and a transfer into the cache, since it is
- * read once and is no board. pickImport streams the pictures, clips and
- * documents it is given and copies nothing: their bytes go into the store.
+ * read once and is no board.
  */
 @CapacitorPlugin(name = "MbrdFiles")
 public class MbrdFiles extends Plugin {
@@ -462,42 +458,6 @@ public class MbrdFiles extends Plugin {
         if (!MbrdNames.extension(name).isEmpty()) return name;
         String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
         return ext == null ? name : name + "." + ext;
-    }
-
-    // ---- Import ---------------------------------------------------------------
-
-    @PluginMethod
-    public void pickImport(PluginCall call) {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startActivityForResult(call, intent, "importDone");
-    }
-
-    @ActivityCallback
-    private void importDone(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        Intent data = result.getResultCode() == Activity.RESULT_OK ? result.getData() : null;
-        List<Uri> uris = new ArrayList<>();
-        if (data != null) {
-            ClipData clip = data.getClipData();
-            if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
-            else if (data.getData() != null) uris.add(data.getData());
-        }
-        // Off the UI thread: each name is a query to the provider, which may be
-        // slow or remote, and a share can hold 500 files.
-        Context ctx = getContext();
-        IO.execute(() -> {
-            JSArray files = new JSArray();
-            for (Uri uri : uris) {
-                if (uri == null) continue;
-                files.put(described(displayName(ctx, uri), "", token(new Handed(null, uri))));
-            }
-            JSObject r = new JSObject();
-            r.put("files", files);
-            call.resolve(r);
-        });
     }
 
     // ---- Read and exists ------------------------------------------------------

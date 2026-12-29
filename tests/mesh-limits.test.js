@@ -10,6 +10,7 @@ import { createContext, runInContext } from 'node:vm';
 
 import { parseMesh, MeshError } from '../web/assets/js/mesh.ts';
 import { CAPS, resetCaps } from '../web/assets/js/mesh/shared.ts';
+import { splineSurface } from '../web/assets/js/mesh/brep.ts';
 import { readZip } from '../web/assets/js/mesh/zip.ts';
 import { scanXML } from '../web/assets/js/mesh/xml.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
@@ -480,6 +481,35 @@ test('a Collada array instanced many times is parsed once (H30)', () => {
     <library_visual_scenes><visual_scene id="scene"><node>${instances}</node></visual_scene></library_visual_scenes>
     </COLLADA>`;
   refusedFast(() => parseMesh('dae', buf(text)), 2000, 'repeated instances');
+});
+
+test('a Collada effect shared by many materials is walked once', () => {
+  const n = 12_000;
+  const text = `<COLLADA><library_effects><effect id="e">${'<x/>'.repeat(n)}</effect></library_effects>
+    <library_materials>${Array.from({ length: n }, (_, i) =>
+    `<material id="m${i}"><instance_effect url="#e"/></material>`).join('')}</library_materials></COLLADA>`;
+  refusedFast(() => parseMesh('dae', buf(text)), 1500, 'shared effect');
+});
+
+test('a point on a spline surface costs the rows that reach it, not the whole grid', () => {
+  const side = 60, degree = 3;
+  const knots = Array.from({ length: side + degree + 1 }, (_, i) =>
+    Math.max(0, Math.min(side - degree, i - degree)));
+  const rowsRead = new Set();
+  // A flat sheet, and a note of which rows were asked for.
+  const ctrl = new Proxy(Array.from({ length: side * side }, (_, i) => [Math.floor(i / side), i % side, 0]), {
+    get(list, key) {
+      if (/^\d+$/.test(String(key))) rowsRead.add(Math.floor(Number(key) / side));
+      return list[key];
+    },
+  });
+  const surface = splineSurface({
+    uDegree: degree, vDegree: degree, uKnots: knots, vKnots: knots, ctrl, weights: null, uCount: side, vCount: side,
+  });
+  // Halfway along even knots, a uniform cubic over a straight run is that run's own point.
+  const [x, y] = surface.at(20.5, 30.5);
+  assert.ok(Math.abs(x - 21.5) < 1e-9 && Math.abs(y - 31.5) < 1e-9, `${x}, ${y}`);
+  assert.equal(rowsRead.size, degree + 1);
 });
 
 // ---------------------------------------------------------------------------

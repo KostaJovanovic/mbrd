@@ -32,12 +32,14 @@ export const toLevel = (n: number): Level => (n <= 1 ? 1 : n >= 6 ? 6 : n === 2 
 
 /** `before` is the blank lines above a block in its file, kept so an untouched stretch keeps its spacing. */
 type Base = { before: string[] };
-export type Para = Base & { kind: 'p', runs: Run[] };
+type Para= Base & { kind: 'p', runs: Run[] };
 export type Heading = Base & { kind: 'h', level: Level, runs: Run[] };
 export type ListItem = Base & {
   kind: 'li', list: ListKind, depth: number, checked: boolean,
   /** The marker a file used: `-`, `*` or `+`, and `.` or `)` after a number. */
   bullet: string, delim: string, start: number, runs: Run[],
+  /** The spaces its file put before the marker, and the depth that was. Edited, it keeps them while its depth stands. */
+  read?: { depth: number, indent: number },
 };
 export type Quote = Base & { kind: 'quote', runs: Run[] };
 /** A screenplay's elements (fountain.ts). A page break is a rule. */
@@ -130,7 +132,7 @@ function marksOf(r: Marks): Marks {
   return m;
 }
 
-export const sameMarks = (a: Marks, z: Marks) =>
+const sameMarks = (a: Marks, z: Marks) =>
   MARK_KEYS.every(k => !!a[k] === !!z[k]) && (a.href || '') === (z.href || '');
 
 /** Two runs of text the same, words and marks. One rule for the view's redraw and Vomit Mode's lock. */
@@ -238,6 +240,7 @@ function retype(b: TextBlock, spec: Spec): TextBlock {
         bullet: was?.bullet ?? '-',
         delim: was?.delim ?? '.',
         start: spec.start ?? was?.start ?? 1,
+        read: was?.read,
       };
     }
   }
@@ -443,6 +446,7 @@ export function insertBlocks(doc: Doc, from: Pos, to: Pos, piece: Block[]): Edit
 /**
  * The selection as a document of its own, for the clipboard. Blocks taken
  * whole keep their source lines, so copying a table copies the table as written.
+ * Part of one block is its words, without the heading or item they came from.
  */
 export function sliceDoc(doc: Doc, from: Pos, to: Pos): Doc {
   const [a, z] = ordered(from, to);
@@ -452,6 +456,7 @@ export function sliceDoc(doc: Doc, from: Pos, to: Pos): Doc {
     const start = n === a.b ? a.o : 0;
     const end = n === z.b ? z.o : blockLen(b);
     if (isAtom(b) || (start === 0 && end === blockLen(b))) blocks.push(b);
+    else if (a.b === z.b) blocks.push(para(sliceRuns(contentOf(b), start, end), []));
     else blocks.push(withContent(b, sliceRuns(contentOf(b), start, end)));
   }
   return { ...doc, blocks, tail: [], bom: false };

@@ -547,7 +547,7 @@ const fbxString = s => {
 const fbxDouble = v => { const b = new Uint8Array(9); b[0] = 0x44; new DataView(b.buffer).setFloat64(1, v, true); return b; };
 
 
-function fbxFile({ packed = true, translation = null, up = null } = {}) {
+function fbxFile({ packed = true, translation = null, second = null, up = null } = {}) {
   const verts = [0, 0, 0, 2, 0, 0, 0, 3, 0];
   const kids = [
     fbxNode('Vertices', [fbxArray('d', verts, packed)]),
@@ -556,17 +556,18 @@ function fbxFile({ packed = true, translation = null, up = null } = {}) {
   const geometry = fbxNode('Geometry', [fbxLong(100), fbxString('Geometry::x'), fbxString('Mesh')], kids);
 
   const roots = [geometry];
-  if (translation) {
+  [translation, second].forEach((move, i) => {
+    if (!move) return;
     const p = fbxNode('P', [
       fbxString('Lcl Translation'), fbxString('Lcl Translation'), fbxString(''), fbxString('A'),
-      fbxDouble(translation[0]), fbxDouble(translation[1]), fbxDouble(translation[2]),
+      fbxDouble(move[0]), fbxDouble(move[1]), fbxDouble(move[2]),
     ]);
-    roots.push(fbxNode('Model', [fbxLong(200), fbxString('Model::m'), fbxString('Mesh')],
+    roots.push(fbxNode('Model', [fbxLong(200 + i), fbxString('Model::m'), fbxString('Mesh')],
       [fbxNode('Properties70', [], [p])]));
     roots.push(fbxNode('Connections', [], [
-      fbxNode('C', [fbxString('OO'), fbxLong(100), fbxLong(200)]),
+      fbxNode('C', [fbxString('OO'), fbxLong(100), fbxLong(200 + i)]),
     ]));
-  }
+  });
   if (up !== null) {
     roots.push(fbxNode('GlobalSettings', [], [fbxNode('Properties70', [], [
       fbxNode('P', [fbxString('UpAxis'), fbxString('int'), fbxString('Integer'), fbxString(''), fbxDouble(up)]),
@@ -607,6 +608,13 @@ test('an FBX geometry is placed by the model it is connected to', () => {
   const m = parseMesh('fbx', fbxFile({ translation: [50, 0, 0] }), 'y');
   near(m.bounds.min[0], 50, 'moved by its model');
   near(m.bounds.max[0], 52, 'and only by its model');
+});
+
+test('an FBX geometry that two models share is drawn in both places', () => {
+  const m = parseMesh('fbx', fbxFile({ translation: [50, 0, 0], second: [-50, 0, 0] }), 'y');
+  assert.equal(m.count, 6);
+  near(m.bounds.min[0], -50, 'the second model');
+  near(m.bounds.max[0], 52, 'and the first');
 });
 
 test('an FBX states its own up axis and is believed over the format default', () => {

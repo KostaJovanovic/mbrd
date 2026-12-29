@@ -96,8 +96,6 @@ export interface FilesPort {
    * reads the file's layout from (layoutFromTail() in storage/zip.ts).
    */
   tail?(ref: DocumentRef, length: number): Promise<{ size: number, bytes: Uint8Array }>;
-  /** Desktop only: choose files to add. Web uses import/drop.ts instead. */
-  pickImport(spec: PickSpec): Promise<File[]>;
   /** Desktop only: read a document back by path. */
   read(ref: DocumentRef): Promise<File>;
   /** Whether the file still exists at its path. Web always returns true. */
@@ -452,7 +450,6 @@ const webFiles: FilesPort = {
     await blob.stream().pipeTo(writable);
   },
 
-  pickImport: async () => { throw abort('Adding files is import/drop.ts on the web'); },
   read: async () => { throw abort('A browser cannot open a file by name'); },
   exists: async () => true,
 };

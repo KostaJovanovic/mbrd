@@ -9,6 +9,7 @@ import {
   fenceFollowers, fileTitle, goTo, isFence, lastCommand, moveIntoBoard, moveUpLevel, notUsersBoard, putInNewBoard, redo, removeItems,
   renameItem, restoreItems, select, setBoardMode, setSetting, setTour, timelineAt, timelinePlaying, timelineSteps, undo,
 } from '../state.ts';
+import { plural } from '../util.ts';
 import { TRASH_LIMIT } from '../board-model.ts';
 import type { TourStop } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
@@ -61,12 +62,29 @@ async function approve(what: string, body: string, go: string, signal: AbortSign
     : 'The person said no, so nothing was changed. Do not ask again unless they bring it up.');
 }
 
+/** A command that asks its own question first, held to the same: it goes when
+ *  nobody answers it, or when the AI app gives up. */
+async function askedByApp(run: () => void | Promise<void>, signal: AbortSignal) {
+  d.link.attention();
+  const late = AbortSignal.timeout(ASK_MS);
+  // SAFETY: #ask is a <dialog> in index.html.
+  const box = document.getElementById('ask') as HTMLDialogElement | null;
+  // Answered, the rest of the work has no limit, and a later question is not this one's.
+  const answered = new AbortController();
+  box?.addEventListener('close', () => answered.abort(), { signal: answered.signal });
+  let unanswered = false;
+  AbortSignal.any([signal, late]).addEventListener('abort', () => {
+    if (box?.open) { unanswered = true; box.close(); }
+  }, { signal: answered.signal });
+  try { await run(); } finally { answered.abort(); }
+  if (unanswered && late.aborted) throw new Refusal('Nobody answered within 5 minutes, so nothing was changed.');
+}
+
 /** Timeline steps an AI made: taking back any other needs a yes. */
 const own = new Set<string>();
 const EDITS = new Set(['add_cards', 'update_cards', 'delete_cards', 'restore_cards', 'empty_bin', 'extract_colours', 'arrange_cards',
   'connect_cards', 'set_tour', 'move_to_board', 'change_settings', 'rename_board']);
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const every = (ids: string[]) => ids.map(id => cardOf(id).id);
 
 async function boardAt(id?: string): Promise<BoardEntry> {
@@ -135,7 +153,7 @@ function settings(): Setting[] {
   return [...rows, ...lookRows().map(r => ({ ...r, options: r.options && named(r.options) }))];
 }
 
-function changeSetting({ id, value }: { id: string, value: string }): string {
+async function changeSetting({ id, value }: { id: string, value: string }, signal: AbortSignal): Promise<string> {
   const row = settings().find(r => r.id === id);
   if (!row) return `${id}: there is no such setting now. read_settings gives the ids.`;
   let next = value;
@@ -148,6 +166,17 @@ function changeSetting({ id, value }: { id: string, value: string }): string {
   } else {
     const n = Number(value);
     if (!value.trim() || !(n >= (row.min ?? -Infinity) && n <= (row.max ?? Infinity))) return `${id}: should be a number from ${row.min} to ${row.max}.`;
+  }
+  // The one setting that sends boards off this computer.
+  if (id === 'opt-cloud-all' && next === 'true' && row.value !== next) {
+    try {
+      await approve('keep all your boards in Google Drive',
+        'Every board, and every one made later, is copied to your Drive and kept up to date there.', 'Turn on', signal);
+    } catch (err) {
+      // The other changes of the call stand.
+      if (err instanceof Refusal) return `${id}: ${err.message}`;
+      throw err;
+    }
   }
   row.set(next);
   return '';
@@ -216,7 +245,9 @@ const tools: Record<string, Tool> = {
   delete_board: async (args, _call, signal) => {
     const b = await boardAt(as<{ id: string }>(args).id);
     if (b.current) throw new Refusal('That is the board that is open. Open another one first.');
-    await approve(`delete “${b.title || 'Untitled board'}”`, (b.inFolder ? 'Its file goes to the recycle bin.' : 'It is taken off the list of boards.')
+    await approve(`delete “${b.title || 'Untitled board'}”`, (b.inFolder ? 'Its file goes to the recycle bin.'
+      // With no file, the row is the board.
+      : b.path ? 'It is taken off the list of boards.' : 'It is deleted for good.')
       + (await syncFor(b.id) ? ' Its copy in Google Drive stays.' : ''), 'Delete', signal);
     must(await deleteLibraryBoard(b.id, { file: b.inFolder ? b.path : '' }), 'The board was not deleted.');
     return { deleted: b.title };
@@ -335,10 +366,14 @@ const tools: Record<string, Tool> = {
   },
 
   read_settings: () => ({ settings: settings().map(({ id, label, value, options, min, max }) => ({ id, label, value, options, min, max })) }),
-  change_settings: args => {
+  change_settings: async (args, _call, signal) => {
     const { changes } = as<{ changes: { id: string, value: string }[] }>(args);
+    const wrong: string[] = [];
     // One by one: a setting can be there only once another is on.
-    const wrong = changes.map(changeSetting).filter(Boolean);
+    for (const change of changes) {
+      const why = await changeSetting(change, signal);
+      if (why) wrong.push(why);
+    }
     paintPanel();
     if (wrong.length === changes.length) throw new Refusal(wrong.join('\n'));
     return { changed: changes.length - wrong.length, not_changed: wrong.length ? wrong : undefined };
@@ -359,14 +394,18 @@ const tools: Record<string, Tool> = {
   },
   undo: async (args, _call, signal) => {
     const a = as<{ steps?: number, redo?: boolean }>(args);
+    const steps = a.steps ?? 1;
     let allowed = false, n = 0;
-    for (; n < (a.steps ?? 1); n++) {
+    for (; n < steps; n++) {
       if (a.redo) { if (!redo()) break; continue; }
       const step = lastCommand()?.step ?? timelineSteps()[timelineAt() - 1]?.id;
       if (!step) break;
       if (!own.has(step) && !allowed) {
         const label = lastCommand()?.label ?? timelineSteps()[timelineAt() - 1]?.label;
-        await approve('undo your work', `The next step back is one you made: “${label}”.`, 'Undo', signal);
+        // One yes covers all that is left of the call.
+        const left = Math.max(1, Math.min(steps - n, timelineAt()));
+        await approve('undo your work', (left > 1 ? `It takes back ${left} steps. ` : '')
+          + `The next step back is one you made: “${label}”.`, 'Undo', signal);
         allowed = true;
       }
       if (!undo()) break;
@@ -400,9 +439,8 @@ const tools: Record<string, Tool> = {
     return { file: { name: `${cleanBoardTitle(board.title) || 'board'}.${a.format}`, blob } };
   },
   // The app asks its own question here, with what it would do and save.
-  optimize_board: async args => {
-    d.link.attention();
-    await (as<{ discard_originals?: boolean }>(args).discard_originals ? d.cmds.discardOriginals() : d.cmds.optimize());
+  optimize_board: async (args, _call, signal) => {
+    await askedByApp(as<{ discard_originals?: boolean }>(args).discard_originals ? d.cmds.discardOriginals : d.cmds.optimize, signal);
     return {};
   },
   cloud: async (args, _call, signal) => {
@@ -416,8 +454,7 @@ const tools: Record<string, Tool> = {
       await (action === 'sync' ? d.cmds.cloudSync() : d.cmds.cloudPush());
     } else {
       // Both ask their own question.
-      d.link.attention();
-      await (action === 'stop_sync' ? d.cmds.cloudStop() : d.cmds.cloudPurge());
+      await askedByApp(action === 'stop_sync' ? d.cmds.cloudStop : d.cmds.cloudPurge, signal);
     }
     return {};
   },

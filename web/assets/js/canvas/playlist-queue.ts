@@ -86,7 +86,8 @@ export function queueState(): QueueSnapshot {
  *  live while the queue advances it, else the shared player. */
 function playerFor(item: Item): HTMLMediaElement {
   for (const el of registeredPlayers()) {
-    if (el !== player && ownerOf(el) === item) return el;
+    // By id: a Timeline step gives the board new item objects and keeps the card.
+    if (el !== player && ownerOf(el)?.id === item.id) return el;
   }
   return ensurePlayer();
 }
@@ -109,13 +110,14 @@ function bindEnded(el: HTMLMediaElement | null): void {
  *  repeat 'all' over formats this browser cannot read would loop for ever. */
 let deadRun = 0;
 
+/** Decode and unsupported-source only: an abort or a network error on a blob URL
+ *  (a missing asset) is a real fault that skipping would hide. */
+const isRefused = (el: HTMLMediaElement) => el.error?.code === 3 || el.error?.code === 4;
+
 /** Step past a track this browser will not decode rather than stopping on it.
  *  The card's half is markUnplayable() in canvas/renderers.ts. */
 function queueRefused(this: HTMLMediaElement): void {
-  const code = this.error?.code || 0;
-  // Decode and unsupported-source only: an abort or a network error on a blob URL
-  // (a missing asset) is a real fault that skipping would hide.
-  if (code !== 3 && code !== 4) return;
+  if (!isRefused(this)) return;
   if (++deadRun >= Math.max(1, queueOrder.length)) {
     deadRun = 0;
     toast('Nothing in this queue plays in this browser');
@@ -173,7 +175,7 @@ function rebuildOrder(): void {
   // The current track is pulled to the front below, so it does not jump away.
   if (shuffleOn) shuffle(queueOrder);
   if (playing) {
-    const idx = queueItems.indexOf(playing);
+    const idx = queueItems.findIndex(it => it.id === playing.id);
     // A deleted track answers -1: keep queuePos, now its neighbour's slot.
     if (idx >= 0) {
       const at = queueOrder.indexOf(idx);
@@ -188,7 +190,7 @@ function rebuildOrder(): void {
 /** Start playing a specific item, if it is in the queue. `from` is 'board' only
  *  for a card's own play button (canvas/transport.ts): see `fromList`. */
 export function playTrack(item: Item, from: 'list' | 'board' = 'list'): void {
-  const idx = queueItems.indexOf(item);
+  const idx = queueItems.findIndex(it => it.id === item.id);
   if (idx < 0) return;
   queuePos = queueOrder.indexOf(idx);
   fromList = from === 'list';
@@ -219,6 +221,13 @@ function startCurrent(skips = 0): void {
     // `data-src` and no source, and this is the only place it is ever started.
     if (!el.src && el.dataset.src) el.src = el.dataset.src;
     el.currentTime = 0;
+    // It failed as its card was built, so its 'error' has been and gone. Pressed
+    // on the card itself, play() below says so instead.
+    if (fromList && isRefused(el)) {
+      queuePlayerEl?.pause();
+      queueRefused.call(el);
+      return;
+    }
   }
   bindEnded(el);
   queuePlayerEl = el;

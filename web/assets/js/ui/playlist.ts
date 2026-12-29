@@ -5,7 +5,7 @@
 // No document access at module scope; everything deferred to initPlaylist().
 
 import {
-  board, bus, clearSelection, deselect, isDefaultTitle, isMultiSelect, markDirty, renameItem,
+  board, bus, byId, clearSelection, commit, deselect, isDefaultTitle, isMultiSelect, markDirty, renameItem,
   select, selection, setAudioOrder, trackTitle,
 } from '../state.ts';
 import {
@@ -835,7 +835,7 @@ function openRowMenu(x: number, y: number, r: Row, touch = false) {
   const at = listed.indexOf(item);
   const last = listed.length - 1;
   const el = queueEl();
-  const current = el && nowPlaying()?.item === item ? el : null;
+  const current = el && nowPlaying()?.item?.id === item.id ? el : null;
   const playing = !!current && !current.paused;
   // Greyed rather than hidden at either end, so the menu keeps its shape from
   // one row to the next. None for a hidden track: it has no place to move from.
@@ -912,7 +912,17 @@ function renameRow(r: Row) {
     const next = (title.textContent ?? '').trim();
     title.textContent = before;
     if (!keep || !next || next === before) return;
-    if (tagged) { item.meta.trackTitle = next; markDirty(); rebuildRow(item.id); return; }
+    if (tagged) {
+      const was = item.meta.trackTitle;
+      const write = (title: unknown) => () => {
+        const it = byId(item.id);
+        if (!it) return;
+        it.meta.trackTitle = title;
+        bus.emit('item', it.id);
+      };
+      commit('Rename', write(next), write(was));
+      return;
+    }
     // The row shows the name without its extension; the card keeps it.
     const ext = /\.[a-z0-9]{1,5}$/i.exec(item.name)?.[0] ?? '';
     renameItem(item.id, ext && !next.toLowerCase().endsWith(ext.toLowerCase()) ? next + ext : next);
@@ -977,13 +987,15 @@ async function ensureTrackMeta(item: Item) {
       // Own catch: a cover past the ceiling must not swallow the tags.
       needArt ? coverArt(asset.blob).catch(() => null) : Promise.resolve(null),
     ]);
+    // Another board, or the card replaced: its next row reads the file again.
+    if (byId(item.id) !== item) { tagged.delete(item.id); return; }
     const map = Object.fromEntries(tags || []);
     if (map.TITLE && !item.meta.trackTitle) { item.meta.trackTitle = map.TITLE; changed = true; }
     if (map.ARTIST && !item.meta.artist) { item.meta.artist = map.ARTIST; changed = true; }
     if (map.ALBUM && !item.meta.album) { item.meta.album = map.ALBUM; changed = true; }
     if (art && !item.meta.cover) { item.meta.cover = await addFile(art); changed = true; }
   } catch { /* an unreadable tag leaves the filename standing */ }
-  if (changed) { markDirty(); rebuildRow(item.id); }
+  if (changed && byId(item.id) === item) { markDirty(); rebuildRow(item.id); }
 }
 
 const PROBE_LIMIT = 4;
@@ -1011,7 +1023,7 @@ function pumpProbes() {
 
 // Skips write if the value has not meaningfully changed (<0.5s).
 function takeDuration(item: Item, secs: number) {
-  if (!Number.isFinite(secs) || secs <= 0) return;
+  if (!Number.isFinite(secs) || secs <= 0 || byId(item.id) !== item) return;
   const had = item.meta.duration;
   if (typeof had === 'number' && Math.abs(had - secs) < 0.5) return;
   item.meta.duration = secs;

@@ -7,9 +7,9 @@
 import { app, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, rename as move, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { moveTo, STALE_TMP_MS, writeAtomic } from './atomic.mts';
+import { moveTo, sweepTemps, writeAtomic } from './atomic.mts';
 import { moveBackups } from './backups.mts';
 import { isFolderBoard, nthName, plainName } from './board-names.mts';
 import { backupsOf, checked, open, setBackupDir, there, trustFolder, vouch } from './files.ts';
@@ -171,19 +171,10 @@ export async function list(): Promise<{ folder: string, standard: string, folder
  *  stale temp file is deleted here, since nothing else ever sees it. */
 async function boardsIn(dir: string): Promise<Listed[]> {
   const files: Listed[] = [];
+  for (const name of await sweepTemps(dir, '.mbrd-tmp', Date.now())) {
+    log('info', 'deleted a temp file a write left behind', { path: join(dir, name) });
+  }
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.isFile() && /\.mbrd-tmp$/i.test(entry.name)) {
-      const path = join(dir, entry.name);
-      try {
-        if (Date.now() - (await stat(path)).mtimeMs > STALE_TMP_MS) {
-          await unlink(path);
-          log('info', 'deleted a temp file a write left behind', { path });
-        }
-      } catch {
-        // Gone already, or not ours to delete: either way not a board.
-      }
-      continue;
-    }
     if (!entry.isFile() || entry.name.startsWith('.') || !/\.mbrd$/i.test(entry.name)) continue;
     const path = join(dir, entry.name);
     try {
@@ -224,7 +215,7 @@ export function rename(path: unknown, suggested: unknown): Promise<Ref | null> {
     if (to === from) return refOf(from);
     // A change of case only is still a rename: NTFS and APFS keep the case they
     // are given, and a rename to the same name in other letters takes.
-    await move(from, to);
+    await moveTo(from, to);
     vouch(to);
     log('info', 'board renamed', { from, to });
     await carryBackups(from, to, backupsOf(from));

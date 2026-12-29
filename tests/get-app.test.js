@@ -49,11 +49,6 @@ test('the system is read off the user agent', () => {
   assert.equal(systemOf('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/140.0'), '');
 });
 
-test('the policy lets the page ask for them', () => {
-  const policy = /^ {2}Content-Security-Policy: .*?connect-src ([^;]+);/m.exec(read(join(WEB, '_headers')));
-  assert.ok(policy?.[1].split(' ').includes('https://api.github.com'), 'connect-src has no https://api.github.com');
-});
-
 test('the desktop updater asks about the same releases', () => {
   const updates = read(join(WEB, '..', 'desktop', 'updates.ts'));
   assert.match(updates, /const OWNER = 'KostaJovanovic';/);

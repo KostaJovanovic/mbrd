@@ -57,7 +57,6 @@ export function fakeDesktop(disk, { folder = {}, files = {} } = {}) {
       pickOpen: async () => { throw Object.assign(new Error('no'), { name: 'AbortError' }); },
       pickSave: async suggested => ({ name: suggested, path: at(suggested) }),
       write: async (ref, blob) => { disk.set(ref.path, blob); },
-      pickImport: async () => [],
       read: async ref => new File([disk.get(ref.path)], ref.name),
       exists: async ref => disk.has(ref.path),
       ...files,

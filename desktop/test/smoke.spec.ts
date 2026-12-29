@@ -235,12 +235,12 @@ test('What Changed shows the changelog in the board window, and the board comes 
   expect(back.title, 'the board is still the same one').toBe('Changelog trip');
   expect(back.items, 'and with its note').toBeGreaterThan(0);
 
-  // A close from the changelog does not wait for a flush that nothing answers.
+  // The board under the changelog is still there to answer the flush of a close.
   await board.evaluate(() => { window.mbrd!.cmds.patchNotes(); });
   await expect(notes.locator('h1')).toHaveText('Patch notes');
   const closing = Date.now();
   await app.close();
-  expect(Date.now() - closing, 'the window closed without the 10 s wait').toBeLessThan(5_000);
+  expect(Date.now() - closing, 'the window closed without the 60 s wait').toBeLessThan(5_000);
 
   await rm(userData, { recursive: true, force: true }).catch(() => {});
 });
@@ -375,7 +375,7 @@ test('Stay on Top, See-through and Click Through turn on and off', async () => {
   await rm(userData, { recursive: true, force: true }).catch(() => {});
 });
 
-/** A 2 by 2 picture of one colour, as a file's bytes. */
+/** A square picture of one colour, as a file's bytes. */
 const picture = (page: Page, colour: string, side = 64) => page.evaluate(async ([c, n]) => {
   const canvas = new OffscreenCanvas(Number(n), Number(n));
   const ctx = canvas.getContext('2d')!;

@@ -32,7 +32,7 @@ export type ItemDraft = Omit<Item, 'id' | 'z'>;
 
 /** A draft without id or z. The asset by hash; meta deep-cloned (crop, adjust,
  *  rich are nested). */
-export function cloneItem(i: ItemDraft, dx = 0, dy = 0): ItemDraft {
+function cloneItem(i: ItemDraft, dx = 0, dy = 0): ItemDraft {
   return {
     type: i.type,
     x: i.x + dx,
@@ -128,7 +128,7 @@ export const clippedItems = (): readonly ItemDraft[] => clipboard.items;
 export const clipboardBounds = () => itemBounds(clipboard.items);
 
 /** Empty it. */
-export function clearClipboard() {
+function clearClipboard() {
   clipboard.items = [];
   clipboard.from = [];
   clipboard.links = [];

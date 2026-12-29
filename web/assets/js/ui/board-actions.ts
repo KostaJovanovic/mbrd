@@ -289,7 +289,7 @@ export async function scaleFromItem() {
     go: 'Set the scale',
   });
   if (answer === 'cancel' || answer == null) return;
-  const said = parseFloat(answer);
+  const said = parseFloat(answer.replace(',', '.'));
   if (!(said > 0)) { toast('That is not a width', 'error'); return; }
   const mm = said * (units === 'imperial' ? MM_PER_INCH : 10);
   setSetting('scale', scaleFrom(it.w, mm));

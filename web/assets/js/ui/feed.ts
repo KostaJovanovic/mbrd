@@ -353,7 +353,7 @@ export function initFeed(_commands: FeedCommands | null,
 
   bus.on('board:load', () => { tvSpot = Math.random(); seenRatio.clear(); teardown(); render(); });
   bus.on('layout', () => (board.layoutMode === 'mobile' ? render() : teardown()));
-  bus.on('lens', () => { if (board.layoutMode === 'mobile') { render(); scheduleLayout(); } });
+  bus.on('lens', () => { if (board.layoutMode === 'mobile') render(); });
   bus.on('items', render);
   bus.on('geom', scheduleLayout);
   bus.on('board', paintMasthead);
@@ -411,7 +411,7 @@ export function initFeed(_commands: FeedCommands | null,
     }
   }, { root, rootMargin: '600px 0px' });
   addEventListener('resize', paintMasthead);
-  // Scroll moves the window, so it re-culls (rAF-throttled) - mounting the tiles
+  // Scroll moves the window, so it re-culls - mounting the tiles
   // that entered and dropping the ones that left. This is also what releases a
   // scrolled-past clip's decoder, since a dropped video tile takes its <video>.
   root.addEventListener('scroll', scheduleCull, { passive: true });
@@ -1070,10 +1070,12 @@ function sizeEmbedSlots(list: Slot[], width: number) {
   }
 }
 
-/** The mounted tile for a slot, built if absent or rebuilt if its kind changed. */
+/** The mounted tile for a slot, built if absent or rebuilt if what it shows changed. */
 function ensureTile(s: Slot): Tile {
   let t = tiles.get(s.item.id);
-  if (t && t.kind !== s.kind) { dropTile(t); tiles.delete(s.item.id); t = undefined; }
+  // A step on the Timeline puts new items in with no 'item' event. drawnOf() is asked
+  // only then, since this runs on every scroll frame. A clip is left alone: it would stop.
+  if (t && (t.kind !== s.kind || (t.item !== s.item && !t.video && t.drawn !== drawnOf(s.item)))) { dropTile(t); tiles.delete(s.item.id); t = undefined; }
   if (!t) {
     t = buildTile(s.item);
     tiles.set(s.item.id, t);

@@ -6,6 +6,10 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { openAsBlob } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { memoryStore, item } from './helpers.js';
 import { fakeDesktop, tailOf, at, nameOf } from './fake-desktop.js';
@@ -15,8 +19,9 @@ import { putLibraryBoard, libraryIndex } from '../web/assets/js/storage/library.
 import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, saveDocument, listBoards, switchBoard, openFile, newBoard, mergeBoardFile,
-  onThisBoard, initStorage, restoreSession, currentBoardId,
+  onThisBoard, initStorage, restoreSession, currentBoardId, packForShare,
 } from '../web/assets/js/storage/storage.ts';
+import { addFile, getAsset } from '../web/assets/js/storage/assets.ts';
 import { loadBoard, board, markDirty, addItems, bus } from '../web/assets/js/state.ts';
 
 const disk = new Map();
@@ -147,6 +152,43 @@ test('a file changed on another computer is left alone, and this board goes to a
   note('again');
   assert.equal(await saveDocument(), true);
   assert.equal(await currentPath(), mine);
+});
+
+test('a dropped picture deleted from its folder is still in the board, before the save and after it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mbrd-drop-'));
+  const drop = async (name, text) => {
+    await writeFile(join(dir, name), text);
+    // A File that is a reference to the disk, as a drop hands over.
+    const hash = await addFile(new File([await openAsBlob(join(dir, name))], name, { type: 'image/png' }));
+    addItems([{ type: 'image', w: 100, h: 100, name, asset: { hash } }]);
+    return hash;
+  };
+  const picture = async (blob, hash) => (await (async () => {
+    const into = new Map();
+    await unpackBoard(blob, { owned: true, into });
+    return into.get(hash).blob;
+  })()).text();
+  shell.files.write = async (ref, blob) => { disk.set(ref.path, new Blob([await blob.arrayBuffer()])); };
+  shell.files.folder.create = async (name, blob) => {
+    disk.set(at(name), new Blob([await blob.arrayBuffer()]));
+    return { name, path: at(name) };
+  };
+  try {
+    assert.equal(await newBoard(), true);
+    const early = await drop('early.png', 'gone before the save');
+    await rm(join(dir, 'early.png'));
+    assert.equal(await saveDocument(), true);
+    assert.equal(await picture(disk.get(await currentPath()), early), 'gone before the save');
+
+    const late = await drop('late.png', 'gone after it');
+    assert.equal(await saveDocument(), true);
+    assert.equal(getAsset(late).blob, getAsset(late).disk, 'saved, so the bytes are let go');
+    await rm(join(dir, 'late.png'));
+    assert.equal(await picture((await packForShare({ history: true })).blob, late), 'gone after it');
+    assert.equal(await getAsset(late).blob.text(), 'gone after it', 'and what reads it next has it too');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a board that will not reopen is not written over by the blank one', async () => {

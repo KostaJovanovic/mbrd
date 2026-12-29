@@ -37,6 +37,10 @@ final class MbrdBackups {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("could not make " + folder.getName());
         File[] copies = sorted(folder);
         if (copies.length > 0 && now - copies[copies.length - 1].lastModified() < INTERVAL_MS) return null;
+        // Left by a copy that was killed, and the size of a board.
+        File[] torn = folder.listFiles((d, n) -> n.endsWith(".mbrd-tmp"));
+        //noinspection ResultOfMethodCallIgnored
+        if (torn != null) for (File f : torn) f.delete();
         File copy = new File(folder, stamp(now));
         File staging = new File(folder, copy.getName() + "-tmp");
         try (InputStream in = new FileInputStream(board); OutputStream out = new FileOutputStream(staging)) {

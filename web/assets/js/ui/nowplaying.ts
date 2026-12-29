@@ -11,7 +11,7 @@ import { assetURL } from '../storage/assets.ts';
 import {
   bindScrub, clock, trackLength, seekInnerHTML, sizeSeekWave, reportPlayError, PAUSE_ICON, PLAY_ICON,
 } from '../media/transport.ts';
-import { board, setBoardMode } from '../state.ts';
+import { board, bus, byId, setBoardMode } from '../state.ts';
 import { onNarrowScreen } from '../canvas/viewport.ts';
 import { setLens, currentLens } from './board-view.ts';
 import { togglePlayerWindow, isPlayerWindowOpen } from './playlist.ts';
@@ -143,6 +143,11 @@ export function initNowPlaying() {
   wireMediaSession();
   onNowPlaying(show);
   show(nowPlaying());
+  // Renamed while it plays.
+  bus.on('item', id => {
+    const item = shown?.id === id && byId(id);
+    if (item) sayTrack(item);
+  });
 }
 
 /** Seconds a media key's skip back or forward moves, when it names none. */
@@ -207,6 +212,13 @@ function publishState(sound: HTMLMediaElement, dur: number) {
   } catch { /* a position past a guessed duration: the next event corrects it */ }
 }
 
+/** The track's name and tags, on the bar and on the system's player. */
+function sayTrack(item: Item) {
+  publishTrack(item);
+  caption!.textContent = name(item);
+  caption!.title = item.name || '';
+}
+
 /** Put a track in the bar, or take the bar away. Re-bound per element, so no listener is left on the last. */
 function show(current: NowPlaying | null) {
   if (!bar) return;
@@ -221,9 +233,7 @@ function show(current: NowPlaying | null) {
   boundEl = current.el;
 
   bind(current.el);
-  publishTrack(current.item);
-  caption!.textContent = name(current.item);
-  caption!.title = current.item.name || '';
+  sayTrack(current.item);
   // A video is not in the playlist, so a way there from its bar leads nowhere.
   listBtn!.hidden = current.item.type === 'video';
   paintNext();

@@ -80,6 +80,28 @@ test('a new board is Dynamic, in Neutral until it has three pictures', async ({ 
   await expect.poll(look).toEqual(['dynamic', 'pictures']);
 });
 
+test('Ctrl+Z still undoes after a tick or a slider in the panel', async ({ app }) => {
+  const panel = await openTab(app, 'look');
+  const undone = async (id, use) => {
+    const card = await sticker(app, 0, -150);
+    const row = panel.locator(`#${id}`);
+    await use(row);
+    await expect(row).toBeFocused();
+    // The setting may be a step of its own, before the card's.
+    await expect.poll(async () => {
+      await app.keyboard.press('Control+z');
+      return app.evaluate(id => window.mbrd.board.items.some(i => i.id === id), card);
+    }).toBe(false);
+  };
+  await undone('opt-grid', row => row.click());
+  await undone('opt-whimsy', async row => {
+    await row.focus();
+    const was = await row.inputValue();
+    await app.keyboard.press('ArrowLeft');
+    expect(await row.inputValue(), 'the arrows stay the slider\'s').not.toBe(was);
+  });
+});
+
 for (const tab of ['board', 'look', 'system']) {
   test(`every control on the ${tab} tab changes something`, async ({ app }) => {
     // A card on the board: some rows only show over a board with content.

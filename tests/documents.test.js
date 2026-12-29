@@ -150,17 +150,21 @@ test('a workbook sheet is named by the tab that points at it, in tab order', () 
 test('the cell ceiling is for the whole document, not each table in it', () => {
   // A stand-in document is enough: tableOf() only makes and appends elements.
   let made = 0;
+  let said = '';
   const saved = globalThis.document;
   globalThis.document = {
     createElement: tag => {
       if (tag === 'td' || tag === 'th') made++;
-      return { append() {}, className: '', textContent: '' };
+      return { append(...kids) { for (const k of kids) said += k.textContent; }, className: '', textContent: '' };
     },
   };
   try {
     const sheet = Array.from({ length: 300 }, () => new Array(100).fill('x'));
     const cells = cellsFor();
-    for (let i = 0; i < 5; i++) tableOf(sheet, cells);
+    tableOf(sheet, cells);
+    assert.doesNotMatch(said, /too large/, 'a table drawn whole says nothing');
+    for (let i = 0; i < 4; i++) tableOf(sheet, cells);
+    assert.match(said, /The rest of this table is too large to show here/);
     assert.equal(made, 40000);
     assert.equal(cells.left, 0);
   } finally {

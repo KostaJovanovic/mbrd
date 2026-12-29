@@ -682,7 +682,15 @@ export function setBoardMode(mode: string | null) {
 
 // A trip through the Timeline ends with the second half of a switch, onto the
 // layout on screen. See restore() in timeline.ts.
-setSettle(() => {
+setSettle((moved, was) => {
+  // What a moved card is stuck to and fenced by is asked again. Not on Mobile,
+  // where a note is packed away from its host and would lose it.
+  if (board.layoutMode !== 'mobile') {
+    const ids = moved.map(it => it.id);
+    restick(ids);
+    refence(ids);
+    refenceAround([...moved, ...was].filter(isFence).map(boxOf));
+  }
   activateLayoutSettings(board.layoutMode);
   writeLayout(completeLayout(board.layoutMode));
 });

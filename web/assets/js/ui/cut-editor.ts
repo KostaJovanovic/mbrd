@@ -4,7 +4,7 @@
 // line all round. Used by ui/cutout-box.ts and the wallpaper editor, so it knows
 // nothing of boards: it takes pictures and answers one.
 
-import { el, makeEl } from '../util.ts';
+import { el, makeEl, markClosed } from '../util.ts';
 import { canvasBlocked, toast } from '../notify.ts';
 import { readObjects, type Found, type Objects } from '../canvas/objects.ts';
 import { letOut, withRim } from '../canvas/outline.ts';
@@ -273,6 +273,10 @@ export async function editCut(cut: Blob, photo: Photo | null): Promise<Edited | 
     edge.addEventListener('input', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(redraw); }, { signal });
     dlg.addEventListener('cancel', e => { if (e.target !== dlg) return; e.preventDefault(); void leave(close); }, { signal });
     dlg.addEventListener('keydown', e => {
+      if (e.defaultPrevented) return;
+      // Escape is taken here: the browser lets a page refuse `cancel`, which is
+      // Android's Back above, once a press only, so the third would close over the edits.
+      if (e.key === 'Escape') { e.preventDefault(); markClosed(e); void leave(close); return; }
       const key = e.key.toLowerCase();
       if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y')) return;
       e.preventDefault();

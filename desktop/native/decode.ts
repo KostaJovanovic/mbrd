@@ -23,7 +23,9 @@ export async function decode(bytes: ArrayBuffer, name: string): Promise<Buffer |
     // Lazy — sharp is tens of MB; most boards never need it.
     const sharp = (await import('sharp')).default;
     // Default limitInputPixels kept — decompression-bomb guard for foreign files.
-    return await sharp(Buffer.from(bytes)).png().toBuffer();
+    const picture = sharp(Buffer.from(bytes));
+    // A TIFF comes out as it is stored; the others are turned by their decoder.
+    return await (/\.tiff?$/i.test(name) ? picture.autoOrient() : picture).png().toBuffer();
   } catch (err) {
     // If sharp itself cannot load, mark broken to avoid re-importing per card.
     if (err instanceof Error && /Cannot find module|not compatible|Could not load/i.test(err.message)) {

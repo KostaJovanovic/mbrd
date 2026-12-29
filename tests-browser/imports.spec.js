@@ -67,7 +67,23 @@ test('a picture lands as an image card and decodes', async ({ app }) => {
     imgs => imgs.some(img => img.complete && img.naturalWidth > 0))).toBe(true);
 });
 
-test('a video lands as a video card', async ({ app, browserName }) => {
+test('Escape, however often, does not close Edit picture over an edit', async ({ app }) => {
+  // A browser lets a page refuse a dialog's close once per press or click, and
+  // Escape does not count as one: the third used to close it with the edit gone.
+  const [made] = await addFiles(app, [{ name: 'icon.png', mimeType: 'image/png', buffer: await readFile(ICON) }]);
+  await app.evaluate(id => window.mbrd.cmds.editPicture(id), made.id);
+  await app.locator('#darkroom input[type="range"]').first().focus();
+  await app.keyboard.press('ArrowRight');
+  for (const asked of [true, false, true, false, true]) {
+    await app.keyboard.press('Escape');
+    await expect(app.locator('#ask'))[asked ? 'toBeVisible' : 'toBeHidden']();
+    await expect(app.locator('#darkroom')).toBeVisible();
+    // The question's answer arrives a moment after it is off the screen.
+    await frames(app);
+  }
+});
+
+test('a video lands as a video card',async ({ app, browserName }) => {
   // Recorded here from a canvas: a second of colour, in whatever container
   // this engine's MediaRecorder writes.
   const recorded = await app.evaluate(async () => {

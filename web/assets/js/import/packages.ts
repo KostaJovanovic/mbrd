@@ -39,6 +39,7 @@ export async function packagePicture(
 ): Promise<Bytes | null> {
   const family = FAMILY.get(ext);
   if (!family) return null;
+  if (family === 'comic') return await comic(file, lift);
   // Only inflate candidate entries — an APK is hundreds of MB wrapping a 40 KB icon.
   const entries = await open(file, WANTS[family], lift);
   return await fromEntries(entries, family, file, lift);
@@ -58,7 +59,6 @@ const WANTS: Record<string, (name: string) => boolean> = {
   windows: n => /^assets\//i.test(n),
   // Manifest parts + anything named "cover" (name unknown until manifest is read).
   book: n => n === 'META-INF/container.xml' || /\.opf$/i.test(n) || /cover/i.test(n),
-  comic: n => RASTER.test(n.toLowerCase()),
   print: n => /^metadata\//i.test(n),
 };
 
@@ -76,7 +76,6 @@ async function fromEntries(
     case 'ios': return ios(entries);
     case 'windows': return windows(entries);
     case 'book': return await book(entries, file, lift);
-    case 'comic': return comic(entries);
     case 'print': return print(entries);
     default: return null;
   }
@@ -252,8 +251,25 @@ function unescaped(href: string): string {
 // ---------------------------------------------------------------------------
 
 /** Page one of a comic. Natural sort so page2 < page10. Only .cbz (zip) —
- * .cbr (RAR) and .cb7 (7z) are not in FAMILY. */
-function comic(entries: Entries): Bytes | null {
+ * .cbr (RAR) and .cb7 (7z) are not in FAMILY. The names are read first, so
+ * only page one is unpacked; every page is when that one is a spacer. */
+async function comic(file: Blob, lift: boolean): Promise<Bytes | null> {
+  const isPage = (n: string) => RASTER.test(n.toLowerCase());
+  let first: { name: string, toks: string[] } | null = null;
+  const names: string[] = [];
+  await open(file, n => { if (isPage(n)) names.push(n); return false; }, lift);
+  for (const name of names) {
+    const toks = tokenise(name);
+    if (!first || naturalToks(toks, first.toks) < 0) first = { name, toks };
+  }
+  if (!first) return null;
+  const want = first.name;
+  const page = (await open(file, n => n === want, lift)).get(want);
+  if (page && page.length >= MIN_IMAGE) return page;
+  return firstPage(await open(file, isPage, lift));
+}
+
+function firstPage(entries: Entries): Bytes | null {
   // Linear scan with cached tokens — full sort was O(n log n) re-tokenisations.
   let best: { bytes: Bytes, toks: string[] } | null = null;
   for (const [n, b] of entries.entries()) {

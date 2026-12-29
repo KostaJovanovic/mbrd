@@ -36,14 +36,6 @@ export async function pickSave(suggested: string): Promise<{ name: string, path:
   return r?.name && r.path ? { name: r.name, path: r.path } : null;
 }
 
-/** One file after another, so a dozen clips are not all in flight at once. */
-export async function pickImport(): Promise<HandedFile[]> {
-  const r = await call<{ files?: Picked[] }>('MbrdFiles', 'pickImport');
-  const out: HandedFile[] = [];
-  for (const file of r.files ?? []) out.push(await hand(file));
-  return out;
-}
-
 export async function write(path: string, data: ArrayBuffer | Blob): Promise<void> {
   await transfer({ target: 'file', path }, data);
 }

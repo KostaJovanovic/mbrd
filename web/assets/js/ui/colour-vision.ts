@@ -6,7 +6,7 @@
 
 import { readPref, writePref } from '../prefs.ts';
 
-export type Vision = '' | 'deutan' | 'protan' | 'tritan';
+type Vision= '' | 'deutan' | 'protan' | 'tritan';
 
 export const VISIONS: readonly { value: Vision, label: string }[] = [
   { value: '', label: 'As drawn' },

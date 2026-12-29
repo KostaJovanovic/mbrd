@@ -3,7 +3,7 @@
 // from ui/markdown.ts, so editor and card read a file the same way. DOM-free.
 
 import {
-  inlineTokens, ATX, RULE, FENCE, QUOTE, BULLET, SETEXT, TABLE_RULE, TASK, opensBlock, commentEnd, mathEnd,
+  inlineTokens, ATX, RULE, FENCE, ITEM_FENCE,QUOTE, BULLET, SETEXT, TABLE_RULE, TASK, opensBlock, commentEnd, mathEnd,
 } from '../markdown.ts';
 import { oversize } from '../../consent.ts';
 import { para, runsLen, runsText, blockText, tidy, toLevel } from './model.ts';
@@ -34,7 +34,9 @@ export function measureForEdit(bytes: number, lifted = false) {
 
 /** ORDERED from ui/markdown.ts, with the delimiter captured, which a writer needs and a renderer does not. */
 const NUMBERED = /^( *)(\d{1,9})([.)])\s+(.*)$/;
-const FRONT = /^---\s*$/;
+/** The code of a list item, indented under it and kept raw. The list it stands in stays open. */
+const isItemCode = (b: Block | null) => b?.kind === 'raw' && /^\s+(```|~~~)/.test(b.text);
+const FRONT =/^---\s*$/;
 const FRONT_END = /^(---|\.\.\.)\s*$/;
 const HTML_BLOCK = /^ {0,3}<[A-Za-z!?/]/;
 const DEFINITION = /^ {0,3}\[[^\]]+\]:/;
@@ -113,6 +115,13 @@ export function parseMarkdown(src: string): Doc {
     while (j < n && lines[j].trim()) j++;
     return j;
   };
+  /** The line after `from`, or after the whole fence when `from` opens one. */
+  const pastFence = (from: number) => {
+    const open = ITEM_FENCE.exec(lines[from]);
+    if (!open) return from + 1;
+    const close = lines.findIndex((l, j) => j > from && l.trimStart().startsWith(open[1][0].repeat(3)));
+    return close < 0 ? n : close + 1;
+  };
 
   let i = 0;
   while (i < n) {
@@ -130,6 +139,11 @@ export function parseMarkdown(src: string): Doc {
       end = front + 1;
     } else if (RULE.test(line)) {
       block = { kind: 'rule', before };
+    } else if (prev?.kind === 'li' && /^\s/.test(line) && ITEM_FENCE.test(line) && (!before.length || !fence)) {
+      // Code straight under an item's words, indented as part of it: kept as written, to the item's end.
+      end = i;
+      while (end < n && lines[end].trim() && (ITEM_FENCE.test(lines[end]) ||!opensBlock(lines[end]))) end = pastFence(end);
+      block = raw(i, end);
     } else if (fence) {
       const close = fence[1][0].repeat(3);
       let j = i + 1;
@@ -172,13 +186,13 @@ export function parseMarkdown(src: string): Doc {
     } else if (bullet || numbered) {
       const m = (bullet ?? numbered)!;
       const indent = m[1].length;
-      if (prev?.kind !== 'li') levels = [];
+      if (prev?.kind !== 'li' && !isItemCode(prev)) levels = [];
       while (levels.length && levels[levels.length - 1] > indent) levels.pop();
       if (!levels.length || indent > levels[levels.length - 1]) levels.push(indent);
       const words = bullet ? bullet[3] : numbered![4];
-      // More of the item: any line that is neither blank nor another item, as the renderer reads it.
+      // More of the item: any line that is not blank and opens no block, as the renderer reads it.
       let j = i + 1;
-      while (j < n && lines[j].trim() && !BULLET.test(lines[j]) && !NUMBERED.test(lines[j])) j++;
+      while (j < n && lines[j].trim() && !opensBlock(lines[j]) && !ITEM_FENCE.test(lines[j])) j++;
       end = j;
       const task = bullet ? TASK.exec(words) : null;
       const list: ListKind = task ? 'task' : bullet ? 'bullet' : 'number';
@@ -189,6 +203,7 @@ export function parseMarkdown(src: string): Doc {
         bullet: bullet ? bullet[2] : '-',
         delim: numbered ? numbered[3] : '.',
         start: numbered ? Number(numbered[2]) : 1,
+        read: { depth: levels.length - 1, indent },
         runs: inlineRuns([task ? task[2] : words, ...lines.slice(i + 1, j).map(l => l.trim())].join('\n')),
       };
     } else if (/^ {4}/.test(line) && prev?.kind !== 'li') {
@@ -212,7 +227,7 @@ export function parseMarkdown(src: string): Doc {
       }
     }
     before = [];
-    if (block.kind !== 'li') levels = [];
+    if (block.kind !== 'li' && !isItemCode(block)) levels = [];
     SOURCE.set(block, lines.slice(i, end));
     PREV.set(block, prev);
     LINE.set(block, i);
@@ -245,14 +260,14 @@ export function serializeDoc(doc: Doc): string {
   const out: string[] = [];
   const lists: Level[] = [];
   let prev: Block | null = null;
-  for (const b of doc.blocks) {
+  for (const [n, b] of doc.blocks.entries()) {
     const src = SOURCE.get(b);
     // An emptied paragraph is not a thing Markdown can hold.
     if (!src && b.kind === 'p' && !runsLen(b.runs)) continue;
     let lines: string[];
-    if (b.kind === 'li') lines = itemLines(b, src, lists);
+    if (b.kind === 'li') lines = itemLines(b, src, lists, siblingIndent(doc.blocks, n, b.depth));
     else {
-      lists.length = 0;
+      if (!isItemCode(b)) lists.length = 0;
       lines = src ?? blockLines(b);
     }
     const inPlace = !!src && PREV.get(b) === prev && (!prev || SOURCE.has(prev));
@@ -268,7 +283,7 @@ export function serializeDoc(doc: Doc): string {
 
 /** Whether two blocks written with no blank line between them would read back as one. */
 const needsBlank = (prev: Block, next: Block) =>
-  !(prev.kind === 'li' && next.kind === 'li') && prev.kind !== 'h' && prev.kind !== 'rule' && prev.kind !== 'code';
+  !((prev.kind === 'li' || isItemCode(prev)) && (next.kind === 'li' || isItemCode(next))) && prev.kind !== 'h' && prev.kind !== 'rule' && prev.kind !== 'code';
 
 function blockLines(b: Exclude<Block, ListItem>): string[] {
   switch (b.kind) {
@@ -295,8 +310,19 @@ function blockLines(b: Exclude<Block, ListItem>): string[] {
   }
 }
 
-/** One list item, and where its level stands for the items after it. */
-function itemLines(b: ListItem, src: string[] | undefined, lists: Level[]): string[] {
+/** The spaces the next item of this list at `depth` has in its file, which an item put before it has to match. */
+function siblingIndent(blocks: Block[], n: number, depth: number): number | undefined {
+  for (let k = n + 1; k < blocks.length; k++) {
+    const b = blocks[k];
+    if (isItemCode(b)) continue;
+    if (b.kind !== 'li' || b.depth < depth) return undefined;
+    if (b.depth === depth && b.read?.depth === depth) return b.read.indent;
+  }
+  return undefined;
+}
+
+/** One list item, and where its level stands for the items after it. `next` is siblingIndent(). */
+function itemLines(b: ListItem, src: string[] | undefined, lists: Level[], next: number | undefined): string[] {
   const record = (level: Level) => {
     lists[b.depth] = level;
     lists.length = b.depth + 1;
@@ -310,8 +336,10 @@ function itemLines(b: ListItem, src: string[] | undefined, lists: Level[]): stri
     return src;
   }
   const parent = lists[Math.min(b.depth, lists.length) - 1];
-  const indent = parent ? parent.indent + parent.width : 0;
   const same = lists[b.depth];
+  // Its own spaces, else those of the items at its level: the lines round it keep theirs, and would change parent.
+  const own = b.read?.depth === b.depth ? b.read.indent : same?.indent ?? next;
+  const indent = own !== undefined && (!parent || own > parent.indent) ? own : parent ? parent.indent + parent.width : 0;
   const num = b.list === 'number' ? (same?.list === 'number' && lists.length > b.depth ? same.num + 1 : b.start) : 0;
   const marker = b.list === 'number' ? `${num}${b.delim}` : b.bullet;
   const task = b.list === 'task' ? `[${b.checked ? 'x' : ' '}] ` : '';

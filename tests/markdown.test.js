@@ -94,6 +94,23 @@ test('lists nest by indent', async () => {
   assert.match(html, /<ul><li>a<ul><li>b<\/li><\/ul><\/li><li>c<\/li><\/ul>/);
 });
 
+test('code, a heading, a quote or a rule under a list keeps its shape', async () => {
+  assert.match((await render('- Install:\n  ```bash\n  npm i\n\n  npm start\n  ```\n- next')).html,
+    /<ul><li>Install:<pre><code>npm i\n\nnpm start<\/code><\/pre><\/li><li>next<\/li><\/ul>/);
+  assert.match((await render('- a\n    - b\n      ```\n      x\n      ```\n    - c')).html,
+    /<li>b<pre><code>x<\/code><\/pre><\/li><li>c<\/li>/);
+  assert.match((await render('- a\n```\nx\n```')).html, /<\/ul><pre><code>x<\/code><\/pre>/);
+  assert.match((await render('- a\n# H\nwords')).html, /<ul><li>a<\/li><\/ul><h1>H<\/h1><p>words<\/p>/);
+  assert.match((await render('- a\n  > q\n  > r')).html, /<li>a<blockquote><p>q<br><\/br>r<\/p><\/blockquote><\/li>/);
+  assert.match((await render('- a\n* * *')).html, /<\/ul><hr><\/hr>/);
+});
+
+test('a line that looks like a block and is none is still shown', async () => {
+  for (const src of ['$$ unclosed', '===', 'a\n\n$$ x', '>'.repeat(70) + ' deep']) {
+    assert.ok((await render(src)).tree.textContent.includes(src.split(/[ \n]/).pop()), src);
+  }
+});
+
 test('a task list is a disabled checkbox and its words', async () => {
   const { tree, html } = await render('- [x] done\n- [ ] not\n');
   assert.match(html, /class="md-task"/);

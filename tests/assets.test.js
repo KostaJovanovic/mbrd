@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addFile, derivedFile, getAsset, holdFile } from '../web/assets/js/storage/assets.ts';
+import { addFile, derivedFile, getAsset, holdFile, letGo } from '../web/assets/js/storage/assets.ts';
 
 const blob = type => new Blob([new Uint8Array(8)], { type });
 
@@ -38,6 +38,21 @@ test('an upper-case type is normalised rather than trusted', () => {
   const shouty = derivedFile(blob('IMAGE/PNG'), 'thumb');
   assert.equal(shouty.type, 'image/png');
   assert.equal(shouty.name, 'thumb.png');
+});
+
+test('a dropped file is held as its bytes, and as the file where there is no room', async t => {
+  const file = new File(['here now'], 'v.mp4', { type: 'video/mp4' });
+  const held = getAsset(await addFile(file));
+  assert.notEqual(held.blob, file);
+  assert.equal(held.blob.type, 'video/mp4');
+  assert.equal(await held.blob.text(), 'here now');
+  letGo(await addFile(file));
+  assert.equal(held.blob, file, 'let go without a stored copy: the file again');
+
+  // A Blob that found no room is made, and fails when it is read.
+  const big = new File(['too big to hold'], 'w.mp4', { type: 'video/mp4' });
+  t.mock.method(Blob.prototype, 'slice', () => ({ arrayBuffer: async () => { throw new Error('NotReadableError'); } }));
+  assert.equal(getAsset(await addFile(big)).blob, big);
 });
 
 test('a file that came with no type is typed by its name, or a picture gets no cut-out', async () => {

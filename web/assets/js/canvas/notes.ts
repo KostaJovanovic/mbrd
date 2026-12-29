@@ -458,6 +458,7 @@ export function editNote(
   // The sheet's alignment, off its first line - one for every line.
   const firstLine = wrap.querySelector('.note-line');
   let align: NoteAlign = NOTE_ALIGNS.find(a => firstLine?.classList.contains('al-' + a)) ?? 'left';
+  const alignWas = align;
   // The look at the caret when it was last read: what a character takes when
   // the browser has typed it somewhere with no run around it.
   let lastStyle: NoteStyle = { title: false, font: 'sheet', size: 1 };
@@ -880,7 +881,13 @@ export function editNote(
     counter.remove();
     toolbar.el.remove();
     node.classList.remove('is-editing');
-    if (discard) { onDone?.(null); return; }
+    if (discard) {
+      // The column was written in place, and the next edit reads it.
+      align = alignWas;
+      render(opened);
+      onDone?.(null);
+      return;
+    }
     const lines = read().lines.map(l => tidyRuns(l));
     const rich = linesRich(lines, align);
     const text = flattenNoteRich(rich);

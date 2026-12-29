@@ -14,7 +14,7 @@ import {
 import type { Command } from '../state.ts';
 import { noteNameOf } from '../board-model.ts';
 import type { ConnMeta, Item } from '../board-model.ts';
-import { clamp, extOf } from '../util.ts';
+import { clamp, extOf, plural } from '../util.ts';
 import { itemBounds, latticeBox, MAX_SIZE, MIN_SIZE, pointInItem } from '../geometry.ts';
 import type { Box, Point } from '../geometry.ts';
 import { arrange } from '../arrange/arrangements.ts';
@@ -25,6 +25,7 @@ import { defaultSize, linkDraft } from '../canvas/renderers.ts';
 import { linkTyped } from '../canvas/links.ts';
 import { STICKERS } from '../stickers/catalogue.ts';
 import { addFile } from '../storage/assets.ts';
+import { onThisBoard } from '../storage/storage.ts';
 import { applyCover, importFiles, noteToFile, replaceItemFile } from '../import/drop.ts';
 import { fitFence } from './board-actions.ts';
 import { canEdit } from './viewer.ts';
@@ -47,8 +48,6 @@ type NewCard = Place & {
 
 export type AddArgs = { cards: NewCard[], connections?: LineTo[], near?: Point, layout?: string };
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** A hex colour as swatches store one, or null. */
 export const hexOf = (value: string) => (/^#?[0-9a-f]{6}$/i.test(value.trim()) ? `#${value.trim().replace('#', '').toLowerCase()}` : null);
 
@@ -61,7 +60,7 @@ export const lineMeta = (l: LineArgs): ConnMeta => ({
 });
 
 /** Put lines between cards, and dress those there already. For asOneStep(). */
-export function joinCards(lines: (LineTo & { a: string, b: string })[]) {
+function joinCards(lines: (LineTo & { a: string, b: string })[]) {
   if (!lines.length) return;
   if (board.settings.web === false) setSetting('web', true);
   addConnections(lines.map(l => [l.a, l.b]));
@@ -89,6 +88,12 @@ function noteWords(rich: NoteRich, style: NoteStyle = {}) {
       ...(b.runs && { runs: b.runs.map(r => ({ ...r, ...run })) }),
     })),
   });
+}
+
+/** Refuses once the person has opened another board while files were read. */
+function sameBoard(): () => Promise<void> {
+  const same = onThisBoard();
+  return async () => { if (!(await same())) throw new Refusal('The person opened another board meanwhile, so this call stopped.'); };
 }
 
 const fileName = (name: string) => name.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 80) || 'Document';
@@ -193,6 +198,7 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
   checkNew(args, files);
   const { cards } = args;
   const near = args.near ?? centre;
+  const stay = sameBoard();
 
   // Files first: reading them is the one part that waits, and it answers in cards.
   const made = new Map<number, Item>();
@@ -206,6 +212,7 @@ export async function addCards(args: AddArgs, files: Files, centre: Point) {
     const off = bus.on('imported', () => { landed ??= lastCommand(); });
     let items: Item[] = [];
     try { await keepingSelection(async () => { items = await importFiles(sources.map(s => s.file), near); }); } finally { off(); }
+    await stay();
     for (const { i, file } of sources) {
       // By name, not place: importFiles() lands photographs ahead of the rest.
       const at = items.findIndex(it => it.meta.origName === file.name);
@@ -395,12 +402,11 @@ function checkChanges(cards: Change[], files: Files) {
   });
 }
 
-const holding = (id: string) => new Set(board.items.map(it => it.id)).has(id);
-
 export async function updateCards({ cards }: { cards: Change[] }, files: Files) {
   checkChanges(cards, files);
   if (cards.some(c => c.text !== undefined || c.note_style)) flushNoteEdit();
 
+  const stay = sameBoard();
   // What waits for a file comes first. A card given another file is a new card.
   const ids = new Map(cards.map(c => [c.id, c.id]));
   const words = new Map<string, string>();
@@ -408,7 +414,8 @@ export async function updateCards({ cards }: { cards: Change[] }, files: Files) 
     if (c.path !== undefined) {
       const was = new Set(board.items.map(it => it.id));
       await replaceItemFile(c.id, given(files, c.path));
-      const now = holding(c.id) ? c.id : board.items.find(it => !was.has(it.id))?.id;
+      await stay();
+      const now = byId(c.id) ? c.id : board.items.find(it => !was.has(it.id))?.id;
       if (now) ids.set(c.id, now);
     }
     if (c.cover_path !== undefined) await applyCover(c.id, given(files, c.cover_path));
@@ -421,6 +428,7 @@ export async function updateCards({ cards }: { cards: Change[] }, files: Files) 
       words.set(it.id, await addFile(new File([c.text], String(it.meta.origName ?? `${it.name}.${it.meta.ext}`), { type: 'text/plain' })));
     }
   }
+  await stay();
 
   asOneStep(`AI: change ${plural(cards.length, 'card')}`, () => {
     const live = cards.flatMap(c => { const it = byId(ids.get(c.id)!); return it ? [{ c, it }] : []; });

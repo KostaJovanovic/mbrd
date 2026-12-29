@@ -544,9 +544,8 @@ function darkSheet(vars, tier = 1) {
   }
   const accent = read("--accent");
   if (accent) {
-    const accentH = accent.h;
-    const a = lift(accent, accentH, ground, DARK_ACCENT_GROUND);
-    out["--accent"] = hex(a.L, a.C, accentH);
+    const a = lift(accent, accent.h, ground, DARK_ACCENT_GROUND);
+    out["--accent"] = hex(a.L, a.C, accent.h);
     if (vars["--accent-text"]) out["--accent-text"] = out["--accent"];
     const deep = read("--accent-deep");
     if (deep) {
@@ -646,7 +645,6 @@ export {
   bolden,
   contrast,
   counterTurn,
-  cuspL,
   darkSheet,
   dominantColors,
   extractPalette,

@@ -7,6 +7,12 @@ import { reportCaught } from './errors.ts';
 
 export const clamp = (v: number, lo: number, hi: number) => v < lo ? lo : v > hi ? hi : v;
 
+/** "1 card", "2 cards". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A desktop shell's error without what Electron puts before its own words. */
+export const shellWords = (why: string) => why.replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+
 /**
  * Positive remainder. Keeps tiled background offsets inside 32-bit LayoutUnit
  * range. Branched (not the one-liner) to avoid floating-point drift on in-range values.

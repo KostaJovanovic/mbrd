@@ -694,8 +694,8 @@ function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx
   // The two kinds that carry a value to write back.
   if (spec.type !== 'check' && spec.type !== 'range') return;
   if (spec.external || typeof spec.get !== 'function' || !input) return;
-  // Never into a range mid-drag: it fights the hand on it.
-  if (document.activeElement === input) return;
+  // Never into a range mid-drag: it fights the hand on it. Only focused, it follows an undo.
+  if (spec.type === 'range' && input.matches(':active')) return;
   const value = spec.get();
   if (spec.type === 'check') input.checked = !!value;
   else { input.value = String(value); writeOut(spec, input, out); }

@@ -4,7 +4,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { byId, addItems, select, setBoardMode } from '../web/assets/js/state.ts';
+import { board, byId, addItems, select, setBoardMode, undo } from '../web/assets/js/state.ts';
 import { stubCommands as commands } from './stub-commands.js';
 import { fresh, photo, fence } from './state-fixtures.js';
 
@@ -28,8 +28,7 @@ test('Nudge these moves only the selection', () => {
   assert.ok(apart(byId(a.id), byId(c.id)) && apart(byId(b.id), byId(c.id)), 'and is cleared off');
 });
 
-test('Fit to contents closes a fence round what is in it, in one undo step', async () => {
-  const { undo } = await import('../web/assets/js/state.ts');
+test('Fit to contents closes a fence round what is in it, in one undo step', () => {
   const [f] = addItems([fence({ x: 0, y: 0, w: 2000, h: 2000 })]);
   const [a] = addItems([photo({ x: 100, y: 100 })]);
   commands().fitFence(f.id);
@@ -40,16 +39,14 @@ test('Fit to contents closes a fence round what is in it, in one undo step', asy
   assert.equal(byId(f.id).w, 2000);
 });
 
-test('one card can be fenced from the menu', async () => {
-  const { board } = await import('../web/assets/js/state.ts');
+test('one card can be fenced from the menu', () => {
   const [a] = addItems([photo({ x: 0, y: 0 })]);
   select([a.id]);
   commands().fenceSelection();
   assert.equal(board.items.filter(i => i.type === 'fence').length, 1);
 });
 
-test('Gather and fence is one undo step', async () => {
-  const { board, undo } = await import('../web/assets/js/state.ts');
+test('Gather and fence is one undo step', () => {
   const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 90000, y: 0 })]);
   addItems([photo({ x: -9000, y: 9000 })]);
   select([a.id, b.id]);

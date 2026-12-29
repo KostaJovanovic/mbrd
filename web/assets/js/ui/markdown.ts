@@ -164,7 +164,9 @@ export const RULE = /^ {0,3}((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/;
 // A closing run of #s needs a space before it, so `# C#` keeps its sharp.
 export const ATX = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 export const FENCE = /^ {0,3}(```+|~~~+)\s*(\S*)/;
-export const QUOTE = /^ {0,3}> ?(.*)$/;
+/** A fence at any depth, as code under a list item has: FENCE stops at the four spaces that mean code. */
+export const ITEM_FENCE = /^\s*(```+|~~~+)/;
+export const QUOTE =/^ {0,3}> ?(.*)$/;
 export const BULLET = /^( *)([-*+])\s+(.*)$/;
 export const ORDERED = /^( *)(\d{1,9})[.)]\s+(.*)$/;
 // Any one character in the box, as Obsidian takes it: `[-]`, `[/]`, `[>]` are
@@ -256,7 +258,7 @@ function blocks(lines: string[], depth = 0): HTMLElement[] {
     }
 
     if (BULLET.test(line) || ORDERED.test(line)) {
-      const [list, next] = listAt(lines, i);
+      const [list, next] = listAt(lines, i, depth);
       out.push(list);
       i = next;
       continue;
@@ -274,17 +276,17 @@ function blocks(lines: string[], depth = 0): HTMLElement[] {
     // A paragraph runs to the next blank line or block opener. A setext
     // underline turns it into a heading; `---` is already caught above as a
     // thematic break.
-    const para: string[] = [];
+    // The first line is words whatever it looks like: no block above took it, and dropped it would be lost.
+    const para: string[] = [lines[i++]];
     while (i < lines.length && lines[i].trim()
            && !opensBlock(lines[i]) && !SETEXT.test(lines[i])) para.push(lines[i++]);
-    if (i < lines.length && SETEXT.test(lines[i]) && para.length) {
+    if (i < lines.length && SETEXT.test(lines[i])) {
       const h = document.createElement(lines[i].trim()[0] === '=' ? 'h1' : 'h2');
       h.append(inline(para.join(' ')));
       out.push(h);
       i++;
       continue;
     }
-    if (!para.length) { i++; continue; }   // a line that only opens a block it did not
     const p = document.createElement('p');
     p.append(inline(para.join('\n')));
     out.push(p);
@@ -395,12 +397,26 @@ function callout(head: RegExpExecArray, body: string[], depth: number) {
   return box;
 }
 
+/** The line after the block an item holds at `i`: past a fence's close or a formula's, else the lines of its own kind. */
+function blockEnd(lines: string[], i: number): number {
+  const fence = ITEM_FENCE.exec(lines[i]);
+  if (fence) {
+    const close = fence[1][0].repeat(3);
+    let j = i + 1;
+    while (j < lines.length && !lines[j].trimStart().startsWith(close)) j++;
+    return Math.min(j + 1, lines.length);
+  }
+  let j = Math.max(i, mathEnd(lines, i)) + 1;
+  if (QUOTE.test(lines[i])) while (j < lines.length && QUOTE.test(lines[j])) j++;
+  return j;
+}
+
 /**
  * One list and everything nested inside it. Nesting is by indent alone: a
  * marker indented further opens a child list, one indented less closes back
  * out - the rule people actually write to, whatever CommonMark says.
  */
-function listAt(lines: string[], start: number): [HTMLElement, number] {
+function listAt(lines: string[], start: number, depth: number): [HTMLElement, number] {
   // Only called on a line that matched one of the two - see blocks().
   const first = (lines[start].match(BULLET) || lines[start].match(ORDERED))!;
   const indent = first[1].length;
@@ -423,14 +439,26 @@ function listAt(lines: string[], start: number): [HTMLElement, number] {
       i++;
       continue;
     }
-    const bullet = line.match(BULLET);
+    // A rule of stars and spaces reads as a bullet too.
+    const rule = RULE.test(line);
+    const bullet = rule ? null : line.match(BULLET);
     const m = bullet || line.match(ORDERED);
     // A numbered list after a bulleted one is a second list, not more of the
     // first - otherwise the two run together and numbers come out as bullets.
     if (m && !!bullet === ordered && m[1].length === indent) break;
     if (!m) {
-      // A continuation line: more of the item above.
       if (!li) break;
+      if (opensBlock(line) || ITEM_FENCE.test(line)) {
+        // Code, a quote or a heading: the item's own when indented under it, else the end of the list.
+        const lead = line.search(/\S/);
+        if (lead <= indent) break;
+        const end = blockEnd(lines, i);
+        const own = lines.slice(i, end).map(l => l.slice(Math.min(lead, l.length - l.trimStart().length)));
+        for (const node of blocks(own, depth)) li.append(node);
+        i = end;
+        continue;
+      }
+      // A continuation line: more of the item above.
       li.append(document.createTextNode(' '), inline(line.trim()));
       i++;
       continue;
@@ -438,7 +466,7 @@ function listAt(lines: string[], start: number): [HTMLElement, number] {
     const at = m[1].length;
     if (at < indent) break;
     if (at > indent) {
-      const [child, next] = listAt(lines, i);
+      const [child, next] = listAt(lines, i, depth);
       (li || list).append(child);
       i = next;
       continue;
@@ -548,13 +576,14 @@ function runsCanPair(text: string): boolean {
 // reset by recursive calls. `%CODE%` is empty, or `(?!)` when runsCanPair() rules
 // code out: the alternative stays so the absolute group numbers do not move.
 // BODY: an escaped character is one unit, so `\*` never closes, and the last unit
-// is not a space.
-const BODY = '((?:\\\\[\\s\\S]|[^\\\\])*?(?:\\\\[\\s\\S]|[^\\s\\\\]))';
+// is not a space. Bounded, as a link's title is, or a file of openers that never
+// close is read to its end from each of them.
+const BODY = '((?:\\\\[\\s\\S]|[^\\\\]){0,' + CODE_SPAN_MAX + '}?(?:\\\\[\\s\\S]|[^\\s\\\\]))';
 const INLINE_SRC = [
   '%CODE%(`+)([\\s\\S]{0,' + CODE_SPAN_MAX + '}?)\\1',  // 1,2  code
-  '!\\[([^\\]]*)\\]\\(([^()\\s]+)[^)]*\\)',    // 3,4  image
+  '!\\[([^\\]]*)\\]\\(([^()\\s]+)[^)]{0,2000}\\)', // 3,4  image
   // A label holds brackets only escaped, as CommonMark asks of unbalanced ones.
-  '\\[((?:\\\\[\\s\\S]|[^\\\\\\[\\]])*)\\]\\(([^()\\s]+)[^)]*\\)', // 5,6  link
+  '\\[((?:\\\\[\\s\\S]|[^\\\\\\[\\]])*)\\]\\(([^()\\s]+)[^)]{0,2000}\\)', // 5,6  link
   '<((?:https?|mailto):[^>\\s]+)>',            // 7    autolink
   // Backreferences are absolute across the whole pattern (\8 and \10, not \1): an
   // undefined group matches empty. `(?!\*)` keeps `**a *b***` bold round italic.

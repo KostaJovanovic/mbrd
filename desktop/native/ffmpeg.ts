@@ -238,7 +238,8 @@ export async function transcode(bytes: ArrayBuffer, opts: TranscodeOpts): Promis
   const software = [
     '-hide_banner', '-loglevel', 'error',
     '-i', INPUT,
-    '-vf', `scale='min(${edge},iw)':-2:flags=lanczos`,
+    // Even both ways: yuv420p has no odd width, and a screen recording may.
+    '-vf', `scale='trunc(min(${edge},iw)/2)*2':-2:flags=lanczos`,
     '-c:v', 'libx264', '-preset', 'medium', '-b:v', String(rate),
     '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k',

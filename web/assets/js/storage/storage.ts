@@ -2,7 +2,7 @@
 // owns the file handle; the browser's own copy is session.ts, which gets what
 // it needs through initSession() at the foot and never imports back.
 
-import { acrossTabs, extOf, uid, isRecord, serial } from '../util.ts';
+import { acrossTabs, extOf, uid, isRecord, plural as some, serial, shellWords } from '../util.ts';
 import { isContent, isFurniture } from '../board-model.ts';
 import { EXAMPLE_TITLE, isExampleId } from './example.ts';
 import { toast, busy } from '../notify.ts';
@@ -25,12 +25,12 @@ import {
 import { combine } from '../combine.ts';
 import { normalizeBoard } from '../board-schema.ts';
 import { planMerge } from '../merge.ts';
-import { packBoard, packBoardFile, unpackBoard, thumbnailFromTail, newerWriter, newerWriterOf, MIME } from './mbrd.ts';
+import { boardAssetHashes, packBoard, packBoardFile, unpackBoard, thumbnailFromTail, newerWriter, newerWriterOf, withoutOriginals, MIME } from './mbrd.ts';
 import { VERSION } from '../version.js';
 import type { PackedBoard } from './mbrd.ts';
 import { layoutFromTail, deadBytes } from './zip.ts';
 import type { ZipLayout } from './zip.ts';
-import { allAssets, assetBytes, clearAssets, getAsset, putAsset, realIds, settled } from './assets.ts';
+import { allAssets, assetBytes, clearAssets, getAsset, letGo, putAsset, realIds, setMender, settled } from './assets.ts';
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
 import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts';
@@ -41,7 +41,7 @@ import { bringCutouts, cutoutsToMove } from './cutouts.ts';
 import { freezePrefs } from '../prefs.ts';
 // Session engine — handed deps through initSession(), never imports back.
 import {
-  initSession, autosave, drainSave, clearBoardSlot,
+  initSession, autosave, drainSave, claimSlot, clearBoardSlot,
   initSessionStorage, lastSaveFailure, suspendCache,
   resetSessionLatches,
 } from './session.ts';
@@ -58,9 +58,7 @@ import type { ShareProvider } from './cloud/provider.ts';
 export type Prompt = (opts: PromptOptions) => Promise<string | null>;
 
 /** Extract error message for toasts. */
-const detailOf = (err: unknown) => String(isRecord(err) ? err.message : undefined)
-  // What Electron puts before the shell's own words.
-  .replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
+const detailOf = (err: unknown) => shellWords(String(isRecord(err) ? err.message : undefined));
 
 /** The one throw every picker and share sheet makes when it is dismissed. */
 export const isAbort = (err: unknown) => isRecord(err) && err.name === 'AbortError';
@@ -736,7 +734,7 @@ async function pushOnce({ force, start, check, onProgress }: PushAsk) {
     const card = await cardOf(id);
     await settled();
     const was = changes.get(id);
-    return { id, known, card, was, data: await realIds(serializeBoard()) };
+    return { id, known, card, was, data: withoutOriginals(await realIds(serializeBoard())) };
   });
   if (!it) return null;
   const { id, card } = it;
@@ -1295,14 +1293,41 @@ export async function stashCurrent() {
     await putLibraryBoard(id, null, { title: fileTitle(), at: Date.now(), thumb, path: doc.path });
     return id;
   }
+  if (await otherTabFiled(id)) {
+    // Nothing done here: what the other tab has is this board, and newer.
+    if (!worked) return id;
+    const title = fileTitle();
+    id = copyId(id);
+    await setCurrentBoardId(id);
+    toast(`The other tab's ${title} is in your boards. The board here is saved as a separate one`);
+  }
   await settled();
   const data = serializeBoard();
   // allowMissing: every door out of a board shelves first, so refusing a lost
   // picture here would trap the board on screen. Export still refuses.
   const { blob, manifest } = await packBoard(data, { created, allowMissing: true, thumb });
   created = manifest.created;
-  await putLibraryBoard(id, blob, { title: fileTitle(), at: Date.now(), thumb });
+  shownAt = Date.now();
+  await putLibraryBoard(id, blob, { title: fileTitle(), at: shownAt, thumb });
   return id;
+}
+
+/** When the board on screen was read or last filed here, and whether anything
+ *  was done to it since it was read. */
+let shownAt = 0;
+let worked = false;
+bus.on('board:load', () => { if (!levelSwap()) { shownAt = Date.now(); worked = false; } });
+bus.on('history', () => { worked = true; });
+
+/** Web: another tab filed this same board since, or has it open and is the one
+ *  this browser keeps. Filing the copy here would replace its newer work. */
+async function otherTabFiled(id: string) {
+  if (isDesktop()) return false;
+  const row = (await libraryIndex()).find(e => e.id === id);
+  if (row && row.at > shownAt) return true;
+  if (await claimSlot()) return false;
+  const slot = await idbGet('kv', 'session').catch(() => null);
+  return isRecord(slot) && slot.boardId === id;
 }
 
 /**
@@ -1523,7 +1548,7 @@ export async function relocateLibraryBoard(id: string) {
 async function fileNewBoard(id: string, blob: Blob, title: string, thumb?: string | null, at?: number) {
   if (folder && platform.files.folder) {
     const ref = await platform.files.folder.create(fileNameFor(title), blob);
-    await putLibraryBoard(id, null, { title, thumb, at, path: ref.path });
+    await putLibraryBoard(id, null, { title, thumb, at, path: ref.path, written: at && Date.now() });
     return ref.path;
   }
   await putLibraryBoard(id, blob, { title, thumb, at });
@@ -1533,8 +1558,6 @@ async function fileNewBoard(id: string, blob: Blob, title: string, thumb?: strin
 // ---------------------------------------------------------------------------
 // Everything at once, from the website to an app (storage/transfer.ts).
 // ---------------------------------------------------------------------------
-
-const some = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /** Transfer all to app: every board, the cut-outs and the settings, downloaded as
  *  one file, or as several past PART_BYTES. Nothing here is changed. */
@@ -1703,7 +1726,7 @@ export async function duplicateLibraryBoard(id: string) {
   const current = id === await ensureBoardId();
   if (current && notUsersBoard()) { toast('This board is not one of yours to copy'); return false; }
   try {
-    if (current) await stashCurrent();
+    if (current) id = await stashCurrent();
     const row = (await libraryIndex()).find(e => e.id === id);
     const path = row?.path ?? (id.startsWith(FILE_ID) ? id.slice(FILE_ID.length) : '');
     const title = `${row?.title || (path ? titleFromFileName(fileNameOf(path)) : 'Untitled board')} copy`;
@@ -2137,6 +2160,7 @@ function writeDocument(): Promise<boolean> {
         namedTitle = fileTitle();
         reportDocument();
       }
+      for (const hash of boardAssetHashes(data)) letGo(hash);
       await fileRow();
       warnedFile = false;
       // Work done while this wrote is the next autosave's: it loops on it.
@@ -2429,7 +2453,7 @@ export async function listBoards(): Promise<BoardEntry[]> {
     }
     const file = files.get(key);
     // A row is stamped just after its own write, so a later file is not ours.
-    const newer = !!file && !row.current && file.at > row.at;
+    const newer = !!file && !row.current && file.at > (row.written ?? row.at);
     out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, newer, elsewhere });
   }
   for (const [key, f] of files) {
@@ -2549,4 +2573,10 @@ export function initStorage() {
     },
   });
   initSessionStorage();
+  setMender(async () => {
+    if (!folder || !doc?.path) return null;
+    const into = new Map<string, Asset>();
+    await unpackBoard(await platform.files.read(doc), { owned: true, into });
+    return into;
+  });
 }

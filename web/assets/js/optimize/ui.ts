@@ -4,8 +4,10 @@
 import { ask } from '../ui/dialog.ts';
 import { formatBytes } from '../util.ts';
 import { toast, busy } from '../notify.ts';
-import { discardOriginals, originalsHeld } from '../state.ts';
-import { settled } from '../storage/assets.ts';
+import { board, discardOriginals, originalsHeld, replaceOldVersions, timelinePlaying } from '../state.ts';
+import { otherLevels } from '../board-tree.ts';
+import { forgetAssets, settled } from '../storage/assets.ts';
+import { boardHashes } from '../storage/mbrd.ts';
 import { forgetFileLayout } from '../storage/storage.ts';
 import { planOptimize, runOptimize, describeSaving, clipsWantingStills } from './optimize.ts';
 import type { Plan } from './optimize.ts';
@@ -148,6 +150,10 @@ export async function optimizeBoard() {
   } finally {
     job.end();
   }
+  if (!report) {
+    toast('Optimize stopped, because another board was opened', 'error');
+    return;
+  }
   // The next save writes the board's file whole, so what Optimize shrank
   // leaves the file rather than sitting in it as dead bytes.
   forgetFileLayout();
@@ -156,6 +162,10 @@ export async function optimizeBoard() {
 
 // Discard the originals. Asked separately: the one part that cannot be undone.
 export async function discardOptimizeOriginals() {
+  if (timelinePlaying()) {
+    toast('The timeline cannot be changed while it plays');
+    return;
+  }
   const held = originalsHeld();
   if (!held) {
     toast('There are no originals to discard');
@@ -169,6 +179,16 @@ export async function discardOptimizeOriginals() {
     cancel: 'Keep them',
   });
   if (answer !== 'go') return;
-  const n = discardOriginals().length;
+  const n = freeOriginals();
   toast(`${n} original${n === 1 ? '' : 's'} released`);
+}
+
+/** The originals out of the cards, the history and the memory; how many went.
+ *  freeThePast() in ui/inventory.ts does the same with every earlier version. */
+export function freeOriginals(): number {
+  const doomed = new Set(discardOriginals());
+  // An original can also be a wallpaper, or the picture of another card.
+  for (const doc of [board, ...otherLevels()]) for (const hash of boardHashes(doc)) doomed.delete(hash);
+  replaceOldVersions(doomed);
+  return forgetAssets(doomed).size;
 }

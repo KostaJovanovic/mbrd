@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { writeZip } from '../web/assets/js/storage/zip.ts';
+import { readZip, writeZip } from '../web/assets/js/storage/zip.ts';
 import { packagePicture, isPackage } from '../web/assets/js/import/packages.ts';
 
 // ---------------------------------------------------------------------------
@@ -286,6 +286,18 @@ test('a comic opens on page one, with the numbers read as numbers', async () => 
   }, 'cbz');
   assert.ok(got);
   assert.equal(got[100], 29);
+});
+
+test('a comic unpacks page one alone, and the rest only past a spacer', async () => {
+  // A broken later page used to cost the cover, since every page was unpacked.
+  const bytes = new Uint8Array(await (await zip({ '1.png': png(1024, 31), '2.png': png(1024, 32) })).arrayBuffer());
+  bytes[bytes.indexOf(32, bytes.indexOf(31) + 1000) + 40] ^= 0xFF;
+  await assert.rejects(readZip(bytes), /2\.png/, 'the fixture is broken where it says');
+  const cover = await packagePicture(new Blob([bytes]), 'cbz');
+  assert.equal(cover?.[100], 31);
+
+  const past = await pick({ '0.png': png(64, 33), '1.png': png(1024, 34) }, 'cbz');
+  assert.equal(past?.[100], 34);
 });
 
 test('a comic ignores anything that is not a page', async () => {

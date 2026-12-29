@@ -252,10 +252,10 @@ function looksCutOut(ctx: Surface['ctx'], w: number, h: number): boolean {
 }
 
 // Whether these bytes hold more than one frame, read from the file because the
-// MIME type cannot say. GIF: frames counted. PNG: an 'acTL' chunk. WebP: an
-// 'ANIM' chunk.
+// MIME type cannot say. GIF: frames counted. PNG: an 'acTL' chunk. WebP: the
+// animation bit in its header.
 export async function isAnimated(blob: Blob): Promise<boolean> {
-  const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
+  const head = new Uint8Array(await blob.slice(0, 32).arrayBuffer());
   const tag = String.fromCharCode(...head.subarray(0, 4));
   if (tag === 'GIF8') {
     try {
@@ -277,10 +277,7 @@ export async function isAnimated(blob: Blob): Promise<boolean> {
     return false;
   }
   if (tag === 'RIFF') {
-    for (let i = 12; i < head.length - 4; i += 2) {
-      if (String.fromCharCode(head[i], head[i + 1], head[i + 2], head[i + 3]) === 'ANIM') return true;
-    }
-    return false;
+    return String.fromCharCode(...head.subarray(12, 16)) === 'VP8X' && (head[20] & 2) !== 0;
   }
   return false;
 }

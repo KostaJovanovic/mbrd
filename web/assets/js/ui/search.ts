@@ -186,6 +186,8 @@ const DISMISS_MS = 400;
 // `from`: the button, so a second tap toggles instead of rebuilding.
 export function open(from: Element | null = null) {
   if (node) { field!.select(); return; }
+  // Under a dialog it could not be typed in, and would take the dialog's keys.
+  if (document.querySelector('dialog[open]')) return;
   if (from && dismissedBy && performance.now() - dismissedAt <= DISMISS_MS
     && from.contains(dismissedBy)) {
     dismissedBy = null;

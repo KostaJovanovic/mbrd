@@ -2,10 +2,10 @@
 // guard a torn save, not a whole save of something wrong. Plain node:fs, so the
 // tests run it as is.
 
-import { copyFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, stat, unlink, utimes } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
-import { moveTo } from './atomic.mts';
+import { moveTo, sweepTemps } from './atomic.mts';
 
 /** A save every few seconds would otherwise copy the board every few seconds. */
 export const INTERVAL_MS = 15 * 60 * 1000;
@@ -48,7 +48,13 @@ export async function keepBackup(target: string, dir: string, now = Date.now()):
     if (now - at < INTERVAL_MS) return null;
   }
   const copy = join(folder, stampOf(now));
-  await copyFile(target, copy);
+  // Under its name only once whole, or a copy that was cut off is listed as a version.
+  await sweepTemps(folder, '.mbrd-tmp', now);
+  const tmp = copy + '-tmp';
+  await copyFile(target, tmp);
+  // Windows copies the board's own time along, and INTERVAL_MS counts from this one.
+  await utimes(tmp, now / 1000, now / 1000);
+  await moveTo(tmp, copy);
   names.push(basename(copy));
   await prune(folder, names);
   return copy;

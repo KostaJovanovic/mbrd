@@ -1,8 +1,7 @@
 // The release version, from the one stamp. save.bat writes VERSION into
 // web/assets/js/version.js as semver (1.0.967), which electron-builder needs.
 // Shared by scripts/portable.mjs and the release workflow, so both check it the
-// same way. Run directly, it prints `version=` and `label=` lines for
-// $GITHUB_OUTPUT.
+// same way. Run directly, it prints a `version=` line for $GITHUB_OUTPUT.
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,14 +14,12 @@ export function semver(label) {
   return label;
 }
 
-/** The stamped label and its semver. */
+/** The stamped version. */
 export async function stampedVersion() {
   const { VERSION } = await import(pathToFileURL(VERSION_JS).href);
-  return { label: VERSION, version: semver(VERSION) };
+  return semver(VERSION);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const { label, version } = await stampedVersion();
-  console.log(`version=${version}`);
-  console.log(`label=${label}`);
+  console.log(`version=${await stampedVersion()}`);
 }

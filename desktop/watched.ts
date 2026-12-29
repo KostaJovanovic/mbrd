@@ -13,7 +13,7 @@ import { writeAtomic } from './atomic.mts';
 import { open } from './files.ts';
 import { log } from './log.ts';
 import { extOf } from './outside-names.mts';
-import { fresh, readWatches } from './watched-list.mts';
+import { fresh, readable, readWatches } from './watched-list.mts';
 import type { Watch } from './watched-list.mts';
 import { opensOutside } from '../web/assets/js/import/outside.ts';
 
@@ -117,7 +117,7 @@ Promise<{ files: { name: string, data: ArrayBuffer, mtime: number }[], later: bo
   try { here = await filesIn(watched.folder); } catch { return { files: [], later: false }; }
   const { news, seen } = fresh(watched.seen, here);
   watched.seen = seen;
-  const next = news.slice(0, BATCH);
+  const next = await readable(watched.folder, news, BATCH);
   const sizes = await Promise.all(next.map(name => whole(join(watched.folder, name))));
   const files: { name: string, data: ArrayBuffer, mtime: number }[] = [];
   let bytes = 0, later = false;

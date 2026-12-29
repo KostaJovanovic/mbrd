@@ -71,6 +71,39 @@ test('an edit rewrites only the block it touched', () => {
   assert.equal(out(e.doc), '| a | b |\n|---|---|\n| 1 | 2 |\n\nNew para  **x**\n\n<div>raw</div>\n');
 });
 
+const depths = doc => doc.blocks.map(b => [blockText(b), b.depth]);
+
+test('an edited item of a list indented by four keeps the items after it where they were', () => {
+  const src = '- a\n    - b\n        - c\n        - d\n    - e\n';
+  const doc = md(src);
+  for (const n of [1, 2, 3, 4]) {
+    const text = out(insertText(doc, at(n, 1), at(n, 1), '!').doc);
+    assert.equal(text, src.replace(/([a-e])/g, (c, _c, o) => (src[o] === 'abcde'[n] ? c + '!' : c)));
+  }
+  // A new item, split off or made by Tab, lines up with the ones at its level.
+  let e = splitBlock(doc, at(1, 1), at(1, 1));
+  e = insertText(e.doc, e.from, e.to, 'x');
+  assert.deepEqual(depths(md(out(e.doc))), [['a', 0], ['b', 1], ['x', 1], ['c', 2], ['d', 2], ['e', 1]]);
+  e = indent(md('- a\n- b\n    - c\n'), at(1, 0), at(1, 0), 1);
+  assert.deepEqual(depths(md(out(e.doc))), depths(e.doc));
+});
+
+test('code straight under an item survives an edit of the item', () => {
+  const src = '- Run this:\n  ```sh\n    npm test\n\n  npm start\n  ```\n  then rest\n  - inner\n- next\n';
+  const doc = md(src);
+  assert.equal(out(doc), src);
+  assert.deepEqual(doc.blocks.map(b => [b.kind, b.depth]), [['li', 0], ['raw', undefined], ['li', 1], ['li', 0]]);
+  assert.equal(out(insertText(doc, at(0, 9), at(0, 9), '!').doc), src.replace('this:', 'this:!'));
+  assert.equal(out(insertText(doc, at(2, 5), at(2, 5), '!').doc), src.replace('inner', 'inner!'));
+  const typed = text => out(insertText(md(text), at(1, 1), at(1, 1), '!').doc);
+  assert.equal(typed('- a\n    - b\n      ```\n      x\n      ```\n    - c\n'), '- a\n    - b!\n      ```\n      x\n      ```\n    - c\n');
+  assert.equal(typed('- a\n- b\n# Head\n'), '- a\n- b!\n\n# Head\n', 'a heading under a list is not words of the item');
+});
+
+test('a list item holding a formula or a comment keeps its lines', () => {
+  for (const src of ['- a\n$$ x\n', '- a\n* * *\n- b\n', '- a\n%% note %%\n']) assert.equal(out(md(src)), src);
+});
+
 test('raw blocks are read as raw', () => {
   const kinds = md(CORPUS[10] + '\n' + CORPUS[12]).blocks.map(b => b.kind);
   assert.deepEqual(kinds, ['raw', 'raw', 'raw']);
@@ -325,6 +358,14 @@ test('several pasted blocks split the block and join its halves', () => {
 test('a copy is the selection as Markdown, whole blocks as written', () => {
   const doc = md('a **bold** word\n\n| t | u |\n|---|---|\n\nlast line\n');
   assert.equal(out(sliceDoc(doc, at(0, 2), at(2, 4))), '**bold** word\n\n| t | u |\n|---|---|\n\nlast');
+});
+
+test('a copy of part of one block is its words, without the mark of the block', () => {
+  const part = (src, from, to) => out(sliceDoc(md(src), at(0, from), at(0, to)));
+  assert.equal(part('# Hello big world\n', 6, 9), 'big');
+  assert.equal(part('- an **item** here\n', 3, 7), '**item**');
+  assert.equal(part('> quoted words\n', 0, 6), 'quoted');
+  assert.equal(part('# Hello\n', 0, 5), '# Hello', 'the whole of it is the block');
 });
 
 // Find, replace, count

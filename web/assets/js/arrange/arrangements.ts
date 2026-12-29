@@ -596,7 +596,7 @@ export function toneOfHex(hex: string): Tone {
 }
 
 /** A swatch's own colour, else the one read off the card (meta.tone, ui/card-facts.ts). */
-export function toneOf(it: ArrangeItem): Tone | null {
+function toneOf(it: ArrangeItem): Tone | null {
   const { hex, tone } = it.meta ?? {};
   if (typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex)) return toneOfHex(hex);
   if (!Array.isArray(tone)) return null;
@@ -634,7 +634,7 @@ const SORT: Record<string, (items: ArrangeItem[]) => number[]> = {
     return tone.hue >= 0 ? tone.hue : 500 - tone.light;
   }),
   light: items => ranked(items, it => -(toneOf(it)?.light ?? -1)),
-  date: items => dateOrder(items),
+  date: dateOrder,
   // The board keeps its cards in the order they were put on it.
   added: items => items.map((_, i) => i),
   type: items => gathered(items, typeOf),

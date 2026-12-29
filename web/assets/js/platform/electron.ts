@@ -9,6 +9,8 @@ import type {
   OutsidePort, OutsideEdit, WatchedPort,
 } from './platform.ts';
 import { abort, NO_FINE_MATTE } from './platform.ts';
+import { fromMemory } from '../bytes.ts';
+import { shellWords } from '../util.ts';
 import type { McpAnswer, McpCall } from './mcp-tools.ts';
 // StoreBackend is not imported: platform/ sits below storage/ in the layer
 // graph, so electronStore() is checked structurally at the wiring point.
@@ -31,7 +33,6 @@ export interface Bridge {
   files: {
     pickOpen(): Promise<HandedFile | null>;
     pickSave(suggested: string): Promise<{ name: string, path: string } | null>;
-    pickImport(): Promise<HandedFile[]>;
     /** A Blob only to the Android shell, which streams it down its byte
      *  channel a chunk at a time. Electron's IPC cannot clone one. */
     write(path: string, data: ArrayBuffer | Blob): Promise<void>;
@@ -167,7 +168,7 @@ const isBytes = (v: unknown): v is Bytes =>
   // SAFETY: a non-null object, read for one field that is compared, not trusted.
   !!v && typeof v === 'object' && (v as Bytes).__bytes === true;
 
-const fileOf = (h: HandedFile) => new File([h.data], h.name);
+const fileOf = (h: HandedFile) => fromMemory(new File([h.data], h.name));
 const refOf = (h: { name: string, path: string }): DocumentRef => ({ name: h.name, path: h.path });
 
 /** Recursively convert Blobs to `{ __bytes, data, mime }` for IPC. */
@@ -301,10 +302,6 @@ function electronFiles(bridge: Bridge): FilesPort {
       return { size, bytes: new Uint8Array(data) };
     },
 
-    async pickImport(_spec: PickSpec) {
-      return (await bridge.files.pickImport()).map(fileOf);
-    },
-
     async read(ref: DocumentRef) {
       if (!ref.path) throw abort('That document has no file');
       return fileOf(await bridge.files.read(ref.path));
@@ -415,8 +412,7 @@ function electronAuth(bridge: Bridge): AuthPort {
   return {
     googleClient: bridge.shell === 'capacitor' ? 'android' : 'desktop',
     google: req => bridge.auth.google(req).catch((err: unknown) => {
-      const why = err instanceof Error ? err.message : String(err);
-      throw new Error(why.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''));
+      throw new Error(shellWords(err instanceof Error ? err.message : String(err)));
     }),
     forget: () => bridge.auth.forget(),
   };

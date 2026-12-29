@@ -34,6 +34,35 @@ test('a web row keeps its packed blob and carries no path', async () => {
   assert.ok(await getLibraryBoard('brd-1'), 'the blob is the only copy and has to be there');
 });
 
+test('a board filed while the sweep looks for orphans keeps its bytes', async () => {
+  // Another tab files between the sweep's two reads. The lock is what the tabs share.
+  let chain = Promise.resolve();
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { locks: { request: (_name, work) => (chain = chain.then(work, work)) } },
+  });
+  const { keys } = store;
+  let other;
+  store.keys = async (...args) => {
+    // What putLibraryBoard() does in another tab: the blob, then its row.
+    other ??= navigator.locks.request('mbrd-library', async () => {
+      await store.set('library', 'brd-new', blobOf('packed'));
+      await store.set('kv', 'library-index', [{ id: 'brd-new', title: 'New', at: 1, thumb: null }]);
+    });
+    await new Promise(r => setTimeout(r, 5));
+    return keys(...args);
+  };
+  try {
+    await sweepLibrary();
+    await other;
+    assert.ok(await row('brd-new'));
+    assert.ok(await getLibraryBoard('brd-new'), 'the row is there and the board is gone');
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', was);
+  }
+});
+
 test('a path row stores no blob at all', async () => {
   await putLibraryBoard('brd-2', null, { title: 'On disk', at: 6, path: '/tmp/on-disk.mbrd' });
   const entry = await row('brd-2');

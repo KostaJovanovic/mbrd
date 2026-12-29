@@ -40,16 +40,22 @@ let autoTimer = 0;
 /** -1 when no tour is running. Never anything else while the bar is down. */
 let at = -1;
 
+/** The cards of a stop that can be shown now. */
+function itemsAt(cards: string[]): Item[] {
+  const items: Item[] = [];
+  for (const id of cards) {
+    // Re-check canTour: a note dropped onto a card since the stop was written is now a rider.
+    const item = byId(id);
+    if (canTour(item)) items.push(item!);
+  }
+  return items;
+}
+
 /** Resolve stops against the live board. Empty stops dropped, partial stops kept. */
 function stops(): Stop[] {
   const out: Stop[] = [];
   board.tour.forEach(stop => {
-    const items: Item[] = [];
-    for (const id of stop.cards) {
-      // Re-check canTour: a note dropped onto a card since the stop was written is now a rider.
-      const item = byId(id);
-      if (canTour(item)) items.push(item!);
-    }
+    const items = itemsAt(stop.cards);
     if (items.length) out.push({ items, caption: stop.caption || '' });
   });
   return out;
@@ -170,14 +176,15 @@ export function stepTour(delta: number) {
   return true;
 }
 
-/** Preview a stop (camera only, no bar/mode) — what the editor rows use.
+/** Preview a stop (camera only, no bar/mode) — what the editor rows use, so `i` is
+ * board.tour's: stops() leaves out the ones with nothing to show.
  * Silent on Mobile, no-op during a running tour. */
 export function previewStop(i: number) {
   // vp may be unset if initTour found no bar.
   if (!vp || vp.isMobile) return;
-  const stop = stops()[i];
-  if (!stop) return;
-  vp.fit(stop.items, TOUR_PAD, travelMs(), TOUR_MAX_ZOOM);
+  const items = itemsAt(board.tour[i]?.cards ?? []);
+  if (!items.length) return;
+  vp.fit(items,TOUR_PAD, travelMs(), TOUR_MAX_ZOOM);
 }
 
 /** Jump straight to a stop by its index - the door a list of stops would use. */

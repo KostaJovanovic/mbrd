@@ -57,10 +57,10 @@ async function contents(item: Item): Promise<Incoming[] | null> {
   const asset = typeof hash === 'string' ? getAsset(hash) : undefined;
   if (!asset || typeof hash !== 'string') throw new Error('its archive is missing from this board');
   const name = item.type === 'archive' ? archiveName(item, asset.name) : str(meta.archiveName) || asset.name;
-  const files = await readConsenting(asset.blob, name);
+  const prefix = item.type === 'folder' ? str(meta.path) : '';
+  const files = await readConsenting(asset.blob, name, prefix);
   if (!files) return null;
   const data = new Map(files.map(f => [f.path, f.data]));
-  const prefix = item.type === 'folder' ? str(meta.path) : '';
   return children(files.map(f => f.path), prefix).flatMap((child): Incoming[] => {
     if (child.kind === 'folder') {
       return [folderDraft(child.name, { archive: hash, archiveName: name, path: child.path, count: child.count })];
@@ -97,7 +97,7 @@ function diskContents(list: unknown[]): Incoming[] {
 }
 
 /** Read, and at a ceiling ask once and read again with it lifted. Null for a no. */
-function readConsenting(blob: Blob, name: string): Promise<ArchiveFile[] | null> {
-  return withLift(lift => readArchive(blob, name, lift),
+function readConsenting(blob: Blob, name: string, prefix: string): Promise<ArchiveFile[] | null> {
+  return withLift(lift => readArchive(blob, name, lift, prefix),
     fileKey({ name, size: blob.size }), `${name} - ${mb(blob.size)}`, 'Unzip', () => null);
 }

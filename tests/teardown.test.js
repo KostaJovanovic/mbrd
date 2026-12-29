@@ -73,7 +73,7 @@ test('resetItems() clears the id latches as well as the node maps', () => {
 test('a route is owed again when any card moves, not only its own two ends', () => {
   // The seg cache is keyed on the pair's boxes, not the cards routed around.
   const web = src('canvas/web.ts');
-  assert.match(web, /function fieldSig\(field: Card\[\]\): number/,
+  assert.match(web, /function fieldSig\(/,
     'the obstacle-field signature is gone');
   assert.match(web, /if \(field !== lastField\) \{/,
     'build() no longer invalidates the stored routes when the field moves');

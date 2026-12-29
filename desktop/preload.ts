@@ -28,7 +28,6 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
   files: {
     pickOpen: () => invoke('files:pickOpen'),
     pickSave: (suggested: string) => invoke('files:pickSave', suggested),
-    pickImport: () => invoke('files:pickImport'),
     write: (path: string, data: ArrayBuffer) => invoke('files:write', path, data),
     append: (path: string, data: ArrayBuffer, at: number) => invoke('files:append', path, data, at),
     tail: (path: string, length: number) => invoke('files:tail', path, length),

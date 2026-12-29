@@ -61,6 +61,23 @@ test('with snapping on, a drop moves a card by whole cells', async ({ app }) => 
   expect(new Set(landed.map(it => `${it.x},${it.y}`)).size, 'three different cells').toBe(3);
 });
 
+test('a cancelled note edit leaves the card, and what the next Save stores, as they were', async ({ app }) => {
+  const id = await note(app, 0, -150, 'hello');
+  const text = () => app.evaluate(id => window.mbrd.board.items.find(i => i.id === id).meta.text, id);
+  const sheet = app.locator(`#world .item[data-id="${id}"] .note-rich`);
+  const it = await item(app, id);
+  for (const way of ['#compose-cancel', '#compose-go']) {
+    const at = await toClient(app, it.x, it.y);
+    await app.mouse.dblclick(at.x, at.y);
+    await app.locator('#compose[open]').waitFor();
+    if (way === '#compose-cancel') await app.keyboard.type(' JUNK');
+    await app.locator(way).click();
+    await app.waitForFunction(() => !document.querySelector('#compose[open]'));
+    await expect(sheet).toHaveText('hello');
+    expect(await text()).toBe('# hello');
+  }
+});
+
 test('Escape closes the menu first and keeps the selection, then clears it', async ({ app }) => {
   const id = await note(app, 0, -150, 'esc');
   const at = await toClient(app, 0, -150);

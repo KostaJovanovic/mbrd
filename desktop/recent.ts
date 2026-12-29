@@ -26,7 +26,7 @@ export function initRecent(portable: boolean): void {
 /** A board is on screen under this name. Said on every edit, so mostly nothing new. */
 export function noteRecent(path: string, title: string): void {
   if (!on) return;
-  const next = noted(list, { path, title }, true);
+  const next = noted(list, { path, title });
   if (next === list) return;
   // A board renamed or deleted since has no file under its old name.
   list = next.filter(r => r.path === path || existsSync(r.path));

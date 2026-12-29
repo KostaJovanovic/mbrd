@@ -7,14 +7,14 @@ import { toast, busy } from '../notify.ts';
 import type { ToastAction } from '../notify.ts';
 import {
   board, bus, addItems, replaceItem, select, setItemCover, NOTE_MAX, baseStep, startSettling,
-  timelinePlaying, retypeItem, byId, arrangedBy,
+  timelinePlaying, retypeItem, byId, arrangedBy, markDirty,
 } from '../state.ts';
 import { cleanPath } from './archive.ts';
 import { addFile, derivedFile, getAsset } from '../storage/assets.ts';
 import { makeByteBudget, overPixelBudget, photoHead, pixelCrossing, IMPORT_LIMITS } from './budget.ts';
 import { quickPhotos, quickDraft, holdPhoto, fillPhotos } from './fill.ts';
 import type { Quick } from './fill.ts';
-import { isDraggedOut } from './outside.ts';
+import { isDraggedOut, noteDraggedOut } from './outside.ts';
 import { allow, isAllowed, isOversize, fileKey, mb, withLift } from '../consent.ts';
 import {
   classify, defaultSize, measureSize, fitToBox, linkDraft, isRetryable, swatchHex, SWATCH_DEFAULT,
@@ -205,6 +205,9 @@ export function initDrop(vp: DropViewport) {
     if (!takes(e.dataTransfer)) return;
     if (--depth <= 0) hide();
   });
+
+  // A press here means a drag out of the window is over.
+  addEventListener('pointerdown', () => noteDraggedOut([]), true);
 
   addEventListener('drop', async e => {
     if (!takes(e.dataTransfer)) return;
@@ -403,6 +406,8 @@ function heal(hashes: ReadonlySet<string>): number {
     n++;
     bus.emit('item', it.id);
   }
+  // The board reads the same, but its file still lacks the bytes.
+  if (n) markDirty();
   return n;
 }
 
@@ -688,6 +693,21 @@ export async function importFiles(
   for (const f of files) {
     // Nothing has landed yet, so cancelling here means none of it.
     if (control.signal.aborted) { keep.length = 0; break; }
+    if (!isFile(f) && 'entries' in f) {
+      const total = f.entries.reduce((n, e) => n + e.file.size, 0);
+      const largest = f.entries.reduce((n, e) => Math.max(n, e.file.size), 0);
+      const over = [
+        ...budget.check(largest).filter(c => c.ceiling === 'file-bytes'),
+        ...budget.check(total).filter(c => c.ceiling === 'batch-bytes'),
+      ];
+      if (!over.length || await allow(fileKey({ name: f.name, size: total }), `${f.name} - ${mb(total)}`, over)) {
+        budget.charge(total);
+        keep.push(f);
+      } else {
+        overBudget++;
+      }
+      continue;
+    }
     // Read later, one at a time and inside every ceiling, so there is nothing to ask.
     if (!isFile(f) || quick.has(f)) { keep.push(f); continue; }
     job.step(++scanned, files.length);
@@ -736,7 +756,7 @@ export async function importFiles(
       const file = files[i];
       const photo = isFile(file) ? quick.get(file) : undefined;
       try {
-        const draft = photo ? quickDraft(photo) : await prepareOne(file, stats);
+        const draft = photo ? quickDraft(photo) : await prepareOne(file, stats, failed);
         if (photo) unread.set(draft, photo);
         prepared[i] = draft;
       } catch (err) {
@@ -914,9 +934,9 @@ const isPdf = (file: File) => file.type === 'application/pdf'
 const PDF_EXTS = new Set(['pdf', 'ai']);
 
 /** A file is read and measured, a disk folder has its files filed, and a card already made passes through. */
-async function prepareOne(x: Incoming, stats: { undecodable: number }): Promise<Draft> {
+async function prepareOne(x: Incoming, stats: { undecodable: number }, failed: string[]): Promise<Draft> {
   if (isFile(x)) return prepareFile(x, stats);
-  if ('entries' in x) return diskFolderDraft(x);
+  if ('entries' in x) return diskFolderDraft(x, failed);
   return x;
 }
 
@@ -929,14 +949,25 @@ export function folderDraft(name: string, meta: ItemMeta): Draft {
  * A folder card for a folder inside a dropped folder. Its files are filed as
  * assets now, while the drop can still read them, and the card lists each by
  * path and content id. The leftovers an OS writes into folders are skipped,
- * as they are out of an archive (cleanPath()).
+ * as they are out of an archive (cleanPath()), and one that cannot be read
+ * goes into `failed`; a folder with nothing readable fails itself.
  */
-async function diskFolderDraft(folder: DiskFolder): Promise<Draft> {
+async function diskFolderDraft(folder: DiskFolder, failed: string[]): Promise<Draft> {
   const files: { path: string, hash: string, size: number }[] = [];
+  const bad: string[] = [];
+  let why: unknown;
   for (const { path, file } of folder.entries) {
     const clean = cleanPath(path);
-    if (clean) files.push({ path: clean, hash: await addFile(file), size: file.size });
+    if (!clean) continue;
+    try {
+      files.push({ path: clean, hash: await addFile(file), size: file.size });
+    } catch (err) {
+      why = err;
+      bad.push(`${folder.name}/${clean}`);
+    }
   }
+  if (bad.length && !files.length) throw why;
+  failed.push(...bad);
   return folderDraft(folder.name, { files, count: files.length });
 }
 

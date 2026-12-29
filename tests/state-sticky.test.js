@@ -10,10 +10,11 @@ import {
   applyGeom, commitGeom, setBoardMode, raiseSelection, lowerSelection,
   visualStackOrder, selectionHasStackOverlap, wouldStick, board, ensureTitleCard,
   ensureGhostCards, TITLE_ID, undo, redo, setItemsLocked, isLocked,
-} from '../web/assets/js/state.ts';
+  goTo, fenceOf, rolledAway, refenceAround,
+}from '../web/assets/js/state.ts';
 import { overlapFraction } from '../web/assets/js/geometry.ts';
 import { rebuild as rebuildIndex, queryAround } from '../web/assets/js/canvas/spatial.ts';
-import { fresh, note, photo } from './state-fixtures.js';
+import { fence, fresh, note, photo } from './state-fixtures.js';
 
 beforeEach(() => {
   setBoardMode('desktop');
@@ -39,6 +40,48 @@ test('a note rides above the other items whatever the raw z says', () => {
   applyGeom([{ ...snapshotGeom([other.id])[0], x: 0 }]);
   assert.ok(pic.z < other.z && other.z < n.z);
   assert.deepEqual(visualStackOrder(), [pic.id, other.id, n.id]);
+});
+
+test('a trip on the Timeline sticks a note to what it lies on there', () => {
+  const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 1000, y: 0 })]);
+  const [n] = addItems([note({ x: 0, y: 0, w: 80, h: 80 })]);
+  assert.equal(stuckTo(byId(n.id))?.id, a.id);
+  const before = snapshotGeom([n.id]);
+  applyGeom([{ id: n.id, x: 1000 }]);
+  commitGeom('Move', before, [n.id]);
+  // Every save asks, which is what kept the later answer.
+  serializeBoard();
+  assert.equal(stuckTo(byId(n.id))?.id, b.id);
+  goTo(2);
+  assert.equal(stuckTo(byId(n.id))?.id, a.id);
+  // A trip made in the Mobile layout does not measure: a note is packed away from its host there.
+  goTo(3);
+  assert.equal(stuckTo(byId(n.id))?.id, b.id);
+  setBoardMode('mobile');
+  goTo(2);
+  goTo(3);
+  setBoardMode('desktop');
+  assert.equal(stuckTo(byId(n.id))?.id, b.id);
+});
+
+test('a trip on the Timeline takes a card out of a fence it had not reached yet', () => {
+  const [f] = addItems([fence({ x: 2000, y: 0, meta: { rolled: true } })]);
+  const [p] = addItems([photo({ x: 0, y: 0 })]);
+  assert.equal(fenceOf(byId(p.id)), null);
+  const before = snapshotGeom([p.id]);
+  applyGeom([{ id: p.id, x: 2000 }]);
+  commitGeom('Move', before, [p.id]);
+  assert.equal(fenceOf(byId(p.id))?.id, f.id);
+  goTo(2);
+  assert.equal(rolledAway(byId(p.id)), false, 'the card was hidden in the fence it is not in');
+  // And when the fence is what moved.
+  const at = snapshotGeom([f.id]);
+  applyGeom([{ id: f.id, x: 0 }]);
+  commitGeom('Resize', at, [f.id]);
+  refenceAround([byId(f.id)]);
+  assert.equal(fenceOf(byId(p.id))?.id, f.id);
+  goTo(2);
+  assert.equal(fenceOf(byId(p.id)), null);
 });
 
 test('front and back move an entire sticky layer when its note is selected', () => {

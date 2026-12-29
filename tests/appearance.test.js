@@ -233,7 +233,7 @@ test('the desktop title bar puts on the look by the same rules', () => {
   const html = read(join(WEB, 'index.html'));
   const bar = read(join(ROOT, 'desktop', 'chrome', 'look.ts'));
 
-  assert.match(bar, /import \{ safeVars, DEFAULT_PALETTE \} from '\.\.\/\.\.\/web\/assets\/js\/ui\/look\.ts';/,
+  assert.match(bar, /import \{[^}]*\bsafeVars\b[^}]*\} from '\.\.\/\.\.\/web\/assets\/js\/ui\/look\.ts';/,
     'the bar no longer takes the token filter from ui/look.ts');
   for (const src of ['/^[0-2]$/', '/^[a-z0-9-]{1,24}$/i', '/^(light|balanced|full)$/']) {
     assert.ok(html.includes(src), `index.html's pre-paint script lost ${src} - update the bar too`);

@@ -19,9 +19,9 @@ import {
   addCutout, addCutGroup, bringCutouts, cutoutPicture, cutoutsToMove, loadCutouts, removeCutouts,
 } from '../web/assets/js/storage/cutouts.ts';
 import { writeZip } from '../web/assets/js/storage/zip.ts';
-import { TRANSFER_EXT, inParts, isTransfer, packTransfer, readTransfer } from '../web/assets/js/storage/transfer.ts';
+import { TRANSFER_EXT, boardPrint, inParts,isTransfer, packTransfer, readTransfer } from '../web/assets/js/storage/transfer.ts';
 import {
-  adoptFolder, initStorage, mergeBoardFile, openFile, setPrompt,
+  adoptFolder, initStorage, listBoards, mergeBoardFile, openFile, setPrompt,
 } from '../web/assets/js/storage/storage.ts';
 import { loadBoard, board, serializeBoard, addItems } from '../web/assets/js/state.ts';
 
@@ -98,6 +98,19 @@ test('every app’s way in spells the ending as the website writes it', () => {
   }
 });
 
+test('a board with a TV on it is the same board at the next save', async () => {
+  const live = serializeBoard();
+  loadBoard({ title: 'TV', items: [{ id: '__tv__', type: 'tv', x: 5, y: 0, w: 160, h: 160, meta: {} }] });
+  const print = async at => {
+    const doc = serializeBoard();
+    assert.ok(doc.items[0].meta.at > 0, 'the stamp this is about');
+    doc.items[0].meta.at = at;
+    return boardPrint((await packBoard(doc)).blob);
+  };
+  assert.equal(await print(1), await print(2));
+  loadBoard(live);
+});
+
 let kitchen;
 test('every board comes in as a file of its own, and a taken name is not written over', async () => {
   kitchen = await moved('web-1', 'Kitchen', 'the website’s');
@@ -108,6 +121,16 @@ test('every board comes in as a file of its own, and a taken name is not written
   assert.equal(await textIn(at('Kitchen_(2).mbrd')), 'the website’s');
   const row = (await libraryIndex()).find(e => e.id === 'web-1');
   assert.equal(row.at, 1000, 'with the date it had');
+  const { list } = shell.files.folder;
+  // The disk says the file is from just now, which is only when it was brought in.
+  const now = Date.now() - 1000;
+  shell.files.folder.list = async () => {
+    const found = await list();
+    return { ...found, files: found.files.map(f => ({ ...f, at: now })) };
+  };
+  const listed = (await listBoards()).find(e => e.id === 'web-1');
+  shell.files.folder.list = list;
+  assert.deepEqual([listed.at, listed.newer], [1000, false], 'in the list as well');
   assert.match(row.thumb, /^data:image\/png/);
   assert.equal(board.title, 'Garden', 'the board that was on screen there is on screen here');
   assert.equal(restarts, 0, 'no settings came, so nothing restarts');

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { replaceItemFile, importFiles } from '../web/assets/js/import/drop.ts';
 import { addFile, forgetAssets, getAsset } from '../web/assets/js/storage/assets.ts';
 import {
-  addItems, addConnections, areConnected, board, undo, setBoardMode,
+  addItems, addConnections, areConnected, board, undo, setBoardMode, isDirty, markDirty,
 } from '../web/assets/js/state.ts';
 import { fresh, photo } from './state-fixtures.js';
 
@@ -74,7 +74,9 @@ async function lostCard(name) {
 test('dropping a lost file back heals its card and makes no second one', async () => {
   const { card, file, hash } = await lostCard('lost.txt');
   assert.equal(getAsset(hash), undefined);
+  markDirty(false);
   await importFiles([file], { x: 500, y: 0 });
+  assert.ok(isDirty(), 'an app board is written again, with the bytes it lacked');
   assert.equal(board.items.length, 1, 'no second card');
   assert.equal(board.items[0].id, card.id);
   assert.ok(getAsset(hash), 'the bytes are back');

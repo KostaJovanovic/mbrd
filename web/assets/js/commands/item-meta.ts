@@ -320,6 +320,8 @@ export function itemMetaCommands() {
           thumbFor(file, made.width).catch(() => null),
           displayFor(file).catch(() => null),
         ]);
+        // Deleted, or another board is open: nothing to put it on.
+        if (byId(id)?.type !== 'image') return;
         setItemDemosaiced(id, {
           picture, thumb: thumb?.hash, display: display?.hash,
           mime: made.blob.type,

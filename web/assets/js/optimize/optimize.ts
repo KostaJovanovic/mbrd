@@ -3,7 +3,8 @@
 // Will not touch files that shrink less than WORTH_IT, will not drop embedded
 // art. Video is left alone (ffmpeg is too heavy for a board you look at).
 
-import { board, byId, swapAssets, setItemThumb, setItemPoster, removeItems } from '../state.ts';
+import { board, bus, byId, swapAssets, setItemThumb, setItemPoster, removeItems } from '../state.ts';
+import { lanes } from '../storage/zip.ts';
 import type { AssetSwap } from '../state.ts';
 import type { Asset } from '../storage/assets.ts';
 import { toast } from '../notify.ts';
@@ -203,21 +204,6 @@ function mediaKind({ mime, ext, type, isCover }: {
   return null;
 }
 
-// Run `task` over `items`, at most `limit` at a time. The limit is what bounds
-// memory: only that many pictures are decoded at once.
-async function pool<T>(
-  items: T[],
-  limit: number,
-  task: (item: T, index: number) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      for (let i = next++; i < items.length; i = next++) await task(items[i], i);
-    }),
-  );
-}
-
 // The long edge a clip is shrunk to (desktop only): a card with room to spare on
 // a retina screen. Smaller clips are not scaled up.
 const MAX_VIDEO_EDGE = 1600;
@@ -238,11 +224,24 @@ const cores = () => globalThis.navigator?.hardwareConcurrency || 4;
 
 // Do it. `onProgress` is called as each file finishes. The board is rewritten
 // once, at the end, in one undoable commit (swapAssets()); removing empty files
-// is a separate commit before it.
+// is a separate commit before it. Null when another board was opened before the
+// rewrite: that one was not asked about, and this one is as it was.
 export async function runOptimize(
   { onProgress = () => {}, plan = planOptimize() }:
     { onProgress?: (p: Progress) => void, plan?: Plan } = {},
-): Promise<Report> {
+): Promise<Report | null> {
+  let left = false;
+  const off = bus.on('board:load', () => { left = true; });
+  try {
+    return await optimize(plan, onProgress, () => left);
+  } finally {
+    off();
+  }
+}
+
+async function optimize(
+  plan: Plan, onProgress: (p: Progress) => void, left: () => boolean,
+): Promise<Report | null> {
   // The dialog's plan is reused, so the run does what was agreed to.
 
   // Empty files first. A card whose own file is empty is deleted, to the bin. Its
@@ -267,11 +266,13 @@ export async function runOptimize(
 
   // Counted on completion: a count of started jobs would fill the bar at once.
   let n = 0;
-  await pool(jobs, LANES.media, async job => {
+  await lanes(jobs, LANES.media, async job => {
+    if (left()) return;
     const asset = getAsset(job.hash);
     if (!asset) { report.skipped++; onProgress({ done: ++n, total: jobs.length, name: job.name }); return; }
     try {
       const smaller = await encodeOne(asset, job);
+      if (left()) return;
       report.done++;
       if (!smaller) { report.skipped++; return; }
       const hash = await addFile(new File(
@@ -295,6 +296,7 @@ export async function runOptimize(
       onProgress({ done: ++n, total: jobs.length, name: job.name });
     }
   });
+  if (left()) return null;
   onProgress({ done: jobs.length, total: jobs.length, name: '' });
 
   // swapAssets() gets everything looked at, not only what changed, so the next run
@@ -330,8 +332,8 @@ export async function runOptimize(
   const restaged = new Set(swaps.filter(s => s.asset).map(s => s.id));
   // Posters first: a thumbnail is cut from the item's picture, and a clip's picture
   // is its poster.
-  report.posters = await backfillPosters(onProgress);
-  report.thumbs = await backfillThumbs(restaged, width, onProgress);
+  report.posters = await backfillPosters(onProgress, left);
+  report.thumbs = left() ? 0 : await backfillThumbs(restaged, width, onProgress, left);
   return report;
 }
 
@@ -354,7 +356,7 @@ export async function clipsWantingStills(): Promise<ItemView[]> {
 // setItemPoster() refuses an item that already has a picture. This is the one
 // pass that may fall back to ffmpeg's 30 MB download (optimize/media.ts),
 // because the user asked for it; import and idle backfill never do.
-async function backfillPosters(onProgress: (p: Progress) => void): Promise<number> {
+async function backfillPosters(onProgress: (p: Progress) => void, left: () => boolean): Promise<number> {
   const wanted = await clipsWantingStills();
   if (!wanted.length) return 0;
 
@@ -363,7 +365,8 @@ async function backfillPosters(onProgress: (p: Progress) => void): Promise<numbe
   const { videoFrame } = await import('../canvas/poster.ts');
 
   let made = 0, n = 0;
-  await pool(wanted, LANES.posters, async item => {
+  await lanes(wanted, LANES.posters, async item => {
+    if (left()) return;
     const asset = getAsset(item.asset?.hash);
     if (!asset) { onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'posters' }); return; }
     try {
@@ -373,6 +376,7 @@ async function backfillPosters(onProgress: (p: Progress) => void): Promise<numbe
       const frame = shot?.blob ?? await viaFfmpeg(asset.blob, asset.name || item.name || 'clip', asset.mime);
       if (!frame) return;
       const hash = await addFile(derivedFile(frame, 'poster'));
+      if (left()) return;
       // `true`: the filter above took only clips whose cover has no bytes behind it.
       setItemPoster(item.id, hash, true);
       made++;
@@ -422,6 +426,7 @@ async function backfillThumbs(
   restaged: Set<string>,
   width: Map<string, number>,
   onProgress: (p: Progress) => void,
+  left: () => boolean,
 ): Promise<number> {
   const wanted = cards().filter(it => {
     if (!thumbSource(it)) return false;
@@ -433,7 +438,8 @@ async function backfillThumbs(
   if (!wanted.length) return 0;
 
   let made = 0, n = 0;
-  await pool(wanted, LANES.thumbs, async item => {
+  await lanes(wanted, LANES.thumbs, async item => {
+    if (left()) return;
     const source = thumbSource(item);
     const asset = getAsset(source);
     if (!asset) { onProgress({ done: ++n, total: wanted.length, name: item.name || '', phase: 'thumbs' }); return; }
@@ -443,6 +449,7 @@ async function backfillThumbs(
       const small = await makeThumb(asset.blob, (source && width.get(source)) || 0);
       if (!small) return;
       const hash = await addFile(derivedFile(small.blob, 'thumb'));
+      if (left()) return;
       setItemThumb(item.id, hash);
       made++;
     } catch (err) {

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   board, addItems, setTitle, setSetting, setTour, setAudioOrder, setItemThumb,
   setNoteContent, setBoardMode, undo, redo, byId, loadBoard, serializeBoard,
+  snapshotGeom, applyGeom, commitGeom,
 } from '../web/assets/js/state.ts';
 import {
   REST_FIELDS, goTo, timelineSteps, timelineAt, serializeTimeline, adoptTimeline,
@@ -105,6 +106,37 @@ test('a reopened board keeps the drift in its stored history', () => {
   adoptTimeline(history);
   trip();
   assert.equal(board.title, 'Saved name');
+});
+
+/** A drag as canvas/input.ts makes it: frames, then the commit from the start. */
+function drag(id, to, onTheWay = () => {}) {
+  const before = snapshotGeom([id]);
+  const [{ x, y }] = before;
+  applyGeom([{ id, x: (x + to.x) / 2, y: (y + to.y) / 2 }]);
+  onTheWay();
+  applyGeom([{ id, ...to }]);
+  commitGeom('Move', before, [id]);
+}
+
+test('a save in the middle of a drag leaves the past where it was', () => {
+  const [a, b] = addItems([photo({ x: 0, y: 0 }), photo({ x: 900, y: 0 })]);
+  const place = at => { goTo(at); return [byId(a.id).x, byId(a.id).y]; };
+  drag(a.id, { x: 100, y: 0 });
+  drag(b.id, { x: 900, y: 300 });
+  let saved;
+  drag(a.id, { x: 200, y: 80 }, () => { saved = JSON.parse(JSON.stringify(serializeBoard())); });
+  assert.deepEqual([1, 2, 4].map(place), [[0, 0], [100, 0], [200, 80]]);
+  // And in the file written at that moment.
+  loadBoard(saved);
+  assert.deepEqual([1, 2].map(place), [[0, 0], [100, 0]]);
+});
+
+test('a size measured after a card was added reaches the step that added it', () => {
+  const [a] = addItems([photo({ x: 0, y: 0 })]);
+  addItems([photo({ x: 900, y: 0 })]);
+  applyGeom([{ id: a.id, h: 320 }]);
+  goTo(1);
+  assert.equal(byId(a.id).h, 320);
 });
 
 /** A value of the same shape as `current`, and different from it. */

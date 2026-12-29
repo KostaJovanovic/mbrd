@@ -5,6 +5,7 @@
 import { toast } from '../notify.ts';
 import { ask } from './dialog.ts';
 import { toOpus } from '../optimize/opus.ts';
+import { onThisBoard } from '../storage/storage.ts';
 
 /** What to record in, best first, and the extension that makes it a sound. */
 const TYPES = [
@@ -86,9 +87,15 @@ export async function recordVoiceNote(land: (file: File) => void): Promise<void>
 
   if (!parts.length) { toast('Nothing was recorded', 'error'); return; }
   const add = async () => {
+    const same = onThisBoard();
     const raw = new Blob(parts, { type: type.split(';')[0] || parts[0].type });
     const ogg = await toOpus(raw, { kbps: KBPS, tags: [], always: true });
     const name = voiceName(began);
+    if (!await same()) {
+      // It cannot be recorded again, so it is not dropped.
+      toast('Another board was opened, so the voice note was not added', '', { label: 'Add it here', run: () => { void add(); } });
+      return;
+    }
     land(ogg ? new File([ogg.blob], `${name}.ogg`, { type: 'audio/ogg' })
       : new File([raw], `${name}.${ext}`, { type: raw.type }));
   };

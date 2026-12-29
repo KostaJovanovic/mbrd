@@ -93,7 +93,6 @@ function fakeShell({ canPick = true } = {}) {
         return { name: suggested, path: '/tmp/' + suggested };
       },
       write: async (ref, blob) => { calls.written.push({ ref, blob }); },
-      pickImport: async () => [],
       read: async () => { throw new Error('not in this test'); },
       exists: async () => true,
     },
@@ -179,8 +178,7 @@ test('a second Save onto the same file adds only its tail, when the shell can ap
   assert.equal(appended[0].ref.path, '/tmp/Appended.mbrd');
   assert.equal(appended[0].at, whole.size, 'onto the end of what the first Save left');
   const { board: data } = await unpackBoard(new File([whole, appended[0].blob], 'Appended.mbrd'));
-  // The note's .md sidecar gives its first line a heading marker, and keeps it.
-  assert.equal(data.items[0]?.meta?.text, '# second save', 'and the file now reads as the new board');
+  assert.equal(data.items[0]?.meta?.text, 'second save', 'and the file now reads as the new board');
 });
 
 test('the first Save after a start adds only its tail, reading the directory from the file\'s end', async () => {
@@ -220,7 +218,7 @@ test('the first Save after a start adds only its tail, reading the directory fro
   await exportBoard();
   assert.equal(appended.length, 1, 'the first Save onto the reopened file appended');
   const { board: data } = await unpackBoard(new File([disk.get(ref.path)], ref.name));
-  assert.equal(data.items[0]?.meta?.text, '# after a restart');
+  assert.equal(data.items[0]?.meta?.text, 'after a restart');
 });
 
 test('without a picker the write still happens, under the packed name', async () => {

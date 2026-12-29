@@ -2218,6 +2218,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
         x1: Math.max(gesture.x0, gesture.x1), y1: Math.max(gesture.y0, gesture.y1),
       }
       : null;
+    // Taken away by the system, not let go: the move lands, and nothing goes into a board.
+    if (e.type === 'pointercancel') forgetInto();
     finishGesture();
     if (unpick) deselect(unpick);
     if (banded) cmds.fencePrompt(e.clientX, e.clientY, banded);
@@ -2414,13 +2416,15 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
 
   // ---- keyboard ---------------------------------------------------------
 
+  const isSlider = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && t.type === 'range';
+  /** A tick or a slider in the sidebar keeps the focus after a click, and takes no words. */
   const typingInto = (t: EventTarget | null): t is HTMLElement =>
-    t instanceof HTMLElement &&
+    t instanceof HTMLElement && !isSlider(t) && !(t instanceof HTMLInputElement && t.type === 'checkbox') &&
     (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
   /** A focused control that answers Space and Enter itself. */
   const nativeKeyTarget = (t: EventTarget | null) =>
-    t instanceof HTMLElement && !!t.closest('button, a[href], summary, [role="button"]');
+    t instanceof HTMLElement && !!t.closest('button, a[href], summary, input, [role="button"]');
 
   // A modal dialog, the context menu or the board list (#library) owns the
   // keyboard: no canvas shortcut may fire behind it. See AUD-08.
@@ -2499,7 +2503,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
   addEventListener('keydown', e => {
     // Before every early return: the wheel asks about the key wherever the focus is.
     if (e.key === 'Control') ctrlDown = true;
-    if (typingInto(e.target)) {
+    // A slider has the plain keys, the arrows among them, and not the shortcuts.
+    if (typingInto(e.target) || (isSlider(e.target) && !(e.ctrlKey || e.metaKey))) {
       if (e.key === 'Escape') { markClosed(e); e.target.blur(); }
       return;
     }

@@ -238,8 +238,7 @@ test('a board inside the board is written to its own directory, and says so', as
   const back = board.boards.tiles1;
   assert.equal(back.title, 'Tiles');
   assert.deepEqual(back.items.map(i => i.id), ['c1', 'c2']);
-  // Read back from its own notes/ - the marker is the sidecar's, as on the top board.
-  assert.equal(back.items[1].meta.text, '# Grout\nwarm grey');
+  assert.equal(back.items[1].meta.text, 'Grout\nwarm grey');
   assert.equal(back.thumb, WEBP);
   assert.equal(back.timeline.steps.length, 1);
 });
@@ -598,34 +597,30 @@ async function roundTrip(board) {
   return (await unpackBoard(blob)).board;
 }
 
-// The heading marker must survive parseNote(), or the sidecar differs from
-// flattenNoteRich() and blocks are rebuilt. Unmarked fixtures are legacy
-// notes; their first line is h1 too.
-
-test('a note round-trips through its own .md file', async () => {
-  clearAssets();
-  const back = await roundTrip(noteBoard('Shopping\nbread\nmilk'));
-  assert.equal(back.items[0].meta.text, '# Shopping\nbread\nmilk');
+test('a note nobody edited comes back with the words it had, spaces and blank lines too', async () => {
+  for (const text of ['Shopping\nbread\nmilk', 'Shopping\n\nbread', 'Shopping\nbread\n\nmilk\n', 'just a title ', '\n  two']) {
+    clearAssets();
+    const back = await roundTrip(noteBoard(text));
+    assert.equal(back.items[0].meta.text, text);
+  }
 });
 
-test('the blank line under the title is structure, not content', async () => {
-  // The writer adds a blank line under a heading and the reader removes it: the
-  // one deliberate asymmetry.
+test('a note with a plain first line keeps its font, size and alignment', async () => {
+  // Its .md says "# hello", which is not an edit: it must not make a title of it.
   clearAssets();
-  const back = await roundTrip(noteBoard('Shopping\n\nbread'));
-  assert.equal(back.items[0].meta.text, '# Shopping\nbread');
-});
-
-test('blank lines inside the body are kept', async () => {
-  clearAssets();
-  const back = await roundTrip(noteBoard('Shopping\nbread\n\nmilk'));
-  assert.equal(back.items[0].meta.text, '# Shopping\nbread\n\nmilk');
-});
-
-test('a title-only note round-trips', async () => {
-  clearAssets();
-  const back = await roundTrip(noteBoard('just a title'));
-  assert.equal(back.items[0].meta.text, '# just a title');
+  const run = text => [{ text, title: false, font: 'mono', size: 1.4 }];
+  const meta = {
+    text: 'hello\nworld',
+    rich: {
+      font: 'mono', size: 1.4, valign: 'middle',
+      blocks: [
+        { tag: 'p', align: 'center', text: 'hello', runs: run('hello') },
+        { tag: 'p', align: 'center', text: 'world', runs: run('world') },
+      ],
+    },
+  };
+  const back = await roundTrip(boardOf([item({ id: 'i1', type: 'note', meta: structuredClone(meta) })]));
+  assert.deepEqual(back.items[0].meta, meta);
 });
 
 test('a note that already carries its marker is not given a second one', async () => {

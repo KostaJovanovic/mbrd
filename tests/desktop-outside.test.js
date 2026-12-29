@@ -4,8 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { lastChange } from '../desktop/atomic.mts';
 import { distinct, plainFile } from '../desktop/outside-names.mts';
-import { fresh, readWatches } from '../desktop/watched-list.mts';
+import { fresh, readable, readWatches } from '../desktop/watched-list.mts';
 import { isDraggedOut, noteDraggedOut, opensOutside } from '../web/assets/js/import/outside.ts';
 import { roomInFence } from '../web/assets/js/arrange/fence-room.ts';
 
@@ -32,8 +37,9 @@ test('nothing that runs is opened in another program', () => {
 
 test('a drag brought back is known, and another drop is not', () => {
   noteDraggedOut([{ name: 'a.png', size: 3 }]);
-  assert.equal(isDraggedOut([{ name: 'a.png', size: 3 }]), true);
   assert.equal(isDraggedOut([{ name: 'a.png', size: 4 }]), false);
+  assert.equal(isDraggedOut([{ name: 'a.png', size: 3 }]), true);
+  assert.equal(isDraggedOut([{ name: 'a.png', size: 3 }]), false, 'dropped again later, it is added');
   assert.equal(isDraggedOut([]), false);
 });
 
@@ -42,6 +48,37 @@ test('a watched folder brings what it has not brought, once', () => {
   assert.deepEqual(readWatches('nonsense'), []);
   assert.deepEqual(readWatches('[{"board":"b","fence":"f","folder":"/x","seen":["a",1]},{"board":1}]'),
     [{ board: 'b', fence: 'f', folder: '/x', seen: ['a'] }]);
+});
+
+test('empty files in a watched folder do not hold up the rest', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-watched-'));
+  try {
+    const names = [...Array(21).keys()].map(n => `${n}.txt`).concat('photo.jpg', 'second.jpg');
+    for (const name of names) writeFileSync(join(dir, name), name.endsWith('.txt') ? '' : 'x');
+    assert.deepEqual(await readable(dir, [...names, 'gone.jpg'], 20), ['photo.jpg', 'second.jpg']);
+    writeFileSync(join(dir, '3.txt'), 'words');
+    assert.deepEqual(await readable(dir, names, 2), ['3.txt', 'photo.jpg']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.match(readFileSync(join(import.meta.dirname, '../desktop/watched.ts'), 'utf8'), /const next = await readable\(/);
+});
+
+test('a file saved in place this week keeps its old folder', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mbrd-outside-'));
+  try {
+    const file = join(dir, 'a.png');
+    writeFileSync(file, 'x');
+    const old = new Date(Date.now() - 8 * 864e5), now = new Date();
+    utimesSync(file, now, now);
+    utimesSync(dir, old, old);
+    assert.ok(Date.now() - await lastChange(dir) < 864e5);
+    utimesSync(file, old, old);
+    assert.ok(Date.now() - await lastChange(dir) > 7 * 864e5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.match(readFileSync(join(import.meta.dirname, '../desktop/outside.ts'), 'utf8'), /await lastChange\(path\) > KEEP_MS/);
 });
 
 const box = c => ({ x0: c.x - c.w / 2, x1: c.x + c.w / 2, y0: c.y - c.h / 2, y1: c.y + c.h / 2 });

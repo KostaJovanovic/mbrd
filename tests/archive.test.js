@@ -75,6 +75,16 @@ test('a ZIP reads in its own order, without the leftovers', async () => {
   assert.equal(await text(files[1].data), 'ay');
 });
 
+test('a folder in a ZIP is read without unpacking the rest', async () => {
+  const zip = await writeZip([
+    { name: 'loose.txt', data: enc.encode('not wanted') },
+    { name: './dir/a.txt', data: enc.encode('ay') },
+    { name: 'dir/sub/b.txt', data: enc.encode('bee') },
+    { name: 'dirt/c.txt', data: enc.encode('see') },
+  ]);
+  assert.deepEqual(paths(await readArchive(zip, 'x.zip', false, 'dir/')), ['dir/a.txt', 'dir/sub/b.txt']);
+});
+
 test('a TAR reads files, long names and pax paths, and skips folders', async () => {
   const long = `${'deep/'.repeat(30)}name.txt`;
   const files = await readTar(tar(

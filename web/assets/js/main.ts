@@ -12,10 +12,10 @@ import { platform, isDesktop, refForHandle, setPlatform, setUpdateOffer, takeOff
 import { electronPlatform, electronStore } from './platform/electron.ts';
 import type { Bridge } from './platform/electron.ts';
 import { webMcpLink } from './platform/webmcp.ts';
-import { anyConnected, cloudProviders } from './storage/cloud/cloud.ts';
-import { PROVIDER_IDS } from './storage/cloud/provider.ts';
+import { anyConnected, cloudProviders, shareProvider } from './storage/cloud/cloud.ts';
+import { parseShareRef, PROVIDER_IDS } from './storage/cloud/provider.ts';
 import type { ShareProvider } from './storage/cloud/provider.ts';
-import { syncedNow } from './storage/cloud/sync.ts';
+import { syncedNow, syncResumes } from './storage/cloud/sync.ts';
 import { sayCloudGone } from './commands/file.ts';
 import type { SyncStop } from './storage/cloud/sync.ts';
 import { setStoreBackend } from './storage/idb.ts';
@@ -855,12 +855,10 @@ function initCloudSync() {
       // Opening a board offline is no news: its next edit says it.
       if (offline()) { if (!check) waitForLine(); return; }
       at = state?.at ?? null;
-      const { shareProvider } = await import('./storage/cloud/cloud.ts');
       provider = shareProvider(state?.provider ?? PROVIDER_IDS[0]);
       // Logged out on purpose: said only when an edit to a synced board stays here.
       if (!provider?.signedIn() && !provider?.remembered() && (check || !state)) return;
       if (syncStopped) {
-        const { syncResumes } = await import('./storage/cloud/sync.ts');
         if (!syncResumes(syncStopped, at, !!provider?.signedIn())) return;
         syncStopped = null;
       }
@@ -938,7 +936,6 @@ function openIncomingShare(): void {
   const raw = openingShare();
   if (!raw) return;
   void (async () => {
-    const { parseShareRef } = await import('./storage/cloud/provider.ts');
     const ref = parseShareRef(raw);
     if (!ref) {
       toast('That share link is not one this app can read', 'error');

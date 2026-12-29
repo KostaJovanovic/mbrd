@@ -52,7 +52,6 @@ const api: AndroidBridge = {
   files: Object.freeze({
     pickOpen: files.pickOpen,
     pickSave: files.pickSave,
-    pickImport: files.pickImport,
     write: files.write,
     append: files.append,
     tail: files.tail,

@@ -153,9 +153,7 @@ function main(): void {
       isBoard: contents => shells.some(s => s.board === contents),
       window: () => eldest()?.win ?? null,
       show: () => {
-        const shell = eldest();
-        if (!shell) { if (!quitting) createWindow(); }
-        else if (!shell.boardShown) backToBoard(shell, () => {});
+        if (!eldest() && !quitting) createWindow();
       },
     });
     // Never shown on Windows or Linux. It is what makes the accelerators live.
@@ -219,22 +217,21 @@ interface Shell {
   /** Opened by New Window with no board named: it starts a new one, and never
    * the board of the last run. */
   blank: boolean;
-  /** The board's file, which no other window may open. */
+  /** The last board file on screen, for the page to come back to after a reload.
+   * Kept while a board has no file: every load says so for a moment, and a crash
+   * just then has to find the board again. */
   path: string;
+  /** The file on screen now, '' for a board with none. Null until a page that
+   * has just loaded names one: `path` is what it is opening. */
+  shown: string | null;
   /** The board's page has loaded, so it can be handed files. */
   loaded: boolean;
   /** What the bar last showed, sent again when the bar reloads or loads late. */
   subject: Subject;
-  /** Whether the board view shows the board. It shows /patch in its place too. */
-  boardShown: boolean;
-  /** What the board last reported, shown again when it comes back from /patch. */
-  document: unknown;
   /** Whether the page's update box is up (web/assets/js/ui/update-box.ts), which
    * says everything the title bar's Update button would. */
   updateBox: boolean;
   reloading: boolean;
-  /** Jobs waiting for the board to load again, or null when none is loading. */
-  returning: (() => void)[] | null;
   crashedAt: number;
   pushState(): void;
   layout(): void;
@@ -265,9 +262,11 @@ function raise(shell: Shell): void {
 // Windows and macOS match names without case, so two spellings name one file.
 const fold = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase());
 
+/** The file no other window may open. */
+const claimed = (s: Shell) => s.shown ?? s.path;
 /** The window, other than `mine`, that has this file on screen. */
 const showing = (path: unknown, mine?: Shell) =>
-  (typeof path === 'string' && path ? shells.find(s => s !== mine && fold(s.path) === fold(path)) : undefined);
+  (typeof path === 'string' && path ? shells.find(s => s !== mine && fold(claimed(s)) === fold(path)) : undefined);
 
 /** A board another window writes keeps its file and its name while it is there. */
 function refuseIfShown(event: Sender, path: unknown): void {
@@ -437,13 +436,11 @@ function createWindow(another?: { path: string }): BrowserWindow {
     board,
     blank: !!another && !another.path,
     path: another?.path ?? '',
+    shown: null,
     loaded: false,
     subject: { title: '', dirty: false },
-    boardShown: true,
-    document: null,
     updateBox: false,
     reloading: false,
-    returning: null,
     crashedAt: -Infinity,
     // Both need the state below, and are set once it exists.
     pushState: () => {},
@@ -452,17 +449,11 @@ function createWindow(another?: { path: string }): BrowserWindow {
   shells.unshift(shell);
   guardBoard(shell);
 
-  // The view shows /patch in the board's place, under the same bar. The bar
-  // and the window title follow the page it shows.
-  board.on('did-navigate', (_event, url) => {
-    shell.boardShown = isBoardUrl(url);
+  board.on('did-navigate', () => {
+    shell.shown = null;
     link.pageGone(board);
     // A page that has gone took its update box with it.
     if (shell.updateBox) setUpdateBox(shell, false);
-    if (shell.boardShown && shell.document) showDocument(shell, shell.document);
-  });
-  board.on('page-title-updated', (_event, title) => {
-    if (!shell.boardShown) showPage(shell, title);
   });
   board.on('render-process-gone', (_event, details) => {
     link.pageGone(board);
@@ -536,6 +527,8 @@ function createWindow(another?: { path: string }): BrowserWindow {
 
   // maximize() shows a hidden window by itself, so it waits for the reveal too.
   const reveal = () => {
+    // A slow start showed it already, and the keys may be elsewhere by now.
+    if (win.isVisible()) return;
     // Started by an AI app: shown, but the keys stay with whoever has them.
     if (startedByAi) {
       startedByAi = false;
@@ -549,18 +542,21 @@ function createWindow(another?: { path: string }): BrowserWindow {
 
   // Show on the board's first paint, not the bar's, to avoid an empty window.
   board.once('did-finish-load', () => {
-    shell.loaded = true;
     layout();
     reveal();
     // Built now, hidden, so the first menu opens as fast as every other.
     ensurePanelWindow(shell);
-    // Deliver any files the OS handed over before the window existed.
-    void deliver();
     // After paint, not before: show the board first.
     updates.startUpdates({
       portable: portableCopy,
       announce: sayUpdate,
     });
+  });
+
+  // Every load: what the OS handed over before it, or while the page was going.
+  board.on('did-finish-load', () => {
+    shell.loaded = true;
+    void deliver();
   });
 
   holdCloseForFlush(shell);
@@ -582,7 +578,7 @@ function createWindow(another?: { path: string }): BrowserWindow {
   board.loadURL(APP_INDEX).catch(err => log('error', 'could not load the app', err));
   // A load that never finishes must not leave an invisible window behind.
   setTimeout(() => {
-    if (!win.isDestroyed() && !win.isVisible()) reveal();
+    if (!win.isDestroyed()) reveal();
   }, 4000);
   return win;
 }
@@ -611,23 +607,24 @@ function guardBoard(shell: Shell): void {
   const wc = shell.board;
   wc.setWindowOpenHandler(openOutside);
 
-  // The board leaves only for a page of its own site (/patch). main loads each
-  // page itself, and flushes the board first: it saves when main asks, not on
-  // pagehide.
+  // The board leaves only for itself. main loads it, and flushes the board
+  // first: it saves when main asks, not on pagehide.
   wc.on('will-navigate', (event, url) => {
     event.preventDefault();
-    if (!url.startsWith(APP_ORIGIN + '/')) {
+    if (!isBoardUrl(url)) {
       log('warn', 'refused a navigation', { url });
       return;
     }
     // One address for the board, the one the smoke test and the page expect.
-    const target = isBoardUrl(url) ? APP_INDEX + url.slice(url.search(/[?#]|$/)) : url;
-    const go = () => {
+    const target = APP_INDEX + url.slice(url.search(/[?#]|$/));
+    void flushBoard(wc).then(() => {
       if (wc.isDestroyed()) return;
       wc.loadURL(target).catch(err => log('error', 'could not load a page', { url: target, err: String(err) }));
-    };
-    if (shell.boardShown) void flushBoard(wc).then(go);
-    else go();
+    });
+  });
+  // Files the OS hands over from here on wait for the next page.
+  wc.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) shell.loaded = false;
   });
 
   // Ctrl+R before the page sees it; preventDefault also stops the menu's own
@@ -674,10 +671,13 @@ function isBoardUrl(url: string): boolean {
 /** Ask the board to save and wait, a minute at most (a save waits for a just
  * dropped folder to be read; a silent page must not block a close). */
 function flushBoard(board: WebContents): Promise<void> {
+  // A crashed page has nothing to save and never answers.
+  if (board.isCrashed()) return Promise.resolve();
   return new Promise(resolve => {
     const done = () => {
       clearTimeout(timer);
       ipcMain.removeListener('app:close-now', onFlushed);
+      board.removeListener('render-process-gone', done);
       resolve();
     };
     const onFlushed = (event: IpcMainEvent) => {
@@ -688,6 +688,7 @@ function flushBoard(board: WebContents): Promise<void> {
       done();
     }, 60_000);
     ipcMain.on('app:close-now', onFlushed);
+    board.once('render-process-gone', done);
     board.send('app:close-requested');
   });
 }
@@ -696,9 +697,10 @@ function flushBoard(board: WebContents): Promise<void> {
  * for crash recovery, where the page cannot answer. */
 function reloadBoard(shell: Shell): void {
   const wc = shell.board;
-  if (!shell.boardShown) { wc.reload(); return; }
   if (shell.reloading) return;
   shell.reloading = true;
+  // A file the OS hands over during the flush waits for the next page.
+  shell.loaded = false;
   void flushBoard(wc).then(() => {
     shell.reloading = false;
     if (!wc.isDestroyed()) wc.reload();
@@ -711,9 +713,8 @@ function holdCloseForFlush(shell: Shell): void {
   let flushed = false;
   let flushing = false;
   win.on('close', event => {
-    // Nothing to flush: the board is gone, or /patch is in its place, which
-    // saved it on the way out and has no page script to answer.
-    if (flushed || board.isDestroyed() || !shell.boardShown) return;
+    // Nothing to flush once the board is gone.
+    if (flushed || board.isDestroyed()) return;
     event.preventDefault();
     if (flushing) return;
     flushing = true;
@@ -730,52 +731,8 @@ function holdCloseForFlush(shell: Shell): void {
   });
 }
 
-/** Bring the board back in place of /patch, then run `then`. A load already
- * under way takes the new job too. */
-function backToBoard(shell: Shell, then: () => void): void {
-  const wc = shell.board;
-  if (shell.returning) {
-    shell.returning.push(then);
-    return;
-  }
-  const jobs = [then];
-  shell.returning = jobs;
-  const loaded = () => {
-    shell.returning = null;
-    for (const job of jobs) job();
-  };
-  wc.once('did-finish-load', loaded);
-  wc.loadURL(APP_INDEX).catch(err => {
-    wc.removeListener('did-finish-load', loaded);
-    shell.returning = null;
-    log('error', 'could not load the app', err);
-  });
-}
-
-/** A menu row that acts on the board; /patch is swapped back first. patchNotes
- * needs nothing there. */
-function runOnBoard(cmd: string, shell = front()): void {
-  if (!shell) return;
-  if (shell.boardShown) {
-    shell.board.send('app:command', cmd);
-    return;
-  }
-  if (cmd === 'patchNotes') return;
-  backToBoard(shell, () => shell.board.send('app:command', cmd));
-}
-
-/** The window title and the bar's subject for a page in the board's place:
- * its own <title>, less the " - mbrd" every page of the site ends with. */
-function showPage(shell: Shell, title: string): void {
-  const { win } = shell;
-  const name = title.replace(/ - mbrd$/, '') || 'mbrd';
-  win.setTitle(`${name} - mbrd`);
-  shell.subject = { title: name, dirty: false };
-  shell.bar.send('chrome:subject', shell.subject);
-  if (!isMac) return;
-  win.setRepresentedFilename('');
-  win.setDocumentEdited(false);
-}
+/** A menu row that acts on the board. */
+const runOnBoard = (cmd: string, shell = front()) => shell?.board.send('app:command', cmd);
 
 function safeProtocol(url: string): string {
   try {
@@ -1169,12 +1126,6 @@ async function deliver(): Promise<void> {
   const shell = front();
   // A window still loading asks again once it has.
   if (!shell?.loaded || !pending.length) return;
-  // /patch in the board's place: the board comes back first. The page waits
-  // for its own start-up before it opens anything.
-  if (!shell.boardShown) {
-    backToBoard(shell, () => void deliver());
-    return;
-  }
   const paths = pending.splice(0, pending.length);
   try {
     // OS-provided paths are as trusted as dialog results.
@@ -1198,7 +1149,12 @@ function wireStore(): void {
   ipcMain.handle('store:set', (_e, s: string, k: string, v: unknown) => store.set(s, k, v));
   ipcMain.handle('store:del', (_e, s: string, k: string) => store.del(s, k));
   ipcMain.handle('store:keys', (_e, s: string) => store.keys(s));
-  ipcMain.handle('store:clear', (_e, s: string) => store.clear(s));
+  ipcMain.handle('store:clear', async (event, s: string) => {
+    // clearAllData() starts with this one. The other windows' boards are written
+    // now: after it, they would bring back the records it wipes.
+    if (s === 'kv') await Promise.all(shells.filter(o => o !== boardOf(event)).map(o => flushBoard(o.board)));
+    return store.clear(s);
+  });
   ipcMain.handle('store:getMany', (_e, s: string, ks: unknown[]) => store.getMany(s, ks));
   ipcMain.handle('store:setMany', (_e, s: string, es: [unknown, unknown][]) => store.setMany(s, es));
   ipcMain.handle('store:delMany', (_e, s: string, ks: unknown[]) => store.delMany(s, ks));
@@ -1212,7 +1168,6 @@ function wireFiles(): void {
     if (ref) refuseIfShown(event, ref.path);
     return ref;
   });
-  ipcMain.handle('files:pickImport', event => files.pickImport(over(event)));
   ipcMain.handle('files:write', (_e, path: unknown, data: unknown) => files.write(path, data));
   ipcMain.handle('files:append', (_e, path: unknown, data: unknown, at: unknown) => files.append(path, data, at));
   ipcMain.handle('files:tail', (_e, path: unknown, length: unknown) => files.tail(path, length));
@@ -1262,13 +1217,11 @@ function wireFiles(): void {
 
 function wireApp(): void {
   // clearAllData() asks for a fresh start; here that means a new process. The
-  // other windows' boards are written first: exit() asks nobody.
-  ipcMain.on('app:relaunch', async event => {
-    const asking = boardOf(event);
-    if (!asking) return;
+  // other windows' boards were written before the wipe (store:clear).
+  ipcMain.on('app:relaunch', event => {
+    if (!boardOf(event)) return;
     log('info', 'relaunching');
     recent.forgetRecent();
-    await Promise.all(shells.filter(s => s !== asking && s.boardShown).map(s => flushBoard(s.board)));
     app.relaunch();
     app.exit(0);
   });
@@ -1283,7 +1236,9 @@ function wireApp(): void {
   // or, for the only window, whichever the last run closed on.
   ipcMain.handle('windows:mine', event => {
     const shell = boardOf(event);
-    return { path: shell?.path || null, blank: !!shell?.blank || shells.length > 1 };
+    // Another window may have opened it since this one left it.
+    const path = shell?.path && !showing(shell.path, shell) ? shell.path : null;
+    return { path, blank: !!shell?.blank || shells.length > 1 };
   });
   // Another window, on a board's file or on a new board.
   ipcMain.handle('windows:open', async (_event, path: unknown) => {
@@ -1298,7 +1253,7 @@ function wireApp(): void {
     return !!shown;
   });
   ipcMain.handle('windows:others', event =>
-    shells.filter(s => s.board !== event.sender && s.path).map(s => s.path));
+    shells.filter(s => s.board !== event.sender).map(claimed).filter(Boolean));
 
   // The window over other work (float.ts).
   const floating = <T>(event: Sender, change: (win: BrowserWindow) => T): T | null => {
@@ -1384,7 +1339,6 @@ function wireNative(): void {
 function showDocument(shell: Shell, state: unknown): void {
   if (!state || typeof state !== 'object') return;
   const { win } = shell;
-  shell.document = state;
   // SAFETY: a non-null object, and every field is typed unknown and checked below.
   const { title, name, path, dirty } = state as {
     title?: unknown, name?: unknown, path?: unknown, dirty?: unknown,
@@ -1396,11 +1350,12 @@ function showDocument(shell: Shell, state: unknown): void {
   const mark = dirty === true ? '* ' : '';
   win.setTitle(mark + (file ? `${file} - ${board}` : board) + ' - mbrd');
 
-  // Kept while a board has no file: every load says so for a moment, and a
-  // crash just then has to find the board again.
   if (typeof path === 'string' && path) {
     shell.path = path;
+    shell.shown = path;
     recent.noteRecent(path, board);
+  } else if (shell.shown !== null) {
+    shell.shown = '';
   }
 
   // The bar names the board and marks unsaved work.

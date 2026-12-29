@@ -33,7 +33,8 @@ export function landCopy(img: HiresImage, url: string): void {
 let worldEl: HTMLElement | null = null;
 
 /** The zoom and mounted-card count the last sweep answered for, so a pan does
- *  not walk every photo. The count catches cards the cull has just mounted. */
+ *  not walk every photo on every frame. Settled, it always does: one card in
+ *  and one out leave the count as it was. */
 let lastZoom = -1;
 let lastCount = -1;
 
@@ -41,7 +42,7 @@ export function initHires(world: HTMLElement, vp: ZoomSource): void {
   worldEl = world;
   // Held until the view settles: a source swap mid-gesture is a decode and a
   // repaint on a zoom frame. Except where sharpensMidGesture() says.
-  const update = () => { if (!vp.moving || sharpensMidGesture()) sweep(vp.zoom); };
+  const update = () => { if (!vp.moving || sharpensMidGesture()) sweep(vp.zoom, !vp.moving); };
   vp.onChange(update);
   update();
 }
@@ -53,10 +54,10 @@ export function refreshHires(): void {
   lastCount = -1;
 }
 
-function sweep(zoom: number): void {
+function sweep(zoom: number, settled: boolean): void {
   if (!worldEl) return;
   const count = worldEl.childElementCount;
-  if (zoom === lastZoom && count === lastCount) return;
+  if (!settled && zoom === lastZoom && count === lastCount) return;
   lastZoom = zoom;
   lastCount = count;
   // A term of wantOriginal, not an early return, so a card left on its original

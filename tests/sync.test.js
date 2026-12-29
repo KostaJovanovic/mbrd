@@ -628,6 +628,34 @@ test('a pull brings back the board and registers the bytes it names', async () =
   assert.equal(await getAsset(a).blob.text(), 'one');
 });
 
+test('a pull fetches four pictures at once, and one that fails stops the rest', async () => {
+  clearAssets();
+  const drive = fakeStore();
+  const hashes = [];
+  for (let i = 0; i < 12; i++) hashes.push(await stubAsset(`pic ${i}`));
+  assert.ok((await pushBoard(drive.provider, 'brd1', boardWith(hashes))).ok);
+  clearAssets();
+  const [remote] = await remoteBoards(drive.provider);
+  let now = 0, most = 0, asked = 0, failing = false;
+  const real = drive.provider.store.fetch;
+  drive.provider.store.fetch = async id => {
+    asked++;
+    most = Math.max(most, ++now);
+    await new Promise(r => setTimeout(r, 2));
+    now--;
+    if (failing && drive.files.get(id).name !== 'board.json') throw new Error('offline');
+    return real(id);
+  };
+  await pullBoard(drive.provider, remote);
+  assert.equal(most, 4);
+  assert.ok(hashes.every(h => getAsset(h)));
+
+  clearAssets();
+  [asked, failing] = [0, true];
+  await assert.rejects(pullBoard(drive.provider, remote), /offline/);
+  assert.equal(asked, 5, 'board.json and the four in flight');
+});
+
 test('a pull does not re-download bytes this browser already holds', async () => {
   clearAssets();
   const drive = fakeStore();

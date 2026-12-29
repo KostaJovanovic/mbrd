@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { appendZip, layoutFromTail, readZip, writeZipLayout } from '../web/assets/js/storage/zip.ts';
+import { appendZip, layoutFromTail, readZip, readZipBlob, writeZipLayout } from '../web/assets/js/storage/zip.ts';
 import { bytes } from './helpers.js';
 
 const enc = new TextEncoder();
@@ -117,4 +117,26 @@ test('a tail cut short leaves the save before it readable', async () => {
   ], layout, keepAssets);
   const cutSmall = new Blob([blob, (await whole(small)).subarray(0, small.size - 22)]);
   assert.equal(text(await readZip(cutSmall), 'board.json'), '{"v":1}');
+});
+
+test('a save cut anywhere leaves the one before it readable, with a ZIP among its files too', async () => {
+  const { blob, layout } = await firstSave();
+  const { blob: other } = await writeZipLayout([{ name: 'a.txt', data: bytes(300) }]);
+  const { tail } = await appendZip([
+    { name: 'board.json', data: enc.encode('{"v":2}') },
+    { name: 'assets/other.zip', data: await whole(other) },
+  ], layout, keepAssets);
+  const full = await whole(new Blob([blob, tail]));
+  for (let end = blob.size; end < full.length; end += 7) {
+    const cut = new Blob([full.subarray(0, end)]);
+    assert.equal(text(await readZip(cut), 'board.json'), '{"v":1}', `cut at ${end}`);
+    const { files } = await readZipBlob(cut, { keep: () => null });
+    assert.equal(text(files, 'board.json'), '{"v":1}', `cut at ${end}`);
+  }
+  assert.equal(text(await readZip(full), 'board.json'), '{"v":2}');
+});
+
+test('an archive with bytes in front of it says what is wrong with it, as before', async () => {
+  const { blob } = await firstSave();
+  await assert.rejects(readZip(new Blob(['#!/bin/sh\n', blob])), /Corrupt central directory/);
 });

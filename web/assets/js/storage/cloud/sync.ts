@@ -1,11 +1,11 @@
 // Cloud sync to the user's Drive folder: content-addressed assets upload once,
 // board.json each time, with copies of the older ones beside it. Conflicts by
 // Drive's modifiedTime against the last seen, kept in a local `kv` row; the
-// board last in step is kept too, for combining (timeline.ts, combine()).
+// board last in step is kept too, for combining (combine.ts).
 
 import { idbDel, idbGet, idbKeys, idbSet } from '../idb.ts';
-import { getAsset, putAsset } from '../assets.ts';
-import { boardAssetHashes, mimeFor } from '../mbrd.ts';
+import { getAsset, mendAssets, mimeFor, putAsset } from '../assets.ts';
+import { boardAssetHashes, VERIFY_ALONE } from '../mbrd.ts';
 import { lanes } from '../zip.ts';
 import { acrossTabs, isHash, isRecord, serial } from '../../util.ts';
 import { sha256 } from '../../crypto.ts';
@@ -240,8 +240,8 @@ function storeOf(provider: ShareProvider) {
   return store;
 }
 
-/** Pictures sent at once. Most are small, and each is two or three requests. */
-const UPLOADS = 4;
+/** Pictures sent or fetched at once. Most are small, and one sent is two or three requests. */
+const AT_ONCE = 4;
 
 /** Write card.json if it changed since `known`; its hash, for the row. */
 async function putCard(store: CloudStore, folder: string, listing: CloudFile[], card: BoardCard | null, known: BoardSync | null) {
@@ -314,6 +314,8 @@ export async function pushBoard(
   }
 
   const missing = held.filter(({ hash, asset }) => !byName.has(assetName(hash, asset.ext)));
+  // A dropped file may have been deleted from its folder since the save.
+  if (missing.length) await mendAssets();
 
   // Progress in files, not bytes — each upload is separate.
   const total = missing.length + 1;
@@ -321,7 +323,7 @@ export async function pushBoard(
   const errors: unknown[] = [];
   // Never rejects: a failure is thrown once the others in flight have ended, or
   // a retry would send those a second time beside them.
-  await lanes(missing, UPLOADS, async ({ hash, asset }) => {
+  await lanes(missing, AT_ONCE,async ({ hash, asset }) => {
     if (errors.length || (stopped ||= !!stop?.())) return;
     try {
       await store.put(folder, assetName(hash, asset.ext), asset.blob, null);
@@ -539,7 +541,7 @@ export async function pullBoard(
     for (const hash of boardAssetHashes(board)) {
       if (getAsset(hash)) continue;
       const held = reuse.get(hash);
-      if (held) putAsset(hash, held.blob, { ext: held.ext, mime: held.mime, name: held.name });
+      if (held) putAsset(hash, held.blob, held);
     }
   }
 
@@ -559,26 +561,36 @@ export async function pullBoard(
   }
 
   let done = 0;
-  for (const hash of wanted) {
+  const errors: unknown[] = [];
+  // The digest needs a whole file in memory, so the big ones take turns.
+  const alone = serial();
+  const digest = async (blob: Blob) => sha256(await blob.arrayBuffer());
+  const pull = async (hash: string) => {
     const file = byHash.get(hash);
     // A hash with no file behind it is the remote equivalent of a .mbrd with a
     // hole in it. Not fatal, for the reason unpackBoard gives: the item keeps
     // its hash, the card comes back if the bytes ever do, and refusing the whole
     // board over one missing picture helps nobody.
-    if (!file) continue;
+    if (!file) return;
     const ext = hashOf(file.name)?.ext ?? '';
     const blob = await store.fetch(file.id);
     // The name is a claim. Bytes filed under a hash they do not have go into
     // the next .mbrd, and unpackBoard() then refuses that whole file. A hole.
-    if (await sha256(await blob.arrayBuffer()) !== hash) {
+    if (await (blob.size > VERIFY_ALONE ? alone(() => digest(blob)) : digest(blob)) !== hash) {
       console.warn(`[mbrd] ${file.name} in the cloud does not hold the bytes its name claims, so it was left out`);
-      continue;
+      return;
     }
     const kept = { ext, mime: mimeFor(ext) || blob.type, name: '' };
     if (into) into.set(hash, { blob, url: null, size: blob.size, ...kept });
     else putAsset(hash, blob, kept);
     onProgress(++done, wanted.length);
-  }
+  };
+  // As for the uploads: a failure waits for the others in flight, or they would
+  // register pictures after the caller has given up on this board.
+  await lanes(wanted, AT_ONCE, async hash => {
+    if (!errors.length) await pull(hash).catch(err => { errors.push(err); });
+  });
+  if (errors.length) throw errors[0];
 
   return { board, seen: boardFile.modifiedTime };
 }

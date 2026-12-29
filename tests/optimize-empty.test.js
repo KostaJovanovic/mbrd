@@ -6,10 +6,10 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  board, byId, loadBoard, undo, setBoardMode, swapAssets, removeItems,
+  board, byId, loadBoard, undo, setBoardMode,
 } from '../web/assets/js/state.ts';
 import { putAsset, clearAssets } from '../web/assets/js/storage/assets.ts';
-import { planOptimize } from '../web/assets/js/optimize/optimize.ts';
+import { planOptimize, runOptimize } from '../web/assets/js/optimize/optimize.ts';
 import { hash } from './helpers.js';
 import { photo } from './state-fixtures.js';
 
@@ -75,7 +75,7 @@ test('a board of real files plans no removals', () => {
 
 // --- Taking them away ---
 
-test('a card whose own file is empty is thrown away, not left standing', () => {
+test('a card whose own file is empty is thrown away, not left standing', async () => {
 
   loadBoard({
     title: 'T',
@@ -84,20 +84,20 @@ test('a card whose own file is empty is thrown away, not left standing', () => {
       photo({ id: 'b', asset: { hash: REAL, embedded: true } }),
     ],
   });
-  const doomed = planOptimize().empty.filter(e => e.asset).map(e => e.id);
-  removeItems(doomed, 'Remove empty file');
+  const report = await runOptimize();
 
+  assert.equal(report.emptied, 1);
   assert.equal(byId('a'), undefined, 'the card is gone, not merely emptied');
   assert.ok(byId('b'), 'and the card with a real file is untouched');
 });
 
-test('a thrown-away empty card goes to the bin and comes back on one undo', () => {
+test('a thrown-away empty card goes to the bin and comes back on one undo', async () => {
   // A delete is allowed because it is recoverable.
   loadBoard({
     title: 'T',
     items: [photo({ id: 'a', name: 'broken', asset: { hash: EMPTY, embedded: true } })],
   });
-  removeItems(['a'], 'Remove empty file');
+  await runOptimize();
   assert.equal(board.trash.length, 1, 'it is in the bin');
   assert.equal(board.trash[0].item.id, 'a');
 
@@ -107,7 +107,7 @@ test('a thrown-away empty card goes to the bin and comes back on one undo', () =
   assert.equal(board.trash.length, 0);
 });
 
-test('an empty cover is dropped, and the card keeps everything else', () => {
+test('an empty cover is dropped, and the card keeps everything else', async () => {
   // Not a delete: the card's own file is real.
   loadBoard({
     title: 'T',
@@ -116,7 +116,7 @@ test('an empty cover is dropped, and the card keeps everything else', () => {
       asset: { hash: REAL, embedded: true }, meta: { cover: COVER },
     })],
   });
-  assert.equal(swapAssets([{ id: 'a', cover: null }]), 1, 'clearing a cover alone is still a run');
+  assert.equal((await runOptimize()).items, 1, 'clearing a cover alone is still a run');
 
   const it = byId('a');
   assert.equal('cover' in it.meta, false, 'the key is gone, not left as undefined');
@@ -128,7 +128,7 @@ test('an empty cover is dropped, and the card keeps everything else', () => {
     'and the bytes stay pinned for as long as undo can reach them');
 });
 
-test('dropping empty covers is one undo across the whole board', () => {
+test('dropping empty covers is one undo across the whole board', async () => {
   loadBoard({
     title: 'T',
     items: [
@@ -136,11 +136,24 @@ test('dropping empty covers is one undo across the whole board', () => {
       photo({ id: 'b', asset: { hash: REAL, embedded: true }, meta: { cover: COVER } }),
     ],
   });
-  swapAssets([{ id: 'a', cover: null }, { id: 'b', cover: null }]);
+  await runOptimize();
   assert.equal('cover' in byId('a').meta, false);
   assert.equal('cover' in byId('b').meta, false);
 
   undo();
   assert.equal(byId('a').meta.cover, COVER, 'one Ctrl+Z gives the whole run back');
   assert.equal(byId('b').meta.cover, COVER);
+});
+
+test('another board opened while it runs is left alone', async () => {
+  const heic = { id: 'q', asset: { hash: REAL, embedded: true }, meta: { source: COVER, origName: 'x.heic' } };
+  loadBoard({ title: 'A', items: [photo({ id: 'a', asset: { hash: REAL, embedded: true } })] });
+  const run = runOptimize();
+  loadBoard({ title: 'B', items: [photo(heic)] });
+  assert.equal(await run, null);
+  assert.equal(byId('q').meta.source, COVER, 'its original was not asked about');
+  assert.equal(byId('q').meta.opt, undefined);
+  // On the board it was asked for, the original does go.
+  assert.equal((await runOptimize()).items, 1);
+  assert.equal(byId('q').meta.source, undefined);
 });

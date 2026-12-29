@@ -56,6 +56,13 @@ test('a binary STL whose header says "solid" is still binary', () => {
   assert.equal(m.count, 3);
 });
 
+test('a binary STL with bytes after its last facet is read', () => {
+  const whole = new Uint8Array(binarySTL([{ ...TRI, normal: [0, 0, 1] }]));
+  const longer = new Uint8Array(whole.length + 37);
+  longer.set(whole);
+  assert.equal(parseSTL(longer.buffer).count, 3);
+});
+
 test('a facet with no normal gets the one its winding implies', () => {
   const m = parseSTL(binarySTL([{ ...TRI, normal: [0, 0, 0] }]));
   near(m.normals[0], 0, 'nx');
@@ -331,6 +338,20 @@ test('a glTF pointing at an external buffer says so', () => {
   };
   const bytes = new TextEncoder().encode(JSON.stringify(doc)).buffer;
   assert.throws(() => parseGLB(bytes), /separate file/);
+});
+
+test('a compressed glTF says it is compressed, rather than opening blank', () => {
+  // Its accessors have no bufferView, which on its own means "all zeros".
+  const doc = {
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ componentType: 5126, count: 3, type: 'VEC3' }],
+  };
+  const read = more => parseGLB(new TextEncoder().encode(JSON.stringify({ ...doc, ...more })).buffer);
+  for (const name of ['KHR_draco_mesh_compression', 'EXT_meshopt_compression']) {
+    assert.throws(() => read({ extensionsRequired: [name] }), /compressed/);
+  }
+  assert.equal(read({ extensionsRequired: ['KHR_materials_unlit'] }).count, 3);
 });
 
 test('a node graph with a cycle in it terminates', () => {

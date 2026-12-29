@@ -116,6 +116,19 @@ test('a picture that moves is left alone, whatever its type says', async (t) => 
   assert.equal(await shrinkPicture(png(profile, chunk('acTL', 8), picture)), null);
   assert.equal(await makeThumb(png(profile, chunk('acTL', 8), picture), 4000), null);
 
+  // A WebP says so in its header, whatever stands before the frames.
+  const riff = (name, ...body) => {
+    const b = new Uint8Array(8 + body.length);
+    b.set(new TextEncoder().encode(name));
+    new DataView(b.buffer).setUint32(4, body.length, true);
+    b.set(body, 8);
+    return b;
+  };
+  const webp = flags => new Blob([riff('RIFF'), 'WEBP', riff('VP8X', flags, 0, 0, 0, 9, 0, 0, 9, 0, 0),
+    riff('ICCP', ...new Uint8Array(8000)), new Uint8Array(30000)], { type: 'image/webp' });
+  assert.ok(await makeThumb(webp(0x20), 4000), 'a still one has a thumbnail');
+  assert.equal(await makeThumb(webp(0x22), 4000), null);
+
   // The first frame runs past 4 KB; the second must still be found.
   const frame = [0x21, 0xf9, 4, 0, 5, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2,
     ...Array.from({ length: 30 }, () => [255, ...new Array(255).fill(1)]).flat(), 0];

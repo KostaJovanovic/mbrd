@@ -23,6 +23,7 @@ import { fileKey, lift } from '../consent.ts';
 import { mountEditor } from './editor/view.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
 import { measureForEdit } from './editor/markdown.ts';
+import { toast } from '../notify.ts';
 import { baseName, clamp, copyText, div, formatBytes, icon, markClosed, str, wasClosed } from '../util.ts';
 import { bindScrub, clock, PAUSE_ICON, PLAY_ICON, reportPlayError, seekInnerHTML, sizeSeekWave, trackLength } from '../media/transport.ts';
 import {
@@ -131,6 +132,7 @@ function saveEdit(s: EditSession): Promise<void> {
       // null, not '', so the next save tries again even an empty text.
       s.saved = null;
       console.error('[mbrd] the document could not be saved', err);
+      toast('The document could not be saved', 'error', { label: 'Copy its text', run: () => { void copyText(text); } });
     }
   });
   return s.chain;
@@ -1246,8 +1248,16 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
       return void readOnly('Opened to read. Too large to edit here without asking.');
     }
   }
-  const bytes = new Uint8Array(await asset.blob.arrayBuffer());
+  const read = await asset.blob.arrayBuffer().catch(() => null);
   if (!waiting.isConnected) return;
+  if (!read) {
+    // The file behind a card just dropped can be gone from its folder.
+    delete dlg!.dataset.edit;
+    waiting.textContent = 'That file could not be read';
+    arrive();
+    return;
+  }
+  const bytes = new Uint8Array(read);
   // BOM kept as a character, so it goes back on - see parseMarkdown().
   const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
   const again = new TextEncoder().encode(text);

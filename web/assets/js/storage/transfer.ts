@@ -6,15 +6,17 @@
 
 import { readPref, writePref } from '../prefs.ts';
 import { isRecord } from '../util.ts';
+import { isTv } from '../board-model.ts';
 import { sha256 } from '../crypto.ts';
 import { VERSION } from '../version.js';
 import { withLift, fileKey, nameOf } from '../consent.ts';
-import { MIME, mimeFor } from './mbrd.ts';
+import { mimeFor } from './assets.ts';
+import { MIME } from './mbrd.ts';
 import { writeZip, readZipBlob, readZipEntry } from './zip.ts';
 import type { ZipEntry } from './zip.ts';
 
 /** The name in `requires`. A build without this file refuses it with "update mbrd". */
-export const TRANSFER = 'transfer';
+const TRANSFER = 'transfer';
 
 /** What the file ends in. looksLikeMbrd() and each app's way in (desktop/argv.mts,
  *  files.ts, installer.nsh, electron-builder.yml, MbrdNames.java and the Android
@@ -161,11 +163,16 @@ export async function readTransfer(file: Blob): Promise<Transfer> {
 }
 
 /** What tells one state of a board from another: its board.json without where it was
- *  last looked at. Throws for a file that is not a board. */
+ *  last looked at, or when its TV was filed, which is new at every save. Throws for
+ *  a file that is not a board. */
 export async function boardPrint(blob: Blob): Promise<string> {
   const bytes = await readZipEntry(blob, 'board.json', BOARD_DOC_MAX);
   const doc: unknown = bytes && JSON.parse(dec.decode(bytes));
   if (!isRecord(doc) || !Array.isArray(doc.items)) throw new Error('it is not a readable board');
   delete doc.view;
+  for (const level of [doc, ...Object.values(isRecord(doc.boards) ? doc.boards : {})]) {
+    const items = isRecord(level) && Array.isArray(level.items) ? level.items : [];
+    for (const it of items) if (isTv(it) && isRecord(it.meta)) delete it.meta.at;
+  }
   return sha256(enc.encode(JSON.stringify(doc)));
 }

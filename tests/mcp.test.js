@@ -4,14 +4,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { EventEmitter } from 'node:events';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { registerHooks } from 'node:module';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { openSession, lineReader } from '../desktop/mcp-protocol.mts';
 import { readable, writable } from '../desktop/mcp-paths.mts';
 import { TOOLS, LAYOUTS, ORDERS, STICKER_NAMES, checkArgs, pathsToRead, toolNamed } from '../web/assets/js/platform/mcp-tools.ts';
-import { toolNames } from '../web/assets/js/ui/mcp.ts';
+import { initMcp, toolNames } from '../web/assets/js/ui/mcp.ts';
+import { initAppearanceControls } from '../web/assets/js/ui/appearance-controls.ts';
+import { cloudProviders } from '../web/assets/js/storage/cloud/cloud.ts';
+import { keepAll, setKeepAll } from '../web/assets/js/storage/cloud/sync.ts';
 import { ARRANGEMENTS, SORTS } from '../web/assets/js/arrange/arrangements.ts';
 import { STICKERS } from '../web/assets/js/stickers/catalogue.ts';
 import { connMeta } from '../web/assets/js/board-model.ts';
@@ -93,6 +99,48 @@ test('a cancelled call is stopped and not answered', async () => {
   assert.deepEqual(s.sent, []);
 });
 
+test('a call cancelled while mbrd starts never reaches the board', { timeout: 20_000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'mbrd-link-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  // mcp-link.ts with a stand-in for Electron.
+  globalThis.fakeElectron = {
+    ipcMain: Object.assign(new EventEmitter(), { handlers: {}, handle(name, fn) { this.handlers[name] = fn; } }),
+    app: Object.assign(new EventEmitter(), { getPath: () => dir, getAppPath: () => dir, commandLine: { hasSwitch: () => false } }),
+  };
+  const hooks = registerHooks({
+    resolve: (spec, ctx, next) => (spec === 'electron' ? { url: 'data:text/javascript,'
+      + 'export const { app, ipcMain } = globalThis.fakeElectron; export const dialog = {}, BrowserWindow = {};', shortCircuit: true } : next(spec, ctx)),
+  });
+  const { initLink } = await import('../desktop/mcp-link.ts');
+  hooks.deregister();
+  const { app, ipcMain } = globalThis.fakeElectron;
+  t.after(() => { app.emit('will-quit'); delete globalThis.fakeElectron; });
+  const calls = [];
+  const board = { send: (channel, call) => { if (channel === 'mcp:call') calls.push(call); } };
+  initLink({ board: () => board, isBoard: () => true, window: () => null, show() {} });
+  globalThis.__dirname = dir;
+  t.after(() => delete globalThis.__dirname);
+  ipcMain.handlers['mcp:allow']({ sender: board }, true);
+  let state;
+  while (!state?.pipe) { await new Promise(setImmediate); state = JSON.parse(await readFile(join(dir, 'mcp.json'), 'utf8').catch(() => '{}')); }
+  const socket = connect(state.pipe);
+  t.after(() => socket.destroy());
+  const say = message => socket.write(`${JSON.stringify(message)}\n`);
+  const answers = new Map();
+  socket.setEncoding('utf8').on('data', lineReader(line => { const m = JSON.parse(line); answers.set(m.id, m.answer); }));
+  say({ token: state.token });
+  say({ id: 1, tool: 'list_boards', args: {} });
+  say({ cancel: 1 });
+  say({ id: 2, tool: 'read_history', args: {} });
+  // Answered at once, so all before it was read.
+  say({ id: 3, tool: 'nothing', args: {} });
+  while (!answers.has(3)) await new Promise(setImmediate);
+  ipcMain.emit('mcp:ready', { sender: board });
+  while (!answers.has(1)) await new Promise(setImmediate);
+  assert.equal(answers.get(1).isError, true);
+  assert.deepEqual(calls.map(c => c.tool), ['read_history']);
+});
+
 test('lines come whole out of any chunks', () => {
   const got = [];
   const read = lineReader(l => got.push(l));
@@ -165,6 +213,72 @@ test('an AI app can name a picture, and nothing hidden, foreign or secret', asyn
   await assert.rejects(writable(join(dir, 'new.exe'), 'pdf'), /should end in/);
   await assert.rejects(writable(join(dir, 'nowhere', 'new.pdf'), 'pdf'), /no folder/);
   await assert.rejects(writable(join(dir, '.ssh', 'new.pdf'), 'pdf'), /hidden/);
+});
+
+/** The page's half with a person who presses `press` at every question. */
+function askedPerson(t, press) {
+  const asked = [], elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) {
+      elements.set(id, Object.assign(new EventTarget(), {
+        id, open: false, dataset: {}, classList: { toggle() {} }, removeAttribute() {}, focus() {},
+        replaceChildren(frag) { this.words = frag.words; },
+        showModal() {
+          this.open = true;
+          asked.push(`${element('ask-title').words}: ${element('ask-body').words}`);
+          setImmediate(() => element(press).dispatchEvent(new Event('click')));
+        },
+        close() { this.open = false; this.dispatchEvent(new Event('close')); },
+      }));
+    }
+    return elements.get(id);
+  };
+  const { document, matchMedia, getComputedStyle } = globalThis;
+  t.after(() => Object.assign(globalThis, { document, matchMedia, getComputedStyle }));
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+  globalThis.document = {
+    getElementById: id => (id === 'ask' || id.startsWith('ask-') ? element(id) : null),
+    createDocumentFragment: () => ({ words: '', append(part) { this.words += part.textContent ?? part; } }),
+    createElement: () => ({}), querySelectorAll: () => [], documentElement: { style: {}, dataset: {} },
+  };
+  let call;
+  initMcp({ link: { onCall: fn => { call = fn; }, onCancel() {}, attention() {} }, vp: {}, cmds: {}, started: Promise.resolve() });
+  let id = 0;
+  return { asked, run: (tool, args) => call({ id: String(++id), tool, args, files: {} }) };
+}
+
+test('turning on "Keep all boards in Drive" waits for the person', async t => {
+  const [drive] = cloudProviders();
+  const was = drive.signedIn, prefs = new Map();
+  globalThis.localStorage = { getItem: k => prefs.get(k) ?? null, setItem: (k, v) => { prefs.set(k, v); } };
+  t.after(() => { drive.signedIn = was; delete globalThis.localStorage; });
+  drive.signedIn = () => true;
+  loadBoard({ title: 'Mine', items: [] });
+  setKeepAll(false);
+  const no = askedPerson(t, 'ask-cancel');
+  initAppearanceControls({ CONTROLS: [] });
+  const turnOn = { changes: [{ id: 'opt-cloud-all', value: 'true' }] };
+  assert.equal((await no.run('change_settings', turnOn)).isError, true);
+  assert.equal(no.asked.length, 1);
+  assert.match(no.asked[0], /keep all your boards in Google Drive/);
+  assert.equal(keepAll(), false);
+  const yes = askedPerson(t, 'ask-go');
+  assert.ok(!(await yes.run('change_settings', turnOn)).isError);
+  assert.equal(yes.asked.length, 1);
+  assert.equal(keepAll(), true);
+});
+
+test('the question before an undo says how many steps it takes back', async t => {
+  loadBoard({ title: 'Undo', items: [] });
+  for (const n of [1, 2, 3]) addItems([{ type: 'note', w: 160, h: 160, x: n * 400, y: 0, meta: { text: `n${n}` } }], `Add ${n}`);
+  const { asked, run } = askedPerson(t, 'ask-go');
+  await run('undo', { steps: 1 });
+  assert.match(asked[0], /undo your work: The next step/);
+  await run('undo', { steps: 50 });
+  assert.match(asked[1], /It takes back 2 steps\. The next step/);
+  assert.equal(asked.length, 2);
+  assert.equal(board.items.filter(it => it.type === 'note').length, 0);
 });
 
 test('one call is one undo step and one step of the history', () => {

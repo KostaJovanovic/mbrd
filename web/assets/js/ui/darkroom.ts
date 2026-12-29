@@ -13,7 +13,7 @@ import { assetURL } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
 import { cutout, matteAvailable } from '../canvas/matte.ts';
 import { surface } from '../canvas/surface.ts';
-import { capturePointerSafely } from '../util.ts';
+import { capturePointerSafely, markClosed } from '../util.ts';
 import { ask } from './dialog.ts';
 
 /** The crop rectangle, as fractions of the source. */
@@ -174,7 +174,15 @@ export function initDarkroom() {
   frame?.addEventListener('pointerdown', onGrab);
   document.getElementById('darkroom-close')?.addEventListener('click', () => void leave());
   document.getElementById('darkroom-cancel')?.addEventListener('click', () => void leave());
-  // Escape: the browser's cancel, held back while there is something to lose.
+  // Escape is taken at keydown: the browser lets a page refuse `cancel` once a
+  // press or click only, so the third Escape would close over the edits.
+  dlg.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    markClosed(e);
+    void leave();
+  });
+  // Android's Back, held back while there is something to lose.
   dlg.addEventListener('cancel', e => {
     if (!edited()) return;
     e.preventDefault();

@@ -62,11 +62,16 @@ const sayReady = (text = 'New version ready. It loads when you pause') => toast(
  * that, since a check that answers nothing looks like a button that does nothing.
  */
 export async function checkWebUpdate(): Promise<void> {
-  if (waiting) { sayReady(); return; }
+  await findUpdate();
+}
+
+/** The check, and whether a new version is on its way. */
+async function findUpdate(): Promise<boolean> {
+  if (waiting) { sayReady(); return true; }
   const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => undefined);
   if (!reg) {
     toast('This page cannot update itself. Reload it for the newest mbrd.');
-    return;
+    return false;
   }
   toast('Checking for a newer version of mbrd.');
   asked = true;
@@ -74,11 +79,12 @@ export async function checkWebUpdate(): Promise<void> {
     await reg.update();
   } catch (err) {
     toast(`mbrd could not check for updates: ${err instanceof Error ? err.message : String(err)}`, 'error');
-    return;
+    return false;
   }
   // Found: watch() says when it holds the whole shell.
-  if (reg.installing || reg.waiting || waiting) return;
+  if (reg.installing || reg.waiting || waiting) return true;
   toast('mbrd is up to date');
+  return false;
 }
 
 /** Reload into the next version the moment it holds the shell, not at a pause. */
@@ -92,13 +98,16 @@ let reloadWhenReady = false;
 export async function updateWebNow(): Promise<void> {
   reloadWhenReady = true;
   if (waiting) { void deps?.restart({ quiet: false }); return; }
-  await checkWebUpdate();
+  // None: one found later, in the middle of work, waits for a pause as any does.
+  if (!await findUpdate()) reloadWhenReady = false;
 }
 
 /** A worker that may become a new version. Silent unless asked for, and always on the first install, which replaces nothing. */
 function watch(fresh: ServiceWorker | null) {
   if (!fresh) return;
   const ready = () => {
+    // Its download failed: the reload asked for went with it.
+    if (fresh.state === 'redundant') reloadWhenReady = false;
     if (waiting || !navigator.serviceWorker.controller) return;
     if (fresh.state !== 'installed' && fresh.state !== 'activated') return;
     waiting = setInterval(() => { void apply(); }, POLL_MS);

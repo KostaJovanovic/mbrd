@@ -5,7 +5,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { workCounts } from '../web/assets/js/optimize/ui.ts';
+import { freeOriginals, workCounts } from '../web/assets/js/optimize/ui.ts';
+import { addItems, swapAssets, timelineHashes } from '../web/assets/js/state.ts';
+import { getAsset, putAsset } from '../web/assets/js/storage/assets.ts';
+import { hash } from './helpers.js';
+
+test('discarding the originals frees them, though the history named them', () => {
+  const [old, small] = [hash('old'), hash('small')];
+  for (const h of [old, small]) putAsset(h, new Blob([h]));
+  const [card] = addItems([{ type: 'image', w: 200, h: 200, name: 'x.png', asset: { hash: old } }]);
+  swapAssets([{ id: card.id, asset: small }]);
+  assert.equal(freeOriginals(), 1);
+  assert.equal(getAsset(old), undefined);
+  assert.ok(getAsset(small));
+  assert.equal(timelineHashes().has(old), false);
+});
 
 const plan = (over = {}) => ({
   pictures: [], sounds: [], clips: [], skipped: [], empty: [],

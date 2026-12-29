@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filesFrom, MAX_FILES } from '../web/assets/js/import/drop.ts';
+import { filesFrom, importFiles, MAX_FILES } from '../web/assets/js/import/drop.ts';
+import { IMPORT_LIMITS } from '../web/assets/js/import/budget.ts';
+import { setRiskPrompt, resetConsent } from '../web/assets/js/consent.ts';
 
 /** A FileSystemFileEntry, as much of one as the walk actually asks about. */
 const fileEntry = name => ({
@@ -61,6 +63,38 @@ test('a dropped folder spreads its own files, and each folder in it is one card'
   // An empty folder lands as nothing, and paths are below the card's folder.
   assert.deepEqual(got.folders.map(f => [f.name, f.entries.map(e => e.path)]), [['raw', ['b.jpg', 'x/c.jpg']]]);
   assert.equal(got.fromFolder, true);
+});
+
+/** A text file that says it is `size` big, or whose bytes cannot be read. */
+function textFile(name, { size, broken = false } = {}) {
+  const file = new File([`words of ${name}`], name, { type: 'text/plain' });
+  if (size) Object.defineProperty(file, 'size', { value: size });
+  if (broken) {
+    const no = () => { throw new DOMException('gone', 'NotReadableError'); };
+    for (const key of ['arrayBuffer', 'slice', 'stream', 'text']) Object.defineProperty(file, key, { value: no });
+  }
+  return { path: name, file };
+}
+
+test('one file that cannot be read does not take its folder card with it', async () => {
+  const folderOf = entries => importFiles([{ name: 'raw', entries }], { x: 0, y: 0 });
+  const [card] = await folderOf([textFile('a.txt'), textFile('b.txt', { broken: true })]);
+  assert.deepEqual(card.meta.files.map(f => f.path), ['a.txt']);
+  assert.deepEqual(await folderOf([textFile('c.txt', { broken: true })]), [], 'nothing readable is no card');
+});
+
+test('a folder card is asked about at the size of its files together', async () => {
+  const asked = [];
+  setRiskPrompt(async opts => { asked.push(opts); return 'no'; });
+  try {
+    const third = IMPORT_LIMITS.batchBytes * 0.4;
+    const big = ['a.txt', 'b.txt', 'c.txt'].map(name => textFile(name, { size: third }));
+    assert.deepEqual(await importFiles([{ name: 'raw', entries: big }], { x: 0, y: 0 }), []);
+    assert.equal(asked.length, 1);
+  } finally {
+    setRiskPrompt(null);
+    resetConsent();
+  }
 });
 
 test('a folder walked past the cap says so', async () => {

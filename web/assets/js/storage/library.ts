@@ -18,6 +18,8 @@ export type LibraryEntry = {
    *  Without one the packed blob is the only copy. Never both — two copies
    *  diverge on first write and there's no way to pick which is right. */
   path?: string,
+  /** When that file was written, for a board brought in under an older `at`. */
+  written?: number,
 };
 
 /** Shelf index, newest first. Stored in kv — the switcher never unpacks a board. */
@@ -41,7 +43,7 @@ export async function hasLibraryBoard(id: string) {
 
 /** Store a board on the shelf. Existing id is overwritten in place. */
 export async function putLibraryBoard(
-  id: string, blob: Blob | null, { title, at, thumb, path }: Partial<Omit<LibraryEntry, 'id'>>,
+  id: string, blob: Blob | null, { title, at, thumb, path, written }: Partial<Omit<LibraryEntry, 'id'>>,
 ) {
   // Serialised: two stashes would race the index and orphan a blob (two stores,
   // so no one transaction). sweepLibrary() clears a half-finished write.
@@ -58,6 +60,7 @@ export async function putLibraryBoard(
     };
     // Absent (not undefined) so `'path' in entry` is unambiguous.
     if (path) entry.path = path;
+    if (written) entry.written = written;
     rest.push(entry);
     try {
       await writeIndex(rest);
@@ -101,16 +104,19 @@ const queue = serial();
 const inTurn = <T>(work: () => Promise<T>) => queue(() => acrossTabs('mbrd-library', work));
 
 /** Orphan blobs and snapshots of gone boards (keys only). Run after a shelving,
- *  when the board just filed has its row. */
+ *  when the board just filed has its row. In turn: another tab filing between the
+ *  two reads would have its blob taken for an orphan. */
 export async function sweepLibrary() {
-  const known = new Set((await libraryIndex()).map(e => e.id));
-  const keys = await idbKeys(STORE);
-  const orphans = keys.filter(k => typeof k === 'string' && !known.has(snapshotBoard(k) ?? k));
-  if (orphans.length) {
-    // SAFETY: filter above already narrowed to strings.
-    await idbDelMany(STORE, orphans as string[]);
-  }
-  return orphans.length;
+  return inTurn(async () => {
+    const known = new Set((await libraryIndex()).map(e => e.id));
+    const keys = await idbKeys(STORE);
+    const orphans = keys.filter(k => typeof k === 'string' && !known.has(snapshotBoard(k) ?? k));
+    if (orphans.length) {
+      // SAFETY: filter above already narrowed to strings.
+      await idbDelMany(STORE, orphans as string[]);
+    }
+    return orphans.length;
+  });
 }
 
 /** The packed blob for a board, or null if the shelf has no such id. */

@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * The home screen widget: one board's picture, and a tap opens the board. Which
  * board is MbrdWidgetPick's to ask, kept by widget id as its file name, or as ""
- * for whichever was written last. Drawn by MbrdHome when a board changes.
+ * for whichever was opened last. Drawn by MbrdHome when a board changes.
  */
 public class MbrdWidget extends AppWidgetProvider {
 

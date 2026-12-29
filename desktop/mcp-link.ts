@@ -12,7 +12,7 @@ import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import { writeAtomic } from './atomic.mts';
-import { vouchPicked } from './files.ts';
+import { vouch, vouchPicked } from './files.ts';
 import { log } from './log.ts';
 import { readable, writable } from './mcp-paths.mts';
 import { lineReader } from './mcp-protocol.mts';
@@ -28,7 +28,7 @@ type Shell = {
   /** Whether this is a board's page, in any window. */
   isBoard: (contents: WebContents) => boolean,
   window: () => BrowserWindow | null,
-  /** Bring the board up: a window where there is none, and the board in place of /patch. */
+  /** Bring the board up: a window where there is none. */
   show: () => void,
 };
 
@@ -147,8 +147,13 @@ let count = 0;
 const asked = new Map<string, (answer: McpAnswer) => void>();
 const refusal = (words: string): McpAnswer => ({ content: [{ type: 'text', text: words }], isError: true });
 
+/** Cancelled before the page had them: their files are being read, or mbrd is starting. */
+const cancelled = new Set<string>();
+
 function cancel(id: string | undefined): void {
-  if (id && asked.has(id)) shell.board()?.send('mcp:cancel', id);
+  if (!id) return;
+  if (asked.has(id)) shell.board()?.send('mcp:cancel', id);
+  else cancelled.add(id);
 }
 
 async function answer(id: string, name: unknown, args: unknown): Promise<McpAnswer> {
@@ -161,6 +166,7 @@ async function answer(id: string, name: unknown, args: unknown): Promise<McpAnsw
     const files = await readAll(tool.name, checked);
     const to = tool.name === 'export_board' ? await exportTo(checked) : null;
     const got = await ask({ id, tool: tool.name, args: checked, files, exists: !!to?.exists });
+    if (!got.isError) for (const file of Object.values(files)) if (file.path) vouchPicked(file.path);
     if (!got.file) return got;
     const saved = await save(got.file, to);
     log('info', 'saved an export for an AI app', { path: saved });
@@ -168,6 +174,8 @@ async function answer(id: string, name: unknown, args: unknown): Promise<McpAnsw
   } catch (err) {
     log('warn', 'an AI app’s call failed', { tool: tool.name, err: String(err) });
     return refusal(err instanceof Error ? err.message : String(err));
+  } finally {
+    cancelled.delete(id);
   }
 }
 
@@ -187,9 +195,10 @@ async function readAll(tool: string, args: Record<string, unknown>): Promise<Mcp
     // Copy: `.buffer` of a pooled Buffer holds other data too.
     const data = new Uint8Array(raw).buffer;
     files[path] = { name: basename(real), data };
-    // A board that is opened is saved back to its own file, as one opened by hand.
+    // A board that is opened is saved back to its own file, as one opened by
+    // hand. In later runs too only once it did open (answer()).
     if (opening && args.merge !== true) {
-      vouchPicked(real);
+      vouch(real);
       files[path].path = real;
     }
   }
@@ -245,6 +254,7 @@ function pageReady(): Promise<void> {
 
 async function ask(call: McpCall): Promise<McpAnswer> {
   await pageReady();
+  if (cancelled.has(call.id)) throw new Error('cancelled');
   const board = shell.board();
   if (!board) throw new Error('mbrd was closed.');
   return new Promise(resolve => {

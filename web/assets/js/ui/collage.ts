@@ -27,7 +27,7 @@ type Sheet = keyof typeof PIECE_SHEETS;
 const MIXED = 'mixed', NONE = 'none', OWN = 'own', PICKED = 'picked', GROUP = 'group-';
 
 /** What the pop-up and the page each do their own way. */
-export type CollageHost = {
+type CollageHost = {
   /** The last button's work, on the picture as it is being written, and what makes it again. */
   finish(file: Promise<File>, recipe: Recipe): Promise<void>;
 };

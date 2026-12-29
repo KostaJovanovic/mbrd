@@ -11,7 +11,7 @@ import { refenceArrivals } from './fences.ts';
 import { fitBoardMode } from './layout.ts';
 import { cardlessHashes, heldHashes, isRecord, extOf } from './util.ts';
 // emptyTrash() rewrites the ledger's copies via this.
-import { rewriteRecorded } from './timeline.ts';
+import { rewriteRecorded, timelineHashes } from './timeline.ts';
 import { clippedItems } from './clipboard.ts';
 import { docItems, otherLevels } from './board-tree.ts';
 
@@ -96,7 +96,8 @@ function clipMetaOf(meta: Item['meta']): Item['meta'] {
  * follows. False if `out` is not on the board (stale replay).
  */
 function swapItem(out: Item, into: Item): boolean {
-  const at = board.items.indexOf(out);
+  // By id: a combined edit from another device replaces the objects.
+  const at = board.items.findIndex(it => it.id === out.id);
   if (at < 0) return false;
   board.items.splice(at, 1, into);
   if (selection.delete(out.id)) selection.add(into.id);
@@ -400,6 +401,8 @@ export function emptyTrash() {
   // picture this bin let go of may still be on a card a level up or down.
   for (const doc of otherLevels()) {
     for (const hash of cardlessHashes(doc)) kept.add(hash);
+    // And what its history can bring back, as in boardHashes() (storage/mbrd.ts).
+    for (const hash of timelineHashes(doc.timeline ?? null)) kept.add(hash);
     for (const it of docItems(doc)) for (const hash of allHashes(it)) kept.add(hash);
   }
   const doomed = new Set<string>();

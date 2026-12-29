@@ -12,7 +12,7 @@ import {
 import type { Block, Doc, Edit, ListKind, Level, MarkKey, Marks, Match, OutlineEntry, Pos, Run, SceneEl } from './model.ts';
 import { parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
 import {
-  parseFountain, serializeFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
+  parseFountain, serializeFountain, pasteFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
   screenStats, ELEMENTS, CAPS,
 } from './fountain.ts';
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
@@ -592,11 +592,13 @@ export function mountEditor(opts: EditorOptions): Editor {
   const charLen = (text: string, o: number, back: boolean): number => {
     // Firefox before 125 has no Segmenter; a code point is the fallback.
     if (typeof Intl.Segmenter === 'function') {
-      const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)];
-      for (const s of parts) {
-        const end = s.index + s.segment.length;
-        if (back ? end === o : s.index === o) return s.segment.length;
-        if (back ? end > o : s.index > o) break;
+      // Only the text round the caret: a file of one long line is slow to segment whole.
+      const from = Math.max(0, o - 64);
+      for (const s of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text.slice(from, o + 64))) {
+        const start = from + s.index;
+        const end = start + s.segment.length;
+        if (back ? end === o : start === o) return s.segment.length;
+        if (back ? end > o : start > o) break;
       }
     }
     const cp = back ? text.codePointAt(o - 2) : text.codePointAt(o);
@@ -802,7 +804,8 @@ export function mountEditor(opts: EditorOptions): Editor {
     const text = raw?.replace(/\r\n?/g, '\n');
     if (!text) return;
     const [a, z] = range();
-    if (plain || doc.blocks[a.b]?.kind === 'code') apply(insertText(doc, a, z, text), 'paste');
+    if (screen && text.includes('\n')) apply(pasteFountain(doc, a, z, text), 'paste');
+    else if (plain || doc.blocks[a.b]?.kind === 'code') apply(insertText(doc, a, z, text), 'paste');
     else apply(insertBlocks(doc, a, z, parseMarkdown(text).blocks), 'paste');
     settle();
   };
@@ -814,6 +817,9 @@ export function mountEditor(opts: EditorOptions): Editor {
   /** The selection as the file will say it, or '' when nothing is selected. */
   const selected = () => {
     const [a, z] = range();
+    const b = doc.blocks[a.b];
+    // Part of one line of a script, or of one block of code, is its bare words.
+    if (a.b === z.b && (screen || b.kind === 'code') && z.o - a.o < blockLen(b)) return blockText(b).slice(a.o, z.o);
     return samePos(a, z) ? '' : write(sliceDoc(doc, a, z));
   };
   /** The clipboard gets the selection's Markdown, which is what the file will say. */

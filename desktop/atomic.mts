@@ -117,6 +117,13 @@ export async function sweepTemps(dir: string, suffix: string, now: number): Prom
   return gone;
 }
 
+/** When a folder or anything directly in it last changed. A program that saves
+ *  a file in place leaves the folder's own time as it was. */
+export async function lastChange(dir: string): Promise<number> {
+  const paths = [dir, ...(await readdir(dir)).map(name => join(dir, name))];
+  return Math.max(...await Promise.all(paths.map(async path => (await stat(path)).mtimeMs)));
+}
+
 /** Windows cannot open a folder for a flush, and NTFS journals the rename. */
 async function syncFolder(dir: string): Promise<void> {
   if (process.platform === 'win32') return;

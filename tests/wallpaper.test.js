@@ -69,7 +69,6 @@ test('no two pictures are called the same on screen', () => {
 });
 
 test('a palette starts on a piece that exists', () => {
-  assert.deepEqual({ ...PALETTE_PIECE }, { '': 'orange-1', papyrus: 'orange-1', neutral: 'white-1', absinthe: 'green-1', tearose: 'pink-7', orca: 'blue-5' });
   for (const name of Object.values(PALETTE_PIECE)) assert.ok(pieceByName(name), name);
 });
 

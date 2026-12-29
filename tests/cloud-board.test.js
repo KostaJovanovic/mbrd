@@ -493,6 +493,19 @@ test('in the boards folder a newer copy goes into the same file, and is not trus
   setPlatform(null);
 });
 
+test('the originals an Optimize keeps for Undo are not named in the copy in Drive', async () => {
+  // Nothing sends their bytes once no step names them, and the next device then
+  // opens a board with holes, which saves nothing.
+  const [card] = addItems([{ type: 'image', w: 90, h: 90, name: 'small', asset: null, meta: { was: 'c'.repeat(64), wasCover: 'd'.repeat(64) } }]);
+  assert.equal((await pushBoardToCloud()).ok, true);
+  const { folder } = await syncFor(await currentBoardId());
+  const [file] = [...drive.files.values()].filter(f => f.parent === folder && f.name === 'board.json');
+  const { items } = JSON.parse(await file.blob.text());
+  const { meta } = items.find(i => i.id === card.id);
+  assert.equal(meta.was ?? meta.wasCover, undefined);
+  assert.equal(byId(card.id).meta.was, 'c'.repeat(64), 'and the board here keeps them');
+});
+
 test('deleting the copy in Drive takes it off the list and forgets it', async () => {
   await startSyncingBoard();
   const id = await currentBoardId();

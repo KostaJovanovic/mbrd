@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   board, addItems, removeItems, emptyTrash, setAssetPurge, undo, cutItems, pasteItems,
-  setSetting, loadBoard,
+  setSetting, loadBoard, putInNewBoard, childOf, enterBoard, leaveBoard,
 } from '../web/assets/js/state.ts';
 import { serializeTimeline, timelineHashes } from '../web/assets/js/timeline.ts';
 import { fresh } from './state-fixtures.js';
@@ -52,6 +52,19 @@ test('emptying the bin deletes the files it was holding', () => {
 
   assert.equal(board.trash.length, 0);
   assert.equal(store.has(HASH), false, 'the bytes should be gone from the registry');
+});
+
+test('a picture the board above can still undo back to is kept', () => {
+  const { store } = fakeRegistry();
+  const [a] = addItems([pic(), pic(OTHER)]);
+  const card = putInNewBoard([a.id]);
+  assert.ok(enterBoard(childOf(card)));
+  removeItems(board.items.map(i => i.id));
+  emptyTrash();
+  assert.equal(store.has(HASH), true, 'only the history of the board above names it');
+  assert.ok(leaveBoard());
+  undo();
+  assert.ok(board.items.some(i => i.asset?.hash === HASH));
 });
 
 test('what is left is a tombstone carrying the name, the kind and the size', () => {

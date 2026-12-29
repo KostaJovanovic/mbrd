@@ -4,7 +4,9 @@
 // read. DOM-free.
 
 import { unwrap } from './markdown.ts';
-import { runsText, splitBlock, blockLen, ordered, samePos, isText } from './model.ts';
+import {
+  runsText, splitBlock, blockLen, ordered, samePos, isText, insertText, insertBlocks, deleteRange, cutRuns, tidy,
+} from './model.ts';
 import type { Block, Doc, Edit, Pos, Run, SceneEl, Screen } from './model.ts';
 
 /** The line each block was read from. Absent for a block an edit made. */
@@ -135,6 +137,9 @@ export function parseFountain(src: string): Doc {
 // Writing
 // ---------------------------------------------------------------------------
 
+/** A line emptied and left is not a line of the script. */
+const unwritten = (b: Block) => !SOURCE.has(b) && isText(b) && !runsText(b.runs);
+
 /**
  * One edited line as Fountain, with a forcing mark only where the element
  * would not be recognised without it - where it is, and where the lines round
@@ -146,7 +151,9 @@ function lineOf(blocks: Block[], n: number): string {
   if (b.kind === 'raw') return b.text;
   if (b.kind !== 'sp') return isText(b) ? runsText(b.runs) : '';
   const t = runsText(b.runs);
-  const next = blocks[n + 1];
+  let under = n + 1;
+  while (blocks[under] && unwritten(blocks[under])) under++;
+  const next = blocks[under];
   // The line under this one is written straight after it, in the same paragraph.
   const joined = !!next && !next.before.length;
   const opens = n === 0 || b.before.length > 0;
@@ -178,10 +185,8 @@ function lineOf(blocks: Block[], n: number): string {
 export function serializeFountain(doc: Doc): string {
   const out: string[] = [];
   doc.blocks.forEach((b, n) => {
-    const src = SOURCE.get(b);
-    // A line emptied and left is not a line of the script.
-    if (src === undefined && isText(b) && !runsText(b.runs)) return;
-    out.push(...b.before, ...(src ?? lineOf(doc.blocks, n)).split('\n'));
+    if (unwritten(b)) return;
+    out.push(...b.before, ...(SOURCE.get(b) ?? lineOf(doc.blocks, n)).split('\n'));
   });
   out.push(...doc.tail);
   return (doc.bom ? '﻿' : '') + out.join(doc.eol);
@@ -290,7 +295,49 @@ export function screenEnter(doc: Doc, from: Pos, to: Pos, soft: boolean): Edit {
 }
 
 /**
- * A screenplay formatting itself as it is typed: `INT. ` or `EXT. ` opening an
+ * Several lines pasted over the selection, each read as the element it is
+ * rather than taking the kind of the line it lands in. Lines pasted into a
+ * speech are read as speech. A piece of the same element as the line it is
+ * pasted into joins its halves.
+ */
+export function pasteFountain(doc: Doc, from: Pos, to: Pos, text: string): Edit {
+  if (!text.trim()) return insertText(doc, from, to, text);
+  const cut = deleteRange(doc, from, to);
+  const at = cut.from;
+  const b = cut.doc.blocks[at.b];
+  // The blank line in front keeps `Word: ...` from being read as a title page, which only a script's first line opens.
+  if (b?.kind !== 'sp') return insertBlocks(cut.doc, at, at, parseFountain('\n' + text).blocks);
+  const [l, r] = cutRuns(b.runs, at.o);
+  const speech = SPEECH.has(b.el) && !SCENE.test(text);
+  const piece = parseFountain((speech ? '@X\n' : at.b || l.length ? '\n' : '') + text).blocks.slice(speech ? 1 : 0);
+  const same = (x: Block): x is Screen => x.kind === 'sp' && x.el === b.el;
+  const gap = /^[ \t]*\n/.test(text);
+  const first = piece[0];
+  if (l.length && !gap && same(first)) piece[0] = { ...b, runs: tidy([...l, ...first.runs]) };
+  else {
+    const prev = l.length ? b : cut.doc.blocks[at.b - 1];
+    if (!gap && first.kind === 'sp' && inSpeech(prev, first.el)) first.before = [];
+    else if (l.length || (at.b && !b.before.length && !same(first))) first.before = [''];
+    else first.before = b.before;
+    if (l.length) piece.unshift({ ...b, runs: l });
+  }
+  const last = piece[piece.length - 1];
+  const end = { b: at.b + piece.length - 1, o: blockLen(last) };
+  if (r.length) {
+    if (same(last) && !text.endsWith('\n')) piece[piece.length - 1] = { ...last, runs: tidy([...last.runs, ...r]) };
+    else {
+      const joined = inSpeech(last, b.el);
+      // Words of a speech with no speech above them are what the file would say they are: action.
+      piece.push({ ...b, el: SPEECH.has(b.el) && !joined ? 'action' : b.el, before: joined ? [] : [''], runs: r });
+    }
+  }
+  const blocks = cut.doc.blocks.slice();
+  blocks.splice(at.b, 1, ...piece);
+  return { doc: { ...cut.doc, blocks }, from: end, to: end };
+}
+
+/**
+ * A screenplay formatting itself as it is typed:`INT. ` or `EXT. ` opening an
  * action line makes it a scene heading, and `(` on an empty dialogue line a
  * parenthetical. Null when what was typed is neither.
  */

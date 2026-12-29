@@ -16,7 +16,7 @@ import { menuButton, openAnchored, type MenuEntry } from './menu.ts';
 import { cutOut, keepCut, keepEdit, pickPictures, sayUncut, type Source } from './wallpaper-cut.ts';
 
 /** What the app and the page each do their own way. */
-export type CutHost = {
+type CutHost = {
   letters(ids: readonly string[]): void;
   /** Only where there is a board, and named by what it would do now: '' where no wallpaper is drawn. */
   wallpaper?: { label(): string, use(ids: readonly string[]): Promise<void> };

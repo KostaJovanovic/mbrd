@@ -1,5 +1,8 @@
-// Which files in a watched folder are new (watched.ts). Pure, so the root suite
-// tests it.
+// Which files in a watched folder are new, and can be read (watched.ts). No
+// `app`, so the root suite tests it.
+
+import { stat } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export interface Watch {
   /** The board's id on this computer, and the fence on it. */
@@ -28,4 +31,20 @@ export function readWatches(text: string): Watch[] {
 export function fresh(seen: readonly string[], here: readonly string[]): { news: string[], seen: string[] } {
   const known = new Set(seen), there = new Set(here);
   return { news: here.filter(n => !known.has(n)), seen: seen.filter(n => there.has(n)) };
+}
+
+/** readFile() takes no more than this at once. */
+const READ_MAX = 2 ** 31 - 1;
+
+/** The first `most` of `names` with something in them to read. An empty file or
+ *  one too large is passed over and not waited for, or it would hold up the
+ *  rest for ever: the folder tells again when it changes. */
+export async function readable(folder: string, names: readonly string[], most: number): Promise<string[]> {
+  const found: string[] = [];
+  for (const name of names) {
+    const size = await stat(join(folder, name)).then(s => s.size, () => 0);
+    if (size && size <= READ_MAX) found.push(name);
+    if (found.length === most) break;
+  }
+  return found;
 }

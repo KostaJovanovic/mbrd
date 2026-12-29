@@ -137,7 +137,7 @@ type Cells = { left: number };
 /** Exported, with tableOf(), only for their test. */
 export const cellsFor = (): Cells => ({ left: MAX_CELLS });
 
-/** Said in place of the sheets past the document's cells. */
+/** Said in place of the rows, or the sheets, past the document's cells. */
 function cutShort(what: string) {
   const p = el('p', 'doc-missing');
   p.textContent = `The rest of this ${what} is too large to show here.`;
@@ -152,14 +152,15 @@ export function tableOf(rows: (string | null)[][], cells: Cells) {
   const t = el('table', 'doc-table');
   const wrap = el('div', 'doc-table-wrap');
   const body = el('tbody');
+  let cut = false;
   rows.forEach((row, n) => {
-    if (cells.left <= 0) return;
+    if (cells.left <= 0) { cut = true; return; }
     const tr = el('tr');
     for (const value of row) {
       // Checked per cell, not per row: a one-line .csv with millions of commas would
       // otherwise create millions of elements.
-      if (cells.left <= 0) break;
-      const cell = el(n === 0 ? 'th' : 'td');
+      if (cells.left <= 0) { cut = true; break; }
+      const cell =el(n === 0 ? 'th' : 'td');
       cell.textContent = value;
       tr.append(cell);
       cells.left--;
@@ -174,6 +175,7 @@ export function tableOf(rows: (string | null)[][], cells: Cells) {
   });
   t.append(body);
   wrap.append(t);
+  if (cut) wrap.append(cutShort('table'));
   return wrap;
 }
 
@@ -204,7 +206,7 @@ async function ooxmlText(blob: Blob, urls: string[]) {
   let images = 0;
   let n = 0;
   const cells = cellsFor();
-  for (const node of body.children) {
+  for (const node of flow(body)) {
     if (n++ > MAX_BLOCKS) break;
     if (node.localName === 'tbl') {
       list = null;
@@ -236,6 +238,38 @@ async function ooxmlText(blob: Blob, urls: string[]) {
   return frag;
 }
 
+/** What Word wraps words in without their being any less there: a tracked insertion or move, a form field. */
+const WRAPPERS = new Set(['ins', 'moveTo', 'sdt', 'sdtContent', 'smartTag']);
+
+/** The children of a node, with the wrappers' own in their place. */
+const flow = (node: Element): Element[] =>
+  [...node.children].flatMap(c => (WRAPPERS.has(c.localName) ? flow(c) : [c]));
+
+/**
+ * The words of an OOXML node: its `t` runs, with the ends of its paragraphs and
+ * its own breaks as new lines. A `tab` outside a run is a stop on the ruler.
+ */
+function ooxmlWords(node: Element): string {
+  let out = '';
+  for (const n of byLocal(node, '*')) {
+    switch (n.localName) {
+      case 't': out += n.textContent; break;
+      case 'p': if (out) out += '\n'; break;
+      case 'br': case 'cr': out += '\n'; break;
+      case 'tab': if (n.parentElement?.localName === 'r') out += '\t'; break;
+    }
+  }
+  return out;
+}
+
+/** An element's words, its new lines drawn as breaks. */
+function setLines(host: Element, text: string) {
+  text.split('\n').forEach((line, n) => {
+    if (n) host.append(document.createElement('br'));
+    if (line) host.append(line);
+  });
+}
+
 /** The list level of a paragraph, or null if it is not a list item. */
 function listLevel(p: Element) {
   const props = childOf(p, 'pPr');
@@ -261,14 +295,14 @@ function wordParagraph(p: Element, entries: Entries, rels: Rels, urls: string[],
     : 'p') as keyof HTMLElementTagNameMap;
   const block = el(tag, name === 'quote' || name === 'intensequote' ? 'doc-quote' : '');
 
-  for (const child of p.children) {
+  for (const child of flow(p)) {
     if (child.localName === 'r') {
       block.append(...wordRun(child, entries, rels, urls, mayDrawImage));
     } else if (child.localName === 'hyperlink') {
       // Address is in the relationship the id points at, but not made live -
       // shown, not offered, for a link out of someone else's document.
       const span = el('span', 'doc-link');
-      for (const r of [...child.children].filter(c => c.localName === 'r')) {
+      for (const r of flow(child).filter(c => c.localName === 'r')) {
         span.append(...wordRun(r, entries, rels, urls, mayDrawImage));
       }
       block.append(span);
@@ -339,11 +373,9 @@ function wordImage(node: Element, entries: Entries, rels: Rels, urls: string[],
 
 function wordTable(tbl: Element, cells: Cells) {
   const rows: string[][] = [];
-  for (const tr of [...tbl.children].filter(n => n.localName === 'tr')) {
+  for (const tr of flow(tbl).filter(n => n.localName === 'tr')) {
     if (cells.left <= 0) break;
-    rows.push([...tr.children]
-      .filter(n => n.localName === 'tc')
-      .map(tc => byLocal(tc, 't').map(t => t.textContent).join('')));
+    rows.push(flow(tr).filter(n => n.localName === 'tc').map(ooxmlWords));
   }
   return tableOf(rows, cells);
 }
@@ -373,10 +405,10 @@ async function ooxmlSlides(blob: Blob, urls: string[]) {
       // Each shape's text is a:p paragraphs of a:t runs. No title/body
       // distinction - "usually the first shape" isn't a rule any file states.
       for (const p of byLocal(doc, 'p')) {
-        const text = byLocal(p, 't').map(t => t.textContent).join('');
+        const text = ooxmlWords(p);
         if (!text.trim()) continue;
         const line = el('p');
-        line.textContent = text;
+        setLines(line, text);
         body.append(line);
       }
       let drawn = 0;
@@ -559,6 +591,27 @@ async function odfText(blob: Blob, urls: string[]) {
   return frag;
 }
 
+/**
+ * The words of an ODF node. A line break, a tab and a run of spaces are elements
+ * there, which textContent does not see; the file's own spacing means one space.
+ */
+function odfWords(node: Element): string {
+  let out = '';
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) out += (n.nodeValue ?? '').replace(/\s+/g, ' ');
+    if (!(n instanceof Element)) continue;
+    switch (n.localName) {
+      case 'line-break': out += '\n'; break;
+      case 'tab': out += '\t'; break;
+      // Hard ones: a page folds the ordinary kind into one.
+      case 's': out += '\u00a0'.repeat(Math.min(64, Number(n.getAttribute('text:c') || 1) || 1)); break;
+      case 'p': case 'h': out += (out.trim() ? '\n' : '') + odfWords(n); break;
+      default: out += odfWords(n);
+    }
+  }
+  return out;
+}
+
 /** How much of one document has been drawn, kept across its slides so the ceilings hold per document. */
 type Drawn = { blocks: number, images: number, cells: Cells };
 
@@ -573,13 +626,13 @@ function odfBlocks(root: Element, host: HTMLElement, entries: Entries, urls: str
           // SAFETY: same clamp reasoning as wordParagraph() - always h1..h6
           // regardless of what the outline level claims.
           const h = el(('h' + Math.min(6, Math.max(1, level))) as keyof HTMLElementTagNameMap);
-          h.textContent = child.textContent;
+          setLines(h, odfWords(child));
           into.append(h);
           break;
         }
         case 'p': {
           const p = el('p');
-          p.textContent = child.textContent;
+          setLines(p, odfWords(child));
           // A paragraph can hold a frame with a picture inside it.
           for (const image of byLocal(child, 'image')) {
             if (drawn.images++ >= MAX_IMAGES) break;
@@ -606,7 +659,7 @@ function odfBlocks(root: Element, host: HTMLElement, entries: Entries, urls: str
             if (drawn.cells.left <= 0) break;
             rows.push([...tr.children]
               .filter(c => c.localName === 'table-cell')
-              .map(c => c.textContent));
+              .map(odfWords));
           }
           into.append(tableOf(rows, drawn.cells));
           break;
@@ -642,7 +695,8 @@ async function odfSheets(blob: Blob) {
         // a trailing empty run can claim is in the thousands - capped here,
         // and the row at 4096 as the xlsx one is.
         const repeat = Math.min(64, Number(c.getAttribute('table:number-columns-repeated') || 1) || 1);
-        for (let i = 0; i < repeat && cells.length <= 4096; i++) cells.push(c.textContent);
+        const words = odfWords(c);
+        for (let i = 0; i < repeat && cells.length <= 4096; i++) cells.push(words);
       }
       // Trailing empties, which every ODF sheet has a great many of.
       while (cells.length && !cells[cells.length - 1]) cells.pop();
@@ -670,10 +724,13 @@ async function delimited(blob: Blob) {
     // `as const` so the pair is read as (delimiter, count), not two of either.
     .map(c => [c, head.split(c).length] as const)
     .sort((a, b) => b[1] - a[1])[0][0];
-  const rows = parseDelimited(text, sep).slice(0, MAX_BLOCKS);
+  const all = parseDelimited(text, sep);
+  const rows = all.slice(0, MAX_BLOCKS);
   if (!rows.length) throw new Error('That file has no rows');
   const frag = document.createDocumentFragment();
-  frag.append(tableOf(rows, cellsFor()));
+  const cells = cellsFor();
+  frag.append(tableOf(rows, cells));
+  if (all.length > rows.length && cells.left > 0) frag.append(cutShort('table'));
   return frag;
 }
 

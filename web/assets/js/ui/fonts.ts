@@ -649,8 +649,15 @@ async function runAddFontFiles(files: Iterable<File>) {
 }
 
 /** Make the registered set match the board, removals included, or the last
- *  board's faces stay in the menus. */
-async function syncFonts() {
+ *  board's faces stay in the menus. One run after another: two at once load a
+ *  face twice, and the copy not remembered never leaves the page. */
+let fontSyncQueue = Promise.resolve();
+function syncFonts() {
+  fontSyncQueue = fontSyncQueue.then(runSyncFonts, runSyncFonts);
+  return fontSyncQueue;
+}
+
+async function runSyncFonts() {
   const want = fontList();
   const keep = new Set(want.map(f => f.hash));
   for (const hash of [...live.keys()]) {

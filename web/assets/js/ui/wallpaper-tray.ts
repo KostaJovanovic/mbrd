@@ -85,7 +85,7 @@ async function ownTiles() {
 let filling = 0;
 
 /** The tiles of the kind chosen. Asked for again when the box of one's own changes. */
-export function fillTray() {
+function fillTray() {
   drawTabs();
   fill().catch((err: unknown) => { console.error(err); });
 }

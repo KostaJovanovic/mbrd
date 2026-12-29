@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { insertText, deleteRange, outlineOf, wordCount } from '../web/assets/js/ui/editor/model.ts';
 import {
   parseFountain, serializeFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
-  nextElement, screenStats, sp,
+  nextElement, screenStats, sp, pasteFountain,
 } from '../web/assets/js/ui/editor/fountain.ts';
 import { keepsLocked } from '../web/assets/js/ui/editor/vomit.ts';
 
@@ -106,6 +106,44 @@ test('fountain: an edit rewrites only the line it touched', () => {
   const e = insertText(doc, at(5, 10), at(5, 10), ' again');
   const out = serializeFountain(e.doc);
   assert.equal(out, SCRIPT.replace('Not again.', 'Not again. again'));
+});
+
+test('fountain: lines cut and pasted back are the script they were', () => {
+  const src = 'INT. BARN - DAY\n\nHay.\n\nINT. HOUSE - DAY\n\nJohn walks in.\n\nJOHN SMITH\n(quietly)\nHello there.\nFriend.\n\nHe leaves.\n';
+  const doc = parseFountain(src);
+  const text = 'INT. HOUSE - DAY\n\nJohn walks in.\n\nJOHN SMITH\n(quietly)\nHello there.';
+  const cut = deleteRange(doc, at(2, 0), at(6, 12));
+  const back = pasteFountain(cut.doc, cut.from, cut.to, text);
+  assert.equal(serializeFountain(back.doc), src);
+  assert.deepEqual(els(back.doc), els(doc));
+  assert.deepEqual(back.from, at(6, 12));
+  // Two lines of a speech stay speech.
+  const said = deleteRange(doc, at(6, 0), at(7, 7));
+  const spoken = pasteFountain(said.doc, said.from, said.to, 'Hello there.\nFriend.');
+  assert.equal(serializeFountain(spoken.doc), src);
+  assert.deepEqual(els(spoken.doc), els(doc));
+});
+
+test('fountain: a paste in the middle of a line reads back as what it shows', () => {
+  const doc = parseFountain('INT. BARN\n\nHay falls.\n\nMARA\nHello there.\n');
+  const pasted = (p, text) => {
+    const e = pasteFountain(doc, p, p, text);
+    const file = serializeFountain(e.doc);
+    assert.deepEqual(els(parseFountain(file)), els(e.doc), file);
+    return file;
+  };
+  assert.equal(pasted(at(1, 4), 'one\ntwo'), 'INT. BARN\n\nHay one\ntwofalls.\n\nMARA\nHello there.\n');
+  assert.equal(pasted(at(1, 4), 'TOM\nHi.'), 'INT. BARN\n\nHay \n\nTOM\nHi.\n\nfalls.\n\nMARA\nHello there.\n');
+  assert.equal(pasted(at(3, 6), 'one\ntwo'), 'INT. BARN\n\nHay falls.\n\nMARA\nHello one\ntwothere.\n');
+  assert.equal(pasted(at(3, 6), 'EXT. SEA\n\nWaves.'), 'INT. BARN\n\nHay falls.\n\nMARA\nHello \n\nEXT. SEA\n\nWaves.\n\nthere.\n');
+  assert.equal(pasted(at(1, 0), 'Note: this\nis words.\n'), 'INT. BARN\n\nNote: this\nis words.\n\nHay falls.\n\nMARA\nHello there.\n');
+});
+
+test('fountain: a name left with an empty line of dialogue is still a name', () => {
+  let e = screenEnter(parseFountain('INT. HALL\n\nMARA'), at(1, 4), at(1, 4), false);
+  assert.equal(els(parseFountain(serializeFountain(e.doc)))[1], 'character');
+  e = insertText(e.doc, e.from, e.from, 'Hi.');
+  assert.equal(serializeFountain(e.doc), 'INT. HALL\n\nMARA\nHi.');
 });
 
 test('fountain: Enter opens the element that comes next', () => {

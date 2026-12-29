@@ -56,15 +56,16 @@ export function children(paths: string[], prefix = ''): Child[] {
 }
 
 /** Every file, by `name`'s extension. A path written twice keeps the last bytes
- *  (a TAR update) in its first place. */
-export async function readArchive(file: Blob, name: string, lift = false): Promise<ArchiveFile[]> {
+ *  (a TAR update) in its first place. A ZIP unpacks only what is under `prefix`;
+ *  the other kinds may answer with more. */
+export async function readArchive(file: Blob, name: string, lift = false, prefix = ''): Promise<ArchiveFile[]> {
   if (!lift && file.size > LIMITS.archive) {
     throw oversize('archive-bytes',
       `This archive is ${mb(file.size)}, past the ${mb(LIMITS.archive)} one is normally opened at.`);
   }
   const ext = extOf(name);
   let files: ArchiveFile[];
-  if (ext === 'zip') files = await readZipFiles(file, name, lift);
+  if (ext === 'zip') files = await readZipFiles(file, name, lift, prefix);
   else if (ext === 'tar') files = await readTar(file, lift);
   else if (ext === 'gz' || ext === 'tgz') files = await readGzip(file, name, lift);
   else if (ext === '7z' || ext === 'rar') files = await readLibarchive(file, name, lift);
@@ -77,9 +78,10 @@ export async function readArchive(file: Blob, name: string, lift = false): Promi
   return [...kept].map(([path, data]) => ({ path, data }));
 }
 
-async function readZipFiles(file: Blob, name: string, lift: boolean): Promise<ArchiveFile[]> {
+async function readZipFiles(file: Blob, name: string, lift: boolean, prefix: string): Promise<ArchiveFile[]> {
+  const only = prefix ? (n: string) => !!cleanPath(n)?.startsWith(prefix) : undefined;
   try {
-    const entries = await readZip(file, { lift });
+    const entries = await readZip(file, { lift, only });
     return [...entries].map(([path, data]) => ({ path, data: new Blob([data]) }));
   } catch (err) {
     // Not a ceiling: libarchive may read it (ZIP64, other methods). If it cannot,

@@ -93,8 +93,10 @@ async function leaveTo(level: number) {
   try {
     flushNoteEdit();
     while (boardPath().length > Math.max(0, level)) {
-      const here = boardPath().pop();
+      const depth = boardPath().length, here = boardPath()[depth - 1];
       const thumb = await boardThumb(360, (here && windowShape.get(here)) || 0).catch(() => null);
+      // Another board was opened while the picture was taken.
+      if (boardPath().length !== depth || boardPath()[depth - 1] !== here) break;
       if (!leaveBoard(thumb)) break;
     }
   } finally {

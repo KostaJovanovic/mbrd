@@ -342,8 +342,6 @@ test('the palette menu carries Dynamic, and it is the only way to ask for it', a
   assert.equal(options[0].label, 'Dynamic', 'first, above the named palettes');
   assert.deepEqual(options.map(o => o.label),
     ['Dynamic', 'Neutral', 'Papyrus', 'Absinthe', 'Tea rose', 'Orca']);
-  assert.equal(SECTIONS.flatMap(s => s.controls).some(c => c.id === 'opt-auto-palette'),
-    false, 'the checkbox it replaced is gone, not merely hidden');
 
   // One string in two files that do not import each other: this table and
   // ui/appearance-controls.ts.

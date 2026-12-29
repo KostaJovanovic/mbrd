@@ -2,7 +2,7 @@
 // board that is not on disk yet. Run against a real temporary folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { keepBackup, folderFor, moveBackups, INTERVAL_MS, KEEP } from '../desktop/backups.mts';
@@ -28,6 +28,22 @@ test('one copy per interval, however often it saves', () => scratch(async dir =>
   await utimes(first, (t0 - INTERVAL_MS - 1) / 1000, (t0 - INTERVAL_MS - 1) / 1000);
   assert.ok(await keepBackup(board, into, t0 + 2000), 'past the interval');
   assert.equal((await readdir(folderFor(into, board))).length, 2);
+}));
+
+test('the interval counts from the copy, not from the board\'s own time', () => scratch(async dir => {
+  const board = join(dir, 'Kitchen.mbrd');
+  const into = join(dir, 'backups');
+  await writeFile(board, 'one');
+  const now = Date.now(), before = (now - 2 * 60 * 60 * 1000) / 1000;
+  await utimes(board, before, before);
+  // Left by a copy that was killed two hours ago.
+  const torn = join(folderFor(into, board), '2026-01-01T00-00-00-000Z.mbrd-tmp');
+  await mkdir(folderFor(into, board), { recursive: true });
+  await writeFile(torn, 'on');
+  await utimes(torn, before, before);
+  assert.ok(await keepBackup(board, into, now));
+  assert.equal(await keepBackup(board, into, now + 60_000), null, 'a minute later');
+  assert.equal((await readdir(folderFor(into, board))).length, 1);
 }));
 
 test('only the newest KEEP stay', () => scratch(async dir => {

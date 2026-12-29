@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 
 const main = readFileSync(join(import.meta.dirname, '..', 'desktop', 'main.ts'), 'utf8');
@@ -22,9 +23,35 @@ test('Ctrl+R and View > Reload save the board before they reload it', () => {
   assert.ok(fn, 'no reloadBoard');
   assert.match(fn[0], /flushBoard\(wc\)\.then\([\s\S]*wc\.reload\(\)/);
   const bare = [...main.matchAll(/\bwc\.reload\(\)/g)].length;
-  assert.equal(bare, 2, 'wc.reload() belongs in reloadBoard only (one for /patch, one after the flush)');
+  assert.equal(bare, 1, 'wc.reload() belongs in reloadBoard only, after the flush');
   assert.match(main, /reloadBoard\(shell\);\n {4}\}\);/);
   assert.match(main, /case 'reload': reloadBoard\(shell\)/);
+});
+
+test('a window lets go of a board it left, and not of one it is loading', () => {
+  const source = [/const fold = .*/, /const claimed = .*/, /const showing = [\s\S]*?;\n/, /function showDocument\([\s\S]*?\n\}/]
+    .map(part => part.exec(main)?.[0] ?? assert.fail(`no ${part}`)).join('\n');
+  const win = { setTitle() {} };
+  const a = { win, bar: { send() {} }, path: '', shown: null };
+  const b = { win, bar: { send() {} }, path: '', shown: null };
+  const { showing, showDocument } = new Function('shells', 'recent', 'isMac',
+    `${stripTypeScriptTypes(source)}\nreturn { showing, showDocument };`)([a, b], { noteRecent() {} }, false);
+  showDocument(a, { title: 'Trip', path: '/Trip.mbrd' });
+  assert.equal(showing('/Trip.mbrd', b), a);
+  // New Board: no file yet. Its last one is kept for a crash only.
+  showDocument(a, { title: 'Untitled board', path: null });
+  assert.equal(showing('/Trip.mbrd', b), undefined);
+  assert.equal(a.path, '/Trip.mbrd');
+  // A page that has just loaded says "no file" before it opens one.
+  a.shown = null;
+  showDocument(a, { title: 'Untitled board', path: null });
+  assert.equal(showing('/Trip.mbrd', b), a);
+});
+
+test('the other windows are written before a wipe, never after it', () => {
+  const clear = /ipcMain\.handle\('store:clear',[\s\S]*?\n {2}\}\);/.exec(main)?.[0] ?? '';
+  assert.match(clear, /flushBoard[\s\S]*return store\.clear/);
+  assert.doesNotMatch(/ipcMain\.on\('app:relaunch',[\s\S]*?\n {2}\}\);/.exec(main)[0], /flushBoard/);
 });
 
 test('a portable copy takes its data folder before the one-copy lock, which is per folder', () => {

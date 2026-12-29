@@ -13,7 +13,7 @@ import {
   board, serializeBoard, loadBoard, markDirty, isDirty, bus, isNotFoundBoard, notUsersBoard,
   isBenchBoard,
 } from '../state.ts';
-import { allAssets, getAsset, putAsset, realIds, settled } from './assets.ts';
+import { allAssets, getAsset, letGo, putAsset, realIds, settled } from './assets.ts';
 import {
   idbGet, idbSet, idbDel, idbClear, idbKeys, idbGetMany, idbSetMany, idbDelMany,
 } from './idb.ts';
@@ -134,7 +134,7 @@ function lockManager(): LockManager | null {
 }
 
 /** Whether this tab may write the slot. Without Web Locks every tab may, as before. */
-function claimSlot(): Promise<boolean> {
+export function claimSlot(): Promise<boolean> {
   const locks = lockManager();
   if (!locks) return Promise.resolve(true);
   if (owner !== null) return Promise.resolve(owner);
@@ -378,6 +378,12 @@ async function writeSnapshot() {
       }]);
     }
     await idbSetMany('assets', arriving);
+    // Held in memory since the drop: from here on they are read out of the store.
+    const held = [...referenced].filter(hash => store.get(hash)?.disk);
+    for (const [i, rec] of (await idbGetMany('assets', held)).entries()) {
+      const kept = storedPicture(rec);
+      if (kept) letGo(held[i], kept.blob);
+    }
 
     // Written even when incomplete (a partial snapshot beats none), but
     // returned as failure so the board stays dirty.
@@ -440,6 +446,7 @@ async function writeToFile() {
     return false;
   }
   lastFailure = '';
+  unkept = false;
   try {
     const { pan, zoom } = board.view;
     await idbSet('kv', SESSION_KEY, { file: d!.filePath!(), view: { pan: { ...pan }, zoom }, at: Date.now() });
@@ -619,7 +626,6 @@ export async function clearBoardSlot() {
   if (!(await claimSlot())) return;
   await idbDel('kv', SESSION_KEY);
   await idbClear('assets');
-  await clearMatteCache();
 }
 
 /** Delete SW caches and registration (app code, not user data). Best-effort —

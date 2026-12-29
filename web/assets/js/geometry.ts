@@ -47,7 +47,7 @@ export const latticeLow = (v: number, step: number) => {
 };
 
 /** A side snapped to whole cells minus seam insets. Clamped to [MIN_SIZE, MAX_SIZE]. */
-export const latticeSide = (v: number, step: number) => {
+const latticeSide = (v: number, step: number) => {
   const gap = 2 * cellInset(step);
   const cells = Math.max(Math.round((v + gap) / step), 1);
   return Math.min(Math.max(cells * step - gap, MIN_SIZE), MAX_SIZE);

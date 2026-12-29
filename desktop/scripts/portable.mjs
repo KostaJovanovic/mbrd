@@ -33,7 +33,7 @@ if (!await exists(join(DESKTOP, 'resources', 'ffmpeg'))) {
 }
 
 // desktop/package.json says 0.0.0, so pass the stamped version.
-const { version } = await stampedVersion();
+const version = await stampedVersion();
 
 await rm(SCRATCH, { recursive: true, force: true });
 console.log(`[portable] packing ${version}`);

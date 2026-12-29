@@ -202,8 +202,8 @@ public final class MbrdUpdate {
     }
 
     /** Called from BoardActivity.onCreate. Returns at once: the work runs on NET.
-     *  A download already waiting is offered again, and no check runs. Nothing
-     *  at all when the panel's switch is off. */
+     *  A download already waiting is offered again, and the day's check looks for
+     *  a newer one. Nothing at all when the panel's switch is off. */
     static void maybeCheck(Activity activity) {
         SharedPreferences prefs = activity.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean("auto", true)) return;
@@ -240,11 +240,6 @@ public final class MbrdUpdate {
                 // The installer copied the last update when it ran, so the file is spare now.
                 deleteQuietly(apkFile(app));
                 if (readyFile == null) resumeReady(app);
-                if (readyFile != null) {
-                    // Downloaded already: the row offers it, and says so again when asked.
-                    if (manual) offerReady(readyFile, readyVersion);
-                    return;
-                }
                 if (!manual && System.currentTimeMillis() - prefs.getLong("checked", 0) < EVERY_MS) return;
                 // No "looking" line here: the page says the press itself
                 // (checkUpdates in commands/view.ts) before this runs.
@@ -258,17 +253,27 @@ public final class MbrdUpdate {
                 prefs.edit().putLong("checked", System.currentTimeMillis()).apply();
                 String version = release.optString("tag_name", "").replaceFirst("^v", "");
                 JSONObject apk = asset(release, APK_NAME);
-                if (apk == null || !newer(version, installedName(app))) {
-                    if (manual) say("mbrd is up to date.");
+                File ready = readyFile;
+                if (apk == null || !newer(version, ready != null ? readyVersion : installedName(app))) {
+                    // Downloaded already: the row offers it, and says so again when asked.
+                    if (manual && ready != null) offerReady(ready, readyVersion);
+                    else if (manual) say("mbrd is up to date.");
                     return;
                 }
+                if (ready != null) {
+                    // Older than what is out.
+                    readyFile = null;
+                    deleteQuietly(ready);
+                }
                 // Asked for, it waits for the row's press. Found by the daily
-                // check, it downloads quietly first.
-                if (manual) offerLater(version, apk);
-                else background(app, version, apk);
+                // check, it downloads quietly first. A row that offered the older
+                // one offers this one at once, or a failed download leaves it dead.
+                if (manual || ready != null) offerLater(version, apk);
+                if (!manual) background(app, version, apk);
             } catch (Exception e) {
                 // Offline, or GitHub did not answer. The next start tries again.
-                if (manual) say("mbrd could not reach GitHub. Check the connection, then try again.");
+                if (manual && readyFile != null) offerReady(readyFile, readyVersion);
+                else if (manual) say("mbrd could not reach GitHub. Check the connection, then try again.");
             } finally {
                 BUSY.set(false);
             }

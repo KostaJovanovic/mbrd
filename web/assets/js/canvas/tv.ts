@@ -7,7 +7,7 @@ import { CHANNELS, tvIsOn } from '../tv.ts';
 import { reducedMotion, svgEl, uid } from '../util.ts';
 
 /** The drawing's own size: four tiles by three, as the card is. */
-export const TV_BOX = { w: 440, h: 330 };
+const TV_BOX = { w: 440, h: 330 };
 
 type Attrs = Record<string, string | number>;
 
@@ -41,7 +41,7 @@ export const SCREEN = { x: 23, y: 23, w: 344, h: 258 };
 const OVER = { x: SCREEN.x - 10, y: SCREEN.y - 10, width: SCREEN.w + 20, height: SCREEN.h + 20 };
 
 /** Where a channel is on the dial under the screen, as a station is on a radio's. */
-export const dialX = (i: number) => 44 + i * 296 / (CHANNELS.length - 1);
+const dialX = (i: number) => 44 + i * 296 / (CHANNELS.length - 1);
 export const dialAt = (x: number) => (x - 44) * (CHANNELS.length - 1) / 296;
 
 /** What a TV shows that is being tuned by hand (ui/tv-play.ts): the place on the

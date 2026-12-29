@@ -66,7 +66,7 @@ export async function ask(opts: AskOptions = {}): Promise<Answer | string | null
 }
 
 /** How a box departs from the usual, for the one that does. */
-export interface ModalOptions {
+interface ModalOptions {
   /** True while a click on the backdrop must not close the box. */
   hold?: () => boolean;
 }

@@ -4,6 +4,7 @@
 
 import { sha256 } from '../crypto.ts';
 import { extOf } from '../util.ts';
+import { fromMemory, isInMemory } from '../bytes.ts';
 
 // `url` is null until assetURL() mints it, and null again after pagehide revokes it.
 export type Asset = {
@@ -13,9 +14,12 @@ export type Asset = {
   ext: string,
   size: number,
   name: string,
+  /** The dropped file itself, on the disk. `blob` holds its bytes until the
+   *  board is saved (letGo()): the file can be deleted or changed at any time. */
+  disk?: Blob,
 };
 
-type AssetMeta = Partial<Pick<Asset, 'mime' | 'ext' | 'name'>>;
+type AssetMeta = Partial<Pick<Asset, 'mime' | 'ext' | 'name' | 'disk'>>;
 
 const store = new Map<string, Asset>();
 
@@ -37,7 +41,8 @@ export function assetBytes() {
 export function assetURL(hash: string): string | null {
   const a = getAsset(hash);
   if (!a) return null;
-  if (!a.url) a.url = URL.createObjectURL(a.blob);
+  // Off the disk while it can be: a URL keeps its bytes in memory for good.
+  if (!a.url) a.url = URL.createObjectURL(a.disk ?? a.blob);
   return a.url;
 }
 
@@ -83,6 +88,7 @@ export function putAsset(id: string, blob: Blob, meta: AssetMeta = {}): Asset {
     size: blob.size,
     name: meta.name || '',
   };
+  if (meta.disk) entry.disk = meta.disk;
   store.set(hash, entry);
   return entry;
 }
@@ -156,10 +162,76 @@ export async function realIds<T>(data: T): Promise<T> {
 export async function addFile(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
   const hash = await sha256(buf);
-  if (!store.has(hash)) {
-    putAsset(hash, typed(file), { ext: extOf(file.name), name: file.name });
+  const had = store.get(hash);
+  // One read off the disk again may be a file that has gone, and this is it back.
+  if (had && had.blob !== had.disk) return hash;
+  const disk = typed(file);
+  if (isInMemory(file)) {
+    if (had) keepAs(had, disk);
+    else putAsset(hash, disk, { ext: extOf(file.name), name: file.name });
+    return hash;
   }
+  const blob = await copyOf(buf, disk.type) ?? disk;
+  const entry = had ?? putAsset(hash, blob, { ext: extOf(file.name), name: file.name });
+  if (had) keepAs(had, blob);
+  entry.disk = disk;
   return hash;
+}
+
+/** The bytes as a Blob of their own, or null when the browser has no room for them. */
+async function copyOf(buf: ArrayBuffer, type: string): Promise<Blob | null> {
+  try {
+    const copy = new Blob([buf], { type });
+    // One that found no room is made all the same, and fails when it is read.
+    await copy.slice(0, 1).arrayBuffer();
+    return copy;
+  } catch {
+    return null;
+  }
+}
+
+/** The board is saved, so what a drop holds in memory goes. `stored` is the copy
+ *  to read instead; without one it is the file again, and mendAssets() answers
+ *  for its being gone. */
+export function letGo(hash: string, stored?: Blob) {
+  const a = store.get(hash);
+  if (!a?.disk) return;
+  if (stored) keepAs(a, stored);
+  else a.blob = a.disk;
+}
+
+/** A card already drawn keeps its URL; the next one asks for another. */
+function keepAs(a: Asset, blob: Blob) {
+  a.blob = blob;
+  a.url = null;
+  delete a.disk;
+}
+
+/** Bytes out of the board's own file, by hash. Injected by storage.ts; the web
+ *  has none and needs none, since its store is what letGo() is given. */
+let fromFile: (() => Promise<Map<string, Asset> | null>) | null = null;
+export function setMender(fn: typeof fromFile) { fromFile = fn; }
+
+/** Dropped files that have gone since the save, read back from the board's file.
+ *  True when any was. */
+export async function mendAssets(): Promise<boolean> {
+  if (!fromFile) return false;
+  const lost: [string, Asset][] = [];
+  await Promise.all([...store].map(async entry => {
+    const { blob, disk } = entry[1];
+    if (blob === disk) await blob.slice(0, 1).arrayBuffer().catch(() => { lost.push(entry); });
+  }));
+  if (!lost.length) return false;
+  const kept = await fromFile().catch(() => null);
+  let found = false;
+  for (const [hash, a] of lost) {
+    const blob = kept?.get(hash)?.blob;
+    if (!blob) continue;
+    // Copied out: a slice would keep the whole board file in memory.
+    keepAs(a, new Blob([await blob.arrayBuffer()], { type: a.blob.type }));
+    found = true;
+  }
+  return found;
 }
 
 // Wrap a derived picture blob as a correctly-typed File.
@@ -167,7 +239,7 @@ export async function addFile(file: File): Promise<string> {
 // (Safari never encodes WebP, so it hands back PNG with no type).
 export function derivedFile(blob: Blob, stem: string): File {
   const type = /^image\/[a-z0-9.+-]+$/i.test(blob.type) ? blob.type.toLowerCase() : 'image/webp';
-  return new File([blob], `${stem}.${type.slice('image/'.length)}`, { type });
+  return fromMemory(new File([blob], `${stem}.${type.slice('image/'.length)}`, { type }));
 }
 
 // Read an asset as text (used by the text renderer).

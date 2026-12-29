@@ -54,7 +54,7 @@ let probe: Promise<boolean> | null = null;
  * Whether a canvas stays readable after drawing a data: foreignObject SVG. One
  * four-pixel draw, once a session; false on Safari and Firefox.
  */
-export function canCapture(): Promise<boolean> {
+function canCapture(): Promise<boolean> {
   probe ??= (async () => {
     try {
       const img = await decode(svgURL('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">'
@@ -345,9 +345,10 @@ async function settle(it: Item): Promise<HTMLElement | null> {
   return el;
 }
 
-/** Decoded captures, by what the card is and how it is being drawn. An SVG draws at any size. */
+/** Decoded captures, by what the card is and how it is being drawn, for a second export. An SVG
+ *  draws at any size. Few, since each holds every stylesheet: over 640 KB before its picture. */
 const cache = new Map<string, HTMLImageElement>();
-const CACHE_MAX = 400;
+const CACHE_MAX = 40;
 let cacheWired = false;
 
 const keyOf = (it: Item, perUnit: number) => {

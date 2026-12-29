@@ -25,8 +25,11 @@ export function noteDraggedOut(files: readonly Sized[]): void {
   out = files.map(({ name, size }) => ({ name, size }));
 }
 
-/** Whether a drop is that same drag, brought back: its cards never left. */
+/** Whether a drop is that same drag, brought back: its cards never left. Said
+ *  once: the same file dropped again later is somebody adding it. */
 export function isDraggedOut(files: readonly Sized[]): boolean {
-  return files.length > 0 && files.length === out.length
+  const back = files.length > 0 && files.length === out.length
     && files.every(f => out.some(o => o.name === f.name && o.size === f.size));
+  if (back) out = [];
+  return back;
 }

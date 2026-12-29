@@ -213,23 +213,31 @@ function rgbAt(src: Source, index: number) {
 /** Material id → diffuse [r,g,b]. Textures yield no colour (board ink fallback looks better than black). */
 function readMaterials(root: XmlNode, byId: Map<string, XmlNode>) {
   const out = new Map<string, number[]>();
+  // Walked once each: many materials may share one large effect.
+  const colours = new Map<XmlNode, number[] | null>();
   for (const material of findAll(root, 'material')) {
     const id = material.attrs.id;
     if (!id) continue;
     const instance = find(material, 'instance_effect');
     const effect = instance ? byId.get(ref(instance.attrs.url)) : null;
     if (!effect) continue;
-    for (const shader of ['lambert', 'phong', 'blinn', 'constant']) {
-      const node = find(effect, shader);
-      if (!node) continue;
-      const slot = find(node, 'diffuse') || find(node, 'emission');
-      const colour = slot ? find(slot, 'color') : null;
-      const n = colour ? floats(colour.text) : [];
-      if (n.length >= 3) out.set(id, [clamp01(n[0]), clamp01(n[1]), clamp01(n[2])]);
-      break;
-    }
+    let colour = colours.get(effect);
+    if (colour === undefined) colours.set(effect, colour = effectColour(effect));
+    if (colour) out.set(id, colour);
   }
   return out;
+}
+
+function effectColour(effect: XmlNode): number[] | null {
+  for (const shader of ['lambert', 'phong', 'blinn', 'constant']) {
+    const node = find(effect, shader);
+    if (!node) continue;
+    const slot = find(node, 'diffuse') || find(node, 'emission');
+    const colour = slot ? find(slot, 'color') : null;
+    const n = colour ? floats(colour.text) : [];
+    return n.length >= 3 ? [clamp01(n[0]), clamp01(n[1]), clamp01(n[2])] : null;
+  }
+  return null;
 }
 
 /** Symbol→colour bindings from an <instance_geometry>. */

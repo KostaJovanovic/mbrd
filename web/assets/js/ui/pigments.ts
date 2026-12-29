@@ -452,7 +452,7 @@ export const pastelInk = (t: Tone, token: string): Tone => ({
 });
 
 /** The lightness at which this hue holds most chroma, by a coarse walk. */
-export function cuspL(h: number): number {
+function cuspL(h: number): number {
   let best = CUSP_LO, most = -1;
   for (let i = 0; i <= CUSP_STEPS; i++) {
     const L = CUSP_LO + (CUSP_HI - CUSP_LO) * (i / CUSP_STEPS);
@@ -792,9 +792,8 @@ export function darkSheet(vars: Vars, tier = 1): Vars {
 
   const accent = read('--accent');
   if (accent) {
-    const accentH = accent.h;
-    const a = lift(accent, accentH, ground, DARK_ACCENT_GROUND);
-    out['--accent'] = hex(a.L, a.C, accentH);
+    const a = lift(accent, accent.h, ground, DARK_ACCENT_GROUND);
+    out['--accent'] = hex(a.L, a.C, accent.h);
     // Already readable as words, so the text form is the fill again.
     if (vars['--accent-text']) out['--accent-text'] = out['--accent'];
     const deep = read('--accent-deep');

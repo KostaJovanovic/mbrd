@@ -198,8 +198,6 @@ if /i not "%DOPUSH%"=="y" goto pushready
 rem A release commit still here (a crown, or a push that failed) goes up as it
 rem is: another commit would move its number again.
 call :heldrelease
-rem Asked for the next middle version, a held 1.0.1 is not it.
-if "%MIDDLE%"=="1" if "%VERLABEL%"=="1.0.1" set "VERLABEL="
 if defined VERLABEL goto dopush
 if "%MIDDLE%"=="1" set "CROWN=MIDDLE_COMMITS"
 :pushready
@@ -242,12 +240,6 @@ if errorlevel 1 goto stampkeepfail
 copy /y "web\sw.js" "%STAMP_SW%" >nul
 if errorlevel 1 goto stampkeepfail
 
-rem One time only. 1.0.0 was crowned at commit 966 and never went up, so the first
-rem push since is made to be 1.0.1: 1.0.0 moves to the commit before it. Once that
-rem is written there is no [966] to find.
-if /i "%DOPUSH%"=="y" if "%MIDDLE%"=="0" (
-  powershell -NoProfile -Command "$p='web/assets/js/version.js'; $s=[IO.File]::ReadAllText($p); $n=$s.Replace('export const RELEASE_COMMITS = [966];', 'export const RELEASE_COMMITS = [' + (%NEXT_COUNT% - 1) + '];'); if($n -ne $s){ [IO.File]::WriteAllText($p, $n) }"
-)
 rem A crown or option 8: this commit becomes the next full or middle release.
 rem Its count is appended to that list in version.js, the only one there is -
 rem the label below is read from it. After the copies above, so a save that
@@ -572,7 +564,7 @@ set VERLABEL=
 for /f "delims=" %%s in ('git status --porcelain') do exit /b 0
 call :ahead
 if "%AHEAD%"=="0" exit /b 0
-for /f "delims=" %%v in ('node --input-type=module -e "import { VERSION } from './web/assets/js/version.js'; if (VERSION.endsWith('.0') || VERSION === '1.0.1') console.log(VERSION)"') do set VERLABEL=%%v
+for /f "delims=" %%v in ('node --input-type=module -e "import { VERSION } from './web/assets/js/version.js'; if (VERSION.endsWith('.0')) console.log(VERSION)"') do set VERLABEL=%%v
 exit /b 0
 
 

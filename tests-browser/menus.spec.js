@@ -43,6 +43,18 @@ test('the card menu and its submenus open', async ({ app }) => {
   await closeMenu(app);
 });
 
+test('Take the tour works on the press that ends a caption', async ({ app }) => {
+  await note(app, 0, -150, 'stop');
+  await cmd(app, 'selectAll');
+  await app.evaluate(() => document.querySelector('[data-cmd="tour-edit"]').click());
+  await app.locator('.tour-add').click();
+  await app.locator('.tour-cap').click();
+  await app.keyboard.type('The first stop');
+  await app.locator('.tour-play').click();
+  await expect(app.locator('html')).not.toHaveClass(/is-tour-edit/);
+  expect(await app.evaluate(() => window.mbrd.board.tour[0].caption)).toBe('The first stop');
+});
+
 test('the sticker menu opens', async ({ app }) => {
   await sticker(app, 0, -150);
   await rightClick(app, 0, -150);

@@ -100,6 +100,7 @@ type GLTF = {
   nodes?: GLTFNode[];
   scenes?: { nodes?: number[] }[];
   scene?: number;
+  extensionsRequired?: string[];
 };
 
 type Matrix = number[];
@@ -217,7 +218,10 @@ export function parseSTL(bytes: ArrayBuffer): Mesh {
   const view = new DataView(bytes);
   if (bytes.byteLength >= 84) {
     const n = view.getUint32(80, true);
-    if (bytes.byteLength === 84 + n * 50) return binarySTL(view, n);
+    // Bytes after the last facet are allowed. Text cannot pass for a count that
+    // fits: its four characters read as 168 million at least.
+    const end = 84 + n * 50;
+    if (n ? bytes.byteLength >= end : bytes.byteLength === end) return binarySTL(view, n);
   }
   return asciiSTL(new TextDecoder().decode(bytes));
 }
@@ -451,6 +455,11 @@ export function parseGLB(bytes: ArrayBuffer): Mesh {
       throw new MeshError('This is not a glTF file');
     }
     if (!json) throw new MeshError('This is not a glTF file');
+  }
+  // Its accessors name no bytes, so read as it stands every point is 0,0,0.
+  const needs = Array.isArray(json.extensionsRequired) ? json.extensionsRequired : [];
+  if (needs.includes('KHR_draco_mesh_compression') || needs.includes('EXT_meshopt_compression')) {
+    throw new MeshError('This model is compressed in a way this cannot read');
   }
 
   const buffers = (json.buffers || []).map(b => {

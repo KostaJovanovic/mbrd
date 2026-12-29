@@ -4,6 +4,12 @@
 /** Backed by an ArrayBuffer, which a Blob part has to be. */
 export type Bytes = Uint8Array<ArrayBuffer>;
 
+/** Files made from bytes here. Any other may be a reference to the disk, which
+ *  cannot be read once the file has gone; a File does not say which it is. */
+const inMemory = new WeakSet<Blob>();
+export const fromMemory = (file: File): File => { inMemory.add(file); return file; };
+export const isInMemory = (file: Blob) => inMemory.has(file);
+
 /** `length` bytes of a file from `start`, through slice() so the rest is never
  *  read; empty when the range is. */
 export async function bytes(file: Blob, start: number, length: number): Promise<Bytes> {

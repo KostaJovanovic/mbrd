@@ -102,9 +102,11 @@ let joining: Promise<Link> | null = null;
 
 /** The one connection, made again when mbrd was closed. Two calls at once start one mbrd. */
 async function linked(): Promise<Link> {
-  const have = joining && await joining.catch(() => null);
+  const seen = joining;
+  const have = seen && await seen.catch(() => null);
   if (have?.open) return have;
-  if (!joining || have) joining = join_();
+  // Another call may have begun a new one meanwhile.
+  if (!joining || joining === seen) joining = join_();
   const mine = joining;
   try { return await mine; } catch (err) { if (joining === mine) joining = null; throw err; }
 }
@@ -121,7 +123,12 @@ function version(): string {
 const session = openSession({
   version: version(),
   send: message => { process.stdout.write(`${JSON.stringify(message)}\n`); },
-  call: async (tool, args, signal) => (await linked()).call(tool, args, signal),
+  call: async (tool, args, signal) => {
+    const link = await linked();
+    // An abort from before the call was sent is not told again.
+    signal.throwIfAborted();
+    return link.call(tool, args, signal);
+  },
 });
 
 const read = lineReader(session);

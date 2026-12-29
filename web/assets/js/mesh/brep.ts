@@ -159,17 +159,17 @@ export function expandKnots(knots: number[], mults: number[]) {
   return out;
 }
 
-function span(s: Spline, t: number) {
-  const n = s.ctrl.length - 1;
-  const lo = s.knots[s.degree];
-  const hi = s.knots[n + 1];
-  if (!(t > lo)) return s.degree;
+function span(degree: number, knots: number[], count: number, t: number) {
+  const n = count - 1;
+  const lo = knots[degree];
+  const hi = knots[n + 1];
+  if (!(t > lo)) return degree;
   if (!(t < hi)) return n;
-  let low = s.degree, high = n + 1, mid = (low + high) >> 1;
-  while (t < s.knots[mid] || t >= s.knots[mid + 1]) {
-    if (t < s.knots[mid]) high = mid; else low = mid;
+  let low = degree, high = n + 1, mid = (low + high) >> 1;
+  while (t < knots[mid] || t >= knots[mid + 1]) {
+    if (t < knots[mid]) high = mid; else low = mid;
     mid = (low + high) >> 1;
-    if (mid <= s.degree) return s.degree;
+    if (mid <= degree) return degree;
     if (mid >= n) return n;
   }
   return mid;
@@ -178,7 +178,7 @@ function span(s: Spline, t: number) {
 // de Boor in homogeneous coords (handles rational case).
 export function splineAt(s: Spline, t: number): Vec {
   const p = s.degree;
-  const k = span(s, t);
+  const k = span(p, s.knots, s.ctrl.length, t);
   const work: number[][] = [];
   for (let j = 0; j <= p; j++) {
     const i = k - p + j;
@@ -386,9 +386,11 @@ export function splineSurface(s: SplineSurface): Surface {
   const at = (u: number, v: number): Vec => {
     const uu = Math.max(uLo, Math.min(uHi, u));
     const vv = Math.max(vLo, Math.min(vHi, v));
-    const rows: Vec[] = [];
-    const rowW: number[] = [];
-    for (let i = 0; i < s.uCount; i++) {
+    // Only the degree + 1 rows that reach u; the others stay empty in their places.
+    const rows: Vec[] = new Array(s.uCount);
+    const rowW: number[] = new Array(s.uCount);
+    const k = span(s.uDegree, s.uKnots, s.uCount, uu);
+    for (let i = Math.max(0, k - s.uDegree); i <= k; i++) {
       const ctrl: Vec[] = [];
       const weights: number[] = [];
       for (let j = 0; j < s.vCount; j++) {
@@ -396,8 +398,8 @@ export function splineSurface(s: SplineSurface): Surface {
         weights.push(s.weights ? (s.weights[i * s.vCount + j] ?? 1) : 1);
       }
       const line: Spline = { degree: s.vDegree, knots: s.vKnots, ctrl, weights: s.weights ? weights : null };
-      rows.push(splineAt(line, vv));
-      rowW.push(s.weights ? splineAt({ degree: s.vDegree, knots: s.vKnots, ctrl: weights.map(w => [w, 0, 0]), weights: null }, vv)[0] : 1);
+      rows[i] = splineAt(line, vv);
+      rowW[i] = s.weights ? splineAt({ degree: s.vDegree, knots: s.vKnots, ctrl: weights.map(w => [w, 0, 0]), weights: null }, vv)[0] : 1;
     }
     const outer: Spline = {
       degree: s.uDegree, knots: s.uKnots,
