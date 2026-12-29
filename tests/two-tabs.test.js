@@ -35,8 +35,11 @@ const slotOf = (title, texts, boardId) => ({
 });
 /** The notes' words; a load gives a first line its heading mark. */
 const notes = b => b.items.filter(i => i.type === 'note').map(i => i.meta.text.replace(/^# /, ''));
-/** Long enough for the run's first packed board, which is the slow one. */
-const settle = () => new Promise(r => setTimeout(r, 200));
+/** Until `done()` holds. A fixed wait was too short on a busy PC; giving up is
+ *  left to the asserts after it. */
+async function until(done) {
+  for (let i = 0; i < 250 && !await done(); i++) await new Promise(r => setTimeout(r, 20));
+}
 
 before(() => {
   store = memoryStore();
@@ -71,8 +74,9 @@ test('the slot freed with work done here: the other tab\'s board goes on the she
   await idbSet('kv', 'session', slotOf('Shared', ['one', 'theirs'], 'brd-s'));
 
   void release();
-  await settle();
-  assert.deepEqual(notes(board), ['one', 'mine'], 'the board here stays on screen');
+  // The save of this board is the last thing to happen.
+  await until(async () => notes((await idbGet('kv', 'session')).board).includes('mine'));
+  assert.deepEqual(notes(board), ['one', 'mine'],'the board here stays on screen');
   const row = (await libraryIndex()).find(e => e.id === 'brd-s');
   assert.ok(row, 'the other one is on the shelf, under its own id');
   const kept = await unpackBoard(new File([await getLibraryBoard('brd-s')], 'x.mbrd'));
@@ -85,7 +89,7 @@ test('the slot freed with nothing done here: the newer board comes on screen', a
   assert.equal(await restoreSession(), true);
   await idbSet('kv', 'session', slotOf('Newer', ['one', 'mine', 'and later'], 'brd-l'));
   void release();
-  await settle();
+  await until(() => board.title === 'Newer');
   assert.equal(board.title, 'Newer');
   assert.deepEqual(notes(board), ['one', 'mine', 'and later']);
 });

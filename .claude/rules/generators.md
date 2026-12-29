@@ -37,4 +37,5 @@ runs them.
 The other `.mjs` under `tools/` are not build steps. `preset-oklch.mjs` and
 `gen-tier-palettes.mjs` print numbers that were pasted into `tokens.css` by
 hand; nothing regenerates from them and nothing should. `bench-compare.mjs`
-and `grime-shots.mjs` are benches; each file's header says how to run it.
+and `grime-shots.mjs` are benches, and `shot.mjs` opens the app headless for
+one-off checks; each file's header says how to run it.

@@ -4,7 +4,7 @@
 // inline-script hashes, inline-style hashes, embed hosts, connect-src
 // hosts, and worker exemption paths.
 
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -386,6 +386,10 @@ test('the policy staged for Android is the one in _headers', t => {
   if (!existsSync(STAGED)) {
     assert.ok(!process.env.MBRD_STAGED, `MBRD_STAGED is set and ${STAGED} is missing`);
     return t.skip('nothing staged - run `npm run stage` in mobile/');
+  }
+  // Staged before the last edit of _headers: the next build stages it again.
+  if (!process.env.MBRD_STAGED && statSync(STAGED).mtimeMs < statSync(HEADERS).mtimeMs) {
+    return t.skip('staged before the last change to _headers - run `npm run stage` in mobile/');
   }
   // A stale mbrd-csp.json ships the policy of the last staging, not this one.
   assert.deepEqual(JSON.parse(read(STAGED)), parsePolicy(read(HEADERS)),

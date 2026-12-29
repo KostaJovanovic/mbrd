@@ -166,9 +166,14 @@ counting on a board there. A test build keeps its own folder,
 `Documents/mbrd TEST`.
 
 **While editing, run the test files the change touches; the whole suite once,
-before a commit.** Run anything over a minute (phone runs, filming, picture
-generation, comparisons) in the background, one step per command, and do other
-work meanwhile. A speed comparison is the exception: it needs the PC to itself.
+before a commit.** Use `run_in_background` for anything over a minute (phone
+runs, filming, picture generation), one step per command, and never wait with
+`sleep` or a loop. A speed comparison needs the PC to itself, so one agent does
+all the measuring.
+
+**A one-off browser script imports `openApp()` from `tools/shot.mjs`**, and waits
+for a condition, never a fixed time over half a second. After editing
+`index.html`, run `node tools/gen-shell.mjs` before the tests.
 
 The lint is oxlint plus one vendored plugin, `tools/oxlint/anti-slop`, which is
 why `@oxlint/plugins` is a dependency. Its rules are the single departure from

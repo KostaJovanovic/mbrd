@@ -5,7 +5,7 @@
 import {
   board, byId, selection, bus, renameItem, setFontText, visualStackOrder, travelling, isFence,
   rolledAway, rolledFences,
-  isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling,
+  isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling, tagFilter,
 } from '../state.ts';
 import { quality } from '../quality.ts';
 import { animMs, editInline, icon, readToken, toHex } from '../util.ts';
@@ -359,8 +359,13 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
   bus.on('layout', () => { reindex(); sync(); });
   bus.on('selection', paintSelection);
   bus.on('filter', paintFilter);
-  // A tag written while a filter is up arrives as 'item'.
-  bus.on('item', paintFilter);
+  // A tag written while a filter is up arrives as 'item'. Only that card: a
+  // command on N cards sends N of these.
+  bus.on('item', id => {
+    if (!tagFilter.size) return;
+    mark(id, 'is-filtered', isFiltered(byId(id)));
+    if (ringLayerEl) paintRing(id);
+  });
   // A roll is an 'item' write, and membership changes with arrivals and moves.
   bus.on('item', paintRolled);
   bus.on('items', paintRolled);
