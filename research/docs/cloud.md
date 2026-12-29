@@ -227,9 +227,16 @@ than in the suite:
 5. Its sign-in page in `csp.test.js`'s `NOT_FETCHED`, if it is navigated to
    rather than fetched, which it will be, since that is how this flow works.
 
-And the picker, once there are two. **A menu, never a second modal**:
-`ui/menu.ts` renders every menu in the app and `openAnchored()` opens a
-non-cursor one. It is one call over `PROVIDER_IDS` and no module below `ui/`
+**Every cloud is managed in one place, the Cloud box** (`ui/cloud-box.ts`), which the
+sidebar's Cloud row opens. Its rows are the sections with `box: 'cloud-rows'` in
+`ui/settings-schema.ts`, built and painted with the panel. Each provider not
+connected gets a Connect tile there by itself, and the tile wants a
+`connect<Id>` command in `commands/file.ts` and an icon in `ICONS`. The other cloud
+commands still ask for Drive by name (`drive()`), and rows say Drive.
+
+And the picker for where a board goes, once two are connected. **A menu, never a
+second modal**: `ui/menu.ts` renders every menu in the app and `openAnchored()`
+opens a non-cursor one. It is one call over `PROVIDER_IDS` and no module below `ui/`
 changes. With one provider there is nothing to choose, which is why there is no
 picker today: a menu with one row is worse than no menu.
 
@@ -258,7 +265,7 @@ machine holds, and a card with nothing smaller rides as it is.
 
 ## Taking a link back
 
-**Shared links**, beside Share link in the Sync section, lists every board this
+**Shared links**, under Share link in the Cloud box, lists every board this
 account has shared, newest first, each with **Copy link** and **Stop sharing**.
 The list is read from Drive (`store.shared()`), not from a record kept here:
 a share names no parent, so it lands at the top of My Drive, and the top holds
@@ -341,7 +348,7 @@ Picker is needed to find a board again on a second machine.
 
 Connecting asks which: **Keep all boards**, or **Only boards I pick**, which is a
 board at a time with Save to cloud. The switch is `Keep all boards in Drive` in the
-Sync section. Nobody who was connected before it existed was switched on.
+Cloud box. Nobody who was connected before it existed was switched on.
 
 - **The board on screen goes up by itself** once there is something on it
   (`startsSyncing()`).
@@ -349,7 +356,7 @@ Sync section. Nobody who was connected before it existed was switched on.
   `storage/storage.ts`), five seconds after a look at the open board. They are the
   boards never sent (with every board kept), those left with something unsent, and
   those sent before there was a `card.json`, for their title and picture alone. The
-  Sync section says "Sending your boards: 12 of 40" while it runs.
+  Cloud box says "Sending your boards: 12 of 40" while it runs.
   - It gives way: anything the person asks of Drive goes first, from the next
     picture on (`askedTurn()`, `stop` in `PushOptions`).
   - It never asks and never settles anything. A board that is different up there,

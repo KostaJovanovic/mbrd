@@ -162,6 +162,8 @@ export type Control =
 export type Section = {
   id?: string,
   tab: string,
+  /** Built into the element with this id, a pop-up's, and not into the tab. */
+  box?: string,
   /** Read out, and the S box's name for the section. Not drawn. */
   title?: string,
   /** The label on the section's one fold, and the id a stylesheet reaches it by. */
@@ -178,10 +180,12 @@ export type Section = {
   controls: Control[],
 };
 
-/** One Connect button per configured provider, built once at load. Whether one
- *  is *connected* changes, so that is a `when` on the row. */
+/** One Connect tile per configured provider, built once at load. Whether one is
+ *  *connected* changes, so that is a `when`. */
 const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
   cmd: `connect-${p.id}`,
+  className: 'cloud-tile',
+  when: () => !p.signedIn(),
   label: `Connect ${p.label}`,
   says: () => `${p.remembered() ? 'Reconnect' : 'Connect'} ${p.label}`,
   title: () => `Sign in, so boards can be kept in your own ${p.label}`,
@@ -197,9 +201,10 @@ export const ICONS: Record<string, string> = {
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
   'opt-timeline': 'i-timeline', 'tour-edit': 'i-tour', 'tour-start': 'i-tl-play',
   inventory: 'i-contents', collage: 'i-cut-out', 'add-style-tile': 'i-style-tile',
+  'cloud-box': 'i-cloud',
   'connect-gdrive': 'i-cloud', 'cloud-sync': 'i-cloud', 'cloud-push': 'i-sync', 'opt-cloud-all': 'i-boards',
-  'cloud-open': 'i-download', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
-  'cloud-sign-out': 'i-log-out', 'fold:cloud': 'i-sliders',
+  'cloud-open': 'i-download', 'cloud-stop': 'i-close', 'share-link': 'i-link', 'shared-links': 'i-view-rows',
+  'cloud-purge': 'i-delete', 'cloud-sign-out': 'i-log-out',
 
   'opt-same-look': 'i-link', 'opt-whimsy': 'i-wink', 'opt-tilt': 'i-tilt',
   'opt-palette': 'i-palette', 'opt-palette-sources': 'i-pictures',
@@ -339,7 +344,7 @@ export const SECTIONS: Section[] = [
         { cmd: 'export', label: 'Export .mbrd', closesPanel: true },
       ] },
       // Only where the engine can share a file; hidden rather than falling back to
-      // a download. Share link, the other kind, is in the Sync section.
+      // a download. Share link, the other kind, is in the Cloud box.
       { type: 'buttons', advanced: true,
         when: () => typeof navigator !== 'undefined' && typeof navigator.canShare === 'function',
         buttons: [{ cmd: 'share', label: 'Send file', closesPanel: true }] },
@@ -466,31 +471,41 @@ export const SECTIONS: Section[] = [
     ],
   },
 
-  // --- Sync ---------------------------------------------------------------
+  // --- Cloud --------------------------------------------------------------
   //
   // Absent where the build has no cloud identifiers (storage/cloud/config.ts).
   // Guarded on the section, not each row: tests/settings-panel.test.js refuses
-  // an empty heading.
+  // an empty heading. One row here; the rest is in the box it opens
+  // (ui/cloud-box.ts), the three sections after it.
   {
-    id: 'cloud', tab: 'board', title: 'Sync', needsBoard: true, when: canShareLink,
+    id: 'cloud', tab: 'board', title: 'Cloud', needsBoard: true, when: canShareLink,
     controls: [
-      // Until an account is connected the section is this one row.
-      { type: 'buttons', when: () => !anyConnected(), buttons: CONNECT_BUTTONS },
+      { type: 'buttons', buttons: [{ cmd: 'cloud-box', label: 'Cloud…', closesPanel: true }] },
+    ],
+  },
+  {
+    id: 'cloud-boards', tab: 'board', box: 'cloud-rows', title: 'Cloud boards', needsBoard: true, when: canShareLink,
+    controls: [
+      // A tile per cloud not connected; until one is, the section is these alone.
+      { type: 'buttons', when: () => cloudProviders().some(p => !p.signedIn()), buttons: CONNECT_BUTTONS },
       // Two rows never both present: not yet synced, or already synced. No status
       // line, because the panel repaints on nothing that would keep it current.
       { type: 'buttons', when: () => anyConnected() && !syncedNow(), buttons: [
         { cmd: 'cloud-sync', label: 'Save to cloud',
           title: () => 'Copy it to your connected account and keep it up to date' },
-        { cmd: 'cloud-open', label: 'Load from cloud',
+        { cmd: 'cloud-open', label: 'Load from cloud', closesPanel: true,
           title: () => 'Open a board this app has put in your account, from any machine' },
       ] },
       { type: 'buttons', when: () => anyConnected() && !!syncedNow(), buttons: [
         { cmd: 'cloud-push', label: 'Sync now',
           title: () => 'Send whatever has changed since the last sync' },
-        { cmd: 'cloud-open', label: 'Load from cloud',
+        { cmd: 'cloud-open', label: 'Load from cloud', closesPanel: true,
           title: () => 'Open a board this app has put in your account, from any machine' },
+        // Leaves the stored copy where it is. See forgetSync().
+        { cmd: 'cloud-stop', label: 'Stop syncing', says: () => (keepAll() ? 'Leave this board out' : 'Stop syncing'),
+          title: () => 'Leaves the stored copy where it is; nothing is removed' },
       ] },
-      // One board is left out from its menu in the board list, or below while open.
+      // One board is left out from its menu in the board list, or above while open.
       { id: 'opt-cloud-all', type: 'check', label: 'Keep all boards in Drive', when: anyConnected,
         get: keepAll,
         set: v => {
@@ -502,28 +517,33 @@ export const SECTIONS: Section[] = [
           const { at, total } = shelfProgress() ?? { at: 0, total: 0 };
           return `Sending your boards: ${at} of ${total}`;
         } },
+    ],
+  },
+  {
+    id: 'cloud-links', tab: 'board', box: 'cloud-rows', title: 'Cloud links', needsBoard: true,
+    when: () => canShareLink() && anyConnected(),
+    controls: [
       // A shared link is a separate copy, the board as it was when sent. Shared
-      // links opens a menu over the panel, so the panel stays open.
-      { type: 'buttons', when: () => anyConnected(), buttons: [
+      // links opens a menu over the box, so the box stays open.
+      { type: 'buttons', buttons: [
         { cmd: 'share-link', label: 'Share link', closesPanel: true,
           title: () => 'Upload a copy and copy a link to it. Whoever you send it to needs no account' },
         { cmd: 'shared-links', label: 'Shared links',
           title: () => 'The links you have shared: copy one again, or stop sharing it' },
       ] },
-      // Leaves the stored copy where it is. See forgetSync().
-      { type: 'buttons', advanced: true, when: () => anyConnected() && !!syncedNow(), buttons: [
-        { cmd: 'cloud-stop', label: 'Stop syncing', says: () => (keepAll() ? 'Leave this board out' : 'Stop syncing'),
-          title: () => 'Leaves the stored copy where it is; nothing is removed' },
-      ] },
-      // Guarded on the account, not this board: it clears every board and shared
-      // file mbrd put in that Drive. The warning is in cmds.cloudPurge's dialog.
-      { type: 'buttons', advanced: true, when: () => anyConnected(), buttons: [
-        { cmd: 'cloud-purge', label: 'Remove all from Drive',
+    ],
+  },
+  // Up once the sign-in has run out too, since the account is still remembered:
+  // on a shared machine Log out is wanted urgently.
+  {
+    id: 'cloud-account', tab: 'board', box: 'cloud-rows', title: 'Cloud account', needsBoard: true,
+    when: () => canShareLink() && anyRemembered(),
+    controls: [
+      { type: 'buttons', buttons: [
+        // Guarded on the account, not this board: it clears every board and shared
+        // file mbrd put in that Drive. The warning is in cmds.cloudPurge's dialog.
+        { cmd: 'cloud-purge', label: 'Remove all from Drive', className: 'danger', when: anyConnected,
           title: () => 'Move every board and shared file mbrd has put there to your Drive trash' },
-      ] },
-      // Not behind the fold: on a shared machine it is wanted urgently, and also
-      // once the sign-in has run out, since the account is still remembered.
-      { type: 'buttons', when: anyRemembered, buttons: [
         { cmd: 'cloud-sign-out', label: 'Log out',
           title: () => 'Forget the sign-in on this device. Nothing in your Drive is touched' },
       ] },

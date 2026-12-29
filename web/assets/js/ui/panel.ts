@@ -87,8 +87,9 @@ export function buildPanel(root = document.getElementById('sidebar')) {
   strip.removeEventListener('keydown', onTabKey);
   strip.addEventListener('keydown', onTabKey);
 
+  for (const { box } of SECTIONS) if (box) document.getElementById(box)?.replaceChildren();
   for (const section of SECTIONS) {
-    const panel = tabs.get(section.tab)?.panel;
+    const panel = section.box ? document.getElementById(section.box) : tabs.get(section.tab)?.panel;
     if (panel) panel.append(buildSection(section));
   }
 

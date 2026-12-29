@@ -26,6 +26,14 @@ test('every section belongs to a tab that exists', () => {
   }
 });
 
+test('a section built into a pop-up names an element the page has', async () => {
+  // Or buildPanel() drops the whole section without a word.
+  const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  const boxes = new Set(SECTIONS.map(s => s.box).filter(Boolean));
+  assert.ok(boxes.has('cloud-rows'));
+  for (const id of boxes) assert.ok(html.includes(`id="${id}"`), `no #${id} in index.html`);
+});
+
 test('no id is used twice', () => {
   // Every one of these is looked up by getElementById somewhere, so a
   // duplicate is a control that silently loses its wiring to another.

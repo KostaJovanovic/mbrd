@@ -40,6 +40,7 @@ import { pickColor } from './ui/color-picker.ts';
 import { getAsset, assetURL } from './storage/assets.ts';
 import { close as closeSidebar, isOpen as isSidebarOpen } from './ui/sidebar.ts';
 import { openShortcuts } from './ui/shortcuts.ts';
+import { openCloudBox } from './ui/cloud-box.ts';
 import { collageOf, openCollage } from './ui/collage-box.ts';
 import { addCutouts, openCutouts, setCutHost } from './ui/cutout-box.ts';
 import { adoptCutouts, cardSource, cutEdited, makeWallpaper, putCutouts, wallpaperAllowed } from './ui/wallpaper.ts';
@@ -641,6 +642,8 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
     },
     // '?', the Settings tab's row and the desktop's Help row.
     shortcuts: () => openShortcuts(),
+    // The Cloud row. Its own buttons are commands of this table.
+    cloudBox: () => openCloudBox(cmds),
     // The Debug fold's row.
     collage: () => openCollage(freeCentre),
     collageWords: (words: string) => { void openCollage(freeCentre, null, null, words); },

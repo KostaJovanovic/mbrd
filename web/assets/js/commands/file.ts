@@ -454,7 +454,8 @@ export function fileCommands() {
       if (!files.length) { toast(`Nothing is shared from this ${provider.label}`); return; }
 
       const mid = { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 };
-      openAnchored(btn?.isConnected ? btn.getBoundingClientRect() : mid, files.map(file => ({
+      // The row is not on screen when the S box asked.
+      openAnchored(btn?.getClientRects().length ? btn.getBoundingClientRect() : mid, files.map(file => ({
         label: `${sharedName(file)} · ${new Date(file.modifiedTime).toLocaleDateString()}`,
         sub: [
           { label: 'Copy link', icon: 'i-link',

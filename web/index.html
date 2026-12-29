@@ -810,6 +810,24 @@
   </div>
 </dialog>
 
+<!-- Cloud: every cloud account and what is kept there. Its rows are in
+     ui/settings-schema.ts, built with the panel's; ui/cloud-box.ts opens it. -->
+<dialog id="cloud-box" aria-labelledby="cloud-title">
+  <div class="credits-page">
+  <div class="credits-flora" aria-hidden="true">
+    <img src="assets/img/wallpaper/white-7-1.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/blue-5-3.avif" alt="" loading="lazy" decoding="async">
+  </div>
+  <header class="sheet-head">
+    <h2 id="cloud-title" class="sheet-title">Cloud</h2>
+    <button type="button" id="cloud-close" class="sheet-btn sheet-close" aria-label="Close" title="Close  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div id="cloud-rows" class="rows"></div>
+  </div>
+</dialog>
+
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one
      field. CSS gradients over --hue; see ui/color-picker.js. -->
 <dialog id="pick" aria-labelledby="pick-title">

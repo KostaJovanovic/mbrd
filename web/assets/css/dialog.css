@@ -3,7 +3,7 @@
    (#compose) is no sheet. */
 
 /* Width overrides below tie on specificity and rely on document order. */
-#ask, #update-box, #app-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
+#ask, #update-box, #app-box, #cloud-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
@@ -16,7 +16,7 @@
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-#ask::backdrop, #update-box::backdrop, #app-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
+#ask::backdrop, #update-box::backdrop, #app-box::backdrop, #cloud-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
 #darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
   /* A tint, no blur: a blur is redone on every frame of a crop drag. */
@@ -70,10 +70,10 @@
 
 /* ── Get the app ── its rows, More and flowers are the credits', and the edge
    line lies under the flowers as theirs does. */
-#app-box { padding: 0; border: 0; }
-#app-box > .credits-page { padding: 16px 18px 92px; border-radius: inherit; box-shadow: inset 0 0 0 var(--hairline) var(--panel-edge); }
-:root[data-whimsy="2"] #app-box { border: var(--hairline) solid var(--panel-edge); }
-:root[data-whimsy="2"] #app-box > .credits-page { box-shadow: none; }
+:is(#app-box, #cloud-box) { padding: 0; border: 0; }
+:is(#app-box, #cloud-box) > .credits-page { padding: 16px 18px 92px; border-radius: inherit; box-shadow: inset 0 0 0 var(--hairline) var(--panel-edge); }
+:root[data-whimsy="2"] :is(#app-box, #cloud-box) { border: var(--hairline) solid var(--panel-edge); }
+:root[data-whimsy="2"] :is(#app-box, #cloud-box) > .credits-page { box-shadow: none; }
 #app-more { margin-top: 8px; }
 #app-more[hidden] { display: none; }
 #app-rest a { text-decoration: none; }
@@ -99,6 +99,35 @@
 #app-box .credits-page > :not(#app-heap, #app-sent) { transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base); }
 #app-box[data-sent] .credits-page > :not(#app-heap, #app-sent) { visibility: hidden; opacity: 0; }
 #app-steps { margin: 0; padding-left: 1.4em; font-size: var(--t-body); line-height: 1.7; }
+
+/* ── Cloud ── the sidebar's rows, and a tile for each cloud not connected, as
+   the export box has for its formats. The flowers keep to the foot, 66px of it. */
+#cloud-box { width: 400px; }
+/* The flowers scroll with the page, or in a low window they lie over the rows. */
+#cloud-box > .credits-page { position: relative; }
+#cloud-box .sheet-head { padding: 0 0 12px; }
+#cloud-rows { margin: 0 -10px; }
+#cloud-rows .btn-row:has(> .cloud-tile):not([hidden]) { display: flex; gap: 8px; padding: 0 10px 8px; }
+#cloud-rows .cloud-tile {
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 96px;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+  font-weight: 500;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-base) var(--ease-back);
+}
+#cloud-rows .cloud-tile > .ico { width: 28px; height: 28px; stroke-width: 1.1; color: inherit; }
+@media (hover: hover) {
+  #cloud-rows .cloud-tile:hover { background: var(--paper-3); transform: translateY(var(--btn-lift)) scale(var(--btn-grow)); }
+}
+#cloud-rows .cloud-tile:active { background: var(--paper-3); transform: scale(var(--btn-press)); }
+#cloud-rows .cloud-tile:focus-visible { outline-offset: 2px; }
+#cloud-box .credits-flora img { top: calc(100% - 66px); bottom: auto; rotate: none; }
+#cloud-box .credits-flora :nth-child(1) { left: -22px; width: 132px; }
+#cloud-box .credits-flora :nth-child(2) { right: -24px; width: 138px; }
 
 /* ── Link properties ── name, then address with a Copy button. */
 .lp-label {

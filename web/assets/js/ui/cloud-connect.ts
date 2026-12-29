@@ -1,4 +1,4 @@
-// Attaching a cloud account, for both the Sync section's Connect button and the
+// Attaching a cloud account, for both the Cloud box's Connect tile and the
 // board switcher's. Browsers block a window not opened from a live user gesture:
 // the first time that is the press on this dialog's button, and for an account
 // this browser had before, the press that asked, with no dialog between.
@@ -14,8 +14,8 @@ import { paintPanel } from './panel.ts';
  * account is attached, true for "already was" too, so a caller can treat it as
  * "is there one now" rather than "did I just make one".
  *
- * Repaints the panel on every path: the Sync section's shape hangs off
- * whether an account is connected, and no bus event covers "signed in".
+ * Repaints the panel, and the Cloud box with it, on every path: its shape hangs
+ * off whether an account is connected, and no bus event covers "signed in".
  */
 export async function connectCloud(id: string): Promise<boolean> {
   const { shareProvider } = await import('../storage/cloud/cloud.ts');
