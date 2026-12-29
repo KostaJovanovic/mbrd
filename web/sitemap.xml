@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://mbrd.valjdakosta.com/</loc>
+    <loc>https://mbrd.app/</loc>
     <image:image>
-      <image:loc>https://mbrd.valjdakosta.com/assets/img/og.jpg</image:loc>
+      <image:loc>https://mbrd.app/assets/img/og.jpg</image:loc>
     </image:image>
     <image:image>
-      <image:loc>https://mbrd.valjdakosta.com/assets/img/screenshot-wide.png</image:loc>
+      <image:loc>https://mbrd.app/assets/img/screenshot-wide.png</image:loc>
     </image:image>
     <image:image>
-      <image:loc>https://mbrd.valjdakosta.com/assets/img/screenshot-narrow.png</image:loc>
+      <image:loc>https://mbrd.app/assets/img/screenshot-narrow.png</image:loc>
     </image:image>
   </url>
   <url>
-    <loc>https://mbrd.valjdakosta.com/patch</loc>
+    <loc>https://mbrd.app/patch</loc>
   </url>
   <url>
-    <loc>https://mbrd.valjdakosta.com/privacy</loc>
+    <loc>https://mbrd.app/privacy</loc>
   </url>
 </urlset>

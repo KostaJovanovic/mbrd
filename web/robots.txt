@@ -2,4 +2,4 @@ User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
-Sitemap: https://mbrd.valjdakosta.com/sitemap.xml
+Sitemap: https://mbrd.app/sitemap.xml

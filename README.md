@@ -5,7 +5,7 @@
 A free, infinite mood board. Drop in pictures, video, sound, notes, links,
 colours or any other file, and put them wherever you like.
 
-**[Open it in your browser](https://mbrd.valjdakosta.com/)** or
+**[Open it in your browser](https://mbrd.app/)** or
 **[get the app](https://github.com/KostaJovanovic/mbrd/releases/latest)** for
 Windows, macOS, Linux and Android.
 
@@ -48,7 +48,7 @@ itself, or drag back to any moment.
 
 <img src=".github/readme/zooming-out.gif" width="880" alt="Zooming out from one photo to a board of more than two hundred cards">
 
-**And you can write in flowers.** [Collage letters](https://mbrd.valjdakosta.com/collage)
+**And you can write in flowers.** [Collage letters](https://mbrd.app/collage)
 makes a word out of flowers, leaves or stones.
 
 ![The words flowers, autumn and stones, each made of what it says](.github/readme/collage.gif)
@@ -67,7 +67,7 @@ about to a file.
 mbrd works offline. It goes online for updates, for a YouTube or Spotify card
 you play, for a converter if you ask it to preview a video your browser can't
 read, and for Google Drive if you connect it to share or sync a board.
-[The privacy page](https://mbrd.valjdakosta.com/privacy) has the details.
+[The privacy page](https://mbrd.app/privacy) has the details.
 
 ## Run it yourself
 

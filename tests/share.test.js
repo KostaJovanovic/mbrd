@@ -12,7 +12,7 @@ import {
 } from '../web/assets/js/storage/cloud/config.ts';
 import { SHARE_PARAM } from '../web/assets/js/page.ts';
 
-const ORIGIN = 'https://mbrd.valjdakosta.com';
+const ORIGIN = 'https://mbrd.app';
 
 test('a link built for a reference parses back to that reference', () => {
   // The one property a reader on another machine can rely on.

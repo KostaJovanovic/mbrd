@@ -59,7 +59,7 @@ export function collagePage(html) {
   box = swap(box, /\s*<button[^>]*id="collage-close"[\s\S]*?<\/button>/, '');
   box = swap(box, />Put on board</, '>Copy picture<');
   const title = 'Collage letters - mbrd', about = 'Make a word out of flowers, leaves and stones on cut paper.';
-  const site = 'https://mbrd.valjdakosta.com';
+  const site = 'https://mbrd.app';
   return `<!doctype html>
 <!-- GENERATED - do not edit. Run: node tools/gen-shell.mjs
      The Collage letters pop-up of index.html as a page of its own, to be shared.

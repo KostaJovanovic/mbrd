@@ -23,4 +23,4 @@ export const GOOGLE_DESKTOP_CLIENT_SECRET: string = 'GOCSPX-oVIVafN336nH0cy7b1Yz
 export const GOOGLE_ANDROID_CLIENT: boolean = true;
 
 /** Links made in the apps point here: app:// and https://app open nowhere else. */
-export const SHARE_SITE = 'https://mbrd.valjdakosta.com/';
+export const SHARE_SITE = 'https://mbrd.app/';

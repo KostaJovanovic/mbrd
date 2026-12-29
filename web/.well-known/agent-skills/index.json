@@ -5,8 +5,8 @@
       "name": "mbrd",
       "type": "skill-md",
       "description": "Build, read and tidy moodboards in mbrd, a free infinite canvas for pictures, notes, links and files.",
-      "url": "https://mbrd.valjdakosta.com/.well-known/agent-skills/mbrd/SKILL.md",
-      "digest": "sha256:2082cf78a60b034173a2a02fb73b5c6ad6b710b2d61a4235572bad94aea587d7"
+      "url": "https://mbrd.app/.well-known/agent-skills/mbrd/SKILL.md",
+      "digest": "sha256:1ca1f4b358703efdaa4c4456c885866c6267d97cff7a4e6d162060c7f742d828"
     }
   ]
 }

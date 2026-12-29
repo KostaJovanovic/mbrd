@@ -21,7 +21,7 @@ const SHELL = join(ROOT, 'web', 'index.html');
 // Optional path argument writes elsewhere (for inspection without overwriting).
 const OUT = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'web', 'patch.html');
 
-const SITE = 'https://mbrd.valjdakosta.com';
+const SITE = 'https://mbrd.app';
 
 // ---------------------------------------------------------------------------
 // The source

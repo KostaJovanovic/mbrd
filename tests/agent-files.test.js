@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { WEB } from './helpers.js';
 import { webMcpLink, WEB_TOOLS } from '../web/assets/js/platform/webmcp.ts';
 
-const SITE = 'https://mbrd.valjdakosta.com/';
+const SITE = 'https://mbrd.app/';
 // As the host has them: git checks these out with LF there.
 const read = path => readFileSync(join(WEB, path), 'utf8').replaceAll('\r\n', '\n');
 const local = url => { assert.ok(url.startsWith(SITE), url); return url.slice(SITE.length); };

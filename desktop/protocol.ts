@@ -49,7 +49,7 @@ export function serveWeb(): void {
   // YouTube plays only for a page that says where it is (error 153), and Chromium
   // sends no Referer from app://. The website's own, as a visitor there sends.
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/embed/*'] },
-    ({ requestHeaders }, go) => go({ requestHeaders: { ...requestHeaders, Referer: 'https://mbrd.valjdakosta.com/' } }));
+    ({ requestHeaders }, go) => go({ requestHeaders: { ...requestHeaders, Referer: 'https://mbrd.app/' } }));
 
   protocol.handle('app', async request => {
     const url = new URL(request.url);
