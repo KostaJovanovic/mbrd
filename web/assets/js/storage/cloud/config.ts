@@ -24,3 +24,9 @@ export const GOOGLE_ANDROID_CLIENT: boolean = true;
 
 /** Links made in the apps point here: app:// and https://app open nowhere else. */
 export const SHARE_SITE = 'https://mbrd.app/';
+
+/** The address before it. With MOVING on, a page there brings what its browser
+ *  keeps over to SHARE_SITE and goes there (ui/moving.ts). Off until the domain
+ *  is in its own Cloudflare account: research/mbrd-app-domain-2026-12-29.md. */
+export const OLD_SITE = 'https://mbrd.valjdakosta.com/';
+export const MOVING: boolean = false;

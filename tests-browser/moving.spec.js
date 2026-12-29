@@ -1,0 +1,132 @@
+// The move from the old address to mbrd.app (ui/moving.ts), with both addresses answered
+// from web/ and a bundle built here with MOVING on. What must hold: every board and the
+// settings arrive, the old address keeps its own, and it only sends people on afterwards.
+// Needs the root's npm install, for esbuild.
+
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { test as base, expect, note, items, cmd } from './harness.js';
+
+const OLD = 'https://mbrd.valjdakosta.com/', NEW = 'https://mbrd.app/';
+const WEB = fileURLToPath(new URL('../web/', import.meta.url));
+
+const test = base.extend({
+  bundle: [async ({}, use) => {
+    const { build } = await import('esbuild');
+    const { outputFiles } = await build({
+      entryPoints: [WEB + 'assets/js/main.ts'], bundle: true, format: 'esm', target: 'es2022', write: false,
+      plugins: [{
+        name: 'moving-on',
+        setup: b => b.onLoad({ filter: /cloud[\\/]config\.ts$/ }, async ({ path }) => {
+          const text = await readFile(path, 'utf8');
+          const on = text.replace(/MOVING: boolean = \w+/, 'MOVING: boolean = true');
+          if (!on.includes('MOVING: boolean = true')) throw new Error('config.ts has no MOVING to turn on');
+          return { contents: on, loader: 'ts' };
+        }),
+      }],
+    });
+    await use(outputFiles[0].text);
+  }, { scope: 'worker' }],
+  sites: async ({ context, bundle }, use) => {
+    // The policy the host sends: the move must work under it.
+    const policy = /^ {2}Content-Security-Policy: (.*)/m.exec(await readFile(WEB + '_headers', 'utf8'))[1].trim();
+    for (const site of [OLD, NEW]) {
+      await context.route(site + '**', async route => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === '/assets/app.js') return route.fulfill({ contentType: 'text/javascript', body: bundle });
+        // Off the disk: asked of the test server, one of these hundreds now and then hangs up.
+        const path = WEB + (pathname === '/' ? 'index.html' : pathname.slice(1));
+        if (!existsSync(path)) return route.fulfill({ status: 404 });
+        return route.fulfill({ path, headers: { 'content-security-policy': policy } });
+      });
+    }
+    await use(context);
+  },
+});
+test.use({ serviceWorkers: 'block' });
+test.skip(({ browserName }) => browserName === 'webkit', 'Playwright WebKit on Windows stores no Blob in IndexedDB');
+
+const booted = page => page.waitForFunction(() => !!window.mbrd?.board && !document.getElementById('splash')
+  && window.mbrd.board.items.length > 0);
+const notes = async page => (await items(page)).filter(i => i.type === 'note' && !i.id.startsWith('__')).map(i => i.id);
+/** What the browser's store answers to `how` (an IDBObjectStore method) at this address. */
+const stored = (page, store, how, ...args) => page.evaluate(([store, how, args]) => new Promise((ok, fail) => {
+  const open = indexedDB.open('mbrd');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => {
+    const req = open.result.transaction(store).objectStore(store)[how](...args);
+    req.onsuccess = () => { open.result.close(); ok(req.result); };
+    req.onerror = () => fail(req.error);
+  };
+}), [store, how, args]);
+/** The boards kept, by id. The same store has their earlier versions, under `snap`. */
+const shelf = async page => (await stored(page, 'library', 'getAllKeys')).filter(k => !k.startsWith('snap')).sort();
+
+/** Two boards at the old address, the second on screen. `#stay` keeps its question away. */
+async function twoBoards(page) {
+  await page.goto(OLD + '#stay');
+  await booted(page);
+  const first = await note(page, 0, 0, 'first');
+  await cmd(page, 'new');
+  const second = await note(page, 0, 0, 'second');
+  await page.evaluate(() => localStorage.setItem('mbrd.wheelMode', 'zoom'));
+  await expect.poll(async () => ((await stored(page, 'kv', 'get', 'session'))?.board?.items ?? []).map(i => i.id),
+    { timeout: 30_000 }).toContain(second);
+  await page.goto('about:blank');
+  return { first, second };
+}
+
+test('nobody with an empty browser is kept at the old address', async ({ sites }) => {
+  const page = await sites.newPage();
+  await page.goto(OLD + '?x=1#feed');
+  await page.waitForURL(NEW + '?x=1#feed');
+  await booted(page);
+});
+
+test('every board and the settings move, and the old address keeps its own', async ({ sites }) => {
+  const page = await sites.newPage();
+  const { first, second } = await twoBoards(page);
+  await page.goto(OLD);
+  await booted(page);
+  const tab = sites.waitForEvent('page');
+  await page.locator('#ask[open] #ask-go').click();
+  const there = await tab;
+  await page.waitForURL(NEW, { timeout: 40_000 });
+  await booted(page);
+  expect(there.isClosed()).toBe(true);
+  expect(await notes(page), 'the board that was on screen is on screen').toEqual([second]);
+  const came = await shelf(page);
+  expect(came).toHaveLength(2);
+  expect(await page.evaluate(() => localStorage.getItem('mbrd.wheelMode'))).toBe('zoom');
+  // The other one opens, with what was on it.
+  await cmd(page, 'library');
+  await page.locator('#library .library-card:not(.is-current) .library-open').first().click();
+  await expect.poll(() => notes(page)).toEqual([first]);
+
+  // From now on the old address only sends on, and #stay still opens what is there.
+  await page.goto(OLD + '?x=1');
+  await page.waitForURL(NEW + '?x=1');
+  await page.goto('about:blank');
+  await page.goto(OLD + '#stay');
+  await booted(page);
+  expect(await notes(page)).toEqual([second]);
+  expect(await shelf(page), 'the same boards, under the same ids').toEqual(came);
+});
+
+test('Not now, and a new tab closed half way, leave everything where it is', async ({ sites }) => {
+  const page = await sites.newPage();
+  const { second } = await twoBoards(page);
+  await page.goto(OLD);
+  await booted(page);
+  await page.locator('#ask[open] #ask-cancel').click();
+  expect(await notes(page)).toEqual([second]);
+  await page.reload();
+  await booted(page);
+  const tab = sites.waitForEvent('page');
+  await page.locator('#ask[open] #ask-go').click();
+  await (await tab).close();
+  await expect(page.locator('#toast')).toContainText('They are all still here');
+  expect(new URL(page.url()).origin + '/').toBe(OLD);
+  expect(await notes(page)).toEqual([second]);
+});

@@ -124,6 +124,7 @@ import { paintUpdateBox } from './ui/update-box.ts';
 import { closeSitePage, initSitePages } from './ui/site-page.ts';
 import { closeLibrary } from './ui/library.ts';
 import { initMcp } from './ui/mcp.ts';
+import { initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
 
@@ -703,6 +704,8 @@ const started = (async function start() {
   const notTheirs = notFound || isPatch || benchPage;
   if (notTheirs) suspendCache();
   const restored = notTheirs ? false : await restoreSession();
+  // On the way to the new address: nothing below may run, and the splash stays up.
+  if (!notTheirs && await leftForNewSite()) await new Promise(() => {});
   // Session restored — safe to autosave on close now.
   markSessionReady();
   // The desktop's boards folder: every board a file, moved there on the first
@@ -998,6 +1001,7 @@ function dismissSplash() {
 }
 // Both arms: a failed boot still has to dismiss the splash.
 started.then(dismissSplash, dismissSplash);
+if (!isPatch && !notFound && !benchPage) void started.then(initMoving);
 // The #bench boot builds its board and runs, once the page is up and the
 // splash is on its way out - the splash's own fade must not be in a scenario.
 if (benchPage) void started.then(() => benchView.boot());

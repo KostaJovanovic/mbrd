@@ -275,6 +275,13 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
   in a built APK. `tests/csp.test.js` holds the staged file against a fresh
   parse.
 
+## The address
+
+**mbrd.app is the main address**, by the maintainer's decision of 2026-12-29.
+mbrd.valjdakosta.com stays up: browsers keep boards for each address, and it is
+where `ui/moving.ts` brings them over from once `MOVING` is on. What is left to do
+is in `research/mbrd-app-domain-2026-12-29.md`.
+
 ## Never hand-edit these
 
 | file | why | what fails |

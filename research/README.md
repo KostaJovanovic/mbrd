@@ -81,6 +81,9 @@ The changelog source is `patch-notes.md` at the repository root, not in here.
 - `sponsor-tv-2026-12-26.md`: the design for small ads on the board, as an old
   TV with channels: how it behaves, when it comes back, and every TV drawn for
   it. Built the same day; clips and sponsors' channels are still to come.
+- `mbrd-app-domain-2026-12-29.md`: what is left to do for mbrd.app: the steps for
+  the day the domain changes Cloudflare accounts, and turning on the move of
+  people's boards from the old address.
 - `patch-notes-full.md`: **an archive, not open work.** It holds every release
   at the length it was first written, internal work included. Nothing generates
   anything from it.

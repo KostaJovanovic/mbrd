@@ -37,13 +37,14 @@ import { fileNameFor, titleFromFileName, titleForOpenedBoard } from './naming.ts
 import {
   TRANSFER_EXT, isTransfer, readTransfer, packTransfer, inParts, boardPrint, settingsNow, applySettings,
 } from './transfer.ts';
+import type { Transfer } from './transfer.ts';
 import { bringCutouts, cutoutsToMove } from './cutouts.ts';
 import { freezePrefs } from '../prefs.ts';
 // Session engine — handed deps through initSession(), never imports back.
 import {
   initSession, autosave, drainSave, claimSlot, clearBoardSlot,
   initSessionStorage, lastSaveFailure, suspendCache,
-  resetSessionLatches,
+  resetSessionLatches, restoreFailed,
 } from './session.ts';
 import type { PromptOptions } from './session.ts';
 import { PROVIDER_IDS } from './cloud/provider.ts';
@@ -1590,36 +1591,45 @@ async function fileNewBoard(id: string, blob: Blob, title: string, thumb?: strin
 // Everything at once, from the website to an app (storage/transfer.ts).
 // ---------------------------------------------------------------------------
 
+/** Every board, the cut-outs and the settings as transfer files, each handed to
+ *  `each` before the next is packed. Nothing here is changed. `lost` counts the
+ *  boards that could not be read. */
+async function packEverything(each: (blob: Blob, i: number, of: number) => Promise<void>) {
+  const open = await ensureBoardId();
+  // An untouched first board is not worth carrying.
+  if (hasContent() || await hasLibraryBoard(open)) await swapTurn(stashCurrent);
+  const boards = [];
+  let lost = 0;
+  for (const { id, title, at, thumb } of await libraryIndex()) {
+    const blob = await getLibraryBoard(id);
+    if (blob) boards.push({ id, title, at, thumb, blob });
+    else lost++;
+  }
+  const cuts = await cutoutsToMove();
+  const cutBytes = [...cuts?.pictures.values() ?? []].reduce((n, b) => n + b.size, 0);
+  const parts = inParts(boards, cutBytes);
+  for (const [i, part] of parts.entries()) {
+    // The board on screen is the newest row, so it is in the first with the rest.
+    await each(await packTransfer({
+      boards: part, open: i ? null : open, cuts: i ? null : cuts, settings: i ? {} : settingsNow(),
+    }), i, parts.length);
+  }
+  return { parts: parts.length, lost };
+}
+
 /** Transfer all to app: every board, the cut-outs and the settings, downloaded as
- *  one file, or as several past PART_BYTES. Nothing here is changed. */
+ *  one file, or as several past PART_BYTES. */
 export async function transferAll(): Promise<boolean> {
   if (notUsersBoard()) { toast('This board is not one of yours. Go to your board first'); return false; }
   const job = busy('Packing everything');
   try {
-    const open = await ensureBoardId();
-    // An untouched first board is not worth carrying.
-    if (hasContent() || await hasLibraryBoard(open)) await swapTurn(stashCurrent);
-    const boards = [];
-    let lost = 0;
-    for (const { id, title, at, thumb } of await libraryIndex()) {
-      const blob = await getLibraryBoard(id);
-      if (blob) boards.push({ id, title, at, thumb, blob });
-      else lost++;
-    }
-    const cuts = await cutoutsToMove();
-    const cutBytes = [...cuts?.pictures.values() ?? []].reduce((n, b) => n + b.size, 0);
-    const parts = inParts(boards, cutBytes);
     const day = new Date().toISOString().slice(0, 10);
-    for (const [i, part] of parts.entries()) {
-      job.step(i, parts.length);
-      // The board on screen is the newest row, so it is in the first with the rest.
-      const blob = await packTransfer({
-        boards: part, open: i ? null : open, cuts: i ? null : cuts, settings: i ? {} : settingsNow(),
-      });
-      await saveBlob(blob, `mbrd transfer ${day}${parts.length > 1 ? ` ${i + 1} of ${parts.length}` : ''}${TRANSFER_EXT}`);
-    }
-    toast(parts.length > 1
-      ? `Saved ${parts.length} files. Open each of them in the mbrd app`
+    const { parts, lost } = await packEverything(async (blob, i, of) => {
+      job.step(i, of);
+      await saveBlob(blob, `mbrd transfer ${day}${of > 1 ? ` ${i + 1} of ${of}` : ''}${TRANSFER_EXT}`);
+    });
+    toast(parts > 1
+      ? `Saved ${parts} files. Open each of them in the mbrd app`
       : 'Saved. Open the file in the mbrd app and everything comes over');
     if (lost) toast(`${some(lost, 'board')} could not be read, so the file is without ${lost === 1 ? 'it' : 'them'}`, 'error');
     return true;
@@ -1639,7 +1649,7 @@ type Moved = [print: string, id: string, path?: string];
 
 async function movedBoards(): Promise<Moved[]> {
   const kept = await idbGet('kv', MOVED_KEY).catch(() => null);
-  // SAFETY: bringTransfer() is the one writer of this key, and it writes Moved[].
+  // SAFETY: fileMoved() is the one writer of this key, and it writes Moved[].
   return Array.isArray(kept) ? kept as Moved[] : [];
 }
 
@@ -1652,6 +1662,76 @@ async function stillHere([, id, path]: Moved): Promise<boolean> {
 
 /** Two files opened at once come in one after the other. */
 const bringTurn = serial();
+
+/** A transfer's boards, each filed as a new one. `missed` are the titles that could
+ *  not be, `opens` is the id here of the board that was on screen there. */
+async function fileMoved({ boards, open }: Pick<Transfer, 'boards' | 'open'>, step: (i: number, of: number) => void) {
+  const moved = await movedBoards();
+  const missed: string[] = [];
+  let came = 0, had = 0, opens = '';
+  for (const [i, b] of boards.entries()) {
+    step(i, boards.length);
+    const title = cleanBoardTitle(b.title) || 'Untitled board';
+    try {
+      if (!b.blob) throw new Error('it is not in the file');
+      const print = `${b.id}:${await boardPrint(b.blob)}`;
+      const before = moved.find(m => m[0] === print);
+      let id = before?.[1] ?? '';
+      if (before && await stillHere(before)) had++;
+      else {
+        id = b.id && !(await hasLibraryBoard(b.id)) ? b.id : uid('brd');
+        const path = await fileNewBoard(id, b.blob, title, b.thumb, b.at);
+        came++;
+        if (before) moved.splice(moved.indexOf(before), 1);
+        moved.push(path ? [print, id, path] : [print, id]);
+        // After each: stopped half way, the next try goes on from here.
+        await idbSet('kv', MOVED_KEY, moved.slice(-MOVED_MAX));
+      }
+      if (b.id && b.id === open) opens = id;
+    } catch (err) {
+      console.error('[mbrd] could not bring a board in:', err);
+      missed.push(title);
+    }
+  }
+  return { missed, came, had, opens };
+}
+
+// The website's own move to a new address (ui/moving.ts): the same files, handed
+// from the old page to the new one instead of downloaded.
+
+/** Nothing of the person's is kept in this browser: no board, no cut-out. Throws
+ *  when the store cannot say. */
+export async function nothingStored(): Promise<boolean> {
+  return !restoreFailed() && await nothingToKeep() && !(await libraryIndex()).length && !(await cutoutsToMove());
+}
+
+/** Everything here, in transfer files. Answers how many boards could not be read. */
+export async function sendEverything(each: (blob: Blob) => Promise<void>): Promise<number> {
+  if (notUsersBoard()) throw new Error('this board is not one of yours');
+  return (await packEverything(each)).lost;
+}
+
+/** One of those files, brought in with no question: it was answered at the old
+ *  address. The settings come too where nothing was kept before. Answers how many
+ *  boards did not come; throws when what came could not be stored. */
+export function receiveEverything(file: Blob): Promise<number> {
+  return bringTurn(async () => {
+    if (notUsersBoard()) throw new Error('this board is not one of yours');
+    const fresh = await nothingStored();
+    const { boards, cuts, settings, open } = await readTransfer(file);
+    const { missed, opens } = await fileMoved({ boards, open }, () => {});
+    if (cuts) await bringCutouts(cuts.box, cuts.pictures);
+    if (opens) await switchBoard(opens);
+    // False for an empty board, which is never stored, too.
+    if (opens && !(await autosave())) throw new Error('the board could not be stored');
+    if (fresh) {
+      applySettings(settings);
+      // The page is about to be left, and nothing may write over them until then.
+      if (Object.keys(settings).length) freezePrefs();
+    }
+    return missed.length;
+  });
+}
 
 /** A transfer file, opened. Every board is filed as a new one and nothing here is
  *  written over; then the board that was on screen there is opened. */
@@ -1683,33 +1763,7 @@ async function bringTransfer(file: File, ref: DocumentRef | null): Promise<boole
     if (answer !== 'go' && answer !== 'keep') return false;
 
     job = busy('Bringing everything in');
-    const moved = await movedBoards();
-    const missed: string[] = [];
-    let came = 0, had = 0, opens = '';
-    for (const [i, b] of boards.entries()) {
-      job.step(i, boards.length);
-      const title = cleanBoardTitle(b.title) || 'Untitled board';
-      try {
-        if (!b.blob) throw new Error('it is not in the file');
-        const print = `${b.id}:${await boardPrint(b.blob)}`;
-        const before = moved.find(m => m[0] === print);
-        let id = before?.[1] ?? '';
-        if (before && await stillHere(before)) had++;
-        else {
-          id = b.id && !(await hasLibraryBoard(b.id)) ? b.id : uid('brd');
-          const path = await fileNewBoard(id, b.blob, title, b.thumb, b.at);
-          came++;
-          if (before) moved.splice(moved.indexOf(before), 1);
-          moved.push(path ? [print, id, path] : [print, id]);
-          // After each: stopped half way, the next try goes on from here.
-          await idbSet('kv', MOVED_KEY, moved.slice(-MOVED_MAX));
-        }
-        if (b.id && b.id === open) opens = id;
-      } catch (err) {
-        console.error('[mbrd] could not bring a board in:', err);
-        missed.push(title);
-      }
-    }
+    const { missed, came, had, opens } = await fileMoved({ boards, open }, job.step);
     const cutsIn = cuts ? await bringCutouts(cuts.box, cuts.pictures) : 0;
     job.end();
 

@@ -231,6 +231,7 @@ test('no module names a remote host the policy does not allow', () => {
     ['https://accounts.google.com', 'sign-in page, navigated to in a popup'],
     // Written into a share link the apps hand over, never requested.
     ['https://mbrd.app', 'the website a share link from the apps names'],
+    ['https://mbrd.valjdakosta.com', 'the address before it, compared with and navigated from (ui/moving.ts)'],
     // A download, or the release page, from Get the app (ui/get-app.ts): navigated to.
     ['https://github.com', 'the files Get the app links to'],
     // Opened in a new tab by Visit in the TV's box (ui/tv.ts), never requested.
