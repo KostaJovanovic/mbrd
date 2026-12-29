@@ -9,6 +9,8 @@ export type HintRow = {
   icon: string;
   label: string;
   desktop?: true;
+  /** A command that makes the row a button - see GhostCommands. */
+  run?: 'addFiles' | 'addLink' | 'addNote';
 };
 
 export type Hint = {
@@ -28,7 +30,7 @@ export const HINTS: Readonly<Record<HintKey, Hint>> = Object.freeze({
     title: 'A surface for thinking',
     rows: [
       { icon: 'i-move', label: 'Drag or two fingers to pan' },
-      { icon: 'i-zoom-in', label: 'Wheel or pinch to zoom' },
+      { icon: 'i-find', label: 'Wheel or pinch to zoom' },
       { icon: 'i-select-all', label: 'Shift-drag to select', desktop: true },
     ],
     go: 'Show me around',
@@ -37,9 +39,9 @@ export const HINTS: Readonly<Record<HintKey, Hint>> = Object.freeze({
   move: {
     title: 'Whatever you\'re gathering',
     rows: [
-      { icon: 'i-plus', label: 'Drop files anywhere' },
-      { icon: 'i-link', label: 'Add a link' },
-      { icon: 'i-pen', label: 'Write a note' },
+      { icon: 'i-plus', label: 'Drop files anywhere', run: 'addFiles' },
+      { icon: 'i-link', label: 'Add a link', run: 'addLink' },
+      { icon: 'i-pen', label: 'Write a note', run: 'addNote' },
     ],
   },
   formats: {
@@ -108,7 +110,13 @@ export function hintFor(key: string | undefined): Hint {
 }
 
 /** Handed in by main.ts: canvas/ may not import ui/ (tests/layers.test.js). */
-type GhostCommands = { setWhimsy?: (level: number) => void, appTour?: () => void };
+type GhostCommands = {
+  setWhimsy?: (level: number) => void,
+  appTour?: () => void,
+  addFiles?: () => void,
+  addLink?: () => void,
+  addNote?: () => void,
+};
 
 let cmds: GhostCommands | null = null;
 
@@ -213,9 +221,13 @@ export function buildGhostCard(item: Item): DocumentFragment {
   } else if (rows) {
     const list = document.createElement('div');
     list.className = 'ghost-keys';
-    for (const { icon: glyph, label, desktop } of rows) {
-      const row = document.createElement('div');
+    for (const { icon: glyph, label, desktop, run: does } of rows) {
+      const row = document.createElement(does ? 'button' : 'div');
       row.className = 'ghost-key';
+      if (does) {
+        row.setAttribute('type', 'button');
+        row.addEventListener('click', () => cmds?.[does]?.());
+      }
       // CSS drops it on Mobile.
       if (desktop) row.dataset.only = 'desktop';
       const word = document.createElement('span');

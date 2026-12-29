@@ -16,20 +16,15 @@
   border: var(--board-ghost-weight) dashed var(--ghost-edge);
   border-radius: inherit;
   justify-content: center;
-  gap: 4px;
-  --card-pad-x: 18px;
-  --card-pad-y: 16px;
+  gap: 0;
+  /* One line of writing: the title, every row and the button are each exactly
+     this tall, so at Softish they all stand on the page's rules. */
+  --ghost-line: 28px;
+  --card-pad-x: 20px;
+  --card-pad-y: 14px;
 }
-/* Inner rule steps in by the border width to avoid overlap. */
-.ghost-card::after { inset: calc(var(--card-rule-gap) - var(--board-ghost-weight)); }
-/* No rule at Softish. Transparent, not `content: none`, so its corner can ease
-   between tiers (tokens.css, 1c). */
-:root[data-whimsy="0"] .ghost-card:not([data-hint="whimsy"])::after {
-  border-color: transparent;
-  /* Square on the left, like the torn edge. */
-  border-radius: 0 max(0px, calc(var(--own-radius) - var(--card-rule-gap)))
-    max(0px, calc(var(--own-radius) - var(--card-rule-gap))) 0;
-}
+/* The dashes are the frame: no bookplate rule inside them. */
+.ghost-card::after { content: none; }
 /* The item takes the torn shape too, or a round clip easing on the way out of
    Softish cuts the left dashes. */
 :root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) {
@@ -47,7 +42,10 @@
 
 .ghost-title {
   font-family: var(--font-display);
-  font-size: 15px;
+  /* The most that keeps each title on one line at every level. */
+  font-size: 16px;
+  font-weight: calc(var(--display-weight) + 200);
+  line-height: var(--ghost-line);
   letter-spacing: calc(0.01em * var(--ls-scale));
   color: var(--ghost-ink);
 }
@@ -61,21 +59,22 @@
   text-wrap: pretty;
 }
 
-/* The legend: shortcut rows. Same family/size/ink as .ghost-line.
-   .ico's fixed 16px box aligns the words without a grid. */
+/* The legend: one row to a line. .ico's fixed 16px box aligns the words
+   without a grid. */
 .ghost-keys {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
   font-family: var(--font-body);
-  font-size: 12px;
-  line-height: 1.2;
+  font-size: 14px;
+  line-height: 1.25;
   color: var(--ghost-ink-2);
 }
 .ghost-key {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--ghost-line);
 }
 .ghost-key .ico {
   flex: none;
@@ -83,6 +82,31 @@
   color: var(--ghost-ink);
   opacity: 0.68;
 }
+/* A row that does what it says: full ink and heavier, where one that only
+   tells is grey. The wash reaches past the words, so the words stay in line. */
+button.ghost-key {
+  /* Takes the pointer back from .item-body, as .ghost-go does. */
+  pointer-events: auto;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ghost-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+button.ghost-key .ico { opacity: 1; }
+button.ghost-key:active { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+@media (hover: hover) {
+  button.ghost-key:hover:not(:active) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+}
+button.ghost-key:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* From far out a card is a block, and a press on it is a press on the board. */
+#world.zoom-far button.ghost-key { pointer-events: none; }
 
 /* The not-found number: upright (a number is not being said), terracotta
    accent, 64px world pixels. */
@@ -102,7 +126,7 @@
   /* Takes pointer back from .item-body — must be pressed, not dragged. */
   pointer-events: auto;
   align-self: flex-start;
-  margin-top: 4px;
+  margin-top: 8px;
   padding: 6px 12px;
   /* The browser's own button edge, which a dark color-scheme draws white. */
   border: 0;
@@ -124,6 +148,10 @@
 /* "Show me around" (a <button>; the dead-address link stays filled): only a
    dotted outline, so a hint card's button stays as provisional as the card. */
 button.ghost-go {
+  height: var(--ghost-line);
+  /* Clear of the row above, and still one line to the centring. */
+  margin-block: 6px -6px;
+  padding-block: 0;
   border: var(--board-ghost-weight) dotted var(--ghost-edge);
   background: transparent;
   color: var(--ghost-ink);
@@ -142,27 +170,38 @@ button.ghost-go {
   border: 0;
   box-shadow: none;
   /* One rule tiled, not a repeating gradient: Firefox swaps that one's two
-     colours, which made the page blue with white rules. */
+     colours, which made the page blue with white rules. The writing is centred,
+     so the rules are placed from the middle as well: half a line on for the four
+     lines of a hint, and up by the 4px that sets the words on them. */
+  --ghost-margin: 26px;
+  --ghost-rules: calc(50% + var(--ghost-line) / 2 - 4px);
   background:
     linear-gradient(180deg,
-      transparent 21px,
-      color-mix(in srgb, #6f86a8 17%, transparent) 21px) 0 0 / 100% 22px,
+      transparent calc(100% - 1px),
+      color-mix(in srgb, #6f86a8 17%, transparent) calc(100% - 1px))
+      0 var(--ghost-rules) / 100% var(--ghost-line),
     linear-gradient(90deg,
-      transparent 0 26px,
-      color-mix(in srgb, #b4544a 42%, transparent) 26px 27px,
-      transparent 27px),
+      transparent 0 var(--ghost-margin),
+      color-mix(in srgb, #b4544a 42%, transparent) var(--ghost-margin) calc(var(--ghost-margin) + 1px),
+      transparent calc(var(--ghost-margin) + 1px)),
     var(--paper-card);
   /* Square where torn, rounded where not. --radius where no .item sets
      --own-radius (the Feed). */
   border-radius: 0 var(--own-radius, var(--radius)) var(--own-radius, var(--radius)) 0;
-  --card-pad-x: 34px;
-  -webkit-mask-image: radial-gradient(circle 6px at 0 11px, transparent 6px, #000 6.5px);
-  mask-image: radial-gradient(circle 6px at 0 11px, transparent 6px, #000 6.5px);
+  padding-inline: calc(var(--ghost-margin) + 10px) 14px;
+  -webkit-mask-image: radial-gradient(circle 6px at 0 50%, transparent 6px, #000 6.5px);
+  mask-image: radial-gradient(circle 6px at 0 50%, transparent 6px, #000 6.5px);
+  /* `round` fits whole holes to the edge, so none is cut at a corner. */
   -webkit-mask-size: 100% 22px;
   mask-size: 100% 22px;
-  -webkit-mask-repeat: repeat-y;
-  mask-repeat: repeat-y;
+  -webkit-mask-repeat: no-repeat round;
+  mask-repeat: no-repeat round;
 }
+/* Five lines with its button, so its rules fall half a line off the others'. */
+:root[data-whimsy="0"] .ghost-card[data-hint="drop"] { --ghost-rules: calc(50% - 4px); }
+/* Words that wrap (the Feed) go on to the next rule, the icon staying up. */
+:root[data-whimsy="0"] .ghost-key { align-items: flex-start; line-height: var(--ghost-line); }
+:root[data-whimsy="0"] .ghost-key .ico { margin-block: calc((var(--ghost-line) - 16px) / 2); }
 
 /* ---- The dial ----------------------------------------------------------
    The whimsy slider card: borrows the sidebar's .field whole. Spacing is
@@ -177,7 +216,6 @@ button.ghost-go {
   --card-pad-x: 20px;
   --card-pad-y: 9px;
 }
-.ghost-card[data-hint="whimsy"]::after { content: none; }
 /* Softish corners turn hard enough to crowd outer stop names. */
 :root[data-whimsy="0"] .ghost-card[data-hint="whimsy"] { --card-pad-x: 28px; }
 /* A pill at Softish, not a card with round corners: --own-radius (items.css)
@@ -216,9 +254,9 @@ button.ghost-go {
    ~20% smaller on glass than written (512wu across ~400px), so type and
    padding are stepped up. Keyed on data-board-mode, not a width query. */
 :root[data-board-mode="mobile"] .ghost-card {
+  --ghost-line: 26px;
   --card-pad-x: 16px;
   --card-pad-y: 13px;
-  gap: 4px;
 }
 :root[data-board-mode="mobile"] .ghost-title { font-size: 17px; }
 /* Restated to outrank the 17px above at equal specificity. */
@@ -229,19 +267,16 @@ button.ghost-go {
   font-size: 14px;
   line-height: 1.38;
 }
-:root[data-board-mode="mobile"] .ghost-keys {
-  font-size: 14px;
-  gap: 8px;
-}
-:root[data-board-mode="mobile"] .ghost-key .ico {
-  width: 18px;
-  height: 18px;
-}
+/* Off the page's rules, a row that wrapped needs air to part it from the next. */
+:root[data-board-mode="mobile"]:not([data-whimsy="0"]) .ghost-key { padding-block: 4px; }
 /* Desktop-only rows (marquee, Arrange) hidden on phone. */
 :root[data-board-mode="mobile"] .ghost-key[data-only="desktop"] { display: none; }
-/* Perforation pad narrowed — a third of a phone card is too much dead space. */
+/* Margin narrowed — a third of a phone card is too much dead space. Words wrap
+   here, so the lines are counted from the top and not from the middle. */
 :root[data-board-mode="mobile"][data-whimsy="0"] .ghost-card:not([data-hint="whimsy"]) {
-  --card-pad-x: 26px;
+  --ghost-margin: 18px;
+  --ghost-rules: calc(var(--card-pad-y) - 4px);
+  justify-content: flex-start;
 }
 
 /* The dial on Mobile: two rows tall, thumb-operated, full 22px hit box. */
@@ -259,12 +294,13 @@ button.ghost-go {
 
 /* Softish shadow via filter on .item-body (not the card — a mask strips
    box-shadow). Traces the perforated silhouette and tape together. */
-:root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) .item-body {
+:root[data-whimsy="0"] .item[data-type="ghost"]:not(:has([data-hint="whimsy"])) .item-body,
+:root[data-whimsy="0"] .feed-hint:not(:has([data-hint="whimsy"])) {
   filter: drop-shadow(var(--shadow-1));
 }
 /* Off with every other shadow when the quality dial asks. */
-:root[data-quality="light"]:not([data-q-shadows]) .item[data-type="ghost"] .item-body,
-:root[data-q-shadows="off"] .item[data-type="ghost"] .item-body {
+:root[data-quality="light"]:not([data-q-shadows]) :is(.item[data-type="ghost"] .item-body, .feed-hint),
+:root[data-q-shadows="off"] :is(.item[data-type="ghost"] .item-body, .feed-hint) {
   filter: none;
 }
 

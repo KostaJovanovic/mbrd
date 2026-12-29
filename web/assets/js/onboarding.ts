@@ -53,8 +53,9 @@ const NOTFOUND: readonly GhostSpec[] = Object.freeze([
  * The tape holding a hint down at Softish: one or two strips on different edges.
  * Rolled once and kept on the item, since a culled card's node is rebuilt. `pos`
  * is a percentage along the edge; lengths are world px. `rand` for tests.
+ * Never the left edge: that is the torn one, and tape would lie over its holes.
  */
-const TAPE_EDGES = ['top', 'right', 'bottom', 'left'];
+const TAPE_EDGES = ['top', 'right', 'bottom'];
 
 export function tapeFor(rand = Math.random) {
   // Two often enough to be a pattern, one often enough that the trio is not a

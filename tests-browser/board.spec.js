@@ -140,6 +140,24 @@ test('switching Canvas and Feed plays no exit or entrance on the hint cards',asy
   await expect(app.locator('#world .item[data-type="ghost"]')).toHaveCount(4);
 });
 
+for (const mode of ['desktop', 'mobile']) {
+  test(`the hint card's rows pick files, ask for a link and start a note (${mode})`, async ({ app }) => {
+    await app.evaluate(mode => window.mbrd.cmds.setBoardMode(mode), mode);
+    await settle(app);
+    const row = name => app.locator(mode === 'mobile' ? '#mobile-feed' : '#world').getByRole('button', { name });
+    const choosing = app.waitForEvent('filechooser');
+    await row('Drop files anywhere').click();
+    await choosing;
+    await row('Add a link').click();
+    const link = app.locator('dialog[open] input[type="url"]');
+    await expect(link).toBeVisible();
+    await app.keyboard.press('Escape');
+    await expect(link).toBeHidden();
+    await row('Write a note').click();
+    await expect.poll(async () => (await items(app)).map(i => i.type), 'a note, and the hints gone').toEqual(['title', 'note']);
+  });
+}
+
 test('zooming in lets go of the cards it leaves off screen, and zooming out brings them back', async ({ app }) => {
   const ids = [];
   for (let k = 0; k < 24; k++) ids.push(await sticker(app, -3000 + (k % 8) * 850, -1500 + Math.floor(k / 8) * 1500));

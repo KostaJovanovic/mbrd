@@ -569,12 +569,19 @@
   /* measureHints() reads scrollHeight — content-visibility:auto would report containment box */
   content-visibility: visible;
 }
-.feed-hint { width: 100%; height: 100%; }
-/* height:auto so measureHints() can read scrollHeight; min-height fills once packed */
-.feed-hint > .card {
+/* Left of its neighbour, whose page would cover the tape on its right edge. */
+.feed-tile:has(> .feed-hint > [data-hint="move"]) { z-index: 1; }
+/* No height, so measureHints() can read scrollHeight; min-height fills once
+   packed. The tape is placed on this box, which grows with the words. */
+.feed-hint {
+  position: relative;
+  display: grid;
   width: 100%;
-  height: auto;
   min-height: 100%;
+  border-radius: var(--radius);
+}
+.feed-hint > .card {
+  height: auto;
   box-sizing: border-box;
 }
 
