@@ -7,13 +7,19 @@ import assert from 'node:assert/strict';
 
 import {
   board, addItems, removeItems, setTitle, setSetting, setNoteContent, setNoteTint, setBoardMode, bus, byId,
-  serializeBoard, markGuestBoard, notUsersBoard, ensureGhostCards, dismissGhosts,
+  serializeBoard, markGuestBoard, undo, redo, restoreItems, emptyTrash, enterBoard, leaveBoard, newChildBoard, renameItem, notUsersBoard, ensureGhostCards, dismissGhosts,
 } from '../web/assets/js/state.ts';
 import { newBoard, setMayLeave } from '../web/assets/js/storage/storage.ts';
 import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { memoryStore } from './helpers.js';
-import { startFeed, wholeBoard } from '../web/assets/js/live/feed.ts';
-import { layBoard, layEdit, layLook } from '../web/assets/js/live/lay.ts';
+import { startFeed } from '../web/assets/js/live/feed.ts';
+import { layStored, seeIn, wholeLevel } from '../web/assets/js/live/levels.ts';
+import { allow, truthOf } from '../web/assets/js/live/rules.ts';
+import { keysOf } from '../web/assets/js/live/patch.ts';
+import { childDoc } from '../web/assets/js/board-tree.ts';
+import { setApart } from '../web/assets/js/history.ts';
+import { diff, snapshot, timelineSteps } from '../web/assets/js/timeline.ts';
+import { layAgain, layBoard, layEdit, layLook, seeLive } from '../web/assets/js/live/lay.ts';
 import { readCode, showCode, tidyCode } from '../web/assets/js/live/code.ts';
 import { keysOfCode, roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
 import { readJoin } from '../web/assets/js/live/guest.ts';
@@ -34,9 +40,9 @@ test('a guest who lays every change has the owner\'s board', async () => {
   setBoardMode('desktop');
   fresh();
   const [a, b, c] = addItems([photo({ x: 0, y: 0 }), note({ x: 300, y: 0 }), note({ x: 600, y: 0 })]);
-  const start = wired(wholeBoard()), said = [];
+  const start = wired(wholeLevel('')), said = [];
   const feed = startFeed({
-    edit: delta => said.push(['edit', wired(delta)]), look: doc => said.push(['look', wired(doc)]), boards() {},
+    edit: (at, delta) => said.push(['edit', wired(delta)]), look: (at, doc) => said.push(['look', wired(doc)]), boards() {},
   });
 
   // A drag names its card alone, and goes out without a look at the whole board.
@@ -63,6 +69,138 @@ test('a guest who lays every change has the owner\'s board', async () => {
   assert.deepEqual(wired(agreed()), owner);
 });
 
+/** What `edit` changes here, as somebody on another machine would send it. */
+function did(edit) {
+  const before = snapshot(), kept = wired(wholeLevel(''));
+  edit();
+  const delta = wired(diff(before, snapshot()));
+  layBoard(kept);
+  return delta;
+}
+const facts = () => ({ lines: board.connections, title: board.title });
+const ana = { id: 'aaaaaaaaaaaa', name: 'Ana' }, marko = { id: 'bbbbbbbbbbbb', name: 'Marko' }, owner = { id: '', name: 'Kosta' };
+/** Ask the rules, and lay what they let through. */
+function asks(who, delta) {
+  const { delta: ok, no } = allow(delta, who, seeLive, facts());
+  if (ok) layEdit(ok);
+  return no;
+}
+
+test('a guest adds, changes and bins, and only the adder or the owner deletes for good', () => {
+  setBoardMode('desktop');
+  fresh();
+  const [mine] = addItems([note({ x: 0, y: 0 })]);
+  const was = new Set(board.items.map(it => it.id));
+  assert.equal(asks(ana, did(() => { addItems([note({ x: 300, y: 0 })]); })), false);
+  const hers = board.items.find(it => !was.has(it.id));
+  assert.equal(hers.meta.by, ana.id, 'a card is tagged with who added it');
+
+  // Two people, two fields of one card.
+  const move = did(() => { byId(mine.id).x = 50; }), word = did(() => { renameItem(mine.id, 'Named'); });
+  asks(ana, move);
+  asks(marko, word);
+  assert.equal(byId(mine.id).x, 50);
+  assert.equal(byId(mine.id).name, 'Named');
+
+  // Whoever bins it, the owner of the board writes down who.
+  asks(marko, did(() => { removeItems([hers.id]); }));
+  const [entry] = board.trash;
+  assert.deepEqual([entry.item.id, entry.by, entry.name, entry.item.meta.by], [hers.id, marko.id, 'Marko', ana.id]);
+  assert.equal(asks(marko, did(() => { emptyTrash(); })), true, 'not for good, not by him');
+  assert.equal(board.trash.length, 1);
+  asks(marko, did(() => { restoreItems([hers.id]); }));
+  assert.equal(byId(hers.id)?.meta.by, ana.id, 'and brought back it is still hers');
+  assert.equal(board.trash.length, 0);
+  asks(ana, did(() => { removeItems([hers.id]); }));
+  assert.equal(asks(ana, did(() => { emptyTrash(); })), false);
+  assert.equal(board.trash.length, 0);
+
+  // A card taken off with no bin entry is binned all the same, unless it is their own.
+  asks(marko, { items: { changed: { [mine.id]: [seeLive('items', mine.id), null] } } });
+  assert.equal(board.trash[0]?.item.id, mine.id);
+});
+
+test('a lock stops everybody but whoever added the card and the owner, and nobody signs as another', () => {
+  fresh();
+  asks(ana, did(() => { addItems([note({ x: 0, y: 0 })]); }));
+  const card = board.items.find(it => it.meta.by === ana.id);
+  const lock = did(() => { byId(card.id).meta.lock = true; });
+  assert.equal(asks(marko, lock), true);
+  assert.equal(byId(card.id).meta.lock, undefined);
+  assert.equal(asks(ana, lock), false);
+  assert.equal(byId(card.id).meta.lock, true);
+  const move = did(() => { byId(card.id).x = 900; });
+  assert.equal(asks(marko, move), true);
+  assert.notEqual(byId(card.id).x, 900);
+  assert.ok(truthOf(move, seeLive, facts()).desktop.changed[card.id], 'and he is told where it really is');
+  asks(marko, did(() => { removeItems([card.id]); }));
+  assert.ok(byId(card.id));
+  assert.equal(asks(owner, move), false);
+  assert.equal(byId(card.id).x, 900);
+  asks(marko, did(() => { byId(card.id).meta.by = marko.id; }));
+  assert.equal(byId(card.id).meta.by, ana.id);
+});
+
+test('what this person has just changed is not put back by an older word', () => {
+  fresh();
+  const [a] = addItems([note({ x: 0, y: 0 })]);
+  const theirs = did(() => { byId(a.id).x = 500; byId(a.id).y = 500; });
+  const ours = did(() => { byId(a.id).x = 40; });
+  layEdit(ours);
+  layEdit(theirs, new Set(keysOf(ours)));
+  assert.deepEqual([byId(a.id).x, byId(a.id).y], [40, 500]);
+});
+
+test('each person undoes their own, and only where nobody has been since', () => {
+  fresh();
+  const [a, b] = addItems([note({ x: 0, y: 0 }), note({ x: 300, y: 0 })]);
+  setApart(layAgain);
+  try {
+    renameItem(a.id, 'mine');
+    renameItem(b.id, 'mine too');
+    layEdit(did2(() => { byId(b.id).name = 'hers'; byId(a.id).x = 700; }));
+    undo();
+    assert.equal(byId(b.id).name, 'hers', 'a field she has changed since stays');
+    undo();
+    assert.notEqual(byId(a.id).name, 'mine');
+    assert.equal(byId(a.id).x, 700, 'and so does the rest of the card');
+    redo();
+    assert.equal(byId(a.id).name, 'mine');
+  } finally { setApart(null); }
+});
+/** did(), but the history of this board stays. */
+function did2(edit) {
+  const before = snapshot();
+  edit();
+  const delta = wired(diff(before, snapshot())), back = {};
+  for (const part of ['items', 'desktop']) if (delta[part]) back[part] = { changed: Object.fromEntries(Object.entries(delta[part].changed).map(([id, [x, y]]) => [id, [y, x]])) };
+  layEdit(back);
+  return delta;
+}
+
+test('an edit to a board that is not on the owner\'s screen lands as it would on it', () => {
+  fresh();
+  const card = newChildBoard({ x: 0, y: 0 }), id = card.meta.board;
+  enterBoard(id);
+  const [a] = addItems([note({ x: 0, y: 0 })]);
+  const before = snapshot();
+  byId(a.id).x = 120;
+  const [b] = addItems([note({ x: 400, y: 0 })]);
+  const delta = wired(diff(before, snapshot()));
+  removeItems([b.id]);
+  byId(a.id).x = 0;
+  board.trash = [];
+  leaveBoard();
+  const see = seeIn(id), { delta: ok } = allow({ ...delta, trash: undefined }, ana, see, { lines: [], title: 'x' });
+  layStored(id, ok, 'Ana: Add');
+  assert.equal(childDoc(id).items.find(it => it.id === a.id).x, 120);
+  enterBoard(id);
+  assert.equal(byId(a.id).x, 120);
+  assert.equal(byId(b.id)?.meta.by, ana.id);
+  assert.equal(timelineSteps().at(-1)?.label, 'Ana: Add', 'and it is in that board\'s history');
+  leaveBoard();
+});
+
 test('a change that makes no sense changes nothing', () => {
   fresh();
   const [a] = addItems([note()]);
@@ -80,7 +218,7 @@ test('names, colours and pointers from outside are cleaned', () => {
   assert.equal(cleanName({}), '');
   assert.equal(cleanName('x'.repeat(200)).length, 32);
   const [p] = readPeople([{ id: 'p1', name: '', color: 'url(//x)', role: 'admin' }]);
-  assert.deepEqual(p, { id: 'p1', name: 'Guest', color: PEOPLE_COLORS[0], role: 'look' });
+  assert.deepEqual(p, { id: 'p1', name: 'Guest', color: PEOPLE_COLORS[0], role: 'look', at: '', where: '' });
   assert.equal(readPointer('{"x":1,"y":null}'), null);
   assert.equal(readPointer('{"who":"host","x":1,"y":2}', 'p1').who, 'p1', 'nobody points as somebody else');
   assert.equal(readJoin('#join=abc'), null);
@@ -168,8 +306,8 @@ test('a guest\'s board is not the user\'s, and its hints are the owner\'s', asyn
   fresh();
   const [hint] = ensureGhostCards(), said = [];
   assert.ok(hint);
-  const doc = wired(wholeBoard());
-  const feed = startFeed({ edit: delta => said.push(wired(delta)), look() {}, boards() {} });
+  const doc = wired(wholeLevel(''));
+  const feed = startFeed({ edit: (at, delta) => said.push(wired(delta)), look() {}, boards() {} });
   Object.assign(byId(hint), { x: 1234, y: -567 });
   bus.emit('geom', [hint]);
   feed.now();

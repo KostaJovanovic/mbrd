@@ -79,6 +79,8 @@ export function putChild(id: string, doc: BoardDoc) {
 export const boardPath = (): string[] => path.slice();
 export const atTop = () => !path.length;
 export const topDoc = () => top;
+/** The top board changed while a child is on screen (live/levels.ts). */
+export function putTop(doc: BoardDoc) { if (path.length) top = doc; }
 
 /** Going in: the level being left, as a document, is kept where it belongs. */
 export function pushLevel(id: string, leaving: BoardDoc) {
@@ -195,7 +197,8 @@ export function docsHashes(docs: Docs): string[] {
  *  Null when missing or the file is full. */
 export function cloneChild(id: string, from: Docs | null = null, seen = new Set<string>()): string | null {
   const doc = from?.[id] ?? children.get(id);
-  if (!doc || seen.has(id) || children.size >= MAX_CHILD_BOARDS) return null;
+  // A stub is only the face of a board this person has not opened (live/feed.ts).
+  if (!doc || doc.stub || seen.has(id) || children.size >= MAX_CHILD_BOARDS) return null;
   seen.add(id);
   const copy = structuredClone(doc);
   // The boards under it get new ids, and its history would still name the old ones.

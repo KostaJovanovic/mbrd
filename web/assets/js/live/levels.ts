@@ -1,0 +1,197 @@
+// Every board in the file by its id, on the owner's machine, whether or not it is
+// the one on screen: read for a guest who opens it, and changed for one who is in
+// it. The board on screen is the feed's to change; the others are documents.
+
+import { board, byId, childOf, markDirty, bus, titleCardShape } from '../state.ts';
+import { normalizeBoard, serializeLevel } from '../board-schema.ts';
+import { makeItem } from '../board-model.ts';
+import { childDoc, childDocs, putChild, putTop, topDoc } from '../board-tree.ts';
+import type { BoardDoc } from '../board-tree.ts';
+import { docFingerprint, placeless, placeOf, snapshotOf } from '../timeline.ts';
+import type { Delta, Snap } from '../timeline.ts';
+import { isRecord, uid } from '../util.ts';
+import { facesOf, here, hintsHere } from './feed.ts';
+import { seeLive } from './lay.ts';
+import type { Rec, See } from './patch.ts';
+
+/** A board as it is stored: '' is the top one. */
+const docOf = (at: string): BoardDoc | null | undefined => (at ? childDoc(at) : topDoc());
+const keep = (at: string, doc: BoardDoc) => { if (at) putChild(at, doc); else putTop(doc); };
+
+/** Whether there is such a board. */
+export const isLevel = (at: string) => at === here() || !!docOf(at);
+
+/** The boards on screen or not, parsed once and kept while nothing else has written them. */
+const read = new Map<string, { doc: BoardDoc, snap: Snap }>();
+function snapOf(at: string): Snap | null {
+  const doc = docOf(at), had = read.get(at);
+  if (!doc) return null;
+  if (had?.doc === doc) return had.snap;
+  const snap = snapshotOf(normalizeBoard(doc));
+  read.set(at, { doc, snap });
+  return snap;
+}
+
+export function seeIn(at: string): See {
+  if (at === here()) return seeLive;
+  const snap = snapOf(at);
+  return (section, id) => (snap && typeof snap[section][id] === 'string' ? snap[section][id] : null);
+}
+
+/** What rules.ts asks of a board beside its cards. */
+export function factsOf(at: string): { lines: readonly unknown[], title: string } {
+  if (at === here()) return { lines: board.connections, title: board.title };
+  const rest = snapOf(at)?.rest;
+  const lines: unknown = JSON.parse(rest?.connections ?? '[]'), title: unknown = JSON.parse(rest?.title ?? '""');
+  return { lines: Array.isArray(lines) ? lines : [], title: String(title) };
+}
+
+/** The board holding the card that opens `at`, and that card's id. */
+export function doorOf(at: string): { at: string, card: string } | null {
+  if (!at) return null;
+  const on = here();
+  const find = (items: unknown): string | null => {
+    const card = (Array.isArray(items) ? items : []).find(it => isRecord(it) && childOf(it) === at);
+    return isRecord(card) && typeof card.id === 'string' ? card.id : null;
+  };
+  const live = find(board.items);
+  if (live) return { at: on, card: live };
+  for (const one of ['', ...Object.keys(childDocs() ?? {})]) {
+    const card = one === on ? null : find(docOf(one)?.items);
+    if (card) return { at: one, card };
+  }
+  return null;
+}
+
+/** What a board is called: its card, where it has one, says it first. */
+export function nameOfLevel(at: string): string {
+  const door = doorOf(at), name = door ? (door.at === here() ? byId(door.card)?.name : cardName(door)) : '';
+  return name || factsOf(at).title || 'Untitled board';
+}
+function cardName(door: { at: string, card: string }): string {
+  const items = docOf(door.at)?.items, card: unknown = Array.isArray(items) ? items.find(it => isRecord(it) && it.id === door.card) : null;
+  return isRecord(card) && typeof card.name === 'string' ? card.name : '';
+}
+
+/** Each device puts a title card on a board that has none; from here everybody has the same one. */
+function withTitle(at: string) {
+  const doc = docOf(at), items: unknown[] = Array.isArray(doc?.items) ? doc.items : [];
+  if (doc && !doc.titleHidden && !items.some(it => isRecord(it) && it.type === 'title')) keep(at, { ...doc, items: [{ ...titleCardShape(), z: 0 }, ...items] });
+}
+
+/** A board for somebody who opens it: all but its history and where the owner is looking. */
+export function wholeLevel(at: string): BoardDoc | null {
+  if (at !== here()) withTitle(at);
+  const on = at === here(), doc: BoardDoc | null | undefined = on ? serializeLevel() : docOf(at);
+  if (!doc) return null;
+  const { timeline: _t, view: _v, boards: _b, thumb: _h, ...rest } = doc;
+  const items: unknown[] = Array.isArray(doc.items) ? doc.items : [];
+  const out: BoardDoc = { ...rest, title: at ? nameOfLevel(at) : doc.title, boards: facesOf(items.filter(isRecord)) };
+  // A file leaves the hints out.
+  const hints = on ? hintsHere() : [];
+  if (!hints.length) return out;
+  const both = isRecord(doc.layouts) ? doc.layouts : {}, desktop = isRecord(both.desktop) ? both.desktop : {};
+  return { ...out, items: [...items, ...hints], layouts: { ...both, desktop: { ...desktop, items: [...(Array.isArray(desktop.items) ? desktop.items : []), ...hints.map(placeOf)] } } };
+}
+
+const obj = (text: string | undefined): Record<string, unknown> => { const v: unknown = JSON.parse(text ?? '{}'); return isRecord(v) ? v : {}; };
+
+/** Lay a change that rules.ts let through on a board that is not on screen, with a step in its history. */
+export function layStored(at: string, delta: Delta, label: string) {
+  const doc = docOf(at), snap = snapOf(at);
+  if (!doc || !snap) return;
+  for (const section of ['items', 'desktop', 'trash'] as const) {
+    for (const [id, [, to]] of Object.entries(delta[section]?.changed ?? {})) {
+      if (to === null) { delete snap[section][id]; if (section === 'items') { delete snap.desktop[id]; delete snap.mobile[id]; } } else snap[section][id] = to;
+      // What it is stuck to and fenced by is measured again when the board is opened.
+      const card = section === 'desktop' && to !== null ? obj(snap.items[id]) : null;
+      if (card && isRecord(card.meta) && ('stuckTo' in card.meta || 'fence' in card.meta)) {
+        const { stuckTo: _s, fence: _f, ...meta } = card.meta;
+        snap.items[id] = JSON.stringify({ ...card, meta });
+      }
+    }
+  }
+  const order = (first: readonly string[] | undefined, was: string[], held: Record<string, string>) =>
+    [...new Set([...(first ?? was), ...was, ...Object.keys(held)])].filter(id => typeof held[id] === 'string');
+  snap.itemOrder = order(delta.items?.order?.[1], snap.itemOrder, snap.items);
+  snap.trashOrder = [...new Set([...Object.keys(delta.trash?.changed ?? {}), ...snap.trashOrder])].filter(id => typeof snap.trash[id] === 'string');
+  for (const [field, [, to]] of Object.entries(delta.rest ?? {})) snap.rest[field] = to;
+
+  const layouts = isRecord(doc.layouts) ? doc.layouts : {};
+  const places = (mode: 'desktop' | 'mobile') => ({ ...(isRecord(layouts[mode]) ? layouts[mode] : {}), items: Object.values(snap[mode]).map(obj) });
+  const next: BoardDoc = {
+    ...doc,
+    title: JSON.parse(snap.rest.title), connections: JSON.parse(snap.rest.connections),
+    items: snap.itemOrder.map(id => {
+      const { presnap, ...place } = obj(snap.desktop[id] ?? snap.mobile[id]), card = obj(snap.items[id]);
+      return { ...card, ...place, id, ...(presnap ? { meta: { ...(isRecord(card.meta) ? card.meta : {}), presnap } } : null) };
+    }),
+    trash: snap.trashOrder.map(id => obj(snap.trash[id])),
+    layouts: { desktop: places('desktop'), mobile: places('mobile') },
+  };
+  const line = doc.timeline;
+  if (isRecord(line) && Array.isArray(line.steps)) {
+    const steps = [...line.steps.slice(0, Number(line.at)), { id: uid('s'), at: Date.now(), label, run: '', delta }];
+    next.timeline = { ...line, steps, at: steps.length, fingerprint: docFingerprint(next) };
+  }
+  keep(at, next);
+  read.set(at, { doc: next, snap });
+  // The saves count the board's own events, and this one is none of them.
+  markDirty();
+  bus.emit('timeline');
+}
+
+/** The look of a board that is not on screen (lookOf() in feed.ts). */
+export function layStoredLook(at: string, look: Record<string, unknown>) {
+  const doc = docOf(at);
+  if (!doc) return;
+  const layouts = isRecord(doc.layouts) ? doc.layouts : {}, said = isRecord(look.layouts) ? look.layouts : {};
+  const one = (mode: 'desktop' | 'mobile') => ({ ...(isRecord(said[mode]) ? said[mode] : {}), items: isRecord(layouts[mode]) ? layouts[mode].items : [] });
+  const { items: _i, trash: _t, timeline: _l, view: _v, boards: _b, connections: _c, title: _n, tour: _o, audioOrder: _a, layouts: _y, thumb: _h, comments: _m, ...rest } = look;
+  keep(at, { ...doc, ...rest, layouts: { desktop: one('desktop'), mobile: one('mobile') } });
+  read.delete(at);
+  markDirty();
+  bus.emit('timeline');
+}
+
+/** Cards gone from one board and put on another, as the two changes that do it. */
+export function crossing(from: string, ids: readonly string[], to: string, middle: { x: number, y: number } | null, beside: Rec | null = null): [out: Delta, into: Delta] | null {
+  const see = seeIn(from), theirs = seeIn(to), out: Delta = { items: { changed: {} } }, into: Delta = { items: { changed: {} }, desktop: { changed: {} } };
+  const fresh = new Map<string, string>(), cards: ReturnType<typeof makeItem>[] = [];
+  for (const id of ids) {
+    const card = see('items', id), place = see('desktop', id);
+    if (!card || !place) continue;
+    out.items!.changed[id] = [card, null];
+    const item = makeItem({ ...obj(card), ...obj(place), id: uid() });
+    fresh.set(id, item.id);
+    cards.push(item);
+  }
+  if (!cards.length) return null;
+  const box = (list: readonly { x: number, y: number, w: number, h: number }[]) => ({
+    x0: Math.min(...list.map(c => c.x - c.w / 2)), x1: Math.max(...list.map(c => c.x + c.w / 2)),
+    y0: Math.min(...list.map(c => c.y - c.h / 2)), y1: Math.max(...list.map(c => c.y + c.h / 2)),
+  });
+  const mine = box(cards), there = placesOn(to);
+  const half = (mine.x1 - mine.x0) / 2;
+  const at = beside ? { x: Number(beside.x) + Number(beside.w) / 2 + 60 + half, y: Number(beside.y) } : middle ?? (there.length ? (b => ({ x: b.x1 + 60 + half, y: (b.y0 + b.y1) / 2 }))(box(there)) : { x: 0, y: 0 });
+  for (const item of cards) {
+    item.x += at.x - (mine.x0 + mine.x1) / 2;
+    item.y += at.y - (mine.y0 + mine.y1) / 2;
+    into.items!.changed[item.id] = [theirs('items', item.id), JSON.stringify(placeless(item))];
+    into.desktop!.changed[item.id] = [null, JSON.stringify(placeOf(item))];
+  }
+  const { lines } = factsOf(from), theirLines = factsOf(to).lines;
+  const taken = lines.filter((l): l is unknown[] => Array.isArray(l) && fresh.has(String(l[0])) && fresh.has(String(l[1])));
+  if (taken.length) into.rest = { connections: [JSON.stringify(theirLines), JSON.stringify([...theirLines, ...taken.map(([a, b, ...more]) => [fresh.get(String(a)), fresh.get(String(b)), ...more])])] };
+  const left = lines.filter(l => !(Array.isArray(l) && (fresh.has(String(l[0])) || fresh.has(String(l[1])))));
+  if (left.length !== lines.length) out.rest = { connections: [JSON.stringify(lines), JSON.stringify(left)] };
+  return [out, into];
+}
+
+/** Where the cards of a board are, its title card apart. */
+function placesOn(at: string): { x: number, y: number, w: number, h: number }[] {
+  if (at === here()) return board.items.filter(it => it.type !== 'title' && it.type !== 'ghost');
+  const snap = snapOf(at);
+  return snap ? snap.itemOrder.filter(id => obj(snap.items[id]).type !== 'title').map(id => makeItem(obj(snap.desktop[id]))) : [];
+}
+

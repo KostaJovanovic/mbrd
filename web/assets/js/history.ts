@@ -9,8 +9,9 @@ import {
   snapshot, recordStep, markerBack, markerForward, dropLastStep, resetTimeline,
   stepBack, stepForward, stepBackLabel, stepForwardLabel, isReplaying,
   setStackDropper, settleDrift, ledgerMoved, timelinePlaying, stepBehind, stepAhead, runMoved,
-  dropOp, sealRun, foldSteps,
+  dropOp, sealRun, foldSteps, lastRecorded, stepDelta,
 } from './timeline.ts';
+import type { Delta } from './timeline.ts';
 
 /** One undo entry. `step` links to the timeline ledger; `weight` drives eviction. */
 export type Command = {
@@ -19,7 +20,48 @@ export type Command = {
   undo: () => void,
   weight: number,
   step?: string | null,
+  /** Made while other people were on the board: see setApart(). */
+  apart?: true,
 };
+
+/**
+ * While other people are on the board (live/), each person undoes only their own
+ * steps, and only where nobody has changed the same since. A command's own
+ * closures cannot do that, as some put whole lists back, so its difference is laid
+ * the other way instead (`lay`, from live/lay.ts), and what that does is recorded
+ * as a new step: the ones between are not this person's to pass over.
+ */
+let lay: ((delta: Delta, back: boolean) => void) | null = null;
+/** Cards on their way to where somebody else put them are put there first. */
+let land: (() => void) | null = null;
+
+export function setApart(fn: typeof lay, still: typeof land = null) {
+  land = still;
+  if (fn && !lay) {
+    // What is on the stack already, an entry a step: a run is several.
+    const kept: Command[] = [];
+    for (const cmd of undoStack) {
+      const delta = stepDelta(cmd.step);
+      if (!delta) continue;
+      if (kept[kept.length - 1]?.step === cmd.step) kept.pop();
+      kept.push(tiedTo(cmd, delta));
+    }
+    emptyStacks();
+    undoStack.push(...kept);
+    for (const cmd of kept) heldWeight += cmd.weight;
+  }
+  // Its commands go with it: they are laid by what is being taken away.
+  if (!fn && lay) emptyStacks();
+  lay = fn;
+  historyChanged();
+}
+
+/** `cmd` with its two ways laid by its difference. The look has no list to put
+ *  back, and nobody's part of one: its own closures stay. */
+function tiedTo(cmd: Command, delta: Delta): Command {
+  if (!delta.items && !delta.desktop && !delta.trash && !delta.rest?.connections) return cmd;
+  return { ...cmd, apart: true, undo: () => lay?.(delta, true), redo: () => lay?.(delta, false) };
+}
 
 const undoStack: Command[] = [];
 const redoStack: Command[] = [];
@@ -50,8 +92,8 @@ function trim() {
 export const historyState = () => ({
   // Falls back to the timeline record — a board reopened with history but an
   // empty stack must still show undo as available.
-  undo: top(undoStack)?.label || stepBackLabel(),
-  redo: top(redoStack)?.label || stepForwardLabel(),
+  undo: top(undoStack)?.label || (lay ? null : stepBackLabel()),
+  redo: top(redoStack)?.label || (lay ? null : stepForwardLabel()),
 });
 
 /** Stack top. arr.at(-1) would be cleaner but needs Safari 15.4+. */
@@ -83,6 +125,7 @@ export function commit(
     else bus.emit('readonly');
     return { label, redo, undo, weight: 1 };
   }
+  land?.();
   if (rewind) rewind();
   const before = snapshot();
   redo();
@@ -90,7 +133,9 @@ export function commit(
   // commands share an id — which is what undo() needs to move the marker.
   const step = recordStep(label, before);
   const held = Number.isFinite(weight) && weight > 1 ? Math.floor(weight) : 1;
-  const cmd = { label, redo, undo, weight: held, step: step ? step.id : null };
+  const did = lay ? lastRecorded() : null;
+  const plain: Command = { label, redo, undo, weight: held, step: step ? step.id : null };
+  const cmd = did ? tiedTo(plain, did) : plain;
   undoStack.push(cmd);
   heldWeight += held;
   trim();
@@ -112,7 +157,9 @@ export function commitFolded(
   if (prev && undoStack[at] === cmd && undoStack[at - 1] === prev && prev.step && prev.step === cmd.step) {
     undoStack.splice(at - 1, 1);
     heldWeight -= prev.weight;
-    cmd.undo = prev.undo;
+    const { undo: last, redo: next } = cmd;
+    cmd.undo = cmd.apart ? () => { last(); prev.undo(); } : prev.undo;
+    if (cmd.apart) cmd.redo = () => { prev.redo(); next(); };
   }
   return cmd;
 }
@@ -143,6 +190,7 @@ export function asOneStep<T>(label: string, work: () => T, made: readonly Comman
         undo: () => { for (const cmd of [...parts].reverse()) cmd.undo(); },
         weight: parts.reduce((sum, cmd) => sum + cmd.weight, 0),
         step: foldSteps(new Set(parts.flatMap(cmd => cmd.step ?? [])), label),
+        ...(parts.some(cmd => cmd.apart) ? { apart: true as const } : null),
       });
       historyChanged();
     } else {
@@ -174,11 +222,17 @@ export function undoAction(): ToastAction | undefined {
 export function takeBack(cmd: Command | null) {
   if (!cmd || top(undoStack) !== cmd) return false;
   undoStack.pop();
+  land?.();
   settleDrift();
-  cmd.undo();
-  // Erase from the timeline too, or a cancelled note leaves a dot on the strip.
-  dropLastStep(cmd.step ?? null);
-  ledgerMoved();
+  // Somebody else's step may have come after it, and stays.
+  if (cmd.apart && !stepBehind(cmd.step)) {
+    moveAlong(cmd, cmd.undo, false, undefined, markerBack);
+  } else {
+    cmd.undo();
+    // Erase from the timeline too, or a cancelled note leaves a dot on the strip.
+    dropLastStep(cmd.step ?? null);
+    ledgerMoved();
+  }
   heldWeight -= cmd.weight;
   markDirty();
   historyChanged();
@@ -213,6 +267,7 @@ export function undo() {
   // tried first because its entries are finer-grained than timeline steps
   // (one step = a whole run of small changes).
   if (!cmd) {
+    if (lay) return false;
     const label = stepBackLabel();
     if (!stepBack()) return false;
     markDirty();
@@ -220,10 +275,11 @@ export function undo() {
     moved(true, label);
     return true;
   }
+  land?.();
   // Drift is written down before the closure runs and the ledger is resynced
   // after it, so what the closure undoes is never mistaken for drift.
   settleDrift();
-  moveAlong(cmd, cmd.undo, stepBehind(cmd.step), top(undoStack), markerBack);
+  moveAlong(cmd, cmd.undo, !lay && stepBehind(cmd.step), top(undoStack), markerBack);
   heldWeight -= cmd.weight;
   redoStack.push(cmd);
   markDirty();
@@ -236,6 +292,7 @@ export function redo() {
   const cmd = redoStack.pop();
   // Mirror of undo()'s fall-through: redo past a refresh uses the timeline too.
   if (!cmd) {
+    if (lay) return false;
     const label = stepForwardLabel();
     if (!stepForward()) return false;
     markDirty();
@@ -243,11 +300,12 @@ export function redo() {
     moved(false, label);
     return true;
   }
+  land?.();
   settleDrift();
   const resuming = top(undoStack);
   // Inside a run the step is behind the marker; entering one, it is ahead.
   const inRun = !!cmd.step && resuming?.step === cmd.step;
-  moveAlong(cmd, cmd.redo, inRun ? stepBehind(cmd.step) : stepAhead(cmd.step), resuming, markerForward);
+  moveAlong(cmd, cmd.redo, !lay && (inRun ? stepBehind(cmd.step) : stepAhead(cmd.step)), resuming, markerForward);
   undoStack.push(cmd);
   heldWeight += cmd.weight;
   markDirty();

@@ -29,7 +29,8 @@ export function initPeople(idle: () => MenuEntry[] = () => []) {
   const entries = (): MenuEntry[] => (rows ? [
     ...people.map(p => ({
       label: p.name, face: { name: p.name, color: p.color },
-      accel: p.role === 'host' ? 'Host' : p.role === 'look' ? 'Looking' : undefined,
+      // The board they are in, when it is one inside this one.
+      accel: [p.where, p.role === 'host' ? 'Host' : p.role === 'look' ? 'Looking' : ''].filter(Boolean).join(', ') || undefined,
       ends: rows?.remove && p.role !== 'host' ? [{ label: 'Remove', action: () => rows?.remove?.(p.id) }] : [],
     })),
     { sep: true },

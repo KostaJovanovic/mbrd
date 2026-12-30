@@ -2,7 +2,7 @@
 // exactly) unless a step carries an `op`. Both layouts are kept apart, so one
 // history serves the Canvas and the Feed. Below state.ts — may never import it.
 
-import { board, byId, dropIdIndex, isFurniture, isTv, layoutSettingsOf, TV_ID, unmarkNoteLine } from './board-model.ts';
+import { board, byId, dropIdIndex, isFurniture, isTv, layoutSettingsOf, together, TV_ID, unmarkNoteLine } from './board-model.ts';
 import type { Board, Geometry, Item, LayoutMode } from './board-model.ts';
 import { bus, selection, markDirty } from './board-store.ts';
 import { heldHashes, isRecord, uid } from './util.ts';
@@ -300,7 +300,7 @@ function mergeChanged(
 }
 
 /** One step folded into the one before it. See Step.run. */
-function mergeDelta(first: Delta, second: Delta): Delta {
+export function mergeDelta(first: Delta, second: Delta): Delta {
   const out: Delta = {};
   for (const section of KEYED_SECTIONS) {
     const a = first[section];
@@ -424,8 +424,44 @@ function mergePlace(held: string, from: string, to: string): string {
 
 const KEYED_SECTIONS = ['items', 'desktop', 'mobile', 'trash'] as const;
 
+/** What other people on the board did since the last step, as their step is to be
+ *  called; null for nothing. See othersDid(). */
+let others: string | null = null;
+
+/** Somebody else's change is about to be laid on the board. It is no drift: it
+ *  becomes a step of its own, under `label`, before anything else is recorded. */
+export function othersDid(label: string) {
+  if (others !== label) flushOthers();
+  others = label;
+}
+
+/** Write that step now, as `label`. */
+export function othersDone(label: string) {
+  if (others === null) return;
+  others = label;
+  flushOthers();
+}
+
+function flushOthers(live?: Snap) {
+  if (others === null) return;
+  const label = others;
+  others = null;
+  // Only what a guest can change; the camera and the settings stay drift.
+  const now = live ?? snapshot();
+  const after = { ...now, rest: { ...synced.rest, title: now.rest.title, connections: now.rest.connections } };
+  const delta = diff(synced, after);
+  if (!delta) return;
+  synced = after;
+  steps.splice(at);
+  undone = 0;
+  for (const key of checkpoints.keys()) if (key > at) checkpoints.delete(key);
+  place(label, delta, null, after);
+  forgetBytes();
+}
+
 /** Write what the board did outside the ledger into every stored board. */
 function absorbDrift(live: Snap = snapshot()) {
+  flushOthers(live);
   // With no step yet, the board before step 0 is the board now. That is how the
   // title card, which the app seeds after a load and records nothing for, is on
   // the board at every point of the history rather than gone on the first trip.
@@ -524,11 +560,12 @@ export const isReplaying = () => replaying;
 /** While Play runs, commit() refuses edits and a press pans (set by
  *  ui/timeline-view.ts). */
 let playing = false;
-/** A guest looking at somebody else's board (ui/live-guest.ts) edits as little as
- *  Play does, and for the whole visit. */
+/** A guest who may only look at somebody else's board (ui/live-guest.ts) edits as
+ *  little as Play does; so does any guest until the board is there. */
 let looking = false;
 export const timelinePlaying = () => playing || looking;
-export const setLooking = () => { looking = true; };
+export const isLooking = () => looking;
+export function setLooking(on: boolean) { looking = on; }
 export function setTimelinePlaying(on: boolean) { playing = on; }
 
 /** Drop undo/redo stacks. Injected by history.ts (layering: this module cannot import it). */
@@ -549,6 +586,7 @@ export function resetTimeline() {
   base = snapshot();
   folded = 0;
   synced = base;
+  others = null;
   checkpoints = new Map();
   stale = false;
   foreign = false;
@@ -557,11 +595,19 @@ export function resetTimeline() {
   forgetBytes();
 }
 
+/** What the last recordStep() saw change, for history.ts: a run's step holds more. */
+let recorded: Delta | null = null;
+export const lastRecorded = () => recorded;
+
+/** The step of this id, wherever it is. */
+export const stepDelta = (id: string | null | undefined): Delta | null => steps.find(step => step.id === id)?.delta ?? null;
+
 /** Record a step from `before` to now. Same cards + same fields = merged into one step. */
 export function recordStep(label: string, before: Snap): Step | null {
   // Cleared regardless — a declaration must not outlive its mutation.
   const op = pendingOp;
   pendingOp = null;
+  recorded = null;
   // During rebuild — a step about replaying a step would be spurious.
   if (replaying) return null;
   // First the drift since the last step, or this step's `before` carries it
@@ -571,6 +617,7 @@ export function recordStep(label: string, before: Snap): Step | null {
   // Whatever happens below, the ledger ends up describing this board.
   synced = after;
   const delta = diff(before, after);
+  recorded = delta;
   if (!delta) return null;
   // What undo stepped over goes. The rest ahead is laid back after this step,
   // so an edit in the past costs no later work.
@@ -876,6 +923,7 @@ export function foldSteps(ids: ReadonlySet<string>, label: string): string | nul
  * changes only if it was behind the marker. False on a stale history or no step.
  */
 export function deleteStep(index: number): boolean {
+  if (refused()) return false;
   if (stale || !Number.isInteger(index) || index < 0 || index >= steps.length) return false;
   let to = at > index ? at - 1 : at;
   replayTo(index);
@@ -934,6 +982,7 @@ function ledgerChanged() {
 
 /** Delete every step past the marker; returns how many. */
 export function deleteAhead(): number {
+  if (refused()) return 0;
   if (stale || at >= steps.length) return 0;
   const went = steps.splice(at).length;
   for (const key of checkpoints.keys()) if (key > at) checkpoints.delete(key);
@@ -1091,8 +1140,16 @@ export function stepForward(): boolean {
   return true;
 }
 
+/** No trip and no change to the past while other people are on the board: it would
+ *  take what they have done since from under them. */
+function refused(): boolean {
+  if (together()) bus.emit('readonly');
+  return together();
+}
+
 /** Jump to a step and announce. Returns false at the current position. */
 export function goTo(target: number): boolean {
+  if (refused()) return false;
   const want = Math.max(0, Math.min(target, steps.length));
   if (want === at) return false;
   replayTo(want);
@@ -1109,6 +1166,7 @@ export function goTo(target: number): boolean {
 
 /** Change a step's op params and rebuild everything after it. False if step has no rule. */
 export function editStep(index: number, params: Record<string, unknown>): boolean {
+  if (refused()) return false;
   const step = steps[index];
   if (!step || !stepEditable(step)) return false;
   step.op = { ...step.op!, params:{ ...step.op!.params, ...params } };

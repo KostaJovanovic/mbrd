@@ -14,6 +14,7 @@ import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { ask } from './dialog.ts';
 import { isGuestBoard } from '../onboarding.ts';
+import { together } from '../board-model.ts';
 import {
   board,
   timelineSteps, timelineAt, timelineStale, goTo, editStep, stepEditable,
@@ -413,8 +414,7 @@ const frameBoard = () => cmds?.fit();
 
 /** Replay from here to the newest step, or from the start when there is nothing ahead. */
 function play() {
-  if (!timelineSteps().length) return;
-  if (timelineAt() >= timelineSteps().length) goTo(0);
+  if (!timelineSteps().length || (timelineAt() >= timelineSteps().length && !goTo(0))) return;
   frameBoard();
   playing = window.setInterval(() => {
     const at = timelineAt();
@@ -440,6 +440,7 @@ function refuseEdit() {
   const now = Date.now();
   if (now - refusedAt < 2500) return;
   refusedAt = now;
+  if (together()) { toast('The timeline cannot be moved while other people are on the board'); return; }
   toast('The board cannot change while the timeline plays', '', { label: 'Pause', run: pause });
 }
 

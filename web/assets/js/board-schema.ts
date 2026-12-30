@@ -16,7 +16,7 @@ import {
 } from './board-model.ts';
 import type {
   Board, BoardSettings, FontAxis, FontSpec, Geometry, Item,
-  LayoutMode, MobileHeader, Wallpaper, WallpaperPart,
+  LayoutMode, MobileHeader, TrashEntry, Wallpaper, WallpaperPart,
 } from './board-model.ts';
 import type { Look } from './layout-settings.ts';
 import {
@@ -45,7 +45,8 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
     .slice(0, MAX_ITEMS);
   const trash: Record<string, unknown>[] = (Array.isArray(src.trash) ? src.trash : [])
     .filter((t: unknown) => isRecord(t) && isRecord(t.item))
-    .slice(0, TRASH_LIMIT);
+    // More than the bin keeps: it may run over while other people are on the board.
+    .slice(0, TRASH_LIMIT * 10);
   // Shared id space across live board and bin — restored items must not collide.
   const ids = new Set<string>();
   const normalizedItems = dedupeIds(items.map(makeItem), ids);
@@ -99,7 +100,7 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
       mobile,
     },
     items: normalizedItems,
-    trash: trashItems.map((item, i) => ({ item, at: Number(trash[i].at) || 0 })),
+    trash: trashItems.map((item, i) => ({ item, at: Number(trash[i].at) || 0, ...binnedBy(trash[i]) })),
     connections: normalizeConnections(src.connections, joinEnds),
     // Pruned to board + bin ids so binned tracks survive restore.
     audioOrder: normalizeAudioOrder(src.audioOrder, ids),
@@ -112,6 +113,13 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
     extra: unknownKeys(src),
   };
 }
+
+/** Who binned a card, off an entry of the bin (TrashEntry). */
+export const binnedBy = (raw: Record<string, unknown>): Pick<TrashEntry, 'by' | 'name' | 'seen'> => ({
+  ...(typeof raw.by === 'string' && raw.by ? { by: raw.by.slice(0, 32) } : null),
+  ...(typeof raw.name === 'string' && raw.name ? { name: raw.name.slice(0, 32) } : null),
+  ...(raw.seen === true ? { seen: true as const } : null),
+});
 
 /** Every board.json key this build knows. `versions` is withdrawn and listed so
  *  an old file's copy is dropped. */
@@ -477,7 +485,7 @@ export function serializeLevel() {
   // The timeline's fingerprint (docFingerprint()) is over exactly what the file
   // carries: the live board would differ after a round trip and read as stale.
   const filedItems = real.map(item => serializeItem(itemIn(item, desktopById.get(item.id))));
-  const filedTrash = board.trash.map(t => ({ at: t.at, item: serializeItem(t.item) }));
+  const filedTrash = board.trash.map(t => ({ at: t.at, item: serializeItem(t.item), ...binnedBy(t) }));
   const timeline = serializeTimeline(docFingerprint({ items: filedItems, trash: filedTrash }));
   const base = {
     title: board.title,

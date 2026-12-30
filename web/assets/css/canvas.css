@@ -230,6 +230,16 @@
   mask: radial-gradient(circle at calc(100% - 5px * var(--iz)) calc(5px * var(--iz)),
         transparent var(--hole), #000 var(--hole));
 }
+/* The lock at the other corner (.item-shut), and both on a pinned card. */
+#world:not(.zoom-no-resize) .item-ring[data-shut]:is(.is-selected, .is-hover)::before {
+  --hole: calc(var(--badge-hole, 14.7px) * var(--badge-k, 1) * var(--iz));
+  --left: radial-gradient(circle at calc(5px * var(--iz)) calc(5px * var(--iz)), transparent var(--hole), #000 var(--hole));
+  mask: var(--left);
+}
+#world:not(.zoom-no-resize) .item-ring.is-pin-sel[data-shut]::before {
+  mask: var(--left), radial-gradient(circle at calc(100% - 5px * var(--iz)) calc(5px * var(--iz)), transparent var(--hole), #000 var(--hole));
+  mask-composite: intersect;
+}
 :root[data-whimsy="2"] .item-ring { --badge-hole: 15.4px; }
 /* Locked: no ring, since it cannot be grabbed; the padlock says why. */
 .item-ring[data-locked]::before { border-width: 0; }

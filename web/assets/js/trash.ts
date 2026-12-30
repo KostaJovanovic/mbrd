@@ -2,9 +2,9 @@
 // title card hidden, ghosts dismissed. Only emptyTrash() destroys bytes.
 // Keepsakes are kept. Base layer: never imports state.ts.
 
-import { bus, selection } from './board-store.ts';
+import { bus, markDirty, selection } from './board-store.ts';
 import { commit, dropStacks } from './history.ts';
-import { board, byId, isFurniture, topZ, makeItem, TRASH_LIMIT } from './board-model.ts';
+import { board, byId, isFurniture, isMine, lockedAway, topZ, makeItem, together, TRASH_LIMIT, whoAmI } from './board-model.ts';
 import type { Item, TrashEntry } from './board-model.ts';
 import { stuckTo, isSticky, stuckPlacement } from './sticky.ts';
 import { refenceArrivals } from './fences.ts';
@@ -23,6 +23,8 @@ export const isKeepsake = (item: Item) => item.type === 'card';
  *  are not counted. */
 function evictOverLimit(): TrashEntry[] {
   const out: TrashEntry[] = [];
+  // Nobody's card goes for good while other people are on the board.
+  if (together()) return out;
   let ordinary = 0;
   board.trash = board.trash.filter(entry => {
     if (isKeepsake(entry.item)) return true;
@@ -37,7 +39,7 @@ function evictOverLimit(): TrashEntry[] {
  *  not re-announce. */
 function announceLimit(evicted: TrashEntry[]) {
   if (evicted.length) bus.emit('trash:evicted', evicted.length);
-  else if (board.trash.filter(t => !isKeepsake(t.item)).length === TRASH_LIMIT) bus.emit('trash:full');
+  else if (!together() && board.trash.filter(t => !isKeepsake(t.item)).length === TRASH_LIMIT) bus.emit('trash:full');
 }
 
 /** Riders, transitively, with note -> host; stamped as meta.stuckOf so
@@ -186,6 +188,7 @@ export function freezeClip(
 
 /** How many cards the bin would let go of for good if removeItems() took these. */
 export function lostToMakeRoom(ids: Iterable<string>): number {
+  if (together()) return 0;
   const going = new Set([...ids, ...riderCascade(ids).ids]);
   const binned = board.items.filter(it => going.has(it.id) && !isFurniture(it));
   const held = [...board.trash.map(t => t.item), ...binned].filter(it => !isKeepsake(it)).length;
@@ -195,9 +198,12 @@ export function lostToMakeRoom(ids: Iterable<string>): number {
 /** Bin these, one undo step. Answers the bin entries made, which a cut keeps
  *  so the paste that lands it can take them back out (cutItems() in state.ts). */
 export function removeItems(ids: Iterable<string>, label = 'Delete'): TrashEntry[] {
+  const all = [...ids];
+  ids = all.filter(id => !lockedAway(byId(id)));
+  if ([...ids].length < all.length) bus.emit('shut');
   // Cascade folded in so delete + riders share one undo entry.
   const cascade = riderCascade(ids);
-  const set = new Set([...ids, ...cascade.ids]);
+  const set = new Set([...ids, ...cascade.ids.filter(id => !lockedAway(byId(id)))]);
   // Keep original index so undo restores z-order position.
   const removed: { item: Item, index: number }[] = [];
   board.items.forEach((item, index) => {
@@ -387,6 +393,21 @@ function tombstoneRecord(item: Record<string, unknown>, bytes: number) {
 /** The same, as something that can go straight back on the board. */
 const tombstone = (item: Item, bytes: number): Item => makeItem(tombstoneRecord(item, bytes));
 
+/** What this person may throw out for good: on somebody else's board, what they added. */
+export const canEmpty = (entry: TrashEntry) => !isKeepsake(entry.item) && (!whoAmI() || isMine(entry.item));
+
+/** Binned by somebody else, and whoever added it has not looked in the drawer since. */
+export const unseenBinned = () => board.trash.filter(t => (t.by ?? '') !== whoAmI() && isMine(t.item) && !t.seen);
+
+/** They have now. Nothing to undo. */
+export function seeBinned() {
+  const fresh = unseenBinned();
+  if (!fresh.length) return;
+  for (const entry of fresh) entry.seen = true;
+  markDirty();
+  bus.emit('trash');
+}
+
 /**
  * Purge all bin entries. File-backed items become tombstones; notes/swatches/
  * stickers/links come back whole on undo. Step order below is load-bearing.
@@ -394,8 +415,8 @@ const tombstone = (item: Item, bytes: number): Item => makeItem(tombstoneRecord(
 export function emptyTrash() {
   // Keepsakes are not emptied and do not make the drawer worth emptying: a
   // drawer holding nothing but cleaning cards has nothing to throw out.
-  const going = board.trash.filter(entry => !isKeepsake(entry.item));
-  const keeping = board.trash.filter(entry => isKeepsake(entry.item));
+  const going = board.trash.filter(canEmpty);
+  const keeping = board.trash.filter(entry => !canEmpty(entry));
   if (!going.length) return;
   // 1. Hashes still claimed by live items or by a keepsake — do not purge these.
   const kept = new Set<string>();
@@ -431,7 +452,7 @@ export function emptyTrash() {
   //    the step must see tombstones, not originals.
   let entombed = 0;
   const stones = board.trash.map(entry => {
-    if (isKeepsake(entry.item) || !purged(entry.item)) return entry;
+    if (!canEmpty(entry) || !purged(entry.item)) return entry;
     entombed += 1;
     return { at: entry.at, item: tombstone(entry.item, weigh(entry.item)) };
   });
@@ -452,7 +473,7 @@ export function emptyTrash() {
   commit('Empty trash',
     // The keepsakes stay, in the order they were in. Undo puts the rest back
     // around them, which is what `stones` already is.
-    () => { board.trash = board.trash.filter(entry => isKeepsake(entry.item)); bus.emit('trash'); },
+    () => { board.trash = board.trash.filter(entry => !canEmpty(entry)); bus.emit('trash'); },
     () => { board.trash = stones; bus.emit('trash'); });
   // The closures below this one hold the cards with their purged hashes: two
   // undos would put an empty card back. The ledger was rewritten to tombstones

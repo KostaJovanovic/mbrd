@@ -38,7 +38,7 @@ export const canCopyItems = (ids: Iterable<string>) => itemsIn(ids).length > 0;
 import { removeItems } from './trash.ts';
 
 export {
-  removeItems, restoreItems, emptyTrash, setAssetPurge, freezeClip, clipHomeId,
+  removeItems, restoreItems, emptyTrash, canEmpty, seeBinned, unseenBinned, setAssetPurge, freezeClip, clipHomeId,
   stuckHostId, isKeepsake, lostToMakeRoom,
 } from './trash.ts';
 import { bus, selection, markDirty, resetDirty, select, setTagFilter, resetMultiSelect } from './board-store.ts';
@@ -148,7 +148,7 @@ function remapRecorded(
 import {
   NOTE_MAX, cleanBoardTitle, mobileColumnCount, board, TITLE_ID, byId, topZ, makeItem, isContent,
   noteNameOf, cloneSettings, layoutSettingsOf, dropIdIndex, isTv, MAX_CONNECTIONS, pairKey, normalizeAudioOrder,
-  itemCrop, itemAdjust, itemFlip, itemRotate, itemMatte, itemTags, cleanTag, TAGS_PER_ITEM,
+  itemCrop, itemAdjust, itemFlip, itemRotate, itemMatte, itemTags, cleanTag, TAGS_PER_ITEM, isFurniture, isMine, whoAmI,
 } from './board-model.ts';
 import type { Connection, Item, ItemMeta, MobileHeader, TrashEntry } from './board-model.ts';
 import type { MergePlan } from './merge.ts';
@@ -162,7 +162,7 @@ export {
   NOTE_SHEET_MAX, DEFAULT_MOBILE_HEADER, DEFAULT_SETTINGS, BOARD_MODES, BOARD_TITLE_MAX, MOBILE_COLUMNS,
   MOBILE_TOP_ROWS, MOBILE_MIN_ROWS, MOBILE_BOTTOM_ROWS, MOBILE_APPEARANCE_VARS, cleanBoardTitleDraft,
   defaultBoardTitle, isDefaultTitle, isFurniture, isJoinEnd, isTv, trackTitle, CONN_DIRECTIONS, CONN_STYLES,
-  isLocked, isFiltered, adjustFilter, flipTransform, itemBare, itemFaded, boardTags, TAG_MAX, MIN_CROP,
+  isLocked, isMine, lockedAway, setMe, setTogether, together, whoAmI, isFiltered, adjustFilter, flipTransform, itemBare, itemFaded, boardTags, TAG_MAX, MIN_CROP,
 } from './board-model.ts';
 
 export {
@@ -345,6 +345,7 @@ export function ensureTitleCard() {
   if (board.titleHidden) return;
   if (board.items.some(i => i.type === 'title')) return;
   board.items.push(makeTitleItem());
+  dropIdIndex();
 }
 
 /** Whether the Desktop title card is currently thrown away (bin shows its button). */
@@ -1068,6 +1069,27 @@ export function setItemsLocked(ids: Iterable<string>, locked: boolean) {
     () => write(locked), () => write(!locked));
 }
 
+/** Lock or unlock cards to everybody but whoever added them and the owner, as one step
+ *  (live/rules.ts, which holds it). Not the anchor. */
+export function setItemsShut(ids: Iterable<string>, on: boolean) {
+  const affected = shuttable(ids).filter(it => !!it.meta.lock !== on).map(it => it.id);
+  if (!affected.length) return;
+  const write = (locked: boolean) => {
+    for (const id of affected) {
+      const it = byId(id);
+      if (!it) continue;
+      it.meta = withMeta(it.meta, 'lock', locked ? true : undefined);
+      bus.emit('item', id);
+    }
+  };
+  const many = affected.length > 1 ? ` ${affected.length} items` : '';
+  commit((on ? 'Lock' : 'Unlock') + many, () => write(on), () => write(!on));
+}
+
+/** Those whoever is here may lock: the owner any, a guest what they added. */
+export const shuttable = (ids: Iterable<string>): Item[] => [...new Set(ids)].flatMap(id => byId(id) ?? [])
+  .filter(it => !isFurniture(it) && (!whoAmI() || isMine(it)));
+
 /** A drawing's box and meta, which setDrawings() writes together. */
 type DrawingState = { x: number, y: number, w: number, h: number, meta: ItemMeta };
 
@@ -1673,6 +1695,7 @@ export function enterBoard(id: string): boolean {
   // The card's name is the child's title: a rename made on the card from
   // above is the child's rename. See leaveBoard() for the other half.
   const named = board.items.find(i => childOf(i) === id)?.name;
+  bus.emit('level:leave');
   looksAbove.push(structuredClone(board.settings.appearance));
   pushLevel(id, serializeLevel());
   swapping('in', () => {
@@ -1724,6 +1747,7 @@ export function claimLook() {
 export function leaveBoard(thumb: string | null = null): boolean {
   const here = boardPath().pop();
   if (!here) return false;
+  bus.emit('level:leave');
   const kept = childDoc(here)?.thumb;
   const picture = thumb ?? (typeof kept === 'string' ? kept : null);
   const title = board.title;

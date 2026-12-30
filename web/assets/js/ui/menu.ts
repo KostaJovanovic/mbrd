@@ -8,6 +8,7 @@ import { icon, markClosed, safeArea } from '../util.ts';
 import { STICKER_TINT_NAMES } from '../stickers/catalogue.ts';
 import { UNKNOWN } from './palettes.ts';
 import { letterOf } from '../live/protocol.ts';
+import { isGuestBoard } from '../onboarding.ts';
 import type { ConnMeta, ConnColor, ConnWeight } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -216,6 +217,9 @@ export interface MenuCommands {
   fit: () => void;
   canLock: () => boolean;
   lockableCount: () => number;
+  canShut: () => boolean;
+  canUnshut: () => boolean;
+  shutSelection: (on: boolean) => void;
   lockedCount: () => number;
   itemFit: (id: string) => string;
   stickerTintOf: (id: string) => number;
@@ -1014,6 +1018,8 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       hidden: !lockable || allLocked, action: () => cmds!.lockSelection(true) }),
     short({ label: many ? 'Unanchor these' : 'Unanchor', icon: 'i-anchor-off', accel: 'L',
       hidden: !lockable || !allLocked, action: () => cmds!.lockSelection(false) }),
+    short({ label: 'Lock for others', icon: 'i-lock-shut', hidden: !cmds!.canShut(), action: () => cmds!.shutSelection(true) }),
+    short({ label: 'Unlock for others', icon: 'i-lock-open', hidden: !cmds!.canUnshut(), action: () => cmds!.shutSelection(false) }),
     // Works on groups. Not on Feed — tile sizes are the packer's.
     { label: many ? `Reset ${count} sizes` : 'Reset size', icon: 'i-reset-size',
       hidden: mobile, action: () => cmds!.resetSize() },
@@ -1066,7 +1072,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       action: () => cmds!.addNoteAt(at) }),
     // Not on Feed — there the tile menu is the only menu, and a board action
     // on it reads as something done to the tile.
-    { label: 'Reload board', icon: 'i-reload', hidden: mobile, action: () => cmds!.reload() },
+    { label: 'Reload board', icon: 'i-reload', hidden: mobile || isGuestBoard(), action: () => cmds!.reload() },
     // ── The file, rename & delete ──
     { sep: true },
     { label: 'Save the file', icon: 'i-download', hidden: many || !cmds!.canSaveItemFile(id),
@@ -1356,7 +1362,7 @@ function canvasEntries(at: Point): MenuEntry[] {
     fence
       ? { label: 'Nudge fence', icon: 'i-nudge', action: () => cmds!.nudgeFence(fence) }
       : { label: 'Nudge board', icon: 'i-nudge', action: () => cmds!.nudgeBoard() },
-    { label: 'Reload board', icon: 'i-reload', action: () => cmds!.reload() },
+    { label: 'Reload board', icon: 'i-reload', hidden: isGuestBoard(), action: () => cmds!.reload() },
     { sep: true },
     // A board inside this one, at the pointer. Absent past either limit.
     { label: 'New board inside', icon: 'i-board', hidden: !cmds!.canNewBoard(),
@@ -1383,7 +1389,7 @@ function sheetEntries(selectAll?: () => void): MenuEntry[] {
     { label: 'Select all', icon: 'i-select-all', hidden: !selectAll, action: () => selectAll?.() },
     ...multiSelectEntry(true),
     { sep: true },
-    { label: 'Reload board', icon: 'i-reload', action: () => cmds!.reload() },
+    { label: 'Reload board', icon: 'i-reload', hidden: isGuestBoard(), action: () => cmds!.reload() },
   ];
 }
 

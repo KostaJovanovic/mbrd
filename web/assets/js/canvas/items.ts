@@ -5,7 +5,7 @@
 import {
   board, byId, selection, bus, renameItem, setFontText, visualStackOrder, travelling, isFence,
   rolledAway, rolledFences,
-  isFiltered, isPinned, isSticky, settlesIn, setItemsLocked, startSettling, tagFilter,
+  isFiltered, isPinned, isSticky, settlesIn, setItemsShut, setItemsLocked, startSettling, tagFilter,
 } from '../state.ts';
 import { quality } from '../quality.ts';
 import { animMs, editInline, icon, readToken, toHex } from '../util.ts';
@@ -295,6 +295,7 @@ export function initItems(world: HTMLElement, viewport: Viewport) {
     const id = itemIdFromEvent(badge);
     if (!id) return;
     // The anchor comes off for good, as the menu's Unanchor does.
+    if (badge.classList.contains('item-shut')) { setItemsShut([id], false); return; }
     if (badge.classList.contains('item-locked')) { setItemsLocked([id], false); return; }
     // The pin lets go for one settle window (sticky.ts).
     startSettling([id]);
@@ -1557,7 +1558,7 @@ export function pickedBadgeAt(x: number, y: number): Element | null {
 
 /** What a card says on itself that its ring's rules read. Classes go across too:
  *  every `is-` state the card wears, from the drag lift to the roll. */
-const RING_ATTRS = ['data-type', 'data-locked', 'data-bare', 'data-grips', 'data-hint'] as const;
+const RING_ATTRS = ['data-type', 'data-locked', 'data-bare', 'data-grips', 'data-hint', 'data-shut'] as const;
 
 /** Sync one card's selection rings, twins in #item-rings above the whole stack
  *  so nothing covers them: this person's while it is selected, and one for each

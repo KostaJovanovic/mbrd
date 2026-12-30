@@ -10,6 +10,7 @@ import {
   itemTags, selection, setItemBare, setItemCover, setItemDemosaiced, setItemFaded, setItemFit,
   setItemUpAxis,
   setItemsLocked, setItemsTagged, setNoteTint, setStickerTint, unstickItems, TAG_MAX, TAGS_PER_ITEM,
+  setItemsShut, shuttable, together,
 } from '../state.ts';
 import { noteTint } from '../canvas/note-model.ts';
 import { extOf } from '../util.ts';
@@ -109,6 +110,15 @@ export function itemMetaCommands() {
     toggleAnchor: () => {
       const can = lockable();
       if (can.length) anchor(can.some(i => !isLocked(i)));
+    },
+
+    // Locked for other people, which the anchor above is not: theirs to lift, or the owner's.
+    // Offered while there are any, and to take off a lock left from such a time.
+    canShut: () => together() && shuttable(selection).some(i => !i.meta.lock),
+    canUnshut: () => shuttable(selection).some(i => i.meta.lock),
+    shutSelection: (on: boolean) => {
+      setItemsShut([...selection], on);
+      toast(on ? 'Locked. Other people cannot move, change or delete it' : 'Unlocked for everybody');
     },
 
     canTag: () => taggable().length > 0,

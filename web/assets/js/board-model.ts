@@ -139,7 +139,12 @@ export type Board = {
 // Stored versions (v0.197) were replaced by the timeline. Old files that
 // carry the key are silently dropped on load.
 
-export type TrashEntry = { item: Item; at: number };
+export type TrashEntry = {
+  item: Item; at: number;
+  /** On a board opened to others: who binned it, by their id and the name they
+   *  had. Absent is the owner. `seen`: whoever added the card knows. */
+  by?: string; name?: string; seen?: true;
+};
 
 /**
  * The edge wallpaper, board-level. `show`/`middle`/`harsh` switch it per whimsy
@@ -497,8 +502,22 @@ export function trackTitle(it: unknown): string {
 
 // Geometry only: locked items still accept rename, delete, connect, etc.
 // A press on a locked card pans the board instead of moving it.
-export const isLocked = (it: unknown) => isRecord(it) && !!it.meta
-  && isRecord(it.meta) && !!it.meta.locked;
+export const isLocked = (it: unknown) => (isRecord(it) && !!it.meta
+  && isRecord(it.meta) && !!it.meta.locked) || lockedAway(it);
+
+/** Who is at this copy of the board, as `meta.by` says it: '' is the owner. */
+let me = '';
+export const setMe = (id: string) => { me = id; };
+export const whoAmI = () => me;
+/** Whether the board is open to other people now, on either side of it. */
+let shared = false;
+export const setTogether = (on: boolean) => { shared = on; };
+export const together = () => shared;
+/** Added by whoever is here. */
+export const isMine = (it: unknown) => isRecord(it) && isRecord(it.meta) && (it.meta.by ?? '') === me;
+/** Locked by the person who added it, which stops everybody but them and the owner
+ *  (live/rules.ts). Not the anchor, `meta.locked`, which only holds a place. */
+export const lockedAway = (it: unknown) => !!me && isRecord(it) && isRecord(it.meta) && !!it.meta.lock && !isMine(it);
 
 // Fractions of source (0..1), not pixels - survives re-encode.
 // Null for full-frame or degenerate rectangles.

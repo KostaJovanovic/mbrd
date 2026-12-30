@@ -236,7 +236,7 @@
 /* ── A guest ─────────────────────────────────────────── */
 
 /* Somebody who may only look has the view controls and the people, no more. */
-:root.is-guest :is(#menu-btn, #sidebar, #header-panel, #mobile-header-edit-btn, #mobile-find-btn, #drawer-dock, #toolbar, #pen-bar) {
+:root.is-looking :is(#menu-btn, #sidebar, #header-panel, #mobile-header-edit-btn, #mobile-find-btn, #drawer-dock, #toolbar, #pen-bar) {
   display: none;
 }
 /* The owner's hints are to be seen: their buttons and dial do nothing here. */

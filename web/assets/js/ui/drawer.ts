@@ -4,7 +4,7 @@
 
 import {
   board, bus, selection, removeItems, restoreItems, emptyTrash, select,
-  restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
+  canEmpty, seeBinned, together, unseenBinned, whoAmI, restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
 } from '../state.ts';
 import { arrange } from '../arrange/arrangements.ts';
 import { capturePointerSafely, formatBytes, div, el, icon, markClosed, readToken, wasClosed } from '../util.ts';
@@ -205,6 +205,8 @@ function openDrawer() {
   special = false;
   paintHead();
   fill();
+  // Their names are on the shelves now, so the mark has done its work.
+  seeBinned();
   button?.setAttribute('aria-expanded', 'true');
   showSheet(win);
 }
@@ -241,10 +243,13 @@ function paintButton() {
     button.replaceChildren(icon(face));
   }
   // The button's state is colour alone, so the name spells it out.
+  // Somebody else threw out what this person added.
+  const theirs = selection.size ? 0 : unseenBinned().length;
+  button.classList.toggle('has-news', theirs > 0);
   const name = selection.size
     ? `Delete ${selection.size} selected ${selection.size === 1 ? 'item' : 'items'}`
     : entries.length
-    ? `Drawer, ${entries.length} ${entries.length === 1 ? 'item' : 'items'}`
+    ? `Drawer, ${entries.length} ${entries.length === 1 ? 'item' : 'items'}${theirs ? `, ${theirs} of yours put there by somebody else` : ''}`
     // Not "empty", which is also what the Empty button does.
     : 'Drawer, nothing in it';
   button.setAttribute('aria-label', name);
@@ -415,6 +420,13 @@ function piles(entries: TrashEntry[]): Pile[] {
   return out;
 }
 
+/** The owner's name, for a guest: an entry says only that it was the owner. */
+let owner = '';
+export const setOwnerName = (name: string) => { owner = name; };
+
+/** Who put it there, when that was somebody else. */
+const binnerOf = (entry: TrashEntry) => ((entry.by ?? '') === whoAmI() ? '' : entry.name ?? (entry.by ? 'Somebody' : owner));
+
 function makeSlot(pile: Pile): Slot {
   const entry = pile[0];
   const item = entry.item;
@@ -440,6 +452,12 @@ function makeSlot(pile: Pile): Slot {
   when.textContent = ago(entry.at);
 
   node.append(stage, when);
+  const by = binnerOf(entry);
+  if (by) {
+    const who = div('drawer-who');
+    who.textContent = who.title = by;
+    node.append(who);
+  }
   return { pile, el: node, stage, live: false };
 }
 
@@ -553,11 +571,11 @@ function ago(at: number) {
 /** Emptying is the one control that destroys bytes, so it asks first. */
 async function confirmEmpty() {
   // Keepsakes are neither counted nor emptied.
-  const n = binned().length;
-  if (!n) return;
+  const n = binned().filter(canEmpty).length;
+  if (!n) { if (binned().length) toast('Only what you added yourself can be thrown out for good'); return; }
   const answer = await ask({
     title: 'Empty the drawer?',
-    body: `${n === 1 ? 'The one thing' : `All ${n} things`} in here would go, and the files with them. `
+    body: `${n < binned().length ? `Only what you added would go, ${n} of the ${binned().length} in here` : n === 1 ? 'The one thing in here would go' : `All ${n} things in here would go`}, and the files with them. `
       + 'Undo gives back a record of what was thrown away, not the files themselves.',
     go: 'Empty it',
     danger: true,

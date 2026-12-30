@@ -5,13 +5,17 @@
 import type { Delta } from '../timeline.ts';
 import { isRecord, str } from '../util.ts';
 
-export const LIVE_VERSION = 1;
+export const LIVE_VERSION = 2;
 
 /** What a link lets somebody do. */
 export type Role = 'host' | 'edit' | 'look';
 
 /** Somebody on the board, as everybody there knows them. */
-export type Person = { id: string, name: string, color: string, role: Role };
+export type Person = {
+  id: string, name: string, color: string, role: Role,
+  /** The board they are in, '' for the top one, and what it is called when it is not. */
+  at: string, where: string,
+};
 
 /** Sealed notes through the introducer (meet.ts), before there is a connection. */
 export type Note =
@@ -22,22 +26,38 @@ export type Note =
   | { t: 'sdp', n: number, sdp: string }
   | { t: 'ice', n: number, c: RTCIceCandidateInit };
 
-/** From the owner to a guest, in order and none lost. */
+/** From the owner to a guest, in order and none lost. `at` is a board in the file by
+ *  its id, '' for the top one. */
 export type HostSays =
-  | { t: 'hi', you: string, people: Person[] }
-  | { t: 'board', doc: Record<string, unknown> }
-  | { t: 'edit', delta: Delta }
+  /** `by` is what the cards this guest adds are tagged with. */
+  | { t: 'hi', you: string, by: string, role: Role, people: Person[] }
+  | { t: 'board', at: string, doc: Record<string, unknown> }
+  | { t: 'edit', at: string, delta: Delta }
+  /** Edits up to `n` are laid. `fix` is how the cards they named really are, where
+   *  that is something else, and `no` that something was refused. */
+  | { t: 'ack', n: number, fix?: Delta, no?: true }
   /** All of a board but its cards: the look, the settings, the wallpaper. */
-  | { t: 'look', doc: Record<string, unknown> }
-  /** The faces of the boards inside this one, by id. */
-  | { t: 'boards', docs: Record<string, unknown> }
+  | { t: 'look', at: string, doc: Record<string, unknown> }
+  /** The faces of the boards inside that one, by id. */
+  | { t: 'boards', at: string, docs: Record<string, unknown> }
   | { t: 'people', people: Person[] }
   | { t: 'picked', who: string, ids: string[] }
   | { t: 'beat' }
   /** Removed, or the owner stopped hosting. */
   | { t: 'out' } | { t: 'end' };
 
-export type GuestSays = { t: 'beat' } | { t: 'bye' };
+export type GuestSays =
+  | { t: 'beat' } | { t: 'bye' }
+  /** `label` once a change is whole: a drag is many of these and one step. */
+  | { t: 'edit', n: number, at: string, delta: Delta, label?: string }
+  | { t: 'look', n: number, at: string, doc: Record<string, unknown> }
+  /** Into another board of the file, which is then sent whole. */
+  | { t: 'at', to: string }
+  /** A board inside, made by this guest, before the card that opens it. */
+  | { t: 'child', id: string, doc: Record<string, unknown> }
+  /** Cards from this board into another: '..' is the one above. With `card`, the new one it opens. */
+  | { t: 'into', at: string, ids: string[], to: string, card?: Record<string, unknown> }
+  | { t: 'picked', ids: string[] };
 
 /** Where somebody's pointer is, on the board. Lost ones are not sent again. */
 export type Pointer = { who: string, x: number, y: number, touch: boolean, on: boolean };
@@ -89,5 +109,6 @@ export function readPeople(raw: unknown): Person[] {
     // Written into a stylesheet's property, so only a colour of ours.
     color: PEOPLE_COLORS.find(c => c === p.color) ?? PEOPLE_COLORS[0],
     role: p.role === 'host' || p.role === 'edit' ? p.role : 'look' as const,
+    at: str(p.at), where: str(p.where).slice(0, 200),
   }] : []));
 }

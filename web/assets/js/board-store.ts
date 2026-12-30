@@ -18,11 +18,15 @@ export type BusEvents = {
   board: void,
   'board:load': void,
   'board:new': void,
+  /** About to go into a board inside this one, or out of it. */
+  'level:leave': void,
   /** Another board is being swapped in (true), and is in or was given up (false):
    *  the one on screen is filed already, so main.ts lets no edit reach it. */
   'board:swap': boolean,
   view: void,
   trash: void,
+  /** A card somebody else locked was not deleted. */
+  shut: void,
   'trash:evicted': number,
   /** A delete that filled the bin: the next one drops the oldest. */
   'trash:full': void,

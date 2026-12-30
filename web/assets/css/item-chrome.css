@@ -240,12 +240,16 @@
   z-index: 3;
   transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
+/* At the other top corner, clear of the anchor. */
+.item-shut { right: auto; left: -15px; translate: calc(-1 * var(--out)) calc(-1 * var(--out)); }
+.item-shut:disabled { cursor: default; }
+.item:is(.is-selected, :hover) > .item-shut { display: grid; }
 .item-badge .ico { width: 62%; height: 62%; }
 .item-pin { color: var(--select); }
 .item[data-locked]:is(.is-selected, :hover) > .item-locked,
 .item:is(.is-pinned, .is-pin-sel) > .item-pin { display: grid; }
 @media (hover: hover) {
-  .item-badge:hover { color: var(--accent-text); border-color: var(--accent-text); }
+  .item-badge:not(:disabled):hover { color: var(--accent-text); border-color: var(--accent-text); }
 }
 .item-badge:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: 1px; }
 /* Grips go at 15% (RESIZE_MIN_ZOOM, viewport.ts); this rule is the whole

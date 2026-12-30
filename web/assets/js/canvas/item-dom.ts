@@ -5,7 +5,7 @@
 
 import { extOf, icon, shuffle, svgEl } from '../util.ts';
 import { formatName } from '../import/formats.ts';
-import { adjustFilter, baseStep, flipTransform, isFence, isLocked, itemBare, itemFaded } from '../state.ts';
+import { adjustFilter, baseStep, flipTransform, isFence, isLocked, itemBare, itemFaded, lockedAway } from '../state.ts';
 import { buildContent, fitMode } from './renderers.ts';
 import { hintKey } from './ghosts.ts';
 import { markLang, noteTint } from './note-model.ts';
@@ -55,9 +55,10 @@ export function itemAccessibleName(item?: ItemFragment | null): string {
     : item?.type === 'tv' ? 'TV'
     : item?.type === 'drawing' ? `Drawing, ${strokes} stroke${strokes === 1 ? '' : 's'}`
     : `Untitled ${TYPE_LABEL[item?.type ?? ''] || 'item'}`);
+  const meta: Record<string, unknown> | null | undefined = item?.meta;
   // Part of the name, because to a keyboard user an anchor is what the card is:
   // the one that will not move. The corner badge is aria-hidden so both do not speak.
-  return isLocked(item) ? `${base}, anchored` : base;
+  return `${base}${meta?.locked ? ', anchored' : ''}${meta?.lock ? ', locked for others' : ''}`;
 }
 
 /**
@@ -221,6 +222,23 @@ export function writeFit(el: HTMLElement, item: Item): void {
   else delete el.dataset.faded;
 }
 
+/** Locked for everybody but whoever added it: a mark at the other corner, which takes
+ *  the lock off where this person may (canvas/items.ts). */
+function writeShut(el: HTMLElement, item: Item): void {
+  const had = el.querySelector<HTMLButtonElement>(':scope > .item-shut');
+  el.toggleAttribute('data-shut', !!item.meta.lock);
+  if (!item.meta.lock) { had?.remove(); return; }
+  const btn = had ?? document.createElement('button'), theirs = lockedAway(item);
+  btn.disabled = theirs;
+  btn.title = theirs ? 'Locked by whoever added it' : 'Unlock for others';
+  btn.setAttribute('aria-label', btn.title);
+  if (had) return;
+  btn.type = 'button';
+  btn.className = 'item-badge item-shut';
+  btn.append(icon('i-lock-shut'));
+  el.append(btn);
+}
+
 /**
  * The lock, the picture adjustments and the mirror, onto a card.
  *
@@ -235,8 +253,10 @@ export function writeAdjust(el: HTMLElement, item: Item): void {
   else delete el.dataset.locked;
   // An anchored card otherwise looks free until a press does nothing. The badge
   // is a button that takes the anchor off (canvas/items.ts).
+  writeShut(el, item);
   const badge = el.querySelector(':scope > .item-locked');
-  if (locked && !badge) {
+  const anchored = locked && !!item.meta.locked;
+  if (anchored && !badge) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'item-badge item-locked';
@@ -244,7 +264,7 @@ export function writeAdjust(el: HTMLElement, item: Item): void {
     btn.title = 'Unanchor';
     btn.append(icon('i-anchor'));
     el.append(btn);
-  } else if (!locked && badge) {
+  } else if (!anchored && badge) {
     badge.remove();
   }
   const filter = adjustFilter(item);

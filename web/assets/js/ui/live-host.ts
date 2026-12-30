@@ -2,7 +2,7 @@
 // another board is opened or the page is closed. The connection and the rules
 // are live/host.ts's; here are the questions, the list and the links.
 
-import { bus, levelSwap, notUsersBoard } from '../state.ts';
+import { bus, levelSwap, notUsersBoard, setTogether } from '../state.ts';
 import { toast } from '../notify.ts';
 import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
@@ -157,6 +157,7 @@ async function begin() {
     ask: question,
     changed: paint,
     pointer: at => pointers.at(at),
+    picked: (who, ids) => pointers.picked(who, ids),
     keep,
     replaced: () => stopHosting('This board is hosted from somewhere else now'),
   });
@@ -166,6 +167,7 @@ async function begin() {
   // Not in the apps, where it would keep the window from closing and say nothing.
   if (!isDesktop()) addEventListener('beforeunload', guardClose);
   quiet = () => { still(); awake(); removeEventListener('beforeunload', guardClose); };
+  setTogether(true);
   paint();
   // The links are what comes next, so the list opens on them.
   people.open();
@@ -175,6 +177,7 @@ function stopHosting(why = '') {
   if (!hosting) return;
   const was = hosting;
   hosting = null;
+  setTogether(false);
   was.stop();
   code?.stop();
   code = null;
@@ -193,7 +196,8 @@ function paint() {
     remove: id => { void removeAsked(here, id); },
     foot: () => [
       ...(code ? [{ label: `Code ${showCode(code.code)}`, icon: 'i-keyboard', action: () => { void copyCode(); } }] : []),
-      { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here); } },
+      { label: 'Copy link to edit', icon: 'i-pen', action: () => { void copyLink(here, 'edit'); } },
+      { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here, 'look'); } },
       { label: 'New link', icon: 'i-reload', action: () => { void newLink(here); } },
       { sep: true },
       { label: 'Stop hosting', icon: 'i-power', action: () => { void stopPressed(); } },
@@ -201,18 +205,18 @@ function paint() {
   });
 }
 
-async function copyLink(from: Hosting) {
-  const url = site() + from.link('look');
+async function copyLink(from: Hosting, role: 'edit' | 'look') {
+  const url = site() + from.link(role);
   if (await copyText(url)) toast('Link copied');
   else await ask({ title: 'The link', go: 'Done', cancel: '', field: { value: url } });
 }
 
-/** The code of this hosting, answered with the link to look. */
+/** The code of this hosting, answered with the link to edit. */
 let code: ReturnType<typeof answerCode> | null = null;
 
 function freshCode(from: Hosting) {
   code?.stop();
-  code = answerCode(() => from.link('look'), () => { if (hosting === from) { freshCode(from); paint(); } });
+  code = answerCode(() => from.link('edit'), () => { if (hosting === from) { freshCode(from); paint(); } });
 }
 
 async function copyCode() {
@@ -256,7 +260,7 @@ async function newLink(from: Hosting) {
   if (hosting !== from) return;
   freshCode(from);
   paint();
-  await copyLink(from);
+  await copyLink(from, 'edit');
 }
 
 // ---------------------------------------------------------------------------

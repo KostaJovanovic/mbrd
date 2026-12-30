@@ -1,13 +1,23 @@
 // The owner's side: who knocks, who is let in, and one link to each of them.
-// The board on this machine is the only true one; guests are told of it and
-// what they send is a pointer and nothing else. No interface in here: whoever
-// starts it answers `ask` and paints from `changed`.
+// The board on this machine is the only true one: what a guest does is asked of
+// rules.ts, laid here, and then said to everybody else in that board. No
+// interface in here: whoever starts it answers `ask` and paints from `changed`.
 
-import { atTop, bus, byId, selection } from '../state.ts';
-import { cardlessHashes, isRecord } from '../util.ts';
+import { bus, byId, levelSwap, selection } from '../state.ts';
+import { setApart } from '../history.ts';
+import { CHILD_ID, childCount, docItems, MAX_CHILD_BOARDS, putChild } from '../board-tree.ts';
+import type { Delta } from '../timeline.ts';
+import { cardlessHashes, isRecord, str } from '../util.ts';
 import type { Item } from '../board-model.ts';
 import { roomOf, secret, seal, unseal } from './crypt.ts';
-import { startFeed, wholeBoard } from './feed.ts';
+import { facesOf, here, startFeed } from './feed.ts';
+import { landGlides } from './glide.ts';
+import { layAgain } from './lay.ts';
+import { crossing, doorOf, factsOf, isLevel, layStored, layStoredLook, nameOfLevel, seeIn, wholeLevel } from './levels.ts';
+import { changesOf, parsed, restOf } from './patch.ts';
+import type { Rec } from './patch.ts';
+import { allow, shut, truthOf } from './rules.ts';
+import type { Doer } from './rules.ts';
 import { parcelsFor, whole, WORN_FILE } from './files.ts';
 import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
@@ -41,6 +51,7 @@ export type HostEvents = {
   /** People came, went or picked something. */
   changed(): void,
   pointer(at: Pointer): void,
+  picked(who: string, ids: string[]): void,
   /** The keys or who is known changed, and are to be kept. */
   keep(keys: Keys): void,
   /** This board is hosted from somewhere else now. */
@@ -55,6 +66,8 @@ type Guest = {
   role: 'edit' | 'look',
   pairing?: Pairing, link?: Link, person?: Person,
   sent: Set<string>,
+  /** The board they are in, and what they have picked there. */
+  at: string, picked: string[],
   /** Ends a question about it that is still up. */
   asking?: AbortController,
 };
@@ -68,11 +81,12 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   let room = await roomOf(keys.hosting);
   const guests = new Map<string, Guest>();
   const refused = new Map<string, number>();
-  const me: Person = { id: 'host', name, color: PEOPLE_COLORS[0], role: 'host' };
+  const me: Person = { id: 'host', name, color: PEOPLE_COLORS[0], role: 'host', at: '', where: '' };
   let door: Door, over = false, held = false, picked: string[] = [], next = 1;
 
   const inside = () => [...guests.values()].filter((g): g is Guest & { link: Link, person: Person } => !!g.link && !!g.person);
-  const people = (): Person[] => [me, ...inside().map(g => g.person)];
+  const doer = (g: Guest): Doer => ({ id: g.who.slice(0, 12), name: g.name });
+  const people = (): Person[] => [me, ...inside().map(g => g.person)].map(p => ({ ...p, where: p.at ? nameOfLevel(p.at) : '' }));
   const everybody = (said: HostSays) => { for (const g of inside()) g.link.say(said); };
   /** In turn: sealing takes a moment, and what is said second must not arrive first. */
   let telling = Promise.resolve();
@@ -99,26 +113,166 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     }
   };
 
-  const feed = startFeed({
-    edit(delta) {
-      if (!guests.size) return;
-      everybody({ t: 'edit', delta });
-      const items = Object.keys(delta.items?.changed ?? {}).flatMap(id => byId(id) ?? []);
-      if (items.length) for (const g of inside()) post(g, items);
-    },
-    look(doc) { everybody({ t: 'look', doc }); for (const g of inside()) worn(g, doc); },
-    boards(docs) { everybody({ t: 'boards', docs }); },
+  /** To everybody in one board, but whoever did it, and then its files. */
+  const tellIn = (at: string, said: HostSays, but?: Guest) => { for (const g of inside()) if (g.at === at && g !== but) g.link.say(said); };
+  const cardsOf = (at: string, delta: Delta): Item[] => changesOf(delta, 'items').flatMap(([id, , to]) => {
+    if (to === null) return [];
+    // SAFETY: a card's text without its place, which its files do not depend on.
+    return at === here() ? byId(id) ?? [] : [parsed(to) as unknown as Item];
   });
-
-  /** The board itself, then its files. */
-  const show = (g: Guest & { link: Link }) => {
-    if (held) return;
-    const doc = wholeBoard();
-    g.link.say({ t: 'board', doc } satisfies HostSays);
-    worn(g, doc);
-    // SAFETY: serializeBoard()'s cards, whose place is all that differs from the live ones.
-    post(g, doc.items as Item[]);
+  const told = (at: string, delta: Delta, but?: Guest) => {
+    if (!guests.size) return;
+    tellIn(at, { t: 'edit', at, delta }, but);
+    const items = cardsOf(at, delta);
+    if (items.length) for (const g of inside()) if (g.at === at) post(g, items);
+    named(at, delta);
   };
+
+  /** Lay a change on whichever board it is for, and tell the others there. */
+  function apply(at: string, delta: Delta, who: string, label = '', but?: Guest) {
+    if (at === here()) feed.lay(delta, undefined, who, label); else layStored(at, delta, label ? `${who}: ${label}` : `${who}: Edit`);
+    told(at, delta, but);
+  }
+
+  /** A board inside is called what its card is, whichever of the two was renamed. */
+  function named(at: string, delta: Delta) {
+    const title = restOf(delta, 'title')?.to, door = title === undefined ? null : doorOf(at);
+    if (door) {
+      const text = seeIn(door.at)('items', door.card), card = parsed(text);
+      if (card && card.name !== title) apply(door.at, { items: { changed: { [door.card]: [text, JSON.stringify({ ...card, name: title })] } } }, me.name, 'Rename');
+    }
+    for (const [, , to] of changesOf(delta, 'items')) {
+      const card = parsed(to), inner = card?.type === 'board' && isRecord(card.meta) ? str(card.meta.board) : '';
+      if (!inner || !isLevel(inner)) continue;
+      const was = factsOf(inner).title;
+      if (card?.name && was !== card.name) apply(inner, { rest: { title: [JSON.stringify(was), JSON.stringify(card.name)] } }, me.name, 'Rename');
+    }
+    if (title !== undefined && at && people().some(p => p.at === at)) { everybody({ t: 'people', people: people() }); on.changed(); }
+  }
+
+  const looked = (at: string, doc: Record<string, unknown>, but?: Guest) => {
+    tellIn(at, { t: 'look', at, doc }, but);
+    for (const g of inside()) if (g.at === at) worn(g, doc);
+  };
+  const feed = startFeed({
+    edit: told,
+    look: looked,
+    boards(at, docs) { tellIn(at, { t: 'boards', at, docs }); },
+  });
+  setApart(layAgain, landGlides);
+
+  /** What the card of a board says of it, once somebody has been in there. */
+  const faceOf = (at: string) => {
+    const door = doorOf(at), card = door && parsed(seeIn(door.at)('items', door.card));
+    if (door && card) tellIn(door.at, { t: 'boards', at: door.at, docs: facesOf([card]) });
+  };
+
+  // -------------------------------------------------------------------------
+  // What a guest may say
+  // -------------------------------------------------------------------------
+
+  function edited(g: Guest & { link: Link }, said: Rec) {
+    const at = str(said.at), n = Number(said.n);
+    if (!isLevel(at)) { g.link.say({ t: 'ack', n } satisfies HostSays); return; }
+    const see = seeIn(at), { delta, no } = allow(said.delta, doer(g), see, factsOf(at));
+    if (delta) apply(at, delta, g.name, str(said.label).slice(0, 60), g);
+    const fix = truthOf(said.delta, see, factsOf(at));
+    g.link.say({ t: 'ack', n, ...(fix ? { fix } : null), ...(no ? { no: true as const } : null) } satisfies HostSays);
+  }
+
+  function moved(g: Guest & { link: Link }, said: Rec) {
+    const from = str(said.at), ids = Array.isArray(said.ids) ? said.ids.map(str) : [], card = isRecord(said.card) ? said.card : null;
+    const above = said.to === '..' ? doorOf(from) : null, to = above ? above.at : str(said.to);
+    if (!isLevel(from) || (said.to === '..' && !above) || to === from) return;
+    const who = doer(g), see = seeIn(from);
+    const going = ids.filter(id => {
+      const it = parsed(see('items', id));
+      return it && !shut(it, who) && !['title', 'ghost', 'tv'].includes(str(it.type)) && !(isRecord(it.meta) && it.meta.board === to);
+    });
+    if (card) {
+      if (!CHILD_ID.test(to) || isLevel(to) || childCount() >= MAX_CHILD_BOARDS) return;
+      putChild(to, { title: str(card.name) || 'Untitled board', items: [], trash: [] });
+    } else if (!isLevel(to)) { return; }
+    const door = above && parsed(seeIn(to)('desktop', above.card));
+    const both = crossing(from, going, to, card ? { x: 0, y: 0 } : null, door);
+    if (!both) return;
+    if (card) {
+      const { x, y, w, h, rot, z, ...rest } = card, id = str(card.id);
+      if (see('items', id)) return;
+      both[0].items!.changed[id] = [null, JSON.stringify({ ...rest, meta: { board: to, by: who.id } })];
+      both[0].desktop = { changed: { [id]: [null, JSON.stringify({ id, x, y, w, h, rot, z })] } };
+    }
+    apply(to, both[1], g.name, 'Move');
+    apply(from, both[0], g.name, 'Move');
+    faceOf(to);
+  }
+
+  /** A board inside, made on a guest's machine. All in it is theirs. */
+  function born(g: Guest, said: Rec) {
+    const id = str(said.id), doc = isRecord(said.doc) ? said.doc : null;
+    if (!doc || !CHILD_ID.test(id) || isLevel(id) || childCount() >= MAX_CHILD_BOARDS) return;
+    const { timeline: _t, boards: _b, ...mine } = doc;
+    for (const raw of docItems(mine)) {
+      const { by: _y, lock: _l, ...meta } = isRecord(raw.meta) ? raw.meta : {};
+      raw.meta = { ...meta, by: doer(g).id };
+    }
+    putChild(id, mine);
+  }
+
+  function heard(g: Guest & { link: Link }, said: Rec) {
+    if (held) return;
+    switch (said.t) {
+      case 'at': {
+        const was = g.at, to = str(said.to);
+        g.at = isLevel(to) ? to : '';
+        g.picked = [];
+        if (g.person) g.person.at = g.at;
+        everybody({ t: 'picked', who: g.person!.id, ids: [] });
+        show(g);
+        everybody({ t: 'people', people: people() });
+        if (was) faceOf(was);
+        on.changed();
+        return;
+      }
+      case 'picked': {
+        g.picked = Array.isArray(said.ids) ? said.ids.slice(0, 100).map(str) : [];
+        tellIn(g.at, { t: 'picked', who: g.person!.id, ids: g.picked }, g);
+        if (g.at === here()) on.picked(g.person!.id, g.picked);
+        return;
+      }
+      default: break;
+    }
+    if (g.role !== 'edit') return;
+    switch (said.t) {
+      case 'edit': edited(g, said); break;
+      case 'look': {
+        const at = str(said.at);
+        if (isRecord(said.doc) && isLevel(at)) {
+          if (at === here()) feed.layLook(said.doc); else layStoredLook(at, said.doc);
+          looked(at, said.doc, g);
+        }
+        g.link.say({ t: 'ack', n: Number(said.n) } satisfies HostSays);
+        break;
+      }
+      case 'child': born(g, said); break;
+      case 'into': moved(g, said); break;
+      default: break;
+    }
+  }
+
+  /** The board they are in, what everybody has picked in it, then its files. */
+  function show(g: Guest & { link: Link }) {
+    if (held) return;
+    if (g.at === here()) feed.now();
+    const doc = wholeLevel(g.at);
+    if (!doc) return;
+    g.link.say({ t: 'board', at: g.at, doc } satisfies HostSays);
+    if (g.at === here() && picked.length) g.link.say({ t: 'picked', who: me.id, ids: picked } satisfies HostSays);
+    for (const o of inside()) if (o !== g && o.at === g.at && o.picked.length) g.link.say({ t: 'picked', who: o.person.id, ids: o.picked } satisfies HostSays);
+    worn(g, doc);
+    // SAFETY: serializeLevel()'s cards, whose place is all that differs from the live ones.
+    post(g, doc.items as Item[]);
+  }
 
   const drop = (g: Guest) => {
     g.asking?.abort();
@@ -131,23 +285,24 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   function letIn(g: Guest) {
     tell(g, { t: 'come' });
     g.pairing = connect(true, note => tell(g, note), {
-      heard(text) { if (parse(text)?.t === 'bye') drop(g); },
+      heard(text) {
+        const said = parse(text);
+        if (said?.t === 'bye') drop(g);
+        else if (said && g.link && g.person && !over) heard(Object.assign(g, { link: g.link }), said);
+      },
       pointed(text) {
         const at = g.person && readPointer(text, g.person.id);
         if (!at) return;
-        on.pointer(at);
+        if (g.at === here()) on.pointer(at);
         const said = JSON.stringify(at);
-        for (const other of inside()) if (other !== g) other.link.point(said);
+        for (const other of inside()) if (other !== g && other.at === g.at) other.link.point(said);
       },
       lost() { drop(g); },
     }, link => {
       const used = new Set(people().map(p => p.color));
       g.link = link;
-      g.person = { id: `p${next++}`, name: g.name, color: PEOPLE_COLORS.find(c => !used.has(c)) ?? PEOPLE_COLORS[1], role: g.role };
-      // What the others are still owed, before the whole board as it is now.
-      feed.now();
-      link.say({ t: 'hi', you: g.person.id, people: people() } satisfies HostSays);
-      if (picked.length) link.say({ t: 'picked', who: me.id, ids: picked } satisfies HostSays);
+      g.person = { id: `p${next++}`, name: g.name, color: PEOPLE_COLORS.find(c => !used.has(c)) ?? PEOPLE_COLORS[1], role: g.role, at: '', where: '' };
+      link.say({ t: 'hi', you: g.person.id, by: doer(g).id, role: g.role, people: people() } satisfies HostSays);
       for (const other of inside()) if (other !== g) other.link.say({ t: 'people', people: people() } satisfies HostSays);
       show(Object.assign(g, { link }));
       on.changed();
@@ -156,7 +311,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
 
   async function knocked(from: string, key: string, role: Guest['role'], note: Record<string, unknown>) {
     const who = typeof note.who === 'string' && /^[0-9a-f]{32}$/.test(note.who) ? note.who : '';
-    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set() };
+    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set(), at: '', picked: [] };
     if (!who) return;
     if (note.v !== LIVE_VERSION) { tell(g, { t: 'old' }); return; }
     const before = guests.get(who);
@@ -211,16 +366,31 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   };
   open();
 
-  const off = bus.on('selection', () => {
-    // What is picked inside another board is on no board a guest sees.
-    picked = atTop() ? [...selection] : [];
-    everybody({ t: 'picked', who: me.id, ids: picked });
-  });
+  const offs = [
+    bus.on('selection', () => {
+      picked = [...selection];
+      tellIn(here(), { t: 'picked', who: me.id, ids: picked });
+    }),
+    bus.on('board:load', () => {
+      if (!levelSwap()) return;
+      const was = me.at;
+      me.at = here();
+      picked = [];
+      everybody({ t: 'picked', who: me.id, ids: [] });
+      everybody({ t: 'people', people: people() });
+      // After the picture of the board left is in its card.
+      if (was) setTimeout(faceOf, 0, was);
+      on.changed();
+      for (const g of inside()) on.picked(g.person.id, g.at === me.at ? g.picked : []);
+    }),
+  ];
+  me.at = here();
 
   function stop() {
     if (over) return;
     over = true;
-    off();
+    for (const off of offs) off();
+    setApart(null);
     feed.stop();
     door.close();
     for (const g of guests.values()) {
@@ -239,7 +409,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     link: (role: 'edit' | 'look') => `#join=${room}.${keys[role]}`,
     point(x: number, y: number, touch: boolean, shown: boolean) {
       const text = JSON.stringify({ who: me.id, x, y, touch, on: shown } satisfies Pointer);
-      for (const g of inside()) g.link.point(text);
+      for (const g of inside()) if (g.at === me.at) g.link.point(text);
     },
     /** Another board may be on screen: nothing more is said until again(). */
     hold() { held = true; feed.pause(); },
@@ -247,7 +417,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     again() {
       held = false;
       feed.resume();
-      for (const g of inside()) show(g);
+      me.at = here();
+      for (const g of inside()) { g.at = g.person.at = ''; show(g); }
     },
     remove(id: string) {
       const g = inside().find(one => one.person.id === id);

@@ -1,12 +1,17 @@
 // A page opened from a join link: the name, the wait, and then somebody else's
-// board, to look at. It is never this device's own: nothing of it is stored
+// board, to edit or to look at as the link says. It is never this device's own: nothing of it is stored
 // (guestBoard in onboarding.ts), and leaving is a fresh start of the app.
 
-import { setLooking } from '../timeline.ts';
+import { isLooking, setLooking } from '../timeline.ts';
 import { toast } from '../notify.ts';
 import { homePath } from '../page.ts';
 import { readPref } from '../prefs.ts';
-import { bus } from '../state.ts';
+import { setOwnerName } from './drawer.ts';
+import { board, boardPath, bus, byId, childOf, lockedAway, select, selection, setMe, setTogether, travelling } from '../state.ts';
+import { childCount, MAX_CHILD_BOARDS } from '../board-tree.ts';
+import { itemBounds } from '../geometry.ts';
+import { uid } from '../util.ts';
+import { flushNoteEdit } from '../canvas/notes.ts';
 import { guestId, secret } from '../live/crypt.ts';
 import { joinBoard, readJoin } from '../live/guest.ts';
 import type { GuestState } from '../live/guest.ts';
@@ -14,6 +19,7 @@ import { canMeet } from '../live/meet.ts';
 import { cleanName, NAME_MAX } from '../live/protocol.ts';
 import type { Person } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
+import { settleHistory } from './board-path.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { NAME_PREF } from './live-host.ts';
@@ -31,6 +37,8 @@ function leave() {
   location.reload();
 }
 
+const SHUT = 'Whoever added that card locked it';
+
 const WAITS: Partial<Record<GuestState, [title: string, body: string]>> = {
   away: ['Waiting for the owner', 'They are not hosting this board now. This page joins by itself when they are.'],
   asked: ['Waiting to be let in', 'The owner has been asked.'],
@@ -44,8 +52,10 @@ const ENDS: Partial<Record<GuestState, [title: string, body: string]>> = {
 };
 
 export async function startGuest(vp: Viewport): Promise<void> {
-  setLooking();
-  document.documentElement.classList.add('is-guest', 'is-joining');
+  setLooking(true);
+  setTogether(true);
+  bus.on('shut', () => toast(SHUT));
+  document.documentElement.classList.add('is-guest', 'is-looking', 'is-joining');
   // Another link pasted over this one changes the fragment and loads nothing.
   addEventListener('hashchange', () => location.reload());
   const link = readJoin(location.hash);
@@ -95,9 +105,18 @@ export async function startGuest(vp: Viewport): Promise<void> {
     people.paint(list, { foot: () => [{ label: 'Leave', icon: 'i-log-out', action: () => { guest.stop(); leave(); } }] });
   };
 
-  const guest = joinBoard(link.room, link.key, await guestId(mine, link.room), name, {
+  // While the line is down an edit would reach nobody, and be gone when it is back.
+  let edits = false, up = false;
+  const allow = () => {
+    setLooking(!(edits && up));
+    document.documentElement.classList.toggle('is-looking', !edits);
+  };
+
+  const guest = here = joinBoard(link.room, link.key, await guestId(mine, link.room), name, {
     state(state) {
       const waits = WAITS[state], ends = ENDS[state];
+      up = state === 'in';
+      allow();
       // Nobody else is here until the line is back.
       if (myself.length && (state === 'lost' || state === 'ended')) paint(myself, myself[0].id);
       if (waits) wait(waits);
@@ -114,10 +133,14 @@ export async function startGuest(vp: Viewport): Promise<void> {
       say('');
       document.documentElement.classList.remove('is-joining');
       if (first) store(JOINED_PREF, [link.room, ...been.filter(r => r !== link.room)].slice(0, 50).join(' '));
-      else vp.setView(view.pan, view.zoom);
+      else if (boardPath().join() === view.path) vp.setView(view.pan, view.zoom);
+      settleHistory();
     },
+    role(role, by) { edits = role === 'edit'; setMe(by); allow(); },
+    refused() { toast(SHUT); },
     people(list, me) {
       myself = list.filter(p => p.id === me);
+      setOwnerName(list.find(p => p.role === 'host')?.name ?? '');
       paint(list, me);
     },
     pointer: at => pointers.at(at),
@@ -126,20 +149,64 @@ export async function startGuest(vp: Viewport): Promise<void> {
   });
 
   // Where they were looking, which a board said again must not take them from.
-  let view = { pan: { ...vp.pan }, zoom: vp.zoom };
+  const seeing = () => ({ pan: { ...vp.pan }, zoom: vp.zoom, path: boardPath().join() });
+  let view = seeing();
   let settled = 0;
-  vp.onChange(() => { clearTimeout(settled); settled = window.setTimeout(() => { view = { pan: { ...vp.pan }, zoom: vp.zoom }; }, 200); });
+  vp.onChange(() => { clearTimeout(settled); settled = window.setTimeout(() => { view = seeing(); }, 200); });
 
   sendPointer(vp, guest.point);
   addEventListener('pagehide', () => guest.stop());
 }
 
-/** What a guest's page may still do: look round, and nothing that opens, keeps or changes a board. */
-const MAY = new Set(['fit', 'recenter', 'zoomActual', 'zoomToItems', 'zoomToSelection', 'lockZoom', 'inTour', 'tourEditing', 'cleanActive', 'canLeaveBoard',
-  'clearActiveConnection', 'closeSidebar', 'connectionUnder', 'connectionStyle', 'getSetting', 'settingOn', 'settingNumber', 'arrangement', 'sortedBy',
-  'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips']);
+/** This page's line to the owner, once there is one. */
+let here: ReturnType<typeof joinBoard> | null = null;
 
-/** Before anything is wired to the commands: the rest of them answer nothing. */
-export function onlyLooking(cmds: Record<string, unknown>) {
-  for (const key of Object.keys(cmds)) if (!MAY.has(key) && !/^(can|is|has)[A-Z]/.test(key)) cmds[key] = () => undefined;
+/** What somebody who may only look can do: look round, and nothing that changes a board. */
+const LOOKS = new Set(['fit', 'recenter', 'zoomActual', 'zoomToItems', 'zoomToSelection', 'lockZoom', 'inTour', 'tourEditing', 'cleanActive', 'canLeaveBoard',
+  'clearActiveConnection', 'closeSidebar', 'connectionUnder', 'connectionStyle', 'getSetting', 'settingOn', 'settingNumber', 'arrangement', 'sortedBy',
+  'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips', 'openViewer', 'canViewItem', 'viewOrder']);
+
+/** What is the owner's, or this device's own, and no guest's: files, boards, the history, the tour, the cloud. */
+const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'library', 'save', 'saveAs', 'export', 'exportAs', 'share', 'shareLink', 'sharedLinks',
+  'connectGdrive', 'transferAll', 'installUpdate', 'boardSafe', 'openData', 'copyMcpSetup', 'timeline', 'inventory', 'optimize', 'discardOriginals', 'clearData', 'reload', 'restart',
+  'host', 'collaborate', 'feed', 'playlist', 'canvas', 'cleanFeed', 'setBoardMode', 'toggleBoardMode', 'spawnTv', 'turnTv', 'lookAtTv', 'watchFolder', 'stopWatchingFolder',
+  'runBenchmark', 'bench', 'benchBoard', 'cleanKey', 'cleanTap', 'cleanSpace', 'newWindow', 'openOutside', 'canOpenOutside', 'canWatchFolder']);
+
+type Commands = Record<string, unknown>;
+
+/** Before anything is wired to the commands: a guest's answer to what their link lets them do. */
+export function guestCommands(cmds: Commands) {
+  for (const [key, was] of Object.entries(cmds)) {
+    if (LOOKS.has(key) || typeof was !== 'function') continue;
+    if (NEVER.has(key) || /^(cloud|tour)[A-Z]/.test(key)) { cmds[key] = () => undefined; continue; }
+    if (/^(can|is|has)[A-Z]/.test(key)) continue;
+    const run = was;
+    cmds[key] = (...args: unknown[]) => {
+      if (document.documentElement.classList.contains('is-looking')) return undefined;
+      if (typeof args[0] === 'string' && lockedAway(byId(args[0]))) { toast(SHUT); return undefined; }
+      return Reflect.apply(run, cmds, args);
+    };
+  }
+  // The boards inside are the owner's to send, and cards between them the owner's to move.
+  const picked = (id: string) => [...travelling(selection.has(id) ? selection : [id])];
+  const into = (ids: Iterable<string>, cardId: string) => {
+    const to = childOf(byId(cardId));
+    if (to && !isLooking()) here?.into([...travelling(ids)].filter(id => id !== cardId), to);
+  };
+  const go = (to: string | null | undefined) => { flushNoteEdit(); if (to != null) here?.go(to); };
+  Object.assign(cmds, {
+    openBoard: (id: string) => go(childOf(byId(id))),
+    leaveBoard: async () => { const path = boardPath(); if (path.length) go(path[path.length - 2] ?? ''); },
+    leaveTo: async (level: number) => { const path = boardPath(); if (level < path.length) go(path[level - 1] ?? ''); },
+    moveIntoBoard: (id: string, cardId: string) => into(picked(id), cardId),
+    dropIntoBoard: (ids: readonly string[], cardId: string) => into(ids, cardId),
+    moveUpLevel: (id: string) => { if (!isLooking() && boardPath().length) here?.into(picked(id), '..'); },
+    putInNewBoard: (id: string) => {
+      const ids = picked(id), box = itemBounds(board.items.filter(it => ids.includes(it.id)));
+      if (!box || isLooking() || childCount() >= MAX_CHILD_BOARDS) return;
+      const card = { id: uid(), type: 'board', name: 'Untitled board', x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, w: 320, h: 240, rot: 0, z: Math.max(0, ...board.items.map(it => it.z)) + 1 };
+      select([]);
+      here?.into(ids, uid('b'), card);
+    },
+  });
 }

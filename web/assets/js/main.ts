@@ -129,7 +129,7 @@ import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
 import { initLiveHost, isHosting, leaveHosting } from './ui/live-host.ts';
-import { onlyLooking, startGuest } from './ui/live-guest.ts';
+import { guestCommands, startGuest } from './ui/live-guest.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -197,7 +197,7 @@ const cmds = createCommands(vp, {
   bench: { open: () => benchView.open(), board: () => benchView.board(), run: opts => benchView.run(opts) },
 });
 // Before anything below is wired to them.
-if (joinPage) onlyLooking(cmds);
+if (joinPage) guestCommands(cmds);
 const benchView = initBenchView({
   bench: createBench({
     vp, cmds, perf: viewPerf,

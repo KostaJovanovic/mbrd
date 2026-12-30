@@ -57,7 +57,7 @@ export function initPointers(vp: Viewport) {
   return {
     /** Everybody on the board but whoever is looking at this screen. */
     people(list: Person[], me: string) {
-      const here = new Set(list.map(p => p.id));
+      const here = new Set(list.map(p => p.id)), mine = list.find(p => p.id === me)?.at;
       here.delete(me);
       for (const [id, m] of marks) if (!here.has(id)) { m.el.remove(); setTheirs(id, '', []); marks.delete(id); }
       for (const p of list) {
@@ -69,7 +69,10 @@ export function initPointers(vp: Viewport) {
           layer.append(m.el);
         }
         m.name.textContent = p.name;
-        m.el.style.setProperty('--live', p.color);      }
+        m.el.style.setProperty('--live', p.color);
+        // In another board of the file: nothing of theirs is on this one.
+        if (p.at !== mine) { m.to.on = false; m.el.classList.add('is-off'); setTheirs(p.id, '', []); }
+      }
       if (marks.size && !layer.isConnected) vp.el.append(layer);
       if (!marks.size) layer.remove();
     },
