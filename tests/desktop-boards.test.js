@@ -58,6 +58,8 @@ test('a new board, a renamed one and a benchmark never land on a file that is th
 test('a portable copy lists the computer\'s boards too, and copies one either way', async () => {
   const { getPath } = globalThis.standIn.app;
   await assert.rejects(boards.send((await boards.create('Lone.mbrd', bytes('lone'))).path));
+  // The test above leaves TRIP.mbrd, which on Linux is another name.
+  await boards.create('Trip.mbrd', bytes('on the computer'));
   // app is the object boards.ts holds, so its folder moves by the method.
   globalThis.standIn.app.getPath = name => join(home, name === 'userData' ? 'stick/data' : name);
   try {
