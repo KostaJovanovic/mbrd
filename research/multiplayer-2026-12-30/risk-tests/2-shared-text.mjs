@@ -9,10 +9,9 @@ const START = '# Plan\n\nFirst words here, with **bold** ones.\n\n- one\n- two\n
 const span = (a, b) => { let p = 0, q = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++; while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++; return [p, q]; };
 const key = b => { const { before, was, read, ...r } = b; return JSON.stringify([r, before]); };
 const empty = b => b.kind === 'p' && !blockText(b);
-/** Only the stretch of the file round the change is read again. */
-function reparse(doc, src) { return D.parseMarkdown(src).blocks; }
-function takeRemote(doc, src) {
-  const next = D.parseMarkdown(src), o = doc.blocks, n = next.blocks, same = (a, b) => key(a) === key(b), twin = new Map();
+/** `next` is the shared text as read: its untouched blocks are the ones on screen, so most compare by identity. */
+function takeRemote(doc, next) {
+  const o = doc.blocks, n = next.blocks, same = (a, b) => a === b || key(a) === key(b), twin = new Map();
   let i = 0, j = 0; const head = [];
   while (i < o.length) { if (empty(o[i]) && !(j < n.length && empty(n[j]))) { head.push(o[i++]); continue; } if (j < n.length && same(o[i], n[j])) { twin.set(n[j], o[i]); head.push(n[j]); i++; j++; } else break; }
   let p = o.length, q = n.length; const tail = [];
@@ -23,9 +22,9 @@ const stats = { edits: 0, remote: 0, lossy: 0, caretMoved: 0, caretChecked: 0, k
 const lossy = new Map(); const slow = [];
 class Ed {
   constructor(name) { this.name = name; this.y = new Y.Doc(); this.t = this.y.getText('t'); this.out = []; this.y.on('update', (u, o) => { if (o !== 'net') this.out.push(u); }); }
-  open() { this.doc = withRoom(D.parseMarkdown(this.t.toString())); this.at = { b: 0, o: 0 }; }
+  open() { this.read = D.parseMarkdown(this.t.toString()); this.doc = withRoom(this.read); this.at = { b: 0, o: 0 }; }
   put(e, what) { if (!e) return; this.doc = e.doc; this.at = e.to; const was = this.t.toString(), now = D.serializeDoc(this.doc); stats.edits++;
-    if (was !== now) { const [p, q] = span(was, now); this.y.transact(() => { if (was.length - q > p) this.t.delete(p, was.length - q - p); if (now.length - q > p) this.t.insert(p, now.slice(p, now.length - q)); }, 'me'); }
+    if (was !== now) { this.read = D.rereadMarkdown(this.read, now); const [p, q] = span(was, now); this.y.transact(() => { if (was.length - q > p) this.t.delete(p, was.length - q - p); if (now.length - q > p) this.t.insert(p, now.slice(p, now.length - q)); }, 'me'); }
     // Would reading it back lose anything the writer sees?
     const back = D.serializeDoc(D.parseMarkdown(now)); if (back !== now) { stats.lossy++; lossy.set(what, (lossy.get(what) ?? 0) + 1); } }
   edit() { const texts = this.doc.blocks.map((b, i) => [b, i]).filter(([b]) => isText(b) || b.kind === 'code'); if (!texts.length) return;
@@ -38,7 +37,7 @@ class Ed {
     else if (r < .92) { const L = blockText(doc.blocks[at.b]).length; if (L > 2) this.put(toggleMark(doc, { b: at.b, o: 0 }, { b: at.b, o: ri(L) + 1 }, 'b'), 'bold'); }
     else if (r < .96) this.put(setHeading(doc, at, at, 2), 'heading'); else this.put(toggleList(doc, at, at, 'bullet'), 'list'); }
   recv(u) { const was = this.t.toString(); Y.applyUpdate(this.y, u, 'net'); const now = this.t.toString(); if (was === now) return; stats.remote++;
-    const b = this.doc.blocks[this.at.b], pre = blockText(b).slice(0, this.at.o); const t0 = performance.now(); const r = takeRemote(this.doc, now); slow.push(performance.now() - t0);
+    const b = this.doc.blocks[this.at.b], pre = blockText(b).slice(0, this.at.o); const t0 = performance.now(); this.read = D.rereadMarkdown(this.read, now); const r = takeRemote(this.doc, this.read); slow.push(performance.now() - t0);
     const old = new Set(this.doc.blocks); stats.blocks += r.doc.blocks.length; stats.keptBlocks += r.doc.blocks.filter(x => old.has(x) || r.twin.has(x)).length;
     let at; const here = r.doc.blocks.findIndex(x => x === b || r.twin.get(x) === b);
     if (here >= 0) at = { b: here, o: this.at.o }; else { // the caret's own block changed: same words before it
@@ -55,8 +54,15 @@ while (performance.now() < until && runs < 400) { runs++; const a = new Ed('a'),
   for (const u of a.out.splice(0)) b.recv(u); for (const u of b.out.splice(0)) a.recv(u); if (a.t.toString() !== b.t.toString()) diverged++; }
 slow.sort((p, q) => p - q);
 console.log(JSON.stringify({ runs, diverged, ...stats, lossy: Object.fromEntries(lossy), remoteMs: [slow[slow.length >> 1], slow[Math.floor(slow.length * .99)]].map(v => +v.toFixed(2)) }));
-// A long file
-const big = Array.from({ length: 1200 }, (_, i) => `Paragraph ${i} with some *ordinary* words in it, and **more** of them after that.`).join('\n\n') + '\n'; let doc = D.parseMarkdown(big); const ts = [];
-for (let i = 0; i < 12; i++) { const n = big.replace('Paragraph 600', 'Paragraph 600' + 'x'.repeat(i + 1)); const t = performance.now(); doc = takeRemote(doc, n).doc; ts.push(performance.now() - t); }
-const ws = []; for (let i = 0; i < 12; i++) { doc = insertText(doc, { b: 3, o: 4 }, { b: 3, o: 4 }, 'x').doc; const t = performance.now(); D.serializeDoc(doc); ws.push(performance.now() - t); }
-console.log('big file', (big.length / 1024 | 0) + 'KB', 'remote ms', ts.sort((a, b) => a - b)[6].toFixed(1), 'write ms', ws.sort((a, b) => a - b)[6].toFixed(1));
+// A long file: one letter from somebody else, and one of one's own.
+for (const paras of [1200, 2400]) {
+  let big = Array.from({ length: paras }, (_, i) => `Paragraph ${i} with some *ordinary* words in it, and **more** of them after that.`).join('\n\n') + '\n';
+  let read = D.parseMarkdown(big), doc = read; const theirs = [], mine = [];
+  for (let i = 0; i < 60; i++) {
+    big = big.replace(/Paragraph (6\d\d)( |x)/, 'Paragraph $1x$2'); let t = performance.now(); read = D.rereadMarkdown(read, big); doc = takeRemote(doc, read).doc; theirs.push(performance.now() - t);
+    const at = { b: 3, o: 4 }; doc = insertText(doc, at, at, 'x').doc; t = performance.now(); big = D.serializeDoc(doc); read = D.rereadMarkdown(read, big); mine.push(performance.now() - t);
+    if (big !== D.serializeDoc(D.parseMarkdown(big))) throw new Error('changed');
+  }
+  const mid = a => a.sort((p, q) => p - q)[a.length >> 1].toFixed(2) + ' (worst ' + a.at(-1).toFixed(1) + ')';
+  console.log((big.length / 1024 | 0) + ' KB: their letter', mid(theirs), 'ms, own letter', mid(mine), 'ms');
+}

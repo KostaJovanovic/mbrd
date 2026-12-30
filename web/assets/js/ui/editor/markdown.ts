@@ -15,6 +15,9 @@ const SOURCE = new WeakMap<Block, string[]>();
 const PREV = new WeakMap<Block, Block | null>();
 /** The first line of each block in its file, for putting a caret at a place in the source. */
 const LINE = new WeakMap<Block, number>();
+/** The open list levels after each block, and the lines of each document read: what rereadMarkdown() starts from. */
+const LEVELS = new WeakMap<Block, readonly number[]>();
+const FILE = new WeakMap<Doc, string[]>();
 
 /**
  * The largest file the editor opens without asking, in bytes: the viewer's
@@ -100,7 +103,28 @@ export function inlineRuns(src: string, marks: Marks = {}): Run[] {
 }
 
 /** A Markdown file as a document. Anything not modelled becomes a raw block, kept byte for byte. */
-export function parseMarkdown(src: string): Doc {
+export const parseMarkdown = (src: string): Doc => read(src, null);
+
+/**
+ * parseMarkdown(src), reading only the lines round what changed since `was` and
+ * keeping the other blocks, the very same objects. For a text somebody else is
+ * typing in too. `was` is a document one of these two returned, unedited; it is
+ * used up, and must not be written out again.
+ */
+export const rereadMarkdown = (was: Doc, src: string): Doc => read(src, was);
+
+/** Whether a line opens a comment or a formula, whose end is looked for through the whole file. */
+const OPENS_FAR = /^\s*(%%|\$\$)/;
+/** Whether what comes after a block could still change how it was read, however far below it stands. */
+function looksFar(b: Block, src: string[]): boolean {
+  const first = src[0].trim(), last = src[src.length - 1].trim();
+  if (b.kind === 'rule' && LINE.get(b) === 0 && FRONT.test(src[0])) return true;
+  return OPENS_FAR.test(first) && !(b.kind === 'raw' && last.endsWith(first.slice(0, 2)) && (src.length > 1 || first.length > 4));
+}
+
+const sameList = (a: readonly unknown[], z: readonly unknown[]) => a.length === z.length && a.every((v, k) => v === z[k]);
+
+function read(src: string, was: Doc | null): Doc {
   const { text, eol, bom } = unwrap(src);
   const file = text.split('\n');
   // The rules are read without the stray \r of a file with mixed line endings.
@@ -127,9 +151,45 @@ export function parseMarkdown(src: string): Doc {
   };
 
   let i = 0;
+  // What was read before, and how much of it stands: `head` lines at the top, those from `foot` on at the end.
+  const old = was ? FILE.get(was) : undefined;
+  const olds = was && old ? was.blocks : [];
+  let foot = n;
+  let next = 0;
+  if (was && old) {
+    FILE.delete(was);
+    let head = 0;
+    while (head < n && head < old.length && file[head] === old[head]) head++;
+    while (foot > head && old.length - (n - foot) > head && file[foot - 1] === old[old.length - 1 - (n - foot)]) foot--;
+    // A block stands when the one after it begins above the change: none looks further down than that.
+    while (next + 1 < olds.length && LINE.get(olds[next + 1])! < head && !looksFar(olds[next], SOURCE.get(olds[next])!)) {
+      blocks.push(olds[next++]);
+    }
+    prev = blocks[next - 1] ?? null;
+    if (prev) {
+      i = LINE.get(prev)! + SOURCE.get(prev)!.length;
+      levels = [...LEVELS.get(prev)!];
+    }
+  }
+  const shift = old ? n - old.length : 0;
   while (i < n) {
     const line = lines[i];
     if (!line.trim()) { before.push(file[i]); i++; continue; }
+    if (old && i >= foot) {
+      while (next < olds.length && LINE.get(olds[next])! + shift < i) next++;
+      const same = olds[next], above = olds[next - 1] ?? null;
+      // From a block that starts where one did, in the same state, the rest reads as it did.
+      if (same && LINE.get(same)! + shift === i && sameList(same.before, before) && sameList(levels, above ? LEVELS.get(above)! : [])
+        && isItemCode(prev) === isItemCode(above) && !!prev === !!above) {
+        PREV.set(same, prev);
+        for (; next < olds.length; next++) {
+          LINE.set(olds[next], LINE.get(olds[next])! + shift);
+          blocks.push(olds[next]);
+        }
+        before = was!.tail;
+        break;
+      }
+    }
     let block: Block;
     let end = i + 1;
     const fence = FENCE.exec(line);
@@ -235,12 +295,15 @@ export function parseMarkdown(src: string): Doc {
     SOURCE.set(block, file.slice(i, end));
     PREV.set(block, prev);
     LINE.set(block, i);
+    LEVELS.set(block, levels.slice());
     blocks.push(block);
     prev = block;
     i = end;
   }
-  if (!blocks.length) blocks.push(para([], []));
-  return { blocks, tail: before, eol, bom, plain: false };
+  const doc: Doc = { blocks, tail: before, eol, bom, plain: false };
+  if (blocks.length) FILE.set(doc, file);
+  else blocks.push(para([], []));
+  return doc;
 }
 
 /** A .txt file: every line one paragraph, nothing read into it. */

@@ -343,8 +343,12 @@ Yjs in `J:\cache\temp\yjs`.
    - Take the freshly read block for everything the file holds, and carry over only the empty
      paragraphs, which Markdown cannot hold. Keeping the old blocks changed spacing in 2.6% of
      changes.
-   - **The whole file is read again for each change**: 0.1 ms on a page, but 17 ms on 96 KB. Before
-     stage 9, read only the part round the change, or gather changes on a long file.
+   - Reading the whole file again for each change took 17 ms on 96 KB. **Fixed the same day**:
+     `rereadMarkdown()` (`ui/editor/markdown.ts`) reads only the part round the change, and gives
+     exactly what a whole read gives (`tests/editor-reread.test.js`, 12,000 random edits). A
+     letter now takes about 1 ms on 96 KB and 2 ms on 193 KB, near the 200 KB the editor opens
+     without asking. Nothing in the app calls it until stage 9. Screenplays and plain text are
+     still read whole.
 3. **An edit on a board that is not on screen: passed.** In 60 random sessions the stored board
    came out the same as if it had been edited on screen, with its history still usable, but for
    places in the Feed, which are not sent anyway. 3.6 ms on 489 cards. Changes to the look and the
