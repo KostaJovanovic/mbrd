@@ -134,7 +134,8 @@ A choice made on the board (Look, Dark theme), never taken from the system.
 
 **Force dark mode** (Settings, Debug) shows every board dark and changes none: it is
 kept on the device, and exports and previews keep the board's own look. At AMOLED
-every surface is `#000`, told apart by a thin line, with no grain.
+the board, its fences and the interface are `#000`, told apart by a thin line, with
+no grain. The cards look as they do in the ordinary dark.
 
 ### Contrast
 

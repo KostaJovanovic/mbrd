@@ -24,7 +24,7 @@
 /* Behind both, and behind the clock over them (base.css). */
 :root[data-board-mode="mobile"] { --under-clock: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
 /* Force dark mode at AMOLED (tokens.css): black too, and the sheet told from it by a line. */
-:root[data-amoled][data-board-mode="mobile"] { --under-clock: var(--paper); }
+:root[data-amoled][data-board-mode="mobile"] { --under-clock: #000; }
 :root[data-amoled] #mobile-feed .feed-sheet { box-shadow: 0 0 0 1px var(--panel-edge); }
 #mobile-feed { --feed-w: 940px; }
 #mobile-playlist {
@@ -1042,11 +1042,6 @@
 /* Every cover with no picture: grey in Neutral and in the dark, where the accent's share is brown. */
 :root:is([data-palette="neutral"], [data-scheme="dark"]) :is(.feed-tile[data-kind="audio"], .pl-cover, .pl-art:not(.is-placeholder), .pw-cover) {
   background: color-mix(in srgb, var(--ink) 8%, var(--paper-3));
-}
-/* Force dark mode at AMOLED (tokens.css): a song in the Feed is a card, so black in a line. */
-:root[data-amoled]:root .feed-tile[data-kind="audio"] {
-  background: var(--paper-card);
-  box-shadow: inset 0 0 0 1px var(--item-border);
 }
 .pw-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pw-cover.is-placeholder { display: grid; place-items: center; color: color-mix(in srgb, var(--accent-text) 65%, var(--ink-3)); }

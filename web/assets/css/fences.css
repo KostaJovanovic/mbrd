@@ -20,7 +20,8 @@
 }
 :root[data-whimsy="0"] { --fence: var(--paper-3); }
 :root[data-scheme="dark"][data-whimsy="0"] { --fence: var(--paper-2); }
-:root[data-amoled][data-scheme="dark"][data-whimsy="0"] { --fence: var(--paper-card); }
+/* Black as the board is (tokens.css): a region of it, not a card. */
+:root[data-amoled][data-scheme="dark"]:root { --fence: #000; }
 /* A thin stain: the notes are light paper there (tokens.css, 3c). */
 :root[data-scheme="dark"] {
   --fence-1: color-mix(in oklab, var(--note-1) 16%, var(--fence));

@@ -617,10 +617,10 @@ function markDisplayFace() {
   else delete root.dataset.displaySans;
 }
 
-// Sync the PWA title-bar colour with --paper.
+// Sync the PWA title-bar colour with --paper: the body's, which AMOLED blackens.
 function paintThemeColour() {
   if (!themeColour) return;
-  const paper = readToken('--paper');
+  const paper = getComputedStyle(document.body).getPropertyValue('--paper').trim();
   if (paper) themeColour.setAttribute('content', paper);
 }
 

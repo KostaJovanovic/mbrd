@@ -12,6 +12,21 @@
 @property --tilt { syntax: "*"; inherits: false; }
 @property --grow { syntax: "*"; inherits: false; }
 
+/* Force dark mode at AMOLED blackens <body> (tokens.css). The cards take the root's
+   dark sheet back. Here, since tokens.css holds only what a board may set. */
+:root[data-amoled] {
+  --dark-paper:   var(--paper);
+  --dark-card:    var(--paper-card);
+  --dark-paper-2: var(--paper-2);
+  --dark-paper-3: var(--paper-3);
+}
+:root[data-amoled] :is(.item, .ghost-card, .feed-tile, #far-lands) {
+  --paper:      var(--dark-paper);
+  --paper-card: var(--dark-card);
+  --paper-2:    var(--dark-paper-2);
+  --paper-3:    var(--dark-paper-3);
+}
+
 .item {
   position: absolute;
   background: var(--item-bg);
