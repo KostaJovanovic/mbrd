@@ -12,7 +12,10 @@ const INTRODUCER = '';
 /** A local server has an introducer of its own (tools/meet-server.mjs). */
 const local = () => !isDesktop() && typeof location !== 'undefined' && location.hostname === 'localhost';
 
-const address = () => (local() ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : INTRODUCER);
+/** A test build of the phone app names one (mobile/tools/stage-web.mjs). */
+const named = () => (typeof document === 'undefined' ? '' : document.querySelector<HTMLMetaElement>('meta[name="mbrd-meet"]')?.content ?? '');
+
+const address = () => (local() ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : INTRODUCER || named());
 
 /** Whether boards can be opened together here at all. */
 export const canMeet = () => !!address() && typeof RTCPeerConnection === 'function' && !!globalThis.crypto?.subtle;

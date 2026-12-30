@@ -56,6 +56,16 @@ cpSync(WEB, OUT, {
   filter: src => !excluded(relative(WEB, src).split(sep).join('/')),
 });
 
+// A test build that opens boards together through an introducer on the PC, over
+// `adb reverse`: MBRD_MEET=ws://localhost:6290. Unset, as in a release, nothing changes.
+const meet = process.env.MBRD_MEET ?? '';
+if (meet) {
+  if (!/^ws:\/\/localhost:\d+$/.test(meet)) fail(`MBRD_MEET is for a local introducer (ws://localhost:PORT), not ${meet}`);
+  const page = join(OUT, 'index.html');
+  writeFileSync(page, readFileSync(page, 'utf8').replace('<head>', `<head>\n<meta name="mbrd-meet" content="${meet}">`));
+  console.log(`stage-web: TEST BUILD, boards meet at ${meet}`);
+}
+
 const staged = walk(OUT).sort();
 // The Android Gradle plugin unpacks .gz assets and drops the extension. If one
 // appears, store it as <name>.gz.anr and map it in the router (plan §5.8).
@@ -75,6 +85,7 @@ writeFileSync(join(ASSETS, 'mbrd-files.txt'), staged.join('\n') + '\n');
 // holds this file against a fresh parse.
 const policy = parsePolicy(readFileSync(join(WEB, '_headers'), 'utf8'));
 if (!policy.value) fail('web/_headers has no /* Content-Security-Policy, and the app would run with none.');
+if (meet) policy.value = policy.value.replace('connect-src ', `connect-src ${meet} `);
 writeFileSync(join(ASSETS, 'mbrd-csp.json'), JSON.stringify(policy) + '\n');
 
 // The wrapper is outside esbuild, which would drop the MBRD_BOOT comment that

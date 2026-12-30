@@ -8,8 +8,9 @@ import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
-import { currentBoardId, setMayLeave } from '../storage/storage.ts';
+import { currentBoardId, saveBeforeLeaving, setMayLeave } from '../storage/storage.ts';
 import { copyText } from '../util.ts';
+import { answerCode, findCode, readCode, showCode } from '../live/code.ts';
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
 import { canMeet } from '../live/meet.ts';
@@ -41,7 +42,10 @@ export const canHost = () => canMeet() && !notUsersBoard();
 
 export function initLiveHost(viewport: Viewport) {
   vp = viewport;
-  people = initPeople(() => { void toggleHosting(); }, canHost);
+  people = initPeople(() => [
+    { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
+    { label: 'Join with a code', icon: 'i-keyboard', action: () => { void joinWithCode(); } },
+  ], canHost);
   pointers = initPointers(vp);
   paint();
   bus.on('board:load', () => {
@@ -146,6 +150,7 @@ async function begin() {
     replaced: () => stopHosting('This board is hosted from somewhere else now'),
   });
   const mine = hosting;
+  freshCode(mine);
   const still = sendPointer(vp, mine.point), awake = stayAwake();
   // Not in the apps, where it would keep the window from closing and say nothing.
   if (!isDesktop()) addEventListener('beforeunload', guardClose);
@@ -160,6 +165,8 @@ function stopHosting(why = '') {
   const was = hosting;
   hosting = null;
   was.stop();
+  code?.stop();
+  code = null;
   quiet();
   for (const who of asking) who.answer(false);
   paint();
@@ -174,6 +181,7 @@ function paint() {
     remove: id => { void removeAsked(here, id); },
     asking,
     foot: () => [
+      ...(code ? [{ label: `Code ${showCode(code.code)}`, icon: 'i-keyboard', action: () => { void copyCode(); } }] : []),
       { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here); } },
       { label: 'New link', icon: 'i-reload', action: () => { void newLink(here); } },
       { sep: true },
@@ -188,14 +196,54 @@ async function copyLink(from: Hosting) {
   else await ask({ title: 'The link', go: 'Done', cancel: '', field: { value: url } });
 }
 
+/** The code of this hosting, answered with the link to look. */
+let code: ReturnType<typeof answerCode> | null = null;
+
+function freshCode(from: Hosting) {
+  code?.stop();
+  code = answerCode(() => from.link('look'), () => { if (hosting === from) { freshCode(from); paint(); } });
+}
+
+async function copyCode() {
+  if (!code) return;
+  const text = showCode(code.code);
+  if (await copyText(text)) toast('Code copied');
+  else await ask({ title: 'The code', go: 'Done', cancel: '', field: { value: text } });
+}
+
+/** Somebody else's board, from the code its owner reads out. This board is saved first. */
+async function joinWithCode() {
+  let typed = '', body = 'The owner of the board has it, next to their link.';
+  for (;;) {
+    typed = await ask({ title: 'Join with a code', body, go: 'Join', field: { value: typed, placeholder: 'K7QM-4TXB', maxLength: 20 } }) ?? '';
+    if (!typed) return;
+    const wanted = readCode(typed);
+    if (!wanted) { body = 'A code is eight letters and numbers. There is no 0, 1, O or I in it.'; continue; }
+    const looking = new AbortController(), found = new AbortController();
+    void ask({ title: 'Looking for the board', go: '', signal: found.signal }).then(() => looking.abort());
+    const answer = await findCode(wanted, looking.signal);
+    if (looking.signal.aborted) return;
+    found.abort();
+    if (answer === 'none') { body = 'Nobody is hosting with that code now. A new one is made each time.'; continue; }
+    if (answer === 'offline') { body = 'There was no answer. Check the connection and try again.'; continue; }
+    if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so you have not left it', 'error'); return; }
+    // main.ts loads the page again for a join link, as for one that was opened.
+    location.hash = answer.link;
+    return;
+  }
+}
+
 async function newLink(from: Hosting) {
   const answer = await ask({
     title: 'Make a new link?',
-    body: 'The old one stops working, and everybody has to be let in again. People on the board now can stay.',
+    body: 'The old one and its code stop working, and everybody has to be let in again. People on the board now can stay.',
     go: 'New link', danger: false,
   });
   if (answer !== 'go' || hosting !== from) return;
   await from.newLink();
+  if (hosting !== from) return;
+  freshCode(from);
+  paint();
   await copyLink(from);
 }
 

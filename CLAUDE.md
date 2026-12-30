@@ -329,7 +329,11 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
 - **No board and no file is ever stored on the maintainer's Cloudflare**, for
   privacy, cost and responsibility.
 - **Joining is a click on the link and one pop-up**, with no account and no
-  drive. The link opens in the apps or on the web.
+  drive. The link opens in the apps or on the web. **Or a short code, typed into the app**
+  (`live/code.ts`): a new one each time Host is pressed, dead when hosting stops, and
+  the owner still lets each person in. A test build for the phone is staged with
+  `MBRD_MEET=ws://localhost:6290` and `adb reverse`; stage again without it after, or
+  `tests/csp.test.js` fails.
 - **The owner lets each person in**, as in Google Meet: the link alone opens
   nothing.
 - **Everything about other people is in the menu at the top right**

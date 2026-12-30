@@ -14,7 +14,8 @@ import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { memoryStore } from './helpers.js';
 import { startFeed, wholeBoard } from '../web/assets/js/live/feed.ts';
 import { layBoard, layEdit, layLook } from '../web/assets/js/live/lay.ts';
-import { roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
+import { readCode, showCode } from '../web/assets/js/live/code.ts';
+import { keysOfCode, roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
 import { readJoin } from '../web/assets/js/live/guest.ts';
 import { cleanName, readPeople, readPointer, PEOPLE_COLORS } from '../web/assets/js/live/protocol.ts';
 import { hear, gone, newTag, MAX_NOTE, REFUSED, REPLACED } from '../introducer/room.mjs';
@@ -92,6 +93,16 @@ test('a sealed note opens with its own key, room and direction only', async () =
   assert.equal(await unseal(key, 'r2', 'in', sealed), null);
   assert.equal(await unseal(key, 'r1', 'out', sealed), null);
   assert.equal(await unseal(key, 'r1', 'in', 'rubbish !'), null);
+});
+
+test('a code is read however it is typed, and always opens the same room', async () => {
+  assert.equal(readCode(' k7qm 4txb '), 'K7QM4TXB');
+  assert.equal(readCode(showCode('K7QM4TXB')), 'K7QM4TXB');
+  for (const typed of ['', 'K7QM', 'K7QM-4TXB2', 'K7QM-4TX0', 'К7QM-4TXB']) assert.equal(readCode(typed), '', typed);
+  const { hosting, key } = await keysOfCode('K7QM4TXB');
+  assert.deepEqual(await keysOfCode('K7QM4TXB'), { hosting, key });
+  assert.notEqual(hosting, key);
+  assert.notEqual((await keysOfCode('K7QM4TXC')).hosting, hosting);
 });
 
 /** A socket that keeps what it was told. */

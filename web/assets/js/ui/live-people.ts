@@ -1,5 +1,5 @@
-// The one place for everything about other people, at the top right: a button that
-// hosts, then a circle for each person on the board, and the list they open, with
+// The one place for everything about other people, at the top right: a button to
+// host or join, then a circle for each person on the board, and the list they open, with
 // whoever is asking to come in at its top. For the owner and for a guest both.
 
 import { el, icon } from '../util.ts';
@@ -10,7 +10,7 @@ import type { MenuEntry } from './menu.ts';
 
 /** Circles before the rest are a number. */
 const MOST = 5;
-const LABEL = 'People on this board';
+const LABEL = 'People on this board', IDLE = 'Host or join a board';
 /** Somebody with no colour yet: they get one when they are let in. */
 const NO_COLOR = '#6b6b6b';
 
@@ -25,8 +25,8 @@ export type PeopleRows = {
   foot: () => MenuEntry[],
 };
 
-/** `host` starts hosting; with none, or false from `may`, there is no button to. */
-export function initPeople(host?: () => void, may: () => boolean = () => false) {
+/** `idle` is the menu while nobody hosts; with none, or false from `may`, there is no button. */
+export function initPeople(idleRows?: () => MenuEntry[], may: () => boolean = () => false) {
   // In index.html.
   // SAFETY: #people is a <button> there.
   const bar = el('people') as HTMLButtonElement;
@@ -56,11 +56,12 @@ export function initPeople(host?: () => void, may: () => boolean = () => false) 
       ...(rows?.foot() ?? []),
     ];
   };
-  const open = (instant = false) => openAnchored(bar.getBoundingClientRect(), entries(), {
-    label: LABEL, focus: true, owner: bar, instant, sheet: onNarrowScreen(),
+  const open = (instant = false) => openAnchored(bar.getBoundingClientRect(), rows ? entries() : idleRows?.() ?? [], {
+    label: rows ? LABEL : IDLE, focus: true, owner: bar, instant, sheet: onNarrowScreen(),
   });
   const isOpen = () => document.querySelector('#ctx-menu:not(.is-leaving)')?.getAttribute('aria-label') === LABEL;
-  menuButton(bar, () => { if (rows) open(); else host?.(); });
+  menuButton(bar, () => { open(); });
+  bar.setAttribute('aria-haspopup', 'menu');
 
   const show = (on: boolean) => {
     bar.hidden = !on;
@@ -68,11 +69,10 @@ export function initPeople(host?: () => void, may: () => boolean = () => false) 
     document.documentElement.classList.toggle('has-people', on);
   };
   const idle = () => {
-    show(!!host && may());
+    show(!!idleRows && may());
     bar.replaceChildren(icon('i-people'));
-    bar.title = 'Host this board';
-    bar.setAttribute('aria-label', bar.title);
-    bar.removeAttribute('aria-haspopup');
+    bar.title = IDLE;
+    bar.setAttribute('aria-label', IDLE);
   };
 
   return {
@@ -102,7 +102,6 @@ export function initPeople(host?: () => void, may: () => boolean = () => false) 
       }
       bar.title = asking.length ? `${asking.map(a => a.name).join(', ')} asking to join` : list.map(p => p.name).join(', ');
       bar.setAttribute('aria-label', asking.length ? `${LABEL}, ${asking.length} asking to join` : LABEL);
-      bar.setAttribute('aria-haspopup', 'menu');
       if (isOpen()) open(true);
     },
     open,

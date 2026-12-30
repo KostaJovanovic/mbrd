@@ -17,6 +17,15 @@ export const secret = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 /** The room a hosting secret opens. The introducer lets nobody else host there. */
 export const roomOf = async (hosting: string) => (await sha256(new TextEncoder().encode(hosting))).slice(0, 32);
 
+/** A short code's hosting secret and key (code.ts). Slow on purpose: a code is
+ *  40 bits, and each guess at one has to cost this much. */
+export async function keysOfCode(code: string): Promise<{ hosting: string, key: string }> {
+  const text = new TextEncoder();
+  const typed = await crypto.subtle.importKey('raw', text.encode(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: text.encode('mbrd code 1'), iterations: 600_000 }, typed, 256));
+  return { hosting: b64(bits.subarray(0, 16)), key: b64(bits.subarray(16)) };
+}
+
 /** Who a guest is on one board: the same every time, and no use on another. */
 export const guestId = async (mine: string, room: string) => (await sha256(new TextEncoder().encode(`${mine} ${room}`))).slice(0, 32);
 

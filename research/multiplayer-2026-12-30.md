@@ -53,7 +53,7 @@ and says it is waiting for the host. It picks up by itself when the host is back
 [all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
 
 - The people are circles at the top right while hosting. Pressing them opens the list. Before that
-  the same place has one round button, which hosts.
+  the same place has one round button, whose menu has Host this board and Join with a code.
 - A mouse is an arrow with the name, at the angle of Posy's Cursor, which the maintainer uses: the
   left edge straight up and down, the right one at 45°. A finger is a ring with the name, only while it touches.
 - What somebody has selected gets an outline in their colour.
@@ -64,6 +64,13 @@ and says it is waiting for the host. It picks up by itself when the host is back
 New link. Its secret stays on the owner's machine and never goes in the `.mbrd` file, or anybody
 given the file could host in the owner's name. Hosting starts only when the owner presses Host,
 never by itself when the board is opened. Somebody who opens the link before that waits.
+
+**The code is a short way to the same link**, for the apps, where no link can be opened from an
+address bar (decided and built on 2026-12-30). Eight letters and numbers (`K7QM-4TXB`), new each time
+Host is pressed or a new link is made, dead when hosting stops. The app turns it into a room and a key
+of its own (PBKDF2, 600,000 rounds, so that whoever runs the introducer cannot try every code), asks
+there, and the owner's machine answers with the link to look, sealed. From there it is an ordinary
+join: the name, and the owner's Allow. Somebody who used a code holds the link after that.
 
 **Limits to accept**
 - The board is open to others only while it is the one open on the owner's machine. Opening
