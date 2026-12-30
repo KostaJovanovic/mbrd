@@ -330,6 +330,8 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   privacy, cost and responsibility.
 - **Joining is a click on the link and one pop-up**, with no account and no
   drive. The link opens in the apps or on the web.
+- **The owner lets each person in**, as in Google Meet: the link alone opens
+  nothing.
 - **The owner is the admin and may do anything.** Each card is quietly tagged
   with who added it, and only that person or the owner may delete it for good.
   People may lock their own cards.

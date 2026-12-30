@@ -12,6 +12,7 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 - No board and no file on the maintainer's Cloudflare. No Google Drive in this version.
 - One small program on Cloudflare introduces the browsers to each other, and that is all.
 - Joining is a click on the link and one pop-up asking for a name. No account.
+- The owner lets each person in, as in Google Meet. The link alone opens nothing.
 - The owner may do anything. Every card is quietly tagged with who added it, and only that
   person or the owner deletes it for good.
 - People may lock their own cards. Undo and earlier versions cover other damage.
@@ -23,9 +24,11 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 ## What it feels like
 
 **Owner:** starts hosting from the menu and gets a link. A small list shows who is here, with
-Remove beside each name, and New link, which ends the old one.
+Remove beside each name, and New link, which ends the old one. When somebody opens the link, a
+toast says "Ana wants to join", with Allow and Deny.
 
-**Guest:** opens the link, types a name, sees the board. Cards come first, then small
+**Guest:** opens the link, types a name, waits in the same pop-up until the owner answers, and
+sees the board. Cards come first, then small
 pictures, then full files. If the host goes away the board stays on screen, cannot be edited,
 and says it is waiting for the host. It picks up by itself when the host is back.
 
@@ -50,6 +53,16 @@ down. It stores nothing and knows only that a room exists. The host proves the r
 own: `room` is the hash of a secret only the host has. An idle room sleeps, so waiting for
 guests costs nothing. STUN, which tells a browser its own outside address, is
 `stun.cloudflare.com`, free.
+
+**Asking to come in.** The guest's name and id go to the host through the introducer, encrypted
+with `key`. The two computers connect only after Allow, so somebody who merely found the link
+gets nothing of the board and not the owner's IP address either. Several people asking at once
+share one toast, and the host limits how often one browser may ask. The name is whatever the
+guest typed: it proves nothing.
+
+Somebody let in once comes back without asking, on the same link, so a dropped connection does
+not call the owner again. After Remove they have to ask again. New link forgets everybody.
+(Proposed, not yet confirmed by the maintainer.)
 
 No PartyKit: the introducer is too small to need it.
 
@@ -127,14 +140,15 @@ Files are named by the hash of their contents, so a guest can check that what ar
 - **Over 50 MB:** nobody else sees the card yet. The host gets "Ana wants to add holiday.mp4,
   320 MB" with Allow and Deny. Deny takes the card off the guest's board and says so. The host
   counts the bytes itself and does not trust the size it was told.
-- `ToastAction` in `notify.ts` has room for one button. This needs two.
+- `ToastAction` in `notify.ts` has room for one button. This needs two, and so does letting
+  people in, which comes first.
 
 ### Who is who
 
 The guest's browser keeps a random secret. Each host gets only a hash of it mixed with the
 room, so one host cannot pass as a guest at another. A shorter hash goes on the card as
 `meta.by`. No `by` means the owner. The interface never shows it. Clearing the browser makes
-somebody new, which was accepted.
+somebody new, which was accepted: they ask to come in again.
 
 All rules run on the host, so a changed copy of the app cannot get round them:
 
@@ -174,7 +188,7 @@ Each stage ends with something the maintainer can try.
 
 1. **Two risks, before anything else.** The narrow `layDelta()`, timed on the bench board, and
    two Markdown editors sharing one text. If either fails, this plan changes.
-2. **Together on a board.** Introducer, link, name pop-up, cursors, and add, move, edit, draw
+2. **Together on a board.** Introducer, link, name pop-up, Allow and Deny, cursors, and add, move, edit, draw
    and delete, with own undo and reconnecting. Pictures as small copies.
 3. **Files.** Full files both ways, and the 50 MB question.
 4. **Rules.** Tags, locks, deleting for good, Remove and New link.
