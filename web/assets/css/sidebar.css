@@ -393,8 +393,8 @@ dialog > .sheet-head { padding: 0 0 10px; }
 }
 /* `display` above beats the browser's own [hidden]. */
 .rows :is(button, .check)[hidden] { display: none; }
-/* Nested rows start under the label: 10 + icon + gap. */
-:is(.fold-body, .reveal-body) { --row-in: 34px; }
+/* Nested rows start under the label: 10 + icon + gap (mobile.css has bigger). */
+:is(.fold-body, .reveal-body) { --row-in: var(--row-nest, 34px); }
 /* One with an icon hangs it in that indent, so the labels still line up. */
 :is(.fold-body, .reveal-body) :is(.btn-row button, .check, .field):has(> .ico, > span > .ico) { --row-in: 10px; }
 :is(.btn-row button, .rows .check, .rows .field > span, .advanced > summary) > .ico {
