@@ -12,6 +12,7 @@ const selectionSize = () => selection.size;
 const tourStops = () => board.tour.length;
 import { ARRANGEMENTS, MOBILE_ARRANGEMENTS, SORTS, takesOrder } from '../arrange/arrangements.ts';
 import { currentLens } from './board-view.ts';
+import { canHost } from './live-host.ts';
 import { keepsBelowTitle, setMediaFit } from './board-actions.ts';
 import { timelineShown, toggleTimeline } from './timeline-view.ts';
 import { paletteSwatches } from './palettes.ts';
@@ -195,7 +196,7 @@ const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
  *  section id. Few rows inside a fold have one. */
 export const ICONS: Record<string, string> = {
   'install-update': 'i-download',
-  save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards',
+  save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards', collaborate: 'i-people',
   'fold:name': 'i-share',
   arrangement: 'i-layout', 'arrange-by': 'i-arrange-by', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
@@ -344,6 +345,8 @@ export const SECTIONS: Section[] = [
         { cmd: 'new', label: 'New', closesPanel: true },
         { cmd: 'open', label: 'Open', accel: 'Ctrl O', closesPanel: true },
         { cmd: 'library', label: 'Boards', closesPanel: true },
+        // Other people on this board, or this device on theirs (ui/live-host.ts).
+        { cmd: 'collaborate', label: 'Collaborate', closesPanel: true, when: canHost },
       ] },
       { type: 'buttons', advanced: true, buttons: [
         { cmd: 'export', label: 'Export .mbrd', closesPanel: true },

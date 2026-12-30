@@ -9,16 +9,18 @@ import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { currentBoardId, saveBeforeLeaving, setMayLeave } from '../storage/storage.ts';
-import { copyText } from '../util.ts';
-import { answerCode, findCode, readCode, showCode } from '../live/code.ts';
+import { copyText, el } from '../util.ts';
+import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code.ts';
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
 import { canMeet } from '../live/meet.ts';
 import { cleanName, NAME_MAX } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { ask } from './dialog.ts';
+import { initDoor } from './live-door.ts';
+import type { Asking } from './live-door.ts';
 import { initPeople } from './live-people.ts';
-import type { Asking } from './live-people.ts';
+import { justDismissed } from './menu.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
 
 /** The name other people see, a guest's and an owner's alike. */
@@ -32,6 +34,7 @@ let hosting: Hosting | null = null;
 let starting = false;
 let vp: Viewport;
 let people: ReturnType<typeof initPeople>;
+let door: ReturnType<typeof initDoor>;
 let pointers: ReturnType<typeof initPointers>;
 let quiet = () => {};
 /** The board it is, for one that is opened again. */
@@ -45,7 +48,8 @@ export function initLiveHost(viewport: Viewport) {
   people = initPeople(() => [
     { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
     { label: 'Join with a code', icon: 'i-keyboard', action: () => { void joinWithCode(); } },
-  ], canHost);
+  ]);
+  door = initDoor(el('people')!);
   pointers = initPointers(vp);
   paint();
   bus.on('board:load', () => {
@@ -122,7 +126,14 @@ async function removeAsked(from: Hosting, id: string) {
   if (answer === 'go' && hosting === from) from.remove(id);
 }
 
-/** The button at the top right, and `mbrd.cmds.host()`. */
+/** Collaborate in the sidebar: host or join, and while hosting who is here and the links. */
+export function openCollaborate() {
+  const row = document.querySelector('[data-cmd="collaborate"]');
+  if (justDismissed(row) || !canHost()) return;
+  people.open(row ?? undefined);
+}
+
+/** Host this board, and `mbrd.cmds.host()`. */
 export async function toggleHosting(): Promise<void> {
   if (hosting) { await stopPressed(); return; }
   if (starting || !canHost()) return;
@@ -174,12 +185,12 @@ function stopHosting(why = '') {
 }
 
 function paint() {
+  door.paint(asking);
   if (!hosting) { people.paint([], null); pointers.people([], ''); return; }
   const here = hosting, list = here.people();
   pointers.people(list, here.me.id);
   people.paint(list, {
     remove: id => { void removeAsked(here, id); },
-    asking,
     foot: () => [
       ...(code ? [{ label: `Code ${showCode(code.code)}`, icon: 'i-keyboard', action: () => { void copyCode(); } }] : []),
       { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here); } },
@@ -215,7 +226,7 @@ async function copyCode() {
 async function joinWithCode() {
   let typed = '', body = 'The owner of the board has it, next to their link.';
   for (;;) {
-    typed = await ask({ title: 'Join with a code', body, go: 'Join', field: { value: typed, placeholder: 'K7QM-4TXB', maxLength: 20 } }) ?? '';
+    typed = await ask({ title: 'Join with a code', body, go: 'Join', field: { value: typed, placeholder: 'K7QM-4TXB', maxLength: 20, capitals: true, tidy: tidyCode } }) ?? '';
     if (!typed) return;
     const wanted = readCode(typed);
     if (!wanted) { body = 'A code is eight letters and numbers. There is no 0, 1, O or I in it.'; continue; }
@@ -227,8 +238,9 @@ async function joinWithCode() {
     if (answer === 'none') { body = 'Nobody is hosting with that code now. A new one is made each time.'; continue; }
     if (answer === 'offline') { body = 'There was no answer. Check the connection and try again.'; continue; }
     if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so you have not left it', 'error'); return; }
-    // main.ts loads the page again for a join link, as for one that was opened.
-    location.hash = answer.link;
+    // Not location.hash: a phone's browser takes that for Back (webBack(), platform.ts) and undoes it.
+    history.replaceState(null, '', homePath() + answer.link);
+    location.reload();
     return;
   }
 }
@@ -251,7 +263,7 @@ async function newLink(from: Hosting) {
 // Somebody at the door
 // ---------------------------------------------------------------------------
 
-/** Whoever is asking to come in, in the order they came: the list's first rows. */
+/** Whoever is asking to come in, in the order they came (live-door.ts). */
 let asking: Asking[] = [];
 
 function question(name: string, signal: AbortSignal): Promise<boolean> {

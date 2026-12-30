@@ -336,9 +336,13 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   `tests/csp.test.js` fails.
 - **The owner lets each person in**, as in Google Meet: the link alone opens
   nothing.
-- **Everything about other people is in the menu at the top right**
-  (`ui/live-people.ts`): Host, the links, who is here, and every request with its
-  Allow and Deny. Never in the side menu, and never a question in a toast.
+- **Collaborate in the sidebar is the way in** (`openCollaborate()`): host, join, and
+  while hosting the code, the links and who is here. The top right is empty until
+  then, and has the circles while hosting, which open the same menu
+  (`ui/live-people.ts`). **Who waits to be let in is a card of its own under the
+  circles**, which folds (`ui/live-door.ts`): never rows of a menu, never a toast.
+- **Another person's selection is the app's own ring in their colour**
+  (`setTheirs()`, `canvas/items.ts`), so it has the card's lean and the Whimsy corners.
 - **Whatever would put people off the board asks first** (`mayLeave()` in
   `ui/live-host.ts`): a new way to replace the board or leave the page goes
   through it.
@@ -348,7 +352,7 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   person who added it gets a small (!) on the drawer icon, and in the drawer it
   carries the name of whoever binned it.
 - **Only the owner adds a file over 50 MB.** Anybody else's waits for the owner
-  to approve or deny it, in the menu at the top right.
+  to approve or deny it, in that card.
 - **Several people type in one text at once**, as in Google Docs, never one at a
   time.
 - **A guest has Save, Export, Share and Duplicate**, and what they make is a

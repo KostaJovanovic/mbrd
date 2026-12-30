@@ -14,7 +14,7 @@ import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
 import { memoryStore } from './helpers.js';
 import { startFeed, wholeBoard } from '../web/assets/js/live/feed.ts';
 import { layBoard, layEdit, layLook } from '../web/assets/js/live/lay.ts';
-import { readCode, showCode } from '../web/assets/js/live/code.ts';
+import { readCode, showCode, tidyCode } from '../web/assets/js/live/code.ts';
 import { keysOfCode, roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
 import { readJoin } from '../web/assets/js/live/guest.ts';
 import { cleanName, readPeople, readPointer, PEOPLE_COLORS } from '../web/assets/js/live/protocol.ts';
@@ -99,6 +99,8 @@ test('a code is read however it is typed, and always opens the same room', async
   assert.equal(readCode(' k7qm 4txb '), 'K7QM4TXB');
   assert.equal(readCode(showCode('K7QM4TXB')), 'K7QM4TXB');
   for (const typed of ['', 'K7QM', 'K7QM-4TXB2', 'K7QM-4TX0', 'К7QM-4TXB']) assert.equal(readCode(typed), '', typed);
+  assert.deepEqual(['k7q', 'k7qm', 'k7qm4', 'k7qm-4txb9'].map(t => tidyCode(t, false)), ['K7Q', 'K7QM-', 'K7QM-4', 'K7QM-4TXB']);
+  assert.equal(tidyCode('K7QM', true), 'K7QM', 'the dash can be taken out');
   const { hosting, key } = await keysOfCode('K7QM4TXB');
   assert.deepEqual(await keysOfCode('K7QM4TXB'), { hosting, key });
   assert.notEqual(hosting, key);

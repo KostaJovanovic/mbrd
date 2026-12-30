@@ -1,19 +1,17 @@
-// Everybody else's pointer and what they have picked, over the board and under
-// the controls, and this device's own pointer on its way to them. Places are in
-// board coordinates, so a pointer stays on its card while the board is moved.
+// Everybody else's pointer, over the board and under the controls, and this
+// device's own on its way to them. Places are in board coordinates, so a pointer
+// stays on its card while the board is moved. Picks are rings of canvas/items.ts.
 
-import { byId, bus } from '../state.ts';
+import { setTheirs } from '../canvas/items.ts';
 import { nearer } from '../live/glide.ts';
 import { reducedMotion } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { Person, Pointer } from '../live/protocol.ts';
 
-type Mark = { el: HTMLElement, name: HTMLElement, x: number, y: number, to: Pointer, picked: Map<string, HTMLElement>, ids: string[] };
+type Mark = { el: HTMLElement, name: HTMLElement, x: number, y: number, to: Pointer, color: string };
 
 /** Outlines drawn for one person; past it they have picked "a lot". */
 const MOST_PICKED = 60;
-/** From a card's edge to its outline. */
-const OUTSIDE = 6;
 const SEND_MS = 40;
 
 export function initPointers(vp: Viewport) {
@@ -34,15 +32,6 @@ export function initPointers(vp: Viewport) {
       if (Math.hypot(m.to.x - m.x, m.to.y - m.y) * vp.zoom > 0.3) moving = true; else { m.x = m.to.x; m.y = m.to.y; }
       const at = vp.toScreen(m.x, m.y);
       m.el.style.transform = `translate(${at.x}px, ${at.y}px)`;
-      for (const [id, ring] of m.picked) {
-        const it = byId(id);
-        ring.hidden = !it;
-        if (!it) continue;
-        const c = vp.toScreen(it.x, it.y), w = it.w * vp.zoom + OUTSIDE * 2, h = it.h * vp.zoom + OUTSIDE * 2;
-        ring.style.width = `${w}px`;
-        ring.style.height = `${h}px`;
-        ring.style.transform = `translate(${c.x - w / 2}px, ${c.y - h / 2}px) rotate(${-it.rot}deg)`;
-      }
     }
     if (moving) wake();
   };
@@ -51,8 +40,6 @@ export function initPointers(vp: Viewport) {
     if (!frame) { if (performance.now() - last > 100) last = performance.now() - 16; frame = requestAnimationFrame(draw); }
   };
   vp.onChange(wake);
-  bus.on('geom', wake);
-  bus.on('items', wake);
 
   const cursor = () => {
     const el = document.createElement('div');
@@ -72,19 +59,17 @@ export function initPointers(vp: Viewport) {
     people(list: Person[], me: string) {
       const here = new Set(list.map(p => p.id));
       here.delete(me);
-      for (const [id, m] of marks) if (!here.has(id)) { m.el.remove(); for (const ring of m.picked.values()) ring.remove(); marks.delete(id); }
+      for (const [id, m] of marks) if (!here.has(id)) { m.el.remove(); setTheirs(id, '', []); marks.delete(id); }
       for (const p of list) {
         if (p.id === me) continue;
         let m = marks.get(p.id);
         if (!m) {
-          m = { ...cursor(), x: 0, y: 0, to: { who: p.id, x: 0, y: 0, touch: false, on: false }, picked: new Map(), ids: [] };
+          m = { ...cursor(), x: 0, y: 0, to: { who: p.id, x: 0, y: 0, touch: false, on: false }, color: p.color };
           marks.set(p.id, m);
           layer.append(m.el);
         }
         m.name.textContent = p.name;
-        m.el.style.setProperty('--live', p.color);
-        for (const ring of m.picked.values()) ring.style.setProperty('--live', p.color);
-      }
+        m.el.style.setProperty('--live', p.color);      }
       if (marks.size && !layer.isConnected) vp.el.append(layer);
       if (!marks.size) layer.remove();
     },
@@ -100,18 +85,7 @@ export function initPointers(vp: Viewport) {
     },
     picked(who: string, ids: string[]) {
       const m = marks.get(who);
-      if (!m) return;
-      const want = new Set(ids.slice(0, MOST_PICKED));
-      for (const [id, ring] of m.picked) if (!want.has(id)) { ring.remove(); m.picked.delete(id); }
-      for (const id of want) {
-        if (m.picked.has(id)) continue;
-        const ring = document.createElement('div');
-        ring.className = 'live-pick';
-        ring.style.setProperty('--live', m.el.style.getPropertyValue('--live'));
-        m.picked.set(id, ring);
-        layer.prepend(ring);
-      }
-      wake();
+      if (m) setTheirs(who, m.color, ids.slice(0, MOST_PICKED));
     },
   };
 }

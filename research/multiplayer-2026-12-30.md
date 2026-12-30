@@ -22,7 +22,7 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 - The owner may do anything. Every card is quietly tagged with who added it, and only that
   person or the owner deletes it for good.
 - People may lock their own cards. Undo and earlier versions cover other damage.
-- A guest's file over 50 MB waits until the owner allows or denies it, in the menu at the top right.
+- A guest's file over 50 MB waits until the owner allows or denies it, in the card at the top right.
 - Several people type in one text at once, as in Google Docs.
 - A guest may Save, Export, Share and Duplicate, which makes a board of their own. Otherwise
   nothing stays with them after leaving.
@@ -34,11 +34,11 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 
 ## What it feels like
 
-**Owner:** starts hosting from the button at the top right and gets a link. A small list there shows
-who is here, with Remove beside each name, and New link, which ends the old one. When somebody opens
-the link, the button carries a number, and the list has "Ana wants to join" at its top, with Allow
-and Deny. The maintainer decided on 2026-12-30 that everything about other people is in that one
-menu; the pictures below are older and show Host in the side menu and the request as a toast.
+**Owner:** starts hosting from Collaborate in the side menu and gets a link and a code. The same menu
+then shows who is here, with Remove beside each name, and New link, which ends the old one; the
+circles at the top right open it too. When somebody asks to come in, a small card of its own appears
+under the circles, with Allow and Deny for each, and folds to one line. The maintainer decided this on
+2026-12-30, after trying it all in one menu at the top right; the pictures below are older.
 
 **Guest:** opens the link, types a name, waits in the same pop-up until the owner answers, and
 sees the board. Cards come first, then small
@@ -53,7 +53,7 @@ and says it is waiting for the host. It picks up by itself when the host is back
 [all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
 
 - The people are circles at the top right while hosting. Pressing them opens the list. Before that
-  the same place has one round button, whose menu has Host this board and Join with a code.
+  there is nothing there: Collaborate in the side menu has Host this board and Join with a code.
 - A mouse is an arrow with the name, at the angle of Posy's Cursor, which the maintainer uses: the
   left edge straight up and down, the right one at 45°. A finger is a ring with the name, only while it touches.
 - What somebody has selected gets an outline in their colour.

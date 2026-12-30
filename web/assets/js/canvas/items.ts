@@ -47,6 +47,11 @@ const nodes = new Map<string, HTMLElement>();
 const shadows = new Map<string, HTMLElement>();
 /** id -> selection ring painted above the complete item stack. See paintRing(). */
 const rings = new Map<string, HTMLElement>();
+/** id -> the other people who have the card picked, each with their colour and
+ *  their ring while the card is on the board. See setTheirs(). */
+const theirs = new Map<string, Map<string, { color: string, ring: HTMLElement | null }>>();
+/** Every ring on a card. */
+const ringsOf = (id: string) => [rings.get(id), ...[...theirs.get(id)?.values() ?? []].map(pick => pick.ring)];
 /** id -> the lean a card was dealt, so one the cull took comes back as it hung. */
 const dealt = new Map<string, string>();
 // Set together by initItems(), so one being set means all are (hence the `!`).
@@ -115,7 +120,7 @@ export function slideFrom(was: ReadonlyMap<string, { x: number, y: number }>, ms
     const dx = from.x - item.x, dy = item.y - from.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
     const opts = { duration: ms, delay: i++ * step, easing: 'cubic-bezier(0.77, 0, 0.175, 1)', fill: 'backwards' as const };
-    for (const node of [el, shadows.get(id), rings.get(id)]) {
+    for (const node of [el, shadows.get(id), ...ringsOf(id)]) {
       // Over the node's own inline transform (the card's rot and device snap),
       // or a turned card would stand up straight for the length of the slide.
       const rest = node?.style.transform || 'none';
@@ -721,7 +726,7 @@ function enterAdded(ids: readonly string[]) {
     if (el?.parentElement !== worldEl || typeof el.animate !== 'function') continue;
     const r = el.getBoundingClientRect();
     if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
-    for (const node of [el, shadows.get(id), rings.get(id)]) {
+    for (const node of [el, shadows.get(id), ...ringsOf(id)]) {
       node?.animate([from], opts);
     }
   }
@@ -1119,7 +1124,7 @@ function wantsTwin(item: Item): boolean {
 /** Put an item's twin in its layer, if it has one and it is not there, and the
  *  ring of a selected card that was away when the rings were last painted. */
 function hangTwin(id: string) {
-  if (ringLayerEl && selection.has(id) && !rings.has(id)) paintRing(id);
+  if (ringLayerEl && ((selection.has(id) && !rings.has(id)) || theirs.has(id))) paintRing(id);
   const twin = shadows.get(id);
   if (!twin || twin.isConnected) return;
   const face = isFence(byId(id));
@@ -1554,24 +1559,59 @@ export function pickedBadgeAt(x: number, y: number): Element | null {
  *  every `is-` state the card wears, from the drag lift to the roll. */
 const RING_ATTRS = ['data-type', 'data-locked', 'data-bare', 'data-grips', 'data-hint'] as const;
 
-/** Sync one card's selection ring, a twin in #item-rings above the whole stack
- *  so nothing covers it. Only while selected and on the board. Runs per drag
- *  frame, so unchanged writes are skipped. */
+/** Sync one card's selection rings, twins in #item-rings above the whole stack
+ *  so nothing covers them: this person's while it is selected, and one for each
+ *  other person who has it picked. Only while the card is on the board. */
 function paintRing(id: string) {
   const el = nodes.get(id);
   const item = byId(id);
+  const here = el && item && el.parentElement === worldEl ? el : null;
+  const own = !!here && selection.has(id);
   let ring = rings.get(id);
-  if (!el || !item || !selection.has(id) || el.parentElement !== worldEl) {
+  if (own && here && item) {
+    const fresh = !ring;
+    ring ??= buildRing();
+    rings.set(id, ring);
+    dressRing(ring, here, item, fresh);
+  } else {
     ring?.remove();
     rings.delete(id);
-    return;
   }
-  let fresh = false;
-  if (!ring) {
-    ring = buildRing();
-    rings.set(id, ring);
-    fresh = true;
+  // One outside the other, where a card has several.
+  let nth = own ? 1 : 0;
+  for (const pick of theirs.get(id)?.values() ?? []) {
+    if (!here || !item) { pick.ring?.remove(); pick.ring = null; continue; }
+    const fresh = !pick.ring;
+    pick.ring ??= buildRing();
+    pick.ring.style.setProperty('--select', pick.color);
+    pick.ring.style.setProperty('--ring-n', String(nth++));
+    dressRing(pick.ring, here, item, fresh, ' is-theirs');
   }
+}
+
+/** Another person's picks, all of them; none takes their rings away. */
+export function setTheirs(who: string, color: string, ids: readonly string[]) {
+  const want = new Set(ids);
+  for (const [id, picks] of theirs) {
+    const pick = picks.get(who);
+    if (!pick || want.has(id)) continue;
+    pick.ring?.remove();
+    picks.delete(who);
+    if (!picks.size) theirs.delete(id);
+    if (ringLayerEl) paintRing(id);
+  }
+  for (const id of want) {
+    const picks = theirs.get(id) ?? new Map<string, { color: string, ring: HTMLElement | null }>();
+    theirs.set(id, picks);
+    picks.set(who, { color, ring: picks.get(who)?.ring ?? null });
+    if (ringLayerEl) paintRing(id);
+  }
+}
+
+/** Make a ring what its card is now. Runs per drag frame, so unchanged writes
+ *  are skipped. Another person's (`kind`) has no corner marks: nothing here
+ *  resizes by it. */
+function dressRing(ring: HTMLElement, el: HTMLElement, item: Item, fresh: boolean, kind = '') {
   // A ring for a hover-lifted card is born lifted, so both settle together.
   if (fresh && el.classList.contains('is-hover') && !el.classList.contains('is-dragging')) {
     ringLayerEl!.append(ring);
@@ -1580,8 +1620,8 @@ function paintRing(id: string) {
     ring.style.setProperty('--item-tilt', el.style.getPropertyValue('--item-tilt'));
     void getComputedStyle(ring).scale;   // commit the lifted start before the classes below
   }
-  oweMarks(ring);
-  let cls = 'item-ring';
+  if (!kind) oweMarks(ring);
+  let cls = 'item-ring' + kind;
   for (const c of el.classList) if (c.startsWith('is-')) cls += ' ' + c;
   if (ring.className !== cls) ring.className = cls;
   for (const name of RING_ATTRS) {
@@ -1607,6 +1647,7 @@ export function refreshRings() {
   if (!ringLayerEl) return;
   for (const id of rings.keys()) if (!selection.has(id)) paintRing(id);
   for (const id of selection) paintRing(id);
+  for (const id of theirs.keys()) if (!selection.has(id)) paintRing(id);
 }
 
 /** Swell the hovered corner mark: the grip is on the card, the mark in the ring
@@ -1659,6 +1700,7 @@ export function resetItems() {
   arriving.clear();
   shadows.clear();
   rings.clear();
+  for (const picks of theirs.values()) for (const pick of picks.values()) pick.ring = null;
   ringLayerEl?.replaceChildren();
   // The id latches too, or the rebuilt card under the pointer never gets is-hover.
   lastHoverId = null;

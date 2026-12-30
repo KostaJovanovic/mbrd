@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------
-   A board more than one person has open: their pointers and picks over it, the
-   bar of circles, the list it opens, and a guest's screen. --live is a person's
+   A board more than one person has open: their pointers over it, the bar of
+   circles, the list it opens, who waits to come in, and a guest's screen. --live is a person's
    colour, set by script (ui/live-pointers.ts, ui/live-people.ts, ui/menu.ts).
    --------------------------------------------------------- */
 
@@ -13,7 +13,7 @@
   pointer-events: none;
   contain: strict;
 }
-.live-pointer, .live-pick {
+.live-pointer {
   position: absolute;
   top: 0;
   left: 0;
@@ -65,11 +65,6 @@
   box-shadow: inset 0 0 0 2px var(--paper-card);
 }
 .live-pointer.is-finger b { top: 12px; left: 12px; }
-.live-pick {
-  box-sizing: border-box;
-  border: 2px solid var(--live);
-  border-radius: 14px;
-}
 
 /* ── The people ──────────────────────────────────────── */
 
@@ -84,11 +79,15 @@
   color: #fff;
   font: 600 12px/1 var(--font-body);
 }
+:is(#people, #live-door) {
+  --people-y: calc(14px + env(safe-area-inset-top));
+  --people-x: calc(16px + env(safe-area-inset-right));
+}
 #people {
   position: fixed;
   z-index: var(--z-chrome);
-  top: calc(14px + env(safe-area-inset-top));
-  right: calc(16px + env(safe-area-inset-right));
+  top: var(--people-y);
+  right: var(--people-x);
   display: flex;
   box-sizing: border-box;
   align-items: center;
@@ -105,29 +104,75 @@
   transition: background var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
 }
 #people[hidden] { display: none; }
-/* Nobody hosts: a round button like the menu's, across from it. */
-#people > .ico { width: 20px; height: 20px; margin: 0 4px; }
-/* How many are asking to come in. */
-.live-asking {
-  position: absolute;
-  top: -5px;
-  left: -5px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  outline: 2px solid var(--paper-card);
-  background: var(--danger);
-  color: #fff;
-  font-size: var(--t-tiny);
-  animation: rise var(--dur-base) var(--ease);
-}
 @media (hover: hover) {
   #people:hover { background: var(--paper-2); }
 }
 #people:active { background: var(--paper-3); }
 .live-more { padding: 0 6px 0 3px; }
+
+/* ── Waiting to be let in ── under the circles, and over an open panel: somebody
+   is waiting for the answer. */
+#live-door {
+  position: fixed;
+  z-index: var(--z-status);
+  top: calc(var(--people-y) + 50px);
+  right: var(--people-x);
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  overflow: hidden;
+  width: min(312px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--people-y) - 66px);
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: var(--leaf);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: var(--t-body);
+  animation: rise-plain var(--dur-base) var(--ease);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+#live-door[hidden] { display: none; }
+#live-door.is-going { opacity: 0; pointer-events: none; }
+.door-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--t-small);
+  text-align: left;
+  cursor: pointer;
+}
+.door-head:focus-visible {
+  outline: var(--sel-line) solid var(--select);
+  outline-offset: calc(var(--sel-line) * -2);
+  border-radius: var(--leaf);
+}
+.door-count { flex: 1; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.door-head .ico {
+  width: 13px;
+  height: 13px;
+  transform: rotate(90deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+#live-door.is-folded .door-head .ico { transform: none; }
+.door-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  transition: grid-template-rows var(--dur-base) var(--ease);
+}
+#live-door.is-folded .door-fold { grid-template-rows: 0fr; }
+.door-list { min-height: 0; overflow: hidden auto; }
+.door-row { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 14px; }
+.door-name { flex: 1; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.door-row .ask-row { flex: none; flex-wrap: nowrap; }
 
 .ctx-person {
   display: flex;
@@ -148,8 +193,6 @@
 }
 .ctx-person small { padding-right: 8px; color: var(--ink-3); font-size: inherit; }
 .ctx-person .ctx-end { display: block; width: auto; min-height: 0; padding: 4px 8px; color: var(--ink-2); }
-/* Allow, beside Deny. */
-.ctx-person .ctx-end:has(+ .ctx-end) { color: var(--accent-word); font-weight: 600; }
 #ctx-menu[aria-label="People on this board"] { min-width: 272px; }
 
 /* A menu along the foot of a phone (placeRoot() in ui/menu.ts). */
@@ -168,13 +211,13 @@
 
 /* In the Feed beside its pen, which has the corner. */
 @media (min-width: 701px) {
-  #mobile-header-edit-btn:not([hidden]) ~ #people { right: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
+  #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-door) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
 }
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
-  #people {
-    top: calc(66px + env(safe-area-inset-top));
-    right: calc(12px + env(safe-area-inset-right));
+  :is(#people, #live-door) {
+    --people-y: calc(66px + env(safe-area-inset-top));
+    --people-x: calc(12px + env(safe-area-inset-right));
   }
   /* The ruler had that place, and goes under it. */
   :root.has-people #scale-bar { margin-top: 48px; }

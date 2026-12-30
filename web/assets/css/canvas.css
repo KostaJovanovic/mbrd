@@ -217,6 +217,11 @@
   border: calc(var(--sel-line) * var(--iz)) solid var(--select);
   border-radius: var(--mark-radius);
 }
+/* Another person's, in their colour (setTheirs(), canvas/items.ts): the same ring,
+   and further out for each that is on the card already. */
+.item-ring.is-theirs {
+  --sel-edge: calc((var(--sel-gap) + var(--sel-line) + var(--ring-n, 0) * (var(--sel-line) + 2px)) * var(--iz));
+}
 /* The ring lies above every card, so the pin badge (.item-badge, 5px in from this
    box's corner) would be crossed by it. A hole the badge's size stops the line
    there; a hair under its edge, or over at Harsh, whose badge is square. */

@@ -807,8 +807,7 @@
 :root.is-idle #mobile-find-btn,
 :root.is-idle #drawer-dock,
 :root.is-idle #corner,
-/* Not while somebody waits to be let in. */
-:root.is-idle #people:not(.is-asked),
+:root.is-idle #people,
 :root.is-idle #toolbar,
 /* The Timeline too, except while Play runs: the board is held still as it goes
    (canvas.css, #viewport). */

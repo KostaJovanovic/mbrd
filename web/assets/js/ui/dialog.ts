@@ -14,6 +14,10 @@ export interface AskField {
   placeholder?: string;
   type?: string;
   maxLength?: number;
+  /** A phone's keyboard starts in capitals. */
+  capitals?: boolean;
+  /** Rewrites what is in the box as it is typed. */
+  tidy?: (text: string, deleting: boolean) => string;
 }
 
 /** What a caller may ask for. Everything falls back to DEFAULTS. */
@@ -147,6 +151,7 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
   // Shared element outlives each question — clear stale maxLength.
   if (o.field?.maxLength) field.maxLength = o.field.maxLength;
   else field.removeAttribute('maxlength');
+  field.autocapitalize = o.field?.capitals ? 'characters' : '';
   // Danger styling: on by default for button questions, off for field questions.
   const danger = o.danger ?? !o.field;
   go.classList.toggle('danger', danger);
@@ -162,6 +167,16 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
     cancel.addEventListener('click', pick('cancel'), { signal });
     keep.addEventListener('click', pick('keep'), { signal });
     o.signal?.addEventListener('abort', close, { signal });
+    const tidy = o.field?.tidy;
+    if (tidy) field.addEventListener('input', e => {
+      const deleting = e instanceof InputEvent && e.inputType.startsWith('delete');
+      const next = tidy(field.value, deleting);
+      if (next === field.value) return;
+      // The caret stays behind the same letter.
+      const at = tidy(field.value.slice(0, field.selectionStart ?? undefined), deleting).length;
+      field.value = next;
+      field.setSelectionRange(at, at);
+    }, { signal });
     // Enter in the field acts as go.
     field.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); pick('go')(); }

@@ -25,6 +25,13 @@ export function readCode(typed: string): string {
   return code.length === LENGTH && [...code].every(c => LETTERS.includes(c)) ? code : '';
 }
 
+/** The code as it is being typed: capitals, and the dash by itself after four.
+ *  Not while `deleting`, or the dash could never be taken out. */
+export function tidyCode(typed: string, deleting: boolean): string {
+  const code = typed.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LENGTH);
+  return code.length > 4 || (code.length === 4 && !deleting) ? showCode(code) : code;
+}
+
 /** Answer whoever has the code with `link()`. `lost` when somebody else hosts under it. */
 export function answerCode(link: () => string, lost: () => void) {
   const code = newCode();
