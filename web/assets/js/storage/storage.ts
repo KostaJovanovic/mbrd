@@ -430,7 +430,11 @@ export async function saveBoard() {
   markDirty(false);
   // Receipt reflects actual durability — non-persistent (common on Safari)
   // tells the user to export for a durable copy.
-  const durable = await ensurePersistence();
+  // Firefox asks the person, and a question left open must not hold Save: until
+  // it is answered the copy is not durable.
+  const durable = await Promise.race([
+    ensurePersistence(), new Promise<false>(done => { setTimeout(() => done(false), 500); }),
+  ]);
   if (durable) toast('Saved in this browser');
   else {
     toast('Saved in this browser. Export a file to keep a durable copy', '',

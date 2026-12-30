@@ -336,10 +336,10 @@ export function joinsDrawing(last: Burst | null, at: { x: number, y: number }, n
   return at.x >= b.x0 - reach && at.x <= b.x1 + reach && at.y >= b.y0 - reach && at.y <= b.y1 + reach;
 }
 
-/** Whether an eraser circle at `p` (radius `r`, the stroke's space) touches a stroke. */
-export function touches(s: Stroke, p: { x: number, y: number }, r: number): boolean {
-  const pts = decodePts(s.pts);
-  const reach = s.width / 2 + r;
+/** Whether an eraser circle at `p` (radius `r`, the stroke's space) touches a
+ *  stroke. Its points come decoded: this runs for every step of an eraser. */
+export function touches(pts: readonly Pt[], width: number, p: { x: number, y: number }, r: number): boolean {
+  const reach = width / 2 + r;
   if (pts.length === 1) return Math.hypot(pts[0].x - p.x, pts[0].y - p.y) <= reach;
   for (let i = 1; i < pts.length; i++) {
     if (distToSegment(p.x, p.y, pts[i - 1], pts[i]) <= reach) return true;

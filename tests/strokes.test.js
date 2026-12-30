@@ -183,11 +183,9 @@ test('adding a stroke past the edge grows the card and moves nothing already dra
 });
 
 test('the eraser touches a stroke it crosses and misses one it does not', () => {
-  const s = { tool: 'pen', ink: 'ink', width: 4, pts: encodePts(line(20, 5)) };
-  assert.equal(touches(s, { x: 50, y: 3 }, 2), true);
-  assert.equal(touches(s, { x: 50, y: 30 }, 2), false);
-  const dot = { tool: 'pen', ink: 'ink', width: 4, pts: encodePts([{ x: 5, y: 5, p: 0.5 }]) };
-  assert.equal(touches(dot, { x: 7, y: 7 }, 1), true);
+  assert.equal(touches(line(20, 5), 4, { x: 50, y: 3 }, 2), true);
+  assert.equal(touches(line(20, 5), 4, { x: 50, y: 30 }, 2), false);
+  assert.equal(touches([{ x: 5, y: 5, p: 0.5 }], 4, { x: 7, y: 7 }, 1), true);
 });
 
 test('each tier draws a stroke its own way', () => {

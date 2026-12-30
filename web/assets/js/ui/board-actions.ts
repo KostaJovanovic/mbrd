@@ -7,7 +7,7 @@ import { toast } from '../notify.ts';
 import { formatLength, scaleFrom, MM_PER_INCH } from '../measure.ts';
 import { ask } from './dialog.ts';
 import {
-  board, bus, selection, setSetting, byId, commit,
+  board, bus, selection, setSetting, byId, commit, isDirty,
   snapshotGeom, applyGeom, commitGeom, baseStep,
   recheckBoardGeometry, placeMobileItems,
   isRider, stuckTo, stuckPlacement, isFence, isLocked, fenceOf, fenceBox, fenceFollowers,
@@ -82,14 +82,16 @@ let vp: Viewport | null = null;
 
 export function initBoardActions(viewport: Viewport) {
   vp = viewport;
+  // The first change after a Save: there is something to save again.
+  bus.on('board', () => { if (saveReadyAt && isDirty()) resetSave(); });
 }
 
 // ---------------------------------------------------------------------------
 // Save, and the cooldown in front of it
 // ---------------------------------------------------------------------------
 
-// Save cooldown: the button shows time-since-save instead of allowing repeats.
-// Autosave is unaffected; only the manual button is rate-limited.
+// Save cooldown: the button shows time-since-save instead of allowing repeats,
+// until the board changes. Autosave is unaffected; only the manual button is rate-limited.
 const SAVE_COOLDOWN_MS = 30_000;
 let saveReadyAt = 0;
 let saveTick = 0;
@@ -108,7 +110,8 @@ export async function saveWithCooldown() {
   } finally {
     saving = false;
   }
-  if (!ok) { paintSave(); return; }
+  // Changed again while the save was finishing: no wait either.
+  if (!ok || isDirty()) { paintSave(); return; }
   saveReadyAt = Date.now() + SAVE_COOLDOWN_MS;
   clearInterval(saveTick);
   saveTick = setInterval(paintSave, 1000);

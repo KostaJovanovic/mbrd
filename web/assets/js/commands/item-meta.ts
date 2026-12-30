@@ -324,7 +324,7 @@ export function itemMetaCommands() {
         if (byId(id)?.type !== 'image') return;
         setItemDemosaiced(id, {
           picture, thumb: thumb?.hash, display: display?.hash,
-          mime: made.blob.type,
+          mime: made.blob.type, size: made.blob.size,
           // The card's file where it holds one already, its stand-in where the
           // RAW is still the file - see setItemDemosaiced().
           asItsFile: !!byId(id)?.meta?.source,

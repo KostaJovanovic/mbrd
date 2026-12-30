@@ -1212,7 +1212,7 @@ export function setItemMatte(id: string, matte: unknown) {
  * `demosaiced` stops the menu offering it twice.
  */
 export function setItemDemosaiced(id: string, picture: {
-  picture: unknown, thumb?: unknown, display?: unknown, mime?: unknown, asItsFile?: boolean,
+  picture: unknown, thumb?: unknown, display?: unknown, mime?: unknown, size?: number, asItsFile?: boolean,
 }) {
   const it = byId(id);
   if (!it || it.type !== 'image' || !isHash(picture.picture)) return;
@@ -1227,6 +1227,7 @@ export function setItemDemosaiced(id: string, picture: {
   const mime = typeof picture.mime === 'string' ? picture.mime : '';
   if (picture.asItsFile) {
     after.mime = mime;
+    if (picture.size) after.size = picture.size;
     if (mime.startsWith('image/')) after.ext = mime.slice('image/'.length);
     // The card's file is the picture now; there is no stand-in left to keep.
     delete after.preview;

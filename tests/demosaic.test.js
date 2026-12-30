@@ -100,8 +100,9 @@ test('Demosaic is one undo step that swaps the preview and the copies cut from i
 
 test('on a card the import already developed, Demosaic replaces the file itself', () => {
   loadBoard({ title: 'T', items: [devCard()] });
-  setItemDemosaiced('r', { picture: DEV, thumb: DEV_THUMB, mime: 'image/jpeg', asItsFile: true });
+  setItemDemosaiced('r', { picture: DEV, thumb: DEV_THUMB, mime: 'image/jpeg', size: 4321, asItsFile: true });
   let it = byId('r');
+  assert.equal(it.meta.size, 4321, 'the size is the new file\'s');
   assert.equal(it.asset.hash, DEV, 'the better picture became the card file');
   assert.equal(it.meta.mime, 'image/jpeg');
   assert.equal(it.meta.ext, 'jpeg');

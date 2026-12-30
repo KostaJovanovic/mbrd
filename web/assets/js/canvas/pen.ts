@@ -9,7 +9,7 @@ import { rotatedExtents } from '../geometry.ts';
 import { emitter } from '../util.ts';
 import type { Viewport } from './viewport.ts';
 import {
-  isInk, MAX_STROKES, addStroke, frameScale, joinDrawings, joinsDrawing, newDrawing, outlinePts, readDrawing,
+  isInk, MAX_STROKES, addStroke, decodePts, frameScale, joinDrawings, joinsDrawing, newDrawing, outlinePts, readDrawing,
   toLocal, touches, unstep, type Burst, type Frame, type Ink, type PenTool, type Pt,
 } from './strokes.ts';
 import { currentTier, paintOutline } from './drawing.ts';
@@ -109,7 +109,15 @@ type Live = {
   path: SVGPathElement | null,
   /** The eraser's catch so far: drawing id to the strokes it has passed over. */
   erased: Map<string, Set<number>>,
+  /** Drawings the eraser has met, points decoded once a press. By meta, which a
+   *  change to the drawing replaces. */
+  read: Map<Item['meta'], ReturnType<typeof readLines>>,
 };
+
+function readLines(meta: Item['meta']) {
+  const { strokes, space } = readDrawing(meta);
+  return { space, lines: strokes.map(s => ({ width: s.width, pts: decodePts(s.pts) })) };
+}
 
 let live: Live | null = null;
 /** The drawing the last strokes went to, while a burst is still going. */
@@ -129,6 +137,7 @@ export function beginStroke(at: { x: number, y: number }, pressure: number, onCa
     on: card?.type === 'drawing' && !isLocked(card) ? card.id : null,
     path: null,
     erased: new Map(),
+    read: new Map(),
   };
   if (s.tool === 'eraser') erase(at, at);
   else {
@@ -254,15 +263,16 @@ function erase(a: { x: number, y: number }, b: { x: number, y: number }) {
     const x0 = Math.min(a.x, b.x) - r, x1 = Math.max(a.x, b.x) + r;
     const y0 = Math.min(a.y, b.y) - r, y1 = Math.max(a.y, b.y) + r;
     if (x1 < it.x - hw || x0 > it.x + hw || y1 < it.y - hh || y0 > it.y + hh) continue;
-    const d = readDrawing(it.meta);
+    const d = live.read.get(it.meta) ?? readLines(it.meta);
+    live.read.set(it.meta, d);
     const f: Frame = { x: it.x, y: it.y, w: it.w, h: it.h, rot: it.rot, space: d.space };
     const k = frameScale(f);
     const caught = live.erased.get(it.id) ?? new Set<number>();
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const p = toLocal(f, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-      d.strokes.forEach((s, n) => {
-        if (!caught.has(n) && touches(s, p, r / k)) caught.add(n);
+      d.lines.forEach((s, n) => {
+        if (!caught.has(n) && touches(s.pts, s.width, p, r / k)) caught.add(n);
       });
     }
     if (!caught.size) continue;

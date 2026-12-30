@@ -38,6 +38,19 @@ test('a board comes back after a reload', async ({ app }) => {
   expect(await app.evaluate(() => window.mbrd.board.title)).toBe('Reload trip');
 });
 
+test('Save rests after a save, and works again at once when the board changes', async ({ app }) => {
+  const save = app.locator('[data-cmd="save"]');
+  await sticker(app, -150, -150);
+  await cmd(app, 'save');
+  await expect(save).toBeDisabled();
+  await expect(save).toContainText('Saved');
+  const b = await sticker(app, 150, -150);
+  await expect(save).toBeEnabled();
+  await cmd(app, 'save');
+  await expect(save).toBeDisabled();
+  expect(await storedIds(app)).toContain(b);
+});
+
 test('a board exported to .mbrd opens again from the file', async ({ app }, info) => {
   // No File System Access pickers: export downloads and open reads an <input>,
   // the path Firefox and Safari take anyway, and the one a test can answer.
