@@ -232,18 +232,20 @@ const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'li
   'runBenchmark', 'bench', 'benchBoard', 'cleanKey', 'cleanTap', 'cleanSpace', 'newWindow', 'openOutside', 'canOpenOutside', 'canWatchFolder']);
 
 type Commands = Record<string, unknown>;
+type Run = (...args: unknown[]) => void;
+const isRun = (v: unknown): v is Run => typeof v === 'function';
 
 /** Before anything is wired to the commands: a guest's answer to what their link lets them do. */
 export function guestCommands(cmds: Commands) {
   for (const [key, was] of Object.entries(cmds)) {
-    if (LOOKS.has(key) || typeof was !== 'function') continue;
+    if (LOOKS.has(key) || !isRun(was)) continue;
     if (NEVER.has(key) || /^(cloud|tour)[A-Z]/.test(key)) { cmds[key] = () => undefined; continue; }
     if (/^(can|is|has)[A-Z]/.test(key)) continue;
     const run = was;
     cmds[key] = (...args: unknown[]) => {
       if (document.documentElement.classList.contains('is-looking')) return undefined;
       if (typeof args[0] === 'string' && lockedAway(byId(args[0]))) { toast(SHUT); return undefined; }
-      return Reflect.apply(run, cmds, args);
+      return run.apply(cmds, args);
     };
   }
   // The boards inside are the owner's to send, and cards between them the owner's to move.
@@ -262,7 +264,7 @@ export function guestCommands(cmds: Commands) {
     openViewer: async (id: string) => {
       const it = byId(id), file = it?.asset?.hash;
       if (it && file && here && !here.has(file) && !(await fetched(here, file, it.name))) return;
-      if (typeof view === 'function') Reflect.apply(view, cmds, [id]);
+      if (isRun(view)) view.call(cmds, id);
     },
     openBoard: (id: string) => go(childOf(byId(id))),
     leaveBoard: async () => { const path = boardPath(); if (path.length) go(path[path.length - 2] ?? ''); },

@@ -63,7 +63,7 @@ export function allow(delta: unknown, who: Doer, see: See, board: { lines: reado
     let any = false;
     for (const field of fieldsOf(was, next, false)) {
       if (field === 'meta.by' || field === 'type' || (field === 'meta.lock' && !own)) { no = true; continue; }
-      if (field === 'meta') { const { by, lock } = metaOf(now); now.meta = { ...(isRecord(next.meta) ? next.meta : {}), by, lock }; any = true; continue; }
+      if (field === 'meta') { const { by, lock } = metaOf(now); now.meta = { ...metaOf(next), by, lock }; any = true; continue; }
       putField(now, field, fieldAt(next, field));
       any = true;
     }

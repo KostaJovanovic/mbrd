@@ -27,6 +27,13 @@ import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
 import { BIG_FILE, cleanName, LIVE_VERSION, MAX_LINES, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
+import { flatAlign, flatLines, flattenNoteRich, linesFlat, linesRich, normalizeNoteRich, richLines } from '../canvas/note-model.ts';
+import { setTextShare } from '../canvas/shared-text.ts';
+import { startTexts } from './texts.ts';
+import type { Texts } from './texts.ts';
+import { loadYjs } from './yjs.ts';
+import { noteNameOf } from '../board-model.ts';
+import { othersDone } from '../timeline.ts';
 import type { FileHead, HostSays, Line, Note, Person, Pointer } from './protocol.ts';
 
 /** What a board's owner keeps of its links, on this machine only. */
@@ -142,7 +149,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   const cardsOf = (at: string, delta: Delta): Item[] => changesOf(delta, 'items').flatMap(([id, , to]) => {
     if (to === null) return [];
     // SAFETY: a card's text without its place, which its files do not depend on.
-    return at === here() ? byId(id) ?? [] : [parsed(to) as unknown as Item];
+    return at === here() ? byId(id) ?? [] : [parsed(to) as Rec & Item];
   });
   const told = (at: string, delta: Delta, but?: Guest) => {
     if (!guests.size) return;
@@ -150,11 +157,12 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     const items = cardsOf(at, delta);
     if (items.length) for (const g of inside()) if (g.at === at) post(g, items);
     named(at, delta);
+    texts?.changed(at, changesOf(delta, 'items').map(([id]) => id));
   };
 
   /** Lay a change on whichever board it is for, and tell the others there. */
-  function apply(at: string, delta: Delta, who: string, label = '', but?: Guest) {
-    if (at === here()) feed.lay(delta, undefined, who, label); else layStored(at, delta, label ? `${who}: ${label}` : `${who}: Edit`);
+  function apply(at: string, delta: Delta, who: string, label = '', but?: Guest, run = '') {
+    if (at === here()) feed.lay(delta, undefined, who, label); else layStored(at, delta, label ? `${who}: ${label}` : `${who}: Edit`, run);
     told(at, delta, but);
   }
 
@@ -271,6 +279,46 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     on.chat(lines);
   };
 
+  // -------------------------------------------------------------------------
+  // Texts several people are in
+  // -------------------------------------------------------------------------
+
+  let texts: Texts | null = null;
+  const names = new Map<string, string>();
+  loadYjs().then(Y => {
+    if (over) return;
+    texts = startTexts(Y, {
+      say(said, to, but) { const ids = new Set(to); for (const g of inside()) if (ids.has(g.person.id) && g.person.id !== but) g.link.say(said); },
+      people, me: () => me.id,
+      async read(at, id, who) {
+        const card = isLevel(at) ? parsed(seeIn(at)('items', id)) : null, meta = isRecord(card?.meta) ? card.meta : {};
+        const g = who ? inside().find(one => one.person.id === who) : null;
+        if (!card || (who && (!g || shut(card, doer(g))))) return null;
+        if (card.type !== 'note') return null;
+        const rich = normalizeNoteRich(isRecord(meta.rich) ? meta.rich : null, meta.text);
+        return { kind: 'note', flat: linesFlat(richLines(rich), rich.blocks[0]?.align ?? 'left') };
+      },
+      write(at, id, _kind, now, by, end) {
+        const from = isLevel(at) ? seeIn(at)('items', id) : null, card = parsed(from), who = names.get(by) ?? '', label = end ? 'Edit note' : '';
+        if (!from || !card) return;
+        const meta = isRecord(card.meta) ? card.meta : {}, rich = linesRich(flatLines(now), flatAlign(now)), text = flattenNoteRich(rich);
+        const to = JSON.stringify({ ...card, name: noteNameOf(text), meta: { ...meta, text, rich } });
+        const live = at === here() ? byId(id) : undefined;
+        // The owner's own letters, which their editor makes a step of when it closes.
+        if (live && by === me.id) {
+          if (from === to) return;
+          Object.assign(live, { name: noteNameOf(text), meta: { ...live.meta, text, rich } });
+          bus.emit('item', id);
+          markDirty();
+          return;
+        }
+        if (from !== to) apply(at, { items: { changed: { [id]: [from, to] } } }, who || me.name, label, undefined, `text ${id}`);
+        else if (live && label && who) othersDone(`${who}: ${label}`);
+      },
+    });
+    setTextShare((id, kind, now, ev) => (held || kind !== 'note' ? null : texts!.open(here(), id, kind, now, ev)));
+  }).catch(err => console.warn('[mbrd] typing together is off, as its library did not load:', err));
+
   function moved(g: Guest & { link: Link }, said: Rec) {
     const from = str(said.at), ids = Array.isArray(said.ids) ? said.ids.map(str) : [], card = isRecord(said.card) ? said.card : null;
     const above = said.to === '..' ? doorOf(from) : null, to = above ? above.at : str(said.to);
@@ -315,7 +363,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     }
     putChild(id, mine);
     // SAFETY: only the ids of their files are read.
-    fetch(g, docItems(mine) as unknown as Item[]);
+    fetch(g, docItems(mine) as (Rec & Item)[]);
   }
 
   function heard(g: Guest & { link: Link }, said: Rec) {
@@ -358,6 +406,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         g.link.say({ t: 'ack', n: Number(said.n) } satisfies HostSays);
         break;
       }
+      case 'text': texts?.heard(said, g.person!.id); break;
       case 'big': void bigAsked(Object.assign(g, { person: g.person! }), str(said.hash), str(said.name).slice(0, 260), Number(said.size) || 0); break;
       case 'child': born(g, said); break;
       case 'into': moved(g, said); break;
@@ -385,6 +434,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     g.pairing?.stop();
     g.link?.close();
     if (guests.get(g.who) === g) guests.delete(g.who);
+    if (g.person) texts?.left(g.person.id);
     if (!over && g.person) { everybody({ t: 'people', people: people() }); on.changed(); }
   };
 
@@ -410,6 +460,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       const used = new Set(people().map(p => p.color));
       g.link = link;
       g.person = { id: `p${next++}`, name: g.name, color: PEOPLE_COLORS.find(c => !used.has(c)) ?? PEOPLE_COLORS[1], role: g.role, at: '', where: '' };
+      names.set(g.person.id, g.person.name);
       link.say({ t: 'hi', you: g.person.id, by: doer(g).id, role: g.role, people: people() } satisfies HostSays);
       for (const other of inside()) if (other !== g) other.link.say({ t: 'people', people: people() } satisfies HostSays);
       if (lines.length) link.say({ t: 'chat', lines } satisfies HostSays);
@@ -502,6 +553,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   function stop() {
     if (over) return;
     over = true;
+    setTextShare(null);
+    texts?.stop();
     for (const off of offs) off();
     setApart(null);
     feed.stop();
@@ -544,6 +597,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       link.say({ t: 'out' } satisfies HostSays);
       link.close(true);
       guests.delete(g.who);
+      texts?.left(id);
       everybody({ t: 'people', people: people() });
       on.changed();
     },

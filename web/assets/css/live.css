@@ -259,3 +259,31 @@
 :root.is-guest .item img:not([src]) { visibility: hidden; }
 /* Before the owner says yes there is nothing of the board to see. */
 :root.is-joining :is(#corner, #people, #chat-btn, #world, #web-plane) { visibility: hidden; }
+
+/* ── In one text ── somebody else's caret, their name over it while they write
+   (canvas/shared-text.ts). */
+.text-caret {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--live);
+  pointer-events: none;
+}
+.text-caret b {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+  background: var(--live);
+  color: #fff;
+  font: 600 var(--t-tiny)/1.35 var(--font-body);
+  white-space: nowrap;
+  opacity: 0;
+  /* Seen for three seconds after they last moved: it would hide the line above. */
+  animation: caret-name 3.2s linear;
+}
+@keyframes caret-name { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }

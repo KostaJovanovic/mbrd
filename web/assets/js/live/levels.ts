@@ -15,6 +15,7 @@ import type { Delta, Snap } from '../timeline.ts';
 import { isRecord, uid } from '../util.ts';
 import { facesOf, here, hintsHere } from './feed.ts';
 import { seeLive } from './lay.ts';
+import { changesOf } from './patch.ts';
 import type { Rec, See } from './patch.ts';
 
 /** A board as it is stored: '' is the top one. */
@@ -97,12 +98,14 @@ export function wholeLevel(at: string): BoardDoc | null {
   return { ...out, items: [...items, ...hints], layouts: { ...both, desktop: { ...desktop, items: [...(Array.isArray(desktop.items) ? desktop.items : []), ...hints.map(placeOf)] } } };
 }
 
+const recOf = (raw: unknown): Record<string, unknown> => (isRecord(raw) ? raw : {});
+
 /** The cards of a board, for their files. */
 export const itemsIn = (at: string): Item[] => {
   if (at === here()) return board.items;
   const items = docOf(at)?.items;
   // SAFETY: cards out of a document, of which only the ids of their files are read.
-  return (Array.isArray(items) ? items.filter(isRecord) : []) as unknown as Item[];
+  return (Array.isArray(items) ? items.filter(isRecord) : []) as (Record<string, unknown> & Item)[];
 };
 
 /** The whole file as somebody else's own board: nobody's tags and locks, no bin, no
@@ -123,8 +126,15 @@ export function ownCopy(): BoardDoc {
 
 const obj = (text: string | undefined): Record<string, unknown> => { const v: unknown = JSON.parse(text ?? '{}'); return isRecord(v) ? v : {}; };
 
+/** Two changes of the same cards one after another, as one. */
+function onward(first: unknown, then: Delta): Delta {
+  const was = new Map(changesOf(first, 'items').map(([id, from]) => [id, from])), changed = Object.fromEntries(changesOf(first, 'items').map(([id, from, to]): [string, [string | null, string | null]] => [id, [from, to]]));
+  for (const [id, from, to] of changesOf(then, 'items')) changed[id] = [was.has(id) ? was.get(id)! : from, to];
+  return { items: { changed } };
+}
+
 /** Lay a change that rules.ts let through on a board that is not on screen, with a step in its history. */
-export function layStored(at: string, delta: Delta, label: string) {
+export function layStored(at: string, delta: Delta, label: string, run = '') {
   const doc = docOf(at), snap = snapOf(at);
   if (!doc || !snap) return;
   for (const section of ['items', 'desktop', 'trash'] as const) {
@@ -145,20 +155,24 @@ export function layStored(at: string, delta: Delta, label: string) {
   for (const [field, [, to]] of Object.entries(delta.rest ?? {})) snap.rest[field] = to;
 
   const layouts = isRecord(doc.layouts) ? doc.layouts : {};
-  const places = (mode: 'desktop' | 'mobile') => ({ ...(isRecord(layouts[mode]) ? layouts[mode] : {}), items: Object.values(snap[mode]).map(obj) });
+  const places = (mode: 'desktop' | 'mobile') => ({ ...recOf(layouts[mode]), items: Object.values(snap[mode]).map(obj) });
   const next: BoardDoc = {
     ...doc,
     title: JSON.parse(snap.rest.title), connections: JSON.parse(snap.rest.connections),
     items: snap.itemOrder.map(id => {
       const { presnap, ...place } = obj(snap.desktop[id] ?? snap.mobile[id]), card = obj(snap.items[id]);
-      return { ...card, ...place, id, ...(presnap ? { meta: { ...(isRecord(card.meta) ? card.meta : {}), presnap } } : null) };
+      return { ...card, ...place, id, ...(presnap ? { meta: { ...recOf(card.meta), presnap } } : null) };
     }),
     trash: snap.trashOrder.map(id => obj(snap.trash[id])),
     layouts: { desktop: places('desktop'), mobile: places('mobile') },
   };
   const line = doc.timeline;
   if (isRecord(line) && Array.isArray(line.steps)) {
-    const steps = [...line.steps.slice(0, Number(line.at)), { id: uid('s'), at: Date.now(), label, run: '', delta }];
+    const steps: unknown[] = line.steps.slice(0, Number(line.at)), last = steps[steps.length - 1];
+    // Letters of one text are one step.
+    const more = run && isRecord(last) && last.run === run && isRecord(last.delta) ? last : null;
+    if (more) steps[steps.length - 1] = { ...more, label, delta: onward(more.delta, delta) };
+    else steps.push({ id: uid('s'), at: Date.now(), label, run, delta });
     next.timeline = { ...line, steps, at: steps.length, fingerprint: docFingerprint(next) };
   }
   keep(at, next);
@@ -173,7 +187,7 @@ export function layStoredLook(at: string, look: Record<string, unknown>) {
   const doc = docOf(at);
   if (!doc) return;
   const layouts = isRecord(doc.layouts) ? doc.layouts : {}, said = isRecord(look.layouts) ? look.layouts : {};
-  const one = (mode: 'desktop' | 'mobile') => ({ ...(isRecord(said[mode]) ? said[mode] : {}), items: isRecord(layouts[mode]) ? layouts[mode].items : [] });
+  const one = (mode: 'desktop' | 'mobile') => ({ ...recOf(said[mode]), items: isRecord(layouts[mode]) ? layouts[mode].items : [] });
   const { items: _i, trash: _t, timeline: _l, view: _v, boards: _b, connections: _c, title: _n, tour: _o, audioOrder: _a, layouts: _y, thumb: _h, comments: _m, ...rest } = look;
   keep(at, { ...doc, ...rest, layouts: { desktop: one('desktop'), mobile: one('mobile') } });
   read.delete(at);

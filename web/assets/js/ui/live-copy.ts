@@ -28,7 +28,7 @@ export async function takeCopy(guest: ReturnType<typeof joinBoard>, how: Take): 
     const missing = await guest.need(need, () => job.step(++came, need.length));
     const title = str(doc.title) || 'Untitled board', thumb = await boardThumb().catch(() => null);
     // SAFETY: serializeBoard()'s own document, off the owner's machine; the packer checks its files and ids.
-    const { blob } = await packBoard({ ...doc, title } as unknown as PackedBoard, { thumb, allowMissing: missing > 0 });
+    const { blob } = await packBoard({ ...doc, title } as Record<string, unknown> & PackedBoard, { thumb, allowMissing: missing > 0 });
     const file = new File([blob], fileNameFor(title), { type: MIME });
     if (how === 'save') saved = await fileCopy(blob, title, thumb, saved);
     else if (how === 'duplicate') await fileCopy(blob, `${title} copy`, thumb);

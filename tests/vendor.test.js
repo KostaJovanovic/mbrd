@@ -18,6 +18,7 @@ import { ORT_VERSION, MODEL_NAME } from '../web/assets/js/canvas/matte.ts';
 import { OCCT_DIR, OCCT_VERSION, WORKER_URL as OCCT_WORKER } from '../web/assets/js/mesh/occt.ts';
 import { LIBRAW_VERSION, WORKER_URL as LIBRAW_WORKER } from '../web/assets/js/optimize/demosaic.ts';
 import { KATEX_VERSION } from '../web/assets/js/ui/math.ts';
+import { YJS_VERSION } from '../web/assets/js/live/yjs.ts';
 
 const VENDOR = join(WEB, 'assets', 'vendor');
 const vendor = (rel) => join(VENDOR, ...rel.split('/'));
@@ -33,6 +34,14 @@ const source = (rel) => join(JS, ...rel.split('/'));
  * contains, which app.js must not; `named` one the bundle must.
  */
 const VENDORS = [
+  {
+    name: 'Yjs', dirs: ['yjs'], version: YJS_VERSION, credit: 'Yjs',
+    files: { 'yjs/yjs.mjs': 60_000, 'yjs/LICENSE.txt': 0 },
+    carries: ['yjs/yjs.mjs'],
+    licences: { 'yjs/LICENSE.txt': [/MIT License/, /lib0/] },
+    loaders: { 'live/yjs.ts': './assets/vendor/yjs/' },
+    bundled: 'Yjs was already imported', named: 'assets/vendor/yjs/',
+  },
   {
     name: 'pdf.js', dirs: ['pdfjs'], version: PDF_VERSION, credit: 'pdf.js',
     files: { 'pdfjs/pdf.min.mjs': 100_000, 'pdfjs/pdf.worker.min.mjs': 500_000, 'pdfjs/LICENSE.txt': 0 },

@@ -18,6 +18,10 @@ import { isItself, itself } from './files.ts';
 import { here, startFeed } from './feed.ts';
 import type { Feed } from './feed.ts';
 import { landGlides } from './glide.ts';
+import { setTextShare } from '../canvas/shared-text.ts';
+import { startTexts } from './texts.ts';
+import type { Texts } from './texts.ts';
+import { loadYjs } from './yjs.ts';
 import { layAgain, layBoard, layBoards, seeLive } from './lay.ts';
 import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
@@ -133,6 +137,18 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   };
   // Messages of this guest's that the owner has not answered, by their id.
   const unheard = new Map<string, { thread: string, said: Said }>();
+  // Texts open together. Nothing of one is written on its card from here.
+  let texts: Texts | null = null, everyone: Person[] = [];
+  loadYjs().then(Y => {
+    if (over) return;
+    texts = startTexts(Y, { say, people: () => everyone, me: () => you });
+    setTextShare((id, kind, now, ev) => {
+      if (!link || role !== 'edit' || kind !== 'note') return null;
+      // Its card first, if it was only just made.
+      feed?.now();
+      return texts!.open(here(), id, kind, now, ev);
+    });
+  }).catch(err => console.warn('[mbrd] typing together is off, as its library did not load:', err));
   const follow = () => {
     feed ??= startFeed({
       edit(at, delta) {
@@ -161,6 +177,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       pending.clear();
       waiting.clear();
       layBoard(doc);
+      texts?.again();
     } else {
       if (to) putChild(to, doc); else putTop(doc);
       layBoards(faces);
@@ -253,9 +270,10 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         role = said.role === 'edit' ? 'edit' : 'look';
         if (role === 'edit') setApart(layAgain, landGlides);
         on.role(role, str(said.by));
-        on.people(readPeople(said.people), you);
+        on.people(everyone = readPeople(said.people), you);
         break;
-      case 'people': on.people(readPeople(said.people), you); break;
+      case 'people': on.people(everyone = readPeople(said.people), you); break;
+      case 'text': texts?.heard(said); break;
       case 'board': if (isRecord(said.doc)) arrive(str(said.at), said.doc); break;
       // One for the board just left is not missed: it is sent whole on the way back.
       case 'edit': if (said.at === here() && isRecord(said.delta)) feed?.lay(said.delta, keep()); break;
@@ -345,6 +363,8 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     feed?.now();
     over = true;
     feed?.stop();
+    setTextShare(null);
+    texts?.stop();
     for (const off of offs) off();
     clearTimeout(knocking);
     clearTimeout(landing);

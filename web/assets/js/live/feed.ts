@@ -57,6 +57,7 @@ function shown(): Snap {
 /** Everything of a board but its cards. */
 export function lookOf(doc: BoardDoc): Record<string, unknown> {
   const { items: _i, trash: _t, timeline: _l, view: _v, connections: _c, title: _n, tour: _o, audioOrder: _a, boards: _b, thumb: _h, comments: _k, layouts, ...look } = doc;
+  // SAFETY: a board's own document, whose layouts normalizeBoard() makes.
   const both = layouts as Record<'desktop' | 'mobile', Record<string, unknown>> | undefined;
   const { items: _d, ...desktop } = both?.desktop ?? {}, { items: _m, ...mobile } = both?.mobile ?? {};
   return { ...look, layouts: { desktop, mobile } };

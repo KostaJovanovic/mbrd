@@ -49,9 +49,7 @@ export function orderOf(delta: unknown, section: 'items' | 'trash'): string[] | 
 export function restOf(delta: unknown, field: 'title' | 'connections'): { from: unknown, to: unknown } | null {
   const pair = isRecord(delta) && isRecord(delta.rest) ? delta.rest[field] : null;
   if (!Array.isArray(pair)) return null;
-  const read = (text: unknown): unknown => { try { return JSON.parse(String(text)); } catch { return undefined; } };
-  const to = read(pair[1]);
-  return to === undefined ? null : { from: read(pair[0]), to };
+  try { return { from: JSON.parse(String(pair[0])), to: JSON.parse(String(pair[1])) }; } catch { return null; }
 }
 
 /** The fields that differ, those of `meta` one by one as `meta.name`. */
@@ -68,8 +66,13 @@ export function fieldsOf(from: Rec, to: Rec, derived = true): string[] {
   return out;
 }
 
-export const fieldAt = (rec: Rec, field: string): unknown => (field.startsWith('meta.')
-  ? (isRecord(rec.meta) ? rec.meta[field.slice(5)] : undefined) : rec[field]);
+/** What a card's text may hold under a name. */
+type Json = string | number | boolean | object | null | undefined;
+export function fieldAt(rec: Rec, field: string): Json {
+  const from = field.startsWith('meta.') ? rec.meta : rec;
+  // SAFETY: a card here was read with JSON.parse, or goes out through JSON.stringify.
+  return (isRecord(from) ? from[field.replace(/^meta\./, '')] : undefined) as Json;
+}
 
 /** Write one field in place; undefined takes it away. */
 export function putField(rec: Rec, field: string, value: unknown) {

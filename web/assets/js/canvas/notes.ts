@@ -16,10 +16,12 @@ import { linkURL } from './links.ts';
 import {
   flattenNoteRich, buildNoteLine, normalizeRun, tidyRuns, styleOf, styleAt, locate, cutRuns,
   sliceLines, deleteRange, insertLines, restyle, withPending, linesLength, linesRich, linesMarkdown,
-  normalizeNoteRich, NOTE_ALIGNS, NOTE_FONT_KEYS, NOTE_WASHES, NOTE_BLANK,
+  normalizeNoteRich, linesFlat, flatLines, flatAlign, NOTE_ALIGNS, NOTE_FONT_KEYS, NOTE_WASHES, NOTE_BLANK,
 } from './note-model.ts';
 import type { NoteAlign, NoteFont, NoteWash, NoteStyle, NoteLines, NoteRichInput } from './note-model.ts';
 import type { Item } from '../board-model.ts';
+import { paintCarets, shareText } from './shared-text.ts';
+import type { Caret, SharedText } from './shared-text.ts';
 
 /** Injected menu opener (layering); unwired, the control is inert. */
 export type NoteMenu = (
@@ -581,8 +583,24 @@ export function editNote(
   };
 
   const afterEdit = () => {
+    tellShared();
     syncKinds(); growNote(id); refreshCount(); reflectNow(); placeToolbar();
     outgrown();
+  };
+  /** The same note open on other machines, while the board is (shared-text.ts). */
+  let shared: SharedText | null = null;
+  function tellShared() {
+    if (!shared) return;
+    const { lines, sel } = read();
+    shared.edit(linesFlat(lines, align), sel?.end ?? Infinity);
+  }
+  let theirs: readonly Caret[] = [];
+  const paintTheirs = () => {
+    if (wrap.parentElement) paintCarets(wrap.parentElement, theirs, pos => {
+      const [at, off] = pointAt(wrap, pos), r = document.createRange();
+      r.setStart(at, off);
+      return r.getClientRects()[0] ?? (at instanceof Element ? at : at.parentElement)?.getBoundingClientRect() ?? null;
+    });
   };
 
   /**
@@ -592,7 +610,8 @@ export function editNote(
    * mid-word in an IME, and not for an old note merely opened over the limit.
    */
   const outgrown = () => {
-    if (!overflow || composing || done) return;
+    // Not under somebody else who is writing in it: once everybody has left (finish()).
+    if (!overflow || composing || done || shared) return;
     const { lines, sel } = read();
     if (linesLength(lines) <= NOTE_SHEET_MAX || linesMarkdown(lines) === openedAs) return;
     const { li, off } = locate(lines, sel?.end ?? linesLength(lines));
@@ -702,6 +721,7 @@ export function editNote(
   // since the browser's version leaves markup behind.
   const onBeforeInput = (e: InputEvent) => {
     const t = e.inputType;
+    if (shared && t.startsWith('history')) { e.preventDefault(); if (t === 'historyRedo') shared.redo(); else shared.undo(); return; }
     // No bold/italic of the browser's own; a drag-drop into the sheet is not a paste.
     if (t.startsWith('format') || t === 'insertFromDrop' || t === 'deleteByDrag') { e.preventDefault(); return; }
     if (e.isComposing || composing) return;
@@ -782,11 +802,11 @@ export function editNote(
   const onInput = (e: Event) => {
     // Mid-word in an IME the column is the IME's, but the sheet still grows
     // under it: a word wrapping onto a new line would otherwise scroll it.
-    if (composing || (e instanceof InputEvent && e.isComposing)) { growNote(id); return; }
+    if (composing || (e instanceof InputEvent && e.isComposing)) { tellShared(); growNote(id); return; }
     settle();
   };
-  const onCompStart = () => { composing = true; };
-  const onCompEnd = () => { composing = false; settle(); };
+  const onCompStart = () => { composing = true; shared?.hold(true); };
+  const onCompEnd = () => { composing = false; settle(); shared?.hold(false); };
 
   const onKey = (e: KeyboardEvent) => {
     e.stopPropagation();                  // the canvas must not see Delete/space
@@ -795,6 +815,9 @@ export function editNote(
     // surface answers it by discarding rather than by committing.
     if (e.key === 'Escape') { if (!surface) { markClosed(e); finish(); } return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const undoes = e.key.toLowerCase() === 'z', redoes = e.key.toLowerCase() === 'y' || (undoes && e.shiftKey);
+    // One's own typing alone: the browser would take back what others wrote.
+    if (shared && (undoes || redoes)) { e.preventDefault(); if (redoes) shared.redo(); else shared.undo(); return; }
     if (e.key.toLowerCase() === 'b' && !e.shiftKey) { e.preventDefault(); toggleTitle(); }
   };
 
@@ -861,6 +884,8 @@ export function editNote(
       span.remove();
     }
     reflectNow();
+    const { sel } = shared ? read() : { sel: null };
+    if (sel) shared?.caret(sel.start, sel.end);
   };
 
   const regrow = () => { if (!done) growNote(id); };
@@ -873,12 +898,35 @@ export function editNote(
   let kept: ReturnType<typeof lastCommand> = null;
   /** The words so far into the note, the writing going on. */
   function keep() {
-    if (done) return;
+    // Shared, it is on the card a moment after each letter.
+    if (done || shared) return;
     takeBack(kept);
     const rich = linesRich(read().lines.map(l => tidyRuns(l)), align);
     const was = lastCommand();
     asOneStep('Edit note', () => setNoteContent(id, rich, flattenNoteRich(rich)));
     kept = lastCommand() === was ? null : lastCommand();
+  }
+  /**
+   * Leaving a note that is open on other machines too. The owner's machine has
+   * put it on the card letter by letter. Written here alone, it is one edit of
+   * this person's after all, from what it said when opened: true, and finish() goes on.
+   */
+  function finishShared(line: SharedText, lines: NoteLines, discard: boolean): boolean {
+    line.edit(linesFlat(lines, align), Infinity);
+    const sole = !line.along, last = !line.others;
+    const now = line.close(discard);
+    const it = byId(id);
+    if (sole && it) {
+      it.meta = { ...it.meta, text: wasOn.text, ...(wasOn.rich ? { rich: wasOn.rich } : null) };
+      if (!wasOn.rich) delete it.meta.rich;
+      it.name = wasOn.name;
+      return true;
+    }
+    if (last && !discard && now.text.length > NOTE_SHEET_MAX) return true;
+    endTyping(id);
+    growNote(id);
+    onDone?.(discard ? null : now.text, false);
+    return false;
   }
   function finish(discard = false, open?: NoteOpen) {
     if (done) return;
@@ -892,6 +940,7 @@ export function editNote(
     counter.remove();
     toolbar.el.remove();
     const lines = read().lines.map(l => tidyRuns(l));
+    if (shared && !finishShared(shared, lines, discard)) return;
     if (discard) {
       // The column was written in place, and the next edit reads it.
       align = alignWas;
@@ -944,6 +993,18 @@ export function editNote(
   const opened = read().lines;
   const openedAs = linesMarkdown(opened);
   lastStyle = styleAt(opened, linesLength(opened));
+  const wasOn = { text: byId(id)?.meta.text, rich: byId(id)?.meta.rich, name: byId(id)?.name ?? '' };
+  shared = shareText(id, 'note', linesFlat(opened, align), {
+    take(now, move, at) {
+      if (done) return;
+      const { sel } = read();
+      align = flatAlign(now);
+      render(flatLines(now));
+      if (sel) place(at ?? move(sel.start), at ?? move(sel.end));
+      syncKinds(); growNote(id); refreshCount(); reflectNow(); placeToolbar();
+    },
+    carets(list) { theirs = list; paintTheirs(); },
+  });
   /** The caret to `pos` (a model position), or the end; clamped to the note. */
   const caretTo = (pos = Infinity) => {
     wrap.focus();

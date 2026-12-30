@@ -4,7 +4,7 @@
 
 import {
   board, bus, selection, removeItems, restoreItems, emptyTrash, select,
-  canEmpty, seeBinned, together, unseenBinned, whoAmI, restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
+  canEmpty, seeBinned, unseenBinned, whoAmI, restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
 } from '../state.ts';
 import { arrange } from '../arrange/arrangements.ts';
 import { capturePointerSafely, formatBytes, div, el, icon, markClosed, readToken, wasClosed } from '../util.ts';

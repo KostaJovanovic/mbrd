@@ -5,6 +5,7 @@
 
 import { NOTE_MAX } from '../state.ts';
 import { isRecord } from '../util.ts';
+import type { Flat } from './shared-text.ts';
 
 // meta.rich is the truth; meta.text is the Markdown fallback for search and
 // older readers.
@@ -262,6 +263,41 @@ export function linesRich(lines: NoteLines, align: NoteAlign): NoteRich {
 /** The note as Markdown, uncapped: a line that is all title gets `# `. */
 export const linesMarkdown = (lines: NoteLines) =>
   lines.map(l => (l.every(r => r.title) && lineLength(l) ? '# ' : '') + l.map(r => r.text).join('')).join('\n');
+
+const lookOf = (r: NoteStyle) => [r.title ? 1 : 0, r.font, r.size, r.wash ?? ''].join(' ');
+function styleFrom(look: string): NoteStyle {
+  const [title, font, size, wash] = look.split(' ');
+  return styleOf(normalizeRun({ title: title === '1', font, size: size ? Number(size) : 1, wash }, { title: false, font: 'sheet', size: 1 }));
+}
+
+/** The lines as characters with a look each, for a note several people are in
+ *  (shared-text.ts). A newline has the look of the line after it, which an empty
+ *  line has nowhere else to keep. */
+export function linesFlat(lines: NoteLines, align: NoteAlign): Flat {
+  const looks: string[] = [];
+  let text = '';
+  lines.forEach((runs, i) => {
+    if (i) { text += '\n'; looks.push(lookOf(runs[0])); }
+    for (const r of runs) { text += r.text; for (let n = 0; n < r.text.length; n++) looks.push(lookOf(r)); }
+  });
+  return { text, looks, align };
+}
+export function flatLines({ text, looks }: Flat): NoteLines {
+  const out: NoteLines = [];
+  let from = 0;
+  for (const line of text.split('\n')) {
+    const runs: NoteRun[] = [];
+    for (let i = 0; i < line.length; i++) {
+      const look = looks[from + i] ?? '';
+      if (i && look === looks[from + i - 1]) runs[runs.length - 1].text += line[i];
+      else runs.push({ ...styleFrom(look), text: line[i] });
+    }
+    out.push(tidyRuns(runs, styleFrom(looks[from - 1] ?? looks[0] ?? '')));
+    from += line.length + 1;
+  }
+  return out;
+}
+export const flatAlign = ({ align }: Flat): NoteAlign => (isAlign(align) ? align : 'left');
 
 /** Where `pos` falls: which line, and how far into it. Clamped to the note. */
 export function locate(lines: NoteLines, pos: number): { li: number, off: number } {

@@ -63,11 +63,20 @@ export type HostSays =
   /** All of them, when cards brought some. */
   | { t: 'comments', at: string, list: Thread[] }
   | { t: 'chat', lines: Line[] }
+  | TextSay
   | { t: 'beat' }
   /** Removed, or the owner stopped hosting. */
   | { t: 'out' } | { t: 'end' };
 
+/** About one text several people are in (texts.ts). `up` is a change of Yjs's as text,
+ *  `caret` where `who` is in it, null once they left. */
+export type TextSay = {
+  t: 'text', at: string, id: string, up?: string, open?: true, close?: true,
+  who?: string, caret?: { from: unknown, to: unknown } | null,
+};
+
 export type GuestSays =
+  | TextSay
   | { t: 'beat' } | { t: 'bye' }
   /** `label` once a change is whole: a drag is many of these and one step. */
   | { t: 'edit', n: number, at: string, delta: Delta, label?: string }

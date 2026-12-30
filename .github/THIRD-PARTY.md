@@ -99,8 +99,10 @@ nobody pays a megabyte of precache for a mode most people never open.
 | SlimSAM-77 (model weights, 8-bit) | `web/assets/vendor/slimsam/encoder.onnx`, `web/assets/vendor/slimsam/decoder.onnx` | https://github.com/czg1225/SlimSAM | Apache-2.0 | `web/assets/vendor/slimsam/LICENSE.txt` |
 | heic2any 0.0.4 (libheif, libde265) | `web/assets/vendor/heic2any/heic2any.min.js` | https://github.com/alexcorvi/heic2any, https://github.com/strukturag/libheif | MIT, LGPL-3.0 | `web/assets/vendor/heic2any/LICENSE.txt` |
 | KaTeX 0.19.0 | `web/assets/vendor/katex/katex.mjs`, `web/assets/vendor/katex/katex.min.css`, `web/assets/vendor/katex/fonts/*.woff2` | https://github.com/KaTeX/KaTeX | MIT | `web/assets/vendor/katex/LICENSE.txt` |
+| Yjs 13.6.33 (with lib0 0.2.121) | `web/assets/vendor/yjs/yjs.mjs` | https://github.com/yjs/yjs, https://github.com/dmonad/lib0 | MIT | `web/assets/vendor/yjs/LICENSE.txt` |
 
-Twelve vendored builds, none of them modified, each loaded only when a file or a
+Thirteen vendored builds, none of them modified (Yjs is its own module and
+lib0's in one file, by esbuild), each loaded only when a file or a
 command that needs it is used and none of them in `SHELL`.
 
 **onnxruntime-web** runs **u2netp**, the model behind the background remover,
