@@ -83,8 +83,6 @@ type MenuOpts = {
   anchor?: MenuAnchor;
   /** no entrance or exit - see .is-instant in menu.css */
   instant?: boolean;
-  /** along the foot of a phone, the width of the screen, not at its button */
-  sheet?: boolean;
   /** a field over the rows that narrows them - see openSearchMenu() */
   search?: SearchSpec;
 };
@@ -571,13 +569,13 @@ export function close() {
 /** Open a menu hung under an anchor element. `focus` false for hover (must not
  * steal keyboard from whatever is being typed). */
 export function openAnchored(rect: MenuAnchor, entries: MenuEntry[],
-  { label = 'Menu', focus = false, owner = null, instant = false, sheet = false }:
-    { label?: string, focus?: boolean, owner?: Element | null, instant?: boolean, sheet?: boolean } = {}) {
+  { label = 'Menu', focus = false, owner = null, instant = false }:
+    { label?: string, focus?: boolean, owner?: Element | null, instant?: boolean } = {}) {
   close();
   opener = focusedNow();
   // Set after close() which clears it — see menuOwner.
   menuOwner = owner;
-  render(entries, rect.left, rect.bottom, { anchor: rect, label, focus, instant, sheet });
+  render(entries, rect.left, rect.bottom, { anchor: rect, label, focus, instant });
 }
 
 /** Open the context menu. `mobile`: the Feed, no spatial rows. `touch`: a
@@ -1819,14 +1817,6 @@ function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: Me
     node.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
   }
   panelHost().append(node);
-  if (opts.sheet) {
-    // Its place is all in menu.css.
-    node.classList.add('is-sheet', 'is-above');
-    node.style.maxHeight = '';
-    node.style.visibility = '';
-    if (opts.focus !== false) node.focus({ preventScroll: true });
-    return;
-  }
   // Not getBoundingClientRect(): the entrance has already scaled that down.
   const { offsetWidth: width, offsetHeight: height } = node;
   let x, y;

@@ -313,6 +313,11 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   pictures unasked.
 
 - **Flowers in a pop-up never overlap its buttons**, still or while it moves.
+- **Few words in menus, questions and toasts**: a title and at most one short sentence, only for
+  what the button does not already say. No explanations.
+- **New glass buttons and panels take the size, corner (`--leaf`) and shadow of those beside them**,
+  at every Whimsy level, and what opens under one leaves a clear gap (12px at the top right).
+- **The padlock of a card locked for others shows only on hover**, or when selected by a finger.
 - **New motion looks like the motion already here, never a spring or a bounce of
   its own**: the `--dur-*` and `--ease*` tokens, `animMs()` (0 at Light), fades
   alone under reduced motion. What grows or slides takes `--ease`, which never

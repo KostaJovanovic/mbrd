@@ -88,15 +88,15 @@
   z-index: var(--z-chrome);
   top: var(--people-y);
   /* The chat has the corner. */
-  right: calc(var(--people-x) + 50px);
+  right: calc(var(--people-x) + var(--chrome-button-w) + 8px);
   display: flex;
   box-sizing: border-box;
   align-items: center;
   gap: 4px;
-  height: 42px;
+  height: var(--chrome-button-h);
   padding: 0 7px;
   border: var(--hairline) solid var(--panel-edge);
-  border-radius: 21px;
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
   color: var(--ink-2);
@@ -108,6 +108,8 @@
 @media (hover: hover) {
   #people:hover { background: var(--paper-2); }
 }
+/* Its panel is open: as a tool on the toolbar whose menu is down. */
+#chat-btn[aria-expanded="true"] { background: var(--paper-2); }
 #people:active { background: var(--paper-3); }
 .live-more { padding: 0 6px 0 3px; }
 
@@ -116,13 +118,13 @@
 #live-side {
   position: fixed;
   z-index: var(--z-status);
-  top: calc(var(--people-y) + 50px);
+  top: calc(var(--people-y) + var(--chrome-button-h) + 12px);
   right: var(--people-x);
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(312px, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--people-y) - 66px - max(env(safe-area-inset-bottom), var(--dock)));
+  max-height: calc(100dvh - var(--people-y) - var(--chrome-button-h) - 28px - max(env(safe-area-inset-bottom), var(--dock)));
   pointer-events: none;
 }
 #live-side > * { pointer-events: auto; }
@@ -150,12 +152,11 @@
   align-items: center;
   gap: 8px;
   min-height: 42px;
-  padding: 0 14px;
+  padding: 0 18px;
   border: 0;
   background: none;
   color: var(--ink-2);
   font: inherit;
-  font-size: var(--t-small);
   text-align: left;
   cursor: pointer;
 }
@@ -180,7 +181,7 @@
 }
 #live-door.is-folded .door-fold { grid-template-rows: 0fr; }
 .door-list { min-height: 0; overflow: hidden auto; }
-.door-row { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 14px; }
+.door-row { display: flex; align-items: center; gap: 8px; padding: 0 14px 14px 18px; }
 .door-name { flex: 1; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .door-row .ask-row { flex: none; flex-wrap: nowrap; }
 /* A file: what it is called and how big, whole, and the answers under it. */
@@ -191,7 +192,8 @@
 .ctx-person {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* The names stand over the words of the rows under them. */
+  gap: 4px;
   min-height: var(--row-h);
   padding-left: 8px;
   color: var(--ink);
@@ -209,20 +211,6 @@
 .ctx-person .ctx-end { display: block; width: auto; min-height: 0; padding: 4px 8px; color: var(--ink-2); }
 #ctx-menu[aria-label="People on this board"] { min-width: 272px; }
 
-/* A menu along the foot of a phone (placeRoot() in ui/menu.ts). */
-#ctx-menu.is-sheet {
-  right: calc(8px + env(safe-area-inset-right));
-  bottom: calc(8px + env(safe-area-inset-bottom));
-  left: calc(8px + env(safe-area-inset-left));
-}
-#ctx-menu.is-sheet .ctx-rows { padding: 8px; }
-/* Off the scale: a sheet is read at arm's length, like the phone's own. */
-#ctx-menu.is-sheet :is(.ctx-person, .ctx-item) { min-height: 48px; font-size: 16px; }
-#ctx-menu.is-sheet .ctx-item { gap: 12px; }
-#ctx-menu.is-sheet .ctx-item .ico { width: 20px; height: 20px; }
-#ctx-menu.is-sheet .ctx-person { gap: 12px; }
-#ctx-menu.is-sheet .live-face { width: 28px; height: 28px; font-size: var(--t-small); }
-
 /* In the Feed beside its pen, which has the corner. */
 @media (min-width: 701px) {
   #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-side, #chat-btn) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
@@ -230,11 +218,11 @@
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
   :is(#people, #live-side, #chat-btn) {
-    --people-y: calc(66px + env(safe-area-inset-top));
+    --people-y: calc(12px + var(--chrome-button-h) + 8px + env(safe-area-inset-top));
     --people-x: calc(12px + env(safe-area-inset-right));
   }
   /* The ruler had that place, and goes under it. */
-  :root.has-people #scale-bar { margin-top: 48px; }
+  :root.has-people #scale-bar { margin-top: calc(var(--chrome-button-h) + 8px); }
 }
 
 /* With the modes that put the furniture away, and under an open panel. */
@@ -277,7 +265,7 @@
   bottom: 100%;
   left: 0;
   padding: 1px 5px;
-  border-radius: 4px 4px 4px 0;
+  border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0;
   background: var(--live);
   color: #fff;
   font: 600 var(--t-tiny)/1.35 var(--font-body);

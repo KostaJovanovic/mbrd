@@ -45,18 +45,18 @@ function leave() {
   location.reload();
 }
 
-const SHUT = 'Whoever added that card locked it';
+const SHUT = 'Locked by whoever added it';
 
 const WAITS: Partial<Record<GuestState, [title: string, body: string]>> = {
-  away: ['Waiting for the owner', 'They are not hosting this board now. This page joins by itself when they are.'],
-  asked: ['Waiting to be let in', 'The owner has been asked.'],
-  coming: ['Joining', 'Connecting to the owner.'],
+  away: ['Waiting for the owner', 'You join when they start hosting.'],
+  asked: ['Waiting to be let in', ''],
+  coming: ['Joining', ''],
 };
 const ENDS: Partial<Record<GuestState, [title: string, body: string]>> = {
-  refused: ['You were not let in', 'The owner said no this time.'],
-  removed: ['You have left the board', 'The owner took you off it.'],
-  old: ['The two copies of mbrd differ', 'Yours and the owner’s are not the same version. Reload this page, and ask them to update theirs.'],
-  blocked: ['The connection was blocked', 'One of the two networks does not let you reach each other. Another network, or a phone’s hotspot, may.'],
+  refused: ['You were not let in', ''],
+  removed: ['The owner removed you', ''],
+  old: ['Different versions of mbrd', 'Reload this page. If that does not help, the owner has to update.'],
+  blocked: ['The connection was blocked', 'Try another network, or a phone’s hotspot.'],
 };
 
 /** The same link in the app, where there is one that takes it (desktop/argv.mts,
@@ -76,7 +76,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
   addEventListener('hashchange', () => location.reload());
   const link = readJoin(location.hash);
   if (!link || !canMeet()) {
-    await ask({ title: 'This link does not work here', body: link ? 'This browser cannot open a board with other people.' : 'Part of it is missing. Ask for it again.', go: 'OK', cancel: '', danger: false });
+    await ask({ title: 'This link does not work', body: link ? 'This browser cannot open it.' : 'Part of it is missing.', go: 'OK', cancel: '', danger: false });
     leave();
     return;
   }
@@ -99,7 +99,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
     if (box) {
       const at = document.getElementById('ask-title'), under = document.getElementById('ask-body');
       if (at) at.textContent = title;
-      if (under) under.textContent = body;
+      if (under) { under.textContent = body; under.hidden = !body; }
       return;
     }
     const mineNow = box = new AbortController();
@@ -145,8 +145,8 @@ export async function startGuest(vp: Viewport): Promise<void> {
       // Nobody else is here until the line is back.
       if (myself.length && (state === 'lost' || state === 'ended')) paint(myself, myself[0].id);
       if (waits) wait(waits);
-      else if (state === 'lost') say('The connection dropped. Waiting for it to come back');
-      else if (state === 'ended') say('The owner stopped hosting. This stays up until you leave');
+      else if (state === 'lost') say('Connection lost. Reconnecting');
+      else if (state === 'ended') say('The owner stopped hosting');
       else if (ends) {
         shut();
         say('');
@@ -164,8 +164,8 @@ export async function startGuest(vp: Viewport): Promise<void> {
     role(role, by) { edits = role === 'edit'; setMe(by); allow(); },
     refused() { toast(SHUT); },
     big(file, said) {
-      toast(said === 'asked' ? `${file} is over ${formatBytes(BIG_FILE)}, so the owner has been asked. Nobody else sees it yet`
-        : said === 'yes' ? `The owner let ${file} in` : `The owner did not want ${file}`);
+      toast(said === 'asked' ? `${file} is over ${formatBytes(BIG_FILE)}, so the owner has been asked`
+        : said === 'yes' ? `${file} was allowed` : `${file} was denied`);
     },
     people(list, me) {
       myself = list.filter(p => p.id === me);
@@ -196,7 +196,7 @@ async function fetched(guest: ReturnType<typeof joinBoard>, hash: string, name: 
   const job = busy(`Getting ${name || 'the file'}`);
   try {
     if (!(await guest.need([hash]))) return true;
-    toast('The owner’s copy of that file could not be reached', 'error');
+    toast('Could not get that file', 'error');
     return false;
   } finally { job.end(); }
 }

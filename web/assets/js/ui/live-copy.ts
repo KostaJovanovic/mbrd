@@ -22,7 +22,7 @@ export async function takeCopy(guest: ReturnType<typeof joinBoard>, how: Take): 
   const job = busy('Getting the board');
   try {
     const doc = await guest.copy();
-    if (!doc) { toast('The owner cannot be reached now', 'error'); return; }
+    if (!doc) { toast('The owner cannot be reached', 'error'); return; }
     const need = [...boardHashes(doc)].filter(hash => !guest.has(hash));
     let came = 0;
     const missing = await guest.need(need, () => job.step(++came, need.length));
@@ -34,8 +34,8 @@ export async function takeCopy(guest: ReturnType<typeof joinBoard>, how: Take): 
     else if (how === 'duplicate') await fileCopy(blob, `${title} copy`, thumb);
     else if (how === 'share' && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title });
     else await saveBlob(blob, file.name);
-    if (missing) toast(`${missing} ${missing === 1 ? 'file' : 'files'} did not come, and ${missing === 1 ? 'is' : 'are'} not in your copy`, 'error');
-    else if (how === 'save' || how === 'duplicate') toast(how === 'save' ? 'Saved to your boards' : `Made ${title} copy, in your boards`);
+    if (missing) toast(`${missing} ${missing === 1 ? 'file is' : 'files are'} missing from your copy`, 'error');
+    else if (how === 'save' || how === 'duplicate') toast('Saved to your boards');
   } catch (err) {
     if (isAbort(err)) return;
     reportCaught(err, 'keeping a copy of the board');

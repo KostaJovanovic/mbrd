@@ -63,7 +63,7 @@
 /* --leaf (20px) falls short of round on the 42-45px glass buttons. A new glass
    control joins this list. */
 :root[data-whimsy="0"] :is(#menu-btn, #mobile-header-edit-btn, #mobile-find-btn,
-  #drawer-btn, #history-ctl, #zoom-ctl, #toolbar, #toolbar-tools) {
+  #drawer-btn, #history-ctl, #zoom-ctl, #people, #chat-btn, #toolbar, #toolbar-tools) {
   border-radius: var(--radius-pill);
 }
 /* And what is set inside the bars follows them (chrome.css). */

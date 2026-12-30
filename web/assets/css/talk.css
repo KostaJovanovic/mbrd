@@ -66,30 +66,13 @@
   left: 0;
   max-height: min(420px, calc(100dvh - 24px));
 }
-#talk { flex: 0 1 auto; min-height: 0; max-height: min(560px, 100%); }
+#talk { animation: rise-plain var(--dur-base) var(--ease); flex: 0 1 auto; min-height: 0; max-height: min(560px, 100%); }
 
-.talk-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  min-height: 42px;
-  padding: 4px 6px 0 14px;
-}
-.talk-head h2 {
-  flex: 1;
-  overflow: hidden;
-  min-width: 0;
-  margin: 0;
-  color: var(--ink-2);
-  font: inherit;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* The head is every sheet's (.sheet-head, sidebar.css). */
+.talk-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk-head h2[hidden] { display: none; }
 .talk-head .sheet-btn[hidden] { display: none; }
-.talk-head .sheet-btn { border-radius: var(--row-r); }
-.talk-head .sheet-btn[aria-pressed="true"] { color: var(--ink); background: var(--paper-2); }
+.talk-head .sheet-btn[aria-pressed="true"] { color: var(--ink); background: var(--paper-3); }
 .talk-tabs { display: flex; flex: 1; gap: 4px; margin-left: -8px; }
 .talk-tabs[hidden] { display: none; }
 .talk-tabs button {
@@ -101,10 +84,10 @@
   font: inherit;
   cursor: pointer;
 }
-.talk-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
-@media (hover: hover) { .talk-tabs button:hover { background: var(--paper-2); } }
+.talk-tabs button[aria-selected="true"] { color: var(--ink); background: var(--paper-3); }
+@media (hover: hover) { .talk-tabs button:not([aria-selected="true"]):hover { background: var(--paper-2); } }
 .talk-tabs button:focus-visible, .talk-row:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: -2px; }
-.talk-empty { margin: 0; padding: 4px 14px 14px; color: var(--ink-3); }
+.talk-empty { margin: 0; padding: 4px 18px 14px; color: var(--ink-3); }
 .talk-empty[hidden] { display: none; }
 
 /* ── Messages ─────────────────────────────────────────── */
@@ -113,7 +96,7 @@
   overflow: hidden auto;
   min-height: 0;
   margin: 0;
-  padding: 4px 14px 12px;
+  padding: 4px 18px 14px;
   list-style: none;
   overscroll-behavior: contain;
 }
@@ -151,7 +134,7 @@
   flex: none;
   align-items: flex-end;
   gap: 4px;
-  margin: 0 8px 8px;
+  margin: 0 14px 14px;
   border: var(--hairline) solid transparent;
   border-radius: var(--ctl-radius);
   background: var(--paper-2);
@@ -190,7 +173,7 @@
 .msg-field button .ico { width: 15px; height: 15px; }
 
 /* ── The list ─────────────────────────────────────────── */
-.talk-all { padding: 0 6px 8px; }
+.talk-all { padding: 0 10px 14px; }
 .talk-all h3 { margin: 8px 8px 4px; color: var(--ink-3); font: inherit; font-size: var(--t-small); }
 .talk-row {
   display: flex;
@@ -222,20 +205,23 @@
   display: none;
   box-sizing: border-box;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: var(--chrome-button-w);
+  height: var(--chrome-button-h);
   padding: 0;
   border: var(--hairline) solid var(--panel-edge);
-  border-radius: 50%;
+  border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
 }
 :root.has-chat #chat-btn { display: grid; }
-#chat-btn .ico { width: 18px; height: 18px; }
-@media (hover: hover) { #chat-btn:hover { background: var(--paper-2); } }
+#chat-btn .ico { transition: transform var(--dur-base) var(--ease-back); }
+@media (hover: hover) {
+  #chat-btn:hover { background: var(--paper-2); color: var(--ink); }
+  #chat-btn:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
+}
 #chat-btn:active { background: var(--paper-3); }
 #chat-btn span {
   position: absolute;
@@ -268,6 +254,5 @@
   }
   #comment-box { top: auto; left: calc(8px + env(safe-area-inset-left)); max-height: 50dvh; }
   #talk { max-height: 60dvh; }
-  .talk-head { min-height: 48px; }
   .talk-head .sheet-btn { width: 44px; height: 44px; }
 }

@@ -243,7 +243,9 @@
 /* At the other top corner, clear of the anchor. */
 .item-shut { right: auto; left: -15px; translate: calc(-1 * var(--out)) calc(-1 * var(--out)); }
 .item-shut:disabled { cursor: default; }
-.item:is(.is-selected, :hover) > .item-shut { display: grid; }
+.item:hover > .item-shut { display: grid; }
+/* A finger has no hover. */
+@media (hover: none) { .item.is-selected > .item-shut { display: grid; } }
 .item-badge .ico { width: 62%; height: 62%; }
 .item-pin { color: var(--select); }
 .item[data-locked]:is(.is-selected, :hover) > .item-locked,

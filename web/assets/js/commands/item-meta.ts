@@ -118,7 +118,7 @@ export function itemMetaCommands() {
     canUnshut: () => shuttable(selection).some(i => i.meta.lock),
     shutSelection: (on: boolean) => {
       setItemsShut([...selection], on);
-      toast(on ? 'Locked. Other people cannot move, change or delete it' : 'Unlocked for everybody');
+      toast(on ? 'Locked for others' : 'Unlocked for others');
     },
 
     canTag: () => taggable().length > 0,

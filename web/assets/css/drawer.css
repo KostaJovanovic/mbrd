@@ -72,16 +72,16 @@
 #drawer-btn.has-news::after {
   content: "!";
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 16px;
-  height: 16px;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--danger);
   color: var(--paper-card);
   font-size: var(--t-tiny);
-  font-weight: 700;
-  line-height: 16px;
+  font-weight: 600;
+  line-height: 18px;
   text-align: center;
 }
 
@@ -325,8 +325,8 @@
 .drawer-who {
   max-width: 100%;
   overflow: hidden;
-  font-size: var(--t-small);
-  color: var(--ink-2);
+  font-size: var(--t-tiny);
+  color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

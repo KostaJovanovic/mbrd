@@ -67,7 +67,7 @@ export function initLiveHost(viewport: Viewport) {
       void currentBoardId().then(id => {
         if (hosting !== mine) return;
         if (id === boardId) mine.again();
-        else stopHosting('Another board is open, so hosting stopped');
+        else stopHosting('Hosting stopped');
       });
     });
   });
@@ -92,7 +92,7 @@ async function mayLeave(): Promise<boolean> {
   const who = others(hosting);
   return await ask({
     title: 'Stop hosting?',
-    body: `${who ? `This disconnects ${who}.` : 'Nobody can join until you host again.'} The link stays the same.`,
+    body: who ? `This disconnects ${who}.` : 'Nobody can join until you host again.',
     go: 'Stop hosting', danger: false,
   }) === 'go';
 }
@@ -127,7 +127,7 @@ async function stopPressed() {
 async function removeAsked(from: Hosting, id: string) {
   const name = from.people().find(p => p.id === id)?.name;
   if (!name) return;
-  const answer = await ask({ title: `Remove ${name}?`, body: 'They have to be let in again to come back.', go: 'Remove', danger: false });
+  const answer = await ask({ title: `Remove ${name}?`, go: 'Remove', danger: false });
   if (answer === 'go' && hosting === from) from.remove(id);
 }
 
@@ -163,11 +163,11 @@ async function begin() {
     changed: paint,
     pointer: at => pointers.at(at),
     chat: hearChat,
-    big: (who, file, size, signal) => question(who.name, signal, { color: who.color, says: `wants to add ${file}, ${formatBytes(size)}` }),
+    big: (who, file, size, signal) => question(who.name, signal, { color: who.color, says: `${file}, ${formatBytes(size)}` }),
     worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
     picked: (who, ids) => pointers.picked(who, ids),
     keep,
-    replaced: () => stopHosting('This board is hosted from somewhere else now'),
+    replaced: () => stopHosting('Hosted from somewhere else now'),
   });
   const mine = hosting;
   freshCode(mine);
@@ -240,19 +240,19 @@ async function copyCode() {
 
 /** Somebody else's board, from the code its owner reads out. This board is saved first. */
 async function joinWithCode() {
-  let typed = '', body = 'The owner of the board has it, next to their link.';
+  let typed = '', body = '';
   for (;;) {
     typed = await ask({ title: 'Join with a code', body, go: 'Join', field: { value: typed, placeholder: 'K7QM-4TXB', maxLength: 20, capitals: true, tidy: tidyCode } }) ?? '';
     if (!typed) return;
     const wanted = readCode(typed);
-    if (!wanted) { body = 'A code is eight letters and numbers. There is no 0, 1, O or I in it.'; continue; }
+    if (!wanted) { body = 'That is not a code. One looks like K7QM-4TXB.'; continue; }
     const looking = new AbortController(), found = new AbortController();
     void ask({ title: 'Looking for the board', go: '', signal: found.signal }).then(() => looking.abort());
     const answer = await findCode(wanted, looking.signal);
     if (looking.signal.aborted) return;
     found.abort();
-    if (answer === 'none') { body = 'Nobody is hosting with that code now. A new one is made each time.'; continue; }
-    if (answer === 'offline') { body = 'There was no answer. Check the connection and try again.'; continue; }
+    if (answer === 'none') { body = 'Nobody is hosting with that code.'; continue; }
+    if (answer === 'offline') { body = 'No answer. Check your connection.'; continue; }
     await goJoin(answer.link);
     return;
   }
@@ -260,7 +260,7 @@ async function joinWithCode() {
 
 /** To somebody else's board, with this one saved. */
 async function goJoin(link: string): Promise<boolean> {
-  if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so you have not left it', 'error'); return false; }
+  if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so it stays open', 'error'); return false; }
   // Not location.hash: a phone's browser takes that for Back (webBack(), platform.ts) and undoes it.
   history.replaceState(null, '', homePath() + link);
   location.reload();
@@ -275,7 +275,7 @@ export async function joinByLink(link: string) {
 async function newLink(from: Hosting) {
   const answer = await ask({
     title: 'Make a new link?',
-    body: 'The old one and its code stop working, and everybody has to be let in again. People on the board now can stay.',
+    body: 'The old link and code stop working. Everybody here stays.',
     go: 'New link', danger: false,
   });
   if (answer !== 'go' || hosting !== from) return;

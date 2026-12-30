@@ -3,7 +3,6 @@
 // the sidebar, which is the way in while nobody hosts. For a guest as well.
 
 import { el } from '../util.ts';
-import { onNarrowScreen } from '../canvas/viewport.ts';
 import type { Person } from '../live/protocol.ts';
 import { circle, close, menuButton, openAnchored } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
@@ -11,6 +10,8 @@ import type { MenuEntry } from './menu.ts';
 /** Circles before the rest are a number. */
 const MOST = 5;
 const LABEL = 'People on this board';
+/** Between the button and its menu, as under the rest of that corner (live.css). */
+const GAP = 12;
 
 export type PeopleRows = {
   /** What the owner can do to somebody, or nothing. */
@@ -41,8 +42,11 @@ export function initPeople(idle: () => MenuEntry[] = () => []) {
     from = at;
     const mid = { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 3, bottom: innerHeight / 3 };
     // The row is not on screen when the S box asked.
-    openAnchored(at.getClientRects().length ? at.getBoundingClientRect() : mid, entries(), {
-      label: rows ? LABEL : 'Collaborate', focus: true, owner: at, instant, sheet: onNarrowScreen(),
+    const { left, right, top, bottom } = at.getClientRects().length ? at.getBoundingClientRect() : mid;
+    // Level with the chat's button, which has the corner.
+    const corner = at === bar ? el('chat-btn')?.getBoundingClientRect().right : 0;
+    openAnchored({ left, right, top, bottom: bottom + GAP, ...(corner ? { bounds: { left: 0, right: corner } } : null) }, entries(), {
+      label: rows ? LABEL : 'Collaborate', focus: true, owner: at, instant,
     });
   };
   const isOpen = () => document.querySelector('#ctx-menu:not(.is-leaving)')?.getAttribute('aria-label') === LABEL;

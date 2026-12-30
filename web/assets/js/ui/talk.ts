@@ -73,10 +73,11 @@ function make() {
   node.id = 'talk';
   node.className = 'talk-panel';
   node.hidden = true;
-  head.className = 'talk-head';
+  head.className = 'sheet-head talk-head';
   tabs.className = 'talk-tabs';
   tabs.setAttribute('role', 'tablist');
   const title = document.createElement('h2');
+  title.className = 'sheet-title';
   title.textContent = 'Comments';
   const pick = (['chat', 'comments'] as const).map(which => {
     const one = document.createElement('button');
@@ -103,7 +104,7 @@ function make() {
   all.className = 'talk-all';
   const field = messageField('Message', text => {
     const id = uid('l');
-    if (!say?.(id, text)) { toast('Not connected now, so nobody would see that', 'error'); return false; }
+    if (!say?.(id, text)) { toast('Not connected', 'error'); return false; }
     const { name, color } = mine();
     hearChat([{ id, who: me, name, color, at: Date.now(), text }]);
     return true;
@@ -149,9 +150,9 @@ function make() {
       const threads = board.comments.filter(onBoard);
       eye.hidden = chat || !threads.length;
       eye.setAttribute('aria-pressed', String(commentsShown()));
-      eye.setAttribute('aria-label', eye.title = commentsShown() ? 'Hide comments on the board' : 'Show comments on the board');
+      eye.setAttribute('aria-label', eye.title = commentsShown() ? 'Hide comments' : 'Show comments');
       empty.hidden = chat ? !!lines.length : !!threads.length;
-      empty.textContent = chat ? 'Everybody here sees this. It is gone when hosting stops.' : 'No comments yet.';
+      empty.textContent = chat ? 'Gone when hosting stops.' : 'No comments yet.';
       said.el.hidden = !chat || !lines.length;
       field.el.hidden = !chat;
       all.hidden = chat || !threads.length;

@@ -440,7 +440,7 @@ function refuseEdit() {
   const now = Date.now();
   if (now - refusedAt < 2500) return;
   refusedAt = now;
-  if (together()) { toast('The timeline cannot be moved while other people are on the board'); return; }
+  if (together()) { toast('The timeline is off while others are here'); return; }
   toast('The board cannot change while the timeline plays', '', { label: 'Pause', run: pause });
 }
 

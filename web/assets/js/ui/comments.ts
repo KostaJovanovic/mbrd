@@ -126,7 +126,8 @@ function makeBox() {
   node.id = 'comment-box';
   node.className = 'talk-panel';
   node.hidden = true;
-  head.className = 'talk-head';
+  head.className = 'sheet-head talk-head';
+  title.className = 'sheet-title';
   tick.type = shut.type = 'button';
   tick.className = 'sheet-btn';
   tick.append(icon('i-check'));
@@ -139,7 +140,7 @@ function makeBox() {
     const { id, on, x, y } = open, said = { id: uid('m'), text };
     const op: CommentOp = begun ? { do: 'answer', id, said } : { do: 'add', id, ...(on ? { on } : null), x, y, said };
     // Before it is said: the panel is this conversation's from here on.
-    if (!heard()) { toast('Not connected now, so nobody would see that', 'error'); return false; }
+    if (!heard()) { toast('Not connected', 'error'); return false; }
     return comment(op);
   });
   node.append(head, list.el, field.el);

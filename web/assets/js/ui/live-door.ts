@@ -47,7 +47,7 @@ export function initDoor(side: HTMLElement) {
     const line = document.createElement('div'), name = document.createElement('span'), ends = document.createElement('div');
     line.className = 'door-row';
     name.className = 'door-name';
-    name.textContent = name.title = who.says ? `${who.name} ${who.says}` : who.name;
+    name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.name;
     line.classList.toggle('is-file', !!who.says);
     ends.className = 'ask-row';
     for (const [word, yes] of [['Deny', false], ['Allow', true]] as const) {
@@ -90,7 +90,7 @@ export function initDoor(side: HTMLElement) {
         const line = row(who);
         rows.set(who, line);
         list.append(line);
-        spoken.textContent = `${who.name} ${who.says ?? 'wants to join'}`;
+        spoken.textContent = `${who.name} ${who.says ? `wants to add ${who.says}` : 'wants to join'}`;
       }
       title.textContent = asking.some(who => who.says) ? MIXED : TITLE;
       count.textContent = String(asking.length);

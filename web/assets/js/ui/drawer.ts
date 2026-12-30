@@ -573,11 +573,10 @@ function ago(at: number) {
 async function confirmEmpty() {
   // Keepsakes are neither counted nor emptied.
   const n = binned().filter(canEmpty).length;
-  if (!n) { if (binned().length) toast('Only what you added yourself can be thrown out for good'); return; }
+  if (!n) { if (binned().length) toast('You can only empty what you added'); return; }
   const answer = await ask({
     title: 'Empty the drawer?',
-    body: `${n < binned().length ? `Only what you added would go, ${n} of the ${binned().length} in here` : n === 1 ? 'The one thing in here would go' : `All ${n} things in here would go`}, and the files with them. `
-      + 'Undo gives back a record of what was thrown away, not the files themselves.',
+    body: `${n < binned().length ? 'This deletes only what you added. ' : ''}Undo does not bring the files back.`,
     go: 'Empty it',
     danger: true,
   });
