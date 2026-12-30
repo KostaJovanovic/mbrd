@@ -262,7 +262,9 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
   `calc(12px + env(safe-area-inset-top))`, never `max(12px, env(…))`.
 - **One test app on the maintainer's phone, and it is called "mbrd TEST".** It is
   installed as `com.valjdakosta.mbrd.bench`, over the copy before it, beside the
-  real `com.valjdakosta.mbrd`. Never add a third copy under another id. The name
+  real `com.valjdakosta.mbrd`. **It is always as new as possible**: install the
+  newest build, the branch being worked on included, before testing and after a
+  change, and never put an older one back. Never add a third copy under another id. The name
   goes on every launcher icon: each alias in `AndroidManifest.xml` takes it from
   `strings.xml`, so changing the application's label alone is not enough.
 - **The release key is forever.** Android refuses an update signed with another
