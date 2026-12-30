@@ -18,7 +18,12 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 - People may lock their own cards. Undo and earlier versions cover other damage.
 - A guest's file over 50 MB waits until the owner allows or denies it in a toast.
 - Several people type in one text at once, as in Google Docs.
-- A guest keeps no copy after leaving.
+- A guest may Save, Export, Share and Duplicate, which makes a board of their own. Otherwise
+  nothing stays with them after leaving.
+- A guest may also rename the board and change its background and look, for everybody.
+- There are two links: one to edit, one only to look.
+- Everybody can go into the boards inside the board, each on their own.
+- Chat and comments are in this version. Voice is for later.
 - A person's own edit never waits for the network.
 
 ## What it feels like
@@ -32,7 +37,7 @@ sees the board. Cards come first, then small
 pictures, then full files. If the host goes away the board stays on screen, cannot be edited,
 and says it is waiting for the host. It picks up by itself when the host is back.
 
-**The link belongs to the board** (proposed). It works every time the owner hosts that board, until
+**The link belongs to the board.** It works every time the owner hosts that board, until
 New link. Its secret stays on the owner's machine and never goes in the `.mbrd` file, or anybody
 given the file could host in the owner's name. Hosting starts only when the owner presses Host,
 never by itself when the board is opened. Somebody who opens the link before that waits.
@@ -41,8 +46,7 @@ never by itself when the board is opened. Somebody who opens the link before tha
 - The board is open to others only while it is the one open on the owner's machine. Opening
   another board, closing mbrd or a sleeping PC pauses it.
 - A phone can host, and is told that locking it or leaving mbrd pauses the board for everybody.
-- A guest has no Save, Export, Share or Duplicate, but nobody can be stopped from taking a
-  screenshot or copying words.
+- Anybody let in can take the whole board away with them.
 - The owner's upload speed is everybody's download speed.
 - The owner and each guest can see each other's IP address. Guests do not see one another's,
   because they connect only to the host.
@@ -70,7 +74,12 @@ guest typed: it proves nothing.
 
 Somebody let in once comes back without asking, on the same link, so a dropped connection does
 not call the owner again. After Remove they have to ask again. New link forgets everybody.
-(Proposed, not yet confirmed by the maintainer.)
+
+**The link to look.** Both links name the same room, each with a `key` of its own, so the host
+knows which one somebody came by, and nobody can turn one into the other. The toast says which:
+"Ana wants to look". The host refuses every change to the board from such a guest, chat and
+comments aside, whatever their copy of the app says, and their screen has no tools for editing. The owner still lets each one in. New link
+replaces one of the two and leaves the other.
 
 **Different versions.** The desktop and phone apps can be older than the website. The first
 message each way carries a number for the language the two copies speak, raised only when the
@@ -116,6 +125,23 @@ the others' changes when it is let go. This is the largest single risk to "no la
 small pictures, which guests need from the host; where each person is looking; places in the
 Feed, which each device packs for itself. Guests open in Canvas, on a phone too.
 
+### Boards inside the board
+
+Each person goes in and out alone, and nobody is pulled along. Cursors show only between people
+on the same level, and the list of people says which board each one is in.
+
+- Today only the level on screen is alive. The others are plain documents (`board-tree.ts`), and
+  `state.ts` changes only the live one. So when Ana edits an inner board that the host is not
+  looking at, the host has to lay her edit on that document instead. **This is the third risk**:
+  the same rules and the same result, whether or not the board is on the host's screen.
+- Every edit says which board it is for, from the first version of the messages.
+- A guest gets an inner board when they open it, without its Timeline.
+- A level the host enters or leaves is loaded whole (`enterBoard()`, `leaveBoard()`). Edits that
+  arrive meanwhile wait and are laid on after.
+- An inner board's title is also the name of its card one level up, and both change together.
+- If somebody bins the card of a board that others are in, they stay on it and are told. It can
+  be deleted for good only when they are out.
+
 ### Undo
 
 Each person undoes only their own steps. The stack in `history.ts` cannot do it: some of its
@@ -157,6 +183,36 @@ Files are named by the hash of their contents, so a guest can check that what ar
 - `ToastAction` in `notify.ts` has room for one button. This needs two, and so does letting
   people in, which comes first.
 
+### Chat and comments
+
+Both are plain text, sent through the host like any edit, with limits on length and on how often.
+Links in them are made with `createElement`, never `innerHTML`.
+
+**Comments** are pinned to a card, or to a place on the board, with answers under them and
+Resolve, which puts one away without deleting it. They are part of the board and are saved in the
+file, so they are there next time, and the owner can use them alone too. A comment is deleted by
+its writer or the owner. One pinned to a card moves with it, goes to the bin with it and comes
+back with it.
+
+**Chat** is one conversation for the whole room, whichever board each person is in. It is kept in
+the host's memory only: somebody who joins late sees it from the start of the session, and it is
+gone when hosting stops.
+
+**Somebody on the link to look may chat, comment, answer and resolve**, and delete their own
+comments. These are the only things the host takes from them.
+
+**How comments look**, approved by the maintainer on 2026-12-30:
+[on a computer](multiplayer-2026-12-30/comments-desktop.webp),
+[on a phone](multiplayer-2026-12-30/comments-phone.webp).
+
+- The marker is a 26px drop in the writer's colour, the same as their cursor, with the first
+  letter of their name. It keeps its size at every zoom.
+- The conversation opens beside it in a panel made as the menus are, in the board's own look: the
+  card's name, Resolve (a tick) and close, then the messages, then the field to answer in. On a
+  phone it sits at the foot of the screen.
+- Not drawn yet, and shown before they are built: Comment in the right-click menu (press and hold
+  on a phone), a switch that hides them all, and a list of them with the resolved ones.
+
 ### Who is who
 
 The guest's browser keeps a random secret. Each host gets only a hash of it mixed with the
@@ -169,6 +225,12 @@ All rules run on the host, so a changed copy of the app cannot get round them:
 - `by` cannot be edited. A lock (`meta.lock`) is set and lifted only by the card's adder or the
   owner, and stops moving, editing and binning by anybody else. It is not the anchor
   (`meta.locked`), which only holds a card in place.
+- Anybody may bin anybody's card, unless it is locked.
+- **When somebody else bins your card**, a small (!) appears on your drawer icon (`#drawer-btn`)
+  until you open the drawer. It also waits for you if you were away. In the drawer, a card binned
+  by another person carries that person's name. Your own carry none.
+- For that, the bin's entry keeps who binned it, the name they had then, and whether the card's
+  adder has seen it. The host keeps all three, and no guest can set them.
 - Emptying the bin removes only what that person may delete.
 - The bin drops its oldest card past 150. A guest's delete must not trigger that, or it would
   delete somebody's card for good. The bin may run over while hosting.
@@ -193,43 +255,65 @@ The guest's page is one more case of `notUsersBoard()`, beside the not-found boa
 bench. Every writer already asks it. As with those, the way out is a navigation, so the
 guest's own board comes back exactly as it was.
 
+### A guest's own copy
+
+Save, Export, Share and Duplicate all make a separate board with a new id. Nothing done to it
+reaches the owner's board, and Share gives a link to the copy, never the way into the room.
+
+- The full files still missing are fetched from the host first, with progress. If the host has
+  gone, the guest is told which pictures would be small ones, and chooses.
+- `meta.by` and `meta.lock` are left out: in the copy, everything is the guest's.
+- The bin and the Timeline are left out too, as a copy in Google Docs starts with no version
+  history. The host never sends a guest its earlier versions at all.
+- The boards inside come along, fetched first. Comments and chat do not.
+- Somebody on the link to look can make a copy too.
+- These are the only ways past `notUsersBoard()`, and they write the new board, never the
+  guest's open one. Autosave stays off.
+
 ## Where the code goes
 
 | what | where |
 | --- | --- |
 | messages, ordering, permissions: pure, tested in Node | `web/assets/js/live/` (new, below `ui/`) |
 | connection and files | `live/` |
-| cursors, name pop-up, list of people | `ui/` |
+| cursors, name pop-up, list of people, chat, comments | `ui/` |
+| an edit laid on a board that is not on screen | `live/`, on the documents in `board-tree.ts` |
 | the narrow `layDelta()` | `timeline.ts` |
 | the introducer | `introducer/`, with its own `wrangler.jsonc` |
 | its address | `connect-src` in `web/_headers`, checked by `tests/csp.test.js` |
 
-**`.mbrd` changes:** two optional card fields, `meta.by` and `meta.lock`. Older copies of the
-app ignore them. No change to the generated catalogue. The service worker changes only if Yjs
-is to be cached for offline use, which it does not need.
+**`.mbrd` changes:** two optional card fields, `meta.by` and `meta.lock`, and on an entry in the
+bin who put it there, their name and whether it was seen. Each board also gets an optional list
+of comments. Older copies of the app ignore all of it, but one that saves such a board may drop
+the comments: check that before stage 7. No change to the generated catalogue. The service worker
+changes only if Yjs is to be cached for offline use, which it does not need.
 
 ## Order of work
 
 Each stage ends with something the maintainer can try.
 
-1. **Two risks, before anything else.** The narrow `layDelta()`, timed on the bench board, and
-   two Markdown editors sharing one text. If either fails, this plan changes.
-2. **In the same room.** Introducer, link, name pop-up, Allow and Deny, the version check, and
-   reconnecting. The guest sees the board, with small pictures, and everybody's cursor. Only the
-   owner can change anything.
+1. **Three risks, before anything else.** The narrow `layDelta()`, timed on the bench board; two
+   Markdown editors sharing one text; and an edit laid on a board that is not on screen. If one
+   fails, this plan changes.
+2. **In the same room.** Introducer, the link to look, name pop-up, Allow and Deny, the version
+   check, and reconnecting. The guest sees the board, with small pictures, and everybody's
+   cursor. Only the owner can change anything. The link to edit comes with stage 3.
 3. **Editing together.** Add, move, edit, draw and delete by everybody, with own undo.
-4. **Files.** Full files both ways, and the 50 MB question.
-5. **Rules.** Tags, locks, deleting for good, Remove and New link.
-6. **Typing together in notes.**
-7. **Typing together in documents.**
-8. **The link opens in the apps**, on Windows and Android first.
+4. **Files.** Full files both ways, the 50 MB question, and a guest's own copy.
+5. **Rules.** Tags, locks, the (!) and the names in the drawer, deleting for good, Remove and
+   New link.
+6. **Boards inside the board.** Until then a guest cannot open one.
+7. **Chat and comments.**
+8. **Typing together in notes.**
+9. **Typing together in documents.**
+10. **The link opens in the apps**, on Windows and Android first.
 
-Stage 5 comes before anybody outside is invited. Cursors, the pop-up and the list are shown to
-the maintainer as pictures before they are built in.
+Stage 5 comes before anybody outside is invited. Cursors, the pop-up, the list, the chat and the
+comments are shown to the maintainer as pictures before they are built in.
 
 `meet.mbrd.app` for the introducer has to wait until the domain has moved, no earlier than
 2027-01-08 (`mbrd-app-domain-2026-12-29.md`). Until then everything runs against a local copy,
-which is enough for stages 1 to 7 on this PC and network. Putting it online is the
+which is enough for stages 1 to 9 on this PC and network. Putting it online is the
 maintainer's step.
 
 ## How we know it works
@@ -239,8 +323,10 @@ maintainer's step.
 - **Own edits:** on screen in the same frame, with the network made slow on purpose.
 - **Others' edits:** one card's change costs under 4 ms on the bench board (489 cards) and
   never drops a frame of a drag. During a 500 MB transfer, edits still arrive on time.
-- **Real screens:** two headless browsers through `tools/shot.mjs` at every stage, then two
-  real devices on two different networks. The second cannot be tested on this PC alone.
+- **Real screens:** two headless browsers through `tools/shot.mjs` at every stage, then the
+  maintainer's phone, which they offered for testing: first on the home network, then on mobile
+  data with this PC as the host, which is two different networks. The second needs the
+  introducer online.
 - **A minimised host** goes on answering. Browsers slow hidden pages down, so laying an edit
   must not wait for a drawn frame.
 
@@ -254,8 +340,7 @@ for later.
 
 ## Not in this version
 
-- Working while the host is away, and a guest's own copy.
+- Working on the shared board while the host is away, and bringing a guest's copy back into it.
 - Google Drive and OneDrive.
-- A link that only lets people look. It was chosen early on and is not in this version.
-- Opening a board inside a board, for guests.
-- Voice, chat and comments.
+- Voice.
+- The relay for blocked networks.

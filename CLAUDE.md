@@ -334,11 +334,24 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   nothing.
 - **The owner is the admin and may do anything.** Each card is quietly tagged
   with who added it, and only that person or the owner may delete it for good.
-  People may lock their own cards.
+  People may lock their own cards. Anybody may bin a card that is not locked: the
+  person who added it gets a small (!) on the drawer icon, and in the drawer it
+  carries the name of whoever binned it.
 - **Only the owner adds a file over 50 MB.** Anybody else's waits for the owner
   to approve or deny it in a toast.
 - **Several people type in one text at once**, as in Google Docs, never one at a
-  time. **A guest keeps no copy** of the board after leaving.
+  time.
+- **A guest has Save, Export, Share and Duplicate**, and what they make is a
+  separate board of their own. Without one of those, nothing stays with them
+  after they leave.
+- **A board keeps one link** until the owner makes a new one, and somebody let in
+  once comes back without asking. **The owner presses Host every time**: opening
+  a board never starts it.
+- **In this version too:** a second link that only lets people look, going into
+  the boards inside a board, chat, and comments. Somebody who may only look can
+  still chat, comment and save a copy. Chat is gone when hosting stops, comments
+  are saved in the board, and a guest's copy has neither. **Voice and the relay for
+  blocked networks are for later.**
 - One small program on the maintainer's Cloudflare may introduce the browsers to
   each other. Nothing of a board goes through it.
 - **Lag is unacceptable**: a person's own edit never waits for the network.
