@@ -3,7 +3,7 @@
    (#compose) is no sheet. */
 
 /* Width overrides below tie on specificity and rely on document order. */
-#ask, #update-box, #app-box, #cloud-box, #credits > section, #inventory, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
+#ask, #update-box, #app-box, #cloud-box, #credits > section, #inventory, #board-details, #shortcuts, #link-props, #export-opts, #collage, #cutouts, #cut-editor,
 #darkroom, #pick, #viewer {
   max-width: min(420px, calc(100vw - 32px));
   padding: 16px 18px 18px;
@@ -16,7 +16,7 @@
   margin: auto;
   animation: ask-in var(--dur-base) var(--ease-back);
 }
-#ask::backdrop, #update-box::backdrop, #app-box::backdrop, #cloud-box::backdrop, #credits::backdrop, #inventory::backdrop, #link-props::backdrop,
+#ask::backdrop, #update-box::backdrop, #app-box::backdrop, #cloud-box::backdrop, #credits::backdrop, #inventory::backdrop, #board-details::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
 #darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
   /* A tint, no blur: a blur is redone on every frame of a crop drag. */
@@ -1216,6 +1216,20 @@ dialog:focus { outline: none; }
   pointer-events: none;
 }
 #cut-note[hidden] { display: none; }
+
+/* ── Details of a board, from the board list ── one width, so an answer that
+   arrives late does not move the box sideways. */
+#board-details { width: 420px; }
+#board-details .sheet-title { overflow-wrap: anywhere; }
+#board-details-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+}
+#board-details-list dt { color: var(--ink-3); }
+/* pre-line: a board kept in two places names each on its own line. */
+#board-details-list dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 
 /* ── The inventory sheet ── no thumbnails on purpose: building it must not
    decode images on a huge board. .inv-peek shows one on hover. */

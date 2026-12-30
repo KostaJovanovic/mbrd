@@ -17,12 +17,12 @@ const refOf = (r?: { name?: unknown, path?: unknown }): Ref | null =>
   typeof r?.name === 'string' && typeof r.path === 'string' && r.path ? { name: r.name, path: r.path } : null;
 
 export async function list(): Promise<FolderListing> {
-  const r = await call<{ folder?: unknown, blind?: unknown, files?: { name?: unknown, path?: unknown, at?: unknown }[] }>('MbrdBoards', 'list');
+  const r = await call<{ folder?: unknown, blind?: unknown, files?: { name?: unknown, path?: unknown, at?: unknown, size?: unknown }[] }>('MbrdBoards', 'list');
   if (typeof r.folder !== 'string') throw new Error('the shell named no boards folder');
   const files: FolderBoard[] = [];
   for (const f of r.files ?? []) {
     const ref = refOf(f);
-    if (ref) files.push({ ...ref, at: typeof f.at === 'number' ? f.at : 0 });
+    if (ref) files.push({ ...ref, at: typeof f.at === 'number' ? f.at : 0, size: typeof f.size === 'number' ? f.size : 0 });
   }
   return { folder: r.folder, files, blind: r.blind === true };
 }

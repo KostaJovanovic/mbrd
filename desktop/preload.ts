@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     pickSave: (suggested: string) => invoke('files:pickSave', suggested),
     write: (path: string, data: ArrayBuffer) => invoke('files:write', path, data),
     append: (path: string, data: ArrayBuffer, at: number) => invoke('files:append', path, data, at),
-    tail: (path: string, length: number) => invoke('files:tail', path, length),
+    tail: (path: string, length: number, end?: number) => invoke('files:tail', path, length, end),
     read: (path: string) => invoke('files:read', path),
     exists: (path: string) => invoke('files:exists', path),
     // The shelf's "Earlier versions": the rolling copies of one board, newest first.

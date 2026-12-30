@@ -9,14 +9,17 @@ import {
   openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder, mayHideBoards, findOldBoards,
   refreshBoardThumb, boardFileThumb, duplicateLibraryBoard, saveLibraryCopy,
   boardVersions, openBoardVersion, renameLibraryBoard, openWindow, deleteCloudBoard, leaveOutOfCloud,
+  boardFacts, boardCardTypes,
 } from '../storage/storage.ts';
 import type { BoardEntry } from '../storage/storage.ts';
+import { lanes } from '../storage/zip.ts';
 import { platform, fileNameOf, isDesktop } from '../platform/platform.ts';
 import { cleanBoardTitle, fileTitle, BOARD_TITLE_MAX } from '../state.ts';
 import { toast } from '../notify.ts';
 import { formatBytes, icon, makeEl as make, markClosed, whenLabel } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
-import { ask } from './dialog.ts';
+import { ask, holdStatus, openModal } from './dialog.ts';
+import { kindsOf, kindsText } from './inventory.ts';
 import { isMenuOpen, menuButton, openAnchored } from './menu.ts';
 import type { MenuAnchor } from './menu.ts';
 import { connectCloud } from './cloud-connect.ts';
@@ -55,7 +58,15 @@ let lastPointer = '';
 let quietUntil = 0;
 
 const SORT_KEY = 'mbrd.boardsSort';
-const byName = () => readPref(SORT_KEY) === 'name';
+/** Each order, as the head's button names it and as its tooltip says it. */
+const SORTS = {
+  recent: { label: 'Recent', said: 'most recent' },
+  name: { label: 'A–Z', said: 'name' },
+  created: { label: 'Newest', said: 'date created' },
+  size: { label: 'Largest', said: 'size' },
+};
+type Sort = keyof typeof SORTS;
+const sortedBy = (): Sort => (['name', 'created', 'size'] as const).find(s => s === readPref(SORT_KEY)) ?? 'recent';
 /** Tiles (the default) or one row per board, as a file explorer offers both. */
 const VIEW_KEY = 'mbrd.boardsView';
 const asList = () => readPref(VIEW_KEY) === 'list';
@@ -218,9 +229,16 @@ async function render(arriving = false) {
   if (!root || mine !== renderToken) return;
 
   const boards = all.filter(b => !pending.has(b.id));
+  const by = sortedBy();
+  const facts: Facts = new Map();
+  if (by === 'created' || by === 'size') {
+    await lanes(boards, 4, async b => { facts.set(b.id, await factsOf(b)); });
+    if (!root || mine !== renderToken) return;
+  }
+  const heft = (b: BoardEntry) => facts.get(b.id)?.[by === 'size' ? 'size' : 'made'] ?? 0;
   // The board on screen first, as an app switcher has it; then by the sort.
   boards.sort((a, b) => Number(b.current) - Number(a.current)
-    || (byName() ? titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true, sensitivity: 'base' }) : 0));
+    || (by === 'name' ? titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true, sensitivity: 'base' }) : heft(b) - heft(a)));
   for (const id of picked) if (!boards.some(b => b.id === id)) picked.delete(id);
 
   // A redraw (a rename, Undo) keeps the scroll and the card that had focus.
@@ -258,11 +276,29 @@ async function render(arriving = false) {
       const thumb = grid.querySelector<HTMLElement>('.library-card.is-current .library-thumb');
       if (url && thumb && mine === renderToken) showThumb(thumb, url);
     }, () => {});
+    void fillFacts(facts);
   }, 0));
 
   // And the cloud, after the paint: a round trip to somebody else's server
   // should not hold up the boards this machine already has.
   void addCloudBoards(grid);
+}
+
+/** Size and date made, by board id. */
+type Facts = Map<string, { size: number, made: number }>;
+const factsOf = (b: BoardEntry) => boardFacts(b).catch(() => ({ size: 0, made: 0 }));
+
+/** The list view's Created and Size cells, which a phone's list has no room for. */
+async function fillFacts(known: Facts = new Map()) {
+  if (!ui || !asList() || matchMedia('(max-width: 600px)').matches) return;
+  const mine = renderToken, { grid } = ui;
+  await lanes([...entries.values()], 4, async b => {
+    const { size, made } = known.get(b.id) ?? await factsOf(b);
+    const row = grid.querySelector(`[data-board="${CSS.escape(b.id)}"]`);
+    if (!row || mine !== renderToken) return;
+    row.querySelector('.library-made')!.textContent = whenLabel(made);
+    row.querySelector('.library-size')!.textContent = size ? formatBytes(size) : '';
+  });
 }
 
 /** The head: close, title, search, sort, and New board with its other ways in. */
@@ -294,13 +330,11 @@ function head(count: number) {
 
   const sort = make('button', 'library-sort');
   sort.type = 'button';
-  const paint = () => {
-    sort.textContent = byName() ? 'A–Z' : 'Recent';
-    sort.title = byName() ? 'Sorted by name. Sort by most recent' : 'Sorted by most recent. Sort by name';
-    sort.setAttribute('aria-label', sort.title);
-  };
-  paint();
-  sort.addEventListener('click', () => sortBy(byName() ? 'recent' : 'name'));
+  const by = sortedBy(), next = by === 'recent' ? 'name' : 'recent';
+  sort.textContent = SORTS[by].label;
+  sort.title = `Sorted by ${SORTS[by].said}. Sort by ${SORTS[next].said}`;
+  sort.setAttribute('aria-label', sort.title);
+  sort.addEventListener('click', () => sortBy(next));
 
   const fresh = make('button', 'library-make');
   fresh.type = 'button';
@@ -320,7 +354,7 @@ function head(count: number) {
   return bar;
 }
 
-function sortBy(how: 'name' | 'recent') {
+function sortBy(how: Sort) {
   writePref(SORT_KEY, how);
   void render();
 }
@@ -341,6 +375,7 @@ function views() {
       writePref(VIEW_KEY, view);
       for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
       ui?.panel.classList.toggle('is-list', view === 'list');
+      void fillFacts();
       // The card that had the tab stop stays in sight across the change.
       ui?.grid.querySelector('.library-open[tabindex="0"]')?.scrollIntoView({ block: 'nearest' });
     });
@@ -353,15 +388,16 @@ function views() {
 /** The list view's column heads, which sort as an explorer's do. Hidden in tiles. */
 function columns() {
   const row = make('div', 'library-cols');
-  const head = (label: string, how: 'name' | 'recent', on: boolean, arrow: string) => {
+  const head = (label: string, how: Sort) => {
+    const on = sortedBy() === how;
     const b = make('button', 'library-col' + (on ? ' is-on' : ''));
     b.type = 'button';
-    b.textContent = on ? `${label} ${arrow}` : label;
+    b.textContent = on ? `${label} ${how === 'name' ? '↑' : '↓'}` : label;
     b.title = `Sort by ${label.toLowerCase()}`;
     b.addEventListener('click', () => { if (!on) sortBy(how); });
     return b;
   };
-  row.append(head('Name', 'name', byName(), '↑'), head('Modified', 'recent', !byName(), '↓'));
+  row.append(head('Name', 'name'), head('Modified', 'recent'), head('Created', 'created'), head('Size', 'size'));
   return row;
 }
 
@@ -540,6 +576,9 @@ function cloudCard(provider: ShareProvider, b: RemoteBoard) {
   more.append(icon('i-more'));
   const menu = (at: MenuAnchor, owner: Element | null, focus = false) => openAnchored(at, [
     { label: 'Open', icon: 'i-expand', action: () => { void openIt(); } },
+    { label: 'Details…', icon: 'i-info', action: () => {
+      void showDetails(name.textContent ?? '', [['Modified', fullDate(Date.parse(b.modifiedTime))], ['Kept in', 'Google Drive']]);
+    } },
     { sep: true },
     { label: 'Delete from Google Drive', icon: 'i-delete', danger: true,
       action: () => guard(() => deleteCloudCard(b, name.textContent ?? '')) },
@@ -662,7 +701,7 @@ function card(b: BoardEntry) {
   label.append(name);
   const when = make('div', 'library-when');
   when.textContent = b.current ? 'On screen now' : b.elsewhere ? 'In another window' : whenLabel(b.at);
-  open.append(thumb, label, when);
+  open.append(thumb, label, when, make('div', 'library-made'), make('div', 'library-size'));
   if (b.online) {
     const where = /[\\/]OneDrive/i.test(b.path ?? '') ? 'OneDrive' : 'your cloud drive';
     const said = `Only on ${where}. Opening it downloads it.`;
@@ -771,6 +810,7 @@ function cardMenu(b: BoardEntry, el: HTMLElement, at: MenuAnchor, owner: Element
     { label: 'Download a copy', icon: 'i-download', hidden: !!b.path || !!b.current,
       action: () => guard(async () => { await saveLibraryCopy(b.id); }) },
     { label: 'Earlier versions…', icon: 'i-restore', action: () => { void showVersions(b, at); } },
+    { label: 'Details…', icon: 'i-info', action: () => { void showDetails(titleOf(b), detailsOf(b)); } },
     { label: 'Select', icon: 'i-check', hidden: !!b.current || !!b.elsewhere, action: () => startSelect(b.id) },
     { label: isLeftOut(b.id) ? 'Keep in Google Drive' : 'Leave out of Google Drive', icon: 'i-cloud', hidden: !keepAll(),
       action: () => guard(() => leaveOut(b, !isLeftOut(b.id))) },
@@ -780,6 +820,55 @@ function cardMenu(b: BoardEntry, el: HTMLElement, at: MenuAnchor, owner: Element
         action: () => guard(() => deleteCurrent(b)) }
       : { label: q.label, icon: 'i-delete', danger: q.danger, action: () => removeCards([b]) },
   ], { label: titleOf(b), owner, focus });
+}
+
+/** "3 October 2026 at 14:05", or nothing for a date that is not known. */
+const fullDate = (at: number) =>
+  (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' }) : '');
+
+type Detail = [label: string, said: string | Promise<string>];
+
+/** What the Details box says of a board. An empty answer has no row. */
+function detailsOf(b: BoardEntry): Detail[] {
+  const facts = boardFacts(b, true);
+  const kinds = boardCardTypes(b).then(types => types && kindsOf(types));
+  const place = b.path || (isDesktop() ? 'This app' : 'This browser');
+  return [
+    ['Size', facts.then(f => (f.size ? formatBytes(f.size) : ''))],
+    ['Created', facts.then(f => fullDate(f.made))],
+    ['Modified', b.current ? 'On screen now' : fullDate(b.at)],
+    ['Cards', kinds.then(list => (list ? String(list.reduce((n, k) => n + k.count, 0)) : ''))],
+    ['On it', kinds.then(list => (list ? kindsText(list) : ''))],
+    ['Kept in', syncFor(b.id).then(row => (row || inDrive.has(b.id) ? `${place}\nGoogle Drive` : place), () => place)],
+    ['Earlier versions', boardVersions(b).then(list => {
+      const here = list.filter(v => !v.cloud), there = list.length - here.length;
+      return [
+        here.length ? `${here.length}, ${formatBytes(here.reduce((n, v) => n + v.size, 0))}` : '',
+        there ? `${there} in Google Drive` : '',
+      ].filter(Boolean).join('\n') || 'None';
+    })],
+  ];
+}
+
+/** The Details box, open at once: what is still being read shows as it arrives. */
+async function showDetails(title: string, rows: Detail[]) {
+  const box = document.getElementById('board-details');
+  if (!(box instanceof HTMLDialogElement) || box.open) return;
+  document.getElementById('board-details-title')!.textContent = title;
+  document.getElementById('board-details-list')!.replaceChildren(...rows.flatMap(([label, said]) => {
+    const term = make('dt'), value = make('dd');
+    term.textContent = label;
+    value.textContent = '…';
+    const drop = () => { term.remove(); value.remove(); };
+    void Promise.resolve(said).then(text => { if (text) value.textContent = text; else drop(); }, drop);
+    return [term, value];
+  }));
+  const closed = openModal(box, (signal, close) => {
+    document.getElementById('board-details-close')?.addEventListener('click', close, { signal });
+  });
+  const letGo = holdStatus(box);
+  await closed;
+  letGo();
 }
 
 /** With every board kept in Drive: this one not, or again. */

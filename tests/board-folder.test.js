@@ -16,7 +16,7 @@ import { packBoard, unpackBoard } from '../web/assets/js/storage/mbrd.ts';
 import {
   adoptFolder, newBoard, saveDocument, listBoards, deleteLibraryBoard, boardFolder,
   switchBoard, fileNameFor, changeBoardFolder, setPrompt, boardFileThumb, refreshBoardThumb, setBoardThumb,
-  mayHideBoards, findOldBoards, ensureCurrentOnShelf,
+  mayHideBoards, findOldBoards, ensureCurrentOnShelf, boardFacts, boardCardTypes,
 } from '../web/assets/js/storage/storage.ts';
 import { EXAMPLE_TITLE, exampleBoard } from '../web/assets/js/storage/example.ts';
 import {
@@ -230,6 +230,38 @@ test('a file another computer wrote is newer than its row, and one only online s
     disk.delete(path);
     disk.delete(away);
     await removeLibraryBoard('brd-s');
+  }
+});
+
+test('the list knows a board\'s size, date made and cards from parts of its file', async () => {
+  const path = at('Facts.mbrd');
+  const live = serializeBoard();
+  loadBoard({ title: 'Facts', items: [{ id: 'f1', type: 'note', meta: { text: 'a' } }, { id: 'f2', type: 'fence' }] });
+  const created = '2025-03-04T05:06:07.000Z';
+  const { blob } = await packBoard(serializeBoard(), { created });
+  loadBoard(live);
+  disk.set(path, blob);
+  let reads = 0;
+  const tail = tailOf(disk);
+  shell.files.tail = (ref, ...rest) => { if (rest[0]) reads++; return tail(ref, ...rest); };
+  try {
+    const entry = (await listBoards()).find(e => e.path === path);
+    assert.deepEqual(await boardFacts(entry), { size: blob.size, made: Date.parse(created) });
+    assert.deepEqual((await boardCardTypes(entry)).sort(), ['fence', 'note']);
+
+    reads = 0;
+    const away = { ...entry, online: true, size: 7 };
+    assert.deepEqual(await boardFacts(away), { size: 7, made: 0 });
+    assert.equal(await boardCardTypes(away), null);
+    assert.equal((await boardFacts({ ...entry, at: 2, inFolder: false })).made, 0);
+    assert.equal(reads, 0, 'reading one that is only online, or may be, would download it');
+
+    disk.set(path, blob.slice(0, blob.size - 30));
+    assert.equal((await boardFacts({ ...entry, at: 3 })).made, 0, 'a cut file has no date');
+    assert.equal(await boardCardTypes(entry), null);
+  } finally {
+    delete shell.files.tail;
+    disk.delete(path);
   }
 });
 

@@ -15,7 +15,7 @@ import { boardHashes } from '../storage/mbrd.ts';
 import { otherLevels } from '../board-tree.ts';
 import { travelMs } from '../canvas/viewport.ts';
 import { ask } from './dialog.ts';
-import { cardlessHashes, itemHashes, originalHashes, el, clamp, formatBytes, icon, makeEl as make } from '../util.ts';
+import { cardlessHashes, itemHashes, originalHashes, el, clamp, formatBytes, hasOwn, icon, makeEl as make } from '../util.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { Item } from '../board-model.ts';
 
@@ -112,12 +112,6 @@ export function boardInventory(): Inventory {
     for (const hash of originalHashes(item)) inTimeline.add(hash);
   }
 
-  const counts = new Map<string, number>();
-  for (const item of board.items) {
-    if (isTv(item)) continue;
-    counts.set(item.type, (counts.get(item.type) || 0) + 1);
-  }
-
   let bytes = 0;
   let orphanBytes = 0;
   let orphanCount = 0;
@@ -159,8 +153,7 @@ export function boardInventory(): Inventory {
   const used = stillUsed();
 
   return {
-    kinds: [...counts].map(([type, count]) => ({ type, count }))
-      .sort((a, b) => b.count - a.count || (a.type < b.type ? -1 : 1)),
+    kinds: kindsOf(board.items.map(i => i.type)),
     items: board.items.filter(i => !isTv(i)).length,
     binned: board.trash.length,
     bytes,
@@ -241,11 +234,23 @@ function kindLabel(type: string, count: number): string {
     image: 'picture', video: 'clip', audio: 'sound', note: 'note',
     text: 'text file', link: 'link', model: 'model', embed: 'embed',
     sticker: 'sticker', fence: 'fence', title: 'title card', ghost: 'hint',
-    generic: 'file',
+    generic: 'file', swatch: 'colour', 'style-tile': 'style tile',
   };
-  const word = one[type] || type;
+  const word = hasOwn(one, type) ? one[type] : type;
   return count === 1 ? word : `${word}s`;
 }
+
+/** How many cards of each kind, biggest count first. The TV is not one. */
+export function kindsOf(types: string[]): Inventory['kinds'] {
+  const counts = new Map<string, number>();
+  for (const type of types) if (type !== 'tv') counts.set(type, (counts.get(type) || 0) + 1);
+  return [...counts].map(([type, count]) => ({ type, count }))
+    .sort((a, b) => b.count - a.count || (a.type < b.type ? -1 : 1));
+}
+
+/** "80 pictures, 12 notes". */
+export const kindsText = (kinds: Inventory['kinds']) =>
+  kinds.map(k => `${k.count} ${kindLabel(k.type, k.count)}`).join(', ');
 
 // Wired on first open rather than at init, the same bargain ui/credits.ts
 // makes - listeners a most sessions never need don't need to exist yet.
@@ -298,8 +303,7 @@ function report(inv: Inventory): HTMLElement[] {
     // Cards first: the file count is larger and never the question.
   out.push(line('inv-total', `${inv.items} ${inv.items === 1 ? 'card' : 'cards'}`));
 
-  const kinds = inv.kinds.map(k => `${k.count} ${kindLabel(k.type, k.count)}`).join(', ');
-  out.push(line('inv-kinds', kinds || 'Nothing on this board yet'));
+  out.push(line('inv-kinds', kindsText(inv.kinds) ||'Nothing on this board yet'));
 
   if (inv.binned) {
     out.push(line('inv-binned',

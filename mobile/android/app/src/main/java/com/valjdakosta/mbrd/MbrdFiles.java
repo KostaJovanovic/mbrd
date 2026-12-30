@@ -69,7 +69,7 @@ public class MbrdFiles extends Plugin {
         final Uri uri;
         /** Where in `file` the bytes start: past 0 only for tail() and parts(). */
         final long from;
-        /** How many bytes to serve: to the end of the file but for parts(). */
+        /** How many bytes to serve: to the end of the file but for tail() and parts(). */
         final long length;
 
         Handed(File file, Uri uri) {
@@ -488,7 +488,8 @@ public class MbrdFiles extends Plugin {
     /**
      * A board's size, and a token for its last `length` bytes: the ZIP directory,
      * which the page reads the file's layout from (layoutFromTail() in
-     * storage/zip.ts) without reading the pictures in front of it.
+     * storage/zip.ts) without reading the pictures in front of it. With `end`,
+     * the bytes before that place: one entry, for the board list.
      */
     @PluginMethod
     public void tail(PluginCall call) {
@@ -496,11 +497,12 @@ public class MbrdFiles extends Plugin {
             File file = checked(call.getString("path"));
             if (!file.isFile()) throw new IOException(file.getName() + " is not there any more");
             long size = file.length();
-            Double asked = call.getDouble("length");
-            long length = asked == null ? 0 : Math.max(0, Math.min(size, (long) Math.floor(asked)));
+            Double asked = call.getDouble("length"), until = call.getDouble("end");
+            long end = until == null ? size : Math.max(0, Math.min(size, (long) Math.floor(until)));
+            long length = asked == null ? 0 : Math.max(0, Math.min(end, (long) Math.floor(asked)));
             JSObject r = new JSObject();
             r.put("size", size);
-            r.put("token", token(new Handed(file, null, size - length)));
+            r.put("token", token(new Handed(file, null, end - length, length)));
             call.resolve(r);
         } catch (IOException e) {
             call.reject(e.getMessage());

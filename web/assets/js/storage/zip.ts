@@ -551,10 +551,13 @@ export async function readZip(
   return out;
 }
 
+/** What reading one entry asks of a Blob: a file read a part at a time has it too. */
+export type Parts = { size: number, slice(from: number, to: number): { arrayBuffer(): Promise<ArrayBuffer> } };
+
 /** A ZIP Blob's end record, and a reader over its bytes: all a ZIP needs read
  *  before its directory. Null with no end record of its own within a comment's
  *  reach. */
-async function blobEnd(blob: Blob) {
+async function blobEnd(blob: Parts) {
   const size = blob.size;
   if (size < 22) throw new Error('Not a ZIP archive (too short to hold a directory)');
   const read = async (from: number, to: number): Promise<Bytes> =>
@@ -664,7 +667,7 @@ const ENTRY_CD_MAX = LIMITS.entries * 800;
 
 /** One small entry, without opening the archive. Null when absent, past `cap`,
  *  or the end record is out of a comment's reach. Plain Error if malformed. */
-export async function readZipEntry(blob: Blob, name: string, cap: number): Promise<Bytes | null> {
+export async function readZipEntry(blob: Parts, name: string, cap: number): Promise<Bytes | null> {
   const zip = await blobEnd(blob);
   if (!zip) return null;
   const { size, read, count, cdSize, cdStart } = zip;

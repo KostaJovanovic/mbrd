@@ -45,15 +45,14 @@ export async function append(path: string, data: ArrayBuffer | Blob, at: number)
   await transfer({ target: 'append', path, at }, data);
 }
 
-/** A board's size and its last `length` bytes, which hold its ZIP directory
- *  (desktop/files.ts's tail()). */
-export async function tail(path: string, length: number): Promise<{ size: number, data: ArrayBuffer }> {
-  const r = await call<{ size?: unknown, token?: unknown }>('MbrdFiles', 'tail', { path, length });
+/** A board's size and its last `length` bytes, which hold its ZIP directory,
+ *  or the `length` before `end` (desktop/files.ts's tail()). */
+export async function tail(path: string, length: number, end?: number): Promise<{ size: number, data: ArrayBuffer }> {
+  const r = await call<{ size?: unknown, token?: unknown }>('MbrdFiles', 'tail', { path, length, end });
   if (typeof r.size !== 'number' || typeof r.token !== 'string') throw new Error('the shell handed back no file');
   const data = await fetchBytes('file', r.token);
   if (!data) throw new Error('the board could not be read');
-  // Served to the end of the file, which may have grown since it was measured.
-  return { size: r.size, data: data.slice(0, Math.min(length, r.size)) };
+  return { size: r.size, data };
 }
 
 export async function read(path: string): Promise<HandedFile> {

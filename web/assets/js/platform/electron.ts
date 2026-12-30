@@ -38,8 +38,9 @@ export interface Bridge {
     write(path: string, data: ArrayBuffer | Blob): Promise<void>;
     /** A save's tail onto a file `at` bytes long. A Blob as for write(). */
     append(path: string, data: ArrayBuffer | Blob, at: number): Promise<void>;
-    /** The file's size and its last `length` bytes, which hold its ZIP directory. */
-    tail(path: string, length: number): Promise<{ size: number, data: ArrayBuffer }>;
+    /** The file's size and its last `length` bytes, which hold its ZIP directory,
+     *  or the `length` before `end`. */
+    tail(path: string, length: number, end?: number): Promise<{ size: number, data: ArrayBuffer }>;
     read(path: string): Promise<HandedFile>;
     exists(path: string): Promise<boolean>;
     /** The rolling copies of one board, newest first. Optional: a shell from
@@ -297,9 +298,9 @@ function electronFiles(bridge: Bridge): FilesPort {
       await bridge.files.append(ref.path, await bytesOf(bridge, blob), at);
     },
 
-    async tail(ref: DocumentRef, length: number) {
+    async tail(ref: DocumentRef, length: number, end?: number) {
       if (!ref.path) throw abort('That document has no file');
-      const { size, data } = await bridge.files.tail(ref.path, length);
+      const { size, data } = await bridge.files.tail(ref.path, length, end);
       return { size, bytes: new Uint8Array(data) };
     },
 

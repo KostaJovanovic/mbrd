@@ -148,7 +148,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-type Listed = Ref & { at: number, online: boolean };
+type Listed = Ref & { at: number, size: number, online: boolean };
 
 /** The folder, made if it is missing, and the boards in it and in the earlier
  *  ones. `folders` are those that could be read. */
@@ -183,7 +183,7 @@ async function boardsIn(dir: string): Promise<Listed[]> {
       // OneDrive and iCloud keep a file that is only online at its full size with
       // nothing on the disk. A stat does not download it; any read does.
       const online = process.platform !== 'linux' && size > 0 && blocks === 0;
-      files.push({ ...refOf(path), at: mtimeMs, online });
+      files.push({ ...refOf(path), at: mtimeMs, size, online });
     } catch {
       // Gone between the listing and the stat.
     }

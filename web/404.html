@@ -1439,6 +1439,17 @@
   </div>
 </dialog>
 
+<!-- Details of one board in the board list. Filled by ui/library.ts. -->
+<dialog id="board-details" aria-labelledby="board-details-title">
+  <header class="sheet-head">
+    <h2 id="board-details-title" class="sheet-title"></h2>
+    <button type="button" id="board-details-close" class="sheet-btn sheet-close" aria-label="Close" title="Close  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <dl id="board-details-list"></dl>
+</dialog>
+
 <!-- Every keyboard shortcut. Shell only, filled by ui/shortcuts.ts on first open.
      The scroller is the credits sheet's, for the reason given there. -->
 <dialog id="shortcuts" aria-labelledby="shortcuts-title">

@@ -32,6 +32,7 @@ export interface FolderBoard {
   name: string;
   path: string;
   at: number;
+  size?: number;
   online?: boolean;
 }
 
@@ -93,9 +94,10 @@ export interface FilesPort {
   /**
    * A shell only: the file's length, and its last `length` bytes (all of it
    * when shorter) - the ZIP directory, which the first append of a session
-   * reads the file's layout from (layoutFromTail() in storage/zip.ts).
+   * reads the file's layout from (layoutFromTail() in storage/zip.ts). With
+   * `end`, the `length` bytes before that place instead.
    */
-  tail?(ref: DocumentRef, length: number): Promise<{ size: number, bytes: Uint8Array }>;
+  tail?(ref: DocumentRef, length: number, end?: number): Promise<{ size: number, bytes: Uint8Array }>;
   /** Desktop only: read a document back by path. */
   read(ref: DocumentRef): Promise<File>;
   /** Whether the file still exists at its path. Web always returns true. */

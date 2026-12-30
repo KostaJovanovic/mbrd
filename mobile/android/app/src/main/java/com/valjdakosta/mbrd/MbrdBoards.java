@@ -97,6 +97,7 @@ public class MbrdBoards extends Plugin {
                 if (!f.isFile() || name.startsWith(".") || !name.toLowerCase(Locale.ROOT).endsWith(".mbrd")) continue;
                 JSObject o = ref(f);
                 o.put("at", f.lastModified());
+                o.put("size", f.length());
                 files.put(o);
             }
             JSObject r = new JSObject();

@@ -322,21 +322,22 @@
 .library-card.is-cloud .library-name { color: var(--ink-2); }
 
 /* ---- the list ----------------------------------------------------------------
-   One row per board: picture, name (and file), modified, ⋯. The column heads
-   sort, and stay put while the rows scroll under them. */
+   One row per board: picture, name (and file), modified, created, size, ⋯. The
+   column heads sort, and stay put while the rows scroll under them. */
 
-.library-cols { display: none; }
+.library-cols, .library-made, .library-size { display: none; }
 .is-list .library-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding: 0 12px 12px;
 }
+.library-panel.is-list { --cols: 140px 110px 64px; }
 .is-list .library-cols {
   position: sticky;
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px;
+  grid-template-columns: minmax(0, 1fr) var(--cols);
   column-gap: 12px;
   /* Edge to edge of the scroller; the padding lines each head up over its
      column in the rows (the rows' own padding, plus the 12px they sit in). */
@@ -355,6 +356,8 @@
   font-size: var(--t-small);
   cursor: pointer;
 }
+/* Size, whose numbers end at the column's right edge. */
+.library-col:last-child { justify-self: end; margin: 0 -6px 0 0; }
 .library-col.is-on { color: var(--ink); cursor: default; }
 @media (hover: hover) {
   .library-col:not(.is-on):hover { background: var(--paper-2); color: var(--ink); }
@@ -364,7 +367,7 @@
 /* The panel's rows, taller for the picture: filled when picked, or on screen. */
 .is-list .library-open {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 160px;
+  grid-template-columns: 48px minmax(0, 1fr) var(--cols);
   align-items: center;
   column-gap: 12px;
   padding: 6px 56px 6px 8px;
@@ -381,6 +384,8 @@
 .is-list .library-card .library-open .library-thumb::after { box-shadow: inset 0 0 0 1px var(--rule); }
 .is-list .library-thumb > svg { width: 16px; height: 16px; }
 .is-list :is(.library-name, .library-file, .library-when) { padding: 0; }
+.is-list :is(.library-made, .library-size) { display: block; font-size: var(--t-small); color: var(--ink-3); white-space: nowrap; }
+.is-list .library-size { text-align: right; font-variant-numeric: tabular-nums; }
 
 .is-list .library-more {
   top: 50%;
@@ -390,9 +395,8 @@
 }
 .is-list .library-check { top: 50%; left: 20px; translate: 0 -50%; }
 .is-list .library-cloud { top: auto; left: 40px; bottom: 4px; width: 18px; height: 18px; }
-/* Locate takes the Modified cell, whose "Moved or deleted" it answers. */
+/* Locate takes the Size cell: a file that is gone has none. */
 .is-list .library-locate { left: auto; right: 56px; bottom: auto; top: 50%; translate: 0 -50%; }
-.is-list .library-card.is-missing .library-when { visibility: hidden; }
 
 /* ---- the foot ------------------------------------------------------------------ */
 
@@ -448,7 +452,9 @@
   /* The list on a phone: the date under the name, and no column heads (the
      sort button in the head does their job). */
   .is-list .library-grid { padding: 0 6px calc(16px + env(safe-area-inset-bottom)); }
-  .is-list .library-cols { display: none; }
+  .is-list :is(.library-cols, .library-made, .library-size) { display: none; }
+  /* Locate is over it here. */
+  .is-list .library-card.is-missing .library-when { visibility: hidden; }
   .is-list .library-open {
     grid-template-columns: 48px minmax(0, 1fr);
     grid-template-rows: auto auto;

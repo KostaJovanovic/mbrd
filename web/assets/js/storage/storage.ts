@@ -28,8 +28,8 @@ import { planMerge } from '../merge.ts';
 import { boardAssetHashes, packBoard, packBoardFile, unpackBoard, thumbnailFromTail, newerWriter, newerWriterOf, withoutOriginals, MIME } from './mbrd.ts';
 import { VERSION } from '../version.js';
 import type { PackedBoard } from './mbrd.ts';
-import { layoutFromTail, deadBytes } from './zip.ts';
-import type { ZipLayout } from './zip.ts';
+import { layoutFromTail, deadBytes, readZipEntry } from './zip.ts';
+import type { Parts, ZipLayout } from './zip.ts';
 import { allAssets, assetBytes, clearAssets, getAsset, letGo, mendAssets, putAsset, realIds, setMender, settled } from './assets.ts';
 import { viewingCopy } from './viewing-copy.ts';
 import type { Asset } from './assets.ts';
@@ -2504,9 +2504,10 @@ async function openBoardFile(path: string) {
 
 /** One board in the list: a shelf row, or a file in the folder with no row yet.
  *  `online` as FolderBoard's. `newer`: another computer wrote the file since the
- *  row, so the row's picture is out of date. `elsewhere`: on screen in another window. */
+ *  row, so the row's picture is out of date. `elsewhere`: on screen in another window.
+ *  `size`: the file's, for one in the folder. */
 export type BoardEntry = LibraryEntry & {
-  current: boolean, inFolder: boolean, online?: boolean, newer?: boolean, elsewhere?: boolean,
+  current: boolean, inFolder: boolean, online?: boolean, newer?: boolean, elsewhere?: boolean, size?: number,
 };
 
 /** Paths compared without case, slash direction or the slash a drive ends in.
@@ -2544,13 +2545,13 @@ export async function listBoards(): Promise<BoardEntry[]> {
     const file = files.get(key);
     // A row is stamped just after its own write, so a later file is not ours.
     const newer = !!file && !row.current && file.at > (row.written ?? row.at);
-    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, newer, elsewhere });
+    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, size: file?.size, newer, elsewhere });
   }
   for (const [key, f] of files) {
     if (seen.has(key)) continue;
     out.push({
       id: FILE_ID + f.path, title: titleFromFileName(f.name), at: f.at, thumb: null,
-      path: f.path, current: false, inFolder: true, online: f.online, elsewhere: others.has(key),
+      path: f.path, current: false, inFolder: true, online: f.online, size: f.size, elsewhere: others.has(key),
     });
   }
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -2593,6 +2594,78 @@ export async function boardFileThumb(id: string, path = '', at = 0): Promise<str
   fileThumbs.set(key, { at, url });
   if (url && !id.startsWith(FILE_ID)) await setLibraryThumb(id, url).catch(() => {});
   return url;
+}
+
+/** Whether an entry is the board in memory, which is newer than any copy of it. */
+const onScreen = (b: BoardEntry) => b.current && !notUsersBoard();
+
+/** A stored board to read one entry of: its file a part at a time, or the
+ *  browser's copy. Null when there is neither. */
+async function packedOf(b: BoardEntry): Promise<Parts | null> {
+  if (!b.path) return getLibraryBoard(b.id);
+  const tail = platform.files.tail;
+  if (!tail) return null;
+  const ref: DocumentRef = { name: fileNameOf(b.path), path: b.path };
+  return {
+    // Not off the listing: a save since then has moved the file's end.
+    size: (await tail(ref, 0)).size,
+    slice: (from, to) => ({ arrayBuffer: async () => (await tail(ref, to - from, to)).bytes.slice().buffer }),
+  };
+}
+
+/** One JSON entry of a stored board, or null when it cannot be read. */
+async function jsonIn(packed: Parts, name: string, cap: number): Promise<Record<string, unknown> | null> {
+  try {
+    const bytes = await readZipEntry(packed, name, cap);
+    const said: unknown = bytes && JSON.parse(new TextDecoder().decode(bytes));
+    return isRecord(said) ? said : null;
+  } catch (err) {
+    console.warn(`[mbrd] could not read ${name} of a board in the list:`, err);
+    return null;
+  }
+}
+
+/** When each stored board was made, by path or id, and the `at` it was read under. */
+const madeAt = new Map<string, { at: number, made: number }>();
+
+/**
+ * A board's size in bytes and when it was made, 0 for what is not known. Never
+ * reads a file that is only online; one outside the folder may be, so it is
+ * read only when the person `asked` about that board.
+ */
+export async function boardFacts(b: BoardEntry, asked = false): Promise<{ size: number, made: number }> {
+  const live = onScreen(b);
+  let made = live && created ? Date.parse(created) || 0 : 0;
+  if (live && !b.path) {
+    // The copy in the browser is from the last time this board was left.
+    const data = serializeBoard();
+    let size = new Blob([JSON.stringify(data)]).size;
+    for (const hash of boardAssetHashes(data)) size += getAsset(hash)?.size ?? 0;
+    return { size, made };
+  }
+  if (b.online) return { size: b.size ?? 0, made };
+  const packed = await packedOf(b).catch(() => null);
+  if (!packed) return { size: b.size ?? 0, made };
+  if (!made && (!b.path || b.inFolder || asked)) {
+    const key = b.path ? pathKey(b.path) : b.id;
+    const known = madeAt.get(key);
+    if (known?.at === b.at) made = known.made;
+    else {
+      const manifest = await jsonIn(packed, 'manifest.json', 64 * 1024);
+      made = Date.parse((manifest && createdIn(manifest)) ?? '') || 0;
+      if (made) madeAt.set(key, { at: b.at, made });
+    }
+  }
+  return { size: packed.size, made };
+}
+
+/** The kind of every card on a board, or null when it cannot be read. */
+export async function boardCardTypes(b: BoardEntry): Promise<string[] | null> {
+  if (b.online) return null;
+  const packed = onScreen(b) ? null : await packedOf(b).catch(() => null);
+  const doc = onScreen(b) ? serializeBoard() : packed && await jsonIn(packed, 'board.json', 64 * 1024 ** 2);
+  if (!doc || !Array.isArray(doc.items)) return null;
+  return doc.items.flatMap((it: unknown) => (isRecord(it) && typeof it.type === 'string' ? [it.type] : []));
 }
 
 /** The board list's Find old boards: the ones from before a reinstall, or copied

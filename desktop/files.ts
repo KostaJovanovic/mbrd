@@ -249,18 +249,23 @@ export async function append(path: unknown, data: unknown, at: unknown): Promise
 const TAIL_MAX = 64 * 1024 * 1024;
 
 /** Size and last `length` bytes: the ZIP directory for layoutFromTail()
- *  (storage/zip.ts), so the first save need not write it whole. */
-export async function tail(path: unknown, length: unknown): Promise<{ size: number, data: ArrayBuffer }> {
+ *  (storage/zip.ts), so the first save need not write it whole. With `end`,
+ *  the bytes before that place: one entry, for the board list. */
+export async function tail(path: unknown, length: unknown, end?: unknown): Promise<{ size: number, data: ArrayBuffer }> {
   const target = checked(path);
   if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0 || length > TAIL_MAX) {
     throw new Error('expected a length to read');
   }
+  if (end !== undefined && (typeof end !== 'number' || !Number.isSafeInteger(end) || end < 0)) {
+    throw new Error('expected a place to read up to');
+  }
   const handle = await openFile(target, 'r');
   try {
     const { size } = await handle.stat();
-    const n = Math.min(length, size);
+    const to = Math.min(end ?? size, size);
+    const n = Math.min(length, to);
     const data = new ArrayBuffer(n);
-    const { bytesRead } = await handle.read(new Uint8Array(data), 0, n, size - n);
+    const { bytesRead } = await handle.read(new Uint8Array(data), 0, n, to - n);
     if (bytesRead !== n) throw new Error('the file changed on disk while it was read');
     return { size, data };
   } finally {

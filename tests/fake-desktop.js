@@ -13,10 +13,10 @@ export const appendTo = disk => async (ref, blob, length) => {
   disk.set(ref.path, new Blob([was, blob]));
 };
 
-export const tailOf = disk => async (ref, length) => {
+export const tailOf = disk => async (ref, length, end = Infinity) => {
   const file = disk.get(ref.path);
-  const from = Math.max(0, file.size - length);
-  return { size: file.size, bytes: new Uint8Array(await file.slice(from).arrayBuffer()) };
+  const to = Math.min(end, file.size);
+  return { size: file.size, bytes: new Uint8Array(await file.slice(Math.max(0, to - length), to).arrayBuffer()) };
 };
 
 export function fakeDesktop(disk, { folder = {}, files = {} } = {}) {
