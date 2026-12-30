@@ -4,6 +4,7 @@
 
 import { board, byId, isFence, selection, travelling } from '../state.ts';
 import { animMs, clamp, formatBytes, readToken, reducedMotion } from '../util.ts';
+import { pictureToken, readyPictureRoot } from '../picture-root.ts';
 import { formatSize, MM_PER_INCH } from '../measure.ts';
 import {
   EXPORT_DEFAULTS, boardFile, boardPreview, boardShadows, boardTilts, closeSpot, exportSize,
@@ -170,6 +171,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<Export
 
   if (showing) return null;
   showing = true;
+  await readyPictureRoot();
 
   // What "only the selection" would draw: what is selected and what travels
   // with it, so a selected fence comes out with what it holds, framed on it.
@@ -186,7 +188,7 @@ export async function askExportOptions(asked: ExportKind | null): Promise<Export
     web: !!s.web && board.connections.length > 0,
     sheet: !!s.paperShow && !!s.paper,
     grid: !!s.grid,
-    grain: (parseFloat(readToken('--grain')) || 0) > 0,
+    grain: (parseFloat(pictureToken('--grain')) || 0) > 0,
     tilt: boardTilts(),
     shadows: boardShadows(),
   };

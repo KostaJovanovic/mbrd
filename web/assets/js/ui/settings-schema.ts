@@ -15,7 +15,7 @@ import { currentLens } from './board-view.ts';
 import { keepsBelowTitle, setMediaFit } from './board-actions.ts';
 import { timelineShown, toggleTimeline } from './timeline-view.ts';
 import { paletteSwatches } from './palettes.ts';
-import { canDark, setDark } from './scheme.ts';
+import { canDark, forcedDark, setDark, setForcedDark } from './scheme.ts';
 import { itemBounds } from '../geometry.ts';
 import { toUnits, formatLength, paperMm, PAPERS } from '../measure.ts';
 import {
@@ -838,6 +838,14 @@ export const SECTIONS: Section[] = [
         options: () => BUILD_STEPS.map(s => ({ value: String(s.n), label: s.label })),
         get: () => String(quality.build),
         set: v => setQualityOverride('build', +v) },
+      // Every board dark, whatever it says itself, and none of them changed (ui/scheme.ts).
+      { id: 'opt-force-dark', type: 'picker', label: 'Force dark mode', advanced: true, idle: () => !canDark(),
+        options: () => [
+          { value: 'off', label: 'Off' },
+          { value: 'on', label: 'On' },
+          { value: 'amoled', label: 'AMOLED' },
+        ],
+        get: () => forcedDark(), set: v => setForcedDark(v) },
       // To judge the palette-tinted shadows against (ui/shade.ts).
       { id: 'opt-neutral-shadows', type: 'check', label: 'Black shadows', advanced: true,
         get: () => neutralShadows(),

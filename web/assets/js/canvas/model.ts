@@ -12,6 +12,7 @@ import { applyMaterials, meshKind, readModel, parseMTL, MeshError } from '../mes
 import { withLift, isOversize } from '../consent.ts';
 import type { Mesh } from '../mesh.ts';
 import { imageDimensions } from '../image-header.ts';
+import { pictureRoot, readyPictureRoot } from '../picture-root.ts';
 import { makeThumb } from '../optimize/picture.ts';
 import { board, bus, byId, selection, setItemThumb, setModelShot } from '../state.ts';
 import type { Item } from '../board-model.ts';
@@ -320,7 +321,7 @@ export function buildModelCard(item: Item) {
     note.remove();
     card.classList.add('is-loaded');
     paint();
-    if (!turning.has(item.id)) takeShot(item.id).catch(() => {});
+    if (!turning.has(item.id)) wantsShot(item.id).then(wants => wants && takeShot(item.id)).catch(() => {});
   }).catch(err => {
     note.textContent = isOversize(err) ? err.what
       : err instanceof MeshError ? err.message
@@ -485,14 +486,30 @@ const shotEdge = (item: Item) =>
 // Resolved --ink-2 colour, cached to avoid layout flush per card.
 let ink: string | null = null;
 
-function boardInk(): string {
-  if (ink) return ink;
+const boardInk = (): string => ink ??= inkUnder(document.documentElement);
+
+function inkUnder(root: HTMLElement): string {
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--ink-2)';
-  document.body.append(probe);
-  ink = getComputedStyle(probe).color;
+  root.ownerDocument.body.append(probe);
+  const found = getComputedStyle(probe).color;
   probe.remove();
-  return ink;
+  return found;
+}
+
+/** The ink a still is kept in. It is saved in the board, so it is the board's own
+ *  even while Force dark mode (ui/scheme.ts) shows the cards in another. */
+async function keptInk(): Promise<string> {
+  await readyPictureRoot();
+  return inkUnder(pictureRoot());
+}
+
+/** Whether a card drawn live is to be photographed: not when only Force dark mode
+ *  keeps its still off the screen, or each new still would draw the card again. */
+async function wantsShot(id: string): Promise<boolean> {
+  const own = await keptInk();
+  const meta = byId(id)?.meta;
+  return own === boardInk() || !meta?.shot || meta.shotInk !== own;
 }
 
 // Invalidate cached ink on palette change.
@@ -525,7 +542,7 @@ async function takeShot(id: string): Promise<boolean> {
   if (!item || item.type !== 'model') return false;
   const mesh = await load(item);
 
-  const ink = boardInk();
+  const ink = await keptInk();
   const view = liveView(item);
 
   // Shaped to the stage box, not the card — falls back to square if unmounted.

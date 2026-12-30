@@ -400,6 +400,7 @@
   font-size: var(--t-tiny);
   text-align: center;
 }
+:root[data-amoled] .board-peek { background: var(--paper-card); }
 /* Contained: cropping would show a slice of one card. */
 .board-peek.has-picture {
   background-repeat: no-repeat;

@@ -9,6 +9,7 @@
 
 import { board, bus, commit, setSetting, notUsersBoard } from '../state.ts';
 import { oklch, type OKLCh } from '../color.ts';
+import { DARK_PAPER } from './pigments.ts';
 import { toast } from '../notify.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { addFile, assetURL, derivedFile, getAsset } from '../storage/assets.ts';
@@ -130,7 +131,7 @@ export function initWallpaper(viewport: Viewport, hooks?: PigmentHooks) {
   const root = document.documentElement;
   new MutationObserver(schedule).observe(root, {
     attributes: true,
-    attributeFilter: ['data-whimsy', 'data-palette', 'data-scheme', 'data-board-mode', 'data-quality', 'style', 'class'],
+    attributeFilter: ['data-whimsy', 'data-palette', 'data-scheme', 'data-amoled', 'data-board-mode', 'data-quality', 'style', 'class'],
   });
   bus.on('settings', (key: unknown) => { if (key === 'wallpaper' || key === 'appearance') schedule(); });
   bus.on('board:load', () => { seed = ''; schedule(); });
@@ -891,10 +892,14 @@ function readColour(token: string, settled = false): OKLCh | null {
 }
 
 function readTones() {
-  const paper = readColour('--paper');
+  const { scheme, amoled, whimsy } = document.documentElement.dataset;
+  // On AMOLED's black the pieces keep the dark sheet's tones: its lightness, and its
+  // colour, which --rule still has.
+  const rule = amoled === undefined ? null : readColour('--rule');
+  const paper = rule ? { ...rule, L: DARK_PAPER[Number(whimsy ?? 1)] } : readColour('--paper');
   const accent = readColour('--accent');
   if (!paper || !accent) return null;
-  const dark = document.documentElement.dataset.scheme === 'dark';
+  const dark = scheme === 'dark';
   // The tones follow the fade frame by frame; the family is the one it is
   // heading for, so the pieces can swap as it starts rather than as it ends.
   const family = familyOf(readColour('--accent', true) ?? accent);

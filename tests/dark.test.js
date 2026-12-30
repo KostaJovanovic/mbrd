@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 import { WEB, read } from './helpers.js';
 import { contrast, darkSheet, paletteFromAccent, paletteFor } from '../web/assets/js/ui/pigments.ts';
+import { FORCE_KEY, markScheme, setForcedDark } from '../web/assets/js/ui/scheme.ts';
 import { oklch } from '../web/assets/js/color.ts';
 
 const css = read(join(WEB, 'assets', 'css', 'tokens.css')).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -65,6 +66,35 @@ test('darkSheet() answers only for the colours it was given', () => {
   // the stylesheet's dark palette; and a value it cannot read is left to it too.
   assert.deepEqual(Object.keys(darkSheet({ '--accent': '#b94900' })), ['--accent']);
   assert.deepEqual(darkSheet({ '--accent-fg': 'var(--ink)' }), {});
+});
+
+test('Force dark mode shows any board dark, and AMOLED only when asked', t => {
+  const kept = new Map();
+  const root = { dataset: {} };
+  const had = ['document', 'localStorage', 'CSS'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  t.after(() => { for (const [k, d] of had) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } });
+  put('document', { documentElement: root });
+  put('localStorage', { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  put('CSS', { supports: () => true });
+
+  const shown = (forced, dark) => {
+    setForcedDark(forced);
+    markScheme(dark);
+    return [root.dataset.scheme, 'amoled' in root.dataset];
+  };
+  assert.deepEqual(shown('on', false), ['dark', false]);
+  assert.deepEqual(shown('amoled', false), ['dark', true]);
+  assert.deepEqual(shown('off', false), [undefined, false], 'a light board stays dark after the switch is off');
+  assert.deepEqual(shown('off', true), ['dark', false]);
+  assert.deepEqual(shown('nonsense', false), [undefined, false]);
+});
+
+test('every page and the title bar read Force dark mode before first paint', () => {
+  const bar = join(WEB, '..', 'desktop', 'chrome', 'look.ts');
+  for (const file of [bar, ...['index', '404', 'collage', 'patch', 'privacy'].map(n => join(WEB, `${n}.html`))]) {
+    assert.ok(read(file).includes(`localStorage.getItem('${FORCE_KEY}')`), `${file} opens in the board's own scheme`);
+  }
 });
 
 test('the pre-paint script and the title bar only go dark where color-mix() is', () => {

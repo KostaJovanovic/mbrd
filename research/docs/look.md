@@ -132,6 +132,10 @@ A choice made on the board (Look, Dark theme), never taken from the system.
 - **Shadows are black.** Mixed from the light ink, they glowed.
 - No colour blooms and no vignette. The grain stays, turned over.
 
+**Force dark mode** (Settings, Debug) shows every board dark and changes none: it is
+kept on the device, and exports and previews keep the board's own look. At AMOLED
+every surface is `#000`, told apart by a thin line, with no grain.
+
 ### Contrast
 
 A palette the app ships is to hold 7:1 for ink on paper and 4.5:1 for secondary

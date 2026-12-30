@@ -150,6 +150,8 @@ const BASE = new Set([
   // Imported from every tier, importing nothing. notify.ts's rendering is
   // injected (setOverlays()).
   'crypto.ts', 'prefs.ts', 'notify.ts', 'media/transport.ts',
+  // The board's own look is injected (setOwnLook()).
+  'picture-root.ts',
   'image-header.ts',
   'bytes.ts',
   'color.ts',

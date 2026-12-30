@@ -20,6 +20,7 @@
 }
 :root[data-whimsy="0"] { --fence: var(--paper-3); }
 :root[data-scheme="dark"][data-whimsy="0"] { --fence: var(--paper-2); }
+:root[data-amoled][data-scheme="dark"][data-whimsy="0"] { --fence: var(--paper-card); }
 /* A thin stain: the notes are light paper there (tokens.css, 3c). */
 :root[data-scheme="dark"] {
   --fence-1: color-mix(in oklab, var(--note-1) 16%, var(--fence));
@@ -74,7 +75,7 @@
   box-shadow: none;
 }
 :root[data-whimsy="0"] .fence-card { --edge: transparent; }
-:root[data-whimsy="2"] .fence-card { --edge: var(--item-border); }
+:root:is([data-whimsy="2"], [data-amoled]) .fence-card { --edge: var(--item-border); }
 /* :root, to beat the two above by order. */
 :root .item-shadow[data-type="fence"].is-selected .fence-card { --edge: var(--select); }
 

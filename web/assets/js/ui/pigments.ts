@@ -683,7 +683,7 @@ export function neutralPalette(picked: string, { tier = 1 }: { tier?: number } =
 // ---------------------------------------------------------------------------
 
 /** The dark sheet's OKLCh lightness per tier (tokens.css, 3b). */
-const DARK_PAPER = [0.24, 0.205, 0.168];
+export const DARK_PAPER = [0.24, 0.205, 0.168];
 /** Middle tier: a darker light ink means a slightly deeper night. */
 const DARK_DEPTH = 0.6, DARK_DEPTH_MAX = 0.01;
 /** The dark sheet takes more of its hue than the light one, which would read as

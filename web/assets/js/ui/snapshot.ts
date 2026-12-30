@@ -4,7 +4,9 @@
 // is 'full' or 'thumb', one parameter so the two can't disagree. ExportOpts below
 // is filled by ui/export-options.ts.
 
-import { extOf, formatBytes, isRecord, readToken, str } from '../util.ts';
+import { extOf, formatBytes, isRecord, str } from '../util.ts';
+// Not util.ts's: a picture has the board's own look, whatever the page is forced to.
+import { pictureRoot, pictureToken as readToken, readyPictureRoot } from '../picture-root.ts';
 import {
   board, adjustFilter, itemCrop, itemFaded, itemFlip, itemRotate, itemMatte, childOf, childFace,
   isRolled, rolledAway, rolledFences,
@@ -286,7 +288,7 @@ export function parseShadows(value: string): ShadowLayer[] {
 function measured<T>(read: (probe: HTMLElement) => T): T {
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:100px;height:100px';
-  document.body.appendChild(probe);
+  pictureRoot().ownerDocument.body.appendChild(probe);
   const found = read(probe);
   probe.remove();
   return found;
@@ -570,7 +572,7 @@ function paintDrawing({ ctx, it, w, h }: Paint) {
   const { strokes, space } = readDrawing(it.meta);
   const k = Math.min(w / space[0], h / space[1]);
   const tier = currentTier();
-  const dark = document.documentElement.dataset.scheme === 'dark';
+  const dark = pictureRoot().dataset.scheme === 'dark';
   ctx.save();
   ctx.scale(k, k);
   ctx.translate(-space[0] / 2, -space[1] / 2);
@@ -678,7 +680,8 @@ function readTitleSet(it: Item): TitleSet | null {
   return {
     lines,
     font: `${cs.fontStyle} ${cs.fontWeight} {SIZE}px ${cs.fontFamily}`,
-    color: cs.color,
+    // The name is in --ink, which under Force dark mode is not the picture's.
+    color: pictureRoot() === document.documentElement ? cs.color : readToken('--ink'),
     opacity: parseFloat(cs.opacity) || 1,
     tracking: Number.isFinite(ls) ? ls / px : 0,
     leading: Number.isFinite(lh) ? lh / px : null,
@@ -1561,6 +1564,8 @@ async function renderBoardCanvas(
   if (document.fonts?.ready) {
     try { await document.fonts.ready; } catch { /* no font manager: the stack falls back */ }
   }
+
+  await readyPictureRoot();
 
   const look = readLook(detail, opts);
   const project: Project = (x, y) => ({

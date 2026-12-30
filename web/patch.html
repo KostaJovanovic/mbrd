@@ -160,9 +160,12 @@
        only where color-mix() is - the two questions ui/scheme.ts asks once it
        is up. In the dark the pigments above are painted over by their dark
        twins, which ui/appearance.ts stores beside the look because working
-       them out takes ui/pigments.ts. */
-    if (s.dark === true && CSS.supports('color', 'color-mix(in srgb, red, blue)')) {
+       them out takes ui/pigments.ts. Force dark mode (ui/scheme.ts) outranks
+       the board. */
+    var f = localStorage.getItem('mbrd.force-dark') || '';
+    if ((s.dark === true || /^(on|amoled)$/.test(f)) && CSS.supports('color', 'color-mix(in srgb, red, blue)')) {
       document.documentElement.dataset.scheme = 'dark';
+      if (f === 'amoled') document.documentElement.dataset.amoled = '';
       put(JSON.parse(localStorage.getItem('mbrd.appearance.dark') || '{}') || {});
     }
   } catch (e) {}
@@ -455,7 +458,7 @@
          when it started. All counted from the source. -->
     <p class="pn-tally">
       <span>69 releases</span>
-      <span>1094 commits</span>
+      <span>1095 commits</span>
       <span>since 24 July 2026</span>
     </p>
   </header>

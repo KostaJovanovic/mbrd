@@ -45,12 +45,15 @@ export function applyLook(): void {
   if (typeof level === 'string' && /^(light|balanced|full)$/.test(level)) root.dataset.quality = level;
   else delete root.dataset.quality;
 
-  // Dark or light by index.html's rules - the board's look says - and in the
-  // dark the pigments' dark twins, which the board stores beside the look
-  // (ui/appearance.ts).
-  const dark = look.dark === true && CSS.supports('color', 'color-mix(in srgb, red, blue)');
+  // Dark or light by index.html's rules - the board's look says, unless Force dark
+  // mode does - and in the dark the pigments' dark twins, which the board stores
+  // beside the look (ui/appearance.ts).
+  const forced = localStorage.getItem('mbrd.force-dark') || '';
+  const dark = (look.dark === true || /^(on|amoled)$/.test(forced)) && CSS.supports('color', 'color-mix(in srgb, red, blue)');
   if (dark) root.dataset.scheme = 'dark';
   else delete root.dataset.scheme;
+  if (dark && forced === 'amoled') root.dataset.amoled = '';
+  else delete root.dataset.amoled;
 
   const vars = safeVars(look.vars);
   if (dark) Object.assign(vars, safeVars(read('mbrd.appearance.dark')));
@@ -69,7 +72,7 @@ export function applyLook(): void {
  *  change there raises a storage event here. For a page that lives on. */
 export function followLook(): void {
   addEventListener('storage', e => {
-    if (!e.key || /^mbrd\.(appearance|appearance\.dark|quality)$/.test(e.key)) applyLook();
+    if (!e.key || /^mbrd\.(appearance|appearance\.dark|force-dark|quality)$/.test(e.key)) applyLook();
   });
 }
 

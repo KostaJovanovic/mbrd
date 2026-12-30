@@ -635,6 +635,7 @@ async function frameFor(url) {
 }
 export {
   ALL_SOURCES_MAX,
+  DARK_PAPER,
   MAX_SOURCES,
   NEUTRAL_C,
   PALETTE_TOKENS,

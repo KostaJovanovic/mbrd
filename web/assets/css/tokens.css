@@ -1192,6 +1192,24 @@
   --accent-text: #0fffed;
 }
 
+/* Debug: Force dark mode at AMOLED (ui/scheme.ts), on top of the dark sheet. Every
+   surface is black and told apart by its line; --paper-2 and --paper-3 stay grey,
+   for what is hovered, pressed or a control. No grain, which would lift the black.
+   !important because a board's own pigments are inline. */
+:root[data-amoled] {
+  --paper:      #000 !important;
+  --paper-card: #000 !important;
+  --paper-2:    #1c1c1c !important;
+  --paper-3:    #2b2b2b !important;
+  --grain: 0 !important;
+  --wash:  0 !important;
+}
+/* :where(), so Harsh's and the Light quality's firmer lines still win. */
+:root:where([data-amoled]:not([data-whimsy="2"])) {
+  --item-border: color-mix(in srgb, var(--ink) 26%, transparent);
+  --panel-edge:  color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
 /* ---------------------------------------------------------------------------
    Quality
 

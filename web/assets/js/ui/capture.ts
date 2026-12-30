@@ -5,6 +5,7 @@
 
 import { buildItem } from '../canvas/item-dom.ts';
 import { board, bus } from '../state.ts';
+import { pictureRoot } from '../picture-root.ts';
 import { assetURL, getAsset } from '../storage/assets.ts';
 import {
   CAPTURE_CSS, cardSvg, familiesOf, inlineFace, inlineURLs, plainFamily, splitSheet, svgURL, urlsIn,
@@ -162,7 +163,7 @@ async function sheetFor(needs: { rules: string[], pictures: Map<string, string> 
 }
 
 /** The document's own attributes, for the root that the cascade's `:root` rules must match. */
-export const rootAttrs = (): [string, string][] => [...document.documentElement.attributes]
+export const rootAttrs = (): [string, string][] => [...pictureRoot().attributes]
   .filter(a => a.name.startsWith('data-') || a.name === 'style' || a.name === 'lang')
   .map(a => [a.name, a.value]);
 
@@ -352,8 +353,7 @@ const CACHE_MAX = 40;
 let cacheWired = false;
 
 const keyOf = (it: Item, perUnit: number) => {
-  const root = document.documentElement;
-  const look = [...root.attributes].map(a => `${a.name}=${a.value}`).join(';');
+  const look = [...pictureRoot().attributes].map(a => `${a.name}=${a.value}`).join(';');
   // Pictures are inlined at the export's resolution, so a much sharper export is a new capture.
   return `${JSON.stringify(it)}|${look}|${board.title}|${Math.ceil(Math.log2(Math.max(perUnit, 0.01)))}`;
 };

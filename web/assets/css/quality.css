@@ -16,8 +16,12 @@
 }
 /* A dim print in the dark. Mixed towards the ink, not white, which reads as
    dirt on a coloured board. */
-:root[data-scheme="dark"][data-whimsy="0"] .item[data-type="image"]:not([data-bare]) {
+:root[data-scheme="dark"][data-whimsy="0"]:not([data-amoled]) .item[data-type="image"]:not([data-bare]) {
   --item-bg: color-mix(in oklab, var(--paper-card) 68%, var(--ink));
+}
+/* Black on black at AMOLED (tokens.css), so the print has the other cards' line. */
+:root[data-amoled][data-whimsy="0"] .item[data-type="image"]:not([data-bare]) .item-body {
+  box-shadow: inset 0 0 0 var(--board-hairline) var(--item-border);
 }
 /* Absolute + explicit size, not inset offsets — a replaced element with auto
    width resolves to intrinsic size, not the gap between offsets. */

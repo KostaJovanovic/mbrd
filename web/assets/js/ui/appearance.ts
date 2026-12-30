@@ -12,7 +12,8 @@ import { cssMs, readToken, reducedMotion, toHex } from '../util.ts';
 import { reportCaught } from '../errors.ts';
 import { readPrefJSON, writePref } from '../prefs.ts';
 import { paletteFromAccent, neutralPalette, darkSheet, PALETTE_TOKENS } from './pigments.ts';
-import { markScheme, isDarkShown, setDarkHandler } from './scheme.ts';
+import { canDark, markScheme, isDarkShown, setDarkHandler, FORCE_KEY } from './scheme.ts';
+import { setOwnLook } from '../picture-root.ts';
 // Dynamic, the palette from the board's pictures, lives there and borrows the
 // look through initPicturePalette(), as the panel borrows it below.
 import {
@@ -98,7 +99,14 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
   const fromBoard = board.settings.appearance;
   fromPrefs = !hasOwnLook(fromBoard);
   current = fromPrefs ? stored : cloneLook(fromBoard);
-  setDarkHandler(setDark);
+  setDarkHandler(setDark, showForced);
+  // Switched in another window: this one shows it too.
+  addEventListener('storage', e => { if (e.key === FORCE_KEY) showForced(); });
+  setOwnLook(() => {
+    const dark = current.dark === true && canDark();
+    if (dark === isDarkShown() && !('amoled' in root.dataset)) return null;
+    return { dark, pigments: dark ? darkShown : pigmentsOf(current) };
+  });
   apply(current);
 
   buildControls();
@@ -179,6 +187,15 @@ function setDark(on: boolean) {
     persist();
     syncControls();
     record(cloneLook(current), from, on ? 'Dark' : 'Light');
+  });
+}
+
+/** Force dark mode moved. The page alone: the look, and so the board, stays as it is. */
+function showForced() {
+  swapScheme(() => {
+    apply(current);
+    writePref(DARK_KEY, JSON.stringify(darkShown));
+    syncControls();
   });
 }
 
@@ -632,14 +649,19 @@ function storeLook(soon: boolean) {
 /** What paintScheme() last put on screen in the dark, and nothing in the light. */
 let darkShown: Record<string, string> = {};
 
+const pigmentsOf = (look: Look) => {
+  const pigments: Record<string, string> = {};
+  for (const key of PALETTE_TOKENS) if (look.vars[key]) pigments[key] = look.vars[key];
+  return pigments;
+};
+
 /**
  * The pigments as worn: themselves, or in the dark their twin from darkSheet().
  * The look stays light (it is what is saved, with `dark`). Runs after every
  * pigment write and flip.
  */
 function paintScheme() {
-  const pigments: Record<string, string> = {};
-  for (const key of PALETTE_TOKENS) if (current.vars[key]) pigments[key] = current.vars[key];
+  const pigments = pigmentsOf(current);
   const dark = isDarkShown();
   darkShown = dark && Object.keys(pigments).length ? darkSheet(pigments, current.whimsy) : {};
   for (const [key, value] of Object.entries(pigments)) {

@@ -16,7 +16,8 @@ import { classify } from '../canvas/renderers.ts';
 import { isSourceCode } from './containers.ts';
 import { drawingSvg, readDrawing, INK_VAR } from '../canvas/strokes.ts';
 import { currentTier } from '../canvas/drawing.ts';
-import { extOf, readToken } from '../util.ts';
+import { extOf } from '../util.ts';
+import { pictureToken, readyPictureRoot } from '../picture-root.ts';
 import type { Item } from '../board-model.ts';
 
 export const looksLikeCanvas = (f: File) => /\.canvas$/i.test(f.name);
@@ -107,10 +108,10 @@ export async function exportCanvas(): Promise<boolean> {
     return path;
   };
   const fileFor = (item: Item): string | null => {
-    // A drawing has no file, so one is made: an SVG of it, in the colours the
-    // board shows it in now.
+    // A drawing has no file, so one is made: an SVG of it, in the board's own
+    // colours.
     if (item.type === 'drawing') {
-      const svg = drawingSvg(readDrawing(item.meta), currentTier(), ink => readToken(INK_VAR[ink]) || '#31261b');
+      const svg = drawingSvg(readDrawing(item.meta), currentTier(), ink => pictureToken(INK_VAR[ink]) || '#31261b');
       const path = claim(`${safeName(item.name || 'Drawing')}.svg`);
       entries.push({ name: path, data: new Blob([svg], { type: 'image/svg+xml' }) });
       return path;
@@ -129,6 +130,7 @@ export async function exportCanvas(): Promise<boolean> {
     entries.push({ name: path, data: asset.blob });
     return path;
   };
+  await readyPictureRoot();
   const canvas = boardToCanvas(board.items, board.connections, fileFor);
   if (!canvas.nodes.length) { toast('There is nothing on the board to export yet'); return false; }
   const job = busy('Writing the canvas');
