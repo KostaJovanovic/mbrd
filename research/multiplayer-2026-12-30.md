@@ -68,6 +68,10 @@ own: `room` is the hash of a secret only the host has. An idle room sleeps, so w
 guests costs nothing. STUN, which tells a browser its own outside address, is
 `stun.cloudflare.com`, free.
 
+**Two connections are tried at once, and the first to open is kept.** On some networks it matters
+which side knocks first (sends the first packet), and nobody can know which. So in one of them the
+host waits 600 ms, and in the other the guest does. See the test between two networks below.
+
 **Asking to come in.** The guest's name and id go to the host through the introducer, encrypted
 with `key`. The two computers connect only after Allow, so somebody who merely found the link
 gets nothing of the board and not the owner's IP address either. Several people asking at once
@@ -362,7 +366,8 @@ load the build over USB and leave the installed app alone):
   The 4 ms aimed for is missed a little for a move over the whole board, and by more for an add.
 - **Dragging a card with a finger while three others are moved, 58 changes a second in all:** 0 to
   3 late frames of about 145, as with nobody else there (3 to 9). With `layDelta()` today, 33 to 35.
-  The card stayed under the finger.
+  After the last `layDelta()` round a screenshot showed the selection frame beside its card. The
+  cause was not looked for; with the narrow lay it does not happen (next test).
 - **Typing with the phone's real keyboard while the PC types in the same document:** same text on
   both and every phrase whole, in different paragraphs, in one line and in a list. One change
   took 1.4 ms (worst 3.8). A long file: 1.6 ms at 96 KB, 3.4 ms at 193 KB.
@@ -370,8 +375,27 @@ load the build over USB and leave the installed app alone):
   composed was not tried. The rule for it stands: what arrives is held back before it reaches the
   shared text, not only before it is drawn, or the finished word would undo it.
 
+**A real connection between two networks**, the same day: the PC on the home network, the S10 on a
+hotspot (`risk-tests/5-*.mjs`). The cable only passed the introductions and played the finger.
+
+- **Who knocks first decides it.** Of 5 connections each: phone first 5 joined, PC first 0, both
+  together 4. Joining took about 0.12 s from the second side's knock. The likely reason is that the
+  phone's network moves it to another outside port when the PC's packet comes before its own.
+  An earlier attempt failed although the phone probably knocked first; why is not known.
+- **Both orders at once** joined 3 times of 3, in 0.9 to 1.2 s with the 600 ms wait in it. No relay.
+- **There and back:** 45 ms in the middle, but 160 to 177 ms for the slowest few and 218 at worst.
+- **Three cards moved from the PC 60 times a second:** all 1,178 changes came, in order. Taking one
+  in took 1.1 ms (worst 33). Waits between them went over 50 ms 33 times in 10 seconds, up to
+  207 ms, so **others' cards and cursors have to glide between the places that arrive**, or they
+  are seen to stutter.
+- **The phone's own drag at the same time:** 1 late frame of 401, 0 with nobody else moving. The
+  card kept within 5 px of the finger and the selection frame exactly on the card. Both ended with
+  the same places.
+- **Typing in one document** over that connection: same text on both, every phrase whole.
+
 **Not tried yet:** a change to the very card being dragged, Firefox, a keyboard that composes,
-notes, undo, how the shared editor looks on a phone, and a real connection between two computers.
+notes, undo, how the shared editor looks on a phone, other networks than these two, and a
+connection that drops.
 
 ## How we know it works
 
