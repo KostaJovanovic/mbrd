@@ -7,7 +7,7 @@
    transform: a transform hint becomes the containing block of the fixed
    children (#history-ctl on a phone). */
 #menu-btn, #mobile-header-edit-btn, #mobile-find-btn, #mobile-board-header,
-#drawer-dock, #corner, #people, #toolbar, #pen-bar, #board-path,
+#drawer-dock, #corner, #people, #chat-btn, #toolbar, #pen-bar, #board-path,
 #timeline-strip, #nowplaying, #tour, #sidebar, #header-panel {
   will-change: opacity;
 }
@@ -808,6 +808,7 @@
 :root.is-idle #drawer-dock,
 :root.is-idle #corner,
 :root.is-idle #people,
+:root.is-idle #chat-btn:has(span:empty),
 :root.is-idle #toolbar,
 /* The Timeline too, except while Play runs: the board is held still as it goes
    (canvas.css, #viewport). */
