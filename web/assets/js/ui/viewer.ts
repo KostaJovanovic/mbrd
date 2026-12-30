@@ -25,7 +25,7 @@ import { reportCaught } from '../errors.ts';
 import { flushTexts } from '../canvas/shared-text.ts';
 import type { SharedText } from '../canvas/shared-text.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
-import { measureForEdit } from './editor/markdown.ts';
+import { DOC_MAX, measureForEdit } from './editor/markdown.ts';
 import { toast } from '../notify.ts';
 import { baseName, clamp, copyText, div, formatBytes, icon, markClosed, str, wasClosed } from '../util.ts';
 import { bindScrub, clock, PAUSE_ICON, PLAY_ICON, reportPlayError, seekInnerHTML, sizeSeekWave, trackLength } from '../media/transport.ts';
@@ -1247,7 +1247,7 @@ function readOnlyText(item: Item, host: HTMLElement, why = '') {
 
 /**
  * A text file open to write in. The whole file or nothing: past EDIT_MAX it
- * asks first (consent.ts), and one that is not clean UTF-8 opens to read, since
+ * asks first (consent.ts), past DOC_MAX it opens to read, and one that is not clean UTF-8 opens to read, since
  * writing it back would change bytes nobody touched.
  */
 async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {}) {
@@ -1262,12 +1262,15 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
     // No sheet to grow into: a plain fade, rather than a viewing waiting unseen.
     arrive();
   };
+  if (asset.size > DOC_MAX) return void readOnly('Opened to read. Too large to edit.');
   const waiting = nothing('Opening it…');
   host.append(waiting);
   const name = asset.name || item.name || 'document.md';
   try {
     measureForEdit(asset.size);
   } catch (err) {
+    // Once the viewer is on screen: asked before, the question would lie under it.
+    await Promise.resolve();
     const go = await lift(err, fileKey({ name, size: asset.size }), `“${baseName(name) || name}” is large to edit.`, 'Edit');
     if (!waiting.isConnected) return;
     if (!go) {

@@ -24,6 +24,7 @@ import { flushNoteEdit, growNote } from '../canvas/notes.ts';
 import { defaultSize, linkDraft } from '../canvas/renderers.ts';
 import { linkTyped } from '../canvas/links.ts';
 import { STICKERS } from '../stickers/catalogue.ts';
+import { bytesOf, DOC_FULL } from './editor/markdown.ts';
 import { addFile } from '../storage/assets.ts';
 import { onThisBoard } from '../storage/storage.ts';
 import { applyCover, importFiles, noteToFile, replaceItemFile } from '../import/drop.ts';
@@ -468,6 +469,7 @@ export async function updateCards({ cards }: { cards: Change[] }, files: Files) 
       claimLast();
       if (now) ids.set(c.id, now);
     } else if (it.type === 'text') {
+      if (bytesOf(c.text) > DOC_FULL) throw new Error('A document can be 1 MB at most');
       words.set(it.id, await addFile(new File([c.text], String(it.meta.origName ?? `${it.name}.${it.meta.ext}`), { type: 'text/plain' })));
     }
   }

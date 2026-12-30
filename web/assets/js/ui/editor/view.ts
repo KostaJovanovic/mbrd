@@ -10,7 +10,7 @@ import {
   blockText, ordered, samePos, cmpPos, clampPos, para, withRoom, outlineOf, MATCH_MAX, toLevel, CAPS,
 } from './model.ts';
 import type { Block, Doc, Edit, ListKind, Level, MarkKey, Marks, Match, OutlineEntry, Pos, Run, SceneEl } from './model.ts';
-import { parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
+import { bytesOf, DOC_FULL, parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
 import {
   parseFountain, serializeFountain, pasteFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
   screenStats, ELEMENTS,
@@ -573,10 +573,23 @@ export function mountEditor(opts: EditorOptions): Editor {
   let pending: Marks | null = null;
   let pendingAt: Pos | null = null;
 
-  /** An edit made, or refused when it would change locked text. True if it was made. */
+  /** The file's size at the last pause. */
+  let known = bytesOf(opts.text), saidFull = 0;
+  /** Whether `next` would take the document past the largest there is. Measured only near it, or for what can jump there. */
+  const full = (next: Doc, kind: string): boolean => {
+    if (kind !== 'paste' && kind !== 'replace' && known < DOC_FULL - 50_000) return false;
+    const size = bytesOf(write(next));
+    // One already over may still be made shorter.
+    if (size <= DOC_FULL || size <= bytesOf(write(doc))) return false;
+    if (Date.now() - saidFull > 4000) toast('A document can be 1 MB at most', 'error');
+    saidFull = Date.now();
+    return true;
+  };
+
+  /** An edit made, or refused when it would change locked text or make the document too large. True if it was made. */
   const apply = (e: Edit | null, kind: string, before?: [Pos, Pos]): boolean => {
     if (!e) return false;
-    if (vomit && !keepsLocked(doc, e.doc, vomit.lock)) {
+    if ((vomit && !keepsLocked(doc, e.doc, vomit.lock)) || (e.doc !== doc && full(e.doc, kind))) {
       setSel(...range());
       return false;
     }
@@ -600,7 +613,7 @@ export function mountEditor(opts: EditorOptions): Editor {
   const repainted = () => {
     queuePreview();
     clearTimeout(countTimer);
-    countTimer = window.setTimeout(paintCount, 250);
+    countTimer = window.setTimeout(() => { known = bytesOf(write(doc)); paintCount(); }, 250);
     if (!find.hidden) runFind(true);
     scheduleReflect();
     paintHistory();
@@ -748,10 +761,11 @@ export function mountEditor(opts: EditorOptions): Editor {
       }
       next = blocks.every((b, n) => b === doc.blocks[n]) ? doc : { ...doc, blocks };
     }
-    if (vomit && !keepsLocked(doc, next, vomit.lock)) {
+    const locked = vomit && !keepsLocked(doc, next, vomit.lock);
+    if (locked || (next !== doc && full(next, 'type'))) {
       // A keyboard reached behind the lock - a correction undone, a word
       // replaced whole. The page is put back as the document still has it.
-      const back = clampToLock(vomit.lock, typedFrom?.[0] ?? lastSel[0]);
+      const from = typedFrom?.[0] ?? lastSel[0], back = vomit ? clampToLock(vomit.lock, from) : from;
       typedFrom = null;
       page.replaceChildren();
       render();

@@ -488,7 +488,8 @@ Grotesk are choices in the font menus.
 - **A size ceiling** → a `CeilingId` and a risk sentence in `consent.ts`, a
   `throw oversize(...)` where the number is measured, and a `lift()` at the
   nearest async caller that knows the file. **No ceiling refuses anything on its
-  own.** The numbers stay where they are argued (`IMPORT_LIMITS`
+  own**, but one: a document to write in is 1 MB at most (`DOC_MAX`, `ui/editor/markdown.ts`), by the
+  maintainer's decision of 2026-12-31. A larger text file opens to read, and typing stops there. The numbers stay where they are argued (`IMPORT_LIMITS`
   (`import/budget.ts`), `LIMITS` (`storage/zip.ts`), `MAX_TRIANGLES`
   (`mesh.ts`), `MAX_ART` (`import/artwork.ts`)), and `consent.ts` holds only the
   prose and the decision.

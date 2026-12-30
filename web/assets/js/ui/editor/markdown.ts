@@ -26,6 +26,12 @@ const FILE = new WeakMap<Doc, string[]>();
  * reading only - see measureForEdit().
  */
 export const EDIT_MAX = 200_000;
+/** The largest document there is to write in, by the maintainer's decision, and never lifted: past it a file opens to read. */
+export const DOC_MAX = 1024 * 1024;
+/** Where typing and pasting stop, short of it: two people at once may each go a little over. */
+export const DOC_FULL = 1_000_000;
+/** A text in the bytes its file takes. */
+export const bytesOf = (text: string) => new Blob([text]).size;
 
 /** A file of `bytes` checked against EDIT_MAX. Throws Oversize, never a plain Error. */
 export function measureForEdit(bytes: number, lifted = false) {

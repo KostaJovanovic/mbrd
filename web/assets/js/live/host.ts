@@ -42,8 +42,8 @@ import type { FileHead, HostSays, Line, Note, Person, Pointer } from './protocol
 /** A guest's id on this board (guestId() in crypt.ts). */
 const WHO = /^[0-9a-f]{32}$/;
 
-/** The longest document several people write in at once, in bytes. */
-const TEXT_MOST = 2_000_000;
+/** The longest document there is to write in, in bytes: DOC_MAX in ui/editor/markdown.ts, which live/ cannot reach. */
+const TEXT_MOST = 1024 * 1024;
 
 /** What a board's owner keeps of its links, on this machine only. */
 export type Keys = {

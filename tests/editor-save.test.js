@@ -3,11 +3,12 @@
 // opening of the editor folds into one undo step, and a file past EDIT_MAX is
 // a ceiling somebody can lift - never a plain Error.
 
+import { readFileSync } from 'node:fs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { board, addItems, setItemText, undo, redo, byId, setBoardMode, historyDepth } from '../web/assets/js/state.ts';
-import { measureForEdit, EDIT_MAX } from '../web/assets/js/ui/editor/markdown.ts';
+import { bytesOf, DOC_FULL, DOC_MAX, measureForEdit, EDIT_MAX } from '../web/assets/js/ui/editor/markdown.ts';
 import { isOversize } from '../web/assets/js/consent.ts';
 import { fresh } from './state-fixtures.js';
 
@@ -67,4 +68,13 @@ test('a file past the ceiling throws Oversize, and a lifted one passes', () => {
   assert.ok(isOversize(caught), `threw ${caught?.name}, not Oversize`);
   assert.equal(caught.ceiling, 'text-edit');
   assert.doesNotThrow(() => measureForEdit(EDIT_MAX * 10, true));
+});
+
+test('a document to write in is a megabyte at most, for one person and for several', () => {
+  assert.equal(DOC_MAX, 1024 * 1024);
+  // Several people at the limit may each go a little over, and it must still open.
+  assert.ok(DOC_FULL < DOC_MAX && DOC_MAX - DOC_FULL > 40_000);
+  assert.equal(bytesOf('čćž'), 6);
+  const host = readFileSync(new URL('../web/assets/js/live/host.ts', import.meta.url), 'utf8');
+  assert.match(host, /const TEXT_MOST = 1024 \* 1024;/);
 });
