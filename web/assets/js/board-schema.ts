@@ -3,6 +3,8 @@
 // transforms — nothing here mutates board state. Below state.ts in the layer
 // graph (does not import it).
 
+import { normalizeComments } from './comment-model.ts';
+import type { Thread } from './comment-model.ts';
 import { SORTS, splitArrangement } from './arrange/arrangements.ts';
 import { clamp, isFamily, isHash, isRecord } from './util.ts';
 import { serializeTimeline, docFingerprint } from './timeline.ts';
@@ -105,6 +107,7 @@ export function normalizeBoard(data: unknown): Omit<Board, 'settings' | 'arrange
     // Pruned to board + bin ids so binned tracks survive restore.
     audioOrder: normalizeAudioOrder(src.audioOrder, ids),
     tour: normalizeTour(src.tour, ids),
+    comments: normalizeComments(src.comments, ids),
     // Only a literal true counts: a file that omits it is a board with no music
     // yet, and ui/playlist.ts sets it quietly when an older board holds some.
     hadMusic: src.hadMusic === true,
@@ -126,7 +129,7 @@ export const binnedBy = (raw: Record<string, unknown>): Pick<TrashEntry, 'by' | 
 const KNOWN_KEYS = new Set([
   'title', 'view', 'mobileHeader', 'titleHidden', 'mediaFit', 'paletteSources', 'wallpaper',
   'settings', 'arrangement', 'items', 'layouts', 'trash', 'connections',
-  'audioOrder', 'tour', 'timeline', 'hadMusic', 'ownLook', 'versions',
+  'audioOrder', 'tour', 'timeline', 'hadMusic', 'ownLook', 'comments', 'versions',
   // The boards inside this one, and a child's picture of itself: the tree's
   // (board-tree.ts), never carried as an unknown key.
   'boards', 'thumb',
@@ -536,7 +539,7 @@ export function serializeLevel() {
   // steps name cards the board no longer has (their assets: timelineHashes()).
   // Assigned below, so the type keeps one optional key.
   const doc: typeof base & {
-    timeline?: typeof timeline, hadMusic?: true, ownLook?: true, wallpaper?: Wallpaper,
+    timeline?: typeof timeline, hadMusic?: true, ownLook?: true, comments?: Thread[], wallpaper?: Wallpaper,
   } = base;
   if (timeline) doc.timeline = timeline;
   // Omitted while it is the default, for the same reason: a board that never
@@ -547,6 +550,8 @@ export function serializeLevel() {
   // no music saves exactly as it did before the key existed.
   if (board.hadMusic) doc.hadMusic = true;
   if (board.ownLook) doc.ownLook = true;
+  const comments = normalizeComments(board.comments, filed);
+  if (comments.length) doc.comments = comments;
   // What a newer build wrote and this one does not know, written back after
   // everything this build owns - see unknownKeys(). A key this build writes
   // itself always wins.

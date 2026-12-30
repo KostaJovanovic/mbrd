@@ -79,7 +79,7 @@
   color: #fff;
   font: 600 12px/1 var(--font-body);
 }
-:is(#people, #live-door) {
+:is(#people, #live-side, #chat-btn) {
   --people-y: calc(14px + env(safe-area-inset-top));
   --people-x: calc(16px + env(safe-area-inset-right));
 }
@@ -87,7 +87,8 @@
   position: fixed;
   z-index: var(--z-chrome);
   top: var(--people-y);
-  right: var(--people-x);
+  /* The chat has the corner. */
+  right: calc(var(--people-x) + 50px);
   display: flex;
   box-sizing: border-box;
   align-items: center;
@@ -112,17 +113,26 @@
 
 /* ── Waiting to be let in ── under the circles, and over an open panel: somebody
    is waiting for the answer. */
-#live-door {
+#live-side {
   position: fixed;
   z-index: var(--z-status);
   top: calc(var(--people-y) + 50px);
   right: var(--people-x);
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(312px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--people-y) - 66px - max(env(safe-area-inset-bottom), var(--dock)));
+  pointer-events: none;
+}
+#live-side > * { pointer-events: auto; }
+#live-door {
+  display: flex;
+  flex: none;
   box-sizing: border-box;
   flex-direction: column;
   overflow: hidden;
-  width: min(312px, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--people-y) - 66px);
+  max-height: 60%;
   border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
@@ -215,11 +225,11 @@
 
 /* In the Feed beside its pen, which has the corner. */
 @media (min-width: 701px) {
-  #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-door) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
+  #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-side, #chat-btn) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
 }
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
-  :is(#people, #live-door) {
+  :is(#people, #live-side, #chat-btn) {
     --people-y: calc(66px + env(safe-area-inset-top));
     --people-x: calc(12px + env(safe-area-inset-right));
   }
@@ -228,13 +238,13 @@
 }
 
 /* With the modes that put the furniture away, and under an open panel. */
-:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) #people,
-#header-panel.is-open ~ #people {
+:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) :is(#people, #chat-btn),
+#header-panel.is-open ~ :is(#people, #chat-btn) {
   opacity: 0;
   pointer-events: none;
 }
 @media (max-width: 600px) {
-  #sidebar.is-open ~ #people { opacity: 0; pointer-events: none; }
+  #sidebar.is-open ~ :is(#people, #chat-btn) { opacity: 0; pointer-events: none; }
 }
 
 /* ── A guest ─────────────────────────────────────────── */
@@ -248,4 +258,4 @@
 /* A picture still on its way: its place is kept, without the browser's broken mark. */
 :root.is-guest .item img:not([src]) { visibility: hidden; }
 /* Before the owner says yes there is nothing of the board to see. */
-:root.is-joining :is(#corner, #people, #world, #web-plane) { visibility: hidden; }
+:root.is-joining :is(#corner, #people, #chat-btn, #world, #web-plane) { visibility: hidden; }

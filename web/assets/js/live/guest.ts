@@ -4,6 +4,9 @@
 // nobody else's word about the same field is taken. A line that drops is knocked
 // for again until the owner is back. No interface in here: see ui/live-guest.ts.
 
+import { normalizeComments, normalizeThread } from '../comment-model.ts';
+import type { CommentOp, Said } from '../comment-model.ts';
+import { layThread } from '../comments.ts';
 import { bus, board, childOf, enterBoard, historyState, leaveBoard, selection } from '../state.ts';
 import { setApart } from '../history.ts';
 import { boardPath, childDoc, putChild, putTop, subtreeOf } from '../board-tree.ts';
@@ -20,8 +23,8 @@ import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
-import { BIG_FILE, LIVE_VERSION, parse, readPeople, readPointer } from './protocol.ts';
-import type { FileHead, GuestSays, Note, Person, Pointer, Role } from './protocol.ts';
+import { BIG_FILE, LIVE_VERSION, parse, readLines, readPeople, readPointer } from './protocol.ts';
+import type { FileHead, GuestSays, Line, Note, Person, Pointer, Role } from './protocol.ts';
 import { changesOf, keysOf, parsed } from './patch.ts';
 
 /** `out` and the last three are the end of it; the others change into each other. */
@@ -46,6 +49,8 @@ export type GuestEvents = {
   refused(): void,
   /** A big file waits for the owner; then what they said. */
   big(file: string, said: 'asked' | 'yes' | 'no'): void,
+  /** The chat: these lines are new, or are as the owner has them. */
+  chat(lines: Line[]): void,
   pointer(at: Pointer): void,
   picked(who: string, ids: string[]): void,
   /** Fonts or wallpaper arrived, which no card would repaint. */
@@ -126,6 +131,8 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     say({ t: 'edit', n, at, delta, ...(label ? { label } : null) });
     label = '';
   };
+  // Messages of this guest's that the owner has not answered, by their id.
+  const unheard = new Map<string, { thread: string, said: Said }>();
   const follow = () => {
     feed ??= startFeed({
       edit(at, delta) {
@@ -185,6 +192,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
 
   const lost = (state: GuestState) => {
     link = null; pairing = null; knocked = false;
+    unheard.clear();
     for (const hash of [...wanted.keys()]) settle(hash, false);
     for (const go of copied.splice(0)) go(null);
     if (over) return;
@@ -269,6 +277,18 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       case 'none': settle(str(said.hash), false); break;
       case 'big': answered(str(said.hash), said.yes === true); break;
       case 'copy': { const got = copied.splice(0); for (const go of got) go(isRecord(said.doc) ? said.doc : null); break; }
+      case 'comment': {
+        if (typeof said.of === 'string') unheard.delete(said.of);
+        if (said.at !== here()) break;
+        const id = str(said.id), now = normalizeThread(said.now);
+        const mine = [...unheard.values()].filter(u => u.thread === id && !now?.said.some(s => s.id === u.said.id)).map(u => u.said);
+        layThread(id, now && mine.length ? { ...now, said: [...now.said, ...mine] } : now);
+        break;
+      }
+      case 'comments':
+        if (said.at === here()) { board.comments = normalizeComments(said.list, new Set([...board.items, ...board.trash.map(t => t.item)].map(it => it.id))); bus.emit('comments'); }
+        break;
+      case 'chat': on.chat(readLines(said.lines)); break;
       case 'out': finish('removed'); break;
       case 'end': { const was = link; was?.close(); lost('ended'); break; }
       default: break;
@@ -309,6 +329,13 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   const copied: ((doc: Record<string, unknown> | null) => void)[] = [];
   const offs = [
     bus.on('selection', () => say({ t: 'picked', ids: [...selection] })),
+    bus.on('commented', (op: CommentOp) => {
+      if ('said' in op && typeof op.said !== 'string') {
+        const { id } = op.said, now = board.comments.find(t => t.id === op.id)?.said.find(s => s.id === id);
+        if (now) unheard.set(id, { thread: op.id, said: now });
+      }
+      say({ t: 'comment', at: here(), op });
+    }),
     // What a change is called, said with the last of it.
     bus.on('history', () => { label = historyState().undo ?? ''; }),
   ];
@@ -330,6 +357,8 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   enter();
   return {
     point(x: number, y: number, touch: boolean, shown: boolean) { link?.point(JSON.stringify({ x, y, touch, on: shown })); },
+    /** Whether the owner hears it now. */
+    chat(id: string, text: string): boolean { say({ t: 'chat', id, text }); return !!link; },
     /** Into another board of the file, or out: it is on screen once it has come. */
     go(to: string) { if (link && to !== here()) { feed?.now(); say({ t: 'at', to }); } },
     /** Whether a file itself is here, and not only a smaller copy of it. */

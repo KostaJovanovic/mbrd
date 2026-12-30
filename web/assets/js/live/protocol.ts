@@ -3,9 +3,16 @@
 // nothing here has to understand an older form: change a message, raise LIVE_VERSION.
 
 import type { Delta } from '../timeline.ts';
+import { words } from '../comment-model.ts';
+import type { CommentOp, Thread } from '../comment-model.ts';
 import { isRecord, str } from '../util.ts';
 
-export const LIVE_VERSION = 2;
+export const LIVE_VERSION = 3;
+
+/** One line of the chat, which nobody's board keeps. `who` is a Person's id. */
+export type Line = { id: string, who: string, name: string, color: string, at: number, text: string };
+/** Lines the owner's machine holds for somebody who comes late. */
+export const MAX_LINES = 1000;
 
 /** What a link lets somebody do. */
 export type Role = 'host' | 'edit' | 'look';
@@ -50,6 +57,12 @@ export type HostSays =
   | { t: 'big', hash: string, yes: boolean }
   /** The whole board, every board in it, for a copy of this guest's own. */
   | { t: 'copy', doc: Record<string, unknown> }
+  /** One conversation on that board as it is now, null once deleted. `of` is the
+   *  message of yours this answers, taken or not. */
+  | { t: 'comment', at: string, id: string, now: Thread | null, of?: string }
+  /** All of them, when cards brought some. */
+  | { t: 'comments', at: string, list: Thread[] }
+  | { t: 'chat', lines: Line[] }
   | { t: 'beat' }
   /** Removed, or the owner stopped hosting. */
   | { t: 'out' } | { t: 'end' };
@@ -69,7 +82,10 @@ export type GuestSays =
   /** Files themselves, where only a smaller copy or nothing has come. */
   | { t: 'want', hashes: string[] }
   | { t: 'big', hash: string, name: string, size: number }
-  | { t: 'copy' };
+  | { t: 'copy' }
+  /** These two from somebody who may only look, too. */
+  | { t: 'comment', at: string, op: CommentOp }
+  | { t: 'chat', id: string, text: string };
 
 /** Where somebody's pointer is, on the board. Lost ones are not sent again. */
 export type Pointer = { who: string, x: number, y: number, touch: boolean, on: boolean };
@@ -117,6 +133,14 @@ export function readPointer(raw: unknown, who?: string): Pointer | null {
   if (!isRecord(said) || typeof said.x !== 'number' || typeof said.y !== 'number') return null;
   if (!Number.isFinite(said.x) || !Number.isFinite(said.y)) return null;
   return { who: who ?? str(said.who), x: said.x, y: said.y, touch: said.touch === true, on: said.on !== false };
+}
+
+/** Chat off the wire. */
+export function readLines(raw: unknown): Line[] {
+  return (Array.isArray(raw) ? raw.slice(-MAX_LINES) : []).flatMap((l: unknown) => {
+    const text = isRecord(l) ? words(l.text) : '';
+    return isRecord(l) && text && str(l.id) ? [{ id: str(l.id), who: str(l.who), name: cleanName(l.name) || 'Guest', color: PEOPLE_COLORS.find(c => c === l.color) ?? PEOPLE_COLORS[0], at: Number(l.at) || 0, text }] : [];
+  });
 }
 
 /** The people on the board, as the owner says. */

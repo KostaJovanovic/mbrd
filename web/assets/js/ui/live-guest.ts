@@ -22,6 +22,9 @@ import { BIG_FILE, cleanName, NAME_MAX } from '../live/protocol.ts';
 import type { Person } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { settleHistory } from './board-path.ts';
+import { setWriter } from '../comments.ts';
+import { setCommentsHeard } from './comments.ts';
+import { hearChat, setChat, setMine } from './talk.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { NAME_PREF } from './live-host.ts';
@@ -103,6 +106,8 @@ export async function startGuest(vp: Viewport): Promise<void> {
   };
 
   let myself: Person[] = [];
+  setCommentsHeard(() => up);
+  setMine(() => myself[0]);
   const paint = (list: Person[], me: string) => {
     pointers.people(list, me);
     people.paint(list, { foot: () => [
@@ -154,9 +159,12 @@ export async function startGuest(vp: Viewport): Promise<void> {
     },
     people(list, me) {
       myself = list.filter(p => p.id === me);
+      if (myself.length) setWriter(myself[0].name, myself[0].color);
+      setChat(me, guest.chat);
       setOwnerName(list.find(p => p.role === 'host')?.name ?? '');
       paint(list, me);
     },
+    chat: hearChat,
     pointer: at => pointers.at(at),
     picked: (who, ids) => pointers.picked(who, ids),
     worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
@@ -214,7 +222,8 @@ let here: ReturnType<typeof joinBoard> | null = null;
 /** What somebody who may only look can do: look round, and nothing that changes a board. */
 const LOOKS = new Set(['fit', 'recenter', 'zoomActual', 'zoomToItems', 'zoomToSelection', 'lockZoom', 'inTour', 'tourEditing', 'cleanActive', 'canLeaveBoard',
   'clearActiveConnection', 'closeSidebar', 'connectionUnder', 'connectionStyle', 'getSetting', 'settingOn', 'settingNumber', 'arrangement', 'sortedBy',
-  'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips', 'openViewer', 'canViewItem', 'viewOrder']);
+  'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips', 'openViewer', 'canViewItem', 'viewOrder',
+  'lookMenu', 'comment', 'openComments', 'commentCount', 'commentsShown', 'showComments']);
 
 /** What is the owner's, or this device's own, and no guest's: files, boards, the history, the tour, the cloud. */
 const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'library', 'saveAs', 'exportAs', 'shareLink', 'sharedLinks',

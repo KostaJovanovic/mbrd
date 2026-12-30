@@ -52,7 +52,9 @@ import { drawingEnabled, penState, setPen, combinable, combineDrawings } from '.
 import { openPalette } from './ui/palette.ts';
 import { openTv } from './ui/tv.ts';
 import { setTv, tvIsOn } from './tv.ts';
-import { openContextMenu, openAnchored, justDismissed, close as closeMenu } from './ui/menu.ts';
+import { canComment, commentCount, commentsShown, newComment, showComments } from './ui/comments.ts';
+import { openTalk } from './ui/talk.ts';
+import { openContextMenu, openLookMenu, openAnchored, justDismissed, close as closeMenu } from './ui/menu.ts';
 import { tourEditing } from './ui/tour-edit.ts';
 import { tourActive } from './ui/tour.ts';
 import { startClean, cleanActive, cleanKey, cleanSpace, cleanEscape, releaseRobot } from './ui/clean/clean.ts';
@@ -673,6 +675,10 @@ export function createCommands(vp: CommandsViewport, { resetAppearance, setWhims
       if (id && tourEditing()) return;
       openContextMenu(x, y, id, count, opts);
     },
+    lookMenu: openLookMenu,
+    canComment, commentCount, commentsShown, showComments,
+    comment: newComment,
+    openComments: () => openTalk('comments'),
     raise: raiseSelection,
     lower: lowerSelection,
     duplicate: () => {

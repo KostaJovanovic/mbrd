@@ -121,6 +121,7 @@
 <link rel="stylesheet" href="assets/css/timeline.css">
 <link rel="stylesheet" href="assets/css/clean.css">
 <link rel="stylesheet" href="assets/css/live.css">
+<link rel="stylesheet" href="assets/css/talk.css">
 <link rel="stylesheet" href="assets/css/landscape.css">
 <link rel="stylesheet" href="assets/css/quality.css">
 <script>
@@ -583,6 +584,9 @@
 <!-- Everything about other people: hosts the board, then a circle for each person
      on it, which open the list. Filled by script (ui/live-people.ts). -->
 <button type="button" id="people" hidden></button>
+<!-- Under the circles: whoever waits to come in, then the chat and the comments
+     (ui/live-door.ts, ui/talk.ts). -->
+<div id="live-side"></div>
 
 <!-- Timeline, docked along the foot on every width (ui/timeline-view.ts). The
      board ends above it: its height is --dock. Must be between #toolbar and

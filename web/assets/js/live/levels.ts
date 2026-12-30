@@ -9,6 +9,8 @@ import type { Item } from '../board-model.ts';
 import { childDoc, childDocs, putChild, putTop, topDoc } from '../board-tree.ts';
 import type { BoardDoc } from '../board-tree.ts';
 import { docFingerprint, placeless, placeOf, snapshotOf } from '../timeline.ts';
+import { normalizeComments } from '../comment-model.ts';
+import type { Thread } from '../comment-model.ts';
 import type { Delta, Snap } from '../timeline.ts';
 import { isRecord, uid } from '../util.ts';
 import { facesOf, here, hintsHere } from './feed.ts';
@@ -179,8 +181,25 @@ export function layStoredLook(at: string, look: Record<string, unknown>) {
   bus.emit('timeline');
 }
 
+/** The conversations on a board, and new ones for it. */
+export function commentsIn(at: string): Thread[] {
+  if (at === here()) return board.comments;
+  const doc = docOf(at);
+  const ids = [doc?.items, ...(Array.isArray(doc?.trash) ? [doc.trash.map((t: unknown) => (isRecord(t) ? t.item : null))] : [])].flatMap(list => (Array.isArray(list) ? list : []));
+  return normalizeComments(doc?.comments, new Set(ids.flatMap(it => (isRecord(it) && typeof it.id === 'string' ? [it.id] : []))));
+}
+export function layComments(at: string, list: Thread[]) {
+  if (at === here()) { board.comments = list; bus.emit('comments'); return; }
+  const doc = docOf(at);
+  if (!doc) return;
+  const { comments: _c, ...rest } = doc;
+  keep(at, list.length ? { ...rest, comments: list } : rest);
+  markDirty();
+  bus.emit('timeline');
+}
+
 /** Cards gone from one board and put on another, as the two changes that do it. */
-export function crossing(from: string, ids: readonly string[], to: string, middle: { x: number, y: number } | null, beside: Rec | null = null): [out: Delta, into: Delta] | null {
+export function crossing(from: string, ids: readonly string[], to: string, middle: { x: number, y: number } | null, beside: Rec | null = null): [out: Delta, into: Delta, ids: Map<string, string>] | null {
   const see = seeIn(from), theirs = seeIn(to), out: Delta = { items: { changed: {} } }, into: Delta = { items: { changed: {} }, desktop: { changed: {} } };
   const fresh = new Map<string, string>(), cards: ReturnType<typeof makeItem>[] = [];
   for (const id of ids) {
@@ -210,7 +229,7 @@ export function crossing(from: string, ids: readonly string[], to: string, middl
   if (taken.length) into.rest = { connections: [JSON.stringify(theirLines), JSON.stringify([...theirLines, ...taken.map(([a, b, ...more]) => [fresh.get(String(a)), fresh.get(String(b)), ...more])])] };
   const left = lines.filter(l => !(Array.isArray(l) && (fresh.has(String(l[0])) || fresh.has(String(l[1])))));
   if (left.length !== lines.length) out.rest = { connections: [JSON.stringify(lines), JSON.stringify(left)] };
-  return [out, into];
+  return [out, into, fresh];
 }
 
 /** Where the cards of a board are, its title card apart. */

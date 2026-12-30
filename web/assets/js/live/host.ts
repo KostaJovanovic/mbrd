@@ -3,6 +3,8 @@
 // rules.ts, laid here, and then said to everybody else in that board. No
 // interface in here: whoever starts it answers `ask` and paints from `changed`.
 
+import { commented, split, words } from '../comment-model.ts';
+import type { CommentOp } from '../comment-model.ts';
 import { board, bus, byId, levelSwap, markDirty, selection } from '../state.ts';
 import { setApart } from '../history.ts';
 import { CHILD_ID, childCount, docItems, MAX_CHILD_BOARDS, putChild } from '../board-tree.ts';
@@ -14,7 +16,7 @@ import { roomOf, secret, seal, unseal } from './crypt.ts';
 import { facesOf, here, startFeed } from './feed.ts';
 import { landGlides } from './glide.ts';
 import { layAgain } from './lay.ts';
-import { crossing, doorOf, factsOf, isLevel, itemsIn, ownCopy, layStored, layStoredLook, nameOfLevel, seeIn, wholeLevel } from './levels.ts';
+import { commentsIn, crossing, doorOf, factsOf, isLevel, itemsIn, ownCopy, layComments, layStored, layStoredLook, nameOfLevel, seeIn, wholeLevel } from './levels.ts';
 import { changesOf, parsed, restOf } from './patch.ts';
 import type { Rec } from './patch.ts';
 import { allow, shut, truthOf } from './rules.ts';
@@ -24,8 +26,8 @@ import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
-import { BIG_FILE, cleanName, LIVE_VERSION, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
-import type { FileHead, HostSays, Note, Person, Pointer } from './protocol.ts';
+import { BIG_FILE, cleanName, LIVE_VERSION, MAX_LINES, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
+import type { FileHead, HostSays, Line, Note, Person, Pointer } from './protocol.ts';
 
 /** What a board's owner keeps of its links, on this machine only. */
 export type Keys = {
@@ -57,6 +59,8 @@ export type HostEvents = {
   picked(who: string, ids: string[]): void,
   /** A font or a wallpaper of a guest's arrived, which no card would repaint. */
   worn(): void,
+  /** What has been said in the chat, all of it. */
+  chat(lines: readonly Line[]): void,
   /** The keys or who is known changed, and are to be kept. */
   keep(keys: Keys): void,
   /** This board is hosted from somewhere else now. */
@@ -77,7 +81,20 @@ type Guest = {
   asking?: AbortController,
   /** Big files the owner said yes to, and what ends the questions about others. */
   big: Set<string>, gone: AbortController,
+  /** Messages they may still send at once: see mayTalk(). */
+  talk: { left: number, at: number },
 };
+
+/** Messages at once, and one more each second after: no person types faster. */
+const BURST = 10;
+function mayTalk({ talk }: Guest): boolean {
+  const now = Date.now();
+  talk.left = Math.min(BURST, talk.left + (now - talk.at) / 1000);
+  talk.at = now;
+  if (talk.left < 1) return false;
+  talk.left -= 1;
+  return true;
+}
 
 /** After this many refusals a guest is not asked about again. */
 const REFUSALS = 2;
@@ -225,6 +242,35 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Comments and the chat
+  // -------------------------------------------------------------------------
+
+  const threadIn = (at: string, id: string) => commentsIn(at).find(t => t.id === id) ?? null;
+  /** The message an operation carries, which its writer waits to hear of. */
+  const ofOp = (op: unknown) => (isRecord(op) && isRecord(op.said) ? str(op.said.id) : undefined);
+
+  function commentedBy(g: Guest & { link: Link, person: Person }, said: Rec) {
+    const at = str(said.at), op = isRecord(said.op) ? said.op : {}, id = str(op.id);
+    if (!isLevel(at) || !id) return;
+    // Pinned to a card that is there, or it could be seen by nobody.
+    const fits = op.do !== 'add' || !op.on || !!seeIn(at)('items', str(op.on));
+    const next = fits && mayTalk(g) ? commented(commentsIn(at), op, { by: doer(g).id, name: g.name, color: g.person.color }, Date.now()) : null;
+    if (next) layComments(at, next);
+    const now = threadIn(at, id);
+    if (next) tellIn(at, { t: 'comment', at, id, now }, g);
+    g.link.say({ t: 'comment', at, id, now, of: ofOp(op) } satisfies HostSays);
+  }
+
+  let lines: Line[] = [];
+  const talk = (from: Person, id: string, text: string) => {
+    if (!text || !id || lines.some(l => l.id === id)) return;
+    const line: Line = { id: id.slice(0, 64), who: from.id, name: from.name, color: from.color, at: Date.now(), text };
+    lines = [...lines, line].slice(-MAX_LINES);
+    everybody({ t: 'chat', lines: [line] });
+    on.chat(lines);
+  };
+
   function moved(g: Guest & { link: Link }, said: Rec) {
     const from = str(said.at), ids = Array.isArray(said.ids) ? said.ids.map(str) : [], card = isRecord(said.card) ? said.card : null;
     const above = said.to === '..' ? doorOf(from) : null, to = above ? above.at : str(said.to);
@@ -247,8 +293,14 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       both[0].items!.changed[id] = [null, JSON.stringify({ ...rest, meta: { board: to, by: who.id } })];
       both[0].desktop = { changed: { [id]: [null, JSON.stringify({ id, x, y, w, h, rot, z })] } };
     }
+    const [stay, go] = split(commentsIn(from), both[2]);
     apply(to, both[1], g.name, 'Move');
     apply(from, both[0], g.name, 'Move');
+    if (go.length) {
+      layComments(from, stay);
+      layComments(to, [...commentsIn(to), ...go]);
+      tellIn(to, { t: 'comments', at: to, list: commentsIn(to) });
+    }
     faceOf(to);
   }
 
@@ -288,6 +340,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         return;
       }
       case 'want': give(g, Array.isArray(said.hashes) ? said.hashes.slice(0, 5000).map(str) : []); return;
+      case 'comment': commentedBy(Object.assign(g, { person: g.person! }), said); return;
+      case 'chat': if (mayTalk(g)) talk(g.person!, str(said.id), words(said.text)); return;
       case 'copy': g.link.say({ t: 'copy', doc: ownCopy() } satisfies HostSays); return;
       default: break;
     }
@@ -358,6 +412,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       g.person = { id: `p${next++}`, name: g.name, color: PEOPLE_COLORS.find(c => !used.has(c)) ?? PEOPLE_COLORS[1], role: g.role, at: '', where: '' };
       link.say({ t: 'hi', you: g.person.id, by: doer(g).id, role: g.role, people: people() } satisfies HostSays);
       for (const other of inside()) if (other !== g) other.link.say({ t: 'people', people: people() } satisfies HostSays);
+      if (lines.length) link.say({ t: 'chat', lines } satisfies HostSays);
       show(Object.assign(g, { link }));
       on.changed();
     }, () => drop(g));
@@ -365,7 +420,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
 
   async function knocked(from: string, key: string, role: Guest['role'], note: Record<string, unknown>) {
     const who = typeof note.who === 'string' && /^[0-9a-f]{32}$/.test(note.who) ? note.who : '';
-    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set(), at: '', picked: [], big: new Set(), gone: new AbortController() };
+    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set(), at: '', picked: [], big: new Set(), gone: new AbortController(), talk: { left: BURST, at: Date.now() } };
     if (!who) return;
     if (note.v !== LIVE_VERSION) { tell(g, { t: 'old' }); return; }
     const before = guests.get(who);
@@ -421,6 +476,10 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   open();
 
   const offs = [
+    bus.on('commented', (op: CommentOp) => {
+      if (!held) tellIn(here(), { t: 'comment', at: here(), id: op.id, now: threadIn(here(), op.id) });
+    }),
+    bus.on('comments:moved', at => { if (!held) tellIn(at, { t: 'comments', at, list: commentsIn(at) }); }),
     bus.on('selection', () => {
       picked = [...selection];
       tellIn(here(), { t: 'picked', who: me.id, ids: picked });
@@ -465,6 +524,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       const text = JSON.stringify({ who: me.id, x, y, touch, on: shown } satisfies Pointer);
       for (const g of inside()) if (g.at === me.at) g.link.point(text);
     },
+    /** A line of the owner's in the chat. */
+    chat(id: string, text: string) { talk(me, id, words(text)); },
     /** Another board may be on screen: nothing more is said until again(). */
     hold() { held = true; feed.pause(); },
     /** It was the same one, opened again from its file or the cloud: said whole. */

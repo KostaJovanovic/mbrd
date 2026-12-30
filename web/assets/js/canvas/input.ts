@@ -892,6 +892,8 @@ type InputCommands = {
   fencePrompt(x: number, y: number, rect: Bounds): void,
   contextMenu(x: number, y: number, id: string | null, count: number,
     opts?: { touch?: boolean }): void,
+  /** The same for somebody who may only look: what they can do to it. */
+  lookMenu?(x: number, y: number, id: string | null): void,
   /** The S box (ui/palette.ts), at a point in the window or the board's middle. */
   palette?(x?: number, y?: number): void,
   // The flag is read from state.ts; this is only Escape's way out.
@@ -2909,7 +2911,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
    *  selection, and the menu adds Select multiple. */
   function openMenuAt(x: number, y: number, hit: string | null, touch = false) {
     // Every row on it edits or starts something, and the Timeline is playing.
-    if (timelinePlaying()) return;
+    if (timelinePlaying()) { if (isLooking()) cmds.lookMenu?.(x, y, hit); return; }
     // Holding a second card builds a group. Here rather than at the hold timer,
     // so a synthesized contextmenu answers the same way.
     if (touch && hit && selection.size && !selection.has(hit) && !isMultiSelect() && cmds.holdToPick) {

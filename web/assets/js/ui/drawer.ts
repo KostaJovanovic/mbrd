@@ -423,6 +423,7 @@ function piles(entries: TrashEntry[]): Pile[] {
 /** The owner's name, for a guest: an entry says only that it was the owner. */
 let owner = '';
 export const setOwnerName = (name: string) => { owner = name; };
+export const ownerName = () => owner;
 
 /** Who put it there, when that was somebody else. */
 const binnerOf = (entry: TrashEntry) => ((entry.by ?? '') === whoAmI() ? '' : entry.name ?? (entry.by ? 'Somebody' : owner));

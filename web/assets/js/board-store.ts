@@ -3,6 +3,7 @@
 // by state.ts. `board` itself stays out — data with defaults belongs
 // in board-model.ts, not under the bus.
 
+import type { CommentOp } from './comment-model.ts';
 import { emitter } from './util.ts';
 
 /** Every event the bus carries. void = no payload. Typed so an emit of
@@ -55,6 +56,12 @@ export type BusEvents = {
   // board-model.ts's TourStop, spelled out rather than imported: this module
   // is below that one, and even a type-only import back would be an edge to
   // tests/layers.test.js (which reads the specifier, not the keyword).
+  /** The conversations on the board changed, whoever did it. */
+  comments: void,
+  /** This person did something to one (comments.ts): for the others on the board. */
+  commented: CommentOp,
+  /** Conversations went with their cards into the board of this id, which is not on screen. */
+  'comments:moved': string,
   tour: { cards: string[], caption?: string }[],
   'tour:at': number,
   /** The TV went on, off or away, or changed channel (tv.ts, canvas/tv.ts). */

@@ -45,10 +45,12 @@ import { bus, selection, markDirty, resetDirty, select, setTagFilter, resetMulti
 import { commit, commitFolded, undo, clearHistory, dropStacks, undoAction } from './history.ts';
 import type { Command } from './history.ts';
 import {
-  setChildren, childDoc, childCount, putChild, pushLevel, popLevel, boardPath, atTop, topDoc,
+  setChildren, childDoc, childDocs as docsHeld, childCount, putChild, pushLevel, popLevel, boardPath, atTop, topDoc,
   swapping, levelSwap, MAX_DEPTH, MAX_CHILD_BOARDS, CHILD_ID, cloneChild, docsOf, otherLevels,
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
+import { split } from './comment-model.ts';
+import type { Thread } from './comment-model.ts';
 export { boardPath, atTop, levelSwap };
 import { adoptTimeline, rewriteRecorded, docFingerprint, FOREIGN, layDelta } from './timeline.ts';
 import type { Combined } from './combine.ts';
@@ -1850,6 +1852,17 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
   const places = src.map(it => ({ it, at: board.items.indexOf(it) })).sort((a, b) => a.at - b.at);
   const into = docList(doc, 'items');
   const lines = docList(doc, 'connections');
+  // What is said about a card goes with it.
+  const said = board.comments, saidThere = doc.comments;
+  const [stay, go] = split(said, new Map(from.map((id, i) => [id, copies[i]?.id ?? id])));
+  const inside = Object.entries(docsHeld() ?? {}).find(([, one]) => one === doc)?.[0] ?? (doc === topDoc() ? '' : null);
+  const talk = (here: Thread[], there: unknown) => {
+    if (!go.length) return;
+    board.comments = here;
+    if (there) doc.comments = there; else delete doc.comments;
+    bus.emit('comments');
+    if (inside !== null) bus.emit('comments:moved', inside);
+  };
   // The target's history never saw them arrive, so it starts afresh; undo here
   // takes the cards back but does not restore that ledger.
   const write = () => {
@@ -1859,6 +1872,7 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
     board.connections = board.connections.filter(c => !gone.has(c[0]) && !gone.has(c[1]));
     into.push(...copies);
     lines.push(...links);
+    talk(stay, [...(Array.isArray(saidThere) ? saidThere : []), ...go]);
     gone.forEach(id => selection.delete(id));
     bus.emit('items', { added: card ? [card.id] : [], removed: from });
     bus.emit('selection');
@@ -1872,6 +1886,7 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
     if (card) board.items = board.items.filter(i => i.id !== card.id);
     putBack(places);
     board.connections = [...board.connections, ...ended];
+    talk(said, saidThere);
     bus.emit('items', { added: from, removed: card ? [card.id] : [] });
     bus.emit('selection');
     bus.emit('connections');
@@ -1961,6 +1976,7 @@ function loadLevel(data: unknown, level = false) {
   board.connections = next.connections;
   board.audioOrder = next.audioOrder;
   board.tour = next.tour;
+  board.comments = next.comments;
   board.hadMusic = next.hadMusic;
   board.ownLook = next.ownLook;
   board.extra = next.extra;

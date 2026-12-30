@@ -135,6 +135,7 @@ const BASE = new Set([
   // Reading a .mbrd is a pure transform; only the swap-in is a mutation.
   'board-schema.ts',
   'board-tree.ts',
+  'comment-model.ts',
   // No commit and no history, so not state.ts's.
   'onboarding.ts',
   // The TV's clock and its card, added with no commit.

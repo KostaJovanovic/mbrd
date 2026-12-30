@@ -180,7 +180,7 @@ function waitForSlot(locks: LockManager) {
  *  an edit, or another board opened. Not isDirty(), which a stored board comes
  *  back with. */
 let touched = false;
-bus.on('history', () => { touched = true; });
+for (const evt of ['history', 'comments'] as const) bus.on(evt, () => { touched = true; });
 bus.on('board:load', () => { touched = true; });
 
 /**
@@ -703,13 +703,14 @@ export function initSessionStorage() {
   // 'tour', 'audioOrder', 'timeline': nothing else says these, and on a board
   // that is dirty already markDirty() emits nothing.
   // `as const` so typos are caught at compile time.
-  for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'view', 'tour', 'audioOrder', 'timeline'] as const) {
+  for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'view', 'comments', 'tour', 'audioOrder', 'timeline'] as const) {
     bus.on(evt, noteChange);
   }
   setInterval(requestAutosave, AUTOSAVE_MS);
   // Save promptly after committed actions. 'history' fires once per commit
   // (not during live drag), throttled to the 5s cooldown.
   bus.on('history', requestAutosave);
+  bus.on('comments', requestAutosave);
   // A board load is not an edit — suppress the first autosave announcement.
   // The first edit is one, though, and its save is announced: an arriving board
   // clears its history before it says it has loaded.

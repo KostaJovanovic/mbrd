@@ -217,6 +217,13 @@ export interface MenuCommands {
   fit: () => void;
   canLock: () => boolean;
   lockableCount: () => number;
+  /** Comments on the board (ui/comments.ts). */
+  canComment: () => boolean;
+  comment: (id: string | null, at: Point | null) => void;
+  commentCount: () => number;
+  commentsShown: () => boolean;
+  showComments: (on: boolean) => void;
+  openComments: () => void;
   canShut: () => boolean;
   canUnshut: () => boolean;
   shutSelection: (on: boolean) => void;
@@ -1018,6 +1025,7 @@ function itemEntries(id: string, count: number, at: Point | null, mobile = false
       hidden: !lockable || allLocked, action: () => cmds!.lockSelection(true) }),
     short({ label: many ? 'Unanchor these' : 'Unanchor', icon: 'i-anchor-off', accel: 'L',
       hidden: !lockable || !allLocked, action: () => cmds!.lockSelection(false) }),
+    short({ label: 'Comment', icon: 'i-comment', hidden: !cmds!.canComment(), action: () => cmds!.comment(id, at) }, !many),
     short({ label: 'Lock for others', icon: 'i-lock-shut', hidden: !cmds!.canShut(), action: () => cmds!.shutSelection(true) }),
     short({ label: 'Unlock for others', icon: 'i-lock-open', hidden: !cmds!.canUnshut(), action: () => cmds!.shutSelection(false) }),
     // Works on groups. Not on Feed — tile sizes are the packer's.
@@ -1370,12 +1378,35 @@ function canvasEntries(at: Point): MenuEntry[] {
     { label: 'Up a level', icon: 'i-arrow-up', accel: 'Alt Shift ↑', hidden: !cmds!.canLeaveBoard(),
       action: () => cmds!.leaveBoard() },
     { sep: true },
+    ...commentEntries(at),
+    { sep: true },
     // Board marks — tick on the trailing edge shows current state.
     { label: 'Snap to grid', icon: 'i-snap', check: cmds!.settingOn('snap'),
       action: () => cmds!.toggleSetting('snap') },
     { label: 'Show grid', icon: 'i-grid', check: cmds!.settingOn('grid'),
       action: () => cmds!.toggleSetting('grid') },
   ];
+}
+
+/** Comments, from bare board. The two under it only once there are some. */
+const commentEntries = (at: Point): MenuEntry[] => [
+  { label: 'Comment here', icon: 'i-comment', hidden: !cmds!.canComment(), action: () => cmds!.comment(null, at) },
+  { label: 'All comments', icon: 'i-notes', hidden: !cmds!.commentCount(), action: () => cmds!.openComments() },
+  { label: 'Show comments', icon: 'i-eye', hidden: !cmds!.commentCount(), check: cmds!.commentsShown(), action: () => cmds!.showComments(!cmds!.commentsShown()) },
+];
+
+/** All there is for somebody who may only look at a board (ui/live-guest.ts). */
+export function openLookMenu(x: number, y: number, id: string | null) {
+  close();
+  opener = focusedNow();
+  const at: Point = vp!.toWorld(x, y), link = id ? cmds!.linkURLOf(id) : null;
+  render([
+    { label: 'Open', icon: 'i-expand', hidden: !id || (!link && !cmds!.isBoardCard(id) && !cmds!.canViewItem(id)),
+      action: () => (link ? cmds!.openLink(id!) : cmds!.isBoardCard(id!) ? cmds!.openBoard(id!) : cmds!.openViewer(id!)) },
+    { label: 'Comment', icon: 'i-comment', hidden: !id, action: () => cmds!.comment(id, at) },
+    ...commentEntries(at).slice(id ? 1 : 0),
+    { label: 'Zoom to fit', icon: 'i-fit', action: () => cmds!.fit() },
+  ], x, y);
 }
 
 /**

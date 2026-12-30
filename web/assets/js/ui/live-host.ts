@@ -14,14 +14,16 @@ import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
 import { canMeet } from '../live/meet.ts';
-import { cleanName, NAME_MAX } from '../live/protocol.ts';
+import { cleanName, NAME_MAX, PEOPLE_COLORS } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
+import { setWriter } from '../comments.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { initDoor } from './live-door.ts';
 import type { Asking } from './live-door.ts';
 import { initPeople } from './live-people.ts';
 import { justDismissed } from './menu.ts';
+import { hearChat, setChat, setMine } from './talk.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
 
 /** The name other people see, a guest's and an owner's alike. */
@@ -50,8 +52,9 @@ export function initLiveHost(viewport: Viewport) {
     { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
     { label: 'Join with a code', icon: 'i-keyboard', action: () => { void joinWithCode(); } },
   ]);
-  door = initDoor(el('people')!);
+  door = initDoor(el('live-side')!);
   pointers = initPointers(vp);
+  setWriter(cleanName(readPref(NAME_PREF)), PEOPLE_COLORS[0]);
   paint();
   bus.on('board:load', () => {
     // Out of a board inside this one, or into one, the board hosted is the same.
@@ -158,6 +161,7 @@ async function begin() {
     ask: question,
     changed: paint,
     pointer: at => pointers.at(at),
+    chat: hearChat,
     big: (who, file, size, signal) => question(who.name, signal, { color: who.color, says: `wants to add ${file}, ${formatBytes(size)}` }),
     worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
     picked: (who, ids) => pointers.picked(who, ids),
@@ -171,6 +175,9 @@ async function begin() {
   if (!isDesktop()) addEventListener('beforeunload', guardClose);
   quiet = () => { still(); awake(); removeEventListener('beforeunload', guardClose); };
   setTogether(true);
+  setWriter(name, mine.me.color);
+  setMine(() => mine.me);
+  setChat(mine.me.id, (line, text) => { mine.chat(line, text); return true; });
   paint();
   // The links are what comes next, so the list opens on them.
   people.open();
@@ -181,6 +188,7 @@ function stopHosting(why = '') {
   const was = hosting;
   hosting = null;
   setTogether(false);
+  setChat('', null);
   was.stop();
   code?.stop();
   code = null;

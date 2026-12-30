@@ -266,7 +266,7 @@ bus.on('items', reportDocument);
 /** Something of the person's own is on the board or in its bin: a fence counts,
  *  the title card, the hints, the TV and the example's cards do not. Nor does a
  *  note with no words: it is one still being written, which may be discarded. */
-const hasOwn = () => !atTop()
+const hasOwn = () => !atTop() || board.comments.length > 0
   || [...board.items, ...board.trash.map(t => t.item)].some(it => !isFurniture(it) && !isExampleId(it.id)
     && !(it.type === 'note' && !String(it.meta.text ?? '').trim()));
 
@@ -2113,7 +2113,7 @@ async function refuseIfChanged(ref: DocumentRef) {
 /** Bumped by every change the file should hear about, so a write that ran
  *  while somebody kept working does not mark the newer work as written. */
 let edits = 0;
-for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'tour', 'audioOrder', 'timeline'] as const) {
+for (const evt of ['items', 'geom', 'item', 'settings', 'board', 'trash', 'comments', 'tour', 'audioOrder', 'timeline'] as const) {
   bus.on(evt, () => { edits++; });
 }
 

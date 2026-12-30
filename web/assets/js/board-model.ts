@@ -124,6 +124,8 @@ export type Board = {
   connections: Connection[];
   audioOrder: string[];
   tour: TourStop[];
+  /** Conversations pinned to it (comments.ts). */
+  comments: Thread[];
   trash: TrashEntry[];
   /** Music has been on this board at some point. Never cleared: it is what
    *  shows the sidebar's Playlist button. See ui/playlist.ts. */
@@ -169,6 +171,7 @@ import { DEFAULT_SCALE } from './measure.ts';
 import { splitAppearance, mergeAppearance, MOBILE_APPEARANCE_VARS } from './layout-settings.ts';
 import type { Look } from './layout-settings.ts';
 import { bus, tagFilter } from './board-store.ts';
+import type { Thread } from './comment-model.ts';
 
 /** Past this the editor turns a note into an .md document (canvas/notes.ts). */
 export const NOTE_SHEET_MAX = 120;
@@ -346,6 +349,8 @@ export const board: Board = {
   audioOrder: [],
   // SAFETY: assertion prevents never[] inference.
   tour: [] as TourStop[],
+  // SAFETY: as above.
+  comments: [] as Thread[],
   // SAFETY: assertion prevents never[] inference.
   trash: [] as TrashEntry[],
   hadMusic: false,

@@ -129,6 +129,8 @@ import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
 import { initLiveHost, isHosting, leaveHosting } from './ui/live-host.ts';
+import { initComments } from './ui/comments.ts';
+import { initTalk } from './ui/talk.ts';
 import { guestCommands, startGuest } from './ui/live-guest.ts';
 
 // First: wire the toast overlay so every module below can report errors.
@@ -450,6 +452,9 @@ initStickerWindow(vp, cmds);
 initConnChip(cmds, vp);
 // Board name on masthead + Desktop title card.
 initBoardTitle();
+// What people say on it, and to each other. Before whatever opens it to others.
+initComments(vp);
+initTalk();
 // Other people on this board. After initMenu(), whose panel its list is.
 if (!isPatch && !notFound && !benchPage && !joinPage) initLiveHost(vp);
 // Injected: ui sits above storage. Clear-everything dialog.

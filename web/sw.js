@@ -4,7 +4,7 @@
 
 // Namespaced: activate only deletes its own PREFIX caches.
 // VERSION is literal because save.bat bumps it by regex.
-const VERSION = 'mbrd-v1114';
+const VERSION = 'mbrd-v1115';
 const PREFIX = 'mbrd-';
 // The side pictures, kept from one version to the next: megabytes that a deploy
 // does not change, each at an address with its hash in it (ui/wallpaper-pieces.ts).
@@ -54,6 +54,7 @@ const SHELL = [
   './assets/css/timeline.css',
   './assets/css/clean.css',
   './assets/css/live.css',
+  './assets/css/talk.css',
   './assets/css/landscape.css',
   './assets/css/quality.css',
   // Stylesheets: end.

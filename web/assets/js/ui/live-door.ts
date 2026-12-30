@@ -12,8 +12,8 @@ const TITLE = 'Waiting to join', MIXED = 'Waiting for you';
 /** Somebody with no colour yet: they get one when they are let in. */
 const NO_COLOR = '#6b6b6b';
 
-/** `after`: the circles, whose place the card follows (live.css). */
-export function initDoor(after: HTMLElement) {
+/** `side`: the column under the circles (live.css), of which it is the first. */
+export function initDoor(side: HTMLElement) {
   const card = document.createElement('section'), head = document.createElement('button');
   const title = document.createElement('span'), count = document.createElement('span');
   const fold = document.createElement('div'), list = document.createElement('div');
@@ -33,7 +33,7 @@ export function initDoor(after: HTMLElement) {
   spoken.className = 'vh';
   spoken.setAttribute('aria-live', 'polite');
   card.append(head, fold);
-  after.after(card, spoken);
+  side.prepend(card, spoken);
 
   const open = (on: boolean) => {
     card.classList.toggle('is-folded', !on);
