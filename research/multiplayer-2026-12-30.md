@@ -1,7 +1,11 @@
 # Multiplayer boards, hosted by the owner's machine
 
 **Status: open.** Stage 1, the three risk tests, passed on 2026-12-30 ("What the risk tests
-found"). The feature itself is not built yet. The work is on the branch `multiplayer`, in the folder
+found"). **Stage 2 is built** the same day, with Remove and New link from stage 5: `web/assets/js/live/`,
+`ui/live-*.ts`, `introducer/`. Only the link to look is given out. The introducer is not online, so
+hosting shows only at `localhost` (`INTRODUCER` in `live/meet.ts` is empty): run
+`node tools/meet-server.mjs` and open http://localhost:6290/, on a phone after
+`adb reverse tcp:6290 tcp:6290`. Stages 3 to 10 are open. The work is on the branch `multiplayer`, in the folder
 `J:\Projekti\mbrd-multiplayer`. Decided with the maintainer on 2026-12-30.
 
 Several people on one board at once, with named cursors, everybody able to do everything.

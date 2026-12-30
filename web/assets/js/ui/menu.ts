@@ -7,6 +7,7 @@ import { canRenameItem, editItemName } from '../canvas/items.ts';
 import { icon, markClosed, safeArea } from '../util.ts';
 import { STICKER_TINT_NAMES } from '../stickers/catalogue.ts';
 import { UNKNOWN } from './palettes.ts';
+import { letterOf } from '../live/protocol.ts';
 import type { ConnMeta, ConnColor, ConnWeight } from '../board-model.ts';
 import type { Point } from '../geometry.ts';
 import type { Viewport } from '../canvas/viewport.ts';
@@ -56,6 +57,9 @@ export type MenuEntry = {
   bar?: MenuEntry[];
   /** columns of plain rows, side by side - the font menus' */
   cols?: MenuEntry[][];
+  /** a person: a circle and a name, read and not pressed but for `end` (ui/live-people.ts) */
+  face?: { name: string, color: string };
+  end?: MenuEntry;
   action?: () => void;
 };
 
@@ -78,6 +82,8 @@ type MenuOpts = {
   anchor?: MenuAnchor;
   /** no entrance or exit - see .is-instant in menu.css */
   instant?: boolean;
+  /** along the foot of a phone, the width of the screen, not at its button */
+  sheet?: boolean;
   /** a field over the rows that narrows them - see openSearchMenu() */
   search?: SearchSpec;
 };
@@ -554,13 +560,13 @@ export function close() {
 /** Open a menu hung under an anchor element. `focus` false for hover (must not
  * steal keyboard from whatever is being typed). */
 export function openAnchored(rect: MenuAnchor, entries: MenuEntry[],
-  { label = 'Menu', focus = false, owner = null, instant = false }:
-    { label?: string, focus?: boolean, owner?: Element | null, instant?: boolean } = {}) {
+  { label = 'Menu', focus = false, owner = null, instant = false, sheet = false }:
+    { label?: string, focus?: boolean, owner?: Element | null, instant?: boolean, sheet?: boolean } = {}) {
   close();
   opener = focusedNow();
   // Set after close() which clears it — see menuOwner.
   menuOwner = owner;
-  render(entries, rect.left, rect.bottom, { anchor: rect, label, focus, instant });
+  render(entries, rect.left, rect.bottom, { anchor: rect, label, focus, instant, sheet });
 }
 
 /** Open the context menu. `mobile`: the Feed, no spatial rows. `touch`: a
@@ -1499,10 +1505,44 @@ function fillPanel(panel: HTMLElement, entries: MenuEntry[]) {
       rows.append(cols);
       continue;
     }
+    if (entry.face) {
+      rows.append(personRow(entry, entry.face, entries, panel));
+      continue;
+    }
     rows.append(rowButton(entry, entries, panel));
   }
   // Nor at the foot.
   if (rows.lastElementChild?.classList.contains('ctx-sep')) rows.lastElementChild.remove();
+}
+
+/** Somebody's row, whose one button is what can be done to them. */
+function personRow(entry: MenuEntry, face: { name: string, color: string }, entries: MenuEntry[], panel: HTMLElement) {
+  const row = document.createElement('div'), name = document.createElement('span');
+  row.className = 'ctx-person';
+  name.textContent = face.name;
+  row.append(circle(face), name);
+  if (entry.accel) {
+    const part = document.createElement('small');
+    part.textContent = entry.accel;
+    row.append(part);
+  }
+  if (entry.end) {
+    const btn = rowButton(entry.end, entries, panel);
+    btn.classList.add('ctx-end');
+    btn.setAttribute('aria-label', `${entry.end.label} ${face.name}`);
+    row.append(btn);
+  }
+  return row;
+}
+
+/** A person's circle, here and in the bar of people (ui/live-people.ts). */
+export function circle(p: { name: string, color: string }): HTMLElement {
+  const dot = document.createElement('span');
+  dot.className = 'live-face';
+  dot.setAttribute('aria-hidden', 'true');
+  dot.style.setProperty('--live', p.color);
+  dot.textContent = letterOf(p.name);
+  return dot;
 }
 
 /** One pressable row. `iconOnly` draws the icon alone, its name kept for the
@@ -1742,6 +1782,14 @@ function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: Me
     node.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
   }
   panelHost().append(node);
+  if (opts.sheet) {
+    // Its place is all in menu.css.
+    node.classList.add('is-sheet', 'is-above');
+    node.style.maxHeight = '';
+    node.style.visibility = '';
+    if (opts.focus !== false) node.focus({ preventScroll: true });
+    return;
+  }
   // Not getBoundingClientRect(): the entrance has already scaled that down.
   const { offsetWidth: width, offsetHeight: height } = node;
   let x, y;

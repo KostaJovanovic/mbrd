@@ -108,7 +108,7 @@ const PLACE_KEYS = ['x', 'y', 'w', 'h', 'rot', 'z'] as const;
 const PLACE = new Set<string>(PLACE_KEYS);
 
 /** A card without its place, which belongs to a layout (see Snap). */
-function placeless(item: Record<string, unknown>): Record<string, unknown> {
+export function placeless(item: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(item)) {
     if (PLACE.has(key)) continue;
@@ -125,7 +125,7 @@ function placeless(item: Record<string, unknown>): Record<string, unknown> {
 
 /** A card's place in the live layout, in the shape a stored layout holds it
  *  (geometryOf() in layout.ts), so the two compare as text. */
-function placeOf(item: Item): Geometry {
+export function placeOf(item: Item): Geometry {
   const place: Geometry = {
     id: item.id, x: item.x, y: item.y, w: item.w, h: item.h, rot: item.rot, z: item.z,
   };
@@ -524,7 +524,11 @@ export const isReplaying = () => replaying;
 /** While Play runs, commit() refuses edits and a press pans (set by
  *  ui/timeline-view.ts). */
 let playing = false;
-export const timelinePlaying = () => playing;
+/** A guest looking at somebody else's board (ui/live-guest.ts) edits as little as
+ *  Play does, and for the whole visit. */
+let looking = false;
+export const timelinePlaying = () => playing || looking;
+export const setLooking = () => { looking = true; };
 export function setTimelinePlaying(on: boolean) { playing = on; }
 
 /** Drop undo/redo stacks. Injected by history.ts (layering: this module cannot import it). */

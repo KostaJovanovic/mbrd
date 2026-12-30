@@ -19,7 +19,7 @@ import { resetGhostLatch } from './onboarding.ts';
 export {
   GHOST_IDS, NOTFOUND_IDS, tapeFor, hasContent, hasGhosts, isNotFoundBoard,
   leaveNotFoundBoard, ensureGhostCards, dismissGhosts, resetGhostLatch,
-  reseedGhostCards, isBenchBoard, markBenchBoard, notUsersBoard,
+  reseedGhostCards, isBenchBoard, markBenchBoard, markGuestBoard, notUsersBoard,
 } from './onboarding.ts';
 
 import {

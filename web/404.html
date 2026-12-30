@@ -120,6 +120,7 @@
 <link rel="stylesheet" href="assets/css/mobile.css">
 <link rel="stylesheet" href="assets/css/timeline.css">
 <link rel="stylesheet" href="assets/css/clean.css">
+<link rel="stylesheet" href="assets/css/live.css">
 <link rel="stylesheet" href="assets/css/landscape.css">
 <link rel="stylesheet" href="assets/css/quality.css">
 <script>
@@ -578,6 +579,10 @@
 <!-- The boards above the one on screen, each a button back to it, while a
      board inside another is open (ui/board-path.ts). Filled by script. -->
 <nav id="board-path" aria-label="Boards above this one" hidden></nav>
+
+<!-- Who is on the board, while it is hosted or somebody else's: a circle each,
+     filled by script (ui/live-people.ts), which opens the list. -->
+<button type="button" id="people" aria-label="People on this board" aria-haspopup="menu" hidden></button>
 
 <!-- Timeline, docked along the foot on every width (ui/timeline-view.ts). The
      board ends above it: its height is --dock. Must be between #toolbar and

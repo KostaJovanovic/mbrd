@@ -25,20 +25,25 @@ export function toast(msg: string, kind: ToastKind = '', action?: ToastAction): 
   const away = () => retire(host, line);
   line.textContent = msg;
   if (action) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'toast-act';
-    btn.textContent = action.label;
-    btn.addEventListener('click', () => {
-      // Pressed: the line goes, but it did not run out, so gone() is not owed.
-      goneHooks.delete(line);
-      restack(host, () => line.remove());
-      action.run();
-    });
-    line.append(btn);
+    const answer = ({ label, run }: { label: string, run: () => void }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-act';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        // Pressed: the line goes, but it did not run out, so gone() is not owed.
+        goneHooks.delete(line);
+        restack(host, () => line.remove());
+        run();
+      });
+      line.append(btn);
+      return btn;
+    };
+    answer(action);
+    if (action.other) answer(action.other).classList.add('is-quiet');
     if (action.gone) goneHooks.set(line, action.gone);
-    if (action.stays) {
-      line.classList.add('is-staying');
+    if (action.stays) line.classList.add('is-staying');
+    if (action.stays && !action.other) {
       const shut = document.createElement('button');
       shut.type = 'button';
       shut.className = 'toast-shut';

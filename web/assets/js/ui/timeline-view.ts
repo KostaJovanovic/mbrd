@@ -13,6 +13,7 @@ import { ARRANGEMENTS, MOBILE_ARRANGEMENTS } from '../arrange/arrangements.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 import { ask } from './dialog.ts';
+import { isGuestBoard } from '../onboarding.ts';
 import {
   board,
   timelineSteps, timelineAt, timelineStale, goTo, editStep, stepEditable,
@@ -211,6 +212,8 @@ function openRun(run: string | null) {
 }
 
 export function initTimeline(commands: TimelineCommands) {
+  // A guest is not told the board's history.
+  if (isGuestBoard()) return;
   cmds = commands;
   // The bus first, outside the guard. Besides its last step and a board that goes,
   // only Pause stops a replay (see paintPlay()).

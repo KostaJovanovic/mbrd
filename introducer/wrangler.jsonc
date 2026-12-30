@@ -1,0 +1,13 @@
+// The introducer for boards edited together. Separate from the site's own
+// wrangler.jsonc, so the two are deployed apart. Never deployed by a push.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "mbrd-introducer",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // Doors one address may open in a minute.
+  "ratelimits": [{ "name": "KNOCKS", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } }]
+}

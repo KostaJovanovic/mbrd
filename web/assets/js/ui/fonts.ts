@@ -652,7 +652,7 @@ async function runAddFontFiles(files: Iterable<File>) {
  *  board's faces stay in the menus. One run after another: two at once load a
  *  face twice, and the copy not remembered never leaves the page. */
 let fontSyncQueue = Promise.resolve();
-function syncFonts() {
+export function syncFonts() {
   fontSyncQueue = fontSyncQueue.then(runSyncFonts, runSyncFonts);
   return fontSyncQueue;
 }

@@ -36,6 +36,7 @@ const JS_BUILT = {
   'fence-prompt': 'the name-this-fence prompt',
   'grid-hold': 'the lattice and the axes while the view moves, in place of their canvases',
   'library': 'the board switcher',
+  'live-marks': 'other people\'s pointers and picks, there while somebody else is on the board',
   'not-saved': 'the standing mark once the browser stops storing the board',
   'undid': 'what an undo or redo just did, in the Saved mark\'s spot',
   'site-page': 'the patch notes or the privacy page, over the board',

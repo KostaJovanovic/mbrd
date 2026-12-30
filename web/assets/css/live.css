@@ -1,0 +1,176 @@
+/* ---------------------------------------------------------
+   A board more than one person has open: their pointers and picks over it, the
+   bar of circles, the list it opens, and a guest's screen. --live is a person's
+   colour, set by script (ui/live-pointers.ts, ui/live-people.ts, ui/menu.ts).
+   --------------------------------------------------------- */
+
+#live-marks {
+  position: absolute;
+  inset: 0;
+  /* Over the cards, under everything outside #viewport. */
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.live-pointer, .live-pick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.live-pointer {
+  color: var(--live);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.live-pointer.is-off { opacity: 0; }
+.live-pointer svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: -2px 0 0 -2px;
+  overflow: visible;
+  fill: currentColor;
+  stroke: var(--paper-card);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.live-pointer b {
+  position: absolute;
+  top: 17px;
+  left: 15px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 8px;
+  border-radius: var(--row-r);
+  background: var(--live);
+  color: #fff;
+  font: 600 12px/1.35 var(--font-body);
+  white-space: nowrap;
+}
+/* A finger: a ring round where it is, only while it is down. */
+.live-pointer i { display: none; }
+.live-pointer.is-finger svg { display: none; }
+.live-pointer.is-finger i {
+  display: block;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2.5px solid var(--live);
+  border-radius: 50%;
+  outline: 2px solid var(--paper-card);
+  background: color-mix(in srgb, var(--live) 30%, transparent);
+  box-shadow: inset 0 0 0 2px var(--paper-card);
+}
+.live-pointer.is-finger b { top: 12px; left: 12px; }
+.live-pick {
+  box-sizing: border-box;
+  border: 2px solid var(--live);
+  border-radius: 14px;
+}
+
+/* ── The people ──────────────────────────────────────── */
+
+.live-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--live);
+  color: #fff;
+  font: 600 12px/1 var(--font-body);
+}
+#people {
+  position: fixed;
+  z-index: var(--z-chrome);
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 7px;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: 21px;
+  background: var(--paper-card);
+  box-shadow: var(--shadow-1);
+  color: var(--ink-2);
+  font: 600 12px/1 var(--font-body);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
+}
+#people[hidden] { display: none; }
+@media (hover: hover) {
+  #people:hover { background: var(--paper-2); }
+}
+#people:active { background: var(--paper-3); }
+.live-more { padding: 0 6px 0 3px; }
+
+.ctx-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-h);
+  padding-left: 8px;
+  color: var(--ink);
+  font-size: var(--t-body);
+}
+.ctx-person .live-face { width: 24px; height: 24px; margin-left: -4px; }
+.ctx-person > span:not(.live-face) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-person small { padding-right: 8px; color: var(--ink-3); font-size: inherit; }
+.ctx-person .ctx-end { display: block; width: auto; min-height: 0; padding: 4px 8px; color: var(--ink-2); }
+#ctx-menu[aria-label="People on this board"] { min-width: 272px; }
+
+/* A menu along the foot of a phone (placeRoot() in ui/menu.ts). */
+#ctx-menu.is-sheet {
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: calc(8px + env(safe-area-inset-left));
+}
+#ctx-menu.is-sheet .ctx-rows { padding: 8px; }
+/* Off the scale: a sheet is read at arm's length, like the phone's own. */
+#ctx-menu.is-sheet :is(.ctx-person, .ctx-item) { min-height: 48px; font-size: 16px; }
+#ctx-menu.is-sheet .ctx-item { gap: 12px; }
+#ctx-menu.is-sheet .ctx-item .ico { width: 20px; height: 20px; }
+#ctx-menu.is-sheet .ctx-person { gap: 12px; }
+#ctx-menu.is-sheet .live-face { width: 28px; height: 28px; font-size: var(--t-small); }
+
+@media (max-width: 700px) {
+  /* Under the view controls, which have the corner (mobile.css). */
+  #people {
+    top: calc(66px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+  }
+}
+
+/* With the modes that put the furniture away, and under an open panel. */
+:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) #people,
+#header-panel.is-open ~ #people {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  #sidebar.is-open ~ #people { opacity: 0; pointer-events: none; }
+}
+
+/* ── A guest ─────────────────────────────────────────── */
+
+/* Somebody who may only look has the view controls and the people, no more. */
+:root.is-guest :is(#menu-btn, #sidebar, #header-panel, #mobile-header-edit-btn, #mobile-find-btn, #drawer-dock, #toolbar, #pen-bar) {
+  display: none;
+}
+/* A picture still on its way: its place is kept, without the browser's broken mark. */
+:root.is-guest .item img:not([src]) { visibility: hidden; }
+/* Before the owner says yes there is nothing of the board to see. */
+:root.is-joining :is(#corner, #people, #world, #web-plane) { visibility: hidden; }

@@ -24,6 +24,9 @@ export type ToastAction = {
   gone?: () => void,
   /** Up until it is pressed or closed by hand, with a close button of its own. */
   stays?: boolean,
+  /** A second, quieter answer. A line that stays then has no close button: it is
+   *  a question, and goes when it is answered. */
+  other?: { label: string, run: () => void },
 };
 
 export interface Overlays {

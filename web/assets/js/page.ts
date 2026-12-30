@@ -34,6 +34,12 @@ export function isBenchPage(): boolean {
   return !isPatchPage() && !isNotFoundPage() && /^#bench(:[\w=,.-]*)?$/.test(location.hash);
 }
 
+/** The home page at a link to somebody else's board (`#join=`, live/guest.ts). A
+ *  fragment and not a query: it carries the key, which must reach no server. */
+export function isJoinPage(): boolean {
+  return !isPatchPage() && !isNotFoundPage() && location.hash.startsWith('#join=');
+}
+
 /** The three faces of a board, as the View row names them. */
 export type BoardFace = 'canvas' | 'feed' | 'playlist';
 

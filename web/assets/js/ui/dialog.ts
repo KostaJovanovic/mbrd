@@ -136,6 +136,8 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
   // it: Escape and the backdrop still answer 'cancel'.
   keep.hidden = !o.keep;
   cancel.hidden = !o.cancel;
+  // And no `go` while there is nothing to do but wait or give up.
+  go.hidden = !o.go;
 
   field.hidden = !o.field;
   // Set type before value — a colour input sanitises '' to #000000 otherwise.

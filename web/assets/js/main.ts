@@ -28,12 +28,12 @@ import {
   board, bus, selection, select, byId, setAssetNameLookup, setAssetPurge, setClipboardCarry, isMultiSelect,
   ensureTitleCard, isTitleHidden, TITLE_ID, setTitle,
   ensureGhostCards, reseedGhostCards, hasContent, dismissGhosts,
-  leaveNotFoundBoard, isContent, markBenchBoard,
+  leaveNotFoundBoard, isContent, markBenchBoard, markGuestBoard, setBoardMode,
   defaultBoardTitle,
   lastCommand, timelinePlaying, levelSwap,
 } from './state.ts';
 import { freezePrefs } from './prefs.ts';
-import { homePath, isPatchPage, isNotFoundPage, isBenchPage, openingFace, openingShare, openingUpdateCheck } from './page.ts';
+import { homePath, isPatchPage, isNotFoundPage, isBenchPage, isJoinPage, openingFace, openingShare, openingUpdateCheck } from './page.ts';
 import { Viewport, travelMs } from './canvas/viewport.ts';
 import { setMissingCheck } from './canvas/item-dom.ts';
 import { paintGrid, paintGridOnView } from './canvas/grid.ts';
@@ -128,6 +128,8 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
+import { initLiveHost, isHosting } from './ui/live-host.ts';
+import { onlyLooking, startGuest } from './ui/live-guest.ts';
 
 // First: wire the toast overlay so every module below can report errors.
 // Until this call, notify.ts forwards to nobody and messages are lost.
@@ -157,12 +159,19 @@ const isPatch = isPatchPage();
 const notFound = isNotFoundPage();
 // The benchmark's own boot (#bench): a generated board that belongs to nobody.
 const benchPage = isBenchPage();
+// Somebody else's board, from their link (ui/live-guest.ts).
+const joinPage = isJoinPage();
 
 // Before initSidebar() — no preference writes on the changelog page, and none
 // from the benchmark, whose switches must not outlive it.
-if (isPatch || benchPage) freezePrefs();
+if (isPatch || benchPage || joinPage) freezePrefs();
 // Before anything can write: every writer asks this latch (onboarding.ts).
 if (benchPage) markBenchBoard();
+if (joinPage) {
+  markGuestBoard();
+  // A board to look at together is the canvas, on a phone too.
+  setBoardMode('desktop');
+}
 
 // After initOverlays() so error toasts have a channel. The probe lets errors.ts
 // report whether unsaved work exists without importing storage.
@@ -187,6 +196,8 @@ const cmds = createCommands(vp, {
   resetAppearance: resetLook, setWhimsy,
   bench: { open: () => benchView.open(), board: () => benchView.board(), run: opts => benchView.run(opts) },
 });
+// Before anything below is wired to them.
+if (joinPage) onlyLooking(cmds);
 const benchView = initBenchView({
   bench: createBench({
     vp, cmds, perf: viewPerf,
@@ -246,7 +257,8 @@ setClipboardCarry({
 });
 // Which cards name a file the registry does not hold, for the mark that says
 // so (canvas/item-dom.ts) - the same itemHashes() walk as the carry above.
-setMissingCheck(it => itemHashes(it).some(hash => !getAsset(hash)));
+// A guest is not sent every file, and none of them is lost.
+setMissingCheck(it => !joinPage && itemHashes(it).some(hash => !getAsset(hash)));
 // "Show them" from a layer below the viewport (storage/session.ts).
 bus.on('reveal', ids => {
   const items = board.items.filter(i => ids.includes(i.id));
@@ -404,10 +416,10 @@ setRevealInFeed(revealInFeed);
 // Skipped on /patch: idle fade would hide the only controls on a prose page.
 // And on #bench, where a fade landing mid-scenario would be measured.
 if (!isPatch && !benchPage) initIdle(vp);
-if (!isPatch && !benchPage) initTv(vp);
+if (!isPatch && !benchPage && !joinPage) initTv(vp);
 // Skipped on /patch: backfill writes to the board, which the changelog must not.
 // And on #bench: its work in the background would be in every scenario's frames.
-if (!isPatch && !benchPage) initBackfill();
+if (!isPatch && !benchPage && !joinPage) initBackfill();
 initDrawer(vp);
 // After initAudio() so the slider shows the stored volume.
 initNowPlaying();
@@ -438,6 +450,8 @@ initStickerWindow(vp, cmds);
 initConnChip(cmds, vp);
 // Board name on masthead + Desktop title card.
 initBoardTitle();
+// Other people on this board. After initMenu(), whose panel its list is.
+if (!joinPage) initLiveHost(vp, paintPanel);
 // Injected: ui sits above storage. Clear-everything dialog.
 setPrompt(ask);
 // Import confirmation. danger: false — opening a file is not destructive.
@@ -705,7 +719,7 @@ function showFolder() {
 const started = (async function start() {
   // Suspend writes for not-found, patch and bench pages — a board that is not
   // the user's must never autosave over the stored one.
-  const notTheirs = notFound || isPatch || benchPage;
+  const notTheirs = notFound || isPatch || benchPage || joinPage;
   if (notTheirs) suspendCache();
   const restored = notTheirs ? false : await restoreSession();
   // On the way to the new address: nothing below may run, and the splash stays up.
@@ -724,6 +738,9 @@ const started = (async function start() {
     // No hints: the board is generated a moment from now, and loadBoard()
     // would only take them off again. See the benchmark's start below.
     setTitle('Benchmark');
+  } else if (joinPage) {
+    // Nothing is known of the board, its name included, until they are let in.
+    setTitle('A shared board');
   } else if (!restored) {
     // Through setTitle() so both title card and masthead hear it.
     if (notFound) setTitle('Not found');
@@ -1005,7 +1022,10 @@ function dismissSplash() {
 }
 // Both arms: a failed boot still has to dismiss the splash.
 started.then(dismissSplash, dismissSplash);
-if (!isPatch && !notFound && !benchPage) void started.then(initMoving);
+if (!isPatch && !notFound && !benchPage && !joinPage) void started.then(initMoving);
+if (joinPage) void started.then(() => startGuest(vp)).catch(e => reportCaught(e, 'joining the board'));
+// A join link pasted over the address of an open board changes only its fragment.
+else addEventListener('hashchange', () => { if (isJoinPage()) location.reload(); });
 // The #bench boot builds its board and runs, once the page is up and the
 // splash is on its way out - the splash's own fade must not be in a scenario.
 if (benchPage) void started.then(() => benchView.boot());
@@ -1068,7 +1088,7 @@ if (mcp) {
   void mcp.state().then(show).catch(e => reportCaught(e, 'the switch for AI apps'));
 }
 // And on the web, the AI built into the browser, where there is one.
-const webMcp = bridge || benchPage ? null : webMcpLink();
+const webMcp = bridge || benchPage || joinPage ? null : webMcpLink();
 if (webMcp) initMcp({ link: webMcp, vp, cmds, started });
 
 initSitePages({ flushLook, checkUpdates: () => { void cmds.checkUpdates(); } });
@@ -1098,6 +1118,6 @@ platform.lifecycle.onBack(() => {
 if (!isDesktop()) {
   initWebUpdate({
     restart: opts => restartApp(opts),
-    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving()),
+    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving() || isHosting()),
   });
 }

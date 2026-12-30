@@ -9,6 +9,7 @@ import { oklch, parseHex } from '../color.ts';
 import { toast } from '../notify.ts';
 import { assetURL, getAsset, holding } from '../storage/assets.ts';
 import { shownHash } from '../board-model.ts';
+import { isGuestBoard } from '../onboarding.ts';
 import { extractPalette, samplePixels, MAX_SOURCES, ALL_SOURCES_MAX, PALETTE_TOKENS } from './pigments.ts';
 import { autoOn } from './look.ts';
 import type { Look } from './appearance-controls.ts';
@@ -96,6 +97,8 @@ export function autoRecolour() {
 export async function recolourFromBoard(
   { silent = false, hashes = pictureHashes() }: { silent?: boolean, hashes?: string[] } = {},
 ) {
+  // The owner's colours come with their board, and a guest may hold only some of the pictures.
+  if (isGuestBoard()) return false;
   // Slice before resolving URLs — only the sampled pictures get blob URLs.
   const urls = sampled(hashes).map(assetURL)
     .filter((u): u is string => !!u);

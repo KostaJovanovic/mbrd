@@ -1,0 +1,141 @@
+// Boards edited together: a guest's copy ends up the same as the owner's board,
+// what arrives broken changes nothing, the introducer lets nobody pose as the
+// owner, and a guest's page never files somebody else's board as its own.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  board, addItems, removeItems, setTitle, setSetting, setNoteContent, setNoteTint, setBoardMode, bus, byId,
+  serializeBoard, markGuestBoard, notUsersBoard,
+} from '../web/assets/js/state.ts';
+import { startFeed, wholeBoard } from '../web/assets/js/live/feed.ts';
+import { layBoard, layEdit, layLook } from '../web/assets/js/live/lay.ts';
+import { roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
+import { readJoin } from '../web/assets/js/live/guest.ts';
+import { cleanName, readPeople, readPointer, PEOPLE_COLORS } from '../web/assets/js/live/protocol.ts';
+import { hear, gone, newTag, MAX_NOTE, REFUSED, REPLACED } from '../introducer/room.mjs';
+import { fresh, photo, note } from './state-fixtures.js';
+
+/** What everybody on a board has to agree about. */
+const agreed = () => {
+  const { items, connections, title, layouts } = serializeBoard();
+  return { items, connections, title, settings: layouts.desktop.settings };
+};
+/** As the wire leaves it. */
+const wired = value => JSON.parse(JSON.stringify(value));
+
+test('a guest who lays every change has the owner\'s board', async () => {
+  globalThis.window ??= globalThis;
+  setBoardMode('desktop');
+  fresh();
+  const [a, b, c] = addItems([photo({ x: 0, y: 0 }), note({ x: 300, y: 0 }), note({ x: 600, y: 0 })]);
+  const start = wired(wholeBoard()), said = [];
+  const feed = startFeed({
+    edit: delta => said.push(['edit', wired(delta)]), look: doc => said.push(['look', wired(doc)]), boards() {},
+  });
+
+  // A drag names its card alone, and goes out without a look at the whole board.
+  byId(a.id).x = 120;
+  bus.emit('geom', [a.id]);
+  await new Promise(done => setTimeout(done, 60));
+  assert.equal(said.length, 1, 'a drag is told while it goes on');
+  assert.deepEqual(Object.keys(said[0][1]), ['desktop'], 'and tells of nothing but the place');
+
+  setNoteContent(b.id, null, 'one, changed');
+  setNoteTint(b.id, 2);
+  removeItems([c.id]);
+  addItems([note({ x: 0, y: 400 })]);
+  setTitle('Together');
+  feed.now();
+  setSetting('grid', !board.settings.grid);
+  feed.now();
+  feed.stop();
+  const owner = wired(agreed());
+
+  layBoard(start);
+  assert.notDeepEqual(wired(agreed()), owner);
+  for (const [kind, what] of said) (kind === 'edit' ? layEdit : layLook)(what);
+  assert.deepEqual(wired(agreed()), owner);
+});
+
+test('a change that makes no sense changes nothing', () => {
+  fresh();
+  const [a] = addItems([note()]);
+  for (const delta of [null, 7, 'x', [], {}, { items: 3 }, { items: { changed: [] } }, { items: { changed: { [a.id]: 'x' } } },
+    { items: { changed: { [a.id]: ['{', '{'] } } }, { desktop: { changed: { nobody: [null, '{"x":1}'] } } },
+    { desktop: { changed: { [a.id]: [null, '{"x":"far","y":null,"w":-5}'] } } }, { rest: { title: 5 } }]) {
+    layEdit(delta);
+    const live = byId(a.id);
+    assert.ok(live && [live.x, live.y, live.w, live.h].every(Number.isFinite) && live.w > 0, JSON.stringify(delta));
+  }
+});
+
+test('names, colours and pointers from outside are cleaned', () => {
+  assert.equal(cleanName('  Ana\n\u202e Marija  '), 'Ana Marija');
+  assert.equal(cleanName({}), '');
+  assert.equal(cleanName('x'.repeat(200)).length, 32);
+  const [p] = readPeople([{ id: 'p1', name: '', color: 'url(//x)', role: 'admin' }]);
+  assert.deepEqual(p, { id: 'p1', name: 'Guest', color: PEOPLE_COLORS[0], role: 'look' });
+  assert.equal(readPointer('{"x":1,"y":null}'), null);
+  assert.equal(readPointer('{"who":"host","x":1,"y":2}', 'p1').who, 'p1', 'nobody points as somebody else');
+  assert.equal(readJoin('#join=abc'), null);
+});
+
+test('a sealed note opens with its own key, room and direction only', async () => {
+  const key = secret(), sealed = await seal(key, 'r1', 'in', { t: 'knock' });
+  assert.deepEqual(await unseal(key, 'r1', 'in', sealed), { t: 'knock' });
+  assert.equal(await unseal(secret(), 'r1', 'in', sealed), null);
+  assert.equal(await unseal(key, 'r2', 'in', sealed), null);
+  assert.equal(await unseal(key, 'r1', 'out', sealed), null);
+  assert.equal(await unseal(key, 'r1', 'in', 'rubbish !'), null);
+});
+
+/** A socket that keeps what it was told. */
+function sock() {
+  const s = { tag: newTag(), said: [], closed: 0, setTag(tag) { s.tag = tag; }, send(text) { s.said.push(JSON.parse(text)); }, close(code) { s.closed = code; } };
+  return s;
+}
+
+test('the introducer passes notes between the owner and one guest', async () => {
+  const hosting = secret(), room = await roomOf(hosting), say = (all, s, what) => hear(room, all, s, JSON.stringify(what));
+  const guest = sock(), other = sock(), host = sock(), thief = sock(), all = [guest, other, host, thief];
+  await say(all, guest, { as: 'guest' });
+  await say(all, other, { as: 'guest' });
+  assert.deepEqual(guest.said, [{ host: false }]);
+  await say(all, thief, { as: 'host', secret: secret() });
+  assert.equal(thief.closed, REFUSED, 'the link alone hosts nothing');
+  await say(all, host, { as: 'host', secret: hosting });
+  assert.deepEqual(guest.said.at(-1), { host: true });
+  await say(all, guest, { m: 'hello' });
+  assert.deepEqual(host.said.at(-1), { from: guest.tag.id, m: 'hello' });
+  await say(all, host, { to: guest.tag.id, m: 'come' });
+  assert.deepEqual(guest.said.at(-1), { m: 'come' });
+  assert.ok(!other.said.some(s => s.m), 'nobody else hears it');
+
+  const again = sock();
+  await say([...all, again], again, { as: 'host', secret: hosting });
+  assert.equal(host.closed, REPLACED);
+  gone([guest, other, again], host.tag);
+  assert.deepEqual(guest.said.at(-1), { host: true }, 'the one replaced takes nobody\'s owner away');
+  gone([guest, other], again.tag);
+  assert.deepEqual(guest.said.at(-1), { host: false });
+});
+
+test('the introducer closes on rubbish and on a flood', async () => {
+  for (const text of ['{', '7', 'x'.repeat(MAX_NOTE + 1), '{"as":"admin"}', new ArrayBuffer(4)]) {
+    const s = sock();
+    await hear('r', [s], s, text);
+    assert.equal(s.closed, REFUSED);
+  }
+  const s = sock();
+  await hear('r', [s], s, '{"as":"guest"}');
+  for (let i = 0; i < 241; i += 1) await hear('r', [s], s, '{"m":"x"}');
+  assert.equal(s.closed, REFUSED);
+});
+
+test('a guest\'s board is not the user\'s, so no writer keeps it', () => {
+  assert.equal(notUsersBoard(), false);
+  markGuestBoard();
+  assert.equal(notUsersBoard(), true);
+});

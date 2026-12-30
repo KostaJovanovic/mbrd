@@ -180,6 +180,7 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+.toast-act.is-quiet { color: var(--ink-2); }
 /* A line that stays covers as little of a phone's board as it can: the host's own
    width stops at half the screen. */
 #toast:has(.is-staying) { width: max-content; }

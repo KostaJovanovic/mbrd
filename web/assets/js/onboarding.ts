@@ -117,8 +117,18 @@ export function markBenchBoard() {
   benchBoard = true;
 }
 
-/** The board is not the user's (not-found or bench): writers ask this first. */
-export const notUsersBoard = () => notFoundBoard || benchBoard;
+// Somebody else's board, looked at from a link (ui/live-guest.ts). The same: it
+// must leave nothing here, and the way off it is a navigation.
+let guestBoard = false;
+
+export const isGuestBoard = () => guestBoard;
+
+export function markGuestBoard() {
+  guestBoard = true;
+}
+
+/** The board is not the user's (not-found, bench or a guest's): writers ask this first. */
+export const notUsersBoard = () => notFoundBoard || benchBoard || guestBoard;
 
 // Seed ghost cards if the board is empty. Returns seeded ids ([] if none).
 export function ensureGhostCards({ notFound = false } = {}) {

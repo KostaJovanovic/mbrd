@@ -2,6 +2,7 @@
 // Key = content hash + variant string. Index enables eviction without
 // reading every blob. Nothing throws; quota full = cache miss.
 
+import { isGuestBoard } from '../onboarding.ts';
 import { idbGet, idbSet, idbKeys, idbClear, idbSetMany, idbDelMany } from './idb.ts';
 
 const STORE = 'matte';
@@ -142,6 +143,8 @@ export async function loadMatte(hash: string, variant: string): Promise<Blob | n
  *  On failure (likely quota), the in-memory entry is removed so we don't
  *  re-read a blob that was never written. Never throws. */
 export async function saveMatte(hash: string, variant: string, blob: Blob): Promise<void> {
+  // Nothing of somebody else's board stays here.
+  if (isGuestBoard()) return;
   const key = hash + variant;
   const entry: Entry = { k: key, h: hash, n: blob.size };
   const list = await ensureIndex();

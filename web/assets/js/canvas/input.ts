@@ -2525,7 +2525,11 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     // While the Timeline plays: view keys, Escape and Ctrl+S only.
     if (timelinePlaying() && (mod
       ? !(e.key.toLowerCase() === 's' || ZOOM_KEYS.has(e.key))
-      : !(VIEW_KEYS.has(e.key) || e.code === 'Space'))) return;
+      : !(VIEW_KEYS.has(e.key) || e.code === 'Space'))) {
+      // The browser's own Select all would paint the whole page.
+      if (mod && e.key.toLowerCase() === 'a') e.preventDefault();
+      return;
+    }
 
     // The konami code, one key at a time (ui/clean/). Below the Timeline guard
     // on purpose; answers true only on the press that opened something.
