@@ -1,6 +1,8 @@
 # Multiplayer boards, hosted by the owner's machine
 
-**Status: open.** Nothing built yet. Decided with the maintainer on 2026-12-30.
+**Status: open.** Stage 1, the three risk tests, passed on 2026-12-30 ("What the risk tests
+found"). The feature itself is not built yet. The work is on the branch `multiplayer`, in the folder
+`J:\Projekti\mbrd-multiplayer`. Decided with the maintainer on 2026-12-30.
 
 Several people on one board at once, with named cursors, everybody able to do everything.
 The owner's machine is the host: it keeps the board and its files, and its copy is the only
@@ -315,6 +317,41 @@ comments are shown to the maintainer as pictures before they are built in.
 2027-01-08 (`mbrd-app-domain-2026-12-29.md`). Until then everything runs against a local copy,
 which is enough for stages 1 to 9 on this PC and network. Putting it online is the
 maintainer's step.
+
+## What the risk tests found
+
+Run on 2026-12-30 on the maintainer's PC, in headless Edge and Node. The code is in
+`multiplayer-2026-12-30/risk-tests/`: experiments to build from, not part of the app. They expect
+Yjs in `J:\cache\temp\yjs`.
+
+1. **A remote change without a stutter: passed.** On 489 cards, all in view, median time to lay
+   one change:
+
+   | change | `layDelta()` today | narrow |
+   | --- | --- | --- |
+   | move | 22.7 ms | 0.5 ms |
+   | words of a note | 12.7 ms | 0.2 ms |
+   | rename | 8.1 ms | 0.1 ms |
+   | add a card | 7.6 ms | 1.6 ms (worst 3.8) |
+
+   The narrow way gave exactly the edit's own board in 683 of 683 random edits, forwards and
+   back. Making the message costs 1 ms.
+2. **Two editors on one text: passed.** In 690 random sessions of two people (about 65,000 edits)
+   the texts never differed, and every editor showed exactly the shared text. Two real editors,
+   typed into at once with 20 and 60 ms of delay, kept every sentence whole: in different
+   paragraphs, in one line, in a list, and on an empty line. What it takes:
+   - Take the freshly read block for everything the file holds, and carry over only the empty
+     paragraphs, which Markdown cannot hold. Keeping the old blocks changed spacing in 2.6% of
+     changes.
+   - **The whole file is read again for each change**: 0.1 ms on a page, but 17 ms on 96 KB. Before
+     stage 9, read only the part round the change, or gather changes on a long file.
+3. **An edit on a board that is not on screen: passed.** In 60 random sessions the stored board
+   came out the same as if it had been edited on screen, with its history still usable, but for
+   places in the Feed, which are not sent anyway. 3.6 ms on 489 cards. Changes to the look and the
+   settings of an inner board were not tried.
+
+**Not tried yet:** a remote change while a card is being dragged, a phone, Firefox, accents and
+phone keyboards mid-letter, notes, undo, and a real connection between two computers.
 
 ## How we know it works
 
