@@ -42,7 +42,7 @@ const draw = ({ css, phone, view, cursors, purple, green, orange }) => {
   }
   for (const [id, fx, fy, name, c, touch, picked] of cursors) {
     const r = box(id); if (picked) add('mp-sel', '', `--c:${c};left:${r.x - 6}px;top:${r.y - 6}px;width:${r.width + 12}px;height:${r.height + 12}px`);
-    add('mp-cur' + (touch ? ' touch' : ''), (touch ? '<i></i>' : '<svg viewBox="0 0 20 20"><path d="M2 2l5.6 15.2 2.6-6.4 6.4-2.6z"/></svg>') + `<b>${name}</b>`, `--c:${c};left:${r.x + r.width * fx}px;top:${r.y + r.height * fy}px`);
+    add('mp-cur' + (touch ? ' touch' : ''), (touch ? '<i></i>' : '<svg viewBox="0 0 20 20"><path d="M2 2v18l5.4-5.4h7.2z"/></svg>') + `<b>${name}</b>`, `--c:${c};left:${r.x + r.width * fx}px;top:${r.y + r.height * fy}px`);
   }
   add('mp-who', face('K', green) + face('A', purple) + face('M', orange));
   if (view === 'board') { const t = document.getElementById('toast'); t.replaceChildren(); t.innerHTML = '<div class="toast-line is-staying">Petra wants to join<button class="toast-act">Allow</button><button class="toast-act mp-deny">Deny</button></div>'; }

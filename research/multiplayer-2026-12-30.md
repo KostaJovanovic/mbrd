@@ -39,7 +39,7 @@ sees the board. Cards come first, then small
 pictures, then full files. If the host goes away the board stays on screen, cannot be edited,
 and says it is waiting for the host. It picks up by itself when the host is back.
 
-**How it looks**, drawn on 2026-12-30 and waiting for the maintainer's answer (made by
+**How it looks**, approved by the maintainer on 2026-12-30 (made by
 `multiplayer-2026-12-30/together-draw.mjs`): [Host in the menu](multiplayer-2026-12-30/together-host.webp),
 [the board, with somebody asking to come in](multiplayer-2026-12-30/together-board.webp),
 [the list of people](multiplayer-2026-12-30/together-people.webp),
@@ -47,7 +47,8 @@ and says it is waiting for the host. It picks up by itself when the host is back
 [all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
 
 - The people are circles at the top right, only while hosting. Pressing them opens the list.
-- A mouse is an arrow with the name. A finger is a ring with the name, only while it touches.
+- A mouse is an arrow with the name, at the angle of Posy's Cursor, which the maintainer uses: the
+  left edge straight up and down, the right one at 45°. A finger is a ring with the name, only while it touches.
 - What somebody has selected gets an outline in their colour.
 - The pop-up is in the app's own look: before Allow the guest sees nothing of the board, not even
   its name.
