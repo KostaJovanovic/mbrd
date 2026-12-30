@@ -39,6 +39,19 @@ sees the board. Cards come first, then small
 pictures, then full files. If the host goes away the board stays on screen, cannot be edited,
 and says it is waiting for the host. It picks up by itself when the host is back.
 
+**How it looks**, drawn on 2026-12-30 and waiting for the maintainer's answer (made by
+`multiplayer-2026-12-30/together-draw.mjs`): [Host in the menu](multiplayer-2026-12-30/together-host.webp),
+[the board, with somebody asking to come in](multiplayer-2026-12-30/together-board.webp),
+[the list of people](multiplayer-2026-12-30/together-people.webp),
+[the guest's pop-up](multiplayer-2026-12-30/together-join.webp),
+[all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
+
+- The people are circles at the top right, only while hosting. Pressing them opens the list.
+- A mouse is an arrow with the name. A finger is a ring with the name, only while it touches.
+- What somebody has selected gets an outline in their colour.
+- The pop-up is in the app's own look: before Allow the guest sees nothing of the board, not even
+  its name.
+
 **The link belongs to the board.** It works every time the owner hosts that board, until
 New link. Its secret stays on the owner's machine and never goes in the `.mbrd` file, or anybody
 given the file could host in the owner's name. Hosting starts only when the owner presses Host,
