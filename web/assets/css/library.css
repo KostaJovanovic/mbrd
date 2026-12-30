@@ -167,6 +167,15 @@
   color: var(--ink-3);
   font-size: var(--t-small, 0.85rem);
 }
+/* A portable copy of the app: where the boards under it are. */
+.library-group {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 2px 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.library-card + .library-group { padding-top: 18px; }
 /* A picture with its name under it, and no box round the two. */
 .library-card { position: relative; border-radius: var(--row-r); }
 .library-open {
@@ -257,6 +266,12 @@
 .library-more:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 @media (pointer: coarse) {
   .library-more { width: 36px; height: 36px; top: 4px; right: 4px; }
+}
+
+/* Left of the ⋯, in a portable copy: copies the board to the other place. */
+.library-send { right: 38px; }
+@media (pointer: coarse) {
+  .library-send { right: 44px; }
 }
 
 /* The tick a card wears while picking several. Hollow until picked. */
@@ -393,6 +408,11 @@
   translate: 0 -50%;
   background: none;
 }
+.is-list .library-send { right: 40px; }
+.is-list.has-places .library-open { padding-right: 88px; }
+.is-list.has-places .library-cols { padding-right: 100px; }
+.is-list.has-places .library-locate { right: 88px; }
+.is-list .library-group { padding: 12px 8px 4px; }
 .is-list .library-check { top: 50%; left: 20px; translate: 0 -50%; }
 .is-list .library-cloud { top: auto; left: 40px; bottom: 4px; width: 18px; height: 18px; }
 /* Locate takes the Size cell: a file that is gone has none. */

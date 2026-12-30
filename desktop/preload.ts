@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     reveal: () => invoke('boards:reveal'),
     place: (toStandard: boolean) => invoke('boards:place', toStandard),
     bring: (path: string) => invoke('boards:bring', path),
+    send: (path: string) => invoke('boards:send', path),
   },
 
   native: {

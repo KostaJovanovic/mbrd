@@ -501,7 +501,7 @@ Var pid
       SendMessage $mbrdRadioPortable ${WM_SETFONT} $mbrdFontTitle 0
       SetCtlColors $mbrdRadioPortable ${MBRD_INK} ${MBRD_BG}
       ${NSD_OnClick} $mbrdRadioPortable mbrdModeClick
-      ${NSD_CreateLabel} 12% 136u 80% 24u "Runs from a folder you choose, for example on a USB stick. It writes nothing to this computer. To remove it, delete the folder."
+      ${NSD_CreateLabel} 12% 136u 80% 24u "Runs from a folder you choose, for example on a USB stick. It also shows the boards kept on this computer. To remove it, delete the folder."
       Pop $0
       SendMessage $0 ${WM_SETFONT} $mbrdFontBody 0
       SetCtlColors $0 ${MBRD_MUTED} ${MBRD_BG}

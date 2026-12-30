@@ -61,6 +61,7 @@ export interface Bridge {
     /** Settings > Boards folder. Absent on Android. */
     place?(toStandard: boolean): Promise<boolean>;
     bring?(path: string): Promise<{ name: string, path: string }>;
+    send?(path: string): Promise<{ name: string, path: string }>;
     /** Android only. */
     find?(): Promise<FoundBoards | null>;
   };
@@ -245,13 +246,17 @@ const bytesOf = async (bridge: Bridge, blob: Blob) =>
   bridge.shell === 'capacitor' ? blob : blob.arrayBuffer();
 
 function electronFolder(bridge: Bridge): BoardFolder {
-  const { place, bring, find } = bridge.boards;
+  const { place, bring, send, find } = bridge.boards;
   return {
     place,
     find,
     bring: bring && (async ref => {
       if (!ref.path) throw abort('That document has no file');
       return refOf(await bring(ref.path));
+    }),
+    send: send && (async ref => {
+      if (!ref.path) throw abort('That document has no file');
+      return refOf(await send(ref.path));
     }),
     list: () => bridge.boards.list(),
     create: async (suggested, blob) =>

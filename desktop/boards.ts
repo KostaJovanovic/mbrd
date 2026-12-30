@@ -1,14 +1,14 @@
 // The boards folder: the page lists, makes, renames and bins .mbrd files here.
 // The one picked in Settings, or else Documents/mbrd, or boards/ in the data
 // folder of a portable copy or a --user-data-dir run. Folders used before are
-// listed too, so a board left in one is never lost sight of. The naming rules
-// are in board-names.mts.
+// listed too, so a board left in one is never lost sight of, and a portable copy
+// lists the computer's Documents/mbrd. The naming rules are in board-names.mts.
 
 import { app, shell } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { copyFile, mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { moveTo, sweepTemps, writeAtomic } from './atomic.mts';
 import { moveBackups } from './backups.mts';
 import { isFolderBoard, nthName, plainName } from './board-names.mts';
@@ -24,7 +24,10 @@ let earlier: string[] = [];
 /** The picked folder, when it was not there at the start. */
 let lost = '';
 
-const roots = () => [root, ...earlier];
+/** A portable copy's: the boards folder an installed mbrd has on this computer. */
+let computer = '';
+
+const roots = () => [root, ...earlier, ...(computer && !same(computer, root) ? [computer] : [])];
 const noteFile = () => join(app.getPath('userData'), 'boards-folder.json');
 
 /** What place() wrote. Only main writes it, so its paths are as good as a dialog's. */
@@ -42,13 +45,15 @@ function kept(): { folder: string, earlier: string[] } {
 }
 
 /** Choose the folder. Called once after `ready`. `inData` keeps the standard
- *  one inside the data folder: a portable copy promises to leave the computer
- *  as it found it. */
-export function chooseFolder(inData: boolean): string {
+ *  one inside the data folder: a portable copy keeps its new boards to itself.
+ *  `portable` lists the computer's own beside them. */
+export function chooseFolder(inData: boolean, portable = false): string {
   standard = join(app.getPath('userData'), 'boards');
-  if (!inData) {
+  if (!inData || portable) {
     try {
-      standard = join(app.getPath('documents'), 'mbrd');
+      const documents = join(app.getPath('documents'), 'mbrd');
+      if (portable) computer = documents;
+      else standard = documents;
     } catch (err) {
       log('warn', 'no Documents folder, so the boards stay in the data folder', { err: String(err) });
     }
@@ -58,7 +63,7 @@ export function chooseFolder(inData: boolean): string {
   // place would read as every board deleted.
   if (note.folder && !existsSync(note.folder)) lost = note.folder;
   root = lost || !note.folder ? standard : note.folder;
-  earlier = [...(lost ? [lost] : []), ...note.earlier].filter(path => !same(path, root));
+  earlier = [...(lost ? [lost] : []), ...note.earlier].filter(path => !same(path, root) && !same(path, computer));
   // The page may name a board here before it lists the folder: a start
   // reopens the board it closed on.
   trustFolder(path => roots().some(dir => isFolderBoard(path, dir)));
@@ -87,7 +92,8 @@ export async function place(win: BrowserWindow | null, toStandard: unknown): Pro
   const probe = join(next, '.mbrd-writable');
   await writeAtomic(probe, '', probe + '.mbrd-tmp');
   await unlink(probe);
-  const before = roots().filter(path => !same(path, next));
+  // The computer's is found anew on each one, so it is not noted down.
+  const before = roots().filter(path => !same(path, next) && !same(path, computer));
   await writeAtomic(noteFile(), JSON.stringify({ folder: next === standard ? '' : next, earlier: before }), noteFile() + '.tmp');
   root = next;
   earlier = before;
@@ -113,6 +119,35 @@ export function bring(path: unknown): Promise<Ref> {
   });
 }
 
+/** Whether a file is inside the portable copy's own folder, wherever that is by now. */
+function inPortable(path: string): boolean {
+  const from = relative(fold(dirname(app.getPath('userData'))), fold(path));
+  return !!from && !from.startsWith('..') && !isAbsolute(from);
+}
+
+/** Portable only: copy a board out of the portable copy onto the computer, or in from it. */
+export function send(path: unknown): Promise<Ref> {
+  const from = checked(path);
+  if (!computer) return Promise.reject(new Error('only a portable copy has two places for boards'));
+  return inTurn(async () => {
+    const dir = inPortable(from) ? computer : standard;
+    await mkdir(dir, { recursive: true });
+    const to = await freePath(basename(from), '', dir);
+    // Under its name only once whole.
+    const tmp = to + '.mbrd-tmp';
+    try {
+      await copyFile(from, tmp);
+      await moveTo(tmp, to);
+    } catch (err) {
+      await unlink(tmp).catch(() => {});
+      throw err;
+    }
+    vouch(to);
+    log('info', 'board copied to the other place', { from, to });
+    return refOf(to);
+  });
+}
+
 /** The board itself has moved by now, so a failure is only logged. */
 async function carryBackups(from: string, to: string, dir: string): Promise<void> {
   try {
@@ -131,8 +166,7 @@ const refOf = (path: string): Ref => ({ name: basename(path), path });
 
 /** The first free path for `name`. `self` is the file being renamed, which
  *  stays in its folder, and whose own name does not count as taken. */
-async function freePath(name: string, self = ''): Promise<string> {
-  const dir = self ? dirname(self) : root;
+async function freePath(name: string, self = '', dir = self ? dirname(self) : root): Promise<string> {
   for (let n = 1; n <= 999; n++) {
     const path = join(dir, nthName(name, n));
     if ((self && same(path, self)) || !(await there(path))) return path;
@@ -148,15 +182,16 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-type Listed = Ref & { at: number, size: number, online: boolean };
+type Listed = Ref & { at: number, size: number, online: boolean, portable?: boolean };
 
 /** The folder, made if it is missing, and the boards in it and in the earlier
- *  ones. `folders` are those that could be read. */
-export async function list(): Promise<{ folder: string, standard: string, folders: string[], files: Listed[] }> {
+ *  ones. `folders` are those that could be read. `computer` is set in a portable
+ *  copy, and each file then says whether it is inside that copy. */
+export async function list(): Promise<{ folder: string, standard: string, computer: string, folders: string[], files: Listed[] }> {
   await mkdir(root, { recursive: true });
   const folders = [root];
   const files = await boardsIn(root);
-  for (const dir of earlier) {
+  for (const dir of roots().slice(1)) {
     try {
       files.push(...await boardsIn(dir));
       folders.push(dir);
@@ -164,7 +199,8 @@ export async function list(): Promise<{ folder: string, standard: string, folder
       // Deleted since, or on a drive that is not plugged in.
     }
   }
-  return { folder: root, standard, folders, files };
+  if (computer) for (const f of files) f.portable = inPortable(f.path);
+  return { folder: root, standard, computer, folders, files };
 }
 
 /** Hidden files and the temp files of a write (`.mbrd-tmp`) are not boards; a

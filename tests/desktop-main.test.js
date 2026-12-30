@@ -106,7 +106,7 @@ test('a portable copy takes its data folder before the one-copy lock, which is p
 
 test('the portable fallback note names the boards folder chooseFolder() picked', () => {
   // chooseFolder() can pick Documents/mbrd over the data folder.
-  const chosen = main.indexOf('boards.chooseFolder(inData)');
+  const chosen = main.indexOf('boards.chooseFolder(inData, portableData)');
   // An assignment, not the `let` that declares it empty.
   const writes = [...main.matchAll(/\n\s+startupNote = /g)];
   assert.equal(writes.length, 1);

@@ -121,9 +121,9 @@ function main(): void {
     // is left with it.
     if (isMac && !(app.isPackaged && iconPath().endsWith('icon.png'))) app.dock?.setIcon(iconPath());
     // In the data folder for a portable copy, and for a run given its own data
-    // folder (the smoke test), so neither writes into Documents.
+    // folder (the smoke test), so neither makes boards in Documents.
     const inData = portableData || app.commandLine.hasSwitch('user-data-dir');
-    const boardsFolder = boards.chooseFolder(inData);
+    const boardsFolder = boards.chooseFolder(inData, portableData);
     log('info', 'boards folder', { path: boardsFolder });
     if (portableRefused) {
       startupNote = 'This folder cannot be written to, so for this run mbrd is keeping '
@@ -850,8 +850,7 @@ async function openData(): Promise<void> {
   if (err) throw new Error(err);
 }
 
-/** Help > Where My Data Is Stored. A portable copy promises to leave the
- * computer as it found it, and this makes that checkable. */
+/** Help > Where My Data Is Stored. */
 function showData(): void {
   const dir = app.getPath('userData');
   const options: MessageBoxOptions = {
@@ -1224,6 +1223,7 @@ function wireFiles(): void {
     refuseIfShown(event, path);
     return boards.bring(path);
   });
+  ipcMain.handle('boards:send', (_e, path: unknown) => boards.send(path));
   // A card's file outside the app. Only a board asks.
   const asker = (event: Sender): Shell => {
     const shell = boardOf(event);

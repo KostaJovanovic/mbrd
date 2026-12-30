@@ -34,6 +34,8 @@ export interface FolderBoard {
   at: number;
   size?: number;
   online?: boolean;
+  /** In a portable copy of the app: whether it is inside that copy's own folder. */
+  portable?: boolean;
 }
 
 /** The boards folder and its boards. The desktop also names the `standard` one,
@@ -44,6 +46,8 @@ export interface FolderListing {
   folder: string;
   files: FolderBoard[];
   standard?: string;
+  /** A portable copy's only: where this computer keeps its boards. */
+  computer?: string;
   folders?: string[];
   blind?: boolean;
 }
@@ -65,6 +69,8 @@ export interface BoardFolder {
   place?: ((toStandard: boolean) => Promise<boolean>) | undefined;
   /** Desktop only: move a board from a folder used before into this one. */
   bring?: ((ref: DocumentRef) => Promise<DocumentRef>) | undefined;
+  /** Portable copy only: copy a board to the other place, this computer or that copy. */
+  send?: ((ref: DocumentRef) => Promise<DocumentRef>) | undefined;
   /** Android only: ask for the folder, and take in the boards a `blind` listing
    *  leaves out. Null when nothing was picked. */
   find?: (() => Promise<FoundBoards | null>) | undefined;

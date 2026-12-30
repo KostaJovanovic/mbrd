@@ -1828,8 +1828,24 @@ export async function duplicateLibraryBoard(id: string) {
   }
 }
 
+/** A portable copy of the app: copy a board to the computer, or in from it. The
+ *  new file, or null. The board on screen is saved first. */
+export async function copyToOtherPlace(b: BoardEntry): Promise<string | null> {
+  const send = platform.files.folder?.send;
+  if (!send) return null;
+  try {
+    if (b.current) await stashCurrent();
+    const path = b.current ? doc?.path : b.path;
+    if (!path) return null;
+    return (await send({ name: fileNameOf(path), path })).path ?? null;
+  } catch (err) {
+    failed('Could not copy that board', err);
+    return null;
+  }
+}
+
 /**
- * Rename from the board list. The board on screen takes it as one undo step;
+ * Rename from the board list.The board on screen takes it as one undo step;
  * any other on its row (and file), and into itself when next opened. A folder
  * file with no row gets one, or opening it would rename the file back.
  */
@@ -2371,7 +2387,9 @@ export async function changeBoardFolder(toStandard: boolean): Promise<void> {
     if (!listing) return;
     folder = listing.folder;
     const home = pathKey(folder);
-    const left = listing.files.filter(f => pathKey(folderOf(f.path)) !== home);
+    // Not the computer's own, which a portable copy only lists.
+    const theirs = pathKey(listing.computer ?? '');
+    const left = listing.files.filter(f => ![home, theirs].includes(pathKey(folderOf(f.path))));
     if (!left.length) { toast(`Boards are now kept in ${folder}`); return; }
     const online = left.filter(f => f.online).length;
     const from = [...new Set(left.map(f => folderOf(f.path)))].join(' and ');
@@ -2505,9 +2523,11 @@ async function openBoardFile(path: string) {
 /** One board in the list: a shelf row, or a file in the folder with no row yet.
  *  `online` as FolderBoard's. `newer`: another computer wrote the file since the
  *  row, so the row's picture is out of date. `elsewhere`: on screen in another window.
- *  `size`: the file's, for one in the folder. */
+ *  `size`: the file's, for one in the folder. `portable`: in a portable copy of the
+ *  app, whether the board is in that copy or on the computer. */
 export type BoardEntry = LibraryEntry & {
   current: boolean, inFolder: boolean, online?: boolean, newer?: boolean, elsewhere?: boolean, size?: number,
+  portable?: boolean,
 };
 
 /** Paths compared without case, slash direction or the slash a drive ends in.
@@ -2529,10 +2549,12 @@ export async function listBoards(): Promise<BoardEntry[]> {
   const within = (path: string) => homes.has(pathKey(folderOf(path)));
   const files = new Map(listing.files.map(f => [pathKey(f.path), f]));
   const others = new Set((await platform.windows?.others() ?? []).map(pathKey));
+  // A file outside every folder is the computer's.
+  const side = (inIt: boolean) => (listing.computer ? { portable: inIt } : {});
   const seen = new Set<string>();
   const out: BoardEntry[] = [];
   for (const row of rows) {
-    if (!row.path) { out.push({ ...row, inFolder: false }); continue; }
+    if (!row.path) { out.push({ ...row, inFolder: false, ...side(true) }); continue; }
     const key = pathKey(row.path);
     // Two rows for one file, from before a reopen found its row: the newer one.
     if (seen.has(key)) continue;
@@ -2545,13 +2567,13 @@ export async function listBoards(): Promise<BoardEntry[]> {
     const file = files.get(key);
     // A row is stamped just after its own write, so a later file is not ours.
     const newer = !!file && !row.current && file.at > (row.written ?? row.at);
-    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, size: file?.size, newer, elsewhere });
+    out.push({ ...row, at: newer ? file.at : row.at, inFolder: within(row.path), online: file?.online, size: file?.size, newer, elsewhere, ...side(!!file?.portable) });
   }
   for (const [key, f] of files) {
     if (seen.has(key)) continue;
     out.push({
       id: FILE_ID + f.path, title: titleFromFileName(f.name), at: f.at, thumb: null,
-      path: f.path, current: false, inFolder: true, online: f.online, size: f.size, elsewhere: others.has(key),
+      path: f.path, current: false, inFolder: true, online: f.online, size: f.size, elsewhere: others.has(key), ...side(!!f.portable),
     });
   }
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));

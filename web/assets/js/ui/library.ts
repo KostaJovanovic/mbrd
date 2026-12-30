@@ -9,13 +9,13 @@ import {
   openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder, mayHideBoards, findOldBoards,
   refreshBoardThumb, boardFileThumb, duplicateLibraryBoard, saveLibraryCopy,
   boardVersions, openBoardVersion, renameLibraryBoard, openWindow, deleteCloudBoard, leaveOutOfCloud,
-  boardFacts, boardCardTypes,
+  boardFacts, boardCardTypes, copyToOtherPlace,
 } from '../storage/storage.ts';
 import type { BoardEntry } from '../storage/storage.ts';
 import { lanes } from '../storage/zip.ts';
 import { platform, fileNameOf, isDesktop } from '../platform/platform.ts';
 import { cleanBoardTitle, fileTitle, BOARD_TITLE_MAX } from '../state.ts';
-import { toast } from '../notify.ts';
+import { busy as working, toast } from '../notify.ts';
 import { formatBytes, icon, makeEl as make, markClosed, whenLabel } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { ask, holdStatus, openModal } from './dialog.ts';
@@ -35,7 +35,7 @@ let opener: HTMLElement | null = null;
 let renderToken = 0;
 
 /** The parts of the panel that change without a render. */
-let ui: { panel: HTMLElement, grid: HTMLElement, count: HTMLElement, remove: HTMLButtonElement } | null = null;
+let ui: { panel: HTMLElement, grid: HTMLElement, count: HTMLElement, send: HTMLButtonElement, remove: HTMLButtonElement } | null = null;
 
 /** The board behind each card on screen, by id. */
 const entries = new Map<string, BoardEntry>();
@@ -249,14 +249,23 @@ async function render(arriving = false) {
 
   root.replaceChildren();
   entries.clear();
-  const panel = make('div', 'library-panel' + (asList() ? ' is-list' : ''));
+  const twoPlaces = boards.some(hasSide);
+  const panel = make('div', 'library-panel' + (asList() ? ' is-list' : '') + (twoPlaces ? ' has-places' : ''));
   const grid = make('div', 'library-grid');
   const empty = make('p', 'library-empty');
   grid.append(columns(), empty);
-  for (const b of boards) { entries.set(b.id, b); grid.append(card(b)); }
+  for (const b of boards) entries.set(b.id, b);
+  if (twoPlaces) {
+    for (const inIt of [true, false]) {
+      const here = boards.filter(b => b.portable === inIt);
+      if (here.length) grid.append(groupHead(inIt ? 'In this portable copy' : 'On this computer'), ...here.map(card));
+    }
+  } else {
+    grid.append(...boards.map(card));
+  }
 
-  const { bar, count, remove } = selectBar();
-  ui = { panel, grid, count, remove };
+  const { bar, count, send, remove } = selectBar();
+  ui = { panel, grid, count, send, remove };
   panel.append(head(boards.length), bar, grid, foot());
   root.append(panel);
   grid.scrollTop = scroll;
@@ -282,6 +291,53 @@ async function render(arriving = false) {
   // And the cloud, after the paint: a round trip to somebody else's server
   // should not hold up the boards this machine already has.
   void addCloudBoards(grid);
+}
+
+// --- A portable copy of the app: its own boards and the computer's, in two groups. ---
+
+const hasSide = (b: BoardEntry) => b.portable !== undefined;
+/** The place these boards are not in, which is where their button copies them. */
+function otherPlace(list: BoardEntry[]) {
+  if (list.every(b => b.portable)) return 'this computer';
+  return list.some(b => b.portable) ? 'the other place' : 'this portable copy';
+}
+/** The computer's group is under the portable copy's. */
+const sendIcon = (b: BoardEntry) => (b.portable ? 'i-arrow-down' : 'i-arrow-up');
+
+function groupHead(words: string) {
+  const h = make('h3', 'library-group');
+  h.textContent = words;
+  return h;
+}
+
+/** Copy each board to the place it is not in, with an Undo that bins the copies. */
+async function sendCards(list: BoardEntry[]) {
+  const made: string[] = [];
+  const job = working('Copying');
+  try {
+    for (const [i, b] of list.entries()) {
+      job.step(i, list.length);
+      const path = await copyToOtherPlace(b);
+      if (path) made.push(path);
+    }
+  } finally {
+    job.end();
+  }
+  if (selecting) endSelect();
+  await render();
+  if (!made.length) return;
+  const what = list.length === 1 ? `"${titleOf(list[0])}"` : made.length === 1 ? '1 board' : `${made.length} boards`;
+  toast(`Copied ${what} to ${otherPlace(list)}`, '', {
+    label: 'Undo',
+    run: () => { void guard(() => binCopies(made)); },
+  });
+}
+
+async function binCopies(paths: string[]) {
+  for (const b of await listBoards()) {
+    if (b.path && paths.includes(b.path)) await deleteLibraryBoard(b.id, { file: b.path });
+  }
+  await render();
 }
 
 /** Size and date made, by board id. */
@@ -413,12 +469,15 @@ function selectBar() {
   const count = make('span', 'library-count');
   count.setAttribute('aria-live', 'polite');
   const spacer = make('div', 'library-spacer');
+  const send = make('button', 'library-sort');
+  send.type = 'button';
+  send.addEventListener('click', () => guard(() => sendCards(pickedEntries().filter(b => b.path))));
   const remove = make('button', 'library-make library-remove');
   remove.type = 'button';
   remove.append(icon('i-delete'), document.createTextNode('Delete'));
   remove.addEventListener('click', () => removeCards(pickedEntries()));
-  bar.append(stop, count, spacer, remove);
-  return { bar, count, remove };
+  bar.append(stop, count, spacer, send, remove);
+  return { bar, count, send, remove };
 }
 
 function startSelect(id: string) {
@@ -446,6 +505,9 @@ function updateSelect() {
   ui.panel.classList.toggle('is-selecting', selecting);
   ui.count.textContent = picked.size === 1 ? '1 selected' : `${picked.size} selected`;
   ui.remove.disabled = !picked.size;
+  const two = pickedEntries().filter(hasSide);
+  ui.send.hidden = !two.length;
+  ui.send.textContent = `Copy to ${otherPlace(two)}`;
   for (const el of ui.grid.querySelectorAll<HTMLElement>('.library-card')) {
     const on = picked.has(el.dataset.board ?? '');
     el.classList.toggle('is-picked', on);
@@ -472,6 +534,12 @@ function filter() {
     const said = [...el.querySelectorAll('.library-name, .library-file')].map(n => n.textContent).join(' ');
     el.hidden = !!q && !said.toLowerCase().includes(q);
     if (!el.hidden) shown++;
+  }
+  // A group's name goes with the last of its cards.
+  for (const h of ui.grid.querySelectorAll<HTMLElement>('.library-group')) {
+    let next = h.nextElementSibling;
+    while (next?.matches('.library-card[hidden]')) next = next.nextElementSibling;
+    h.hidden = !next?.matches('.library-card');
   }
   const empty = ui.grid.querySelector<HTMLElement>('.library-empty');
   if (!empty) return;
@@ -525,6 +593,7 @@ async function addCloudBoards(grid: HTMLElement) {
       }
       continue;
     }
+    if (grid.querySelector('.library-group') && !grid.querySelector('.is-cloud')) grid.append(groupHead('Only in Google Drive'));
     grid.append(cloudCard(provider, b));
   }
   filter();
@@ -731,6 +800,16 @@ function card(b: BoardEntry) {
   check.setAttribute('aria-hidden', 'true');
   check.append(icon('i-check'));
   el.append(open, more, check);
+  if (hasSide(b) && b.path) {
+    const send = make('button', 'library-more library-send');
+    send.type = 'button';
+    send.tabIndex = -1;
+    send.title = `Copy to ${otherPlace([b])}`;
+    send.setAttribute('aria-label', `Copy ${titleOf(b)} to ${otherPlace([b])}`);
+    send.append(icon(sendIcon(b)));
+    send.addEventListener('click', () => guard(() => sendCards([b])));
+    el.append(send);
+  }
 
   // A row that is a file says which file, under the title. Desktop only.
   if (b.path) {
@@ -805,6 +884,8 @@ function cardMenu(b: BoardEntry, el: HTMLElement, at: MenuAnchor, owner: Element
     { label: 'Rename…', icon: 'i-rename', accel: 'F2', hidden: !!b.elsewhere, action: () => { void rename(b); } },
     { label: 'Duplicate', icon: 'i-duplicate',
       action: () => guard(async () => { if (await duplicateLibraryBoard(b.id)) await render(); }) },
+    { label: `Copy to ${otherPlace([b])}`, icon: sendIcon(b), hidden: !hasSide(b) || !b.path,
+      action: () => guard(() => sendCards([b])) },
     // The web's shelf is the board's only copy; this is the way to keep one
     // outside the browser. A file on disk is already one.
     { label: 'Download a copy', icon: 'i-download', hidden: !!b.path || !!b.current,

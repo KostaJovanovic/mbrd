@@ -55,6 +55,36 @@ test('a new board, a renamed one and a benchmark never land on a file that is th
   assert.deepEqual([await words(one), await words(two)], ['1', '2']);
 });
 
+test('a portable copy lists the computer\'s boards too, and copies one either way', async () => {
+  const { getPath } = globalThis.standIn.app;
+  await assert.rejects(boards.send((await boards.create('Lone.mbrd', bytes('lone'))).path));
+  // app is the object boards.ts holds, so its folder moves by the method.
+  globalThis.standIn.app.getPath = name => join(home, name === 'userData' ? 'stick/data' : name);
+  try {
+    const own = boards.chooseFolder(true, true);
+    assert.equal(own, join(home, 'stick/data/boards'));
+    const mine = await boards.create('Trip.mbrd', bytes('on the stick'));
+    assert.ok(mine.path.startsWith(own), 'a new board stays in the portable copy');
+
+    const { files, computer } = await boards.list();
+    assert.equal(computer, root);
+    const side = path => files.find(f => f.path === path)?.portable;
+    assert.equal(side(mine.path), true);
+    assert.equal(side(join(root, 'Lone.mbrd')), false);
+
+    // Trip.mbrd is there already, as another board.
+    const out = await boards.send(mine.path);
+    assert.ok(out.path.startsWith(root) && out.name !== 'Trip.mbrd');
+    assert.deepEqual([await words(out.path), await words(mine.path)], ['on the stick', 'on the stick']);
+    const back = await boards.send(join(root, 'Lone.mbrd'));
+    assert.equal(back.path, join(own, 'Lone.mbrd'));
+    assert.equal(await words(back.path), 'lone');
+  } finally {
+    globalThis.standIn.app.getPath = getPath;
+    boards.chooseFolder(false);
+  }
+});
+
 test('only a board of the folder is renamed or binned', async () => {
   const { path } = await boards.create('Going.mbrd', bytes('x'));
   await boards.trash(path);

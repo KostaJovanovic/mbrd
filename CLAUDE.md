@@ -152,7 +152,9 @@ saving when it is emptied, or what was deleted would come back.
 **Every desktop board is a file.** `desktop/boards.ts` keeps the boards folder:
 `Documents/mbrd`, or `boards/` in the data folder of a portable copy or of a
 run given `--user-data-dir`. That last rule keeps the smoke test out of
-Documents. Settings > Boards folder picks another (`boards-folder.json` in the
+Documents. **A portable copy also lists the computer's `Documents/mbrd`**, each
+board under the name of the place it is in, with one button that copies it to the
+other place; a new board stays in the portable copy. Settings > Boards folder picks another (`boards-folder.json` in the
 data folder), and boards left in a folder used before are listed from there.
 A picked folder that is missing at the start is never made again: an empty one
 would read as every board deleted. The autosave (`session.ts`) writes the board on screen to its file
