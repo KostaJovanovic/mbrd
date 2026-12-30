@@ -1738,7 +1738,8 @@ function placeRoot(node: HTMLElement, clientX: number, clientY: number, opts: Me
   // Set before measurement or the flip reads the uncapped height.
   if (opts.anchor) {
     const room = Math.max(floor - opts.anchor.bottom, opts.anchor.top - roof) - pad;
-    node.style.maxHeight = `${Math.max(120, Math.round(room))}px`;
+    // Down, never up: a fraction over the room above and the flip is refused.
+    node.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
   }
   panelHost().append(node);
   // Not getBoundingClientRect(): the entrance has already scaled that down.

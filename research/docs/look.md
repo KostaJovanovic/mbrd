@@ -228,7 +228,8 @@ Never while the sidebar is open.
 
 **On a phone** the parts are the same at the touch size, and nothing moves. The
 sidebar and the header panel, which fill an upright phone, are bigger still, the
-size of the phone's own Settings: 54px rows, 17px names, 20px icons (`mobile.css`).
+size of the phone's own Settings: 54px rows, 17px names, 20px icons, in the menus
+their rows open too (`mobile.css`).
 **Held sideways**, every control keeps the corner it has upright, so the middle
 and both sides are the board's. The foot has the toolbar itself, its tools by name
 between undo and the right corner. The menu is one wide sheet in two columns, flush

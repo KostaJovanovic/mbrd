@@ -1482,10 +1482,11 @@
   }
 }
 
-/* The full-screen panel's rows are the size of the phone's own Settings. Menus
-   and dialogs keep theirs. */
+/* The full-screen panel's rows, and the menus they open, are the size of the
+   phone's own Settings. The board's menus and the dialogs keep theirs. */
 @media (max-width: 600px) and (pointer: coarse) {
-  :is(#sidebar, #header-panel) {
+  :is(#sidebar, #header-panel),
+  :is(#sidebar, #header-panel).is-open ~ #ctx-menu {
     --row-h: 54px;
     --t-body: 17px;
     --t-small: 15px;
@@ -1498,8 +1499,11 @@
   :is(#sidebar, #header-panel) .side-body .ico:not(.row-chevron) { width: 20px; height: 20px; }
   :is(#sidebar, #header-panel) .advanced > summary > .row-chevron { width: 16px; height: 16px; }
   :is(#sidebar, #header-panel) .field-picker::after { width: 16px; height: 16px; -webkit-mask-size: 16px; mask-size: 16px; }
-  #sidebar .field-picker .ctx-chip { width: 38px; height: 18px; }
-  #sidebar .field-picker .ctx-chip.is-unknown { font-size: 12px; }
+  :is(#sidebar, #sidebar.is-open ~ #ctx-menu) .ctx-chip.is-end { width: 38px; height: 18px; }
+  :is(#sidebar, #sidebar.is-open ~ #ctx-menu) .ctx-chip.is-unknown { font-size: 12px; }
+  :is(#sidebar, #header-panel).is-open ~ #ctx-menu .ctx-tick { width: 16px; height: 16px; }
+  /* The font menu's two columns would reach the edge of a 360px screen. */
+  :is(#sidebar, #header-panel).is-open ~ #ctx-menu { max-width: calc(100vw - 16px); }
   :is(#sidebar, #header-panel) .check input { width: 24px; height: 24px; }
   :is(#sidebar, #header-panel) .board-title { font-size: 19px; }
   :is(#sidebar, #header-panel) .field .pigment-swatch { width: 64px; height: 30px; }
