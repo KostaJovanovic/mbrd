@@ -3,26 +3,29 @@
 // (guestBoard in onboarding.ts), and leaving is a fresh start of the app.
 
 import { isLooking, setLooking } from '../timeline.ts';
-import { toast } from '../notify.ts';
+import { busy, toast } from '../notify.ts';
 import { homePath } from '../page.ts';
 import { readPref } from '../prefs.ts';
 import { setOwnerName } from './drawer.ts';
 import { board, boardPath, bus, byId, childOf, lockedAway, select, selection, setMe, setTogether, travelling } from '../state.ts';
 import { childCount, MAX_CHILD_BOARDS } from '../board-tree.ts';
 import { itemBounds } from '../geometry.ts';
-import { uid } from '../util.ts';
+import { formatBytes, uid } from '../util.ts';
+import { shownHash } from '../board-model.ts';
+import { DISPLAY_SIDE } from '../optimize/picture.ts';
 import { flushNoteEdit } from '../canvas/notes.ts';
 import { guestId, secret } from '../live/crypt.ts';
 import { joinBoard, readJoin } from '../live/guest.ts';
 import type { GuestState } from '../live/guest.ts';
 import { canMeet } from '../live/meet.ts';
-import { cleanName, NAME_MAX } from '../live/protocol.ts';
+import { BIG_FILE, cleanName, NAME_MAX } from '../live/protocol.ts';
 import type { Person } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { settleHistory } from './board-path.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { NAME_PREF } from './live-host.ts';
+import { canSend, takeCopy } from './live-copy.ts';
 import { initPeople } from './live-people.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
 
@@ -102,7 +105,14 @@ export async function startGuest(vp: Viewport): Promise<void> {
   let myself: Person[] = [];
   const paint = (list: Person[], me: string) => {
     pointers.people(list, me);
-    people.paint(list, { foot: () => [{ label: 'Leave', icon: 'i-log-out', action: () => { guest.stop(); leave(); } }] });
+    people.paint(list, { foot: () => [
+      { label: 'Keep a copy', icon: 'i-save', sub: [
+        { label: 'Save', icon: 'i-save', action: () => { void takeCopy(guest, 'save'); } },
+        { label: 'Duplicate', icon: 'i-duplicate', action: () => { void takeCopy(guest, 'duplicate'); } },
+        { label: 'Export .mbrd', icon: 'i-download', action: () => { void takeCopy(guest, 'export'); } },
+        { label: 'Send file', icon: 'i-share', hidden: !canSend(), action: () => { void takeCopy(guest, 'share'); } },
+      ] },
+      { label: 'Leave', icon: 'i-log-out', action: () => { guest.stop(); leave(); } }] });
   };
 
   // While the line is down an edit would reach nobody, and be gone when it is back.
@@ -138,6 +148,10 @@ export async function startGuest(vp: Viewport): Promise<void> {
     },
     role(role, by) { edits = role === 'edit'; setMe(by); allow(); },
     refused() { toast(SHUT); },
+    big(file, said) {
+      toast(said === 'asked' ? `${file} is over ${formatBytes(BIG_FILE)}, so the owner has been asked. Nobody else sees it yet`
+        : said === 'yes' ? `The owner let ${file} in` : `The owner did not want ${file}`);
+    },
     people(list, me) {
       myself = list.filter(p => p.id === me);
       setOwnerName(list.find(p => p.role === 'host')?.name ?? '');
@@ -155,7 +169,43 @@ export async function startGuest(vp: Viewport): Promise<void> {
   vp.onChange(() => { clearTimeout(settled); settled = window.setTimeout(() => { view = seeing(); }, 200); });
 
   sendPointer(vp, guest.point);
+  filesInUse(vp, guest);
   addEventListener('pagehide', () => guest.stop());
+}
+
+/** One file, with something to look at meanwhile. False when it did not come. */
+async function fetched(guest: ReturnType<typeof joinBoard>, hash: string, name: string): Promise<boolean> {
+  const job = busy(`Getting ${name || 'the file'}`);
+  try {
+    if (!(await guest.need([hash]))) return true;
+    toast('The owner’s copy of that file could not be reached', 'error');
+    return false;
+  } finally { job.end(); }
+}
+
+/** A photo looked at closely is wanted whole, and so is a film or a song that is pressed. */
+function filesInUse(vp: Viewport, guest: ReturnType<typeof joinBoard>) {
+  let soon = 0;
+  vp.onChange(() => {
+    clearTimeout(soon);
+    soon = window.setTimeout(() => {
+      const a = vp.toWorld(0, 0), b = vp.toWorld(innerWidth, innerHeight), side = DISPLAY_SIDE / (devicePixelRatio * vp.zoom);
+      const close = board.items.filter(it => it.type === 'image' && Math.max(it.w, it.h) > side
+        && it.x + it.w / 2 > a.x && it.x - it.w / 2 < b.x && it.y - it.h / 2 < a.y && it.y + it.h / 2 > b.y);
+      void guest.need(close.flatMap(it => { const hash = shownHash(it); return hash && !guest.has(hash) ? [hash] : []; }));
+    }, 500);
+  });
+  vp.el.addEventListener('click', e => {
+    const id = e.target instanceof Element ? e.target.closest<HTMLElement>('.item')?.dataset.id : undefined, it = id ? byId(id) : undefined;
+    const file = it && (it.type === 'video' || it.type === 'audio') ? it.asset?.hash : null;
+    if (!it || !file || guest.has(file)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    void fetched(guest, file, it.name).then(came => {
+      // Once its card has been drawn again with the file in it.
+      if (came) setTimeout(() => { void vp.el.querySelector<HTMLMediaElement>(`.item[data-id="${CSS.escape(it.id)}"] :is(video, audio)`)?.play().catch(() => {}); }, 200);
+    });
+  }, true);
 }
 
 /** This page's line to the owner, once there is one. */
@@ -167,7 +217,7 @@ const LOOKS = new Set(['fit', 'recenter', 'zoomActual', 'zoomToItems', 'zoomToSe
   'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips', 'openViewer', 'canViewItem', 'viewOrder']);
 
 /** What is the owner's, or this device's own, and no guest's: files, boards, the history, the tour, the cloud. */
-const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'library', 'save', 'saveAs', 'export', 'exportAs', 'share', 'shareLink', 'sharedLinks',
+const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'library', 'saveAs', 'exportAs', 'shareLink', 'sharedLinks',
   'connectGdrive', 'transferAll', 'installUpdate', 'boardSafe', 'openData', 'copyMcpSetup', 'timeline', 'inventory', 'optimize', 'discardOriginals', 'clearData', 'reload', 'restart',
   'host', 'collaborate', 'feed', 'playlist', 'canvas', 'cleanFeed', 'setBoardMode', 'toggleBoardMode', 'spawnTv', 'turnTv', 'lookAtTv', 'watchFolder', 'stopWatchingFolder',
   'runBenchmark', 'bench', 'benchBoard', 'cleanKey', 'cleanTap', 'cleanSpace', 'newWindow', 'openOutside', 'canOpenOutside', 'canWatchFolder']);
@@ -194,7 +244,17 @@ export function guestCommands(cmds: Commands) {
     if (to && !isLooking()) here?.into([...travelling(ids)].filter(id => id !== cardId), to);
   };
   const go = (to: string | null | undefined) => { flushNoteEdit(); if (to != null) here?.go(to); };
+  const view = cmds.openViewer;
   Object.assign(cmds, {
+    save: () => { if (here) void takeCopy(here, 'save'); },
+    export: () => { if (here) void takeCopy(here, 'export'); },
+    share: () => { if (here) void takeCopy(here, 'share'); },
+    // The file itself, where only its small copy or nothing has come.
+    openViewer: async (id: string) => {
+      const it = byId(id), file = it?.asset?.hash;
+      if (it && file && here && !here.has(file) && !(await fetched(here, file, it.name))) return;
+      if (typeof view === 'function') Reflect.apply(view, cmds, [id]);
+    },
     openBoard: (id: string) => go(childOf(byId(id))),
     leaveBoard: async () => { const path = boardPath(); if (path.length) go(path[path.length - 2] ?? ''); },
     leaveTo: async (level: number) => { const path = boardPath(); if (level < path.length) go(path[level - 1] ?? ''); },

@@ -54,7 +54,7 @@ import { adoptTimeline, rewriteRecorded, docFingerprint, FOREIGN, layDelta } fro
 import type { Combined } from './combine.ts';
 
 export {
-  timelinePlaying, setTimelinePlaying,
+  isLooking, timelinePlaying, setTimelinePlaying,
   timelineSteps, timelineAt, timelineStale, timelineHashes, goTo,
   nameStep, declareOp, registerOp, editStep, stepEditable, sealRun,
   timelineBytes, trimmable, trimTimeline, TRIM_BYTES, TRIM_DAYS, deleteStep, deleteAhead,

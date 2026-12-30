@@ -42,6 +42,14 @@ export type HostSays =
   | { t: 'boards', at: string, docs: Record<string, unknown> }
   | { t: 'people', people: Person[] }
   | { t: 'picked', who: string, ids: string[] }
+  /** Files the owner has not got, of cards this guest added. */
+  | { t: 'want', hashes: string[] }
+  /** One that was asked for and is not there. */
+  | { t: 'none', hash: string }
+  /** The owner's answer about a big file. */
+  | { t: 'big', hash: string, yes: boolean }
+  /** The whole board, every board in it, for a copy of this guest's own. */
+  | { t: 'copy', doc: Record<string, unknown> }
   | { t: 'beat' }
   /** Removed, or the owner stopped hosting. */
   | { t: 'out' } | { t: 'end' };
@@ -57,13 +65,24 @@ export type GuestSays =
   | { t: 'child', id: string, doc: Record<string, unknown> }
   /** Cards from this board into another: '..' is the one above. With `card`, the new one it opens. */
   | { t: 'into', at: string, ids: string[], to: string, card?: Record<string, unknown> }
-  | { t: 'picked', ids: string[] };
+  | { t: 'picked', ids: string[] }
+  /** Files themselves, where only a smaller copy or nothing has come. */
+  | { t: 'want', hashes: string[] }
+  | { t: 'big', hash: string, name: string, size: number }
+  | { t: 'copy' };
 
 /** Where somebody's pointer is, on the board. Lost ones are not sent again. */
 export type Pointer = { who: string, x: number, y: number, touch: boolean, on: boolean };
 
 /** The head of a file on its way; its bytes follow. `as` is every id it answers to. */
-export type FileHead = { as: string[], size: number, mime: string, ext: string, name: string };
+export type FileHead = {
+  as: string[], size: number, mime: string, ext: string, name: string,
+  /** The very file of its one id, not a smaller copy: its bytes are held to it. */
+  full?: true,
+};
+
+/** A guest's file over this waits for the owner's yes. */
+export const BIG_FILE = 50 * 1024 * 1024;
 
 /** The people's colours, dark enough for white words. The owner has the first. */
 export const PEOPLE_COLORS = ['#1f7a5c', '#8b4fc4', '#b8501c', '#2a6fb5', '#b23a6f', '#6d7418', '#0f7886', '#9a3b32'];

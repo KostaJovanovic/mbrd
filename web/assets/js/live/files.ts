@@ -1,12 +1,13 @@
 // The files a guest is sent: small ones as they are, and of a big picture the
 // board's own small copy, which answers to the picture's id there too, so a crop
-// or a turn is made from it. Films, songs and other big files are not sent yet.
+// or a turn is made from it. The files themselves go when they are asked for.
 
 import { childOf } from '../state.ts';
 import { shownHash } from '../board-model.ts';
 import type { Item } from '../board-model.ts';
 import { getAsset } from '../storage/assets.ts';
 import { bakeDisplayFor, isAnimated } from '../optimize/picture.ts';
+import { sha256 } from '../crypto.ts';
 import { itemHashes, str } from '../util.ts';
 import type { FileHead } from './protocol.ts';
 
@@ -24,6 +25,15 @@ function parcel(as: string[], from: string): Parcel | null {
   if (!a || !a.size) return null;
   return { head: { as, size: a.size, mime: a.mime, ext: a.ext, name: a.name }, blob: a.blob };
 }
+
+/** The very file, or null. */
+export function itself(hash: string): Parcel | null {
+  const made = parcel([hash], hash);
+  return made && { ...made, head: { ...made.head, full: true } };
+}
+
+/** Whether what came is what it says it is. */
+export const isItself = async (head: FileHead, blob: Blob) => head.as.length === 1 && await sha256(await blob.arrayBuffer()) === head.as[0];
 
 /** One file by its id, when it is no bigger than `most`. */
 export const whole = (hash: string, most: number) => ((getAsset(hash)?.size ?? Infinity) <= most ? parcel([hash], hash) : null);

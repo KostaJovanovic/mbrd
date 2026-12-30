@@ -12,6 +12,7 @@ import { diff, othersDid, othersDone, placeless, placeOf, snapshot } from '../ti
 import type { Delta, Snap } from '../timeline.ts';
 import type { Item } from '../board-model.ts';
 import type { BoardDoc } from '../board-tree.ts';
+import { heldPreview } from '../storage/assets.ts';
 import { headed, holdGlides, letGlide } from './glide.ts';
 import { layEdit, layLook, seeLive } from './lay.ts';
 import { changesOf } from './patch.ts';
@@ -28,7 +29,8 @@ export const here = () => boardPath().pop() ?? '';
 
 /** The hints of an empty board are seen too, but in the Feed they have no place on the canvas. */
 const isHint = (it: Item) => it.type === 'ghost' && board.layoutMode === 'desktop';
-const unseen = (it: Item) => isTv(it) || (it.type === 'ghost' && !isHint(it));
+/** Nor is a card whose file is still being read: its id is not known yet. */
+const unseen = (it: Item) => isTv(it) || (it.type === 'ghost' && !isHint(it)) || heldPreview(it.asset?.hash) !== null;
 
 /** A card's place, and for one on its way where it is going. */
 const place = (it: Item) => JSON.stringify(placeOf({ ...it, ...headed(it) }));

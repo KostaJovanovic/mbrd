@@ -158,6 +158,16 @@ export async function realIds<T>(data: T): Promise<T> {
   return JSON.parse(text.replace(HELD_ID, real)) as T;
 }
 
+/** The file itself, in place of a smaller copy that stood for it (live/guest.ts). */
+export function putWhole(hash: string, blob: Blob, meta: AssetMeta): Asset {
+  const a = store.get(hash);
+  if (!a) return putAsset(hash, blob, meta);
+  keepAs(a, blob);
+  a.size = blob.size;
+  a.mime = meta.mime || blob.type || a.mime;
+  return a;
+}
+
 // Hash a File/Blob and register it. Same bytes -> same hash.
 export async function addFile(file: File): Promise<string> {
   const buf = await file.arrayBuffer();

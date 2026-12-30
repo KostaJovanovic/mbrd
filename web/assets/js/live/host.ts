@@ -3,28 +3,29 @@
 // rules.ts, laid here, and then said to everybody else in that board. No
 // interface in here: whoever starts it answers `ask` and paints from `changed`.
 
-import { bus, byId, levelSwap, selection } from '../state.ts';
+import { board, bus, byId, levelSwap, markDirty, selection } from '../state.ts';
 import { setApart } from '../history.ts';
 import { CHILD_ID, childCount, docItems, MAX_CHILD_BOARDS, putChild } from '../board-tree.ts';
 import type { Delta } from '../timeline.ts';
-import { cardlessHashes, isRecord, str } from '../util.ts';
+import { getAsset, putAsset } from '../storage/assets.ts';
+import { cardlessHashes, isRecord, itemHashes, str } from '../util.ts';
 import type { Item } from '../board-model.ts';
 import { roomOf, secret, seal, unseal } from './crypt.ts';
 import { facesOf, here, startFeed } from './feed.ts';
 import { landGlides } from './glide.ts';
 import { layAgain } from './lay.ts';
-import { crossing, doorOf, factsOf, isLevel, layStored, layStoredLook, nameOfLevel, seeIn, wholeLevel } from './levels.ts';
+import { crossing, doorOf, factsOf, isLevel, itemsIn, ownCopy, layStored, layStoredLook, nameOfLevel, seeIn, wholeLevel } from './levels.ts';
 import { changesOf, parsed, restOf } from './patch.ts';
 import type { Rec } from './patch.ts';
 import { allow, shut, truthOf } from './rules.ts';
 import type { Doer } from './rules.ts';
-import { parcelsFor, whole, WORN_FILE } from './files.ts';
+import { isItself, itself, parcelsFor, whole, WORN_FILE } from './files.ts';
 import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
-import { cleanName, LIVE_VERSION, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
-import type { HostSays, Note, Person, Pointer } from './protocol.ts';
+import { BIG_FILE, cleanName, LIVE_VERSION, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
+import type { FileHead, HostSays, Note, Person, Pointer } from './protocol.ts';
 
 /** What a board's owner keeps of its links, on this machine only. */
 export type Keys = {
@@ -50,8 +51,12 @@ export type HostEvents = {
   ask(name: string, signal: AbortSignal): Promise<boolean>,
   /** People came, went or picked something. */
   changed(): void,
+  /** A file over BIG_FILE, which nobody else sees before the owner's yes. */
+  big(who: Person, file: string, size: number, signal: AbortSignal): Promise<boolean>,
   pointer(at: Pointer): void,
   picked(who: string, ids: string[]): void,
+  /** A font or a wallpaper of a guest's arrived, which no card would repaint. */
+  worn(): void,
   /** The keys or who is known changed, and are to be kept. */
   keep(keys: Keys): void,
   /** This board is hosted from somewhere else now. */
@@ -70,6 +75,8 @@ type Guest = {
   at: string, picked: string[],
   /** Ends a question about it that is still up. */
   asking?: AbortController,
+  /** Big files the owner said yes to, and what ends the questions about others. */
+  big: Set<string>, gone: AbortController,
 };
 
 /** After this many refusals a guest is not asked about again. */
@@ -175,9 +182,47 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     const at = str(said.at), n = Number(said.n);
     if (!isLevel(at)) { g.link.say({ t: 'ack', n } satisfies HostSays); return; }
     const see = seeIn(at), { delta, no } = allow(said.delta, doer(g), see, factsOf(at));
-    if (delta) apply(at, delta, g.name, str(said.label).slice(0, 60), g);
+    if (delta) { apply(at, delta, g.name, str(said.label).slice(0, 60), g); fetch(g, cardsOf(at, delta)); }
     const fix = truthOf(said.delta, see, factsOf(at));
     g.link.say({ t: 'ack', n, ...(fix ? { fix } : null), ...(no ? { no: true as const } : null) } satisfies HostSays);
+  }
+
+  /** The files a guest's cards came without. */
+  function fetch(g: Guest & { link: Link }, items: readonly Item[], more: readonly string[] = []) {
+    const hashes = [...new Set([...items.flatMap(itemHashes), ...more])].filter(hash => /^[0-9a-f]{64}$/.test(hash) && !getAsset(hash));
+    if (hashes.length) g.link.say({ t: 'want', hashes } satisfies HostSays);
+  }
+
+  /** One of them has come: for this board, and for everybody who has a card with it. */
+  async function took(from: Guest, head: FileHead, blob: Blob) {
+    const [hash] = head.as;
+    if (!(await isItself(head, blob)) || over || getAsset(hash)) return;
+    from.sent.add(hash);
+    putAsset(hash, blob, { mime: head.mime, ext: head.ext, name: head.name });
+    const uses = (it: Item) => itemHashes(it).includes(hash);
+    for (const it of board.items.filter(uses)) bus.emit('item', it.id);
+    if (cardlessHashes(board).includes(hash)) on.worn();
+    for (const g of inside()) {
+      if (g === from) continue;
+      post(g, itemsIn(g.at).filter(uses));
+      if (g.at === here() && cardlessHashes(board).includes(hash)) worn(g, board);
+    }
+    markDirty();
+    bus.emit('timeline');
+  }
+
+  async function bigAsked(g: Guest & { link: Link, person: Person }, hash: string, name: string, size: number) {
+    const yes = await on.big(g.person, name, size, g.gone.signal);
+    if (yes) g.big.add(hash);
+    g.link.say({ t: 'big', hash, yes } satisfies HostSays);
+  }
+
+  /** The files themselves, one after another behind the small ones. */
+  function give(g: Guest & { link: Link }, hashes: readonly string[]) {
+    for (const hash of hashes) {
+      const p = itself(hash);
+      if (p) g.link.file(p.head, p.blob); else g.link.say({ t: 'none', hash } satisfies HostSays);
+    }
   }
 
   function moved(g: Guest & { link: Link }, said: Rec) {
@@ -208,7 +253,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   }
 
   /** A board inside, made on a guest's machine. All in it is theirs. */
-  function born(g: Guest, said: Rec) {
+  function born(g: Guest & { link: Link }, said: Rec) {
     const id = str(said.id), doc = isRecord(said.doc) ? said.doc : null;
     if (!doc || !CHILD_ID.test(id) || isLevel(id) || childCount() >= MAX_CHILD_BOARDS) return;
     const { timeline: _t, boards: _b, ...mine } = doc;
@@ -217,6 +262,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       raw.meta = { ...meta, by: doer(g).id };
     }
     putChild(id, mine);
+    // SAFETY: only the ids of their files are read.
+    fetch(g, docItems(mine) as unknown as Item[]);
   }
 
   function heard(g: Guest & { link: Link }, said: Rec) {
@@ -240,6 +287,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         if (g.at === here()) on.picked(g.person!.id, g.picked);
         return;
       }
+      case 'want': give(g, Array.isArray(said.hashes) ? said.hashes.slice(0, 5000).map(str) : []); return;
+      case 'copy': g.link.say({ t: 'copy', doc: ownCopy() } satisfies HostSays); return;
       default: break;
     }
     if (g.role !== 'edit') return;
@@ -250,10 +299,12 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         if (isRecord(said.doc) && isLevel(at)) {
           if (at === here()) feed.layLook(said.doc); else layStoredLook(at, said.doc);
           looked(at, said.doc, g);
+          fetch(g, [], cardlessHashes(said.doc));
         }
         g.link.say({ t: 'ack', n: Number(said.n) } satisfies HostSays);
         break;
       }
+      case 'big': void bigAsked(Object.assign(g, { person: g.person! }), str(said.hash), str(said.name).slice(0, 260), Number(said.size) || 0); break;
       case 'child': born(g, said); break;
       case 'into': moved(g, said); break;
       default: break;
@@ -276,6 +327,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
 
   const drop = (g: Guest) => {
     g.asking?.abort();
+    g.gone.abort();
     g.pairing?.stop();
     g.link?.close();
     if (guests.get(g.who) === g) guests.delete(g.who);
@@ -297,6 +349,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         const said = JSON.stringify(at);
         for (const other of inside()) if (other !== g && other.at === g.at) other.link.point(said);
       },
+      takes: head => g.role === 'edit' && !!head.full && !getAsset(head.as[0]) && (head.size <= BIG_FILE || g.big.has(head.as[0])),
+      file(head, blob) { void took(g, head, blob); },
       lost() { drop(g); },
     }, link => {
       const used = new Set(people().map(p => p.color));
@@ -311,7 +365,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
 
   async function knocked(from: string, key: string, role: Guest['role'], note: Record<string, unknown>) {
     const who = typeof note.who === 'string' && /^[0-9a-f]{32}$/.test(note.who) ? note.who : '';
-    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set(), at: '', picked: [] };
+    const g: Guest = { who, name: cleanName(note.name) || 'Guest', from, key, role, sent: new Set(), at: '', picked: [], big: new Set(), gone: new AbortController() };
     if (!who) return;
     if (note.v !== LIVE_VERSION) { tell(g, { t: 'old' }); return; }
     const before = guests.get(who);

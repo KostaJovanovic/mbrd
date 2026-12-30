@@ -11,7 +11,7 @@ import {
   rolledAway, rolledFences, fenceOf,
   travelling, isFence, isLocked, dragRoot, isPinned, isSticky, stuckTo, resettle,
   copyItems, cutItems, pasteItems, clipboardSize, clipboardBounds, clipboardHasOurs,
-  baseStep, timelinePlaying, fenceAt, lastCommand,
+  baseStep, isLooking, timelinePlaying, fenceAt, lastCommand,
   duplicateInPlace, takeBack, commit,
 } from '../state.ts';
 import type { Command } from '../state.ts';
@@ -1484,7 +1484,8 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
     const id = itemIdFromEvent(target)
       ?? (plain && !second ? pickedFenceAt(e.clientX, e.clientY) : null);
     // Play on the Timeline: the four claims below all edit, so none is asked.
-    const viewOnly = timelinePlaying();
+    // Somebody who may only look still plays a film and opens a link.
+    const viewOnly = timelinePlaying() && !(isLooking() && target?.closest('.vplayer button, .transport :is(button, .wave), .item a'));
     // The armed connector tool claims the press ahead of every branch, widgets
     // included. Shift keeps it armed for the next pair (ui/toolbar.ts).
     if (!viewOnly && cmds.connectTap?.(id, e.shiftKey)) {
@@ -1574,7 +1575,7 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       // A tour mark on a card already in the selection speaks for the whole
       // selection (ui/tour-edit.ts press()), so its press must leave it whole.
       const forSelection = !!widget?.closest('.tour-mark') && !!id && selection.has(id);
-      if (id && !forSelection) select([id]);
+      if (id && !forSelection && !isLooking()) select([id]);
       pointers.delete(e.pointerId);
       return;
     }

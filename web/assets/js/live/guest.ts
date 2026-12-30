@@ -9,18 +9,19 @@ import { setApart } from '../history.ts';
 import { boardPath, childDoc, putChild, putTop, subtreeOf } from '../board-tree.ts';
 import type { Delta } from '../timeline.ts';
 import { cardlessHashes, isRecord, itemHashes, str } from '../util.ts';
-import { putAsset } from '../storage/assets.ts';
+import { getAsset, putAsset, putWhole } from '../storage/assets.ts';
 import { seal, unseal } from './crypt.ts';
+import { isItself, itself } from './files.ts';
 import { here, startFeed } from './feed.ts';
 import type { Feed } from './feed.ts';
 import { landGlides } from './glide.ts';
-import { layAgain, layBoard, layBoards } from './lay.ts';
+import { layAgain, layBoard, layBoards, seeLive } from './lay.ts';
 import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
-import { LIVE_VERSION, parse, readPeople, readPointer } from './protocol.ts';
-import type { GuestSays, Note, Person, Pointer, Role } from './protocol.ts';
+import { BIG_FILE, LIVE_VERSION, parse, readPeople, readPointer } from './protocol.ts';
+import type { FileHead, GuestSays, Note, Person, Pointer, Role } from './protocol.ts';
 import { changesOf, keysOf, parsed } from './patch.ts';
 
 /** `out` and the last three are the end of it; the others change into each other. */
@@ -43,6 +44,8 @@ export type GuestEvents = {
   role(role: Role, by: string): void,
   /** The owner took none of a change, or not all of it. */
   refused(): void,
+  /** A big file waits for the owner; then what they said. */
+  big(file: string, said: 'asked' | 'yes' | 'no'): void,
   pointer(at: Pointer): void,
   picked(who: string, ids: string[]): void,
   /** Fonts or wallpaper arrived, which no card would repaint. */
@@ -50,6 +53,12 @@ export type GuestEvents = {
 };
 
 const KNOCK_AGAIN_MS = 8000;
+
+/** A card's text, for its files. */
+const cardOf = (text: string | null) => {
+  const card = parsed(text), { asset, meta } = card ?? {};
+  return { asset: isRecord(asset) ? { hash: str(asset.hash) } : null, meta: isRecord(meta) ? meta : null };
+};
 
 export function joinBoard(room: string, key: string, who: string, name: string, on: GuestEvents) {
   let door: Door | null = null, pairing: Pairing | null = null, link: Link | null = null;
@@ -71,14 +80,56 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     });
     for (const [id, doc] of Object.entries(subtreeOf(made))) if (!known.has(id) && !doc.stub) { known.add(id); say({ t: 'child', id, doc }); }
   };
+  // Cards with a big file nobody else sees yet, by their id, and the files allowed.
+  const waiting = new Map<string, string>(), allowed = new Set<string>();
+  const bigOf = (text: string | null) => itemHashes(cardOf(text)).find(hash => (getAsset(hash)?.size ?? 0) > BIG_FILE && !allowed.has(hash));
+  /** What of a change may be said now: a card with a big file is kept back whole. */
+  const sayable = (delta: Delta): Delta | null => {
+    for (const [id, from, to] of changesOf(delta, 'items')) {
+      const hash = from === null || waiting.has(id) ? bigOf(to) : undefined;
+      if (!hash || !to) { if (!to) waiting.delete(id); continue; }
+      const asked = [...waiting.values()].includes(hash), a = getAsset(hash)!;
+      waiting.set(id, hash);
+      if (asked) continue;
+      say({ t: 'big', hash, name: a.name, size: a.size });
+      on.big(a.name, 'asked');
+    }
+    if (!waiting.size) return delta;
+    const out: Delta = { ...delta };
+    for (const section of ['items', 'desktop'] as const) {
+      const part = delta[section];
+      if (!part) continue;
+      const changed = Object.fromEntries(Object.entries(part.changed).filter(([id]) => !waiting.has(id)));
+      if (Object.keys(changed).length) out[section] = { ...part, changed }; else delete out[section];
+    }
+    return Object.keys(out).length ? out : null;
+  };
+  const answered = (hash: string, yes: boolean) => {
+    const ids = [...waiting].filter(([, h]) => h === hash).map(([id]) => id), name = getAsset(hash)?.name ?? '';
+    for (const id of ids) waiting.delete(id);
+    const live = ids.filter(id => seeLive('items', id));
+    if (yes) {
+      allowed.add(hash);
+      const both = (section: 'items' | 'desktop') => ({ changed: Object.fromEntries(live.map((id): [string, [null, string | null]] => [id, [null, seeLive(section, id)]])) });
+      if (live.length) tellEdit(here(), { items: both('items'), desktop: both('desktop') });
+    } else {
+      feed?.lay({ items: { changed: Object.fromEntries(live.map((id): [string, [string | null, null]] => [id, [seeLive('items', id), null]])) } });
+    }
+    on.big(name, yes ? 'yes' : 'no');
+  };
+
+  const tellEdit = (at: string, all: Delta) => {
+    const delta = sayable(all);
+    if (!delta) return;
+    bear(delta);
+    pending.set(++n, keysOf(delta));
+    say({ t: 'edit', n, at, delta, ...(label ? { label } : null) });
+    label = '';
+  };
   const follow = () => {
     feed ??= startFeed({
       edit(at, delta) {
-        if (role !== 'edit') return;
-        bear(delta);
-        pending.set(++n, keysOf(delta));
-        say({ t: 'edit', n, at, delta, ...(label ? { label } : null) });
-        label = '';
+        if (role === 'edit') tellEdit(at, delta);
       },
       look(at, doc) {
         if (role !== 'edit') return;
@@ -101,6 +152,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       back = fresh ? path : [];
       fresh = false;
       pending.clear();
+      waiting.clear();
       layBoard(doc);
     } else {
       if (to) putChild(to, doc); else putTop(doc);
@@ -127,12 +179,14 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     clearTimeout(knocking);
     tell({ t: 'knock', v: LIVE_VERSION, who, name });
     // A note can fall between two connections of the owner's; the same knock twice is one.
-    knocking = window.setTimeout(() => { if (!pairing && !link && !waiting) knock(); }, KNOCK_AGAIN_MS);
+    knocking = window.setTimeout(() => { if (!pairing && !link && !knocked) knock(); }, KNOCK_AGAIN_MS);
   };
-  let waiting = false;
+  let knocked = false;
 
   const lost = (state: GuestState) => {
-    link = null; pairing = null; waiting = false;
+    link = null; pairing = null; knocked = false;
+    for (const hash of [...wanted.keys()]) settle(hash, false);
+    for (const go of copied.splice(0)) go(null);
     if (over) return;
     set(state);
     enter();
@@ -140,7 +194,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
 
   function pair() {
     pairing?.stop();
-    pairing = connect(false, tell, { heard, pointed(text) { const at = readPointer(text); if (at) on.pointer(at); }, file: took, lost: () => lost('lost') },
+    pairing = connect(false, tell, { heard, pointed(text) { const at = readPointer(text); if (at) on.pointer(at); }, file: (head, blob) => { void took(head, blob); }, lost: () => lost('lost') },
       made => {
         link = made;
         fresh = true;
@@ -153,7 +207,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         pairing = null;
         failures += 1;
         if (failures > 1 && !seen) { finish('blocked'); return; }
-        waiting = false;
+        knocked = false;
         knock();
       });
   }
@@ -164,14 +218,14 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     door = openDoor(room, null, {
       open(there) {
         if (link) return;
-        waiting = false;
+        knocked = false;
         if (there) knock(); else { clearTimeout(knocking); if (!seen) set('away'); }
       },
       note(sealed) {
         turn = turn.then(async () => {
           const note = await unseal(key, room, 'out', sealed);
           if (!note || over || link) return;
-          if (note.t === 'wait') { waiting = true; set(seen ? 'lost' : 'asked'); }
+          if (note.t === 'wait') { knocked = true; set(seen ? 'lost' : 'asked'); }
           else if (note.t === 'no') finish('refused');
           else if (note.t === 'old') finish('old');
           else if (note.t === 'come') { if (!seen) set('coming'); pair(); }
@@ -209,6 +263,12 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         if (said.at === here()) layBoards(said.docs);
         break;
       case 'picked': if (typeof said.who === 'string' && Array.isArray(said.ids)) on.picked(said.who, said.ids.filter((id): id is string => typeof id === 'string')); break;
+      case 'want':
+        for (const hash of Array.isArray(said.hashes) ? said.hashes.map(str) : []) { const p = itself(hash); if (p) link?.file(p.head, p.blob); }
+        break;
+      case 'none': settle(str(said.hash), false); break;
+      case 'big': answered(str(said.hash), said.yes === true); break;
+      case 'copy': { const got = copied.splice(0); for (const go of got) go(isRecord(said.doc) ? said.doc : null); break; }
       case 'out': finish('removed'); break;
       case 'end': { const was = link; was?.close(); lost('ended'); break; }
       default: break;
@@ -217,9 +277,26 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
 
   /** Files as they land, told to their cards a handful at a time. */
   const landed = new Set<string>();
+  /** Those of which only a smaller copy is here, and who waits for one itself. */
+  const small = new Set<string>(), wanted = new Map<string, ((came: boolean) => void)[]>();
+  const settle = (hash: string, came: boolean) => { const all = wanted.get(hash) ?? []; wanted.delete(hash); for (const go of all) go(came); };
   let landing = 0;
-  function took(head: { as: string[], mime: string, ext: string, name: string }, blob: Blob) {
-    for (const hash of head.as) { putAsset(hash, blob, { mime: head.mime, ext: head.ext, name: head.name }); landed.add(hash); }
+  async function took(head: FileHead, blob: Blob) {
+    const meta = { mime: head.mime, ext: head.ext, name: head.name };
+    if (head.full) {
+      const [hash] = head.as;
+      if (!(await isItself(head, blob))) { settle(hash, false); return; }
+      putWhole(hash, blob, meta);
+      small.delete(hash);
+      settle(hash, true);
+      landed.add(hash);
+    } else {
+      for (const hash of head.as) {
+        if (head.as.length > 1 && !getAsset(hash)) small.add(hash);
+        putAsset(hash, blob, meta);
+        landed.add(hash);
+      }
+    }
     landing ||= window.setTimeout(() => {
       landing = 0;
       const fresh = new Set(landed);
@@ -229,6 +306,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     }, 60);
   }
 
+  const copied: ((doc: Record<string, unknown> | null) => void)[] = [];
   const offs = [
     bus.on('selection', () => say({ t: 'picked', ids: [...selection] })),
     // What a change is called, said with the last of it.
@@ -254,6 +332,24 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     point(x: number, y: number, touch: boolean, shown: boolean) { link?.point(JSON.stringify({ x, y, touch, on: shown })); },
     /** Into another board of the file, or out: it is on screen once it has come. */
     go(to: string) { if (link && to !== here()) { feed?.now(); say({ t: 'at', to }); } },
+    /** Whether a file itself is here, and not only a smaller copy of it. */
+    has: (hash: string) => !!getAsset(hash) && !small.has(hash),
+    /** Files themselves, asked of the owner. Answers how many did not come. */
+    async need(hashes: Iterable<string>, each: () => void = () => {}): Promise<number> {
+      const ask = [...new Set(hashes)].filter(hash => /^[0-9a-f]{64}$/.test(hash) && !(getAsset(hash) && !small.has(hash)));
+      if (!ask.length) return 0;
+      if (!link) return ask.length;
+      const fresh = ask.filter(hash => !wanted.has(hash));
+      const all = ask.map(hash => new Promise<boolean>(done => {
+        const list = wanted.get(hash) ?? [];
+        list.push(came => { each(); done(came); });
+        wanted.set(hash, list);
+      }));
+      if (fresh.length) say({ t: 'want', hashes: fresh });
+      return (await Promise.all(all)).filter(came => !came).length;
+    },
+    /** The whole board for a copy of one's own, or null when the line is down. */
+    copy: () => new Promise<Record<string, unknown> | null>(done => { if (link) { copied.push(done); say({ t: 'copy' }); } else done(null); }),
     /** Cards into another board ('..' is the one above), which the owner does: that one is not here. */
     into(ids: string[], to: string, card?: Record<string, unknown>) { feed?.now(); say({ t: 'into', at: here(), ids, to, card }); },
     stop,

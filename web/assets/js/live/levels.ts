@@ -2,9 +2,10 @@
 // the one on screen: read for a guest who opens it, and changed for one who is in
 // it. The board on screen is the feed's to change; the others are documents.
 
-import { board, byId, childOf, markDirty, bus, titleCardShape } from '../state.ts';
+import { board, byId, childOf, markDirty, bus, serializeBoard, titleCardShape } from '../state.ts';
 import { normalizeBoard, serializeLevel } from '../board-schema.ts';
 import { makeItem } from '../board-model.ts';
+import type { Item } from '../board-model.ts';
 import { childDoc, childDocs, putChild, putTop, topDoc } from '../board-tree.ts';
 import type { BoardDoc } from '../board-tree.ts';
 import { docFingerprint, placeless, placeOf, snapshotOf } from '../timeline.ts';
@@ -92,6 +93,30 @@ export function wholeLevel(at: string): BoardDoc | null {
   if (!hints.length) return out;
   const both = isRecord(doc.layouts) ? doc.layouts : {}, desktop = isRecord(both.desktop) ? both.desktop : {};
   return { ...out, items: [...items, ...hints], layouts: { ...both, desktop: { ...desktop, items: [...(Array.isArray(desktop.items) ? desktop.items : []), ...hints.map(placeOf)] } } };
+}
+
+/** The cards of a board, for their files. */
+export const itemsIn = (at: string): Item[] => {
+  if (at === here()) return board.items;
+  const items = docOf(at)?.items;
+  // SAFETY: cards out of a document, of which only the ids of their files are read.
+  return (Array.isArray(items) ? items.filter(isRecord) : []) as unknown as Item[];
+};
+
+/** The whole file as somebody else's own board: nobody's tags and locks, no bin, no
+ *  history and no comments. */
+export function ownCopy(): BoardDoc {
+  const plain = (doc: BoardDoc): BoardDoc => {
+    const { timeline: _t, comments: _c, ...rest } = doc;
+    const items = (Array.isArray(doc.items) ? doc.items : []).filter(isRecord).map(it => {
+      const { by: _b, lock: _l, ...meta } = isRecord(it.meta) ? it.meta : {};
+      return { ...it, meta };
+    });
+    return { ...rest, items, trash: [] };
+  };
+  const { boards, ...top } = serializeBoard();
+  const inner = Object.entries(isRecord(boards) ? boards : {}).flatMap(([id, doc]) => (isRecord(doc) ? [[id, plain(doc)] as const] : []));
+  return { ...plain(top), ...(inner.length ? { boards: Object.fromEntries(inner) } : null) };
 }
 
 const obj = (text: string | undefined): Record<string, unknown> => { const v: unknown = JSON.parse(text ?? '{}'); return isRecord(v) ? v : {}; };

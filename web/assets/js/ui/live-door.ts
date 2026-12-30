@@ -1,14 +1,14 @@
-// Whoever waits to be let in: a card of its own under the circles, there only
-// while somebody waits. A press on its head folds it to one line. It takes no
-// focus and covers no more of the board than it has to.
+// Whoever waits for the owner's yes, to be let in or to add a big file: a card
+// of its own under the circles, there only while somebody waits. A press on its
+// head folds it to one line. It takes no focus and covers no more than it has to.
 
 import { animMs, icon } from '../util.ts';
 import { circle } from './menu.ts';
 
-/** Somebody at the door. */
-export type Asking = { name: string, answer: (yes: boolean) => void };
+/** Somebody at the door, or on the board already (`color`) with a file: `says` is what for. */
+export type Asking = { name: string, color?: string, says?: string, answer: (yes: boolean) => void };
 
-const TITLE = 'Waiting to join';
+const TITLE = 'Waiting to join', MIXED = 'Waiting for you';
 /** Somebody with no colour yet: they get one when they are let in. */
 const NO_COLOR = '#6b6b6b';
 
@@ -47,7 +47,8 @@ export function initDoor(after: HTMLElement) {
     const line = document.createElement('div'), name = document.createElement('span'), ends = document.createElement('div');
     line.className = 'door-row';
     name.className = 'door-name';
-    name.textContent = name.title = who.name;
+    name.textContent = name.title = who.says ? `${who.name} ${who.says}` : who.name;
+    line.classList.toggle('is-file', !!who.says);
     ends.className = 'ask-row';
     for (const [word, yes] of [['Deny', false], ['Allow', true]] as const) {
       const btn = document.createElement('button');
@@ -58,7 +59,7 @@ export function initDoor(after: HTMLElement) {
       btn.addEventListener('click', () => who.answer(yes));
       ends.append(btn);
     }
-    line.append(circle({ name: who.name, color: NO_COLOR }), name, ends);
+    line.append(circle({ name: who.name, color: who.color ?? NO_COLOR }), name, ends);
     return line;
   };
 
@@ -89,8 +90,9 @@ export function initDoor(after: HTMLElement) {
         const line = row(who);
         rows.set(who, line);
         list.append(line);
-        spoken.textContent = `${who.name} wants to join`;
+        spoken.textContent = `${who.name} ${who.says ?? 'wants to join'}`;
       }
+      title.textContent = asking.some(who => who.says) ? MIXED : TITLE;
       count.textContent = String(asking.length);
     },
   };

@@ -9,7 +9,7 @@ import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
 import { currentBoardId, saveBeforeLeaving, setMayLeave } from '../storage/storage.ts';
-import { copyText, el } from '../util.ts';
+import { copyText, el, formatBytes } from '../util.ts';
 import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code.ts';
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
@@ -17,6 +17,7 @@ import { canMeet } from '../live/meet.ts';
 import { cleanName, NAME_MAX } from '../live/protocol.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { ask } from './dialog.ts';
+import { syncFonts } from './fonts.ts';
 import { initDoor } from './live-door.ts';
 import type { Asking } from './live-door.ts';
 import { initPeople } from './live-people.ts';
@@ -157,6 +158,8 @@ async function begin() {
     ask: question,
     changed: paint,
     pointer: at => pointers.at(at),
+    big: (who, file, size, signal) => question(who.name, signal, { color: who.color, says: `wants to add ${file}, ${formatBytes(size)}` }),
+    worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
     picked: (who, ids) => pointers.picked(who, ids),
     keep,
     replaced: () => stopHosting('This board is hosted from somewhere else now'),
@@ -267,14 +270,14 @@ async function newLink(from: Hosting) {
 // Somebody at the door
 // ---------------------------------------------------------------------------
 
-/** Whoever is asking to come in, in the order they came (live-door.ts). */
+/** Whoever is asking to come in, or to add a big file, in the order they came (live-door.ts). */
 let asking: Asking[] = [];
 
-function question(name: string, signal: AbortSignal): Promise<boolean> {
+function question(name: string, signal: AbortSignal, more: Pick<Asking, 'color' | 'says'> = {}): Promise<boolean> {
   return new Promise(settle => {
     const gone = () => who.answer(false);
     const who: Asking = {
-      name,
+      name, ...more,
       answer(yes) {
         if (!asking.includes(who)) return;
         asking = asking.filter(a => a !== who);

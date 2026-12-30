@@ -532,6 +532,13 @@ export async function shareBoard() {
   }
 }
 
+/** A board that is not the one on screen, filed as one of this device's own: a guest's
+ *  copy (ui/live-copy.ts). `id` is an earlier copy to write over. */
+export async function fileCopy(blob: Blob, title: string, thumb: string | null, id = copyId(null)) {
+  await fileNewBoard(id, blob, title, thumb);
+  return id;
+}
+
 /** Pack for a share link. Throws on failure, unlike Export and Share, so the
  *  uploader catches once. `viewing` packs the lighter viewing copy. */
 export async function packForShare({ history, viewing = false }: { history: boolean, viewing?: boolean }) {

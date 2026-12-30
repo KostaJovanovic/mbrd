@@ -17,10 +17,14 @@ const BEAT_MS = 5000, SILENT_MS = 16_000;
 /** Characters in one message, at most three bytes each, under every browser's limit. */
 const PART = 15_000;
 const BYTES = 16 * 1024;
+/** A file is read this much at a time: one read for each message is slower than the line. */
+const BLOCK = 1024 * 1024;
 /** Waiting to leave before more is handed over: enough for a fast line, and no memory full of it. */
-const FULL = 1024 * 1024;
+const FULL = 4 * 1024 * 1024;
 /** The longest message and the biggest file taken in. */
-const MAX_TEXT = 200_000_000, MAX_FILE = 64 * 1024 * 1024;
+const MAX_TEXT = 200_000_000, MAX_FILE = 8 * 1024 ** 3;
+/** Parts put together at a time, so that a long film is not all in memory. */
+const HEAP = 4 * 1024 * 1024;
 
 export type Link = {
   /** In order and none lost. */
@@ -37,32 +41,33 @@ export type LinkEvents = {
   heard(text: string): void,
   pointed(text: string): void,
   file?(head: FileHead, blob: Blob): void,
+  /** Whether a file is wanted, asked before any of it is kept. */
+  takes?(head: FileHead): boolean,
   /** Once, however it ended, unless closed from here. */
   lost(): void,
 };
 
 /** Sends in turn, waiting while the channel is full. */
 function pump(ch: RTCDataChannel) {
-  const queue: (() => string | ArrayBuffer | null | Promise<string | ArrayBuffer | null>)[] = [];
+  const queue: (() => string | Promise<ArrayBuffer>)[] = [];
   let running = false;
-  ch.bufferedAmountLowThreshold = FULL / 4;
+  ch.bufferedAmountLowThreshold = FULL / 2;
   const run = async () => {
     if (running) return;
     running = true;
-    while (queue.length && ch.readyState === 'open') {
-      if (ch.bufferedAmount > FULL) {
-        await new Promise<void>(go => {
-          const on = () => { ch.removeEventListener('bufferedamountlow', on); ch.removeEventListener('close', on); go(); };
-          ch.addEventListener('bufferedamountlow', on);
-          ch.addEventListener('close', on);
-        });
-        continue;
-      }
+    const room = async () => {
+      while (ch.bufferedAmount > FULL && ch.readyState === 'open') await new Promise<void>(go => {
+        const on = () => { ch.removeEventListener('bufferedamountlow', on); ch.removeEventListener('close', on); go(); };
+        ch.addEventListener('bufferedamountlow', on);
+        ch.addEventListener('close', on);
+      });
+      return ch.readyState === 'open';
+    };
+    while (queue.length && await room()) {
       const made = queue.shift()!();
-      const part = made instanceof Promise ? await made : made;
-      if (part === null || ch.readyState !== 'open') continue;
-      // SAFETY: send() is overloaded by type, and takes both of these.
-      ch.send(part as string);
+      if (typeof made === 'string') { ch.send(made); continue; }
+      const block = await made;
+      for (let i = 0; i < block.byteLength && await room(); i += BYTES) ch.send(new Uint8Array(block, i, Math.min(BYTES, block.byteLength - i)));
     }
     running = false;
   };
@@ -107,14 +112,20 @@ function open(pc: RTCPeerConnection, chans: { say: RTCDataChannel, point: RTCDat
     on.heard(text);
   };
   chans.point.onmessage = e => { if (!over && typeof e.data === 'string') on.pointed(e.data); };
-  let head: FileHead | null = null, bytes: ArrayBuffer[] = [], got = 0;
+  let head: FileHead | null = null, bytes: (ArrayBuffer | Blob)[] = [], loose = 0, got = 0;
   chans.file.onmessage = e => {
     heardAt = Date.now();
     if (over) return;
-    if (typeof e.data === 'string') { head = readHead(e.data); bytes = []; got = 0; }
-    else if (head && e.data instanceof ArrayBuffer) { bytes.push(e.data); got += e.data.byteLength; }
+    if (typeof e.data === 'string') { head = readHead(e.data); if (head && on.takes && !on.takes(head)) head = null; bytes = []; got = loose = 0; }
+    else if (head && e.data instanceof ArrayBuffer) {
+      bytes.push(e.data);
+      got += e.data.byteLength;
+      loose += e.data.byteLength;
+      if (loose > HEAP) { bytes = [new Blob(bytes)]; loose = 0; }
+    }
     if (!head || got < head.size) return;
-    on.file?.(head, new Blob(bytes, { type: head.mime }));
+    // More than was said is not that file.
+    if (got === head.size) on.file?.(head, new Blob(bytes, { type: head.mime }));
     head = null; bytes = [];
   };
   chans.say.onclose = () => end(true);
@@ -125,7 +136,7 @@ function open(pc: RTCPeerConnection, chans: { say: RTCDataChannel, point: RTCDat
     point(text) { if (!over && chans.point.readyState === 'open' && chans.point.bufferedAmount < 4096) chans.point.send(text); },
     file(what, blob) {
       files.add(() => JSON.stringify(what));
-      for (let i = 0; i < blob.size; i += BYTES) files.add(() => blob.slice(i, i + BYTES).arrayBuffer());
+      for (let i = 0; i < blob.size; i += BLOCK) files.add(() => blob.slice(i, i + BLOCK).arrayBuffer().catch(() => new ArrayBuffer(0)));
     },
     close(soon = false) {
       if (!soon) { end(false); return; }
@@ -141,7 +152,7 @@ function readHead(text: string): FileHead | null {
   if (!isRecord(raw) || !Array.isArray(raw.as) || typeof raw.size !== 'number' || !(raw.size > 0) || raw.size > MAX_FILE) return null;
   const as = raw.as.filter((h): h is string => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h));
   const word = (v: unknown) => (typeof v === 'string' ? v.slice(0, 260) : '');
-  return as.length ? { as, size: raw.size, mime: word(raw.mime), ext: word(raw.ext), name: word(raw.name) } : null;
+  return as.length ? { as, size: raw.size, mime: word(raw.mime), ext: word(raw.ext), name: word(raw.name), ...(raw.full === true ? { full: true as const } : null) } : null;
 }
 
 export type Pairing = {
