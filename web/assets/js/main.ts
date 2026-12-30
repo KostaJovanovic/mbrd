@@ -25,7 +25,7 @@ import { initTimeline } from './ui/timeline-view.ts';
 import { ask } from './ui/dialog.ts';
 import { VERSION } from './version.js';
 import {
-  board, bus, selection, select, byId, setAssetNameLookup, setAssetPurge, setClipboardCarry, isMultiSelect,
+  board, bus, selection, select, byId, together, setAssetNameLookup, setAssetPurge, setClipboardCarry, isMultiSelect,
   ensureTitleCard, isTitleHidden, TITLE_ID, setTitle,
   ensureGhostCards, reseedGhostCards, hasContent, dismissGhosts,
   leaveNotFoundBoard, isContent, markBenchBoard, markGuestBoard, setBoardMode,
@@ -128,7 +128,7 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
-import { initLiveHost, isHosting, endHosting, joinByLink, leaveHosting, leavingEndsHosting } from './ui/live-host.ts';
+import { initLiveHost, endHosting, joinByLink, leaveHosting, leavingEndsHosting } from './ui/live-host.ts';
 import { initComments } from './ui/comments.ts';
 import { initTalk } from './ui/talk.ts';
 import { guestCommands, startGuest } from './ui/live-guest.ts';
@@ -1132,6 +1132,6 @@ platform.lifecycle.onBack(() => {
 if (!isDesktop()) {
   initWebUpdate({
     restart: opts => (opts?.quiet ? restartApp(opts) : leaveHosting(restartApp)),
-    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving() || isHosting()),
+    busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving() || together()),
   });
 }
