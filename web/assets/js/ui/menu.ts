@@ -57,9 +57,9 @@ export type MenuEntry = {
   bar?: MenuEntry[];
   /** columns of plain rows, side by side - the font menus' */
   cols?: MenuEntry[][];
-  /** a person: a circle and a name, read and not pressed but for `end` (ui/live-people.ts) */
+  /** a person: a circle and a name, read and not pressed but for `ends` (ui/live-people.ts) */
   face?: { name: string, color: string };
-  end?: MenuEntry;
+  ends?: MenuEntry[];
   action?: () => void;
 };
 
@@ -1515,21 +1515,21 @@ function fillPanel(panel: HTMLElement, entries: MenuEntry[]) {
   if (rows.lastElementChild?.classList.contains('ctx-sep')) rows.lastElementChild.remove();
 }
 
-/** Somebody's row, whose one button is what can be done to them. */
+/** Somebody's row: the row is read, and its buttons are what can be done about them. */
 function personRow(entry: MenuEntry, face: { name: string, color: string }, entries: MenuEntry[], panel: HTMLElement) {
   const row = document.createElement('div'), name = document.createElement('span');
   row.className = 'ctx-person';
-  name.textContent = face.name;
+  name.textContent = entry.label ?? face.name;
   row.append(circle(face), name);
   if (entry.accel) {
     const part = document.createElement('small');
     part.textContent = entry.accel;
     row.append(part);
   }
-  if (entry.end) {
-    const btn = rowButton(entry.end, entries, panel);
+  for (const end of entry.ends ?? []) {
+    const btn = rowButton(end, entries, panel);
     btn.classList.add('ctx-end');
-    btn.setAttribute('aria-label', `${entry.end.label} ${face.name}`);
+    btn.setAttribute('aria-label', `${end.label} ${face.name}`);
     row.append(btn);
   }
   return row;

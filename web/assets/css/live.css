@@ -105,6 +105,24 @@
   transition: background var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
 }
 #people[hidden] { display: none; }
+/* Nobody hosts: a round button like the menu's, across from it. */
+#people > .ico { width: 20px; height: 20px; margin: 0 4px; }
+/* How many are asking to come in. */
+.live-asking {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  outline: 2px solid var(--paper-card);
+  background: var(--danger);
+  color: #fff;
+  font-size: var(--t-tiny);
+  animation: rise var(--dur-base) var(--ease);
+}
 @media (hover: hover) {
   #people:hover { background: var(--paper-2); }
 }
@@ -130,6 +148,8 @@
 }
 .ctx-person small { padding-right: 8px; color: var(--ink-3); font-size: inherit; }
 .ctx-person .ctx-end { display: block; width: auto; min-height: 0; padding: 4px 8px; color: var(--ink-2); }
+/* Allow, beside Deny. */
+.ctx-person .ctx-end:has(+ .ctx-end) { color: var(--accent-word); font-weight: 600; }
 #ctx-menu[aria-label="People on this board"] { min-width: 272px; }
 
 /* A menu along the foot of a phone (placeRoot() in ui/menu.ts). */
@@ -146,12 +166,18 @@
 #ctx-menu.is-sheet .ctx-person { gap: 12px; }
 #ctx-menu.is-sheet .live-face { width: 28px; height: 28px; font-size: var(--t-small); }
 
+/* In the Feed beside its pen, which has the corner. */
+@media (min-width: 701px) {
+  #mobile-header-edit-btn:not([hidden]) ~ #people { right: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
+}
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
   #people {
     top: calc(66px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
   }
+  /* The ruler had that place, and goes under it. */
+  :root.has-people #scale-bar { margin-top: 48px; }
 }
 
 /* With the modes that put the furniture away, and under an open panel. */

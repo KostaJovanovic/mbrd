@@ -86,7 +86,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
     if (said === text) return;
     said = text;
     line?.();
-    line = text ? toast(text, '', { label: 'Leave', stays: true, run: () => { guest.stop(); leave(); }, other: undefined }) : null;
+    line = text ? toast(text, '', { label: 'Leave', stays: true, run: () => { guest.stop(); leave(); } }) : null;
   };
 
   let myself: Person[] = [];

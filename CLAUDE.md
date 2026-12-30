@@ -332,13 +332,19 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   drive. The link opens in the apps or on the web.
 - **The owner lets each person in**, as in Google Meet: the link alone opens
   nothing.
+- **Everything about other people is in the menu at the top right**
+  (`ui/live-people.ts`): Host, the links, who is here, and every request with its
+  Allow and Deny. Never in the side menu, and never a question in a toast.
+- **Whatever would put people off the board asks first** (`mayLeave()` in
+  `ui/live-host.ts`): a new way to replace the board or leave the page goes
+  through it.
 - **The owner is the admin and may do anything.** Each card is quietly tagged
   with who added it, and only that person or the owner may delete it for good.
   People may lock their own cards. Anybody may bin a card that is not locked: the
   person who added it gets a small (!) on the drawer icon, and in the drawer it
   carries the name of whoever binned it.
 - **Only the owner adds a file over 50 MB.** Anybody else's waits for the owner
-  to approve or deny it in a toast.
+  to approve or deny it, in the menu at the top right.
 - **Several people type in one text at once**, as in Google Docs, never one at a
   time.
 - **A guest has Save, Export, Share and Duplicate**, and what they make is a

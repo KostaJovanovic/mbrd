@@ -22,7 +22,7 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 - The owner may do anything. Every card is quietly tagged with who added it, and only that
   person or the owner deletes it for good.
 - People may lock their own cards. Undo and earlier versions cover other damage.
-- A guest's file over 50 MB waits until the owner allows or denies it in a toast.
+- A guest's file over 50 MB waits until the owner allows or denies it, in the menu at the top right.
 - Several people type in one text at once, as in Google Docs.
 - A guest may Save, Export, Share and Duplicate, which makes a board of their own. Otherwise
   nothing stays with them after leaving.
@@ -34,9 +34,11 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 
 ## What it feels like
 
-**Owner:** starts hosting from the menu and gets a link. A small list shows who is here, with
-Remove beside each name, and New link, which ends the old one. When somebody opens the link, a
-toast says "Ana wants to join", with Allow and Deny.
+**Owner:** starts hosting from the button at the top right and gets a link. A small list there shows
+who is here, with Remove beside each name, and New link, which ends the old one. When somebody opens
+the link, the button carries a number, and the list has "Ana wants to join" at its top, with Allow
+and Deny. The maintainer decided on 2026-12-30 that everything about other people is in that one
+menu; the pictures below are older and show Host in the side menu and the request as a toast.
 
 **Guest:** opens the link, types a name, waits in the same pop-up until the owner answers, and
 sees the board. Cards come first, then small
@@ -50,7 +52,8 @@ and says it is waiting for the host. It picks up by itself when the host is back
 [the guest's pop-up](multiplayer-2026-12-30/together-join.webp),
 [all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
 
-- The people are circles at the top right, only while hosting. Pressing them opens the list.
+- The people are circles at the top right while hosting. Pressing them opens the list. Before that
+  the same place has one round button, which hosts.
 - A mouse is an arrow with the name, at the angle of Posy's Cursor, which the maintainer uses: the
   left edge straight up and down, the right one at 45°. A finger is a ring with the name, only while it touches.
 - What somebody has selected gets an outline in their colour.
@@ -93,14 +96,14 @@ host waits 600 ms, and in the other the guest does. See the test between two net
 **Asking to come in.** The guest's name and id go to the host through the introducer, encrypted
 with `key`. The two computers connect only after Allow, so somebody who merely found the link
 gets nothing of the board and not the owner's IP address either. Several people asking at once
-share one toast, and the host limits how often one browser may ask. The name is whatever the
+are rows of one list, and the host limits how often one browser may ask. The name is whatever the
 guest typed: it proves nothing.
 
 Somebody let in once comes back without asking, on the same link, so a dropped connection does
 not call the owner again. After Remove they have to ask again. New link forgets everybody.
 
 **The link to look.** Both links name the same room, each with a `key` of its own, so the host
-knows which one somebody came by, and nobody can turn one into the other. The toast says which:
+knows which one somebody came by, and nobody can turn one into the other. The request says which:
 "Ana wants to look". The host refuses every change to the board from such a guest, chat and
 comments aside, whatever their copy of the app says, and their screen has no tools for editing. The owner still lets each one in. New link
 replaces one of the two and leaves the other.
@@ -204,8 +207,7 @@ Files are named by the hash of their contents, so a guest can check that what ar
 - **Over 50 MB:** nobody else sees the card yet. The host gets "Ana wants to add holiday.mp4,
   320 MB" with Allow and Deny. Deny takes the card off the guest's board and says so. The host
   counts the bytes itself and does not trust the size it was told.
-- `ToastAction` in `notify.ts` has room for one button. This needs two, and so does letting
-  people in, which comes first.
+- That question is a row at the top of the list of people, as a request to join is.
 
 ### Chat and comments
 

@@ -451,7 +451,7 @@ initConnChip(cmds, vp);
 // Board name on masthead + Desktop title card.
 initBoardTitle();
 // Other people on this board. After initMenu(), whose panel its list is.
-if (!joinPage) initLiveHost(vp, paintPanel);
+if (!isPatch && !notFound && !benchPage && !joinPage) initLiveHost(vp);
 // Injected: ui sits above storage. Clear-everything dialog.
 setPrompt(ask);
 // Import confirmation. danger: false — opening a file is not destructive.

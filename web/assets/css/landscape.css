@@ -123,9 +123,14 @@
     right: var(--side-r);
   }
 
+  /* Under the view controls, as upright. */
+  #people { top: calc(var(--side-y) + var(--chrome-button-h) + 8px); right: var(--side-r); }
+  /* In the Feed under Find, which has that place. */
+  #mobile-find-btn:not([hidden]) ~ #people { top: calc(var(--side-y) + 2 * (var(--chrome-button-h) + 8px)); right: var(--side-r); }
+
   /* The menu is most of the screen, so the rest goes while it is up, as it
      does upright. */
-  #sidebar.is-open ~ :is(#corner, #toolbar, #mobile-header-edit-btn) {
+  #sidebar.is-open ~ :is(#corner, #people, #toolbar, #mobile-header-edit-btn) {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -135,7 +140,7 @@
   /* The keyboard is up, in the app, where it shortens the window: the corners
      meet, and are not what is being used. */
   @media (max-height: 280px) {
-    :is(#menu-btn, #corner, #toolbar, #drawer-dock, #mobile-header-edit-btn, #mobile-find-btn) { visibility: hidden; }
+    :is(#menu-btn, #corner, #people, #toolbar, #drawer-dock, #mobile-header-edit-btn, #mobile-find-btn) { visibility: hidden; }
   }
 
   /* ── Between the two ends ──────────────────────────────────────────────── */

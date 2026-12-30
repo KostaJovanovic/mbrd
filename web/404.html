@@ -580,9 +580,9 @@
      board inside another is open (ui/board-path.ts). Filled by script. -->
 <nav id="board-path" aria-label="Boards above this one" hidden></nav>
 
-<!-- Who is on the board, while it is hosted or somebody else's: a circle each,
-     filled by script (ui/live-people.ts), which opens the list. -->
-<button type="button" id="people" aria-label="People on this board" aria-haspopup="menu" hidden></button>
+<!-- Everything about other people: hosts the board, then a circle for each person
+     on it, which open the list. Filled by script (ui/live-people.ts). -->
+<button type="button" id="people" hidden></button>
 
 <!-- Timeline, docked along the foot on every width (ui/timeline-view.ts). The
      board ends above it: its height is --dock. Must be between #toolbar and
