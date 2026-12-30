@@ -25,6 +25,7 @@ import { flushNoteEdit, noteFloor } from '../canvas/notes.ts';
 import { flushEditor } from './viewer.ts';
 import { getAsset } from '../storage/assets.ts';
 import { saveBoard, exportBoard, autosave, clearAllData } from '../storage/storage.ts';
+import { leaveHosting } from './live-host.ts';
 import { defaultSize, measureSize } from '../canvas/renderers.ts';
 import { arrange, blockUnder, mobileOrder, splitArrangement } from '../arrange/arrangements.ts';
 import { nudgeApart } from '../arrange/nudge.ts';
@@ -171,7 +172,7 @@ export function armClear() {
   clearTimeout(clearTimer);
   if (clearLeft <= 0) {
     resetClear();
-    return clearAllData();
+    return leaveHosting(clearAllData);
   }
   clearTimer = setTimeout(resetClear, CLEAR_IDLE_MS);
   paintClear();

@@ -14,7 +14,7 @@ import {
 
 export { serializeBoard } from './board-schema.ts';
 
-import { resetGhostLatch } from './onboarding.ts';
+import { isGuestBoard, resetGhostLatch } from './onboarding.ts';
 
 export {
   GHOST_IDS, NOTFOUND_IDS, tapeFor, hasContent, hasGhosts, isNotFoundBoard,
@@ -1943,8 +1943,9 @@ function loadLevel(data: unknown, level = false) {
   // The filter is about the leaving board's tags.
   setTagFilter([]);
   board.layoutMode = layoutMode;
-  // A ghost from a file was never minted here and nothing would clear it.
-  board.items = next.items.filter(i => i.type !== 'ghost');
+  // A ghost from a file was never minted here and nothing would clear it. A
+  // guest's are the owner's, who clears them.
+  board.items = next.items.filter(i => i.type !== 'ghost' || isGuestBoard());
   // Nothing may go between the assignment and this: everything below reads
   // byId(), whose index still answers about the old board (board-model.ts).
   dropIdIndex();

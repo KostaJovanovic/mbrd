@@ -37,6 +37,7 @@ import { paintZoom, zoomText } from '../ui/hud.ts';
 import { ask } from '../ui/dialog.ts';
 import { parsePoint } from '../ui/palette-match.ts';
 import { reloadBoard, restartApp, scaleFromItem } from '../ui/board-actions.ts';
+import { leaveHosting } from '../ui/live-host.ts';
 
 export type CommandViewport = Viewport;
 
@@ -210,7 +211,7 @@ export function viewCommands(vp: CommandViewport, { resetAppearance }: ViewDeps)
       toast('Quality back to the dial');
     },
     reload: reloadBoard,
-    restart: () => restartApp(),
+    restart: () => leaveHosting(restartApp),
     credits: () => openCredits(),
     inventory: () => openInventory(),
     wallpaperChoose: () => openWallpaperPicker(),

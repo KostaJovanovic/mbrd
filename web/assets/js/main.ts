@@ -128,7 +128,7 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
-import { initLiveHost, isHosting } from './ui/live-host.ts';
+import { initLiveHost, isHosting, leaveHosting } from './ui/live-host.ts';
 import { onlyLooking, startGuest } from './ui/live-guest.ts';
 
 // First: wire the toast overlay so every module below can report errors.
@@ -1117,7 +1117,7 @@ platform.lifecycle.onBack(() => {
 // The apps update through their own updaters instead.
 if (!isDesktop()) {
   initWebUpdate({
-    restart: opts => restartApp(opts),
+    restart: opts => (opts?.quiet ? restartApp(opts) : leaveHosting(restartApp)),
     busy: () => !!(cmds.inTour() || cmds.tourEditing() || cmds.cleanActive() || timelinePlaying() || boardsArriving() || isHosting()),
   });
 }

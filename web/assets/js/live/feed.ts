@@ -17,7 +17,9 @@ const WHOLE_EVERY_MS = 120;
 /** After the last change, for whatever was changed without saying which card. */
 const SETTLE_MS = 400;
 
-const unseen = (it: Item) => isTv(it) || it.type === 'ghost';
+/** The hints of an empty board are seen too, but in the Feed they have no place on the canvas. */
+const isHint = (it: Item) => it.type === 'ghost' && board.layoutMode === 'desktop';
+const unseen = (it: Item) => isTv(it) || (it.type === 'ghost' && !isHint(it));
 
 /** The board as guests know it: cards, their places on the canvas, the title and the lines. */
 function shown(): Snap {
@@ -60,7 +62,12 @@ export function facesOf(items: readonly Item[]): Record<string, unknown> {
 /** The top board for somebody arriving, whichever board inside it is on screen. */
 export function wholeBoard(): Record<string, unknown> {
   const { timeline: _t, trash: _b, view: _v, boards: _c, ...doc } = serializeBoard();
-  return { ...doc, boards: facesOf(doc.items) };
+  // A file leaves the hints out.
+  const hints = atTop() ? board.items.filter(isHint) : [], { desktop } = doc.layouts;
+  return {
+    ...doc, items: [...doc.items, ...hints], boards: facesOf(doc.items),
+    layouts: { ...doc.layouts, desktop: { ...desktop, items: [...desktop.items, ...hints.map(placeOf)] } },
+  };
 }
 
 export type FeedEvents = {

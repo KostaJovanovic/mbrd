@@ -8,7 +8,7 @@ import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
-import { currentBoardId } from '../storage/storage.ts';
+import { currentBoardId, setMayLeave } from '../storage/storage.ts';
 import { copyText } from '../util.ts';
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
@@ -62,12 +62,69 @@ export function initLiveHost(viewport: Viewport, repaint: () => void) {
       });
     });
   });
+  setMayLeave(mayLeave);
   addEventListener('pagehide', () => stopHosting());
+}
+
+// ---------------------------------------------------------------------------
+// Asking first: whatever ends hosting, or puts somebody off the board
+// ---------------------------------------------------------------------------
+
+/** Everybody on the board but the owner, in a sentence. */
+function others(from: Hosting): string {
+  const names = from.people().slice(1).map(p => p.name);
+  if (names.length > 3) return `${names.length} people`;
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '';
+}
+
+/** Yes at once when nobody is hosting. */
+async function mayLeave(): Promise<boolean> {
+  if (!hosting) return true;
+  const who = others(hosting);
+  return await ask({
+    title: 'Stop hosting?',
+    body: `${who ? `This disconnects ${who}.` : 'Nobody can join until you host again.'} The link stays the same.`,
+    go: 'Stop hosting', danger: false,
+  }) === 'go';
+}
+
+/** Agreed to already, so the browser is not to ask it again. */
+let agreed = false;
+
+/** Something that ends in this page going away, asked about first. */
+export async function leaveHosting(go: () => Promise<boolean>): Promise<boolean> {
+  if (!(await mayLeave())) return false;
+  agreed = true;
+  let gone = false;
+  try { gone = await go(); } finally { agreed = gone; }
+  return gone;
+}
+
+/** The tab closed, reloaded or sent elsewhere: only the browser may ask then, in its own words. */
+function guardClose(e: BeforeUnloadEvent) {
+  if (agreed) return;
+  e.preventDefault();
+  // For the browsers that ask only when this is set.
+  e.returnValue = 'hosting';
+}
+
+/** Stop hosting, pressed: a question only when it puts somebody off. */
+async function stopPressed() {
+  const mine = hosting;
+  if (!mine || (others(mine) && !(await mayLeave())) || hosting !== mine) return;
+  stopHosting('Hosting stopped');
+}
+
+async function removeAsked(from: Hosting, id: string) {
+  const name = from.people().find(p => p.id === id)?.name;
+  if (!name) return;
+  const answer = await ask({ title: `Remove ${name}?`, body: 'They have to be let in again to come back.', go: 'Remove', danger: false });
+  if (answer === 'go' && hosting === from) from.remove(id);
 }
 
 /** The row in the menu, and `mbrd.cmds.host()`. */
 export async function toggleHosting(): Promise<void> {
-  if (hosting) { stopHosting('Hosting stopped'); return; }
+  if (hosting) { await stopPressed(); return; }
   if (starting || !canHost()) return;
   starting = true;
   try { await begin(); } finally { starting = false; }
@@ -94,7 +151,9 @@ async function begin() {
   });
   const mine = hosting;
   const still = sendPointer(vp, mine.point), awake = stayAwake();
-  quiet = () => { still(); awake(); };
+  // Not in the apps, where it would keep the window from closing and say nothing.
+  if (!isDesktop()) addEventListener('beforeunload', guardClose);
+  quiet = () => { still(); awake(); removeEventListener('beforeunload', guardClose); };
   paint();
   // The links are what comes next, so the list opens on them.
   people.open();
@@ -117,12 +176,12 @@ function paint() {
   const here = hosting, list = here.people();
   pointers.people(list, here.me.id);
   people.paint(list, {
-    remove: id => here.remove(id),
+    remove: id => { void removeAsked(here, id); },
     foot: () => [
       { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here); } },
       { label: 'New link', icon: 'i-reload', action: () => { void newLink(here); } },
       { sep: true },
-      { label: 'Stop hosting', icon: 'i-power', action: () => stopHosting('Hosting stopped') },
+      { label: 'Stop hosting', icon: 'i-power', action: () => { void stopPressed(); } },
     ],
   });
 }

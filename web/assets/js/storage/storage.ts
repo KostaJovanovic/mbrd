@@ -82,6 +82,13 @@ export function setPrompt(fn: Prompt | null | undefined) {
   prompt = typeof fn === 'function' ? fn : async () => 'cancel';
 }
 
+/** Whether the board on screen may give way to another: asked while people are on it
+ *  (ui/live-host.ts). Injected, as prompt() is. */
+let mayLeave: () => Promise<boolean> = async () => true;
+export function setMayLeave(fn: () => Promise<boolean>) {
+  mayLeave = fn;
+}
+
 /** Put words still being typed on the board, before it is filed. Injected, as prompt() is. */
 let flushEdits: () => Promise<void> = async () => {};
 export function setFlushEdits(fn: (() => Promise<void>) | null) {
@@ -580,7 +587,7 @@ async function replaceWithFile(file: File, ref: DocumentRef | null) {
     if (fate === 'stop') return false;
     let copy = fate === 'copy';
     // If the outgoing board couldn't be shelved, refuse — opening would destroy it.
-    if (!(await shelveCurrent())) return false;
+    if (!(await shelveCurrent('', { same: isOpen() && !copy }))) return false;
     // Unpack and load inside the same transaction — committing assets before
     // loadBoard() succeeds would leave the old items pointing at revoked URLs.
     const job = busy('Opening ' + file.name);
@@ -988,7 +995,7 @@ async function replaceWithCloud(
   if (!provider) throw new Error('that cloud account is not available in this build');
 
   try {
-    if (!(await shelveCurrent())) return false;
+    if (!(await shelveCurrent('', { same: !!over }))) return false;
     // The board on screen takes no edits while this runs, and a request may
     // hang, so there has to be a way out of it.
     let stop = () => {};
@@ -1442,10 +1449,12 @@ async function askBeforeEvicting(opening: string): Promise<Set<string> | null> {
  * False when the board is not on the shelf, and the caller must then keep it:
  * a failed write (full disk, broken IndexedDB) would otherwise destroy it.
  */
-async function shelveCurrent(opening = '') {
+async function shelveCurrent(opening = '', { same = false } = {}) {
   // On the bench board the arriving one would autosave over the user's session
   // with nothing of theirs filed.
   if (isBenchBoard()) return refuseOnBench();
+  // `same`: this board again, from its file or the cloud, which nobody has to leave.
+  if (!same && !(await mayLeave())) return false;
   if (!(await askBeforeLeaving())) return false;
   // A board that is not filed takes no room, so nothing goes for it.
   const agreed = await notKeptYet() ? new Set<string>() : await askBeforeEvicting(opening);

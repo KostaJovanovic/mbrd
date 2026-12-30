@@ -170,6 +170,8 @@
 :root.is-guest :is(#menu-btn, #sidebar, #header-panel, #mobile-header-edit-btn, #mobile-find-btn, #drawer-dock, #toolbar, #pen-bar) {
   display: none;
 }
+/* The owner's hints are to be seen: their buttons and dial do nothing here. */
+:root.is-guest .item[data-type="ghost"] :is(button, input, a) { pointer-events: none; }
 /* A picture still on its way: its place is kept, without the browser's broken mark. */
 :root.is-guest .item img:not([src]) { visibility: hidden; }
 /* Before the owner says yes there is nothing of the board to see. */

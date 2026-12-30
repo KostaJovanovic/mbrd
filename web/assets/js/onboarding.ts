@@ -132,7 +132,8 @@ export const notUsersBoard = () => notFoundBoard || benchBoard || guestBoard;
 
 // Seed ghost cards if the board is empty. Returns seeded ids ([] if none).
 export function ensureGhostCards({ notFound = false } = {}) {
-  if (ghostsDismissed || hasContent() || hasGhosts()) return [];
+  // A guest sees the owner's, where the owner has them.
+  if (guestBoard || ghostsDismissed || hasContent() || hasGhosts()) return [];
   notFoundBoard = notFound;
   const GHOSTS = notFound ? NOTFOUND : HINT_GHOSTS;
   const seeded = GHOSTS.map(g => g.id);

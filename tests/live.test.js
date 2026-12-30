@@ -7,8 +7,11 @@ import assert from 'node:assert/strict';
 
 import {
   board, addItems, removeItems, setTitle, setSetting, setNoteContent, setNoteTint, setBoardMode, bus, byId,
-  serializeBoard, markGuestBoard, notUsersBoard,
+  serializeBoard, markGuestBoard, notUsersBoard, ensureGhostCards, dismissGhosts,
 } from '../web/assets/js/state.ts';
+import { newBoard, setMayLeave } from '../web/assets/js/storage/storage.ts';
+import { setStoreBackend } from '../web/assets/js/storage/idb.ts';
+import { memoryStore } from './helpers.js';
 import { startFeed, wholeBoard } from '../web/assets/js/live/feed.ts';
 import { layBoard, layEdit, layLook } from '../web/assets/js/live/lay.ts';
 import { roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
@@ -134,8 +137,42 @@ test('the introducer closes on rubbish and on a flood', async () => {
   assert.equal(s.closed, REFUSED);
 });
 
-test('a guest\'s board is not the user\'s, so no writer keeps it', () => {
+test('New asks first while people are on the board, and No keeps it', async () => {
+  setStoreBackend(memoryStore());
+  fresh([note()]);
+  setMayLeave(async () => false);
+  assert.equal(await newBoard(), false);
+  assert.equal(board.items.length, 1);
+  setMayLeave(async () => true);
+  assert.equal(await newBoard(), true);
+  assert.equal(board.items.length, 0);
+  setStoreBackend(null);
+});
+
+// Last: there is no way back from a guest's page.
+test('a guest\'s board is not the user\'s, and its hints are the owner\'s', async () => {
+  setBoardMode('desktop');
+  fresh();
+  const [hint] = ensureGhostCards(), said = [];
+  assert.ok(hint);
+  const doc = wired(wholeBoard());
+  const feed = startFeed({ edit: delta => said.push(wired(delta)), look() {}, boards() {} });
+  Object.assign(byId(hint), { x: 1234, y: -567 });
+  bus.emit('geom', [hint]);
+  feed.now();
+  addItems([note()]);
+  dismissGhosts();
+  feed.now();
+  feed.stop();
+
   assert.equal(notUsersBoard(), false);
   markGuestBoard();
-  assert.equal(notUsersBoard(), true);
+  assert.equal(notUsersBoard(), true, 'so no writer keeps it');
+  layBoard(doc);
+  assert.ok(byId(hint), 'the hints come with the board');
+  layEdit(said[0]);
+  assert.deepEqual([byId(hint).x, byId(hint).y], [1234, -567], 'and move with the owner\'s');
+  for (const delta of said.slice(1)) layEdit(delta);
+  assert.equal(byId(hint), undefined, 'and go when theirs do');
+  assert.deepEqual(ensureGhostCards(), [], 'and none are made here');
 });
