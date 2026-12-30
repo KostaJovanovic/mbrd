@@ -97,7 +97,8 @@ import { initPen } from './canvas/pen.ts';
 import { initFlyouts } from './ui/flyout.ts';
 import { initPalette } from './ui/palette.ts';
 import { initStickerWindow } from './ui/sticker-window.ts';
-import { flushLook, handAccent, initAppearance, matchPigment, resetLook, setWhimsy } from './ui/appearance.ts';
+import { flushLook, handAccent, initAppearance, matchPigment, resetLook, setWhimsy, shownLook } from './ui/appearance.ts';
+import { setWornLook } from './ui/settings-schema.ts';
 import { markShade } from './ui/shade.ts';
 import { initFonts } from './ui/fonts.ts';
 import { initMobileHeaderEditor, isPanelOpen as isHeaderPanelOpen, closePanel as closeHeaderPanel, styleFeedMasthead } from './ui/mobile-header.ts';
@@ -316,6 +317,9 @@ initAppearance({
     forgetLookInk(); paintGrid(vp); paintGrain(vp);
   },
 });
+// The panel was built before the look was read.
+setWornLook(shownLook);
+paintPanel();
 initGrain(vp);
 // The pieces at the edges at Softish; follows the look by watching :root.
 initWallpaper(vp, { accent: handAccent, match: matchPigment });

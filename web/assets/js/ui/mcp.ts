@@ -27,7 +27,7 @@ import { lookRows } from './appearance-controls.ts';
 import { ask } from './dialog.ts';
 import { WHIMSY } from './look.ts';
 import { paintPanel } from './panel.ts';
-import { controlEnabled, controlVisible, SECTIONS, sectionVisible } from './settings-schema.ts';
+import { controlEnabled, controlVisible, SECTIONS, sectionVisible, whimsyNow } from './settings-schema.ts';
 import { closeSitePage } from './site-page.ts';
 import { boardFile, EXPORT_DEFAULTS } from './snapshot.ts';
 import { addCards, byAi, cardsIn, claimLast, connectCards, hexOf, keepingSelection, own, updateCards, withSelection } from './mcp-cards.ts';
@@ -124,7 +124,7 @@ function settings(): Setting[] {
       if (!c.id || c.repeat || PERSONS.has(c.id) ||!controlVisible(c, ctx) || !controlEnabled(c, section, ctx)) continue;
       const { id } = c;
       if (c.type === 'range' && id === 'opt-whimsy') {
-        rows.push({ id, label: c.label, value: WHIMSY[board.settings.appearance.whimsy ?? 1], options: named(WHIMSY), set: v => d.cmds.setWhimsy(WHIMSY.indexOf(v)) });
+        rows.push({ id, label: c.label, value: WHIMSY[whimsyNow()], options: named(WHIMSY), set: v => d.cmds.setWhimsy(WHIMSY.indexOf(v)) });
       } else if (c.type === 'range' && id === 'opt-palette-sources') {
         rows.push({ id, label: `${c.label}, 0 for all`, value: String(board.paletteSources), min: 0, max: c.max, set: v => setSetting('paletteSources', Number(v)) });
       } else if (c.type === 'picker' && id === 'opt-palette') {

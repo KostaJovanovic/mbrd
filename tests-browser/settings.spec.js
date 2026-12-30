@@ -96,6 +96,29 @@ test('a new board is Dynamic, in Neutral until it has three pictures', async ({ 
   expect(await look()).toEqual(['papyrus', 'papyrus']);
 });
 
+test('an empty board that wears the last look used says so in the Look tab', async ({ app }) => {
+  const rows = () => app.evaluate(() => ({
+    face: document.querySelector('.ico[data-row="opt-whimsy"] use').getAttribute('href').split('#')[1],
+    dark: document.getElementById('opt-dark').checked,
+    wallpaper: document.getElementById('opt-wallpaper').checked,
+  }));
+  const softDark = { face: 'i-face-soft', dark: true, wallpaper: true };
+  const panel = await openTab(app, 'look');
+  await panel.locator('#opt-whimsy').focus();
+  await app.keyboard.press('Home');
+  await panel.locator('#opt-dark').click();
+  await expect.poll(rows).toEqual(softDark);
+
+  // Nothing on it, so it was not saved: the next start has a board with no look.
+  await boot(app);
+  expect(await app.evaluate(() => [document.documentElement.dataset.whimsy, window.mbrd.board.settings.appearance.whimsy ?? null])).toEqual(['0', null]);
+  await openTab(app, 'look');
+  expect(await rows()).toEqual(softDark);
+  // The switch is the one of the level on screen.
+  await panel.locator('#opt-wallpaper').click();
+  await expect.poll(() => app.evaluate(() => window.mbrd.board.wallpaper.show)).toBe(false);
+});
+
 test('Ctrl+Z still undoes after a tick or a slider in the panel', async ({ app }) => {
   const panel = await openTab(app, 'look');
   const undone = async (id, use) => {

@@ -32,9 +32,17 @@ sees the board. Cards come first, then small
 pictures, then full files. If the host goes away the board stays on screen, cannot be edited,
 and says it is waiting for the host. It picks up by itself when the host is back.
 
+**The link belongs to the board** (proposed). It works every time the owner hosts that board, until
+New link. Its secret stays on the owner's machine and never goes in the `.mbrd` file, or anybody
+given the file could host in the owner's name. Hosting starts only when the owner presses Host,
+never by itself when the board is opened. Somebody who opens the link before that waits.
+
 **Limits to accept**
 - The board is open to others only while it is the one open on the owner's machine. Opening
   another board, closing mbrd or a sleeping PC pauses it.
+- A phone can host, and is told that locking it or leaving mbrd pauses the board for everybody.
+- A guest has no Save, Export, Share or Duplicate, but nobody can be stopped from taking a
+  screenshot or copying words.
 - The owner's upload speed is everybody's download speed.
 - The owner and each guest can see each other's IP address. Guests do not see one another's,
   because they connect only to the host.
@@ -63,6 +71,12 @@ guest typed: it proves nothing.
 Somebody let in once comes back without asking, on the same link, so a dropped connection does
 not call the owner again. After Remove they have to ask again. New link forgets everybody.
 (Proposed, not yet confirmed by the maintainer.)
+
+**Different versions.** The desktop and phone apps can be older than the website. The first
+message each way carries a number for the language the two copies speak, raised only when the
+messages change, so most updates break nothing. If the numbers differ, nobody joins, and whoever
+is behind is told to update. It has to be there from the first version: an old copy cannot be
+taught it later.
 
 No PartyKit: the introducer is too small to need it.
 
@@ -161,6 +175,18 @@ All rules run on the host, so a changed copy of the app cannot get round them:
 - Everything that arrives goes through `normalizeBoard()`'s checks, with limits on size and on
   how often. It is a stranger's data: no `innerHTML`, as with any opened file.
 
+### Keeping the host up
+
+- **The website reloads itself when a new version is ready and it is hidden or left alone**
+  (`ui/web-update.ts`). While hosting, its `busy()` has to answer yes, or minimising the window
+  could throw everybody out.
+- The screen is asked to stay awake, as voice notes already do (`navigator.wakeLock`). That does
+  not stop somebody closing the lid.
+- One window hosts a board. A second window with the same board is told it is already hosted.
+- **The owner's Drive sync goes on.** What arrives from their other devices is laid on by
+  `layCombined()`, and goes to the guests like any edit of the owner's. Taking the whole Drive
+  copy instead replaces the board, so guests are sent the board again from the start.
+
 ### The guest's own boards are never touched
 
 The guest's page is one more case of `notUsersBoard()`, beside the not-found board and the
@@ -188,20 +214,22 @@ Each stage ends with something the maintainer can try.
 
 1. **Two risks, before anything else.** The narrow `layDelta()`, timed on the bench board, and
    two Markdown editors sharing one text. If either fails, this plan changes.
-2. **Together on a board.** Introducer, link, name pop-up, Allow and Deny, cursors, and add, move, edit, draw
-   and delete, with own undo and reconnecting. Pictures as small copies.
-3. **Files.** Full files both ways, and the 50 MB question.
-4. **Rules.** Tags, locks, deleting for good, Remove and New link.
-5. **Typing together in notes.**
-6. **Typing together in documents.**
-7. **The link opens in the apps**, on Windows and Android first.
+2. **In the same room.** Introducer, link, name pop-up, Allow and Deny, the version check, and
+   reconnecting. The guest sees the board, with small pictures, and everybody's cursor. Only the
+   owner can change anything.
+3. **Editing together.** Add, move, edit, draw and delete by everybody, with own undo.
+4. **Files.** Full files both ways, and the 50 MB question.
+5. **Rules.** Tags, locks, deleting for good, Remove and New link.
+6. **Typing together in notes.**
+7. **Typing together in documents.**
+8. **The link opens in the apps**, on Windows and Android first.
 
-Stage 4 comes before anybody outside is invited. Cursors, the pop-up and the list are shown to
+Stage 5 comes before anybody outside is invited. Cursors, the pop-up and the list are shown to
 the maintainer as pictures before they are built in.
 
 `meet.mbrd.app` for the introducer has to wait until the domain has moved, no earlier than
 2027-01-08 (`mbrd-app-domain-2026-12-29.md`). Until then everything runs against a local copy,
-which is enough for stages 1 to 6 on this PC and network. Putting it online is the
+which is enough for stages 1 to 7 on this PC and network. Putting it online is the
 maintainer's step.
 
 ## How we know it works
@@ -221,7 +249,8 @@ maintainer's step.
 Left out on purpose until it happens to somebody. The fix is TURN, a relay for the scrambled
 traffic. Cloudflare sells one: $0.05 per GB, with 1,000 GB free by its FAQ, though another of
 its pages ties the free use to a different product. Check that first. Nothing would be stored,
-but board traffic would pass through Cloudflare, so it is the maintainer's decision.
+but board traffic would pass through Cloudflare. The maintainer decided on 2026-12-30 to leave it
+for later.
 
 ## Not in this version
 

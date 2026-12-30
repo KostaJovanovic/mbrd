@@ -169,6 +169,9 @@ export function initAppearance(handlers: { onChange?: () => void } = {}) {
   bus.on('layout', () => syncFromBoard());
 }
 
+/** The look on screen, the last one used here included. Not to be written to. */
+export const shownLook = () => current;
+
 /** Set the whimsy level (0-2) as one Timeline step. Exported for cmds (canvas/ cannot import ui/). */
 export function setWhimsy(level: number | string) {
   previewWhimsy(level);

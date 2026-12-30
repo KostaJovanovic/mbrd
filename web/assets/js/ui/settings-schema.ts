@@ -232,12 +232,17 @@ export const ICONS: Record<string, string> = {
  */
 export type LiveIcon = { state: () => number, swap?: readonly string[], part?: string };
 
-const whimsyNow = () => board.settings.appearance.whimsy ?? DEFAULT_WHIMSY;
+/** The look on screen. A board with none of its own wears the last one used here,
+ *  which only ui/appearance.ts knows, so main.ts hands that in. */
+let wornLook = (): typeof board.settings.appearance => board.settings.appearance;
+export function setWornLook(fn: typeof wornLook) { wornLook = fn; }
+export const whimsyNow = () => wornLook().whimsy ?? DEFAULT_WHIMSY;
+const darkNow = () => wornLook().dark === true;
 
 export const LIVE_ICONS: Record<string, LiveIcon> = {
   'opt-quality': { state: () => QUALITY_LEVELS.findIndex(l => l.id === qualityLevel()), part: 'i-gauge-needle' },
   'opt-whimsy': { state: whimsyNow, swap: ['i-face-soft', 'i-wink', 'i-face-harsh'] },
-  'opt-dark': { state: () => +(board.settings.appearance.dark === true), swap: ['i-sun', 'i-moon'] },
+  'opt-dark': { state: () => +darkNow(), swap: ['i-sun', 'i-moon'] },
   'opt-tilt': { state: () => +(board.settings.tilt !== false && whimsyNow() !== 2) },
   'opt-axes': { state: () => +board.settings.axes, swap: ['i-axes-off', 'i-axes'] },
   // The marks the grid draws, which are crosses at Harsh (harshGrid(), canvas/grid.ts).
@@ -261,7 +266,7 @@ export const TABS = [
 
 const desktop =(ctx: Ctx) => !ctx.mobile;
 /** The wallpaper switch the whimsy dial's current tier reads (ui/wallpaper-pieces.ts). */
-const wallpaperKey = () => tierSwitch(board.settings.appearance.whimsy ?? DEFAULT_WHIMSY);
+const wallpaperKey = () => tierSwitch(whimsyNow());
 const wallpaperOn = () => { const key = wallpaperKey(); return wallpaperAllowed() && !!key && board.wallpaper[key]; };
 
 /** Snap to grid is in two tabs: with Layout, and with the grid it snaps to. */
@@ -587,7 +592,7 @@ export const SECTIONS: Section[] = [
         min: 1, max: 25, step: 1, value: DEFAULT_PALETTE_SOURCES, reset: DEFAULT_PALETTE_SOURCES },
       // Saved in the board's look. Idle without color-mix() (ui/scheme.ts).
       { id: 'opt-dark', type: 'check', label: 'Dark theme', idle: () => !canDark(),
-        get: () => board.settings.appearance.dark === true, set: v => setDark(v) },
+        get: darkNow, set: v => setDark(v) },
       // The pieces at the window's edges (ui/wallpaper.ts): a switch per whimsy
       // tier, on by default only at Softish. This row is the current tier's.
       { id: 'opt-wallpaper', type: 'check', label: 'Wallpaper graphics', when: wallpaperAllowed,
@@ -630,7 +635,7 @@ export const SECTIONS: Section[] = [
       // All canvas only. Tilt is greyed at Harsh, which stands every card square
       // (quality.css).
       { id: 'opt-tilt', type: 'check', label: 'Tilt cards', when: desktop,
-        idle: () => board.settings.appearance.whimsy === 2,
+        idle: () => whimsyNow() === 2,
         get: () => board.settings.tilt !== false, set: v => setSetting('tilt', v) },
       { id: 'opt-grid', type: 'check', label: 'Show grid', when: desktop,
         get: () => !!board.settings.grid, set: v => setSetting('grid', v) },
