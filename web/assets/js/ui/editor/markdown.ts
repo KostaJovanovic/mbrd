@@ -321,9 +321,12 @@ export function parsePlain(src: string): Doc {
 type Level = { indent: number, width: number, num: number, list: ListKind };
 
 /** The document as text: kept blocks as their own lines, edited ones too where their words are the same. */
-export function serializeDoc(doc: Doc): string {
+export function serializeDoc(doc: Doc, mark?: (block: number, line: number, count: number) => void): string {
   const bom = doc.bom ? '﻿' : '';
-  if (doc.plain) return bom + doc.blocks.map(blockText).join(doc.eol);
+  if (doc.plain) {
+    doc.blocks.forEach((_b, n) => mark?.(n, n, 1));
+    return bom + doc.blocks.map(blockText).join(doc.eol);
+  }
   const out: string[] = [];
   const lists: Level[] = [];
   let prev: Block | null = null;
@@ -341,6 +344,7 @@ export function serializeDoc(doc: Doc): string {
     let before = b.before;
     if (!prev) before = inPlace ? before : [];
     else if (!inPlace && !before.length && needsBlank(prev, b)) before = [''];
+    mark?.(n, out.length + before.length, lines.length);
     out.push(...before, ...lines);
     prev = b;
   }
@@ -377,17 +381,23 @@ function safeWords(b: Block, words: string, k: number): string {
 }
 
 /** `old` with the one stretch where `was` and `now` differ put into it: the word it is in, else all between two
- *  spaces. Null when neither is in `old` just once, as when the file spells it another way. */
+ *  spaces, else the words beside it too. Null when none of those is in both as many times, as when the file
+ *  spells it another way. */
 function patched(old: string, was: string, now: string): string | null {
   let a = 0, z = 0;
   while (a < was.length && a < now.length && was[a] === now[a]) a++;
   while (z < was.length - a && z < now.length - a && was[was.length - 1 - z] === now[now.length - 1 - z]) z++;
-  for (const inside of [isWord, (c: string) => !isSpace(c)]) {
+  const solid = (c: string) => !isSpace(c), count = (text: string, part: string) => text.split(part).length - 1;
+  for (const [step, inside] of [isWord, solid, solid, solid].entries()) {
+    if (step > 1) { a = Math.max(0, a - 1); z = Math.max(0, z - 1); }
     while (a && inside(was[a - 1])) a--;
     while (z && inside(was[was.length - z])) z--;
     const from = was.slice(a, was.length - z);
-    const at = old.indexOf(from);
-    if (from && at >= 0 && at === old.lastIndexOf(from)) return old.slice(0, at) + now.slice(a, now.length - z) + old.slice(at + from.length);
+    if (!from || !count(old, from) || count(old, from) !== count(was, from)) continue;
+    // The same one of them, counted from the start.
+    let at = -1;
+    for (let k = count(was.slice(0, a), from); k >= 0; k--) at = old.indexOf(from, at + 1);
+    if (at >= 0) return old.slice(0, at) + now.slice(a, now.length - z) + old.slice(at + from.length);
   }
   return null;
 }

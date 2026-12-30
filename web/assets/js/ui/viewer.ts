@@ -21,6 +21,8 @@ import { nodeFor } from '../canvas/items.ts';
 import { addFile, getAsset, readText, urlOf } from '../storage/assets.ts';
 import { fileKey, lift } from '../consent.ts';
 import { mountEditor } from './editor/view.ts';
+import { reportCaught } from '../errors.ts';
+import type { SharedText } from '../canvas/shared-text.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
 import { measureForEdit } from './editor/markdown.ts';
 import { toast } from '../notify.ts';
@@ -110,6 +112,8 @@ export function holdTyping(host: HTMLElement = document.body): HeldTyping {
 type EditSession = {
   editor: Editor, id: string, name: string, mime: string,
   saved: string | null, step: Command | null, gen: number, timer: number, chain: Promise<void>,
+  /** The file it was opened from. */
+  opened: string,
   /** Stops following the phone keyboard. */
   release: () => void,
 };
@@ -140,7 +144,22 @@ function saveEdit(s: EditSession): Promise<void> {
 
 /** Save the open document now. Called before the page goes, as notes are flushed. */
 export function flushEditor(): Promise<void> {
-  return editing ? saveEdit(editing) : Promise.resolve();
+  if (!editing) return Promise.resolve();
+  return editing.editor.shared?.flush() ?? saveEdit(editing);
+}
+
+/**
+ * Leaving a document that was open to others too. The owner's machine puts it
+ * on the card. Written here alone, it is this person's own edit after all: one
+ * step, from the file it was opened as.
+ */
+async function leaveTogether(s: EditSession, line: SharedText) {
+  const alone = !line.along, text = line.close().text;
+  if (!alone || text === s.saved) return;
+  const hash = await addFile(new File([text], s.name, { type: s.mime })), it = byId(s.id);
+  if (!it?.asset || s.gen !== boardGen) return;
+  it.asset = { ...it.asset, hash: s.opened };
+  setItemText(s.id, hash);
 }
 
 // The dialog and its three slots, taken once in initViewer(). Read past that
@@ -946,9 +965,10 @@ function teardown() {
   if (editing) {
     const s = editing;
     editing = null;
+    const line = s.editor.shared;
     s.editor.destroy();
     s.release();
-    void saveEdit(s);
+    if (line) leaveTogether(s, line).catch(err => reportCaught(err, 'saving a document')); else void saveEdit(s);
   }
   shownId = null;
   shownFrom = null;
@@ -1296,12 +1316,12 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
     label: baseName(item.name) || item.name || 'Document',
     caret: open.caret ?? 'start',
     onChange: () => {
-      if (!session) return;
+      if (!session || editor.shared) return;
       if (open.note && unfile(session, open.note)) return;
       clearTimeout(session.timer);
       session.timer = window.setTimeout(() => { if (session) void saveEdit(session); }, IDLE_SAVE_MS);
     },
-    onSave: () => { if (session) void saveEdit(session); },
+    onSave: () => { void flushEditor(); },
     // LaTeX: its source on the left and the page it makes on the right, and
     // the pieces of one on a menu. ASCII art is not a question it asks.
     ...(LATEX.has(ext)
@@ -1330,7 +1350,7 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
   session = {
     editor, id: item.id, name,
     mime: asset.mime || (MARKDOWN.has(ext) ? 'text/markdown' : LATEX.has(ext) ? 'application/x-tex' : 'text/plain'),
-    saved: text, step: null, gen: boardGen, timer: 0, chain: Promise.resolve(),
+    opened: str(item.asset?.hash), saved: text, step: null, gen: boardGen, timer: 0, chain: Promise.resolve(),
     release: () => {
       vv?.removeEventListener('resize', fit);
       dlg!.style.removeProperty('--kb');
@@ -1338,6 +1358,7 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
   };
   editing = session;
   waiting.replaceWith(editor.el);
+  editor.share(item.id);
   editor.focus();
   const held = (open.typed ?? '') + (open.held?.take() ?? '');
   if (held) editor.type(held);

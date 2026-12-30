@@ -16,6 +16,10 @@ import {
   screenStats, ELEMENTS,
 } from './fountain.ts';
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
+import { laidOut, offsetOf, posAt, take } from './together.ts';
+import type { Laid, Sort } from './together.ts';
+import { paintCarets, shareText } from '../../canvas/shared-text.ts';
+import type { Caret, SharedText } from '../../canvas/shared-text.ts';
 import { ask } from '../dialog.ts';
 import { SIDEWAYS, copyText, icon, makeEditable, markClosed, readToken } from '../../util.ts';
 import { baseMs, fastMs, reducedMotion } from '../../canvas/viewport.ts';
@@ -66,6 +70,9 @@ export type Editor = {
   type: (text: string) => void,
   /** Close the find bar if it is open, and say whether it was. */
   closeFind: () => boolean,
+  /** Write in it together with whoever has the card's text open too; null while the board is this person's alone. */
+  share: (id: string) => void,
+  readonly shared: SharedText | null,
   destroy: () => void,
 };
 
@@ -239,8 +246,11 @@ function readBlock(el: HTMLElement, was: Block | undefined): Block {
 
 export function mountEditor(opts: EditorOptions): Editor {
   const screen = !!opts.screen;
-  let doc: Doc = screen ? parseFountain(opts.text) : withRoom(parseDoc(opts.text, opts.plain));
+  /** What the text was last read as, untouched, for reading only what changed of it (together.ts). */
+  let read: Doc = screen ? parseFountain(opts.text) : parseDoc(opts.text, opts.plain);
+  let doc: Doc = withRoom(read);
   const plain = opts.plain || screen;
+  const sort: Sort = screen ? 'screen' : opts.plain ? 'plain' : 'markdown';
   /** The document as its file says it. */
   const write = (d: Doc) => (screen ? serializeFountain(d) : serializeDoc(d));
 
@@ -494,6 +504,10 @@ export function mountEditor(opts: EditorOptions): Editor {
   const travel = (from: Snap[], to: Snap[]) => {
     // Undo would reach behind the lock, which is the one thing Vomit Mode forbids.
     if (vomit) return;
+    if (shared) {
+      if (from === undos) shared.undo(); else shared.redo();
+      return;
+    }
     const snap = from.pop();
     if (!snap) return;
     to.push({ doc, sel: range() });
@@ -502,6 +516,53 @@ export function mountEditor(opts: EditorOptions): Editor {
     setSel(...snap.sel);
     lastKind = '';
     changed();
+  };
+
+  // -------------------------------------------------------------------------
+  // The same document open on other machines (canvas/shared-text.ts)
+  // -------------------------------------------------------------------------
+
+  let shared: SharedText | null = null;
+  let theirs: readonly Caret[] = [];
+  /** The document as its file says it, worked out once for each. */
+  let last: { doc: Doc, laid: Laid } | null = null;
+  const laid = (): Laid => {
+    if (last?.doc !== doc) last = { doc, laid: laidOut(doc, sort) };
+    return last.laid;
+  };
+  const paintTheirs = () => paintCarets(sheet, theirs, off => {
+    const at = posAt(doc, laid(), off), el = blockEl(at.b);
+    if (!el) return null;
+    const r = document.createRange();
+    r.setStart(...pointAt(el, at.o));
+    const box = r.getClientRects()[0];
+    if (box) return box;
+    // An empty line has no letter to measure: its own box, a line high.
+    const own = el.getBoundingClientRect();
+    return new DOMRect(own.left, own.top, 0, Math.min(own.height, parseFloat(getComputedStyle(el).lineHeight) || own.height));
+  });
+  const theirSize = new ResizeObserver(() => { if (theirs.length) paintTheirs(); });
+
+  const share = (id: string) => {
+    shared = shareText(id, 'doc', { text: laid().text, looks: [] }, {
+      take(now, _move, at) {
+        const sel = readSel(), went = take(doc, now.text, sort, read), was = lastSel;
+        doc = went.doc;
+        read = went.read;
+        lastSel = [went.place(was[0]), went.place(was[1])];
+        if (pendingAt) pendingAt = went.place(pendingAt);
+        if (vomit) vomit.lock = went.place(vomit.lock);
+        render();
+        if (at !== undefined) lastSel = [posAt(doc, laid(), at), posAt(doc, laid(), at)];
+        if (at !== undefined && sel) setSel(...lastSel);
+        else if (sel) setSel(went.place(sel.anchor), went.place(sel.focus));
+        repainted();
+      },
+      carets(list) { theirs = list; paintTheirs(); },
+      ended() { shared = null; opts.onChange?.(); paintHistory(); },
+    });
+    if (shared) theirSize.observe(page);
+    paintHistory();
   };
 
   // -------------------------------------------------------------------------
@@ -532,6 +593,11 @@ export function mountEditor(opts: EditorOptions): Editor {
   let countTimer = 0;
   const changed = () => {
     opts.onChange?.();
+    shared?.edit({ text: laid().text, looks: [] }, offsetOf(doc, laid(), clampPos(doc, lastSel[1])));
+    repainted();
+  };
+  /** What follows from the document being another. */
+  const repainted = () => {
     queuePreview();
     clearTimeout(countTimer);
     countTimer = window.setTimeout(paintCount, 250);
@@ -755,11 +821,13 @@ export function mountEditor(opts: EditorOptions): Editor {
     composing = true;
     const s = readSel();
     typedFrom = s ? ordered(s.anchor, s.focus) : lastSel;
+    shared?.hold(true);
   };
   const onCompEnd = () => {
     composing = false;
     lastInput = 'insertCompositionText';
     absorb();
+    shared?.hold(false);
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -858,6 +926,7 @@ export function mountEditor(opts: EditorOptions): Editor {
       pending = null;
       pendingAt = null;
     }
+    if (shared && !composing) shared.caret(offsetOf(doc, laid(), clampPos(doc, lastSel[0])), offsetOf(doc, laid(), clampPos(doc, lastSel[1])));
     scheduleReflect();
   };
 
@@ -924,10 +993,12 @@ export function mountEditor(opts: EditorOptions): Editor {
 
   const undoBtn = button('Undo (Ctrl+Z)', () => travel(undos, redos), { icon: 'i-undo', word: 'Undo' });
   const redoBtn = button('Redo (Ctrl+Y)', () => travel(redos, undos), { icon: 'i-redo', word: 'Redo' });
+  const canUndo = () => !vomit && (shared ? shared.canUndo : !!undos.length);
+  const canRedo = () => !vomit && (shared ? shared.canRedo : !!redos.length);
   /** Undo and Redo greyed when there is nothing to take back, and for the whole of a Vomit Mode session. */
   const paintHistory = () => {
-    undoBtn.disabled = !!vomit || !undos.length;
-    redoBtn.disabled = !!vomit || !redos.length;
+    undoBtn.disabled = !canUndo();
+    redoBtn.disabled = !canRedo();
   };
 
   // The Styles gallery.
@@ -1641,8 +1712,8 @@ export function mountEditor(opts: EditorOptions): Editor {
     const b = doc.blocks[a.b];
     const styled = !plain && !screen;
     return [
-      { label: 'Undo', icon: 'i-undo', accel: 'Ctrl Z', hidden: !!vomit || !undos.length, action: () => travel(undos, redos) },
-      { label: 'Redo', icon: 'i-redo', accel: 'Ctrl Y', hidden: !!vomit || !redos.length, action: () => travel(redos, undos) },
+      { label: 'Undo', icon: 'i-undo', accel: 'Ctrl Z', hidden: !canUndo(), action: () => travel(undos, redos) },
+      { label: 'Redo', icon: 'i-redo', accel: 'Ctrl Y', hidden: !canRedo(), action: () => travel(redos, undos) },
       { sep: true, hidden: !!vomit || (!undos.length && !redos.length) },
       { label: 'Cut', accel: 'Ctrl X', hidden: !some, action: () => clip(true) },
       { label: 'Copy', icon: 'i-duplicate', accel: 'Ctrl C', hidden: !some, action: () => clip(false) },
@@ -1721,7 +1792,10 @@ export function mountEditor(opts: EditorOptions): Editor {
       }
     },
     closeFind,
+    share,
+    get shared() { return shared; },
     destroy: () => {
+      theirSize.disconnect();
       // A name typed and not yet committed - the document closed with the field still focused.
       commitName();
       nameSize?.disconnect();

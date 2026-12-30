@@ -9,7 +9,7 @@ import { board, bus, byId, levelSwap, markDirty, selection } from '../state.ts';
 import { setApart } from '../history.ts';
 import { CHILD_ID, childCount, docItems, MAX_CHILD_BOARDS, putChild } from '../board-tree.ts';
 import type { Delta } from '../timeline.ts';
-import { getAsset, putAsset } from '../storage/assets.ts';
+import { addFile, getAsset, putAsset } from '../storage/assets.ts';
 import { cardlessHashes, isRecord, itemHashes, str } from '../util.ts';
 import type { Item } from '../board-model.ts';
 import { roomOf, secret, seal, unseal } from './crypt.ts';
@@ -29,12 +29,16 @@ import type { Door } from './meet.ts';
 import { BIG_FILE, cleanName, LIVE_VERSION, MAX_LINES, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
 import { flatAlign, flatLines, flattenNoteRich, linesFlat, linesRich, normalizeNoteRich, richLines } from '../canvas/note-model.ts';
 import { setTextShare } from '../canvas/shared-text.ts';
+import type { Flat } from '../canvas/shared-text.ts';
 import { startTexts } from './texts.ts';
 import type { Texts } from './texts.ts';
 import { loadYjs } from './yjs.ts';
 import { noteNameOf } from '../board-model.ts';
 import { othersDone } from '../timeline.ts';
 import type { FileHead, HostSays, Line, Note, Person, Pointer } from './protocol.ts';
+
+/** The longest document several people write in at once, in bytes. */
+const TEXT_MOST = 2_000_000;
 
 /** What a board's owner keeps of its links, on this machine only. */
 export type Keys = {
@@ -283,6 +287,36 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   // Texts several people are in
   // -------------------------------------------------------------------------
 
+  const hashOf = (card: Rec | null) => (isRecord(card?.asset) ? str(card.asset.hash) : '');
+  /** A document's file, once it is here: a guest's card comes before its file does. */
+  async function textFile(at: string, id: string): Promise<{ kind: 'doc', flat: Flat } | null> {
+    for (let tries = 0; tries < 60; tries++) {
+      const hash = isLevel(at) ? hashOf(parsed(seeIn(at)('items', id))) : '', file = getAsset(hash);
+      if (!hash || (file && file.size > TEXT_MOST)) return null;
+      // As it is: a mark at its start stays, and what is no text is nobody's to type in.
+      const text = file ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.blob.arrayBuffer()) : null;
+      if (text !== null && hash === hashOf(parsed(seeIn(at)('items', id)))) return { kind: 'doc', flat: { text, looks: [] } };
+      if (text === null) await new Promise(done => { setTimeout(done, 250); });
+    }
+    return null;
+  }
+  /** And written: a new file, on the card in place of the old. */
+  async function fileText(at: string, id: string, text: string, by: string, end: boolean) {
+    const was = isLevel(at) ? getAsset(hashOf(parsed(seeIn(at)('items', id)))) : null, who = names.get(by) ?? '', label = end ? 'Edit document' : '';
+    if (!was) return;
+    const hash = await addFile(new File([text], was.name, { type: was.mime }));
+    const from = isLevel(at) ? seeIn(at)('items', id) : null, card = parsed(from), live = at === here() ? byId(id) : undefined;
+    if (!from || !card || !isRecord(card.asset)) return;
+    if (card.asset.hash === hash) { if (live && label && who) othersDone(`${who}: ${label}`); return; }
+    if (live && by === me.id) {
+      live.asset = { ...live.asset, hash };
+      bus.emit('item', id);
+      markDirty();
+      return;
+    }
+    apply(at, { items: { changed: { [id]: [from, JSON.stringify({ ...card, asset: { ...card.asset, hash } })] } } }, who || me.name, label, undefined, `text ${id}`);
+  }
+
   let texts: Texts | null = null;
   const names = new Map<string, string>();
   loadYjs().then(Y => {
@@ -294,11 +328,12 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         const card = isLevel(at) ? parsed(seeIn(at)('items', id)) : null, meta = isRecord(card?.meta) ? card.meta : {};
         const g = who ? inside().find(one => one.person.id === who) : null;
         if (!card || (who && (!g || shut(card, doer(g))))) return null;
-        if (card.type !== 'note') return null;
+        if (card.type !== 'note') return textFile(at, id);
         const rich = normalizeNoteRich(isRecord(meta.rich) ? meta.rich : null, meta.text);
         return { kind: 'note', flat: linesFlat(richLines(rich), rich.blocks[0]?.align ?? 'left') };
       },
-      write(at, id, _kind, now, by, end) {
+      async write(at, id, kind, now, by, end) {
+        if (kind === 'doc') return fileText(at, id, now.text, by, end);
         const from = isLevel(at) ? seeIn(at)('items', id) : null, card = parsed(from), who = names.get(by) ?? '', label = end ? 'Edit note' : '';
         if (!from || !card) return;
         const meta = isRecord(card.meta) ? card.meta : {}, rich = linesRich(flatLines(now), flatAlign(now)), text = flattenNoteRich(rich);
@@ -316,7 +351,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         else if (live && label && who) othersDone(`${who}: ${label}`);
       },
     });
-    setTextShare((id, kind, now, ev) => (held || kind !== 'note' ? null : texts!.open(here(), id, kind, now, ev)));
+    setTextShare((id, kind, now, ev) => (held ? null : texts!.open(here(), id, kind, now, ev)));
   }).catch(err => console.warn('[mbrd] typing together is off, as its library did not load:', err));
 
   function moved(g: Guest & { link: Link }, said: Rec) {

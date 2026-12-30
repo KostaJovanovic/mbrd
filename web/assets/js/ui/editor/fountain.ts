@@ -180,11 +180,13 @@ function lineOf(blocks: Block[], n: number): string {
 }
 
 /** The document as a .fountain file: kept lines as they were read, edited ones in the plainest spelling. */
-export function serializeFountain(doc: Doc): string {
+export function serializeFountain(doc: Doc, mark?: (block: number, line: number, count: number) => void): string {
   const out: string[] = [];
   doc.blocks.forEach((b, n) => {
     if (unwritten(b)) return;
-    out.push(...b.before, ...(SOURCE.get(b) ?? lineOf(doc.blocks, n)).split('\n'));
+    const lines = (SOURCE.get(b) ?? lineOf(doc.blocks, n)).split('\n');
+    mark?.(n, out.length + b.before.length, lines.length);
+    out.push(...b.before, ...lines);
   });
   out.push(...doc.tail);
   return (doc.bom ? '﻿' : '') + out.join(doc.eol);

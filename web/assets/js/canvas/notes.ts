@@ -1004,6 +1004,7 @@ export function editNote(
       syncKinds(); growNote(id); refreshCount(); reflectNow(); placeToolbar();
     },
     carets(list) { theirs = list; paintTheirs(); },
+    ended() { shared = null; },
   });
   /** The caret to `pos` (a model position), or the end; clamped to the note. */
   const caretTo = (pos = Infinity) => {

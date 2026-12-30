@@ -408,6 +408,7 @@
 
 /* The sheet: Letter proportions, at least a page tall; name, then page. */
 .ed-sheet {
+  position: relative; /* for other people's carets */
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

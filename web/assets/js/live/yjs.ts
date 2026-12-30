@@ -22,7 +22,7 @@ export type YDoc = {
   on(evt: 'update', fn: (update: Uint8Array, origin: unknown) => void): void,
   destroy(): void,
 };
-export type YUndo = { undo(): void, redo(): void, canUndo(): boolean, destroy(): void };
+export type YUndo = { undo(): void, redo(): void, canUndo(): boolean, canRedo(): boolean, destroy(): void };
 /** A place in a text that stays by its letter; only Yjs reads what is in it. */
 export type YPlace = object;
 export type Yjs = {

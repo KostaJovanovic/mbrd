@@ -6,9 +6,9 @@
 import {
   board, boardPath, bus, byId, childFace, childOf, isTv,
 } from '../state.ts';
-import { serializeLevel } from '../board-schema.ts';
+import { normalizeBoard, serializeLevel } from '../board-schema.ts';
 import { completeLayout } from '../layout.ts';
-import { diff, othersDid, othersDone, placeless, placeOf, snapshot } from '../timeline.ts';
+import { diff, othersDid, othersDone, placeless, placeOf, snapshot, snapshotOf } from '../timeline.ts';
 import type { Delta, Snap } from '../timeline.ts';
 import type { Item } from '../board-model.ts';
 import type { BoardDoc } from '../board-tree.ts';
@@ -196,6 +196,12 @@ export function startFeed(say: FeedEvents) {
       // For what followed from it, once it is quiet.
       clearTimeout(settle);
       settle = window.setTimeout(all, SETTLE_MS * 3);
+    },
+    /** The board on screen made what `doc` is, with nothing on it closed. */
+    layOver(doc: Record<string, unknown>) {
+      const delta = diff(shown(), snapshotOf(normalizeBoard(doc)));
+      if (delta) this.lay(delta);
+      this.layLook(doc);
     },
     layLook(doc: unknown) {
       if (timer) { wholeAt = whole ? 0 : wholeAt; tick(); }

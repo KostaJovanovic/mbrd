@@ -15,6 +15,8 @@ import type { YDoc, YMap, YText, Yjs } from './yjs.ts';
 const MOST = 8_000_000;
 /** After a letter, for its card to say it: several times in a word, not for each. */
 const WRITE_MS = 120;
+/** A document is a new file each time it is written: once they pause, or this long after they began. */
+const PAUSE_MS = 1500, LONG_MS = 10_000;
 
 export type Kind = 'note' | 'doc';
 /** One text: `in` are the people in it, by their ids on this board. */
@@ -24,11 +26,11 @@ type Room = {
   /** Open in an editor on this machine. */
   mine: Binding | null,
   /** What its card says, as this machine wrote it last. */
-  wrote: Flat | null, timer: number, by: string,
+  wrote: Flat | null, timer: number, since: number, saving: number, by: string,
   /** A guest's: the owner's copy is in. */
   ready: boolean,
 };
-type Binding = SharedText & { heard(steps: Step[], ours: boolean): void, begin(): void, carets(): void };
+type Binding = SharedText & { ended(): void, heard(steps: Step[], ours: boolean): void, begin(): void, carets(): void };
 
 export type TextHooks = {
   /** To everybody in the text but `but`; from a guest, to the owner. */
@@ -37,7 +39,7 @@ export type TextHooks = {
   /** The owner's: the text on a card, null where there is none that this person may write in. */
   read?(at: string, id: string, who: string): Promise<{ kind: Kind, flat: Flat } | null>,
   /** The owner's: put it on the card. `end`: everybody has left it. */
-  write?(at: string, id: string, kind: Kind, now: Flat, by: string, end: boolean): void,
+  write?(at: string, id: string, kind: Kind, now: Flat, by: string, end: boolean): void | Promise<void>,
 };
 
 const lookOf = (raw: Record<string, unknown> | undefined) => (raw && typeof raw.look === 'string' ? raw.look : '');
@@ -79,7 +81,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
   };
 
   const make = (at: string, id: string, kind: Kind): Room => {
-    const doc = new Y.Doc(), r: Room = { at, id, kind, doc, text: doc.getText('t'), map: doc.getMap('m'), in: new Set(), carets: new Map(), mine: null, wrote: null, timer: 0, by: '', ready: false };
+    const doc = new Y.Doc(), r: Room = { at, id, kind, doc, text: doc.getText('t'), map: doc.getMap('m'), in: new Set(), carets: new Map(), mine: null, wrote: null, timer: 0, since: 0, saving: 0, by: '', ready: false };
     doc.on('update', (up, origin) => {
       if (origin === 'begin') return;
       const from = typeof origin === 'string' && origin.startsWith('from ') ? origin.slice(5) : undefined;
@@ -88,7 +90,10 @@ export function startTexts(Y: Yjs, on: TextHooks) {
       // From the card itself: it says so already.
       if (origin === 'card') { r.wrote = flatOf(r); return; }
       r.by = from ?? on.me();
-      r.timer ||= window.setTimeout(write, WRITE_MS, r, false);
+      if (kind === 'note') { r.timer ||= window.setTimeout(write, WRITE_MS, r, false); return; }
+      clearTimeout(r.timer);
+      r.since ||= Date.now();
+      r.timer = window.setTimeout(write, Math.max(0, Math.min(PAUSE_MS, r.since + LONG_MS - Date.now())), r, false);
     });
     const heard = (steps: Step[], origin: unknown) => { if (origin !== 'me' && origin !== 'begin') r.mine?.heard(steps, typeof origin !== 'string'); };
     r.text.observe((e, tr) => heard(e.delta, tr.origin));
@@ -97,16 +102,21 @@ export function startTexts(Y: Yjs, on: TextHooks) {
     return r;
   };
 
+  /** Nothing of it is on its way to the card. */
+  const still = (r: Room) => !r.timer && !r.saving;
   /** The owner's: onto the card, once for a handful of letters. */
-  function write(r: Room, end: boolean) {
+  async function write(r: Room, end: boolean): Promise<void> {
     clearTimeout(r.timer);
     const had = !!r.timer;
-    r.timer = 0;
+    r.timer = r.since = 0;
     if (!had && !end) return;
     const now = flatOf(r);
     if (!end && r.wrote && sameFlat(now, r.wrote)) return;
     r.wrote = now;
-    on.write?.(r.at, r.id, r.kind, now, r.by || on.me(), end);
+    r.saving++;
+    try { await on.write?.(r.at, r.id, r.kind, now, r.by || on.me(), end); }
+    catch (err) { r.wrote = null; console.error('[mbrd] a text could not be put on its card:', err); }
+    finally { r.saving--; }
   }
 
   /** The owner's: the room of a card, made from what the card says. In turn, as reading a file takes a while. */
@@ -116,7 +126,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
       const said = await on.read!(at, id, who).catch(() => null);
       if (!said) return null;
       const had = rooms.get(key), r = had?.kind === said.kind ? had : make(at, id, said.kind);
-      if (!r.timer) settle(r, said.flat);
+      if (still(r)) settle(r, said.flat);
       return r;
     });
     opening.set(key, next);
@@ -134,7 +144,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
     r.carets.delete(who);
     r.mine?.carets();
     on.say({ t: 'text', at: r.at, id: r.id, who, caret: null }, r.in, who);
-    if (!r.in.size && !r.mine) write(r, true);
+    if (!r.in.size && !r.mine) void write(r, true);
   };
 
   /** Somebody else's word about a text. The owner says whose with `from`. */
@@ -173,7 +183,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
     const had = rooms.get(keyOf(at, id));
     if (had && !owner) { had.doc.destroy(); rooms.delete(keyOf(at, id)); }
     const r = had && owner ? had : make(at, id, kind);
-    if (owner) { r.ready = true; if (!r.timer) settle(r, opened); }
+    if (owner) { r.ready = true; if (still(r)) settle(r, opened); }
     let shown = opened, held = false, along = false, over = false, pointed = '', timer = 0;
     // What others wrote that this editor does not show yet.
     let behind: Step[][] = [];
@@ -193,6 +203,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
       try { return Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(raw), r.doc)?.index ?? null; } catch { return null; }
     };
     const line: Binding = {
+      ended: () => ev.ended(),
       get along() { return along || line.others > 0; },
       get others() { return r.carets.size; },
       edit(now, caret) {
@@ -216,6 +227,8 @@ export function startTexts(Y: Yjs, on: TextHooks) {
       hold(on) { held = on; if (!on && behind.length) show(); },
       undo() { undo.undo(); },
       redo() { undo.redo(); },
+      get canUndo() { return undo.canUndo(); },
+      get canRedo() { return undo.canRedo(); },
       heard(steps, ours) {
         if (!ours) along = true;
         behind.push(steps);
@@ -238,6 +251,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
           return p && from !== null && to !== null && !behind.length ? [{ who, name: p.name, color: p.color, from, to }] : [];
         }));
       },
+      async flush() { if (owner && !over) await write(r, false); },
       close(discard = false) {
         if (over) return shown;
         if (discard) while (undo.canUndo()) undo.undo();
@@ -248,7 +262,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
         r.mine = null;
         if (!owner) { on.say({ t: 'text', at, id, close: true }, []); return flatOf(r); }
         on.say({ t: 'text', at, id, who: on.me(), caret: null }, r.in);
-        write(r, !r.in.size);
+        void write(r, !r.in.size);
         return flatOf(r);
       },
     };
@@ -260,6 +274,8 @@ export function startTexts(Y: Yjs, on: TextHooks) {
 
   return {
     open,
+    /** Somebody is writing on this machine. */
+    busy: () => [...rooms.values()].some(r => r.mine),
     heard: (said: Record<string, unknown>, from = '') => { void heard(said, from).catch(err => console.warn('[mbrd] a text could not be shared:', err)); },
     /** The owner's: cards somebody changed. One whose text is open is read again. */
     changed(at: string, ids: Iterable<string>) {
@@ -267,7 +283,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
         const r = rooms.get(keyOf(at, id));
         if (!r || (!r.in.size && !r.mine)) continue;
         void on.read!(at, id, '').then(said => {
-          if (said && r.wrote && !sameFlat(said.flat, r.wrote) && !r.timer) settle(r, said.flat);
+          if (said && r.wrote && !sameFlat(said.flat, r.wrote) && still(r)) settle(r, said.flat);
         }, () => {});
       }
     },
@@ -276,7 +292,7 @@ export function startTexts(Y: Yjs, on: TextHooks) {
     again() {
       for (const r of rooms.values()) if (r.ready) on.say({ t: 'text', at: r.at, id: r.id, up: pack(Y.encodeStateAsUpdate(r.doc)), ...(r.mine ? { open: true } : null) }, []);
     },
-    stop() { for (const r of rooms.values()) { r.mine?.close(); clearTimeout(r.timer); r.doc.destroy(); } rooms.clear(); },
+    stop() { for (const r of rooms.values()) { const m = r.mine; m?.close(); m?.ended(); clearTimeout(r.timer); r.doc.destroy(); } rooms.clear(); },
   };
 }
 export type Texts = ReturnType<typeof startTexts>;

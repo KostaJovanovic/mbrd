@@ -143,7 +143,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     if (over) return;
     texts = startTexts(Y, { say, people: () => everyone, me: () => you });
     setTextShare((id, kind, now, ev) => {
-      if (!link || role !== 'edit' || kind !== 'note') return null;
+      if (!link || role !== 'edit') return null;
       // Its card first, if it was only just made.
       feed?.now();
       return texts!.open(here(), id, kind, now, ev);
@@ -171,6 +171,30 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     landGlides();
     const path = boardPath(), faces = isRecord(doc.boards) ? doc.boards : {};
     for (const id of Object.keys(faces)) known.add(id);
+    // The line is back, and somebody writes: the board changes under them, and is not loaded again.
+    if (fresh && seen && feed && (staying || texts?.busy())) {
+      if (to !== here() && !staying) {
+        staying = true;
+        putTop(doc);
+        say({ t: 'at', to: here() });
+        return;
+      }
+      staying = false;
+      if (to === here()) {
+        fresh = false;
+        pending.clear();
+        waiting.clear();
+        feed.layOver(doc);
+        layBoards(faces);
+        texts?.again();
+        follow();
+        on.board(false);
+        set('in');
+        return;
+      }
+      // That board is gone.
+      while (leaveBoard());
+    }
     if (fresh || (!to && !path.length)) {
       back = fresh ? path : [];
       fresh = false;
@@ -192,7 +216,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     const next = back.shift();
     if (next && childDoc(next)) say({ t: 'at', to: next }); else back = [];
   };
-  let fresh = true;
+  let fresh = true, staying = false;
 
   const set = (state: GuestState) => { if (!over) on.state(state); };
   const finish = (state: GuestState) => { set(state); stop(); };
@@ -223,6 +247,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       made => {
         link = made;
         fresh = true;
+        staying = false;
         failures = 0;
         clearTimeout(knocking);
         door?.close();

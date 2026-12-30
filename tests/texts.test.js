@@ -57,7 +57,7 @@ function meeting(card, n) {
 /** An editor that is only its text and its caret. */
 function editor(texts, opened) {
   const ed = { now: opened, at: 0, carets: [] };
-  ed.line = texts.open('', 'note', 'note', opened, { take(now, move, at) { ed.now = now; ed.at = at ?? move(ed.at); }, carets(list) { ed.carets = list; } });
+  ed.line = texts.open('', 'note', 'note', opened, { take(now, move, at) { ed.now = now; ed.at = at ?? move(ed.at); }, carets(list) { ed.carets = list; }, ended() { ed.line = null; } });
   ed.type = text => { const { now, at } = ed; ed.now = { ...now, text: now.text.slice(0, at) + text + now.text.slice(at), looks: [...now.looks.slice(0, at), ...Array.from(text, () => 'x'), ...now.looks.slice(at)] }; ed.at += text.length; ed.line.edit(ed.now, ed.at); };
   ed.back = () => { const { now, at } = ed; if (!at) return; ed.now = { ...now, text: now.text.slice(0, at - 1) + now.text.slice(at), looks: [...now.looks.slice(0, at - 1), ...now.looks.slice(at)] }; ed.at -= 1; ed.line.edit(ed.now, ed.at); };
   return ed;

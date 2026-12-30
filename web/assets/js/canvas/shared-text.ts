@@ -15,6 +15,8 @@ export type TextEvents = {
    *  place in the old text is in the new, and `at` where an undo changed it. */
   take(now: Flat, move: (pos: number) => number, at?: number): void,
   carets(list: readonly Caret[]): void,
+  /** The board is this person's alone again, and so is what the editor holds. */
+  ended(): void,
 };
 
 export type SharedText = {
@@ -25,9 +27,13 @@ export type SharedText = {
   hold(on: boolean): void,
   undo(): void,
   redo(): void,
+  readonly canUndo: boolean,
+  readonly canRedo: boolean,
   /** Others are in it now, or have written since it was opened here. */
   readonly along: boolean,
   readonly others: number,
+  /** What is written so far on its card now, where this machine is the one that writes it. */
+  flush(): Promise<void>,
   /** Leave it, with the text as it is now; `discard` takes back what was typed here first. */
   close(discard?: boolean): Flat,
 };

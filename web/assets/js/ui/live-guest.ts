@@ -255,16 +255,21 @@ export function guestCommands(cmds: Commands) {
     if (to && !isLooking()) here?.into([...travelling(ids)].filter(id => id !== cardId), to);
   };
   const go = (to: string | null | undefined) => { flushNoteEdit(); if (to != null) here?.go(to); };
-  const view = cmds.openViewer;
+  const view = cmds.openViewer, edit = cmds.editDocument;
+  const whole = async (id: string) => {
+    const it = byId(id), file = it?.asset?.hash;
+    return !it || !file || !here || here.has(file) || fetched(here, file, it.name);
+  };
   Object.assign(cmds, {
     save: () => { if (here) void takeCopy(here, 'save'); },
     export: () => { if (here) void takeCopy(here, 'export'); },
     share: () => { if (here) void takeCopy(here, 'share'); },
     // The file itself, where only its small copy or nothing has come.
     openViewer: async (id: string) => {
-      const it = byId(id), file = it?.asset?.hash;
-      if (it && file && here && !here.has(file) && !(await fetched(here, file, it.name))) return;
-      if (isRun(view)) view.call(cmds, id);
+      if (await whole(id) && isRun(view)) view.call(cmds, id);
+    },
+    editDocument: async (id: string) => {
+      if (!isLooking() && !(byId(id) && lockedAway(byId(id))) && await whole(id) && isRun(edit)) edit.call(cmds, id);
     },
     openBoard: (id: string) => go(childOf(byId(id))),
     leaveBoard: async () => { const path = boardPath(); if (path.length) go(path[path.length - 2] ?? ''); },
