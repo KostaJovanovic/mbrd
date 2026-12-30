@@ -62,6 +62,15 @@
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.mbrd_trnsfr" />
             </intent-filter>
 
+            <!-- mbrd://join/..., the website's "Open in the app" on a link to a
+                 shared board. MbrdShell.deliver() matches it whole. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mbrd" android:host="join" />
+            </intent-filter>
+
             <!-- "Share to mbrd": a board opens, everything else lands as cards,
                  and a shared link (text/plain) becomes a link card. A SEND has
                  no data URI, so this filter names no scheme. -->

@@ -114,6 +114,21 @@ Var pid
   !insertmacro mbrdUnassociateOne ".mbrd_trnsfr" "mbrd.transfer"
 !macroend
 
+; mbrd://join/..., the website's "Open in the app" on a link to a shared board. No
+; box asks about it: nothing else uses such a link.
+!macro mbrdLinks
+  WriteRegStr HKCU "Software\Classes\mbrd" "" "URL:mbrd"
+  WriteRegStr HKCU "Software\Classes\mbrd" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\mbrd\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Classes\mbrd\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+!macroend
+!macro mbrdUnlinks
+  ReadRegStr $0 HKCU "Software\Classes\mbrd\shell\open\command" ""
+  ${if} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+    DeleteRegKey HKCU "Software\Classes\mbrd"
+  ${endif}
+!macroend
+
 ; SHCNE_ASSOCCHANGED, so Explorer shows the new icon and handler at once.
 !macro mbrdAssocChanged
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -177,6 +192,7 @@ Var pid
     ${else}
       !insertmacro mbrdUnassociate
     ${endif}
+    !insertmacro mbrdLinks
     !insertmacro mbrdAssocChanged
   !endif
 !macroend
@@ -234,6 +250,7 @@ Var pid
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     !insertmacro mbrdUnassociate
+    !insertmacro mbrdUnlinks
     DeleteRegValue HKCU "Software\mbrd" "AssociateMbrd"
     DeleteRegKey /ifempty HKCU "Software\mbrd"
     !insertmacro mbrdAssocChanged

@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -229,6 +230,13 @@ public class MbrdShell extends Plugin {
             fromHome(intent);
             return true;
         }
+        String join = Intent.ACTION_VIEW.equals(action) ? joinIn(intent.getData()) : null;
+        if (join != null) {
+            JSObject command = new JSObject();
+            command.put("name", join);
+            notifyListeners("command", command, true);
+            return true;
+        }
         String board = MbrdHome.sharedTo(intent);
         if (Intent.ACTION_VIEW.equals(action)) {
             uris.add(intent.getData());
@@ -273,6 +281,15 @@ public class MbrdShell extends Plugin {
             notifyListeners("open", payload, true);
         });
         return true;
+    }
+
+    private static final Pattern JOIN = Pattern.compile("^mbrd://join/([0-9a-f]{32}\\.[\\w-]{22})/?$");
+
+    /** A link to a shared board as the page wants it, or null. Any page can open
+     *  one, so it is matched whole (desktop/argv.mts does the same). */
+    private static String joinIn(Uri link) {
+        Matcher m = JOIN.matcher(link == null ? "" : link.toString());
+        return m.matches() ? "#join=" + m.group(1) : null;
     }
 
     /** A row of the app icon or a widget (MbrdHome). Any app can send one, so

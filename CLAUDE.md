@@ -318,7 +318,7 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   alone under reduced motion. What grows or slides takes `--ease`, which never
   overshoots. Find a like thing in the app and move as it does.
 
-## Boards edited together (planned, not built)
+## Boards edited together (built, not online)
 
 The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
 2026-12-30:
@@ -369,6 +369,17 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
 - One small program on the maintainer's Cloudflare may introduce the browsers to
   each other. Nothing of a board goes through it.
 - **Lag is unacceptable**: a person's own edit never waits for the network.
+
+**What breaks silently in it:**
+
+- `LIVE_VERSION` (`live/protocol.ts`) goes up with every change to what the two sides say to each other: a guest
+  with another number is told the copies differ.
+- **The Timeline cannot be moved while hosting**, and Undo is each person's own: a step of somebody else's is
+  never in it (`setApart()` in `history.ts`).
+- A text open on several machines is written on its card by the owner's machine only (`live/texts.ts`). An editor
+  that saves by itself while `shared` is set writes over the others' letters.
+- Lock (who may change a card) is not Anchor (it does not move).
+- `mbrd://join/` is matched whole in `desktop/argv.mts` and `MbrdShell.java`: any web page can open one.
 
 ## Quality levels are global
 

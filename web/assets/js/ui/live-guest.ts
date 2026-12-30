@@ -25,7 +25,9 @@ import { settleHistory } from './board-path.ts';
 import { setWriter } from '../comments.ts';
 import { setCommentsHeard } from './comments.ts';
 import { hearChat, setChat, setMine } from './talk.ts';
+import { isDesktop } from '../platform/platform.ts';
 import { ask } from './dialog.ts';
+import type { AskOptions } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { NAME_PREF } from './live-host.ts';
 import { canSend, takeCopy } from './live-copy.ts';
@@ -57,6 +59,14 @@ const ENDS: Partial<Record<GuestState, [title: string, body: string]>> = {
   blocked: ['The connection was blocked', 'One of the two networks does not let you reach each other. Another network, or a phone’s hotspot, may.'],
 };
 
+/** The same link in the app, where there is one that takes it (desktop/argv.mts,
+ *  MbrdShell.java). A browser does not say whether mbrd is installed, and does
+ *  nothing when it is not, so the question stays up. */
+function inApp({ room, key }: { room: string, key: string }): Pick<AskOptions, 'keep' | 'aside'> {
+  if (isDesktop() || !/Windows|Android/.test(navigator.userAgent)) return {};
+  return { keep: 'Open in the app', aside: () => { location.href = `mbrd://join/${room}.${key}`; } };
+}
+
 export async function startGuest(vp: Viewport): Promise<void> {
   setLooking(true);
   setTogether(true);
@@ -76,7 +86,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
   const been = (readPref(JOINED_PREF) ?? '').split(' ').filter(Boolean);
   let name = cleanName(readPref(NAME_PREF));
   if (!name || !been.includes(link.room)) {
-    name = cleanName(await ask({ title: 'Join the board', body: 'Your name', go: 'Join', field: { value: name, maxLength: NAME_MAX } }));
+    name = cleanName(await ask({ title: 'Join the board', body: 'Your name', go: 'Join', ...inApp(link), field: { value: name, maxLength: NAME_MAX } }));
     if (!name) { leave(); return; }
     store(NAME_PREF, name);
   }

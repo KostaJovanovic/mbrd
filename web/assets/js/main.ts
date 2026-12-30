@@ -128,7 +128,7 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
-import { initLiveHost, isHosting, leaveHosting } from './ui/live-host.ts';
+import { initLiveHost, isHosting, joinByLink, leaveHosting } from './ui/live-host.ts';
 import { initComments } from './ui/comments.ts';
 import { initTalk } from './ui/talk.ts';
 import { guestCommands, startGuest } from './ui/live-guest.ts';
@@ -225,6 +225,8 @@ const benchView = initBenchView({
  *  (canvas/input.ts holds its keys the same way): leave it, save, or look after the window. */
 const OVER_CLEANING = new Set(['new', 'newWindow', 'open', 'save', 'saveAs', 'stayOnTop', 'clickThrough', 'checkUpdates']);
 bridge?.onCommand(name => {
+  // A link to somebody's shared board, opened in the app.
+  if (name.startsWith('#join=')) { void started.then(() => joinByLink(name), () => joinByLink(name)); return; }
   if (cmds.cleanActive() && !OVER_CLEANING.has(name)) return;
   // SAFETY: runtime typeof check before calling.
   const run = (cmds as Record<string, unknown>)[name];

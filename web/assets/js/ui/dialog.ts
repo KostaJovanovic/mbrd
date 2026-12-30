@@ -27,6 +27,8 @@ export interface AskOptions {
   go?: string;
   cancel?: string;
   keep?: string;
+  /** What `keep` does, with the question left up: it is no answer then. */
+  aside?: () => void;
   field?: AskField | null;
   /** Whether `go` is styled as danger. Defaults to true unless a field is present. */
   danger?: boolean;
@@ -35,8 +37,8 @@ export interface AskOptions {
 }
 
 /** The same, once the defaults have been folded in - nothing is missing here. */
-type AskSettled = Required<Omit<AskOptions, 'field' | 'danger' | 'signal'>>
-  & { field: AskField | null, danger?: boolean, signal?: AbortSignal };
+type AskSettled = Required<Omit<AskOptions, 'field' | 'danger' | 'signal' | 'aside'>>
+  & { field: AskField | null, aside?: () => void, danger?: boolean, signal?: AbortSignal };
 
 const DEFAULTS: Omit<AskSettled, 'danger' | 'signal'> = { title: 'Are you sure?', body: '', go: 'Yes', cancel: 'Cancel', keep: '', field: null };
 
@@ -165,7 +167,7 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
     const pick = (choice: Answer) => () => { answer = choice; close(); };
     go.addEventListener('click', pick('go'), { signal });
     cancel.addEventListener('click', pick('cancel'), { signal });
-    keep.addEventListener('click', pick('keep'), { signal });
+    keep.addEventListener('click', o.aside ?? pick('keep'), { signal });
     o.signal?.addEventListener('abort', close, { signal });
     const tidy = o.field?.tidy;
     if (tidy) field.addEventListener('input', e => {

@@ -1,12 +1,24 @@
 # Multiplayer boards, hosted by the owner's machine
 
-**Status: open.** Stage 1, the three risk tests, passed on 2026-12-30 ("What the risk tests
-found"). **Stage 2 is built** the same day, with Remove and New link from stage 5: `web/assets/js/live/`,
-`ui/live-*.ts`, `introducer/`. Only the link to look is given out. The introducer is not online, so
-hosting shows only at `localhost` (`INTRODUCER` in `live/meet.ts` is empty): run
+**Status: built, not online.** All ten stages were built and tested on 2026-12-30: `web/assets/js/live/`,
+`ui/live-*.ts`, `ui/talk.ts`, `ui/comments.ts`, `ui/editor/together.ts`, `introducer/`. The introducer is not
+online, so hosting shows only at `localhost` (`INTRODUCER` in `live/meet.ts` is empty): run
 `node tools/meet-server.mjs` and open http://localhost:6290/, on a phone after
-`adb reverse tcp:6290 tcp:6290`. Stages 3 to 10 are open. The work is on the branch `multiplayer`, in the folder
+`adb reverse tcp:6290 tcp:6290`. The work is on the branch `multiplayer`, in the folder
 `J:\Projekti\mbrd-multiplayer`. Decided with the maintainer on 2026-12-30.
+
+**What differs from the plan below**
+- The code gives the link to edit, not the one to look.
+- The website opens first, and its name box has Open in the app (`mbrd://join/<room>.<key>`), on Windows and
+  Android. A browser does not say whether the app is there, so the question stays up. The Windows installer
+  registers the link; a portable copy does not, and takes the code.
+- Comment in the right-click menu, the switch, the list and the chat were built without being shown first.
+- A guest who moves cards to another board has no Undo for it.
+- A sticky opened as a document stays one while the board is hosted, even if it would fit a sticky again.
+- On a phone in a document, others see each word when the keyboard has finished it, not each letter.
+
+**Not tested:** Safari, macOS and Linux, and an installed copy opened by the link on Windows (the running app was
+handed the link directly).
 
 Several people on one board at once, with named cursors, everybody able to do everything.
 The owner's machine is the host: it keeps the board and its files, and its copy is the only

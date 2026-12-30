@@ -43,7 +43,7 @@ export function onCommand(fn: (cmd: string) => void): void {
   listen('MbrdShell', 'command', data => {
     if (typeof data !== 'object' || data === null || !('name' in data) || typeof data.name !== 'string') return;
     const { name } = data;
-    const go = () => { fn(name); keyboardSoon(); };
+    const go = () => { fn(name); if (!name.startsWith('#')) keyboardSoon(); };
     void call('MbrdShell', 'focus').then(go, go);
   });
 }

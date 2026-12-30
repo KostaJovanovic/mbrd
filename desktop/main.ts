@@ -20,7 +20,7 @@ import type { Point, Subject, UpdateOffer, WinState } from './chrome/bridge.ts';
 import * as store from './store.ts';
 import * as files from './files.ts';
 import * as boards from './boards.ts';
-import { boardsIn } from './argv.mts';
+import { boardsIn, joinIn } from './argv.mts';
 // Each loads its heavy binary on first use, not at startup.
 import * as ffmpeg from './native/ffmpeg.ts';
 import * as matte from './native/matte.ts';
@@ -42,6 +42,8 @@ let quitting = false;
 
 // Files the OS asked for before a window existed (macOS open-file can precede ready).
 const pending: string[] = [];
+// And a link to a shared board, kept the same way.
+let joining: string | null = null;
 // The start has made its window, so a later one is open-file's to make.
 let started = false;
 
@@ -112,6 +114,7 @@ function main(): void {
     if (argv.includes(FROM_MCP)) return;
     const shell = front();
     if (shell) raise(shell);
+    joining = joinIn(argv) ?? joining;
     handOver(boardsIn(argv, workingDirectory));
   });
 
@@ -168,6 +171,7 @@ function main(): void {
     // Not awaited: leftover .trash- directories are harmless.
     void store.sweepTrash();
     // First launch's own argv (double-click when app was not running).
+    joining = joinIn(process.argv);
     handOver(boardsIn(process.argv, process.cwd()));
     createWindow();
     started = true;
@@ -1149,7 +1153,7 @@ function wireChrome(): void {
 
 // Queue paths and deliver once a window exists.
 function handOver(paths: string[]): void {
-  if (!paths.length) return;
+  if (!paths.length && !joining) return;
   pending.push(...paths);
   void deliver();
 }
@@ -1157,7 +1161,10 @@ function handOver(paths: string[]): void {
 async function deliver(): Promise<void> {
   const shell = front();
   // A window still loading asks again once it has.
-  if (!shell?.loaded || !pending.length) return;
+  if (!shell?.loaded) return;
+  // The page's own command for it (web/assets/js/main.ts), which any window has.
+  if (joining) { shell.board.send('app:command', joining); joining = null; }
+  if (!pending.length) return;
   const paths = pending.splice(0, pending.length);
   try {
     // OS-provided paths are as trusted as dialog results.

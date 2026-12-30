@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { boardsIn } from '../desktop/argv.mts';
+import { boardsIn, joinIn } from '../desktop/argv.mts';
 
 const cwd = resolve('/home/someone/Desktop');
 
@@ -35,4 +35,12 @@ test('flags and other files are not boards', () => {
 // Windows reads a URL with a host as a share (\\host\x.mbrd), which is a path.
 test('a file URL on another host is skipped', { skip: process.platform === 'win32' }, () => {
   assert.deepEqual(boardsIn(['file://remote-host/x.mbrd'], cwd), []);
+});
+
+test('a link to a shared board is taken whole or not at all', () => {
+  const room = 'ab12'.repeat(8), key = 'Ab-_'.repeat(5) + 'xY';
+  assert.equal(joinIn(['mbrd.exe', '--flag', `mbrd://join/${room}.${key}`]), `#join=${room}.${key}`);
+  assert.equal(joinIn([`mbrd://join/${room}.${key}/`]), `#join=${room}.${key}`);
+  for (const bad of [`mbrd://join/${room}`, `mbrd://join/${room}.${key}x`, `mbrd://join/${room}.${key}?a=b`, `mbrd://open/${room}.${key}`, `https://mbrd.app/#join=${room}.${key}`]) assert.equal(joinIn([bad]), null);
+  assert.deepEqual(boardsIn([`mbrd://join/${room}.${key}`], cwd), []);
 });

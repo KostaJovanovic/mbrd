@@ -8,6 +8,7 @@ import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
+import { readJoin } from '../live/guest.ts';
 import { currentBoardId, saveBeforeLeaving, setMayLeave } from '../storage/storage.ts';
 import { copyText, el, formatBytes } from '../util.ts';
 import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code.ts';
@@ -252,12 +253,23 @@ async function joinWithCode() {
     found.abort();
     if (answer === 'none') { body = 'Nobody is hosting with that code now. A new one is made each time.'; continue; }
     if (answer === 'offline') { body = 'There was no answer. Check the connection and try again.'; continue; }
-    if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so you have not left it', 'error'); return; }
-    // Not location.hash: a phone's browser takes that for Back (webBack(), platform.ts) and undoes it.
-    history.replaceState(null, '', homePath() + answer.link);
-    location.reload();
+    await goJoin(answer.link);
     return;
   }
+}
+
+/** To somebody else's board, with this one saved. */
+async function goJoin(link: string): Promise<boolean> {
+  if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so you have not left it', 'error'); return false; }
+  // Not location.hash: a phone's browser takes that for Back (webBack(), platform.ts) and undoes it.
+  history.replaceState(null, '', homePath() + link);
+  location.reload();
+  return true;
+}
+
+/** A link the website handed to the app (page.ts). */
+export async function joinByLink(link: string) {
+  if (readJoin(link) && location.hash !== link) await leaveHosting(() => goJoin(link));
 }
 
 async function newLink(from: Hosting) {
