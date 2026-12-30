@@ -194,6 +194,7 @@ dialog > #live-door {
 .door-list { min-height: 0; overflow: hidden auto; }
 .door-row { display: flex; align-items: center; gap: 8px; padding: 0 14px 14px 18px; }
 .door-name { flex: 1; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.door-name small { display: block; color: var(--ink-3); font-size: var(--t-small); }
 .door-row .ask-row { flex: none; flex-wrap: nowrap; }
 /* A file: what it is called and how big, whole, and the answers under it. */
 .door-row.is-file { flex-wrap: wrap; }

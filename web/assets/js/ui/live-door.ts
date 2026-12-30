@@ -48,7 +48,8 @@ export function initDoor(side: HTMLElement) {
     const line = document.createElement('div'), name = document.createElement('span'), ends = document.createElement('div');
     line.className = 'door-row';
     name.className = 'door-name';
-    name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.looks ? `${who.name} wants to look` : who.name;
+    name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.name;
+    if (who.looks) name.append(Object.assign(document.createElement('small'), { textContent: 'To look' }));
     line.classList.toggle('is-file', !!who.says);
     ends.className = 'ask-row';
     for (const [word, yes] of [['Deny', false], ['Allow', true]] as const) {
