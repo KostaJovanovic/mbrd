@@ -354,8 +354,24 @@ Yjs in `J:\cache\temp\yjs`.
    places in the Feed, which are not sent anyway. 3.6 ms on 489 cards. Changes to the look and the
    settings of an inner board were not tried.
 
-**Not tried yet:** a remote change while a card is being dragged, a phone, Firefox, accents and
-phone keyboards mid-letter, notes, undo, and a real connection between two computers.
+**On the maintainer's Galaxy S10**, the same day, in "mbrd TEST" (`risk-tests/4-phone-*.mjs`, which
+load the build over USB and leave the installed app alone):
+
+- **One change on about 480 cards, 307 of them drawn:** move 4.4 ms (62 today), words of a note
+  1 ms (40), add 6.7 ms (45, worst 12.4 against 67). Zoomed in on a card, a move is 2.5 ms (22).
+  The 4 ms aimed for is missed a little for a move over the whole board, and by more for an add.
+- **Dragging a card with a finger while three others are moved, 58 changes a second in all:** 0 to
+  3 late frames of about 145, as with nobody else there (3 to 9). With `layDelta()` today, 33 to 35.
+  The card stayed under the finger.
+- **Typing with the phone's real keyboard while the PC types in the same document:** same text on
+  both and every phrase whole, in different paragraphs, in one line and in a list. One change
+  took 1.4 ms (worst 3.8). A long file: 1.6 ms at 96 KB, 3.4 ms at 193 KB.
+- That keyboard sent each letter finished, so a change arriving in the middle of a word being
+  composed was not tried. The rule for it stands: what arrives is held back before it reaches the
+  shared text, not only before it is drawn, or the finished word would undo it.
+
+**Not tried yet:** a change to the very card being dragged, Firefox, a keyboard that composes,
+notes, undo, how the shared editor looks on a phone, and a real connection between two computers.
 
 ## How we know it works
 
