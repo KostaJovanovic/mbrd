@@ -22,6 +22,7 @@ import { addFile, getAsset, readText, urlOf } from '../storage/assets.ts';
 import { fileKey, lift } from '../consent.ts';
 import { mountEditor } from './editor/view.ts';
 import { reportCaught } from '../errors.ts';
+import { flushTexts } from '../canvas/shared-text.ts';
 import type { SharedText } from '../canvas/shared-text.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
 import { measureForEdit } from './editor/markdown.ts';
@@ -142,10 +143,10 @@ function saveEdit(s: EditSession): Promise<void> {
   return s.chain;
 }
 
-/** Save the open document now. Called before the page goes, as notes are flushed. */
-export function flushEditor(): Promise<void> {
-  if (!editing) return Promise.resolve();
-  return editing.editor.shared?.flush() ?? saveEdit(editing);
+/** Save the open document now, and what others are writing on this board. Called before the page goes, as notes are flushed. */
+export async function flushEditor(): Promise<void> {
+  if (editing && !editing.editor.shared) await saveEdit(editing);
+  await flushTexts();
 }
 
 /**
@@ -320,6 +321,12 @@ export function initViewer(commands?: ViewerCommands) {
   bus.on('board:load', () => {
     boardGen++;
     closeViewer(true);
+  });
+  // Somebody else can bin the card under whoever writes in it.
+  let gone: EditSession | null = null;
+  bus.on('items', () => {
+    if (!editing?.editor.shared || byId(editing.id)) gone = null;
+    else if (gone !== editing) { gone = editing; toast('This card was taken off the board. Put it back to keep what you write'); }
   });
 }
 
@@ -1244,7 +1251,7 @@ function readOnlyText(item: Item, host: HTMLElement, why = '') {
  * writing it back would change bytes nobody touched.
  */
 async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {}) {
-  const asset = getAsset(item.asset?.hash);
+  let asset = getAsset(item.asset?.hash);
   if (!asset) return void host.append(nothing('That file is not in this board'));
   // Full-window before the first await: growFrom() measures the dialog as soon
   // as it opens, and it should grow into the room the page will have.
@@ -1267,6 +1274,8 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
       waiting.remove();
       return void readOnly('Opened to read. Too large to edit here without asking.');
     }
+    // Others may have written in it while the question was up.
+    asset = getAsset(byId(item.id)?.asset?.hash) ?? asset;
   }
   const read = await asset.blob.arrayBuffer().catch(() => null);
   if (!waiting.isConnected) return;

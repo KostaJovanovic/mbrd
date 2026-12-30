@@ -13,7 +13,7 @@ online, so hosting shows only at `localhost` (`INTRODUCER` in `live/meet.ts` is 
   Android. A browser does not say whether the app is there, so the question stays up. The Windows installer
   registers the link; a portable copy does not, and takes the code.
 - Comment in the right-click menu, the switch, the list and the chat were built without being shown first.
-- A guest who moves cards to another board has no Undo for it.
+- Moving cards to another board has no Undo while hosting, for the owner and guests alike.
 - A sticky opened as a document stays one while the board is hosted, even if it would fit a sticky again.
 - On a phone in a document, others see each word when the keyboard has finished it, not each letter.
 
@@ -119,7 +119,10 @@ are rows of one list, and the host limits how often one browser may ask. The nam
 guest typed: it proves nothing.
 
 Somebody let in once comes back without asking, on the same link, so a dropped connection does
-not call the owner again. After Remove they have to ask again. New link forgets everybody.
+not call the owner again. After Remove they have to ask again. New link shuts out
+everybody who is not on the board then: those who are get the new link over the line they have, and stay.
+Somebody let in to look is asked about again when they come to edit. Of two pages of one guest the newer
+stays, and the older one says so and stops.
 
 **The link to look.** Both links name the same room, each with a `key` of its own, so the host
 knows which one somebody came by, and nobody can turn one into the other. The request says which:
@@ -261,8 +264,9 @@ comments. These are the only things the host takes from them.
 ### Who is who
 
 The guest's browser keeps a random secret. Each host gets only a hash of it mixed with the
-room, so one host cannot pass as a guest at another. A shorter hash goes on the card as
-`meta.by`. No `by` means the owner. The interface never shows it. Clearing the browser makes
+room, so one host cannot pass as a guest at another. A short hash of that and of
+the owner's own secret goes on the card as `meta.by`: everybody reads it, and it must not help anybody
+pose as that person. No `by` means the owner. The interface never shows it. Clearing the browser makes
 somebody new, which was accepted: they ask to come in again.
 
 All rules run on the host, so a changed copy of the app cannot get round them:

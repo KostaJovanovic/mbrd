@@ -5,7 +5,7 @@
 import { toast } from '../notify.ts';
 import {
   board, byId, select, selection, childOf, enterBoard, leaveBoard, newChildBoard, canMakeChild, atTop,
-  boardPath, timelinePlaying, putInNewBoard, moveIntoBoard, moveUpLevel, undoAction,
+  boardPath, timelinePlaying, putInNewBoard, moveIntoBoard, moveUpLevel, undoAction, lastCommand,
 } from '../state.ts';
 import { flushNoteEdit } from '../canvas/notes.ts';
 import { boardThumb } from '../ui/snapshot.ts';
@@ -70,8 +70,8 @@ export function boardCommands(centre: Centre) {
     dropIntoBoard: (ids: readonly string[], cardId: string) => sendInto(ids, cardId),
     moveUpLevel: (id: string) => {
       if (held()) return;
-      const n = moveUpLevel(picked(id));
-      if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} up a level`, '', undoAction());
+      const was = lastCommand(), n = moveUpLevel(picked(id));
+      if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} up a level`, '', undoOf(was));
     },
     canLeaveBoard: () => !atTop(),
     leaveBoard: () => leaveTo(boardPath().length - 1),
@@ -79,10 +79,14 @@ export function boardCommands(centre: Centre) {
   };
 }
 
+/** While other people are on the boards such a move makes no step (setAcross() in state.ts),
+ *  and Undo would be about something else. */
+const undoOf = (was: ReturnType<typeof lastCommand>) => (lastCommand() === was ? undefined : undoAction());
+
 function sendInto(ids: Iterable<string>, cardId: string) {
   if (held()) return;
-  const n = moveIntoBoard(ids, cardId);
-  if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} into ${byId(cardId)?.name || 'the board'}`, '', undoAction());
+  const was = lastCommand(), n = moveIntoBoard(ids, cardId);
+  if (n) toast(`Moved ${n} card${n === 1 ? '' : 's'} into ${byId(cardId)?.name || 'the board'}`, '', undoOf(was));
 }
 
 /** One level at a time, each taking its card's picture; then the browser history

@@ -21,6 +21,7 @@ export function changeOf(was: string, now: string, caret = Infinity): { at: numb
   while (!put && p > caret && p > 0 && was[p - 1] === was[p + gone - 1]) p--;
   // Never between the halves of one character.
   if (p > 0 && /[\uD800-\uDBFF]/.test(now[p - 1] ?? '') && /[\uD800-\uDBFF]/.test(was[p - 1] ?? '')) p--, gone++;
+  if (p + gone > 0 && /[\uDC00-\uDFFF]/.test(was[p + gone] ?? '') && /[\uD800-\uDBFF]/.test(was[p + gone - 1])) gone++;
   return { at: p, gone, text: now.slice(p, p + now.length - was.length + gone) };
 }
 

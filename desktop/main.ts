@@ -681,12 +681,13 @@ function isBoardUrl(url: string): boolean {
 
 /** Ask the board to save and wait, a minute at most (a save waits for a just
  * dropped folder to be read; a silent page must not block a close). False only
- * when the page says its changes did not save. */
-function flushBoard(board: WebContents): Promise<boolean> {
+ * when the page says its changes did not save, 'hosting' when they did and other
+ * people have the board open. */
+function flushBoard(board: WebContents): Promise<boolean | 'hosting'> {
   // A crashed page has nothing to save and never answers.
   if (board.isCrashed()) return Promise.resolve(true);
   return new Promise(resolve => {
-    const done = (saved: boolean) => {
+    const done = (saved: boolean | 'hosting') => {
       clearTimeout(timer);
       ipcMain.removeListener('app:close-now', onFlushed);
       board.removeListener('render-process-gone', onGone);
@@ -694,7 +695,7 @@ function flushBoard(board: WebContents): Promise<boolean> {
     };
     const onGone = () => done(true);
     const onFlushed = (event: IpcMainEvent, saved: unknown) => {
-      if (event.sender === board) done(saved !== false);
+      if (event.sender === board) done(saved === 'hosting' ? saved : saved !== false);
     };
     const timer = setTimeout(() => {
       log('warn', 'the page did not finish flushing in 60s; going on anyway');
@@ -706,14 +707,16 @@ function flushBoard(board: WebContents): Promise<boolean> {
   });
 }
 
-/** Save the board, then whether it may go. Asked only when the save failed. */
+/** Save the board, then whether it may go. Asked only when the save failed, or
+ *  when it puts other people off the board. */
 async function mayLeave({ win, board }: Shell, go: string): Promise<boolean> {
-  if (await flushBoard(board) || win.isDestroyed()) return true;
-  log('warn', 'the last save failed, so the person is asked');
+  const saved = await flushBoard(board);
+  if (saved === true || win.isDestroyed()) return true;
+  if (!saved) log('warn', 'the last save failed, so the person is asked');
   const { response } = await dialog.showMessageBox(win, {
-    type: 'warning',
-    message: 'This board could not be saved',
-    detail: 'Your latest changes will be lost.',
+    type: saved ? 'question' : 'warning',
+    message: saved ? 'Stop hosting?' : 'This board could not be saved',
+    detail: saved ? 'This disconnects everybody on the board.' : 'Your latest changes will be lost.',
     buttons: ['Keep it open', go],
     defaultId: 0,
     cancelId: 0,

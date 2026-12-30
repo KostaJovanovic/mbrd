@@ -71,7 +71,7 @@ export function setDocument({ path }: { path: string | null }): void {
 
 /** A phone does not close, it pauses (MbrdShell.handleOnPause), and may be
  *  killed after. So the flush the desktop runs before a close runs here. */
-export function onClose(fn: (staying: boolean) => Promise<boolean>): void {
+export function onClose(fn: (staying: boolean) => Promise<boolean | 'hosting'>): void {
   listen('MbrdShell', 'pause', () => { void fn(true); });
 }
 

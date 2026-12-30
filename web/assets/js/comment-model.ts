@@ -38,6 +38,9 @@ export const words = (raw: unknown) => str(raw).replace(/\r\n?/g, '\n').replace(
 
 const place = (raw: unknown) => (typeof raw === 'number' && Number.isFinite(raw) ? raw : 0);
 
+/** When something was said: a time a Date can hold, or 0. */
+export const moment = (raw: unknown) => { const at = Number(raw); return at > 0 && at <= 8.64e15 ? at : 0; };
+
 /** Conversations off a file or another machine. One whose card is not among `ids` is dropped. */
 export function normalizeComments(raw: unknown, ids: ReadonlySet<string>): Thread[] {
   const seen = new Set<string>(), out: Thread[] = [];
@@ -56,7 +59,7 @@ export function normalizeThread(raw: unknown): Thread | null {
   const said = raw.said.slice(0, MAX_SAID).flatMap((s: unknown): Said[] => {
     const text = isRecord(s) ? words(s.text) : '';
     if (!isRecord(s) || !text || !ID.test(str(s.id))) return [];
-    return [{ id: str(s.id), by: str(s.by).slice(0, 32), name: str(s.name).slice(0, 32), color: COLOR.test(str(s.color)) ? str(s.color) : '#6b6b6b', at: Number(s.at) || 0, text }];
+    return [{ id: str(s.id), by: str(s.by).slice(0, 32), name: str(s.name).slice(0, 32), color: COLOR.test(str(s.color)) ? str(s.color) : '#6b6b6b', at: moment(s.at), text }];
   });
   if (!said.length) return null;
   const on = str(raw.on);

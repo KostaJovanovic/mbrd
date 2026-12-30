@@ -452,10 +452,13 @@ function flushOthers(live?: Snap) {
   const delta = diff(synced, after);
   if (!delta) return;
   synced = after;
-  steps.splice(at);
+  // The steps ahead of a trip back are kept, as recordStep() keeps them.
+  const ahead = steps.splice(at);
+  ahead.splice(0, undone);
   undone = 0;
   for (const key of checkpoints.keys()) if (key > at) checkpoints.delete(key);
   place(label, delta, null, after);
+  if (ahead.length) layAhead(ahead, after);
   forgetBytes();
 }
 
@@ -687,6 +690,18 @@ function layAhead(ahead: Step[], from: Snap) {
     if (steps.length % CHECKPOINT_EVERY === 0) checkpoints.set(steps.length, copySnap(snap));
   }
   forgetBytes();
+}
+
+/** The steps of a stored history that lie ahead of its marker, each against the
+ *  board (`from`) somebody has changed since (live/levels.ts). */
+export function aheadOf(from: Snap, ahead: readonly unknown[]): unknown[] {
+  const snap = copySnap(from);
+  return ahead.filter(isRecord).map(step => {
+    try {
+      // SAFETY: adoptTimeline()'s own shape; one that is not throws, and is kept as it is.
+      return { ...step, delta: layOnto(snap, step.delta as Delta, true) };
+    } catch { return step; }
+  });
 }
 
 /** A snapshot that shares no container with `snap`. The text inside is immutable. */

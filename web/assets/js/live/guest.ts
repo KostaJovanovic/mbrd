@@ -9,10 +9,11 @@ import type { CommentOp, Said } from '../comment-model.ts';
 import { layThread } from '../comments.ts';
 import { bus, board, childOf, enterBoard, historyState, leaveBoard, selection } from '../state.ts';
 import { setApart } from '../history.ts';
+import { setPeopleIn } from '../trash.ts';
 import { boardPath, childDoc, putChild, putTop, subtreeOf } from '../board-tree.ts';
 import type { Delta } from '../timeline.ts';
 import { cardlessHashes, isRecord, itemHashes, str } from '../util.ts';
-import { getAsset, putAsset, putWhole } from '../storage/assets.ts';
+import { getAsset, holding, putAsset, putWhole, settled } from '../storage/assets.ts';
 import { seal, unseal } from './crypt.ts';
 import { isItself, itself } from './files.ts';
 import { here, startFeed } from './feed.ts';
@@ -22,7 +23,9 @@ import { setTextShare } from '../canvas/shared-text.ts';
 import { startTexts } from './texts.ts';
 import type { Texts } from './texts.ts';
 import { loadYjs } from './yjs.ts';
-import { layAgain, layBoard, layBoards, seeLive } from './lay.ts';
+import { layAgain, layBoard, layBoards, layEdit, seeLive } from './lay.ts';
+import { arrival, startLeft } from './left.ts';
+import type { Unseen } from './left.ts';
 import { connect } from './link.ts';
 import type { Link, Pairing } from './link.ts';
 import { openDoor } from './meet.ts';
@@ -40,7 +43,8 @@ export type GuestState =
   | 'lost' | 'ended'
   /** Two connections in a row did not open. */
   | 'blocked'
-  | 'refused' | 'old' | 'removed';
+  /** `full`: there is no room now. `twice`: a newer page of this guest's has the board. */
+  | 'refused' | 'full' | 'old' | 'removed' | 'twice';
 
 export type GuestEvents = {
   state(state: GuestState): void,
@@ -49,6 +53,8 @@ export type GuestEvents = {
   people(people: Person[], you: string): void,
   /** What the link lets this guest do, and what their cards are tagged with. */
   role(role: Role, by: string): void,
+  /** The owner made a new link, and this is theirs of it: answers who they are there. */
+  link(room: string, key: string): Promise<string>,
   /** The owner took none of a change, or not all of it. */
   refused(): void,
   /** A big file waits for the owner; then what they said. */
@@ -73,11 +79,13 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   let door: Door | null = null, pairing: Pairing | null = null, link: Link | null = null;
   let over = false, seen = false, failures = 0, knocking = 0, you = '', role: Role = 'look';
   let feed: Feed | null = null;
+  /** This page among this guest's own: the newest has the board. */
+  const tab = Date.now() + Math.random();
 
   // What this guest did that the owner has not answered yet, by its number.
-  const pending = new Map<number, string[]>();
+  const pending = new Map<number, { keys: string[], at?: string, delta?: Delta }>(), left = startLeft();
   let n = 0, label = '';
-  const keep = () => new Set([...pending.values()].flat());
+  const keep = () => new Set([...pending.values()].flatMap(p => p.keys));
   const say = (said: GuestSays) => link?.say(said);
   /** Boards inside that the owner has, or has been sent. */
   const known = new Set<string>();
@@ -90,15 +98,15 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     for (const [id, doc] of Object.entries(subtreeOf(made))) if (!known.has(id) && !doc.stub) { known.add(id); say({ t: 'child', id, doc }); }
   };
   // Cards with a big file nobody else sees yet, by their id, and the files allowed.
-  const waiting = new Map<string, string>(), allowed = new Set<string>();
+  const waiting = new Map<string, Unseen & { hash: string }>(), allowed = new Set<string>();
   const bigOf = (text: string | null) => itemHashes(cardOf(text)).find(hash => (getAsset(hash)?.size ?? 0) > BIG_FILE && !allowed.has(hash));
   /** What of a change may be said now: a card with a big file is kept back whole. */
-  const sayable = (delta: Delta): Delta | null => {
+  const sayable = (at: string, delta: Delta): Delta | null => {
     for (const [id, from, to] of changesOf(delta, 'items')) {
       const hash = from === null || waiting.has(id) ? bigOf(to) : undefined;
       if (!hash || !to) { if (!to) waiting.delete(id); continue; }
-      const asked = [...waiting.values()].includes(hash), a = getAsset(hash)!;
-      waiting.set(id, hash);
+      const asked = [...waiting.values()].some(w => w.hash === hash), a = getAsset(hash)!;
+      waiting.set(id, { hash, at, items: to, desktop: waiting.get(id)?.desktop ?? null });
       if (asked) continue;
       say({ t: 'big', hash, name: a.name, size: a.size });
       on.big(a.name, 'asked');
@@ -108,37 +116,41 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     for (const section of ['items', 'desktop'] as const) {
       const part = delta[section];
       if (!part) continue;
+      // As it is now, for when the owner has said yes.
+      for (const [id, , to] of changesOf(delta, section)) { const w = waiting.get(id); if (w && to) w[section] = to; }
       const changed = Object.fromEntries(Object.entries(part.changed).filter(([id]) => !waiting.has(id)));
       if (Object.keys(changed).length) out[section] = { ...part, changed }; else delete out[section];
     }
     return Object.keys(out).length ? out : null;
   };
   const answered = (hash: string, yes: boolean) => {
-    const ids = [...waiting].filter(([, h]) => h === hash).map(([id]) => id), name = getAsset(hash)?.name ?? '';
-    for (const id of ids) waiting.delete(id);
-    const live = ids.filter(id => seeLive('items', id));
+    feed?.now();
+    const cards = [...waiting].filter(([, w]) => w.hash === hash), name = getAsset(hash)?.name ?? '';
+    for (const [id] of cards) waiting.delete(id);
     if (yes) {
       allowed.add(hash);
-      const both = (section: 'items' | 'desktop') => ({ changed: Object.fromEntries(live.map((id): [string, [null, string | null]] => [id, [null, seeLive(section, id)]])) });
-      if (live.length) tellEdit(here(), { items: both('items'), desktop: both('desktop') });
+      // On whichever board each is, which this guest may have left since.
+      for (const [id, card] of cards) tellEdit(card.at, arrival(id, card));
     } else {
+      const live = cards.map(([id]) => id).filter(id => seeLive('items', id));
       feed?.lay({ items: { changed: Object.fromEntries(live.map((id): [string, [string | null, null]] => [id, [seeLive('items', id), null]])) } });
     }
     on.big(name, yes ? 'yes' : 'no');
   };
 
   const tellEdit = (at: string, all: Delta) => {
-    const delta = sayable(all);
+    const delta = sayable(at, all);
     if (!delta) return;
     bear(delta);
-    pending.set(++n, keysOf(delta));
+    pending.set(++n, { keys: keysOf(delta), at, delta });
     say({ t: 'edit', n, at, delta, ...(label ? { label } : null) });
     label = '';
   };
   // Messages of this guest's that the owner has not answered, by their id.
-  const unheard = new Map<string, { thread: string, said: Said }>();
+  const unheard = new Map<string, { at: string, op: CommentOp, thread: string, said: Said }>();
   // Texts open together. Nothing of one is written on its card from here.
   let texts: Texts | null = null, everyone: Person[] = [];
+  setPeopleIn(card => everyone.some(p => p.at !== '' && p.at === childOf(card)));
   loadYjs().then(Y => {
     if (over) return;
     texts = startTexts(Y, { say, people: () => everyone, me: () => you });
@@ -156,7 +168,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       },
       look(at, doc) {
         if (role !== 'edit') return;
-        pending.set(++n, ['look']);
+        pending.set(++n, { keys: ['look'] });
         say({ t: 'look', n, at, doc });
       },
       boards() { /* the owner tells of those */ },
@@ -165,10 +177,34 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   };
   /** Boards still to go into, one after another, after the line was down. */
   let back: string[] = [];
+  /** The line is back, and the owner's board comes in place of this one: what they have
+   *  not answered is laid on it after (settleIn()), and big files are asked about again. */
+  const keepBack = () => {
+    for (const { at, delta } of pending.values()) if (at !== undefined && delta) left.keep(at, delta);
+    for (const [id, card] of waiting) left.keep(card.at, arrival(id, card));
+    left.keepHeld();
+    pending.clear();
+    waiting.clear();
+    allowed.clear();
+    known.clear();
+  };
+  /** The board that has come is on screen, and is followed from here. */
+  const settleIn = (anew: boolean) => {
+    // Cards still waiting for the owner's yes, which their copy has not got.
+    for (const [id, card] of waiting) if (card.at === here() && !seeLive('items', id)) layEdit(arrival(id, card));
+    follow();
+    if (role === 'edit') left.replay();
+    if (!anew) return;
+    feed?.now();
+    for (const { at, op } of unheard.values()) say({ t: 'comment', at, op });
+  };
   /** A board of the file is here whole: go to it, up or down. */
   const arrive = (to: string, doc: Record<string, unknown>) => {
+    const anew = fresh;
+    if (!fresh) feed?.now();
     feed?.pause();
     landGlides();
+    if (fresh) keepBack();
     const path = boardPath(), faces = isRecord(doc.boards) ? doc.boards : {};
     for (const id of Object.keys(faces)) known.add(id);
     // The line is back, and somebody writes: the board changes under them, and is not loaded again.
@@ -182,12 +218,10 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       staying = false;
       if (to === here()) {
         fresh = false;
-        pending.clear();
-        waiting.clear();
         feed.layOver(doc);
         layBoards(faces);
         texts?.again();
-        follow();
+        settleIn(anew);
         on.board(false);
         set('in');
         return;
@@ -199,7 +233,6 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       back = fresh ? path : [];
       fresh = false;
       pending.clear();
-      waiting.clear();
       layBoard(doc);
       texts?.again();
     } else {
@@ -208,7 +241,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       if (!to || path.includes(to)) while (here() !== to && leaveBoard());
       else enterBoard(to);
     }
-    follow();
+    settleIn(anew);
     const first = !seen;
     seen = true;
     on.board(first);
@@ -216,7 +249,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     const next = back.shift();
     if (next && childDoc(next)) say({ t: 'at', to: next }); else back = [];
   };
-  let fresh = true, staying = false;
+  let fresh = true, staying = false, going = 0;
 
   const set = (state: GuestState) => { if (!over) on.state(state); };
   const finish = (state: GuestState) => { set(state); stop(); };
@@ -225,7 +258,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
   const tell = (note: Note) => { telling = telling.then(async () => door?.send(await seal(key, room, 'in', note))); };
   const knock = () => {
     clearTimeout(knocking);
-    tell({ t: 'knock', v: LIVE_VERSION, who, name });
+    tell({ t: 'knock', v: LIVE_VERSION, who, name, tab });
     // A note can fall between two connections of the owner's; the same knock twice is one.
     knocking = window.setTimeout(() => { if (!pairing && !link && !knocked) knock(); }, KNOCK_AGAIN_MS);
   };
@@ -233,10 +266,10 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
 
   const lost = (state: GuestState) => {
     link = null; pairing = null; knocked = false;
-    unheard.clear();
     for (const hash of [...wanted.keys()]) settle(hash, false);
     for (const go of copied.splice(0)) go(null);
     if (over) return;
+    texts?.down();
     set(state);
     enter();
   };
@@ -276,7 +309,8 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
           const note = await unseal(key, room, 'out', sealed);
           if (!note || over || link) return;
           if (note.t === 'wait') { knocked = true; set(seen ? 'lost' : 'asked'); }
-          else if (note.t === 'no') finish('refused');
+          else if (note.t === 'no') finish(note.full === true ? 'full' : 'refused');
+          else if (note.t === 'twice') finish('twice');
           else if (note.t === 'old') finish('old');
           else if (note.t === 'come') { if (!seen) set('coming'); pair(); }
           else pairing?.take(note);
@@ -301,10 +335,11 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       case 'text': texts?.heard(said); break;
       case 'board': if (isRecord(said.doc)) arrive(str(said.at), said.doc); break;
       // One for the board just left is not missed: it is sent whole on the way back.
-      case 'edit': if (said.at === here() && isRecord(said.delta)) feed?.lay(said.delta, keep()); break;
+      case 'edit': if (said.at === here() && isRecord(said.delta)) feed?.lay(said.delta, keep); break;
       case 'ack': {
         for (const one of pending.keys()) if (one <= Number(said.n)) pending.delete(one);
-        if (isRecord(said.fix)) feed?.lay(said.fix, keep());
+        // One for a board left since comes whole on the way back.
+        if (said.at === here() && isRecord(said.fix)) feed?.lay(said.fix, keep);
         if (said.no) on.refused();
         break;
       }
@@ -332,7 +367,13 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         if (said.at === here()) { board.comments = normalizeComments(said.list, new Set([...board.items, ...board.trash.map(t => t.item)].map(it => it.id))); bus.emit('comments'); }
         break;
       case 'chat': on.chat(readLines(said.lines)); break;
+      case 'link': {
+        const next = readJoin(`#join=${str(said.room)}.${str(said.key)}`);
+        if (next) void on.link(next.room, next.key).then(mine => { ({ room, key } = next); who = mine; say({ t: 'me', who }); });
+        break;
+      }
       case 'out': finish('removed'); break;
+      case 'twice': finish('twice'); break;
       case 'end': { const was = link; was?.close(); lost('ended'); break; }
       default: break;
     }
@@ -375,7 +416,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     bus.on('commented', (op: CommentOp) => {
       if ('said' in op && typeof op.said !== 'string') {
         const { id } = op.said, now = board.comments.find(t => t.id === op.id)?.said.find(s => s.id === id);
-        if (now) unheard.set(id, { thread: op.id, said: now });
+        if (now) unheard.set(id, { at: here(), op, thread: op.id, said: now });
       }
       say({ t: 'comment', at: here(), op });
     }),
@@ -388,6 +429,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     feed?.now();
     over = true;
     feed?.stop();
+    setPeopleIn(null);
     setTextShare(null);
     texts?.stop();
     for (const off of offs) off();
@@ -405,7 +447,12 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     /** Whether the owner hears it now. */
     chat(id: string, text: string): boolean { say({ t: 'chat', id, text }); return !!link; },
     /** Into another board of the file, or out: it is on screen once it has come. */
-    go(to: string) { if (link && to !== here()) { feed?.now(); say({ t: 'at', to }); } },
+    async go(to: string) {
+      const mine = ++going;
+      // Photos still being read are told of only from their own board.
+      if (holding()) await settled();
+      if (link && going === mine && to !== here()) { feed?.now(); say({ t: 'at', to }); }
+    },
     /** Whether a file itself is here, and not only a smaller copy of it. */
     has: (hash: string) => !!getAsset(hash) && !small.has(hash),
     /** Files themselves, asked of the owner. Answers how many did not come. */

@@ -29,7 +29,7 @@ test('Ctrl+R and View > Reload save the board before they reload it', () => {
   assert.match(main, /case 'reload': reloadBoard\(shell\)/);
 });
 
-test('a close asks only when the page says its last save failed', async () => {
+test('a close asks only when the page says its last save failed, or that it is hosting',async () => {
   const source = [/function flushBoard\([\s\S]*?\n\}/, /async function mayLeave\([\s\S]*?\n\}/, /function holdCloseForFlush\([\s\S]*?\n\}/]
     .map(part => part.exec(main)?.[0] ?? assert.fail(`no ${part}`)).join('\n');
   // `page` answers the flush; `person` is the button pressed.
@@ -60,6 +60,9 @@ test('a close asks only when the page says its last save failed', async () => {
   assert.deepEqual(plain(await close({ page: says(true) })), { asked: 0, closed: 1 });
   assert.deepEqual(plain(await close({ page: says(false), person: 1 })), { asked: 1, closed: 1 });
   assert.deepEqual(plain(await close({ page: says(false), person: 0 })), { asked: 1, closed: 0 });
+  // Saved, and other people have it open.
+  assert.deepEqual(plain(await close({ page: says('hosting'), person: 0 })), { asked: 1, closed: 0 });
+  assert.deepEqual(plain(await close({ page: says('hosting'), person: 1 })), { asked: 1, closed: 1 });
   assert.deepEqual(plain(await close({ page: () => {}, crashed: true })), { asked: 0, closed: 1 });
   assert.deepEqual(plain(await close({ page: (_ipc, board) => board.emit('render-process-gone') })), { asked: 0, closed: 1 });
 });

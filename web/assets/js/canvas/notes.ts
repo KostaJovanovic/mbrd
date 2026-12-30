@@ -476,7 +476,7 @@ export function editNote(
       ? [[s.anchorNode, s.anchorOffset], [s.focusNode, s.focusOffset]] : [];
     const { lines, canon, at } = scan(wrap, points, lastStyle);
     const sel = points.length && at[0] >= 0 && at[1] >= 0
-      ? { start: Math.min(at[0], at[1]), end: Math.max(at[0], at[1]) } : null;
+      ? { start: Math.min(at[0], at[1]), end: Math.max(at[0], at[1]), back: at[1] < at[0] } : null;
     return { lines, canon, sel };
   };
 
@@ -610,7 +610,7 @@ export function editNote(
    * mid-word in an IME, and not for an old note merely opened over the limit.
    */
   const outgrown = () => {
-    // Not under somebody else who is writing in it: once everybody has left (finish()).
+    // Not under somebody else who is writing in it: once everybody has left (live/host.ts).
     if (!overflow || composing || done || shared) return;
     const { lines, sel } = read();
     if (linesLength(lines) <= NOTE_SHEET_MAX || linesMarkdown(lines) === openedAs) return;
@@ -908,21 +908,22 @@ export function editNote(
   }
   /**
    * Leaving a note that is open on other machines too. The owner's machine has
-   * put it on the card letter by letter. Written here alone, it is one edit of
-   * this person's after all, from what it said when opened: true, and finish() goes on.
+   * put it on the card letter by letter, and makes a document of one too long.
+   * Written here alone, it is one edit of this person's after all, from what it
+   * said when opened: true, and finish() goes on.
    */
   function finishShared(line: SharedText, lines: NoteLines, discard: boolean): boolean {
     line.edit(linesFlat(lines, align), Infinity);
-    const sole = !line.along, last = !line.others;
-    const now = line.close(discard);
-    const it = byId(id);
+    const it = byId(id), long = linesLength(lines) > NOTE_SHEET_MAX && !linkURL(lines.map(l => l.map(r => r.text).join('')).join('\n'));
+    // A file takes a moment to make, and this page may be closing: not for a guest's to do.
+    const sole = !line.along && (discard || !long);
+    const now = line.close(discard, sole && !!it);
     if (sole && it) {
       it.meta = { ...it.meta, text: wasOn.text, ...(wasOn.rich ? { rich: wasOn.rich } : null) };
       if (!wasOn.rich) delete it.meta.rich;
       it.name = wasOn.name;
       return true;
     }
-    if (last && !discard && now.text.length > NOTE_SHEET_MAX) return true;
     endTyping(id);
     growNote(id);
     onDone?.(discard ? null : now.text, false);
@@ -1000,7 +1001,8 @@ export function editNote(
       const { sel } = read();
       align = flatAlign(now);
       render(flatLines(now));
-      if (sel) place(at ?? move(sel.start), at ?? move(sel.end));
+      // The end being dragged, or moved with Shift, stays that end.
+      if (sel) place(at ?? move(sel.back ? sel.end : sel.start), at ?? move(sel.back ? sel.start : sel.end));
       syncKinds(); growNote(id); refreshCount(); reflectNow(); placeToolbar();
     },
     carets(list) { theirs = list; paintTheirs(); },

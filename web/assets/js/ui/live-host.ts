@@ -8,7 +8,6 @@ import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
 import { readPref, readPrefJSON, writePref } from '../prefs.ts';
 import { isDesktop } from '../platform/platform.ts';
-import { readJoin } from '../live/guest.ts';
 import { currentBoardId, saveBeforeLeaving, setMayLeave } from '../storage/storage.ts';
 import { copyText, el, formatBytes } from '../util.ts';
 import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code.ts';
@@ -16,6 +15,8 @@ import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
 import { canMeet } from '../live/meet.ts';
 import { cleanName, NAME_MAX, PEOPLE_COLORS } from '../live/protocol.ts';
+import { flushNoteEdit } from '../canvas/notes.ts';
+import { noteDraft } from '../import/drop.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { setWriter } from '../comments.ts';
 import { ask } from './dialog.ts';
@@ -26,6 +27,7 @@ import { initPeople } from './live-people.ts';
 import { justDismissed } from './menu.ts';
 import { hearChat, setChat, setMine } from './talk.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
+import { flushEditor } from './viewer.ts';
 
 /** The name other people see, a guest's and an owner's alike. */
 export const NAME_PREF = 'mbrd.live-name';
@@ -100,6 +102,9 @@ async function mayLeave(): Promise<boolean> {
 /** Agreed to already, so the browser is not to ask it again. */
 let agreed = false;
 
+/** The page going away now would end hosting unasked: what the desktop's shell asks about. */
+export const leavingEndsHosting = () => !!hosting && !agreed;
+
 /** Something that ends in this page going away, asked about first. */
 export async function leaveHosting(go: () => Promise<boolean>): Promise<boolean> {
   if (!(await mayLeave())) return false;
@@ -159,20 +164,22 @@ async function begin() {
   const keys = readKeys(readPrefJSON(keysPref(id)));
   keep(keys);
   hosting = await startHost(name, keys, {
-    ask: question,
+    ask: (who, signal, role) => question(who, signal, { looks: role === 'look' }),
     changed: paint,
     pointer: at => pointers.at(at),
     chat: hearChat,
     big: (who, file, size, signal) => question(who.name, signal, { color: who.color, says: `${file}, ${formatBytes(size)}` }),
     worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
     picked: (who, ids) => pointers.picked(who, ids),
+    page: noteDraft,
     keep,
     replaced: () => stopHosting('Hosted from somewhere else now'),
   });
   const mine = hosting;
   freshCode(mine);
   const still = sendPointer(vp, mine.point), awake = stayAwake();
-  // Not in the apps, where it would keep the window from closing and say nothing.
+  // Not in the apps, where it would keep the window from closing and say nothing:
+  // the desktop's shell asks (mayLeave() in desktop/main.ts).
   if (!isDesktop()) addEventListener('beforeunload', guardClose);
   quiet = () => { still(); awake(); removeEventListener('beforeunload', guardClose); };
   setTogether(true);
@@ -260,6 +267,8 @@ async function joinWithCode() {
 
 /** To somebody else's board, with this one saved. */
 async function goJoin(link: string): Promise<boolean> {
+  flushNoteEdit();
+  await flushEditor();
   if (!(await saveBeforeLeaving())) { toast('This board could not be saved, so it stays open', 'error'); return false; }
   // Not location.hash: a phone's browser takes that for Back (webBack(), platform.ts) and undoes it.
   history.replaceState(null, '', homePath() + link);
@@ -267,9 +276,10 @@ async function goJoin(link: string): Promise<boolean> {
   return true;
 }
 
-/** A link the website handed to the app (page.ts). */
+/** A link the website handed to the app (page.ts), or pasted over the address of an
+ *  open board. The page it opens says so when it is a broken one. */
 export async function joinByLink(link: string) {
-  if (readJoin(link) && location.hash !== link) await leaveHosting(() => goJoin(link));
+  if (location.hash !== link) await leaveHosting(() => goJoin(link));
 }
 
 async function newLink(from: Hosting) {
@@ -293,7 +303,7 @@ async function newLink(from: Hosting) {
 /** Whoever is asking to come in, or to add a big file, in the order they came (live-door.ts). */
 let asking: Asking[] = [];
 
-function question(name: string, signal: AbortSignal, more: Pick<Asking, 'color' | 'says'> = {}): Promise<boolean> {
+function question(name: string, signal: AbortSignal, more: Pick<Asking, 'color' | 'says' | 'looks'> = {}): Promise<boolean> {
   return new Promise(settle => {
     const gone = () => who.answer(false);
     const who: Asking = {

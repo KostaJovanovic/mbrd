@@ -132,9 +132,10 @@ export interface OpenedFile {
 /** Close/quit and file-open events. Plan §4 *lifecycle*. */
 export interface LifecyclePort {
   /** Register a flush to run before the app goes away. The desktop awaits it,
-   *  and asks before closing when it answers false: the board is not saved.
+   *  and asks before closing when it answers false, the board is not saved, or
+   *  'hosting', it is saved and open to other people.
    *  `staying`: only put in the background, so nothing on screen may close. */
-  onCloseRequested(fn: (staying?: boolean) => Promise<boolean>): void;
+  onCloseRequested(fn: (staying?: boolean) => Promise<boolean | 'hosting'>): void;
   /** A shell only: files opened via argv, double-click, a second launch, or
    *  Android's "Open with" and "Share to". */
   onOpenFiles(fn: (files: OpenedFile[]) => void): void;

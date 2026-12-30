@@ -124,7 +124,7 @@
   }
 
   /* Under the view controls, as upright. */
-  :is(#people, #live-side, #chat-btn) { --people-y: calc(var(--side-y) + var(--chrome-button-h) + 8px); --people-x: var(--side-r); }
+  :is(#people, #live-side, #chat-btn, dialog > #live-door) { --people-y: calc(var(--side-y) + var(--chrome-button-h) + 8px); --people-x: var(--side-r); }
   /* In the Feed under Find, which has that place. */
   #mobile-find-btn:not([hidden]) ~ :is(#people, #live-side, #chat-btn) { --people-y: calc(var(--side-y) + 2 * (var(--chrome-button-h) + 8px)); --people-x: var(--side-r); }
 

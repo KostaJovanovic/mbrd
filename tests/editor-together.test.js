@@ -81,6 +81,13 @@ test('the file keeps its own way of writing marks, letter by letter', () => {
   assert.equal(now.split('\n')[2], 'Gloves, *two* pairs of wool, and only **one** hat or two.');
 });
 
+test('a screenplay’s mark typed before its words is one line, not two', () => {
+  for (const mark of ['@', '>', '!', '#', '~', '=']) {
+    const now = `Hi.\n\n${mark}A\n`;
+    assert.equal(laidOut(take(withRoom(open(`Hi.\n\n${mark}\n`, 'screen')), now, 'screen', null).doc, 'screen').text, now);
+  }
+});
+
 test('any change of anybody’s leaves the page writing the same text', () => {
   for (const [text, sort] of [[MD, 'markdown'], [FOUNTAIN, 'screen'], [PLAIN, 'plain']]) for (let seed = 1; seed <= 60; seed++) {
     const rnd = mulberry32(seed);

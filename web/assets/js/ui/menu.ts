@@ -59,7 +59,7 @@ export type MenuEntry = {
   /** columns of plain rows, side by side - the font menus' */
   cols?: MenuEntry[][];
   /** a person: a circle and a name, read and not pressed but for `ends` (ui/live-people.ts) */
-  face?: { name: string, color: string };
+  face?: { id: string, name: string, color: string };
   ends?: MenuEntry[];
   action?: () => void;
 };
@@ -1445,7 +1445,7 @@ function subMenu(sub: MenuEntry[], parent: MenuEntry[]): MenuEntry[] {
 /** Append inside the topmost modal (top layer beats z-index) or the body.
  * Fixes: panel visible over backdrop, focus allowed inside modal, focusout
  * guard sees the menu as inside the dialog. */
-function panelHost(): HTMLElement {
+export function panelHost(): HTMLElement {
   const open = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
   // Last opened = topmost; document order is the best proxy.
   for (let i = open.length - 1; i >= 0; i--) {
@@ -1551,9 +1551,10 @@ function fillPanel(panel: HTMLElement, entries: MenuEntry[]) {
 }
 
 /** Somebody's row: the row is read, and its buttons are what can be done about them. */
-function personRow(entry: MenuEntry, face: { name: string, color: string }, entries: MenuEntry[], panel: HTMLElement) {
+function personRow(entry: MenuEntry, face: { id: string, name: string, color: string }, entries: MenuEntry[], panel: HTMLElement) {
   const row = document.createElement('div'), name = document.createElement('span');
   row.className = 'ctx-person';
+  row.dataset.who = whoIn(entry);
   name.textContent = entry.label ?? face.name;
   row.append(circle(face), name);
   if (entry.accel) {
@@ -1568,6 +1569,29 @@ function personRow(entry: MenuEntry, face: { name: string, color: string }, entr
     row.append(btn);
   }
   return row;
+}
+
+const whoIn = (e: MenuEntry) => JSON.stringify([e.face, e.label, e.accel, e.ends?.length]);
+
+/**
+ * The people in the open menu as they are now, every other row left alone: a menu
+ * built again would take the row from under a press and the keyboard. False when
+ * the rows under them are not the same ones.
+ */
+export function putPeople(entries: MenuEntry[]): boolean {
+  const panel = node, box = panel?.querySelector('.ctx-rows');
+  const had = [...box?.querySelectorAll<HTMLElement>('.ctx-person') ?? []];
+  // A page under it is open, with nobody on it.
+  if (!panel || !box || !had.length) return true;
+  const rest = entries.filter(e => !e.face && !e.sep && !e.hidden).map(e => e.label);
+  if (rest.join('\n') !== [...box.querySelectorAll(':scope > .ctx-item')].map(row => row.textContent).join('\n')) return false;
+  const held = panel.contains(document.activeElement);
+  const want = entries.filter(e => e.face).map(e => had.find(row => row.dataset.who === whoIn(e)) ?? personRow(e, e.face!, entries, panel));
+  for (const row of had) if (!want.includes(row)) row.remove();
+  let at = box.firstElementChild;
+  for (const row of want) if (row === at) at = at.nextElementSibling; else box.insertBefore(row, at);
+  if (held && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+  return true;
 }
 
 /** A person's circle, here and in the bar of people (ui/live-people.ts). */

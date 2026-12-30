@@ -13,7 +13,7 @@ import type { Delta, Snap } from '../timeline.ts';
 import type { Item } from '../board-model.ts';
 import type { BoardDoc } from '../board-tree.ts';
 import { heldPreview } from '../storage/assets.ts';
-import { headed, holdGlides, letGlide } from './glide.ts';
+import { headed, holdGlides, landGlides, letGlide } from './glide.ts';
 import { layEdit, layLook, seeLive } from './lay.ts';
 import { changesOf } from './patch.ts';
 
@@ -156,7 +156,8 @@ export function startFeed(say: FeedEvents) {
     bus.on('geom', few), bus.on('item', id => few([id])),
     ...(['items', 'connections', 'board', 'settings', 'layout', 'trash'] as const).map(evt => bus.on(evt, all)),
     // What is waiting belongs to the level being left.
-    bus.on('level:leave', () => { if (!paused) now(); }),
+    // And it is kept with every card where it is going, not on its way there.
+    bus.on('level:leave', () => { landGlides(); if (!paused) now(); }),
     bus.on('board:load', () => { if (here() !== at) from(); }),
   ];
 
@@ -181,14 +182,15 @@ export function startFeed(say: FeedEvents) {
   return {
     now,
     /** Somebody else's change, on the board on screen. `who` did it, for the history,
-     *  and `label` is what it was, once it is whole. */
-    lay(delta: Delta, keep?: ReadonlySet<string>, who = '', label = '') {
+     *  and `label` is what it was, once it is whole. `keep` is asked for once what was
+     *  waiting here is said, as that is among it. */
+    lay(delta: Delta, keep?: () => ReadonlySet<string>, who = '', label = '') {
       if (timer) { wholeAt = whole ? 0 : wholeAt; tick(); }
       laying = true;
       try {
         const seen = holdGlides();
         if (who) othersDid(`${who}: Edit`);
-        const moved = layEdit(delta, keep);
+        const moved = layEdit(delta, keep?.());
         if (who && label) othersDone(`${who}: ${label}`);
         learn(delta);
         letGlide(seen, moved);

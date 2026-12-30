@@ -193,12 +193,21 @@ export function docsHashes(docs: Docs): string[] {
   return out;
 }
 
+/** Whether `id`, or a board anywhere under it, is only a face: one this person has not
+ *  opened on somebody else's board (live/feed.ts). */
+function hasFace(id: string, from: Docs | null, seen = new Set<string>()): boolean {
+  const doc = from?.[id] ?? children.get(id);
+  if (!doc || seen.has(id)) return false;
+  seen.add(id);
+  return !!doc.stub || childIdsOf(doc).some(under => hasFace(under, from, seen));
+}
+
 /** Copy child `id` and all under it, with new ids, from `from` or else the tree.
- *  Null when missing or the file is full. */
+ *  Null when missing or the file is full, or not all of it is here: then the owner's
+ *  machine makes the copy (live/host.ts). */
 export function cloneChild(id: string, from: Docs | null = null, seen = new Set<string>()): string | null {
   const doc = from?.[id] ?? children.get(id);
-  // A stub is only the face of a board this person has not opened (live/feed.ts).
-  if (!doc || doc.stub || seen.has(id) || children.size >= MAX_CHILD_BOARDS) return null;
+  if (!doc || seen.has(id) || children.size >= MAX_CHILD_BOARDS || (!seen.size && hasFace(id, from))) return null;
   seen.add(id);
   const copy = structuredClone(doc);
   // The boards under it get new ids, and its history would still name the old ones.

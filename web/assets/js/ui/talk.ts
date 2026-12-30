@@ -10,7 +10,7 @@ import type { Line } from '../live/protocol.ts';
 import { animMs, el, icon, markClosed, uid, wasClosed } from '../util.ts';
 import { toast } from '../notify.ts';
 import { circle } from './menu.ts';
-import { commentsShown, goToComment, nameOf, showComments, topicOf } from './comments.ts';
+import { commentsShown, goToComment, nameOf, setCloseList, showComments, topicOf } from './comments.ts';
 import { messageField, messageList, overKeys } from './messages.ts';
 import { onNarrowScreen } from '../canvas/viewport.ts';
 
@@ -23,6 +23,7 @@ let ui: ReturnType<typeof make>;
 
 export function initTalk() {
   ui = make();
+  setCloseList(closeTalk);
   bus.on('comments', () => { if (shown) ui.paint(); });
   for (const evt of ['items', 'board:load'] as const) bus.on(evt, () => { if (shown && tab === 'comments') ui.paint(); });
 }
@@ -30,6 +31,8 @@ export function initTalk() {
 /** The board is open to others from here on; null when it no longer is. */
 export function setChat(id: string, send: typeof say) {
   me = id;
+  // Its button opens the chat first, once there is one.
+  if (!shown && !!send !== !!say) tab = send ? 'chat' : 'comments';
   say = send;
   if (!send) { lines = []; unread = 0; if (shown && tab === 'chat') closeTalk(); }
   document.documentElement.classList.toggle('has-chat', !!send);
@@ -124,7 +127,7 @@ function make() {
     body.append(top, text);
     if (t.said.length > 1) { const more = document.createElement('small'); more.textContent = t.said.length === 2 ? '1 reply' : `${t.said.length - 1} replies`; body.append(more); }
     row.append(circle({ name: nameOf(t.said[0]), color: t.said[0].color }), body);
-    row.addEventListener('click', () => { if (onNarrowScreen()) closeTalk(); goToComment(t.id); });
+    row.addEventListener('click', () => goToComment(t.id));
     return row;
   };
 

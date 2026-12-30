@@ -29,6 +29,10 @@ export async function keysOfCode(code: string): Promise<{ hosting: string, key: 
 /** Who a guest is on one board: the same every time, and no use on another. */
 export const guestId = async (mine: string, room: string) => (await sha256(new TextEncoder().encode(`${mine} ${room}`))).slice(0, 32);
 
+/** What a guest's cards are tagged with. Everybody on the board reads it, so nobody
+ *  but the owner can work out which tag an id gets. */
+export const tagOf = async (hosting: string, who: string) => (await sha256(new TextEncoder().encode(`${hosting} ${who}`))).slice(0, 12);
+
 const keyOf = (key: string) => crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 const about = (room: string, way: Way) => new TextEncoder().encode(`${room} ${way}`);
 

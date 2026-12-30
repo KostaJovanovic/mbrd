@@ -37,22 +37,52 @@ test('a note is the same lines after it was characters', () => {
   assert.deepEqual(flatLines(linesFlat(lines, 'center')), lines);
 });
 
-/** The owner's machine and `n` guests. Lines are queues, let through by `run`. */
-function meeting(card, n) {
+test('no emoji is cut in two, whichever half it shares with the one it replaces', () => {
+  for (const [was, now, caret] of [['🥀 a', '🕀 a', 2], ['x😀', 'x😁', 3], ['😀', '😀😁'], ['😀😁', '😁', 0], ['a🥀', 'a🕀🥀'], ['🥀🕀', '🕀']]) {
+    const { at, gone, text } = changeOf(was, now, caret);
+    assert.equal(was.slice(0, at) + text + was.slice(at + gone), now);
+    for (const part of [was.slice(0, at), was.slice(at, at + gone), was.slice(at + gone), text]) assert.ok(part.isWellFormed(), `${was} to ${now}`);
+  }
+});
+
+/** The owner's machine and `n` guests. Lines are queues, let through by `run`. `card.most`
+ *  is what it holds, and one that is `gone` is in the bin. */
+function meeting(card, n, kind = 'note') {
   const written = [], waiting = [];
   const people = [{ id: 'host', name: 'K', color: '#1' }, ...Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `G${i}`, color: '#2' }))];
   const guests = [];
   const post = (to, said, from) => waiting.push(() => to().heard(JSON.parse(JSON.stringify(said)), from));
-  const host = startTexts(Y, {
+  const start = () => startTexts(Y, {
     say(said, to, but) { for (const id of to) if (id !== but) post(() => guests[id.slice(1)], said, ''); },
     people: () => people, me: () => 'host',
-    read: async () => ({ kind: 'note', flat: card.now }),
-    write: (_at, _id, _kind, now, by, end) => { card.now = now; written.push([now.text, by, end]); },
+    read: async () => (card.gone ? null : { kind, flat: card.now }),
+    async write(_at, _id, _kind, now, by, end) {
+      if (card.gone) return null;
+      card.now = card.most ? { ...now, text: now.text.slice(0, card.most), looks: now.looks.slice(0, card.most) } : now;
+      written.push([now.text, by, end]);
+      return card.now;
+    },
+    async left(_at, _id, now) { card.left = now.text; },
   });
-  for (let i = 0; i < n; i++) guests.push(startTexts(Y, { say: said => post(() => host, said, `p${i}`), people: () => people, me: () => `p${i}` }));
+  let host = start();
+  for (let i = 0; i < n; i++) guests.push(startTexts(Y, { say: said => { if (!m.cut) post(() => host, said, `p${i}`); }, people: () => people, me: () => `p${i}` }));
   const settle = async () => { for (let i = 0; i < 400; i++) { waiting.shift()?.(); await null; await null; await null; if (!waiting.length) await new Promise(r => setTimeout(r, 1)); if (!waiting.length && i > 5) break; } };
-  return { host, guests, written, waiting, settle, stop() { host.stop(); for (const g of guests) g.stop(); } };
+  const m = {
+    get host() { return host; }, guests, written, waiting, settle, cut: false,
+    /** The line of every guest goes, and with `anew` the owner hosts again later. */
+    drop(anew = false) {
+      waiting.length = 0;
+      m.cut = true;
+      if (anew) { host.stop(); waiting.length = 0; } else guests.forEach((_g, i) => host.left(`p${i}`));
+      for (const g of guests) g.down();
+      if (anew) host = start();
+    },
+    back() { m.cut = false; for (const g of guests) g.again(); },
+    stop() { host.stop(); for (const g of guests) g.stop(); },
+  };
+  return m;
 }
+const later = ms => new Promise(done => { setTimeout(done, ms); });
 
 /** An editor that is only its text and its caret. */
 function editor(texts, opened) {
@@ -124,6 +154,170 @@ test('what is typed before the owner’s copy comes is not lost', async () => {
   g.line.close();
   await m.settle();
   assert.equal(card.now.text, g.now.text);
+  m.stop();
+});
+
+test('hosting again says nothing twice, and keeps what was typed while the line was down', async () => {
+  const card = { now: flat('Hello') }, m = meeting(card, 2);
+  const g = editor(m.guests[0], card.now), h = editor(m.guests[1], card.now);
+  await m.settle();
+  g.at = h.at = 5; g.type(' there');
+  await later(140); await m.settle();
+  m.drop(true);
+  g.type(' again'); h.at = 0; h.type('Oh. ');
+  h.line.close();
+  card.now = flat('Well. ' + card.now.text);
+  m.back();
+  await m.settle(); await later(140); await m.settle();
+  assert.equal(g.now.text, card.now.text);
+  assert.match(card.now.text, /^(Well\. Oh\. |Oh\. Well\. )Hello there again$/);
+  assert.equal(g.line.along, true);
+  g.type('!');
+  await m.settle(); await later(140);
+  assert.match(card.now.text, /again!$/);
+  m.stop();
+});
+
+test('a line that drops and comes back loses no letter, of a closed note either', async () => {
+  const card = { now: flat('Hello') }, m = meeting(card, 2);
+  const g = editor(m.guests[0], card.now), h = editor(m.guests[1], card.now);
+  await m.settle();
+  g.at = 5; h.at = 0;
+  // Typed into a line already dead, and closed.
+  g.type(' there'); g.line.close(); h.type('Oh. ');
+  m.drop();
+  await m.settle();
+  m.back();
+  await m.settle(); await later(140); await m.settle();
+  assert.equal(card.now.text, 'Oh. Hello there');
+  assert.equal(h.now.text, 'Oh. Hello there');
+  m.stop();
+});
+
+test('a text closed before the owner’s copy came is as it was, and not empty', async () => {
+  const card = { now: flat('Keep me') }, m = meeting(card, 1);
+  assert.equal(editor(m.guests[0], card.now).line.close().text, 'Keep me');
+  await m.settle();
+  // Where the owner has none to share, the editor goes on by itself.
+  card.gone = true;
+  const g = editor(m.guests[0], card.now), { line } = g;
+  g.at = 7; g.type('!');
+  assert.equal(line.close().text, 'Keep me!');
+  const h = editor(m.guests[0], card.now);
+  await m.settle();
+  assert.equal(h.line, null, 'told that it is alone');
+  // The line fell before the copy came: asked for again.
+  card.gone = false;
+  const k = editor(m.guests[0], card.now);
+  k.at = 7; k.type('?');
+  m.drop(); m.back();
+  await m.settle(); await later(140); await m.settle();
+  assert.equal(card.now.text, 'Keep me?');
+  m.stop();
+});
+
+test('a note its card cannot hold is not cut for those who write in it', async () => {
+  const card = { now: flat('x'.repeat(20)), most: 25 }, m = meeting(card, 2);
+  const k = editor(m.host, card.now), g = editor(m.guests[0], card.now);
+  await m.settle();
+  k.at = 20; k.type('and ten more');
+  await later(140);
+  m.host.changed('', ['note']);
+  await m.settle();
+  const late = editor(m.guests[1], card.now);
+  await m.settle();
+  for (const ed of [k, g, late]) assert.equal(ed.now.text.length, 32);
+  assert.equal(card.now.text.length, 25);
+  for (const ed of [k, g, late]) ed.line.close();
+  await m.settle();
+  assert.equal(card.left?.length, 32, 'and all of it is there once everybody has left');
+  m.stop();
+});
+
+test('words stay whole while others write in the middle of composing one', async () => {
+  const card = { now: flat('ab cd') }, m = meeting(card, 1), k = editor(m.host, card.now), g = editor(m.guests[0], card.now);
+  await m.settle();
+  k.at = 2; k.line.hold(true); k.type('h');
+  await m.settle();
+  g.at = 4; g.type('XYZ');
+  await m.settle();
+  for (const c of 'ello') k.type(c);
+  k.line.hold(false);
+  await m.settle();
+  assert.equal(k.now.text, 'abhello XYZcd');
+  assert.equal(k.at, 7);
+  assert.equal(g.now.text, k.now.text);
+  // Taking away what was seen takes nothing else.
+  k.line.hold(true);
+  g.at = 7; g.type('!');
+  await m.settle();
+  k.at = 8; k.back(); k.line.hold(false);
+  await m.settle();
+  assert.equal(g.now.text, 'abhello!XYZcd');
+  m.stop();
+  for (let seed = 1; seed <= 12; seed++) {
+    const rnd = mulberry32(seed), one = { now: flat('start end') }, n = meeting(one, 2), eds = [editor(n.host, one.now), ...n.guests.map(x => editor(x, one.now))];
+    await n.settle();
+    eds.forEach((ed, i) => { ed.word = ['alpha ', 'bravo ', 'chars '][i]; ed.k = 0; ed.at = 5; });
+    const key = ed => { if (!ed.k) ed.line.hold(true); ed.type(ed.word[ed.k]); ed.k = (ed.k + 1) % ed.word.length; if (!ed.k) ed.line.hold(false); };
+    for (let i = 0; i < 60; i++) { key(eds[Math.floor(rnd() * 3)]); if (rnd() < 0.6) { n.waiting.shift()?.(); await null; await null; } }
+    for (const ed of eds) while (ed.k) key(ed);
+    await n.settle();
+    assert.equal(eds[0].now.text.replace(/alpha |bravo |chars /g, ''), 'start end', `seed ${seed}`);
+    n.stop();
+  }
+});
+
+test('stopping and saving write what guests typed a moment ago', async () => {
+  for (const how of ['stop', 'flush']) {
+    const card = { now: { text: 'Hello', looks: [] } }, m = meeting(card, 1, 'doc'), g = editor(m.guests[0], card.now);
+    await m.settle();
+    g.at = 5; g.now = { text: 'Hello there', looks: [] }; g.line.edit(g.now, 11);
+    await m.settle();
+    assert.equal(card.now.text, 'Hello');
+    await m.host[how]();
+    assert.equal(card.now.text, 'Hello there', how);
+    m.stop();
+  }
+});
+
+test('the owner opening a text with what its card said before takes nobody’s words', async () => {
+  const card = { now: flat('Old.') }, old = card.now, m = meeting(card, 1), g = editor(m.guests[0], card.now);
+  await m.settle();
+  g.at = 4; g.type(' New.');
+  await m.settle(); await later(140);
+  const k = editor(m.host, old);
+  await m.settle();
+  assert.equal(k.now.text, 'Old. New.');
+  assert.equal(g.now.text, 'Old. New.');
+  m.stop();
+});
+
+test('what is typed while its card is in the bin is on it once it is back', async () => {
+  const card = { now: flat('Note.') }, m = meeting(card, 1), g = editor(m.guests[0], card.now);
+  await m.settle();
+  card.gone = true;
+  g.at = 5; g.type(' More.');
+  await m.settle(); await later(140);
+  g.line.close();
+  await m.settle();
+  card.gone = false;
+  m.host.changed('', ['note']);
+  await m.settle();
+  assert.equal(card.now.text, 'Note. More.');
+  m.stop();
+});
+
+test('a text opened again at once is never empty', async () => {
+  const card = { now: flat('Hello') }, m = meeting(card, 2), h = editor(m.guests[1], card.now), first = editor(m.guests[0], card.now);
+  await m.settle();
+  h.at = 5; h.type(' you');
+  m.waiting.shift()(); await null; await null;
+  first.line.close();
+  const g = editor(m.guests[0], card.now), { line } = g;
+  await m.settle();
+  assert.equal(g.now.text, 'Hello you');
+  assert.equal(line.close().text, 'Hello you');
   m.stop();
 });
 

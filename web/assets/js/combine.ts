@@ -8,6 +8,7 @@ import type { Wallpaper } from './board-model.ts';
 import type { BoardDoc } from './board-tree.ts';
 import { snapshotOf } from './timeline.ts';
 import type { Delta, Snap } from './timeline.ts';
+import type { Thread } from './comment-model.ts';
 import { isRecord } from './util.ts';
 
 /** What the other side changed, to lay on this one. */
@@ -15,6 +16,8 @@ export type Combined = {
   delta: Delta,
   wallpaper?: Wallpaper,
   extra?: Record<string, unknown>,
+  /** All the conversations, when that side said something. */
+  comments?: Thread[],
   /** Boards inside this one, by id. */
   boards: Record<string, BoardDoc>,
 };
@@ -119,6 +122,23 @@ function rest(base: Snap, mine: Snap, theirs: Snap, has: (id: string) => boolean
   return Object.keys(out).length ? out : undefined;
 }
 
+/** What both sides said, message by message. A conversation deleted on one side and
+ *  answered on the other stays. */
+function talk(base: Thread[], mine: Thread[], theirs: Thread[]): Thread[] {
+  const find = (list: Thread[], id: string) => list.find(t => t.id === id);
+  return [...mine, ...theirs.filter(t => !find(mine, t.id))].flatMap(({ id }): Thread[] => {
+    const b = find(base, id), m = find(mine, id), t = find(theirs, id);
+    if (canon(t) === canon(b) || canon(m) === canon(t)) return m ? [m] : [];
+    if (canon(m) === canon(b)) return t ? [t] : [];
+    if (!m || !t) return [(m ?? t)!];
+    const has = (thread: Thread | undefined, said: string) => !!thread?.said.some(s => s.id === said);
+    const said = [...m.said.filter(s => has(t, s.id) || !has(b, s.id)), ...t.said.filter(s => !has(m, s.id) && !has(b, s.id))].sort((x, y) => x.at - y.at);
+    if (!said.length) return [];
+    const { done: _d, ...open } = m;
+    return [{ ...open, said, ...((!!t.done === !!b?.done ? m.done : t.done) ? { done: true as const } : null) }];
+  });
+}
+
 /** All three as serializeBoard() writes them. */
 export function combine(base: BoardDoc, mine: BoardDoc, theirs: BoardDoc): Combined | null {
   try {
@@ -157,6 +177,8 @@ export function combine(base: BoardDoc, mine: BoardDoc, theirs: BoardDoc): Combi
     const wallpaper = together(bd.wallpaper, md.wallpaper, td.wallpaper);
     if (canon(wallpaper) !== canon(md.wallpaper)) out.wallpaper = wallpaper;
     if (side(canon(bd.extra), canon(md.extra), canon(td.extra)) === 'theirs') out.extra = td.extra;
+    const comments = talk(bd.comments, md.comments, td.comments);
+    if (canon(comments) !== canon(md.comments)) out.comments = comments;
     const boardsOf = (doc: BoardDoc) => (isRecord(doc.boards) ? doc.boards : {});
     const [bb, mb, tb] = [base, mine, theirs].map(boardsOf);
     for (const [id, doc] of Object.entries(tb)) {

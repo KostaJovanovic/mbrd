@@ -13,6 +13,7 @@ const tourStops = () => board.tour.length;
 import { ARRANGEMENTS, MOBILE_ARRANGEMENTS, SORTS, takesOrder } from '../arrange/arrangements.ts';
 import { currentLens } from './board-view.ts';
 import { canHost } from './live-host.ts';
+import { offered } from './guest-rows.ts';
 import { keepsBelowTitle, setMediaFit } from './board-actions.ts';
 import { timelineShown, toggleTimeline } from './timeline-view.ts';
 import { paletteSwatches } from './palettes.ts';
@@ -37,6 +38,7 @@ import {
   wheelMode, setWheelMode, zoomReversed, setZoomReversed,
 } from '../controls.ts';
 import { canShareLink } from '../storage/cloud/provider.ts';
+import { camel } from '../util.ts';
 import { keepAll, setKeepAll, shelfProgress, syncedNow } from '../storage/cloud/sync.ts';
 import { anyConnected, anyRemembered, cloudProviders } from '../storage/cloud/cloud.ts';
 import { platform, isDesktop, updateOffer, autoUpdatesOn, setAutoUpdates, mcpSwitch, folderSwitch } from '../platform/platform.ts';
@@ -446,7 +448,7 @@ export const SECTIONS: Section[] = [
     controls: [
       // ui/timeline-view.ts ticks this when the bar goes up some other way: the
       // panel repaints on nothing the bar announces.
-      { id: 'opt-timeline', type: 'check', label: 'Show timeline',
+      { id: 'opt-timeline', type: 'check', label: 'Show timeline', when: () => offered('timeline'),
         get: () => timelineShown(),
         set: v => { if (v !== timelineShown()) toggleTimeline(); } },
       // All close the panel: the editor is on the board and hides the panel
@@ -492,7 +494,7 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'cloud-boards', tab: 'board', box: 'cloud-rows', title: 'Cloud boards', needsBoard: true, when: canShareLink,
+    id: 'cloud-boards', tab: 'board', box: 'cloud-rows', title: 'Cloud boards', needsBoard: true, when: () => canShareLink() && offered('cloudBox'),
     controls: [
       // A tile per cloud not connected; until one is, the section is these alone.
       { type: 'buttons', when: () => cloudProviders().some(p => !p.signedIn()), buttons: CONNECT_BUTTONS },
@@ -881,7 +883,12 @@ export const SECTIONS: Section[] = [
 
 /** Whether a control belongs on screen in this layout mode. */
 export const controlVisible = (c: Control, ctx: Ctx) =>
-  (typeof c.when === 'function' ? !!c.when(ctx) : true);
+  (typeof c.when === 'function' ? !!c.when(ctx) : true)
+  && (c.type !== 'buttons' || c.buttons.some(allowed));
+
+/** A guest has no row for what is not theirs to do (ui/guest-rows.ts). */
+const allowed = (b: ButtonSpec) => !b.cmd || offered(camel(b.cmd));
+export const buttonVisible = (b: ButtonSpec, ctx: Ctx) => allowed(b) && (!b.when || b.when(ctx));
 
 /** Whether a control may be touched: not one needing a board on /patch, and not
  *  an idle one. */

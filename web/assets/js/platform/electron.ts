@@ -107,8 +107,9 @@ export interface Bridge {
   /** Wear this app icon, sent at every start and on a change. Optional: a
    *  shell from before the choice has none, and keeps its own. */
   appIcon?(id: string): Promise<void>;
-  /** Answers whether the board is saved. `staying`: a phone's pause. */
-  onClose(fn: (staying?: boolean) => Promise<boolean>): void;
+  /** Answers whether the board is saved, or 'hosting' when it is and other people
+   *  have it open. `staying`: a phone's pause. */
+  onClose(fn: (staying?: boolean) => Promise<boolean | 'hosting'>): void;
   onOpenFiles(fn: (files: HandedFile[]) => void): void;
   onCommand(fn: (cmd: string) => void): void;
   /** Set by the Android shell, whose Back button asks `fn` first. */

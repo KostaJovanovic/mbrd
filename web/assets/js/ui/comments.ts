@@ -27,6 +27,13 @@ let open: Pick<Thread, 'id' | 'on' | 'x' | 'y'> | null = null;
 /** False while nobody would hear it: a guest whose line is down. */
 let heard = () => true;
 export function setCommentsHeard(fn: () => boolean) { heard = fn; }
+/** Asked before anything is said or done to a comment, and told why not. */
+const reachable = () => { const yes = heard(); if (!yes) toast('Not connected', 'error'); return yes; };
+const inFeed = () => board.layoutMode === 'mobile';
+/** The list put away (ui/talk.ts), and the Feed gone to a card (ui/feed.ts).
+ *  Injected: an import of either would close a cycle. */
+let closeList = () => {}, revealInFeed = (_id: string) => false;
+export function setCloseList(fn: () => void) { closeList = fn; }
 
 export const canComment = () => isGuestBoard() || !notUsersBoard();
 export const commentsShown = () => !hidden;
@@ -38,8 +45,9 @@ export const nameOf = (s: Said) => s.name || (s.by === whoAmI() ? 'You' : s.by ?
 /** What a conversation is about. */
 export const topicOf = (t: Pick<Thread, 'on'>) => (t.on ? byId(t.on)?.name || 'A card' : 'On the board');
 
-export function initComments(viewport: Viewport) {
+export function initComments(viewport: Viewport, reveal: typeof revealInFeed) {
   vp = viewport;
+  revealInFeed = reveal;
   hidden = readPref(HIDDEN_PREF) === '1';
   layer = document.createElement('div');
   layer.id = 'comment-marks';
@@ -48,10 +56,15 @@ export function initComments(viewport: Viewport) {
   box = makeBox();
   vp.onChange(place);
   // A finger or a press on the board is not for the panel, unless words wait in it.
-  vp.el.addEventListener('pointerdown', () => { if (open && !box.field.text()) closeComment(); });
+  const leave = () => { if (open && !box.field.text()) closeComment(); }, feed = el('mobile-feed');
+  vp.el.addEventListener('pointerdown', leave);
+  feed?.addEventListener('pointerdown', leave);
+  feed?.addEventListener('scroll', place, { passive: true });
   bus.on('comments', paint);
   bus.on('board:load', () => { closeComment(); paint(); });
-  for (const evt of ['items', 'layout'] as const) bus.on(evt, paint);
+  bus.on('items', paint);
+  // Its card is somewhere else then.
+  bus.on('layout', () => { leave(); paint(); });
   bus.on('item', id => { if (board.comments.some(t => t.on === id)) paint(); });
   bus.on('geom', ids => { if (board.comments.length || open) { const moved = new Set(ids); if ([...board.comments, ...(open ? [open] : [])].some(t => t.on && moved.has(t.on))) place(); } });
   paint();
@@ -72,7 +85,7 @@ export function showComments(on: boolean) {
 const marks = new Map<string, HTMLButtonElement>();
 
 function paint() {
-  const live = board.layoutMode === 'mobile';
+  const live = inFeed();
   const rolled = rolledFences();
   const shown = board.comments.filter(t => (!t.done || t.id === open?.id) && (t.on ? byId(t.on) && !rolledAway(byId(t.on), rolled) : !live));
   const want = new Map<string, { name: string, color: string, title: string }>(shown.map(t => [t.id, { name: nameOf(t.said[0]), color: t.said[0].color, title: `${nameOf(t.said[0])}: ${t.said[0].text}` }]));
@@ -98,8 +111,14 @@ function paint() {
   }
   place();
   const thread = open && board.comments.find(t => t.id === open?.id);
-  if (open && box.begun && !thread) closeComment();
-  else if (open) box.paint(thread ?? null, topicOf(open));
+  if (open && box.begun && !thread) {
+    if (!box.field.text()) { closeComment(); return; }
+    // Somebody deleted it while an answer was written: the words are kept, as a new one.
+    open = { ...open, id: uid('c') };
+    box.paint(null, topicOf(open));
+    toast('That comment was deleted');
+    paint();
+  } else if (open) box.paint(thread ?? null, topicOf(open));
 }
 
 /** In the same frame as the board, or the drops would trail behind it. */
@@ -112,8 +131,17 @@ function place() {
     mark.classList.toggle('is-off', off);
     if (!off) mark.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 26)}px)`;
   }
-  const at = open && placeOfThread(open);
-  if (at) box.place(vp.toScreen(at.x, at.y));
+  if (!open) return;
+  if (inFeed()) { box.place(inFeedAt(open)); return; }
+  const at = placeOfThread(open);
+  if (at) { const p = vp.toScreen(at.x, at.y); box.place({ x: p.x + vp.left, y: p.y + vp.top }); }
+}
+
+/** Where the Feed has it: on its card's tile, else the middle of the window. */
+function inFeedAt(t: Pick<Thread, 'on' | 'x' | 'y'>): { x: number, y: number } {
+  const tile = t.on && el('mobile-feed')?.querySelector(`:is(.feed-tile, .feed-rider)[data-id="${CSS.escape(t.on)}"]`)?.getBoundingClientRect();
+  if (!tile || !tile.width) return { x: innerWidth / 2, y: innerHeight / 3 };
+  return { x: tile.left + (t.x + 0.5) * tile.width, y: tile.top + (t.y + 0.5) * tile.height };
 }
 
 // ---------------------------------------------------------------------------
@@ -140,8 +168,7 @@ function makeBox() {
     const { id, on, x, y } = open, said = { id: uid('m'), text };
     const op: CommentOp = begun ? { do: 'answer', id, said } : { do: 'add', id, ...(on ? { on } : null), x, y, said };
     // Before it is said: the panel is this conversation's from here on.
-    if (!heard()) { toast('Not connected', 'error'); return false; }
-    return comment(op);
+    return reachable() && comment(op);
   });
   node.append(head, list.el, field.el);
   overKeys(node);
@@ -153,7 +180,7 @@ function makeBox() {
   let begun = false, leaving = 0;
   tick.addEventListener('click', () => {
     const thread = board.comments.find(t => t.id === open?.id);
-    if (!thread || !heard()) return;
+    if (!thread || !reachable()) return;
     comment({ do: 'resolve', id: thread.id, done: !thread.done });
     if (!thread.done) closeComment();
   });
@@ -178,14 +205,14 @@ function makeBox() {
       field.ask(thread ? 'Reply' : 'Comment');
       list.paint((thread?.said ?? []).map(s => ({
         ...s, name: nameOf(s),
-        ...(mayDelete(s, whoAmI()) ? { remove: () => { comment({ do: 'delete', id: thread!.id, said: s.id }); } } : null),
+        ...(mayDelete(s, whoAmI()) ? { remove: () => { if (reachable()) comment({ do: 'delete', id: thread!.id, said: s.id }); } } : null),
       })));
       place();
     },
-    /** Beside its drop, on whichever side has the room. */
-    place(at: { x: number, y: number }) {
+    /** Beside its drop, a point of the window, on whichever side has the room. */
+    place({ x, y }: { x: number, y: number }) {
       if (onNarrowScreen()) { node.style.removeProperty('transform'); return; }
-      const w = node.offsetWidth, h = node.offsetHeight, x = at.x + vp.left, y = at.y + vp.top;
+      const w = node.offsetWidth, h = node.offsetHeight;
       // Not under the panel of the chat, when that is open.
       const side = el('talk')?.getBoundingClientRect(), room = side?.width ? side.left : innerWidth;
       const left = x + 40 + w < room - EDGE ? x + 40 : x - w - EDGE;
@@ -200,6 +227,12 @@ export function openComment(id: string) {
   if (!thread || !onBoard(thread)) return;
   if (hidden) showComments(true);
   open = thread;
+  show();
+}
+
+function show() {
+  // One panel at a time where both are the width of the screen.
+  if (onNarrowScreen()) closeList();
   box.show(true);
   paint();
 }
@@ -211,8 +244,7 @@ export function newComment(cardId: string | null, at: { x: number, y: number } |
   if (hidden) showComments(true);
   // With no place, at the card's top right corner.
   open = it ? { id: uid('c'), on: it.id, ...(at ? shareOf(it, at) : { x: 0.5, y: -0.5 }) } : { id: uid('c'), x: at!.x, y: at!.y };
-  box.show(true);
-  paint();
+  show();
   box.field.focus();
 }
 
@@ -227,6 +259,7 @@ export function closeComment() {
 export function goToComment(id: string) {
   const thread = board.comments.find(t => t.id === id), at = thread && placeOfThread(thread);
   if (!at) return;
-  vp.centreOn(at, animMs());
+  if (!inFeed()) vp.centreOn(at, animMs());
+  else if (thread.on) revealInFeed(thread.on);
   openComment(id);
 }

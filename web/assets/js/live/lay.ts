@@ -24,7 +24,8 @@ const PLACE = ['x', 'y', 'w', 'h', 'rot', 'z'] as const;
 const NOTHING: ReadonlySet<string> = new Set();
 
 /** A card's text as a card of ours, checked as a file's are, its place apart. */
-const face = (raw: Rec, id: string) => placeless(makeItem({ ...raw, id }));
+// A height of its own, or each card would look for the top of the whole board.
+const face = (raw: Rec, id: string) => placeless(makeItem({ ...raw, id, z: 0 }));
 
 /** The fields of `to` that differ, onto a live card, but those in `keep`. */
 function putFace(live: Item, from: Rec, to: Rec, keep: ReadonlySet<string>) {

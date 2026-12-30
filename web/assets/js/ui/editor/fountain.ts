@@ -136,7 +136,7 @@ export function parseFountain(src: string): Doc {
 // ---------------------------------------------------------------------------
 
 /** A line emptied and left is not a line of the script. */
-const unwritten = (b: Block) => !SOURCE.has(b) && isText(b) && !runsText(b.runs);
+export const unwritten = (b: Block) => !SOURCE.has(b) && isText(b) && !runsText(b.runs);
 
 /**
  * One edited line as Fountain, with a forcing mark only where the element

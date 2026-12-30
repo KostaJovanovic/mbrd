@@ -32,16 +32,17 @@ export type SharedText = {
   /** Others are in it now, or have written since it was opened here. */
   readonly along: boolean,
   readonly others: number,
-  /** What is written so far on its card now, where this machine is the one that writes it. */
-  flush(): Promise<void>,
-  /** Leave it, with the text as it is now; `discard` takes back what was typed here first. */
-  close(discard?: boolean): Flat,
+  /** Leave it, with the text as it is now; `discard` takes back what was typed here first,
+   *  and with `own` the editor writes the card itself. */
+  close(discard?: boolean, own?: boolean): Flat,
 };
 
 type Share = (id: string, kind: 'note' | 'doc', now: Flat, on: TextEvents) => SharedText | null;
-let share: Share | null = null;
-export function setTextShare(fn: Share | null) { share = fn; }
+let share: Share | null = null, flush: (() => Promise<void>) | null = null;
+export function setTextShare(fn: Share | null, flushing: typeof flush = null) { share = fn; flush = flushing; }
 export const shareText: Share = (...args) => share?.(...args) ?? null;
+/** What everybody has written so far on its cards now, where this machine is the one that writes them. */
+export const flushTexts = async () => { await flush?.(); };
 
 /** Somebody's caret on a page: a line in their colour with their name over it.
  *  `at` is a box on screen, `page` what the caret is put into. */

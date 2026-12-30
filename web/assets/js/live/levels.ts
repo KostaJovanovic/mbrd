@@ -3,17 +3,18 @@
 // it. The board on screen is the feed's to change; the others are documents.
 
 import { board, byId, childOf, markDirty, bus, serializeBoard, titleCardShape } from '../state.ts';
-import { normalizeBoard, serializeLevel } from '../board-schema.ts';
-import { makeItem } from '../board-model.ts';
+import { normalizeBoard, normalizeFonts, normalizeWallpaper, serializeLevel } from '../board-schema.ts';
+import { makeItem, MAX_ITEMS } from '../board-model.ts';
 import type { Item } from '../board-model.ts';
-import { childDoc, childDocs, putChild, putTop, topDoc } from '../board-tree.ts';
+import { childDoc, childDocs, putChild, putTop, reachable, topDoc } from '../board-tree.ts';
 import type { BoardDoc } from '../board-tree.ts';
-import { docFingerprint, placeless, placeOf, snapshotOf } from '../timeline.ts';
+import { aheadOf, docFingerprint, placeless, placeOf, snapshotOf } from '../timeline.ts';
 import { normalizeComments } from '../comment-model.ts';
 import type { Thread } from '../comment-model.ts';
 import type { Delta, Snap } from '../timeline.ts';
 import { isRecord, uid } from '../util.ts';
 import { facesOf, here, hintsHere } from './feed.ts';
+import { landGlides } from './glide.ts';
 import { seeLive } from './lay.ts';
 import { changesOf } from './patch.ts';
 import type { Rec, See } from './patch.ts';
@@ -35,6 +36,9 @@ function snapOf(at: string): Snap | null {
   read.set(at, { doc, snap });
   return snap;
 }
+
+/** Hosting starts: while nobody hosts, a board off the screen is changed in place (state.ts). */
+export const forgetLevels = () => read.clear();
 
 export function seeIn(at: string): See {
   if (at === here()) return seeLive;
@@ -85,7 +89,8 @@ function withTitle(at: string) {
 
 /** A board for somebody who opens it: all but its history and where the owner is looking. */
 export function wholeLevel(at: string): BoardDoc | null {
-  if (at !== here()) withTitle(at);
+  // A card on its way has half-way numbers.
+  if (at !== here()) withTitle(at); else landGlides();
   const on = at === here(), doc: BoardDoc | null | undefined = on ? serializeLevel() : docOf(at);
   if (!doc) return null;
   const { timeline: _t, view: _v, boards: _b, thumb: _h, ...rest } = doc;
@@ -119,9 +124,11 @@ export function ownCopy(): BoardDoc {
     });
     return { ...rest, items, trash: [] };
   };
-  const { boards, ...top } = serializeBoard();
-  const inner = Object.entries(isRecord(boards) ? boards : {}).flatMap(([id, doc]) => (isRecord(doc) ? [[id, plain(doc)] as const] : []));
-  return { ...plain(top), ...(inner.length ? { boards: Object.fromEntries(inner) } : null) };
+  landGlides();
+  const { boards, ...rest } = serializeBoard(), top = plain(rest);
+  // Nor the boards that only the bin or the history still names.
+  const inner = reachable(top, Object.fromEntries(Object.entries(isRecord(boards) ? boards : {}).flatMap(([id, doc]) => (isRecord(doc) ? [[id, plain(doc)] as const] : []))));
+  return { ...top, ...(Object.keys(inner).length ? { boards: inner } : null) };
 }
 
 const obj = (text: string | undefined): Record<string, unknown> => { const v: unknown = JSON.parse(text ?? '{}'); return isRecord(v) ? v : {}; };
@@ -173,7 +180,8 @@ export function layStored(at: string, delta: Delta, label: string, run = '') {
     const more = run && isRecord(last) && last.run === run && isRecord(last.delta) ? last : null;
     if (more) steps[steps.length - 1] = { ...more, label, delta: onward(more.delta, delta) };
     else steps.push({ id: uid('s'), at: Date.now(), label, run, delta });
-    next.timeline = { ...line, steps, at: steps.length, fingerprint: docFingerprint(next) };
+    // Those ahead of a trip back are kept, as on the board on screen.
+    next.timeline = { ...line, steps: [...steps, ...aheadOf(snap, line.steps.slice(Number(line.at)))], at: steps.length, fingerprint: docFingerprint(next) };
   }
   keep(at, next);
   read.set(at, { doc: next, snap });
@@ -182,14 +190,46 @@ export function layStored(at: string, delta: Delta, label: string, run = '') {
   bus.emit('timeline');
 }
 
+/** The look in somebody else's document and nothing else of it, its files' ids checked. */
+function wornBy(doc: Record<string, unknown>): BoardDoc {
+  const out: BoardDoc = {};
+  for (const key of ['mobileHeader', 'titleHidden', 'mediaFit', 'paletteSources', 'arrangement', 'hadMusic', 'ownLook']) if (key in doc) out[key] = doc[key];
+  if ('wallpaper' in doc) out.wallpaper = normalizeWallpaper(doc.wallpaper);
+  if (isRecord(doc.settings)) out.settings = { ...doc.settings, fonts: normalizeFonts(doc.settings.fonts) };
+  return out;
+}
+
+/** A board inside made by a guest, whose tag is `by`: its cards, theirs, and its look.
+ *  What it says other people did, in a bin or in comments, is only said. */
+export function theirBoard(doc: Record<string, unknown>, by: string): BoardDoc & { items: Item[], settings?: unknown, wallpaper?: unknown } {
+  const items = (Array.isArray(doc.items) ? doc.items : []).filter(isRecord).slice(0, MAX_ITEMS).map(raw => {
+    const { by: _y, lock: _l, ...meta } = recOf(raw.meta);
+    return makeItem({ ...raw, z: raw.z ?? 0, meta: { ...meta, by } });
+  });
+  const thumb = typeof doc.thumb === 'string' && doc.thumb.startsWith('data:image/') ? { thumb: doc.thumb } : null;
+  return { title: typeof doc.title === 'string' ? doc.title : '', ...wornBy(doc), ...thumb, items, trash: [], connections: doc.connections, layouts: doc.layouts };
+}
+
+/** A board and those it is inside of, by their ids. */
+export function levelsOver(at: string): Set<string> {
+  const out = new Set<string>();
+  for (let one: string | undefined = at; one && !out.has(one); one = doorOf(one)?.at) out.add(one);
+  return out;
+}
+
+/** The bin of a board, newest first. */
+export const binIn = (at: string): { item: unknown, by?: unknown }[] => {
+  const bin = at === here() ? board.trash : docOf(at)?.trash;
+  return Array.isArray(bin) ? bin.filter((t: unknown): t is { item: unknown } => isRecord(t) && 'item' in t) : [];
+};
+
 /** The look of a board that is not on screen (lookOf() in feed.ts). */
 export function layStoredLook(at: string, look: Record<string, unknown>) {
   const doc = docOf(at);
   if (!doc) return;
   const layouts = isRecord(doc.layouts) ? doc.layouts : {}, said = isRecord(look.layouts) ? look.layouts : {};
   const one = (mode: 'desktop' | 'mobile') => ({ ...recOf(said[mode]), items: isRecord(layouts[mode]) ? layouts[mode].items : [] });
-  const { items: _i, trash: _t, timeline: _l, view: _v, boards: _b, connections: _c, title: _n, tour: _o, audioOrder: _a, layouts: _y, thumb: _h, comments: _m, ...rest } = look;
-  keep(at, { ...doc, ...rest, layouts: { desktop: one('desktop'), mobile: one('mobile') } });
+  keep(at, { ...doc, ...wornBy(look), layouts: { desktop: one('desktop'), mobile: one('mobile') } });
   read.delete(at);
   markDirty();
   bus.emit('timeline');
@@ -203,7 +243,7 @@ export function commentsIn(at: string): Thread[] {
   return normalizeComments(doc?.comments, new Set(ids.flatMap(it => (isRecord(it) && typeof it.id === 'string' ? [it.id] : []))));
 }
 export function layComments(at: string, list: Thread[]) {
-  if (at === here()) { board.comments = list; bus.emit('comments'); return; }
+  if (at === here()) { board.comments = list; markDirty(); bus.emit('comments'); return; }
   const doc = docOf(at);
   if (!doc) return;
   const { comments: _c, ...rest } = doc;

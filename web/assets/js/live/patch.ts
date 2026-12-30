@@ -27,6 +27,11 @@ export function parsed(text: unknown): Rec | null {
   }
 }
 
+/** Lists in lists no deeper than a card or a board has them. Deeper, JSON.stringify()
+ *  runs out of stack, and a board holding one could not be saved again. */
+export const shallow = (value: unknown, left = 64): boolean =>
+  typeof value !== 'object' || value === null || (left > 0 && Object.values(value).every(v => shallow(v, left - 1)));
+
 /** A section's changes. One whose text is no card is no change. */
 export function changesOf(delta: unknown, section: Section): Change[] {
   const part = isRecord(delta) ? delta[section] : null;
@@ -34,7 +39,8 @@ export function changesOf(delta: unknown, section: Section): Change[] {
   return Object.entries(part.changed).flatMap(([id, pair]): Change[] => {
     if (!Array.isArray(pair)) return [];
     const [from, to]: unknown[] = pair;
-    if (to !== null && !parsed(to)) return [];
+    const card = to === null ? null : parsed(to);
+    if (to !== null && (!card || !shallow(card))) return [];
     return [[id, typeof from === 'string' ? from : null, typeof to === 'string' ? to : null]];
   });
 }
@@ -49,7 +55,10 @@ export function orderOf(delta: unknown, section: 'items' | 'trash'): string[] | 
 export function restOf(delta: unknown, field: 'title' | 'connections'): { from: unknown, to: unknown } | null {
   const pair = isRecord(delta) && isRecord(delta.rest) ? delta.rest[field] : null;
   if (!Array.isArray(pair)) return null;
-  try { return { from: JSON.parse(String(pair[0])), to: JSON.parse(String(pair[1])) }; } catch { return null; }
+  try {
+    const both = { from: JSON.parse(String(pair[0])), to: JSON.parse(String(pair[1])) };
+    return shallow(both) ? both : null;
+  } catch { return null; }
 }
 
 /** The fields that differ, those of `meta` one by one as `meta.name`. */

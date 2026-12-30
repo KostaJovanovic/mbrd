@@ -3,8 +3,8 @@
 // so a place on the page is a number of characters into it. Pure: no document.
 
 import { parseMarkdown, parsePlain, rereadMarkdown, serializeDoc } from './markdown.ts';
-import { parseFountain, serializeFountain } from './fountain.ts';
-import { blockText, isText, withRoom } from './model.ts';
+import { parseFountain, serializeFountain, unwritten } from './fountain.ts';
+import { blockText, withRoom } from './model.ts';
 import type { Block, Doc, Pos } from './model.ts';
 
 export type Sort = 'markdown' | 'plain' | 'screen';
@@ -78,7 +78,8 @@ export function take(old: Doc, text: string, sort: Sort, read: Doc | null): Take
 }
 
 function lay(old: Doc, fresh: Doc, sort: Sort, keep: boolean): Taken & { own: boolean } {
-  const loose = (b: Block) => sort !== 'plain' && isText(b) && (b.kind === 'p' || b.kind === 'sp') && !blockText(b);
+  // A mark with no words behind it yet, as a screenplay's `@`, is written, and no such line.
+  const loose = (b: Block) => sort !== 'plain' && (b.kind === 'p' || (b.kind === 'sp' && unwritten(b))) && !blockText(b);
   const was = old.blocks, now = fresh.blocks, twin = new Map<Block, Block>(), head: Block[] = [], tail: Block[] = [];
   let i = 0, j = 0, own = false, from: Laid | null = null, to: Laid | null = null;
   /** The block for both: the new one, or the old where it is written the same and only this page has all of it. */

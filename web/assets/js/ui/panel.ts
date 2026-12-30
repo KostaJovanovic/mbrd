@@ -9,7 +9,7 @@ import { isPatchPage } from '../page.ts';
 import { field, fieldStops, nameResets } from './controls.ts';
 import { setMarked } from './wordmark.ts';
 import {
-  ICONS, LIVE_ICONS, TABS, SECTIONS, controlVisible, controlEnabled, sectionVisible,
+  ICONS, LIVE_ICONS, TABS, SECTIONS, buttonVisible, controlVisible, controlEnabled, sectionVisible,
 } from './settings-schema.ts';
 import { chip, openAnchored, menuButton } from './menu.ts';
 import type {
@@ -666,7 +666,8 @@ function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx
       const b = spec.buttons[i];
       const node = nodes[i];
       if (node instanceof HTMLButtonElement) node.disabled = !live || !!b.idle?.(c);
-      if (typeof b.when === 'function') node.hidden = !b.when(c);
+      const shown = buttonVisible(b, c);
+      if (typeof b.when === 'function' || !shown) node.hidden = !shown;
       if (typeof b.says === 'function') setMarked(node.querySelector('.btn-label') ?? node, b.says(c));
       if (typeof b.pressed === 'function') node.setAttribute('aria-pressed', String(b.pressed(c)));
       if (typeof b.title === 'function') node.title = b.title(c);

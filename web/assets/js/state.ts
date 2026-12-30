@@ -38,7 +38,7 @@ export const canCopyItems = (ids: Iterable<string>) => itemsIn(ids).length > 0;
 import { removeItems } from './trash.ts';
 
 export {
-  removeItems, restoreItems, emptyTrash, canEmpty, seeBinned, unseenBinned, setAssetPurge, freezeClip, clipHomeId,
+  removeItems, restoreItems, emptyTrash, canEmpty, isOccupied, seeBinned, unseenBinned, setAssetPurge, freezeClip, clipHomeId,
   stuckHostId, isKeepsake, lostToMakeRoom,
 } from './trash.ts';
 import { bus, selection, markDirty, resetDirty, select, setTagFilter, resetMultiSelect } from './board-store.ts';
@@ -46,7 +46,7 @@ import { commit, commitFolded, undo, clearHistory, dropStacks, undoAction } from
 import type { Command } from './history.ts';
 import {
   setChildren, childDoc, childDocs as docsHeld, childCount, putChild, pushLevel, popLevel, boardPath, atTop, topDoc,
-  swapping, levelSwap, MAX_DEPTH, MAX_CHILD_BOARDS, CHILD_ID, cloneChild, docsOf, otherLevels,
+  swapping, levelSwap, MAX_DEPTH, MAX_CHILD_BOARDS, CHILD_ID, cloneChild, docsOf, otherLevels, putTop,
 } from './board-tree.ts';
 import type { BoardDoc, Docs } from './board-tree.ts';
 import { split } from './comment-model.ts';
@@ -390,8 +390,15 @@ export function duplicateItems(ids: Iterable<string>, offset = { x: 28, y: -28 }
   if (!src.length) return [];
   const from = src.map(i => i.id);
   const { items, links } = relink(src, from, linksAmong(from), offset.x, offset.y);
-  return addItems(carryChildren(items), items.length > 1 ? `Duplicate ${items.length} items` : 'Duplicate',
+  return addItems(carryChildren(ofMine(items)), items.length > 1 ? `Duplicate ${items.length} items` : 'Duplicate',
     { links });
+}
+
+/** A copy is whoever's makes it, and nobody's lock is on it. A guest's are tagged by
+ *  the owner's machine (live/rules.ts). */
+function ofMine<T extends { meta: ItemMeta }>(items: T[]): T[] {
+  for (const { meta } of items) { delete meta.by; delete meta.lock; }
+  return items;
 }
 
 /**
@@ -452,7 +459,8 @@ export function pasteItems(at: { x: number, y: number } | null = null) {
   // takeItems() makes a new array on every copy or cut, so identity says
   // nothing else was copied since. Entries already gone are skipped by addItems.
   const unbin = lastCut && lastCut.clip === clippedItems() ? lastCut.entries : [];
-  const added = addItems(carryChildren(copies, clippedBoards()), copies.length > 1 ? `Paste ${copies.length} items` : 'Paste',
+  // What was cut is moved, and stays whose it was.
+  const added = addItems(carryChildren(unbin.length ? copies : ofMine(copies), clippedBoards()),copies.length > 1 ? `Paste ${copies.length} items` : 'Paste',
     { links, unbin });
   // Said even though the copies are visible: a paste fanned out from an
   // original off the edge of the screen can put every copy somewhere you are
@@ -1586,11 +1594,19 @@ export function mergeBoard(plan: MergePlan, label = 'Merge board', boards: unkno
 
 /**
  * Lay another device's edits onto the top board (combine.ts), as one undoable
- * step. False when there were none.
+ * step, but for what was said, which is no part of the history. False when there
+ * were none.
  */
-export function layCombined({ delta, wallpaper, extra, boards }: Combined, label = 'Changes from another device'): boolean {
+export function layCombined({ delta, wallpaper, extra, comments, boards }: Combined, label = 'Changes from another device'): boolean {
   const ids = Object.keys(boards);
-  if (!Object.keys(delta).length && !wallpaper && !extra && !ids.length) return false;
+  if (comments) {
+    board.comments = comments;
+    markDirty();
+    bus.emit('comments');
+    // For the others on the board (live/host.ts), after the cards they are on.
+    queueMicrotask(() => bus.emit('comments:moved', ''));
+  }
+  if (!Object.keys(delta).length && !wallpaper && !extra && !ids.length) return !!comments;
   const was = { wallpaper: board.wallpaper, extra: board.extra, boards: ids.map(id => [id, childDoc(id)] as const) };
   const put = (to: typeof delta, look = wallpaper, more = extra) => {
     if (more) board.extra = more;
@@ -1620,7 +1636,8 @@ export function setTitle(title: unknown) {
 export function setFileTitle(title: unknown) {
   const above = topDoc();
   if (!above) return setTitle(title);
-  above.title = cleanBoardTitle(title) || 'Untitled board';
+  // A new document, or live/levels.ts would go on from the one it has read.
+  putTop({ ...above, title: cleanBoardTitle(title) || 'Untitled board' });
   bus.emit('board');
 }
 
@@ -1834,6 +1851,12 @@ function besideContent(doc: BoardDoc, w: number) {
   return x1 === -Infinity ? { x: 0, y: 0 } : { x: x1 + 60 + w / 2, y: (y0 + y1) / 2 };
 }
 
+/** Moves cards to the board of that id ('' is the top one) while other people are on
+ *  them. Injected by live/host.ts: they are told, and there is no undo, as what was
+ *  moved may be changed there by then. */
+let across: ((ids: readonly string[], to: string, card: Item | null) => number) | null = null;
+export function setAcross(fn: typeof across) { across = fn; }
+
 /**
  * Move cards to another level, as one step on this board: the originals go (not
  * to the bin) and copies with new ids land in `doc`, centred by `at`. `card` is
@@ -1844,6 +1867,8 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
   const box = itemBounds(src);
   if (!box || !canMoveAcross()) return 0;
   const from = src.map(i => i.id);
+  const inside = Object.entries(docsHeld() ?? {}).find(([, one]) => one === doc)?.[0] ?? (doc === topDoc() ? '' : null);
+  if (across && inside !== null) return across(from, inside, card);
   const to = at(box.x1 - box.x0);
   const { items: copies, links } = relink(src, from, linksAmong(from),
     to.x - (box.x0 + box.x1) / 2, to.y - (box.y0 + box.y1) / 2);
@@ -1855,13 +1880,11 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
   // What is said about a card goes with it.
   const said = board.comments, saidThere = doc.comments;
   const [stay, go] = split(said, new Map(from.map((id, i) => [id, copies[i]?.id ?? id])));
-  const inside = Object.entries(docsHeld() ?? {}).find(([, one]) => one === doc)?.[0] ?? (doc === topDoc() ? '' : null);
   const talk = (here: Thread[], there: unknown) => {
     if (!go.length) return;
     board.comments = here;
     if (there) doc.comments = there; else delete doc.comments;
     bus.emit('comments');
-    if (inside !== null) bus.emit('comments:moved', inside);
   };
   // The target's history never saw them arrive, so it starts afresh; undo here
   // takes the cards back but does not restore that ledger.
@@ -1891,7 +1914,7 @@ function sendAcross(src: Item[], doc: BoardDoc, at: (w: number) => { x: number, 
     bus.emit('selection');
     bus.emit('connections');
   };
-  commit(label, write, undo, src.length);
+  commit(label, write, undo, src.length).across = true;
   return src.length;
 }
 

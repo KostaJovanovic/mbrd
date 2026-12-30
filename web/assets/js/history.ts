@@ -22,6 +22,9 @@ export type Command = {
   step?: string | null,
   /** Made while other people were on the board: see setApart(). */
   apart?: true,
+  /** Changed a board that is not on screen too, which its difference does not say:
+   *  it cannot be undone while other people are on them. */
+  across?: true,
 };
 
 /**
@@ -42,7 +45,7 @@ export function setApart(fn: typeof lay, still: typeof land = null) {
     const kept: Command[] = [];
     for (const cmd of undoStack) {
       const delta = stepDelta(cmd.step);
-      if (!delta) continue;
+      if (!delta || cmd.across) continue;
       if (kept[kept.length - 1]?.step === cmd.step) kept.pop();
       kept.push(tiedTo(cmd, delta));
     }

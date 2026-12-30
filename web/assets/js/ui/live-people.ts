@@ -4,7 +4,7 @@
 
 import { el } from '../util.ts';
 import type { Person } from '../live/protocol.ts';
-import { circle, close, menuButton, openAnchored } from './menu.ts';
+import { circle, close, menuButton, openAnchored, putPeople } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
 
 /** Circles before the rest are a number. */
@@ -29,7 +29,7 @@ export function initPeople(idle: () => MenuEntry[] = () => []) {
 
   const entries = (): MenuEntry[] => (rows ? [
     ...people.map(p => ({
-      label: p.name, face: { name: p.name, color: p.color },
+      label: p.name, face: { id: p.id, name: p.name, color: p.color },
       // The board they are in, when it is one inside this one.
       accel: [p.where, p.role === 'host' ? 'Host' : p.role === 'look' ? 'Looking' : ''].filter(Boolean).join(', ') || undefined,
       ends: rows?.remove && p.role !== 'host' ? [{ label: 'Remove', action: () => rows?.remove?.(p.id) }] : [],
@@ -72,7 +72,7 @@ export function initPeople(idle: () => MenuEntry[] = () => []) {
         bar.append(rest);
       }
       bar.title = list.map(p => p.name).join(', ');
-      if (isOpen()) open(from, true);
+      if (isOpen() && !putPeople(entries())) open(from, true);
     },
     open,
   };

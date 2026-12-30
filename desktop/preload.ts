@@ -158,7 +158,7 @@ contextBridge.exposeInMainWorld('mbrdDesktop', {
     ipcRenderer.on('app:command', (_event, cmd: string) => fn(cmd));
   },
 
-  onClose: (fn: () => Promise<boolean>) => {
+  onClose: (fn: () => Promise<boolean | 'hosting'>) => {
     // Answered on its own channel: main holds a prevented close, no invoke.
     ipcRenderer.removeAllListeners('app:close-requested');
     ipcRenderer.on('app:close-requested', () => {

@@ -18,6 +18,7 @@ import { findCards, goToCard } from './search.ts';
 import { lettersOf } from './collage-pack.ts';
 import { linkTyped } from '../canvas/links.ts';
 import { BASE_ZOOM, MAX_ZOOM, MIN_ZOOM } from '../canvas/viewport.ts';
+import { offered } from './guest-rows.ts';
 import { SECTIONS, TABS, sectionVisible, controlVisible } from './settings-schema.ts';
 import type { ButtonSpec, Control, Ctx, PickerControl, RangeControl } from './settings-schema.ts';
 import { open as openSidebar } from './sidebar.ts';
@@ -77,7 +78,7 @@ export function openPalette(clientX: number, clientY: number, here: Point) {
     if (!query.trim() || out.some(e => e.fill)) return out;
     return out.map(e => ({ ...e, fill: e.label?.replace(/…$/, '') }));
   }, { label: 'Every command', placeholder: 'Search every command' });
-  void otherBoards().then(list => { boards = list; again(); },
+  if (offered('library')) void otherBoards().then(list => { boards = list; again(); },
     err => console.warn('[mbrd] could not list the boards:', err));
 }
 
@@ -125,7 +126,7 @@ function wordRows(query: string, saved: boolean): MenuEntry[] {
   if (!start) return [];
   return ([...WORDS, 'open'] as const)
     .filter(word => (whole ? word === start : word.startsWith(start))
-      && (word !== 'open' || saved) && !(TAKES[word].canvas && board.layoutMode === 'mobile'))
+      && (word !== 'open' || saved) && (word !== 'new' || offered('newNamed')) &&!(TAKES[word].canvas && board.layoutMode === 'mobile'))
     .map(word => ({ label: word, icon: TAKES[word].icon, hint: TAKES[word].takes, ...(whole ? { disabled: true } : { fill: `${word} ` }) }));
 }
 
@@ -141,7 +142,7 @@ function typedRows(query: string, here: Point): MenuEntry[] {
   switch (typed.verb) {
     case 'new': {
       const name = cleanBoardTitle(rest);
-      return name ? one(`New board ${quoted(name)}`, 'i-board', 'File', () => c.newNamed(name)) : [];
+      return name && offered('newNamed') ? one(`New board ${quoted(name)}`, 'i-board', 'File', () => c.newNamed(name)) : [];
     }
     case 'rename': {
       const name = cleanBoardTitle(rest);
@@ -233,7 +234,7 @@ const row = (entry: MenuEntry, path: string[], weight: number, choice = false): 
 function cmdRow(label: string, cmd: string, path: string[], weight: number,
   extra: Pick<MenuEntry, 'icon' | 'accel' | 'check' | 'danger'> = {}): Row[] {
   const fn = cmds![cmd];
-  if (typeof fn !== 'function') return [];
+  if (typeof fn !== 'function' || !offered(cmd)) return [];
   return [row({ label, ...extra, action: () => runCommand(fn(), label) }, path, weight)];
 }
 

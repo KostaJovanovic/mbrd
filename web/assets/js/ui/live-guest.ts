@@ -29,6 +29,7 @@ import { isDesktop } from '../platform/platform.ts';
 import { ask } from './dialog.ts';
 import type { AskOptions } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
+import { guestNever } from './guest-rows.ts';
 import { NAME_PREF } from './live-host.ts';
 import { canSend, takeCopy } from './live-copy.ts';
 import { initPeople } from './live-people.ts';
@@ -54,10 +55,15 @@ const WAITS: Partial<Record<GuestState, [title: string, body: string]>> = {
 };
 const ENDS: Partial<Record<GuestState, [title: string, body: string]>> = {
   refused: ['You were not let in', ''],
+  full: ['The board is full', 'Try again when somebody has left.'],
   removed: ['The owner removed you', ''],
+  twice: ['This board is open in a newer page', ''],
   old: ['Different versions of mbrd', 'Reload this page. If that does not help, the owner has to update.'],
   blocked: ['The connection was blocked', 'Try another network, or a phone’s hotspot.'],
 };
+
+/** How long nobody answers before that is said. */
+const NO_ANSWER_MS = 10_000;
 
 /** The same link in the app, where there is one that takes it (desktop/argv.mts,
  *  MbrdShell.java). A browser does not say whether mbrd is installed, and does
@@ -140,6 +146,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
   const guest = here = joinBoard(link.room, link.key, await guestId(mine, link.room), name, {
     state(state) {
       const waits = WAITS[state], ends = ENDS[state];
+      clearTimeout(silent);
       up = state === 'in';
       allow();
       // Nobody else is here until the line is back.
@@ -162,6 +169,12 @@ export async function startGuest(vp: Viewport): Promise<void> {
       settleHistory();
     },
     role(role, by) { edits = role === 'edit'; setMe(by); allow(); },
+    link(room, key) {
+      // Not location.hash, which would load the page again.
+      history.replaceState(null, '', `${homePath()}#join=${room}.${key}`);
+      store(JOINED_PREF, [room, ...been.filter(r => r !== link.room)].slice(0, 50).join(' '));
+      return guestId(mine, room);
+    },
     refused() { toast(SHUT); },
     big(file, said) {
       toast(said === 'asked' ? `${file} is over ${formatBytes(BIG_FILE)}, so the owner has been asked`
@@ -179,6 +192,10 @@ export async function startGuest(vp: Viewport): Promise<void> {
     picked: (who, ids) => pointers.picked(who, ids),
     worn() { syncFonts().catch(() => {}); bus.emit('settings', 'wallpaper'); },
   });
+
+  // Until anybody answers, or the page would be blank with no way off it.
+  wait(['Joining', '']);
+  const silent = window.setTimeout(() => wait(['No answer yet', 'Check your connection and the link.']), NO_ANSWER_MS);
 
   // Where they were looking, which a board said again must not take them from.
   const seeing = () => ({ pan: { ...vp.pan }, zoom: vp.zoom, path: boardPath().join() });
@@ -235,12 +252,6 @@ const LOOKS = new Set(['fit', 'recenter', 'zoomActual', 'zoomToItems', 'zoomToSe
   'multiSelect', 'hasSelection', 'tvIsOn', 'tagFilter', 'hasTagFilter', 'playPause', 'openLink', 'linkURLOf', 'debugGrips', 'openViewer', 'canViewItem', 'viewOrder',
   'lookMenu', 'comment', 'openComments', 'commentCount', 'commentsShown', 'showComments']);
 
-/** What is the owner's, or this device's own, and no guest's: files, boards, the history, the tour, the cloud. */
-const NEVER = new Set(['new', 'newNamed', 'exampleBoard', 'appTour', 'open', 'library', 'saveAs', 'exportAs', 'shareLink', 'sharedLinks',
-  'connectGdrive', 'transferAll', 'installUpdate', 'boardSafe', 'openData', 'copyMcpSetup', 'timeline', 'inventory', 'optimize', 'discardOriginals', 'clearData', 'reload', 'restart',
-  'host', 'collaborate', 'feed', 'playlist', 'canvas', 'cleanFeed', 'setBoardMode', 'toggleBoardMode', 'spawnTv', 'turnTv', 'lookAtTv', 'watchFolder', 'stopWatchingFolder',
-  'runBenchmark', 'bench', 'benchBoard', 'cleanKey', 'cleanTap', 'cleanSpace', 'newWindow', 'openOutside', 'canOpenOutside', 'canWatchFolder']);
-
 type Commands = Record<string, unknown>;
 type Run = (...args: unknown[]) => void;
 const isRun = (v: unknown): v is Run => typeof v === 'function';
@@ -249,7 +260,7 @@ const isRun = (v: unknown): v is Run => typeof v === 'function';
 export function guestCommands(cmds: Commands) {
   for (const [key, was] of Object.entries(cmds)) {
     if (LOOKS.has(key) || !isRun(was)) continue;
-    if (NEVER.has(key) || /^(cloud|tour)[A-Z]/.test(key)) { cmds[key] = () => undefined; continue; }
+    if (guestNever(key)) { cmds[key] = () => undefined; continue; }
     if (/^(can|is|has)[A-Z]/.test(key)) continue;
     const run = was;
     cmds[key] = (...args: unknown[]) => {

@@ -183,7 +183,8 @@ async function openWith(el: HTMLDialogElement, o: AskSettled): Promise<Answer | 
     field.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); pick('go')(); }
     }, { signal });
-  });
+    // With only Cancel on it somebody waits, and a press beside it is not giving up.
+  }, { hold: () => !o.go });
   // Focus: field → the input; touch → the dialog itself (no highlighted
   // button on a device with no Enter key); desktop → cancel (safe default
   // against an accidental Enter that would destroy work).

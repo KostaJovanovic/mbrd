@@ -79,7 +79,7 @@
   color: #fff;
   font: 600 12px/1 var(--font-body);
 }
-:is(#people, #live-side, #chat-btn) {
+:is(#people, #live-side, #chat-btn, dialog > #live-door) {
   --people-y: calc(14px + env(safe-area-inset-top));
   --people-x: calc(16px + env(safe-area-inset-right));
 }
@@ -143,6 +143,17 @@
   font-size: var(--t-body);
   animation: rise-plain var(--dur-base) var(--ease);
   transition: opacity var(--dur-fast) var(--ease);
+}
+/* While a dialog is open it waits in there, in the same place (ui/live-door.ts). */
+dialog > #live-door {
+  position: fixed;
+  z-index: var(--z-status);
+  top: calc(var(--people-y) + var(--chrome-button-h) + 12px);
+  right: var(--people-x);
+  width: min(312px, calc(100vw - 24px));
+  max-height: 60dvh;
+  /* Credits pads its sections. */
+  padding: 0;
 }
 #live-door[hidden] { display: none; }
 #live-door.is-going { opacity: 0; pointer-events: none; }
@@ -217,7 +228,7 @@
 }
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
-  :is(#people, #live-side, #chat-btn) {
+  :is(#people, #live-side, #chat-btn, dialog > #live-door) {
     --people-y: calc(12px + var(--chrome-button-h) + 8px + env(safe-area-inset-top));
     --people-x: calc(12px + env(safe-area-inset-right));
   }

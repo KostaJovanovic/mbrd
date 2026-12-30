@@ -3,11 +3,12 @@
 // nothing here has to understand an older form: change a message, raise LIVE_VERSION.
 
 import type { Delta } from '../timeline.ts';
-import { words } from '../comment-model.ts';
+import { moment, words } from '../comment-model.ts';
 import type { CommentOp, Thread } from '../comment-model.ts';
 import { isRecord, str } from '../util.ts';
+import { shallow } from './patch.ts';
 
-export const LIVE_VERSION = 3;
+export const LIVE_VERSION = 4;
 
 /** One line of the chat, which nobody's board keeps. `who` is a Person's id. */
 export type Line = { id: string, who: string, name: string, color: string, at: number, text: string };
@@ -27,8 +28,13 @@ export type Person = {
 /** Sealed notes through the introducer (meet.ts), before there is a connection. */
 export type Note =
   // `who` is this guest's own on this board, so that they are known next time.
-  | { t: 'knock', v: number, who: string, name: string }
-  | { t: 'wait' } | { t: 'no' } | { t: 'old' } | { t: 'come' }
+  // `tab` is when their page was opened: of two pages of one guest the newer stays.
+  | { t: 'knock', v: number, who: string, name: string, tab: number }
+  | { t: 'wait' } | { t: 'old' } | { t: 'come' }
+  /** `full`: nobody said no, there is no room. */
+  | { t: 'no', full?: true }
+  /** To the older of two pages of one guest. */
+  | { t: 'twice' }
   // Two connections are tried at once, `n` says which: see link.ts.
   | { t: 'sdp', n: number, sdp: string }
   | { t: 'ice', n: number, c: RTCIceCandidateInit };
@@ -41,8 +47,8 @@ export type HostSays =
   | { t: 'board', at: string, doc: Record<string, unknown> }
   | { t: 'edit', at: string, delta: Delta }
   /** Edits up to `n` are laid. `fix` is how the cards they named really are, where
-   *  that is something else, and `no` that something was refused. */
-  | { t: 'ack', n: number, fix?: Delta, no?: true }
+   *  that is something else, on the board `at`, and `no` that something was refused. */
+  | { t: 'ack', n: number, at?: string, fix?: Delta, no?: true }
   /** All of a board but its cards: the look, the settings, the wallpaper. */
   | { t: 'look', at: string, doc: Record<string, unknown> }
   /** The faces of the boards inside that one, by id. */
@@ -65,13 +71,20 @@ export type HostSays =
   | { t: 'chat', lines: Line[] }
   | TextSay
   | { t: 'beat' }
-  /** Removed, or the owner stopped hosting. */
-  | { t: 'out' } | { t: 'end' };
+  /** There is a new link: this guest's own, to come back by. Answered with `me`. */
+  | { t: 'link', room: string, key: string }
+  /** Removed, open in a newer page of theirs, or the owner stopped hosting. */
+  | { t: 'out' } | { t: 'twice' } | { t: 'end' };
 
 /** About one text several people are in (texts.ts). `up` is a change of Yjs's as text,
- *  `caret` where `who` is in it, null once they left. */
+ *  `caret` where `who` is in it, null once they left. `whole` names the owner's copy
+ *  when `up` is all of it, and `of` the one a guest's change belongs to. */
 export type TextSay = {
-  t: 'text', at: string, id: string, up?: string, open?: true, close?: true,
+  t: 'text', at: string, id: string, up?: string, open?: true, close?: true, whole?: string, of?: string,
+  /** A guest's: the line was down since. And: they were alone in it, and write the card themselves. */
+  back?: true, own?: true,
+  /** The owner's: there is no text to share. And: all said of it before it was closed is in. */
+  none?: true, closed?: true,
   who?: string, caret?: { from: unknown, to: unknown } | null,
 };
 
@@ -92,6 +105,8 @@ export type GuestSays =
   | { t: 'want', hashes: string[] }
   | { t: 'big', hash: string, name: string, size: number }
   | { t: 'copy' }
+  /** Who this guest is on the new link. */
+  | { t: 'me', who: string }
   /** These two from somebody who may only look, too. */
   | { t: 'comment', at: string, op: CommentOp }
   | { t: 'chat', id: string, text: string };
@@ -128,7 +143,7 @@ export function parse(text: unknown): Record<string, unknown> | null {
   if (typeof text !== 'string') return null;
   try {
     const said: unknown = JSON.parse(text);
-    return isRecord(said) && typeof said.t === 'string' ? said : null;
+    return isRecord(said) && typeof said.t === 'string' && shallow(said) ? said : null;
   } catch {
     return null;
   }
@@ -148,7 +163,7 @@ export function readPointer(raw: unknown, who?: string): Pointer | null {
 export function readLines(raw: unknown): Line[] {
   return (Array.isArray(raw) ? raw.slice(-MAX_LINES) : []).flatMap((l: unknown) => {
     const text = isRecord(l) ? words(l.text) : '';
-    return isRecord(l) && text && str(l.id) ? [{ id: str(l.id), who: str(l.who), name: cleanName(l.name) || 'Guest', color: PEOPLE_COLORS.find(c => c === l.color) ?? PEOPLE_COLORS[0], at: Number(l.at) || 0, text }] : [];
+    return isRecord(l) && text && str(l.id) ? [{ id: str(l.id), who: str(l.who), name: cleanName(l.name) || 'Guest', color: PEOPLE_COLORS.find(c => c === l.color) ?? PEOPLE_COLORS[0], at: moment(l.at), text }] : [];
   });
 }
 

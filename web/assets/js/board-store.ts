@@ -60,7 +60,7 @@ export type BusEvents = {
   comments: void,
   /** This person did something to one (comments.ts): for the others on the board. */
   commented: CommentOp,
-  /** Conversations went with their cards into the board of this id, which is not on screen. */
+  /** The conversations on the board of this id are others than they were, by a sync. */
   'comments:moved': string,
   tour: { cards: string[], caption?: string }[],
   'tour:at': number,

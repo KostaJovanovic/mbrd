@@ -19,19 +19,24 @@ import { childIdsOf, docItems, otherLevels } from './board-tree.ts';
  *  against TRASH_LIMIT, evicted or emptied. */
 export const isKeepsake = (item: Item) => item.type === 'card';
 
-/** Drop the oldest ordinary entries past the cap, returned for undo; keepsakes
- *  are not counted. */
-function evictOverLimit(): TrashEntry[] {
-  const out: TrashEntry[] = [];
-  // Nobody's card goes for good while other people are on the board.
-  if (together()) return out;
-  let ordinary = 0;
-  board.trash = board.trash.filter(entry => {
-    if (isKeepsake(entry.item)) return true;
-    if (++ordinary <= TRASH_LIMIT) return true;
-    out.push(entry);
-    return false;
+/** The entries past the cap, newest first. Counted for each person who added cards
+ *  by themselves, so a guest's never push out anybody else's; keepsakes are not counted. */
+export function overLimit<T extends { item: unknown }>(bin: readonly T[]): T[] {
+  const held = new Map<string, number>();
+  return bin.filter(({ item }) => {
+    if (!isRecord(item) || item.type === 'card') return false;
+    const by = isRecord(item.meta) ? String(item.meta.by ?? '') : '', n = (held.get(by) ?? 0) + 1;
+    held.set(by, n);
+    return n > TRASH_LIMIT;
   });
+}
+
+/** Drop them, returned for undo. */
+function evictOverLimit(): TrashEntry[] {
+  // Nobody's card goes for good while other people are on the board.
+  if (together()) return [];
+  const out = overLimit(board.trash), going = new Set(out);
+  if (out.length) board.trash = board.trash.filter(entry => !going.has(entry));
   return out;
 }
 
@@ -39,7 +44,7 @@ function evictOverLimit(): TrashEntry[] {
  *  not re-announce. */
 function announceLimit(evicted: TrashEntry[]) {
   if (evicted.length) bus.emit('trash:evicted', evicted.length);
-  else if (!together() && board.trash.filter(t => !isKeepsake(t.item)).length === TRASH_LIMIT) bus.emit('trash:full');
+  else if (!together() && board.trash.filter(t => !isKeepsake(t.item) && !t.item.meta.by).length === TRASH_LIMIT) bus.emit('trash:full');
 }
 
 /** Riders, transitively, with note -> host; stamped as meta.stuckOf so
@@ -191,8 +196,7 @@ export function lostToMakeRoom(ids: Iterable<string>): number {
   if (together()) return 0;
   const going = new Set([...ids, ...riderCascade(ids).ids]);
   const binned = board.items.filter(it => going.has(it.id) && !isFurniture(it));
-  const held = [...board.trash.map(t => t.item), ...binned].filter(it => !isKeepsake(it)).length;
-  return Math.max(0, held - TRASH_LIMIT);
+  return overLimit([...binned.map(item => ({ item })), ...board.trash]).length;
 }
 
 /** Bin these, one undo step. Answers the bin entries made, which a cut keeps
@@ -393,8 +397,13 @@ function tombstoneRecord(item: Record<string, unknown>, bytes: number) {
 /** The same, as something that can go straight back on the board. */
 const tombstone = (item: Item, bytes: number): Item => makeItem(tombstoneRecord(item, bytes));
 
+/** Whether somebody is in the board a card opens, which then stays. Injected: live/ is above. */
+let peopleIn: (item: Item) => boolean = () => false;
+export function setPeopleIn(fn: typeof peopleIn | null) { peopleIn = fn ?? (() => false); }
+export const isOccupied = (entry: TrashEntry) => entry.item.type === 'board' && peopleIn(entry.item);
+
 /** What this person may throw out for good: on somebody else's board, what they added. */
-export const canEmpty = (entry: TrashEntry) => !isKeepsake(entry.item) && (!whoAmI() || isMine(entry.item));
+export const canEmpty = (entry: TrashEntry) => !isKeepsake(entry.item) && (!whoAmI() || isMine(entry.item)) && !isOccupied(entry);
 
 /** Binned by somebody else, and whoever added it has not looked in the drawer since. */
 export const unseenBinned = () => board.trash.filter(t => (t.by ?? '') !== whoAmI() && isMine(t.item) && !t.seen);

@@ -4,7 +4,7 @@
 
 import {
   board, bus, selection, removeItems, restoreItems, emptyTrash, select,
-  canEmpty, seeBinned, unseenBinned, whoAmI, restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
+  canEmpty, isOccupied, seeBinned, unseenBinned, whoAmI, restoreTitleCard, isTitleHidden, titleCardShape, clipHomeId, stuckHostId, isKeepsake, baseStep,
 } from '../state.ts';
 import { arrange } from '../arrange/arrangements.ts';
 import { capturePointerSafely, formatBytes, div, el, icon, markClosed, readToken, wasClosed } from '../util.ts';
@@ -573,10 +573,11 @@ function ago(at: number) {
 async function confirmEmpty() {
   // Keepsakes are neither counted nor emptied.
   const n = binned().filter(canEmpty).length;
-  if (!n) { if (binned().length) toast('You can only empty what you added'); return; }
+  const occupied = binned().some(isOccupied);
+  if (!n) { if (binned().length) toast(occupied ? 'Somebody is still in that board' : 'You can only empty what you added'); return; }
   const answer = await ask({
     title: 'Empty the drawer?',
-    body: `${n < binned().length ? 'This deletes only what you added. ' : ''}Undo does not bring the files back.`,
+    body: `${occupied ? 'A board somebody is in stays. ' : n < binned().length ? 'This deletes only what you added. ' : ''}Undo does not bring the files back.`,
     go: 'Empty it',
     danger: true,
   });

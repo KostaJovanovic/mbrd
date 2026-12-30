@@ -3,10 +3,11 @@
 // head folds it to one line. It takes no focus and covers no more than it has to.
 
 import { animMs, icon } from '../util.ts';
-import { circle } from './menu.ts';
+import { circle, panelHost } from './menu.ts';
 
-/** Somebody at the door, or on the board already (`color`) with a file: `says` is what for. */
-export type Asking = { name: string, color?: string, says?: string, answer: (yes: boolean) => void };
+/** Somebody at the door, or on the board already (`color`) with a file: `says` is what for.
+ *  `looks`: they came by the link to look. */
+export type Asking = { name: string, color?: string, says?: string, looks?: boolean, answer: (yes: boolean) => void };
 
 const TITLE = 'Waiting to join', MIXED = 'Waiting for you';
 /** Somebody with no colour yet: they get one when they are let in. */
@@ -47,7 +48,7 @@ export function initDoor(side: HTMLElement) {
     const line = document.createElement('div'), name = document.createElement('span'), ends = document.createElement('div');
     line.className = 'door-row';
     name.className = 'door-name';
-    name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.name;
+    name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.looks ? `${who.name} wants to look` : who.name;
     line.classList.toggle('is-file', !!who.says);
     ends.className = 'ask-row';
     for (const [word, yes] of [['Deny', false], ['Allow', true]] as const) {
@@ -66,18 +67,29 @@ export function initDoor(side: HTMLElement) {
   /** The rows on screen. Kept, so one is never swapped from under a press. */
   const rows = new Map<Asking, HTMLElement>();
   let leaving = 0;
+  /** In the open modal, if one is: what is outside it can be neither seen nor pressed. */
+  const home = () => {
+    const host = panelHost(), at = host === document.body ? side : host;
+    if (card.parentElement === at) return;
+    if (at === side) side.prepend(card, spoken); else at.append(card, spoken);
+  };
+  // Only while somebody waits.
+  const modals = new MutationObserver(home);
   return {
     paint(asking: readonly Asking[]) {
       if (!asking.length) {
         // The last row fades with the card.
         if (!rows.size) return;
         rows.clear();
+        modals.disconnect();
         fold.inert = true;
         card.classList.add('is-going');
         leaving = window.setTimeout(() => { card.hidden = true; list.replaceChildren(); }, animMs('--dur-fast'));
         return;
       }
       if (!rows.size) {
+        home();
+        modals.observe(document.documentElement, { subtree: true, attributeFilter: ['open'] });
         clearTimeout(leaving);
         list.replaceChildren();
         card.classList.remove('is-going');
@@ -90,7 +102,7 @@ export function initDoor(side: HTMLElement) {
         const line = row(who);
         rows.set(who, line);
         list.append(line);
-        spoken.textContent = `${who.name} ${who.says ? `wants to add ${who.says}` : 'wants to join'}`;
+        spoken.textContent = `${who.name} ${who.says ? `wants to add ${who.says}` : who.looks ? 'wants to look' : 'wants to join'}`;
       }
       title.textContent = asking.some(who => who.says) ? MIXED : TITLE;
       count.textContent = String(asking.length);

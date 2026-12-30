@@ -333,6 +333,12 @@ function pastedName(text: string): string {
 /** A fence or a thematic break: a line of Markdown with no words in it. */
 const PASTE_NAME_SKIP = /^ {0,3}(```|~~~|((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$)/;
 
+/** A long note as the card of an .md document, its place left out. */
+export async function noteDraft(markdown: string, opening = false) {
+  const { x: _x, y: _y, ...draft } = await prepareFile(pastedFile(markdown, opening));
+  return draft;
+}
+
 /**
  * A note past NOTE_SHEET_MAX becomes an .md document where it was, as one step
  * (setNoteOverflow, wired by main.ts). `opening`: the editor takes over
@@ -340,7 +346,7 @@ const PASTE_NAME_SKIP = /^ {0,3}(```|~~~|((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$)/;
  */
 export async function noteToFile(id: string, markdown: string, opening = false): Promise<string | null> {
   try {
-    const { x: _x, y: _y, ...draft } = await prepareFile(pastedFile(markdown, opening));
+    const draft = await noteDraft(markdown, opening);
     // The note may have been deleted while the file was hashed.
     const made = retypeItem(id, draft, 'Turn note into file');
     if (!made) return null;

@@ -128,7 +128,7 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
-import { initLiveHost, isHosting, joinByLink, leaveHosting } from './ui/live-host.ts';
+import { initLiveHost, isHosting, joinByLink, leaveHosting, leavingEndsHosting } from './ui/live-host.ts';
 import { initComments } from './ui/comments.ts';
 import { initTalk } from './ui/talk.ts';
 import { guestCommands, startGuest } from './ui/live-guest.ts';
@@ -455,7 +455,7 @@ initConnChip(cmds, vp);
 // Board name on masthead + Desktop title card.
 initBoardTitle();
 // What people say on it, and to each other. Before whatever opens it to others.
-initComments(vp);
+initComments(vp, revealInFeed);
 initTalk();
 // Other people on this board. After initMenu(), whose panel its list is.
 if (!isPatch && !notFound && !benchPage && !joinPage) initLiveHost(vp);
@@ -641,7 +641,7 @@ const flushEdits = async (staying = false) => {
   const saved = await saveBeforeLeaving();
   // Going away is the quietest moment there is: see compactDocument().
   await compactDocument().catch(() => {});
-  return saved;
+  return saved && leavingEndsHosting() ? 'hosting' : saved;
 };
 platform.lifecycle.onCloseRequested(flushEdits);
 
@@ -1032,7 +1032,13 @@ started.then(dismissSplash, dismissSplash);
 if (!isPatch && !notFound && !benchPage && !joinPage) void started.then(initMoving);
 if (joinPage) void started.then(() => startGuest(vp)).catch(e => reportCaught(e, 'joining the board'));
 // A join link pasted over the address of an open board changes only its fragment.
-else addEventListener('hashchange', () => { if (isJoinPage()) location.reload(); });
+// The board keeps its own address until it has been asked about and saved.
+else addEventListener('hashchange', e => {
+  if (!isJoinPage()) return;
+  const link = location.hash;
+  history.replaceState(history.state, '', e.oldURL);
+  void started.then(() => joinByLink(link), () => joinByLink(link));
+});
 // The #bench boot builds its board and runs, once the page is up and the
 // splash is on its way out - the splash's own fade must not be in a scenario.
 if (benchPage) void started.then(() => benchView.boot());
