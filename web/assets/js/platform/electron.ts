@@ -109,7 +109,7 @@ export interface Bridge {
   appIcon?(id: string): Promise<void>;
   /** Answers whether the board is saved, or 'hosting' when it is and other people
    *  have it open. `staying`: a phone's pause. */
-  onClose(fn: (staying?: boolean) => Promise<boolean | 'hosting'>): void;
+  onClose(fn: (staying?: boolean, ending?: boolean) => Promise<boolean | 'hosting'>): void;
   onOpenFiles(fn: (files: HandedFile[]) => void): void;
   onCommand(fn: (cmd: string) => void): void;
   /** Set by the Android shell, whose Back button asks `fn` first. */
@@ -333,9 +333,9 @@ function electronLifecycle(bridge: Bridge): LifecyclePort {
   return {
     onCloseRequested(fn) {
       // Main holds the close until this resolves, and asks first at false.
-      bridge.onClose(async staying => {
+      bridge.onClose(async (staying, ending) => {
         try {
-          return await fn(staying);
+          return await fn(staying, ending);
         } catch (err) {
           console.warn('[mbrd] close handler:', err);
           return false;

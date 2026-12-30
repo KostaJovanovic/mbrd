@@ -682,8 +682,9 @@ function isBoardUrl(url: string): boolean {
 /** Ask the board to save and wait, a minute at most (a save waits for a just
  * dropped folder to be read; a silent page must not block a close). False only
  * when the page says its changes did not save, 'hosting' when they did and other
- * people have the board open. */
-function flushBoard(board: WebContents): Promise<boolean | 'hosting'> {
+ * people have the board open. `ending`: they were asked about, so it tells them
+ * and stops first. */
+function flushBoard(board: WebContents, ending = false): Promise<boolean | 'hosting'> {
   // A crashed page has nothing to save and never answers.
   if (board.isCrashed()) return Promise.resolve(true);
   return new Promise(resolve => {
@@ -703,7 +704,7 @@ function flushBoard(board: WebContents): Promise<boolean | 'hosting'> {
     }, 60_000);
     ipcMain.on('app:close-now', onFlushed);
     board.once('render-process-gone', onGone);
-    board.send('app:close-requested');
+    board.send('app:close-requested', ending);
   });
 }
 
@@ -721,7 +722,9 @@ async function mayLeave({ win, board }: Shell, go: string): Promise<boolean> {
     defaultId: 0,
     cancelId: 0,
   });
-  return response === 1;
+  if (response !== 1) return false;
+  if (saved && !win.isDestroyed()) await flushBoard(board, true);
+  return true;
 }
 
 /** Flush, then reload: a bare reload() loses work since the last autosave. Not

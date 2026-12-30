@@ -105,6 +105,13 @@ let agreed = false;
 /** The page going away now would end hosting unasked: what the desktop's shell asks about. */
 export const leavingEndsHosting = () => !!hosting && !agreed;
 
+/** The window is closing, and the person agreed: the others are told while there is a page to tell them. */
+export async function endHosting() {
+  if (!hosting) return;
+  stopHosting();
+  await new Promise(done => { setTimeout(done, 300); });
+}
+
 /** Something that ends in this page going away, asked about first. */
 export async function leaveHosting(go: () => Promise<boolean>): Promise<boolean> {
   if (!(await mayLeave())) return false;

@@ -128,7 +128,7 @@ import { initMcp } from './ui/mcp.ts';
 import { boardsArriving, initMoving, leftForNewSite } from './ui/moving.ts';
 import { initOutside } from './ui/outside.ts';
 import { initWatched } from './ui/watched.ts';
-import { initLiveHost, isHosting, joinByLink, leaveHosting, leavingEndsHosting } from './ui/live-host.ts';
+import { initLiveHost, isHosting, endHosting, joinByLink, leaveHosting, leavingEndsHosting } from './ui/live-host.ts';
 import { initComments } from './ui/comments.ts';
 import { initTalk } from './ui/talk.ts';
 import { guestCommands, startGuest } from './ui/live-guest.ts';
@@ -633,11 +633,12 @@ if (location.hash.includes('grips')) cmds.debugGrips();
 // Wired through lifecycle port so the desktop can await the flush before quit.
 let sessionReady = false;
 const markSessionReady = () => { sessionReady = true; };
-const flushEdits = async (staying = false) => {
+const flushEdits = async (staying = false, ending = false) => {
   if (!sessionReady) return true;
   if (staying) keepNoteEdit(); else flushNoteEdit();
   // A document open in the editor, written into the board before the board is.
   await flushEditor();
+  if (ending) await endHosting();
   const saved = await saveBeforeLeaving();
   // Going away is the quietest moment there is: see compactDocument().
   await compactDocument().catch(() => {});
