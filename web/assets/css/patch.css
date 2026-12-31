@@ -191,36 +191,6 @@ body::before {
   outline-offset: calc(var(--sel-line) * -1);
 }
 
-/* The list of places to jump to, which privacy.html has none of. The panel starts
-   level with the text, to have room for it, and a low window scrolls the list. */
-.pn-side:has(.pn-jump) {
-  top: calc(100svh / 6);
-  max-height: calc(100svh * 5 / 6 - var(--inset));
-  margin-top: 0;
-}
-.pn-side:has(.pn-jump) .pn-bar {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding-bottom: 0;
-}
-.pn-side:has(.pn-jump) .pn-bar::before { flex: none; order: -2; }
-.pn-side:has(.pn-jump) .pn-bar > .pn-row { flex: none; }
-.pn-jump {
-  order: -1;
-  min-height: 0;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: linear-gradient(var(--rule), var(--rule)) 10px 100% / calc(100% - 20px) 1px no-repeat;
-}
-.pn-jump ol { margin: 0; padding: 0; list-style: none; }
-.pn-jump .pn-row { min-height: calc(var(--row) * 0.8); }
-.pn-under .pn-row { padding-left: 24px; color: var(--ink-2); }
-.pn-update { order: 2; padding: 0 8px 8px; }
-.pn .pn-opener { display: none; }
-
 /* --- The text --- */
 
 .pn-body { padding: 0 28px; }
@@ -423,35 +393,6 @@ body::before {
     background: var(--paper-card);
   }
   .pn-head { margin: 0 18px; padding: 14px 0 18px; border-bottom: 1px solid var(--rule); }
-  .pn-head:has(+ .pn-update) { padding-bottom: 6px; border: 0; }
-  .pn-update { margin: 0 18px; padding: 0 0 8px; border-bottom: 1px solid var(--rule); }
-  .pn-update .pn-row { width: fit-content; margin-left: -10px; }
-  .pn-side:has(.pn-jump) .pn-bar { flex-direction: row; padding-bottom: 4px; }
-  .pn .pn-opener { display: flex; border: 0; background: none; font: inherit; cursor: pointer; }
-  .pn-opener svg { width: 13px; height: 13px; transform: rotate(90deg); }
-  /* The list hangs from the bar, under its button. */
-  .pn-jump {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 8px;
-    display: none;
-    width: 240px;
-    margin: 0;
-    padding: 0;
-    overflow: clip;
-    border: var(--hairline) solid var(--rule-2);
-    border-radius: var(--leaf);
-    background: var(--paper-card);
-    box-shadow: var(--shadow-2);
-  }
-  .pn-opener[aria-expanded="true"] + .pn-jump { display: block; }
-  .pn-jump .pn-row { min-height: calc(var(--row) * 0.875); }   /* a finger's */
-  .pn-jump ol {
-    max-height: calc(100svh * 5 / 6 - var(--row) - 40px - var(--safe-bottom, 0px));
-    padding: 8px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
   /* An anchored release clears the sticky links. */
   .pn-sec, .pn-fold { scroll-margin-top: calc(var(--row) + 7px + var(--safe-top, 0px)); }
 }

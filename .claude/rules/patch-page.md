@@ -38,8 +38,9 @@ What matters when touching it:
   preference store, which is what keeps such a copy harmless.
 - The page follows the whimsy dial by design: the pre-paint script alone puts
   the reader's look on it. The page's one script of its own, `assets/patch.js`,
-  does the flowers and the jump list. A jump replaces the history entry and never
-  adds one, or Back over the board would undo the jump and not close the page.
+  does the flowers, and opens the fold that an address (`/patch#r-the-viewer`)
+  leads into. There is no list to jump from, by the maintainer's decision of
+  2026-12-31.
 - **From the app both pages open over the board**, in a frame
   (`ui/site-page.ts`), so going back loads nothing. That is why `web/_headers`
   allows `'self'` in `frame-src` and `frame-ancestors`. By address they are pages.

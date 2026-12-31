@@ -134,7 +134,7 @@ that is new in the same group are left out, and like ones are put together.
 **What the page folds by itself.** The groups down to the last one with `letters:`
 stand open. There each `###` under `more:` is a row of its own with a count, its
 fixes last, and more than two of them behind one more row. Older groups are
-folded by month. The list to jump from is made of the same headings.
+folded by month.
 
 **A highlight can have a picture:** an indented line under the bullet,
 `![what it shows](file.webp)`, with the file in `web/assets/img/`, 880 by 550.
@@ -208,7 +208,7 @@ back to the board.
 ## Releases
 
 ## Call your friends.
-commits: 1105 - 1135
+commits: 1105 - 1136
 date: 30 - 31 December 2026
 letters: v1.1
 

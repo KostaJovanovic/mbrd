@@ -206,18 +206,6 @@ ${releases.map(r => buildRelease(r, false)).join('\n')}
 </ol>
 </details></li>`;
 
-/** Where the page can be jumped to: the versions that stand open, with their parts, and the months. */
-function buildJump({ now, months }) {
-  const row = (id, name, kind = '') => `      <li${kind}><a class="pn-row" href="#${id}">${esc(name)}</a></li>`;
-  return [
-    ...now.flatMap(r => [
-      row(idOf(r.name), r.letters ? r.letters.replace(/^v/, 'Version ') : r.name),
-      ...(r.letters ? r.parts.slice(r.fold).filter(p => p.head).map(p => row(partIdOf(r, p), p.head, ' class="pn-under"')) : []),
-    ]),
-    ...months.map(([month]) => row(`m-${slug(month)}`, month)),
-  ].join('\n');
-}
-
 /** Another number scatters them another way. The same one always the same, or every save would change the page. */
 const SEED = 7;
 /** One row of ground, how many differ before they come round again, and the clear space kept round each flower. */
@@ -383,17 +371,19 @@ ${FLOWERS}
        href="/" and not "patch/..", matching the footer: this page carries no
        <base>, and the root is the root.
 
-       The list of places to jump to stands in the panel. On a phone the button
-       opens it (assets/patch.js). -->
+       Check for updates is a link too, to the app at #update, which runs the
+       app's own check once the board is up (openingUpdateCheck() in page.ts):
+       the check needs the service worker or the shell's updater, and neither
+       is on this page. -->
   <nav class="pn-bar">
     <a class="pn-row" href="/">
       <svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
       Back to the board
     </a>
-    <button class="pn-row pn-opener" type="button" aria-expanded="false">Jump to${CHEVRON}</button>
-    <div class="pn-jump"><ol>
-${buildJump(laid)}
-    </ol></div>
+    <a class="pn-row" href="/#update">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
+      Check for updates
+    </a>
   </nav>
   <header class="pn-head">
     <h1 class="pn-title">Patch notes</h1>
@@ -407,15 +397,6 @@ ${buildJump(laid)}
       <span>since ${esc(oldest.date)}</span>
     </p>
   </header>
-  <!-- A link too, to the app at #update, which runs the app's own check once
-       the board is up (openingUpdateCheck() in page.ts): the check needs the
-       service worker or the shell's updater, and neither is on this page. -->
-  <div class="pn-update">
-    <a class="pn-row" href="/#update">
-      <svg aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Check for updates
-    </a>
-  </div>
  </div>
 
  <div class="pn-body">
