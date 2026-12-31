@@ -33,7 +33,8 @@ date: 2 - 28 December 2026
 
 The long text of 1.0, 186 bullets, is in git and not copied here:
 `git show d01603a2:patch-notes.md`. The page has had a short one since
-31 December 2026.
+31 December 2026, when every older release was cut to about half as well: the
+same command shows those as they were.
 
 ## No Dead Weight
 version: 0.487 - 0.519

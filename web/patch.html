@@ -469,7 +469,7 @@
          when it started. All counted from the source. -->
     <p class="pn-tally">
       <span>69 releases</span>
-      <span>1103 commits</span>
+      <span>1104 commits</span>
       <span>since 24 July 2026</span>
     </p>
   </header>
@@ -712,13 +712,12 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>A right-click on a card opens a short menu, with everything else one press away.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Copy, Paste, Open and Tags are a row of icons at the top,</strong> always in the same places. Under them are the few rows that kind of card is mostly opened for, then <code>Rename</code> and delete at the foot.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Copy, Paste, Open and Tags are a row of icons at the top,</strong> always in the same places.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>More options</code> turns to the full menu,</strong> and <code>Shift</code> with a right-click goes straight there.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cut and paste moves a card without leaving a copy in the bin.</strong> Undo puts it back there.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board card's picture fills its window</strong> when you come back out of that board, and shows the board's name.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The path back from a board inside a board fades out</strong> when the sidebar opens over it, rather than sitting on top.</span></li>
-    <li><span><strong><code>Rename</code> has a new icon,</strong> a text cursor, as the old one was taken for <code>Tags</code>.</span></li>
-    <li><span><strong>A new board's long name wraps</strong> in the phone layout, as it used to.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cut and paste moves a card without leaving a copy in the bin.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board card's picture fills its window</strong> when you leave that board.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The path back from a board inside a board fades out</strong> under the sidebar.</span></li>
+    <li><span><strong><code>Rename</code> has a new icon,</strong> a text cursor.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-matching-set">
@@ -728,8 +727,8 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>Two repairs: the first visit after an update, and boards kept in Drive.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The first load after an update no longer mixes two versions.</strong> On the web, the new page could run the old code once and come up broken or half styled.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>One damaged picture in Drive no longer spoils a synced board.</strong> It is left out, where before the board's next saved file could refuse to open.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The first load after an update on the web</strong> no longer mixes two versions.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>One damaged picture in Drive no longer spoils a synced board.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-in-step">
@@ -748,7 +747,7 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>On Android, the <span class="wm">mbrd</span> icon joins a themed home screen.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>With themed icons on (Android 13 and later), the icon takes the home screen's colour</strong> rather than staying in full colour beside the rest.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>With themed icons on (Android 13 and later), the icon takes the home screen's colour.</strong></span></li>
   </ul>
 </li>
 </ol>
@@ -763,7 +762,7 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>These notes were brought up to date, and a slider on a phone stopped flashing the board.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Dragging a slider in the phone's panel keeps the panel see-through until your finger lifts.</strong> It used to turn solid a moment into the drag, a flash of the board on every whimsy change.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The phone's panel stays see-through while you drag a slider,</strong> until your finger lifts.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-belt-and-braces">
@@ -771,37 +770,34 @@
     <h2 class="pn-name">Belt and Braces</h2>
     <p class="pn-when">29 October 2026</p>
   </header>
-  <p>A round of repairs rather than new features. Boards on a phone are saved more safely, broken files are turned away plainly, and four file types draw as they should.</p>
+  <p>A round of repairs. Boards on a phone are saved more safely, broken files are turned away plainly, and four file types draw as they should.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A board is on the disk before the save counts as done,</strong> so a phone that loses power mid-save keeps the last good copy.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A backup opened from <code>Earlier versions</code> stays a backup.</strong> Editing it no longer writes over it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A broken file says it is broken</strong> rather than asking whether to lift a size limit for it: 3D models, model archives and cover art whose sizes do not add up.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Stop syncing</code> stops,</strong> even pressed while an upload is under way.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A phone that loses power mid-save</strong> keeps the last good copy of the board.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A backup opened from <code>Earlier versions</code> stays a backup</strong> when you edit it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A broken 3D model or cover picture says it is broken.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Stop syncing</code> stops,</strong> even while an upload is under way.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">14 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row">11 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">On a phone</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The bin keeps a board for 30 days from when it was binned,</strong> not from when it was last edited, so an old board no longer vanishes at once.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Boards made after <code>Not now</code> come with you</strong> when you allow the folder later: they move into Documents/<span class="wm">mbrd</span> and stay on the shelf.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Opening a board from a file manager no longer copies it again each time</strong> when it is already in the folder.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A rename that only changes capitals takes.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Pressing sign-in twice no longer leaves the first one waiting forever.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Declining an update's install turns the Update row back into an offer</strong> rather than a button that does nothing.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The bin keeps a board for 30 days from when it was binned.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Boards made after <code>Not now</code> stay with you</strong> when you allow the folder later.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board already in the folder is not copied again</strong> when a file manager opens it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A rename that only changes capitals works.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Declining an update's install</strong> brings the offer back.</span></li>
   </ul>
   <h3 class="pn-part">Opening files</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A small file built to stall the app no longer freezes it.</strong> PureRef boards, STEP models and spreadsheets each get one time allowance per file, and a workbook too large to show says so.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>IGES arcs run from their start to their end</strong> instead of round the whole circle.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>An AMF model placed inside another is drawn once,</strong> in the right place.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cover art is found in more MP3s,</strong> including ones whose tag carries an extended header.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Each spreadsheet sheet shows under its own tab's name,</strong> in the workbook's order.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A small file built to stall the app no longer freezes it:</strong> PureRef boards, STEP models and spreadsheets.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>IGES arcs and nested AMF models are drawn properly.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cover art is found in more MP3s.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Each spreadsheet sheet shows under its own tab's name,</strong> in order.</span></li>
   </ul>
   <h3 class="pn-part">The desktop app and syncing</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Two settings saved at the same moment can no longer leave one unreadable,</strong> and half-written board files a crash left behind are cleared away after an hour.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Optimize</code> checks the video encoder it downloads</strong> and refuses any copy that is not the published one.</span></li>
-    <li><span><strong>Maintenance:</strong> the browser's autosave and the cloud sync now agree on which of a board's files to keep, from one shared list.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Two settings saved at the same moment both stay readable.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Optimize</code> checks the video encoder it downloads.</strong></span></li>
   </ul>
   </details>
 </li>
@@ -813,7 +809,7 @@
   <ul class="pn-notes">
     <li><span><strong>Each palette opens with a wallpaper piece of its own.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>Every palette starts on its own piece, in its own colours:</strong> Papyrus the anthurium, Absinthe the monstera, Orca the sea holly.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Black and white shadows</code> in Settings &gt; Debug</strong> casts every drop shadow in plain black on a light sheet and white on a dark one.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Black and white shadows</code> in Settings &gt; Debug</strong> makes shadows black on a light sheet and white on a dark one.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-steady-dashes">
@@ -823,10 +819,9 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>Hint cards hold still through a zoom, and the title card keeps its outline.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A hint card's dashed edge no longer jumps to a new width</strong> when a zoom ends.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>At Light quality, or with shadows off, the title card and the whimsy dial keep a faint outline</strong> rather than none.</span></li>
-    <li><span><strong><code>Show me around</code> wears only a dotted outline,</strong> as provisional as the card it sits on, and the whimsy dial's selection ring follows its rounded shape at Softish.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Colour the board to match</code> in Settings &gt; Debug</strong> puts the board in the colours of a wallpaper piece picked by hand, and back again.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Colour the board to match</code> in Settings &gt; Debug</strong> puts the board in the colours of a wallpaper piece you pick, and back again.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A hint card's dashed edge keeps its width</strong> when a zoom ends.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The title card and the whimsy dial keep a faint outline</strong> at Light quality or with shadows off.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-clear-edges">
@@ -844,46 +839,40 @@
     <h2 class="pn-name">Greenhouse</h2>
     <p class="pn-when">20 October 2026</p>
   </header>
-  <p>Softish gets a wallpaper: plants, stones, crystals and feathers at the edges of the window, in the palette's colours, or a cut-out of your own. A board made in a newer <span class="wm">mbrd</span> now asks before it opens, and the web version updates itself at a quiet moment.</p>
+  <p>Softish gets a wallpaper at the edges of the window. A board made in a newer <span class="wm">mbrd</span> asks before it opens, and the web version updates itself at a quiet moment.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Softish has wallpaper graphics:</strong> plants, stones, crystals and feathers that come in from both edges of the window, picked by the palette's colour and painted in the tones of its paper, darker in dark mode. They sit along the top and the bottom and leave the middle, where the board is, mostly clear. A board shows the same pieces every time it opens, and they never go into an export.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Add your own...</code></strong> cuts the subject out of a picture and puts it on the edges, in its own colours or toned to the palette, kept in the board.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A board saved by a newer <span class="wm">mbrd</span> asks before it opens:</strong> <code>Made in a newer mbrd</code>, with <code>Check for updates</code> and <code>Open anyway</code>. <code>Open anyway</code> opens it as well as this version can, and the next save makes a new file, so the newer one is never written over by an older <span class="wm">mbrd.</span></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>On the web a new version loads at the next quiet moment</strong> without a message first. A board that cannot be stored still says the new version is waiting, with <code>Reload now</code>.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Switching between light and dark starts at once</strong> in the desktop app, Chrome and Edge, where a full board held it a quarter of a second or more, and the page crossfades smoothly rather than stuttering. Firefox keeps its fade.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Softish has wallpaper graphics:</strong> plants, stones, crystals and feathers at both edges of the window, in the palette's colours. They never go into an export.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Add your own...</code></strong> cuts the subject out of a picture and puts it on the edges.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A board saved by a newer <span class="wm">mbrd</span> asks before it opens.</strong> <code>Open anyway</code> never writes over the newer file.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>On the web a new version loads at the next quiet moment,</strong> without a message first.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Switching between light and dark starts at once</strong> in the desktop app, Chrome and Edge.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">16 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row">10 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">Wallpaper graphics</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Middle and Harsh can wear one too.</strong> Each tier has its own <code>Wallpaper graphics</code> switch in Look: on by default at Softish, off at the other two.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The wallpaper follows the zoom.</strong> Zoom in and the pieces slide out past the edges; zoom out and they come further in, no further than where they were drawn to sit. At Full they glide there rather than jump.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The wallpaper moves with the rest of the look.</strong> A palette change swaps it as the colours begin to fade, and its left side fades out as the sidebar opens over it. On a phone, where the sidebar covers the screen, the new pieces wait for it to slide away so they can be seen coming in.</span></li>
-    <li><span><strong>The board file gains an optional wallpaper record,</strong> written only when a board's wallpaper differs from the default.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Middle and Harsh can wear one too,</strong> with <code>Wallpaper graphics</code> in Look.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The wallpaper follows the zoom.</strong> Zoom in and the pieces slide out past the edges.</span></li>
   </ul>
   <h3 class="pn-part">Opening and updating</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Check for updates</code> on such a board updates at once</strong> and opens the board again afterwards: the desktop app downloads, installs and restarts, the phone installs what it finds, and the web reloads into the new version.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Check for updates</code> on the web checks.</strong> It did nothing there.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The patch notes have a <code>Check for updates</code> button</strong> beside <code>Back to the board</code>. It opens the board and runs the same check.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Check for updates</code> on a board from a newer <span class="wm">mbrd</span></strong> updates at once, then opens the board again.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Check for updates</code> works on the web.</strong></span></li>
   </ul>
   <h3 class="pn-part">The desktop app</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The title-bar menus are the app's own menu in every look,</strong> follow a change of look while the app runs, fade in rather than drop, and no longer flash the last menu opened before the new one draws. The board's name sits on the same line as File, Edit, View and Help.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The title bar's Update button keeps one width while it downloads,</strong> in every look.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The title-bar menus match the app's own menu</strong> in every look.</span></li>
   </ul>
   <h3 class="pn-part">On a phone</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A pinch on the controls over the board zooms the board,</strong> not the whole app: the zoom pill, the menu button, the drawer and undo row, the toolbar. One finger on a control is a tap as before, and the sidebar, the panels and the menus still zoom the page, for anyone enlarging their text.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning at 100% and flinging run smoother.</strong> On a Nothing Phone (4a), missed frames on a pan at 100% fall from 29% to 18% and on a fling from 9% to 6%, and the paper texture takes about 5 MB rather than 22.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A pinch out no longer hitches near 41% and 33%.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A pinch on the controls over the board zooms the board,</strong> not the whole app. The sidebar, panels and menus still zoom the page.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning at 100%, flinging and pinching out are smoother.</strong> On a Nothing Phone (4a), missed frames on that pan fall from 29% to 18%.</span></li>
   </ul>
   <h3 class="pn-part">On the board</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Below Full, a pinch or zoom no longer stretches the grid's dots</strong> and then snaps them back when the fingers lift.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A picture resized past its smallest size can go back to the one it was placed at.</strong> A 2:3 photo held at 3x5 could not return to 3x4.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>With the Timeline open, the board stops jumping every fifteen seconds</strong> when the window goes quiet.</span></li>
-    <li><span><strong>At Harsh the title card's outline is faint,</strong> so the board's name is not boxed in.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The grid's dots no longer stretch during a zoom</strong> below Full.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A resized picture can go back to the size it was placed at.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The board no longer jumps every fifteen seconds</strong> with the Timeline open.</span></li>
   </ul>
   </details>
 </li>
@@ -892,22 +881,14 @@
     <h2 class="pn-name">High Refresh</h2>
     <p class="pn-when">17 October 2026</p>
   </header>
-  <p>The Android app runs at 120 Hz on a screen that can, and zooming on a phone stops losing pieces of the board and the interface.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong>The Android app asks for the screen's top refresh rate,</strong> 120 Hz on a 120 Hz phone, rather than the 60 Hz Android gives it when no finger is down.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The interface stops vanishing on a zoom through 20-45%.</strong> The menu, the zoom pill and the bottom bar blinked out a frame at a time.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cards stop blinking out on a pinch back out again.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning a board with fences on a phone runs at full speed.</strong> A fence's dashed edge was slow to draw; on a Nothing Phone (4a) a pan with two fences on screen missed 20-28% of frames, and now misses 2%.</span></li>
+    <li><span><strong>The Android app runs at 120 Hz on a screen that can, and a zoom on a phone no longer loses pieces of the board.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Open benchmark board</code> in Settings &gt; Debug</strong> opens about 120 cards to try gestures on.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning a board with fences on a phone runs at full speed.</strong> With two on screen, a Nothing Phone (4a) misses 2% of frames rather than 20-28%.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A long zoom no longer stutters.</strong> Photos sharpen once the board stops.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards, menus and bars no longer blink out</strong> while you zoom.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The paper texture moves with the board</strong> at every quality.</span></li>
   </ul>
-  <details class="pn-more">
-  <summary class="pn-row">4 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The board stops blanking in strips on a zoom below 30%,</strong> the interface with it.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Photos sharpen to their originals once the board stops</strong> rather than while it moves, as the thumbnails already did, which takes the stutter out of a long zoom.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The paper texture travels with the board again while it moves,</strong> at every quality. Below Full it had stood still mid-gesture, which read as flecks on the glass.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Open benchmark board</code> in Settings &gt; Debug</strong> puts the benchmark's board of about 120 cards on screen with nothing run, to try a gesture on by hand. <code>Back to your board</code> returns.</span></li>
-  </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-canvas-first">
   <header class="pn-sec-head">
@@ -915,10 +896,9 @@
     <p class="pn-when">16 October 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>Phones open on the canvas, and the Android app's first screen looks like the app.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Phones open on the canvas</strong> rather than the Feed, and the Feed's sheet keeps its rounded corners on a phone.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Balanced runs smoother on a phone.</strong> A gesture no longer ends halfway on one long frame.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Android storage screen wears the app's palette,</strong> light and dark, with the folder shown as a path on a card, one <code>Allow</code> button and a quiet <code>Not now</code>. A <code>(?)</code> beside the path says what each does.</span></li>
+    <li><span><strong>Phones open on the canvas rather than the Feed, and the Android app's first screen looks like the app.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Android storage screen wears the app's palette,</strong> light and dark, and a <code>(?)</code> says what <code>Allow</code> and <code>Not now</code> do.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Balanced runs smoother on a phone.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-caught-up">
@@ -936,13 +916,12 @@
     <p class="pn-when">14 October 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>Settings is called Settings, and three things stop going wrong quietly.</strong></span></li>
-    <li><span><strong>The <code>System</code> tab is now <code>Settings</code>.</strong> The <code>Sounds</code> slider moves into the Debug fold, the frame profiler and cue log rows are gone, and <code>Clear everything</code> sits below the Debug fold, where it shows without opening it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Export a copy</code> in the apps writes a copy and nothing else.</strong> It used to rename the open board after the copy and mark it saved, so the next Save went to the copy rather than to the board's own file.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Save image</code> and <code>Save PDF</code> keep the letters of the board's name</strong> in the file name, Cyrillic and accented ones included, rather than dropping every letter outside English.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Copy works when the app is opened from another machine on the same network:</strong> every menu <code>Copy</code>, the share link, <code>Report a problem</code>, a colour and a link card's address.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A very quick tap no longer gets lost</strong> on a 3D model, the colour field, the Timeline's handles, the sheet's grips, the darkroom's frame, the viewer or the tour editor.</span></li>
-    <li><span><strong>Maintenance:</strong> a long round of tidying inside the app, with nothing else to see.</span></li>
+    <li><span><strong>The <code>System</code> tab is now <code>Settings</code>, and exports, copying and quick taps are repaired.</strong></span></li>
+    <li><span><strong>The <code>Sounds</code> slider is in the Debug fold,</strong> and <code>Clear everything</code> sits below it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Export a copy</code> in the apps writes a copy and nothing else.</strong> The next Save still goes to the board's own file.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Saved images and PDFs keep the letters of the board's name,</strong> Cyrillic and accented ones included.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Copy works when the app is opened from another machine</strong> on the same network.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A very quick tap no longer gets lost</strong> on a 3D model or in the viewer.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-margins">
@@ -961,9 +940,8 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong><code>Rearrange</code> under the title card gets a proper top edge.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>With <code>Keep cards below the title card</code> on, a spiral or a scatter is a circle with its top cut flat.</strong> The first row of cards sits level under the title, rather than the block hanging from a single card at its point.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Select multiple</code> clears the screen for picking.</strong> The bars step aside, a <code>Done selecting</code> button at the top is the way out, and a drag on bare board pans rather than drawing a box, so a board bigger than the screen can be picked across. A box drawn by a swipe adds to what is picked rather than replacing it.</span></li>
-    <li><span><strong>Maintenance:</strong> a round of tidying inside the app, with nothing to see.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Select multiple</code> clears the screen for picking.</strong> Drag bare board to move around, and press <code>Done selecting</code> to finish.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The top row of a spiral or a scatter is level</strong> with <code>Keep cards below the title card</code> on.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-boards-within">
@@ -971,46 +949,45 @@
     <h2 class="pn-name">Boards Within</h2>
     <p class="pn-when">7 October 2026</p>
   </header>
-  <p>A board can hold boards of its own, with a trail back up and cards that move between them. Obsidian's canvases and PureRef's scenes come in, a board goes out as an SVG, Find understands colours, and there is a colourblind mode.</p>
+  <p>A board can hold boards of its own, and cards move between them. Obsidian's canvases and PureRef's scenes come in, and there is a colourblind mode.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>New board inside</code> makes a board within this one.</strong> It sits on the board as a card showing it small, and opens on a double-click or <code>Enter</code>. <code>Up a level</code> (<code>Alt+Shift+Up</code>) comes back out, and each level keeps its own view and its own undo.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Cards move between boards.</strong> Hold a dragged card over a board card to send it inside, or use <code>Put in a new board</code>, <code>Move into</code> and <code>Move up a level</code> from its menu, each one undo. A duplicated, pasted or merged board card copies the boards inside it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>JSON Canvas, the format Obsidian's canvases use, both ways.</strong> A dropped <code>.canvas</code> comes in as notes, pictures, links, fences and connections, finding its files among those dropped with it, and <code>Save as JSON Canvas</code> writes the board out with its files in a zip.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>PureRef files come in.</strong> A dropped <code>.pur</code> lands as its pictures where PureRef had them, sized, turned, cropped and mirrored, with its text as notes.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Find takes colour words</strong> - red, blue, grey, a hex code, and dark, light, pastel, muted, warm and cool, alone or together - and finds the swatches and pictures with that colour in them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>New board inside</code> makes a board within this one.</strong> Double-click to open it, and <code>Up a level</code> (<code>Alt+Shift+Up</code>) to come back out.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Cards move between boards.</strong> Hold a dragged card over a board card, or use <code>Move into</code> and <code>Move up a level</code> in its menu.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Obsidian's canvases work both ways.</strong> Drop in a <code>.canvas</code> file, or write one with <code>Save as JSON Canvas</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>PureRef files come in.</strong> A dropped <code>.pur</code> lands with its pictures where PureRef had them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Find takes colour words,</strong> such as red, pastel or a hex code, and finds the swatches and pictures with that colour.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">19 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row">18 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">Boards inside boards</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A trail of the boards above the one on screen,</strong> each a button. On a phone the one above sits behind an arrow, and <code>Back</code> in the browser, on a phone and in the apps comes up a level.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A board inside another wears the look of the one holding it</strong> until a choice in its own Look panel makes the look its own. A box puts it back.</span></li>
-    <li><span><strong>The board file can now carry boards inside it.</strong> A copy of the app from before today refuses such a file rather than opening it with pieces missing.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A trail shows the boards above the one on screen,</strong> and <code>Back</code> comes up a level.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A board inside another wears the look of the one holding it</strong> until you give it its own.</span></li>
+    <li><span><strong>An <span class="wm">mbrd</span> from before today cannot open a board with boards inside it.</strong></span></li>
   </ul>
   <h3 class="pn-part">Bringing work in and out</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Save SVG</code>:</strong> the board as a file whose cards stay text, and sharp at any size, when a browser opens it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Save image</code> and <code>Save PDF</code> look like the board</strong> at every whimsy level, in every browser and both apps.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Starter boards beside the example board:</strong> a moodboard, a character sheet, a project brief and a reference grid, each a board of titled fences to fill.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Save SVG</code></strong> saves the board as a file that stays sharp at any size in a browser.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Four starter boards:</strong> a moodboard, a character sheet, a project brief and a reference grid.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Save image</code> and <code>Save PDF</code> look like the board</strong> at every whimsy level.</span></li>
   </ul>
   <h3 class="pn-part">Finding and getting around</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Alt</code> and an arrow move to the next card that way</strong> and say which it is. The plain arrows still nudge.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Earlier versions</code> on the shelf opens an older copy of a board</strong> as a board of its own. The apps keep ten a board, and the web keeps five while it is edited, one every fifteen minutes.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Rearrange</code> with the title card kept on top</strong> hangs the cards in a centred block under it, rather than bending round it with a gap above.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Alt</code> and an arrow move to the next card that way.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Earlier versions</code> on the shelf opens an older copy of a board.</strong> The apps keep ten a board, and the web five.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Rearrange</code> centres the cards under a title card kept on top.</strong></span></li>
   </ul>
   <h3 class="pn-part">Everything else</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Colourblind mode, under System,</strong> redraws the interface's colours for deuteranopia, protanopia or tritanopia, names the colour of every swatch, and can show the board as each kind of vision sees it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Serbian and Macedonian Cyrillic set in the app's own type,</strong> with their own italic letters in notes, names, the board title and the masthead.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Colourblind mode, under System,</strong> redraws the interface's colours and names the colour of every swatch.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Serbian and Macedonian Cyrillic are set in the app's own type.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A YouTube or Spotify card asks for its title and cover</strong> only once you press play.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Check for updates automatically</code> in the apps,</strong> on by default.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Credits says why the app exists,</strong> and what it is made with.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>The Android app is smaller.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A mouse wheel on Linux zooms however slowly it is turned.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Changing the whimsy into or out of Harsh is one undo,</strong> and toggling it back and forth no longer piles up steps on the Timeline.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A YouTube or Spotify card asks for its title and cover only once you press play,</strong> never just because it was drawn.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Check for updates automatically</code> in the apps,</strong> on by default, with Help's check working either way.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>The Android app is smaller,</strong> and its backup leaves out a downloaded update.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Credits says why the app exists,</strong> and lists what it is made with as a block each that opens on its source, licence and maker. Several can be open at once.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The privacy page wears your look,</strong> the whimsy level and the dark sheet both, as the patch notes do.</span></li>
-    <li><span><strong>Drawing is held back for now.</strong> A pen, a highlighter and an eraser were built today, behind <code>Enable drawing</code> in the Debug fold until they are ready.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Changing the whimsy into or out of Harsh is one undo.</strong></span></li>
+    <li><span><strong>Drawing is not ready yet.</strong> A pen, a highlighter and an eraser wait behind <code>Enable drawing</code> in the Debug fold.</span></li>
   </ul>
   </details>
 </li>
@@ -1028,58 +1005,58 @@
     <h2 class="pn-name">Open Book</h2>
     <p class="pn-when">5 October 2026</p>
   </header>
-  <p>Every command is one search away, a LaTeX file opens beside a live preview, and an example board explains the app with a tour of its own. The menus offer the next step more often, and the apps keep rolling backups of every board.</p>
+  <p>Every command is one search away, and a LaTeX file opens beside a live preview. An example board explains the app, and the apps keep backups of every board.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>S</code> opens a search over every command</strong> at the pointer, the selection's own first. <code>Move to a point</code> puts the view on an x and y.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A LaTeX editor:</strong> a <code>.tex</code> opens beside a live preview, with an Insert menu of snippets and <code>New LaTeX document</code> under More tools. Maths is typeset there and in Markdown.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>S</code> opens a search over every command</strong> at the pointer.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A LaTeX editor:</strong> a <code>.tex</code> opens beside a live preview. Maths is typeset there and in Markdown.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>An example board explains the app with a tour of its own.</strong> Help &gt; Take the Tour plays it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The apps keep rolling backups of every board,</strong> the newest ten, and a board whose page crashes reloads itself and says so.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The apps keep the newest ten backups of every board,</strong> and a board whose page crashes reloads itself.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Delete says what it deleted, with an <code>Undo</code>.</strong></span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">28 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">The board</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Nudge, Fit to contents and Fence from the menus:</strong> nudge just the selected cards or one fence, fit a fence to what it holds, fence a single card, and <code>Gather and fence</code> cards too far apart.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>More ways to select:</strong> by the same tags, by any one tag, more like these, and <code>Invert selection</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Nudge, fit and fence from the menus,</strong> and <code>Gather and fence</code> cards too far apart.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>More ways to select:</strong> by tag, more like these, and <code>Invert selection</code>.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The Join tool has a flyout</strong> to join the selected, join everything, or remove connections.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Alt</code>+drag leaves the original and carries a copy,</strong> and on a stuck note it takes the note off its card.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Align, Distribute and Same size bring the notes stuck to the cards,</strong> measure from an anchored card, and grow the fence a card would leave.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Alt</code>+drag leaves the original and carries a copy.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Align, Distribute and Same size bring the notes stuck to the cards.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>A fence that moves carries the anchored cards inside it.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Dropped and pasted files and links land clear of the cards already there,</strong> and so do cards put back from the bin.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A tap on a binned card puts it back,</strong> and <code>Restore all</code> empties the bin onto the board.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A merged board's cards come in selected,</strong> and dropping several board files offers to merge each.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Your boards have a right-click menu</strong> with <code>Duplicate board</code>, and a web board offers to save a copy before it is deleted.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A tap on a binned card puts it back,</strong> and <code>Restore all</code> puts back every one.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Dropping several board files offers to merge each.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Your boards have a right-click menu</strong> with <code>Duplicate board</code>.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A timeline step's menu can select what it changed,</strong> and zoom to it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A card's caption keeps its extension in view</strong> however long the name.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A scroll-wheel notch zooms at once again</strong> rather than gliding.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Dropped, pasted and restored cards land clear of the others.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A card's caption keeps its extension in view.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A scroll-wheel notch zooms at once again.</strong></span></li>
   </ul>
   <h3 class="pn-part">Motion</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Selection rings lift with their cards,</strong> the viewer closes back into its card, and the note composer flies from and to its note.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The viewer closes back into its card,</strong> and the note composer flies from and to its note.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>With reduced motion on, things fade</strong> rather than slide.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>On Softish a dragged card is put straight down</strong> rather than sinking past its place and bouncing back.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>On Softish a dragged card no longer bounces</strong> when you put it down.</span></li>
   </ul>
   <h3 class="pn-part">Viewer and darkroom</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The viewer has a <code>⋯</code> menu,</strong> or a press and hold, with <code>Edit picture</code> and a delete that shows the next.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The viewer has a <code>⋯</code> menu</strong> with <code>Edit picture</code> and a delete.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Open these</code> looks through just the selection.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Darkroom crop shapes</strong> Original, 1:1, 4:5 and 16:9 hold while you drag.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A zoomed picture in the viewer pans in Firefox again.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Darkroom crop shapes</strong> Original, 1:1, 4:5 and 16:9 hold while you drag, and <code>Shift</code> keeps the frame's shape. Closing with edits not applied asks first.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>One darkroom <code>Apply</code> is one undo step,</strong> however much it changed.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>One darkroom <code>Apply</code> is one undo step.</strong></span></li>
   </ul>
   <h3 class="pn-part">Text and documents</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Markdown reads Obsidian's:</strong> wikilinks, embeds, highlights, callouts, tags, footnotes, properties and more, and the editor keeps them all.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The text editor zooms its page,</strong> from the status bar or with <code>Ctrl</code>+wheel, and remembers it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Markdown reads Obsidian's:</strong> wikilinks, embeds, highlights, callouts, footnotes and more.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The text editor zooms its page,</strong> from the status bar or with <code>Ctrl</code>+wheel.</span></li>
   </ul>
   <h3 class="pn-part">Keeping your work</h3>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>On the web a new version loads itself at a quiet moment,</strong> the board stored first.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A second tab on the same board says its changes are not kept</strong> until the first closes, then takes over. A failed save is tried again.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Report a problem</code></strong> copies the version, browser and last errors, sends nothing, and opens the issues page to paste them into.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The board is one Tab stop:</strong> <code>Tab</code> and <code>Shift+Tab</code> step through the cards in reading order and say what each is.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The About sheet says which <span class="wm">mbrd</span> this is,</strong> its licence and where its source is, and the privacy page names every place the app connects to.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A second tab on the same board says its changes are not kept</strong> until the first closes.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Report a problem</code> copies the details</strong> and opens the issues page to paste them into. It sends nothing.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Tab</code> and <code>Shift+Tab</code> step through the cards</strong> and say what each is.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The privacy page names every place the app connects to.</strong></span></li>
   </ul>
   </details>
 </li>
@@ -1090,7 +1067,7 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>A picture that arrived as a plain card can be tried again.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A picture the browser could not draw when it arrived</strong> - a HEIC, a camera RAW, or one you said no to at the size warning - lands as a card with its name and format, and that card now carries a <code>Retry</code> button. One press reads the file again: if it can be drawn now, the card becomes the picture and keeps its place, width, name and tags. If it still cannot, the card stays as it was and says so. <code>Undo</code> turns it back into the plain card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A picture the browser could not draw has a <code>Retry</code> button,</strong> such as a HEIC or a camera RAW. The card keeps its place, width, name and tags.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-elbow-room">
@@ -1098,85 +1075,70 @@
     <h2 class="pn-name">Elbow Room</h2>
     <p class="pn-when">3 October 2026</p>
   </header>
-  <p>A board can push its overlapping cards apart by itself, every board in the list has a picture, and selecting several cards on a phone stops fighting the finger.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Nudge board</code> pushes overlapping cards apart</strong> by as little as it takes and keeps the board's shape. It is on the board's right-click menu and beside <code>Rearrange everything</code> in the sidebar. Anchored cards stay put, stuck notes ride along, and a fence too small for its cards grows to hold them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every board in the list has a picture,</strong> a board made on another machine, a new board and a fresh install included. The board file now carries its own small picture, and a copy of the app from before today simply does not show it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>With a card picked, holding a second one starts a group</strong> instead of opening the menu, and a drag on bare board pans without dropping the group. Only a tap puts it down. In this mode a tap on a card's controls picks the card rather than playing it or following its link.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>At <code>Full</code>, pictures stay sharp down to 20% and sharpen as you zoom</strong> rather than when you let go, with a mouse or trackpad. A touch screen keeps sharpening on release, so a pinch stays smooth.</span></li>
+    <li><span><strong>A board can push its overlapping cards apart by itself, and selecting several cards on a phone is easier.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Nudge board</code> pushes overlapping cards apart</strong> by as little as it takes. Anchored cards stay put.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every board in the list has a picture,</strong> one made on another machine included.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>With a card picked, hold a second one to start a group.</strong> Drag bare board to pan and keep the group. A tap puts it down.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>At <code>Full</code>, pictures stay sharp down to 20%,</strong> and sharpen as you zoom with a mouse or trackpad.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A click on a fence's body picks the fence.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A photo zoomed in close no longer blinks blank.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>On a phone, a fingertip no longer resizes a small card</strong> below 30% zoom, and the crop frame drags about twice as smoothly.</span></li>
   </ul>
-  <details class="pn-more">
-  <summary class="pn-row">5 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">On the board</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A click on a fence's body picks the fence.</strong> A drag across it still pans or draws a band, and with something already picked the click only puts that down.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The sidebar's scrollbar stays up on every tab.</strong></span></li>
-  </ul>
-  <h3 class="pn-part">Sharpness</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A photo zoomed in close no longer blinks blank</strong> while its full-size original decodes. The smaller copy stays up until the original is ready.</span></li>
-  </ul>
-  <h3 class="pn-part">On a phone</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong>The crop frame drags about twice as smoothly.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A fingertip no longer resizes a small card by accident.</strong> Under a finger, the corners stop resizing below 30% zoom and the press moves the card instead. A mouse keeps 15%.</span></li>
-  </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-small-mercies">
   <header class="pn-sec-head">
     <h2 class="pn-name">Small Mercies</h2>
     <p class="pn-when">2 October 2026</p>
   </header>
-  <p>Thirty small things that should already have worked: keys for the tools that had none, undo that says what it did, copies that survive a change of board, and files you can get back out.</p>
+  <p>Small things that should already have worked: keys for the tools that had none, undo that says what it did, and copies that survive a change of board.</p>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>A copy made on one board pastes on the next,</strong> pictures and all.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Undo and Redo say what they just did,</strong> beside the buttons.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Large changes carry an <code>Undo</code> on their message:</strong> a cut to the bin, a join, removed connections and a rearrange.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A card's own file can be saved,</strong> from its menu or the viewer, under the name it arrived with. On a phone it can be sent to another app.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Keys for the tools that had none:</strong> <code>N</code> writes a note at the pointer, <code>J</code> turns Join on and off, <code>L</code> anchors or lets go, <code>]</code> and <code>[</code> bring to front and send to back, and <code>Ctrl+G</code> fences the selection.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Undo and Redo say what they just did,</strong> and large changes carry an <code>Undo</code> on their message.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A card's own file can be saved,</strong> from its menu or the viewer. On a phone it can be sent to another app.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Keys for the tools that had none:</strong> <code>N</code> writes a note, <code>J</code> is Join, <code>L</code> anchors, and <code>Ctrl+G</code> fences the selection.</span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">25 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">Keys</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Escape</code> during a drag puts the cards back</strong> where they started and records nothing.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Escape</code> during a drag puts the cards back.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>?</code> opens the keyboard shortcuts.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Shift</code> keeps a dragged card on one line,</strong> <code>Shift+F</code> frames the selection, and <code>1</code> zooms to 100%.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Menu key and <code>Shift+F10</code> open the menu a right-click would.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Ctrl+F</code> opens Find on the board,</strong> which now opens on your last search and can select every match at once with <code>Shift+Enter</code>.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A held arrow key is one undo step,</strong> not one per press.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>]</code> and <code>[</code> bring to front and send to back.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Menu key and <code>Shift+F10</code> open the right-click menu.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Ctrl+F</code> opens Find on the board,</strong> and <code>Shift+Enter</code> selects every match.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A held arrow key is one undo step.</strong></span></li>
   </ul>
   <h3 class="pn-part">Picking and editing</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A note's colour can be changed after it is written,</strong> from its menu.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A <code>Select</code> fold on the card menu</strong> picks every card of the same kind, everything in a fence, or every card joined to this one.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A note's colour can be changed after it is written.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A <code>Select</code> fold on the card menu</strong> picks every card of the same kind, in a fence, or joined to this one.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The selected cards' connections can be removed in one step.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Same width</code> and <code>Same height</code></strong> under Align &amp; distribute size the selection to the card you opened the menu on. A picture keeps its shape.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Duplicate, copy and cut bring what goes with a card:</strong> the notes stuck on it, a fence's contents, and the lines between them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The viewer steps to the previous and next item</strong> with the arrow keys, two buttons at its edges, or a swipe. <code>Enter</code> opens the picked card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Same width</code> and <code>Same height</code></strong> size the selection to the card you opened the menu on.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Duplicate, copy and cut bring what goes with a card:</strong> stuck notes, a fence's contents, and the lines between them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The viewer steps to the previous and next item</strong> with the arrow keys, two buttons or a swipe.</span></li>
   </ul>
-  <h3 class="pn-part">Undo and messages</h3>
+  <h3 class="pn-part">Messages</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A message that asks for something carries the button for it</strong> - <code>Reload</code> on a new version, <code>Export</code>, <code>Connect</code>, <code>Create tour</code> - and stays up while your pointer or keyboard is on it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The import summary names the files that failed,</strong> or offers <code>Show them</code> when every new card landed off screen.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A message that asks for something carries the button for it,</strong> such as <code>Reload</code> or <code>Export</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The import summary names the files that failed.</strong></span></li>
   </ul>
   <h3 class="pn-part">Files and saving</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Replace file&hellip;</code> swaps the file a card holds</strong> and keeps the card: its place, width, tags and every line and tour stop that names it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A card whose file is missing says so</strong> with a dashed edge, and mends itself when the file is dropped back in.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Replace file&hellip;</code> swaps the file a card holds</strong> and keeps its place, width, tags and lines.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A card whose file is missing says so,</strong> and mends itself when you drop the file back in.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Save image</code> and <code>Save PDF</code> can take only the selection,</strong> or one fence.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A full web shelf asks before it deletes a board to make room,</strong> and offers to save a copy first. It used to drop the oldest board silently.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>When the browser stops storing the board, the corner says so</strong> with a standing <code>Not saved - Export</code> button until it resumes.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cloud sync waits out an offline spell</strong> and pushes again when the connection is back, instead of stopping.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A full web shelf asks before it deletes a board to make room.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A <code>Not saved - Export</code> button shows</strong> when the browser stops storing the board.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cloud sync carries on after an offline spell.</strong></span></li>
   </ul>
   <h3 class="pn-part">Around the app</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Media keys, a headset and the lock screen control the board's music,</strong> with the track's title and cover shown by the system.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Media keys, a headset and the lock screen control the board's music.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>A YouTube link keeps its timestamp,</strong> and <code>music.youtube.com</code> links play.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The browser tab carries the board's name.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The phone's Back button closes the open menu or dialog first</strong> in the browser and the installed web app, as it already did in the Android app.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Focus follows the sidebar in and out</strong> from the keyboard.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The phone's Back button closes the open menu or dialog first</strong> in the browser and the installed web app.</span></li>
   </ul>
   </details>
 </li>
@@ -1199,70 +1161,57 @@
     <h2 class="pn-name">In Motion</h2>
     <p class="pn-when">24 September 2026</p>
   </header>
-  <p>Things move from where they start. A picture flies out of its card, <code>Rearrange</code> slides the cards to their places, the Timeline slides in and out, and all of it holds still when you ask for less motion.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A picture opened from a card flies out of the card</strong> rather than swelling from the middle of the screen.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Rearrange</code> slides the cards to their new places</strong> rather than jumping them there.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Reduced motion now reaches every animation,</strong> the document flights and the zooms included.</span></li>
-  </ul>
-  <details class="pn-more">
-  <summary class="pn-row">6 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The Timeline slides in and out,</strong> and what sits along the foot of the window moves with it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Zoom steps pressed during a zoom add up</strong> rather than restarting, and a jump to a card no longer swings outward before it lands.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A submenu stays open while the pointer cuts diagonally across the rows above it,</strong> and menus opened from the keyboard no longer pop.</span></li>
+    <li><span><strong>Things move from where they start,</strong> and hold still when you ask for less motion.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A picture opened from a card flies out of the card.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Rearrange</code> slides the cards to their new places.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Timeline slides in and out.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Reduced motion now reaches every animation.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Zoom steps pressed during a zoom add up.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A submenu stays open while the pointer crosses the rows above it.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A finger passing over a card no longer lifts it.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>In the desktop app, a title-bar menu drops from its title</strong> with a light shadow of its own.</span></li>
-    <li><span><strong>Maintenance:</strong> a benchmark built into the app, for measuring zooms and pans on a given machine.</span></li>
   </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-no-dead-weight">
   <header class="pn-sec-head">
     <h2 class="pn-name">No Dead Weight</h2>
     <p class="pn-when">23 September 2026</p>
   </header>
-  <p>A board file stops growing on every save, and a phone keeps up with a zoom. The text editor fits a phone, opens and closes with its page in view, and turns a short document back into a sticky.</p>
+  <p>A board file stops growing on every save, and a phone keeps up with a zoom. The text editor fits a phone.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Saving a board opened from its file no longer writes its pictures twice.</strong> A 388 MB board opened on a phone grew to 653 MB on its first save. The same save now adds 53 KB.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A zoom in on a phone runs at three times the frame rate,</strong> 56 frames a second where it was 17, and a zoom out no longer blinks the board.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A long pan no longer fills the phone's memory.</strong> Every card the board put away as it left the screen stayed in memory, and a few minutes of panning held thousands of them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>On a phone, every tool sits in two rows at the top of the screen,</strong> clear of the keyboard, with the word count and a running session's time above them. The page runs from one edge of the screen to the other.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sticky that grew into a document turns back into a sticky</strong> if you cut the text back down to fit while the editor is still open. The note opens with the caret where you deleted.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Saving a board opened from its file no longer writes its pictures twice.</strong> A save that grew a 388 MB board to 653 MB now adds 53 KB.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A zoom in on a phone runs at three times the frame rate:</strong> 56 frames a second where it was 17.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A long pan no longer fills the phone's memory.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>On a phone, the text editor's tools sit in two rows at the top,</strong> clear of the keyboard.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sticky that grew into a document turns back into a sticky</strong> if you cut the text down to fit before closing the editor.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">20 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Board files</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The history stops leaving a dead copy of itself in the file.</strong> It is kept in pieces of 500 steps, and a save rewrites only the last piece. Once enough of the file is dead, it is written whole again at a quiet moment: after a minute with no edit, as the app closes, or on <code>Save</code>.</span></li>
-    <li><span>A board saved now opens in an older copy of the app with its history marked out of date. The board itself opens whole.</span></li>
-  </ul>
+  <summary class="pn-row">17 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">On a phone</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Cards stop vanishing for a moment as you zoom out from far in.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A zoom out through 25% no longer stutters,</strong> and a zoom near 35% no longer stalls. The photographs change to their small copies on the frame the zoom crosses, not after it stops.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>The grid's dots cost a fraction of what they did</strong> at <code>Softish</code> and <code>Middle</code>, so a zoom on a fast phone drops about a third fewer frames.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A board opens faster at <code>Full</code> and <code>Balanced</code>.</strong> A photograph is no longer copied again at every start, and one only a little larger than the sharpness limit is shown as it is. A board of 70 photographs spent 4.2 seconds on decoding as it opened, and now spends half a second.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A pan or a card drag starts without a hitch,</strong> where the first press restyled every card on the board.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A board opens faster at <code>Full</code> and <code>Balanced</code>.</strong> Decoding 70 photographs took 4.2 seconds, and now takes half a second.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A zoom out through 25% no longer stutters,</strong> and one near 35% no longer stalls.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A pan or a card drag starts without a hitch.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards no longer vanish as you zoom out from far in.</strong></span></li>
   </ul>
   <h3 class="pn-part">The text editor</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The page rises in from below as the editor opens,</strong> and tips and drops away as it closes.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A narrow window folds the ribbon rather than scrolling it.</strong> The styles become one button, Vomit Mode another, and the small commands lose their words.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A document may be untitled.</strong> Clear its name on the sheet, and the card reads <code>untitled</code>.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The sheet no longer jumps sideways</strong> as a scrollbar arrives.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A document written back down to fit flies back into its sticky,</strong> and a sticky outgrowing itself hands over to its page without a jump.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A long sticky scrolls inside the composer</strong> rather than running off the bottom of the window, and the count of what is left shows only in its last ten characters.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A paste with a button or a dialog focused no longer lands on the board behind it</strong> as a stray <code>.md</code> card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The page rises in as the editor opens,</strong> and drops away as it closes.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A narrow window folds the ribbon</strong> rather than scrolling it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A document may be untitled.</strong> Clear its name on the sheet.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A long sticky scrolls inside the composer.</strong></span></li>
   </ul>
   <h3 class="pn-part">Around the app</h3>
   <ul class="pn-notes">
+    <li><span><strong>A board saved now opens in an older copy of the app</strong> with its history marked out of date. The board itself opens whole.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The version at the foot of the sidebar links to these notes,</strong> beside a new <code>Privacy</code> link.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The browser's install prompt shows two pictures of the app,</strong> where it had none.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Archive and folder cards are drawn as folders,</strong> with a look of their own at each whimsy tier.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Signing in to Drive on the web finishes</strong> on a host that drops <code>.html</code> from the address, and the app starts offline again.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Archive and folder cards are drawn as folders.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board's history no longer leaves dead copies in its file.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A board pulled from the cloud keeps its look, settings and history.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Over a hundred smaller repairs</strong> from a full read of the code, most of them the readers for unusual file formats refusing a broken file rather than stalling on it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Signing in to Drive on the web finishes.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The app starts offline again.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A paste with a dialog open no longer lands on the board behind.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Over a hundred smaller repairs,</strong> most of them for broken files in unusual formats.</span></li>
   </ul>
   </details>
 </li>
@@ -1271,26 +1220,22 @@
     <h2 class="pn-name">The Blank Page</h2>
     <p class="pn-when">22 September 2026</p>
   </header>
-  <p><span class="wm">mbrd</span> writes documents now. A text file opens in a word processor of its own, a sticky that runs long grows into one, screenplays have their own page, and <em>Vomit Mode</em> keeps you writing forward.</p>
+  <p><span class="wm">mbrd</span> writes documents now. Text files open in a word processor of their own, and screenplays have their own page.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Edit</code> opens a <code>.md</code>, <code>.txt</code> or <code>.fountain</code> in the text editor,</strong> a sheet of paper on a desk across the whole window. The ribbon holds undo, the marks, the paragraph styles, the lists, find and replace, and an outline down the left. The foot counts the words. A file you open and close unchanged is never rewritten.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sticky typed past 120 characters becomes a <code>.md</code> document</strong> and grows open into the editor at the caret. Not a keystroke is lost on the way.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><em>Vomit Mode</em> keeps you writing forward.</strong> Pick a time from 5 to 60 minutes, and everything before the word you are typing is locked until the time runs out. Backspace works inside the current word and no further. <code>Super</code> locks that word too, 10 seconds after your last key.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A <code>.fountain</code> screenplay opens in screen mode,</strong> on the standard page in Courier. It types like a screenwriting tool: <code>int. </code> starts a scene heading, a name in capitals is followed by dialogue, and Tab changes the element. The foot estimates the pages and the scenes.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Edit</code> opens a <code>.md</code>, <code>.txt</code> or <code>.fountain</code> in the text editor,</strong> with styles, lists, find and replace, an outline and a word count.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sticky typed past 120 characters becomes a <code>.md</code> document</strong> and opens in the editor as you type.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><em>Vomit Mode</em> keeps you writing forward.</strong> For 5 to 60 minutes, everything before the word you are typing is locked.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A <code>.fountain</code> screenplay opens on the standard page</strong> in Courier. Scene headings and dialogue are set as you type.</span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">6 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">The text editor</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The name at the head of the sheet is the document's name,</strong> and a change there renames the card.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The editor has its own right-click menu.</strong> Shift and right-click still gives the browser's, with its spelling suggestions.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A double-click still opens a document to read.</strong> The text sits on a page as tall as the window and wraps to it. Turn on <code>ASCII art</code> in the editor, and its lines keep their length.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A name changed at the head of the sheet</strong> renames the card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The editor has its own right-click menu.</strong> Shift and right-click gives the browser's, with its spelling suggestions.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>ASCII art</code> in the editor</strong> keeps lines at their length when you read the document.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A link to <span class="wm">mbrd</span> shows a new preview picture</strong> in chat apps, WhatsApp included.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A mouse wheel on Linux zooms again.</strong> <code>Mouse wheel</code> gains <code>Always zooms, touchpad too</code>.</span></li>
     <li><span><strong>Credit where it is due:</strong> Vomit Mode is after vomitdraft.com.</span></li>
-  </ul>
-  <h3 class="pn-part">Around the board</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A mouse wheel on Linux zooms again,</strong> where Chromium's finer steps read as a touchpad and panned the board. <code>Mouse wheel</code> gains <code>Always zooms, touchpad too</code>, and a window coming back into focus no longer jumps its zoom.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A link to <span class="wm">mbrd</span> shows a new preview picture</strong> in chat apps. It is a tenth of the old size, small enough for WhatsApp to show it.</span></li>
   </ul>
   </details>
 </li>
@@ -1299,34 +1244,31 @@
     <h2 class="pn-name">Print Ready</h2>
     <p class="pn-when">21 September 2026</p>
   </header>
-  <p>An exported picture is sharp enough to print, with the detail yours to set first. A sticky styles its words one at a time, and the composer shows the note exactly as it will land.</p>
+  <p>An exported picture is sharp enough to print. A sticky styles its words one at a time, and the composer shows the note exactly as it will land.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Save image</code> and <code>Save PDF</code> ask first.</strong> Set the detail in ppi and see the pixel size it comes to, the JPEG quality, a margin in millimetres, and which of the joining lines, the sheet outline, the grid and the paper texture go in. A preview beside the options redraws as you change them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>An export is drawn at 300 ppi by default,</strong> so an A4 sheet comes out 2480 x 3508, and a PDF page is the board's real size. The JPEG keeps its full colour detail, where the browser's own encoder blurs the colour at every quality.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sticky styles its words, not its lines.</strong> Title, font and highlight apply to the words you select, or to what you type next. The highlight is a pen, with the colour at the caret under it. Copy and paste between notes keeps the styles.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Save image</code> and <code>Save PDF</code> ask first.</strong> Set the detail, the margin and what goes in, with a preview that redraws as you change them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>An export is drawn at 300 ppi by default,</strong> so an A4 sheet comes out 2480 x 3508.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sticky styles its words, not its lines.</strong> Title, font and highlight apply to what you select, or to what you type next.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>The Android app saves its board files again.</strong> A save failed on every board from 0.0.404 on.</span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">8 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">Exporting</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>An export carries the board's own paper texture and its shadows,</strong> where it had a speckle like static and no shadows at all. <code>Shadows</code> and <code>Card tilt</code> switch them, and a tilted card has clean edges.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The title card exports with its name on it,</strong> where it was an empty box.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>An export carries the board's own paper texture and shadows.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The title card exports with its name on it.</strong></span></li>
   </ul>
   <h3 class="pn-part">Sticky notes</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The composer shows the note exactly as it lands on the board,</strong> magnified, with the words wrapping where they will. A new note starts larger, at 160px square, and its type is a step smaller.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sticky holds 120 characters.</strong> The counter sits in the note's corner and goes red at twenty left. Past the limit it says the note becomes a <code>.md</code> file, and closing the editor makes it one, as one undo step.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Select all and then paste in a sticky keeps the paste,</strong> where the text went and nothing replaced it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The composer shows the note exactly as it lands on the board,</strong> magnified.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sticky holds 120 characters.</strong> A longer one becomes a <code>.md</code> file when you close the editor.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Select all and then paste in a sticky keeps the paste.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Switching to another window no longer closes the note you are writing.</strong></span></li>
   </ul>
-  <h3 class="pn-part">On a phone</h3>
+  <h3 class="pn-part">Around the app</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Check for updates</code> on the phone always answers.</strong> It says it is checking the moment you press it, says so if the check fails, and answers when the update is already downloaded.</span></li>
-  </ul>
-  <h3 class="pn-part">Around the board</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The corner marks of a selection stay visible past about 160% zoom,</strong> where they thinned down to the ring and vanished.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Check for updates</code> on the phone always answers.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A selection's corner marks stay visible past about 160% zoom.</strong></span></li>
   </ul>
   </details>
 </li>
@@ -1335,26 +1277,21 @@
     <h2 class="pn-name">From the Camera</h2>
     <p class="pn-when">20 September 2026</p>
   </header>
-  <p>A photograph draws on the board whatever the camera saved it as. iPhone HEICs and camera RAWs are turned into pictures as they land, with the file you dropped kept beside them.</p>
+  <p>A photograph draws on the board whatever the camera saved it as. iPhone HEICs and camera RAWs become pictures as they land.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A <code>.heic</code> or <code>.heif</code> from an iPhone arrives as the picture.</strong> The file is read here and the picture inside it decoded by the machine's own decoder, about a fifth of a second for a twelve-megapixel one. Where that decoder is missing, a slower one is fetched instead, so the same file draws on every browser and at every address. A picture the phone stored as a grid of tiles comes back whole and the right way up.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A camera RAW that baked no preview is developed as it arrives,</strong> so a night shot saved as a <code>.dng</code> is a photograph rather than a grey card - and <code>Demosaic</code>, which is offered only on a photograph, is there to develop every pixel of it when you want that.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The file you dropped is kept beside the picture,</strong> untouched, and <code>Optimize</code> is the one thing that throws it away.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A <code>.heic</code> or <code>.heif</code> from an iPhone arrives as the picture,</strong> in every browser.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A camera RAW with no preview inside is developed as it arrives,</strong> so a night shot saved as a <code>.dng</code> is no longer a grey card.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The file you dropped is kept beside the picture,</strong> untouched. Only <code>Optimize</code> throws it away.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">7 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Photographs</h3>
+  <summary class="pn-row">6 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Faster</span> <span><strong><code>Optimize</code> shrinks a HEIC,</strong> where it used to count one and then quietly walk past it - often the largest file on a board made on a phone.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Edit picture</code> opens on a HEIC or a RAW from an older board,</strong> where it opened on a blank sheet.</span></li>
-  </ul>
-  <h3 class="pn-part">Around the board</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Play</code> keeps the board in frame as it replays,</strong> so a history that builds a board up is watched rather than happening off the edge of the window.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Saving a board in Samsung Internet no longer leaves an empty file.</strong> Where the browser offers to save and then refuses to write, the board comes down as an ordinary download instead.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>What this board weighs</code> says where every file is held</strong> - on the board, in the drawer or in the history - as well as what it all comes to.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The credits scroll inside their own sheet,</strong> which keeps its corners.</span></li>
-    <li><span><strong>Maintenance:</strong> a release carries Windows and Android. A macOS or Linux copy sees the new version and waits for the next full release, which updates it straight there.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>What this board weighs</code> says where every file is held:</strong> on the board, in the drawer or in the history.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong><code>Optimize</code> shrinks a HEIC,</strong> often the largest file on a board made on a phone.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Edit picture</code> opens a HEIC or a RAW from an older board.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Play</code> keeps the board in frame as it replays.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Saving a board in Samsung Internet no longer leaves an empty file.</strong></span></li>
+    <li><span><strong>Maintenance:</strong> a release carries Windows and Android. A macOS or Linux copy waits for the next full release.</span></li>
   </ul>
   </details>
 </li>
@@ -1364,12 +1301,12 @@
     <p class="pn-when">19 September 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A board on a phone stopped flickering.</strong> Three separate faults made cards vanish and come back, and all three are gone.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cards no longer disappear while the board is zoomed out,</strong> where a screenful of them could go at once and return on the next touch.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Light</code> stopped reloading the board as you pan.</strong> Cards dropped out and drew again as the board moved, at that stop and at no other.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A pinch costs about half of what it did,</strong> so the board keeps up with your fingers. A GIF frozen at far zoom no longer stalls the gesture either.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The title card, once thrown away, comes back from the Drawer's <code>Special</code> shelf</strong> rather than from a button in the Drawer's header.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The waiting strip sits under the panels and the menus.</strong> An import runs for as long as it runs, and it stopped covering whatever you opened while it did.</span></li>
+    <li><span><strong>A board on a phone stopped flickering.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The title card, once thrown away, comes back from the Drawer's <code>Special</code> shelf.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A pinch costs about half of what it did,</strong> so the board keeps up with your fingers.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards no longer disappear while the board is zoomed out.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Light</code> no longer reloads the board as you pan.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The waiting strip no longer covers panels and menus</strong> during an import.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-the-other-button">
@@ -1378,13 +1315,12 @@
     <p class="pn-when">18 September 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A right-click says the same thing everywhere: do something to this.</strong> The Timeline, the player and the toolbar answer it now, and the joining lines were redrawn.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Right-click a step on the Timeline</strong> for the ways to it and through it: go there, change its rule, name it, delete it. Right-click anywhere else on the bar for the gear's own rows. Any mark can be named now, not only the point the board is standing on.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Delete N steps after this point</code></strong> in the gear clears the history in front of the marker and leaves the board exactly as it is.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Right-click the player</strong> for its buttons as rows, and a mute the bar has no room for.</span></li>
+    <li><span><strong>A right-click works on the Timeline, the player and the toolbar now.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Right-click a step on the Timeline</strong> to go there, change its rule, name it or delete it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Delete N steps after this point</code></strong> in the gear clears the history in front of the marker. The board stays as it is.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Right-click the player</strong> for its buttons as rows, and a mute.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Right-click a tool in the toolbar</strong> to open its flyout at once.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A joining line no longer lies along the card it leaves.</strong> It keeps a short straight at each end, and a small sideways step is drawn as one S rather than two corners.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The board takes the Timeline's band while the bar is faded</strong> and is held still as it does, so nothing slides half a band each way.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A joining line no longer lies along the card it leaves.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-indoor-work">
@@ -1403,11 +1339,12 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>On the phone every board became a file, and <code>Light</code> became light.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Android app keeps each board as a file in the board folder,</strong> as the desktop does: the list reads the folder, <code>New</code> makes a file, a rename renames it, and <code>Delete</code> moves it to a bin that keeps it thirty days. The autosave writes the board to its own file a few seconds after an edit and again when the app goes away, adding only what changed.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A large board opens and saves on a phone that could not hold it before.</strong> A 400 MB board no longer has to fit in the page twice over.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong><code>Light</code> is finally lighter on a phone.</strong> The paper texture comes off the page, and a photograph you zoom right into draws at once rather than stalling and flashing white first. Those were the two heaviest things on a board and the dial could reach neither.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A pan is smoother on a phone,</strong> with two rounds of work a frame taken out of it that nobody could see anyway.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>An update says so where you are looking.</strong> The offer arrives as a note with its own button as well as sitting at the top of the Board tab.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Android app keeps each board as a file in the board folder,</strong> and saves to it seconds after an edit.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Delete</code> on Android moves a board to a bin</strong> that keeps it thirty days.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A large board opens and saves on a phone that could not hold it before.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong><code>Light</code> is lighter on a phone.</strong> The paper texture goes, and a photograph you zoom right into draws at once.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A pan is smoother on a phone.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>An update is offered in a note with its own button,</strong> as well as in the Board tab.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-past-the-edge">
@@ -1415,29 +1352,22 @@
     <h2 class="pn-name">Past the Edge</h2>
     <p class="pn-when">15 September 2026</p>
   </header>
-  <p>A drag that reaches the edge of the window carries the board with it, a fence has a menu of its own, and the toolbar changes size without jumping.</p>
+  <p>A drag that reaches the edge of the window carries the board with it, and a fence has a menu of its own.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Drag a card, a band or a corner to the edge of the window and the board pans under it,</strong> so a card can be carried past what the window shows. It starts slowly and picks up the further in you push, and a shape dragged off the sticker pad or a card out of the drawer pans the same way.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A right-click inside a fence opens the fence's own menu,</strong> and a fence resized on a snapped board puts what it carries back on the grid.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The toolbar moves between its sizes rather than snapping,</strong> as a panel opens or the window narrows, each tool gliding from where it was and a word fading in behind the movement.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Drag a card to the edge of the window and the board pans under it,</strong> so you can carry it past what the window shows.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A right-click inside a fence opens the fence's own menu.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The toolbar glides between its sizes</strong> as a panel opens or the window narrows.</span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">7 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Carrying things</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The resize grips go at 15%,</strong> and the ring says so: from there down a card is carried rather than sized, and a grip that small covered more of the card than the card showed.</span></li>
-  </ul>
-  <h3 class="pn-part">The look</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>With animations off, nothing strobes.</strong> The splash, the waiting bar, the darkroom and the player's bars each hold a frame worth holding, where a stopped loop used to flash.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Card shadows reach the Feed at <code>Balanced</code>,</strong> where its tiles stayed flat and the switch did nothing.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A slider on a phone keeps its name and its value</strong> on a card of its own while your finger is on it, over the board it is changing.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Photographs stopped blinking at <code>Light</code> while you zoom,</strong> where every card was being swapped to a thumbnail and back.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The drawer builds its cards ahead of the scroll at every stop,</strong> so they stop popping in and out on the device least able to afford the rebuilds.</span></li>
-  </ul>
-  <h3 class="pn-part">Around the app</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Get the app</code> opens the latest release</strong> in a new tab, where the apps and their notes live. The download page it used to open is gone.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The resize grips go at 15% zoom.</strong> From there down a card can be carried but not sized.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Get the app</code> opens the latest release</strong> in a new tab. The old download page is gone.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>With animations off, nothing strobes.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Card shadows reach the Feed at <code>Balanced</code>.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A slider on a phone shows its name and value as you drag.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Photographs stopped blinking at <code>Light</code> while you zoom.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Cards in the drawer no longer pop in and out as you scroll.</strong></span></li>
   </ul>
   </details>
 </li>
@@ -1446,116 +1376,63 @@
     <h2 class="pn-name">Unpacked</h2>
     <p class="pn-when">14 September 2026</p>
   </header>
-  <p>An archive drops in as one card you can open, and the Timeline is a bar along the foot of the window. Fences take colours and roll up, the tour and the Feed were reworked, a heavy board can be shared as a lighter copy, and the desktop and Android apps update themselves.</p>
+  <p>An archive drops in as one card you can open, and the Timeline is a bar along the foot of the window. The desktop and Android apps update themselves.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A ZIP, TAR, 7z, RAR or <code>.gz</code> arrives as one card with an <code>Unzip</code> button.</strong> A press puts what was inside on the board in a spiral round where the card sat, in the archive's own order, and one undo takes it back. A folder inside becomes a card with an <code>Open</code> button, which does the same one level down.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Timeline is a bar along the foot of the window,</strong> the way a history bar sits under a CAD drawing. It takes its own room rather than covering the board, starts on at a desk and off on a phone, and keeps your choice.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A fence can wear one of the four note colours, and roll up to its name bar.</strong> Rolled up, the cards inside are hidden and out of reach until it rolls down again, and <code>Find</code> unrolls it when the card it finds is inside.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Cards on the Feed can be selected.</strong> A click with Ctrl, Shift or Cmd picks one, and on a phone a long press offers <code>Select multiple</code>, after which each tap picks one. The menu, <code>Delete</code> and <code>Tags</code> then act on them all.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>An <code>Update</code> button on the title bar.</strong> The app looks once a day, and a press on the button downloads the new version, counting as it goes, then installs it and restarts. A macOS or portable copy opens the download page instead, and <code>Check for updates</code> answers on the same button, not in a dialog.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A ZIP, TAR, 7z, RAR or <code>.gz</code> arrives as one card with an <code>Unzip</code> button.</strong> A press puts what was inside on the board.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Timeline is a bar along the foot of the window.</strong> Drag its playhead through the steps, and the board follows.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A fence can wear one of the four note colours,</strong> and roll up to its name bar with the cards hidden inside.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Cards on the Feed can be selected.</strong> Click with Ctrl, Shift or Cmd, or long press on a phone for <code>Select multiple</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>An <code>Update</code> button on the title bar</strong> installs the new version and restarts. A macOS or portable copy opens the download page instead.</span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">68 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Archives and folders</h3>
+  <summary class="pn-row">33 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <h3 class="pn-part">Timeline and tour</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A folder dragged in from Explorer or Finder still spreads its files over the board,</strong> but each folder inside it lands as one folder card rather than a flood of loose files.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Timeline starts on at a desk and off on a phone.</strong> <code>Show timeline</code> in the Board tab brings it back.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>While <code>Play</code> runs, the board is there to watch.</strong> Only <code>Pause</code> stops it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Delete timeline</code> in the gear</strong> clears the whole history after asking. The board itself does not change.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A clip or song alone in a tour stop plays by itself,</strong> and the board's music pauses while you tour.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Going back in the Timeline keeps the board's title and settings.</strong></span></li>
   </ul>
-  <h3 class="pn-part">The Timeline</h3>
+  <h3 class="pn-part">Cards and fences</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The bar is a row of steps with a playhead you drag,</strong> and the board follows it. <code>Play</code> walks forward from where you are, the arrow keys go one step at a time, and a gear holds naming, trimming and <code>Hide timeline</code>. The <code>Show timeline</code> box in the Board tab brings it back.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Going back and forth in the Timeline no longer loses changes that were never steps,</strong> such as the board's title or a setting.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Stepping through the Timeline redraws a card whose look changed,</strong> such as a note set to <code>Low opacity</code>, where it kept the look it had.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Play</code> lines up with the sidebar's edge,</strong> its triangle sits in the middle of the button, and the gear has the outline and ground of a button.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>While <code>Play</code> runs, the board is there to watch.</strong> A press pans, the tools that would change it are dimmed, and a drop or a paste is turned away with a note that says to press <code>Pause</code>. Only <code>Pause</code> stops a replay, where any press on the page used to.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Delete timeline</code> in the gear</strong> clears the whole history after asking. The board as it stands becomes the start, and the board itself does not change.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A reload opens at the newest step,</strong> where a board left after a few undos came back that many steps behind.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The steps scroll a whole step at a time,</strong> so no mark is cut in half at either end of the bar, and the scrollbar and the wheel reach the oldest steps.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A folder inside a folder you drag in</strong> lands as one card, not a flood of loose files.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Demosaic</code> develops a camera RAW from its sensor,</strong> where the card had shown only a small preview.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A Word file with no picture of itself shows its first page.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The style tile shows eight named swatches.</strong> Click one to copy its hex code.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A photo or video set to <code>Fit</code> takes the shape of its picture.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A sticky offers <code>Low opacity</code></strong> where it offered <code>No card</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Tilt cards</code> on the Look tab,</strong> switched off, stands every card square.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A new fence anchors itself</strong> ten seconds after you last move it. Press the anchor badge to let it go.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Holding Ctrl while you scroll moves the board up and down,</strong> as Shift moves it across.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Picture sharpness</code> works again above <code>Soft</code>.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Connection lines hold still while you carry a card.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>New</code> while typing in a note clears the old board's cards.</strong></span></li>
   </ul>
-  <h3 class="pn-part">The tour</h3>
+  <h3 class="pn-part">Sidebar and toolbar</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A board with no tour offers <code>Create tour</code>,</strong> and <code>Take the tour</code> and <code>Edit the tour</code> appear once there is one. While you tour or edit, the cards stay where they are: a press picks, a drag pans, and pointing at a stop lights it and fades the rest.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The tour bar has two rows,</strong> the stop's name and caption over back, forward, the stop's own actions and close. A clip or song alone in a stop plays by itself, and the board's music pauses while you tour. <code>Delete</code> in the editor takes a stop off the tour, with <code>Undo</code> on the note that says so.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Board tab was sorted.</strong> <code>Save As</code> and <code>Export</code> are under <code>More</code>, and the tour, the Timeline and <code>Board contents</code> under <code>Other</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Opening the sidebar moves the board over,</strong> so what you were looking at stays in sight.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The interface sounds start switched off,</strong> and everybody was set back to off once.</span></li>
   </ul>
-  <h3 class="pn-part">Fences</h3>
+  <h3 class="pn-part">The Feed</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A new fence anchors itself</strong> ten seconds after you last move it. The anchor and pin badges on a card are buttons now: a press on the anchor lets the card go, and a press on the pin lets the note come away.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>On the Feed, a fence's name heads its own cards,</strong> and fences and loose cards take turns in the board's order rather than every loose card falling to the end.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every Feed tile looks like its card on the board,</strong> and a video plays in its tile with a tap.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Notes stuck on a card ride its tile.</strong> Press the small sticky in the corner to open them.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A fence's name heads its own cards.</strong></span></li>
   </ul>
-  <h3 class="pn-part">Around the board</h3>
+  <h3 class="pn-part">Sharing and the apps</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Demosaic</code> develops a camera RAW from its sensor,</strong> where the card had shown only the small preview the camera tucked inside. Undo puts the preview back, and <code>Optimize</code> develops a RAW before it shrinks it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A Word file with no picture of itself shows its first page,</strong> set from its own text, headings, pictures and tables.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The style tile shows eight named swatches,</strong> and a click on one copies its hex code.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Playlist button turns up once there has been music on the board,</strong> and the first song you drop opens the player. It stays off the bar while a video plays.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Picture sharpness</code> decides again.</strong> Above <code>Soft</code>, a photograph draws at the size the dial asks for rather than at the light display copy.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The interface sounds start switched off.</strong> They are experimental, so they wait until you turn them on, and everybody was set back to off once.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A photo or video set to <code>Fit</code> takes the shape of its picture.</strong> The card keeps its shorter side and the longer one follows the picture, in the same undo step as the switch, and a corner drag keeps that shape until you hold Shift.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A sticky offers <code>Low opacity</code> where it offered <code>No card</code>.</strong> The paper goes to 60% and the words stay solid, and the note comes back to full under the pointer or while you type in it. It is see-through at every whimsy tier, Harsh included, and below 40% zoom it is a whole note again.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Holding Ctrl while you scroll moves the board up and down,</strong> as Shift moves it across. A pinch on a touchpad still zooms.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A note's name no longer starts with <code>#</code>.</strong> Find, the Timeline, the tour and a note seen from far out show its words without the heading mark.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Below 40% zoom the buttons on a card go</strong> - the anchor and pin badges and the title card's pen and <code>T</code>. An audio card's play button fits inside the card, and one with cover art shows the art with the button over it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Tilt cards</code> on the Look tab.</strong> Switched off, every card stands square; a card you drag still tilts in your hand. It is on to begin with.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A card wider than eight grid squares or taller than six rests straight,</strong> and takes its own lean back when you make it smaller again.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A card lifts under the pointer by the same amount at every zoom,</strong> where far out it jumped by most of its own height.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Fit</code>, recentring and the zoom buttons centre in the room an open sidebar leaves,</strong> rather than behind the panel.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Connection lines hold still while you carry a card.</strong> Its own lines run straight, and everything is routed once when you put it down, where the whole board used to reroute each time your hand rested.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The close cross no longer shows a hole in its middle</strong> in Firefox at Harsh.</span></li>
-  </ul>
-  <h3 class="pn-part">The sidebar and the toolbar</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Every dropdown in the sidebar is the app's own picker,</strong> and the font pickers set each name in its own face. Any menu picks on a press, a drag and a release, the way a desktop menu does.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Board tab was sorted.</strong> <code>Save</code> stands alone with <code>Save As</code> and <code>Export</code> under <code>More</code>, and a new <code>Other</code> section holds the tour, the Timeline and <code>Board contents</code>, where a video row now plays a silent preview on hover.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The toolbar slides aside for an open panel</strong> instead of vanishing, and drops its words, then tucks Colour, Link and Stickers behind <code>More</code>, as the room runs short.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Opening or closing the sidebar pans the board by half its width,</strong> so what you were looking at stays in sight. The Playlist moves over with it and centres in the room the panel leaves.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The sidebar fills the screen only at 600 pixels wide or less,</strong> where it did from 700. Between the two it stays a panel at the side, with the board beside it, and it no longer fades away while you drag one of its sliders.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The header editor was tidied.</strong> The font is the sidebar's own picker with <code>Default</code> at the top, the size reads in pixels and every step shows, <code>Line height</code> appears only while <code>Wrap long names</code> is on, and <code>Start over</code> is <code>Reset</code>. A new board keeps its name on one line.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The player and the buttons along the foot sit level with the sidebar,</strong> 14 pixels off the bottom of the window.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Keys list draws every key as a keycap.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The toolbar keeps up with a window being resized,</strong> where it trailed behind and stepped after it.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The sidebar's shadow no longer darkens the Timeline</strong> under it.</span></li>
-  </ul>
-  <h3 class="pn-part">The look</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Corners travel when the whimsy dial moves.</strong> Every corner on screen eases into its new shape along with the colours, rather than jumping, and into Harsh they go quicker but still visibly.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Cards no longer pop up in place after a load or a change of look.</strong> Their lift and lean travel as they should while the colours fade.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The corners agree.</strong> Panels that sat a couple of pixels rounder than their neighbours match now, and the sidebar wears the toolbar's corner, level with it along the top.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every button on the glass is square,</strong> 42 pixels or 45 on a touch screen, the zoom control's three parts included. At Softish they are fully round, and at Harsh the badges, closes and pick circles are square.</span></li>
-  </ul>
-  <h3 class="pn-part">The Feed and the phone</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Every Feed tile looks like its card on the board</strong> - style tiles, fonts and 3D models included - and a video plays in its tile with a tap.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A press on the Feed's title opens the masthead editor,</strong> and <code>Find</code> scrolls the Feed to what it found and rings it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>An audio tile on the Feed has its play button in the middle,</strong> as a video tile does.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Notes stuck on a card ride its tile on the Feed,</strong> where each had a tile of its own somewhere else. A small sticky in the corner counts them, and a press lays them open over the card. <code>Find</code> on one of them opens its card's notes.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A picture set to <code>Fit</code> takes its own shape on the Feed,</strong> tiles stand on a soft shadow at full quality, and on a phone the Feed runs edge to edge with <code>Find</code> at the top right.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The phone lost the controls that did nothing there</strong> - key hints, <code>Reload board</code> and <code>Anchor</code> on a Feed tile, and the grid and spacing settings in the sidebar. An empty Playlist has a way back to the board.</span></li>
-  </ul>
-  <h3 class="pn-part">Sharing through Drive</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><code>Shared links</code> lists every board you have shared,</strong> from any machine, each with <code>Copy link</code> and <code>Stop sharing</code>.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A heavy board can be shared as a viewing copy,</strong> with the photographs at display size, a still for each clip and no bin or history, when that comes out much smaller.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>An upload that drops resumes from the last byte that arrived,</strong> and a synced board stops leaving the files it no longer uses in your Drive.</span></li>
-  </ul>
-  <h3 class="pn-part">The desktop and Android apps</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The Android app offers its update in a row at the top of the sidebar,</strong> counting while it downloads. It looks once a day, waits when Data Saver says so, and opens no dialogs.</span></li>
-    <li><span class="pn-tag">New</span> <span>**An unsaved board shows a <code>*</code>** on the title bar and in the window title.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A <code>.deb</code> for Debian and Ubuntu</strong> beside the <code>.AppImage</code>, so a board opens on a double-click on Linux.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>A desktop save writes only what changed</strong> to the end of the board's file rather than the whole board, and a save cut short by a crash leaves the last good one readable.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Shared links</code> lists every board you have shared,</strong> each with <code>Copy link</code> and <code>Stop sharing</code>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A heavy board can be shared as a lighter viewing copy,</strong> with smaller photographs and a still for each clip.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Android app offers its update at the top of the sidebar.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span>**An unsaved board shows a <code>*</code>** on the title bar.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A <code>.deb</code> for Debian and Ubuntu,</strong> so a board opens on a double-click.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>A desktop save writes only what changed,</strong> and a crash during one leaves the last good save readable.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>The desktop app no longer crashes on its first start after an update.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The Windows icon is back on the shortcuts and the taskbar,</strong> and draws cleanly at small sizes.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Android's status and gesture bars stop flickering.</strong> They are black in dark mode and white in light mode.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The apps hide the Google Drive rows</strong> until signing in works there, rather than opening a sign-in that fails. A shared link still opens.</span></li>
-  </ul>
-  <h3 class="pn-part">Repairs</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong><code>New</code> while typing in a note no longer leaves the old board's cards behind.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A ZIP made on Windows shows its file names as they were written,</strong> where an older Windows encoding used to come out garbled.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board saved by a newer <span class="wm">mbrd</span> keeps what this one does not know,</strong> and a ZIP of some other kind is refused as <code>This is not an mbrd board</code>.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Three small ones:</strong> an HEVC clip's poster is no longer black, the drop overlay goes when a drag leaves without dropping, and the viewer closes when another board opens.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Dragging a note across a busy board is lighter,</strong> since it asks only the cards near it whether it should stick.</span></li>
-    <li><span><strong>Credit where it is due:</strong> the credits name what they had been missing - ONNX Runtime, u2netp, Geist Mono, the FFmpeg builds, Electron, sharp and Capacitor - libarchive.js, which opens 7z and RAR, and LibRaw, which develops a camera RAW.</span></li>
-    <li><span><strong>Maintenance:</strong> every gap in the stylesheets was put on one spacing rhythm, and the research notes were audited and tidied.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The apps hide the Google Drive rows</strong> until signing in works there.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board saved by a newer <span class="wm">mbrd</span> keeps what this one does not know.</strong></span></li>
+    <li><span><strong>Credit where it is due:</strong> libarchive.js opens 7z and RAR, and LibRaw develops a camera RAW.</span></li>
   </ul>
   </details>
 </li>
@@ -1564,56 +1441,31 @@
     <h2 class="pn-name">Pocket Size</h2>
     <p class="pn-when">13 September 2026</p>
   </header>
-  <p><span class="wm">mbrd</span> is an Android app now, the same board as the website and the desktop, with your boards kept as files on the phone. On the desktop, too, every board became a file you can see.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> installs on Android 7 and later,</strong> as an <code>.apk</code> from <code>/download</code> beside the desktop builds. It is the same app as the website, wrapped for a phone.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Your boards live in <code>Documents/mbrd</code> on the phone,</strong> so they show in Files and survive an uninstall. The app asks once, on a page that says why, and <code>Not now</code> keeps them inside the app until the next start.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Files open in <span class="wm">mbrd</span> from other apps,</strong> through Open with or Share. A board opens, a picture, clip, sound, PDF or text file lands as a card in the middle of the view, and a shared link becomes a link card.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every desktop board is a file in <code>Documents/mbrd</code>.</strong> <code>New</code> makes the file at once and the board on screen is written to it as you work. The board list shows the folder with an <code>Open folder</code> button, and Open and Save start there.</span></li>
+    <li><span><strong><span class="wm">mbrd</span> is an Android app now,</strong> the same board as the website and the desktop.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> installs on Android 7 and later,</strong> as an <code>.apk</code> from <code>/download</code>, and installs its own updates.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Your boards live in <code>Documents/mbrd</code> on the phone</strong> and survive an uninstall. The app asks once; <code>Not now</code> keeps them inside it until the next start.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Files open in <span class="wm">mbrd</span> from other apps on the phone,</strong> through Open with or Share. Exports use the phone's own Save dialog.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Back closes whatever is on top</strong> on Android, then puts the app in the background with the board kept.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every desktop board is a file in <code>Documents/mbrd</code>,</strong> saved as you work. Its cross in the board list moves the file to the bin.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong><code>Cmd+Q</code> quits the macOS app.</strong></span></li>
   </ul>
-  <details class="pn-more">
-  <summary class="pn-row">5 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Android</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Back closes whatever is on top</strong> - a menu, a dialog, a panel - and with nothing left open it puts the app in the background with the board kept. The board is written away whenever the phone pauses the app.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Save asks for a name, and an export or a share goes through the phone's own Save dialog and share sheet.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The app installs its own updates</strong> from the same releases as the desktop, on Android 12 and later without a confirm screen.</span></li>
-  </ul>
-  <h3 class="pn-part">The desktop</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The cross on a board in that folder moves the file to the bin,</strong> where it can be restored. A board kept anywhere else only leaves the list.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong><code>Cmd+Q</code> quits the macOS app.</strong> It used to write the board away and then stop short of quitting.</span></li>
-  </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-well-connected">
   <header class="pn-sec-head">
     <h2 class="pn-name">Well Connected</h2>
     <p class="pn-when">12 September 2026</p>
   </header>
-  <p>The lines between cards were rebuilt, every photo keeps a lighter copy for the board to draw, and link cards say more about what they point at.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Connection lines were rebuilt.</strong> A line leaves and arrives on whichever side of each card is nearest, finds its way around the cards between it with clean right-angled bends rather than a staircase, and wears the look of the whimsy dial. Several lines meeting one card fan across its edge instead of stacking, and a line you draw by dragging keeps the curve it had under your hand.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every photo keeps a lighter display copy,</strong> about a thousand pixels on its long side, which is what the board and the Feed now draw. An older board has the copies filled in the first time it opens.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Player and brand cards say more.</strong> A card fetches the page's own title, names the Steam game or the Reddit community it points at, and shows the X logo where a link leads there.</span></li>
+    <li><span><strong>The lines between cards were rebuilt,</strong> and link cards say more about what they point at.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Connection lines go around the cards in their way,</strong> and several meeting one card fan out along its edge.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every photo keeps a lighter copy for the board to draw.</strong> Zoom right in and the card shows the full original.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Link cards say more:</strong> the page's own title, the Steam game or the Reddit community, and the X logo.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A link card's menu leads with <code>Edit</code> and <code>Copy link</code>,</strong> and every link out of the app asks once first.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>The Feed keeps up on a big board.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The "Cannot join" mark is gone:</strong> a line now reaches every card.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A pasted player link arrives the right size.</strong></span></li>
   </ul>
-  <details class="pn-more">
-  <summary class="pn-row">5 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">The lines between cards</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The "Cannot join" mark is gone.</strong> The rebuilt router reaches a side of every card, so the round badge that used to pin over a card and announce the pairs it could not connect has nothing left to report.</span></li>
-  </ul>
-  <h3 class="pn-part">Photos and the Feed</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A card shows its full original when you zoom right in,</strong> and drops back to the light copy when you zoom out - so a close look stays sharp without the whole board carrying full-size pictures.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>The Feed keeps up on a big board.</strong> It draws only the tiles in view and fills them in as you scroll, each picture set to fill or fit its tile rather than all of them decoded at once.</span></li>
-  </ul>
-  <h3 class="pn-part">Link cards</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A link card's menu leads with <code>Edit</code> and <code>Copy link</code>,</strong> and every link out of the app asks once before it takes you off the board.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A pasted player link arrives the right size,</strong> at the least a player needs rather than the smaller default a plain link uses.</span></li>
-  </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-live-links">
   <header class="pn-sec-head">
@@ -1621,9 +1473,9 @@
     <p class="pn-when">11 September 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A link card stopped being a title and a favicon,</strong> and a Spotify link plays where it sits.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A Spotify link plays on the board.</strong> Paste a track, album or playlist and it becomes the real player in place, with the Spotify mark stretched across it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every link card wears its site.</strong> The site name fills the width of the card and its logo sits on the chip, so a wall of links reads as a wall of places rather than a column of addresses.</span></li>
+    <li><span><strong>A link card is more than a title and a favicon now.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A Spotify link plays on the board.</strong> Paste a track, album or playlist and it becomes the real player.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every link card wears its site,</strong> with the name across the card and the logo on it.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-own-title-bar">
@@ -1632,9 +1484,7 @@
     <p class="pn-when">8 September 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The desktop window draws its own title bar.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The desktop window draws its own title bar,</strong> in the app's type and colours, carrying the name of the open board.</span></li>
-    <li><span><strong>Maintenance:</strong> the comments throughout the code were rewritten in plain, controlled English. Nothing on a board changed.</span></li>
+    <li><span><strong>The desktop window draws its own title bar,</strong> in the app's type and colours, with the name of the open board.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-quiet-bump">
@@ -1652,20 +1502,14 @@
     <p class="pn-when">6 September 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong><span class="wm">mbrd</span> is an app you can install now.</strong> The board in the browser is unchanged and is still the whole of it. What the desktop adds is a window of its own, your boards where you can see them, and three jobs a tab is not allowed to do.</span></li>
-  </ul>
-  <h3 class="pn-part">Installing</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> installs on Windows, macOS and Linux.</strong> One <code>Setup.exe</code> asks on a page of its own whether to install or to leave a portable copy, a <code>.dmg</code> for macOS and an <code>.AppImage</code> for Linux. <code>/download</code> has the three, and says plainly what your computer will say about an app nobody has paid to sign yet, and what to do about it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A <code>.mbrd</code> file opens by double-clicking it.</strong> The title bar says which board is open, a menu bar carries the app's own commands, and a second file opens in the window already running rather than starting another.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>New versions arrive on their own and install when you quit.</strong> A note says which version will install when you close the app, and then nothing happens until you do. A portable copy and an unsigned macOS build say they cannot replace themselves rather than offering a button that fails.</span></li>
-  </ul>
-  <h3 class="pn-part">What the desktop does that a tab cannot</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Your boards are a folder, not a browser's storage.</strong> They sit in <code>%APPDATA%/mbrd</code> and its equivalents, and a portable copy keeps them in <code>data</code> beside the program. A browser may clear its own storage to make room; a folder stays where you put it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Optimize</code> does video on the desktop.</strong> It is the first thing this app can do there and cannot do in a tab. ffmpeg is a program sitting beside the app rather than a 32 MB download into a page.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong><code>Remove background</code> is close to instant on the desktop</strong> - 13 milliseconds against a couple of seconds in a browser, once the model has loaded the first time.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Add files</code> offers every format <span class="wm">mbrd</span> knows</strong> - twelve groups, from pictures and sound to 3D and CAD, archives, maps and disk images - where it had offered only the four kinds the app can draw.</span></li>
+    <li><span><strong><span class="wm">mbrd</span> is an app you can install now,</strong> with a window of its own. The board in the browser is unchanged.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> installs on Windows, macOS and Linux</strong> from <code>/download</code>. The page says what to do when your computer objects to an app that is not signed yet.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A <code>.mbrd</code> file opens by double-clicking it.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>New versions arrive on their own and install when you quit.</strong> A portable copy and an unsigned macOS build cannot replace themselves.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Desktop boards are kept in a folder,</strong> which no browser can clear to make room.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Optimize</code> does video on the desktop,</strong> which it cannot do in a tab.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong><code>Remove background</code> is close to instant on the desktop:</strong> 13 milliseconds against a couple of seconds in a browser, after the first time.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Add files</code> on the desktop offers every format <span class="wm">mbrd</span> knows,</strong> from pictures and sound to 3D, archives and maps.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-off-this-machine">
@@ -1675,8 +1519,9 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>A board can be shared as a link, and kept in your own Google Drive.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Share link</code> puts the board in your Drive and copies a link anybody can open.</strong> <code>Keep this board</code> copies it to your account and keeps it up to date from then on, <code>Open from cloud</code> opens it on another machine, <code>Sync now</code> sends whatever has changed, and <code>Stop syncing</code> leaves the stored copy where it is.</span></li>
-    <li><span>The app asks for the one permission that reaches files it put there itself, and for nothing else in your Drive.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Share link</code> puts the board in your Drive</strong> and copies a link anybody can open.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Keep this board</code> copies a board to your account and keeps it up to date.</strong> <code>Open from cloud</code> opens it on another machine.</span></li>
+    <li><span><strong><span class="wm">mbrd</span> can reach only the files it put in your Drive itself.</strong></span></li>
   </ul>
 </li>
 </ol>
@@ -1690,11 +1535,9 @@
     <p class="pn-when">31 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A handful of repairs the audits had been carrying, and a Mobile board that resists at its edges.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A Mobile board resists at its edges instead of stopping dead.</strong> Dragged past the top it follows at a diminishing fraction of your finger and settles back when you let go.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The tour's chips and the timeline's marks are one shape,</strong> where they had been two rows of small squares agreeing about nothing.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Two colours the tier work had left behind</strong> are put right.</span></li>
-    <li><span><strong>Maintenance:</strong> two small repairs the audits had been carrying, and the research written up.</span></li>
+    <li><span><strong>A handful of small repairs.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A Mobile board resists at its edges,</strong> and settles back when you let go.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The tour's chips and the timeline's marks are one shape.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-off-day">
@@ -1720,30 +1563,15 @@
     <h2 class="pn-name">Under the Hand</h2>
     <p class="pn-when">22 August 2026</p>
   </header>
-  <p>The app answers your touch: buttons respond to a press, menus leave the way they came, and the board steps back while you follow a thread across it. The tour is built on the board itself, <code>Remove background</code> finds the subject, and CAD files draw properly.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The tour is built on the board.</strong> Every card carries a small square in its corner - a number if it is at that stop, a <code>+</code> if it is not - and a bar along the foot holds the order and a caption for each stop. It used to be a list in a panel covering the third of the board you were picking cards from.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Following a card's threads steps the rest of the board back.</strong> Hovering a card used to drop every line that was not its own. The cards those lines reach stay as they are and everything else goes quiet - enough to separate, not enough to hide.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Remove background</code> finds the subject,</strong> rather than filling inwards from the edges against their average colour. A card cut out this way is cut out in the exported picture too.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>CAD files draw properly.</strong> <code>.iges</code> and <code>.igs</code> are read at all now, and they and <code>.step</code> go through a real CAD kernel rather than this app's own reading of their surfaces, so a curved part arrives curved.</span></li>
+    <li><span><strong>The app answers your touch:</strong> every button responds to a press, and menus leave the way they came.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The tour is built on the board.</strong> Each card shows its number or a <code>+</code>, and a bar along the foot holds the order and the captions.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Hover a card to follow its threads.</strong> The cards they reach stay as they are, and everything else goes quiet.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Remove background</code> finds the subject,</strong> and the card stays cut out when you zoom out and in an exported picture.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>CAD files draw properly:</strong> <code>.iges</code>, <code>.igs</code> and <code>.step</code>, with curved parts curved.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A connection goes around the cards between its ends.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The connect tool puts itself down after a pair.</strong> Shift keeps it up.</span></li>
   </ul>
-  <details class="pn-more">
-  <summary class="pn-row">5 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Touch and menus</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Every button answers a press,</strong> and a tapped one stops staying lit afterwards. On a touch screen the browser answers hover from the last tap and leaves it standing, so a tool pressed once looked chosen until something else was.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Menus leave the way they arrive.</strong> Find, the right-click menu, the toolbar's flyouts, the fence offer and the connection chip all used to appear and then simply vanish. Each plays its way out now, and a flyout opens from the middle of the button that opened it rather than from its corner.</span></li>
-  </ul>
-  <h3 class="pn-part">The tour, and following a thread</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A connection finds its way around the cards between its ends,</strong> where it used to settle on a side before looking and send a line behind a card.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The connect tool puts itself down after a pair,</strong> with Shift keeping it up. It stayed armed before, which every first-time hand read as the app having got stuck.</span></li>
-  </ul>
-  <h3 class="pn-part">The two tools that stopped guessing</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A cut-out card stops growing its background back when you zoom out.</strong></span></li>
-  </ul>
-  </details>
 </li>
 <li class="pn-sec" id="r-the-long-way-round">
   <header class="pn-sec-head">
@@ -1751,12 +1579,11 @@
     <p class="pn-when">18 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A release with almost nothing new on it:</strong> the app was read through twice for work it was doing twice over, and the result cleared.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The palette's photo count reads <code>Every photo</code> again</strong> at the top of its range, where it had printed <code>120 photos</code>.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Sizes in feet and inches print like sizes in centimetres</strong> - <code>4 ft 3 × 5 ft 2 in</code>, sharing the unit across the pair the way the metric ones always have.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Word, PowerPoint and the older <code>.doc</code> and <code>.xls</code> files find their preview sooner.</strong></span></li>
+    <li><span><strong>A release with almost nothing new on it,</strong> only speed and small repairs.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Word, PowerPoint and the older <code>.doc</code> and <code>.xls</code> files</strong> find their preview sooner.</span></li>
     <li><span class="pn-tag">Faster</span> <span><strong>Saving, autosaving and emptying the bin cost less on a big board.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The sticker and sound windows stop leaking a little memory each time they open.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The palette's photo count reads <code>Every photo</code> again</strong> at its highest.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Sizes in feet and inches print like sizes in centimetres.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-face-up">
@@ -1765,20 +1592,14 @@
     <p class="pn-when">17 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A release about cards that used to be blank.</strong> A great many files that dropped in as a grey rectangle with a name now show their own picture, and the clips that would not preview at all finally do.</span></li>
-  </ul>
-  <h3 class="pn-part">Files that show their own picture</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Documents and design files show the thumbnail they were saved with.</strong> Word, Excel, PowerPoint, Pages, Numbers, Keynote and OpenDocument files, the older <code>.doc</code>, <code>.xls</code> and <code>.ppt</code>, and Visio, Krita, Procreate, SolidWorks and 3ds Max files besides.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Programs and app packages show their own icon.</strong> A Windows <code>.exe</code> or <code>.dll</code>, an Android <code>.apk</code>, an iOS <code>.ipa</code>, a Windows <code>.appx</code>, an ebook, a comic or a 3D-print package shows its icon or its cover.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Camera RAW and HEIC photos show a real image.</strong> The app pulls out the preview the camera tucked inside, so a folder of <code>.cr2</code>, <code>.nef</code>, <code>.arw</code>, <code>.dng</code> or <code>.heic</code> files is a wall of pictures again.</span></li>
-  </ul>
-  <h3 class="pn-part">Video</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>Clips a browser cannot play still get the right shape and facts.</strong> AVI, WMV, FLV, MPEG and their kind now carry their true length and dimensions.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Video previews appear on Android phones and on Firefox.</strong> A clip used to land as a blank card there, a phone's own camera footage being the exact case that failed.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Photo-heavy boards no longer run older iPhones and iPads out of memory.</strong> The picture-shrinking that keeps a big board inside a tab's memory had stopped working on Safari before 16.4.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Emptying the bin actually frees the space.</strong> A deleted file's data used to travel on inside the board and be written into every save afterwards.</span></li>
+    <li><span><strong>Many cards that used to be blank show their own picture.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Documents and design files show the thumbnail they were saved with,</strong> from Word, Excel and Keynote to Krita and Procreate.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Programs, app packages, ebooks and comics</strong> show their own icon or cover.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Camera RAW and HEIC photos show a real image.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Clips a browser cannot play</strong> still show their true length and shape, AVI, WMV, FLV and MPEG among them.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Video previews appear on Android phones and on Firefox.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Photo-heavy boards no longer run older iPhones and iPads out of memory.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Emptying the bin actually frees the space.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-fallow">
@@ -1795,26 +1616,26 @@
     <h2 class="pn-name">Every Corner</h2>
     <p class="pn-when">15 August 2026</p>
   </header>
-  <p>Mostly repairs, after the app was read end to end. The one new thing is a multi-select mode for a finger.</p>
+  <p>Mostly repairs. The one new thing is a multi-select mode for a finger.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A multi-select mode, for a finger.</strong> While it is on, a tap on a card adds it to what is picked rather than replacing it, and nothing you do to the board underneath clears the selection. It ends from the row it was started from, from <code>Esc</code>, or from opening another board.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Deleting a saved board asks first,</strong> and names it. It was one tap on a small glyph in the corner of a card whose whole face means Open, with no undo and no bin.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Reloading while a board is still opening no longer writes a blank one over it.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>PDFs draw on the live site.</strong> The reader was fetched from another host, which the site's own security rules refuse, so every PDF and <code>.ai</code> card fell back to grey. It ships with <span class="wm">mbrd</span> now.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Pick several cards with a finger.</strong> In multi-select mode each tap adds a card, and nothing you do to the board underneath clears the selection.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Deleting a saved board asks first,</strong> and names it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Reloading while a board is still opening</strong> no longer blanks it.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>PDF and <code>.ai</code> cards draw on the live site.</strong></span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">6 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Boards that would not behave</h3>
+  <h3 class="pn-part">Boards</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A board that has lost one file can still be left,</strong> where the only way out had been <code>Clear everything</code>.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Two boards stashed at once no longer lose one of them,</strong> and the shelf is capped at twenty-four.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board carrying its own colours keeps them</strong> - the note washes, a card's shadow and how far a card leans.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A save that fails says so,</strong> rather than leaving the button reading <code>Saving...</code> for the rest of the session.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board that has lost one file can still be left.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Two boards stashed at once are both kept.</strong> The shelf holds twenty-four.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board carrying its own colours keeps them.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A save that fails says so.</strong></span></li>
   </ul>
-  <h3 class="pn-part">Pictures, PDFs and notes</h3>
+  <h3 class="pn-part">Files and notes</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>A note keeps its alignment and its markers through an export and a re-import.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A handful of files that could stop the tab cannot any more</strong> - a model asking for more memory than the machine has, a picture claiming thirty thousand pixels a side, a note with a long run of backticks.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A note keeps its alignment and markers</strong> through an export and a re-import.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A handful of files that could stop the tab</strong> cannot any more.</span></li>
   </ul>
   </details>
 </li>
@@ -1823,35 +1644,35 @@
     <h2 class="pn-name">Every Step</h2>
     <p class="pn-when">14 August 2026</p>
   </header>
-  <p>The Timeline arrived: every change to the board is a step you can go back to. A picture opened from the board zooms and pans, notes take a highlighter, and a style tile carries the board's palette and typefaces.</p>
+  <p>The Timeline arrived, and you can go back to any step of your board. Notes take a highlighter, and pictures zoom.</p>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The Timeline, under System, is every change to the board as a step you can go back to,</strong> and it lives in the board file rather than in the tab, so it is still there tomorrow.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A picture opened from the board zooms and pans.</strong> The zoom goes to the point under the cursor rather than the middle of the window, so pointing at a face keeps the face.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A line of a note can be drawn over with a marker,</strong> in <em>four</em> colours, the way a highlighter is.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A style tile, carrying the palette, the faces and a few of the pictures.</strong> It is a live card on the board: move the dial and every tile follows.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Timeline, under System, keeps every change as a step you can go back to.</strong> It is saved in the board file.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A picture opened from the board zooms and pans,</strong> towards the point under the cursor.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Draw over a line of a note with a marker,</strong> in <em>four</em> colours.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A style tile shows the board's palette, its typefaces and a few of its pictures,</strong> and follows the dial as you move it.</span></li>
   </ul>
   <details class="pn-more">
   <summary class="pn-row">12 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <h3 class="pn-part">The Timeline</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A step can be given a name,</strong> and a named step is a landmark you can find again months later.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>An align, a distribute or an arrange can be changed after the fact,</strong> and everything you did after it happens again on top of the new answer.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Timeline offers to fold steps older than thirty days into the starting point,</strong> leaving the board <em>unchanged</em>.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Exporting asks whether to send the history with the board,</strong> and the answer already under your thumb is to leave it out.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Give a step a name,</strong> and find it again months later.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Change an align, a distribute or an arrange after the fact.</strong> What you did since happens again on top.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Fold steps older than thirty days</strong> into the starting point. The board stays <em>unchanged</em>.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Exporting asks whether to send the history too.</strong> The answer offered is to leave it out.</span></li>
   </ul>
-  <h3 class="pn-part">The picture viewer, and what a board weighs</h3>
+  <h3 class="pn-part">Pictures and files</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>A crop reshapes the card it is in,</strong> so a 16:9 slice of a square photograph stops being letterboxed. The area is held.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Flip</code> and <code>Flop</code> in the darkroom,</strong> mirroring a picture left to right or top to bottom.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>What is in this board</code> says where the weight went,</strong> counting by kind and naming the ten heaviest files. Pressing a row travels the board to it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A cut-out picture can drop its card,</strong> landing on the board as the shape rather than in a box.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The board file names its own parts,</strong> so a <code>.mbrd</code> renamed to <code>.zip</code> opens with the pictures under the names of the cards they sit on.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A crop reshapes the card it is in.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Flip</code> and <code>Flop</code> in the darkroom</strong> mirror a picture left to right or top to bottom.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>What is in this board</code> names the ten heaviest files.</strong> Press a row to go there.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A cut-out picture can drop its card</strong> and sit on the board as the shape alone.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Something large is asked about before it comes in,</strong> once for the whole drop.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Rename a <code>.mbrd</code> to <code>.zip</code></strong> to find its pictures inside, named after their cards.</span></li>
   </ul>
   <h3 class="pn-part">Repairs</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>Hovering a card animates again,</strong> after several releases of it arriving instantly.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Hovering a card animates again.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>A note no longer sticks to the pointer after you change its face.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Something large is asked about before it comes in,</strong> once for the whole drop, rather than two minutes into decoding it.</span></li>
   </ul>
   </details>
 </li>
@@ -1861,13 +1682,9 @@
     <p class="pn-when">13 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The changelog became a page of the app,</strong> printed the way your own board is printed.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The changelog is a page of the app,</strong> reached from System - so the look you set is the look you read it in.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Nothing you touch on the changelog is kept.</strong> The page never opens your session and never writes a preference.</span></li>
+    <li><span><strong>The changelog is a page of the app,</strong> reached from System and printed in the look you set for your board.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>The menu button has a hover you can see again.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The slider thumb stops leaking its fill past its own border.</strong></span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Hovering works on a laptop that reports itself as a touchscreen.</strong></span></li>
-    <li><span><strong>Maintenance:</strong> the last of the app was typed, closing the migration to a language that checks itself.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-the-viewer">
@@ -1875,32 +1692,28 @@
     <h2 class="pn-name">The Viewer</h2>
     <p class="pn-when">12 August 2026</p>
   </header>
-  <p>Open one thing as big as the window will allow. Documents, PDFs and Markdown open properly, and the phone and the desk each got a layout of their own.</p>
+  <p>Documents and PDFs open properly, and big. The phone and the desk each have a layout of their own.</p>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>Open one thing as big as the window will allow,</strong> with the board waiting behind it.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Documents open properly:</strong> Word, OpenDocument, slides, spreadsheets, CSV, SVG and comic archives.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A PDF opens page by page,</strong> so a long one starts reading before the whole file has been parsed.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Colour, Link and Stickers moved behind a More button on the phone,</strong> so the toolbar holds what you reach for.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A PDF opens page by page,</strong> so you can start a long one sooner.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Colour, Link and Stickers are behind a More button on the phone.</strong></span></li>
   </ul>
   <details class="pn-more">
-  <summary class="pn-row">9 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
-  <h3 class="pn-part">Open it big</h3>
+  <summary class="pn-row">8 more changes<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <h3 class="pn-part">Documents and the Feed</h3>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>Markdown is set as prose,</strong> on the card and in the viewer.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A document shows the picture it already has of itself,</strong> which most of these formats carry inside them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A dropped text file shows its opening words on the Feed</strong> instead of its name, and the Feed has a right-click menu it had gone without.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A document shows the picture it carries of itself,</strong> if it has one.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Feed shows a text file's opening words,</strong> and has a right-click menu.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The Feed is printed on paper again,</strong> with hint cards on a new board.</span></li>
   </ul>
-  <h3 class="pn-part">The phone and the desk</h3>
+  <h3 class="pn-part">The board</h3>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The Board tab was rebuilt</strong> around one primary section and one fold, with a View row at the top.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The note composer drew its sheet at life size, off to the left.</strong> It sits under the card it belongs to now.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The sticker drawer shuts the moment a shape is dragged out of it.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>The Feed is printed on paper again,</strong> after a spell on untextured stock, and shows the hint cards on a brand-new board.</span></li>
-  </ul>
-  <h3 class="pn-part">Under the bonnet</h3>
-  <ul class="pn-notes">
-    <li><span class="pn-tag">Fix</span> <span><strong>The app now tells you when something goes wrong,</strong> on the board, in words.</span></li>
-    <li><span><strong>Maintenance:</strong> the app was moved to TypeScript and broken into smaller modules, and given a Content-Security-Policy. Nothing on a board changed.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Board tab was rebuilt,</strong> with a View row at the top.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The note composer sits under the card it belongs to.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The sticker drawer shuts once you drag a shape out.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>The app tells you when something goes wrong,</strong> in words.</span></li>
   </ul>
   </details>
 </li>
@@ -1910,11 +1723,11 @@
     <p class="pn-when">11 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>Draw a connection between two cards, drag a sticker onto the board, and leave a window open while you work.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Draw a connection between two cards,</strong> and edit it from a small chip that follows the line while it is selected.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Stickers,</strong> a drawer of shapes you can drag onto the board and tint from the board's own palette.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Windows you can move and leave open,</strong> of which the sticker drawer is the first and the Playlist the second.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Hover flyouts on the toolbar,</strong> so a tool with options shows them where the tool is.</span></li>
+    <li><span><strong>Connections, stickers and windows</strong> came to the board.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Draw a connection between two cards,</strong> and edit it from the small chip on the line.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Stickers:</strong> shapes to drag onto the board and tint from its palette.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Windows you can move and leave open:</strong> the sticker drawer and the Playlist.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Hover a tool that has options</strong> and they open beside it.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-feed-and-playlist">
@@ -1923,13 +1736,13 @@
     <p class="pn-when">10 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The board can be read as one scrolling column, played as a playlist, and there can be more than one of it.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Feed,</strong> a board read as one scrolling column instead of a cramped canvas.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The Playlist,</strong> every piece of audio on a board, as a player.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>More than one board,</strong> in a switcher that holds them all with a picture of each.</span></li>
+    <li><span><strong>You can scroll a board, play it, and have more than one.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Feed</strong> shows a board as one scrolling column.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The Playlist</strong> plays every piece of audio on a board.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>More than one board,</strong> in a switcher with a picture of each.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Save a picture of the board, or a PDF of it.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Share, on a phone that has a share sheet,</strong> with the board going into it as a file rather than as a download.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A PDF dropped on the board shows its first page,</strong> as does every other format carrying a preview picture inside it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Share the board as a file,</strong> on a phone that has a share sheet.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A PDF dropped on the board shows its first page.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-slow-morning">
@@ -1956,13 +1769,11 @@
     <p class="pn-when">4 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>Fences draw a named region on the board, a colour picker chooses a pigment by eye, and <span class="wm">mbrd</span> is on the web at an address.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Fences,</strong> a named region drawn on the board that the things inside it move with, readable at any zoom.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A colour picker,</strong> so a pigment can be chosen by eye rather than picked from a list.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> is on the web at an address,</strong> with a 404 that is the app itself.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>At the softer end of the look, a region is drawn as a cork board,</strong> with the stock to match.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The whole app moved onto one set of drawn icons</strong> rather than the characters it had been borrowing.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The browser's copy of a board is tidied on every save,</strong> so pictures belonging to something deleted a week ago stop taking up room.</span></li>
+    <li><span><strong><span class="wm">mbrd</span> is on the web at an address,</strong> and boards have fences.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Fences</strong> are named regions of the board, and the things inside move with them. At the softer end of the look they are cork boards.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A colour picker,</strong> to choose a pigment by eye.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The whole app has one set of drawn icons.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Pictures deleted a week ago</strong> stop taking up room in the browser.</span></li>
     <li><span class="pn-tag">Fix</span> <span><strong>Dropping a folder of more than five hundred files now says so.</strong></span></li>
   </ul>
 </li>
@@ -1973,7 +1784,6 @@
   </header>
   <ul class="pn-notes">
     <li><span><strong>A quiet day of repairs behind the scenes.</strong></span></li>
-    <li><span><strong>Maintenance:</strong> an import bug in a test put right, and the old CI workflow removed.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-grain-and-credit">
@@ -1982,12 +1792,11 @@
     <p class="pn-when">2 August 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The paper got its tooth,</strong> and the board grew a now-playing bar, a credits sheet and the toolbar it still has.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The paper got its tooth,</strong> a real 300gsm grain that travels with the board as you pan and zoom.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A now-playing bar</strong> for whatever the board is playing.</span></li>
+    <li><span><strong>The paper got its tooth:</strong> a real 300gsm grain that moves with the board.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The toolbar,</strong> in the shape it still has.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Threads route around the cards they pass</strong> instead of running under them.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A second typeface, Playfair,</strong> which gives the softer end of the dial a face with some weight to it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A now-playing bar</strong> for whatever the board is playing.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Threads go around the cards they pass.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A second typeface, Playfair,</strong> for the softer end of the dial.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A credits sheet</strong> for the two people who made this.</span></li>
   </ul>
 </li>
@@ -2011,12 +1820,11 @@
     <p class="pn-when">31 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A release about the board staying smooth while it moves, and about not losing anything.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Saving and reopening a board full of photographs is much quicker,</strong> without one round trip to storage per picture.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Exporting no longer holds the whole board in memory twice.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Dragging a colour stops writing to disk sixty times a second.</strong></span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A board with an unresolved conflict refuses to save</strong> rather than writing something half-merged over the good copy.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>A picture from a board you had already closed can no longer reappear on the next one.</strong></span></li>
+    <li><span><strong>A release about staying smooth and not losing anything.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Saving and reopening a board full of photographs is much quicker.</strong></span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Exporting a board takes less memory.</strong></span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A board with an unresolved conflict no longer saves</strong> over the good copy.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>A picture from a closed board stays off the next one.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-by-the-beat">
@@ -2025,10 +1833,10 @@
     <p class="pn-when">30 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>Worked on against measurements rather than impressions,</strong> taken against the display's own refresh.</span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming a large board</strong> now costs what is on the screen rather than what is on the board.</span></li>
+    <li><span><strong>A day about speed,</strong> worked on against measurements rather than impressions.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Panning and zooming a large board</strong> now costs only what is on the screen.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A redrawn app icon:</strong> three cards on the grid.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Cards animate out when they leave,</strong> so something deleted reads as having gone rather than as having never been there.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Cards animate out when they leave.</strong></span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-light-load">
@@ -2037,8 +1845,8 @@
     <p class="pn-when">29 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>A lighter board on a phone: less decoded, less drawn, less loaded until you need it.</strong></span></li>
-    <li><span class="pn-tag">Faster</span> <span><strong>Photographs are mounted at a sensible size</strong> for how large they are actually drawn, and zoomed out the app sheds image decoding and card shadows entirely.</span></li>
+    <li><span><strong>A lighter board on a phone,</strong> with less drawn and less loaded until you need it.</span></li>
+    <li><span class="pn-tag">Faster</span> <span><strong>Photographs load at a sensible size,</strong> and card shadows go when you zoom out.</span></li>
     <li><span class="pn-tag">Faster</span> <span><strong>A video does not load until it is first played</strong> on a touch device.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The Mobile foot collapses into one flush row.</strong></span></li>
   </ul>
@@ -2058,11 +1866,10 @@
     <p class="pn-when">27 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The boundaries where a file comes in were tightened,</strong> so a malformed or hostile file is refused rather than trusted.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A ceiling on what one drop may bring in,</strong> so a folder pointed at the board by accident is refused with a sentence.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Sticky notes were rebuilt,</strong> from how a note sizes itself to what happens to one too long for its own card.</span></li>
-    <li><span class="pn-tag">Fix</span> <span><strong>Gestures snap to the board's real grid,</strong> not to the lattice as it appears at the current zoom.</span></li>
-    <li><span><strong>Maintenance:</strong> every bundled typeface now carries its provenance and its licence, and a stray easter egg was removed.</span></li>
+    <li><span><strong>A malformed or hostile file is refused</strong> rather than trusted.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>There is a limit to what one drop may bring in,</strong> so a folder dropped by accident is refused with a sentence.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Sticky notes were rebuilt,</strong> from how they size themselves to how they handle text too long for the card.</span></li>
+    <li><span class="pn-tag">Fix</span> <span><strong>Gestures snap to the board's real grid</strong> at any zoom.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-pigment-and-paper">
@@ -2071,13 +1878,12 @@
     <p class="pn-when">26 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong>The palette is read off your own pictures,</strong> and the app learned to trim a board, measure in real size and install properly.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The palette is read off your own pictures,</strong> taking the board's sheet, ink and accent from the photographs pinned to it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Optimize</code>,</strong> one menu item that trims a board down to what it actually needs.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Real size,</strong> so a paper outline dragged to scale tells you how big something is in millimetres or in inches.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> is installable properly,</strong> with icons at both sizes and in the masked shape a phone crops to.</span></li>
+    <li><span><strong>The palette is read off your own pictures:</strong> the board takes its sheet, ink and accent from the photographs on it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Optimize</code></strong> trims a board down to what it actually needs.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Real size:</strong> drag a paper outline to scale to see how big something is, in millimetres or inches.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> is installable properly,</strong> with icons that fit a phone.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>A zoom pill and a scale bar</strong> at the edge of the board.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The furniture steps back when you leave the board alone,</strong> and comes back the moment you touch anything.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The furniture steps back when you leave the board alone,</strong> and returns when you touch anything.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-taking-shape">
@@ -2088,11 +1894,10 @@
   <ul class="pn-notes">
     <li><span><strong>Pictures, 3D models and a board you can hold in one hand.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>A picture on any card, and album art to fill a music card.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>3D models on the board,</strong> with no dependency to show for it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>3D models on the board.</strong></span></li>
     <li><span class="pn-tag">New</span> <span><strong>A YouTube link becomes a player,</strong> if you ask it to.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A live font switcher,</strong> so each of the two type voices is chosen while you look at the result.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A live font switcher,</strong> so you see each typeface as you choose it.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Find on the board with <code>Ctrl+K</code>.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A board you can hold in one hand,</strong> and the file format it saves to, specified and written down.</span></li>
   </ul>
 </li>
 <li class="pn-sec" id="r-first-light">
@@ -2101,13 +1906,12 @@
     <p class="pn-when">24 July 2026</p>
   </header>
   <ul class="pn-notes">
-    <li><span><strong><span class="wm">mbrd</span> arrived</strong> - an infinite freeform board in a browser tab with no account, no server and nothing uploaded.</span></li>
+    <li><span><strong><span class="wm">mbrd</span> arrived:</strong> an endless board in a browser tab, with no account, no server and nothing uploaded.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>The whimsy axis,</strong> one dial that takes the whole interface from scrapbook to spec sheet.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Notes, links and audio cards,</strong> with album art filling a music card and Markdown in a note.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A web of threads between items,</strong> drawn at whatever density the machine can afford.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Save keeps the board in this browser, and Export writes a file you can put somewhere.</strong></span></li>
-    <li><span class="pn-tag">New</span> <span><strong>A bin that greys out when it is empty,</strong> and renaming a card in place.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Link cards,</strong> which you can drag in from another tab.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Notes, links and audio cards,</strong> with album art on a music card and Markdown in a note. Drag links in from another tab.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A web of threads between items.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Save keeps the board in this browser,</strong> and Export writes a file.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A bin,</strong> and renaming a card in place.</span></li>
   </ul>
 </li>
 </ol>
