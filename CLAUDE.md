@@ -359,7 +359,9 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
 - **Only the owner adds a file over 50 MB.** Anybody else's waits for the owner
   to approve or deny it, in that card.
 - **Several people type in one text at once**, as in Google Docs, never one at a
-  time.
+  time. The one exception is a document near 1 MB or larger (`DOC_ALONE`,
+  `canvas/shared-text.ts`), by the maintainer's decision of 2026-12-31: whoever
+  opens it first writes in it, and the others read. Alone there is no such limit.
 - **A guest has Save, Export, Share and Duplicate**, and what they make is a
   separate board of their own. Without one of those, nothing stays with them
   after they leave.
@@ -488,8 +490,7 @@ Grotesk are choices in the font menus.
 - **A size ceiling** → a `CeilingId` and a risk sentence in `consent.ts`, a
   `throw oversize(...)` where the number is measured, and a `lift()` at the
   nearest async caller that knows the file. **No ceiling refuses anything on its
-  own**, but one: a document to write in is 1 MB at most (`DOC_MAX`, `ui/editor/markdown.ts`), by the
-  maintainer's decision of 2026-12-31. A larger text file opens to read, and typing stops there. The numbers stay where they are argued (`IMPORT_LIMITS`
+  own.** The numbers stay where they are argued (`IMPORT_LIMITS`
   (`import/budget.ts`), `LIMITS` (`storage/zip.ts`), `MAX_TRIANGLES`
   (`mesh.ts`), `MAX_ART` (`import/artwork.ts`)), and `consent.ts` holds only the
   prose and the decision.

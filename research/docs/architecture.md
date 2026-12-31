@@ -370,8 +370,8 @@ store and `setItemText()` points the same item at it, so there is **no `.mbrd`
 schema change** and the old bytes stay reachable through the timeline. Every save
 in one opening of the editor folds into one undo step (`commitFolded()` in
 `history.ts`). Past `EDIT_MAX` a file is a ceiling (`text-edit` in `consent.ts`),
-past `DOC_MAX` (1 MB) it opens to read whatever is answered, typing stops there,
-and a file that is not clean UTF-8 opens to read, since writing it back would
+and on a board open to others one past `DOC_ALONE` is written in by one person at
+a time (`live/turns.ts`) and opens to read for the rest. A file that is not clean UTF-8 opens to read, since writing it back would
 change bytes nobody touched. A sticky written past `NOTE_SHEET_MAX` becomes a
 `.md` at the character that tips it over and opens here, growing out of the note;
 see `NoteOverflow` in `canvas/notes.ts`. Written back down to fit before the

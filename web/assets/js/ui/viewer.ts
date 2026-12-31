@@ -22,10 +22,10 @@ import { addFile, getAsset, readText, urlOf } from '../storage/assets.ts';
 import { fileKey, lift } from '../consent.ts';
 import { mountEditor } from './editor/view.ts';
 import { reportCaught } from '../errors.ts';
-import { flushTexts } from '../canvas/shared-text.ts';
-import type { SharedText } from '../canvas/shared-text.ts';
+import { askTurn, DOC_ALONE, flushTexts } from '../canvas/shared-text.ts';
+import type { SharedText, Turn } from '../canvas/shared-text.ts';
 import type { Editor, EditorOptions } from './editor/view.ts';
-import { DOC_MAX, measureForEdit } from './editor/markdown.ts';
+import { measureForEdit } from './editor/markdown.ts';
 import { toast } from '../notify.ts';
 import { baseName, clamp, copyText, div, formatBytes, icon, markClosed, str, wasClosed } from '../util.ts';
 import { bindScrub, clock, PAUSE_ICON, PLAY_ICON, reportPlayError, seekInnerHTML, sizeSeekWave, trackLength } from '../media/transport.ts';
@@ -41,11 +41,14 @@ import { kindName } from '../canvas/item-dom.ts';
 import { renderMarkdown } from './markdown.ts';
 import { LATEX, LATEX_SNIPPETS, latexPreview } from './latex-doc.ts';
 import { canReadDocument, readDocument } from './documents.ts';
+import { together } from '../board-model.ts';
 import type { Item } from '../board-model.ts';
 
 
 /** How much of a text file is read: a 40MB log should not lock the tab. */
 const TEXT_MAX = 200000;
+/** And of one somebody else is writing in. */
+const READ_MOST = 5_000_000;
 
 /** The text files that open in the editor. Every other text file is read, as before. */
 const EDITABLE = new Set([...MARKDOWN, ...LATEX, 'txt', 'text', 'fountain']);
@@ -117,6 +120,8 @@ type EditSession = {
   opened: string,
   /** Stops following the phone keyboard. */
   release: () => void,
+  /** Nobody else may write in it until this ends. */
+  turn: Turn | null,
 };
 let editing: EditSession | null = null;
 /** Counts board swaps. See EditSession. */
@@ -975,7 +980,7 @@ function teardown() {
     const line = s.editor.shared;
     s.editor.destroy();
     s.release();
-    if (line) leaveTogether(s, line).catch(err => reportCaught(err, 'saving a document')); else void saveEdit(s);
+    if (line) leaveTogether(s, line).catch(err => reportCaught(err, 'saving a document')); else void saveEdit(s).then(() => s.turn?.end());
   }
   shownId = null;
   shownFrom = null;
@@ -1218,7 +1223,7 @@ const VIEWS: Record<string, View> = {
 };
 
 /** A text file to read: rendered if Markdown, as source otherwise. `why` says why it is not editable. */
-function readOnlyText(item: Item, host: HTMLElement, why = '') {
+function readOnlyText(item: Item, host: HTMLElement, why = '', most = TEXT_MAX) {
   const ext = str(item.meta?.ext);
   const md = MARKDOWN.has(ext);
   const tex = LATEX.has(ext);
@@ -1231,15 +1236,15 @@ function readOnlyText(item: Item, host: HTMLElement, why = '') {
   if (why) holder.before(nothing(why));
   const hash = item.asset?.hash;
   if (!hash) return;
-  readText(hash, TEXT_MAX).then(text => {
+  readText(hash, most).then(text => {
     if (!holder.isConnected) return;
     if (md) holder.append(renderMarkdown(text));
     else if (tex) holder.append(latexPreview(text));
     else holder.textContent = text;
-    if (text.length >= TEXT_MAX) {
+    if (text.length >= most) {
       const more = document.createElement('p');
       more.className = 'viewer-note';
-      more.textContent = `first ${formatBytes(TEXT_MAX)} shown`;
+      more.textContent = `first ${formatBytes(most)} shown`;
       holder.after(more);
     }
   }).catch(() => { holder.textContent = ''; });
@@ -1247,25 +1252,60 @@ function readOnlyText(item: Item, host: HTMLElement, why = '') {
 
 /**
  * A text file open to write in. The whole file or nothing: past EDIT_MAX it
- * asks first (consent.ts), past DOC_MAX it opens to read, and one that is not clean UTF-8 opens to read, since
- * writing it back would change bytes nobody touched.
+ * asks first (consent.ts), and one that is not clean UTF-8 opens to read, since
+ * writing it back would change bytes nobody touched. A large one on a board open
+ * to others is written in by one person at a time, and opens to read for the rest.
  */
 async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {}) {
   let asset = getAsset(item.asset?.hash);
-  if (!asset) return void host.append(nothing('That file is not in this board'));
+  if (!asset && !together()) return void host.append(nothing('That file is not in this board'));
   // Full-window before the first await: growFrom() measures the dialog as soon
   // as it opens, and it should grow into the room the page will have.
   dlg!.dataset.edit = '';
-  const readOnly = (why: string) => {
+  const readOnly = (why: string, most?: number) => {
     delete dlg!.dataset.edit;
-    readOnlyText(item, host, why);
+    readOnlyText(item, host, why, most);
     // No sheet to grow into: a plain fade, rather than a viewing waiting unseen.
     arrive();
   };
-  if (asset.size > DOC_MAX) return void readOnly('Opened to read. Too large to edit.');
   const waiting = nothing('Opening it…');
   host.append(waiting);
+  /** The card's file as it is now, which somebody may have written a moment ago: it comes after its card. */
+  const arrived = async () => {
+    const now = () => getAsset(byId(item.id)?.asset?.hash);
+    for (let n = 0; n < 60 && waiting.isConnected && !now(); n++) await new Promise(done => { setTimeout(done, 250); });
+    if (now() || !waiting.isConnected) return now();
+    delete dlg!.dataset.edit;
+    waiting.textContent = 'That file has not come yet';
+    arrive();
+  };
+  asset ??= await arrived();
+  if (!asset || !waiting.isConnected) return;
   const name = asset.name || item.name || 'document.md';
+  const asked = askTurn(item.id, asset.size > DOC_ALONE, by => {
+    if (!mine || editing?.turn !== mine) return;
+    toast(`${by} is writing in this document now`);
+    closeViewer();
+  });
+  let mine: Turn | null = null;
+  if (asked) {
+    mine = await asked;
+    if (!waiting.isConnected) { mine?.end(); return; }
+    if (mine && mine.by !== null) {
+      waiting.remove();
+      return void readOnly(mine.by ? `Opened to read. ${mine.by} is writing in it.` : 'Opened to read. The connection is down.', READ_MOST);
+    }
+    asset = await arrived();
+    if (!asset || !waiting.isConnected) { mine?.end(); return; }
+  }
+  try { await writeIn(item, host, open, asset, name, waiting, readOnly, mine); } finally { if (editing?.turn !== mine) mine?.end(); }
+}
+
+/** The rest of it, once the document is this person's to write in. */
+async function writeIn(
+  item: Item, host: HTMLElement, open: OpenOptions, asset: NonNullable<ReturnType<typeof getAsset>>, name: string,
+  waiting: HTMLElement, readOnly: (why: string) => void, turn: Turn | null,
+) {
   try {
     measureForEdit(asset.size);
   } catch (err) {
@@ -1362,7 +1402,7 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
   session = {
     editor, id: item.id, name,
     mime: asset.mime || (MARKDOWN.has(ext) ? 'text/markdown' : LATEX.has(ext) ? 'application/x-tex' : 'text/plain'),
-    opened: str(item.asset?.hash), saved: text, step: null, gen: boardGen, timer: 0, chain: Promise.resolve(),
+    opened: str(byId(item.id)?.asset?.hash), saved: text, turn, step: null, gen: boardGen, timer: 0, chain: Promise.resolve(),
     release: () => {
       vv?.removeEventListener('resize', fit);
       dlg!.style.removeProperty('--kb');
@@ -1370,7 +1410,7 @@ async function editDocument(item: Item, host: HTMLElement, open: OpenOptions = {
   };
   editing = session;
   waiting.replaceWith(editor.el);
-  editor.share(item.id);
+  if (!turn) editor.share(item.id);
   editor.focus();
   const held = (open.typed ?? '') + (open.held?.take() ?? '');
   if (held) editor.type(held);

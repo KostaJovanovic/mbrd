@@ -44,6 +44,44 @@ export const shareText: Share = (...args) => share?.(...args) ?? null;
 /** What everybody has written so far on its cards now, where this machine is the one that writes them. */
 export const flushTexts = async () => { await flush?.(); };
 
+/** A document this large is one person's to write in at a time, while the board is open to others. */
+export const DOC_ALONE = 950_000;
+/** Where typing together stops. Past DOC_ALONE, so that one stopped here opens for one person next. */
+export const DOC_FULL = 1_000_000;
+/** The answer: `by` is null when it is theirs until end(), somebody's name, or '' where the owner cannot be asked. */
+export type Turn = { by: string | null, end(): void };
+type AskTurn = (id: string, large: boolean, lost: (by: string) => void) => Promise<Turn | null> | null;
+let ask: AskTurn | null = null;
+/** Those this machine has: its editor and an AI app's edit are one person. */
+const mine = new Map<string, { n: number, lost: ((by: string) => void)[], end(): void }>();
+export function setTurns(fn: AskTurn | null) { ask = fn; mine.clear(); }
+/** Before a document opens to write in. Null, at once or as the answer: no turn is needed. `lost`:
+ *  somebody else has it since, as this person's line was down for long. */
+export const askTurn: AskTurn = (id, large, lost) => {
+  const join = (had: NonNullable<ReturnType<typeof mine.get>>): Turn => {
+    let over = false;
+    had.n++;
+    had.lost.push(lost);
+    return { by: null, end() {
+      if (over) return;
+      over = true;
+      if (--had.n || mine.get(id) !== had) return;
+      mine.delete(id);
+      had.end();
+    } };
+  };
+  const had = mine.get(id);
+  if (had) return Promise.resolve(join(had));
+  const all: ((by: string) => void)[] = [];
+  const asked = ask?.(id, large, by => { for (const go of all) go(by); }) ?? null;
+  return asked && asked.then(turn => {
+    if (!turn || turn.by !== null) return turn;
+    const now = mine.get(id) ?? { n: 0, lost: all, end: turn.end };
+    mine.set(id, now);
+    return join(now);
+  });
+};
+
 /** Somebody's caret on a page: a line in their colour with their name over it.
  *  `at` is a box on screen, `page` what the caret is put into. */
 export function paintCarets(page: HTMLElement, carets: readonly Caret[], boxOf: (pos: number) => DOMRect | null) {

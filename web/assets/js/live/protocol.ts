@@ -8,7 +8,7 @@ import type { CommentOp, Thread } from '../comment-model.ts';
 import { isRecord, str } from '../util.ts';
 import { shallow } from './patch.ts';
 
-export const LIVE_VERSION = 4;
+export const LIVE_VERSION = 5;
 
 /** One line of the chat, which nobody's board keeps. `who` is a Person's id. */
 export type Line = { id: string, who: string, name: string, color: string, at: number, text: string };
@@ -70,6 +70,9 @@ export type HostSays =
   | { t: 'comments', at: string, list: Thread[] }
   | { t: 'chat', lines: Line[] }
   | TextSay
+  /** A large document (turns.ts): it is this guest's to write in, is `by` somebody else's, or
+   *  is open to several people. And: all that somebody writes in now. */
+  | { t: 'turn', at: string, id: string, by?: string, together?: true } | { t: 'turn', taken: string[] }
   | { t: 'beat' }
   /** There is a new link: this guest's own, to come back by. Answered with `me`. */
   | { t: 'link', room: string, key: string }
@@ -90,6 +93,8 @@ export type TextSay = {
 
 export type GuestSays =
   | TextSay
+  /** To write in a large document, or to be done with it. */
+  | { t: 'turn', at: string, id: string, end?: true }
   | { t: 'beat' } | { t: 'bye' }
   /** `label` once a change is whole: a drag is many of these and one step. */
   | { t: 'edit', n: number, at: string, delta: Delta, label?: string }

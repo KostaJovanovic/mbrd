@@ -300,6 +300,30 @@ test('a guest takes the new link they are handed, and an older page stops for go
   assert.equal(Socket.last, ws, 'and knocks no more');
 });
 
+test('a large document is one person\'s at a time, and what another wrote while away goes beside it', async t => {
+  start();
+  const { join } = await hosting(t), her = await join(ana, { name: 'Ana' }), him = await join(ben, { name: 'Ben' });
+  const file = c => ({ type: 'text', name: 'a.md', asset: { hash: c.repeat(64) }, meta: { ext: 'md' } });
+  her.add('d1', file('1'));
+  const turnOf = who => who.heard().filter(said => said.t === 'turn' && said.id === 'd1').at(-1);
+  her.say({ t: 'turn', at: '', id: 'd1' });
+  assert.deepEqual(await until(() => turnOf(her)), { t: 'turn', at: '', id: 'd1' });
+  him.say({ t: 'turn', at: '', id: 'd1' });
+  assert.equal((await until(() => turnOf(him))).by, 'Ana');
+  assert.deepEqual(him.heard().filter(said => said.taken).at(-1).taken, [' d1']);
+  const save = c => him.edit({ items: { changed: { d1: [JSON.stringify(file('1')), JSON.stringify(file(c))] } } });
+  save('2');
+  save('3');
+  assert.equal(byId('d1').asset.hash, '1'.repeat(64), 'hers is as she left it');
+  const beside = board.items.filter(it => it.type === 'text' && it.id !== 'd1');
+  assert.deepEqual(beside.map(it => [it.name, it.asset.hash[0]]), [['a.md (Ben)', '3']], 'one card, as he had it last');
+  her.say({ t: 'turn', at: '', id: 'd1', end: true });
+  him.say({ t: 'turn', at: '', id: 'd1' });
+  await until(() => turnOf(him).by === undefined);
+  save('4');
+  assert.equal(byId('d1').asset.hash, '4'.repeat(64));
+});
+
 test('a time no date can hold is none, in comments and in the chat', () => {
   for (const at of [1e300, -1e300, 8.7e15, 'x', null]) {
     const said = { id: 's', by: '', name: 'Ana', color: '#1f7a5c', at, text: 'hi' };

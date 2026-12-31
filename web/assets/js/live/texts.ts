@@ -399,6 +399,11 @@ export function startTexts(Y: Yjs, on: TextHooks) {
 
   return {
     open,
+    /** The owner's: somebody but this person is in it, or may come back to it. */
+    used(at: string, id: string, who: string) {
+      const r = rooms.get(keyOf(at, id));
+      return !!r && (r.away > 0 || (!!r.mine && who !== on.me()) || [...r.in].some(one => one !== who));
+    },
     /** Somebody is writing on this machine. */
     busy: () => [...rooms.values()].some(r => r.mine),
     async heard(said: Record<string, unknown>, from = '') {

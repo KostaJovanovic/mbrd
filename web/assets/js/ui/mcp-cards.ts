@@ -12,7 +12,7 @@ import {
   updateConnection,
 } from '../state.ts';
 import type { Command } from '../state.ts';
-import { noteNameOf } from '../board-model.ts';
+import { noteNameOf, together } from '../board-model.ts';
 import type { ConnMeta, Item } from '../board-model.ts';
 import { clamp, extOf, plural } from '../util.ts';
 import { itemBounds, latticeBox, MAX_SIZE, MIN_SIZE, pointInItem } from '../geometry.ts';
@@ -24,8 +24,9 @@ import { flushNoteEdit, growNote } from '../canvas/notes.ts';
 import { defaultSize, linkDraft } from '../canvas/renderers.ts';
 import { linkTyped } from '../canvas/links.ts';
 import { STICKERS } from '../stickers/catalogue.ts';
-import { bytesOf, DOC_FULL } from './editor/markdown.ts';
-import { addFile } from '../storage/assets.ts';
+import { bytesOf } from './editor/markdown.ts';
+import { askTurn, DOC_ALONE, DOC_FULL } from '../canvas/shared-text.ts';
+import { addFile, getAsset } from '../storage/assets.ts';
 import { onThisBoard } from '../storage/storage.ts';
 import { applyCover, importFiles, noteToFile, replaceItemFile } from '../import/drop.ts';
 import { fitFence } from './board-actions.ts';
@@ -469,7 +470,11 @@ export async function updateCards({ cards }: { cards: Change[] }, files: Files) 
       claimLast();
       if (now) ids.set(c.id, now);
     } else if (it.type === 'text') {
-      if (bytesOf(c.text) > DOC_FULL) throw new Error('A document can be 1 MB at most');
+      const large = (it.asset ? getAsset(it.asset.hash)?.size ?? 0 : 0) > DOC_ALONE;
+      const turn = await askTurn(it.id, large, () => {});
+      if (turn?.by) throw new Error(`${turn.by} is writing in “${it.name}”`);
+      turn?.end();
+      if (!turn && together() && bytesOf(c.text) > DOC_FULL) throw new Error('A document several people have open can be 1 MB at most');
       words.set(it.id, await addFile(new File([c.text], String(it.meta.origName ?? `${it.name}.${it.meta.ext}`), { type: 'text/plain' })));
     }
   }

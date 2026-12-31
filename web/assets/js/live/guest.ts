@@ -7,7 +7,7 @@
 import { normalizeComments, normalizeThread } from '../comment-model.ts';
 import type { CommentOp, Said } from '../comment-model.ts';
 import { layThread } from '../comments.ts';
-import { bus, board, childOf, enterBoard, historyState, leaveBoard, selection } from '../state.ts';
+import { bus, board, byId, childOf, enterBoard, historyState, leaveBoard, selection } from '../state.ts';
 import { setApart } from '../history.ts';
 import { setPeopleIn } from '../trash.ts';
 import { boardPath, childDoc, putChild, putTop, subtreeOf } from '../board-tree.ts';
@@ -19,9 +19,10 @@ import { isItself, itself } from './files.ts';
 import { here, startFeed } from './feed.ts';
 import type { Feed } from './feed.ts';
 import { landGlides } from './glide.ts';
-import { setTextShare } from '../canvas/shared-text.ts';
+import { setTextShare, setTurns } from '../canvas/shared-text.ts';
 import { startTexts } from './texts.ts';
 import type { Texts } from './texts.ts';
+import { askTurns } from './turns.ts';
 import { loadYjs } from './yjs.ts';
 import { layAgain, layBoard, layBoards, layEdit, seeLive } from './lay.ts';
 import { arrival, startLeft } from './left.ts';
@@ -161,6 +162,22 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       return texts!.open(here(), id, kind, now, ev);
     });
   }).catch(err => console.warn('[mbrd] typing together is off, as its library did not load:', err));
+  const turns = askTurns(said => {
+    if (!link) return false;
+    // What was written goes before the word that it is done.
+    feed?.now();
+    say(said);
+    return true;
+  });
+  setTurns((id, large, gone) => {
+    const asked = turns.ask(here(), id, large, gone);
+    return asked && asked.then(turn => {
+      // A large file is sent only to who asks for it, and there may be a newer one since.
+      const hash = byId(id)?.asset?.hash;
+      if (turn?.by === null && hash) void need([hash]);
+      return turn;
+    });
+  });
   const follow = () => {
     feed ??= startFeed({
       edit(at, delta) {
@@ -208,7 +225,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     const path = boardPath(), faces = isRecord(doc.boards) ? doc.boards : {};
     for (const id of Object.keys(faces)) known.add(id);
     // The line is back, and somebody writes: the board changes under them, and is not loaded again.
-    if (fresh && seen && feed && (staying || texts?.busy())) {
+    if (fresh && seen && feed && (staying || texts?.busy() || turns.busy())) {
       if (to !== here() && !staying) {
         staying = true;
         putTop(doc);
@@ -221,6 +238,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         feed.layOver(doc);
         layBoards(faces);
         texts?.again();
+        turns.again();
         settleIn(anew);
         on.board(false);
         set('in');
@@ -235,6 +253,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
       pending.clear();
       layBoard(doc);
       texts?.again();
+      turns.again();
     } else {
       if (to) putChild(to, doc); else putTop(doc);
       layBoards(faces);
@@ -270,6 +289,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     for (const go of copied.splice(0)) go(null);
     if (over) return;
     texts?.down();
+    turns.down();
     set(state);
     enter();
   };
@@ -333,6 +353,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
         break;
       case 'people': on.people(everyone = readPeople(said.people), you); break;
       case 'text': texts?.heard(said); break;
+      case 'turn': turns.heard(said); break;
       case 'board': if (isRecord(said.doc)) arrive(str(said.at), said.doc); break;
       // One for the board just left is not missed: it is sent whole on the way back.
       case 'edit': if (said.at === here() && isRecord(said.delta)) feed?.lay(said.delta, keep); break;
@@ -410,6 +431,21 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     }, 60);
   }
 
+  /** Files themselves, asked of the owner. Answers how many did not come. */
+  async function need(hashes: Iterable<string>, each: () => void = () => {}): Promise<number> {
+    const ask = [...new Set(hashes)].filter(hash => /^[0-9a-f]{64}$/.test(hash) && !(getAsset(hash) && !small.has(hash)));
+    if (!ask.length) return 0;
+    if (!link) return ask.length;
+    const fresh = ask.filter(hash => !wanted.has(hash));
+    const all = ask.map(hash => new Promise<boolean>(done => {
+      const list = wanted.get(hash) ?? [];
+      list.push(came => { each(); done(came); });
+      wanted.set(hash, list);
+    }));
+    if (fresh.length) say({ t: 'want', hashes: fresh });
+    return (await Promise.all(all)).filter(came => !came).length;
+  }
+
   const copied: ((doc: Record<string, unknown> | null) => void)[] = [];
   const offs = [
     bus.on('selection', () => say({ t: 'picked', ids: [...selection] })),
@@ -431,6 +467,8 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     feed?.stop();
     setPeopleIn(null);
     setTextShare(null);
+    setTurns(null);
+    turns.down();
     texts?.stop();
     for (const off of offs) off();
     clearTimeout(knocking);
@@ -455,20 +493,7 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     },
     /** Whether a file itself is here, and not only a smaller copy of it. */
     has: (hash: string) => !!getAsset(hash) && !small.has(hash),
-    /** Files themselves, asked of the owner. Answers how many did not come. */
-    async need(hashes: Iterable<string>, each: () => void = () => {}): Promise<number> {
-      const ask = [...new Set(hashes)].filter(hash => /^[0-9a-f]{64}$/.test(hash) && !(getAsset(hash) && !small.has(hash)));
-      if (!ask.length) return 0;
-      if (!link) return ask.length;
-      const fresh = ask.filter(hash => !wanted.has(hash));
-      const all = ask.map(hash => new Promise<boolean>(done => {
-        const list = wanted.get(hash) ?? [];
-        list.push(came => { each(); done(came); });
-        wanted.set(hash, list);
-      }));
-      if (fresh.length) say({ t: 'want', hashes: fresh });
-      return (await Promise.all(all)).filter(came => !came).length;
-    },
+    need,
     /** The whole board for a copy of one's own, or null when the line is down. */
     copy: () => new Promise<Record<string, unknown> | null>(done => { if (link) { copied.push(done); say({ t: 'copy' }); } else done(null); }),
     /** Cards into another board ('..' is the one above), which the owner does: that one is not here. */

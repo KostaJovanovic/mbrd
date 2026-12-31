@@ -30,19 +30,20 @@ import { openDoor } from './meet.ts';
 import type { Door } from './meet.ts';
 import { BIG_FILE, cleanName, LIVE_VERSION, MAX_LINES, MAX_PEOPLE, parse, PEOPLE_COLORS, readPointer } from './protocol.ts';
 import { flatAlign, flatLines, flattenNoteRich, linesFlat, linesMarkdown, linesRich, normalizeNoteRich, richLines } from '../canvas/note-model.ts';
-import { setTextShare } from '../canvas/shared-text.ts';
+import { setTextShare, setTurns } from '../canvas/shared-text.ts';
 import type { Flat } from '../canvas/shared-text.ts';
 import { startTexts } from './texts.ts';
 import type { Texts } from './texts.ts';
+import { keepTurns, placeOf as turnOf } from './turns.ts';
 import { loadYjs } from './yjs.ts';
-import { makeItem, noteNameOf, NOTE_SHEET_MAX } from '../board-model.ts';
+import { makeItem, MAX_ITEMS, noteNameOf, NOTE_SHEET_MAX } from '../board-model.ts';
 import { othersDone, placeless, placeOf } from '../timeline.ts';
 import type { FileHead, HostSays, Line, Note, Person, Pointer } from './protocol.ts';
 
 /** A guest's id on this board (guestId() in crypt.ts). */
 const WHO = /^[0-9a-f]{32}$/;
 
-/** The longest document there is to write in, in bytes: DOC_MAX in ui/editor/markdown.ts, which live/ cannot reach. */
+/** The longest document several people write in at once, in bytes: DOC_FULL, and what each of them had under way. */
 const TEXT_MOST = 1024 * 1024;
 
 /** What a board's owner keeps of its links, on this machine only. */
@@ -105,6 +106,8 @@ type Guest = {
   asking?: AbortController,
   /** Big files the owner said yes to by their size, how many are still asked about, and what ends those questions. */
   big: Map<string, number>, bigs: number, gone: AbortController,
+  /** They said goodbye, or were sent away: they are not coming back in a moment. */
+  done?: true,
   /** Files asked of them, and files they were given, once each. */
   asked: Set<string>, given: Set<string>,
   /** What they may still send at once: see mayTalk(). */
@@ -243,9 +246,9 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
   // -------------------------------------------------------------------------
 
   function edited(g: Guest & { link: Link }, said: Rec) {
-    const at = str(said.at), n = Number(said.n);
+    const at = str(said.at), n = Number(said.n), given = said.delta;
     if (!isLevel(at)) { g.link.say({ t: 'ack', n, at } satisfies HostSays); return; }
-    const see = seeIn(at), who = doer(g), made = allow(said.delta, who, see, { ...factsOf(at), count: itemsIn(at).length }, isPeopled);
+    const see = seeIn(at), who = doer(g), late = aside(g, at, given), made = allow(late ?? given, who, see, { ...factsOf(at), count: itemsIn(at).length }, isPeopled);
     let { delta, no } = made;
     // The name of a board inside is on its card too, which may be locked.
     const door = delta?.rest?.title ? doorOf(at) : null;
@@ -262,8 +265,64 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       const old = overLimit(binIn(at)).flatMap(t => (t.by === who.id && isRecord(t.item) && adder(t.item) === who.id && !isPeopled(t.item) ? [str(t.item.id)] : []));
       if (old.length) apply(at, { trash: { changed: Object.fromEntries(old.map(id => [id, [see('trash', id), null]])) } }, g.name);
     }
-    const fix = truthOf(said.delta, see, factsOf(at));
-    g.link.say({ t: 'ack', n, at, ...(fix ? { fix } : null), ...(no ? { no: true as const } : null) } satisfies HostSays);
+    const fix = truthOf(given, see, factsOf(at));
+    g.link.say({ t: 'ack', n, at, ...(fix ? { fix } : null), ...(no || late ? { no: true as const } : null) } satisfies HostSays);
+  }
+
+  /** Their copies of documents somebody else writes in now, by the document and whose they are. */
+  const copies = new Map<string, string>();
+  /** A guest wrote in a document while their line was down, and it is somebody else's by now:
+   *  what they wrote goes beside it, a card of their own. Answers the rest of the change, if so. */
+  function aside(g: Guest & { link: Link }, at: string, delta: unknown): Delta | null {
+    const see = seeIn(at), mine: Rec[] = [];
+    const rest = Object.fromEntries(changesOf(delta, 'items').filter(([id, , to]) => {
+      const card = parsed(to), hash = hashOf(card), was = parsed(see('items', id));
+      if (!card || !hash || !was || hash === hashOf(was) || turns.other(turnOf(at, id), g.by) === null) return true;
+      mine.push({ ...card, id });
+      return false;
+    }).map(([id, from, to]): [string, [string | null, string | null]] => [id, [from, to]]));
+    for (const card of mine) {
+      const key = `${turnOf(at, str(card.id))} ${g.by}`, had = copies.get(key) ?? '', text = see('items', had), old = parsed(text), hash = hashOf(card);
+      const asset = isRecord(card.asset) ? card.asset : {};
+      let id = had, change: Delta;
+      if (old && isRecord(old.asset)) change = { items: { changed: { [id]: [text, JSON.stringify({ ...old, asset: { ...old.asset, hash } })] } } };
+      else {
+        if (itemsIn(at).length >= MAX_ITEMS) continue;
+        const { x, y, rot, z } = parsed(see('desktop', str(card.id))) ?? {}, { lock: _lock, ...meta } = isRecord(card.meta) ? card.meta : {};
+        const { id: _id, ...draft } = card;
+        const item = makeItem({ ...draft, asset, name: `${str(card.name)} (${g.name})`, meta: { ...meta, by: g.by }, x: (Number(x) || 0) + 40, y: (Number(y) || 0) + 40, rot, z });
+        id = item.id;
+        change = { items: { changed: { [id]: [null, JSON.stringify(placeless(item))] } }, desktop: { changed: { [id]: [null, JSON.stringify(placeOf(item))] } } };
+        copies.set(key, id);
+      }
+      apply(at, change, g.name, 'Edit document');
+      fetch(g, cardsOf(at, change));
+    }
+    // SAFETY: what came, without some of its cards; allow() reads all of it as it would the whole.
+    return mine.length ? { ...(delta as Delta), items: { changed: rest } } : null;
+  }
+
+  const turns = keepTurns(taken => everybody({ t: 'turn', taken }));
+  /** Whose a document is now. Null for one that several people are in already. */
+  async function turnFor(at: string, id: string, who: Person, by: string): Promise<{ by: string | null } | null> {
+    // What was written in it together is on its card first.
+    await texts?.flush();
+    if (texts?.used(at, id, who.id)) return null;
+    return { by: turns.take(turnOf(at, id), by, who.name) };
+  }
+  setTurns((id, large) => {
+    const at = here(), key = turnOf(at, id);
+    if (held || (!large && turns.other(key, '') === null)) return null;
+    return turnFor(at, id, me, '').then(said => said && { ...said, end: () => { feed.now(); turns.end(key, ''); } });
+  });
+  async function turnAsked(g: Guest & { link: Link, person: Person }, said: Rec) {
+    const at = str(said.at), id = str(said.id), key = turnOf(at, id);
+    if (said.end) { turns.end(key, g.by); return; }
+    const card = isLevel(at) ? parsed(seeIn(at)('items', id)) : null;
+    const now = card && !shut(card, doer(g)) ? await turnFor(at, id, g.person, g.by) : null;
+    // Gone while it was looked up: nobody would end it.
+    if (guests.get(g.who) !== g) { turns.left(g.by, false); return; }
+    g.link.say({ t: 'turn', at, id, ...(now ? now.by === null ? null : { by: now.by } : { together: true as const }) } satisfies HostSays);
   }
 
   /** A guest who copies the card of a board they have not opened has no board to copy, so
@@ -423,6 +482,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         const card = isLevel(at) ? parsed(seeIn(at)('items', id)) : null, meta = isRecord(card?.meta) ? card.meta : {};
         const g = who ? inside().find(one => one.person.id === who) : null;
         if (!card || (who && (!g || shut(card, doer(g))))) return null;
+        // One person's for now.
+        if (g && turns.other(turnOf(at, id), g.by) !== null) return null;
         if (card.type !== 'note') return textFile(at, id);
         const rich = normalizeNoteRich(isRecord(meta.rich) ? meta.rich : null, meta.text);
         return { kind: 'note', flat: linesFlat(richLines(rich), rich.blocks[0]?.align ?? 'left') };
@@ -545,6 +606,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         break;
       }
       case 'text': texts?.heard(said, g.person!.id); break;
+      case 'turn': void turnAsked(Object.assign(g, { person: g.person! }), said); break;
       case 'big': void bigAsked(Object.assign(g, { person: g.person! }), str(said.hash), str(said.name).slice(0, 260), Number(said.size) || 0); break;
       case 'child': born(g, said); break;
       case 'into': moved(g, said); break;
@@ -572,7 +634,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     g.pairing?.stop();
     g.link?.close();
     if (guests.get(g.who) === g) guests.delete(g.who);
-    if (g.person) texts?.left(g.person.id);
+    if (g.person) { texts?.left(g.person.id); turns.left(g.by, !!g.done); }
     if (!over && g.person) { everybody({ t: 'people', people: people() }); on.changed(); }
   };
 
@@ -582,6 +644,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     link?.say(said);
     link?.close(true);
     g.link = undefined;
+    g.done = true;
     drop(g);
   }
 
@@ -590,7 +653,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     g.pairing = connect(true, note => tell(g, note), {
       heard(text) {
         const said = parse(text);
-        if (said?.t === 'bye') drop(g);
+        if (said?.t === 'bye') { g.done = true; drop(g); }
         else if (said?.t === 'me') movedTo(g, str(said.who));
         else if (said && g.link && g.person && !over) heard(Object.assign(g, { link: g.link }), said);
       },
@@ -612,6 +675,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       link.say({ t: 'hi', you: g.person.id, by: doer(g).id, role: g.role, people: people() } satisfies HostSays);
       for (const other of inside()) if (other !== g) other.link.say({ t: 'people', people: people() } satisfies HostSays);
       if (lines.length) link.say({ t: 'chat', lines } satisfies HostSays);
+      link.say({ t: 'turn', taken: turns.list() } satisfies HostSays);
       show(Object.assign(g, { link }));
       on.changed();
     }, () => drop(g));
@@ -728,6 +792,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     if (over) return;
     over = true;
     setTextShare(null);
+    setTurns(null);
+    turns.stop();
     texts?.stop();
     for (const off of offs) off();
     setApart(null);

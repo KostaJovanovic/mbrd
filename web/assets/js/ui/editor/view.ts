@@ -10,7 +10,7 @@ import {
   blockText, ordered, samePos, cmpPos, clampPos, para, withRoom, outlineOf, MATCH_MAX, toLevel, CAPS,
 } from './model.ts';
 import type { Block, Doc, Edit, ListKind, Level, MarkKey, Marks, Match, OutlineEntry, Pos, Run, SceneEl } from './model.ts';
-import { bytesOf, DOC_FULL, parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
+import { bytesOf, parseDoc, parseMarkdown, serializeDoc, posAtSource } from './markdown.ts';
 import {
   parseFountain, serializeFountain, pasteFountain, screenEnter, screenShortcut, setElement, toggleDual, cycleElement,
   screenStats, ELEMENTS,
@@ -18,7 +18,7 @@ import {
 import { keepsLocked, advance, superLock, lockAtEnd, clampToLock, clock, SUPER_MS, VOMIT_MINUTES, VOMIT_INFO } from './vomit.ts';
 import { laidOut, offsetOf, posAt, take } from './together.ts';
 import type { Laid, Sort } from './together.ts';
-import { paintCarets, shareText } from '../../canvas/shared-text.ts';
+import { DOC_FULL, paintCarets, shareText } from '../../canvas/shared-text.ts';
 import type { Caret, SharedText } from '../../canvas/shared-text.ts';
 import { ask } from '../dialog.ts';
 import { SIDEWAYS, copyText, icon, makeEditable, markClosed, readToken } from '../../util.ts';
@@ -575,18 +575,19 @@ export function mountEditor(opts: EditorOptions): Editor {
 
   /** The file's size at the last pause. */
   let known = bytesOf(opts.text), saidFull = 0;
-  /** Whether `next` would take the document past the largest there is. Measured only near it, or for what can jump there. */
+  /** Whether `next` would take a document others have open too past the most there is for that. Measured only near it, or for what can jump there. */
   const full = (next: Doc, kind: string): boolean => {
+    if (!shared) return false;
     if (kind !== 'paste' && kind !== 'replace' && known < DOC_FULL - 50_000) return false;
     const size = bytesOf(write(next));
     // One already over may still be made shorter.
     if (size <= DOC_FULL || size <= bytesOf(write(doc))) return false;
-    if (Date.now() - saidFull > 4000) toast('A document can be 1 MB at most', 'error');
+    if (Date.now() - saidFull > 4000) toast('1 MB is the most for writing together', 'error');
     saidFull = Date.now();
     return true;
   };
 
-  /** An edit made, or refused when it would change locked text or make the document too large. True if it was made. */
+  /** An edit made, or refused when it would change locked text or make a shared document too large. True if it was made. */
   const apply = (e: Edit | null, kind: string, before?: [Pos, Pos]): boolean => {
     if (!e) return false;
     if ((vomit && !keepsLocked(doc, e.doc, vomit.lock)) || (e.doc !== doc && full(e.doc, kind))) {
