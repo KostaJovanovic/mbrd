@@ -24,6 +24,7 @@ import { readCode, showCode, tidyCode } from '../web/assets/js/live/code.ts';
 import { keysOfCode, roomOf, seal, secret, unseal } from '../web/assets/js/live/crypt.ts';
 import { readJoin } from '../web/assets/js/live/guest.ts';
 import { cleanName, readPeople, readPointer, PEOPLE_COLORS } from '../web/assets/js/live/protocol.ts';
+import { nearby } from '../web/assets/js/live/link.ts';
 import { hear, gone, newTag, MAX_NOTE, REFUSED, REPLACED } from '../introducer/room.mjs';
 import { fresh, photo, note } from './state-fixtures.js';
 
@@ -35,7 +36,16 @@ const agreed = () => {
 /** As the wire leaves it. */
 const wired = value => JSON.parse(JSON.stringify(value));
 
-test('a guest who lays every change has the owner\'s board', async () => {
+test('an address on the internet is tried at the ports after it too, and one at home only as it is', () => {
+  const at = (port, typ) => ({ candidate: `candidate:1 1 UDP 16777 203.0.113.5 ${port} typ ${typ} raddr 0.0.0.0 rport 0`, sdpMid: '0' });
+  const all = nearby(at(4096, 'srflx'));
+  assert.deepEqual([all.length, all[0], all[1], all.at(-1)], [17, at(4096, 'srflx'), at(4097, 'srflx'), at(4112, 'srflx')]);
+  assert.equal(nearby(at(65530, 'srflx')).length, 6, 'no port past the last');
+  assert.deepEqual(nearby(at(4096, 'host')), [at(4096, 'host')]);
+  assert.deepEqual(nearby({}), [{}]);
+});
+
+test('a guest who lays every change has the owner\'s board',async () => {
   globalThis.window ??= globalThis;
   setBoardMode('desktop');
   fresh();

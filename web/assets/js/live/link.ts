@@ -161,6 +161,17 @@ export type Pairing = {
   stop(): void,
 };
 
+/** Some phone networks use a new outside port for each place they talk to, one after
+ *  another, so what comes from the other side comes from a little past the port it was told. */
+const MORE_PORTS = 16;
+
+/** An address of the other side's, and with one on the internet the ports after it. */
+export function nearby(c: RTCIceCandidateInit): RTCIceCandidateInit[] {
+  const [, head, port, tail] = /^(candidate:\S+ \d+ udp \d+ \S+ )(\d+)( typ srflx.*)$/i.exec(c.candidate ?? '') ?? [];
+  if (!port) return [c];
+  return [c, ...Array.from({ length: MORE_PORTS }, (_, i) => Number(port) + i + 1).filter(p => p < 65536).map(p => ({ ...c, candidate: head + p + tail }))];
+}
+
 /**
  * Connect to the other side. `tell` sends a note to it, `made` gets the link:
  * on the owner's side the first that opens, on the guest's the one the owner
@@ -182,7 +193,7 @@ export function connect(owner: boolean, tell: (note: Note) => void, on: LinkEven
     const late = (n === 0) === owner ? LATE_MS : 0;
     let ready = false;
     const held: RTCIceCandidateInit[] = [];
-    const add = (c: RTCIceCandidateInit) => { pc.addIceCandidate(c).catch(() => {}); };
+    const add = (c: RTCIceCandidateInit) => { for (const one of nearby(c)) pc.addIceCandidate(one).catch(() => {}); };
     const described = () => setTimeout(() => { ready = true; for (const c of held.splice(0)) add(c); }, late);
     pc.onicecandidate = e => { if (e.candidate?.candidate) tell({ t: 'ice', n, c: e.candidate.toJSON() }); };
     const keep = () => {

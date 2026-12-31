@@ -456,6 +456,12 @@ connection that drops.
 
 ## Blocked networks
 
+**One kind is solved without a relay** (2026-12-31, the S22 on another network): that network gave
+the phone a new outside port for each place it talked to, one after another (4096, 4098, 4100), so
+the PC's router dropped what came from it, and it never joined. Each side now also tries the 16
+ports after the one it was told (`nearby()` in `live/link.ts`). It does not help where the ports
+are random, or where both sides are on such a network.
+
 Left out on purpose until it happens to somebody. The fix is TURN, a relay for the scrambled
 traffic. Cloudflare sells one: $0.05 per GB, with 1,000 GB free by its FAQ, though another of
 its pages ties the free use to a different product. Check that first. Nothing would be stored,
