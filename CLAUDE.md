@@ -50,7 +50,8 @@ then kept locally. An empty message becomes `v<version>`.
 release makes included, and that is all an installed app needs to update. Only
 option 8 in the menu (`save.bat middle`) moves the middle one: a release for all
 four systems, as `1.1.0`. **Until the maintainer runs it everything is still
-1.0**, and new work goes into the 1.0 group of the patch notes.
+1.0**, and new work, every 1.0.x, goes into the 1.0 group of the patch notes,
+never into a group of its own.
 `save.bat crown` makes the commit the next full release (`2.0.0`): never run it
 without being told to. The patch notes carry no versions, only the total commit
 count (`commits: 921 - 963`), which never starts again.
@@ -262,7 +263,9 @@ platform 36. `mobile/README.md` is how it fits together. What breaks silently:
   `calc(12px + env(safe-area-inset-top))`, never `max(12px, env(…))`.
 - **One test app on the maintainer's phone, and it is called "mbrd TEST".** It is
   installed as `com.valjdakosta.mbrd.bench`, over the copy before it, beside the
-  real `com.valjdakosta.mbrd`. Never add a third copy under another id. The name
+  real `com.valjdakosta.mbrd`. **It is always as new as possible**: install the
+  newest build, the branch being worked on included, before testing and after a
+  change, and never put an older one back. Never add a third copy under another id. The name
   goes on every launcher icon: each alias in `AndroidManifest.xml` takes it from
   `strings.xml`, so changing the application's label alone is not enough.
 - **The release key is forever.** Android refuses an update signed with another

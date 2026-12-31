@@ -8,7 +8,7 @@
 // flowers from here, between two markers. main.ts's isPatch branch is not dead:
 // sw.js precaches this page.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PIECE_SHEETS } from '../web/assets/js/ui/collage-pieces.ts';
@@ -68,6 +68,14 @@ function parseSource(text) {
       current.parts.at(-1).bullets.push({ tag, body });
       continue;
     }
+    // An indented picture goes beside the bullet above it.
+    if ((m = line.match(/^\s+!\[(.+)\]\(([\w.-]+)\)$/))) {
+      const bullet = current.parts.at(-1).bullets.at(-1);
+      if (!bullet) throw new Error(`picture before any bullet in "${current.name}": ${line}`);
+      if (!existsSync(join(ROOT, 'web', 'assets', 'img', m[2]))) throw new Error(`no such picture in web/assets/img: ${m[2]}`);
+      bullet.picture = { said: m[1], file: m[2] };
+      continue;
+    }
     // An indented line continues the bullet above it, joined with one space.
     if ((m = line.match(/^\s+(\S.*)$/))) {
       const bullets = current.parts.at(-1).bullets;
@@ -96,8 +104,13 @@ function parseSource(text) {
 /** The tag word as it is printed. */
 const TAG_WORD = { new: 'New', fix: 'Fix', faster: 'Faster' };
 
+const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 /** Stable anchor from codename (not a counter — stays valid as releases are added). */
-const idOf = name => 'r-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const idOf = name => 'r-' + slug(name);
+const partIdOf = (r, part) => `${idOf(r.name)}-${slug(part.head)}`;
+/** "8 November 2026" is in "November 2026". */
+const monthOf = r => r.date.split(' ').slice(-2).join(' ');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('x') ? 'es' : 's'}`;
 
 // ---------------------------------------------------------------------------
 // Markup
@@ -130,38 +143,79 @@ const inline = s => wordmark(esc(s)
 
 /** A release's name; on a crowned one, its number and name as pictures in Collage letters (`letters:`). */
 const titleOf = r => (r.letters
-  ? `<h2 class="pn-name pn-letters">${[[r.letters, r.letters], [r.name, idOf(r.name).slice(2)]]
+  ? `<h2 class="pn-name pn-letters">${[[r.letters, r.letters], [r.name, slug(r.name)]]
     .map(([said, file]) => `<img src="assets/img/patch-${file}.webp" alt="${esc(said)}">`).join(' ')}</h2>`
   : `<h2 class="pn-name">${esc(r.name)}</h2>`);
 
-/** One release, as the article it is on the page. */
-function buildRelease(r) {
+const CHEVRON = '<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg>';
+
+const buildNotes = (bullets, tagged = true) => ['  <ul class="pn-notes">', ...bullets.map(b => {
+  const tag = tagged && b.tag ? `<span class="pn-tag">${TAG_WORD[b.tag]}</span> ` : '';
+  const picture = b.picture ? `<img src="assets/img/${b.picture.file}" alt="${esc(b.picture.said)}" loading="lazy">` : '';
+  // The note in a box of its own: a bare one would be cut up at every mark by the row's flex.
+  return `    <li${picture && ' class="pn-pictured"'}>${tag}<span>${inline(b.body)}</span>${picture}</li>`;
+}), '  </ul>'].join('\n');
+
+/** A part under a row of its own, its fixes last and, past two, behind one more row. */
+function buildPart(r, part) {
+  const fixes = part.bullets.filter(b => b.tag === 'fix'), rest = part.bullets.filter(b => b.tag !== 'fix');
+  const apart = fixes.length > 2 && rest.length > 0;
+  const out = [`  <details class="pn-fold" id="${partIdOf(r, part)}">`];
+  out.push(`  <summary class="pn-row"><h3>${esc(part.head)}</h3><span class="pn-count">${part.bullets.length}</span>${CHEVRON}</summary>`);
+  out.push(buildNotes(apart ? rest : [...rest, ...fixes]));
+  if (apart) out.push(`  <details class="pn-more"><summary class="pn-row">${plural(fixes.length, 'fix')}${CHEVRON}</summary>`, buildNotes(fixes, false), '  </details>');
+  out.push('  </details>');
+  return out.join('\n');
+}
+
+/** One release, as the article it is on the page. `split` folds each part by itself, and otherwise
+ *  all that is under more: is one drop-down. */
+function buildRelease(r, split) {
   const out = [];
   out.push(`<li class="pn-sec" id="${idOf(r.name)}">`);
   out.push('  <header class="pn-sec-head">');
   out.push(`    ${titleOf(r)}`);
-  out.push(`    <p class="pn-when"><span>Commit${r.commits.includes('-') ? 's' : ''} ${esc(r.commits)}</span> <span>${esc(r.date)}</span></p>`);
+  out.push(`    <p class="pn-when">${esc(r.date)}</p>`);
   out.push('  </header>');
   if (r.lead) out.push(`  <p>${inline(r.lead)}</p>`);
-  const folded = r.parts.slice(r.fold).reduce((n, part) => n + part.bullets.length, 0);
-  for (const [i, part] of r.parts.entries()) {
-    if (i === r.fold) {
-      out.push('  <details class="pn-more">');
-      out.push(`  <summary class="pn-row">${folded} more change${folded === 1 ? '' : 's'}<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>`);
-    }
-    if (!part.bullets.length) continue;
-    if (part.head) out.push(`  <h3 class="pn-part">${esc(part.head)}</h3>`);
-    out.push('  <ul class="pn-notes">');
-    for (const b of part.bullets) {
-      const tag = b.tag ? `<span class="pn-tag">${TAG_WORD[b.tag]}</span> ` : '';
-      // The note in a box of its own: a bare one would be cut up at every mark by the row's flex.
-      out.push(`    <li>${tag}<span>${inline(b.body)}</span></li>`);
-    }
-    out.push('  </ul>');
+  const shown = r.parts.slice(0, r.fold).filter(p => p.bullets.length);
+  const under = r.parts.slice(r.fold).filter(p => p.bullets.length);
+  const flat = parts => parts.map(p => (p.head ? `  <h3 class="pn-part">${esc(p.head)}</h3>\n` : '') + buildNotes(p.bullets));
+  out.push(...flat(shown));
+  if (split && under.every(p => p.head)) {
+    if (under.length) out.push('  <div class="pn-folds">', ...under.map(p => buildPart(r, p)), '  </div>');
+  } else if (under.length) {
+    const folded = under.reduce((n, p) => n + p.bullets.length, 0);
+    out.push(`  <details class="pn-more">\n  <summary class="pn-row">${plural(folded, 'more change')}${CHEVRON}</summary>`, ...flat(under), '  </details>');
   }
-  if (r.fold < Infinity) out.push('  </details>');
   out.push('</li>');
   return out.join('\n');
+}
+
+/** The newest releases, down to the last crowned one, and the older ones by month. */
+function arrange(releases) {
+  const now = releases.slice(0, releases.findIndex(r => r.letters) + 1 || 1);
+  const months = [...Map.groupBy(releases.slice(now.length), monthOf)];
+  return { now, months };
+}
+
+const buildMonth = ([month, releases]) => `<li class="pn-month"><details class="pn-fold" id="m-${slug(month)}">
+<summary class="pn-row"><h2>${esc(month)}</h2><span class="pn-count">${plural(releases.length, 'release')}</span>${CHEVRON}</summary>
+<ol class="pn-list">
+${releases.map(r => buildRelease(r, false)).join('\n')}
+</ol>
+</details></li>`;
+
+/** Where the page can be jumped to: the releases that stand open, the crowned one's parts, and the months. */
+function buildJump({ now, months }) {
+  const row = (id, name, kind = '') => `      <li${kind}><a class="pn-row" href="#${id}">${esc(name)}</a></li>`;
+  return [
+    ...now.flatMap(r => [
+      row(idOf(r.name), r.letters ? r.letters.replace(/^v/, 'Version ') : r.name),
+      ...(r.letters ? r.parts.slice(r.fold).filter(p => p.head).map(p => row(partIdOf(r, p), p.head, ' class="pn-under"')) : []),
+    ]),
+    ...months.map(([month]) => row(`m-${slug(month)}`, month)),
+  ].join('\n');
 }
 
 /** Another number scatters them another way. The same one always the same, or every save would change the page. */
@@ -201,7 +255,8 @@ function buildFlowers() {
  * bytes and CSP hash. It must keep that script, or the page silently loses the
  * reader's look. patch.css goes after it, so it is last.
  */
-function buildPage(shell, releases, entries) {
+function buildPage(shell, releases) {
+  const laid = arrange(releases);
   const bodyStart = shell.indexOf('<body>');
   if (bodyStart < 0) throw new Error('index.html has no <body>');
 
@@ -328,19 +383,17 @@ ${FLOWERS}
        href="/" and not "patch/..", matching the footer: this page carries no
        <base>, and the root is the root.
 
-       Check for updates is a link too, to the app at #update, which runs the
-       app's own check once the board is up (openingUpdateCheck() in page.ts):
-       the check needs the service worker or the shell's updater, and neither
-       is on this page. -->
+       The list of places to jump to stands in the panel. On a phone the button
+       opens it (assets/patch.js). -->
   <nav class="pn-bar">
     <a class="pn-row" href="/">
       <svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-left"/></svg>
       Back to the board
     </a>
-    <a class="pn-row" href="/#update">
-      <svg aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
-      Check for updates
-    </a>
+    <button class="pn-row pn-opener" type="button" aria-expanded="false">Jump to${CHEVRON}</button>
+    <div class="pn-jump"><ol>
+${buildJump(laid)}
+    </ol></div>
   </nav>
   <header class="pn-head">
     <h1 class="pn-title">Patch notes</h1>
@@ -354,11 +407,20 @@ ${FLOWERS}
       <span>since ${esc(oldest.date)}</span>
     </p>
   </header>
+  <!-- A link too, to the app at #update, which runs the app's own check once
+       the board is up (openingUpdateCheck() in page.ts): the check needs the
+       service worker or the shell's updater, and neither is on this page. -->
+  <div class="pn-update">
+    <a class="pn-row" href="/#update">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-reload"/></svg>
+      Check for updates
+    </a>
+  </div>
  </div>
 
  <div class="pn-body">
   <ol class="pn-list">
-${entries}
+${[...laid.now.map(r => buildRelease(r, true)), ...laid.months.map(buildMonth)].join('\n')}
   </ol>
 
   <footer class="pn-foot">
@@ -380,7 +442,6 @@ const releases = parseSource(readFileSync(SOURCE, 'utf8'));
 const page = buildPage(
   readFileSync(SHELL, 'utf8'),
   releases,
-  releases.map(buildRelease).join('\n'),
 );
 writeFileSync(OUT, page);
 if (!process.argv[2]) {
