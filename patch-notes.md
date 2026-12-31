@@ -208,7 +208,7 @@ back to the board.
 ## Releases
 
 ## Call your friends.
-commits: 1105 - 1132
+commits: 1105 - 1135
 date: 30 - 31 December 2026
 letters: v1.1
 
@@ -242,7 +242,9 @@ more:
 - [new] **Everybody can go into the boards inside the board,** each on their own.
 - **Others are on the board only while you host it.** mbrd asks before you open
   another board or do anything else that would put them off.
-- **Some networks block a direct connection,** and somebody on one cannot join.
+- [new] **Friends can join from more phone networks,** ones that drop an ordinary
+  direct connection.
+- **Some networks still block it,** and somebody on one cannot join.
 
 ### Working together
 - [new] **Undo takes back only your own steps.**
