@@ -1,8 +1,40 @@
-// The flowers and the paper behind /patch. The flowers scroll slower than
+// What moves on /patch and /privacy: the jump list and the flowers.
+// The flowers and the paper lie behind the page. The flowers scroll slower than
 // the page and the paper under them slower still. They lie in rows down the whole
 // page, and a row holds its flowers only while it is near the window. The rows
 // come from tools/gen-patch-page.mjs, in the page's <template>.
 // Not bundled: this is the file the page loads.
+
+/** Goes to a place on the page, opening every fold it is in. */
+function goTo(hash) {
+  const place = hash.length > 1 && document.getElementById(hash.slice(1));
+  if (!place) return;
+  for (let el = place; el; el = el.parentElement) if (el.localName === 'details') el.open = true;
+  place.scrollIntoView();
+  place.querySelector(':scope > summary')?.focus({ preventScroll: true });
+}
+goTo(location.hash);
+addEventListener('hashchange', () => goTo(location.hash));
+
+// On a phone the list hangs from its button, and any press puts it away.
+const opener = document.querySelector('.pn-opener');
+const listOpen = () => opener?.getAttribute('aria-expanded') === 'true';
+document.addEventListener('click', e => {
+  opener?.setAttribute('aria-expanded', String(opener.contains(e.target) && !listOpen()));
+  const link = e.target.closest('a[href^="#"]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  // Replaced, not added: over the board, Back has one entry to undo (ui/site-page.ts).
+  e.preventDefault();
+  history.replaceState(null, '', link.hash);
+  goTo(link.hash);
+});
+// Before the board hears it, or Escape would close the page with the list.
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !listOpen()) return;
+  e.stopPropagation();
+  opener.setAttribute('aria-expanded', 'false');
+  opener.focus();
+}, true);
 
 const ground = document.querySelector('.pn-drift');
 const strewn = [...document.querySelector('.pn-flowers template').content.children];

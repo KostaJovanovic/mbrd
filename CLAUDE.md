@@ -50,7 +50,8 @@ then kept locally. An empty message becomes `v<version>`.
 release makes included, and that is all an installed app needs to update. Only
 option 8 in the menu (`save.bat middle`) moves the middle one: a release for all
 four systems, as `1.1.0`. **Until the maintainer runs it everything is still
-1.0**, and new work goes into the 1.0 group of the patch notes.
+1.0**, and new work, every 1.0.x, goes into the 1.0 group of the patch notes,
+never into a group of its own.
 `save.bat crown` makes the commit the next full release (`2.0.0`): never run it
 without being told to. The patch notes carry no versions, only the total commit
 count (`commits: 921 - 963`), which never starts again.

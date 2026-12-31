@@ -191,6 +191,36 @@ body::before {
   outline-offset: calc(var(--sel-line) * -1);
 }
 
+/* The list of places to jump to, which privacy.html has none of. The panel starts
+   level with the text, to have room for it, and a low window scrolls the list. */
+.pn-side:has(.pn-jump) {
+  top: calc(100svh / 6);
+  max-height: calc(100svh * 5 / 6 - var(--inset));
+  margin-top: 0;
+}
+.pn-side:has(.pn-jump) .pn-bar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.pn-side:has(.pn-jump) .pn-bar::before { flex: none; order: -2; }
+.pn-side:has(.pn-jump) .pn-bar > .pn-row { flex: none; }
+.pn-jump {
+  order: -1;
+  min-height: 0;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(var(--rule), var(--rule)) 10px 100% / calc(100% - 20px) 1px no-repeat;
+}
+.pn-jump ol { margin: 0; padding: 0; list-style: none; }
+.pn-jump .pn-row { min-height: calc(var(--row) * 0.875); }
+.pn-under .pn-row { padding-left: 24px; color: var(--ink-2); }
+.pn-update { order: 2; padding: 0 8px 8px; }
+.pn .pn-opener { display: none; }
+
 /* --- The text --- */
 
 .pn-body { padding: 0 28px; }
@@ -269,9 +299,39 @@ body::before {
   -webkit-user-select: none;
   user-select: none;
 }
-.pn-more > summary::-webkit-details-marker { display: none; }
-.pn-more > summary svg { width: 13px; height: 13px; }
-.pn-more[open] > summary svg { transform: rotate(90deg); }
+.pn-row::-webkit-details-marker { display: none; }
+:is(.pn-more, .pn-fold) > summary svg { width: 13px; height: 13px; }
+:is(.pn-more, .pn-fold)[open] > summary svg { transform: rotate(90deg); }
+/* A part of a long release, or a month: its name, how much is in it, and the arrow. */
+.pn-fold > summary {
+  margin: 0 -10px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pn-fold > summary :is(h2, h3) { flex: 1; margin: 0; font: inherit; }
+.pn-count {
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.pn-fold { scroll-margin-top: var(--inset); }
+.pn-folds { margin-top: 14px; }
+.pn-folds .pn-fold > .pn-notes { margin-top: 8px; }
+.pn-folds .pn-fold[open] { padding-bottom: 14px; }
+.pn-month { padding: 8px 0; border-top: 1px solid var(--rule); }
+.pn-month > .pn-fold > summary h2 { font-weight: 600; }
+/* A highlight with a picture of it at the far end. */
+.pn-pictured > span:not(.pn-tag) { flex: 1; }
+.pn-notes .pn-pictured > img {
+  order: 2;
+  flex: none;
+  align-self: flex-start;
+  width: 232px;
+  aspect-ratio: 8 / 5;
+  border: var(--hairline) solid var(--rule-2);
+  border-radius: var(--radius-sm);
+}
 .pn-more > .pn-notes { margin-top: 8px; }
 .pn-more > .pn-part:first-of-type { margin-top: 10px; }
 /* Before its note in the page, so it is read out first; shown last. */
@@ -363,14 +423,46 @@ body::before {
     background: var(--paper-card);
   }
   .pn-head { margin: 0 18px; padding: 14px 0 18px; border-bottom: 1px solid var(--rule); }
+  .pn-head:has(+ .pn-update) { padding-bottom: 6px; border: 0; }
+  .pn-update { margin: 0 18px; padding: 0 0 8px; border-bottom: 1px solid var(--rule); }
+  .pn-update .pn-row { width: fit-content; margin-left: -10px; }
+  .pn-side:has(.pn-jump) .pn-bar { flex-direction: row; padding-bottom: 4px; }
+  .pn .pn-opener { display: flex; border: 0; background: none; font: inherit; cursor: pointer; }
+  .pn-opener svg { width: 13px; height: 13px; transform: rotate(90deg); }
+  /* The list hangs from the bar, under its button. */
+  .pn-jump {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 8px;
+    display: none;
+    width: 240px;
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    border: var(--hairline) solid var(--rule-2);
+    border-radius: var(--leaf);
+    background: var(--paper-card);
+    box-shadow: var(--shadow-2);
+  }
+  .pn-opener[aria-expanded="true"] + .pn-jump { display: block; }
+  .pn-jump ol {
+    max-height: calc(100svh * 5 / 6 - var(--row) - 40px - var(--safe-bottom, 0px));
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   /* An anchored release clears the sticky links. */
-  .pn-sec { scroll-margin-top: calc(var(--row) + 7px + var(--safe-top, 0px)); }
+  .pn-sec, .pn-fold { scroll-margin-top: calc(var(--row) + 7px + var(--safe-top, 0px)); }
 }
 @media (max-width: 724px) {
   .pn { --inset: 12px; margin-inline: var(--inset); }
 }
 @media (max-width: 480px) {
   .pn-when { width: 100%; margin: 0; }
+  /* The picture under its words, as wide as they are. */
+  .pn-pictured { flex-wrap: wrap; }
+  .pn-pictured > span:not(.pn-tag) { flex-basis: 60%; }
+  .pn-notes .pn-pictured > img { flex: 1 0 100%; width: 100%; margin-bottom: 6px; }
 }
 /* Both links on one line. */
 @media (max-width: 380px) {

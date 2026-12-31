@@ -15,6 +15,21 @@ test('Back works before the page has all of its fonts', async ({ app }) => {
   expect(await same(app)).toBe(true);
 });
 
+test('a jump opens the fold it leads to, and Back still closes the page', async ({ app }) => {
+  await mark(app);
+  await app.evaluate(() => document.querySelector('.side-foot a[href="patch"]').click());
+  const page = app.frameLocator('#site-page iframe');
+  const link = page.locator('.pn-under a').last();
+  const fold = page.locator(`details${await link.getAttribute('href')}`);
+  await expect(fold).not.toHaveAttribute('open');
+  await link.click();
+  await expect(fold).toHaveAttribute('open');
+  await expect(fold).toBeInViewport();
+  await app.goBack();
+  await expect(app.locator('#site-page')).toHaveCount(0);
+  expect(await same(app)).toBe(true);
+});
+
 for (const [name, title] of [['patch', 'Patch notes'], ['privacy', 'Privacy']]) {
   test(`${name}: every way back keeps the board`, async ({ app }) => {
     await mark(app);
