@@ -5,9 +5,8 @@
 import { isDesktop } from '../platform/platform.ts';
 import { isRecord } from '../util.ts';
 
-/** The introducer everybody uses, once there is one: `wss://` and a host, which
- *  must also be in `connect-src` in web/_headers. Empty hides Host. */
-const INTRODUCER = '';
+/** The introducer everybody uses (introducer/): `wss://` and a host, which must also be in `connect-src` in web/_headers. Empty hides Host. */
+const INTRODUCER = 'wss://meet.mbrd.app';
 
 /** A local server has an introducer of its own (tools/meet-server.mjs). */
 const local = () => !isDesktop() && typeof location !== 'undefined' && location.hostname === 'localhost';
@@ -15,7 +14,7 @@ const local = () => !isDesktop() && typeof location !== 'undefined' && location.
 /** A test build of the phone app names one (mobile/tools/stage-web.mjs). */
 const named = () => (typeof document === 'undefined' ? '' : document.querySelector<HTMLMetaElement>('meta[name="mbrd-meet"]')?.content ?? '');
 
-const address = () => (local() ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : INTRODUCER || named());
+const address = () => (local() ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : named() || INTRODUCER);
 
 /** Whether boards can be opened together here at all. */
 export const canMeet = () => !!address() && typeof RTCPeerConnection === 'function' && !!globalThis.crypto?.subtle;

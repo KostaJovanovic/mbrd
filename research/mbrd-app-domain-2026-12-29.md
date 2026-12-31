@@ -28,8 +28,10 @@ start it without the network; anybody new waits.
 4. New account: add mbrd.app to the `mbrd` Worker as a custom domain. Boards made at mbrd.app
    stay in people's browsers, since the address is the same.
    Turn on Web Analytics for mbrd.app there, or its visitors stop being counted.
+   In `introducer/`, `wrangler deploy` from the new account puts `meet.mbrd.app` back:
+   until then nobody can host or join.
 5. Open https://mbrd.app, a share link and a Google Drive sign-in.
-6. Old account: delete the `mbrd` Worker.
+6. Old account: delete the `mbrd` Worker, and `mbrd-introducer`.
 
 ## After
 

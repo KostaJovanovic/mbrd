@@ -278,6 +278,12 @@ test('connect-src carries every host canvas/embed-meta.ts fetches', () => {
     `canvas/embed-meta.ts fetches ${missing.join(' ')} and connect-src does not allow it`);
 });
 
+test('connect-src carries the introducer boards meet at', () => {
+  const at = /const INTRODUCER = '([^']*)'/.exec(read(join(JS, 'live/meet.ts')));
+  assert.ok(at, 'live/meet.ts no longer names its introducer this way');
+  if (at[1]) assert.ok((directives.get('connect-src') ?? []).includes(at[1]), `live/meet.ts connects to ${at[1]} and connect-src does not allow it`);
+});
+
 test('connect-src carries the host a board is shared through', () => {
   // API constant only — google.ts also names the sign-in page (in NOT_FETCHED).
   const api = /\bconst API = '(https:\/\/[^/']+)'/.exec(read(join(JS, 'storage', 'cloud', 'google.ts')));

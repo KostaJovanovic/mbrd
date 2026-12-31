@@ -1,7 +1,7 @@
 // The introducer on Cloudflare: /meet/<room> is a WebSocket into that room's
 // Durable Object, which runs room.mjs and stores nothing. It sleeps between
 // notes (hibernation), so an open door costs nothing while nobody knocks.
-// Not deployed yet: that is the maintainer's to do.
+// Put online with `wrangler deploy` in this folder, never by a push.
 
 import { DurableObject } from 'cloudflare:workers';
 import { hear, gone, newTag, ROOM } from './room.mjs';

@@ -373,6 +373,9 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   still chat, comment and save a copy. Chat is gone when hosting stops, comments
   are saved in the board, and a guest's copy has neither. **Voice and the relay for
   blocked networks are for later.**
+- **The introducer's address is `meet.mbrd.app`** (`INTRODUCER`, `live/meet.ts`), never
+  a `workers.dev` one, which has the maintainer's name in it. `wrangler deploy` in
+  `introducer/` publishes it, and only when asked for, as with any deploy.
 - One small program on the maintainer's Cloudflare may introduce the browsers to
   each other. Nothing of a board goes through it.
 - **Lag is unacceptable**: a person's own edit never waits for the network.
