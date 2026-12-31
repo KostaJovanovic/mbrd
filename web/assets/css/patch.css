@@ -216,7 +216,7 @@ body::before {
   background: linear-gradient(var(--rule), var(--rule)) 10px 100% / calc(100% - 20px) 1px no-repeat;
 }
 .pn-jump ol { margin: 0; padding: 0; list-style: none; }
-.pn-jump .pn-row { min-height: calc(var(--row) * 0.875); }
+.pn-jump .pn-row { min-height: calc(var(--row) * 0.8); }
 .pn-under .pn-row { padding-left: 24px; color: var(--ink-2); }
 .pn-update { order: 2; padding: 0 8px 8px; }
 .pn .pn-opener { display: none; }
@@ -445,6 +445,7 @@ body::before {
     box-shadow: var(--shadow-2);
   }
   .pn-opener[aria-expanded="true"] + .pn-jump { display: block; }
+  .pn-jump .pn-row { min-height: calc(var(--row) * 0.875); }   /* a finger's */
   .pn-jump ol {
     max-height: calc(100svh * 5 / 6 - var(--row) - 40px - var(--safe-bottom, 0px));
     padding: 8px;

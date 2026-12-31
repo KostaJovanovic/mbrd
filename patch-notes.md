@@ -41,10 +41,10 @@ that changed what the app does.
 
 `save.bat` stamps `COMMIT_COUNT` and `VERSION` into `web/assets/js/version.js` on
 every commit. A version is the full release, a middle number and the commits
-since either moved: `0.0.965`, then `1.0.0`, `1.0.1`. The middle number stays 0
-until option 8 in `save.bat` makes 1.1, and until then all new work, every 1.0.x,
-goes into the 1.0 group, under the `###` part it belongs to. It is the one group
-that covers more than a day.
+since either moved: `0.0.965`, then `1.0.0`, `1.0.1`. Option 8 in `save.bat` moves
+the middle one. All new work goes into the group of the newest version, now 1.1,
+under the `###` part it belongs to, until the maintainer starts another. The
+groups of versions are the only ones that cover more than a day.
 A group does not carry versions. It carries the total commit
 count, which never starts again: the span of commits its day covers, so the high
 end of the newest group equals `COMMIT_COUNT`. The page prints only the total,
@@ -57,7 +57,9 @@ give that day the boldest codename on the page. Under its `date:` it has a line
 `letters: v1.0`, which prints the number and the codename as pictures in Collage
 letters: `patch-v1.0.webp` and `patch-and-then-there-was-something.webp` in
 `web/assets/img/`, made on /collage with no paper, no scraps, `Overlap` on, and
-one `Weight` for both. The name is set in two rows, as tall as the number.
+one `Weight` for both. The name is set in two rows, as tall as the number, with a
+tenth of its picture left below the last line for the tail of a g. A middle
+version has the line too: `letters: v1.1`.
 
 ## One group per day
 
@@ -129,8 +131,8 @@ one line, up to 12: what works now, not how it used to break. Keep more only
 where somebody has to act, or where a number is the news. Repairs to something
 that is new in the same group are left out, and like ones are put together.
 
-**What the page folds by itself.** The groups down to the crowned release stand
-open. There each `###` under `more:` is a row of its own with a count, its
+**What the page folds by itself.** The groups down to the last one with `letters:`
+stand open. There each `###` under `more:` is a row of its own with a count, its
 fixes last, and more than two of them behind one more row. Older groups are
 folded by month. The list to jump from is made of the same headings.
 
@@ -205,9 +207,68 @@ back to the board.
 
 ## Releases
 
+## Call your friends.
+commits: 1105 - 1132
+date: 30 - 31 December 2026
+letters: v1.1
+
+Work on one board together, live, with no account. The board stays on the machine
+of whoever hosts it.
+
+- [new] **Several people on one board at once,** each with a cursor in their own
+  colour. Press `Collaborate` in the sidebar, then `Host this board`.
+  ![A board of flowers with the cursor and the selection of somebody called Ana](patch-together.webp)
+- [new] **Nobody comes in without you.** Send a link or a short code, then press
+  `Allow` for each person.
+  ![Two people waiting to join, each with Deny and Allow](patch-allow.webp)
+- [new] **Type in one note or document together,** and see where everybody is
+  writing.
+  ![A note with the places of Ana and Marko marked in it](patch-typing.webp)
+- [new] **Your files go straight to your friends,** and never through a server of
+  ours.
+- [new] **Comments,** pinned to a card or a place, are saved with the board. They
+  work on a board of your own too.
+
+more:
+
+### Hosting and joining
+- [new] **There are two links:** one to edit, and one only to look. `New link` ends
+  the old ones.
+- [new] **`Join with a code` takes eight letters and numbers.** The code is new each
+  time you host.
+- [new] **A link opens in the browser,** or in the Windows and Android apps.
+- [new] **Somebody you let in once comes back without asking.** `Remove` beside a
+  name takes them off.
+- [new] **Everybody can go into the boards inside the board,** each on their own.
+- **Others are on the board only while you host it.** mbrd asks before you open
+  another board or do anything else that would put them off.
+- **Some networks block a direct connection,** and somebody on one cannot join.
+
+### Working together
+- [new] **Undo takes back only your own steps.**
+- [new] **Lock a card you added,** and only you and the host can change it.
+- [new] **The drawer says who binned a card.** A small (!) on it means somebody
+  binned one of yours.
+- [new] **Everybody can add files.** One over 50 MB waits for the host to allow it.
+- [new] **Chat while you work.** It is gone when hosting stops.
+- [new] **`Keep a copy` makes the board one of your own** when you are a guest.
+- **A document near 1 MB or larger** is written in by one person at a time.
+- **The Timeline cannot be moved while you host.**
+
+### Around the app
+- [new] **mbrd has moved to `mbrd.app`.** The old address offers to bring your
+  boards over.
+- [new] **`Cloud` in the sidebar holds all your cloud accounts,** where `Sync`
+  was. Each Google account keeps its own list of boards.
+- [new] **The board list says more:** `Created` and `Size` columns that sort, and
+  `Details…` in each board's menu.
+- [new] **The portable app also lists the boards on the computer.** One button
+  copies a board either way.
+- [new] **Menus are easier to press on a phone,** with bigger rows, words and icons.
+
 ## And then, there was something.
 commits: 800 - 1104
-date: 2 - 31 December 2026
+date: 2 - 30 December 2026
 letters: v1.0
 
 mbrd 1.0 has a calmer look, far faster boards, and Google Drive in its desktop
@@ -282,10 +343,10 @@ more:
 - [fix] **The axis lines go behind the wallpaper.**
 
 ### Boards and cards
-- [new] **The board list is tiles or a list you can sort** by name, date or size,
-  with search from nine boards up. `Ctrl+B` opens it.
-- [new] **Every board has a `⋯` menu** to rename it, duplicate it, delete it, see its
-  details or open an earlier version.
+- [new] **The board list is tiles or a list you can sort,** with search from nine
+  boards up. `Ctrl+B` opens it.
+- [new] **Every board has a `⋯` menu** to rename it, duplicate it, delete it or open
+  an earlier version.
 - [new] **YouTube and Spotify cards have a player bar,** with pause and a seek
   line. YouTube now plays in the desktop app too.
 - [new] **Delete acts at once and offers `Undo`.** Hold a board, or `Ctrl` and click,
@@ -321,10 +382,6 @@ more:
 - [fix] **A board inside a board survives an undo.**
 
 ### Drive and saving
-- [new] **mbrd has moved to `mbrd.app`.** The old address offers to bring your
-  boards over.
-- [new] **`Cloud` in the sidebar holds all your cloud accounts,** where `Sync`
-  was. Each Google account keeps its own list of boards.
 - [new] **`Keep all boards in Drive` sends every board by itself.** `Leave out of
   Google Drive` keeps one here.
 - [new] **Boards in Drive show their name and picture** on your other devices.
@@ -361,7 +418,6 @@ more:
 
 ### Phone
 - [new] **Turn the phone sideways** and every tool is in view along the bottom.
-- [new] **Menus are easier to press,** with bigger rows, words and icons.
 - [new] **Put a board on your Android home screen** as a widget. Hold the app's icon
   for `New note` and `Take photo`.
 - [new] **Share from another app to the board you pick,** on Android 10 and later.
@@ -389,8 +445,6 @@ more:
 - [new] **Drag a card out of the window** to drop its file in a folder or an app.
 - [new] **An AI app such as Claude can work on your boards,** once you turn it on in
   Settings. What cannot be undone waits for your yes.
-- [new] **The portable app also lists the boards on the computer.** One button
-  copies a board either way.
 - [new] **Finer cut-outs.** The first one downloads a model of about 220 MB.
 - [new] **Updates run in one pop-up,** and Windows keeps the old version until the new
   one is ready.

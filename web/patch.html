@@ -447,6 +447,10 @@
     </a>
     <button class="pn-row pn-opener" type="button" aria-expanded="false">Jump to<svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></button>
     <div class="pn-jump"><ol>
+      <li><a class="pn-row" href="#r-call-your-friends">Version 1.1</a></li>
+      <li class="pn-under"><a class="pn-row" href="#r-call-your-friends-hosting-and-joining">Hosting and joining</a></li>
+      <li class="pn-under"><a class="pn-row" href="#r-call-your-friends-working-together">Working together</a></li>
+      <li class="pn-under"><a class="pn-row" href="#r-call-your-friends-around-the-app">Around the app</a></li>
       <li><a class="pn-row" href="#r-and-then-there-was-something">Version 1.0</a></li>
       <li class="pn-under"><a class="pn-row" href="#r-and-then-there-was-something-look-and-sidebar">Look and sidebar</a></li>
       <li class="pn-under"><a class="pn-row" href="#r-and-then-there-was-something-wallpaper-and-collage">Wallpaper and collage</a></li>
@@ -470,8 +474,8 @@
          down: how many releases there are, how many commits they cover, and
          when it started. All counted from the source. -->
     <p class="pn-tally">
-      <span>69 releases</span>
-      <span>1131 commits</span>
+      <span>70 releases</span>
+      <span>1133 commits</span>
       <span>since 24 July 2026</span>
     </p>
   </header>
@@ -488,10 +492,61 @@
 
  <div class="pn-body">
   <ol class="pn-list">
+<li class="pn-sec" id="r-call-your-friends">
+  <header class="pn-sec-head">
+    <h2 class="pn-name pn-letters"><img src="assets/img/patch-v1.1.webp" alt="v1.1"> <img src="assets/img/patch-call-your-friends.webp" alt="Call your friends."></h2>
+    <p class="pn-when">30 - 31 December 2026</p>
+  </header>
+  <p>Work on one board together, live, with no account. The board stays on the machine of whoever hosts it.</p>
+  <ul class="pn-notes">
+    <li class="pn-pictured"><span class="pn-tag">New</span> <span><strong>Several people on one board at once,</strong> each with a cursor in their own colour. Press <code>Collaborate</code> in the sidebar, then <code>Host this board</code>.</span><img src="assets/img/patch-together.webp" alt="A board of flowers with the cursor and the selection of somebody called Ana" loading="lazy"></li>
+    <li class="pn-pictured"><span class="pn-tag">New</span> <span><strong>Nobody comes in without you.</strong> Send a link or a short code, then press <code>Allow</code> for each person.</span><img src="assets/img/patch-allow.webp" alt="Two people waiting to join, each with Deny and Allow" loading="lazy"></li>
+    <li class="pn-pictured"><span class="pn-tag">New</span> <span><strong>Type in one note or document together,</strong> and see where everybody is writing.</span><img src="assets/img/patch-typing.webp" alt="A note with the places of Ana and Marko marked in it" loading="lazy"></li>
+    <li><span class="pn-tag">New</span> <span><strong>Your files go straight to your friends,</strong> and never through a server of ours.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Comments,</strong> pinned to a card or a place, are saved with the board. They work on a board of your own too.</span></li>
+  </ul>
+  <div class="pn-folds">
+  <details class="pn-fold" id="r-call-your-friends-hosting-and-joining">
+  <summary class="pn-row"><h3>Hosting and joining</h3><span class="pn-count">7</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>There are two links:</strong> one to edit, and one only to look. <code>New link</code> ends the old ones.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Join with a code</code> takes eight letters and numbers.</strong> The code is new each time you host.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>A link opens in the browser,</strong> or in the Windows and Android apps.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Somebody you let in once comes back without asking.</strong> <code>Remove</code> beside a name takes them off.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Everybody can go into the boards inside the board,</strong> each on their own.</span></li>
+    <li><span><strong>Others are on the board only while you host it.</strong> <span class="wm">mbrd</span> asks before you open another board or do anything else that would put them off.</span></li>
+    <li><span><strong>Some networks block a direct connection,</strong> and somebody on one cannot join.</span></li>
+  </ul>
+  </details>
+  <details class="pn-fold" id="r-call-your-friends-working-together">
+  <summary class="pn-row"><h3>Working together</h3><span class="pn-count">8</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong>Undo takes back only your own steps.</strong></span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Lock a card you added,</strong> and only you and the host can change it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The drawer says who binned a card.</strong> A small (!) on it means somebody binned one of yours.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Everybody can add files.</strong> One over 50 MB waits for the host to allow it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Chat while you work.</strong> It is gone when hosting stops.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Keep a copy</code> makes the board one of your own</strong> when you are a guest.</span></li>
+    <li><span><strong>A document near 1 MB or larger</strong> is written in by one person at a time.</span></li>
+    <li><span><strong>The Timeline cannot be moved while you host.</strong></span></li>
+  </ul>
+  </details>
+  <details class="pn-fold" id="r-call-your-friends-around-the-app">
+  <summary class="pn-row"><h3>Around the app</h3><span class="pn-count">5</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <ul class="pn-notes">
+    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> has moved to <code>mbrd.app</code>.</strong> The old address offers to bring your boards over.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong><code>Cloud</code> in the sidebar holds all your cloud accounts,</strong> where <code>Sync</code> was. Each Google account keeps its own list of boards.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The board list says more:</strong> <code>Created</code> and <code>Size</code> columns that sort, and <code>Details&hellip;</code> in each board's menu.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The portable app also lists the boards on the computer.</strong> One button copies a board either way.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Menus are easier to press on a phone,</strong> with bigger rows, words and icons.</span></li>
+  </ul>
+  </details>
+  </div>
+</li>
 <li class="pn-sec" id="r-and-then-there-was-something">
   <header class="pn-sec-head">
     <h2 class="pn-name pn-letters"><img src="assets/img/patch-v1.0.webp" alt="v1.0"> <img src="assets/img/patch-and-then-there-was-something.webp" alt="And then, there was something."></h2>
-    <p class="pn-when">2 - 31 December 2026</p>
+    <p class="pn-when">2 - 30 December 2026</p>
   </header>
   <p><span class="wm">mbrd</span> 1.0 has a calmer look, far faster boards, and Google Drive in its desktop and Android apps. Your own photos and words can decorate the board.</p>
   <ul class="pn-notes">
@@ -554,8 +609,8 @@
   <details class="pn-fold" id="r-and-then-there-was-something-boards-and-cards">
   <summary class="pn-row"><h3>Boards and cards</h3><span class="pn-count">28</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong>The board list is tiles or a list you can sort</strong> by name, date or size, with search from nine boards up. <code>Ctrl+B</code> opens it.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Every board has a <code>⋯</code> menu</strong> to rename it, duplicate it, delete it, see its details or open an earlier version.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>The board list is tiles or a list you can sort,</strong> with search from nine boards up. <code>Ctrl+B</code> opens it.</span></li>
+    <li><span class="pn-tag">New</span> <span><strong>Every board has a <code>⋯</code> menu</strong> to rename it, duplicate it, delete it or open an earlier version.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>YouTube and Spotify cards have a player bar,</strong> with pause and a seek line. YouTube now plays in the desktop app too.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Delete acts at once and offers <code>Undo</code>.</strong> Hold a board, or <code>Ctrl</code> and click, to pick several.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Type a whole command in the search on <code>S</code>:</strong> <code>note buy paint</code>, <code>zoom 150</code>, or <code>open</code> and a board's name.</span></li>
@@ -589,10 +644,8 @@
   </details>
   </details>
   <details class="pn-fold" id="r-and-then-there-was-something-drive-and-saving">
-  <summary class="pn-row"><h3>Drive and saving</h3><span class="pn-count">25</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row"><h3>Drive and saving</h3><span class="pn-count">23</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <ul class="pn-notes">
-    <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> has moved to <code>mbrd.app</code>.</strong> The old address offers to bring your boards over.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong><code>Cloud</code> in the sidebar holds all your cloud accounts,</strong> where <code>Sync</code> was. Each Google account keeps its own list of boards.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><code>Keep all boards in Drive</code> sends every board by itself.</strong> <code>Leave out of Google Drive</code> keeps one here.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Boards in Drive show their name and picture</strong> on your other devices.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Earlier versions are kept in Drive for 30 days.</strong></span></li>
@@ -623,10 +676,9 @@
   </details>
   </details>
   <details class="pn-fold" id="r-and-then-there-was-something-phone">
-  <summary class="pn-row"><h3>Phone</h3><span class="pn-count">12</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row"><h3>Phone</h3><span class="pn-count">11</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>Turn the phone sideways</strong> and every tool is in view along the bottom.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>Menus are easier to press,</strong> with bigger rows, words and icons.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Put a board on your Android home screen</strong> as a widget. Hold the app's icon for <code>New note</code> and <code>Take photo</code>.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Share from another app to the board you pick,</strong> on Android 10 and later.</span></li>
     <li><span class="pn-tag">New</span> <span><strong><span class="wm">mbrd</span> no longer asks for access to all your files</strong> on Android 11 and later. After a reinstall, <code>Find old boards</code> in the board list brings yours back.</span></li>
@@ -644,7 +696,7 @@
   </details>
   </details>
   <details class="pn-fold" id="r-and-then-there-was-something-desktop">
-  <summary class="pn-row"><h3>Desktop</h3><span class="pn-count">18</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
+  <summary class="pn-row"><h3>Desktop</h3><span class="pn-count">17</span><svg aria-hidden="true"><use href="assets/icons.svg#i-chevron-right"/></svg></summary>
   <ul class="pn-notes">
     <li><span class="pn-tag">New</span> <span><strong>Keep your boards in any folder</strong> with <code>Boards folder</code> in Settings.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Open several boards at once,</strong> each in its own window, with <code>Ctrl+Shift+N</code>.</span></li>
@@ -653,7 +705,6 @@
     <li><span class="pn-tag">New</span> <span><strong><code>Open in another app&hellip;</code> on a card</strong> opens its file, and what you save there comes back.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Drag a card out of the window</strong> to drop its file in a folder or an app.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>An AI app such as Claude can work on your boards,</strong> once you turn it on in Settings. What cannot be undone waits for your yes.</span></li>
-    <li><span class="pn-tag">New</span> <span><strong>The portable app also lists the boards on the computer.</strong> One button copies a board either way.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Finer cut-outs.</strong> The first one downloads a model of about 220 MB.</span></li>
     <li><span class="pn-tag">New</span> <span><strong>Updates run in one pop-up,</strong> and Windows keeps the old version until the new one is ready.</span></li>
     <li><span class="pn-tag">Faster</span> <span><strong>Most Windows updates are a small download,</strong> about 3 MB when only the app's own code changed. The apps are smaller too.</span></li>

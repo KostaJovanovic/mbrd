@@ -192,9 +192,9 @@ function buildRelease(r, split) {
   return out.join('\n');
 }
 
-/** The newest releases, down to the last crowned one, and the older ones by month. */
+/** The newest releases, down to the last with letters: (1.0), and the older ones by month. */
 function arrange(releases) {
-  const now = releases.slice(0, releases.findIndex(r => r.letters) + 1 || 1);
+  const now = releases.slice(0, releases.findLastIndex(r => r.letters) + 1 || 1);
   const months = [...Map.groupBy(releases.slice(now.length), monthOf)];
   return { now, months };
 }
@@ -206,7 +206,7 @@ ${releases.map(r => buildRelease(r, false)).join('\n')}
 </ol>
 </details></li>`;
 
-/** Where the page can be jumped to: the releases that stand open, the crowned one's parts, and the months. */
+/** Where the page can be jumped to: the versions that stand open, with their parts, and the months. */
 function buildJump({ now, months }) {
   const row = (id, name, kind = '') => `      <li${kind}><a class="pn-row" href="#${id}">${esc(name)}</a></li>`;
   return [

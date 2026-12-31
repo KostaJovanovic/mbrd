@@ -49,9 +49,9 @@ then kept locally. An empty message becomes `v<version>`.
 `1.0.0`, `1.0.1`. Every commit adds one to the last number, the one a push or a
 release makes included, and that is all an installed app needs to update. Only
 option 8 in the menu (`save.bat middle`) moves the middle one: a release for all
-four systems, as `1.1.0`. **Until the maintainer runs it everything is still
-1.0**, and new work, every 1.0.x, goes into the 1.0 group of the patch notes,
-never into a group of its own.
+four systems, as `1.1.0`. **Until the maintainer runs it the app says 1.0.x.** In the
+patch notes new work goes into the group of the newest version, now v1.1 "Call
+your friends.", never into a group of its own.
 `save.bat crown` makes the commit the next full release (`2.0.0`): never run it
 without being told to. The patch notes carry no versions, only the total commit
 count (`commits: 921 - 963`), which never starts again.
