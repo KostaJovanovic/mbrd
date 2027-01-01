@@ -43,6 +43,16 @@ test('the card menu and its submenus open', async ({ app }) => {
   await closeMenu(app);
 });
 
+test('Collaborate opens a pop-up of its own, to host or to join', async ({ app, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Windows has no RTCPeerConnection, so nobody can host');
+  await cmd(app, 'collaborate');
+  const box = app.locator('#collab-box');
+  await expect(box.locator('.cloud-tile')).toHaveText(['Host this board', 'Join with a code']);
+  await box.getByRole('button', { name: 'Join with a code' }).click();
+  await expect(box).toBeHidden();
+  await expect(app.locator('#ask-title')).toHaveText('Join with a code');
+});
+
 test('Take the tour works on the press that ends a caption', async ({ app }) => {
   await note(app, 0, -150, 'stop');
   await cmd(app, 'selectAll');

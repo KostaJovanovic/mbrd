@@ -4,6 +4,7 @@
 
 import { setMarked } from './wordmark.ts';
 import { onTouch } from '../canvas/viewport.ts';
+import { animMs, readToken, reducedMotion } from '../util.ts';
 
 /** Which button was pressed, for the question that has buttons. */
 export type Answer = 'go' | 'keep' | 'cancel';
@@ -97,6 +98,24 @@ export function openModal(
     wire(signal, close);
     el.showModal();
   });
+}
+
+/** The rows on show in the Cloud box or the Collaborate box. */
+export const rowsOf = (box: HTMLElement) =>
+  [...box.querySelectorAll<HTMLElement>('.rows :is(button, .check, .ctx-person)')].filter(n => n.getClientRects().length);
+
+/** One of those from the size it had to the one it has now, as the export box grows
+ *  (grow(), ui/export-options.ts): the flowers go ahead, the new rows come last. */
+export function resize(box: HTMLElement, was: number, before: Set<HTMLElement>) {
+  const now = box.offsetHeight, ms = animMs();
+  if (!box.isConnected || !now || now === was || !ms || reducedMotion()) return;
+  const easing = readToken('--ease') || 'ease';
+  const height = [`${was}px`, `${now}px`];
+  box.animate({ height, overflow: ['hidden', 'hidden'] }, { duration: ms, easing });
+  box.querySelector('.credits-flora')?.animate({ height }, { duration: ms * 0.7, easing });
+  for (const row of rowsOf(box)) {
+    if (!before.has(row)) row.animate([{ opacity: 0, offset: 0 }], { duration: ms, delay: ms / 2, easing, fill: 'backwards' });
+  }
 }
 
 /** The boxes holding the strip and the toasts, the last one with them, and their place in the page. */

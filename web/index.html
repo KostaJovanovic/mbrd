@@ -840,6 +840,24 @@
   </div>
 </dialog>
 
+<!-- Collaborate: host this board or join one, and while hosting who is here, the
+     code and the links. Filled by ui/collab-box.ts. -->
+<dialog id="collab-box" aria-labelledby="collab-title">
+  <div class="credits-page">
+  <div class="credits-flora" aria-hidden="true">
+    <img src="assets/img/wallpaper/pink-5-1.avif" alt="" loading="lazy" decoding="async">
+    <img src="assets/img/wallpaper/yellow-1-2.avif" alt="" loading="lazy" decoding="async">
+  </div>
+  <header class="sheet-head">
+    <h2 id="collab-title" class="sheet-title">Collaborate</h2>
+    <button type="button" id="collab-close" class="sheet-btn sheet-close" aria-label="Close" title="Close  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+  <div id="collab-rows" class="rows"></div>
+  </div>
+</dialog>
+
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one
      field. CSS gradients over --hue; see ui/color-picker.js. -->
 <dialog id="pick" aria-labelledby="pick-title">

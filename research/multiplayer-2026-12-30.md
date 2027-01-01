@@ -46,9 +46,9 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 
 ## What it feels like
 
-**Owner:** starts hosting from Collaborate in the side menu and gets a link and a code. The same menu
-then shows who is here, with Remove beside each name, and New link, which ends the old one; the
-circles at the top right open it too. When somebody asks to come in, a small card of its own appears
+**Owner:** starts hosting from Collaborate in the side menu and gets a link and a code. Collaborate
+opens a pop-up of its own (since 2027-01-01), which then shows who is here, with Remove beside each
+name, and New link, which ends the old one; the circles at the top right open the same as a menu. When somebody asks to come in, a small card of its own appears
 under the circles, with Allow and Deny for each, and folds to one line. The maintainer decided this on
 2026-12-30, after trying it all in one menu at the top right; the pictures below are older.
 

@@ -344,10 +344,10 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   `tests/csp.test.js` fails.
 - **The owner lets each person in**, as in Google Meet: the link alone opens
   nothing.
-- **Collaborate in the sidebar is the way in** (`openCollaborate()`): host, join, and
-  while hosting the code, the links and who is here. The top right is empty until
-  then, and has the circles while hosting, which open the same menu
-  (`ui/live-people.ts`). **Who waits to be let in is a card of its own under the
+- **Collaborate in the sidebar is the way in** (`openCollaborate()`), and opens a pop-up
+  of its own, like Export as (`ui/collab-box.ts`): host, join, and while hosting the
+  code, the links and who is here. The top right is empty until then, and has the
+  circles while hosting, which open the same rows as a menu (`ui/live-people.ts`). **Who waits to be let in is a card of its own under the
   circles**, which folds (`ui/live-door.ts`): never rows of a menu, never a toast.
 - **Another person's selection is the app's own ring in their colour**
   (`setTheirs()`, `canvas/items.ts`), so it has the card's lean and the Whimsy corners.

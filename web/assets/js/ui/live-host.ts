@@ -19,12 +19,12 @@ import { flushNoteEdit } from '../canvas/notes.ts';
 import { noteDraft } from '../import/drop.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { setWriter } from '../comments.ts';
+import { closeCollabBox, openCollabBox, paintCollabBox } from './collab-box.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { initDoor } from './live-door.ts';
 import type { Asking } from './live-door.ts';
 import { initPeople } from './live-people.ts';
-import { justDismissed } from './menu.ts';
 import { hearChat, setChat, setMine } from './talk.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
 import { flushEditor } from './viewer.ts';
@@ -51,10 +51,7 @@ export const canHost = () => canMeet() && !notUsersBoard();
 
 export function initLiveHost(viewport: Viewport) {
   vp = viewport;
-  people = initPeople(() => [
-    { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
-    { label: 'Join with a code', icon: 'i-keyboard', action: () => { void joinWithCode(); } },
-  ]);
+  people = initPeople();
   door = initDoor(el('live-side')!);
   pointers = initPointers(vp);
   setWriter(cleanName(readPref(NAME_PREF)), PEOPLE_COLORS[0]);
@@ -145,9 +142,11 @@ async function removeAsked(from: Hosting, id: string) {
 
 /** Collaborate in the sidebar: host or join, and while hosting who is here and the links. */
 export function openCollaborate() {
-  const row = document.querySelector('[data-cmd="collaborate"]');
-  if (justDismissed(row) || !canHost()) return;
-  people.open(row ?? undefined);
+  if (!canHost()) return;
+  void openCollabBox(() => (hosting ? people.entries() : [
+    { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
+    { label: 'Join with a code', icon: 'i-keyboard', action: () => { closeCollabBox(); void joinWithCode(); } },
+  ]));
 }
 
 /** Host this board, and `mbrd.cmds.host()`. */
@@ -161,7 +160,8 @@ export async function toggleHosting(): Promise<void> {
 async function begin() {
   let name = cleanName(readPref(NAME_PREF));
   if (!name) {
-    name = cleanName(await ask({ title: 'Host this board', body: 'Your name', go: 'Host', field: { maxLength: NAME_MAX } }));
+    closeCollabBox();
+    name =cleanName(await ask({ title: 'Host this board', body: 'Your name', go: 'Host', field: { maxLength: NAME_MAX } }));
     if (!name) return;
     writePref(NAME_PREF, name);
   }
@@ -194,8 +194,8 @@ async function begin() {
   setMine(() => mine.me);
   setChat(mine.me.id, (line, text) => { mine.chat(line, text); return true; });
   paint();
-  // The links are what comes next, so the list opens on them.
-  people.open();
+  // The links are what comes next: the box opens on them, or has grown to them already.
+  openCollaborate();
 }
 
 function stopHosting(why = '') {
@@ -215,7 +215,7 @@ function stopHosting(why = '') {
 
 function paint() {
   door.paint(asking);
-  if (!hosting) { people.paint([], null); pointers.people([], ''); return; }
+  if (!hosting) { people.paint([], null); pointers.people([], ''); paintCollabBox(); return; }
   const here = hosting, list = here.people();
   pointers.people(list, here.me.id);
   people.paint(list, {
@@ -229,6 +229,7 @@ function paint() {
       { label: 'Stop hosting', icon: 'i-power', action: () => { void stopPressed(); } },
     ],
   });
+  paintCollabBox();
 }
 
 async function copyLink(from: Hosting, role: 'edit' | 'look') {

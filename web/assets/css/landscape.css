@@ -404,20 +404,20 @@
 
   /* The most of the height a dialog can have, and its answers always in it. At
      the top, clear of a keyboard that covers the page rather than shortening it. */
-  :is(#ask, #pick, #link-props, #export-opts, #cloud-box, #credits, #inventory, #board-details, #collage, #cutouts, #cut-editor) {
+  :is(#ask, #pick, #link-props, #export-opts, #cloud-box, #collab-box, #credits, #inventory, #board-details, #collage, #cutouts, #cut-editor) {
     --density: 1.26;
     max-height: calc(100dvh - 16px);
     margin-block: 8px auto;
     padding: 14px 20px 0;
   }
-  :is(#credits, #inventory, #board-details, #export-opts, #cloud-box, #collage, #cutouts, #cut-editor) { margin-block: auto; }
+  :is(#credits, #inventory, #board-details, #export-opts, #cloud-box, #collab-box, #collage, #cutouts, #cut-editor) { margin-block: auto; }
   /* One's own cut-outs: only the tiles scroll, and the answers are always in sight. */
   #cutouts { padding-bottom: 14px; }
   #cutouts-grid { height: calc(100dvh - 190px); }
   #inventory { padding-bottom: 8px; }
   #board-details { padding-bottom: 14px; }
   /* Its cards have the padding. */
-  :is(#credits, #export-opts, #cloud-box) { padding: 0; }
+  :is(#credits, #export-opts, #cloud-box, #collab-box) { padding: 0; }
   #export-opts:not([data-pick]) #xo-page { padding: 14px 20px 0; }
   /* The answers hold the foot here, and leave no room for the flowers. */
   #xo-flora img { transition: opacity var(--dur-fast) var(--ease); }
