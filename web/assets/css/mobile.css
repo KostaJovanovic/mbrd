@@ -1149,7 +1149,7 @@
   /* Do not cancel hover reactions here: some desktop Chromium reports pointer:
      coarse and any-hover: none with a mouse (see ui/flyout.ts). The cost is a
      hover that sticks after a tap on touch. */
-  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #chat-btn:active, #zoom-ctl button:active { background: var(--paper-3); }
+  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #people:active, #zoom-ctl button:active { background: var(--paper-3); }
 
   /* 44px targets are about input, not width: a tablet has the same finger. */
   /* 21: an odd bar centres on a whole pixel in the 43px box. Keep the pitch 8. */
@@ -1162,7 +1162,7 @@
   #drawer-btn svg { width: 21px; height: 21px; }
   /* The bars' buttons come out 37, so 17. The ::after adds the bar's edge to
      the target (chrome.css). */
-  #chat-btn .ico { width: 19px; height: 19px; }
+  #people .ico { width: 19px; height: 19px; }
   #zoom-ctl svg { width: 17px; height: 17px; }
   #history-ctl svg { width: 17px; height: 17px; }
   #toolbar:is([data-fit="icons"], [data-fit="more"]) svg { width: 17px; height: 17px; }
@@ -1306,7 +1306,7 @@
   #nowplaying .np-volume input { width: 48px; }
 
   /* Here a panel leaves no room beside it, so the player hides. */
-  :is(#sidebar, #header-panel).is-open ~ #nowplaying {
+  :is(#sidebar, #header-panel, #talk).is-open ~ #nowplaying {
     --foot-left: calc(12px + env(safe-area-inset-left));
     --foot-right: calc(12px + env(safe-area-inset-right));
     bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + var(--bar-gap));
@@ -1397,7 +1397,7 @@
      hides the view controls. visibility delayed by the
      fade, so they leave the tab order only once faded. */
   #sidebar.is-open ~ #corner,
-  #header-panel.is-open ~ #corner {
+  :is(#header-panel, #talk).is-open ~ #corner {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1414,6 +1414,7 @@
 
   /* Edge to edge, no border or shadow; safe areas become padding. The
      sidebar's foot clears the home indicator itself (sidebar.css). */
+  #talk,
   #sidebar,
   #header-panel {
     inset: 0;
@@ -1430,7 +1431,7 @@
                 border-color var(--dur-fast) var(--ease),
                 box-shadow var(--dur-fast) var(--ease);
   }
-  #header-panel { padding-bottom: env(safe-area-inset-bottom); }
+  #header-panel, #talk { padding-bottom: env(safe-area-inset-bottom); }
 
   /* While a slider is dragged, all but its row dissolves so the board shows;
      the track does not move. createMobileSliderFocus() (ui/sidebar.ts) asks the
@@ -1481,7 +1482,7 @@
 /* The full-screen panel's rows, and the menus they open, are the size of the
    phone's own Settings. The board's menus and the dialogs keep theirs. */
 @media (max-width: 600px) and (pointer: coarse) {
-  :is(#sidebar, #header-panel),
+  :is(#sidebar, #header-panel, #talk),
   :is(#sidebar, #header-panel).is-open ~ #ctx-menu {
     --row-h: 54px;
     --t-body: 17px;
@@ -1516,6 +1517,6 @@
   :is(#side-close, #header-close) { margin-top: 4px; }
   /* A side sheet gives up its inset for height. */
   @media not all and (max-width: 600px) {
-    #sidebar, #header-panel { top: 6px; bottom: 6px; }
+    #sidebar, #header-panel, #talk { top: 6px; bottom: 6px; }
   }
 }

@@ -457,8 +457,8 @@ initBoardTitle();
 // What people say on it, and to each other. Before whatever opens it to others.
 initComments(vp, revealInFeed);
 initTalk();
-// Other people on this board. After initMenu(), whose panel its list is.
-if (!isPatch && !notFound && !benchPage && !joinPage) initLiveHost(vp);
+// Other people on this board.
+if (!isPatch && !notFound && !benchPage && !joinPage) initLiveHost(vp, cmds.leaveTo);
 // Injected: ui sits above storage. Clear-everything dialog.
 setPrompt(ask);
 // Import confirmation. danger: false — opening a file is not destructive.

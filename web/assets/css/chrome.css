@@ -7,8 +7,8 @@
    transform: a transform hint becomes the containing block of the fixed
    children (#history-ctl on a phone). */
 #menu-btn, #mobile-header-edit-btn, #mobile-find-btn, #mobile-board-header,
-#drawer-dock, #corner, #people, #chat-btn, #toolbar, #pen-bar, #board-path,
-#timeline-strip, #nowplaying, #tour, #sidebar, #header-panel {
+#drawer-dock, #corner, #people, #toolbar, #pen-bar, #board-path,
+#timeline-strip, #nowplaying, #tour, #sidebar, #header-panel, #talk {
   will-change: opacity;
 }
 
@@ -166,7 +166,7 @@
 #sidebar.is-open ~ #toolbar {
   --tb-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
 }
-#header-panel.is-open ~ #toolbar {
+:is(#header-panel, #talk).is-open ~ #toolbar {
   --tb-right: calc(calc(var(--panel-inset) + env(safe-area-inset-right)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
 }
 
@@ -243,7 +243,7 @@
 /* On a phone the panel is the screen, so the bar goes. The visibility delay
    takes it out of the tab order only once the fade is done. */
 @media (max-width: 700px) {
-  :is(#sidebar, #header-panel).is-open ~ #toolbar {
+  :is(#sidebar, #header-panel, #talk).is-open ~ #toolbar {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -525,8 +525,8 @@
   --foot-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left))
                     + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
-/* The masthead panel is the same object from the other side. */
-#header-panel.is-open ~ #nowplaying {
+/* The masthead panel and the chat are the same object from the other side. */
+:is(#header-panel, #talk).is-open ~ #nowplaying {
   --foot-right: calc(calc(var(--panel-inset) + env(safe-area-inset-right))
                      + min(var(--sidebar-w), 100vw - 28px) + var(--foot-gap));
 }
@@ -723,7 +723,7 @@
   left: calc(calc(var(--panel-inset) + env(safe-area-inset-left))
              + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
 }
-#header-panel.is-open ~ #tour {
+:is(#header-panel, #talk).is-open ~ #tour {
   right: calc(calc(var(--panel-inset) + env(safe-area-inset-right))
               + min(var(--sidebar-w), 100vw - 28px) + var(--tour-gap));
 }
@@ -807,8 +807,7 @@
 :root.is-idle #mobile-find-btn,
 :root.is-idle #drawer-dock,
 :root.is-idle #corner,
-:root.is-idle #people,
-:root.is-idle #chat-btn:has(span:empty),
+:root.is-idle #people:not(.has-news),
 :root.is-idle #toolbar,
 /* The Timeline too, except while Play runs: the board is held still as it goes
    (canvas.css, #viewport). */
@@ -830,6 +829,7 @@
   #mobile-find-btn,
   #sidebar,
   #header-panel,
+  #talk,
   #drawer-dock,
   #corner,
   #toolbar,
@@ -897,7 +897,7 @@
 
 /* The panels and player are invisible on a tour, so undo the bar's dodges. */
 :root.is-touring #sidebar.is-open ~ #tour { left: calc(16px + env(safe-area-inset-left)); }
-:root.is-touring #header-panel.is-open ~ #tour { right: calc(16px + env(safe-area-inset-right)); }
+:root.is-touring :is(#header-panel, #talk).is-open ~ #tour { right: calc(16px + env(safe-area-inset-right)); }
 :root.is-touring #nowplaying:not([hidden]) ~ #tour {
   bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
 }

@@ -102,7 +102,7 @@ export function openModal(
 
 /** The rows on show in the Cloud box or the Collaborate box. */
 export const rowsOf = (box: HTMLElement) =>
-  [...box.querySelectorAll<HTMLElement>('.rows :is(button, .check, .ctx-person)')].filter(n => n.getClientRects().length);
+  [...box.querySelectorAll<HTMLElement>('.rows :is(button, .check)')].filter(n => n.getClientRects().length);
 
 /** One of those from the size it had to the one it has now, as the export box grows
  *  (grow(), ui/export-options.ts): the flowers go ahead, the new rows come last. */

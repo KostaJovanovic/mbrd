@@ -29,11 +29,14 @@ import { isDesktop } from '../platform/platform.ts';
 import { ask } from './dialog.ts';
 import type { AskOptions } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
+import { openCollabBox, paintCollabBox } from './collab-box.ts';
 import { guestNever } from './guest-rows.ts';
-import { NAME_PREF } from './live-host.ts';
+import { chatTile, goTo, NAME_PREF } from './live-host.ts';
 import { canSend, takeCopy } from './live-copy.ts';
-import { initPeople } from './live-people.ts';
+import { initPeople, paintPeople } from './live-people.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
+import { justDismissed, openAnchored } from './menu.ts';
+import { shutEditor } from './viewer.ts';
 
 const ME_PREF = 'mbrd.live-me', JOINED_PREF = 'mbrd.live-joined';
 
@@ -97,7 +100,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
     store(NAME_PREF, name);
   }
 
-  const people = initPeople(), pointers = initPointers(vp);
+  const pointers = initPointers(vp);
 
   // One box from the knock to the board, whose words change as things move on.
   let box: AbortController | null = null;
@@ -124,17 +127,33 @@ export async function startGuest(vp: Viewport): Promise<void> {
   let myself: Person[] = [];
   setCommentsHeard(() => up);
   setMine(() => myself[0]);
+  let everybody: Person[] = [], whereAgain = () => {};
   const paint = (list: Person[], me: string) => {
+    everybody = list;
     pointers.people(list, me);
-    people.paint(list, { foot: () => [
-      { label: 'Keep a copy', icon: 'i-save', sub: [
-        { label: 'Save', icon: 'i-save', action: () => { void takeCopy(guest, 'save'); } },
-        { label: 'Duplicate', icon: 'i-duplicate', action: () => { void takeCopy(guest, 'duplicate'); } },
-        { label: 'Export .mbrd', icon: 'i-download', action: () => { void takeCopy(guest, 'export'); } },
-        { label: 'Send file', icon: 'i-share', hidden: !canSend(), action: () => { void takeCopy(guest, 'share'); } },
-      ] },
-      { label: 'Leave', icon: 'i-log-out', action: () => { guest.stop(); leave(); } }] });
+    paintPeople({ count: list.length });
+    whereAgain();
+    paintCollabBox();
   };
+  const copies = (btn: HTMLElement) => {
+    if (justDismissed(btn)) return;
+    openAnchored(btn.getBoundingClientRect(), [
+      { label: 'Save', icon: 'i-save', action: () => { void takeCopy(guest, 'save'); } },
+      { label: 'Duplicate', icon: 'i-duplicate', action: () => { void takeCopy(guest, 'duplicate'); } },
+      { label: 'Export .mbrd', icon: 'i-download', action: () => { void takeCopy(guest, 'export'); } },
+      { label: 'Send file', icon: 'i-share', hidden: !canSend(), action: () => { void takeCopy(guest, 'share'); } },
+    ], { label: 'Keep a copy', focus: true, owner: btn });
+  };
+  initPeople(() => { void openCollabBox(() => ({
+    people: everybody,
+    can: p => (p.id === myself[0]?.id ? [] : goTo(p, () => {
+      flushNoteEdit();
+      void guest.go(p.at);
+      pointers.find(p.id);
+    })),
+    tiles: [{ label: 'Keep a copy', icon: 'i-save', action: copies }, chatTile()],
+    foot: { label: 'Leave', icon: 'i-log-out', action: () => { guest.stop(); leave(); } },
+  })); });
 
   // While the line is down an edit would reach nobody, and be gone when it is back.
   let edits = false, up = false;
@@ -168,7 +187,21 @@ export async function startGuest(vp: Viewport): Promise<void> {
       else if (boardPath().join() === view.path) vp.setView(view.pan, view.zoom);
       settleHistory();
     },
-    role(role, by) { edits = role === 'edit'; setMe(by); allow(); },
+    async role(role, by) {
+      const was = edits;
+      setMe(by);
+      // Theirs now, or no longer, while they are on the board: what is being written is put down first.
+      if (up && was && role !== 'edit') {
+        edits = false;
+        flushNoteEdit();
+        await shutEditor();
+        // Given back in the meantime.
+        if (edits) return;
+      }
+      edits = role === 'edit';
+      allow();
+      if (up && was !== edits) toast(edits ? 'You can edit now' : 'You can only look now');
+    },
     link(room, key) {
       // Not location.hash, which would load the page again.
       history.replaceState(null, '', `${homePath()}#join=${room}.${key}`);
@@ -203,7 +236,7 @@ export async function startGuest(vp: Viewport): Promise<void> {
   let settled = 0;
   vp.onChange(() => { clearTimeout(settled); settled = window.setTimeout(() => { view = seeing(); }, 200); });
 
-  sendPointer(vp, guest.point);
+  whereAgain = sendPointer(vp, guest.point).again;
   filesInUse(vp, guest);
   addEventListener('pagehide', () => guest.stop());
 }

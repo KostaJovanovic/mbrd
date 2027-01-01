@@ -101,7 +101,7 @@
 /* Sheets that slide in from an edge; each gives its side, size and off-screen
    transform (22px past, to clear the shadow). A plain list, not :is(), so the
    class-named windows do not gain id strength. */
-#sidebar, #header-panel, #drawer-window, .sticker-window, .player-window {
+#sidebar, #header-panel, #talk, #drawer-window, .sticker-window, .player-window {
   position: fixed;
   display: flex;
   flex-direction: column;
@@ -115,7 +115,7 @@
               opacity var(--dur-fast) var(--ease),
               visibility 0s linear var(--dur-base);
 }
-#sidebar.is-open, #header-panel.is-open, #drawer-window.is-open,
+#sidebar.is-open, #header-panel.is-open, #talk.is-open, #drawer-window.is-open,
 .sticker-window.is-open, .player-window.is-open {
   transform: none;
   opacity: 1;
@@ -136,13 +136,15 @@
 /* Clips the panels' shadow at the Timeline's top edge, or it darkens the
    strip. */
 #sidebar,
-#header-panel {
+#header-panel,
+#talk {
   clip-path: inset(-100vmax -100vmax
     calc(-1 * (var(--panel-inset) + max(0px, env(safe-area-inset-bottom) - var(--dock)))) -100vmax);
 }
 
-/* #sidebar's twin from the right. */
-#header-panel {
+/* #sidebar's twins from the right. */
+#header-panel,
+#talk {
   z-index: var(--z-overlay);
   top: calc(var(--panel-inset) + env(safe-area-inset-top));
   bottom: calc(var(--panel-inset) + max(env(safe-area-inset-bottom), var(--dock)));
@@ -151,8 +153,7 @@
   transform: translateX(calc(100% + 22px));
 }
 /* The pen hides under the panel it opened, and Find beside it goes too. */
-#header-panel.is-open ~ #mobile-header-edit-btn,
-#header-panel.is-open ~ #mobile-find-btn { opacity: 0; pointer-events: none; }
+:is(#header-panel, #talk).is-open ~ :is(#mobile-header-edit-btn, #mobile-find-btn) { opacity: 0; pointer-events: none; }
 
 /* No selection in panels, so new schema rows need nothing; inputs below. */
 #sidebar,

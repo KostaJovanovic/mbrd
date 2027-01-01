@@ -2,7 +2,7 @@
 // another board is opened or the page is closed. The connection and the rules
 // are live/host.ts's; here are the questions, the list and the links.
 
-import { bus, levelSwap, notUsersBoard, setTogether } from '../state.ts';
+import { board, boardPath, bus, enterBoard, levelSwap, notUsersBoard, setTogether } from '../state.ts';
 import { toast } from '../notify.ts';
 import { reportCaught } from '../errors.ts';
 import { homePath } from '../page.ts';
@@ -13,19 +13,23 @@ import { copyText, el, formatBytes } from '../util.ts';
 import { answerCode, findCode, readCode, showCode, tidyCode } from '../live/code.ts';
 import { readKeys, startHost } from '../live/host.ts';
 import type { Hosting, Keys } from '../live/host.ts';
+import { doorOf } from '../live/levels.ts';
 import { canMeet } from '../live/meet.ts';
 import { cleanName, NAME_MAX, PEOPLE_COLORS } from '../live/protocol.ts';
+import type { Person } from '../live/protocol.ts';
 import { flushNoteEdit } from '../canvas/notes.ts';
 import { noteDraft } from '../import/drop.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { setWriter } from '../comments.ts';
 import { closeCollabBox, openCollabBox, paintCollabBox } from './collab-box.ts';
+import type { CollabView } from './collab-box.ts';
+import type { Act } from './collab-orbit.ts';
 import { ask } from './dialog.ts';
 import { syncFonts } from './fonts.ts';
 import { initDoor } from './live-door.ts';
 import type { Asking } from './live-door.ts';
-import { initPeople } from './live-people.ts';
-import { hearChat, setChat, setMine } from './talk.ts';
+import { initPeople, paintPeople } from './live-people.ts';
+import { chatUnread, closeTalk, hearChat, openTalk, setChat, setMine, talkOpen } from './talk.ts';
 import { initPointers, sendPointer } from './live-pointers.ts';
 import { flushEditor } from './viewer.ts';
 
@@ -39,9 +43,12 @@ const site = () => (isDesktop() ? 'https://mbrd.app/' : location.origin + homePa
 let hosting: Hosting | null = null;
 let starting = false;
 let vp: Viewport;
-let people: ReturnType<typeof initPeople>;
 let door: ReturnType<typeof initDoor>;
 let pointers: ReturnType<typeof initPointers>;
+/** Out to one of the boards above this one (commands/boards.ts). */
+let leaveTo: (level: number) => Promise<void>;
+/** Says again where this person is, for whoever has just come. */
+let whereAgain = () => {};
 let quiet = () => {};
 /** The board it is, for one that is opened again. */
 let boardId = '';
@@ -49,9 +56,10 @@ let boardId = '';
 export const isHosting = () => !!hosting;
 export const canHost = () => canMeet() && !notUsersBoard();
 
-export function initLiveHost(viewport: Viewport) {
+export function initLiveHost(viewport: Viewport, leave: typeof leaveTo) {
   vp = viewport;
-  people = initPeople();
+  leaveTo = leave;
+  initPeople(openCollaborate);
   door = initDoor(el('live-side')!);
   pointers = initPointers(vp);
   setWriter(cleanName(readPref(NAME_PREF)), PEOPLE_COLORS[0]);
@@ -142,11 +150,56 @@ async function removeAsked(from: Hosting, id: string) {
 
 /** Collaborate in the sidebar: host or join, and while hosting who is here and the links. */
 export function openCollaborate() {
-  if (!canHost()) return;
-  void openCollabBox(() => (hosting ? people.entries() : [
+  if (canHost()) void openCollabBox(() => (hosting ? hostView(hosting) : aloneView()));
+}
+
+const aloneView = (): CollabView => ({
+  people: [{ id: 'host', name: cleanName(readPref(NAME_PREF)) || 'You', color: PEOPLE_COLORS[0], role: 'host', at: '', where: '' }],
+  can: () => [],
+  tiles: [
     { label: 'Host this board', icon: 'i-people', action: () => { void toggleHosting(); } },
     { label: 'Join with a code', icon: 'i-keyboard', action: () => { closeCollabBox(); void joinWithCode(); } },
-  ]));
+  ],
+});
+
+const hostView = (here: Hosting): CollabView => ({
+  people: here.people(),
+  can: p => (p.role === 'host' ? [] : [
+    ...goTo(p, () => { void visit(here, p); }),
+    p.role === 'look' ? { label: 'Make editor', icon: 'i-pen', action: () => here.setRole(p.id, 'edit') }
+      : { label: 'Make viewer', icon: 'i-eye', action: () => here.setRole(p.id, 'look') },
+    { label: 'Remove', icon: 'i-close', action: () => { void removeAsked(here, p.id); } },
+  ]),
+  ...(code ? { code: { text: showCode(code.code), copy: () => { void copyCode(); } } } : null),
+  tiles: [
+    { label: 'Link to edit', icon: 'i-pen', action: () => { void copyLink(here, 'edit'); } },
+    { label: 'Link to look', icon: 'i-eye', action: () => { void copyLink(here, 'look'); } },
+    { label: 'New link', icon: 'i-reload', action: () => { void newLink(here); } },
+    chatTile(),
+  ],
+  foot: { label: 'Stop hosting', icon: 'i-power', action: () => { void stopPressed(); } },
+});
+
+/** Go to somebody, but in the Feed, which shows no place on a board. For a guest as well. */
+export const goTo = (p: Person, go: () => void): Act[] => (board.layoutMode === 'mobile' ? []
+  : [{ label: 'Go to', icon: 'i-zoom-to', action: () => { closeCollabBox(); go(); } }]);
+
+export const chatTile = (): CollabView['tiles'][number] => ({
+  label: 'Chat', icon: 'i-chat', on: talkOpen(), news: chatUnread(),
+  action: () => { if (talkOpen()) closeTalk(); else { closeCollabBox(); openTalk('chat'); } },
+});
+
+/** To where somebody is, in whichever board of the file that is. */
+async function visit(from: Hosting, { id, at }: Person) {
+  const path: string[] = [];
+  for (let to = at; to && !path.includes(to); to = doorOf(to)?.at ?? '') path.unshift(to);
+  const now = boardPath();
+  let same = 0;
+  while (same < now.length && now[same] === path[same]) same++;
+  if (now.length > same) await leaveTo(same);
+  flushNoteEdit();
+  for (const to of path.slice(same)) if (!enterBoard(to)) break;
+  if (hosting === from && (boardPath().pop() ?? '') === at) pointers.find(id);
 }
 
 /** Host this board, and `mbrd.cmds.host()`. */
@@ -184,11 +237,12 @@ async function begin() {
   });
   const mine = hosting;
   freshCode(mine);
-  const still = sendPointer(vp, mine.point), awake = stayAwake();
+  const pointing = sendPointer(vp, mine.point), awake = stayAwake();
+  whereAgain = pointing.again;
   // Not in the apps, where it would keep the window from closing and say nothing:
   // the desktop's shell asks (mayLeave() in desktop/main.ts).
   if (!isDesktop()) addEventListener('beforeunload', guardClose);
-  quiet = () => { still(); awake(); removeEventListener('beforeunload', guardClose); };
+  quiet = () => { pointing.stop(); whereAgain = () => {}; awake(); removeEventListener('beforeunload', guardClose); };
   setTogether(true);
   setWriter(name, mine.me.color);
   setMine(() => mine.me);
@@ -214,22 +268,11 @@ function stopHosting(why = '') {
 }
 
 function paint() {
-  door.paint(asking);
-  if (!hosting) { people.paint([], null); pointers.people([], ''); paintCollabBox(); return; }
-  const here = hosting, list = here.people();
-  pointers.people(list, here.me.id);
-  people.paint(list, {
-    remove: id => { void removeAsked(here, id); },
-    foot: () => [
-      ...(code ? [{ label: `Code ${showCode(code.code)}`, icon: 'i-keyboard', action: () => { void copyCode(); } }] : []),
-      { label: 'Copy link to edit', icon: 'i-pen', action: () => { void copyLink(here, 'edit'); } },
-      { label: 'Copy link to look', icon: 'i-eye', action: () => { void copyLink(here, 'look'); } },
-      { label: 'New link', icon: 'i-reload', action: () => { void newLink(here); } },
-      { sep: true },
-      { label: 'Stop hosting', icon: 'i-power', action: () => { void stopPressed(); } },
-    ],
-  });
-  paintCollabBox();
+  const list = hosting?.people() ?? [];
+  pointers.people(list, hosting?.me.id ?? '');
+  paintPeople({ count: list.length, waiting: asking.length });
+  whereAgain();
+  paintCollabBox(() => door.paint(asking, hosting?.full()));
 }
 
 async function copyLink(from: Hosting, role: 'edit' | 'look') {

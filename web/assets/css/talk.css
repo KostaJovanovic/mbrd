@@ -40,7 +40,7 @@
 .comment-mark:is(.is-open, :focus-visible) { outline: 2px solid var(--select); outline-offset: 1px; }
 :root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit, .is-joining) #comment-marks { display: none; }
 
-/* ── The two panels ── made as the menus are. */
+/* ── One conversation ── made as the menus are. */
 .talk-panel {
   display: flex;
   box-sizing: border-box;
@@ -66,27 +66,24 @@
   left: 0;
   max-height: min(420px, calc(100dvh - 24px));
 }
-#talk { animation: rise-plain var(--dur-base) var(--ease); flex: 0 1 auto; min-height: 0; max-height: min(560px, 100%); }
 
-/* The head is every sheet's (.sheet-head, sidebar.css). */
+/* ── The chat and every comment ── the masthead panel's twin (sidebar.css). */
+#talk { font-size: var(--t-body); }
+#talk .talk-head { align-items: center; padding: 12px 14px 8px 16px; }
+.talk-tabs { display: flex; flex: 1; gap: 12px; min-width: 0; }
+.talk-tabs .side-tab[hidden] { display: none; }
+#talk > .msgs, #talk > .talk-all { flex: 1 1 auto; }
+/* The newest beside the field, however few they are. */
+#talk > .msgs::before { display: block; flex: 1; content: ""; }
+#talk > .msgs:not([hidden]) { display: flex; flex-direction: column; }
+#talk > .talk-empty:not([hidden]) { flex: 1; }
+
+/* The head of the conversation is every sheet's (.sheet-head, sidebar.css). */
 .talk-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk-head h2[hidden] { display: none; }
 .talk-head .sheet-btn[hidden] { display: none; }
 .talk-head .sheet-btn[aria-pressed="true"] { color: var(--ink); background: var(--paper-3); }
-.talk-tabs { display: flex; flex: 1; gap: 4px; margin-left: -8px; }
-.talk-tabs[hidden] { display: none; }
-.talk-tabs button {
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--row-r);
-  background: none;
-  color: var(--ink-3);
-  font: inherit;
-  cursor: pointer;
-}
-.talk-tabs button[aria-selected="true"] { color: var(--ink); background: var(--paper-3); }
-@media (hover: hover) { .talk-tabs button:not([aria-selected="true"]):hover { background: var(--paper-2); } }
-.talk-tabs button:focus-visible, .talk-row:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: -2px; }
+.talk-row:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: -2px; }
 .talk-empty { margin: 0; padding: 4px 18px 14px; color: var(--ink-3); }
 .talk-empty[hidden] { display: none; }
 
@@ -196,50 +193,7 @@
 .talk-row small { color: var(--ink-3); font-size: var(--t-small); }
 .talk-all h3 ~ .talk-row { opacity: 0.6; }
 
-/* ── The chat's button, in the corner beside the circles ── */
-#chat-btn {
-  position: fixed;
-  z-index: var(--z-chrome);
-  top: var(--people-y);
-  right: var(--people-x);
-  display: none;
-  box-sizing: border-box;
-  place-items: center;
-  width: var(--chrome-button-w);
-  height: var(--chrome-button-h);
-  padding: 0;
-  border: var(--hairline) solid var(--panel-edge);
-  border-radius: var(--leaf);
-  background: var(--paper-card);
-  box-shadow: var(--shadow-1);
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
-}
-:root.has-chat #chat-btn { display: grid; }
-#chat-btn .ico { transition: transform var(--dur-base) var(--ease-back); }
-@media (hover: hover) {
-  #chat-btn:hover { background: var(--paper-2); color: var(--ink); }
-  #chat-btn:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
-}
-#chat-btn:active { background: var(--paper-3); }
-#chat-btn span {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font: 600 var(--t-tiny)/18px var(--font-body);
-  text-align: center;
-}
-#chat-btn span:empty { display: none; }
-
-/* On a phone both are along the foot, over the keyboard. */
+/* On a phone a conversation is along the foot, over the keyboard. */
 @media (max-width: 700px) {
   .talk-panel {
     position: fixed;
@@ -253,6 +207,9 @@
     font-size: 16px;
   }
   #comment-box { top: auto; left: calc(8px + env(safe-area-inset-left)); max-height: 50dvh; }
-  #talk { max-height: 60dvh; }
   .talk-head .sheet-btn { width: 44px; height: 44px; }
+}
+/* There the chat is the whole screen (mobile.css), down to the keyboard. */
+@media (max-width: 600px) {
+  #talk { bottom: var(--keys, 0px); }
 }

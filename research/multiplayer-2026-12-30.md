@@ -47,10 +47,12 @@ truth. Guests connect straight to it (WebRTC, the browsers' own peer-to-peer lin
 ## What it feels like
 
 **Owner:** starts hosting from Collaborate in the side menu and gets a link and a code. Collaborate
-opens a pop-up of its own (since 2027-01-01), which then shows who is here, with Remove beside each
-name, and New link, which ends the old one; the circles at the top right open the same as a menu. When somebody asks to come in, a small card of its own appears
-under the circles, with Allow and Deny for each, and folds to one line. The maintainer decided this on
-2026-12-30, after trying it all in one menu at the top right; the pictures below are older.
+is a pop-up of its own, with everybody going round the title card. Over a person there are Go to,
+Make viewer or Make editor, and Remove. Under them are the code, the links, New link, which ends the
+old one, and Chat, which opens a panel at the right. One button at the top right, with how many are
+here, opens the same pop-up. Who asks to come in is listed in it, or in a small card under the button
+while it is closed, with Allow and Deny for each. The maintainer decided this on 2027-01-01
+(`collaborate-orbit-2027-01-01/` has the mock-ups); the pictures below are older.
 
 **Guest:** opens the link, types a name, waits in the same pop-up until the owner answers, and
 sees the board. Cards come first, then small
@@ -64,8 +66,8 @@ and says it is waiting for the host. It picks up by itself when the host is back
 [the guest's pop-up](multiplayer-2026-12-30/together-join.webp),
 [all of it on a phone](multiplayer-2026-12-30/together-phone.webp).
 
-- The people are circles at the top right while hosting. Pressing them opens the list. Before that
-  there is nothing there: Collaborate in the side menu has Host this board and Join with a code.
+- The top right has one button while hosting, and nothing before that: Collaborate in the side menu
+  has Host this board and Join with a code.
 - A mouse is an arrow with the name, at the angle of Posy's Cursor, which the maintainer uses: the
   left edge straight up and down, the right one at 45°. A finger is a ring with the name, only while it touches.
 - What somebody has selected gets an outline in their colour.

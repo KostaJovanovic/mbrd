@@ -401,6 +401,23 @@
   </div>
 </aside>
 
+<!-- The chat and every comment, where the masthead's panel is. Up here for the
+     same `~` as that one. Filled by ui/talk.ts. -->
+<aside id="talk" aria-hidden="true">
+  <header class="side-head talk-head">
+    <div class="talk-tabs" role="tablist">
+      <button type="button" class="side-tab" role="tab" data-talk="chat">Chat</button>
+      <button type="button" class="side-tab" role="tab" data-talk="comments">Comments</button>
+    </div>
+    <button type="button" class="sheet-btn talk-eye" hidden>
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-eye"/></svg>
+    </button>
+    <button type="button" class="sheet-btn sheet-close" aria-label="Close" title="Close  Esc">
+      <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
+    </button>
+  </header>
+</aside>
+
 <button id="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">
   <span></span><span></span><span></span>
 </button>
@@ -581,11 +598,10 @@
      board inside another is open (ui/board-path.ts). Filled by script. -->
 <nav id="board-path" aria-label="Boards above this one" hidden></nav>
 
-<!-- Everything about other people: hosts the board, then a circle for each person
-     on it, which open the list. Filled by script (ui/live-people.ts). -->
-<button type="button" id="people" hidden></button>
-<!-- Under the circles: whoever waits to come in, then the chat and the comments
-     (ui/live-door.ts, ui/talk.ts). -->
+<!-- How many people are on the board, while it is open to others: opens the
+     Collaborate box. Filled by script (ui/live-people.ts). -->
+<button type="button" id="people" aria-haspopup="dialog" hidden></button>
+<!-- Under it: whoever waits to come in, while that box is shut (ui/live-door.ts). -->
 <div id="live-side"></div>
 
 <!-- Timeline, docked along the foot on every width (ui/timeline-view.ts). The
@@ -840,22 +856,18 @@
   </div>
 </dialog>
 
-<!-- Collaborate: host this board or join one, and while hosting who is here, the
-     code and the links. Filled by ui/collab-box.ts. -->
+<!-- Collaborate: the title card and whoever is here round it, who waits to come in,
+     and what there is to press. Filled by ui/collab-box.ts and ui/live-door.ts. -->
 <dialog id="collab-box" aria-labelledby="collab-title">
-  <div class="credits-page">
-  <div class="credits-flora" aria-hidden="true">
-    <img src="assets/img/wallpaper/pink-5-1.avif" alt="" loading="lazy" decoding="async">
-    <img src="assets/img/wallpaper/yellow-1-2.avif" alt="" loading="lazy" decoding="async">
-  </div>
   <header class="sheet-head">
     <h2 id="collab-title" class="sheet-title">Collaborate</h2>
     <button type="button" id="collab-close" class="sheet-btn sheet-close" aria-label="Close" title="Close  Esc">
       <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-close"/></svg>
     </button>
   </header>
+  <div id="collab-stage"></div>
+  <div id="collab-door"></div>
   <div id="collab-rows" class="rows"></div>
-  </div>
 </dialog>
 
 <!-- Colour picker. Separate from #ask — a colour needs a plane + hue, not one

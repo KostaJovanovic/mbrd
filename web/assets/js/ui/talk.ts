@@ -1,17 +1,20 @@
-// The panel under the circles: the chat, while the board is open to others, and
-// the list of every comment on it. Alone it is the list by itself, opened from
-// the right-click menu. The chat is the owner's machine's to keep, and nobody's
-// board holds any of it.
+// The chat, while the board is open to others, and the list of every comment on it:
+// a panel from the right edge, where the masthead's is (#talk in index.html). Opened
+// from the Collaborate box, or by itself from the right-click menu. The chat is the
+// owner's machine's to keep, and nobody's board holds any of it.
 
 import { board, bus } from '../state.ts';
 import { onBoard } from '../comments.ts';
 import type { Thread } from '../comment-model.ts';
 import type { Line } from '../live/protocol.ts';
-import { animMs, el, icon, markClosed, uid, wasClosed } from '../util.ts';
+import { el, markClosed, uid, wasClosed } from '../util.ts';
 import { toast } from '../notify.ts';
+import { paintCollabBox } from './collab-box.ts';
+import { paintPeople } from './live-people.ts';
 import { circle } from './menu.ts';
 import { commentsShown, goToComment, nameOf, setCloseList, showComments, topicOf } from './comments.ts';
 import { messageField, messageList, overKeys } from './messages.ts';
+import { panelHidden, panelShown, registerPanel } from './panel-stack.ts';
 import { onNarrowScreen } from '../canvas/viewport.ts';
 
 type Tab = 'chat' | 'comments';
@@ -24,18 +27,21 @@ let ui: ReturnType<typeof make>;
 export function initTalk() {
   ui = make();
   setCloseList(closeTalk);
+  registerPanel('talk', () => openTalk(tab), closeTalk);
   bus.on('comments', () => { if (shown) ui.paint(); });
   for (const evt of ['items', 'board:load'] as const) bus.on(evt, () => { if (shown && tab === 'comments') ui.paint(); });
+  // Another board forgets which panel is up (ui/playlist.ts), and this one stays.
+  bus.on('board:load', () => queueMicrotask(() => { if (shown) panelShown('talk'); }));
 }
+
+export const talkOpen = () => shown;
+export const chatUnread = () => unread;
 
 /** The board is open to others from here on; null when it no longer is. */
 export function setChat(id: string, send: typeof say) {
   me = id;
-  // Its button opens the chat first, once there is one.
-  if (!shown && !!send !== !!say) tab = send ? 'chat' : 'comments';
   say = send;
   if (!send) { lines = []; unread = 0; if (shown && tab === 'chat') closeTalk(); }
-  document.documentElement.classList.toggle('has-chat', !!send);
   ui.paint();
 }
 
@@ -53,54 +59,29 @@ export function hearChat(more: readonly Line[]) {
 export function openTalk(which: Tab) {
   tab = which === 'chat' && !say ? 'comments' : which;
   if (tab === 'chat') unread = 0;
+  if (!shown) panelShown('talk');
   shown = true;
   ui.show(true);
   ui.paint();
-  if (tab === 'chat' && !onNarrowScreen()) ui.field.focus();
+  // Once it is in sight, as nothing hidden takes the focus.
+  if (tab === 'chat' && !onNarrowScreen()) requestAnimationFrame(() => { if (shown) ui.field.focus(); });
 }
 
 export function closeTalk() {
   if (!shown) return;
   shown = false;
   ui.show(false);
+  ui.paint();
+  panelHidden('talk');
 }
 
 function make() {
-  const btn = document.createElement('button'), count = document.createElement('span');
-  btn.type = 'button';
-  btn.id = 'chat-btn';
-  btn.append(icon('i-chat'), count);
-  btn.addEventListener('click', () => { if (shown) closeTalk(); else openTalk(unread || lines.length ? 'chat' : tab); });
-
-  const node = document.createElement('section'), head = document.createElement('header'), tabs = document.createElement('div');
-  node.id = 'talk';
-  node.className = 'talk-panel';
-  node.hidden = true;
-  head.className = 'sheet-head talk-head';
-  tabs.className = 'talk-tabs';
-  tabs.setAttribute('role', 'tablist');
-  const title = document.createElement('h2');
-  title.className = 'sheet-title';
-  title.textContent = 'Comments';
-  const pick = (['chat', 'comments'] as const).map(which => {
-    const one = document.createElement('button');
-    one.type = 'button';
-    one.setAttribute('role', 'tab');
-    one.textContent = which === 'chat' ? 'Chat' : 'Comments';
-    one.addEventListener('click', () => openTalk(which));
-    tabs.append(one);
-    return [which, one] as const;
-  });
-  const eye = document.createElement('button'), shut = document.createElement('button');
-  eye.type = shut.type = 'button';
-  eye.className = 'sheet-btn';
-  eye.append(icon('i-eye'));
+  // All of it is in index.html.
+  const node = el('talk')!, eye = node.querySelector<HTMLButtonElement>('.talk-eye')!;
+  const pick = [...node.querySelectorAll<HTMLButtonElement>('[data-talk]')].map(one => [one.dataset.talk === 'chat' ? 'chat' : 'comments', one] as const);
+  for (const [which, one] of pick) one.addEventListener('click', () => openTalk(which));
   eye.addEventListener('click', () => { showComments(!commentsShown()); ui.paint(); });
-  shut.className = 'sheet-btn sheet-close';
-  shut.setAttribute('aria-label', 'Close');
-  shut.append(icon('i-close'));
-  shut.addEventListener('click', closeTalk);
-  head.append(title, tabs, eye, shut);
+  node.querySelector('.sheet-close')?.addEventListener('click', closeTalk);
 
   const said = messageList(), empty = document.createElement('p'), all = document.createElement('div');
   empty.className = 'talk-empty';
@@ -112,11 +93,9 @@ function make() {
     hearChat([{ id, who: me, name, color, at: Date.now(), text }]);
     return true;
   });
-  node.append(head, empty, said.el, all, field.el);
+  node.append(empty, said.el, all, field.el);
   overKeys(node);
   addEventListener('keydown', e => { if (e.key === 'Escape' && shown && !wasClosed(e)) { markClosed(e); closeTalk(); } });
-  el('people')!.after(btn);
-  el('live-side')!.append(node);
 
   const entry = (t: Thread) => {
     const row = document.createElement('button'), body = document.createElement('div'), top = document.createElement('b'), text = document.createElement('p');
@@ -131,25 +110,23 @@ function make() {
     return row;
   };
 
-  let leaving = 0;
   return {
     field,
     show(yes: boolean) {
-      clearTimeout(leaving);
-      node.classList.toggle('is-going', !yes);
-      if (yes) node.hidden = false; else leaving = window.setTimeout(() => { node.hidden = true; }, animMs('--dur-fast'));
-      btn.setAttribute('aria-expanded', String(yes));
+      node.classList.toggle('is-open', yes);
+      node.setAttribute('aria-hidden', String(!yes));
     },
     paint() {
       const chat = tab === 'chat';
-      btn.setAttribute('aria-label', unread ? `Chat and comments, ${unread} new` : 'Chat and comments');
-      btn.title = 'Chat and comments';
-      count.textContent = unread > 99 ? '99+' : unread ? String(unread) : '';
+      paintPeople({ unread });
+      paintCollabBox();
       if (!shown) return;
       node.setAttribute('aria-label', chat ? 'Chat' : 'Comments');
-      title.hidden = !!say;
-      tabs.hidden = !say;
-      for (const [which, one] of pick) one.setAttribute('aria-selected', String(which === tab));
+      for (const [which, one] of pick) {
+        one.hidden = which === 'chat' && !say;
+        one.classList.toggle('is-on', which === tab);
+        one.setAttribute('aria-selected', String(which === tab));
+      }
       const threads = board.comments.filter(onBoard);
       eye.hidden = chat || !threads.length;
       eye.setAttribute('aria-pressed', String(commentsShown()));

@@ -154,6 +154,13 @@ export async function flushEditor(): Promise<void> {
   await flushTexts();
 }
 
+/** Nothing may be written here from now on: the open document is saved and shut. */
+export async function shutEditor(): Promise<void> {
+  if (!editing) return;
+  await flushEditor();
+  closeViewer(true);
+}
+
 /**
  * Leaving a document that was open to others too. The owner's machine puts it
  * on the card. Written here alone, it is this person's own edit after all: one

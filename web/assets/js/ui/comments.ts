@@ -172,7 +172,7 @@ function makeBox() {
   });
   node.append(head, list.el, field.el);
   overKeys(node);
-  // Under the circles in the file, over the board and its buttons (talk.css).
+  // Under the people's button in the file, over the board and its buttons (talk.css).
   el('people')!.after(node);
   shut.addEventListener('click', closeComment);
   // On the window: Android's Back sends one from nowhere in particular.
@@ -214,7 +214,7 @@ function makeBox() {
       if (onNarrowScreen()) { node.style.removeProperty('transform'); return; }
       const w = node.offsetWidth, h = node.offsetHeight;
       // Not under the panel of the chat, when that is open.
-      const side = el('talk')?.getBoundingClientRect(), room = side?.width ? side.left : innerWidth;
+      const side = el('talk'), room = side?.classList.contains('is-open') ? innerWidth - side.offsetWidth - EDGE : innerWidth;
       const left = x + 40 + w < room - EDGE ? x + 40 : x - w - EDGE;
       const top = Math.min(y - 34, vp.top + vp.el.clientHeight - h - EDGE);
       node.style.transform = `translate(${Math.round(Math.max(EDGE, Math.min(innerWidth - w - EDGE, left)))}px, ${Math.round(Math.max(EDGE, top))}px)`;

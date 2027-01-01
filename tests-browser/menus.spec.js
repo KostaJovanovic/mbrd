@@ -48,6 +48,7 @@ test('Collaborate opens a pop-up of its own, to host or to join', async ({ app, 
   await cmd(app, 'collaborate');
   const box = app.locator('#collab-box');
   await expect(box.locator('.cloud-tile')).toHaveText(['Host this board', 'Join with a code']);
+  await expect(box.locator('.orbit-one')).toHaveCount(1);
   await box.getByRole('button', { name: 'Join with a code' }).click();
   await expect(box).toBeHidden();
   await expect(app.locator('#ask-title')).toHaveText('Join with a code');

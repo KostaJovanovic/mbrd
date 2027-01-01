@@ -1,0 +1,90 @@
+.om-box, .om-box *, .om-side, .om-side *, .om-btn { box-sizing: border-box; margin: 0; }
+:is(.om-box, .om-side, .om-btn) button, .om-btn { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(.om-box, .om-side, .om-btn) .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.om-box { position: relative; width: 460px; max-width: 100%; padding: 16px 18px 12px; border: 1px solid var(--panel-edge); border-radius: var(--leaf); background: var(--paper-card); box-shadow: var(--shadow-2); color: var(--ink); font: 400 var(--t-body, 14px)/1.4 var(--font-body); }
+:is(.om-box, .om-side) header { display: flex; align-items: center; justify-content: space-between; }
+:is(.om-box, .om-side) h2 { font: 400 25px/1.2 var(--font-display); }
+.om-x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; color: var(--ink-2) !important; }
+.om-stage { position: relative; width: 424px; height: 326px; margin: 0 auto 6px; }
+.om-rings { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: .1 7; stroke-linecap: round; opacity: .55; }
+.om-card { position: absolute; z-index: 3; left: 50%; top: calc(50% - 2px); display: grid; place-items: center; width: 150px; height: 100px; padding: 8px; border-radius: 13px; background: var(--paper-card); box-shadow: inset 0 0 0 1px var(--item-border), var(--item-shadow); translate: -50% -50%; rotate: -1.5deg; text-align: center; }
+.om-card b { font: 700 21px/1.15 var(--font-display); text-wrap: balance; }
+.om-orbit .om-card { width: 138px; height: 92px; }
+.om-p { position: absolute; left: 0; top: 0; display: grid; justify-items: center; padding: 0 !important; transform-origin: 50% 50%; }
+.om-p > i, .om-door i, .om-side li > i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--live); color: #fff; font: 600 18px/1 var(--font-body); }
+.om-p > span { margin-top: 4px; padding: 1px 7px; border-radius: 6px; background: var(--live); color: #fff; font: 600 12px/1.45 var(--font-body); white-space: nowrap; }
+.om-orbit .om-p > span { background: none; color: var(--ink-2); padding: 0; margin-top: 3px; font-weight: 500; }
+/* A rim of the sheet, so two that pass each other stay apart. */
+.om-letters .om-card { z-index: 20; }
+.om-letters .om-stage { isolation: isolate; }
+.om-letters .om-p > :is(i, span) { box-shadow: 0 0 0 2px var(--paper-card); }
+.om-letters .om-rings g { opacity: calc(1 - var(--even, 0)); }
+.om-letters .om-even { opacity: var(--even, 0); }
+.om-letters .om-p > span { display: flex; align-items: center; gap: 4px; }
+.om-letters .om-p > span .ico { width: 12px; height: 12px; stroke-width: 1.7; }
+.om-who { position: absolute; z-index: 50; left: 0; top: 0; visibility: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 190px; padding: 6px; border: 1px solid var(--panel-edge); border-radius: 13px; background: var(--paper-card); box-shadow: var(--shadow-2); opacity: 0; transition: opacity .13s, visibility .13s; }
+.om-who.is-on { visibility: visible; opacity: 1; }
+.om-who button { display: grid; align-content: center; justify-items: center; gap: 6px; height: 62px; padding: 0; border-radius: 8px; background: var(--paper-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.om-who .ico { width: 20px; height: 20px; }
+@media (hover: hover) { .om-who button:hover { background: var(--paper-3); } }
+/* The one picked stays, the others step back. Paler, not see-through: the ring would show in them. */
+.om-letters .om-p > :is(i, span), .om-letters .om-card b { transition: background-color .24s cubic-bezier(.22, .9, .28, 1), opacity .24s cubic-bezier(.22, .9, .28, 1); }
+.om-letters .has-on .om-p:not(.is-on) > :is(i, span) { background-color: color-mix(in srgb, var(--live) 28%, var(--paper-card)); }
+.om-letters .has-on:has(.om-who.is-on) .om-card b { opacity: 0; }
+.om-garden .om-p img { width: 80px; height: 80px; object-fit: contain; }
+.om-garden .om-p > span { margin-top: -5px; z-index: 1; }
+.om-planets .om-p img { width: 58px; height: 58px; object-fit: contain; }
+:is(.om-garden, .om-planets) .om-p > i { display: none; }
+.om-planets .om-p > span { margin-top: -6px; z-index: 1; }
+.om-say { position: absolute; bottom: calc(100% + 4px); display: none; padding: 5px 10px; border: 1px solid var(--panel-edge); border-radius: 9px; background: var(--paper-card); box-shadow: var(--shadow-2); color: var(--ink); white-space: nowrap; }
+.om-say button { padding: 0 !important; }
+.om-p.is-picked .om-say { display: block; }
+.om-door { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 2px 0; }
+.om-door i { width: 28px; height: 28px; background: none; border: 1.5px dashed var(--ink-3); color: var(--ink-2); font-size: 13px; }
+.om-door span { flex: 1; }
+.om-door button { height: 32px; padding: 0 13px; border-radius: 8px; background: var(--paper-2); font-weight: 500; }
+.om-door .is-go { background: var(--accent); color: var(--accent-fg); }
+/* Three and a half rows: the half says that there are more. Two and a half in a low window. */
+.om-queue { margin-bottom: 10px; }
+.om-queue p { margin: 0 0 4px; color: var(--ink-2); }
+.om-queue p b { margin-left: 4px; color: var(--ink); font-weight: 600; }
+.om-queue > div { overflow: hidden auto; max-height: 138px; margin-right: -12px; padding-right: 12px; scrollbar-width: thin; scrollbar-color: var(--paper-3) transparent; }
+@media (max-height: 760px) { .om-queue > div { max-height: 98px; } }
+.om-queue .om-door { height: 40px; margin: 0; }
+.om-wait { width: 312px; padding: 12px 18px 4px; }
+.om-code { display: flex; align-items: center; gap: 10px; width: 100%; height: 54px; padding: 0 16px !important; border-radius: var(--leaf); background: var(--paper-2) !important; }
+.om-code small { color: var(--ink-3); font-size: 14px; }
+.om-code b { flex: 1; font: 600 24px/1 var(--font-body); letter-spacing: .06em; font-variant-numeric: tabular-nums; text-align: center; }
+.om-code .ico { color: var(--ink-3); }
+.om-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.om-tiles button { display: grid; align-content: center; justify-items: center; gap: 7px; height: 72px; padding: 0; border-radius: var(--leaf); background: var(--paper-2); font-size: 13px; font-weight: 500; }
+.om-tiles .ico { width: 22px; height: 22px; stroke-width: 1.15; }
+.om-tiles.is-two { grid-template-columns: 1fr 1fr; margin-bottom: 6px; }
+.om-tiles.is-two button { height: 84px; font-size: 14px; }
+.om-tiles button[aria-pressed="true"] { background: var(--ink); color: var(--paper-card); }
+.om-stop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 38px; margin-top: 6px !important; color: var(--ink-2) !important; }
+@media (hover: hover) { .om-tiles button:not([aria-pressed="true"]):hover, .om-code:hover { background: var(--paper-3) !important; } .om-stop:hover { color: var(--ink) !important; } }
+.om-btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 13px; border: 1px solid var(--panel-edge); border-radius: var(--leaf); background: var(--paper-card); box-shadow: var(--shadow-1); color: var(--ink); }
+.om-btn .ico { width: 18px; height: 18px; }
+.om-btn b { font: 600 14px/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.om-btn i { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border: 2px solid var(--paper-card); border-radius: 50%; background: var(--accent); }
+.om-side { display: flex; flex-direction: column; width: 322px; border: 1px solid var(--panel-edge); border-radius: var(--leaf); background: var(--paper-card); box-shadow: var(--shadow-2); color: var(--ink); font: 400 14px/1.4 var(--font-body); }
+.om-side header { padding: 16px 14px 6px 18px; }
+.om-two { display: flex; gap: 14px; }
+.om-two h2 + h2 { color: var(--ink-3); }
+.om-side ul { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 14px 18px; list-style: none; }
+.om-side li { display: flex; gap: 9px; }
+.om-side li > i { width: 26px; height: 26px; font-size: 12px; flex: none; }
+.om-side time { color: var(--ink-3); font-size: 12px; } .om-side li b { font-weight: 600; }
+.om-field { display: flex; align-items: center; margin: 0 14px 14px; padding: 4px 4px 4px 12px; border-radius: 9px; background: var(--paper-2); color: var(--ink-3); }
+.om-field span { flex: 1; } .om-field button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
+/* A finger: everything to press is at least 44px. The rest of a circle is an edge nobody sees. */
+@media (pointer: coarse) {
+  .om-x { width: 44px; height: 44px; margin-right: -10px !important; }
+  .om-door button, .om-stop, .om-btn { height: 44px; }
+  .om-queue .om-door { height: 50px; }
+  .om-queue > div { max-height: 175px; }
+  .om-letters .om-p::before { content: ""; position: absolute; inset: -5px -8px; }
+}
+@media (pointer: coarse) and (max-height: 860px) { .om-queue > div { max-height: 125px; } }
+@media (max-width: 480px) { .om-box:not(.om-letters) .om-stage { zoom: .8; } .om-letters .om-stage { width: 336px; } .om-letters .om-card { width: 124px; height: 84px; } .om-letters .om-card b { font-size: 18px; } .om-box { padding: 14px 14px 8px; } .om-tiles button { font-size: 12px; } }

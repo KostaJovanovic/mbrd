@@ -53,10 +53,11 @@ export type Keys = {
   look: string,
   edit: string,
   /** Who was let in, by their own id on this board; `by` is what their cards are
-   *  tagged with, `role` what they were let in for, null once removed. */
+   *  tagged with, `role` what they were let in for, null once removed. `set`: the owner
+   *  chose it since, and it holds whichever link they come by. */
   known: Known[],
 };
-type Known = { who: string, by: string, role: 'edit' | 'look' | null };
+type Known = { who: string, by: string, role: 'edit' | 'look' | null, set?: true };
 
 export const newKeys = (): Keys => ({ hosting: secret(), look: secret(), edit: secret(), known: [] });
 
@@ -64,7 +65,7 @@ export const newKeys = (): Keys => ({ hosting: secret(), look: secret(), edit: s
 export function readKeys(raw: unknown): Keys {
   const ok = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{22}$/.test(v);
   if (!isRecord(raw) || !ok(raw.hosting) || !ok(raw.look) || !ok(raw.edit)) return newKeys();
-  return { hosting: raw.hosting, look: raw.look, edit: raw.edit, known: (Array.isArray(raw.known) ? raw.known : []).flatMap((k: unknown): Known[] => (isRecord(k) && WHO.test(str(k.who)) && str(k.by) ? [{ who: str(k.who), by: str(k.by), role: k.role === 'edit' || k.role === 'look' ? k.role : null }] : [])) };
+  return { hosting: raw.hosting, look: raw.look, edit: raw.edit, known: (Array.isArray(raw.known) ? raw.known : []).flatMap((k: unknown): Known[] => (isRecord(k) && WHO.test(str(k.who)) && str(k.by) ? [{ who: str(k.who), by: str(k.by), role: k.role === 'edit' || k.role === 'look' ? k.role : null, ...(k.set === true ? { set: true as const } : null) }] : [])) };
 }
 
 export type HostEvents = {
@@ -98,6 +99,8 @@ type Guest = {
   from: string,
   key: string,
   role: 'edit' | 'look',
+  /** Made a viewer just now: what they did before they heard is still taken until then. */
+  until?: number,
   pairing?: Pairing, link?: Link, person?: Person,
   sent: Set<string>,
   /** The board they are in, and what they have picked there. */
@@ -128,6 +131,10 @@ function mayTalk(of: Purse): boolean {
   of.left -= 1;
   return true;
 }
+
+/** A change made before its maker heard that they may only look gets this long to arrive. */
+const LATE_MS = 2000;
+const mayEdit = (g: Guest) => g.role === 'edit' || Date.now() < (g.until ?? 0);
 
 /** After this many refusals a guest is not asked about again. */
 const REFUSALS = 2;
@@ -592,7 +599,14 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       case 'copy': if (mayTalk(g.trips)) g.link.say({ t: 'copy', doc: ownCopy() } satisfies HostSays); return;
       default: break;
     }
-    if (g.role !== 'edit') return;
+    if (!mayEdit(g)) {
+      // Later than that: it is undone on their screen, which would else keep it.
+      const at = str(said.at);
+      if (said.t !== 'edit' || g.until === undefined || !isLevel(at)) return;
+      const fix = truthOf(said.delta, seeIn(at), factsOf(at));
+      g.link.say({ t: 'ack', n: Number(said.n), at, ...(fix ? { fix } : null) } satisfies HostSays);
+      return;
+    }
     switch (said.t) {
       case 'edit': edited(g, said); break;
       case 'look': {
@@ -664,7 +678,8 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         const said = JSON.stringify(at);
         for (const other of inside()) if (other !== g && other.at === g.at) other.link.point(said);
       },
-      takes: head => g.role === 'edit' && !!head.full && g.asked.has(head.as[0]) && !getAsset(head.as[0]) && head.size <= Math.max(BIG_FILE, g.big.get(head.as[0]) ?? 0),
+      // Asked for only of cards they were let add.
+      takes: head => (g.role === 'edit' || g.until !== undefined) && !!head.full && g.asked.has(head.as[0]) && !getAsset(head.as[0]) && head.size <= Math.max(BIG_FILE, g.big.get(head.as[0]) ?? 0),
       file(head, blob) { void took(g, head, blob); },
       lost() { drop(g); },
     }, link => {
@@ -703,7 +718,11 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
     if (isFull() || all.filter(o => o.asking).length >= MOST_ASKED) { tell(g, { t: 'no', full: true }); return; }
     guests.set(who, g);
     // Let in to look is not let in to edit.
-    if (known?.role && (known.role === 'edit' || role === 'look')) { letIn(g); return; }
+    if (known?.role && (known.set || known.role === 'edit' || role === 'look')) {
+      if (known.set) g.role = known.role;
+      letIn(g);
+      return;
+    }
     tell(g, { t: 'wait' });
     g.asking = new AbortController();
     const { signal } = g.asking;
@@ -716,7 +735,7 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       guests.delete(who);
       return;
     }
-    if (known) known.role = role; else keys.known.push({ who, by, role });
+    if (known) { known.role = role; delete known.set; } else keys.known.push({ who, by, role });
     on.keep(keys);
     if (isFull()) { tell(g, { t: 'no', full: true }); guests.delete(who); return; }
     letIn(g);
@@ -745,8 +764,9 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
         turn = turn.then(async () => {
           if (over || here !== room) return;
           const g = [...guests.values()].find(one => one.from === from);
-          for (const role of g ? [g.role] : ['look', 'edit'] as const) {
-            const key = keys[role], note = await unseal(key, here, 'in', sealed);
+          for (const role of ['look', 'edit'] as const) {
+            // By the link they came by, which the owner may have given them another role than.
+            const key = keys[role], note = g && g.key !== key ? null : await unseal(key, here, 'in', sealed);
             if (!note) continue;
             if (note.t === 'knock') void knocked(from, key, role, note);
             else g?.pairing?.take(note);
@@ -831,11 +851,27 @@ export async function startHost(name: string, keys: Keys, on: HostEvents) {
       for (const g of inside()) { g.at = g.person.at = ''; show(g); }
       texts?.changed();
     },
+    /** There is no room for anybody who waits. */
+    full: isFull,
+    /** Let somebody on the board edit it, or only look. */
+    setRole(id: string, role: 'edit' | 'look') {
+      const g = inside().find(one => one.person.id === id);
+      if (!g || g.role === role) return;
+      g.role = g.person.role = role;
+      g.until = role === 'look' ? Date.now() + LATE_MS : undefined;
+      for (const k of keys.known) if (k.who === g.who) Object.assign(k, { role, set: true });
+      on.keep(keys);
+      g.link.say({ t: 'role', role } satisfies HostSays);
+      everybody({ t: 'people', people: people() });
+      on.changed();
+      // Out of whatever they were writing in, once the last of it has come.
+      if (role === 'look') setTimeout(() => { if (!over && g.person && !mayEdit(g)) { texts?.left(g.person.id); turns.left(g.by, true); } }, LATE_MS);
+    },
     remove(id: string) {
       const g = inside().find(one => one.person.id === id);
       if (!g) return;
       // Their cards stay theirs, should they be let in again.
-      for (const k of keys.known) if (k.who === g.who) k.role = null;
+      for (const k of keys.known) if (k.who === g.who) { k.role = null; delete k.set; }
       on.keep(keys);
       partWith(g, { t: 'out' });
     },

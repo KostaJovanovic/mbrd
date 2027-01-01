@@ -344,11 +344,19 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   `tests/csp.test.js` fails.
 - **The owner lets each person in**, as in Google Meet: the link alone opens
   nothing.
-- **Collaborate in the sidebar is the way in** (`openCollaborate()`), and opens a pop-up
-  of its own, like Export as (`ui/collab-box.ts`): host, join, and while hosting the
-  code, the links and who is here. The top right is empty until then, and has the
-  circles while hosting, which open the same rows as a menu (`ui/live-people.ts`). **Who waits to be let in is a card of its own under the
-  circles**, which folds (`ui/live-door.ts`): never rows of a menu, never a toast.
+- **Everything of it is in one pop-up, Collaborate** (`openCollaborate()`, `ui/collab-box.ts`),
+  opened from the sidebar, or while people are together from **the one button at the top right**:
+  the same icon and how many are on the board, with a dot for a chat message or somebody waiting
+  (`ui/live-people.ts`).
+- **In it the people go round the title card** as circles with their letter (`ui/collab-orbit.ts`),
+  each at a speed and in a direction of its own, in front of and behind each other. Over the title
+  card all stand evenly spread; over a person only they stop, the others fade, and a small card has
+  plain buttons side by side, never a switch: Go to, Make viewer or Make editor, Remove. Nothing
+  moves at Light. No Change name and no Allow all.
+- **Who waits to be let in is in the pop-up, or in a card of its own under the button while that is
+  closed**, which folds (`ui/live-door.ts`): never rows of a menu, never a toast.
+- **Chat and comments are a panel at the right** (`#talk`, `ui/talk.ts`), where the title card's is,
+  opened and closed by each person for themselves.
 - **Another person's selection is the app's own ring in their colour**
   (`setTheirs()`, `canvas/items.ts`), so it has the card's lean and the Whimsy corners.
 - **Whatever would put people off the board asks first** (`mayLeave()` in
@@ -577,7 +585,7 @@ Two traps in that list, both found the hard way:
 
 ## Two ordering rules in `index.html`
 
-1. **`#sidebar`, `#header-panel`, … `#toolbar`, `#timeline-strip`,
+1. **`#sidebar`, `#header-panel`, `#talk`, … `#toolbar`, `#timeline-strip`,
    `#nowplaying`, `#tour`.** Every rule that steps one of these up a tier is a
    *general sibling combinator*, which only looks forward. Move any of them
    above its dependents and a layout breaks silently, and only in one state:

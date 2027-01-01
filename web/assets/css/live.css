@@ -1,7 +1,8 @@
 /* ---------------------------------------------------------
-   A board more than one person has open: their pointers over it, the bar of
-   circles, the list it opens, who waits to come in, and a guest's screen. --live is a person's
-   colour, set by script (ui/live-pointers.ts, ui/live-people.ts, ui/menu.ts).
+   A board more than one person has open: their pointers over it, the button that
+   says how many they are, the people in the Collaborate box, who waits to come in,
+   and a guest's screen. --live is a person's colour, set by script
+   (ui/live-pointers.ts, ui/collab-orbit.ts, ui/menu.ts).
    --------------------------------------------------------- */
 
 #live-marks {
@@ -79,7 +80,7 @@
   color: #fff;
   font: 600 12px/1 var(--font-body);
 }
-:is(#people, #live-side, #chat-btn, dialog > #live-door) {
+:is(#people, #live-side, dialog > #live-door) {
   --people-y: calc(14px + env(safe-area-inset-top));
   --people-x: calc(16px + env(safe-area-inset-right));
 }
@@ -87,33 +88,217 @@
   position: fixed;
   z-index: var(--z-chrome);
   top: var(--people-y);
-  /* The chat has the corner. */
-  right: calc(var(--people-x) + var(--chrome-button-w) + 8px);
+  right: var(--people-x);
   display: flex;
   box-sizing: border-box;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   height: var(--chrome-button-h);
-  padding: 0 7px;
+  padding: 0 13px;
   border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
-  color: var(--ink-2);
-  font: 600 12px/1 var(--font-body);
+  color: var(--ink-3);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
 }
 #people[hidden] { display: none; }
-@media (hover: hover) {
-  #people:hover { background: var(--paper-2); }
+#people .ico { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-back); }
+#people b { color: var(--ink); font: 600 var(--t-body)/1 var(--font-body); font-variant-numeric: tabular-nums; }
+/* A message, or somebody at the door. */
+#people.has-news::after {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--paper-card);
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
 }
-/* Its panel is open: as a tool on the toolbar whose menu is down. */
-#chat-btn[aria-expanded="true"] { background: var(--paper-2); }
+@media (hover: hover) {
+  #people:hover { background: var(--paper-2); color: var(--ink); }
+  #people:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
+}
 #people:active { background: var(--paper-3); }
-.live-more { padding: 0 6px 0 3px; }
 
-/* ── Waiting to be let in ── under the circles, and over an open panel: somebody
+/* ── Round the title card ── everybody in the Collaborate box (ui/collab-orbit.ts),
+   which moves them and says how far they are spread out (--even). */
+#collab-stage { position: relative; isolation: isolate; height: 326px; margin-bottom: 6px; }
+.orbit-rings { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 0.1 7; stroke-linecap: round; opacity: 0.55; }
+.orbit-rings g { opacity: calc(1 - var(--even, 0)); }
+.orbit-rings > ellipse { opacity: var(--even, 0); }
+.orbit-title {
+  position: absolute;
+  /* Between the people behind it and those in front, who have 1 to 7 and 10 to 18. */
+  z-index: 9;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  width: 150px;
+  height: 100px;
+  padding: 8px;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: min(13px, var(--radius));
+  background: var(--paper-card);
+  box-shadow: var(--item-shadow);
+  text-align: center;
+  translate: -50% -50%;
+  rotate: calc(var(--tilt-max, 0deg) * -0.6);
+  cursor: default;
+}
+.orbit-title b {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--t-title);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  transition: opacity var(--dur-base) var(--ease);
+}
+.has-on:has(.orbit-who.is-on) .orbit-title b { opacity: 0; }
+.orbit-one {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  animation: talk-in var(--dur-base) var(--ease);
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+.orbit-one.is-going { opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+/* The rest of what a finger needs. */
+.orbit-one::before { position: absolute; inset: -5px -8px; content: ""; }
+.orbit-one .live-face { width: 44px; height: 44px; font-size: var(--t-title); }
+.orbit-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: min(6px, var(--radius));
+  background: var(--live);
+  color: #fff;
+  font: 600 12px/1.45 var(--font-body);
+  white-space: nowrap;
+}
+.orbit-tag .ico { flex: none; width: 12px; height: 12px; stroke-width: 1.7; }
+/* A rim of the sheet, so two that pass each other stay apart. */
+.orbit-one :is(.live-face, .orbit-tag) { position: relative; box-shadow: 0 0 0 2px var(--paper-card); transition: background-color var(--dur-base) var(--ease); }
+/* The one picked stays, the others step back. Paler, not see-through: the ring would show in them. */
+.has-on .orbit-one:not(.is-on) :is(.live-face, .orbit-tag) { background-color: color-mix(in srgb, var(--live) 28%, var(--paper-card)); }
+.orbit-one:focus-visible { outline: none; }
+.orbit-one:focus-visible .live-face { outline: 2px solid var(--select); outline-offset: 3px; }
+/* What can be done about the one picked. */
+.orbit-who {
+  position: absolute;
+  z-index: 19;
+  top: 0;
+  left: 0;
+  display: flex;
+  visibility: hidden;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: max-content;
+  max-width: 236px;
+  padding: 5px;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: min(13px, var(--radius));
+  background: var(--paper-card);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), visibility var(--dur-fast);
+}
+/* Seen at once, or the keyboard could not go into it in the same press that opens it. */
+.orbit-who.is-on { visibility: visible; opacity: 1; transition: opacity var(--dur-fast) var(--ease); }
+/* As wide as the buttons, however long the name is. */
+.orbit-who p { width: 0; min-width: 100%; overflow: hidden; margin: 1px 0 0; color: var(--ink-3); font-size: var(--t-small); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-who p[hidden] { display: none; }
+.orbit-who button {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-width: 50px;
+  height: 62px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: min(8px, var(--radius));
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 500 13px/1.2 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.orbit-who .ico { width: 20px; height: 20px; }
+@media (hover: hover) { .orbit-who button:hover { background: var(--paper-3); } }
+.orbit-who button:active { background: var(--paper-3); }
+.orbit-who button:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
+
+/* ── Under them ── the code, the links and the chat, and the way out. */
+.collab-code {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 54px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--leaf);
+  background: var(--paper-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.collab-code :is(small, .ico) { flex: none; color: var(--ink-3); font-size: var(--t-body); }
+.collab-code .ico { width: 16px; height: 16px; }
+.collab-code b { flex: 1; font: 600 24px/1 var(--font-body); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; text-align: center; }
+.collab-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--row-r);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.collab-foot .ico { width: 16px; height: 16px; }
+@media (hover: hover) {
+  .collab-code:hover { background: var(--paper-3); }
+  .collab-foot:hover { color: var(--ink); }
+}
+.collab-code:active { background: var(--paper-3); }
+@media (pointer: coarse) {
+  #collab-close { width: 44px; height: 44px; margin: -6px -10px -6px 0; }
+  .collab-foot, #live-door .ask-row button { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .orbit-title { width: 124px; height: 84px; }
+  .orbit-who { padding: 4px; }
+  .orbit-who button { min-width: 44px; padding: 0 3px; }
+}
+
+/* ── Waiting to be let in ── under the button, and over an open panel: somebody
    is waiting for the answer. */
 #live-side {
   position: fixed;
@@ -144,7 +329,7 @@
   animation: rise-plain var(--dur-base) var(--ease);
   transition: opacity var(--dur-fast) var(--ease);
 }
-/* While a dialog is open it waits in there, in the same place (ui/live-door.ts). */
+/* While another dialog is open it waits in there, in the same place (ui/live-door.ts). */
 dialog > #live-door {
   position: fixed;
   z-index: var(--z-status);
@@ -176,6 +361,7 @@ dialog > #live-door {
   outline-offset: calc(var(--sel-line) * -2);
   border-radius: var(--leaf);
 }
+#live-door .ask-row button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
 .door-count { flex: 1; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .door-head .ico {
   width: 13px;
@@ -191,7 +377,17 @@ dialog > #live-door {
   transition: grid-template-rows var(--dur-base) var(--ease);
 }
 #live-door.is-folded .door-fold { grid-template-rows: 0fr; }
-.door-list { min-height: 0; overflow: hidden auto; }
+/* Three and a half rows: the half says that there are more. Two and a half in a low window. */
+.door-list { --row: calc(var(--row-h) + 14px); min-height: 0; max-height: calc(3.5 * var(--row)); overflow: hidden auto; }
+@media (max-height: 860px) { .door-list { max-height: calc(2.5 * var(--row)); } }
+.door-says { display: none; }
+/* In the Collaborate box it is a part of it, and one is a line by itself. */
+#collab-door > #live-door { max-height: none; margin-bottom: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+#collab-door .door-head { min-height: 30px; padding: 0; pointer-events: none; }
+#collab-door .door-head .ico, #collab-door .is-one .door-head { display: none; }
+#collab-door .is-one .door-says { display: inline; }
+#collab-door .door-list { margin-right: -10px; padding-right: 10px; }
+#collab-door .door-row { padding: 0 0 8px; }
 .door-row { display: flex; align-items: center; gap: 8px; padding: 0 14px 14px 18px; }
 .door-name { flex: 1; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .door-name small { display: block; color: var(--ink-3); font-size: var(--t-small); }
@@ -201,35 +397,13 @@ dialog > #live-door {
 .door-row.is-file .door-name { flex-basis: calc(100% - 34px); white-space: normal; overflow-wrap: anywhere; }
 .door-row.is-file .ask-row { margin-left: auto; }
 
-.ctx-person {
-  display: flex;
-  align-items: center;
-  /* The names stand over the words of the rows under them. */
-  gap: 4px;
-  min-height: var(--row-h);
-  padding-left: 8px;
-  color: var(--ink);
-  font-size: var(--t-body);
-}
-.ctx-person .live-face { width: 24px; height: 24px; margin-left: -4px; }
-.ctx-person > span:not(.live-face) {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ctx-person small { padding-right: 8px; color: var(--ink-3); font-size: inherit; }
-.ctx-person .ctx-end { display: block; width: auto; min-height: 0; padding: 4px 8px; color: var(--ink-2); }
-#ctx-menu[aria-label="People on this board"] { min-width: 272px; }
-
 /* In the Feed beside its pen, which has the corner. */
 @media (min-width: 701px) {
-  #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-side, #chat-btn) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
+  #mobile-header-edit-btn:not([hidden]) ~ :is(#people, #live-side) { --people-x: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px); }
 }
 @media (max-width: 700px) {
   /* Under the view controls, which have the corner (mobile.css). */
-  :is(#people, #live-side, #chat-btn, dialog > #live-door) {
+  :is(#people, #live-side, dialog > #live-door) {
     --people-y: calc(12px + var(--chrome-button-h) + 8px + env(safe-area-inset-top));
     --people-x: calc(12px + env(safe-area-inset-right));
   }
@@ -238,13 +412,13 @@ dialog > #live-door {
 }
 
 /* With the modes that put the furniture away, and under an open panel. */
-:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) :is(#people, #chat-btn),
-#header-panel.is-open ~ :is(#people, #chat-btn) {
+:root:is(.is-touring, .is-tour-edit, .is-cleaning, .is-picking, .is-wallpaper-edit) #people,
+:is(#header-panel, #talk).is-open ~ #people {
   opacity: 0;
   pointer-events: none;
 }
 @media (max-width: 600px) {
-  #sidebar.is-open ~ :is(#people, #chat-btn) { opacity: 0; pointer-events: none; }
+  #sidebar.is-open ~ #people { opacity: 0; pointer-events: none; }
 }
 
 /* ── A guest ─────────────────────────────────────────── */
@@ -258,7 +432,7 @@ dialog > #live-door {
 /* A picture still on its way: its place is kept, without the browser's broken mark. */
 :root.is-guest .item img:not([src]) { visibility: hidden; }
 /* Before the owner says yes there is nothing of the board to see. */
-:root.is-joining :is(#corner, #people, #chat-btn, #world, #web-plane) { visibility: hidden; }
+:root.is-joining :is(#corner, #people, #world, #web-plane) { visibility: hidden; }
 
 /* ── In one text ── somebody else's caret, their name over it while they write
    (canvas/shared-text.ts). */

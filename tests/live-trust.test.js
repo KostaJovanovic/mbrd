@@ -247,6 +247,35 @@ test('let in to look is not let in to edit, and one address asks once at a time'
   assert.equal(waiting.length, 1);
 });
 
+test('the owner makes an editor a viewer and back, and it holds whichever link they come by', async t => {
+  start();
+  const { host, join, asked, keys } = await hosting(t), her = await join(ana, { name: 'Ana' }), id = () => host.people()[1].id;
+  her.add('c1', words('hers'));
+  host.setRole(id(), 'look');
+  assert.equal(host.people()[1].role, 'look');
+  await until(() => her.heard().some(said => said.t === 'role' && said.role === 'look'));
+  her.add('c2', words('on its way'));
+  assert.ok(byId('c2'), 'what she did before she heard is taken');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3000 });
+  her.add('c3', words('too late'));
+  assert.equal(byId('c3'), undefined);
+  t.mock.timers.reset();
+  const fixed = await until(() => her.heard().find(said => said.t === 'ack' && said.fix?.items?.changed.c3));
+  assert.equal(fixed.fix.items.changed.c3[1], null, 'and is taken off her screen');
+  assert.deepEqual(readKeys(JSON.parse(JSON.stringify(keys))), keys);
+
+  her.say({ t: 'bye' });
+  const back = await join(ana, { name: 'Ana', tab: 2 });
+  assert.equal(back.heard()[0].role, 'look', 'by the link to edit, too');
+  assert.equal(asked.length, 1, 'without a question');
+  host.setRole(id(), 'edit');
+  back.say({ t: 'bye' });
+  const again = await join(ana, { name: 'Ana', role: 'look', tab: 3 });
+  assert.equal(again.heard()[0].role, 'edit', 'and the other way round');
+  again.add('c4', words('hers again'));
+  assert.ok(byId('c4'));
+});
+
 test('a full board says so, and of two pages of one guest the newer stays', async t => {
   start();
   const { join, knock } = await hosting(t);

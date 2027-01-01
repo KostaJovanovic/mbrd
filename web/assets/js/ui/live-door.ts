@@ -1,6 +1,6 @@
-// Whoever waits for the owner's yes, to be let in or to add a big file: a card
-// of its own under the circles, there only while somebody waits. A press on its
-// head folds it to one line. It takes no focus and covers no more than it has to.
+// Whoever waits for the owner's yes, to be let in or to add a big file: in the
+// Collaborate box while that is open, and otherwise a card of its own under the people's
+// button, which a press on its head folds to one line. It takes no focus.
 
 import { animMs, icon } from '../util.ts';
 import { circle, panelHost } from './menu.ts';
@@ -9,11 +9,11 @@ import { circle, panelHost } from './menu.ts';
  *  `looks`: they came by the link to look. */
 export type Asking = { name: string, color?: string, says?: string, looks?: boolean, answer: (yes: boolean) => void };
 
-const TITLE = 'Waiting to join', MIXED = 'Waiting for you';
+const TITLE = 'Waiting to join', MIXED = 'Waiting for you', FULL = 'The board is full';
 /** Somebody with no colour yet: they get one when they are let in. */
 const NO_COLOR = '#6b6b6b';
 
-/** `side`: the column under the circles (live.css), of which it is the first. */
+/** `side`: the place under the people's button (live.css). */
 export function initDoor(side: HTMLElement) {
   const card = document.createElement('section'), head = document.createElement('button');
   const title = document.createElement('span'), count = document.createElement('span');
@@ -49,7 +49,9 @@ export function initDoor(side: HTMLElement) {
     line.className = 'door-row';
     name.className = 'door-name';
     name.textContent = name.title = who.says ? `${who.name}: ${who.says}` : who.name;
-    if (who.looks) name.append(Object.assign(document.createElement('small'), { textContent: 'To look' }));
+    // Said only where one is the whole list (live.css).
+    if (!who.says) name.append(Object.assign(document.createElement('span'), { className: 'door-says', textContent: ' wants to join' }));
+    if (who.looks)name.append(Object.assign(document.createElement('small'), { textContent: 'To look' }));
     line.classList.toggle('is-file', !!who.says);
     ends.className = 'ask-row';
     for (const [word, yes] of [['Deny', false], ['Allow', true]] as const) {
@@ -70,20 +72,25 @@ export function initDoor(side: HTMLElement) {
   let leaving = 0;
   /** In the open modal, if one is: what is outside it can be neither seen nor pressed. */
   const home = () => {
-    const host = panelHost(), at = host === document.body ? side : host;
+    const host = panelHost(), at = host === document.body ? side : host.querySelector('#collab-door') ?? host;
     if (card.parentElement === at) return;
     if (at === side) side.prepend(card, spoken); else at.append(card, spoken);
+    if (inBox()) open(true);
   };
+  const inBox = () => card.parentElement?.id === 'collab-door';
   // Only while somebody waits.
   const modals = new MutationObserver(home);
   return {
-    paint(asking: readonly Asking[]) {
+    /** `full`: there is no room for anybody more. */
+    paint(asking: readonly Asking[], full = false) {
       if (!asking.length) {
         // The last row fades with the card.
         if (!rows.size) return;
         rows.clear();
         modals.disconnect();
         fold.inert = true;
+        // The box closes over its place at once.
+        if (inBox()) { card.hidden = true; list.replaceChildren(); return; }
         card.classList.add('is-going');
         leaving = window.setTimeout(() => { card.hidden = true; list.replaceChildren(); }, animMs('--dur-fast'));
         return;
@@ -105,8 +112,11 @@ export function initDoor(side: HTMLElement) {
         list.append(line);
         spoken.textContent = `${who.name} ${who.says ? `wants to add ${who.says}` : who.looks ? 'wants to look' : 'wants to join'}`;
       }
-      title.textContent = asking.some(who => who.says) ? MIXED : TITLE;
-      count.textContent = String(asking.length);
+      const shut = full && asking.some(who => !who.says);
+      for (const [who, line] of rows) { const yes = line.querySelector<HTMLButtonElement>('.primary'); if (yes) yes.disabled = full && !who.says; }
+      card.classList.toggle('is-one', asking.length === 1 && !shut);
+      title.textContent = shut ? FULL : asking.some(who => who.says) ? MIXED : TITLE;
+      count.textContent = shut ? '' : String(asking.length);
     },
   };
 }

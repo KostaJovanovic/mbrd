@@ -52,8 +52,9 @@ export type GuestEvents = {
   /** The whole board is on screen; `first` until somebody has seen it. */
   board(first: boolean): void,
   people(people: Person[], you: string): void,
-  /** What the link lets this guest do, and what their cards are tagged with. */
-  role(role: Role, by: string): void,
+  /** What this guest may do, and what their cards are tagged with. Again when the owner changes it:
+   *  answered once whatever was being written is put down. */
+  role(role: Role, by: string): void | Promise<void>,
   /** The owner made a new link, and this is theirs of it: answers who they are there. */
   link(room: string, key: string): Promise<string>,
   /** The owner took none of a change, or not all of it. */
@@ -78,7 +79,7 @@ const cardOf = (text: string | null) => {
 
 export function joinBoard(room: string, key: string, who: string, name: string, on: GuestEvents) {
   let door: Door | null = null, pairing: Pairing | null = null, link: Link | null = null;
-  let over = false, seen = false, failures = 0, knocking = 0, you = '', role: Role = 'look';
+  let over = false, seen = false, failures = 0, knocking = 0, you = '', role: Role = 'look', tag = '';
   let feed: Feed | null = null;
   /** This page among this guest's own: the newest has the board. */
   const tab = Date.now() + Math.random();
@@ -340,17 +341,28 @@ export function joinBoard(room: string, key: string, who: string, name: string, 
     });
   }
 
+  let told = 0;
+  function become(next: unknown) {
+    const now = next === 'edit' ? 'edit' : 'look', turn = ++told;
+    if (now === 'edit') { role = now; setApart(layAgain, landGlides); }
+    const down = on.role(now, tag);
+    if (now === 'edit') return;
+    // What was being written goes first, while the owner still takes it.
+    const done = () => { if (turn === told) { feed?.now(); role = now; } };
+    if (down) void down.finally(done); else done();
+  }
+
   function heard(text: string) {
     const said = parse(text);
     if (!said || over) return;
     switch (said.t) {
       case 'hi':
         you = str(said.you);
-        role = said.role === 'edit' ? 'edit' : 'look';
-        if (role === 'edit') setApart(layAgain, landGlides);
-        on.role(role, str(said.by));
+        tag = str(said.by);
+        become(said.role);
         on.people(everyone = readPeople(said.people), you);
         break;
+      case 'role': become(said.role); break;
       case 'people': on.people(everyone = readPeople(said.people), you); break;
       case 'text': texts?.heard(said); break;
       case 'turn': turns.heard(said); break;

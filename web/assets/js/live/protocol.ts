@@ -8,7 +8,7 @@ import type { CommentOp, Thread } from '../comment-model.ts';
 import { isRecord, str } from '../util.ts';
 import { shallow } from './patch.ts';
 
-export const LIVE_VERSION = 5;
+export const LIVE_VERSION = 6;
 
 /** One line of the chat, which nobody's board keeps. `who` is a Person's id. */
 export type Line = { id: string, who: string, name: string, color: string, at: number, text: string };
@@ -44,6 +44,8 @@ export type Note =
 export type HostSays =
   /** `by` is what the cards this guest adds are tagged with. */
   | { t: 'hi', you: string, by: string, role: Role, people: Person[] }
+  /** The owner changed what this guest may do. */
+  | { t: 'role', role: Role }
   | { t: 'board', at: string, doc: Record<string, unknown> }
   | { t: 'edit', at: string, delta: Delta }
   /** Edits up to `n` are laid. `fix` is how the cards they named really are, where
@@ -116,7 +118,8 @@ export type GuestSays =
   | { t: 'comment', at: string, op: CommentOp }
   | { t: 'chat', id: string, text: string };
 
-/** Where somebody's pointer is, on the board. Lost ones are not sent again. */
+/** Where somebody's pointer is, on the board. Lost ones are not sent again. With `on` false
+ *  it is not shown, and the place is the middle of what they see. */
 export type Pointer = { who: string, x: number, y: number, touch: boolean, on: boolean };
 
 /** The head of a file on its way; its bytes follow. `as` is every id it answers to. */

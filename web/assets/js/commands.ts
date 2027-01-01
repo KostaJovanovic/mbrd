@@ -53,7 +53,7 @@ import { openPalette } from './ui/palette.ts';
 import { openTv } from './ui/tv.ts';
 import { setTv, tvIsOn } from './tv.ts';
 import { canComment, commentCount, commentsShown, newComment, showComments } from './ui/comments.ts';
-import { openTalk } from './ui/talk.ts';
+import { closeTalk, openTalk } from './ui/talk.ts';
 import { openContextMenu, openLookMenu, openAnchored, justDismissed, close as closeMenu } from './ui/menu.ts';
 import { tourEditing } from './ui/tour-edit.ts';
 import { tourActive } from './ui/tour.ts';
@@ -99,6 +99,7 @@ function clearStage(): true {
   closeDrawer();
   closeSidebar();
   closeHeaderPanel();
+  closeTalk();
   closeToolbar();
   return true;
 }

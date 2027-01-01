@@ -91,7 +91,7 @@ export function initToolbar(cmds: ToolbarCommands): void {
   // And with the Draw button coming or going (Enable drawing, in Debug).
   onPen(scheduleFit);
   const panels = new MutationObserver(scheduleFit);
-  for (const id of ['sidebar', 'header-panel']) {
+  for (const id of ['sidebar', 'header-panel', 'talk']) {
     const panel = document.getElementById(id);
     if (panel) panels.observe(panel, { attributes: true, attributeFilter: ['class'] });
   }
