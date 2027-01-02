@@ -1,9 +1,0 @@
-/* Titles in an old-OS, bitmap-like face: Pixelify Sans. Body unchanged. */
-:root:root:root:root:root {
-  --font-serif-display: "Pixelify Sans", monospace;
-  --font-serif-text: "Pixelify Sans", monospace;
-  --font-serif: "Pixelify Sans", monospace;
-  --font-display: "Pixelify Sans", monospace;
-  --display-weight: 400;
-  --display-italic: normal;
-}

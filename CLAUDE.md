@@ -631,9 +631,12 @@ explicitly**.
 [`cloud.md`](research/docs/cloud.md).
 
 `research/` holds why things are the way they are, in two tiers: open work at
-the top level, and carried-out work in `old/`. See
-[`research/README.md`](research/README.md). **Nothing in `old/` is
-authoritative**: if it disagrees with the code, the code is right.
+the top level, and carried-out work in `old/`. See `research/README.md`.
+**Nothing in `old/` is authoritative**: if it disagrees with the code, the code is right.
+
+**Only `research/docs/` is public**, by the maintainer's decision of 2027-01-02. Git
+ignores the rest, and the only copy is on the maintainer's disk: never force-add any of
+it, never run `git clean -x`, and let nothing the app, the tests or CI runs read from it.
 
 `window.mbrd` is a deliberate console handle, and `main.ts` names all eight
 keys: `board`, `bus`, `vp`, `cmds`, `selection`, `perf`, `debugGrips`, `joins`.

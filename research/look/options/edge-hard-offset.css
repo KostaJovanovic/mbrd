@@ -1,8 +1,0 @@
-/* Hard offset shadows: solid, unblurred, down and to the right, like print or an old window. */
-:root:root:root:root:root {
-  --shadow-1: 1px 1px 0 color-mix(in srgb, var(--shade) 70%, transparent);
-  --shadow-2: 5px 5px 0 color-mix(in srgb, var(--shade) 80%, transparent);
-  --item-shadow: 3px 3px 0 color-mix(in srgb, var(--shade) 55%, transparent);
-  --note-shadow: 3px 3px 0 color-mix(in srgb, var(--shade) 55%, transparent);
-}
-:root:root:root:root:root[data-scheme="dark"] { --shade: #000; }

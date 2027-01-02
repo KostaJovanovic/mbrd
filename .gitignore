@@ -6,10 +6,11 @@
 __pycache__/
 *.py[cod]
 
-# The side pictures' originals and the scripts that make and ship them: 150-odd
-# megabytes, and ref/ holds somebody else's wallpapers. What the app uses is in
-# web/assets/img/wallpaper/. The only copy is on the maintainer's disk.
-research/wallpaper-photos/
+# Plans, audits and working pictures are the maintainer's own, by their decision of
+# 2027-01-02: only the specifications in research/docs/ are public. The only copy
+# of the rest is on the maintainer's disk.
+/research/*
+!/research/docs/
 
 # Editors / OS
 .vscode/

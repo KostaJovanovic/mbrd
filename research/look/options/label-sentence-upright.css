@@ -1,7 +1,0 @@
-/* Labels in sentence case and upright: no capitals, no tracking, no italic. */
-:is(.wordmark .sub, .side-tab, .side-sec h2, .advanced > summary, .search-kind, .card-icon,
-    .fh-kind, #viewer-meta, .doc-part, .sticker-cat, .feed-file-kind, .pl-hero-meta) {
-  text-transform: none !important;
-  letter-spacing: normal !important;
-  font-style: normal !important;
-}
