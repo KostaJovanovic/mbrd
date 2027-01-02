@@ -83,18 +83,18 @@
 :is(#people, #live-side, dialog > #live-door) {
   --people-y: calc(14px + env(safe-area-inset-top));
   --people-x: calc(16px + env(safe-area-inset-right));
-  /* Whoever waits: under both buttons. */
-  --door-y: calc(var(--people-y) + 2 * var(--chrome-button-h) + 20px);
-  --door-x: var(--people-x);
+  /* Whoever waits: under the buttons. */
+  --door-y: calc(var(--people-y) + var(--chrome-button-h) + 12px);
 }
-/* Two buttons, the narrower as wide as the other. */
+/* Two buttons side by side, the narrower as wide as the other. */
 #people {
   position: fixed;
   z-index: var(--z-chrome);
   top: var(--people-y);
   right: var(--people-x);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 8px;
   border-radius: var(--leaf);
   transition: opacity var(--dur-base) var(--ease);
@@ -317,7 +317,7 @@
   position: fixed;
   z-index: var(--z-status);
   top: var(--door-y);
-  right: var(--door-x);
+  right: var(--people-x);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -347,7 +347,7 @@ dialog > #live-door {
   position: fixed;
   z-index: var(--z-status);
   top: var(--door-y);
-  right: var(--door-x);
+  right: var(--people-x);
   width: min(312px, calc(100vw - 24px));
   max-height: 60dvh;
   /* Credits pads its sections. */
@@ -421,7 +421,7 @@ dialog > #live-door {
     --people-x: calc(12px + env(safe-area-inset-right));
   }
   /* The ruler had that place, and goes under it. */
-  :root.has-people #scale-bar { margin-top: calc(2 * (var(--chrome-button-h) + 8px)); }
+  :root.has-people #scale-bar { margin-top: calc(var(--chrome-button-h) + 8px); }
 }
 
 /* With the modes that put the furniture away, and under an open panel. */

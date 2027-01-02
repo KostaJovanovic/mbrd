@@ -127,8 +127,6 @@
   :is(#people, #live-side, dialog > #live-door) { --people-y: calc(var(--side-y) + var(--chrome-button-h) + 8px); --people-x: var(--side-r); }
   /* In the Feed under Find, which has that place. */
   #mobile-find-btn:not([hidden]) ~ :is(#people, #live-side) { --people-y: calc(var(--side-y) + 2 * (var(--chrome-button-h) + 8px)); --people-x: var(--side-r); }
-  /* Beside the two buttons: there is no room under them. Clear of three digits. */
-  :is(#live-side, dialog > #live-door) { --door-y: var(--people-y); --door-x: calc(var(--people-x) + 92px); }
 
   /* The menu is most of the screen, so the rest goes while it is up, as it
      does upright. */

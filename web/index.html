@@ -598,15 +598,15 @@
      board inside another is open (ui/board-path.ts). Filled by script. -->
 <nav id="board-path" aria-label="Boards above this one" hidden></nav>
 
-<!-- While the board is open to others: how many people are on it, which opens the
-     Collaborate box, and how many messages are in the chat, which opens that.
-     The numbers are ui/live-people.ts's. -->
+<!-- While the board is open to others: how many messages are in the chat, which opens
+     that, and in the corner how many people are on it, which opens the Collaborate
+     box. The numbers are ui/live-people.ts's. -->
 <div id="people" hidden>
-  <button type="button" id="people-btn" aria-haspopup="dialog">
-    <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-people"/></svg><b></b>
-  </button>
   <button type="button" id="chat-btn">
     <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-chat"/></svg><b></b>
+  </button>
+  <button type="button" id="people-btn" aria-haspopup="dialog">
+    <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-people"/></svg><b></b>
   </button>
 </div>
 <!-- Under it: whoever waits to come in, while that box is shut (ui/live-door.ts). -->

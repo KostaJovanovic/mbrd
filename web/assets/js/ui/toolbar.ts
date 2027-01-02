@@ -85,15 +85,15 @@ export function initToolbar(cmds: ToolbarCommands): void {
   // Items changed — drop pick (cheaper than checking whether it survived).
   bus.on('items', () => setPick(null));
 
-  // The room changes with the window, with a panel opening at either side,
-  // and with the look (faces and letter-spacing change the words' width).
+  // The room changes with the window, with a panel opening at either side, with the
+  // buttons about other people, and with the look (faces and letter-spacing change the words' width).
   addEventListener('resize', () => { holdStill(); scheduleFit(); });
   // And with the Draw button coming or going (Enable drawing, in Debug).
   onPen(scheduleFit);
   const panels = new MutationObserver(scheduleFit);
-  for (const id of ['sidebar', 'header-panel', 'talk']) {
+  for (const id of ['sidebar', 'header-panel', 'talk', 'people']) {
     const panel = document.getElementById(id);
-    if (panel) panels.observe(panel, { attributes: true, attributeFilter: ['class'] });
+    if (panel) panels.observe(panel, { attributes: true, attributeFilter: ['class', 'hidden'] });
   }
   bus.on('settings', scheduleFit);
   document.fonts?.ready?.then(scheduleFit).catch(() => {});

@@ -162,6 +162,12 @@
 @keyframes toolbar-relaid { from { opacity: 0; } }
 /* A window being resized: the bar follows it exactly (ui/toolbar.ts holdStill). */
 #toolbar.is-resizing { transition: none; }
+/* So do the two buttons about other people (live.css), at three digits each, but only
+   where the bar would reach them: it stays in the middle of a wide window. */
+#toolbar { --people-room: calc(16px + env(safe-area-inset-right) + 184px); }
+#mobile-header-edit-btn:not([hidden]) ~ #toolbar { --people-room: calc(16px + env(safe-area-inset-right) + var(--chrome-button-w) + 8px + 184px); }
+@media (max-width: 1200px) { :root.has-people #toolbar { --tb-right: var(--people-room); } }
+:where(:root.has-people) #sidebar.is-open ~ #toolbar { --tb-right: var(--people-room); }
 /* A panel takes its side of the room, and the bar centres in what is left. */
 #sidebar.is-open ~ #toolbar {
   --tb-left: calc(calc(var(--panel-inset) + env(safe-area-inset-left)) + min(var(--sidebar-w), 100vw - 28px) + 12px);
