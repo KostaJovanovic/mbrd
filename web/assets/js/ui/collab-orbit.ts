@@ -160,8 +160,9 @@ export function startOrbit(stage: HTMLElement, can: (p: Person) => Act[]) {
   who.addEventListener('pointerleave', e => { if (mouse(e)) leaving = GRACE; }, { signal });
   stage.addEventListener('click', e => {
     // By the path: a button of the card may be gone by now, replaced by what it did.
-    if (!touch || !(e.target instanceof Node) || e.composedPath().includes(who)) return;
-    if (title.contains(e.target)) { open(!spread); pick(null); } else if (![...all.values()].some(o => o.el.contains(e.target as Node))) pick(null);
+    const at = e.target;
+    if (!touch || !(at instanceof Node) || e.composedPath().includes(who)) return;
+    if (title.contains(at)) { open(!spread); pick(null); } else if (![...all.values()].some(o => o.el.contains(at))) pick(null);
   }, { signal });
   // Out of the small card, not out of the box.
   who.addEventListener('keydown', e => {
