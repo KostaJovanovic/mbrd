@@ -1467,13 +1467,15 @@
     border-color: transparent;
     box-shadow: none;
   }
-  /* The row's card is a spread shadow: padding would move the track. No
-     elevation token: `none` inside a shadow list drops the declaration. Wins on
+  /* The row's card is a spread shadow: padding would move the track. Two of them,
+     one up and one down, for 10px above and below and 3px at the sides, where the
+     screen ends. No elevation token: `none` inside a shadow list drops the declaration. Wins on
      specificity, not order. */
   :is(#sidebar, #header-panel).is-slider-focus .side-body .field:has(.is-slider-active) {
     background: var(--paper-card);
     border-radius: var(--radius);
-    box-shadow: 0 0 0 10px var(--paper-card), 0 0 0 11px var(--rule);
+    box-shadow: 0 -7px 0 3px var(--paper-card), 0 7px 0 3px var(--paper-card),
+                0 -7px 0 4px var(--rule), 0 7px 0 4px var(--rule);
     transition: background-color var(--dur-fast) var(--ease),
                 box-shadow var(--dur-fast) var(--ease);
   }
